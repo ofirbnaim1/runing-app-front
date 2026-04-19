@@ -1,0 +1,41 @@
+@import './fonts.css';
+@import './tailwind.css';
+@import './theme.css';
+
+/* Mobile Fitness App Styles */
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+}
+
+html {
+  background: #09090b;
+}
+
+/* Safe area for mobile devices */
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Mobile viewport optimization */
+@media (min-width: 768px) {
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    background: #18181b;
+  }
+  
+  #root {
+    max-width: 480px;
+    width: 100%;
+    min-height: 100vh;
+    background: #09090b;
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
+  }
+}

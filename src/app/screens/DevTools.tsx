@@ -1,0 +1,84 @@
+import { Trash2, CheckCircle2, RefreshCw } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { Card } from '../components/ui/card';
+
+export function DevTools() {
+  const navigate = useNavigate();
+  const isConnected = localStorage.getItem('garmin_connected') === 'true';
+
+  const handleClearAuth = () => {
+    localStorage.removeItem('garmin_connected');
+    navigate('/welcome');
+  };
+
+  const handleSetAuth = () => {
+    localStorage.setItem('garmin_connected', 'true');
+    navigate('/');
+  };
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-white px-6 py-12">
+      <div className="max-w-md mx-auto">
+        <h1 className="text-2xl font-bold mb-2">Dev Tools</h1>
+        <p className="text-zinc-400 mb-8 text-sm">Testing utilities for authentication flow</p>
+
+        <div className="space-y-4">
+          <Card className="p-4 bg-zinc-900/50 border-zinc-800">
+            <div className="flex items-center justify-between mb-3">
+              <span className="text-sm font-medium">Auth Status</span>
+              <span className={`text-xs px-2 py-1 rounded ${isConnected ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
+                {isConnected ? 'Connected' : 'Not Connected'}
+              </span>
+            </div>
+          </Card>
+
+          <div className="space-y-3">
+            <button
+              onClick={handleSetAuth}
+              className="w-full py-3 px-4 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg text-emerald-400 font-medium transition-all flex items-center justify-center gap-2"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              Set as Authenticated
+            </button>
+
+            <button
+              onClick={handleClearAuth}
+              className="w-full py-3 px-4 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 rounded-lg text-red-400 font-medium transition-all flex items-center justify-center gap-2"
+            >
+              <Trash2 className="w-4 h-4" />
+              Clear Auth & Reset
+            </button>
+          </div>
+
+          <div className="pt-6 space-y-2">
+            <h3 className="text-sm font-semibold mb-3">Quick Navigation</h3>
+            <button
+              onClick={() => navigate('/welcome')}
+              className="w-full py-2 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-sm text-zinc-300 transition-all"
+            >
+              Welcome Screen
+            </button>
+            <button
+              onClick={() => navigate('/login')}
+              className="w-full py-2 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-sm text-zinc-300 transition-all"
+            >
+              Login Screen
+            </button>
+            <button
+              onClick={() => navigate('/connect-garmin')}
+              className="w-full py-2 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-sm text-zinc-300 transition-all"
+            >
+              Connect Garmin
+            </button>
+            <button
+              onClick={() => navigate('/')}
+              className="w-full py-2 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-sm text-zinc-300 transition-all"
+            >
+              Dashboard
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
