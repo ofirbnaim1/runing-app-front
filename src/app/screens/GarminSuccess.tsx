@@ -2,6 +2,7 @@ import { CheckCircle2, Activity, TrendingUp, Sparkles, ChevronRight } from 'luci
 import { useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { useEffect, useState } from 'react';
+import { setGarminConnected } from '../session';
 
 export function GarminSuccess() {
   const navigate = useNavigate();
@@ -13,8 +14,7 @@ export function GarminSuccess() {
   }, []);
 
   const handleStart = () => {
-    // Store auth state (in real app, this would be managed by auth context)
-    localStorage.setItem('garmin_connected', 'true');
+    setGarminConnected(true);
     navigate('/');
   };
 

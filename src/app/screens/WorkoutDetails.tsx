@@ -1,280 +1,276 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import { ArrowLeft, Activity, Heart, Clock, TrendingUp, Mountain, Flame } from 'lucide-react';
+import { ArrowLeft, Activity, Heart, Clock, TrendingUp, Repeat, RefreshCw, CalendarDays } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { MetricCard } from '../components/MetricCard';
 import { ViewToggle } from '../components/ViewToggle';
-import { WorkoutSplitsTable } from '../components/WorkoutSplitsTable';
-import { WorkoutSegmentsTable } from '../components/WorkoutSegmentsTable';
-import { workouts } from '../data/workouts';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, LineChart, Line } from 'recharts';
+import type { WorkoutDetailsDto } from '../api/contracts';
+import { fetchWorkoutDetails } from '../api/runcompare';
+import { toApiError } from '../api/client';
+import { getAthleteEmail } from '../session';
+import { formatDurationHms } from '../utils/formatters';
+import { getIconSemanticClass } from '../design/iconSemantics';
+
+function paceToMinutes(pace: string) {
+  const [minutes, seconds] = pace.split(':').map(Number);
+  if (Number.isNaN(minutes) || Number.isNaN(seconds)) {
+    return 0;
+  }
+
+  return minutes + (seconds / 60);
+}
+
+function formatPaceFromMinutes(pace: number) {
+  const mins = Math.floor(pace);
+  const secs = Math.round((pace - mins) * 60);
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
 
 export function WorkoutDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const workout = workouts.find(w => w.id === id);
-  const [splitsView, setSplitsView] = useState<'chart' | 'table'>('chart');
-  const [segmentView, setSegmentView] = useState<'chart' | 'table'>('chart');
+  const athleteEmail = getAthleteEmail();
+  const [workout, setWorkout] = useState<WorkoutDetailsDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [stepsView, setStepsView] = useState<'chart' | 'table'>('chart');
+  const [lapsView, setLapsView] = useState<'chart' | 'table'>('chart');
 
-  if (!workout) {
+  useEffect(() => {
+    if (!athleteEmail || !id) {
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        setLoading(true);
+        setError('');
+        const next = await fetchWorkoutDetails(athleteEmail, id);
+        if (!cancelled) {
+          setWorkout(next);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(toApiError(err).message);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    load();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [athleteEmail, id]);
+
+  const stepsChartData = useMemo(() => {
+    return (workout?.splits ?? []).map((split) => ({
+      id: `step-${split.stepIndex}`,
+      index: split.stepIndex + 1,
+      pace: paceToMinutes(split.actualAvgPace),
+      avgHr: split.avgHr,
+      distance: split.actualDistanceKm,
+    }));
+  }, [workout]);
+
+  const lapsChartData = useMemo(() => {
+    return (workout?.laps ?? []).map((lap) => ({
+      id: `lap-${lap.lapIndex}`,
+      lap: lap.lapIndex + 1,
+      pace: lap.distanceKm > 0 ? (lap.timeSeconds / 60) / lap.distanceKm : 0,
+      avgHr: lap.avgHr,
+      distance: lap.distanceKm,
+      time: lap.time,
+    }));
+  }, [workout]);
+
+  if (!athleteEmail) {
     return (
       <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">
-        <p>Workout not found</p>
+        <p>No athlete email found</p>
       </div>
     );
   }
-  
-  const formatPace = (pace: number) => {
-    const mins = Math.floor(pace);
-    const secs = Math.round((pace - mins) * 60);
-    return `${mins}:${secs.toString().padStart(2, '0')}`;
-  };
-  
-  const splitsData = workout.splits.map((pace, idx) => ({
-    id: `split-${idx}`,
-    km: `${idx + 1}`,
-    pace: pace,
-  }));
 
-  const segmentData = workout.segments.map((segment, idx) => ({
-    id: `segment-${segment.type}-${idx}`,
-    type: segment.type.charAt(0).toUpperCase() + segment.type.slice(1),
-    distance: segment.distance,
-    pace: segment.avgPace,
-    heartRate: segment.avgHeartRate,
-  }));
-  
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
+        <Card className="p-6 bg-zinc-900/50 border-zinc-800 max-w-md w-full text-center">
+          <RefreshCw className={`w-6 h-6 animate-spin mx-auto mb-3 ${getIconSemanticClass('action')}`} />
+          <p className="text-sm text-zinc-300">Loading workout details...</p>
+        </Card>
+      </div>
+    );
+  }
+
+  if (error || !workout) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
+        <Card className="p-6 bg-zinc-900/50 border-zinc-800 max-w-md w-full">
+          <p className="text-zinc-300 mb-4">{error || 'Workout not found'}</p>
+          <button onClick={() => navigate('/workouts')} className="text-sm font-medium text-blue-400 hover:text-white">
+            Back to workouts
+          </button>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-zinc-950 text-white pb-8">
-      {/* Header */}
       <div className="px-4 pt-safe pt-6 pb-6">
-        <button 
-          onClick={() => navigate('/')}
-          className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors mb-4"
-        >
-          <ArrowLeft className="w-5 h-5" />
+        <button onClick={() => navigate('/workouts')} className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors mb-4">
+          <ArrowLeft className={`w-5 h-5 ${getIconSemanticClass('action')}`} />
           <span className="text-sm">Back</span>
         </button>
         <div className="flex items-start justify-between">
-          <div>
-            <h1 className="text-3xl font-bold mb-2">{workout.title}</h1>
-            <p className="text-zinc-400 text-sm">
-              {new Date(workout.date).toLocaleDateString('en-US', { 
-                weekday: 'long',
-                month: 'long', 
-                day: 'numeric',
-                year: 'numeric'
-              })}
-            </p>
+          <div className="max-w-[80%]">
+            <div className="mb-3 flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.22em] text-zinc-500">
+              <span className="h-px w-8 bg-zinc-800" />
+              Workout Details
+            </div>
+            <h1 className="text-3xl font-semibold tracking-tight text-white leading-tight">{workout.workoutName}</h1>
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-zinc-400">
+              <div className="flex items-center gap-2">
+                <CalendarDays className={`w-4 h-4 ${getIconSemanticClass('date')}`} />
+                <span>{workout.activityDate}</span>
+              </div>
+              <span className="h-1 w-1 rounded-full bg-zinc-700" />
+              <span className="font-medium text-zinc-300">{workout.sport}</span>
+            </div>
           </div>
-          <span className={`text-xs px-3 py-1.5 rounded font-medium ${
-            workout.type === 'tempo' ? 'bg-orange-500/10 text-orange-400' :
-            workout.type === 'interval' ? 'bg-red-500/10 text-red-400' :
-            workout.type === 'long' ? 'bg-purple-500/10 text-purple-400' :
-            'bg-blue-500/10 text-blue-400'
-          }`}>
-            {workout.type}
-          </span>
         </div>
       </div>
-      
-      {/* Key Metrics */}
+
       <div className="px-4 mb-6">
         <h2 className="font-semibold mb-3">Overview</h2>
         <div className="grid grid-cols-2 gap-3 mb-3">
-          <MetricCard
-            icon={Activity}
-            label="Distance"
-            value={workout.distance.toFixed(1)}
-            unit="km"
-            compact
-          />
-          <MetricCard
-            icon={TrendingUp}
-            label="Avg Pace"
-            value={formatPace(workout.avgPace)}
-            unit="/km"
-            compact
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3 mb-3">
-          <MetricCard
-            icon={Clock}
-            label="Duration"
-            value={workout.duration.toString()}
-            unit="min"
-            compact
-          />
-          <MetricCard
-            icon={Heart}
-            label="Avg Heart Rate"
-            value={workout.avgHeartRate.toString()}
-            unit="bpm"
-            compact
-          />
+          <MetricCard icon={Activity} iconSemantic="distance" label="Distance" value={workout.totalDistanceKm.toFixed(1)} unit="km" compact />
+          <MetricCard icon={TrendingUp} iconSemantic="pace" label="Avg Pace" value={workout.avgPace} unit="/km" compact />
         </div>
         <div className="grid grid-cols-2 gap-3">
-          <MetricCard
-            icon={Flame}
-            label="Calories"
-            value={workout.calories.toString()}
-            unit="kcal"
-            compact
-          />
-          <MetricCard
-            icon={Mountain}
-            label="Elevation"
-            value={workout.elevation.toString()}
-            unit="m"
-            compact
-          />
+          <MetricCard icon={Clock} iconSemantic="duration" label="Duration" value={formatDurationHms(workout.totalTimeSeconds)} compact />
+          <MetricCard icon={Heart} iconSemantic="heartRate" label="Avg Heart Rate" value={workout.avgHr.toString()} unit="bpm" compact />
         </div>
       </div>
-      
-      {/* Splits Chart */}
+
       <div className="px-4 mb-6">
         <Card className="p-4 bg-zinc-900/50 border-zinc-800">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <h3 className="font-semibold mb-1">Kilometer Splits</h3>
-              <p className="text-xs text-zinc-400">Pace consistency throughout the run</p>
+              <h3 className="font-semibold mb-1">Workout Steps</h3>
+              <p className="text-xs text-zinc-400">Structured execution by workout step</p>
             </div>
-            <ViewToggle view={splitsView} onViewChange={setSplitsView} />
+            <ViewToggle view={stepsView} onViewChange={setStepsView} />
           </div>
-          <div className={`transition-opacity duration-200 ${splitsView === 'chart' ? 'opacity-100' : 'opacity-0 hidden'}`}>
-            <ResponsiveContainer width="100%" height={200}>
-            <LineChart data={splitsData}>
-              <XAxis 
-                dataKey="km" 
-                stroke="#71717a"
-                fontSize={11}
-                tickLine={false}
-                label={{ value: 'Kilometer', position: 'insideBottom', offset: -5, fontSize: 11, fill: '#71717a' }}
-              />
-              <YAxis 
-                stroke="#71717a"
-                fontSize={11}
-                tickLine={false}
-                domain={['dataMin - 0.3', 'dataMax + 0.3']}
-                tickFormatter={(value) => formatPace(value)}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#18181b',
-                  border: '1px solid #27272a',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                }}
-                formatter={(value: number) => [formatPace(value), 'Pace']}
-              />
-              <Line
-                key="pace-line"
-                type="monotone"
-                dataKey="pace"
-                stroke="#3b82f6"
-                strokeWidth={2}
-                dot={{ fill: '#3b82f6', r: 3 }}
-              />
-            </LineChart>
-          </ResponsiveContainer>
+
+          <div className={`${stepsView === 'chart' ? 'block' : 'hidden'}`}>
+            <ResponsiveContainer width="100%" height={220}>
+              <LineChart data={stepsChartData}>
+                <XAxis dataKey="index" stroke="#71717a" fontSize={11} tickLine={false} />
+                <YAxis stroke="#71717a" fontSize={11} tickLine={false} tickFormatter={formatPaceFromMinutes} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#18181b', border: '1px solid #27272a', borderRadius: '8px', fontSize: '12px' }}
+                  formatter={(value: number, name: string) => {
+                    if (name === 'pace') return [formatPaceFromMinutes(value), 'Pace'];
+                    return [value, 'Avg HR'];
+                  }}
+                />
+                <Line type="monotone" dataKey="pace" stroke="#3b82f6" strokeWidth={2} dot={{ fill: '#3b82f6', r: 3 }} />
+              </LineChart>
+            </ResponsiveContainer>
           </div>
-          <div className={`transition-opacity duration-200 ${splitsView === 'table' ? 'opacity-100' : 'opacity-0 hidden'}`}>
-            {splitsView === 'table' && (
-              <WorkoutSplitsTable data={splitsData} formatPace={formatPace} />
-            )}
+
+          <div className={`${stepsView === 'table' ? 'block' : 'hidden'} overflow-x-auto`}>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-zinc-800">
+                  <th className="text-left py-2 px-3 text-zinc-400 font-medium text-xs">Step</th>
+                  <th className="text-left py-2 px-3 text-zinc-400 font-medium text-xs">Intensity</th>
+                  <th className="text-right py-2 px-3 text-zinc-400 font-medium text-xs">Actual</th>
+                  <th className="text-right py-2 px-3 text-zinc-400 font-medium text-xs">Pace</th>
+                  <th className="text-right py-2 px-3 text-zinc-400 font-medium text-xs">HR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {workout.splits.map((split) => (
+                  <tr key={split.stepIndex} className="border-b border-zinc-800/50">
+                    <td className="py-2 px-3 font-medium">Step {split.stepIndex + 1}</td>
+                    <td className="py-2 px-3 text-zinc-300">{split.intensity} / {split.durationType}</td>
+                    <td className="py-2 px-3 text-right">{split.actualDistanceKm.toFixed(2)} km</td>
+                    <td className="py-2 px-3 text-right text-blue-400">{split.actualAvgPace}</td>
+                    <td className="py-2 px-3 text-right">{split.avgHr}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </Card>
       </div>
-      
-      {/* Segment Breakdown */}
-      <div className="px-4 mb-6">
-        <h2 className="font-semibold mb-3">Segment Breakdown</h2>
-        <div className="space-y-3">
-          {workout.segments.map((segment, idx) => (
-            <Card key={idx} className="p-4 bg-zinc-900/50 border-zinc-800">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="font-medium capitalize">{segment.type}</h3>
-                <span className={`text-xs px-2 py-1 rounded ${
-                  segment.type === 'warmup' ? 'bg-blue-500/10 text-blue-400' :
-                  segment.type === 'main' ? 'bg-orange-500/10 text-orange-400' :
-                  'bg-purple-500/10 text-purple-400'
-                }`}>
-                  {segment.distance.toFixed(1)} km
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <div className="text-xs text-zinc-500 mb-1">Pace</div>
-                  <div className="text-sm font-medium">{formatPace(segment.avgPace)}</div>
-                </div>
-                <div>
-                  <div className="text-xs text-zinc-500 mb-1">Duration</div>
-                  <div className="text-sm font-medium">{segment.duration} min</div>
-                </div>
-                <div>
-                  <div className="text-xs text-zinc-500 mb-1">Avg HR</div>
-                  <div className="text-sm font-medium">{segment.avgHeartRate} bpm</div>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-      </div>
-      
-      {/* Segment Comparison Chart */}
+
       <div className="px-4 mb-6">
         <Card className="p-4 bg-zinc-900/50 border-zinc-800">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <h3 className="font-semibold mb-1">Segment Performance</h3>
-              <p className="text-xs text-zinc-400">Pace and heart rate by segment</p>
+              <h3 className="font-semibold mb-1">Laps</h3>
+              <p className="text-xs text-zinc-400">Actual lap-by-lap breakdown from Garmin data</p>
             </div>
-            <ViewToggle view={segmentView} onViewChange={setSegmentView} />
+            <ViewToggle view={lapsView} onViewChange={setLapsView} />
           </div>
-          <div className={`transition-opacity duration-200 ${segmentView === 'chart' ? 'opacity-100' : 'opacity-0 hidden'}`}>
+
+          <div className={`${lapsView === 'chart' ? 'block' : 'hidden'}`}>
             <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={segmentData}>
-              <XAxis 
-                dataKey="type" 
-                stroke="#71717a"
-                fontSize={11}
-                tickLine={false}
-              />
-              <YAxis 
-                yAxisId="left"
-                stroke="#71717a"
-                fontSize={11}
-                tickLine={false}
-                tickFormatter={(value) => formatPace(value)}
-              />
-              <YAxis 
-                yAxisId="right"
-                orientation="right"
-                stroke="#71717a"
-                fontSize={11}
-                tickLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#18181b',
-                  border: '1px solid #27272a',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                }}
-                formatter={(value: number, name: string) => {
-                  if (name === 'pace') return [formatPace(value), 'Pace'];
-                  return [value, 'Heart Rate'];
-                }}
-              />
-              <Bar key="pace-bar" yAxisId="left" dataKey="pace" fill="#3b82f6" radius={[4, 4, 0, 0]} name="Pace" />
-              <Bar key="hr-bar" yAxisId="right" dataKey="heartRate" fill="#ef4444" radius={[4, 4, 0, 0]} name="Heart Rate" />
-            </BarChart>
-          </ResponsiveContainer>
+              <BarChart data={lapsChartData}>
+                <XAxis dataKey="lap" stroke="#71717a" fontSize={11} tickLine={false} />
+                <YAxis stroke="#71717a" fontSize={11} tickLine={false} tickFormatter={formatPaceFromMinutes} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#18181b', border: '1px solid #27272a', borderRadius: '8px', fontSize: '12px' }}
+                  formatter={(value: number, name: string) => {
+                    if (name === 'pace') return [formatPaceFromMinutes(value), 'Pace'];
+                    return [value, 'Avg HR'];
+                  }}
+                />
+                <Bar dataKey="pace" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
           </div>
-          <div className={`transition-opacity duration-200 ${segmentView === 'table' ? 'opacity-100' : 'opacity-0 hidden'}`}>
-            {segmentView === 'table' && (
-              <WorkoutSegmentsTable data={segmentData} formatPace={formatPace} />
-            )}
+
+          <div className={`${lapsView === 'table' ? 'block' : 'hidden'} overflow-x-auto`}>
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-zinc-800">
+                  <th className="text-left py-2 px-3 text-zinc-400 font-medium text-xs">Lap</th>
+                  <th className="text-right py-2 px-3 text-zinc-400 font-medium text-xs">Distance</th>
+                  <th className="text-right py-2 px-3 text-zinc-400 font-medium text-xs">Time</th>
+                  <th className="text-right py-2 px-3 text-zinc-400 font-medium text-xs">Pace</th>
+                  <th className="text-right py-2 px-3 text-zinc-400 font-medium text-xs">HR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {workout.laps.map((lap) => (
+                  <tr key={lap.lapIndex} className="border-b border-zinc-800/50">
+                    <td className="py-2 px-3 font-medium flex items-center gap-2">
+                      <Repeat className={`w-3 h-3 ${getIconSemanticClass('action')}`} />
+                      Lap {lap.lapIndex + 1}
+                    </td>
+                    <td className="py-2 px-3 text-right">{lap.distanceKm.toFixed(2)} km</td>
+                    <td className="py-2 px-3 text-right">{lap.time}</td>
+                    <td className="py-2 px-3 text-right text-purple-400">
+                      {lap.distanceKm > 0 ? formatPaceFromMinutes((lap.timeSeconds / 60) / lap.distanceKm) : '-'}
+                    </td>
+                    <td className="py-2 px-3 text-right">{lap.avgHr}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </Card>
       </div>

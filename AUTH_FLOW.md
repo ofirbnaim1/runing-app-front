@@ -1,109 +1,80 @@
-# Authentication & Garmin Integration Flow
+# Authentication and Garmin Connection Flow
 
-## Overview
+## Current Development Model
 
-The RunCompare app now includes a complete onboarding and authentication flow that guides users from first visit through Garmin account connection.
+The current frontend still uses lightweight local storage state for development:
 
-## Flow Screens
+- `runcompare_athlete_email`
+- `garmin_connected`
 
-### 1. Welcome Screen (`/welcome`)
-- App introduction with logo and value proposition
-- Feature highlights
-- "Continue with Email" CTA
-- Entry point for new users
+This is only a development bridge while the backend/frontend contract is being aligned.
 
-### 2. Login Screen (`/login`)
-- Email input for authentication
-- Magic link concept (simulated)
-- Simple, friction-free login
+The real source of truth for Garmin connection is the backend.
 
-### 3. Connect Garmin (`/connect-garmin`)
-- Explanation of why Garmin connection is needed
-- List of data accessed (workouts, heart rate, metrics)
-- Trust indicators and privacy messaging
-- "Connect to Garmin" primary action
-- "Skip for now" option
+## Target Screen Flow
 
-### 4. Loading Screen (`/garmin-loading`)
-- OAuth redirect simulation
-- Animated progress indicators
-- Security badge
-- Smooth transition experience
+### 1. Welcome
+- user lands on `/welcome`
+- CTA sends user to `/login`
 
-### 5. Success Screen (`/garmin-success`)
-- Confirmation message
-- Feature unlocks preview
-- "Start analyzing workouts" CTA
-- Stores auth state and navigates to dashboard
+### 2. Login
+- user enters email
+- frontend stores `runcompare_athlete_email`
+- user moves to `/connect-garmin`
 
-### 6. Error Screen (`/garmin-error`)
-- Error messaging
-- Common troubleshooting tips
-- "Try again" action
-- "Go to dashboard" fallback
-- Support contact option
+### 3. ConnectGarmin
+- frontend reads stored athlete email
+- frontend opens:
+  - `GET /api/garmin/connect/start?athleteEmail=<email>&requestHistoricalExport=true`
+- browser is redirected to Garmin
 
-## Authentication State
+### 4. Garmin callback
+- Garmin redirects to backend callback
+- backend saves:
+  - tokens
+  - Garmin user id
+  - permissions
+  - historical export flag
+- backend starts initial backfill if needed
 
-The app uses simple localStorage-based authentication:
+### 5. GarminLoading
+The frontend should eventually poll a backend status endpoint and wait for one of:
 
-```javascript
-// Check if authenticated
-localStorage.getItem('garmin_connected') === 'true'
+- connected + syncing
+- connected + ready
+- error
 
-// Set authenticated
-localStorage.setItem('garmin_connected', 'true')
+### 6. GarminSuccess
+Shown when:
+- Garmin connection exists
+- backend confirms usable connected state
 
-// Clear authentication
-localStorage.removeItem('garmin_connected')
-```
+### 7. GarminError
+Shown when:
+- OAuth failed
+- callback failed
+- connection state is invalid
 
-## Route Protection
+## Important Notes
 
-Protected routes automatically redirect unauthenticated users to `/welcome`:
+### What is implemented now
+- backend connect/start
+- backend callback
+- backend disconnect
+- backend ingestion and local workout persistence
 
-- `/` - Dashboard (protected)
-- `/compare` - Workout Comparison (protected)
-- `/weekly` - Weekly Analysis (protected)
-- `/workout/:id` - Workout Details (protected)
+### What is still a frontend bridge
+- local route protection using `garmin_connected`
+- mock email/session storage
 
-## Dev Tools
+### What should replace the bridge later
+- backend-driven session/auth state
+- backend connection status endpoint for GarminLoading/GarminSuccess/GarminError
 
-Access development tools at `/dev` to:
-- View current auth status
-- Set/clear authentication state
-- Quick navigate between screens
-- Test the complete flow
+## Route Protection Guidance
 
-**Access**: Hover over bottom-right corner of Welcome screen to reveal Dev Tools link.
+For current development, protected routes may continue using:
+- `garmin_connected === "true"`
+- `runcompare_athlete_email` exists
 
-## Settings & Logout
-
-Users can disconnect their Garmin account via the Settings dialog:
-- Click the settings icon in the Dashboard header
-- View account info and privacy details
-- Click "Disconnect Garmin" to log out
-- Redirects to Welcome screen
-
-## Testing the Flow
-
-1. Start at `/welcome` (or any protected route will redirect here)
-2. Click "Continue with Email"
-3. Enter any email and click "Continue"
-4. Click "Connect to Garmin" on the connection screen
-5. Wait for loading animation (simulated OAuth)
-6. See success or error (80% success rate by default)
-7. On success, navigate to dashboard
-
-To reset and test again:
-- Use `/dev` to clear auth state
-- Or use Settings > Disconnect Garmin
-
-## Customization
-
-To modify the flow:
-
-- **Success Rate**: Edit `ConnectGarmin.tsx` line with `Math.random() > 0.2`
-- **Loading Duration**: Edit `ConnectGarmin.tsx` setTimeout value
-- **Storage Key**: Search for `'garmin_connected'` to update
-- **Auth Check**: Modify `isAuthenticated()` in `routes.tsx`
+Longer-term, route protection should be based on a real backend session or authenticated user context.

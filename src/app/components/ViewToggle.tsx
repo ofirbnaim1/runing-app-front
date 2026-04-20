@@ -17,7 +17,7 @@ export function ViewToggle({ view, onViewChange }: ViewToggleProps) {
         }`}
         aria-label="Chart view"
       >
-        <BarChart3 className="w-4 h-4" />
+        <BarChart3 className="w-4 h-4 icon-action" />
       </button>
       <button
         onClick={() => onViewChange('table')}
@@ -28,7 +28,7 @@ export function ViewToggle({ view, onViewChange }: ViewToggleProps) {
         }`}
         aria-label="Table view"
       >
-        <Table2 className="w-4 h-4" />
+        <Table2 className="w-4 h-4 icon-action" />
       </button>
     </div>
   );

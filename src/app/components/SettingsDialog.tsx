@@ -9,14 +9,14 @@ import {
   DialogTrigger,
 } from './ui/dialog';
 import { Card } from './ui/card';
+import { clearFrontendSession, getAthleteEmail } from '../session';
 
 export function SettingsDialog() {
   const navigate = useNavigate();
+  const athleteEmail = getAthleteEmail();
 
   const handleDisconnect = () => {
-    // Clear auth state
-    localStorage.removeItem('garmin_connected');
-    // Navigate to welcome screen
+    clearFrontendSession();
     navigate('/welcome');
   };
 
@@ -44,7 +44,7 @@ export function SettingsDialog() {
               </div>
               <div>
                 <div className="text-sm font-medium">Garmin Connected</div>
-                <div className="text-xs text-zinc-500">user@example.com</div>
+                <div className="text-xs text-zinc-500">{athleteEmail || 'No athlete email stored'}</div>
               </div>
             </div>
           </Card>

@@ -1,18 +1,23 @@
 import { Trash2, CheckCircle2, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
+import { clearFrontendSession, getAthleteEmail, isGarminConnected, setAthleteEmail, setGarminConnected } from '../session';
 
 export function DevTools() {
   const navigate = useNavigate();
-  const isConnected = localStorage.getItem('garmin_connected') === 'true';
+  const isConnected = isGarminConnected();
+  const athleteEmail = getAthleteEmail();
 
   const handleClearAuth = () => {
-    localStorage.removeItem('garmin_connected');
+    clearFrontendSession();
     navigate('/welcome');
   };
 
   const handleSetAuth = () => {
-    localStorage.setItem('garmin_connected', 'true');
+    if (!athleteEmail) {
+      setAthleteEmail('ofirbnaim@gmail.com');
+    }
+    setGarminConnected(true);
     navigate('/');
   };
 
@@ -30,6 +35,7 @@ export function DevTools() {
                 {isConnected ? 'Connected' : 'Not Connected'}
               </span>
             </div>
+            <div className="text-xs text-zinc-500">{athleteEmail || 'No athlete email stored'}</div>
           </Card>
 
           <div className="space-y-3">

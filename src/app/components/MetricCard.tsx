@@ -1,16 +1,20 @@
 import { LucideIcon } from 'lucide-react';
 import { Card } from './ui/card';
+import { cn } from './ui/utils';
+import type { IconSemantic } from '../design/iconSemantics';
+import { getIconSemanticClass } from '../design/iconSemantics';
 
 interface MetricCardProps {
   icon: LucideIcon;
   label: string;
   value: string;
+  iconSemantic?: IconSemantic;
   unit?: string;
   change?: number;
   compact?: boolean;
 }
 
-export function MetricCard({ icon: Icon, label, value, unit, change, compact = false }: MetricCardProps) {
+export function MetricCard({ icon: Icon, label, value, iconSemantic = 'action', unit, change, compact = false }: MetricCardProps) {
   const hasImprovement = change !== undefined;
   const isPositive = change && change > 0;
   
@@ -19,7 +23,7 @@ export function MetricCard({ icon: Icon, label, value, unit, change, compact = f
       <div className="flex items-start justify-between">
         <div className="flex-1">
           <div className="flex items-center gap-2 mb-1">
-            <Icon className="w-4 h-4 text-zinc-400" />
+            <Icon className={cn('w-4 h-4', getIconSemanticClass(iconSemantic))} />
             <span className="text-xs text-zinc-400">{label}</span>
           </div>
           <div className="flex items-baseline gap-1">

@@ -31,7 +31,7 @@ export function BottomNav() {
                   isActive ? 'text-blue-400' : 'text-zinc-400'
                 }`}
               >
-                <Icon className="w-5 h-5" />
+                <Icon className="w-5 h-5 icon-action" />
                 <span className="text-[10px]">{label}</span>
               </Link>
             );

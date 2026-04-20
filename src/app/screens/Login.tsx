@@ -3,6 +3,7 @@ import { ArrowLeft, Mail, Loader2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
+import { setAthleteEmail } from '../session';
 
 export function Login() {
   const [email, setEmail] = useState('');
@@ -17,6 +18,7 @@ export function Login() {
 
     // Simulate email validation/magic link send
     setTimeout(() => {
+      setAthleteEmail(email);
       setIsLoading(false);
       // Navigate to Garmin connection
       navigate('/connect-garmin');

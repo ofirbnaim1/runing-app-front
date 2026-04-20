@@ -1,0 +1,32 @@
+const ATHLETE_EMAIL_KEY = 'runcompare_athlete_email';
+const GARMIN_CONNECTED_KEY = 'garmin_connected';
+
+export function getAthleteEmail() {
+  return localStorage.getItem(ATHLETE_EMAIL_KEY)?.trim() ?? '';
+}
+
+export function setAthleteEmail(email: string) {
+  localStorage.setItem(ATHLETE_EMAIL_KEY, email.trim());
+}
+
+export function setGarminConnected(connected: boolean) {
+  if (connected) {
+    localStorage.setItem(GARMIN_CONNECTED_KEY, 'true');
+    return;
+  }
+
+  localStorage.removeItem(GARMIN_CONNECTED_KEY);
+}
+
+export function isGarminConnected() {
+  return localStorage.getItem(GARMIN_CONNECTED_KEY) === 'true';
+}
+
+export function isFrontendAuthenticated() {
+  return isGarminConnected() && Boolean(getAthleteEmail());
+}
+
+export function clearFrontendSession() {
+  localStorage.removeItem(ATHLETE_EMAIL_KEY);
+  localStorage.removeItem(GARMIN_CONNECTED_KEY);
+}

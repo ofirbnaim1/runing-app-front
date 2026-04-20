@@ -3,5 +3,8 @@
   import App from "./app/App.tsx";
   import "./styles/index.css";
 
+  document.documentElement.classList.add("dark");
+  document.body.classList.add("dark");
+
   createRoot(document.getElementById("root")!).render(<App />);
   

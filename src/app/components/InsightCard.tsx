@@ -15,7 +15,7 @@ export function InsightCard({ insights }: InsightCardProps) {
     <Card className="p-4 bg-gradient-to-br from-blue-500/10 via-purple-500/10 to-blue-500/5 border-blue-500/30">
       <div className="flex items-start gap-3">
         <div className="w-10 h-10 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0">
-          <Sparkles className="w-5 h-5 text-blue-400" />
+          <Sparkles className="w-5 h-5 icon-insight" />
         </div>
         <div className="flex-1">
           <h3 className="font-medium mb-2 text-white">Performance Insights</h3>

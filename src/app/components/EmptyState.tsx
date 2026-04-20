@@ -16,7 +16,7 @@ export function EmptyState({ icon: Icon, title, description, action }: EmptyStat
     <Card className="p-8 bg-zinc-900/50 border-zinc-800 text-center">
       <div className="flex flex-col items-center gap-4">
         <div className="w-16 h-16 rounded-full bg-zinc-800/50 flex items-center justify-center">
-          <Icon className="w-8 h-8 text-zinc-500" />
+          <Icon className="w-8 h-8 icon-action" />
         </div>
         <div>
           <h3 className="font-medium text-white mb-1">{title}</h3>

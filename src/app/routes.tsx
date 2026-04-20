@@ -4,6 +4,7 @@ import { Workouts } from "./screens/Workouts";
 import { WorkoutComparison } from "./screens/WorkoutComparison";
 import { WorkoutDetails } from "./screens/WorkoutDetails";
 import { Coach } from "./screens/Coach";
+import { WeeklyComparison } from "./screens/WeeklyComparison";
 import { Welcome } from "./screens/Welcome";
 import { Login } from "./screens/Login";
 import { ConnectGarmin } from "./screens/ConnectGarmin";
@@ -11,15 +12,11 @@ import { GarminLoading } from "./screens/GarminLoading";
 import { GarminSuccess } from "./screens/GarminSuccess";
 import { GarminError } from "./screens/GarminError";
 import { DevTools } from "./screens/DevTools";
-
-// Simple auth check
-const isAuthenticated = () => {
-  return localStorage.getItem('garmin_connected') === 'true';
-};
+import { isFrontendAuthenticated } from "./session";
 
 // Protected route wrapper
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  return isAuthenticated() ? <>{children}</> : <Navigate to="/welcome" replace />;
+  return isFrontendAuthenticated() ? <>{children}</> : <Navigate to="/welcome" replace />;
 }
 
 export const router = createBrowserRouter([
@@ -65,6 +62,10 @@ export const router = createBrowserRouter([
   {
     path: "/compare",
     element: <ProtectedRoute><WorkoutComparison /></ProtectedRoute>,
+  },
+  {
+    path: "/weekly",
+    element: <ProtectedRoute><WeeklyComparison /></ProtectedRoute>,
   },
   {
     path: "/workout/:id",

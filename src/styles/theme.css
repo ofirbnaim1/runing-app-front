@@ -2,6 +2,7 @@
 
 :root {
   --font-size: 16px;
+  color-scheme: dark;
   --background: #ffffff;
   --foreground: oklch(0.145 0 0);
   --card: #ffffff;
@@ -39,9 +40,19 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+  --icon-action: #38bdf8;
+  --icon-distance: #34d399;
+  --icon-pace: #22d3ee;
+  --icon-heart-rate: #f87171;
+  --icon-duration: #fb923c;
+  --icon-calories: #fb7185;
+  --icon-elevation: #facc15;
+  --icon-date: #a78bfa;
+  --icon-insight: #f472b6;
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.145 0 0);
@@ -80,6 +91,15 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(0.269 0 0);
   --sidebar-ring: oklch(0.439 0 0);
+  --icon-action: #38bdf8;
+  --icon-distance: #34d399;
+  --icon-pace: #22d3ee;
+  --icon-heart-rate: #f87171;
+  --icon-duration: #fb923c;
+  --icon-calories: #fb7185;
+  --icon-elevation: #facc15;
+  --icon-date: #a78bfa;
+  --icon-insight: #f472b6;
 }
 
 @theme inline {
@@ -121,6 +141,15 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
+  --color-icon-action: var(--icon-action);
+  --color-icon-distance: var(--icon-distance);
+  --color-icon-pace: var(--icon-pace);
+  --color-icon-heart-rate: var(--icon-heart-rate);
+  --color-icon-duration: var(--icon-duration);
+  --color-icon-calories: var(--icon-calories);
+  --color-icon-elevation: var(--icon-elevation);
+  --color-icon-date: var(--icon-date);
+  --color-icon-insight: var(--icon-insight);
 }
 
 @layer base {
@@ -181,5 +210,44 @@
     font-size: var(--text-base);
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
+  }
+}
+
+@layer utilities {
+  .app-icon,
+  .icon-action {
+    color: var(--color-icon-action);
+  }
+
+  .icon-distance {
+    color: var(--color-icon-distance);
+  }
+
+  .icon-pace {
+    color: var(--color-icon-pace);
+  }
+
+  .icon-heart-rate {
+    color: var(--color-icon-heart-rate);
+  }
+
+  .icon-duration {
+    color: var(--color-icon-duration);
+  }
+
+  .icon-calories {
+    color: var(--color-icon-calories);
+  }
+
+  .icon-elevation {
+    color: var(--color-icon-elevation);
+  }
+
+  .icon-date {
+    color: var(--color-icon-date);
+  }
+
+  .icon-insight {
+    color: var(--color-icon-insight);
   }
 }
