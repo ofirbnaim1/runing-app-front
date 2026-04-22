@@ -9,15 +9,22 @@ import {
   DialogTrigger,
 } from './ui/dialog';
 import { Card } from './ui/card';
-import { clearFrontendSession, getAthleteEmail } from '../session';
+import { disconnectGarmin } from '../api/runcompare';
+import { useSession } from '../session-provider';
 
 export function SettingsDialog() {
   const navigate = useNavigate();
-  const athleteEmail = getAthleteEmail();
+  const { athleteEmail, logout } = useSession();
 
-  const handleDisconnect = () => {
-    clearFrontendSession();
-    navigate('/welcome');
+  const handleDisconnect = async () => {
+    try {
+      if (athleteEmail) {
+        await disconnectGarmin(athleteEmail);
+      }
+    } finally {
+      await logout();
+      navigate('/welcome');
+    }
   };
 
   return (

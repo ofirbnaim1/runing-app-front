@@ -3,26 +3,31 @@ import { ArrowLeft, Mail, Loader2 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
-import { setAthleteEmail } from '../session';
+import { resolveAuthenticatedRoute, useSession } from '../session-provider';
+import { toApiError } from '../api/client';
 
 export function Login() {
   const [email, setEmail] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState('');
   const navigate = useNavigate();
+  const { login } = useSession();
 
   const handleContinue = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
 
     setIsLoading(true);
+    setError('');
 
-    // Simulate email validation/magic link send
-    setTimeout(() => {
-      setAthleteEmail(email);
+    try {
+      const bootstrap = await login(email);
+      navigate(resolveAuthenticatedRoute(bootstrap.garmin), { replace: true });
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
       setIsLoading(false);
-      // Navigate to Garmin connection
-      navigate('/connect-garmin');
-    }, 1500);
+    }
   };
 
   return (
@@ -63,9 +68,15 @@ export function Login() {
             {/* Info Card */}
             <Card className="p-4 bg-blue-500/5 border-blue-500/20">
               <p className="text-sm text-zinc-300">
-                We'll send you a magic link to sign in securely without a password
+                We&apos;ll store a secure backend session for this athlete before continuing to Garmin connection.
               </p>
             </Card>
+
+            {error && (
+              <Card className="p-4 bg-red-500/5 border-red-500/20">
+                <p className="text-sm text-red-200">{error}</p>
+              </Card>
+            )}
 
             {/* Continue Button */}
             <button
@@ -76,7 +87,7 @@ export function Login() {
               {isLoading ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  Sending magic link...
+                  Starting session...
                 </>
               ) : (
                 'Continue'

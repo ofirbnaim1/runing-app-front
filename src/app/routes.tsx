@@ -12,11 +12,49 @@ import { GarminLoading } from "./screens/GarminLoading";
 import { GarminSuccess } from "./screens/GarminSuccess";
 import { GarminError } from "./screens/GarminError";
 import { DevTools } from "./screens/DevTools";
-import { isFrontendAuthenticated } from "./session";
+import { Card } from "./components/ui/card";
+import { Loader2 } from "lucide-react";
+import { resolveAuthenticatedRoute, useSession } from "./session-provider";
 
 // Protected route wrapper
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  return isFrontendAuthenticated() ? <>{children}</> : <Navigate to="/welcome" replace />;
+  const { loading, authenticated, garmin } = useSession();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
+        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
+          <Loader2 className="w-8 h-8 text-blue-400 animate-spin mx-auto mb-3" />
+          <p className="text-sm text-zinc-300">Loading session...</p>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return <Navigate to="/welcome" replace />;
+  }
+
+  const target = resolveAuthenticatedRoute(garmin);
+  if (target !== "/") {
+    return <Navigate to={target} replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function PublicEntryRoute({ children }: { children: React.ReactNode }) {
+  const { loading, authenticated, garmin } = useSession();
+
+  if (loading) {
+    return <>{children}</>;
+  }
+
+  if (!authenticated) {
+    return <>{children}</>;
+  }
+
+  return <Navigate to={resolveAuthenticatedRoute(garmin)} replace />;
 }
 
 export const router = createBrowserRouter([
@@ -28,11 +66,11 @@ export const router = createBrowserRouter([
   // Auth flow routes
   {
     path: "/welcome",
-    Component: Welcome,
+    element: <PublicEntryRoute><Welcome /></PublicEntryRoute>,
   },
   {
     path: "/login",
-    Component: Login,
+    element: <PublicEntryRoute><Login /></PublicEntryRoute>,
   },
   {
     path: "/connect-garmin",

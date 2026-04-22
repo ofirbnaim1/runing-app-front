@@ -4,5 +4,9 @@ export function formatDurationHms(totalSeconds: number) {
   const minutes = Math.floor((safeSeconds % 3600) / 60);
   const seconds = safeSeconds % 60;
 
+  if (hours <= 0) {
+    return [minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
+  }
+
   return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
 }

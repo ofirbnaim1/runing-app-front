@@ -7,6 +7,31 @@ export interface ApiErrorResponse {
   statusCode?: number;
 }
 
+export type GarminConnectionStatus =
+  | 'never_connected'
+  | 'disconnected'
+  | 'syncing'
+  | 'connected'
+  | 'reconnect_required'
+  | 'error'
+  | string;
+
+export interface GarminConnectionStatusDto {
+  connected: boolean;
+  athleteEmail: string | null;
+  lastSyncAt: string | null;
+  needsReconnect: boolean;
+  status: GarminConnectionStatus;
+  errorCode: string | null;
+  errorMessage: string | null;
+}
+
+export interface SessionBootstrapDto {
+  authenticated: boolean;
+  athleteEmail: string | null;
+  garmin: GarminConnectionStatusDto | null;
+}
+
 export interface PaginationDto {
   returnedCount: number;
   hasMore: boolean;
@@ -124,4 +149,111 @@ export interface WorkoutSearchParams {
   date?: string;
   dateFrom?: string;
   dateTo?: string;
+}
+
+export interface WorkoutComparisonRequestDto {
+  athleteEmail: string;
+  activityIds: string[];
+}
+
+export interface WeeklyComparisonPeriodRequestDto {
+  label: string;
+  dateFrom: string;
+  dateTo: string;
+}
+
+export interface WeeklyComparisonRequestDto {
+  athleteEmail: string;
+  periods: WeeklyComparisonPeriodRequestDto[];
+}
+
+export interface ComparisonMetricValueDto {
+  activityId: string;
+  label: string;
+  numericValue: number;
+  displayValue: string;
+}
+
+export interface WorkoutComparisonItemDto extends WorkoutSummaryListItemDto {
+  splitCount: number;
+  lapCount: number;
+}
+
+export interface WorkoutComparisonMetricSetDto {
+  distance: ComparisonMetricValueDto[];
+  duration: ComparisonMetricValueDto[];
+  avgPace: ComparisonMetricValueDto[];
+  avgHr: ComparisonMetricValueDto[];
+}
+
+export interface WorkoutComparisonSplitValueDto {
+  activityId: string;
+  label: string;
+  displayPace: string;
+  paceSeconds: number;
+  avgHr: number;
+  actualDistanceKm: number;
+  actualTimeSeconds: number;
+}
+
+export interface WorkoutComparisonSplitPointDto {
+  splitIndex: number;
+  label: string;
+  durationType: string;
+  values: WorkoutComparisonSplitValueDto[];
+}
+
+export interface WorkoutComparisonLapValueDto {
+  activityId: string;
+  label: string;
+  distanceKm: number;
+  timeSeconds: number;
+  displayTime: string;
+  avgHr: number;
+}
+
+export interface WorkoutComparisonLapPointDto {
+  lapIndex: number;
+  values: WorkoutComparisonLapValueDto[];
+}
+
+export interface ComparisonInsightDto {
+  text: string;
+  isPositive: boolean;
+}
+
+export interface WorkoutComparisonResponseDto {
+  items: WorkoutComparisonItemDto[];
+  metrics: WorkoutComparisonMetricSetDto;
+  splitSeries: WorkoutComparisonSplitPointDto[];
+  lapSeries: WorkoutComparisonLapPointDto[];
+  insights: ComparisonInsightDto[];
+}
+
+export interface WeeklyComparisonPeriodSummaryDto {
+  label: string;
+  dateFrom: string;
+  dateTo: string;
+  totalDistanceKm: number;
+  totalTimeSeconds: number;
+  totalTimeMinutes: number;
+  workoutCount: number;
+  avgHr: number;
+  avgPace: string;
+  distanceDeltaPct: number;
+  durationDeltaPct: number;
+  paceImprovementPct: number;
+}
+
+export interface WeeklyComparisonTrendPointDto {
+  id: string;
+  label: string;
+  distanceKm: number;
+  paceSeconds: number;
+}
+
+export interface WeeklyComparisonResponseDto {
+  periods: WeeklyComparisonPeriodSummaryDto[];
+  trend: WeeklyComparisonTrendPointDto[];
+  insights: ComparisonInsightDto[];
 }

@@ -1,26 +1,58 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Shield, Activity, Heart, TrendingUp, AlertCircle } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
+import { buildGarminConnectUrl } from '../api/runcompare';
+import { resolveAuthenticatedRoute, useSession } from '../session-provider';
 
 export function ConnectGarmin() {
   const navigate = useNavigate();
+  const { athleteEmail, authenticated, garmin, loading: sessionLoading } = useSession();
+  const [connectError, setConnectError] = useState('');
+
+  useEffect(() => {
+    if (sessionLoading) {
+      return;
+    }
+
+    if (!authenticated) {
+      navigate('/login', { replace: true });
+      return;
+    }
+
+    if (garmin?.status === 'connected' || garmin?.status === 'syncing') {
+      navigate(resolveAuthenticatedRoute(garmin), { replace: true });
+    }
+  }, [authenticated, garmin, navigate, sessionLoading]);
+
+  const connectUrl = useMemo(() => {
+    if (!athleteEmail) {
+      return '';
+    }
+
+    return buildGarminConnectUrl(athleteEmail);
+  }, [athleteEmail]);
 
   const handleConnect = () => {
-    // Navigate to loading screen
-    navigate('/garmin-loading');
+    if (!athleteEmail || !connectUrl) {
+      navigate('/login');
+      return;
+    }
 
-    // Simulate OAuth redirect
-    setTimeout(() => {
-      // Randomly succeed or fail for demo purposes
-      const success = Math.random() > 0.2; // 80% success rate
-      if (success) {
-        navigate('/garmin-success');
-      } else {
-        navigate('/garmin-error');
-      }
-    }, 3000);
+    setConnectError('');
+    window.location.assign(connectUrl);
   };
+
+  if (sessionLoading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
+        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
+          <Activity className="w-8 h-8 text-blue-400 mx-auto mb-3 animate-pulse" />
+          <p className="text-sm text-zinc-300">Loading Garmin session...</p>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-zinc-950 text-white flex flex-col">
@@ -103,6 +135,25 @@ export function ConnectGarmin() {
           >
             Connect to Garmin
           </button>
+
+          {connectError && (
+            <Card className="mt-4 p-4 bg-red-500/5 border-red-500/20">
+              <div className="flex items-start gap-3">
+                <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm text-red-200">{connectError}</p>
+                  {connectUrl && (
+                    <a
+                      href={connectUrl}
+                      className="inline-flex mt-2 text-sm text-blue-400 hover:text-blue-300 transition-colors"
+                    >
+                      Continue to Garmin authorization
+                    </a>
+                  )}
+                </div>
+              </div>
+            </Card>
+          )}
 
           {/* Secondary Action */}
           <button

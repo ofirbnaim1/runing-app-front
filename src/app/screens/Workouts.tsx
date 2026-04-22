@@ -233,44 +233,44 @@ export function Workouts() {
                       : 'border-zinc-800 hover:border-zinc-700'
                   }`}
                 >
-                  <div className="flex items-start justify-between mb-3">
+                  <div className="flex items-start justify-between mb-2.5">
                     <div>
-                      <h3 className="font-medium mb-1">{workout.workoutName}</h3>
-                      <p className="text-xs text-zinc-400">{workout.activityDate}</p>
+                      <h3 className="text-xl font-semibold leading-tight text-white mb-1">{workout.workoutName}</h3>
+                      <p className="text-sm text-zinc-400">{workout.activityDate}</p>
                     </div>
-                    <span className="text-xs px-2 py-1 rounded font-medium bg-blue-500/10 text-blue-400">
+                    <span className="text-sm px-3 py-1 rounded font-medium bg-blue-500/10 text-blue-400">
                       {workout.sport || 'RUNNING'}
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-3 mb-3">
+                  <div className="grid grid-cols-4 gap-3 mb-3.5">
                     <div>
                       <div className="flex items-center gap-1 mb-1">
-                        <Activity className={`w-3 h-3 ${getIconSemanticClass('distance')}`} />
-                        <div className="text-[10px] text-zinc-400 uppercase tracking-wide">Distance</div>
+                        <Activity className={`w-3.5 h-3.5 ${getIconSemanticClass('distance')}`} />
+                        <div className="text-xs text-zinc-400 uppercase tracking-wide">Distance</div>
                       </div>
-                      <div className="text-sm font-semibold text-white">{workout.totalDistanceKm.toFixed(1)} km</div>
+                      <div className="text-lg font-semibold text-white leading-tight">{workout.totalDistanceKm.toFixed(1)} km</div>
                     </div>
                     <div>
                       <div className="flex items-center gap-1 mb-1">
-                        <TrendingUp className={`w-3 h-3 ${getIconSemanticClass('pace')}`} />
-                        <div className="text-[10px] text-zinc-400 uppercase tracking-wide">Pace</div>
+                        <TrendingUp className={`w-3.5 h-3.5 ${getIconSemanticClass('pace')}`} />
+                        <div className="text-xs text-zinc-400 uppercase tracking-wide">Pace</div>
                       </div>
-                      <div className="text-sm font-semibold text-white">{workout.avgPace}</div>
+                      <div className="text-lg font-semibold text-white leading-tight">{workout.avgPace}</div>
                     </div>
                     <div>
                       <div className="flex items-center gap-1 mb-1">
-                        <Clock className={`w-3 h-3 ${getIconSemanticClass('duration')}`} />
-                        <div className="text-[10px] text-zinc-400 uppercase tracking-wide">Time</div>
+                        <Clock className={`w-3.5 h-3.5 ${getIconSemanticClass('duration')}`} />
+                        <div className="text-xs text-zinc-400 uppercase tracking-wide">Time</div>
                       </div>
-                      <div className="text-sm font-semibold text-white">{formattedDuration}</div>
+                      <div className="text-lg font-semibold text-white leading-tight">{formattedDuration}</div>
                     </div>
                     <div>
                       <div className="flex items-center gap-1 mb-1">
-                        <Heart className={`w-3 h-3 ${getIconSemanticClass('heartRate')}`} />
-                        <div className="text-[10px] text-zinc-400 uppercase tracking-wide">HR</div>
+                        <Heart className={`w-3.5 h-3.5 ${getIconSemanticClass('heartRate')}`} />
+                        <div className="text-xs text-zinc-400 uppercase tracking-wide">HR</div>
                       </div>
-                      <div className="text-sm font-semibold text-white">{workout.avgHr}</div>
+                      <div className="text-lg font-semibold text-white leading-tight">{workout.avgHr}</div>
                     </div>
                   </div>
 

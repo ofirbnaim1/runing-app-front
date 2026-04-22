@@ -23,10 +23,21 @@ export function isGarminConnected() {
 }
 
 export function isFrontendAuthenticated() {
-  return isGarminConnected() && Boolean(getAthleteEmail());
+  return Boolean(getAthleteEmail());
 }
 
 export function clearFrontendSession() {
   localStorage.removeItem(ATHLETE_EMAIL_KEY);
   localStorage.removeItem(GARMIN_CONNECTED_KEY);
+}
+
+export function syncFrontendAthleteEmail(email: string | null | undefined) {
+  const normalized = email?.trim() ?? '';
+
+  if (!normalized) {
+    localStorage.removeItem(ATHLETE_EMAIL_KEY);
+    return;
+  }
+
+  localStorage.setItem(ATHLETE_EMAIL_KEY, normalized);
 }

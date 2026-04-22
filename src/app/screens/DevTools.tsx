@@ -1,23 +1,20 @@
 import { Trash2, CheckCircle2, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
-import { clearFrontendSession, getAthleteEmail, isGarminConnected, setAthleteEmail, setGarminConnected } from '../session';
+import { useSession } from '../session-provider';
 
 export function DevTools() {
   const navigate = useNavigate();
-  const isConnected = isGarminConnected();
-  const athleteEmail = getAthleteEmail();
+  const { authenticated, athleteEmail, garmin, login, logout, refresh } = useSession();
+  const isConnected = garmin?.status === 'connected' || garmin?.status === 'syncing';
 
-  const handleClearAuth = () => {
-    clearFrontendSession();
+  const handleClearAuth = async () => {
+    await logout();
     navigate('/welcome');
   };
 
-  const handleSetAuth = () => {
-    if (!athleteEmail) {
-      setAthleteEmail('ofirbnaim@gmail.com');
-    }
-    setGarminConnected(true);
+  const handleSetAuth = async () => {
+    await login(athleteEmail || 'ofirbnaim@gmail.com');
     navigate('/');
   };
 
@@ -32,13 +29,21 @@ export function DevTools() {
             <div className="flex items-center justify-between mb-3">
               <span className="text-sm font-medium">Auth Status</span>
               <span className={`text-xs px-2 py-1 rounded ${isConnected ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
-                {isConnected ? 'Connected' : 'Not Connected'}
+                {authenticated ? (isConnected ? 'Connected' : garmin?.status || 'Authenticated') : 'Not Connected'}
               </span>
             </div>
             <div className="text-xs text-zinc-500">{athleteEmail || 'No athlete email stored'}</div>
           </Card>
 
           <div className="space-y-3">
+            <button
+              onClick={refresh}
+              className="w-full py-3 px-4 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 rounded-lg text-blue-400 font-medium transition-all flex items-center justify-center gap-2"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Refresh Bootstrap State
+            </button>
+
             <button
               onClick={handleSetAuth}
               className="w-full py-3 px-4 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg text-emerald-400 font-medium transition-all flex items-center justify-center gap-2"

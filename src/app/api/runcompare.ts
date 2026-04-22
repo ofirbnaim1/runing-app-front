@@ -1,7 +1,12 @@
 import { apiClient } from './client';
 import type {
   DashboardRange,
+  GarminConnectionStatusDto,
   HomeDashboardDto,
+  SessionBootstrapDto,
+  WeeklyComparisonPeriodRequestDto,
+  WeeklyComparisonResponseDto,
+  WorkoutComparisonResponseDto,
   WorkoutDetailsDto,
   WorkoutSearchParams,
   WorkoutSearchResponseDto,
@@ -29,4 +34,63 @@ export async function fetchWorkoutDetails(athleteEmail: string, activityId: stri
   });
 
   return response.data;
+}
+
+export async function compareWorkouts(athleteEmail: string, activityIds: string[]) {
+  const response = await apiClient.post<WorkoutComparisonResponseDto>('/api/comparisons/workouts', {
+    athleteEmail,
+    activityIds,
+  });
+
+  return response.data;
+}
+
+export async function compareWeekly(athleteEmail: string, periods: WeeklyComparisonPeriodRequestDto[]) {
+  const response = await apiClient.post<WeeklyComparisonResponseDto>('/api/comparisons/weekly', {
+    athleteEmail,
+    periods,
+  });
+
+  return response.data;
+}
+
+export async function fetchGarminConnectionStatus(athleteEmail: string) {
+  const response = await apiClient.get<GarminConnectionStatusDto>('/api/garmin/connection-status', {
+    params: { athleteEmail },
+  });
+
+  return response.data;
+}
+
+export async function loginSession(athleteEmail: string) {
+  const response = await apiClient.post<SessionBootstrapDto>('/api/session/login', {
+    athleteEmail,
+  });
+
+  return response.data;
+}
+
+export async function fetchSessionBootstrap() {
+  const response = await apiClient.get<SessionBootstrapDto>('/api/session/bootstrap');
+  return response.data;
+}
+
+export async function logoutSession() {
+  await apiClient.post('/api/session/logout');
+}
+
+export async function disconnectGarmin(athleteEmail: string) {
+  await apiClient.post('/api/garmin/disconnect', {
+    athleteEmail,
+  });
+}
+
+export function buildGarminConnectUrl(athleteEmail: string, requestHistoricalExport = true) {
+  const baseUrl = apiClient.defaults.baseURL ?? '';
+  const url = new URL('/api/garmin/connect/start', `${baseUrl}/`);
+
+  url.searchParams.set('athleteEmail', athleteEmail);
+  url.searchParams.set('requestHistoricalExport', String(requestHistoricalExport));
+
+  return url.toString();
 }
