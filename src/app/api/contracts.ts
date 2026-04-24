@@ -60,6 +60,7 @@ export interface WorkoutSplitDto {
   stepIndex: number;
   intensity: string;
   durationType: string;
+  plannedNotes: string;
   plannedDistanceKm: number;
   plannedTimeSeconds: number;
   actualDistanceKm: number;
@@ -75,6 +76,84 @@ export interface WorkoutLapDto {
   time: string;
   timeSeconds: number;
   avgHr: number;
+  avgPace: string;
+  workoutStepIndex: number | null;
+  lapTrigger: string;
+  intensity: string;
+}
+
+export interface WorkoutStepActualSummaryDto {
+  lapCount: number;
+  distanceKm: number;
+  timeSeconds: number;
+  time: string;
+  avgPace: string;
+  avgHr: number;
+}
+
+export interface WorkoutStepDeltaDto {
+  isReliable: boolean;
+  metricType: string;
+  plannedValue: number;
+  actualValue: number;
+  differenceValue: number;
+  plannedDisplay: string;
+  actualDisplay: string;
+  differenceDisplay: string;
+}
+
+export interface WorkoutStepPaceCandidateDto {
+  source: string;
+  pace: number;
+  paceMin: number;
+  paceMax: number;
+  display: string;
+}
+
+export interface WorkoutStepGroupDto {
+  stepIndex: number;
+  intensity: string;
+  durationType: string;
+  plannedDistanceKm: number;
+  plannedTimeSeconds: number;
+  plannedNotes: string;
+  hasActualData: boolean;
+  hasReliableMapping: boolean;
+  actualSummary: WorkoutStepActualSummaryDto;
+  delta: WorkoutStepDeltaDto;
+  primaryComparisonType: string;
+  plannedPrimaryValue: number;
+  actualPrimaryValue: number;
+  primaryDelta: number;
+  plannedPrimaryDisplay: string;
+  actualPrimaryDisplay: string;
+  primaryDeltaDisplay: string;
+  primaryDeltaIsReliable: boolean;
+  primaryDeltaUnavailableReason: string;
+  plannedPace: number;
+  plannedPaceMin: number;
+  plannedPaceMax: number;
+  plannedPaceDisplay: string;
+  plannedPaceSource: string;
+  actualPace: number;
+  actualPaceDisplay: string;
+  paceDelta: number;
+  paceDeltaDisplay: string;
+  paceDeltaIsReliable: boolean;
+  paceDeltaUnavailableReason: string;
+  availablePlannedPaceSources: string[];
+  selectedPlannedPaceSource: string;
+  plannedPaceCandidates: WorkoutStepPaceCandidateDto[];
+  actualLaps: WorkoutLapDto[];
+}
+
+export interface WorkoutPlannedVsActualDto {
+  mode: string;
+  hasPlannedSteps: boolean;
+  hasReliableMapping: boolean;
+  fallbackReason: string;
+  groups: WorkoutStepGroupDto[];
+  unassignedActualLaps: WorkoutLapDto[];
 }
 
 export interface WorkoutDetailsDto {
@@ -90,6 +169,7 @@ export interface WorkoutDetailsDto {
   avgPace: string;
   splits: WorkoutSplitDto[];
   laps: WorkoutLapDto[];
+  plannedVsActual: WorkoutPlannedVsActualDto;
 }
 
 export interface DashboardSyncStateDto {
