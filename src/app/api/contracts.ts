@@ -283,6 +283,37 @@ export interface WorkoutComparisonSplitPointDto {
   values: WorkoutComparisonSplitValueDto[];
 }
 
+export interface WorkoutComparisonStepValueDto {
+  activityId: string;
+  label: string;
+  hasStep: boolean;
+  hasActualData: boolean;
+  hasReliableMapping: boolean;
+  intensity: string;
+  durationType: string;
+  primaryComparisonType: string;
+  plannedPrimaryDisplay: string;
+  actualPrimaryDisplay: string;
+  primaryDeltaDisplay: string;
+  primaryDeltaIsReliable: boolean;
+  primaryDeltaUnavailableReason: string;
+  plannedPaceDisplay: string;
+  actualPaceDisplay: string;
+  paceDeltaDisplay: string;
+  paceDeltaIsReliable: boolean;
+  paceDeltaUnavailableReason: string;
+  selectedPlannedPaceSource: string;
+  lapCount: number;
+}
+
+export interface WorkoutComparisonStepPointDto {
+  stepPosition: number;
+  label: string;
+  durationType: string;
+  primaryComparisonType: string;
+  values: WorkoutComparisonStepValueDto[];
+}
+
 export interface WorkoutComparisonLapValueDto {
   activityId: string;
   label: string;
@@ -303,8 +334,11 @@ export interface ComparisonInsightDto {
 }
 
 export interface WorkoutComparisonResponseDto {
+  comparisonMode: string;
+  comparisonModeReason: string;
   items: WorkoutComparisonItemDto[];
   metrics: WorkoutComparisonMetricSetDto;
+  stepSeries: WorkoutComparisonStepPointDto[];
   splitSeries: WorkoutComparisonSplitPointDto[];
   lapSeries: WorkoutComparisonLapPointDto[];
   insights: ComparisonInsightDto[];

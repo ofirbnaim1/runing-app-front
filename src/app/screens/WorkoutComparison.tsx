@@ -13,7 +13,11 @@ import { ChartPaginationControls } from '../components/ChartPaginationControls';
 import { ChartLegendList } from '../components/ChartLegendList';
 import { DEFAULT_AXIS_LABEL_STYLE, DEFAULT_CHART_MARGIN } from '../components/chartDefaults';
 import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, BarChart, Bar } from 'recharts';
-import type { WorkoutComparisonResponseDto, WorkoutSummaryListItemDto } from '../api/contracts';
+import type {
+  WorkoutComparisonResponseDto,
+  WorkoutComparisonStepValueDto,
+  WorkoutSummaryListItemDto,
+} from '../api/contracts';
 import { compareWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
@@ -22,6 +26,7 @@ import type { Workout } from '../data/workouts';
 
 type SelectionMode = 'workouts' | 'periods';
 type ChartView = 'chart' | 'table';
+type ProgressionSource = 'stepSeries' | 'lapSeries' | 'splitSeries' | 'none';
 
 const WORKOUT_COLORS = [
   { border: 'border-blue-500', text: 'text-blue-400', bg: 'bg-blue-500/10', stroke: '#3b82f6' },
@@ -66,6 +71,121 @@ function formatPaceFromSeconds(value: number) {
   const minutes = Math.floor(rounded / 60);
   const seconds = rounded % 60;
   return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
+
+function parsePaceDisplay(value: string | null | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  const match = value.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) {
+    return null;
+  }
+
+  const minutes = Number.parseInt(match[1], 10);
+  const seconds = Number.parseInt(match[2], 10);
+  return (minutes * 60) + seconds;
+}
+
+function formatModeReason(reason: string) {
+  switch (reason) {
+    case 'missingPlannedTarget':
+      return 'Missing planned target';
+    case 'missingActualData':
+      return 'Missing actual data';
+    case 'unreliableMapping':
+      return 'Mapping unavailable';
+    case 'unsupportedTargetType':
+      return 'Unsupported target';
+    default:
+      return 'Unavailable';
+  }
+}
+
+function formatPaceSource(source: string) {
+  switch (source) {
+    case 'targetValue':
+      return 'Target';
+    case 'secondaryTargetValue':
+      return 'Secondary';
+    case 'notes':
+      return 'Notes';
+    default:
+      return '';
+  }
+}
+
+function getModeCopy(mode: string, source: ProgressionSource) {
+  switch (mode) {
+    case 'planned_vs_actual':
+      return {
+        title: 'Structured step comparison is available for these workouts.',
+        body: 'Compare planned step targets against the recorded execution, one logical step at a time.',
+        progression: 'Compare planned step targets against actual execution, one logical step at a time.',
+      };
+    case 'actual_only':
+      return {
+        title: 'These workouts do not include planned steps.',
+        body: 'The comparison below uses recorded laps only, so you can safely compare what was actually performed.',
+        progression: 'Compare recorded lap pace across the selected workouts.',
+      };
+    case 'mixed':
+      return {
+        title: 'Only some of the selected workouts include planned steps.',
+        body: 'To keep the comparison fair, the charts below use recorded laps instead of mixing structured and unstructured step data.',
+        progression: 'Compare recorded lap pace across the selected workouts.',
+      };
+    case 'legacy_fallback':
+      return {
+        title: 'Structured step mapping is unavailable for part of this data.',
+        body: 'The comparison below uses recorded laps so the results stay honest even when older workouts cannot be mapped reliably.',
+        progression: 'Compare recorded lap pace across the selected workouts.',
+      };
+    default:
+      return {
+        title: source === 'stepSeries'
+          ? 'Structured step comparison is available for these workouts.'
+          : 'Using recorded laps for comparison.',
+        body: source === 'stepSeries'
+          ? 'Compare planned step targets against the recorded execution, one logical step at a time.'
+          : 'Compare recorded lap pace across the selected workouts.',
+        progression: source === 'stepSeries'
+          ? 'Compare planned step targets against actual execution, one logical step at a time.'
+          : 'Compare recorded lap pace across the selected workouts.',
+      };
+  }
+}
+
+function renderStepDelta(value: WorkoutComparisonStepValueDto) {
+  if (value.primaryDeltaIsReliable && value.primaryDeltaDisplay) {
+    return value.primaryDeltaDisplay;
+  }
+
+  return formatModeReason(value.primaryDeltaUnavailableReason);
+}
+
+function renderPaceDelta(value: WorkoutComparisonStepValueDto) {
+  if (value.paceDeltaIsReliable && value.paceDeltaDisplay) {
+    return value.paceDeltaDisplay;
+  }
+
+  return value.paceDeltaUnavailableReason ? formatModeReason(value.paceDeltaUnavailableReason) : '';
+}
+
+function getSeriesValueByWorkout<T extends { activityId: string }>(
+  values: T[],
+  activityId: string,
+  index: number,
+) {
+  if (activityId) {
+    const directMatch = values.find((entry) => entry.activityId === activityId);
+    if (directMatch) {
+      return directMatch;
+    }
+  }
+
+  return values[index] ?? null;
 }
 
 export function WorkoutComparison() {
@@ -172,7 +292,12 @@ export function WorkoutComparison() {
       .filter(Boolean) as Workout[];
   }, [selectedWorkoutIds, selectorWorkouts]);
 
-  const comparedItems = comparison?.items ?? [];
+  const comparedItems = useMemo(() => {
+    return (comparison?.items ?? []).map((item, index) => ({
+      ...item,
+      activityId: item.activityId || selectedWorkoutIds[index] || `comparison-${index}`,
+    }));
+  }, [comparison?.items, selectedWorkoutIds]);
   const comparisonLegendItems = useMemo(() => {
     return comparedItems.map((item, index) => ({
       id: item.activityId,
@@ -180,20 +305,91 @@ export function WorkoutComparison() {
       color: WORKOUT_COLORS[index % WORKOUT_COLORS.length].stroke,
     }));
   }, [comparedItems]);
-  const hasStructuredProgression = (comparison?.splitSeries.length ?? 0) > 0;
+  const progressionSource = useMemo<ProgressionSource>(() => {
+    if ((comparison?.comparisonMode === 'planned_vs_actual') && (comparison?.stepSeries.length ?? 0) > 0) {
+      return 'stepSeries';
+    }
+
+    if ((comparison?.lapSeries.length ?? 0) > 0) {
+      return 'lapSeries';
+    }
+
+    if ((comparison?.splitSeries.length ?? 0) > 0) {
+      return 'splitSeries';
+    }
+
+    return 'none';
+  }, [comparison?.comparisonMode, comparison?.lapSeries.length, comparison?.splitSeries.length, comparison?.stepSeries.length]);
+  const modeCopy = useMemo(
+    () => getModeCopy(comparison?.comparisonMode ?? '', progressionSource),
+    [comparison?.comparisonMode, progressionSource],
+  );
+  const isLegacySplitFallback = progressionSource === 'splitSeries';
 
   const progressionChartData = useMemo(() => {
-    if (hasStructuredProgression) {
+    if (progressionSource === 'stepSeries') {
+      return (comparison?.stepSeries ?? []).map((point) => {
+        const row: Record<string, string | number | boolean | null> = {
+          id: `step-${point.stepPosition}`,
+          itemIndex: point.stepPosition,
+          itemLabel: point.label || `${point.stepPosition}`,
+          itemKind: 'Planned step',
+          comparisonType: point.primaryComparisonType,
+        };
+
+        comparedItems.forEach((item, index) => {
+          const value = getSeriesValueByWorkout(point.values, item.activityId, index);
+          row[`workout${index}_pace`] = parsePaceDisplay(value?.actualPaceDisplay) ?? null;
+          row[`workout${index}_plannedPrimary`] = value?.plannedPrimaryDisplay ?? '';
+          row[`workout${index}_actualPrimary`] = value?.actualPrimaryDisplay ?? '';
+          row[`workout${index}_primaryDelta`] = value?.primaryDeltaIsReliable
+            ? (value?.primaryDeltaDisplay ?? '')
+            : formatModeReason(value?.primaryDeltaUnavailableReason ?? '');
+          row[`workout${index}_plannedPace`] = value?.plannedPaceDisplay ?? '';
+          row[`workout${index}_actualPaceLabel`] = value?.actualPaceDisplay ?? '';
+          row[`workout${index}_paceDelta`] = renderPaceDelta(value ?? {
+            activityId: item.activityId,
+            label: item.workoutName,
+            hasStep: false,
+            hasActualData: false,
+            hasReliableMapping: false,
+            intensity: '',
+            durationType: '',
+            primaryComparisonType: '',
+            plannedPrimaryDisplay: '',
+            actualPrimaryDisplay: '',
+            primaryDeltaDisplay: '',
+            primaryDeltaIsReliable: false,
+            primaryDeltaUnavailableReason: '',
+            plannedPaceDisplay: '',
+            actualPaceDisplay: '',
+            paceDeltaDisplay: '',
+            paceDeltaIsReliable: false,
+            paceDeltaUnavailableReason: '',
+            selectedPlannedPaceSource: '',
+            lapCount: 0,
+          });
+          row[`workout${index}_lapCount`] = value?.lapCount ?? 0;
+          row[`workout${index}_hasStep`] = value?.hasStep ?? false;
+          row[`workout${index}_hasReliableMapping`] = value?.hasReliableMapping ?? false;
+          row[`workout${index}_paceSource`] = formatPaceSource(value?.selectedPlannedPaceSource ?? '');
+        });
+
+        return row;
+      });
+    }
+
+    if (progressionSource === 'splitSeries') {
       return (comparison?.splitSeries ?? []).map((point) => {
         const row: Record<string, string | number | null> = {
           id: `progression-${point.splitIndex}`,
           itemIndex: point.splitIndex + 1,
           itemLabel: point.label || `${point.splitIndex + 1}`,
-          itemKind: point.durationType ? `Planned ${point.durationType.toLowerCase()} step` : 'Structured step',
+          itemKind: point.durationType ? `Saved ${point.durationType.toLowerCase()} step` : 'Saved step',
         };
 
         comparedItems.forEach((item, index) => {
-          const value = point.values.find((entry) => entry.activityId === item.activityId);
+          const value = getSeriesValueByWorkout(point.values, item.activityId, index);
           row[`workout${index}_pace`] = value?.paceSeconds ?? null;
           row[`workout${index}_hr`] = value?.avgHr ?? null;
           row[`workout${index}_distance`] = value?.actualDistanceKm ?? null;
@@ -212,22 +408,22 @@ export function WorkoutComparison() {
         itemIndex: point.lapIndex + 1,
         itemLabel: `${point.lapIndex + 1}`,
         itemKind: 'Recorded lap',
-      };
+        };
 
-      comparedItems.forEach((item, index) => {
-        const value = point.values.find((entry) => entry.activityId === item.activityId);
-        const paceSeconds = value && value.distanceKm > 0 ? value.timeSeconds / value.distanceKm : 0;
-        row[`workout${index}_pace`] = paceSeconds || null;
-        row[`workout${index}_hr`] = value?.avgHr ?? null;
+        comparedItems.forEach((item, index) => {
+          const value = getSeriesValueByWorkout(point.values, item.activityId, index);
+          const paceSeconds = value && value.distanceKm > 0 ? value.timeSeconds / value.distanceKm : 0;
+          row[`workout${index}_pace`] = paceSeconds || null;
+          row[`workout${index}_hr`] = value?.avgHr ?? null;
         row[`workout${index}_distance`] = value?.distanceKm ?? null;
         row[`workout${index}_time`] = value?.timeSeconds ?? null;
         row[`workout${index}_timeLabel`] = value?.timeSeconds ? formatDurationHms(value.timeSeconds) : '-';
         row[`workout${index}_paceLabel`] = paceSeconds > 0 ? formatPaceFromSeconds(paceSeconds) : '-';
       });
 
-      return row;
-    });
-  }, [comparedItems, comparison?.lapSeries, comparison?.splitSeries, hasStructuredProgression]);
+        return row;
+      });
+  }, [comparedItems, comparison?.lapSeries, comparison?.splitSeries, comparison?.stepSeries, progressionSource]);
 
   const lapChartData = useMemo(() => {
     return (comparison?.lapSeries ?? []).map((point) => {
@@ -252,7 +448,7 @@ export function WorkoutComparison() {
 
   useEffect(() => {
     setProgressionPage(0);
-  }, [progressionPageSize, progressionChartData.length, hasStructuredProgression]);
+  }, [progressionPageSize, progressionChartData.length, progressionSource]);
 
   useEffect(() => {
     setLapPage(0);
@@ -445,22 +641,24 @@ export function WorkoutComparison() {
               <div>
                 <div className="mb-3">
                   <h2 className="font-semibold text-lg">Pace Progression</h2>
-                  <p className="text-xs text-zinc-400">
-                    {hasStructuredProgression
-                      ? 'See how pace changes through each planned step across the selected workouts.'
-                      : 'See how recorded lap pace changes across the selected workouts.'}
-                  </p>
+                  <p className="text-xs text-zinc-400">{modeCopy.progression}</p>
                 </div>
+
+                <Card className="p-4 bg-zinc-900/50 border-zinc-800 mb-3">
+                  <h3 className="font-semibold text-white mb-1">{modeCopy.title}</h3>
+                  <p className="text-sm text-zinc-400">{modeCopy.body}</p>
+                  {isLegacySplitFallback && (
+                    <p className="text-xs text-zinc-500 mt-2">
+                      Saved step pace is shown only as a compatibility fallback when newer grouped step mapping is unavailable.
+                    </p>
+                  )}
+                </Card>
 
                 <Card className="p-4 bg-zinc-900/50 border-zinc-800 mb-3">
                   <div className="flex items-start justify-between mb-4">
                     <div>
                       <h3 className="font-semibold mb-1">Pace progression</h3>
-                      <p className="text-xs text-zinc-400">
-                        {hasStructuredProgression
-                          ? 'Compare how each workout moved through the planned structure, one step at a time.'
-                          : 'Compare actual lap pace across workouts when no structured plan was saved.'}
-                      </p>
+                      <p className="text-xs text-zinc-400">{modeCopy.progression}</p>
                     </div>
                     <ViewToggle view={paceProgressionView} onViewChange={setPaceProgressionView} />
                   </div>
@@ -472,11 +670,17 @@ export function WorkoutComparison() {
                       totalCount={progressionChartData.length}
                       onPageChange={setProgressionPage}
                       onPageSizeChange={setProgressionPageSize}
-                      label={hasStructuredProgression ? 'steps' : 'laps'}
+                      label={progressionSource === 'stepSeries' || progressionSource === 'splitSeries' ? 'steps' : 'laps'}
                     />
                   )}
 
-                  <div className={`${paceProgressionView === 'chart' ? 'block' : 'hidden'}`}>
+                  {progressionChartData.length === 0 && (
+                    <div className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-4 py-5 text-sm text-zinc-400">
+                      No comparison points are available for this selection yet.
+                    </div>
+                  )}
+
+                  <div className={`${paceProgressionView === 'chart' && progressionChartData.length > 0 ? 'block' : 'hidden'}`}>
                     <ResponsiveContainer width="100%" height={240}>
                       <LineChart data={pagedProgressionChartData} margin={DEFAULT_CHART_MARGIN}>
                         <XAxis
@@ -484,7 +688,7 @@ export function WorkoutComparison() {
                           stroke="#71717a"
                           fontSize={11}
                           tickLine={false}
-                          label={{ value: hasStructuredProgression ? 'Step' : 'Lap', position: 'insideBottom', offset: -2, style: DEFAULT_AXIS_LABEL_STYLE }}
+                          label={{ value: progressionSource === 'stepSeries' || progressionSource === 'splitSeries' ? 'Step' : 'Lap', position: 'insideBottom', offset: -2, style: DEFAULT_AXIS_LABEL_STYLE }}
                         />
                         <YAxis
                           stroke="#71717a"
@@ -510,7 +714,7 @@ export function WorkoutComparison() {
                             return (
                               <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs text-zinc-200">
                                 <div className="mb-2 font-semibold text-white">
-                                  {hasStructuredProgression ? `Step ${point.itemIndex}` : `Lap ${point.itemIndex}`}
+                                  {progressionSource === 'stepSeries' || progressionSource === 'splitSeries' ? `Step ${point.itemIndex}` : `Lap ${point.itemIndex}`}
                                   {point.itemLabel ? <span className="ml-2 text-zinc-500">({point.itemLabel})</span> : null}
                                 </div>
                                 <div className="mb-2 text-zinc-400">{point.itemKind}</div>
@@ -519,18 +723,56 @@ export function WorkoutComparison() {
                                   const hrValue = point[`workout${index}_hr`] as number | null;
                                   const distanceValue = point[`workout${index}_distance`] as number | null;
                                   const timeValue = point[`workout${index}_time`] as number | null;
+                                  const hasStep = point[`workout${index}_hasStep`] as boolean | undefined;
+                                  const plannedPrimary = point[`workout${index}_plannedPrimary`] as string | undefined;
+                                  const actualPrimary = point[`workout${index}_actualPrimary`] as string | undefined;
+                                  const primaryDelta = point[`workout${index}_primaryDelta`] as string | undefined;
+                                  const plannedPace = point[`workout${index}_plannedPace`] as string | undefined;
+                                  const actualPaceLabel = point[`workout${index}_actualPaceLabel`] as string | undefined;
+                                  const paceDelta = point[`workout${index}_paceDelta`] as string | undefined;
+                                  const lapCount = point[`workout${index}_lapCount`] as number | undefined;
+                                  const hasReliableMapping = point[`workout${index}_hasReliableMapping`] as boolean | undefined;
+                                  const paceSource = point[`workout${index}_paceSource`] as string | undefined;
 
-                                  if (!paceValue) {
+                                  if (progressionSource === 'stepSeries' && !hasStep) {
+                                    return (
+                                      <div key={item.activityId} className="mb-2 last:mb-0">
+                                        <div className={`font-medium ${WORKOUT_COLORS[index % WORKOUT_COLORS.length].text}`}>{item.workoutName}</div>
+                                        <div className="text-zinc-500">No planned step at this position.</div>
+                                      </div>
+                                    );
+                                  }
+
+                                  if (!paceValue && progressionSource !== 'stepSeries') {
                                     return null;
                                   }
 
                                   return (
                                     <div key={item.activityId} className="mb-2 last:mb-0">
                                       <div className={`font-medium ${WORKOUT_COLORS[index % WORKOUT_COLORS.length].text}`}>{item.workoutName}</div>
-                                      <div>Pace: {formatPaceFromSeconds(paceValue)}</div>
-                                      {distanceValue ? <div>Distance: {distanceValue.toFixed(2)} km</div> : null}
-                                      {timeValue ? <div>Time: {formatDurationHms(timeValue)}</div> : null}
-                                      {hrValue ? <div>Avg HR: {hrValue} bpm</div> : null}
+                                      {progressionSource === 'stepSeries' ? (
+                                        <>
+                                          {plannedPrimary ? <div>Planned: {plannedPrimary}</div> : null}
+                                          {actualPrimary ? <div>Actual: {actualPrimary}</div> : null}
+                                          {primaryDelta ? <div>Difference: {primaryDelta}</div> : null}
+                                          {(plannedPace || actualPaceLabel) ? (
+                                            <div>
+                                              Pace: {plannedPace && actualPaceLabel ? `${plannedPace} / ${actualPaceLabel}` : (actualPaceLabel || plannedPace)}
+                                            </div>
+                                          ) : null}
+                                          {paceDelta ? <div>Pace difference: {paceDelta}</div> : null}
+                                          {lapCount ? <div>Laps: {lapCount}</div> : null}
+                                          {paceSource ? <div>Source: {paceSource}</div> : null}
+                                          {!hasReliableMapping ? <div>Step mapping is not reliable for this workout.</div> : null}
+                                        </>
+                                      ) : (
+                                        <>
+                                          <div>Pace: {formatPaceFromSeconds(paceValue)}</div>
+                                          {distanceValue ? <div>Distance: {distanceValue.toFixed(2)} km</div> : null}
+                                          {timeValue ? <div>Time: {formatDurationHms(timeValue)}</div> : null}
+                                          {hrValue ? <div>Avg HR: {hrValue} bpm</div> : null}
+                                        </>
+                                      )}
                                     </div>
                                   );
                                 })}
@@ -555,12 +797,14 @@ export function WorkoutComparison() {
                     <ChartLegendList items={comparisonLegendItems} />
                   </div>
 
-                  <div className={`${paceProgressionView === 'table' ? 'block' : 'hidden'}`}>
+                  <div className={`${paceProgressionView === 'table' && progressionChartData.length > 0 ? 'block' : 'hidden'}`}>
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
                           <tr className="border-b border-zinc-800">
-                            <th className="text-left py-2 px-3 text-xs font-medium text-zinc-400">{hasStructuredProgression ? 'Step' : 'Lap'}</th>
+                            <th className="text-left py-2 px-3 text-xs font-medium text-zinc-400">
+                              {progressionSource === 'stepSeries' || progressionSource === 'splitSeries' ? 'Step' : 'Lap'}
+                            </th>
                             {comparedItems.map((item, index) => (
                               <th key={item.activityId} className={`text-right py-2 px-3 text-xs font-medium ${WORKOUT_COLORS[index % WORKOUT_COLORS.length].text}`}>
                                 {item.workoutName}
@@ -578,10 +822,45 @@ export function WorkoutComparison() {
                               {comparedItems.map((item, index) => {
                                 const paceValue = point[`workout${index}_pace`] as number | null;
                                 const hrValue = point[`workout${index}_hr`] as number | null;
+                                const hasStep = point[`workout${index}_hasStep`] as boolean | undefined;
+                                const plannedPrimary = point[`workout${index}_plannedPrimary`] as string | undefined;
+                                const actualPrimary = point[`workout${index}_actualPrimary`] as string | undefined;
+                                const primaryDelta = point[`workout${index}_primaryDelta`] as string | undefined;
+                                const plannedPace = point[`workout${index}_plannedPace`] as string | undefined;
+                                const actualPaceLabel = point[`workout${index}_actualPaceLabel`] as string | undefined;
+                                const paceDelta = point[`workout${index}_paceDelta`] as string | undefined;
+                                const lapCount = point[`workout${index}_lapCount`] as number | undefined;
+                                const hasReliableMapping = point[`workout${index}_hasReliableMapping`] as boolean | undefined;
+                                const paceSource = point[`workout${index}_paceSource`] as string | undefined;
                                 return (
                                   <td key={item.activityId} className={`py-2 px-3 text-right ${WORKOUT_COLORS[index % WORKOUT_COLORS.length].text}`}>
-                                    <div>{paceValue ? formatPaceFromSeconds(paceValue) : '-'}</div>
-                                    <div className="text-xs text-zinc-500">{hrValue ? `${hrValue} bpm` : ''}</div>
+                                    {progressionSource === 'stepSeries' ? (
+                                      !hasStep ? (
+                                        <div className="text-zinc-500">No step</div>
+                                      ) : (
+                                        <div className="space-y-1">
+                                          {plannedPrimary ? <div><span className="text-zinc-500">Planned:</span> {plannedPrimary}</div> : null}
+                                          {actualPrimary ? <div><span className="text-zinc-500">Actual:</span> {actualPrimary}</div> : null}
+                                          {primaryDelta ? <div><span className="text-zinc-500">Difference:</span> {primaryDelta}</div> : null}
+                                          {(plannedPace || actualPaceLabel) ? (
+                                            <div>
+                                              <span className="text-zinc-500">Pace:</span> {plannedPace && actualPaceLabel ? `${plannedPace} / ${actualPaceLabel}` : (actualPaceLabel || plannedPace)}
+                                            </div>
+                                          ) : null}
+                                          {paceDelta ? <div><span className="text-zinc-500">Pace diff:</span> {paceDelta}</div> : null}
+                                          <div className="text-xs text-zinc-500">
+                                            {lapCount ? `${lapCount} laps` : 'No recorded laps'}
+                                            {paceSource ? ` • Source: ${paceSource}` : ''}
+                                            {!hasReliableMapping ? ' • Mapping unavailable' : ''}
+                                          </div>
+                                        </div>
+                                      )
+                                    ) : (
+                                      <>
+                                        <div>{paceValue ? formatPaceFromSeconds(paceValue) : '-'}</div>
+                                        <div className="text-xs text-zinc-500">{hrValue ? `${hrValue} bpm` : ''}</div>
+                                      </>
+                                    )}
                                   </td>
                                 );
                               })}
@@ -597,7 +876,7 @@ export function WorkoutComparison() {
                   <div className="flex items-start justify-between mb-4">
                     <div>
                       <h3 className="font-semibold mb-1">Lap Breakdown</h3>
-                      <p className="text-xs text-zinc-400">Comparison of key metrics for each lap across the selected workouts.</p>
+                      <p className="text-xs text-zinc-400">Compare key lap metrics across the selected workouts.</p>
                     </div>
                     <ViewToggle view={lapView} onViewChange={setLapView} />
                   </div>
@@ -613,7 +892,13 @@ export function WorkoutComparison() {
                     />
                   )}
 
-                  <div className={`${lapView === 'chart' ? 'block' : 'hidden'}`}>
+                  {lapChartData.length === 0 && (
+                    <div className="rounded-lg border border-zinc-800 bg-zinc-950/50 px-4 py-5 text-sm text-zinc-400">
+                      No recorded lap data is available for this comparison.
+                    </div>
+                  )}
+
+                  <div className={`${lapView === 'chart' && lapChartData.length > 0 ? 'block' : 'hidden'}`}>
                     <ResponsiveContainer width="100%" height={220}>
                       <BarChart data={pagedLapChartData} margin={DEFAULT_CHART_MARGIN}>
                         <XAxis
@@ -684,7 +969,7 @@ export function WorkoutComparison() {
                     <ChartLegendList items={comparisonLegendItems} />
                   </div>
 
-                  <div className={`${lapView === 'table' ? 'block' : 'hidden'}`}>
+                  <div className={`${lapView === 'table' && lapChartData.length > 0 ? 'block' : 'hidden'}`}>
                     <div className="overflow-x-auto">
                       <table className="w-full text-sm">
                         <thead>
