@@ -4,6 +4,7 @@ import { Workouts } from "./screens/Workouts";
 import { WorkoutComparison } from "./screens/WorkoutComparison";
 import { WorkoutDetails } from "./screens/WorkoutDetails";
 import { Coach } from "./screens/Coach";
+import { CoachAthletes } from "./screens/CoachAthletes";
 import { WeeklyComparison } from "./screens/WeeklyComparison";
 import { Welcome } from "./screens/Welcome";
 import { Login } from "./screens/Login";
@@ -55,6 +56,11 @@ function PublicEntryRoute({ children }: { children: React.ReactNode }) {
   }
 
   return <Navigate to={resolveAuthenticatedRoute(garmin)} replace />;
+}
+
+function CoachRoute({ children }: { children: React.ReactNode }) {
+  // Coach flows are intentionally local-first in Phase 1 and bypass Garmin gating.
+  return <>{children}</>;
 }
 
 export const router = createBrowserRouter([
@@ -111,6 +117,10 @@ export const router = createBrowserRouter([
   },
   {
     path: "/coach",
-    element: <ProtectedRoute><Coach /></ProtectedRoute>,
+    element: <CoachRoute><Coach /></CoachRoute>,
+  },
+  {
+    path: "/coach/athletes",
+    element: <CoachRoute><CoachAthletes /></CoachRoute>,
   },
 ]);

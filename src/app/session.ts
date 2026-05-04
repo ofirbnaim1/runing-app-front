@@ -1,5 +1,6 @@
 const ATHLETE_EMAIL_KEY = 'runcompare_athlete_email';
 const GARMIN_CONNECTED_KEY = 'garmin_connected';
+const COACH_EMAIL_KEY = 'runcompare_coach_email';
 
 export function getAthleteEmail() {
   return localStorage.getItem(ATHLETE_EMAIL_KEY)?.trim() ?? '';
@@ -40,4 +41,23 @@ export function syncFrontendAthleteEmail(email: string | null | undefined) {
   }
 
   localStorage.setItem(ATHLETE_EMAIL_KEY, normalized);
+}
+
+export function getCoachEmail() {
+  return localStorage.getItem(COACH_EMAIL_KEY)?.trim() ?? '';
+}
+
+export function setCoachEmail(email: string) {
+  const normalized = email.trim();
+
+  if (!normalized) {
+    localStorage.removeItem(COACH_EMAIL_KEY);
+    return;
+  }
+
+  localStorage.setItem(COACH_EMAIL_KEY, normalized);
+}
+
+export function clearCoachEmail() {
+  localStorage.removeItem(COACH_EMAIL_KEY);
 }

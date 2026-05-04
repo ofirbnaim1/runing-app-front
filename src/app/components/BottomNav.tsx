@@ -21,6 +21,8 @@ export function BottomNav() {
               ? location.pathname === path
               : path === '/workouts'
               ? location.pathname === path || location.pathname.startsWith('/workout/')
+              : path === '/coach'
+              ? location.pathname === path || location.pathname.startsWith('/coach/')
               : location.pathname === path;
 
             return (
