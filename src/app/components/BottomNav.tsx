@@ -22,7 +22,7 @@ export function BottomNav() {
               : path === '/workouts'
               ? location.pathname === path || location.pathname.startsWith('/workout/')
               : path === '/coach'
-              ? location.pathname === path || location.pathname.startsWith('/coach/')
+              ? location.pathname === path || location.pathname.startsWith('/coach/') || location.pathname.startsWith('/planning/')
               : location.pathname === path;
 
             return (

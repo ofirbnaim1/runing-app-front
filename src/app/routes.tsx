@@ -5,6 +5,13 @@ import { WorkoutComparison } from "./screens/WorkoutComparison";
 import { WorkoutDetails } from "./screens/WorkoutDetails";
 import { Coach } from "./screens/Coach";
 import { CoachAthletes } from "./screens/CoachAthletes";
+import { PlanningDashboard } from "./screens/PlanningDashboard";
+import { PlanningAthletes } from "./screens/PlanningAthletes";
+import { PlanningGroups } from "./screens/PlanningGroups";
+import { PlanningTemplates } from "./screens/PlanningTemplates";
+import { PlanningPlannedWorkouts } from "./screens/PlanningPlannedWorkouts";
+import { PlanningAssignments } from "./screens/PlanningAssignments";
+import { PlanningAthleteView } from "./screens/PlanningAthleteView";
 import { WeeklyComparison } from "./screens/WeeklyComparison";
 import { Welcome } from "./screens/Welcome";
 import { Login } from "./screens/Login";
@@ -122,5 +129,33 @@ export const router = createBrowserRouter([
   {
     path: "/coach/athletes",
     element: <CoachRoute><CoachAthletes /></CoachRoute>,
+  },
+  {
+    path: "/planning",
+    element: <CoachRoute><PlanningDashboard /></CoachRoute>,
+  },
+  {
+    path: "/planning/athletes",
+    element: <CoachRoute><PlanningAthletes /></CoachRoute>,
+  },
+  {
+    path: "/planning/groups",
+    element: <CoachRoute><PlanningGroups /></CoachRoute>,
+  },
+  {
+    path: "/planning/templates",
+    element: <CoachRoute><PlanningTemplates /></CoachRoute>,
+  },
+  {
+    path: "/planning/planned-workouts",
+    element: <CoachRoute><PlanningPlannedWorkouts /></CoachRoute>,
+  },
+  {
+    path: "/planning/assignments",
+    element: <CoachRoute><PlanningAssignments /></CoachRoute>,
+  },
+  {
+    path: "/planning/athlete-view",
+    element: <CoachRoute><PlanningAthleteView /></CoachRoute>,
   },
 ]);

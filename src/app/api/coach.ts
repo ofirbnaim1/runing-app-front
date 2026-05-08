@@ -1,38 +1,70 @@
 import { apiClient } from './client';
 import type {
-  AthleteProfileDto,
-  AthleteProfileImageUploadUrlResponseDto,
-  AthleteProfileListResponseDto,
-  CreateAthleteProfileImageUploadUrlRequestDto,
-  CreateAthleteProfileRequestDto,
-  UpdateAthleteProfileRequestDto,
+  AssignedWorkout,
+  AssignmentBatchCancelResponse,
+  Athlete,
+  AthleteGroup,
+  AthletePlannedWorkoutDetailQuery,
+  AthletePlannedWorkoutsQuery,
+  AthleteProfileImageUploadUrlResponse,
+  CancelAssignmentBatchRequest,
+  CancelAssignmentRequest,
+  CoachAssignmentsQuery,
+  CreateAthleteProfileImageUploadUrlRequest,
+  CreatePlanningAthleteRequest,
+  CreatePlanningGroupRequest,
+  CreateWorkoutAssignmentRequest,
+  CreateWorkoutTemplateRequest,
+  DuplicatePlannedWorkoutRequest,
+  DuplicateWorkoutTemplateRequest,
+  ListResponse,
+  PlannedWorkout,
+  PlannedWorkoutCreateRequest,
+  PlannedWorkoutUpdateRequest,
+  RescheduleAssignmentRequest,
+  UpdatePlanningAthleteRequest,
+  UpdatePlanningGroupRequest,
+  UpdateWorkoutTemplateRequest,
+  WorkoutTemplate,
 } from './planning-contracts';
+import { getPlanningSession } from '../planning-session';
 
-export async function fetchCoachAthletes(coachEmail: string) {
-  const response = await apiClient.get<AthleteProfileListResponseDto>('/api/coach/athletes', {
-    params: { coachEmail },
+export async function getPlanningAthletes(clubId: string) {
+  const response = await apiClient.get<ListResponse<Athlete>>('/api/coach/athletes', {
+    params: { clubId },
   });
 
   return response.data;
 }
 
-export async function fetchCoachAthlete(coachEmail: string, athleteId: string) {
-  const response = await apiClient.get<AthleteProfileDto>(`/api/coach/athletes/${athleteId}`, {
-    params: { coachEmail },
+export async function getPlanningAthlete(clubId: string, athleteId: string) {
+  const response = await apiClient.get<Athlete>(`/api/coach/athletes/${athleteId}`, {
+    params: { clubId },
   });
 
   return response.data;
 }
 
-export async function createCoachAthlete(payload: CreateAthleteProfileRequestDto) {
-  const response = await apiClient.post<AthleteProfileDto>('/api/coach/athletes', payload);
+export async function createPlanningAthlete(payload: CreatePlanningAthleteRequest) {
+  const response = await apiClient.post<Athlete>('/api/coach/athletes', payload);
   return response.data;
 }
 
-export async function requestCoachAthleteProfileImageUploadUrl(
-  payload: CreateAthleteProfileImageUploadUrlRequestDto,
-) {
-  const response = await apiClient.post<AthleteProfileImageUploadUrlResponseDto>(
+export async function updatePlanningAthlete(athleteId: string, payload: UpdatePlanningAthleteRequest) {
+  const response = await apiClient.put<Athlete>(`/api/coach/athletes/${athleteId}`, payload);
+  return response.data;
+}
+
+export async function deletePlanningAthlete(clubId: string, coachEmail: string, athleteId: string) {
+  const response = await apiClient.delete<Athlete>(`/api/coach/athletes/${athleteId}`, {
+    params: { clubId, coachEmail },
+  });
+
+  return response.data;
+}
+
+export async function createAthleteProfileImageUploadUrl(payload: CreateAthleteProfileImageUploadUrlRequest) {
+  const response = await apiClient.post<AthleteProfileImageUploadUrlResponse>(
     '/api/coach/athlete-profile-images/upload-url',
     payload,
   );
@@ -40,15 +72,210 @@ export async function requestCoachAthleteProfileImageUploadUrl(
   return response.data;
 }
 
-export async function updateCoachAthlete(athleteId: string, payload: UpdateAthleteProfileRequestDto) {
-  const response = await apiClient.put<AthleteProfileDto>(`/api/coach/athletes/${athleteId}`, payload);
-  return response.data;
-}
-
-export async function deleteCoachAthlete(coachEmail: string, athleteId: string) {
-  const response = await apiClient.delete<AthleteProfileDto>(`/api/coach/athletes/${athleteId}`, {
-    params: { coachEmail },
+export async function getPlanningGroups(clubId: string) {
+  const response = await apiClient.get<ListResponse<AthleteGroup>>('/api/coach/groups', {
+    params: { clubId },
   });
 
   return response.data;
+}
+
+export async function getPlanningGroup(clubId: string, groupId: string) {
+  const response = await apiClient.get<AthleteGroup>(`/api/coach/groups/${groupId}`, {
+    params: { clubId },
+  });
+
+  return response.data;
+}
+
+export async function createPlanningGroup(payload: CreatePlanningGroupRequest) {
+  const response = await apiClient.post<AthleteGroup>('/api/coach/groups', payload);
+  return response.data;
+}
+
+export async function updatePlanningGroup(groupId: string, payload: UpdatePlanningGroupRequest) {
+  const response = await apiClient.put<AthleteGroup>(`/api/coach/groups/${groupId}`, payload);
+  return response.data;
+}
+
+export async function deletePlanningGroup(clubId: string, coachEmail: string, groupId: string) {
+  const response = await apiClient.delete<AthleteGroup>(`/api/coach/groups/${groupId}`, {
+    params: { clubId, coachEmail },
+  });
+
+  return response.data;
+}
+
+export async function getWorkoutTemplates(clubId: string) {
+  const response = await apiClient.get<ListResponse<WorkoutTemplate>>('/api/coach/workout-templates', {
+    params: { clubId },
+  });
+
+  return response.data;
+}
+
+export async function getWorkoutTemplate(clubId: string, templateId: string) {
+  const response = await apiClient.get<WorkoutTemplate>(`/api/coach/workout-templates/${templateId}`, {
+    params: { clubId },
+  });
+
+  return response.data;
+}
+
+export async function createWorkoutTemplate(payload: CreateWorkoutTemplateRequest) {
+  const response = await apiClient.post<WorkoutTemplate>('/api/coach/workout-templates', payload);
+  return response.data;
+}
+
+export async function updateWorkoutTemplate(templateId: string, payload: UpdateWorkoutTemplateRequest) {
+  const response = await apiClient.put<WorkoutTemplate>(`/api/coach/workout-templates/${templateId}`, payload);
+  return response.data;
+}
+
+export async function duplicateWorkoutTemplate(templateId: string, payload: DuplicateWorkoutTemplateRequest) {
+  const response = await apiClient.post<WorkoutTemplate>(`/api/coach/workout-templates/${templateId}/duplicate`, payload);
+  return response.data;
+}
+
+export async function archiveWorkoutTemplate(clubId: string, coachEmail: string, templateId: string) {
+  const response = await apiClient.delete<WorkoutTemplate>(`/api/coach/workout-templates/${templateId}`, {
+    params: { clubId, coachEmail },
+  });
+
+  return response.data;
+}
+
+export async function getPlannedWorkouts(clubId: string) {
+  const response = await apiClient.get<ListResponse<PlannedWorkout>>('/api/coach/planned-workouts', {
+    params: { clubId },
+  });
+
+  return response.data;
+}
+
+export async function getPlannedWorkout(clubId: string, plannedWorkoutId: string) {
+  const response = await apiClient.get<PlannedWorkout>(`/api/coach/planned-workouts/${plannedWorkoutId}`, {
+    params: { clubId },
+  });
+
+  return response.data;
+}
+
+export async function createPlannedWorkout(payload: PlannedWorkoutCreateRequest) {
+  const response = await apiClient.post<PlannedWorkout>('/api/coach/planned-workouts', payload);
+  return response.data;
+}
+
+export async function updatePlannedWorkout(plannedWorkoutId: string, payload: PlannedWorkoutUpdateRequest) {
+  const response = await apiClient.put<PlannedWorkout>(`/api/coach/planned-workouts/${plannedWorkoutId}`, payload);
+  return response.data;
+}
+
+export async function duplicatePlannedWorkout(plannedWorkoutId: string, payload: DuplicatePlannedWorkoutRequest) {
+  const response = await apiClient.post<PlannedWorkout>(`/api/coach/planned-workouts/${plannedWorkoutId}/duplicate`, payload);
+  return response.data;
+}
+
+export async function archivePlannedWorkout(clubId: string, coachEmail: string, plannedWorkoutId: string) {
+  const response = await apiClient.delete<PlannedWorkout>(`/api/coach/planned-workouts/${plannedWorkoutId}`, {
+    params: { clubId, coachEmail },
+  });
+
+  return response.data;
+}
+
+export async function assignPlannedWorkout(plannedWorkoutId: string, payload: CreateWorkoutAssignmentRequest) {
+  const response = await apiClient.post<ListResponse<AssignedWorkout>>(
+    `/api/coach/planned-workouts/${plannedWorkoutId}/assignments`,
+    payload,
+  );
+
+  return response.data;
+}
+
+export async function listCoachAssignments(query: CoachAssignmentsQuery) {
+  const response = await apiClient.get<ListResponse<AssignedWorkout>>('/api/coach/assignments', {
+    params: query,
+  });
+
+  return response.data;
+}
+
+export async function rescheduleAssignment(assignedWorkoutId: string, payload: RescheduleAssignmentRequest) {
+  const response = await apiClient.put<AssignedWorkout>(`/api/coach/assignments/${assignedWorkoutId}/schedule`, payload);
+  return response.data;
+}
+
+export async function cancelAssignment(assignedWorkoutId: string, payload: CancelAssignmentRequest) {
+  const response = await apiClient.post<AssignedWorkout>(`/api/coach/assignments/${assignedWorkoutId}/cancel`, payload);
+  return response.data;
+}
+
+export async function cancelAssignmentBatch(payload: CancelAssignmentBatchRequest) {
+  const response = await apiClient.post<AssignmentBatchCancelResponse>('/api/coach/assignments/batches/cancel', payload);
+  return response.data;
+}
+
+export async function listAthletePlannedWorkouts(query: AthletePlannedWorkoutsQuery) {
+  const response = await apiClient.get<ListResponse<AssignedWorkout>>('/api/athlete/planned-workouts', {
+    params: query,
+  });
+
+  return response.data;
+}
+
+export async function getAthletePlannedWorkoutDetail(
+  assignedWorkoutId: string,
+  query: AthletePlannedWorkoutDetailQuery,
+) {
+  const response = await apiClient.get<AssignedWorkout>(`/api/athlete/planned-workouts/${assignedWorkoutId}`, {
+    params: query,
+  });
+
+  return response.data;
+}
+
+// Compatibility wrappers for existing Coach Athletes UI.
+export async function fetchCoachAthletes(_coachEmail: string) {
+  const { clubId } = getPlanningSession();
+  return getPlanningAthletes(clubId);
+}
+
+export async function fetchCoachAthlete(_coachEmail: string, athleteId: string) {
+  const { clubId } = getPlanningSession();
+  return getPlanningAthlete(clubId, athleteId);
+}
+
+export async function createCoachAthlete(payload: CreatePlanningAthleteRequest) {
+  const context = getPlanningSession();
+  return createPlanningAthlete({
+    ...payload,
+    clubId: payload.clubId || context.clubId,
+    coachEmail: payload.coachEmail || context.coachEmail,
+  });
+}
+
+export async function requestCoachAthleteProfileImageUploadUrl(
+  payload: CreateAthleteProfileImageUploadUrlRequest,
+) {
+  const context = getPlanningSession();
+  return createAthleteProfileImageUploadUrl({
+    ...payload,
+    clubId: payload.clubId || context.clubId,
+    coachEmail: payload.coachEmail || context.coachEmail,
+  });
+}
+
+export async function updateCoachAthlete(athleteId: string, payload: UpdatePlanningAthleteRequest) {
+  const context = getPlanningSession();
+  return updatePlanningAthlete(athleteId, {
+    ...payload,
+    clubId: payload.clubId || context.clubId,
+    coachEmail: payload.coachEmail || context.coachEmail,
+  });
+}
+
+export async function deleteCoachAthlete(coachEmail: string, athleteId: string) {
+  const context = getPlanningSession();
+  return deletePlanningAthlete(context.clubId, coachEmail || context.coachEmail, athleteId);
 }

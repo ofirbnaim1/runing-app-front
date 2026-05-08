@@ -1,0 +1,1036 @@
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Copy, Plus, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import type { WorkoutStep } from '../../api/planning-contracts';
+import { cloneStepWithNewKeys, generateStepKey } from './workout-step-utils';
+import { Button } from '../ui/button';
+import { Card } from '../ui/card';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+
+const STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown', 'repeat'] as const;
+const CHILD_STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown'] as const;
+const ADVANCEMENT_TYPES = ['automatic', 'lap_button_press'] as const;
+const DURATION_KINDS = ['time', 'distance'] as const;
+const TIME_DURATION_UNITS = ['seconds', 'minutes'] as const;
+const DISTANCE_DURATION_UNITS = ['meters', 'km'] as const;
+const EFFORT_LEVELS = ['easy', 'medium', 'fast'] as const;
+
+type TargetMode =
+  | 'none'
+  | 'custom_pace'
+  | 'pace_offset'
+  | 'pace_intensity_percent'
+  | 'hr_intensity_percent'
+  | 'heart_rate_bpm'
+  | 'effort'
+  | 'legacy_text';
+
+type TargetState = {
+  mode: TargetMode;
+  customPaceMinutes: number;
+  customPaceSeconds: number;
+  paceOffsetSeconds: number;
+  paceDirection: 'faster' | 'slower';
+  paceIntensityPercent: number;
+  hrIntensityPercent: number;
+  heartRateBpm: number;
+  heartRateMin: number;
+  heartRateMax: number;
+  useHeartRateRange: boolean;
+  effortLevel: 'easy' | 'medium' | 'fast';
+  legacyText: string;
+};
+
+function durationUnitOptions(durationKind: string) {
+  if (durationKind === 'time') return TIME_DURATION_UNITS;
+  if (durationKind === 'distance') return DISTANCE_DURATION_UNITS;
+  return [] as readonly string[];
+}
+
+function normalizeDurationUnit(durationKind: string, durationUnit: string) {
+  const options = durationUnitOptions(durationKind);
+  if (options.length === 0) {
+    return durationUnit || '';
+  }
+  return options.includes(durationUnit as (typeof options)[number]) ? durationUnit : options[0];
+}
+
+function createStep(partial?: Partial<WorkoutStep>): WorkoutStep {
+  const durationKind = partial?.durationKind ?? 'time';
+  return {
+    stepKey: partial?.stepKey ?? generateStepKey(partial?.stepType),
+    stepType: partial?.stepType ?? 'run',
+    advancementType: partial?.advancementType ?? 'automatic',
+    durationKind,
+    durationValue: partial?.durationValue ?? 60,
+    durationUnit: normalizeDurationUnit(durationKind, partial?.durationUnit ?? 'seconds'),
+    plannedNotes: partial?.plannedNotes ?? '',
+    repeatCount: partial?.repeatCount ?? null,
+    children: partial?.children ?? [],
+  };
+}
+
+function normalizeForEditor(step: WorkoutStep): WorkoutStep {
+  return createStep({
+    ...step,
+    children: (step.children ?? []).map((child) => createStep(child)),
+  });
+}
+
+function defaultTargetState(mode: TargetMode = 'none'): TargetState {
+  return {
+    mode,
+    customPaceMinutes: 3,
+    customPaceSeconds: 10,
+    paceOffsetSeconds: 10,
+    paceDirection: 'faster',
+    paceIntensityPercent: 90,
+    hrIntensityPercent: 85,
+    heartRateBpm: 150,
+    heartRateMin: 145,
+    heartRateMax: 155,
+    useHeartRateRange: false,
+    effortLevel: 'easy',
+    legacyText: '',
+  };
+}
+
+function parseTarget(plannedNotes: string): TargetState {
+  const value = (plannedNotes || '').trim();
+  if (!value) return defaultTargetState('none');
+
+  const fixedPaceMatch = value.match(/^(\d{1,2}):([0-5]\d)(?::\d{2})?(?:\s*\/km)?$/i);
+  if (fixedPaceMatch) {
+    return {
+      ...defaultTargetState('custom_pace'),
+      customPaceMinutes: Number(fixedPaceMatch[1]),
+      customPaceSeconds: Number(fixedPaceMatch[2]),
+    };
+  }
+
+  const paceOffsetMatch = value.match(/^pace\s*([+-])\s*(\d+)\s*s$/i);
+  if (paceOffsetMatch) {
+    return {
+      ...defaultTargetState('pace_offset'),
+      paceOffsetSeconds: Number(paceOffsetMatch[2]),
+      paceDirection: paceOffsetMatch[1] === '-' ? 'faster' : 'slower',
+    };
+  }
+
+  const paceIntensityMatch = value.match(/^(\d+(?:\.\d+)?)\s*%\s*(easier|slower|harder|faster)$/i);
+  if (paceIntensityMatch) {
+    const direction = paceIntensityMatch[2].toLowerCase();
+    const delta = Number(paceIntensityMatch[1]);
+    const intensity = direction === 'easier' || direction === 'slower' ? 100 - delta : 100 + delta;
+    return {
+      ...defaultTargetState('pace_intensity_percent'),
+      paceIntensityPercent: Math.max(0, intensity),
+    };
+  }
+
+  const hrIntensityMatch = value.match(/^(?:(\d+(?:\.\d+)?)\s*%\s*hr|hr\s*(\d+(?:\.\d+)?)\s*%)$/i);
+  if (hrIntensityMatch) {
+    const percent = Number(hrIntensityMatch[1] || hrIntensityMatch[2]);
+    return {
+      ...defaultTargetState('hr_intensity_percent'),
+      hrIntensityPercent: percent,
+    };
+  }
+
+  const hrRangeMatch = value.match(/^hr\s*(\d{2,3})\s*-\s*(\d{2,3})\s*bpm$/i);
+  if (hrRangeMatch) {
+    return {
+      ...defaultTargetState('heart_rate_bpm'),
+      useHeartRateRange: true,
+      heartRateMin: Number(hrRangeMatch[1]),
+      heartRateMax: Number(hrRangeMatch[2]),
+      heartRateBpm: Number(hrRangeMatch[1]),
+    };
+  }
+
+  const hrBpmMatch = value.match(/^hr\s*(\d{2,3})\s*bpm$/i);
+  if (hrBpmMatch) {
+    return {
+      ...defaultTargetState('heart_rate_bpm'),
+      useHeartRateRange: false,
+      heartRateBpm: Number(hrBpmMatch[1]),
+    };
+  }
+
+  const effortMatch = value.match(/^(easy|medium|fast)$/i);
+  if (effortMatch) {
+    return {
+      ...defaultTargetState('effort'),
+      effortLevel: effortMatch[1].toLowerCase() as 'easy' | 'medium' | 'fast',
+    };
+  }
+
+  return {
+    ...defaultTargetState('legacy_text'),
+    legacyText: value,
+  };
+}
+
+function formatTarget(target: TargetState): string {
+  if (target.mode === 'none') return '';
+  if (target.mode === 'custom_pace') {
+    const minutes = Math.max(0, Math.floor(Number.isFinite(target.customPaceMinutes) ? target.customPaceMinutes : 0));
+    const seconds = Math.max(
+      0,
+      Math.min(59, Math.floor(Number.isFinite(target.customPaceSeconds) ? target.customPaceSeconds : 0)),
+    );
+    return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+  }
+  if (target.mode === 'pace_offset') {
+    const sign = target.paceDirection === 'faster' ? '-' : '+';
+    return `pace ${sign}${Math.max(0, Math.floor(target.paceOffsetSeconds))}s`;
+  }
+  if (target.mode === 'pace_intensity_percent') {
+    const intensity = Math.max(0, target.paceIntensityPercent);
+    if (intensity === 100) return '0% faster';
+    if (intensity < 100) return `${(100 - intensity).toString()}% easier`;
+    return `${(intensity - 100).toString()}% faster`;
+  }
+  if (target.mode === 'hr_intensity_percent') {
+    return `hr ${Math.max(0, target.hrIntensityPercent)}%`;
+  }
+  if (target.mode === 'heart_rate_bpm') {
+    if (target.useHeartRateRange) {
+      const min = Math.max(1, Math.floor(target.heartRateMin));
+      const max = Math.max(min, Math.floor(target.heartRateMax));
+      return `hr ${min}-${max} bpm`;
+    }
+    return `hr ${Math.max(1, Math.floor(target.heartRateBpm))} bpm`;
+  }
+  if (target.mode === 'effort') return target.effortLevel;
+  return target.legacyText.trim();
+}
+
+function summarizeDuration(step: WorkoutStep) {
+  if (step.stepType === 'repeat') {
+    return `Repeat x${step.repeatCount ?? 2}`;
+  }
+  if (step.durationValue == null || Number.isNaN(step.durationValue)) {
+    return 'No duration';
+  }
+  return `${step.durationValue} ${step.durationUnit}`;
+}
+
+function summarizeTarget(plannedNotes: string) {
+  const target = parseTarget(plannedNotes);
+  switch (target.mode) {
+    case 'none':
+      return 'No target';
+    case 'custom_pace':
+      return `${target.customPaceMinutes.toString().padStart(2, '0')}:${target.customPaceSeconds
+        .toString()
+        .padStart(2, '0')}/km`;
+    case 'pace_offset':
+      return `pace ${target.paceDirection === 'faster' ? '-' : '+'}${target.paceOffsetSeconds}s`;
+    case 'pace_intensity_percent':
+      return `Pace intensity ${target.paceIntensityPercent}%`;
+    case 'hr_intensity_percent':
+      return `HR intensity ${target.hrIntensityPercent}%`;
+    case 'heart_rate_bpm':
+      return target.useHeartRateRange
+        ? `HR ${target.heartRateMin}-${target.heartRateMax} bpm`
+        : `HR ${target.heartRateBpm} bpm`;
+    case 'effort':
+      return target.effortLevel[0].toUpperCase() + target.effortLevel.slice(1);
+    default:
+      return target.legacyText || 'Legacy target';
+  }
+}
+
+function summarizeRepeatChildren(step: WorkoutStep) {
+  const children = step.children ?? [];
+  if (children.length === 0) return 'No child steps';
+
+  const firstTwo = children.slice(0, 2).map((child) => {
+    const target = summarizeTarget(child.plannedNotes);
+    const duration = child.durationValue == null || Number.isNaN(child.durationValue)
+      ? 'No duration'
+      : `${child.durationValue} ${child.durationUnit}`;
+    return `${formatStepType(child.stepType)} ${duration}${target === 'No target' ? '' : ` @ ${target}`}`;
+  });
+
+  const suffix = children.length > 2 ? ` +${children.length - 2} more` : '';
+  return firstTwo.join(' | ') + suffix;
+}
+
+type BasicWorkoutStepEditorProps = {
+  steps: WorkoutStep[];
+  onChange: (steps: WorkoutStep[]) => void;
+};
+
+type TargetEditorProps = {
+  value: string;
+  onChange: (nextValue: string) => void;
+};
+
+function TargetEditor({ value, onChange }: TargetEditorProps) {
+  const target = parseTarget(value);
+
+  const selectableMode = target.mode === 'legacy_text' ? 'none' : target.mode;
+
+  const updateMode = (mode: TargetMode) => {
+    onChange(formatTarget({ ...defaultTargetState(mode), mode }));
+  };
+
+  return (
+    <div className="space-y-2 rounded-md border border-zinc-800 bg-zinc-900/60 p-3">
+      <div className="space-y-1.5">
+        <Label>Target</Label>
+        <select
+          value={selectableMode}
+          onChange={(e) => updateMode(e.target.value as TargetMode)}
+          className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+        >
+          <option value="none">No target</option>
+          <option value="custom_pace">Custom pace</option>
+          <option value="pace_offset">Pace offset</option>
+          <option value="pace_intensity_percent">Pace intensity %</option>
+          <option value="hr_intensity_percent">HR intensity %</option>
+          <option value="heart_rate_bpm">Heart rate BPM</option>
+          <option value="effort">Effort</option>
+        </select>
+      </div>
+
+      {target.mode === 'custom_pace' ? (
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1.5">
+            <Label>Minutes</Label>
+            <Input
+              type="number"
+              min="0"
+              step="1"
+              value={target.customPaceMinutes}
+              onChange={(e) =>
+                onChange(
+                  formatTarget({
+                    ...target,
+                    customPaceMinutes: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                  }),
+                )
+              }
+              className="border-zinc-700 bg-zinc-900"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Seconds</Label>
+            <Input
+              type="number"
+              min="0"
+              max="59"
+              step="1"
+              value={target.customPaceSeconds}
+              onChange={(e) =>
+                onChange(
+                  formatTarget({
+                    ...target,
+                    customPaceSeconds: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                  }),
+                )
+              }
+              className="border-zinc-700 bg-zinc-900"
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {target.mode === 'pace_offset' ? (
+        <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-1.5">
+            <Label>Direction</Label>
+            <select
+              value={target.paceDirection}
+              onChange={(e) =>
+                onChange(
+                  formatTarget({
+                    ...target,
+                    paceDirection: e.target.value as 'faster' | 'slower',
+                  }),
+                )
+              }
+              className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+            >
+              <option value="faster">Faster</option>
+              <option value="slower">Slower</option>
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Seconds</Label>
+            <Input
+              type="number"
+              min="0"
+              step="1"
+              value={target.paceOffsetSeconds}
+              onChange={(e) =>
+                onChange(
+                  formatTarget({
+                    ...target,
+                    paceOffsetSeconds: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                  }),
+                )
+              }
+              className="border-zinc-700 bg-zinc-900"
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {target.mode === 'pace_intensity_percent' ? (
+        <div className="space-y-1.5">
+          <Label>Pace intensity %</Label>
+          <Input
+            type="number"
+            min="0"
+            step="1"
+            value={target.paceIntensityPercent}
+            onChange={(e) =>
+              onChange(
+                formatTarget({
+                  ...target,
+                  paceIntensityPercent: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                }),
+              )
+            }
+            className="border-zinc-700 bg-zinc-900"
+          />
+          <p className="text-xs text-zinc-500">Stored as a relative pace instruction for backend compatibility.</p>
+        </div>
+      ) : null}
+
+      {target.mode === 'hr_intensity_percent' ? (
+        <div className="space-y-1.5">
+          <Label>HR intensity %</Label>
+          <Input
+            type="number"
+            min="0"
+            step="1"
+            value={target.hrIntensityPercent}
+            onChange={(e) =>
+              onChange(
+                formatTarget({
+                  ...target,
+                  hrIntensityPercent: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                }),
+              )
+            }
+            className="border-zinc-700 bg-zinc-900"
+          />
+        </div>
+      ) : null}
+
+      {target.mode === 'heart_rate_bpm' ? (
+        <div className="space-y-2">
+          <div className="space-y-1.5">
+            <Label>Target style</Label>
+            <select
+              value={target.useHeartRateRange ? 'range' : 'single'}
+              onChange={(e) =>
+                onChange(
+                  formatTarget({
+                    ...target,
+                    useHeartRateRange: e.target.value === 'range',
+                  }),
+                )
+              }
+              className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+            >
+              <option value="single">Single BPM</option>
+              <option value="range">BPM range</option>
+            </select>
+          </div>
+
+          {target.useHeartRateRange ? (
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1.5">
+                <Label>Min BPM</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={target.heartRateMin}
+                  onChange={(e) =>
+                    onChange(
+                      formatTarget({
+                        ...target,
+                        heartRateMin: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                      }),
+                    )
+                  }
+                  className="border-zinc-700 bg-zinc-900"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label>Max BPM</Label>
+                <Input
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={target.heartRateMax}
+                  onChange={(e) =>
+                    onChange(
+                      formatTarget({
+                        ...target,
+                        heartRateMax: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                      }),
+                    )
+                  }
+                  className="border-zinc-700 bg-zinc-900"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <Label>BPM</Label>
+              <Input
+                type="number"
+                min="1"
+                step="1"
+                value={target.heartRateBpm}
+                onChange={(e) =>
+                  onChange(
+                    formatTarget({
+                      ...target,
+                      heartRateBpm: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                    }),
+                  )
+                }
+                className="border-zinc-700 bg-zinc-900"
+              />
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {target.mode === 'effort' ? (
+        <div className="space-y-1.5">
+          <Label>Effort level</Label>
+          <select
+            value={target.effortLevel}
+            onChange={(e) =>
+              onChange(
+                formatTarget({
+                  ...target,
+                  effortLevel: e.target.value as (typeof EFFORT_LEVELS)[number],
+                }),
+              )
+            }
+            className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+          >
+            {EFFORT_LEVELS.map((value) => (
+              <option key={value} value={value}>
+                {value[0].toUpperCase() + value.slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+
+      {target.mode === 'legacy_text' ? (
+        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-200">
+          Existing target text: {target.legacyText}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function formatStepType(stepType: string) {
+  return stepType[0].toUpperCase() + stepType.slice(1);
+}
+
+export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEditorProps) {
+  const safeSteps = useMemo(() => (Array.isArray(steps) ? steps.map(normalizeForEditor) : []), [steps]);
+  const [collapsedStepKeys, setCollapsedStepKeys] = useState<Record<string, boolean>>({});
+
+  const setStepCollapsed = (stepKey: string, collapsed: boolean) => {
+    setCollapsedStepKeys((current) => ({ ...current, [stepKey]: collapsed }));
+  };
+
+  const updateStep = (index: number, updater: (step: WorkoutStep) => WorkoutStep) => {
+    onChange(safeSteps.map((step, currentIndex) => (currentIndex === index ? updater(step) : step)));
+  };
+
+  const removeStep = (index: number) => {
+    const next = safeSteps.filter((_, currentIndex) => currentIndex !== index);
+    onChange(next.length > 0 ? next : [createStep()]);
+  };
+
+  const duplicateStep = (index: number) => {
+    const next = [...safeSteps];
+    const duplicated = cloneStepWithNewKeys(safeSteps[index]);
+    next.splice(index + 1, 0, duplicated);
+    onChange(next);
+    setStepCollapsed(duplicated.stepKey, false);
+  };
+
+  const moveStep = (index: number, direction: 'up' | 'down') => {
+    const targetIndex = direction === 'up' ? index - 1 : index + 1;
+    if (targetIndex < 0 || targetIndex >= safeSteps.length) {
+      return;
+    }
+
+    const next = [...safeSteps];
+    const [moved] = next.splice(index, 1);
+    next.splice(targetIndex, 0, moved);
+    onChange(next);
+  };
+
+  const addStep = () => {
+    const created = createStep();
+    onChange([...safeSteps, created]);
+    setStepCollapsed(created.stepKey, false);
+  };
+
+  const addChildStep = (index: number) => {
+    updateStep(index, (step) => ({
+      ...step,
+      children: [...(step.children ?? []), createStep({ stepType: 'run' })],
+    }));
+  };
+
+  const updateChildStep = (stepIndex: number, childIndex: number, updater: (step: WorkoutStep) => WorkoutStep) => {
+    updateStep(stepIndex, (step) => ({
+      ...step,
+      children: (step.children ?? []).map((child, currentIndex) => (currentIndex === childIndex ? updater(child) : child)),
+    }));
+  };
+
+  const removeChildStep = (stepIndex: number, childIndex: number) => {
+    updateStep(stepIndex, (step) => ({
+      ...step,
+      children: (step.children ?? []).filter((_, currentIndex) => currentIndex !== childIndex),
+    }));
+  };
+
+  const duplicateChildStep = (stepIndex: number, childIndex: number) => {
+    updateStep(stepIndex, (step) => {
+      const children = [...(step.children ?? [])];
+      children.splice(childIndex + 1, 0, cloneStepWithNewKeys(children[childIndex]));
+      return {
+        ...step,
+        children,
+      };
+    });
+  };
+
+  const moveChildStep = (stepIndex: number, childIndex: number, direction: 'up' | 'down') => {
+    updateStep(stepIndex, (step) => {
+      const children = [...(step.children ?? [])];
+      const targetIndex = direction === 'up' ? childIndex - 1 : childIndex + 1;
+      if (targetIndex < 0 || targetIndex >= children.length) {
+        return step;
+      }
+      const [moved] = children.splice(childIndex, 1);
+      children.splice(targetIndex, 0, moved);
+      return { ...step, children };
+    });
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-sm font-medium text-zinc-200">Steps</p>
+        <Button type="button" size="sm" onClick={addStep}>
+          <Plus className="mr-1 h-3.5 w-3.5" />
+          Add step
+        </Button>
+      </div>
+
+      {safeSteps.length === 0 ? (
+        <Card className="border-zinc-800 bg-zinc-900/50 p-3 text-xs text-zinc-400">
+          No steps yet. Add a step to begin.
+        </Card>
+      ) : (
+        safeSteps.map((step, index) => {
+          const isRepeat = step.stepType === 'repeat';
+          const stepDurationUnits = durationUnitOptions(step.durationKind);
+          const isCollapsed = collapsedStepKeys[step.stepKey] ?? false;
+          const summary = step.stepType === 'repeat'
+            ? `${summarizeDuration(step)} - ${(step.children ?? []).length} steps - ${summarizeRepeatChildren(step)}`
+            : `${formatStepType(step.stepType)} - ${summarizeDuration(step)} - ${summarizeTarget(step.plannedNotes)}`;
+
+          return (
+            <Card key={`${step.stepKey}-${index}`} className="space-y-3 border-zinc-800 bg-zinc-900/50 p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Step {index + 1}</p>
+                  <p className="truncate text-xs text-zinc-300">{summary}</p>
+                </div>
+                <div className="flex items-center gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-zinc-400 hover:text-zinc-200 disabled:opacity-40"
+                    title="Move up"
+                    aria-label="Move up"
+                    onClick={() => moveStep(index, 'up')}
+                    disabled={index === 0}
+                  >
+                    <ArrowUp className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-zinc-400 hover:text-zinc-200 disabled:opacity-40"
+                    title="Move down"
+                    aria-label="Move down"
+                    onClick={() => moveStep(index, 'down')}
+                    disabled={index === safeSteps.length - 1}
+                  >
+                    <ArrowDown className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-zinc-400 hover:text-zinc-200"
+                    title={isCollapsed ? 'Expand' : 'Collapse'}
+                    aria-label={isCollapsed ? 'Expand' : 'Collapse'}
+                    onClick={() => setStepCollapsed(step.stepKey, !isCollapsed)}
+                  >
+                    {isCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-zinc-400 hover:text-zinc-200"
+                    title="Duplicate"
+                    aria-label="Duplicate"
+                    onClick={() => duplicateStep(index)}
+                  >
+                    <Copy className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="h-7 w-7 text-zinc-400 hover:text-red-300"
+                    title="Delete"
+                    aria-label="Delete"
+                    onClick={() => removeStep(index)}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              {isCollapsed ? null : (
+                <>
+                  <div className="space-y-3">
+                    <div className="space-y-1.5">
+                      <Label>Step type</Label>
+                      <select
+                        value={step.stepType}
+                        onChange={(e) =>
+                          updateStep(index, (current) => ({
+                            ...current,
+                            stepType: e.target.value,
+                            repeatCount: e.target.value === 'repeat' ? current.repeatCount ?? 2 : null,
+                            children: e.target.value === 'repeat' ? current.children : [],
+                          }))
+                        }
+                        className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                      >
+                        {STEP_TYPES.map((value) => (
+                          <option key={value} value={value}>
+                            {value}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {!isRepeat ? (
+                      <>
+                        <div className="space-y-1.5">
+                          <Label>Advancement</Label>
+                          <select
+                            value={step.advancementType}
+                            onChange={(e) => updateStep(index, (current) => ({ ...current, advancementType: e.target.value }))}
+                            className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                          >
+                            {ADVANCEMENT_TYPES.map((value) => (
+                              <option key={value} value={value}>
+                                {value}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Duration kind</Label>
+                          <select
+                            value={step.durationKind}
+                            onChange={(e) =>
+                              updateStep(index, (current) => ({
+                                ...current,
+                                durationKind: e.target.value,
+                                durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
+                              }))
+                            }
+                            className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                          >
+                            {DURATION_KINDS.map((value) => (
+                              <option key={value} value={value}>
+                                {value}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Duration value</Label>
+                          <Input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={step.durationValue ?? ''}
+                            onChange={(e) =>
+                              updateStep(index, (current) => ({
+                                ...current,
+                                durationValue: e.target.value.trim() === '' ? null : Number(e.target.value),
+                              }))
+                            }
+                            className="border-zinc-700 bg-zinc-900"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>Duration unit</Label>
+                          {stepDurationUnits.length > 0 ? (
+                            <select
+                              value={normalizeDurationUnit(step.durationKind, step.durationUnit)}
+                              onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
+                              className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                            >
+                              {stepDurationUnits.map((value) => (
+                                <option key={value} value={value}>
+                                  {value}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <Input
+                              value={step.durationUnit}
+                              onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
+                              className="border-zinc-700 bg-zinc-900"
+                            />
+                          )}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <Label>Repeat count</Label>
+                        <Input
+                          type="number"
+                          min="2"
+                          step="1"
+                          value={step.repeatCount ?? 2}
+                          onChange={(e) =>
+                            updateStep(index, (current) => ({
+                              ...current,
+                              repeatCount: e.target.value.trim() === '' ? null : Number(e.target.value),
+                            }))
+                          }
+                          className="border-zinc-700 bg-zinc-900"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {!isRepeat ? (
+                    <TargetEditor
+                      value={step.plannedNotes}
+                      onChange={(value) => updateStep(index, (current) => ({ ...current, plannedNotes: value }))}
+                    />
+                  ) : null}
+
+                  {isRepeat ? (
+                    <Card className="space-y-2 border-zinc-700 bg-zinc-950/60 p-3">
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs font-medium text-zinc-300">Repeat children</p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="border-zinc-700"
+                          onClick={() => addChildStep(index)}
+                        >
+                          <Plus className="mr-1 h-3.5 w-3.5" />
+                          Add child
+                        </Button>
+                      </div>
+
+                      {(step.children ?? []).length === 0 ? (
+                        <p className="text-xs text-zinc-500">Add at least one child step.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {step.children.map((child, childIndex) => {
+                            const childDurationUnits = durationUnitOptions(child.durationKind);
+
+                            return (
+                              <Card key={`${child.stepKey}-${childIndex}`} className="space-y-2 border-zinc-700 bg-zinc-900/60 p-2">
+                                <div className="flex items-center justify-between">
+                                  <p className="text-xs text-zinc-400">Child {childIndex + 1}</p>
+                                  <div className="flex items-center gap-1">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 text-zinc-400 hover:text-zinc-200 disabled:opacity-40"
+                                      title="Move up"
+                                      aria-label="Move up"
+                                      onClick={() => moveChildStep(index, childIndex, 'up')}
+                                      disabled={childIndex === 0}
+                                    >
+                                      <ArrowUp className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 text-zinc-400 hover:text-zinc-200 disabled:opacity-40"
+                                      title="Move down"
+                                      aria-label="Move down"
+                                      onClick={() => moveChildStep(index, childIndex, 'down')}
+                                      disabled={childIndex === (step.children?.length ?? 0) - 1}
+                                    >
+                                      <ArrowDown className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 text-zinc-400 hover:text-zinc-200"
+                                      title="Duplicate"
+                                      aria-label="Duplicate"
+                                      onClick={() => duplicateChildStep(index, childIndex)}
+                                    >
+                                      <Copy className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 text-zinc-400 hover:text-red-300"
+                                      title="Delete"
+                                      aria-label="Delete"
+                                      onClick={() => removeChildStep(index, childIndex)}
+                                    >
+                                      <Trash2 className="h-3.5 w-3.5" />
+                                    </Button>
+                                  </div>
+                                </div>
+                                <div className="space-y-2">
+                                  <select
+                                    value={child.stepType}
+                                    onChange={(e) =>
+                                      updateChildStep(index, childIndex, (current) => ({
+                                        ...current,
+                                        stepType: e.target.value,
+                                      }))
+                                    }
+                                    className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                                  >
+                                    {CHILD_STEP_TYPES.map((value) => (
+                                      <option key={value} value={value}>
+                                        {value}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <select
+                                    value={child.advancementType}
+                                    onChange={(e) =>
+                                      updateChildStep(index, childIndex, (current) => ({
+                                        ...current,
+                                        advancementType: e.target.value,
+                                      }))
+                                    }
+                                    className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                                  >
+                                    {ADVANCEMENT_TYPES.map((value) => (
+                                      <option key={value} value={value}>
+                                        {value}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <select
+                                    value={child.durationKind}
+                                    onChange={(e) =>
+                                      updateChildStep(index, childIndex, (current) => ({
+                                        ...current,
+                                        durationKind: e.target.value,
+                                        durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
+                                      }))
+                                    }
+                                    className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                                  >
+                                    {DURATION_KINDS.map((value) => (
+                                      <option key={value} value={value}>
+                                        {value}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  {childDurationUnits.length > 0 ? (
+                                    <select
+                                      value={normalizeDurationUnit(child.durationKind, child.durationUnit)}
+                                      onChange={(e) =>
+                                        updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
+                                      }
+                                      className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                                    >
+                                      {childDurationUnits.map((value) => (
+                                        <option key={value} value={value}>
+                                          {value}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    <Input
+                                      value={child.durationUnit}
+                                      onChange={(e) =>
+                                        updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
+                                      }
+                                      className="border-zinc-700 bg-zinc-900"
+                                    />
+                                  )}
+                                  <Input
+                                    type="number"
+                                    min="0"
+                                    step="any"
+                                    value={child.durationValue ?? ''}
+                                    onChange={(e) =>
+                                      updateChildStep(index, childIndex, (current) => ({
+                                        ...current,
+                                        durationValue: e.target.value.trim() === '' ? null : Number(e.target.value),
+                                      }))
+                                    }
+                                    className="border-zinc-700 bg-zinc-900"
+                                    placeholder="Duration value"
+                                  />
+                                </div>
+                                <TargetEditor
+                                  value={child.plannedNotes}
+                                  onChange={(value) =>
+                                    updateChildStep(index, childIndex, (current) => ({ ...current, plannedNotes: value }))
+                                  }
+                                />
+                              </Card>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </Card>
+                  ) : null}
+                </>
+              )}
+            </Card>
+          );
+        })
+      )}
+    </div>
+  );
+}

@@ -34,7 +34,7 @@ export function toApiError(error: unknown): Error {
     }
 
     if (status >= 500) {
-      return new Error(`Could not save athlete. Server returned ${status}. Check backend logs.`);
+      return new Error(`Server returned ${status}. Check backend logs.`);
     }
 
     if (status === 400) {

@@ -1,15 +1,54 @@
-export type AthleteProfileStatus = 'active' | 'archived' | string;
+export interface ListResponse<TItem> {
+  items: TItem[];
+}
 
-export interface PersonalBestsDto {
+export type AthleteProfileStatus = 'active' | 'archived' | string;
+export type AthleteGroupStatus = 'active' | 'archived' | string;
+export type WorkoutTemplateStatus = 'active' | 'archived' | string;
+export type PlannedWorkoutStatus = 'draft' | 'active' | 'archived' | string;
+export type AssignedWorkoutStatus = 'assigned' | 'completed' | 'cancelled' | string;
+
+export interface AthletePersonalBests {
   fiveKm: number | null;
   tenKm: number | null;
   halfMarathon: number | null;
   marathon: number | null;
 }
 
-export interface AthleteProfileDto {
-  athleteId: string;
+export interface AuditMetadata {
+  clubId: string;
   coachEmail: string;
+  createdByCoachEmail: string;
+  updatedByCoachEmail: string;
+  createdAt: string;
+  updatedAt: string;
+  status: string;
+}
+
+export interface WorkoutStep {
+  stepKey: string;
+  stepType: string;
+  advancementType: string;
+  durationKind: string;
+  durationValue: number | null;
+  durationUnit: string;
+  plannedNotes: string;
+  repeatCount: number | null;
+  children: WorkoutStep[];
+}
+
+export interface ResolvedWorkoutStep extends WorkoutStep {
+  targetKind: string;
+  resolvedDisplayText: string;
+  resolvedPaceSecondsPerKm: number | null;
+  resolvedHeartRateBpm: number | null;
+  effortLabel: string;
+  isNumericComparable: boolean;
+  children: ResolvedWorkoutStep[];
+}
+
+export interface Athlete extends AuditMetadata {
+  athleteId: string;
   firstName: string;
   lastName: string;
   displayName: string;
@@ -18,20 +57,74 @@ export interface AthleteProfileDto {
   address: string;
   workplaceName: string;
   profileImageUrl: string;
-  personalBests: PersonalBestsDto;
+  personalBests: AthletePersonalBests;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
   status: AthleteProfileStatus;
-  createdAt: string;
-  updatedAt: string;
 }
 
-export interface AthleteProfileListResponseDto {
-  items: AthleteProfileDto[];
+export interface AthleteGroup extends AuditMetadata {
+  groupId: string;
+  name: string;
+  notes: string;
+  memberAthleteIds: string[];
+  memberCount: number;
+  status: AthleteGroupStatus;
 }
 
-export interface AthleteProfileUpsertRequestDto {
+export interface WorkoutTemplate extends AuditMetadata {
+  templateId: string;
+  name: string;
+  notes: string;
+  steps: WorkoutStep[];
+  version: number;
+  status: WorkoutTemplateStatus;
+}
+
+export interface PlannedWorkout extends AuditMetadata {
+  plannedWorkoutId: string;
+  sourceTemplateId: string | null;
+  name: string;
+  notes: string;
+  steps: WorkoutStep[];
+  status: PlannedWorkoutStatus;
+}
+
+export interface AssignedWorkout extends AuditMetadata {
+  assignedWorkoutId: string;
+  assignmentBatchId: string;
+  athleteId: string;
+  athleteEmail: string;
+  groupId: string | null;
+  plannedWorkoutId: string;
+  sourceTemplateId: string | null;
+  scheduledDate: string;
+  name: string;
+  notes: string;
+  resolvedSteps: ResolvedWorkoutStep[];
+  estimatedDurationSeconds?: number | null;
+  estimatedDistanceMeters?: number | null;
+  estimatedAvgPaceSecondsPerKm?: number | null;
+  estimateStatus?: 'complete' | 'partial' | 'unavailable' | string;
+  estimateBasePaceSeconds?: number | null;
+  estimateCalculatedAt?: string;
+  estimateWarnings?: string[];
+  plannedWorkoutKey: string;
+  status: AssignedWorkoutStatus;
+}
+
+export interface AssignmentBatchCancelResponse {
+  assignmentBatchId: string;
+  cancelledCount: number;
+  cancelledAssignmentIds: string[];
+}
+
+export interface PlanningOwnershipInput {
+  clubId: string;
   coachEmail: string;
+}
+
+export interface AthleteUpsertRequest extends PlanningOwnershipInput {
   firstName: string;
   lastName: string;
   displayName: string;
@@ -40,23 +133,108 @@ export interface AthleteProfileUpsertRequestDto {
   address: string;
   workplaceName: string;
   profileImageUrl: string;
-  personalBests: PersonalBestsDto;
+  personalBests: AthletePersonalBests;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
 }
 
-export type CreateAthleteProfileRequestDto = AthleteProfileUpsertRequestDto;
-export type UpdateAthleteProfileRequestDto = AthleteProfileUpsertRequestDto;
+export type CreatePlanningAthleteRequest = AthleteUpsertRequest;
+export type UpdatePlanningAthleteRequest = AthleteUpsertRequest;
 
-export interface CreateAthleteProfileImageUploadUrlRequestDto {
-  coachEmail: string;
+export interface CreateAthleteProfileImageUploadUrlRequest extends PlanningOwnershipInput {
   fileName: string;
   contentType: 'image/jpeg' | 'image/png' | 'image/webp';
   fileSizeBytes: number;
 }
 
-export interface AthleteProfileImageUploadUrlResponseDto {
+export interface AthleteProfileImageUploadUrlResponse {
   uploadUrl: string;
   objectKey: string;
   profileImageUrl: string;
 }
+
+export interface AthleteGroupUpsertRequest extends PlanningOwnershipInput {
+  name: string;
+  notes: string;
+  memberAthleteIds: string[];
+}
+
+export type CreatePlanningGroupRequest = AthleteGroupUpsertRequest;
+export type UpdatePlanningGroupRequest = AthleteGroupUpsertRequest;
+
+export interface WorkoutTemplateUpsertRequest extends PlanningOwnershipInput {
+  name: string;
+  notes: string;
+  steps: WorkoutStep[];
+}
+
+export type CreateWorkoutTemplateRequest = WorkoutTemplateUpsertRequest;
+export type UpdateWorkoutTemplateRequest = WorkoutTemplateUpsertRequest;
+
+export interface DuplicateWorkoutTemplateRequest extends PlanningOwnershipInput {}
+
+export interface PlannedWorkoutCreateRequest extends PlanningOwnershipInput {
+  sourceTemplateId?: string | null;
+  name: string;
+  notes: string;
+  status: PlannedWorkoutStatus;
+  steps: WorkoutStep[];
+}
+
+export interface PlannedWorkoutUpdateRequest extends PlanningOwnershipInput {
+  name: string;
+  notes: string;
+  status: PlannedWorkoutStatus;
+  steps: WorkoutStep[];
+}
+
+export interface DuplicatePlannedWorkoutRequest extends PlanningOwnershipInput {}
+
+export interface CreateWorkoutAssignmentRequest extends PlanningOwnershipInput {
+  scheduledDate: string;
+  athleteId?: string | null;
+  athleteIds?: string[];
+  groupId?: string | null;
+}
+
+export interface CoachAssignmentsQuery {
+  clubId: string;
+  athleteId?: string;
+  groupId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  status?: string;
+}
+
+export interface CancelAssignmentRequest extends PlanningOwnershipInput {}
+
+export interface RescheduleAssignmentRequest extends PlanningOwnershipInput {
+  scheduledDate: string;
+}
+
+export interface CancelAssignmentBatchRequest extends PlanningOwnershipInput {
+  assignmentBatchId: string;
+}
+
+export interface AthletePlannedWorkoutsQuery {
+  clubId: string;
+  athleteEmail: string;
+  dateFrom?: string;
+  dateTo?: string;
+  status?: string;
+}
+
+export interface AthletePlannedWorkoutDetailQuery {
+  clubId: string;
+  athleteEmail: string;
+}
+
+// Backward-compatible aliases used by existing Coach Athletes UI.
+export type PersonalBestsDto = AthletePersonalBests;
+export type AthleteProfileDto = Athlete;
+export type AthleteProfileListResponseDto = ListResponse<Athlete>;
+export type AthleteProfileUpsertRequestDto = AthleteUpsertRequest;
+export type CreateAthleteProfileRequestDto = CreatePlanningAthleteRequest;
+export type UpdateAthleteProfileRequestDto = UpdatePlanningAthleteRequest;
+export type CreateAthleteProfileImageUploadUrlRequestDto = CreateAthleteProfileImageUploadUrlRequest;
+export type AthleteProfileImageUploadUrlResponseDto = AthleteProfileImageUploadUrlResponse;

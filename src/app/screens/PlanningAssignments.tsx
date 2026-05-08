@@ -1,0 +1,740 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CalendarClock, Loader2, Plus, RefreshCw, XCircle } from 'lucide-react';
+import { BottomNav } from '../components/BottomNav';
+import { Card } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Label } from '../components/ui/label';
+import { Input } from '../components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import {
+  calculateSmartWorkoutTotals,
+  formatDistance,
+  formatDuration,
+  formatPace,
+} from '../components/planning/workout-step-utils';
+import {
+  assignPlannedWorkout,
+  cancelAssignment,
+  cancelAssignmentBatch,
+  getPlannedWorkouts,
+  getPlanningAthletes,
+  getPlanningGroups,
+  listCoachAssignments,
+  rescheduleAssignment,
+} from '../api/coach';
+import type {
+  AssignedWorkout,
+  Athlete,
+  AthleteGroup,
+  CoachAssignmentsQuery,
+  PlannedWorkout,
+} from '../api/planning-contracts';
+import { getPlanningSession } from '../planning-session';
+import { toApiError } from '../api/client';
+
+type AssignmentTargetMode = 'single' | 'multiple' | 'group';
+
+type CreateAssignmentFormState = {
+  plannedWorkoutId: string;
+  scheduledDate: string;
+  mode: AssignmentTargetMode;
+  athleteId: string;
+  athleteIds: string[];
+  groupId: string;
+};
+
+type FilterState = {
+  status: string;
+  athleteId: string;
+  dateFrom: string;
+  dateTo: string;
+};
+
+type AthleteEstimateRow = {
+  athleteId: string;
+  name: string;
+  totalSeconds: number;
+  totalMeters: number;
+  averagePace: string;
+  hasEstimate: boolean;
+  missingBasePace: boolean;
+};
+
+function emptyCreateForm(): CreateAssignmentFormState {
+  return {
+    plannedWorkoutId: '',
+    scheduledDate: '',
+    mode: 'single',
+    athleteId: '',
+    athleteIds: [],
+    groupId: '',
+  };
+}
+
+function emptyFilters(): FilterState {
+  return {
+    status: '',
+    athleteId: '',
+    dateFrom: '',
+    dateTo: '',
+  };
+}
+
+function statusClass(status: string) {
+  if (status === 'assigned') return 'bg-blue-500/20 text-blue-300 border-blue-500/30';
+  if (status === 'completed') return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+  if (status === 'cancelled') return 'bg-zinc-700/40 text-zinc-300 border-zinc-600';
+  return 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+}
+
+function athleteDisplay(athlete: Athlete) {
+  return athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
+}
+
+export function PlanningAssignments() {
+  const { clubId, coachEmail } = getPlanningSession();
+  const [assignments, setAssignments] = useState<AssignedWorkout[]>([]);
+  const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [groups, setGroups] = useState<AthleteGroup[]>([]);
+  const [plannedWorkouts, setPlannedWorkouts] = useState<PlannedWorkout[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [filters, setFilters] = useState<FilterState>(emptyFilters);
+
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState<CreateAssignmentFormState>(emptyCreateForm);
+  const [createError, setCreateError] = useState('');
+  const [creating, setCreating] = useState(false);
+
+  const [rescheduleOpen, setRescheduleOpen] = useState(false);
+  const [rescheduleTarget, setRescheduleTarget] = useState<AssignedWorkout | null>(null);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleError, setRescheduleError] = useState('');
+  const [rescheduling, setRescheduling] = useState(false);
+
+  const loadBaseData = useCallback(async () => {
+    const [athleteResponse, groupResponse, plannedResponse] = await Promise.all([
+      getPlanningAthletes(clubId),
+      getPlanningGroups(clubId),
+      getPlannedWorkouts(clubId),
+    ]);
+
+    setAthletes(athleteResponse.items);
+    setGroups(groupResponse.items);
+    setPlannedWorkouts(plannedResponse.items);
+  }, [clubId]);
+
+  const loadAssignments = useCallback(async (nextFilters: FilterState) => {
+    try {
+      setLoading(true);
+      setError('');
+
+      const query: CoachAssignmentsQuery = { clubId };
+      if (nextFilters.athleteId) query.athleteId = nextFilters.athleteId;
+      if (nextFilters.dateFrom) query.dateFrom = nextFilters.dateFrom;
+      if (nextFilters.dateTo) query.dateTo = nextFilters.dateTo;
+      if (nextFilters.status) query.status = nextFilters.status;
+
+      const response = await listCoachAssignments(query);
+      setAssignments(response.items);
+    } catch (err) {
+      setAssignments([]);
+      setError(toApiError(err).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [clubId]);
+
+  const reloadAll = useCallback(async () => {
+    try {
+      await loadBaseData();
+      await loadAssignments(filters);
+    } catch (err) {
+      setError(toApiError(err).message);
+    }
+  }, [filters, loadAssignments, loadBaseData]);
+
+  useEffect(() => {
+    void reloadAll();
+  }, [reloadAll]);
+
+  const athleteMap = useMemo(() => {
+    const map = new Map<string, Athlete>();
+    athletes.forEach((athlete) => map.set(athlete.athleteId, athlete));
+    return map;
+  }, [athletes]);
+
+  const groupMap = useMemo(() => {
+    const map = new Map<string, AthleteGroup>();
+    groups.forEach((group) => map.set(group.groupId, group));
+    return map;
+  }, [groups]);
+
+  const sortedAssignments = useMemo(
+    () => [...assignments].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [assignments],
+  );
+
+  const sortedAthletes = useMemo(
+    () => [...athletes].sort((a, b) => athleteDisplay(a).localeCompare(athleteDisplay(b))),
+    [athletes],
+  );
+
+  const sortedGroups = useMemo(
+    () => [...groups].sort((a, b) => a.name.localeCompare(b.name)),
+    [groups],
+  );
+
+  const activePlannedWorkouts = useMemo(
+    () => plannedWorkouts.filter((plannedWorkout) => plannedWorkout.status !== 'archived'),
+    [plannedWorkouts],
+  );
+  const plannedWorkoutMap = useMemo(() => {
+    const map = new Map<string, PlannedWorkout>();
+    plannedWorkouts.forEach((plannedWorkout) => map.set(plannedWorkout.plannedWorkoutId, plannedWorkout));
+    return map;
+  }, [plannedWorkouts]);
+  const selectedCreatePlannedWorkout = useMemo(
+    () => (createForm.plannedWorkoutId ? plannedWorkoutMap.get(createForm.plannedWorkoutId) ?? null : null),
+    [createForm.plannedWorkoutId, plannedWorkoutMap],
+  );
+  const selectedCreateGroup = useMemo(
+    () => (createForm.groupId ? groupMap.get(createForm.groupId) ?? null : null),
+    [createForm.groupId, groupMap],
+  );
+  const createRecipients = useMemo(() => {
+    if (createForm.mode === 'single') {
+      const single = athleteMap.get(createForm.athleteId);
+      return single ? [single] : [];
+    }
+    if (createForm.mode === 'multiple') {
+      return createForm.athleteIds.map((id) => athleteMap.get(id)).filter((athlete): athlete is Athlete => Boolean(athlete));
+    }
+    if (createForm.mode === 'group' && selectedCreateGroup) {
+      return selectedCreateGroup.memberAthleteIds
+        .map((id) => athleteMap.get(id))
+        .filter((athlete): athlete is Athlete => Boolean(athlete));
+    }
+    return [];
+  }, [athleteMap, createForm.athleteId, createForm.athleteIds, createForm.mode, selectedCreateGroup]);
+  const createRecipientSummary = useMemo(() => {
+    if (createForm.mode === 'single') return createRecipients.length === 1 ? `${athleteDisplay(createRecipients[0])} — 1 athlete` : 'Single athlete';
+    if (createForm.mode === 'multiple') return `${createRecipients.length} athletes selected`;
+    if (createForm.mode === 'group') return `${selectedCreateGroup?.name || 'Selected group'} — ${createRecipients.length} athletes`;
+    return 'Recipients not selected';
+  }, [createForm.mode, createRecipients, selectedCreateGroup?.name]);
+  const createEstimateRows = useMemo<AthleteEstimateRow[]>(() => {
+    if (!selectedCreatePlannedWorkout) return [];
+    return createRecipients.map((athlete) => {
+      const base10kPaceSeconds = athlete.base10kPaceSeconds ?? null;
+      if (!base10kPaceSeconds || base10kPaceSeconds <= 0) {
+        return {
+          athleteId: athlete.athleteId,
+          name: athleteDisplay(athlete),
+          totalSeconds: 0,
+          totalMeters: 0,
+          averagePace: '—',
+          hasEstimate: false,
+          missingBasePace: true,
+        };
+      }
+      const totals = calculateSmartWorkoutTotals(selectedCreatePlannedWorkout.steps, { base10kPaceSeconds });
+      return {
+        athleteId: athlete.athleteId,
+        name: athleteDisplay(athlete),
+        totalSeconds: totals.totalSeconds,
+        totalMeters: totals.totalMeters,
+        averagePace: totals.canComputeReliableAveragePace ? formatPace((totals.totalSeconds / totals.totalMeters) * 1000) : '—',
+        hasEstimate: totals.totalSeconds > 0 || totals.totalMeters > 0,
+        missingBasePace: false,
+      };
+    });
+  }, [createRecipients, selectedCreatePlannedWorkout]);
+  const createHasMissingBasePace = useMemo(
+    () => createEstimateRows.some((row) => row.missingBasePace),
+    [createEstimateRows],
+  );
+
+  const setFilter = (key: keyof FilterState, value: string) => {
+    setFilters((current) => ({ ...current, [key]: value }));
+  };
+
+  const applyFilters = async () => {
+    await loadAssignments(filters);
+  };
+
+  const resetFilters = async () => {
+    const next = emptyFilters();
+    setFilters(next);
+    await loadAssignments(next);
+  };
+
+  const openCreateDialog = () => {
+    setCreateForm(emptyCreateForm());
+    setCreateError('');
+    setCreateOpen(true);
+  };
+
+  const setCreateField = <TKey extends keyof CreateAssignmentFormState>(
+    key: TKey,
+    value: CreateAssignmentFormState[TKey],
+  ) => {
+    setCreateForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const toggleMultiAthlete = (athleteId: string, checked: boolean) => {
+    setCreateForm((current) => {
+      const set = new Set(current.athleteIds);
+      if (checked) set.add(athleteId);
+      else set.delete(athleteId);
+      return { ...current, athleteIds: [...set] };
+    });
+  };
+
+  const submitCreate = async () => {
+    try {
+      setCreateError('');
+      setError('');
+      setSuccess('');
+      setCreating(true);
+
+      if (!createForm.plannedWorkoutId.trim()) throw new Error('Planned workout is required.');
+      if (!createForm.scheduledDate.trim()) throw new Error('Scheduled date is required.');
+      if (createForm.mode === 'single' && !createForm.athleteId.trim()) throw new Error('Select an athlete.');
+      if (createForm.mode === 'multiple' && createForm.athleteIds.length === 0) throw new Error('Select at least one athlete.');
+      if (createForm.mode === 'group' && !createForm.groupId.trim()) throw new Error('Select a group.');
+
+      await assignPlannedWorkout(createForm.plannedWorkoutId, {
+        clubId,
+        coachEmail,
+        scheduledDate: createForm.scheduledDate,
+        athleteId: createForm.mode === 'single' ? createForm.athleteId : undefined,
+        athleteIds: createForm.mode === 'multiple' ? createForm.athleteIds : undefined,
+        groupId: createForm.mode === 'group' ? createForm.groupId : undefined,
+      });
+
+      setCreateOpen(false);
+      setSuccess('Workout scheduled.');
+      await loadAssignments(filters);
+    } catch (err) {
+      setCreateError(toApiError(err).message);
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const openRescheduleDialog = (assignment: AssignedWorkout) => {
+    setRescheduleTarget(assignment);
+    setRescheduleDate(assignment.scheduledDate);
+    setRescheduleError('');
+    setRescheduleOpen(true);
+  };
+
+  const submitReschedule = async () => {
+    if (!rescheduleTarget) return;
+    try {
+      setRescheduleError('');
+      setRescheduling(true);
+      setError('');
+      setSuccess('');
+      if (!rescheduleDate.trim()) throw new Error('Scheduled date is required.');
+
+      await rescheduleAssignment(rescheduleTarget.assignedWorkoutId, { clubId, coachEmail, scheduledDate: rescheduleDate });
+      setRescheduleOpen(false);
+      setRescheduleTarget(null);
+      setSuccess('Scheduled workout updated.');
+      await loadAssignments(filters);
+    } catch (err) {
+      setRescheduleError(toApiError(err).message);
+    } finally {
+      setRescheduling(false);
+    }
+  };
+
+  const handleCancelSingle = async (assignment: AssignedWorkout) => {
+    if (!window.confirm(`Cancel this scheduled workout for ${assignment.athleteEmail}?`)) return;
+    try {
+      setError('');
+      setSuccess('');
+      await cancelAssignment(assignment.assignedWorkoutId, { clubId, coachEmail });
+      setSuccess('Scheduled workout cancelled.');
+      await loadAssignments(filters);
+    } catch (err) {
+      setError(toApiError(err).message);
+    }
+  };
+
+  const handleCancelBatch = async (assignmentBatchId: string) => {
+    if (!window.confirm('Cancel this workout for all athletes who received it together?\n\nThis will cancel every scheduled copy created in the same scheduling action.')) return;
+    try {
+      setError('');
+      setSuccess('');
+      const response = await cancelAssignmentBatch({ clubId, coachEmail, assignmentBatchId });
+      setSuccess(`Cancelled for everyone (${response.cancelledCount} workouts).`);
+      await loadAssignments(filters);
+    } catch (err) {
+      setError(toApiError(err).message);
+    }
+  };
+
+  const getAssignmentEstimate = useCallback((assignment: AssignedWorkout) => {
+    if (assignment.estimatedDurationSeconds != null || assignment.estimatedDistanceMeters != null || assignment.estimateStatus) {
+      if (assignment.estimateStatus === 'unavailable') {
+        return {
+          text: 'Estimate unavailable',
+          warning: assignment.estimateWarnings?.[0] || '',
+        };
+      }
+
+      if (assignment.estimateStatus === 'partial') {
+        const distanceText =
+          assignment.estimatedDistanceMeters && assignment.estimatedDistanceMeters > 0
+            ? `at least ${formatDistance(assignment.estimatedDistanceMeters)}`
+            : 'distance —';
+        return {
+          text: `${formatDuration(assignment.estimatedDurationSeconds ?? 0)} · ${distanceText} · avg pace —`,
+          warning: assignment.estimateWarnings?.[0] || 'Partial estimate: some HR/Easy targets cannot infer distance.',
+        };
+      }
+
+      const avg =
+        assignment.estimatedAvgPaceSecondsPerKm && assignment.estimatedAvgPaceSecondsPerKm > 0
+          ? formatPace(assignment.estimatedAvgPaceSecondsPerKm)
+          : '—';
+      return {
+        text: `${formatDuration(assignment.estimatedDurationSeconds ?? 0)} · ${formatDistance(assignment.estimatedDistanceMeters ?? 0)} · ${avg}`,
+        warning: '',
+      };
+    }
+
+    const athlete = athleteMap.get(assignment.athleteId);
+    const plannedWorkout = plannedWorkoutMap.get(assignment.plannedWorkoutId);
+    if (!athlete || !plannedWorkout) return null;
+
+    const base10kPaceSeconds = athlete.base10kPaceSeconds ?? null;
+    if (!base10kPaceSeconds || base10kPaceSeconds <= 0) {
+      return {
+        text: 'Missing base pace — estimate unavailable',
+        warning: '',
+      };
+    }
+
+    const totals = calculateSmartWorkoutTotals(plannedWorkout.steps, { base10kPaceSeconds });
+    if (totals.totalSeconds <= 0 && totals.totalMeters <= 0) {
+      return {
+        text: 'Estimate unavailable',
+        warning: '',
+      };
+    }
+    const avg = totals.canComputeReliableAveragePace ? formatPace((totals.totalSeconds / totals.totalMeters) * 1000) : '—';
+    return {
+      text: `${formatDuration(totals.totalSeconds)} · ${formatDistance(totals.totalMeters)} · ${avg}`,
+      warning: '',
+    };
+  }, [athleteMap, plannedWorkoutMap]);
+
+  return (
+    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
+      <div className="px-4 pb-4 pt-8 pt-safe">
+        <h1 className="text-2xl font-bold">Scheduled Workouts</h1>
+        <p className="mt-2 text-sm text-zinc-400">Schedule planned workouts and manage status changes.</p>
+      </div>
+
+      <div className="space-y-3 px-4">
+        {success ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card> : null}
+        {error ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card> : null}
+
+        <Card className="space-y-3 border-zinc-800 bg-zinc-900/60 p-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label>Status</Label>
+              <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+                <option value="">All</option>
+                <option value="assigned">assigned</option>
+                <option value="completed">completed</option>
+                <option value="cancelled">cancelled</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label>Athlete</Label>
+              <select value={filters.athleteId} onChange={(e) => setFilter('athleteId', e.target.value)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+                <option value="">All athletes</option>
+                {sortedAthletes.map((athlete) => (
+                  <option key={athlete.athleteId} value={athlete.athleteId}>
+                    {athleteDisplay(athlete)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label>Date from</Label>
+              <Input type="date" value={filters.dateFrom} onChange={(e) => setFilter('dateFrom', e.target.value)} className="border-zinc-700 bg-zinc-900" />
+            </div>
+            <div className="space-y-1">
+              <Label>Date to</Label>
+              <Input type="date" value={filters.dateTo} onChange={(e) => setFilter('dateTo', e.target.value)} className="border-zinc-700 bg-zinc-900" />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void applyFilters()}>
+              Apply filters
+            </Button>
+            <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void resetFilters()}>
+              Reset
+            </Button>
+            <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void reloadAll()}>
+              <RefreshCw className="mr-1 h-3.5 w-3.5" />
+              Refresh
+            </Button>
+            <Button type="button" size="sm" onClick={openCreateDialog}>
+              <Plus className="mr-1 h-3.5 w-3.5" />
+              Schedule workout
+            </Button>
+          </div>
+        </Card>
+
+        {loading ? (
+          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
+            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
+            <p className="text-sm text-zinc-400">Loading scheduled workouts...</p>
+          </Card>
+        ) : sortedAssignments.length === 0 ? (
+          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
+            <p className="text-sm text-zinc-400">No scheduled workouts found for current filters.</p>
+          </Card>
+        ) : (
+          <div className="space-y-2">
+            {sortedAssignments.map((assignment) => {
+              const athlete = athleteMap.get(assignment.athleteId);
+              const groupName = assignment.groupId ? groupMap.get(assignment.groupId)?.name : null;
+              const estimate = getAssignmentEstimate(assignment);
+              const isAssigned = assignment.status === 'assigned';
+              const canCancelSingle = assignment.status === 'assigned' || assignment.status === 'completed';
+
+              return (
+                <Card key={assignment.assignedWorkoutId} className="border-zinc-800 bg-zinc-900/60 p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-sm font-semibold text-zinc-100">{assignment.name}</p>
+                        <span className={`rounded-full border px-2 py-0.5 text-[11px] ${statusClass(assignment.status)}`}>{assignment.status}</span>
+                      </div>
+                      <p className="mt-1 text-xs text-zinc-400">
+                        {athlete ? `${athleteDisplay(athlete)} (${assignment.athleteEmail})` : assignment.athleteEmail || assignment.athleteId}
+                      </p>
+                      <p className="mt-1 text-xs text-zinc-500">Scheduled date: {new Date(assignment.scheduledDate).toLocaleDateString()}</p>
+                      {groupName ? <p className="mt-1 text-xs text-zinc-500">Group: {groupName}</p> : null}
+                      {assignment.groupId && !groupName ? <p className="mt-1 text-xs text-zinc-500">Group workout</p> : null}
+                      {assignment.assignmentBatchId ? <p className="mt-1 text-xs text-zinc-500">Scheduled together with other athletes</p> : null}
+                      {estimate ? <p className="mt-1 text-xs text-zinc-500">Estimate: {estimate.text}</p> : null}
+                      {estimate?.warning ? <p className="mt-1 text-xs text-amber-300">{estimate.warning}</p> : null}
+                      <p className="mt-1 text-xs text-zinc-500">Updated: {new Date(assignment.updatedAt).toLocaleString()}</p>
+                    </div>
+
+                    <div className="flex flex-wrap justify-end gap-1">
+                      {isAssigned ? (
+                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-400 hover:text-zinc-200" onClick={() => openRescheduleDialog(assignment)} title="Reschedule" aria-label={`Reschedule scheduled workout ${assignment.name}`}>
+                          <CalendarClock className="h-4 w-4" />
+                        </Button>
+                      ) : null}
+                      {canCancelSingle ? (
+                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-400 hover:text-red-300" onClick={() => void handleCancelSingle(assignment)} title="Cancel this scheduled workout" aria-label={`Cancel scheduled workout ${assignment.name}`}>
+                          <XCircle className="h-4 w-4" />
+                        </Button>
+                      ) : null}
+                      {assignment.assignmentBatchId ? (
+                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-400 hover:text-amber-300" onClick={() => void handleCancelBatch(assignment.assignmentBatchId)} title="Cancel for everyone" aria-label="Cancel scheduled workout for everyone who received it together">
+                          <XCircle className="h-4 w-4" />
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Schedule workout</DialogTitle>
+            <DialogDescription className="text-zinc-400">Schedule a planned workout for athlete(s) or a group.</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Planned workout</Label>
+              <select value={createForm.plannedWorkoutId} onChange={(e) => setCreateField('plannedWorkoutId', e.target.value)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+                <option value="">Select planned workout</option>
+                {activePlannedWorkouts.map((plannedWorkout) => (
+                  <option key={plannedWorkout.plannedWorkoutId} value={plannedWorkout.plannedWorkoutId}>
+                    {plannedWorkout.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Scheduled date</Label>
+              <Input type="date" value={createForm.scheduledDate} onChange={(e) => setCreateField('scheduledDate', e.target.value)} className="border-zinc-700 bg-zinc-900" />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Target mode</Label>
+              <select value={createForm.mode} onChange={(e) => setCreateField('mode', e.target.value as AssignmentTargetMode)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+                <option value="single">Single athlete</option>
+                <option value="multiple">Multiple athletes</option>
+                <option value="group">Group</option>
+              </select>
+            </div>
+
+            {createForm.mode === 'single' ? (
+              <div className="space-y-1.5">
+                <Label>Athlete</Label>
+                <select value={createForm.athleteId} onChange={(e) => setCreateField('athleteId', e.target.value)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+                  <option value="">Select athlete</option>
+                  {sortedAthletes.map((athlete) => (
+                    <option key={athlete.athleteId} value={athlete.athleteId}>
+                      {athleteDisplay(athlete)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {createForm.mode === 'multiple' ? (
+              <div className="space-y-2">
+                <Label>Athletes</Label>
+                <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-zinc-800 bg-zinc-900/50 p-2">
+                  {sortedAthletes.map((athlete) => {
+                    const checked = createForm.athleteIds.includes(athlete.athleteId);
+                    return (
+                      <label key={athlete.athleteId} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-zinc-800/60">
+                        <input type="checkbox" checked={checked} onChange={(e) => toggleMultiAthlete(athlete.athleteId, e.target.checked)} className="h-4 w-4" />
+                        <span className="text-sm text-zinc-200">{athleteDisplay(athlete)}</span>
+                        <span className="text-xs text-zinc-500">{athlete.email}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            {createForm.mode === 'group' ? (
+              <div className="space-y-1.5">
+                <Label>Group</Label>
+                <select value={createForm.groupId} onChange={(e) => setCreateField('groupId', e.target.value)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+                  <option value="">Select group</option>
+                  {sortedGroups.map((group) => (
+                    <option key={group.groupId} value={group.groupId}>
+                      {group.name} ({group.memberCount} members)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {selectedCreatePlannedWorkout ? (
+              <div className="space-y-2 rounded-md border border-zinc-800 bg-zinc-900/50 p-3">
+                <p className="text-xs font-semibold text-zinc-300">Scheduled Preview</p>
+                <div className="space-y-1 text-xs text-zinc-300">
+                  <p>
+                    <span className="text-zinc-500">Workout:</span> {selectedCreatePlannedWorkout.name}
+                  </p>
+                  <p>
+                    <span className="text-zinc-500">Date:</span>{' '}
+                    {createForm.scheduledDate ? new Date(createForm.scheduledDate).toLocaleDateString() : 'Not selected'}
+                  </p>
+                  <p>
+                    <span className="text-zinc-500">Recipients:</span> {createRecipientSummary}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-zinc-300">Estimated workout by athlete</p>
+                  {createEstimateRows.length === 0 ? (
+                    <p className="text-xs text-zinc-500">Select recipient athletes to view estimates.</p>
+                  ) : (
+                    <div className="space-y-1.5 text-xs">
+                      {createEstimateRows.map((row) => (
+                        <div
+                          key={row.athleteId}
+                          className="flex items-center justify-between gap-2 rounded-md border border-zinc-800 bg-zinc-950/50 px-2 py-1.5"
+                        >
+                          <span className="truncate text-zinc-200">{row.name}</span>
+                          {row.hasEstimate ? (
+                            <span className="text-zinc-300">
+                              {formatDuration(row.totalSeconds)} · {formatDistance(row.totalMeters)} · {row.averagePace}
+                            </span>
+                          ) : (
+                            <span className="text-zinc-500">Missing base pace — estimate unavailable</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-zinc-500">
+                  Estimated from planned duration and pace targets.
+                  {createHasMissingBasePace
+                    ? ' Some selected athletes are missing base pace, so their relative pace totals are unavailable.'
+                    : ''}
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {createError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{createError}</Card> : null}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => void submitCreate()} disabled={creating}>
+              {creating ? 'Scheduling...' : 'Schedule workout'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={rescheduleOpen} onOpenChange={setRescheduleOpen}>
+        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reschedule scheduled workout</DialogTitle>
+            <DialogDescription className="text-zinc-400">Update the scheduled date for this workout.</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-1.5">
+            <Label>Scheduled date</Label>
+            <Input type="date" value={rescheduleDate} onChange={(e) => setRescheduleDate(e.target.value)} className="border-zinc-700 bg-zinc-900" />
+          </div>
+
+          {rescheduleError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{rescheduleError}</Card> : null}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setRescheduleOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => void submitReschedule()} disabled={rescheduling}>
+              {rescheduling ? 'Saving...' : 'Save date'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <BottomNav />
+    </div>
+  );
+}

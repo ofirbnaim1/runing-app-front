@@ -1,0 +1,1017 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CalendarPlus, Copy, Loader2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { BottomNav } from '../components/BottomNav';
+import { Card } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+import { Badge } from '../components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import { BasicWorkoutStepEditor } from '../components/planning/BasicWorkoutStepEditor';
+import {
+  calculateStepSummaries,
+  calculateSmartWorkoutTotals,
+  cloneStepsWithNewKeys,
+  formatCoachTargetDisplay,
+  formatDistance,
+  formatDuration,
+  formatPace,
+  generateStepKey,
+} from '../components/planning/workout-step-utils';
+import {
+  assignPlannedWorkout,
+  archivePlannedWorkout,
+  createPlannedWorkout,
+  createWorkoutTemplate,
+  duplicatePlannedWorkout,
+  getPlannedWorkouts,
+  getPlanningAthletes,
+  getPlanningGroups,
+  getWorkoutTemplates,
+  updatePlannedWorkout,
+} from '../api/coach';
+import type {
+  Athlete,
+  AthleteGroup,
+  CreateWorkoutAssignmentRequest,
+  PlannedWorkout,
+  PlannedWorkoutCreateRequest,
+  PlannedWorkoutUpdateRequest,
+  WorkoutStep,
+  WorkoutTemplate,
+} from '../api/planning-contracts';
+import { getPlanningSession } from '../planning-session';
+import { toApiError } from '../api/client';
+
+type PlannedWorkoutCreateMode = 'library' | 'quick' | 'save_to_library';
+
+type PlannedWorkoutFormState = {
+  mode: PlannedWorkoutCreateMode;
+  sourceTemplateId: string;
+  name: string;
+  notes: string;
+  status: 'draft' | 'active';
+  steps: WorkoutStep[];
+};
+
+type LibraryCreationBehavior = 'use_as_is' | 'customize_copy';
+type PreviewItem = {
+  label: string;
+  details: string;
+  nested?: boolean;
+};
+
+type ScheduleMode = 'single' | 'multiple' | 'group';
+
+type ScheduleFormState = {
+  plannedWorkoutId: string;
+  scheduledDate: string;
+  mode: ScheduleMode;
+  athleteId: string;
+  athleteIds: string[];
+  groupId: string;
+};
+
+type AthleteEstimateRow = {
+  athleteId: string;
+  name: string;
+  base10kPaceSeconds: number | null;
+  totalSeconds: number;
+  totalMeters: number;
+  averagePace: string;
+  hasEstimate: boolean;
+};
+
+function emptyScheduleForm(plannedWorkoutId = ''): ScheduleFormState {
+  return {
+    plannedWorkoutId,
+    scheduledDate: '',
+    mode: 'single',
+    athleteId: '',
+    athleteIds: [],
+    groupId: '',
+  };
+}
+
+function createDefaultStep(): WorkoutStep {
+  return {
+    stepKey: generateStepKey('run'),
+    stepType: 'run',
+    advancementType: 'automatic',
+    durationKind: 'time',
+    durationValue: 60,
+    durationUnit: 'seconds',
+    plannedNotes: '',
+    repeatCount: null,
+    children: [],
+  };
+}
+
+function emptyForm(): PlannedWorkoutFormState {
+  return {
+    mode: 'library',
+    sourceTemplateId: '',
+    name: '',
+    notes: '',
+    status: 'draft',
+    steps: [createDefaultStep()],
+  };
+}
+
+function statusClass(status: string) {
+  if (status === 'active') return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+  if (status === 'draft') return 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+  if (status === 'archived') return 'bg-zinc-700/40 text-zinc-300 border-zinc-600';
+  return 'bg-blue-500/20 text-blue-300 border-blue-500/30';
+}
+
+function athleteDisplay(athlete: Athlete) {
+  return athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
+}
+
+function summarizeStep(step: WorkoutStep): string {
+  if (step.stepType === 'repeat') return `Repeat x${step.repeatCount ?? 2}`;
+  const duration =
+    step.durationValue == null || Number.isNaN(step.durationValue) ? 'No duration' : `${step.durationValue} ${step.durationUnit}`;
+  return `${duration} - ${formatCoachTargetDisplay(step.plannedNotes || '')}`;
+}
+
+function formatInlineDuration(totalSeconds: number): string {
+  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return '';
+  const rounded = Math.round(totalSeconds);
+  const minutes = Math.floor(rounded / 60);
+  const seconds = rounded % 60;
+  if (minutes >= 60) return formatDuration(rounded);
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
+
+function summarizeWithCalculated(
+  step: WorkoutStep,
+  calc?: { inferredTimeSeconds: number; inferredDistanceMeters: number; resolvedPaceSecondsPerKm: number | null },
+): string {
+  const base = summarizeStep(step);
+  if (!calc) return base;
+
+  const extras: string[] = [];
+  if (calc.inferredTimeSeconds > 0) extras.push(`est. ${formatInlineDuration(calc.inferredTimeSeconds)}`);
+  if (calc.inferredDistanceMeters > 0) extras.push(`est. ${formatDistance(calc.inferredDistanceMeters)}`);
+  if (calc.resolvedPaceSecondsPerKm && Number.isFinite(calc.resolvedPaceSecondsPerKm) && calc.resolvedPaceSecondsPerKm > 0) {
+    extras.push(formatPace(calc.resolvedPaceSecondsPerKm));
+  }
+  return extras.length > 0 ? `${base} · ${extras.join(' · ')}` : base;
+}
+
+function buildPreviewItems(steps: WorkoutStep[], base10kPaceSeconds?: number | null): PreviewItem[] {
+  const summaries = calculateStepSummaries(steps, { base10kPaceSeconds: base10kPaceSeconds ?? null });
+  const items: PreviewItem[] = [];
+  steps.forEach((step, index) => {
+    const summary = summaries[index];
+    items.push({
+      label: `${index + 1}. ${step.stepType[0].toUpperCase()}${step.stepType.slice(1)}`,
+      details: summarizeWithCalculated(step, summary),
+    });
+    if (step.stepType === 'repeat' && (step.children ?? []).length > 0) {
+      step.children.forEach((child, childIndex) => {
+        const childSummary = summary?.children?.[childIndex];
+        items.push({
+          label: `${index + 1}.${childIndex + 1} ${child.stepType[0].toUpperCase()}${child.stepType.slice(1)}`,
+          details: summarizeWithCalculated(child, childSummary),
+          nested: true,
+        });
+      });
+    }
+  });
+  return items;
+}
+
+function toForm(plannedWorkout: PlannedWorkout): PlannedWorkoutFormState {
+  return {
+    mode: plannedWorkout.sourceTemplateId ? 'library' : 'quick',
+    sourceTemplateId: plannedWorkout.sourceTemplateId ?? '',
+    name: plannedWorkout.name,
+    notes: plannedWorkout.notes,
+    status: plannedWorkout.status === 'active' ? 'active' : 'draft',
+    steps: plannedWorkout.steps,
+  };
+}
+
+export function PlanningPlannedWorkouts() {
+  const { clubId, coachEmail } = getPlanningSession();
+  const [plannedWorkouts, setPlannedWorkouts] = useState<PlannedWorkout[]>([]);
+  const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState('');
+  const [editing, setEditing] = useState<PlannedWorkout | null>(null);
+  const [form, setForm] = useState<PlannedWorkoutFormState>(emptyForm);
+  const [libraryBehavior, setLibraryBehavior] = useState<LibraryCreationBehavior>('use_as_is');
+  const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [groups, setGroups] = useState<AthleteGroup[]>([]);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleForm, setScheduleForm] = useState<ScheduleFormState>(emptyScheduleForm());
+  const [scheduleError, setScheduleError] = useState('');
+  const [scheduling, setScheduling] = useState(false);
+  const [postCreate, setPostCreate] = useState<{ plannedWorkoutId: string; name: string } | null>(null);
+
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const [plannedResponse, templateResponse, athleteResponse, groupResponse] = await Promise.all([
+        getPlannedWorkouts(clubId),
+        getWorkoutTemplates(clubId),
+        getPlanningAthletes(clubId),
+        getPlanningGroups(clubId),
+      ]);
+      setPlannedWorkouts(plannedResponse.items);
+      setTemplates(templateResponse.items);
+      setAthletes(athleteResponse.items);
+      setGroups(groupResponse.items);
+    } catch (err) {
+      setPlannedWorkouts([]);
+      setError(toApiError(err).message);
+    } finally {
+      setLoading(false);
+    }
+  }, [clubId]);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const sortedPlannedWorkouts = useMemo(
+    () => [...plannedWorkouts].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    [plannedWorkouts],
+  );
+
+  const activeTemplates = useMemo(() => templates.filter((template) => template.status !== 'archived'), [templates]);
+  const sortedAthletes = useMemo(
+    () => [...athletes].sort((a, b) => athleteDisplay(a).localeCompare(athleteDisplay(b))),
+    [athletes],
+  );
+  const sortedGroups = useMemo(() => [...groups].sort((a, b) => a.name.localeCompare(b.name)), [groups]);
+  const previewItems = useMemo(() => buildPreviewItems(form.steps), [form.steps]);
+  const scheduleTargetWorkout = useMemo(
+    () => plannedWorkouts.find((item) => item.plannedWorkoutId === scheduleForm.plannedWorkoutId) ?? null,
+    [plannedWorkouts, scheduleForm.plannedWorkoutId],
+  );
+  const selectedGroup = useMemo(
+    () => groups.find((group) => group.groupId === scheduleForm.groupId) ?? null,
+    [groups, scheduleForm.groupId],
+  );
+  const scheduleRecipients = useMemo(() => {
+    if (scheduleForm.mode === 'single') {
+      const single = athletes.find((athlete) => athlete.athleteId === scheduleForm.athleteId);
+      return single ? [single] : [];
+    }
+    if (scheduleForm.mode === 'multiple') {
+      const ids = new Set(scheduleForm.athleteIds);
+      return athletes.filter((athlete) => ids.has(athlete.athleteId));
+    }
+    if (scheduleForm.mode === 'group' && selectedGroup) {
+      const memberIds = new Set(selectedGroup.memberAthleteIds || []);
+      return athletes.filter((athlete) => memberIds.has(athlete.athleteId));
+    }
+    return [];
+  }, [athletes, scheduleForm.athleteId, scheduleForm.athleteIds, scheduleForm.mode, selectedGroup]);
+  const scheduleEstimateRows = useMemo<AthleteEstimateRow[]>(() => {
+    if (!scheduleTargetWorkout) return [];
+    return scheduleRecipients.map((athlete) => {
+      const base10kPaceSeconds = athlete.base10kPaceSeconds ?? null;
+      if (!base10kPaceSeconds || base10kPaceSeconds <= 0) {
+        return {
+          athleteId: athlete.athleteId,
+          name: athleteDisplay(athlete),
+          base10kPaceSeconds: null,
+          totalSeconds: 0,
+          totalMeters: 0,
+          averagePace: '—',
+          hasEstimate: false,
+        };
+      }
+
+      const totals = calculateSmartWorkoutTotals(scheduleTargetWorkout.steps, { base10kPaceSeconds });
+      const averagePace = totals.canComputeReliableAveragePace
+        ? formatPace((totals.totalSeconds / totals.totalMeters) * 1000)
+        : '—';
+      return {
+        athleteId: athlete.athleteId,
+        name: athleteDisplay(athlete),
+        base10kPaceSeconds,
+        totalSeconds: totals.totalSeconds,
+        totalMeters: totals.totalMeters,
+        averagePace,
+        hasEstimate: totals.totalSeconds > 0 || totals.totalMeters > 0,
+      };
+    });
+  }, [scheduleRecipients, scheduleTargetWorkout]);
+  const hasMissingBasePaceRecipients = useMemo(
+    () => scheduleEstimateRows.some((row) => row.base10kPaceSeconds == null),
+    [scheduleEstimateRows],
+  );
+  const scheduleRecipientSummary = useMemo(() => {
+    if (scheduleForm.mode === 'single') {
+      return scheduleRecipients.length === 1 ? `${athleteDisplay(scheduleRecipients[0])} — 1 athlete` : 'Single athlete';
+    }
+    if (scheduleForm.mode === 'multiple') {
+      return `${scheduleRecipients.length} athletes selected`;
+    }
+    if (scheduleForm.mode === 'group') {
+      const groupName = selectedGroup?.name || 'Selected group';
+      return `${groupName} — ${scheduleRecipients.length} athletes`;
+    }
+    return 'Recipients not selected';
+  }, [scheduleForm.mode, scheduleRecipients, selectedGroup?.name]);
+
+  const openCreate = () => {
+    setEditing(null);
+    setForm(emptyForm());
+    setLibraryBehavior('use_as_is');
+    setFormError('');
+    setFormOpen(true);
+  };
+
+  const openEdit = (plannedWorkout: PlannedWorkout) => {
+    setEditing(plannedWorkout);
+    setForm(toForm(plannedWorkout));
+    setFormError('');
+    setFormOpen(true);
+  };
+
+  const openScheduleDialog = (plannedWorkoutId: string) => {
+    setScheduleError('');
+    setScheduleForm(emptyScheduleForm(plannedWorkoutId));
+    setScheduleOpen(true);
+  };
+
+  const toggleScheduleAthlete = (athleteId: string, checked: boolean) => {
+    setScheduleForm((current) => {
+      const next = new Set(current.athleteIds);
+      if (checked) next.add(athleteId);
+      else next.delete(athleteId);
+      return { ...current, athleteIds: [...next] };
+    });
+  };
+
+  const submitSchedule = async () => {
+    try {
+      setScheduleError('');
+      setScheduling(true);
+      setError('');
+      setSuccess('');
+
+      if (!scheduleForm.plannedWorkoutId.trim()) throw new Error('Planned workout is required.');
+      if (!scheduleForm.scheduledDate.trim()) throw new Error('Scheduled date is required.');
+      if (scheduleForm.mode === 'single' && !scheduleForm.athleteId.trim()) throw new Error('Select an athlete.');
+      if (scheduleForm.mode === 'multiple' && scheduleForm.athleteIds.length === 0) throw new Error('Select at least one athlete.');
+      if (scheduleForm.mode === 'group' && !scheduleForm.groupId.trim()) throw new Error('Select a group.');
+
+      const payload: CreateWorkoutAssignmentRequest = {
+        clubId,
+        coachEmail,
+        scheduledDate: scheduleForm.scheduledDate,
+        athleteId: scheduleForm.mode === 'single' ? scheduleForm.athleteId : undefined,
+        athleteIds: scheduleForm.mode === 'multiple' ? scheduleForm.athleteIds : undefined,
+        groupId: scheduleForm.mode === 'group' ? scheduleForm.groupId : undefined,
+      };
+      await assignPlannedWorkout(scheduleForm.plannedWorkoutId, payload);
+
+      setScheduleOpen(false);
+      setPostCreate(null);
+      setSuccess('Workout scheduled.');
+    } catch (err) {
+      setScheduleError(toApiError(err).message);
+    } finally {
+      setScheduling(false);
+    }
+  };
+
+  const savePlannedWorkout = async () => {
+    try {
+      setSaving(true);
+      setFormError('');
+      setError('');
+      setSuccess('');
+      setPostCreate(null);
+
+      const name = form.name.trim();
+      if (!name) throw new Error('Planned workout name is required.');
+      let createdPlannedWorkout: PlannedWorkout | null = null;
+
+      if (!editing && form.mode === 'library') {
+        if (!form.sourceTemplateId.trim()) throw new Error('Select a workout from Workout Library.');
+        const basePayload: PlannedWorkoutCreateRequest = {
+          clubId,
+          coachEmail,
+          sourceTemplateId: form.sourceTemplateId.trim(),
+          name,
+          notes: form.notes.trim(),
+          status: form.status,
+          steps: [],
+        };
+
+        if (libraryBehavior === 'use_as_is') {
+          createdPlannedWorkout = await createPlannedWorkout(basePayload);
+          setSuccess('Planned workout created successfully.');
+        } else {
+          if (!form.steps || form.steps.length === 0) {
+            throw new Error('At least one step is required when customizing the copy.');
+          }
+
+          createdPlannedWorkout = await createPlannedWorkout(basePayload);
+          await updatePlannedWorkout(createdPlannedWorkout.plannedWorkoutId, {
+            clubId,
+            coachEmail,
+            name,
+            notes: form.notes.trim(),
+            status: form.status,
+            steps: form.steps,
+          });
+          setSuccess('Planned workout created successfully.');
+        }
+      } else if (!editing && form.mode === 'quick') {
+        if (!form.steps || form.steps.length === 0) throw new Error('At least one step is required for quick one-time workout.');
+        const payload: PlannedWorkoutCreateRequest = {
+          clubId,
+          coachEmail,
+          sourceTemplateId: null,
+          name,
+          notes: form.notes.trim(),
+          status: form.status,
+          steps: form.steps,
+        };
+        createdPlannedWorkout = await createPlannedWorkout(payload);
+        setSuccess('Planned workout created successfully.');
+      } else if (!editing && form.mode === 'save_to_library') {
+        if (!form.steps || form.steps.length === 0) throw new Error('At least one step is required to save to Workout Library.');
+        const createdTemplate = await createWorkoutTemplate({
+          clubId,
+          coachEmail,
+          name,
+          notes: form.notes.trim(),
+          steps: form.steps,
+        });
+        createdPlannedWorkout = await createPlannedWorkout({
+          clubId,
+          coachEmail,
+          sourceTemplateId: createdTemplate.templateId,
+          name,
+          notes: form.notes.trim(),
+          status: form.status,
+          steps: [],
+        });
+        setSuccess('Planned workout created successfully.');
+      } else if (editing) {
+        if (!form.steps || form.steps.length === 0) throw new Error('At least one step is required.');
+        const payload: PlannedWorkoutUpdateRequest = {
+          clubId,
+          coachEmail,
+          name,
+          notes: form.notes.trim(),
+          status: form.status,
+          steps: form.steps,
+        };
+        await updatePlannedWorkout(editing.plannedWorkoutId, payload);
+        setSuccess('Planned workout updated.');
+      }
+
+      setFormOpen(false);
+      setEditing(null);
+      await loadData();
+      if (createdPlannedWorkout) {
+        setPostCreate({ plannedWorkoutId: createdPlannedWorkout.plannedWorkoutId, name: createdPlannedWorkout.name });
+      }
+    } catch (err) {
+      setFormError(toApiError(err).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openPreview = () => {
+    setFormError('');
+    const name = form.name.trim();
+    if (!name) {
+      setFormError('Planned workout name is required.');
+      return;
+    }
+    if (!editing && form.mode === 'library' && !form.sourceTemplateId.trim()) {
+      setFormError('Select a workout from Workout Library.');
+      return;
+    }
+    if ((editing || form.mode !== 'library' || libraryBehavior === 'customize_copy') && (!form.steps || form.steps.length === 0)) {
+      setFormError('At least one step is required.');
+      return;
+    }
+    setPreviewOpen(true);
+  };
+
+  const handleDuplicate = async (plannedWorkoutId: string) => {
+    try {
+      setError('');
+      setSuccess('');
+      await duplicatePlannedWorkout(plannedWorkoutId, { clubId, coachEmail });
+      setSuccess('Planned workout duplicated.');
+      await loadData();
+    } catch (err) {
+      setError(toApiError(err).message);
+    }
+  };
+
+  const handleArchive = async (plannedWorkout: PlannedWorkout) => {
+    if (!window.confirm(`Archive planned workout "${plannedWorkout.name}"?`)) return;
+    try {
+      setError('');
+      setSuccess('');
+      await archivePlannedWorkout(clubId, coachEmail, plannedWorkout.plannedWorkoutId);
+      setSuccess('Planned workout archived.');
+      await loadData();
+    } catch (err) {
+      setError(toApiError(err).message);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
+      <div className="px-4 pb-4 pt-8 pt-safe">
+        <h1 className="text-2xl font-bold">Planned Workouts</h1>
+        <p className="mt-2 text-sm text-zinc-400">Planned workouts are editable copies prepared for assignment.</p>
+      </div>
+
+      <div className="space-y-3 px-4">
+        {success ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card> : null}
+        {error ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card> : null}
+
+        <Card className="border-zinc-800 bg-zinc-900/60 p-3">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-zinc-400">{sortedPlannedWorkouts.length} planned workouts</p>
+            <div className="flex gap-2">
+              <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void loadData()}>
+                <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                Refresh
+              </Button>
+              <Button type="button" size="sm" onClick={openCreate}>
+                <Plus className="mr-1 h-3.5 w-3.5" />
+                New planned workout
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        {loading ? (
+          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
+            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
+            <p className="text-sm text-zinc-400">Loading planned workouts...</p>
+          </Card>
+        ) : sortedPlannedWorkouts.length === 0 ? (
+          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
+            <p className="text-sm text-zinc-400">No planned workouts yet.</p>
+          </Card>
+        ) : (
+          <div className="space-y-2">
+            {sortedPlannedWorkouts.map((plannedWorkout) => (
+              <Card key={plannedWorkout.plannedWorkoutId} className="border-zinc-800 bg-zinc-900/60 p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="truncate text-sm font-semibold text-zinc-100">{plannedWorkout.name}</p>
+                      <Badge className={statusClass(plannedWorkout.status)}>{plannedWorkout.status}</Badge>
+                    </div>
+                    <p className="mt-1 line-clamp-2 text-xs text-zinc-400">{plannedWorkout.notes || 'No notes'}</p>
+                    <p className="mt-1 text-xs text-zinc-500">
+                      {plannedWorkout.steps.length} steps | source library workout: {plannedWorkout.sourceTemplateId ?? '-'}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">updated {new Date(plannedWorkout.updatedAt).toLocaleString()}</p>
+                  </div>
+                  <div className="flex gap-1">
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 text-zinc-300"
+                      title="Schedule workout"
+                      aria-label="Schedule workout"
+                      onClick={() => openScheduleDialog(plannedWorkout.plannedWorkoutId)}
+                    >
+                      <CalendarPlus className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-300" title="Edit" aria-label="Edit" onClick={() => openEdit(plannedWorkout)}>
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-300" title="Duplicate" aria-label="Duplicate" onClick={() => void handleDuplicate(plannedWorkout.plannedWorkoutId)}>
+                      <Copy className="h-4 w-4" />
+                    </Button>
+                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-300 hover:text-red-300" title="Archive" aria-label="Archive" onClick={() => void handleArchive(plannedWorkout)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>{editing ? 'Edit planned workout' : 'Create planned workout'}</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              Using Workout Library creates a copy. Editing planned workouts never changes library workouts.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            {!editing ? (
+              <div className="space-y-1.5">
+                <Label>Create mode</Label>
+                <select
+                  value={form.mode}
+                  onChange={(e) => {
+                    const nextMode = e.target.value as PlannedWorkoutCreateMode;
+                    setForm((current) => ({
+                      ...current,
+                      mode: nextMode,
+                    }));
+                    if (nextMode !== 'library') {
+                      setLibraryBehavior('use_as_is');
+                    }
+                  }}
+                  className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                >
+                  <option value="library">Use existing workout from library</option>
+                  <option value="quick">Create quick one-time workout</option>
+                  <option value="save_to_library">Create and save to Workout Library</option>
+                </select>
+              </div>
+            ) : null}
+
+            {!editing && form.mode === 'library' ? (
+              <div className="space-y-1.5">
+                <Label>Workout library</Label>
+                <select
+                  value={form.sourceTemplateId}
+                  onChange={(e) => {
+                    const selectedTemplateId = e.target.value;
+                    const selectedTemplate = activeTemplates.find((template) => template.templateId === selectedTemplateId);
+                    setForm((current) => ({
+                      ...current,
+                      sourceTemplateId: selectedTemplateId,
+                      name: selectedTemplate ? selectedTemplate.name : current.name,
+                      notes: selectedTemplate ? selectedTemplate.notes : current.notes,
+                      steps: selectedTemplate ? cloneStepsWithNewKeys(selectedTemplate.steps) : current.steps,
+                    }));
+                  }}
+                  className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                >
+                  <option value="">Select workout</option>
+                  {activeTemplates.map((template) => (
+                    <option key={template.templateId} value={template.templateId}>
+                      {template.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {!editing && form.mode === 'library' ? (
+              <div className="space-y-1.5">
+                <Label>Library copy behavior</Label>
+                <select
+                  value={libraryBehavior}
+                  onChange={(e) => setLibraryBehavior(e.target.value as LibraryCreationBehavior)}
+                  className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                >
+                  <option value="use_as_is">Use as-is</option>
+                  <option value="customize_copy">Customize copy</option>
+                </select>
+                <p className="text-xs text-zinc-500">
+                  This creates a copy. Editing the planned workout will not change the library workout.
+                </p>
+              </div>
+            ) : null}
+
+            <div className="space-y-1.5">
+              <Label>Name</Label>
+              <Input value={form.name} onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))} className="border-zinc-700 bg-zinc-900" />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Notes</Label>
+              <Textarea value={form.notes} onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))} className="border-zinc-700 bg-zinc-900" />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Status</Label>
+              <select
+                value={form.status}
+                onChange={(e) => setForm((current) => ({ ...current, status: e.target.value === 'active' ? 'active' : 'draft' }))}
+                className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+              >
+                <option value="draft">draft</option>
+                <option value="active">active</option>
+              </select>
+            </div>
+
+            {editing || form.mode !== 'library' || libraryBehavior === 'customize_copy' ? (
+              <BasicWorkoutStepEditor steps={form.steps} onChange={(steps) => setForm((current) => ({ ...current, steps }))} />
+            ) : (
+              <Card className="border-zinc-800 bg-zinc-900/50 p-3 text-xs text-zinc-400">
+                Workout library mode creates a snapshot copy from the selected workout. Steps are copied by the backend.
+              </Card>
+            )}
+          </div>
+
+          {formError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{formError}</Card> : null}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setFormOpen(false)}>
+              Cancel
+            </Button>
+            {editing ? (
+              <Button type="button" onClick={() => void savePlannedWorkout()} disabled={saving}>
+                {saving ? 'Saving...' : 'Save planned workout'}
+              </Button>
+            ) : (
+              <Button type="button" onClick={openPreview} disabled={saving}>
+                Preview workout
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Planned Workout Preview</DialogTitle>
+            <DialogDescription className="text-zinc-400">Confirm before creating this planned workout.</DialogDescription>
+          </DialogHeader>
+
+          <Card className="space-y-2 border-zinc-800 bg-zinc-900/60 p-3">
+            <div>
+              <p className="text-sm font-semibold text-zinc-100">{form.name.trim() || 'Untitled workout'}</p>
+              <p className="mt-1 text-xs text-zinc-400">{form.notes.trim() || 'No notes'}</p>
+              <p className="mt-1 text-xs text-zinc-500">
+                Create mode:{' '}
+                {form.mode === 'library'
+                  ? 'Use existing workout from library'
+                  : form.mode === 'quick'
+                    ? 'Quick one-time workout'
+                    : 'Create and save to Workout Library'}
+              </p>
+              {form.mode === 'library' ? (
+                <p className="mt-1 text-xs text-zinc-500">
+                  Behavior: {libraryBehavior === 'use_as_is' ? 'Use as-is' : 'Customize copy'}
+                </p>
+              ) : null}
+            </div>
+            {form.mode === 'library' && libraryBehavior === 'use_as_is' ? (
+              <div className="border-t border-zinc-800 pt-2 text-xs text-zinc-300">
+                Library workout source:{' '}
+                {activeTemplates.find((t) => t.templateId === form.sourceTemplateId)?.name || 'Not selected'}
+              </div>
+            ) : (
+              <div className="space-y-1.5 border-t border-zinc-800 pt-2">
+                {previewItems.map((item, index) => (
+                  <div key={`${item.label}-${index}`} className={item.nested ? 'pl-4' : ''}>
+                    <p className="text-xs font-medium text-zinc-200">{item.label}</p>
+                    <p className="pl-3 text-xs text-zinc-400">{item.details}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="border-t border-zinc-800 pt-2 text-[11px] text-zinc-500">
+              Athlete-specific estimates are shown when scheduling this workout.
+            </p>
+          </Card>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setPreviewOpen(false)}>
+              Back to editing
+            </Button>
+            <Button
+              type="button"
+              onClick={async () => {
+                setPreviewOpen(false);
+                await savePlannedWorkout();
+              }}
+              disabled={saving}
+            >
+              {saving ? 'Creating...' : 'Confirm and create'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(postCreate)} onOpenChange={(open) => (!open ? setPostCreate(null) : null)}>
+        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Planned workout created successfully.</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              {postCreate?.name ?? ''}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-zinc-700"
+              onClick={() => setPostCreate(null)}
+            >
+              Back to planned workouts
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (postCreate) {
+                  const plannedWorkoutId = postCreate.plannedWorkoutId;
+                  setPostCreate(null);
+                  openScheduleDialog(plannedWorkoutId);
+                }
+              }}
+            >
+              Schedule now
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
+        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle>Schedule workout</DialogTitle>
+            <DialogDescription className="text-zinc-400">Schedule this planned workout for athlete(s) or a group.</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label>Scheduled date</Label>
+              <Input
+                type="date"
+                value={scheduleForm.scheduledDate}
+                onChange={(e) => setScheduleForm((current) => ({ ...current, scheduledDate: e.target.value }))}
+                className="border-zinc-700 bg-zinc-900"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Target mode</Label>
+              <select
+                value={scheduleForm.mode}
+                onChange={(e) =>
+                  setScheduleForm((current) => ({
+                    ...current,
+                    mode: e.target.value as ScheduleMode,
+                    athleteId: '',
+                    athleteIds: [],
+                    groupId: '',
+                  }))
+                }
+                className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+              >
+                <option value="single">Single athlete</option>
+                <option value="multiple">Multiple athletes</option>
+                <option value="group">Group</option>
+              </select>
+            </div>
+
+            {scheduleForm.mode === 'single' ? (
+              <div className="space-y-1.5">
+                <Label>Athlete</Label>
+                <select
+                  value={scheduleForm.athleteId}
+                  onChange={(e) => setScheduleForm((current) => ({ ...current, athleteId: e.target.value }))}
+                  className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                >
+                  <option value="">Select athlete</option>
+                  {sortedAthletes.map((athlete) => (
+                    <option key={athlete.athleteId} value={athlete.athleteId}>
+                      {athleteDisplay(athlete)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {scheduleForm.mode === 'multiple' ? (
+              <div className="space-y-2">
+                <Label>Athletes</Label>
+                <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-zinc-800 bg-zinc-900/50 p-2">
+                  {sortedAthletes.map((athlete) => {
+                    const checked = scheduleForm.athleteIds.includes(athlete.athleteId);
+                    return (
+                      <label key={athlete.athleteId} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-zinc-800/60">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={(e) => toggleScheduleAthlete(athlete.athleteId, e.target.checked)}
+                          className="h-4 w-4"
+                        />
+                        <span className="text-sm text-zinc-200">{athleteDisplay(athlete)}</span>
+                        <span className="text-xs text-zinc-500">{athlete.email}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            {scheduleForm.mode === 'group' ? (
+              <div className="space-y-1.5">
+                <Label>Group</Label>
+                <select
+                  value={scheduleForm.groupId}
+                  onChange={(e) => setScheduleForm((current) => ({ ...current, groupId: e.target.value }))}
+                  className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                >
+                  <option value="">Select group</option>
+                  {sortedGroups.map((group) => (
+                    <option key={group.groupId} value={group.groupId}>
+                      {group.name} ({group.memberCount} members)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            {scheduleTargetWorkout ? (
+              <div className="space-y-2 rounded-md border border-zinc-800 bg-zinc-900/50 p-3">
+                <p className="text-xs font-semibold text-zinc-300">Scheduled Preview</p>
+                <div className="space-y-1 text-xs text-zinc-300">
+                  <p>
+                    <span className="text-zinc-500">Workout:</span> {scheduleTargetWorkout.name}
+                  </p>
+                  <p>
+                    <span className="text-zinc-500">Date:</span>{' '}
+                    {scheduleForm.scheduledDate ? new Date(scheduleForm.scheduledDate).toLocaleDateString() : 'Not selected'}
+                  </p>
+                  <p>
+                    <span className="text-zinc-500">Recipients:</span> {scheduleRecipientSummary}
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <p className="text-xs font-medium text-zinc-300">Estimated workout by athlete</p>
+                  {scheduleEstimateRows.length === 0 ? (
+                    <p className="text-xs text-zinc-500">Select recipient athletes to view estimates.</p>
+                  ) : (
+                    <div className="space-y-1.5 text-xs">
+                      {scheduleEstimateRows.map((row) => (
+                        <div
+                          key={row.athleteId}
+                          className="flex items-center justify-between gap-2 rounded-md border border-zinc-800 bg-zinc-950/50 px-2 py-1.5"
+                        >
+                          <span className="truncate text-zinc-200">{row.name}</span>
+                          {row.hasEstimate ? (
+                            <span className="text-zinc-300">
+                              {formatDuration(row.totalSeconds)} · {formatDistance(row.totalMeters)} · {row.averagePace}
+                            </span>
+                          ) : (
+                            <span className="text-zinc-500">Missing base pace — estimate unavailable</span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-[11px] text-zinc-500">
+                  Estimated from planned duration and pace targets.
+                  {hasMissingBasePaceRecipients
+                    ? ' Some selected athletes are missing base pace, so their relative pace totals are unavailable.'
+                    : ''}
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {scheduleError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{scheduleError}</Card> : null}
+
+          <DialogFooter>
+            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setScheduleOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="button" onClick={() => void submitSchedule()} disabled={scheduling}>
+              {scheduling ? 'Scheduling...' : 'Schedule workout'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <BottomNav />
+    </div>
+  );
+}
