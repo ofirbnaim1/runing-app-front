@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from "react-router";
+import { createBrowserRouter, Navigate, useLocation } from "react-router";
 import { Home } from "./screens/Home";
 import { Workouts } from "./screens/Workouts";
 import { WorkoutComparison } from "./screens/WorkoutComparison";
@@ -23,10 +23,12 @@ import { DevTools } from "./screens/DevTools";
 import { Card } from "./components/ui/card";
 import { Loader2 } from "lucide-react";
 import { resolveAuthenticatedRoute, useSession } from "./session-provider";
+import { usePlanningAuth } from "./planning-auth-provider";
 
 // Protected route wrapper
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { loading, authenticated, garmin } = useSession();
+  const { loading, authenticated, garmin, authContext } = useSession();
+  const location = useLocation();
 
   if (loading) {
     return (
@@ -40,10 +42,11 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!authenticated) {
-    return <Navigate to="/welcome" replace />;
+    const from = `${location.pathname}${location.search}`;
+    return <Navigate to="/login" replace state={{ from }} />;
   }
 
-  const target = resolveAuthenticatedRoute(garmin);
+  const target = resolveAuthenticatedRoute(authContext, garmin);
   if (target !== "/") {
     return <Navigate to={target} replace />;
   }
@@ -52,7 +55,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 function PublicEntryRoute({ children }: { children: React.ReactNode }) {
-  const { loading, authenticated, garmin } = useSession();
+  const { loading, authenticated } = useSession();
 
   if (loading) {
     return <>{children}</>;
@@ -62,11 +65,40 @@ function PublicEntryRoute({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  return <Navigate to={resolveAuthenticatedRoute(garmin)} replace />;
+  return <Navigate to="/" replace />;
 }
 
 function CoachRoute({ children }: { children: React.ReactNode }) {
-  // Coach flows are intentionally local-first in Phase 1 and bypass Garmin gating.
+  const { loading, authenticated, error, canReadPlanning, context } = usePlanningAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
+        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
+          <Loader2 className="w-8 h-8 text-blue-400 animate-spin mx-auto mb-3" />
+          <p className="text-sm text-zinc-300">Loading planning access context...</p>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
+        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
+          <p className="text-sm text-zinc-300">
+            {!canReadPlanning
+              ? 'Your account does not have Planning access for this club.'
+              : !context.clubId
+                ? 'Your account is not assigned to a club. Contact support.'
+                : 'Please sign in to load your club context.'}
+          </p>
+          {error ? <p className="text-xs text-red-300 mt-2">{error}</p> : null}
+        </Card>
+      </div>
+    );
+  }
+
   return <>{children}</>;
 }
 

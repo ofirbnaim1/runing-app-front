@@ -14,7 +14,7 @@ export function DevTools() {
   };
 
   const handleSetAuth = async () => {
-    await login(athleteEmail || 'ofirbnaim@gmail.com');
+    await login(athleteEmail || 'ofirbnaim@gmail.com', 'Secret123!');
     navigate('/');
   };
 

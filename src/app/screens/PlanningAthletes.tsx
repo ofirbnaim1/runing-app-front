@@ -414,8 +414,6 @@ export function PlanningAthletes() {
       }
 
       const payload: CreatePlanningAthleteRequest = {
-        clubId,
-        coachEmail,
         firstName,
         lastName,
         displayName,
@@ -431,12 +429,13 @@ export function PlanningAthletes() {
 
       setSaving(true);
       attemptedServerAction = true;
+      console.info('[athlete-add-debug] create/update called', { editing: Boolean(editing) });
       if (editing) {
         await updatePlanningAthlete(editing.athleteId, payload);
         setSuccess('Athlete updated.');
       } else {
         await createPlanningAthlete(payload);
-        setSuccess('Athlete created.');
+        setSuccess('Athlete created. Initial password is the athlete email.');
       }
 
       setFormOpen(false);
@@ -447,13 +446,26 @@ export function PlanningAthletes() {
       const apiError = toApiError(err);
       if (attemptedServerAction) {
         const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+        const apiMessage = apiError.message || '';
         const actionLabel = editing ? 'update' : 'create';
         const isDuplicateAthleteConflict =
-          status === 409 && /already exists/i.test(apiError.message);
+          status === 409 && /already exists/i.test(apiMessage);
+        const isCrossClubConflict =
+          status === 403 && /belongs to another club/i.test(apiMessage);
+        const isMultipleMembershipsConflict =
+          status === 403 && /multiple active memberships|supports exactly one/i.test(apiMessage);
+        const isMissingPermission =
+          status === 403 && /not permitted|forbidden|not allowed/i.test(apiMessage);
         const title = isDuplicateAthleteConflict
           ? editing
             ? 'Could not update athlete'
             : 'Could not create athlete'
+          : isCrossClubConflict
+          ? 'Athlete belongs to another club'
+          : isMultipleMembershipsConflict
+          ? 'Invalid athlete membership data'
+          : isMissingPermission
+          ? 'Missing planning permission'
           : selectedProfileImageFile && /upload/i.test(apiError.message)
           ? 'Could not upload image'
           : editing
@@ -461,6 +473,12 @@ export function PlanningAthletes() {
             : 'Could not create athlete';
         const fallback = isDuplicateAthleteConflict
           ? 'An athlete with this email already exists in this club.'
+          : isCrossClubConflict
+          ? 'This user already belongs to another club and cannot be added here.'
+          : isMultipleMembershipsConflict
+          ? 'This user has multiple active memberships. Please contact an admin to fix memberships first.'
+          : isMissingPermission
+          ? 'Your account does not have permission to add athletes.'
           : selectedProfileImageFile && /upload/i.test(apiError.message)
           ? 'We could not upload this image. Please try again.'
           : `We could not ${actionLabel} this athlete. Please try again.`;

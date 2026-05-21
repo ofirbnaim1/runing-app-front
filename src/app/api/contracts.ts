@@ -32,6 +32,60 @@ export interface SessionBootstrapDto {
   garmin: GarminConnectionStatusDto | null;
 }
 
+export interface AuthUserDto {
+  userId: string;
+  email: string;
+  displayName: string;
+}
+
+export interface AuthClubMembershipDto {
+  clubId: string;
+  name: string;
+  role: string;
+}
+
+export interface AuthClubDto {
+  clubId: string;
+  clubName: string;
+}
+
+export interface AuthActiveClubDto {
+  clubId: string;
+  clubName: string;
+  role: string;
+  permissions: string[];
+}
+
+export interface AuthMeDto {
+  isAuthenticated: boolean;
+  user: AuthUserDto;
+  role: string;
+  permissions: string[];
+  club: AuthClubDto;
+  coachEmail: string;
+  athleteEmail: string;
+  // Backward-compatibility fields (non-canonical)
+  clubs?: AuthClubMembershipDto[];
+  activeClub?: AuthActiveClubDto;
+  activeClubId?: string;
+  activeRole?: string;
+}
+
+export interface AuthLoginDto {
+  accessToken: string;
+  user: AuthUserDto;
+  role: string;
+  permissions: string[];
+  club: AuthClubDto;
+  coachEmail: string;
+  athleteEmail: string;
+}
+
+export interface ChangePasswordRequestDto {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface PaginationDto {
   returnedCount: number;
   hasMore: boolean;

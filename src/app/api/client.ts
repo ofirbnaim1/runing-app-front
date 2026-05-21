@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getAccessToken } from '../session';
 
 // Source of truth for the frontend API base URL:
 // VITE_API_URL from the active Vite environment files.
@@ -36,6 +37,20 @@ export const apiClient = axios.create({
   },
 });
 
+apiClient.interceptors.request.use((config) => {
+  const accessToken = getAccessToken();
+  const isAuthMeCall = typeof config.url === 'string' && config.url.includes('/api/auth/me');
+  if (accessToken) {
+    config.headers = config.headers ?? {};
+    config.headers.Authorization = `Bearer ${accessToken}`;
+  }
+  if (isAuthMeCall) {
+    console.info('[auth-debug] Authorization header attached', Boolean(accessToken));
+  }
+
+  return config;
+});
+
 export function toApiError(error: unknown): Error {
   if (axios.isAxiosError(error)) {
     if (!error.response) {
@@ -55,6 +70,19 @@ export function toApiError(error: unknown): Error {
 
     if (status === 409) {
       return new Error(backendMessage || 'Request conflict.');
+    }
+
+    if (status === 403) {
+      if (/belongs to another club/i.test(backendMessage)) {
+        return new Error('User already belongs to another club.');
+      }
+      if (/multiple active memberships|supports exactly one/i.test(backendMessage)) {
+        return new Error('User has multiple active memberships.');
+      }
+      if (/not permitted|forbidden|not allowed|permission/i.test(backendMessage)) {
+        return new Error(backendMessage || 'You do not have permission for this action.');
+      }
+      return new Error(backendMessage || 'Forbidden.');
     }
 
     if (status >= 500) {

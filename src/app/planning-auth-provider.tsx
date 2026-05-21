@@ -1,0 +1,44 @@
+import { useMemo } from 'react';
+import { useSession } from './session-provider';
+
+type PlanningAuthContextValue = {
+  loading: boolean;
+  authenticated: boolean;
+  error: string;
+  context: { clubId: string; coachEmail: string };
+  canReadPlanning: boolean;
+  canWritePlanning: boolean;
+};
+
+export function PlanningAuthProvider({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
+}
+
+export function usePlanningAuth(): PlanningAuthContextValue {
+  const session = useSession();
+
+  return useMemo(() => {
+    const auth = session.authContext;
+    const permissions = auth?.permissions ?? [];
+    const canReadPlanning = permissions.includes('planning.read');
+    const canWritePlanning = permissions.includes('planning.write');
+    const clubId = auth?.club?.clubId ?? '';
+    const coachEmail = auth?.coachEmail || auth?.user?.email || '';
+
+    const authenticated = Boolean(
+      session.authenticated
+      && auth?.isAuthenticated
+      && clubId
+      && canReadPlanning
+    );
+
+    return {
+      loading: session.loading,
+      authenticated,
+      error: session.error,
+      context: { clubId, coachEmail },
+      canReadPlanning,
+      canWritePlanning,
+    };
+  }, [session.authContext, session.authenticated, session.error, session.loading]);
+}

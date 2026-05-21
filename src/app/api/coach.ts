@@ -46,7 +46,8 @@ export async function getPlanningAthlete(clubId: string, athleteId: string) {
 }
 
 export async function createPlanningAthlete(payload: CreatePlanningAthleteRequest) {
-  const response = await apiClient.post<Athlete>('/api/coach/athletes', payload);
+  const { clubId: _clubId, coachEmail: _coachEmail, ...requestBody } = payload;
+  const response = await apiClient.post<Athlete>('/api/coach/athletes', requestBody);
   return response.data;
 }
 
@@ -247,12 +248,7 @@ export async function fetchCoachAthlete(_coachEmail: string, athleteId: string) 
 }
 
 export async function createCoachAthlete(payload: CreatePlanningAthleteRequest) {
-  const context = getPlanningSession();
-  return createPlanningAthlete({
-    ...payload,
-    clubId: payload.clubId || context.clubId,
-    coachEmail: payload.coachEmail || context.coachEmail,
-  });
+  return createPlanningAthlete(payload);
 }
 
 export async function requestCoachAthleteProfileImageUploadUrl(

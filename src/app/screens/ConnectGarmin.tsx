@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Shield, Activity, Heart, TrendingUp, AlertCircle } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
+import { useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { buildGarminConnectUrl } from '../api/runcompare';
 import { resolveAuthenticatedRoute, useSession } from '../session-provider';
 
 export function ConnectGarmin() {
   const navigate = useNavigate();
-  const { athleteEmail, authenticated, garmin, loading: sessionLoading } = useSession();
+  const { athleteEmail, authenticated, authContext, garmin, loading: sessionLoading, logout } = useSession();
   const [connectError, setConnectError] = useState('');
 
   useEffect(() => {
@@ -20,27 +20,70 @@ export function ConnectGarmin() {
       return;
     }
 
-    if (garmin?.status === 'connected' || garmin?.status === 'syncing') {
-      navigate(resolveAuthenticatedRoute(garmin), { replace: true });
+    const role = (authContext?.role || '').trim().toLowerCase();
+    if (role === 'owner' || role === 'admin' || role === 'coach') {
+      navigate('/', { replace: true });
+      return;
     }
-  }, [authenticated, garmin, navigate, sessionLoading]);
+
+    if (garmin?.status === 'connected' || garmin?.status === 'syncing') {
+      navigate(resolveAuthenticatedRoute(authContext, garmin), { replace: true });
+    }
+  }, [authenticated, authContext, garmin, navigate, sessionLoading]);
+
+  const selectedEmail = useMemo(() => {
+    const authAthleteEmail = authContext?.athleteEmail?.trim() ?? '';
+    if (authAthleteEmail) {
+      return { email: authAthleteEmail, source: 'auth.athleteEmail' as const };
+    }
+
+    const authUserEmail = authContext?.user?.email?.trim() ?? '';
+    if (authUserEmail) {
+      return { email: authUserEmail, source: 'auth.user.email' as const };
+    }
+
+    if (authenticated) {
+      return { email: '', source: 'authenticated-no-email' as const };
+    }
+
+    const legacyAthleteEmail = athleteEmail?.trim() ?? '';
+    if (legacyAthleteEmail) {
+      return { email: legacyAthleteEmail, source: 'session.athleteEmail' as const };
+    }
+
+    return { email: '', source: 'none' as const };
+  }, [athleteEmail, authContext?.athleteEmail, authContext?.user?.email, authenticated]);
 
   const connectUrl = useMemo(() => {
-    if (!athleteEmail) {
+    if (!selectedEmail.email) {
       return '';
     }
 
-    return buildGarminConnectUrl(athleteEmail);
-  }, [athleteEmail]);
+    return buildGarminConnectUrl(selectedEmail.email);
+  }, [selectedEmail.email]);
 
   const handleConnect = () => {
-    if (!athleteEmail || !connectUrl) {
-      navigate('/login');
+    console.info('[garmin-connect-debug] connect button clicked');
+    console.info('[garmin-connect-debug] auth email exists', Boolean(selectedEmail.email));
+    console.info('[garmin-connect-debug] selected email source', selectedEmail.source);
+
+    if (!selectedEmail.email || !connectUrl) {
+      setConnectError('Cannot start Garmin connection: missing authenticated email context. Please sign in again.');
+      setTimeout(() => {
+        void logout().finally(() => navigate('/login', { replace: true }));
+      }, 1200);
       return;
     }
 
     setConnectError('');
+    console.info('[garmin-connect-debug] connect/start called', true);
+    console.info('[garmin-connect-debug] response status', 'n/a (browser navigation request)');
     window.location.assign(connectUrl);
+  };
+
+  const handleBackToLogin = async () => {
+    await logout();
+    navigate('/login', { replace: true });
   };
 
   if (sessionLoading) {
@@ -58,10 +101,14 @@ export function ConnectGarmin() {
     <div className="min-h-screen bg-zinc-950 text-white flex flex-col">
       {/* Header */}
       <div className="px-4 pt-8 pb-4">
-        <Link to="/login" className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors">
+        <button
+          type="button"
+          onClick={() => void handleBackToLogin()}
+          className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors"
+        >
           <ArrowLeft className="w-5 h-5" />
-          <span className="text-sm">Back</span>
-        </Link>
+          <span className="text-sm">Back to login</span>
+        </button>
       </div>
 
       {/* Content */}
@@ -131,6 +178,7 @@ export function ConnectGarmin() {
           {/* Connect Button */}
           <button
             onClick={handleConnect}
+            disabled={!selectedEmail.email}
             className="w-full py-4 px-6 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 rounded-xl font-semibold text-white shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition-all duration-200"
           >
             Connect to Garmin
@@ -154,14 +202,6 @@ export function ConnectGarmin() {
               </div>
             </Card>
           )}
-
-          {/* Secondary Action */}
-          <button
-            onClick={() => navigate('/')}
-            className="w-full mt-3 py-3 px-6 text-zinc-400 hover:text-white text-sm transition-colors"
-          >
-            Skip for now
-          </button>
 
           {/* Privacy Note */}
           <div className="mt-6 text-center">

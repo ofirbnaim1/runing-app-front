@@ -1,6 +1,9 @@
 import { apiClient, buildApiUrl } from './client';
 import type {
   DashboardRange,
+  AuthMeDto,
+  AuthLoginDto,
+  ChangePasswordRequestDto,
   GarminConnectionStatusDto,
   HomeDashboardDto,
   SessionBootstrapDto,
@@ -70,6 +73,15 @@ export async function loginSession(athleteEmail: string) {
   return response.data;
 }
 
+export async function loginAuth(email: string, password: string) {
+  const response = await apiClient.post<AuthLoginDto>('/api/auth/login', {
+    email,
+    password,
+  });
+
+  return response.data;
+}
+
 export async function fetchSessionBootstrap() {
   const response = await apiClient.get<SessionBootstrapDto>('/api/session/bootstrap');
   return response.data;
@@ -77,6 +89,16 @@ export async function fetchSessionBootstrap() {
 
 export async function logoutSession() {
   await apiClient.post('/api/session/logout');
+}
+
+export async function fetchAuthMe() {
+  const response = await apiClient.get<AuthMeDto>('/api/auth/me');
+  return response.data;
+}
+
+export async function changePassword(payload: ChangePasswordRequestDto) {
+  const response = await apiClient.post<{ success: boolean; message: string }>('/api/auth/change-password', payload);
+  return response.data;
 }
 
 export async function disconnectGarmin(athleteEmail: string) {

@@ -1,4 +1,5 @@
-import { LogOut, Settings, User, Shield } from 'lucide-react';
+import { useState } from 'react';
+import { KeyRound, LogOut, Settings, User, Shield } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import {
   Dialog,
@@ -9,21 +10,58 @@ import {
   DialogTrigger,
 } from './ui/dialog';
 import { Card } from './ui/card';
-import { disconnectGarmin } from '../api/runcompare';
+import { Input } from './ui/input';
+import { Button } from './ui/button';
 import { useSession } from '../session-provider';
+import { changePassword } from '../api/runcompare';
+import { toApiError } from '../api/client';
 
 export function SettingsDialog() {
   const navigate = useNavigate();
-  const { athleteEmail, logout } = useSession();
+  const { athleteEmail, garmin, logout } = useSession();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMessage, setPasswordMessage] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
 
-  const handleDisconnect = async () => {
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
+  const handleChangePassword = async () => {
+    setPasswordError('');
+    setPasswordMessage('');
+
+    if (!currentPassword.trim()) {
+      setPasswordError('Current password is required.');
+      return;
+    }
+    if (!newPassword.trim()) {
+      setPasswordError('New password is required.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError('New password and confirmation do not match.');
+      return;
+    }
+
     try {
-      if (athleteEmail) {
-        await disconnectGarmin(athleteEmail);
-      }
+      setSavingPassword(true);
+      await changePassword({
+        currentPassword,
+        newPassword,
+      });
+      setPasswordMessage('Password updated.');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+    } catch (err) {
+      setPasswordError(toApiError(err).message);
     } finally {
-      await logout();
-      navigate('/welcome');
+      setSavingPassword(false);
     }
   };
 
@@ -50,7 +88,7 @@ export function SettingsDialog() {
                 <User className="w-5 h-5 text-blue-400" />
               </div>
               <div>
-                <div className="text-sm font-medium">Garmin Connected</div>
+                <div className="text-sm font-medium">{garmin?.connected ? 'Garmin Connected' : 'Garmin Not Connected'}</div>
                 <div className="text-xs text-zinc-500">{athleteEmail || 'No athlete email stored'}</div>
               </div>
             </div>
@@ -69,17 +107,49 @@ export function SettingsDialog() {
             </div>
           </Card>
 
-          {/* Disconnect Button */}
+          <Card className="p-4 bg-zinc-950/50 border-zinc-800 space-y-3">
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-4 h-4 text-blue-400" />
+              <div className="text-sm font-medium">Change Password</div>
+            </div>
+            <Input
+              type="password"
+              placeholder="Current password"
+              value={currentPassword}
+              onChange={(event) => setCurrentPassword(event.target.value)}
+              className="border-zinc-700 bg-zinc-900"
+            />
+            <Input
+              type="password"
+              placeholder="New password"
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              className="border-zinc-700 bg-zinc-900"
+            />
+            <Input
+              type="password"
+              placeholder="Confirm new password"
+              value={confirmPassword}
+              onChange={(event) => setConfirmPassword(event.target.value)}
+              className="border-zinc-700 bg-zinc-900"
+            />
+            {passwordMessage ? <p className="text-xs text-emerald-300">{passwordMessage}</p> : null}
+            {passwordError ? <p className="text-xs text-red-300">{passwordError}</p> : null}
+            <Button type="button" onClick={() => void handleChangePassword()} disabled={savingPassword} className="w-full">
+              {savingPassword ? 'Updating password...' : 'Change Password'}
+            </Button>
+          </Card>
+
           <button
-            onClick={handleDisconnect}
-            className="w-full py-3 px-4 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 hover:border-red-500/50 rounded-lg text-red-400 font-medium transition-all duration-200 flex items-center justify-center gap-2"
+            onClick={handleLogout}
+            className="w-full py-3 px-4 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 hover:border-zinc-600 rounded-lg text-zinc-100 font-medium transition-all duration-200 flex items-center justify-center gap-2"
           >
             <LogOut className="w-4 h-4" />
-            Disconnect Garmin
+            Log out
           </button>
 
           <p className="text-xs text-zinc-500 text-center">
-            You'll need to reconnect to access your workouts
+            Logging out only clears local app session.
           </p>
         </div>
       </DialogContent>

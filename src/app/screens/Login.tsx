@@ -1,28 +1,33 @@
 import { useState } from 'react';
-import { ArrowLeft, Mail, Loader2 } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
+import { ArrowLeft, Mail, Loader2, Lock } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
-import { resolveAuthenticatedRoute, useSession } from '../session-provider';
+import { useSession } from '../session-provider';
 import { toApiError } from '../api/client';
 
 export function Login() {
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const location = useLocation();
   const { login } = useSession();
 
   const handleContinue = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    if (!email || !password) return;
 
     setIsLoading(true);
     setError('');
 
     try {
-      const bootstrap = await login(email);
-      navigate(resolveAuthenticatedRoute(bootstrap.garmin), { replace: true });
+      await login(email, password);
+      const target = typeof location.state === 'object' && location.state && 'from' in location.state
+        ? String((location.state as { from?: string }).from || '/')
+        : '/';
+      navigate(target, { replace: true });
     } catch (err) {
       setError(toApiError(err).message);
     } finally {
@@ -45,7 +50,7 @@ export function Login() {
         <div className="max-w-md mx-auto w-full">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold mb-2">Welcome back</h1>
-            <p className="text-zinc-400">Enter your email to continue</p>
+            <p className="text-zinc-400">Enter your credentials to continue</p>
           </div>
 
           <form onSubmit={handleContinue} className="space-y-6">
@@ -65,10 +70,25 @@ export function Login() {
               </div>
             </div>
 
+            <div>
+              <label className="text-sm font-medium mb-2 block text-zinc-300">Password</label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
+                <Input
+                  type="password"
+                  placeholder="Enter your password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="pl-11 h-12 bg-zinc-900 border-zinc-800 text-white placeholder:text-zinc-500 focus:border-blue-500/50 focus:ring-blue-500/20"
+                  required
+                />
+              </div>
+            </div>
+
             {/* Info Card */}
             <Card className="p-4 bg-blue-500/5 border-blue-500/20">
               <p className="text-sm text-zinc-300">
-                We&apos;ll store a secure backend session for this athlete before continuing to Garmin connection.
+                We&apos;ll create a secure auth session and load your club context automatically.
               </p>
             </Card>
 
@@ -81,13 +101,13 @@ export function Login() {
             {/* Continue Button */}
             <button
               type="submit"
-              disabled={isLoading || !email}
+              disabled={isLoading || !email || !password}
               className="w-full py-4 px-6 bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 disabled:from-zinc-800 disabled:to-zinc-800 disabled:text-zinc-500 rounded-xl font-semibold text-white shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 disabled:shadow-none transition-all duration-200 flex items-center justify-center gap-2"
             >
               {isLoading ? (
                 <>
                   <Loader2 className="w-5 h-5 animate-spin" />
-                  Starting session...
+                  Signing in...
                 </>
               ) : (
                 'Continue'

@@ -138,8 +138,8 @@ export interface AthleteUpsertRequest extends PlanningOwnershipInput {
   maxHr: number | null;
 }
 
-export type CreatePlanningAthleteRequest = AthleteUpsertRequest;
-export type UpdatePlanningAthleteRequest = AthleteUpsertRequest;
+export type CreatePlanningAthleteRequest = Omit<AthleteUpsertRequest, 'clubId' | 'coachEmail'> & Partial<PlanningOwnershipInput>;
+export type UpdatePlanningAthleteRequest = Omit<AthleteUpsertRequest, 'clubId' | 'coachEmail'> & Partial<PlanningOwnershipInput>;
 
 export interface CreateAthleteProfileImageUploadUrlRequest extends PlanningOwnershipInput {
   fileName: string;
