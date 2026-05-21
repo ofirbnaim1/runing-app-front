@@ -18,7 +18,7 @@ import {
 } from '../api/coach';
 import type { Athlete, AthleteGroup, AthletePersonalBests, CreatePlanningAthleteRequest } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
-import { apiClient, toApiError } from '../api/client';
+import { buildApiUrl, toApiError } from '../api/client';
 
 type AthleteFormState = {
   firstName: string;
@@ -57,19 +57,13 @@ function toAbsoluteUrl(rawUrl: string) {
     return normalized;
   }
 
-  const baseUrl = import.meta.env.VITE_API_URL ?? window.location.origin;
-  try {
-    return new URL(normalized, baseUrl).toString();
-  } catch {
-    return normalized;
-  }
+  return buildApiUrl(normalized);
 }
 
 function buildProfileImageViewUrl(objectKey: string) {
-  const baseUrl = (apiClient.defaults.baseURL ?? '').replace(/\/+$/, '');
   const encodedObjectKey = encodeURIComponent(objectKey);
   const path = `/api/coach/athlete-profile-images/view?objectKey=${encodedObjectKey}`;
-  return baseUrl ? `${baseUrl}${path}` : path;
+  return buildApiUrl(path);
 }
 
 function extractObjectKey(rawUrl: string) {

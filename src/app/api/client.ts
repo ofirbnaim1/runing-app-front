@@ -3,9 +3,33 @@ import axios from 'axios';
 // Source of truth for the frontend API base URL:
 // VITE_API_URL from the active Vite environment files.
 const rawBaseUrl = import.meta.env.VITE_API_URL ?? '';
+export const apiBaseUrl = rawBaseUrl.replace(/\/+$/, '');
+
+export function joinUrl(baseUrl: string, path: string) {
+  const normalizedBaseUrl = baseUrl.replace(/\/+$/, '');
+  const normalizedPath = path.replace(/^\/+/, '');
+  return `${normalizedBaseUrl}/${normalizedPath}`;
+}
+
+export function buildApiUrl(path: string) {
+  const normalizedPath = path.trim();
+  if (!normalizedPath) {
+    return apiBaseUrl;
+  }
+
+  if (/^https?:\/\//i.test(normalizedPath)) {
+    return normalizedPath;
+  }
+
+  if (!apiBaseUrl) {
+    return normalizedPath.startsWith('/') ? normalizedPath : `/${normalizedPath}`;
+  }
+
+  return joinUrl(apiBaseUrl, normalizedPath);
+}
 
 export const apiClient = axios.create({
-  baseURL: rawBaseUrl.replace(/\/+$/, ''),
+  baseURL: apiBaseUrl,
   withCredentials: true,
   headers: {
     'Content-Type': 'application/json',

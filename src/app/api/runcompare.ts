@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { apiClient, buildApiUrl } from './client';
 import type {
   DashboardRange,
   GarminConnectionStatusDto,
@@ -86,8 +86,7 @@ export async function disconnectGarmin(athleteEmail: string) {
 }
 
 export function buildGarminConnectUrl(athleteEmail: string, requestHistoricalExport = true) {
-  const baseUrl = apiClient.defaults.baseURL ?? '';
-  const url = new URL('/api/garmin/connect/start', `${baseUrl}/`);
+  const url = new URL(buildApiUrl('/api/garmin/connect/start'));
 
   url.searchParams.set('athleteEmail', athleteEmail);
   url.searchParams.set('requestHistoricalExport', String(requestHistoricalExport));
