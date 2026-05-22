@@ -2,6 +2,7 @@ import { apiClient } from './client';
 import type {
   AssignedWorkout,
   AssignmentBatchCancelResponse,
+  AssignmentGarminSendResponse,
   Athlete,
   AthleteGroup,
   AthletePlannedWorkoutDetailQuery,
@@ -214,6 +215,11 @@ export async function cancelAssignment(assignedWorkoutId: string, payload: Cance
 
 export async function cancelAssignmentBatch(payload: CancelAssignmentBatchRequest) {
   const response = await apiClient.post<AssignmentBatchCancelResponse>('/api/coach/assignments/batches/cancel', payload);
+  return response.data;
+}
+
+export async function sendAssignmentToGarmin(assignedWorkoutId: string) {
+  const response = await apiClient.post<AssignmentGarminSendResponse>(`/api/coach/assignments/${assignedWorkoutId}/garmin-send`);
   return response.data;
 }
 

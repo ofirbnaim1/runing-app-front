@@ -7,6 +7,7 @@ export type AthleteGroupStatus = 'active' | 'archived' | string;
 export type WorkoutTemplateStatus = 'active' | 'archived' | string;
 export type PlannedWorkoutStatus = 'draft' | 'active' | 'archived' | string;
 export type AssignedWorkoutStatus = 'assigned' | 'completed' | 'cancelled' | string;
+export type AssignmentDeliveryStatus = 'not_sent' | 'sending' | 'sent' | 'failed' | 'completed' | string;
 
 export interface AthletePersonalBests {
   fiveKm: number | null;
@@ -111,6 +112,24 @@ export interface AssignedWorkout extends AuditMetadata {
   estimateWarnings?: string[];
   plannedWorkoutKey: string;
   status: AssignedWorkoutStatus;
+  deliveryStatus: AssignmentDeliveryStatus;
+  garminWorkoutId?: string | null;
+  garminScheduleId?: string | null;
+  garminActivityId?: string | null;
+  sentAt?: string | null;
+  completedAt?: string | null;
+  lastDeliveryError?: string;
+}
+
+export interface AssignmentGarminSendResponse {
+  assignedWorkoutId: string;
+  deliveryStatus: AssignmentDeliveryStatus;
+  message: string;
+  error: string;
+  garminWorkoutId?: string | null;
+  garminScheduleId?: string | null;
+  garminActivityId?: string | null;
+  updatedAt: string;
 }
 
 export interface AssignmentBatchCancelResponse {

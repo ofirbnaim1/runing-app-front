@@ -28,9 +28,11 @@ import {
   getPlanningGroups,
   listCoachAssignments,
   rescheduleAssignment,
+  sendAssignmentToGarmin,
 } from '../api/coach';
 import type {
   AssignedWorkout,
+  AssignmentDeliveryStatus,
   Athlete,
   AthleteGroup,
   CoachAssignmentsQuery,
@@ -92,6 +94,30 @@ function statusClass(status: string) {
   if (status === 'completed') return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
   if (status === 'cancelled') return 'bg-zinc-700/40 text-zinc-300 border-zinc-600';
   return 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+}
+
+function deliveryStatusClass(status: string) {
+  if (status === 'sent') return 'bg-blue-500/20 text-blue-300 border-blue-500/30';
+  if (status === 'completed') return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+  if (status === 'failed') return 'bg-red-500/20 text-red-300 border-red-500/30';
+  return 'bg-zinc-700/40 text-zinc-300 border-zinc-600';
+}
+
+function deliveryStatusLabel(status: AssignmentDeliveryStatus) {
+  switch (status) {
+    case 'not_sent':
+      return 'Not sent';
+    case 'sending':
+      return 'Sending';
+    case 'sent':
+      return 'Sent';
+    case 'failed':
+      return 'Failed';
+    case 'completed':
+      return 'Completed';
+    default:
+      return status;
+  }
 }
 
 function athleteDisplay(athlete: Athlete) {
@@ -385,6 +411,22 @@ export function PlanningAssignments() {
     }
   };
 
+  const handleSendToGarmin = async (assignment: AssignedWorkout) => {
+    try {
+      setError('');
+      setSuccess('');
+      const response = await sendAssignmentToGarmin(assignment.assignedWorkoutId);
+      if (response.deliveryStatus === 'failed') {
+        setError(response.error || response.message || 'Garmin delivery failed.');
+      } else {
+        setSuccess(response.message || 'Garmin delivery updated.');
+      }
+      await loadAssignments(filters);
+    } catch (err) {
+      setError(toApiError(err).message);
+    }
+  };
+
   const getAssignmentEstimate = useCallback((assignment: AssignedWorkout) => {
     if (assignment.estimatedDurationSeconds != null || assignment.estimatedDistanceMeters != null || assignment.estimateStatus) {
       if (assignment.estimateStatus === 'unavailable') {
@@ -519,6 +561,7 @@ export function PlanningAssignments() {
               const estimate = getAssignmentEstimate(assignment);
               const isAssigned = assignment.status === 'assigned';
               const canCancelSingle = assignment.status === 'assigned' || assignment.status === 'completed';
+              const canSendToGarmin = assignment.deliveryStatus === 'not_sent' || assignment.deliveryStatus === 'failed';
 
               return (
                 <Card key={assignment.assignedWorkoutId} className="border-zinc-800 bg-zinc-900/60 p-3">
@@ -527,6 +570,9 @@ export function PlanningAssignments() {
                       <div className="flex items-center gap-2">
                         <p className="truncate text-sm font-semibold text-zinc-100">{assignment.name}</p>
                         <span className={`rounded-full border px-2 py-0.5 text-[11px] ${statusClass(assignment.status)}`}>{assignment.status}</span>
+                        <span className={`rounded-full border px-2 py-0.5 text-[11px] ${deliveryStatusClass(assignment.deliveryStatus)}`}>
+                          {deliveryStatusLabel(assignment.deliveryStatus)}
+                        </span>
                       </div>
                       <p className="mt-1 text-xs text-zinc-400">
                         {athlete ? `${athleteDisplay(athlete)} (${assignment.athleteEmail})` : assignment.athleteEmail || assignment.athleteId}
@@ -537,10 +583,27 @@ export function PlanningAssignments() {
                       {assignment.assignmentBatchId ? <p className="mt-1 text-xs text-zinc-500">Scheduled together with other athletes</p> : null}
                       {estimate ? <p className="mt-1 text-xs text-zinc-500">Estimate: {estimate.text}</p> : null}
                       {estimate?.warning ? <p className="mt-1 text-xs text-amber-300">{estimate.warning}</p> : null}
+                      {assignment.lastDeliveryError ? (
+                        <p className="mt-1 text-xs text-red-300">Garmin delivery error: {assignment.lastDeliveryError}</p>
+                      ) : null}
+                      {assignment.sentAt ? (
+                        <p className="mt-1 text-xs text-zinc-500">Garmin sent at: {new Date(assignment.sentAt).toLocaleString()}</p>
+                      ) : null}
                       <p className="mt-1 text-xs text-zinc-500">Updated: {new Date(assignment.updatedAt).toLocaleString()}</p>
                     </div>
 
                     <div className="flex flex-wrap justify-end gap-1">
+                      {canSendToGarmin ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="border-zinc-700"
+                          onClick={() => void handleSendToGarmin(assignment)}
+                        >
+                          Send to Garmin
+                        </Button>
+                      ) : null}
                       {isAssigned ? (
                         <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-400 hover:text-zinc-200" onClick={() => openRescheduleDialog(assignment)} title="Reschedule" aria-label={`Reschedule scheduled workout ${assignment.name}`}>
                           <CalendarClock className="h-4 w-4" />
