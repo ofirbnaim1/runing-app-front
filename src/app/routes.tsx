@@ -20,6 +20,9 @@ import { GarminLoading } from "./screens/GarminLoading";
 import { GarminSuccess } from "./screens/GarminSuccess";
 import { GarminError } from "./screens/GarminError";
 import { DevTools } from "./screens/DevTools";
+import { Profile } from "./screens/Profile";
+import { ChangePassword } from "./screens/ChangePassword";
+import { ClubMembers } from "./screens/ClubMembers";
 import { Card } from "./components/ui/card";
 import { Loader2 } from "lucide-react";
 import { resolveAuthenticatedRoute, useSession } from "./session-provider";
@@ -46,8 +49,12 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/login" replace state={{ from }} />;
   }
 
+  if (authContext?.mustChangePassword && location.pathname !== '/change-password') {
+    return <Navigate to="/change-password" replace />;
+  }
+
   const target = resolveAuthenticatedRoute(authContext, garmin);
-  if (target !== "/") {
+  if (target !== "/" && location.pathname !== '/change-password') {
     return <Navigate to={target} replace />;
   }
 
@@ -55,7 +62,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 function PublicEntryRoute({ children }: { children: React.ReactNode }) {
-  const { loading, authenticated } = useSession();
+  const { loading, authenticated, authContext } = useSession();
 
   if (loading) {
     return <>{children}</>;
@@ -65,11 +72,18 @@ function PublicEntryRoute({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
+  if (authContext?.mustChangePassword) {
+    return <Navigate to="/change-password" replace />;
+  }
+
   return <Navigate to="/" replace />;
 }
 
 function CoachRoute({ children }: { children: React.ReactNode }) {
   const { loading, authenticated, error, canReadPlanning, context } = usePlanningAuth();
+  const { authContext } = useSession();
+  const role = (authContext?.role || '').trim().toLowerCase();
+  const isCoachRole = role === 'owner' || role === 'admin' || role === 'coach';
 
   if (loading) {
     return (
@@ -83,6 +97,9 @@ function CoachRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!authenticated) {
+    if (!isCoachRole) {
+      return <Navigate to="/" replace />;
+    }
     return (
       <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
         <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
@@ -155,6 +172,14 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute><WorkoutDetails /></ProtectedRoute>,
   },
   {
+    path: "/profile",
+    element: <ProtectedRoute><Profile /></ProtectedRoute>,
+  },
+  {
+    path: "/change-password",
+    element: <ProtectedRoute><ChangePassword /></ProtectedRoute>,
+  },
+  {
     path: "/coach",
     element: <CoachRoute><Coach /></CoachRoute>,
   },
@@ -169,6 +194,10 @@ export const router = createBrowserRouter([
   {
     path: "/planning/athletes",
     element: <CoachRoute><PlanningAthletes /></CoachRoute>,
+  },
+  {
+    path: "/planning/members",
+    element: <CoachRoute><ClubMembers /></CoachRoute>,
   },
   {
     path: "/planning/groups",

@@ -1,30 +1,43 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, TrendingUp, Clock, Heart, ChevronRight, Sparkles, TrendingDown, RefreshCw } from 'lucide-react';
-import { Link } from 'react-router';
+import { Activity, TrendingUp, Clock, Heart, Sparkles, TrendingDown, RefreshCw } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Line, ComposedChart } from 'recharts';
 import { SettingsDialog } from '../components/SettingsDialog';
 import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
+import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import type { DashboardRange, HomeDashboardDto } from '../api/contracts';
 import { fetchHomeDashboard } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { getAthleteEmail } from '../session';
 import { getIconSemanticClass } from '../design/iconSemantics';
-
-const WORKOUT_COLORS = [
-  { border: 'border-cyan-500', text: 'text-cyan-400', bg: 'bg-cyan-500/10', stroke: '#06b6d4', name: 'Neon Blue' },
-  { border: 'border-purple-500', text: 'text-purple-400', bg: 'bg-purple-500/10', stroke: '#a855f7', name: 'Purple' },
-  { border: 'border-lime-500', text: 'text-lime-400', bg: 'bg-lime-500/10', stroke: '#84cc16', name: 'Lime' },
-];
+import { useSession } from '../session-provider';
 
 export function Home() {
   const athleteEmail = getAthleteEmail();
+  const { authContext } = useSession();
   const [timeRange, setTimeRange] = useState<DashboardRange>('this-week');
   const [cache, setCache] = useState<Partial<Record<DashboardRange, HomeDashboardDto>>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
 
   const dashboard = cache[timeRange];
+  const userDisplayName = authContext?.user?.fullName || authContext?.user?.displayName || 'Athlete';
+  const userRole = authContext?.role || '';
+  const userProfileImageUrl = authContext?.user?.profileImageUrl?.trim() || '';
+  const avatarInitials = useMemo(() => {
+    const source = userDisplayName || authContext?.user?.email || 'U';
+    return source
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() ?? '')
+      .join('') || 'U';
+  }, [authContext?.user?.email, userDisplayName]);
+
+  useEffect(() => {
+    setAvatarLoadFailed(false);
+  }, [userProfileImageUrl]);
 
   useEffect(() => {
     if (!athleteEmail || cache[timeRange]) {
@@ -142,12 +155,30 @@ export function Home() {
   return (
     <div className="min-h-screen bg-black text-white pb-24">
       <div className="px-4 pt-safe pt-8 pb-6">
-        <div className="flex items-start justify-between mb-6">
-          <div className="flex-1">
-            <h1 className="text-3xl font-bold mb-1">{getGreeting()}, Ofir</h1>
-            <p className="text-sm text-zinc-500">Performance Intelligence Platform</p>
+        <div className="flex items-center justify-between gap-3 mb-6">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <Avatar className="h-12 w-12 border border-zinc-700 shadow-sm">
+              {userProfileImageUrl && !avatarLoadFailed ? (
+                <AvatarImage
+                  src={userProfileImageUrl}
+                  alt={`${userDisplayName} profile`}
+                  onError={() => setAvatarLoadFailed(true)}
+                  className="object-cover"
+                />
+              ) : null}
+              <AvatarFallback className="bg-zinc-800 text-zinc-100 text-sm font-semibold">{avatarInitials}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 truncate">{getGreeting()}</p>
+              <h1 className="text-lg md:text-xl font-semibold text-zinc-100 leading-tight truncate">{userDisplayName}</h1>
+              <p className="text-sm text-zinc-500 truncate">
+                {userRole ? `${userRole.toLowerCase()} • ` : ''}Performance Intelligence Platform
+              </p>
+            </div>
           </div>
-          <SettingsDialog />
+          <div className="shrink-0">
+            <SettingsDialog />
+          </div>
         </div>
 
         <div className="flex gap-2">
@@ -276,59 +307,6 @@ export function Home() {
               <span>{Math.abs(dashboard.changes.avgHrDelta)} bpm vs {dashboard.comparisonPeriod.label}</span>
             </div>
           </Card>
-        </div>
-      </div>
-
-      <div className="px-4 mb-6">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider">Quick Comparison</h2>
-            <p className="text-xs text-zinc-600 mt-0.5">Latest runs</p>
-          </div>
-          <Link to="/compare" className="flex items-center gap-1 text-sm font-semibold text-cyan-400 hover:text-cyan-300 transition-colors">
-            Compare More
-            <ChevronRight className="w-4 h-4" />
-          </Link>
-        </div>
-
-        <div className="grid grid-cols-1 gap-3">
-          {dashboard.recentWorkouts.length === 0 ? (
-            <Card className="p-4 bg-zinc-950 border-zinc-800">
-              <p className="text-sm text-zinc-400">No recent workouts were found for this athlete yet.</p>
-            </Card>
-          ) : (
-            dashboard.recentWorkouts.map((workout, idx) => {
-              const color = WORKOUT_COLORS[idx % WORKOUT_COLORS.length];
-              return (
-                <Link key={workout.activityId} to={`/workout/${workout.activityId}`}>
-                  <Card className={`p-4 bg-zinc-950 border-2 ${color.border} hover:bg-zinc-900/50 transition-all`}>
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="flex items-center gap-2">
-                        <div className={`w-2 h-2 rounded-full ${color.bg.replace('/10', '')}`}></div>
-                        <span className={`text-xs font-medium ${color.text}`}>{color.name}</span>
-                      </div>
-                      <span className="text-xs text-zinc-500">{workout.activityDate}</span>
-                    </div>
-                    <h3 className="text-sm font-semibold text-white mb-3">{workout.workoutName}</h3>
-                    <div className="grid grid-cols-3 gap-3">
-                      <div>
-                        <div className="text-xs text-zinc-500 mb-1">Distance</div>
-                        <div className={`text-sm font-semibold ${color.text}`}>{workout.totalDistanceKm.toFixed(1)} km</div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-zinc-500 mb-1">Pace</div>
-                        <div className={`text-sm font-semibold ${color.text}`}>{workout.avgPace}</div>
-                      </div>
-                      <div>
-                        <div className="text-xs text-zinc-500 mb-1">HR</div>
-                        <div className={`text-sm font-semibold ${color.text}`}>{workout.avgHr} bpm</div>
-                      </div>
-                    </div>
-                  </Card>
-                </Link>
-              );
-            })
-          )}
         </div>
       </div>
 

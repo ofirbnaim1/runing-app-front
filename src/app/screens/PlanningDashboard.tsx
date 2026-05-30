@@ -25,6 +25,13 @@ type PlanningMetric = {
 
 const baseCards: Omit<PlanningMetric, 'count'>[] = [
   {
+    key: 'members',
+    title: 'Club Members',
+    description: 'View owner, coaches, and athletes in one hierarchy.',
+    path: '/planning/members',
+    icon: Users,
+  },
+  {
     key: 'athletes',
     title: 'Athletes',
     description: 'Manage athlete profiles and training inputs.',

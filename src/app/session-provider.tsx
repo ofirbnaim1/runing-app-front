@@ -41,6 +41,10 @@ function isAthleteRole(role: string | undefined) {
 }
 
 export function resolveAuthenticatedRoute(auth: AuthMeDto | null, garmin: GarminConnectionStatusDto | null) {
+  if (auth?.mustChangePassword) {
+    return '/change-password';
+  }
+
   const role = (auth?.role || '').trim().toLowerCase();
   const permissions = auth?.permissions ?? [];
   if (isCoachSideRole(role)) {

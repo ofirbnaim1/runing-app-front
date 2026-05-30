@@ -35,7 +35,14 @@ export interface SessionBootstrapDto {
 export interface AuthUserDto {
   userId: string;
   email: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
   displayName: string;
+  profileImageUrl: string;
+  phone: string;
+  city: string;
+  country: string;
 }
 
 export interface AuthClubMembershipDto {
@@ -58,6 +65,7 @@ export interface AuthActiveClubDto {
 
 export interface AuthMeDto {
   isAuthenticated: boolean;
+  mustChangePassword: boolean;
   user: AuthUserDto;
   role: string;
   permissions: string[];
@@ -73,6 +81,7 @@ export interface AuthMeDto {
 
 export interface AuthLoginDto {
   accessToken: string;
+  mustChangePassword: boolean;
   user: AuthUserDto;
   role: string;
   permissions: string[];
@@ -81,9 +90,128 @@ export interface AuthLoginDto {
   athleteEmail: string;
 }
 
+export interface ForgotPasswordRequestDto {
+  email: string;
+}
+
+export interface ForgotPasswordResponseDto {
+  status: string;
+  temporaryPassword: string;
+  mustChangePassword: boolean;
+  expiresAtUtc: string;
+  message: string;
+}
+
 export interface ChangePasswordRequestDto {
   currentPassword: string;
   newPassword: string;
+}
+
+export interface PersonalRecordEntryDto {
+  timeSeconds: number | null;
+  date: string;
+  eventLocation: string;
+  notes: string;
+}
+
+export interface PersonalRecordSetDto {
+  fiveKm: PersonalRecordEntryDto;
+  tenKm: PersonalRecordEntryDto;
+  halfMarathon: PersonalRecordEntryDto;
+  marathon: PersonalRecordEntryDto;
+}
+
+export interface MyProfileDto {
+  userId: string;
+  clubId: string;
+  email: string;
+  role: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  profileImageUrl: string;
+  dateOfBirth: string;
+  age: number | null;
+  phone: string;
+  address: string;
+  workplaceName: string;
+  bio: string;
+  preferredDistance: string;
+  weeklyMileageKm: number | null;
+  notes: string;
+  hasAthleteProfile: boolean;
+  maxPaceSecondsPerKm: number | null;
+  base10kPaceSeconds: number | null;
+  maxHr: number | null;
+  personalRecords: PersonalRecordSetDto;
+  personalBests: {
+    fiveKm: number | null;
+    tenKm: number | null;
+    halfMarathon: number | null;
+    marathon: number | null;
+  };
+}
+
+export interface UpdateMyProfileRequestDto {
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  email: string;
+  profileImageUrl: string;
+  dateOfBirth: string;
+  age: number | null;
+  phone: string;
+  address: string;
+  workplaceName: string;
+  bio: string;
+  preferredDistance: string;
+  weeklyMileageKm: number | null;
+  notes: string;
+  maxPaceSecondsPerKm: number | null;
+  base10kPaceSeconds: number | null;
+  maxHr: number | null;
+  personalRecords: PersonalRecordSetDto;
+  personalBests: {
+    fiveKm: number | null;
+    tenKm: number | null;
+    halfMarathon: number | null;
+    marathon: number | null;
+  };
+}
+
+export interface CreateProfileImageUploadUrlRequestDto {
+  fileName: string;
+  contentType: string;
+  fileSizeBytes: number;
+}
+
+export interface ProfileImageUploadUrlResponseDto {
+  uploadUrl: string;
+  objectKey: string;
+  profileImageUrl: string;
+}
+
+export interface ClubMemberItemDto {
+  userId: string;
+  athleteId: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  email: string;
+  role: string;
+  status: string;
+  dateOfBirth: string;
+  age: number | null;
+  profileImageUrl: string;
+  createdAt: string;
+}
+
+export interface ClubMembersDto {
+  clubId: string;
+  clubName: string;
+  owners: ClubMemberItemDto[];
+  coaches: ClubMemberItemDto[];
+  athletes: ClubMemberItemDto[];
 }
 
 export interface PaginationDto {

@@ -1,14 +1,19 @@
-import { Home, TrendingUp, Activity, Users } from 'lucide-react';
+import { Home, TrendingUp, Activity, Users, UserCircle2 } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
+import { useSession } from '../session-provider';
 
 export function BottomNav() {
   const location = useLocation();
+  const { authContext } = useSession();
+  const role = (authContext?.role || '').trim().toLowerCase();
+  const showCoach = role === 'owner' || role === 'admin' || role === 'coach';
 
   const navItems = [
     { icon: Home, label: 'Home', path: '/' },
     { icon: Activity, label: 'Workouts', path: '/workouts' },
     { icon: TrendingUp, label: 'Compare', path: '/compare' },
-    { icon: Users, label: 'Coach', path: '/coach' },
+    { icon: UserCircle2, label: 'Profile', path: '/profile' },
+    ...(showCoach ? [{ icon: Users, label: 'Coach', path: '/coach' }] : []),
   ];
   
   return (

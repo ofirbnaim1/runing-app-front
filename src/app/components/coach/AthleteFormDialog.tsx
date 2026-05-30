@@ -55,6 +55,26 @@ type AthleteFormValues = {
 const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
+function extractObjectKey(rawUrl: string) {
+  const normalized = rawUrl.trim();
+  if (!normalized) return '';
+  if (normalized.startsWith('clubs/') || normalized.startsWith('coach-athletes/')) {
+    return normalized;
+  }
+
+  try {
+    const resolved = new URL(normalized, window.location.origin);
+    const objectKey = resolved.searchParams.get('objectKey');
+    if (objectKey) return objectKey.trim();
+    if (resolved.hostname.includes('.amazonaws.com') && resolved.pathname.length > 1) {
+      return decodeURIComponent(resolved.pathname.replace(/^\/+/, '').trim());
+    }
+  } catch {
+  }
+
+  return '';
+}
+
 function formatResultTime(totalSeconds: number | null | undefined) {
   if (totalSeconds == null || totalSeconds <= 0) {
     return '';
@@ -243,6 +263,8 @@ export function AthleteFormDialog({
     try {
       uploadTarget = await requestCoachAthleteProfileImageUploadUrl({
         coachEmail: nextCoachEmail,
+        athleteId: athlete?.athleteId,
+        athleteEmail: form.getValues('email').trim(),
         fileName: file.name,
         contentType: file.type as 'image/jpeg' | 'image/png' | 'image/webp',
         fileSizeBytes: file.size,
@@ -263,7 +285,7 @@ export function AthleteFormDialog({
       throw new Error(`Could not upload profile image. Upload returned ${uploadResponse.status}.`);
     }
 
-    return uploadTarget.profileImageUrl;
+    return (uploadTarget.objectKey || '').trim();
   };
 
   const handleSubmit = form.handleSubmit(async (values) => {
@@ -291,7 +313,8 @@ export function AthleteFormDialog({
     }
 
     try {
-      let profileImageUrl = values.profileImageDataUrl.trim();
+      let profileImageUrl = extractObjectKey(values.profileImageDataUrl.trim());
+      const existingImageObjectKey = extractObjectKey(athlete?.profileImageUrl ?? '');
 
       if (selectedProfileImageFile) {
         profileImageUrl = await uploadSelectedProfileImage(selectedProfileImageFile, coachEmail.trim());
@@ -307,6 +330,7 @@ export function AthleteFormDialog({
         address: values.city.trim(),
         workplaceName: values.workplaceName.trim(),
         profileImageUrl,
+        removeProfileImage: Boolean(isEditMode && !selectedProfileImageFile && values.profileImageDataUrl.trim() === '' && existingImageObjectKey),
         personalBests: {
           fiveKm: parseTimeToSeconds(values.personalBests.fiveKm, '5K PB'),
           tenKm: parseTimeToSeconds(values.personalBests.tenKm, '10K PB'),
@@ -411,6 +435,9 @@ export function AthleteFormDialog({
                       <FormControl>
                         <Input {...field} type="email" className="border-zinc-700 bg-zinc-900 text-white" />
                       </FormControl>
+                      <p className="text-xs text-red-300">
+                        This email must be the same email connected to Garmin.
+                      </p>
                       <FormMessage />
                     </FormItem>
                   )}

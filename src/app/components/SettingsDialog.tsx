@@ -1,5 +1,4 @@
-import { useState } from 'react';
-import { KeyRound, LogOut, Settings, User, Shield } from 'lucide-react';
+import { LogOut, Settings, User, Shield, KeyRound } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import {
   Dialog,
@@ -10,60 +9,21 @@ import {
   DialogTrigger,
 } from './ui/dialog';
 import { Card } from './ui/card';
-import { Input } from './ui/input';
-import { Button } from './ui/button';
 import { useSession } from '../session-provider';
-import { changePassword } from '../api/runcompare';
-import { toApiError } from '../api/client';
+import { Button } from './ui/button';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 
 export function SettingsDialog() {
   const navigate = useNavigate();
-  const { athleteEmail, garmin, logout } = useSession();
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordMessage, setPasswordMessage] = useState('');
-  const [passwordError, setPasswordError] = useState('');
-  const [savingPassword, setSavingPassword] = useState(false);
+  const { athleteEmail, garmin, logout, authContext } = useSession();
 
   const handleLogout = async () => {
     await logout();
     navigate('/login', { replace: true });
   };
 
-  const handleChangePassword = async () => {
-    setPasswordError('');
-    setPasswordMessage('');
-
-    if (!currentPassword.trim()) {
-      setPasswordError('Current password is required.');
-      return;
-    }
-    if (!newPassword.trim()) {
-      setPasswordError('New password is required.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('New password and confirmation do not match.');
-      return;
-    }
-
-    try {
-      setSavingPassword(true);
-      await changePassword({
-        currentPassword,
-        newPassword,
-      });
-      setPasswordMessage('Password updated.');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    } catch (err) {
-      setPasswordError(toApiError(err).message);
-    } finally {
-      setSavingPassword(false);
-    }
-  };
+  const fullName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || athleteEmail || 'User';
+  const initials = fullName.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'U';
 
   return (
     <Dialog>
@@ -84,12 +44,14 @@ export function SettingsDialog() {
           {/* Account Info */}
           <Card className="p-4 bg-zinc-950/50 border-zinc-800">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center">
-                <User className="w-5 h-5 text-blue-400" />
-              </div>
+              <Avatar className="w-10 h-10">
+                {authContext?.user?.profileImageUrl ? <AvatarImage src={authContext.user.profileImageUrl} alt="Profile" /> : null}
+                <AvatarFallback className="bg-blue-500/10 text-blue-400">{initials}</AvatarFallback>
+              </Avatar>
               <div>
                 <div className="text-sm font-medium">{garmin?.connected ? 'Garmin Connected' : 'Garmin Not Connected'}</div>
-                <div className="text-xs text-zinc-500">{athleteEmail || 'No athlete email stored'}</div>
+                <div className="text-xs text-zinc-500">{fullName} ({athleteEmail || authContext?.user?.email || 'No email'})</div>
+                <div className="text-xs text-zinc-500 mt-1">Avatar: {initials}</div>
               </div>
             </div>
           </Card>
@@ -107,38 +69,14 @@ export function SettingsDialog() {
             </div>
           </Card>
 
-          <Card className="p-4 bg-zinc-950/50 border-zinc-800 space-y-3">
-            <div className="flex items-center gap-2">
-              <KeyRound className="w-4 h-4 text-blue-400" />
-              <div className="text-sm font-medium">Change Password</div>
-            </div>
-            <Input
-              type="password"
-              placeholder="Current password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              className="border-zinc-700 bg-zinc-900"
-            />
-            <Input
-              type="password"
-              placeholder="New password"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              className="border-zinc-700 bg-zinc-900"
-            />
-            <Input
-              type="password"
-              placeholder="Confirm new password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              className="border-zinc-700 bg-zinc-900"
-            />
-            {passwordMessage ? <p className="text-xs text-emerald-300">{passwordMessage}</p> : null}
-            {passwordError ? <p className="text-xs text-red-300">{passwordError}</p> : null}
-            <Button type="button" onClick={() => void handleChangePassword()} disabled={savingPassword} className="w-full">
-              {savingPassword ? 'Updating password...' : 'Change Password'}
-            </Button>
-          </Card>
+          <Button type="button" variant="outline" className="w-full border-zinc-700 justify-start" onClick={() => navigate('/profile')}>
+            <User className="w-4 h-4 mr-2" />
+            Profile
+          </Button>
+          <Button type="button" variant="outline" className="w-full border-zinc-700 justify-start" onClick={() => navigate('/change-password')}>
+            <KeyRound className="w-4 h-4 mr-2" />
+            Change Password
+          </Button>
 
           <button
             onClick={handleLogout}

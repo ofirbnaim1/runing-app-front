@@ -4,9 +4,15 @@ import type {
   AuthMeDto,
   AuthLoginDto,
   ChangePasswordRequestDto,
+  ClubMembersDto,
+  CreateProfileImageUploadUrlRequestDto,
+  MyProfileDto,
+  ProfileImageUploadUrlResponseDto,
   GarminConnectionStatusDto,
   HomeDashboardDto,
   SessionBootstrapDto,
+  UpdateMyProfileRequestDto,
+  ForgotPasswordResponseDto,
   WeeklyComparisonPeriodRequestDto,
   WeeklyComparisonResponseDto,
   WorkoutComparisonResponseDto,
@@ -82,6 +88,14 @@ export async function loginAuth(email: string, password: string) {
   return response.data;
 }
 
+export async function forgotPassword(email: string) {
+  const response = await apiClient.post<ForgotPasswordResponseDto>('/api/auth/forgot-password', {
+    email,
+  });
+
+  return response.data;
+}
+
 export async function fetchSessionBootstrap() {
   const response = await apiClient.get<SessionBootstrapDto>('/api/session/bootstrap');
   return response.data;
@@ -98,6 +112,31 @@ export async function fetchAuthMe() {
 
 export async function changePassword(payload: ChangePasswordRequestDto) {
   const response = await apiClient.post<{ success: boolean; message: string }>('/api/auth/change-password', payload);
+  return response.data;
+}
+
+export async function fetchMyProfile() {
+  const response = await apiClient.get<MyProfileDto>('/api/profile/me');
+  return response.data;
+}
+
+export async function updateMyProfile(payload: UpdateMyProfileRequestDto) {
+  const response = await apiClient.put<MyProfileDto>('/api/profile/me', payload);
+  return response.data;
+}
+
+export async function createMyProfileImageUploadUrl(payload: CreateProfileImageUploadUrlRequestDto) {
+  const response = await apiClient.post<ProfileImageUploadUrlResponseDto>('/api/profile/image/upload-url', payload);
+  return response.data;
+}
+
+export async function removeMyProfileImage() {
+  const response = await apiClient.delete<MyProfileDto>('/api/profile/image');
+  return response.data;
+}
+
+export async function fetchClubMembers() {
+  const response = await apiClient.get<ClubMembersDto>('/api/club/members');
   return response.data;
 }
 

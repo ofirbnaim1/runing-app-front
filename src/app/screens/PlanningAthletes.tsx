@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import {
   createAthleteProfileImageUploadUrl,
+  createCoach,
   createPlanningAthlete,
   deletePlanningAthlete,
   getPlanningAthletes,
@@ -19,6 +20,7 @@ import {
 import type { Athlete, AthleteGroup, AthletePersonalBests, CreatePlanningAthleteRequest } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { buildApiUrl, toApiError } from '../api/client';
+import { useSession } from '../session-provider';
 
 type AthleteFormState = {
   firstName: string;
@@ -60,12 +62,6 @@ function toAbsoluteUrl(rawUrl: string) {
   return buildApiUrl(normalized);
 }
 
-function buildProfileImageViewUrl(objectKey: string) {
-  const encodedObjectKey = encodeURIComponent(objectKey);
-  const path = `/api/coach/athlete-profile-images/view?objectKey=${encodedObjectKey}`;
-  return buildApiUrl(path);
-}
-
 function extractObjectKey(rawUrl: string) {
   const normalized = rawUrl.trim();
   if (!normalized) return '';
@@ -76,7 +72,11 @@ function extractObjectKey(rawUrl: string) {
   try {
     const resolved = new URL(normalized, window.location.origin);
     const objectKey = resolved.searchParams.get('objectKey');
-    return objectKey ? objectKey.trim() : '';
+    if (objectKey) return objectKey.trim();
+    if (resolved.hostname.includes('.amazonaws.com') && resolved.pathname.length > 1) {
+      return decodeURIComponent(resolved.pathname.replace(/^\/+/, '').trim());
+    }
+    return '';
   } catch {
     return '';
   }
@@ -85,10 +85,6 @@ function extractObjectKey(rawUrl: string) {
 function resolveProfileImageUrl(rawUrl: string) {
   const normalized = rawUrl.trim();
   if (!normalized) return '';
-  const objectKey = extractObjectKey(normalized);
-  if (objectKey) {
-    return buildProfileImageViewUrl(objectKey);
-  }
   if (/^https?:\/\//i.test(normalized) || normalized.startsWith('data:image/')) return normalized;
   return toAbsoluteUrl(normalized);
 }
@@ -209,6 +205,8 @@ function formatPace(seconds: number | null | undefined) {
 
 export function PlanningAthletes() {
   const { clubId, coachEmail } = getPlanningSession();
+  const { authContext } = useSession();
+  const canManageCoaches = ['owner', 'admin'].includes((authContext?.role || '').trim().toLowerCase());
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [loading, setLoading] = useState(false);
@@ -228,6 +226,10 @@ export function PlanningAthletes() {
     title: '',
     message: '',
   });
+  const [coachEmailInput, setCoachEmailInput] = useState('');
+  const [coachFirstNameInput, setCoachFirstNameInput] = useState('');
+  const [coachLastNameInput, setCoachLastNameInput] = useState('');
+  const [creatingCoach, setCreatingCoach] = useState(false);
 
   const openActionErrorDialog = (title: string, message: string) => {
     setActionErrorDialog({
@@ -345,10 +347,12 @@ export function PlanningAthletes() {
     setField('profileImageDataUrl', preview);
   };
 
-  const uploadSelectedProfileImage = async (file: File) => {
+  const uploadSelectedProfileImage = async (file: File, targetAthleteId?: string, targetAthleteEmail?: string) => {
     const uploadTarget = await createAthleteProfileImageUploadUrl({
       clubId,
       coachEmail,
+      athleteId: targetAthleteId,
+      athleteEmail: targetAthleteEmail,
       fileName: file.name,
       contentType: file.type as 'image/jpeg' | 'image/png' | 'image/webp',
       fileSizeBytes: file.size,
@@ -370,7 +374,7 @@ export function PlanningAthletes() {
     if (!objectKey) {
       throw new Error('Image upload did not return objectKey.');
     }
-    return buildProfileImageViewUrl(objectKey);
+    return objectKey;
   };
 
   const buildPersonalBests = (): AthletePersonalBests => ({
@@ -404,13 +408,14 @@ export function PlanningAthletes() {
       }
 
       let profileImageUrl = (editing?.profileImageUrl ?? '').trim();
+      const existingImageObjectKey = extractObjectKey(editing?.profileImageUrl ?? '');
       if (selectedProfileImageFile) {
         attemptedServerAction = true;
-        profileImageUrl = await uploadSelectedProfileImage(selectedProfileImageFile);
+        profileImageUrl = await uploadSelectedProfileImage(selectedProfileImageFile, editing?.athleteId, email);
       } else if (form.profileImageDataUrl.trim() === '') {
         profileImageUrl = '';
       } else if (!form.profileImageDataUrl.startsWith('data:image/')) {
-        profileImageUrl = resolveProfileImageUrl(form.profileImageDataUrl.trim());
+        profileImageUrl = extractObjectKey(form.profileImageDataUrl.trim());
       }
 
       const payload: CreatePlanningAthleteRequest = {
@@ -422,6 +427,7 @@ export function PlanningAthletes() {
         address: form.address.trim(),
         workplaceName: form.workplaceName.trim(),
         profileImageUrl,
+        removeProfileImage: Boolean(editing && !selectedProfileImageFile && form.profileImageDataUrl.trim() === '' && existingImageObjectKey),
         personalBests: buildPersonalBests(),
         base10kPaceSeconds,
         maxHr: toNullableInt(form.maxHr, 'Max HR'),
@@ -533,6 +539,34 @@ export function PlanningAthletes() {
     }
   };
 
+  const handleCreateCoach = async () => {
+    try {
+      setCreatingCoach(true);
+      setError('');
+      setSuccess('');
+      const firstName = coachFirstNameInput.trim();
+      const lastName = coachLastNameInput.trim();
+      const fullName = `${firstName} ${lastName}`.trim();
+      await createCoach({
+        clubId,
+        coachEmail,
+        email: coachEmailInput.trim(),
+        firstName,
+        lastName,
+        fullName,
+        displayName: fullName || coachEmailInput.trim(),
+      });
+      setSuccess('Coach created. Initial password is the coach email.');
+      setCoachEmailInput('');
+      setCoachFirstNameInput('');
+      setCoachLastNameInput('');
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
+      setCreatingCoach(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-zinc-950 pb-24 text-white">
       <div className="px-4 pb-4 pt-8 pt-safe">
@@ -563,6 +597,20 @@ export function PlanningAthletes() {
             </div>
           </div>
         </Card>
+
+        {canManageCoaches ? (
+          <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
+            <p className="text-sm font-semibold">Add Coach</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <Input placeholder="Coach email" value={coachEmailInput} onChange={(e) => setCoachEmailInput(e.target.value)} className="border-zinc-700 bg-zinc-900" />
+              <Input placeholder="First name" value={coachFirstNameInput} onChange={(e) => setCoachFirstNameInput(e.target.value)} className="border-zinc-700 bg-zinc-900" />
+              <Input placeholder="Last name" value={coachLastNameInput} onChange={(e) => setCoachLastNameInput(e.target.value)} className="border-zinc-700 bg-zinc-900" />
+            </div>
+            <Button type="button" onClick={() => void handleCreateCoach()} disabled={creatingCoach || !coachEmailInput.trim()}>
+              {creatingCoach ? 'Creating coach...' : 'Create coach'}
+            </Button>
+          </Card>
+        ) : null}
 
         {loading ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
@@ -600,10 +648,14 @@ export function PlanningAthletes() {
                       <p className="mt-1 truncate text-xs text-zinc-500">
                         {[athlete.phone || null, athlete.address || null, athlete.workplaceName || null]
                           .filter(Boolean)
-                          .join(' · ') || '-'}
+                          .join(' | ') || '-'}
                       </p>
                       <p className="mt-1 truncate text-xs text-zinc-500">
-                        Base 10K: {formatPace(athlete.base10kPaceSeconds)} · Max HR: {athlete.maxHr ? `${athlete.maxHr} bpm` : '-'}
+                        {athlete.age != null ? `Age: ${athlete.age}` : 'Age: -'}
+                        {athlete.dateOfBirth ? ` | DOB: ${athlete.dateOfBirth}` : ''}
+                      </p>
+                      <p className="mt-1 truncate text-xs text-zinc-500">
+                        Base 10K: {formatPace(athlete.base10kPaceSeconds)} | Max HR: {athlete.maxHr ? `${athlete.maxHr} bpm` : '-'}
                       </p>
                     </div>
                   </div>
@@ -681,6 +733,9 @@ export function PlanningAthletes() {
             <div className="space-y-1.5 sm:col-span-2">
               <Label>Email</Label>
               <Input value={form.email} onChange={(e) => setField('email', e.target.value)} className="border-zinc-700 bg-zinc-900" />
+              <p className="text-xs text-red-300">
+                This email must be the same email connected to Garmin.
+              </p>
             </div>
             <div className="space-y-1.5">
               <Label>Phone</Label>
@@ -863,3 +918,4 @@ export function PlanningAthletes() {
     </div>
   );
 }
+

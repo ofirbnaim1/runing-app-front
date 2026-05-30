@@ -16,6 +16,20 @@ export interface AthletePersonalBests {
   marathon: number | null;
 }
 
+export interface PersonalRecordEntry {
+  timeSeconds: number | null;
+  date: string;
+  eventLocation: string;
+  notes: string;
+}
+
+export interface PersonalRecordSet {
+  fiveKm: PersonalRecordEntry;
+  tenKm: PersonalRecordEntry;
+  halfMarathon: PersonalRecordEntry;
+  marathon: PersonalRecordEntry;
+}
+
 export interface AuditMetadata {
   clubId: string;
   coachEmail: string;
@@ -54,11 +68,15 @@ export interface Athlete extends AuditMetadata {
   lastName: string;
   displayName: string;
   email: string;
+  dateOfBirth: string;
+  age: number | null;
   phone: string;
   address: string;
   workplaceName: string;
   profileImageUrl: string;
   personalBests: AthletePersonalBests;
+  personalRecords: PersonalRecordSet;
+  maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
   status: AthleteProfileStatus;
@@ -138,6 +156,26 @@ export interface AssignmentBatchCancelResponse {
   cancelledAssignmentIds: string[];
 }
 
+export interface CreateCoachRequest {
+  clubId?: string;
+  coachEmail?: string;
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  fullName?: string;
+  displayName?: string;
+}
+
+export interface CoachMembershipResponse {
+  userId: string;
+  email: string;
+  clubId: string;
+  role: string;
+  userCreated: boolean;
+  membershipCreated: boolean;
+  credentialExists: boolean;
+}
+
 export interface PlanningOwnershipInput {
   clubId: string;
   coachEmail: string;
@@ -152,6 +190,7 @@ export interface AthleteUpsertRequest extends PlanningOwnershipInput {
   address: string;
   workplaceName: string;
   profileImageUrl: string;
+  removeProfileImage?: boolean;
   personalBests: AthletePersonalBests;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
@@ -161,6 +200,8 @@ export type CreatePlanningAthleteRequest = Omit<AthleteUpsertRequest, 'clubId' |
 export type UpdatePlanningAthleteRequest = Omit<AthleteUpsertRequest, 'clubId' | 'coachEmail'> & Partial<PlanningOwnershipInput>;
 
 export interface CreateAthleteProfileImageUploadUrlRequest extends PlanningOwnershipInput {
+  athleteId?: string;
+  athleteEmail?: string;
   fileName: string;
   contentType: 'image/jpeg' | 'image/png' | 'image/webp';
   fileSizeBytes: number;

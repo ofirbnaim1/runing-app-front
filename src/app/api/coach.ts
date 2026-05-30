@@ -27,6 +27,8 @@ import type {
   UpdatePlanningGroupRequest,
   UpdateWorkoutTemplateRequest,
   WorkoutTemplate,
+  CreateCoachRequest,
+  CoachMembershipResponse,
 } from './planning-contracts';
 import { getPlanningSession } from '../planning-session';
 
@@ -220,6 +222,11 @@ export async function cancelAssignmentBatch(payload: CancelAssignmentBatchReques
 
 export async function sendAssignmentToGarmin(assignedWorkoutId: string) {
   const response = await apiClient.post<AssignmentGarminSendResponse>(`/api/coach/assignments/${assignedWorkoutId}/garmin-send`);
+  return response.data;
+}
+
+export async function createCoach(payload: CreateCoachRequest) {
+  const response = await apiClient.post<CoachMembershipResponse>('/api/coach/coaches', payload);
   return response.data;
 }
 
