@@ -117,8 +117,8 @@ export function Workouts() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white pb-24">
-      <div className="px-4 pt-safe pt-8 pb-4">
+    <div className="app-screen bg-zinc-950 text-white">
+      <div className="app-content px-4 pt-safe pt-8 pb-4">
         <div className="flex items-center justify-between mb-4">
           <div>
             <h1 className="text-2xl font-bold mb-1">Workouts</h1>
@@ -168,9 +168,9 @@ export function Workouts() {
       </div>
 
       {selectedWorkoutIds.length > 0 && (
-        <div className="px-4 mb-4 sticky top-0 z-10 pt-2 pb-2 bg-zinc-950">
+        <div className="app-content px-4 mb-4 sticky top-0 z-10 pt-2 pb-2 bg-zinc-950">
           <Card className="p-4 bg-purple-500/10 border-purple-500/30">
-            <div className="flex items-center justify-between mb-3">
+            <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <h3 className="font-medium text-sm">Selected for Comparison</h3>
                 <p className="text-xs text-zinc-400">{selectedWorkoutIds.length} of 8 workouts</p>
@@ -200,7 +200,7 @@ export function Workouts() {
         </div>
       )}
 
-      <div className="px-4">
+      <div className="app-content px-4">
         {loading ? (
           <Card className="p-8 bg-zinc-900/50 border-zinc-800 text-center">
             <RefreshCw className={`w-5 h-5 animate-spin mx-auto mb-3 ${getIconSemanticClass('action')}`} />
@@ -243,7 +243,7 @@ export function Workouts() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-4 gap-3 mb-3.5">
+                  <div className="mb-3.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div>
                       <div className="flex items-center gap-1 mb-1">
                         <Activity className={`w-3.5 h-3.5 ${getIconSemanticClass('distance')}`} />

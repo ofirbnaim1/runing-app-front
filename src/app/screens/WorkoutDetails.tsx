@@ -604,8 +604,8 @@ export function WorkoutDetails() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white pb-8">
-      <div className="px-4 pt-safe pt-5 pb-6">
+    <div className="app-screen bg-zinc-950 text-white">
+      <div className="app-content px-4 pt-safe pt-5 pb-6">
         <button
           onClick={() => navigate('/workouts')}
           className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-2 text-sm text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"

@@ -491,8 +491,8 @@ export function WorkoutComparison() {
   const comparisonMetrics = comparison?.metrics;
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white pb-24">
-      <div className="px-4 pt-safe pt-8 pb-4">
+    <div className="app-screen bg-zinc-950 text-white">
+      <div className="app-content px-4 pt-safe pt-8 pb-4">
         <div className="flex items-center gap-3 mb-2">
           <ArrowLeftRight className="w-6 h-6 text-blue-400" />
           <h1 className="text-2xl font-bold">Compare</h1>
@@ -504,7 +504,7 @@ export function WorkoutComparison() {
         </p>
       </div>
 
-      <div className="px-4 mb-6">
+      <div className="app-content px-4 mb-6">
         <Tabs value={selectionMode} onValueChange={(value) => setSelectionMode(value as SelectionMode)} className="w-full">
           <TabsList className="grid w-full grid-cols-2 bg-zinc-900 border-2 border-zinc-800 p-1 mb-4">
             <TabsTrigger value="workouts" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white transition-all duration-200">

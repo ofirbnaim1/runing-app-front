@@ -17,8 +17,8 @@ export function BottomNav() {
   ];
   
   return (
-    <nav className="fixed bottom-0 left-0 right-0 bg-zinc-900/95 backdrop-blur-lg border-t border-zinc-800 pb-safe">
-      <div className="max-w-md mx-auto px-4 py-3">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-800 bg-zinc-900/95 pb-safe backdrop-blur-lg">
+      <div className="mx-auto max-w-md px-2 py-2 sm:px-4 sm:py-3">
         <div className="flex justify-around items-center">
           {navItems.map(({ icon: Icon, label, path }) => {
             // Special handling for nested routes
@@ -34,12 +34,12 @@ export function BottomNav() {
               <Link
                 key={path}
                 to={path}
-                className={`flex flex-col items-center gap-0.5 transition-colors min-w-[60px] ${
+                className={`flex min-h-12 min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-lg px-1 transition-colors ${
                   isActive ? 'text-blue-400' : 'text-zinc-400'
                 }`}
               >
                 <Icon className="w-5 h-5 icon-action" />
-                <span className="text-[10px]">{label}</span>
+                <span className="text-[10px] leading-none">{label}</span>
               </Link>
             );
           })}

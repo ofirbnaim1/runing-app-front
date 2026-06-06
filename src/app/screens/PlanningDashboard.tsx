@@ -149,8 +149,8 @@ export function PlanningDashboard() {
   );
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
-      <div className="px-4 pb-4 pt-8 pt-safe">
+    <div className="app-screen bg-zinc-950 text-white">
+      <div className="app-content px-4 pb-4 pt-8 pt-safe">
         <h1 className="text-2xl font-bold">Planning</h1>
         <p className="mt-2 text-sm text-zinc-400">
           Club-scoped coach workflow hub for athletes, groups, workouts, and assignment distribution.
@@ -158,7 +158,7 @@ export function PlanningDashboard() {
         <p className="mt-1 text-xs text-zinc-500">Active club context: {clubId}</p>
       </div>
 
-      <div className="space-y-4 px-4">
+      <div className="app-content space-y-4 px-4">
         <Card className="border-zinc-800 bg-zinc-900/60 p-4">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-sm font-medium text-zinc-200">Planning Overview</h2>

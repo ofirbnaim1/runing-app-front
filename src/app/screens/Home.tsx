@@ -153,8 +153,8 @@ export function Home() {
   const disconnected = !dashboard.sync.connected;
 
   return (
-    <div className="min-h-screen bg-black text-white pb-24">
-      <div className="px-4 pt-safe pt-8 pb-6">
+    <div className="app-screen bg-black text-white">
+      <div className="app-content px-4 pt-safe pt-8 pb-6">
         <div className="flex items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <Avatar className="h-12 w-12 border border-zinc-700 shadow-sm">
@@ -181,7 +181,7 @@ export function Home() {
           </div>
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {[
             { value: 'this-week' as DashboardRange, label: 'This Week' },
             { value: 'last-week' as DashboardRange, label: 'Last Week' },
@@ -203,7 +203,7 @@ export function Home() {
       </div>
 
       {disconnected && (
-        <div className="px-4 mb-6">
+      <div className="app-content px-4 mb-6">
           <Card className="p-4 bg-red-500/10 border-red-500/20">
             <h3 className="font-semibold mb-1">Garmin is not connected</h3>
             <p className="text-sm text-zinc-300">Reconnect Garmin before relying on dashboard metrics.</p>
@@ -212,7 +212,7 @@ export function Home() {
       )}
 
       {dashboard.sync.status === 'syncing' && (
-        <div className="px-4 mb-6">
+      <div className="app-content px-4 mb-6">
           <Card className="p-4 bg-yellow-500/10 border-yellow-500/20">
             <h3 className="font-semibold mb-1">Initial sync in progress</h3>
             <p className="text-sm text-zinc-300">Workouts are available locally, but the first Garmin backfill is still running.</p>
@@ -231,7 +231,7 @@ export function Home() {
         </div>
       )}
 
-      <div className="px-4 mb-8">
+      <div className="app-content px-4 mb-8">
         <Card className="p-5 bg-gradient-to-br from-cyan-500/20 via-purple-500/10 to-transparent border-cyan-500/30">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-full bg-cyan-500/20 flex items-center justify-center flex-shrink-0">
@@ -245,9 +245,9 @@ export function Home() {
         </Card>
       </div>
 
-      <div className="px-4 mb-8">
+      <div className="app-content px-4 mb-8">
         <h2 className="text-sm font-semibold mb-4 text-zinc-400 uppercase tracking-wider">Overview</h2>
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <Card className="p-4 bg-zinc-950 border-zinc-800">
             <div className="flex items-center gap-2 mb-2">
               <Activity className={`w-4 h-4 ${getIconSemanticClass('distance')}`} />
@@ -310,7 +310,7 @@ export function Home() {
         </div>
       </div>
 
-      <div className="px-4 mb-8">
+      <div className="app-content px-4 mb-8">
         <div className="mb-4">
           <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider">Weekly Mileage</h2>
           <div className="flex items-center gap-3 mt-1">

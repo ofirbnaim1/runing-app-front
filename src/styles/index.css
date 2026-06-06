@@ -7,10 +7,16 @@ body {
   margin: 0;
   padding: 0;
   overflow-x: hidden;
+  overscroll-behavior-y: none;
 }
 
 html {
   background: #09090b;
+  -webkit-text-size-adjust: 100%;
+}
+
+#root {
+  min-height: 100%;
 }
 
 /* Safe area for mobile devices */
@@ -20,6 +26,17 @@ html {
 
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+.app-screen {
+  min-height: 100vh;
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+}
+
+.app-content {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 /* Mobile viewport optimization */

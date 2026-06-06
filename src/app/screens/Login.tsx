@@ -81,7 +81,7 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white flex flex-col">
+    <div className="app-screen bg-zinc-950 text-white flex flex-col">
       {/* Header */}
       <div className="px-4 pt-8 pb-4">
         <Link to="/welcome" className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors">
@@ -91,7 +91,7 @@ export function Login() {
       </div>
 
       {/* Content */}
-      <div className="flex-1 flex flex-col justify-center px-6 pb-20">
+      <div className="app-content flex-1 flex flex-col justify-center px-4 pb-10 sm:px-6">
         <div className="max-w-md mx-auto w-full">
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold mb-2">Welcome back</h1>
