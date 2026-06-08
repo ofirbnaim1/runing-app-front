@@ -1,0 +1,17 @@
+export type UnifiedWorkoutCardPreview = {
+  id: string;
+  title: string;
+  date: string;
+  status: 'scheduled' | 'completed';
+  type: 'planned' | 'activity';
+  distanceMeters: number | null;
+  durationSeconds: number | null;
+  avgPace: string;
+  avgHr: number | null;
+  targetSummary: string;
+  activityId: string | null;
+  assignedWorkoutId: string | null;
+  plannedWorkoutKey: string | null;
+  comparisonAvailable: boolean;
+  source: string;
+};
