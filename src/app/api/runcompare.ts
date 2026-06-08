@@ -13,6 +13,7 @@ import type {
   SessionBootstrapDto,
   UpdateMyProfileRequestDto,
   ForgotPasswordResponseDto,
+  AthleteWorkoutListResponseDto,
   WeeklyComparisonPeriodRequestDto,
   WeeklyComparisonResponseDto,
   WorkoutComparisonResponseDto,
@@ -34,6 +35,11 @@ export async function fetchWorkouts(params: WorkoutSearchParams) {
     params,
   });
 
+  return response.data;
+}
+
+export async function fetchAthleteWorkouts() {
+  const response = await apiClient.get<AthleteWorkoutListResponseDto>('/api/athlete/workouts');
   return response.data;
 }
 

@@ -3,6 +3,7 @@ import { Home } from "./screens/Home";
 import { Workouts } from "./screens/Workouts";
 import { WorkoutComparison } from "./screens/WorkoutComparison";
 import { WorkoutDetails } from "./screens/WorkoutDetails";
+import { ScheduledWorkoutDetails } from "./screens/ScheduledWorkoutDetails";
 import { Coach } from "./screens/Coach";
 import { CoachAthletes } from "./screens/CoachAthletes";
 import { PlanningDashboard } from "./screens/PlanningDashboard";
@@ -170,6 +171,10 @@ export const router = createBrowserRouter([
   {
     path: "/workout/:id",
     element: <ProtectedRoute><WorkoutDetails /></ProtectedRoute>,
+  },
+  {
+    path: "/workouts/scheduled/:assignedWorkoutId",
+    element: <ProtectedRoute><ScheduledWorkoutDetails /></ProtectedRoute>,
   },
   {
     path: "/profile",

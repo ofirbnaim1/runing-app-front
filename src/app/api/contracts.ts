@@ -238,6 +238,30 @@ export interface WorkoutSearchResponseDto {
   pagination: PaginationDto;
 }
 
+export type AthleteWorkoutItemType = 'planned' | 'activity' | string;
+export type AthleteWorkoutItemStatus = 'scheduled' | 'completed' | string;
+
+export interface AthleteWorkoutListItemDto {
+  id: string;
+  type: AthleteWorkoutItemType;
+  status: AthleteWorkoutItemStatus;
+  title: string;
+  scheduledDate: string;
+  completedAt: string | null;
+  activityId: string | null;
+  assignedWorkoutId: string | null;
+  plannedWorkoutKey: string | null;
+  distanceMeters: number | null;
+  durationSeconds: number | null;
+  targetSummary: string;
+  source: string;
+  comparisonAvailable: boolean;
+}
+
+export interface AthleteWorkoutListResponseDto {
+  items: AthleteWorkoutListItemDto[];
+}
+
 export interface WorkoutSplitDto {
   stepIndex: number;
   intensity: string;

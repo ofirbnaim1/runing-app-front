@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { useParams, useNavigate } from 'react-router';
-import { ArrowLeft, Activity, Heart, Clock, TrendingUp, RefreshCw, CalendarDays, ChevronDown } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useParams, useNavigate } from 'react-router';
+import { ArrowLeft, Activity, Heart, Clock, TrendingUp, RefreshCw, CalendarDays, ChevronDown, GitCompareArrows } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { MetricCard } from '../components/MetricCard';
 import { ViewToggle } from '../components/ViewToggle';
@@ -390,6 +390,7 @@ function buildSummaryFromWorkout(workout: WorkoutDetailsDto) {
 export function WorkoutDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const athleteEmail = getAthleteEmail();
   const [workout, setWorkout] = useState<WorkoutDetailsDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -403,6 +404,7 @@ export function WorkoutDetails() {
   const [expandedStepIndexes, setExpandedStepIndexes] = useState<number[]>([]);
   const [unassignedExpanded, setUnassignedExpanded] = useState(false);
   const [selectedStepFilter, setSelectedStepFilter] = useState('Total');
+  const plannedVsActualRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!athleteEmail || !id) {
@@ -442,6 +444,29 @@ export function WorkoutDetails() {
   const isLegacyFallback = comparisonMode === 'legacy_fallback';
   const isPlannedOnly = comparisonMode === 'planned_only';
   const hasGroupedComparison = comparisonMode === 'planned_vs_actual';
+  const hasPlannedVsActualExperience = Boolean(
+    workout?.plannedVsActual.hasPlannedSteps
+    || workout?.plannedVsActual.groups.length
+    || workout?.plannedVsActual.unassignedActualLaps.length,
+  );
+  const shouldShowPlannedVsActualCta = Boolean(
+    hasPlannedVsActualExperience
+    || (location.state as { comparisonAvailable?: boolean; plannedWorkoutKey?: string | null } | null)?.comparisonAvailable,
+  );
+
+  useEffect(() => {
+    if (!workout || !plannedVsActualRef.current) {
+      return;
+    }
+
+    const wantsFocusFromState = Boolean((location.state as { focusPlannedVsActual?: boolean } | null)?.focusPlannedVsActual);
+    const wantsFocusFromHash = location.hash === '#planned-vs-actual';
+    if (!wantsFocusFromState && !wantsFocusFromHash) {
+      return;
+    }
+
+    plannedVsActualRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [location.hash, location.state, workout]);
 
   const availableStepFilters = useMemo(() => {
     const groups = workout?.plannedVsActual.groups ?? [];
@@ -639,9 +664,19 @@ export function WorkoutDetails() {
           <MetricCard icon={Clock} iconSemantic="duration" label="Duration" value={formatDurationHms(workout.totalTimeSeconds)} compact />
           <MetricCard icon={Heart} iconSemantic="heartRate" label="Avg Heart Rate" value={workout.avgHr.toString()} unit="bpm" compact />
         </div>
+        {shouldShowPlannedVsActualCta ? (
+          <button
+            type="button"
+            onClick={() => plannedVsActualRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="mt-4 inline-flex items-center gap-2 rounded-xl border border-purple-400/20 bg-purple-500/10 px-4 py-2 text-sm font-medium text-purple-200 transition-colors hover:bg-purple-500/20 hover:text-white"
+          >
+            <GitCompareArrows className="w-4 h-4" />
+            Planned vs Actual
+          </button>
+        ) : null}
       </div>
 
-      <div className="px-4 mb-6">
+      <div className="px-4 mb-6" id="planned-vs-actual" ref={plannedVsActualRef}>
         <Card className="p-4 bg-zinc-900/50 border-zinc-800">
           <div className="flex items-start justify-between mb-4">
             <div>
