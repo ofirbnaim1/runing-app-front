@@ -9,13 +9,14 @@ import {
   DialogTrigger,
 } from './ui/dialog';
 import { Card } from './ui/card';
-import { useSession } from '../session-provider';
+import { isGlobalOwner, useSession } from '../session-provider';
 import { Button } from './ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 
 export function SettingsDialog() {
   const navigate = useNavigate();
   const { athleteEmail, garmin, logout, authContext } = useSession();
+  const globalOwner = isGlobalOwner(authContext);
 
   const handleLogout = async () => {
     await logout();
@@ -49,7 +50,7 @@ export function SettingsDialog() {
                 <AvatarFallback className="bg-blue-500/10 text-blue-400">{initials}</AvatarFallback>
               </Avatar>
               <div>
-                <div className="text-sm font-medium">{garmin?.connected ? 'Garmin Connected' : 'Garmin Not Connected'}</div>
+                <div className="text-sm font-medium">{globalOwner ? 'Global Owner Account' : garmin?.connected ? 'Garmin Connected' : 'Garmin Not Connected'}</div>
                 <div className="text-xs text-zinc-500">{fullName} ({athleteEmail || authContext?.user?.email || 'No email'})</div>
                 <div className="text-xs text-zinc-500 mt-1">Avatar: {initials}</div>
               </div>
@@ -69,10 +70,12 @@ export function SettingsDialog() {
             </div>
           </Card>
 
-          <Button type="button" variant="outline" className="w-full border-zinc-700 justify-start" onClick={() => navigate('/profile')}>
-            <User className="w-4 h-4 mr-2" />
-            Profile
-          </Button>
+          {!globalOwner ? (
+            <Button type="button" variant="outline" className="w-full border-zinc-700 justify-start" onClick={() => navigate('/profile')}>
+              <User className="w-4 h-4 mr-2" />
+              Profile
+            </Button>
+          ) : null}
           <Button type="button" variant="outline" className="w-full border-zinc-700 justify-start" onClick={() => navigate('/change-password')}>
             <KeyRound className="w-4 h-4 mr-2" />
             Change Password

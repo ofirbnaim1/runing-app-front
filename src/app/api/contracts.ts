@@ -66,10 +66,11 @@ export interface AuthActiveClubDto {
 export interface AuthMeDto {
   isAuthenticated: boolean;
   mustChangePassword: boolean;
+  isGlobalOwner?: boolean;
   user: AuthUserDto;
   role: string;
   permissions: string[];
-  club: AuthClubDto;
+  club: AuthClubDto | null;
   coachEmail: string;
   athleteEmail: string;
   // Backward-compatibility fields (non-canonical)
@@ -82,12 +83,23 @@ export interface AuthMeDto {
 export interface AuthLoginDto {
   accessToken: string;
   mustChangePassword: boolean;
+  isGlobalOwner?: boolean;
   user: AuthUserDto;
   role: string;
   permissions: string[];
-  club: AuthClubDto;
+  club: AuthClubDto | null;
   coachEmail: string;
   athleteEmail: string;
+}
+
+export interface CreateOwnerClubRequestDto {
+  clubName: string;
+}
+
+export interface CreateOwnerClubResponseDto {
+  clubId: string;
+  clubName: string;
+  message?: string;
 }
 
 export interface ForgotPasswordRequestDto {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Loader2, Plus, RefreshCw, XCircle } from 'lucide-react';
 import { BottomNav } from '../components/BottomNav';
+import { DateInputField, DateRangeFields } from '../components/DateRangeFields';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Label } from '../components/ui/label';
@@ -494,11 +495,11 @@ export function PlanningAssignments() {
         {success ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card> : null}
         {error ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card> : null}
 
-        <Card className="space-y-3 border-zinc-800 bg-zinc-900/60 p-3">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <Card className="w-full min-w-0 max-w-full space-y-3 overflow-hidden border-zinc-800 bg-zinc-900/60 p-3 box-border">
+          <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label>Status</Label>
-              <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+              <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 box-border">
                 <option value="">All</option>
                 <option value="assigned">assigned</option>
                 <option value="completed">completed</option>
@@ -507,7 +508,7 @@ export function PlanningAssignments() {
             </div>
             <div className="space-y-1">
               <Label>Athlete</Label>
-              <select value={filters.athleteId} onChange={(e) => setFilter('athleteId', e.target.value)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+              <select value={filters.athleteId} onChange={(e) => setFilter('athleteId', e.target.value)} className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 box-border">
                 <option value="">All athletes</option>
                 {sortedAthletes.map((athlete) => (
                   <option key={athlete.athleteId} value={athlete.athleteId}>
@@ -516,13 +517,16 @@ export function PlanningAssignments() {
                 ))}
               </select>
             </div>
-            <div className="space-y-1">
-              <Label>Date from</Label>
-              <Input type="date" value={filters.dateFrom} onChange={(e) => setFilter('dateFrom', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            </div>
-            <div className="space-y-1">
-              <Label>Date to</Label>
-              <Input type="date" value={filters.dateTo} onChange={(e) => setFilter('dateTo', e.target.value)} className="border-zinc-700 bg-zinc-900" />
+            <div className="sm:col-span-2 w-full min-w-0 max-w-full">
+              <DateRangeFields
+                startDate={filters.dateFrom}
+                endDate={filters.dateTo}
+                onStartDateChange={(value) => setFilter('dateFrom', value)}
+                onEndDateChange={(value) => setFilter('dateTo', value)}
+                startLabel="Date from"
+                endLabel="Date to"
+                className="w-full min-w-0 max-w-full"
+              />
             </div>
           </div>
 
@@ -649,8 +653,13 @@ export function PlanningAssignments() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Scheduled date</Label>
-              <Input type="date" value={createForm.scheduledDate} onChange={(e) => setCreateField('scheduledDate', e.target.value)} className="border-zinc-700 bg-zinc-900" />
+              <DateInputField
+                label="Scheduled date"
+                value={createForm.scheduledDate}
+                onChange={(value) => setCreateField('scheduledDate', value)}
+                clearable={false}
+                className="w-full min-w-0 max-w-full"
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -780,8 +789,13 @@ export function PlanningAssignments() {
           </DialogHeader>
 
           <div className="space-y-1.5">
-            <Label>Scheduled date</Label>
-            <Input type="date" value={rescheduleDate} onChange={(e) => setRescheduleDate(e.target.value)} className="border-zinc-700 bg-zinc-900" />
+            <DateInputField
+              label="Scheduled date"
+              value={rescheduleDate}
+              onChange={setRescheduleDate}
+              clearable={false}
+              className="w-full min-w-0 max-w-full"
+            />
           </div>
 
           {rescheduleError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{rescheduleError}</Card> : null}

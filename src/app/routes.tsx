@@ -24,9 +24,10 @@ import { DevTools } from "./screens/DevTools";
 import { Profile } from "./screens/Profile";
 import { ChangePassword } from "./screens/ChangePassword";
 import { ClubMembers } from "./screens/ClubMembers";
+import { OwnerDashboard } from "./screens/OwnerDashboard";
 import { Card } from "./components/ui/card";
 import { Loader2 } from "lucide-react";
-import { resolveAuthenticatedRoute, useSession } from "./session-provider";
+import { isGlobalOwner, resolveAuthenticatedRoute, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
 
 // Protected route wrapper
@@ -55,7 +56,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   const target = resolveAuthenticatedRoute(authContext, garmin);
-  if (target !== "/" && location.pathname !== '/change-password') {
+  if (target !== "/" && location.pathname !== '/change-password' && location.pathname !== target) {
     return <Navigate to={target} replace />;
   }
 
@@ -63,7 +64,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 function PublicEntryRoute({ children }: { children: React.ReactNode }) {
-  const { loading, authenticated, authContext } = useSession();
+  const { loading, authenticated, authContext, garmin } = useSession();
 
   if (loading) {
     return <>{children}</>;
@@ -77,12 +78,15 @@ function PublicEntryRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/change-password" replace />;
   }
 
-  return <Navigate to="/" replace />;
+  return <Navigate to={resolveAuthenticatedRoute(authContext, garmin)} replace />;
 }
 
 function CoachRoute({ children }: { children: React.ReactNode }) {
   const { loading, authenticated, error, canReadPlanning, context } = usePlanningAuth();
   const { authContext } = useSession();
+  if (isGlobalOwner(authContext)) {
+    return <Navigate to="/owner" replace />;
+  }
   const role = (authContext?.role || '').trim().toLowerCase();
   const isCoachRole = role === 'owner' || role === 'admin' || role === 'coach';
 
@@ -115,6 +119,35 @@ function CoachRoute({ children }: { children: React.ReactNode }) {
         </Card>
       </div>
     );
+  }
+
+  return <>{children}</>;
+}
+
+function OwnerRoute({ children }: { children: React.ReactNode }) {
+  const { loading, authenticated, authContext, garmin } = useSession();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
+        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
+          <Loader2 className="w-8 h-8 text-blue-400 animate-spin mx-auto mb-3" />
+          <p className="text-sm text-zinc-300">Loading owner access...</p>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!authenticated) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (authContext?.mustChangePassword) {
+    return <Navigate to="/change-password" replace />;
+  }
+
+  if (!isGlobalOwner(authContext)) {
+    return <Navigate to={resolveAuthenticatedRoute(authContext, garmin)} replace />;
   }
 
   return <>{children}</>;
@@ -183,6 +216,10 @@ export const router = createBrowserRouter([
   {
     path: "/change-password",
     element: <ProtectedRoute><ChangePassword /></ProtectedRoute>,
+  },
+  {
+    path: "/owner",
+    element: <OwnerRoute><OwnerDashboard /></OwnerRoute>,
   },
   {
     path: "/coach",

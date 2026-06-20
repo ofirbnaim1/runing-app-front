@@ -1,6 +1,6 @@
 import { Calendar } from 'lucide-react';
+import { DateInputField } from './DateRangeFields';
 import { Card } from './ui/card';
-import { Input } from './ui/input';
 
 interface DateRangeSelectorProps {
   label: string;
@@ -27,24 +27,20 @@ export function DateRangeSelector({
       </div>
       
       <div className="space-y-2">
-        <div>
-          <label className="text-xs text-zinc-400 block mb-1">Start Date</label>
-          <Input
-            type="date"
-            value={startDate}
-            onChange={(e) => onStartDateChange(e.target.value)}
-            className="bg-zinc-800 border-zinc-700 text-white text-sm"
-          />
-        </div>
-        <div>
-          <label className="text-xs text-zinc-400 block mb-1">End Date</label>
-          <Input
-            type="date"
-            value={endDate}
-            onChange={(e) => onEndDateChange(e.target.value)}
-            className="bg-zinc-800 border-zinc-700 text-white text-sm"
-          />
-        </div>
+        <DateInputField
+          label="Start Date"
+          value={startDate}
+          onChange={onStartDateChange}
+          className="w-full min-w-0 max-w-full"
+          inputClassName="border-zinc-700 bg-zinc-800 text-white"
+        />
+        <DateInputField
+          label="End Date"
+          value={endDate}
+          onChange={onEndDateChange}
+          className="w-full min-w-0 max-w-full"
+          inputClassName="border-zinc-700 bg-zinc-800 text-white"
+        />
       </div>
     </Card>
   );

@@ -134,7 +134,7 @@ export function Login() {
             {/* Info Card */}
             <Card className="p-4 bg-blue-500/5 border-blue-500/20">
               <p className="text-sm text-zinc-300">
-                We&apos;ll create a secure auth session and load your club context automatically.
+                We&apos;ll create a secure auth session and load the right account context automatically.
               </p>
             </Card>
 

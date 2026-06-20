@@ -1,29 +1,34 @@
-import { Home, TrendingUp, Activity, Users, UserCircle2 } from 'lucide-react';
+import { Home, TrendingUp, Activity, Users, UserCircle2, Shield } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
-import { useSession } from '../session-provider';
+import { isGlobalOwner, useSession } from '../session-provider';
 
 export function BottomNav() {
   const location = useLocation();
   const { authContext } = useSession();
   const role = (authContext?.role || '').trim().toLowerCase();
+  const globalOwner = isGlobalOwner(authContext);
   const showCoach = role === 'owner' || role === 'admin' || role === 'coach';
 
-  const navItems = [
-    { icon: Home, label: 'Home', path: '/' },
-    { icon: Activity, label: 'Workouts', path: '/workouts' },
-    { icon: TrendingUp, label: 'Compare', path: '/compare' },
-    { icon: UserCircle2, label: 'Profile', path: '/profile' },
-    ...(showCoach ? [{ icon: Users, label: 'Coach', path: '/coach' }] : []),
-  ];
+  const navItems = globalOwner
+    ? [{ icon: Shield, label: 'Owner', path: '/owner' }]
+    : [
+        { icon: Home, label: 'Home', path: '/' },
+        { icon: Activity, label: 'Workouts', path: '/workouts' },
+        { icon: TrendingUp, label: 'Compare', path: '/compare' },
+        { icon: UserCircle2, label: 'Profile', path: '/profile' },
+        ...(showCoach ? [{ icon: Users, label: 'Coach', path: '/coach' }] : []),
+      ];
   
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-800 bg-zinc-900/95 pb-safe backdrop-blur-lg">
       <div className="mx-auto max-w-md px-2 py-2 sm:px-4 sm:py-3">
-        <div className="flex justify-around items-center">
+        <div className={`flex items-center ${navItems.length === 1 ? 'justify-center' : 'justify-around'}`}>
           {navItems.map(({ icon: Icon, label, path }) => {
             // Special handling for nested routes
             const isActive = path === '/'
               ? location.pathname === path
+              : path === '/owner'
+              ? location.pathname === path || location.pathname.startsWith('/owner/')
               : path === '/workouts'
               ? location.pathname === path || location.pathname.startsWith('/workout/')
               : path === '/coach'

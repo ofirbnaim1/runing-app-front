@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Activity, Calendar, Clock, Eye, Loader2, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router';
 import { BottomNav } from '../components/BottomNav';
+import { DateRangeFields } from '../components/DateRangeFields';
 import { AssignedWorkoutPlanView, CompletedWorkoutActualView, formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -12,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
-import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import type { WorkoutDetailsDto } from '../api/contracts';
 import {
@@ -193,7 +193,7 @@ export function PlanningAthleteView() {
         <p className="mt-2 text-sm text-zinc-400">Inspect assigned planned workouts for an athlete in the active club.</p>
       </div>
 
-      <div className="space-y-3 px-4">
+      <div className="space-y-3 overflow-x-hidden px-4">
         {success ? (
           <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card>
         ) : null}
@@ -201,13 +201,13 @@ export function PlanningAthleteView() {
           <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card>
         ) : null}
 
-        <Card className="space-y-3 border-zinc-800 bg-zinc-900/60 p-3">
+        <Card className="w-full max-w-full min-w-0 space-y-3 overflow-hidden border-zinc-800 bg-zinc-900/60 p-3 box-border">
           <div className="space-y-1">
             <Label>Athlete</Label>
             <select
               value={selectedAthleteId}
               onChange={(e) => setSelectedAthleteId(e.target.value)}
-              className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+              className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 box-border"
               disabled={loadingAthletes || sortedAthletes.length === 0}
             >
               <option value="">Select athlete</option>
@@ -219,13 +219,13 @@ export function PlanningAthleteView() {
             </select>
           </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <div className="space-y-1">
+          <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="w-full min-w-0 max-w-full space-y-1">
               <Label>Status</Label>
               <select
                 value={filters.status}
                 onChange={(e) => setFilter('status', e.target.value)}
-                className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 box-border"
               >
                 <option value="">Default (backend)</option>
                 <option value="assigned">assigned</option>
@@ -233,13 +233,16 @@ export function PlanningAthleteView() {
                 <option value="cancelled">cancelled</option>
               </select>
             </div>
-            <div className="space-y-1">
-              <Label>Date from</Label>
-              <Input type="date" value={filters.dateFrom} onChange={(e) => setFilter('dateFrom', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            </div>
-            <div className="space-y-1">
-              <Label>Date to</Label>
-              <Input type="date" value={filters.dateTo} onChange={(e) => setFilter('dateTo', e.target.value)} className="border-zinc-700 bg-zinc-900" />
+            <div className="sm:col-span-2 w-full min-w-0 max-w-full">
+              <DateRangeFields
+                startDate={filters.dateFrom}
+                endDate={filters.dateTo}
+                onStartDateChange={(value) => setFilter('dateFrom', value)}
+                onEndDateChange={(value) => setFilter('dateTo', value)}
+                startLabel="Date from"
+                endLabel="Date to"
+                className="w-full min-w-0 max-w-full"
+              />
             </div>
           </div>
 
@@ -284,37 +287,37 @@ export function PlanningAthleteView() {
             {sortedAssignments.map((assignment) => (
               <Card
                 key={assignment.assignedWorkoutId}
-                className={`border-2 p-4 transition-all ${
+                className={`min-w-0 overflow-hidden border-2 p-4 transition-all ${
                   assignment.status === 'assigned'
                     ? 'border-sky-500/25 bg-zinc-900/50 hover:border-sky-400/35'
                     : 'border-zinc-800 bg-zinc-900/50 hover:border-zinc-700'
                 }`}
               >
                 <div className="flex min-w-0 flex-col gap-4">
-                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <div className="flex min-w-0 flex-col gap-3">
+                    <div className="flex min-w-0 items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
                         <span className={`rounded-full border px-2 py-0.5 text-[11px] ${statusClass(assignment.status)}`}>
                           {formatAssignmentStatusLabel(assignment.status)}
                         </span>
                       </div>
-                      <p className="text-base font-semibold leading-6 text-zinc-100 break-words">
-                        {assignment.name}
-                      </p>
-                    </div>
-                    <div className="min-w-0 sm:shrink-0">
                       <Button
                         type="button"
-                        size="sm"
                         variant="outline"
-                        className="w-full border-zinc-700 text-zinc-200 hover:bg-zinc-800 hover:text-white sm:w-auto"
+                        size="icon"
+                        className="h-9 w-9 shrink-0 border-zinc-700 text-zinc-200 hover:bg-zinc-800 hover:text-white"
                         onClick={() => void openDetail(assignment)}
                         title={assignment.status === 'completed' ? 'View details' : 'View schedule'}
                         aria-label={`${assignment.status === 'completed' ? 'View details' : 'View schedule'} for ${assignment.name}`}
                       >
-                        <Eye className="mr-2 h-4 w-4" />
-                        {assignment.status === 'completed' ? 'View details' : 'View schedule'}
+                        <Eye className="h-4 w-4" />
                       </Button>
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="text-base font-semibold leading-6 text-zinc-100 break-words">
+                        {assignment.name}
+                      </p>
                     </div>
                   </div>
 

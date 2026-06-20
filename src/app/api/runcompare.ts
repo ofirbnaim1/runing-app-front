@@ -5,6 +5,8 @@ import type {
   AuthLoginDto,
   ChangePasswordRequestDto,
   ClubMembersDto,
+  CreateOwnerClubRequestDto,
+  CreateOwnerClubResponseDto,
   CreateProfileImageUploadUrlRequestDto,
   MyProfileDto,
   ProfileImageUploadUrlResponseDto,
@@ -143,6 +145,11 @@ export async function removeMyProfileImage() {
 
 export async function fetchClubMembers() {
   const response = await apiClient.get<ClubMembersDto>('/api/club/members');
+  return response.data;
+}
+
+export async function createOwnerClub(payload: CreateOwnerClubRequestDto) {
+  const response = await apiClient.post<CreateOwnerClubResponseDto>('/api/owner/clubs', payload);
   return response.data;
 }
 

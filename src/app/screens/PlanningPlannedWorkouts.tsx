@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarPlus, Copy, Loader2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { BottomNav } from '../components/BottomNav';
+import { DateInputField } from '../components/DateRangeFields';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -858,12 +859,12 @@ export function PlanningPlannedWorkouts() {
 
           <div className="space-y-3">
             <div className="space-y-1.5">
-              <Label>Scheduled date</Label>
-              <Input
-                type="date"
+              <DateInputField
+                label="Scheduled date"
                 value={scheduleForm.scheduledDate}
-                onChange={(e) => setScheduleForm((current) => ({ ...current, scheduledDate: e.target.value }))}
-                className="border-zinc-700 bg-zinc-900"
+                onChange={(value) => setScheduleForm((current) => ({ ...current, scheduledDate: value }))}
+                clearable={false}
+                className="w-full min-w-0 max-w-full"
               />
             </div>
 

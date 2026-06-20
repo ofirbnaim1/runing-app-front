@@ -1,5 +1,6 @@
 import { ImagePlus, Upload, X } from 'lucide-react';
 
+import { DateInputField } from '../DateRangeFields';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Input } from '../ui/input';
@@ -176,8 +177,12 @@ export function AthleteProfileEditorSections({
           </div>
           {showDateOfBirth ? (
             <div className="space-y-1.5 sm:col-span-2">
-              <Label>Date of birth</Label>
-              <Input type="date" value={values.dateOfBirth ?? ''} onChange={(e) => onFieldChange('dateOfBirth', e.target.value)} className="border-zinc-700 bg-zinc-900" />
+              <DateInputField
+                label="Date of birth"
+                value={values.dateOfBirth ?? ''}
+                onChange={(value) => onFieldChange('dateOfBirth', value)}
+                className="w-full min-w-0 max-w-full"
+              />
             </div>
           ) : null}
         </div>

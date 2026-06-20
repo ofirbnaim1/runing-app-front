@@ -152,7 +152,7 @@ export function WorkoutSelector({
             endDate={endDate}
             onStartDateChange={setStartDate}
             onEndDateChange={setEndDate}
-            className="w-full"
+            className="w-full min-w-0 max-w-full"
           />
 
           {hasActiveFilters ? (

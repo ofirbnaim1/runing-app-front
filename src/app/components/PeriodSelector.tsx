@@ -1,6 +1,7 @@
-import { Plus, X, Calendar as CalendarIcon } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { Card } from './ui/card';
 import { Button } from './ui/button';
+import { DateInputField } from './DateRangeFields';
 import { Input } from './ui/input';
 
 interface Period {
@@ -59,33 +60,23 @@ export function PeriodSelector({
                   </div>
 
                   {/* Date Range */}
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="text-[10px] text-zinc-500 uppercase tracking-wide mb-1 block">
-                        Start Date
-                      </label>
-                      <div className="relative">
-                        <Input
-                          type="date"
-                          value={period.startDate}
-                          onChange={(e) => onUpdateStartDate(period.id, e.target.value)}
-                          className="bg-zinc-800 border-zinc-700 text-sm h-8"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-zinc-500 uppercase tracking-wide mb-1 block">
-                        End Date
-                      </label>
-                      <div className="relative">
-                        <Input
-                          type="date"
-                          value={period.endDate}
-                          onChange={(e) => onUpdateEndDate(period.id, e.target.value)}
-                          className="bg-zinc-800 border-zinc-700 text-sm h-8"
-                        />
-                      </div>
-                    </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <DateInputField
+                      label="Start Date"
+                      value={period.startDate}
+                      onChange={(value) => onUpdateStartDate(period.id, value)}
+                      className="w-full min-w-0 max-w-full"
+                      inputClassName="h-8 border-zinc-700 bg-zinc-800 pr-4 text-base md:text-sm"
+                      clearable={false}
+                    />
+                    <DateInputField
+                      label="End Date"
+                      value={period.endDate}
+                      onChange={(value) => onUpdateEndDate(period.id, value)}
+                      className="w-full min-w-0 max-w-full"
+                      inputClassName="h-8 border-zinc-700 bg-zinc-800 pr-4 text-base md:text-sm"
+                      clearable={false}
+                    />
                   </div>
                 </div>
 

@@ -157,7 +157,7 @@ export function Home() {
       <div className="app-content px-4 pt-safe pt-8 pb-6">
         <div className="flex items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-3 min-w-0 flex-1">
-            <Avatar className="h-12 w-12 border border-zinc-700 shadow-sm">
+            <Avatar className="h-16 w-16 border border-zinc-700 shadow-md shadow-black/20">
               {userProfileImageUrl && !avatarLoadFailed ? (
                 <AvatarImage
                   src={userProfileImageUrl}
@@ -166,14 +166,12 @@ export function Home() {
                   className="object-cover"
                 />
               ) : null}
-              <AvatarFallback className="bg-zinc-800 text-zinc-100 text-sm font-semibold">{avatarInitials}</AvatarFallback>
+              <AvatarFallback className="bg-zinc-800 text-zinc-100 text-base font-semibold">{avatarInitials}</AvatarFallback>
             </Avatar>
             <div className="min-w-0 space-y-0.5">
               <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 truncate">{getGreeting()}</p>
               <h1 className="text-lg md:text-xl font-semibold text-zinc-100 leading-tight truncate">{userDisplayName}</h1>
-              <p className="text-sm text-zinc-500 truncate">
-                {userRole ? `${userRole.toLowerCase()} • ` : ''}Performance Intelligence Platform
-              </p>
+              {userRole ? <p className="text-sm text-zinc-500 truncate">{userRole.toLowerCase()}</p> : null}
             </div>
           </div>
           <div className="shrink-0">

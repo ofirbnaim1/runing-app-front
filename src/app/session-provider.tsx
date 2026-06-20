@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { AuthMeDto, GarminConnectionStatusDto, SessionBootstrapDto } from './api/contracts';
-import { fetchAuthMe, fetchGarminConnectionStatus, fetchSessionBootstrap, loginAuth, logoutSession } from './api/runcompare';
+import type { AuthMeDto, GarminConnectionStatusDto, MyProfileDto, SessionBootstrapDto } from './api/contracts';
+import { fetchAuthMe, fetchGarminConnectionStatus, fetchMyProfile, fetchSessionBootstrap, loginAuth, logoutSession } from './api/runcompare';
 import { toApiError } from './api/client';
 import { clearAccessToken, clearFrontendSession, getAccessToken, setAccessToken, syncFrontendAthleteEmail } from './session';
 import { clearPlanningSession, setPlanningSession } from './planning-session';
@@ -28,6 +28,7 @@ function applyLocalSession(bootstrap: SessionBootstrapDto) {
 
 function resolveAuthenticatedEmail(auth: AuthMeDto | null) {
   if (!auth) return '';
+  if (isGlobalOwner(auth)) return '';
   return (auth.athleteEmail?.trim() || auth.user?.email?.trim() || '');
 }
 
@@ -40,9 +41,63 @@ function isAthleteRole(role: string | undefined) {
   return (role || '').trim().toLowerCase() === 'athlete';
 }
 
+export function isGlobalOwner(auth: AuthMeDto | null | undefined) {
+  return Boolean(auth?.isGlobalOwner);
+}
+
+function syncPlanningContext(auth: AuthMeDto) {
+  if (isGlobalOwner(auth)) {
+    clearPlanningSession();
+    return;
+  }
+
+  setPlanningSession({
+    clubId: auth.club?.clubId ?? '',
+    coachEmail: auth.coachEmail || auth.user?.email || '',
+  });
+}
+
+function mergeAuthWithProfile(auth: AuthMeDto, profile: MyProfileDto): AuthMeDto {
+  const firstName = profile.firstName?.trim() || auth.user?.firstName || '';
+  const lastName = profile.lastName?.trim() || auth.user?.lastName || '';
+  const fullName = profile.fullName?.trim() || [firstName, lastName].filter(Boolean).join(' ').trim() || auth.user?.fullName || '';
+  const displayName = fullName || auth.user?.displayName || auth.user?.email || '';
+  const profileImageUrl = profile.profileImageUrl?.trim() || auth.user?.profileImageUrl || '';
+
+  return {
+    ...auth,
+    user: {
+      ...auth.user,
+      firstName,
+      lastName,
+      fullName,
+      displayName,
+      profileImageUrl,
+      email: profile.email?.trim() || auth.user?.email || '',
+    },
+  };
+}
+
+async function enrichAthleteAuthContext(auth: AuthMeDto) {
+  if (!auth.isAuthenticated || auth.mustChangePassword || !isAthleteRole(auth.role)) {
+    return auth;
+  }
+
+  try {
+    const profile = await fetchMyProfile();
+    return mergeAuthWithProfile(auth, profile);
+  } catch {
+    return auth;
+  }
+}
+
 export function resolveAuthenticatedRoute(auth: AuthMeDto | null, garmin: GarminConnectionStatusDto | null) {
   if (auth?.mustChangePassword) {
     return '/change-password';
+  }
+
+  if (isGlobalOwner(auth)) {
+    return '/owner';
   }
 
   const role = (auth?.role || '').trim().toLowerCase();
@@ -120,19 +175,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
 
       const auth = await fetchAuthMe();
-      setAuthContext(auth);
-      setAuthenticated(Boolean(auth.isAuthenticated));
-      const resolvedEmail = resolveAuthenticatedEmail(auth);
+      const enrichedAuth = await enrichAthleteAuthContext(auth);
+      setAuthContext(enrichedAuth);
+      setAuthenticated(Boolean(enrichedAuth.isAuthenticated));
+      const resolvedEmail = resolveAuthenticatedEmail(enrichedAuth);
       setAthleteEmail(resolvedEmail);
       if (resolvedEmail) {
         syncFrontendAthleteEmail(resolvedEmail);
       }
-      setPlanningSession({
-        clubId: auth.club?.clubId ?? '',
-        coachEmail: auth.coachEmail || auth.user?.email || '',
-      });
+      syncPlanningContext(enrichedAuth);
 
-      if (resolvedEmail) {
+      if (resolvedEmail && !isGlobalOwner(enrichedAuth)) {
         const status = await fetchGarminConnectionStatus(resolvedEmail);
         setGarmin(status);
       } else {
@@ -168,19 +221,17 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     console.info('[auth-debug] token stored', Boolean(getAccessToken()));
     console.info('[auth-debug] auth/me called', true);
     const auth = await fetchAuthMe();
-    setAuthContext(auth);
-    setAuthenticated(Boolean(auth.isAuthenticated));
-    const resolvedEmail = resolveAuthenticatedEmail(auth);
+    const enrichedAuth = await enrichAthleteAuthContext(auth);
+    setAuthContext(enrichedAuth);
+    setAuthenticated(Boolean(enrichedAuth.isAuthenticated));
+    const resolvedEmail = resolveAuthenticatedEmail(enrichedAuth);
     setAthleteEmail(resolvedEmail);
     if (resolvedEmail) {
       syncFrontendAthleteEmail(resolvedEmail);
     }
-    setPlanningSession({
-      clubId: auth.club?.clubId ?? '',
-      coachEmail: auth.coachEmail || auth.user?.email || '',
-    });
+    syncPlanningContext(enrichedAuth);
 
-    if (resolvedEmail) {
+    if (resolvedEmail && !isGlobalOwner(enrichedAuth)) {
       const status = await fetchGarminConnectionStatus(resolvedEmail);
       setGarmin(status);
     } else {
