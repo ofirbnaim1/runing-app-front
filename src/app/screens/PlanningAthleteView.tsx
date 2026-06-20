@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Eye, Loader2, RefreshCw } from 'lucide-react';
+import { Activity, Calendar, Clock, Eye, Loader2, RefreshCw } from 'lucide-react';
 import { Link } from 'react-router';
 import { BottomNav } from '../components/BottomNav';
-import { Card } from '../components/ui/card';
+import { AssignedWorkoutPlanView, CompletedWorkoutActualView, formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
 import { Button } from '../components/ui/button';
-import { Label } from '../components/ui/label';
-import { Input } from '../components/ui/input';
+import { Card } from '../components/ui/card';
 import {
   Dialog,
   DialogContent,
@@ -13,14 +12,19 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import type { WorkoutDetailsDto } from '../api/contracts';
 import {
   getAthletePlannedWorkoutDetail,
   getPlanningAthletes,
   listAthletePlannedWorkouts,
 } from '../api/coach';
-import type { AssignedWorkout, Athlete, AthletePlannedWorkoutsQuery } from '../api/planning-contracts';
-import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
+import type { AssignedWorkout, Athlete, AthletePlannedWorkoutsQuery } from '../api/planning-contracts';
+import { fetchWorkoutDetails } from '../api/runcompare';
+import { getPlanningSession } from '../planning-session';
+import { formatDistanceMeters, formatDurationHms } from '../utils/formatters';
 
 type AthleteViewFilters = {
   status: string;
@@ -62,6 +66,8 @@ export function PlanningAthleteView() {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState('');
   const [detailAssignment, setDetailAssignment] = useState<AssignedWorkout | null>(null);
+  const [completedWorkoutDetail, setCompletedWorkoutDetail] = useState<WorkoutDetailsDto | null>(null);
+  const [completedWorkoutError, setCompletedWorkoutError] = useState('');
 
   const selectedAthlete = useMemo(
     () => athletes.find((athlete) => athlete.athleteId === selectedAthleteId) ?? null,
@@ -153,6 +159,8 @@ export function PlanningAthleteView() {
     try {
       setDetailLoading(true);
       setDetailError('');
+      setCompletedWorkoutDetail(null);
+      setCompletedWorkoutError('');
       setDetailOpen(true);
       setDetailAssignment(null);
 
@@ -162,6 +170,15 @@ export function PlanningAthleteView() {
       });
 
       setDetailAssignment(detail);
+
+      if (detail.status === 'completed' && detail.garminActivityId) {
+        try {
+          const completedDetail = await fetchWorkoutDetails(selectedAthlete.email, detail.garminActivityId);
+          setCompletedWorkoutDetail(completedDetail);
+        } catch (actualErr) {
+          setCompletedWorkoutError(toApiError(actualErr).message);
+        }
+      }
     } catch (err) {
       setDetailError(toApiError(err).message);
     } finally {
@@ -265,37 +282,73 @@ export function PlanningAthleteView() {
         ) : (
           <div className="space-y-2">
             {sortedAssignments.map((assignment) => (
-              <Card key={assignment.assignedWorkoutId} className="border-zinc-800 bg-zinc-900/60 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-zinc-100">{assignment.name}</p>
-                      <span className={`rounded-full border px-2 py-0.5 text-[11px] ${statusClass(assignment.status)}`}>
-                        {assignment.status}
-                      </span>
+              <Card
+                key={assignment.assignedWorkoutId}
+                className={`border-2 p-4 transition-all ${
+                  assignment.status === 'assigned'
+                    ? 'border-sky-500/25 bg-zinc-900/50 hover:border-sky-400/35'
+                    : 'border-zinc-800 bg-zinc-900/50 hover:border-zinc-700'
+                }`}
+              >
+                <div className="flex min-w-0 flex-col gap-4">
+                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 flex-1">
+                      <div className="mb-2 flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full border px-2 py-0.5 text-[11px] ${statusClass(assignment.status)}`}>
+                          {formatAssignmentStatusLabel(assignment.status)}
+                        </span>
+                      </div>
+                      <p className="text-base font-semibold leading-6 text-zinc-100 break-words">
+                        {assignment.name}
+                      </p>
                     </div>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      Date: {assignment.scheduledDate} · Batch: {assignment.assignmentBatchId || '-'}
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      Planned workout: {assignment.plannedWorkoutId} · Steps: {assignment.resolvedSteps.length}
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-500">Updated: {new Date(assignment.updatedAt).toLocaleString()}</p>
-                    <p className="mt-1 break-all text-[11px] text-zinc-600">
-                      plannedWorkoutKey: {assignment.plannedWorkoutKey}
-                    </p>
+                    <div className="min-w-0 sm:shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="w-full border-zinc-700 text-zinc-200 hover:bg-zinc-800 hover:text-white sm:w-auto"
+                        onClick={() => void openDetail(assignment)}
+                        title={assignment.status === 'completed' ? 'View details' : 'View schedule'}
+                        aria-label={`${assignment.status === 'completed' ? 'View details' : 'View schedule'} for ${assignment.name}`}
+                      >
+                        <Eye className="mr-2 h-4 w-4" />
+                        {assignment.status === 'completed' ? 'View details' : 'View schedule'}
+                      </Button>
+                    </div>
                   </div>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    className="h-8 w-8 text-zinc-400 hover:text-zinc-200"
-                    onClick={() => void openDetail(assignment)}
-                    title="View details"
-                    aria-label={`View details for ${assignment.name}`}
-                  >
-                    <Eye className="h-4 w-4" />
-                  </Button>
+
+                  <div className="min-w-0 rounded-2xl border border-sky-900/40 bg-slate-950/35 p-4">
+                    <div className="grid grid-cols-1 gap-4 min-[460px]:grid-cols-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
+                          <Calendar className="h-4 w-4 shrink-0 text-violet-300" />
+                          Date
+                        </div>
+                        <div className="mt-2 whitespace-nowrap pr-2 text-sm font-semibold leading-tight text-white sm:text-base">
+                          {assignment.scheduledDate || '-'}
+                        </div>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
+                          <Activity className="h-4 w-4 shrink-0 text-emerald-300" />
+                          Distance
+                        </div>
+                        <div className="mt-2 whitespace-nowrap pr-2 text-lg font-semibold leading-tight text-white">
+                          {assignment.estimatedDistanceMeters ? formatDistanceMeters(assignment.estimatedDistanceMeters) : '-'}
+                        </div>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
+                          <Clock className="h-4 w-4 shrink-0 text-amber-300" />
+                          Time
+                        </div>
+                        <div className="mt-2 whitespace-nowrap pr-2 text-lg font-semibold leading-tight text-white">
+                          {assignment.estimatedDurationSeconds ? formatDurationHms(assignment.estimatedDurationSeconds) : '-'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 </div>
               </Card>
             ))}
@@ -306,9 +359,11 @@ export function PlanningAthleteView() {
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
         <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle>Assigned workout detail</DialogTitle>
+            <DialogTitle>
+              {detailAssignment?.status === 'completed' ? 'Completed workout' : 'Scheduled workout'}
+            </DialogTitle>
             <DialogDescription className="text-zinc-400">
-              Resolved steps for selected athlete assignment.
+              {selectedAthlete ? `${athleteDisplay(selectedAthlete)} workout view` : 'Workout view'}
             </DialogDescription>
           </DialogHeader>
 
@@ -321,53 +376,22 @@ export function PlanningAthleteView() {
             <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{detailError}</Card>
           ) : detailAssignment ? (
             <div className="space-y-3">
-              <Card className="space-y-2 border-zinc-800 bg-zinc-900/60 p-3">
-                <p className="text-sm font-semibold text-zinc-100">{detailAssignment.name}</p>
-                <p className="text-xs text-zinc-400">{detailAssignment.notes || 'No notes'}</p>
-                <p className="text-xs text-zinc-500">
-                  Date: {detailAssignment.scheduledDate} · Status: {detailAssignment.status}
-                </p>
-                <p className="text-xs text-zinc-500">
-                  Athlete: {detailAssignment.athleteEmail} · Batch: {detailAssignment.assignmentBatchId || '-'}
-                </p>
-                <p className="break-all text-[11px] text-zinc-600">
-                  plannedWorkoutKey: {detailAssignment.plannedWorkoutKey}
-                </p>
-              </Card>
+              {detailAssignment.status === 'completed' && completedWorkoutDetail ? (
+                <CompletedWorkoutActualView workout={completedWorkoutDetail} fallbackDate={detailAssignment.scheduledDate} />
+              ) : (
+                <AssignedWorkoutPlanView
+                  workout={{
+                    ...detailAssignment,
+                    status: detailAssignment.status === 'completed' ? 'assigned' : detailAssignment.status,
+                  }}
+                />
+              )}
 
-              <div className="space-y-2">
-                {detailAssignment.resolvedSteps.map((step, index) => (
-                  <Card key={`${step.stepKey}-${index}`} className="space-y-1 border-zinc-800 bg-zinc-900/50 p-3">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
-                      Step {index + 1} · {step.stepKey || '-'}
-                    </p>
-                    <p className="text-xs text-zinc-300">
-                      {step.stepType} · {step.advancementType || '-'}
-                    </p>
-                    <p className="text-xs text-zinc-500">
-                      Duration: {step.durationKind} {step.durationValue ?? '-'} {step.durationUnit || ''}
-                    </p>
-                    <p className="text-xs text-zinc-500">Notes: {step.plannedNotes || '-'}</p>
-                    <p className="text-xs text-zinc-500">
-                      Target: {step.targetKind || '-'} · {step.resolvedDisplayText || '-'}
-                    </p>
-                    <p className="text-xs text-zinc-500">
-                      Pace: {step.resolvedPaceSecondsPerKm ?? '-'} · HR: {step.resolvedHeartRateBpm ?? '-'} · Effort: {step.effortLabel || '-'}
-                    </p>
-
-                    {step.children && step.children.length > 0 ? (
-                      <div className="mt-2 space-y-1 rounded-md border border-zinc-800 bg-zinc-950/50 p-2">
-                        <p className="text-[11px] text-zinc-400">Children</p>
-                        {step.children.map((child, childIndex) => (
-                          <p key={`${child.stepKey}-${childIndex}`} className="text-xs text-zinc-500">
-                            {childIndex + 1}. {child.stepKey || '-'} · {child.stepType} · {child.durationKind} {child.durationValue ?? '-'} {child.durationUnit || ''}
-                          </p>
-                        ))}
-                      </div>
-                    ) : null}
-                  </Card>
-                ))}
-              </div>
+              {detailAssignment.status === 'completed' && completedWorkoutError ? (
+                <Card className="border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100">
+                  Recorded workout details could not be loaded, so the coach view is showing the scheduled workout structure only.
+                </Card>
+              ) : null}
             </div>
           ) : (
             <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">

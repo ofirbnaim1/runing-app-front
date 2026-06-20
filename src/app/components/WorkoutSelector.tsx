@@ -85,7 +85,7 @@ export function WorkoutSelector({
   };
 
   return (
-    <div className="space-y-3">
+    <div className="w-full min-w-0 space-y-3">
       {/* Selection Options */}
       {canAddMore && (
         <div className="space-y-3">
@@ -152,6 +152,7 @@ export function WorkoutSelector({
             endDate={endDate}
             onStartDateChange={setStartDate}
             onEndDateChange={setEndDate}
+            className="w-full"
           />
 
           {hasActiveFilters ? (

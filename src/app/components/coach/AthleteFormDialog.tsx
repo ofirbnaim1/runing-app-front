@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { ImagePlus, Upload, X } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import type {
   AthleteProfileDto,
@@ -7,6 +6,7 @@ import type {
 } from '../../api/planning-contracts';
 import { requestCoachAthleteProfileImageUploadUrl } from '../../api/coach';
 import { toApiError } from '../../api/client';
+import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../profile/AthleteProfileEditorSections';
 import { Button } from '../ui/button';
 import {
   Dialog,
@@ -16,15 +16,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../ui/dialog';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '../ui/form';
-import { Input } from '../ui/input';
 
 type AthleteFormDialogProps = {
   athlete: AthleteProfileDto | null;
@@ -224,6 +215,22 @@ export function AthleteFormDialog({
   }, [athlete, form, open]);
 
   const profileImagePreview = form.watch('profileImageDataUrl');
+  const watchedValues = form.watch();
+  const editorValues: AthleteProfileEditorValues = {
+    firstName: watchedValues.firstName ?? '',
+    lastName: watchedValues.lastName ?? '',
+    email: watchedValues.email ?? '',
+    phone: watchedValues.phone ?? '',
+    address: watchedValues.city ?? '',
+    workplaceName: watchedValues.workplaceName ?? '',
+    profileImageUrl: profileImagePreview ?? '',
+    basePace: watchedValues.base10kPace ?? '',
+    maxHr: watchedValues.maxHr ?? '',
+    pb5k: watchedValues.personalBests?.fiveKm ?? '',
+    pb10k: watchedValues.personalBests?.tenKm ?? '',
+    pbHalf: watchedValues.personalBests?.halfMarathon ?? '',
+    pbMarathon: watchedValues.personalBests?.marathon ?? '',
+  };
 
   const handleImageSelect = async (file: File | undefined) => {
     if (!file) {
@@ -355,6 +362,24 @@ export function AthleteFormDialog({
           setSubmitError(err.message);
         } else if (err.message.startsWith('Could not reach the API')) {
           setSubmitError(err.message);
+        } else if (err.message.includes('Base 10K pace')) {
+          form.setError('base10kPace', { type: 'validate', message: err.message });
+          setSubmitError(err.message);
+        } else if (err.message.includes('Max HR')) {
+          form.setError('maxHr', { type: 'validate', message: err.message });
+          setSubmitError(err.message);
+        } else if (err.message.includes('5K PB')) {
+          form.setError('personalBests.fiveKm', { type: 'validate', message: err.message });
+          setSubmitError(err.message);
+        } else if (err.message.includes('10K PB')) {
+          form.setError('personalBests.tenKm', { type: 'validate', message: err.message });
+          setSubmitError(err.message);
+        } else if (err.message.includes('Half Marathon PB')) {
+          form.setError('personalBests.halfMarathon', { type: 'validate', message: err.message });
+          setSubmitError(err.message);
+        } else if (err.message.includes('Marathon PB')) {
+          form.setError('personalBests.marathon', { type: 'validate', message: err.message });
+          setSubmitError(err.message);
         } else {
           setSubmitError(err.message);
         }
@@ -376,341 +401,92 @@ export function AthleteFormDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <Form {...form}>
-          <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-            <div className="flex-1 overflow-y-auto px-6 py-4 pb-8 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="firstName"
-                  rules={{
-                    validate: (value) => value.trim() ? true : 'First name is required.',
-                  }}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>First name</FormLabel>
-                      <FormControl>
-                        <Input {...field} className="border-zinc-700 bg-zinc-900 text-white" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="lastName"
-                  rules={{
-                    validate: (value) => value.trim() ? true : 'Last name is required.',
-                  }}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Last name</FormLabel>
-                      <FormControl>
-                        <Input {...field} className="border-zinc-700 bg-zinc-900 text-white" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex-1 overflow-y-auto px-6 py-4 pb-8 space-y-4">
+            <AthleteProfileEditorSections
+              values={editorValues}
+              onFieldChange={(key, value) => {
+                const mapping: Partial<Record<keyof AthleteProfileEditorValues, keyof AthleteFormValues | `personalBests.${keyof AthleteFormValues['personalBests']}`>> = {
+                  firstName: 'firstName',
+                  lastName: 'lastName',
+                  email: 'email',
+                  phone: 'phone',
+                  address: 'city',
+                  workplaceName: 'workplaceName',
+                  profileImageUrl: 'profileImageDataUrl',
+                  basePace: 'base10kPace',
+                  maxHr: 'maxHr',
+                  pb5k: 'personalBests.fiveKm',
+                  pb10k: 'personalBests.tenKm',
+                  pbHalf: 'personalBests.halfMarathon',
+                  pbMarathon: 'personalBests.marathon',
+                };
+                const targetKey = mapping[key];
+                if (!targetKey) return;
+                form.setValue(targetKey as never, value as never, { shouldDirty: true });
+                if (key === 'firstName') form.clearErrors('firstName');
+                if (key === 'lastName') form.clearErrors('lastName');
+                if (key === 'email') form.clearErrors('email');
+                if (key === 'maxHr') form.clearErrors('maxHr');
+                if (key === 'pb5k') form.clearErrors('personalBests.fiveKm');
+                if (key === 'pb10k') form.clearErrors('personalBests.tenKm');
+                if (key === 'pbHalf') form.clearErrors('personalBests.halfMarathon');
+                if (key === 'pbMarathon') form.clearErrors('personalBests.marathon');
+              }}
+              onImageSelect={(file) => void handleImageSelect(file)}
+              onRemoveImage={() => {
+                form.setValue('profileImageDataUrl', '', { shouldDirty: true });
+                setSelectedProfileImageFile(null);
+              }}
+              basePaceOptions={[]}
+              showAthleteFields
+              emailNote="This email must be the same email connected to Garmin."
+              addressNote="Stored in the current backend `address` field temporarily."
+              basePaceInputMode="text"
+              basePacePlaceholder="3:16"
+              maxHrPlaceholder="190"
+              basePaceNote="Enter pace as `M:SS`."
+              imageNote="JPEG, PNG, or WEBP only. Maximum size: 2MB. The image is uploaded to S3 during save and only the persisted URL is stored with the athlete."
+              personalBestsNote="Enter readable race result times. The frontend converts them to seconds for the backend."
+              personalBestPlaceholder="HH:MM:SS"
+              saving={submitting}
+              fieldErrors={{
+                firstName: form.formState.errors.firstName?.message,
+                lastName: form.formState.errors.lastName?.message,
+                email: form.formState.errors.email?.message,
+                workplaceName: form.formState.errors.workplaceName?.message,
+                maxHr: form.formState.errors.maxHr?.message,
+              }}
+              basePaceError={form.formState.errors.base10kPace?.message}
+              personalBestErrors={{
+                pb5k: form.formState.errors.personalBests?.fiveKm?.message,
+                pb10k: form.formState.errors.personalBests?.tenKm?.message,
+                pbHalf: form.formState.errors.personalBests?.halfMarathon?.message,
+                pbMarathon: form.formState.errors.personalBests?.marathon?.message,
+              }}
+            />
+
+            {submitError ? (
+              <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
+                {submitError}
               </div>
+            ) : null}
+          </div>
 
-              <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2">
-                <p className="text-xs uppercase tracking-wide text-zinc-500 mb-1">Display name</p>
-                <p className="text-sm text-zinc-200">
-                  {buildDisplayName(form.watch('firstName'), form.watch('lastName')) || 'First name + Last name'}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="email"
-                  rules={{
-                    required: 'Email is required.',
-                    validate: (value) => value.trim() ? true : 'Email is required.',
-                  }}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Email</FormLabel>
-                      <FormControl>
-                        <Input {...field} type="email" className="border-zinc-700 bg-zinc-900 text-white" />
-                      </FormControl>
-                      <p className="text-xs text-red-300">
-                        This email must be the same email connected to Garmin.
-                      </p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="phone"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Phone</FormLabel>
-                      <FormControl>
-                        <Input {...field} className="border-zinc-700 bg-zinc-900 text-white" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <FormField
-                control={form.control}
-                name="city"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>City</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        placeholder="Tel Aviv"
-                        className="border-zinc-700 bg-zinc-900 text-white"
-                      />
-                    </FormControl>
-                    <p className="text-xs text-zinc-500">Stored in the current backend `address` field temporarily.</p>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="workplaceName"
-                rules={{
-                  validate: (value) => value.trim().length <= 120 || 'Workplace must be 120 characters or fewer.',
-                }}
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Workplace</FormLabel>
-                    <FormControl>
-                      <Input
-                        {...field}
-                        placeholder="e.g. Microsoft, Google, Local Running Club"
-                        className="border-zinc-700 bg-zinc-900 text-white"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <FormField
-                control={form.control}
-                name="profileImageDataUrl"
-                render={() => (
-                  <FormItem>
-                    <FormLabel>Profile image</FormLabel>
-                    <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/70 p-4">
-                      <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                        <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
-                          {profileImagePreview ? (
-                            <img
-                              src={profileImagePreview}
-                              alt="Profile preview"
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <ImagePlus className="w-6 h-6 text-zinc-500" />
-                          )}
-                        </div>
-                        <div className="flex-1 space-y-2">
-                          <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-blue-500 px-3 py-2 text-sm font-medium text-black hover:bg-blue-400">
-                            <Upload className="w-4 h-4" />
-                            Upload image
-                            <input
-                              type="file"
-                              accept="image/*"
-                              className="hidden"
-                              onChange={(event) => {
-                                void handleImageSelect(event.target.files?.[0]);
-                                event.currentTarget.value = '';
-                              }}
-                            />
-                          </label>
-                          {profileImagePreview && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              className="text-zinc-400 hover:text-white"
-                              onClick={() => {
-                                form.setValue('profileImageDataUrl', '', { shouldDirty: true });
-                                setSelectedProfileImageFile(null);
-                              }}
-                            >
-                              <X className="w-4 h-4 mr-1" />
-                              Remove image
-                            </Button>
-                          )}
-                          <p className="text-xs text-zinc-500">
-                            JPEG, PNG, or WEBP only. Maximum size: 2MB. The image is uploaded to S3 during save and only the persisted URL is stored with the athlete.
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField
-                  control={form.control}
-                  name="base10kPace"
-                  rules={{
-                    validate: (value) => validateOptionalTimeString(value, 'Base 10K pace'),
-                  }}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Base 10K pace</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          placeholder="3:16"
-                          className="border-zinc-700 bg-zinc-900 text-white"
-                        />
-                      </FormControl>
-                      <p className="text-xs text-zinc-500">Enter pace as `M:SS`.</p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="maxHr"
-                  rules={{
-                    validate: (value) => validateOptionalPositiveIntegerString(value, 'Max HR'),
-                  }}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Max HR</FormLabel>
-                      <FormControl>
-                        <Input
-                          {...field}
-                          inputMode="numeric"
-                          placeholder="190"
-                          className="border-zinc-700 bg-zinc-900 text-white"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-
-              <div className="space-y-3">
-                <div>
-                  <p className="text-sm font-medium text-white">Personal bests</p>
-                  <p className="text-xs text-zinc-500">Enter readable race result times. The frontend converts them to seconds for the backend.</p>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="personalBests.fiveKm"
-                    rules={{
-                      validate: (value) => validateOptionalTimeString(value, '5K PB'),
-                    }}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>5K PB</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            placeholder="16:30"
-                            className="border-zinc-700 bg-zinc-900 text-white"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="personalBests.tenKm"
-                    rules={{
-                      validate: (value) => validateOptionalTimeString(value, '10K PB'),
-                    }}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>10K PB</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            placeholder="32:53"
-                            className="border-zinc-700 bg-zinc-900 text-white"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="personalBests.halfMarathon"
-                    rules={{
-                      validate: (value) => validateOptionalTimeString(value, 'Half Marathon PB'),
-                    }}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Half Marathon PB</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            placeholder="1:11:47"
-                            className="border-zinc-700 bg-zinc-900 text-white"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="personalBests.marathon"
-                    rules={{
-                      validate: (value) => validateOptionalTimeString(value, 'Marathon PB'),
-                    }}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Marathon PB</FormLabel>
-                        <FormControl>
-                          <Input
-                            {...field}
-                            placeholder="2:37:00"
-                            className="border-zinc-700 bg-zinc-900 text-white"
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </div>
-              </div>
-
-              {submitError && (
-                <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">
-                  {submitError}
-                </div>
-              )}
-            </div>
-
-            <DialogFooter className="px-6 py-4 border-t border-zinc-800 bg-zinc-950/95">
-              <Button
-                type="button"
-                variant="outline"
-                className="border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
-                onClick={() => onOpenChange(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={submitting}>
-                {submitting ? (isEditMode ? 'Saving...' : 'Creating...') : (isEditMode ? 'Save athlete' : 'Create athlete')}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+          <DialogFooter className="px-6 py-4 border-t border-zinc-800 bg-zinc-950/95">
+            <Button
+              type="button"
+              variant="outline"
+              className="border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+              onClick={() => onOpenChange(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting ? (isEditMode ? 'Saving...' : 'Creating...') : (isEditMode ? 'Save athlete' : 'Create athlete')}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

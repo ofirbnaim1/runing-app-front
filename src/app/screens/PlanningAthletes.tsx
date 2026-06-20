@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { ImagePlus, Loader2, Pencil, Plus, RefreshCw, Trash2, Trophy, Upload, UserRound, X } from 'lucide-react';
+import { Loader2, Pencil, Plus, RefreshCw, Trash2, Trophy, UserRound } from 'lucide-react';
 import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
+import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
 import {
   createAthleteProfileImageUploadUrl,
-  createCoach,
   createPlanningAthlete,
   deletePlanningAthlete,
   getPlanningAthletes,
@@ -20,7 +18,6 @@ import {
 import type { Athlete, AthleteGroup, AthletePersonalBests, CreatePlanningAthleteRequest } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { buildApiUrl, toApiError } from '../api/client';
-import { useSession } from '../session-provider';
 
 type AthleteFormState = {
   firstName: string;
@@ -205,8 +202,6 @@ function formatPace(seconds: number | null | undefined) {
 
 export function PlanningAthletes() {
   const { clubId, coachEmail } = getPlanningSession();
-  const { authContext } = useSession();
-  const canManageCoaches = ['owner', 'admin'].includes((authContext?.role || '').trim().toLowerCase());
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [loading, setLoading] = useState(false);
@@ -226,10 +221,6 @@ export function PlanningAthletes() {
     title: '',
     message: '',
   });
-  const [coachEmailInput, setCoachEmailInput] = useState('');
-  const [coachFirstNameInput, setCoachFirstNameInput] = useState('');
-  const [coachLastNameInput, setCoachLastNameInput] = useState('');
-  const [creatingCoach, setCreatingCoach] = useState(false);
 
   const openActionErrorDialog = (title: string, message: string) => {
     setActionErrorDialog({
@@ -539,32 +530,20 @@ export function PlanningAthletes() {
     }
   };
 
-  const handleCreateCoach = async () => {
-    try {
-      setCreatingCoach(true);
-      setError('');
-      setSuccess('');
-      const firstName = coachFirstNameInput.trim();
-      const lastName = coachLastNameInput.trim();
-      const fullName = `${firstName} ${lastName}`.trim();
-      await createCoach({
-        clubId,
-        coachEmail,
-        email: coachEmailInput.trim(),
-        firstName,
-        lastName,
-        fullName,
-        displayName: fullName || coachEmailInput.trim(),
-      });
-      setSuccess('Coach created. Initial password is the coach email.');
-      setCoachEmailInput('');
-      setCoachFirstNameInput('');
-      setCoachLastNameInput('');
-    } catch (err) {
-      setError(toApiError(err).message);
-    } finally {
-      setCreatingCoach(false);
-    }
+  const editorValues: AthleteProfileEditorValues = {
+    firstName: form.firstName,
+    lastName: form.lastName,
+    email: form.email,
+    phone: form.phone,
+    address: form.address,
+    workplaceName: form.workplaceName,
+    profileImageUrl: form.profileImageDataUrl,
+    basePace: form.base10kPaceSeconds,
+    maxHr: form.maxHr,
+    pb5k: form.fiveKm,
+    pb10k: form.tenKm,
+    pbHalf: form.halfMarathon,
+    pbMarathon: form.marathon,
   };
 
   return (
@@ -597,20 +576,6 @@ export function PlanningAthletes() {
             </div>
           </div>
         </Card>
-
-        {canManageCoaches ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
-            <p className="text-sm font-semibold">Add Coach</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <Input placeholder="Coach email" value={coachEmailInput} onChange={(e) => setCoachEmailInput(e.target.value)} className="border-zinc-700 bg-zinc-900" />
-              <Input placeholder="First name" value={coachFirstNameInput} onChange={(e) => setCoachFirstNameInput(e.target.value)} className="border-zinc-700 bg-zinc-900" />
-              <Input placeholder="Last name" value={coachLastNameInput} onChange={(e) => setCoachLastNameInput(e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            </div>
-            <Button type="button" onClick={() => void handleCreateCoach()} disabled={creatingCoach || !coachEmailInput.trim()}>
-              {creatingCoach ? 'Creating coach...' : 'Create coach'}
-            </Button>
-          </Card>
-        ) : null}
 
         {loading ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
@@ -721,160 +686,53 @@ export function PlanningAthletes() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>First name</Label>
-              <Input value={form.firstName} onChange={(e) => setField('firstName', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Last name</Label>
-              <Input value={form.lastName} onChange={(e) => setField('lastName', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Email</Label>
-              <Input value={form.email} onChange={(e) => setField('email', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-              <p className="text-xs text-red-300">
-                This email must be the same email connected to Garmin.
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Phone</Label>
-              <Input value={form.phone} onChange={(e) => setField('phone', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Address</Label>
-              <Input value={form.address} onChange={(e) => setField('address', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Workplace</Label>
-              <Input value={form.workplaceName} onChange={(e) => setField('workplaceName', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Profile image</Label>
-              <div className="rounded-xl border border-dashed border-zinc-700 bg-zinc-900/70 p-4">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                  <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
-                    {form.profileImageDataUrl ? (
-                      <img
-                        src={form.profileImageDataUrl}
-                        alt="Profile preview"
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <ImagePlus className="h-6 w-6 text-zinc-500" />
-                    )}
-                  </div>
-                  <div className="flex-1 space-y-2">
-                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-blue-500 px-3 py-2 text-sm font-medium text-black hover:bg-blue-400">
-                      <Upload className="h-4 w-4" />
-                      Upload image
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="hidden"
-                        onChange={(event) => {
-                          void handleImageSelect(event.target.files?.[0]);
-                          event.currentTarget.value = '';
-                        }}
-                      />
-                    </label>
-                    {form.profileImageDataUrl ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="text-zinc-400 hover:text-white"
-                        onClick={() => {
-                          setField('profileImageDataUrl', '');
-                          setSelectedProfileImageFile(null);
-                        }}
-                      >
-                        <X className="mr-1 h-4 w-4" />
-                        Remove image
-                      </Button>
-                    ) : null}
-                    <p className="text-xs text-zinc-500">
-                      JPEG, PNG, or WEBP only. Maximum size: 2MB. Uploaded to S3 on save.
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Base pace</Label>
-              <select
-                value={form.base10kPaceSeconds}
-                onChange={(e) => {
-                  setField('base10kPaceSeconds', e.target.value);
-                  setBasePaceError('');
-                }}
-                className="h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
-              >
-                <option value="">Select base pace</option>
-                {basePaceOptions.map((seconds) => (
-                  <option key={seconds} value={String(seconds)}>
-                    {`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} /km`}
-                  </option>
-                ))}
-              </select>
-              <p className="text-xs text-zinc-500">Average pace from the athlete&apos;s best representative run.</p>
-              {basePaceError ? <p className="text-xs text-red-300">{basePaceError}</p> : null}
-            </div>
-            <div className="space-y-1.5">
-              <Label>Max HR</Label>
-              <Input value={form.maxHr} onChange={(e) => setField('maxHr', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            </div>
-            <div className="space-y-1.5">
-              <Label>5K PB</Label>
-              <Input
-                value={form.fiveKm}
-                onChange={(e) => {
-                  setField('fiveKm', e.target.value);
-                  setPbFieldErrors((current) => ({ ...current, fiveKm: undefined }));
-                }}
-                className="border-zinc-700 bg-zinc-900"
-                placeholder="HH:MM:SS"
-              />
-              {pbFieldErrors.fiveKm ? <p className="text-xs text-red-300">{pbFieldErrors.fiveKm}</p> : null}
-            </div>
-            <div className="space-y-1.5">
-              <Label>10K PB</Label>
-              <Input
-                value={form.tenKm}
-                onChange={(e) => {
-                  setField('tenKm', e.target.value);
-                  setPbFieldErrors((current) => ({ ...current, tenKm: undefined }));
-                }}
-                className="border-zinc-700 bg-zinc-900"
-                placeholder="HH:MM:SS"
-              />
-              {pbFieldErrors.tenKm ? <p className="text-xs text-red-300">{pbFieldErrors.tenKm}</p> : null}
-            </div>
-            <div className="space-y-1.5">
-              <Label>Half Marathon PB</Label>
-              <Input
-                value={form.halfMarathon}
-                onChange={(e) => {
-                  setField('halfMarathon', e.target.value);
-                  setPbFieldErrors((current) => ({ ...current, halfMarathon: undefined }));
-                }}
-                className="border-zinc-700 bg-zinc-900"
-                placeholder="HH:MM:SS"
-              />
-              {pbFieldErrors.halfMarathon ? <p className="text-xs text-red-300">{pbFieldErrors.halfMarathon}</p> : null}
-            </div>
-            <div className="space-y-1.5">
-              <Label>Marathon PB</Label>
-              <Input
-                value={form.marathon}
-                onChange={(e) => {
-                  setField('marathon', e.target.value);
-                  setPbFieldErrors((current) => ({ ...current, marathon: undefined }));
-                }}
-                className="border-zinc-700 bg-zinc-900"
-                placeholder="HH:MM:SS"
-              />
-              {pbFieldErrors.marathon ? <p className="text-xs text-red-300">{pbFieldErrors.marathon}</p> : null}
-            </div>
+          <div className="space-y-3">
+            <AthleteProfileEditorSections
+              values={editorValues}
+              onFieldChange={(key, value) => {
+                const mapping: Partial<Record<keyof AthleteProfileEditorValues, keyof AthleteFormState>> = {
+                  firstName: 'firstName',
+                  lastName: 'lastName',
+                  email: 'email',
+                  phone: 'phone',
+                  address: 'address',
+                  workplaceName: 'workplaceName',
+                  profileImageUrl: 'profileImageDataUrl',
+                  basePace: 'base10kPaceSeconds',
+                  maxHr: 'maxHr',
+                  pb5k: 'fiveKm',
+                  pb10k: 'tenKm',
+                  pbHalf: 'halfMarathon',
+                  pbMarathon: 'marathon',
+                };
+                const targetKey = mapping[key];
+                if (!targetKey) return;
+                setField(targetKey, value);
+                if (key === 'basePace') setBasePaceError('');
+                if (key === 'pb5k') setPbFieldErrors((current) => ({ ...current, fiveKm: undefined }));
+                if (key === 'pb10k') setPbFieldErrors((current) => ({ ...current, tenKm: undefined }));
+                if (key === 'pbHalf') setPbFieldErrors((current) => ({ ...current, halfMarathon: undefined }));
+                if (key === 'pbMarathon') setPbFieldErrors((current) => ({ ...current, marathon: undefined }));
+              }}
+              onImageSelect={(file) => void handleImageSelect(file)}
+              onRemoveImage={() => {
+                setField('profileImageDataUrl', '');
+                setSelectedProfileImageFile(null);
+              }}
+              basePaceOptions={basePaceOptions}
+              showAthleteFields
+              emailNote="This email must be the same email connected to Garmin."
+              basePaceNote="Average pace from the athlete's best representative run."
+              imageNote="JPEG, PNG, or WEBP only. Maximum size: 2MB. Uploaded to S3 on save."
+              basePaceError={basePaceError}
+              personalBestErrors={{
+                pb5k: pbFieldErrors.fiveKm,
+                pb10k: pbFieldErrors.tenKm,
+                pbHalf: pbFieldErrors.halfMarathon,
+                pbMarathon: pbFieldErrors.marathon,
+              }}
+              saving={saving}
+            />
           </div>
 
           {formError ? (

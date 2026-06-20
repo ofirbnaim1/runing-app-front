@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ImagePlus, Loader2, Upload, X } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { Card } from '../components/ui/card';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
 import { Button } from '../components/ui/button';
 import { BottomNav } from '../components/BottomNav';
+import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
 import { createMyProfileImageUploadUrl, fetchMyProfile, removeMyProfileImage, updateMyProfile } from '../api/runcompare';
 import { buildApiUrl } from '../api/client';
 import { toApiError } from '../api/client';
@@ -158,6 +157,23 @@ export function Profile() {
     }
     return [...options].sort((a, b) => a - b);
   }, [form.basePace]);
+
+  const editorValues: AthleteProfileEditorValues = {
+    firstName: form.firstName,
+    lastName: form.lastName,
+    email: form.email,
+    phone: form.phone,
+    address: form.address,
+    workplaceName: form.workplaceName,
+    profileImageUrl: form.profileImageUrl,
+    dateOfBirth: form.dateOfBirth,
+    basePace: form.basePace,
+    maxHr: form.maxHr,
+    pb5k: form.pb5k,
+    pb10k: form.pb10k,
+    pbHalf: form.pbHalf,
+    pbMarathon: form.pbMarathon,
+  };
 
   const handleImageSelect = async (file?: File) => {
     if (!file) return;
@@ -314,114 +330,19 @@ export function Profile() {
           </div>
         </Card>
 
-        <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
-          <p className="text-sm font-semibold">Profile Image</p>
-          <div className="rounded-lg border border-dashed border-zinc-700 bg-zinc-900/70 p-2">
-            <div className="flex items-center gap-2">
-              <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950">
-                {form.profileImageUrl && !imageLoadFailed ? (
-                  <img
-                    src={form.profileImageUrl}
-                    alt="Profile preview"
-                    className="h-full w-full object-cover"
-                    onError={() => {
-                      console.warn('Profile image preview failed to load, showing fallback.');
-                      setImageLoadFailed(true);
-                    }}
-                  />
-                ) : (
-                  <ImagePlus className="h-5 w-5 text-zinc-500" />
-                )}
-              </div>
-              <div className="space-y-1">
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-blue-500 px-2.5 py-1.5 text-xs font-medium text-black hover:bg-blue-400">
-                  <Upload className="h-4 w-4" />
-                  Upload image
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    className="hidden"
-                    onChange={(event) => {
-                      void handleImageSelect(event.target.files?.[0]);
-                      event.currentTarget.value = '';
-                    }}
-                  />
-                </label>
-                {form.profileImageUrl ? (
-                  <Button type="button" variant="ghost" className="h-7 px-2 text-zinc-400 hover:text-white" disabled={saving} onClick={() => void removeImage()}>
-                    <X className="mr-1 h-3.5 w-3.5" />
-                    Remove image
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
-          <p className="text-sm font-semibold">Personal Details</p>
-          <Label>First name</Label>
-          <Input value={form.firstName} onChange={(e) => setField('firstName', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-          <Label>Last name</Label>
-          <Input value={form.lastName} onChange={(e) => setField('lastName', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-          <Label>Email</Label>
-          <Input type="email" value={form.email} onChange={(e) => setField('email', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-          {athleteMode ? (
-            <p className="text-xs text-red-300">
-              This email must be the same email connected to Garmin.
-            </p>
-          ) : null}
-          <Label>Phone</Label>
-          <Input value={form.phone} onChange={(e) => setField('phone', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-
-          {athleteMode ? (
-            <>
-              <Label>Address</Label>
-              <Input value={form.address} onChange={(e) => setField('address', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-              <Label>Workplace</Label>
-              <Input value={form.workplaceName} onChange={(e) => setField('workplaceName', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-              <Label>Date of birth</Label>
-              <Input type="date" value={form.dateOfBirth} onChange={(e) => setField('dateOfBirth', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-              <p className="text-xs text-zinc-500">Age: {profile?.age ?? '-'}</p>
-            </>
-          ) : null}
-        </Card>
-
-        {athleteMode ? (
-          <>
-            <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
-              <p className="text-sm font-semibold">Running Details</p>
-              <Label>Base pace</Label>
-              <select
-                value={form.basePace}
-                onChange={(e) => setField('basePace', e.target.value)}
-                className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
-              >
-                <option value="">Select base pace</option>
-                {basePaceOptions.map((seconds) => (
-                  <option key={seconds} value={String(seconds)}>
-                    {`${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} /km`}
-                  </option>
-                ))}
-              </select>
-              <p className="text-xs text-zinc-500">Current: {formatPace(Number(form.basePace) || null)}</p>
-              <Label>Max heart rate</Label>
-              <Input value={form.maxHr} onChange={(e) => setField('maxHr', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-            </Card>
-
-            <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
-              <p className="text-sm font-semibold">Personal Bests</p>
-              <Label>5K PB (HH:MM:SS)</Label>
-              <Input value={form.pb5k} onChange={(e) => setField('pb5k', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-              <Label>10K PB (HH:MM:SS)</Label>
-              <Input value={form.pb10k} onChange={(e) => setField('pb10k', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-              <Label>Half Marathon PB (HH:MM:SS)</Label>
-              <Input value={form.pbHalf} onChange={(e) => setField('pbHalf', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-              <Label>Marathon PB (HH:MM:SS)</Label>
-              <Input value={form.pbMarathon} onChange={(e) => setField('pbMarathon', e.target.value)} className="h-9 border-zinc-700 bg-zinc-900" />
-            </Card>
-          </>
-        ) : null}
+        <AthleteProfileEditorSections
+          values={editorValues}
+          onFieldChange={setField}
+          onImageSelect={(file) => void handleImageSelect(file)}
+          onRemoveImage={() => void removeImage()}
+          basePaceOptions={basePaceOptions}
+          showAthleteFields={athleteMode}
+          showDateOfBirth={athleteMode}
+          emailNote={athleteMode ? 'This email must be the same email connected to Garmin.' : undefined}
+          basePaceNote={athleteMode ? `Current: ${formatPace(Number(form.basePace) || null)}` : undefined}
+          imageNote="JPEG, PNG, or WEBP only. Maximum size: 2MB."
+          saving={saving}
+        />
 
         {error ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card> : null}
         {success ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card> : null}

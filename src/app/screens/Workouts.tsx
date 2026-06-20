@@ -240,15 +240,15 @@ export function Workouts() {
           </div>
         </div>
 
-        <div className="space-y-3">
-          <div className="relative">
+        <div className="min-w-0 space-y-3">
+          <div className="relative min-w-0">
             <Search className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 ${getIconSemanticClass('action')}`} />
             <input
               type="text"
               placeholder="Search workouts by title or target..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-zinc-900 border border-zinc-800 rounded-lg text-sm text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-purple-500"
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-900 py-2.5 pl-10 pr-4 text-base text-white placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-purple-500 md:text-sm"
             />
           </div>
 
@@ -257,6 +257,7 @@ export function Workouts() {
             endDate={endDate}
             onStartDateChange={setStartDate}
             onEndDateChange={setEndDate}
+            className="w-full"
           />
 
           {hasActiveFilters ? (
