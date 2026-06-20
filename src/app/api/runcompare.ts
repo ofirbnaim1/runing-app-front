@@ -5,6 +5,8 @@ import type {
   AuthLoginDto,
   ChangePasswordRequestDto,
   ClubMembersDto,
+  AddOwnerClubCoachRequestDto,
+  AddOwnerClubCoachResponseDto,
   CreateOwnerClubRequestDto,
   CreateOwnerClubResponseDto,
   CreateProfileImageUploadUrlRequestDto,
@@ -12,6 +14,8 @@ import type {
   ProfileImageUploadUrlResponseDto,
   GarminConnectionStatusDto,
   HomeDashboardDto,
+  OwnerClubDetailDto,
+  OwnerClubListItemDto,
   SessionBootstrapDto,
   UpdateMyProfileRequestDto,
   ForgotPasswordResponseDto,
@@ -150,6 +154,21 @@ export async function fetchClubMembers() {
 
 export async function createOwnerClub(payload: CreateOwnerClubRequestDto) {
   const response = await apiClient.post<CreateOwnerClubResponseDto>('/api/owner/clubs', payload);
+  return response.data;
+}
+
+export async function fetchOwnerClubs() {
+  const response = await apiClient.get<OwnerClubListItemDto[]>('/api/owner/clubs');
+  return response.data;
+}
+
+export async function fetchOwnerClubDetails(clubId: string) {
+  const response = await apiClient.get<OwnerClubDetailDto>(`/api/owner/clubs/${clubId}`);
+  return response.data;
+}
+
+export async function addOwnerClubCoach(clubId: string, payload: AddOwnerClubCoachRequestDto) {
+  const response = await apiClient.post<AddOwnerClubCoachResponseDto>(`/api/owner/clubs/${clubId}/coaches`, payload);
   return response.data;
 }
 

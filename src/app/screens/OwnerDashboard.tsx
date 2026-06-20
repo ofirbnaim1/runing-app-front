@@ -1,46 +1,157 @@
-import { useState } from 'react';
-import { Building2, Loader2, Shield, Sparkles } from 'lucide-react';
-import { BottomNav } from '../components/BottomNav';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Building2, Loader2, Shield, Sparkles, UserPlus, Users } from 'lucide-react';
+import type { OwnerClubDetailDto, OwnerClubListItemDto } from '../api/contracts';
+import { addOwnerClubCoach, createOwnerClub, fetchOwnerClubDetails, fetchOwnerClubs } from '../api/runcompare';
+import { toApiError } from '../api/client';
 import { SettingsDialog } from '../components/SettingsDialog';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
-import { createOwnerClub } from '../api/runcompare';
-import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
+
+function formatCreatedAt(value: string) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString();
+}
 
 export function OwnerDashboard() {
   const { authContext } = useSession();
+  const [clubs, setClubs] = useState<OwnerClubListItemDto[]>([]);
+  const [clubsLoading, setClubsLoading] = useState(true);
+  const [selectedClubId, setSelectedClubId] = useState('');
+  const [selectedClub, setSelectedClub] = useState<OwnerClubDetailDto | null>(null);
+  const [selectedClubLoading, setSelectedClubLoading] = useState(false);
+
   const [clubName, setClubName] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [submittingClub, setSubmittingClub] = useState(false);
+  const [createError, setCreateError] = useState('');
+  const [createSuccess, setCreateSuccess] = useState('');
+
+  const [coachEmail, setCoachEmail] = useState('');
+  const [coachFirstName, setCoachFirstName] = useState('');
+  const [coachLastName, setCoachLastName] = useState('');
+  const [submittingCoach, setSubmittingCoach] = useState(false);
+  const [coachError, setCoachError] = useState('');
+  const [coachSuccess, setCoachSuccess] = useState('');
+
+  const loadClubs = useCallback(async () => {
+    try {
+      setClubsLoading(true);
+      const next = await fetchOwnerClubs();
+      setClubs(next);
+      setSelectedClubId((current) => {
+        if (current && next.some((club) => club.clubId === current)) {
+          return current;
+        }
+        return next[0]?.clubId ?? '';
+      });
+    } catch (err) {
+      setCreateError(toApiError(err).message);
+    } finally {
+      setClubsLoading(false);
+    }
+  }, []);
+
+  const loadClubDetails = useCallback(async (clubId: string) => {
+    if (!clubId) {
+      setSelectedClub(null);
+      return;
+    }
+
+    try {
+      setSelectedClubLoading(true);
+      setCoachError('');
+      setCoachSuccess('');
+      const next = await fetchOwnerClubDetails(clubId);
+      setSelectedClub(next);
+    } catch (err) {
+      setCoachError(toApiError(err).message);
+      setSelectedClub(null);
+    } finally {
+      setSelectedClubLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadClubs();
+  }, [loadClubs]);
+
+  useEffect(() => {
+    if (selectedClubId) {
+      loadClubDetails(selectedClubId);
+    }
+  }, [loadClubDetails, selectedClubId]);
+
+  const selectedClubSummary = useMemo(
+    () => clubs.find((club) => club.clubId === selectedClubId) ?? null,
+    [clubs, selectedClubId],
+  );
 
   const handleCreateClub = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const normalizedClubName = clubName.trim();
     if (!normalizedClubName) {
-      setError('Club name is required.');
+      setCreateError('Club name is required.');
       return;
     }
 
     try {
-      setSubmitting(true);
-      setError('');
-      setSuccess('');
+      setSubmittingClub(true);
+      setCreateError('');
+      setCreateSuccess('');
       const created = await createOwnerClub({ clubName: normalizedClubName });
-      setSuccess(created.message?.trim() || `Club created: ${created.clubName} (${created.clubId})`);
+      setCreateSuccess(`Club created: ${created.clubName}`);
       setClubName('');
+      await loadClubs();
+      setSelectedClubId(created.clubId);
     } catch (err) {
-      setError(toApiError(err).message);
+      setCreateError(toApiError(err).message);
     } finally {
-      setSubmitting(false);
+      setSubmittingClub(false);
+    }
+  };
+
+  const handleAddCoach = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (!selectedClubId) {
+      setCoachError('Select a club first.');
+      return;
+    }
+
+    const normalizedEmail = coachEmail.trim();
+    if (!normalizedEmail) {
+      setCoachError('Coach email is required.');
+      return;
+    }
+
+    try {
+      setSubmittingCoach(true);
+      setCoachError('');
+      setCoachSuccess('');
+      const created = await addOwnerClubCoach(selectedClubId, {
+        email: normalizedEmail,
+        firstName: coachFirstName.trim(),
+        lastName: coachLastName.trim(),
+      });
+      setCoachSuccess(`Coach added: ${created.fullName || created.email}`);
+      setCoachEmail('');
+      setCoachFirstName('');
+      setCoachLastName('');
+      await loadClubs();
+      await loadClubDetails(selectedClubId);
+    } catch (err) {
+      setCoachError(toApiError(err).message);
+    } finally {
+      setSubmittingCoach(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
+    <div className="min-h-screen bg-zinc-950 pb-10 text-white">
       <div className="px-4 pb-4 pt-8 pt-safe">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -50,7 +161,7 @@ export function OwnerDashboard() {
             </div>
             <h1 className="mt-3 text-2xl font-bold text-zinc-100">Owner Dashboard</h1>
             <p className="mt-2 text-sm text-zinc-400">
-              System-level area for club creation. Athlete and coach training screens stay hidden from this account.
+              Dedicated system management area for clubs and first-coach setup.
             </p>
             <p className="mt-1 text-xs text-zinc-500">{authContext?.user?.email || 'Owner account'}</p>
           </div>
@@ -69,7 +180,7 @@ export function OwnerDashboard() {
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-zinc-100">Owner-only workflow</h2>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
-                This frontend assumes backend support for `POST /api/owner/clubs` and `isGlobalOwner` from `/api/auth/me`.
+                Create clubs, review club inventory, and attach the first coach without opening athlete or coach training screens.
               </p>
             </div>
           </div>
@@ -94,15 +205,15 @@ export function OwnerDashboard() {
                 onChange={(event) => setClubName(event.target.value)}
                 placeholder="Enter club name"
                 className="h-12 border-zinc-800 bg-zinc-950 text-base text-white placeholder:text-zinc-500"
-                disabled={submitting}
+                disabled={submittingClub}
               />
             </div>
 
-            {error ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card> : null}
-            {success ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card> : null}
+            {createError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{createError}</Card> : null}
+            {createSuccess ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{createSuccess}</Card> : null}
 
-            <Button type="submit" disabled={submitting} className="w-full">
-              {submitting ? (
+            <Button type="submit" disabled={submittingClub} className="w-full">
+              {submittingClub ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Creating club...
@@ -113,9 +224,158 @@ export function OwnerDashboard() {
             </Button>
           </form>
         </Card>
-      </div>
 
-      <BottomNav />
+        <Card className="border-zinc-800 bg-zinc-900/60 p-4">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-blue-400" />
+            <h2 className="text-sm font-semibold text-zinc-100">Clubs</h2>
+          </div>
+          <p className="mt-2 text-sm text-zinc-400">Select a club to review its current overview and add the first coach.</p>
+
+          {clubsLoading ? (
+            <div className="mt-4 flex items-center gap-2 text-sm text-zinc-400">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading clubs...
+            </div>
+          ) : clubs.length === 0 ? (
+            <p className="mt-4 text-sm text-zinc-500">No clubs yet.</p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {clubs.map((club) => {
+                const selected = club.clubId === selectedClubId;
+                return (
+                  <button
+                    key={club.clubId}
+                    type="button"
+                    onClick={() => setSelectedClubId(club.clubId)}
+                    className={`w-full rounded-xl border p-4 text-left transition ${
+                      selected ? 'border-blue-500/50 bg-blue-500/10' : 'border-zinc-800 bg-zinc-950 hover:border-zinc-700'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-semibold text-zinc-100">{club.clubName}</p>
+                        <p className="mt-1 text-xs text-zinc-500">Created {formatCreatedAt(club.createdAt)}</p>
+                      </div>
+                      <div className="text-right text-xs text-zinc-400">
+                        <p>{club.coachCount} coaches</p>
+                        <p>{club.athleteCount} athletes</p>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+
+        <Card className="border-zinc-800 bg-zinc-900/60 p-4">
+          <div className="flex items-center gap-2">
+            <UserPlus className="h-4 w-4 text-blue-400" />
+            <h2 className="text-sm font-semibold text-zinc-100">Club Management</h2>
+          </div>
+
+          {!selectedClubId ? (
+            <p className="mt-3 text-sm text-zinc-500">Select a club to manage it.</p>
+          ) : selectedClubLoading ? (
+            <div className="mt-4 flex items-center gap-2 text-sm text-zinc-400">
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Loading club details...
+            </div>
+          ) : selectedClub ? (
+            <div className="mt-4 space-y-4">
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
+                <p className="text-base font-semibold text-zinc-100">{selectedClub.clubName}</p>
+                <p className="mt-1 text-xs text-zinc-500">{selectedClubSummary?.clubId || selectedClub.clubId}</p>
+                <div className="mt-3 flex gap-4 text-sm text-zinc-300">
+                  <span>{selectedClub.coachCount} coaches</span>
+                  <span>{selectedClub.athleteCount} athletes</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
+                <h3 className="text-sm font-semibold text-zinc-100">Current coaches</h3>
+                {selectedClub.coaches.length === 0 ? (
+                  <p className="mt-3 text-sm text-zinc-500">No coaches assigned yet.</p>
+                ) : (
+                  <div className="mt-3 space-y-2">
+                    {selectedClub.coaches.map((coach) => (
+                      <div key={coach.userId} className="rounded-lg border border-zinc-800 px-3 py-2">
+                        <p className="text-sm font-medium text-zinc-100">{coach.fullName || coach.email}</p>
+                        <p className="text-xs text-zinc-400">{coach.email}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <form className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950 p-4" onSubmit={handleAddCoach}>
+                <h3 className="text-sm font-semibold text-zinc-100">Add Coach</h3>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-zinc-300" htmlFor="owner-coach-email">
+                    Email
+                  </label>
+                  <Input
+                    id="owner-coach-email"
+                    type="email"
+                    value={coachEmail}
+                    onChange={(event) => setCoachEmail(event.target.value)}
+                    placeholder="coach@example.com"
+                    className="h-12 border-zinc-800 bg-zinc-900 text-white placeholder:text-zinc-500"
+                    disabled={submittingCoach}
+                  />
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-zinc-300" htmlFor="owner-coach-first-name">
+                      First name
+                    </label>
+                    <Input
+                      id="owner-coach-first-name"
+                      type="text"
+                      value={coachFirstName}
+                      onChange={(event) => setCoachFirstName(event.target.value)}
+                      placeholder="First"
+                      className="h-12 border-zinc-800 bg-zinc-900 text-white placeholder:text-zinc-500"
+                      disabled={submittingCoach}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <label className="text-sm font-medium text-zinc-300" htmlFor="owner-coach-last-name">
+                      Last name
+                    </label>
+                    <Input
+                      id="owner-coach-last-name"
+                      type="text"
+                      value={coachLastName}
+                      onChange={(event) => setCoachLastName(event.target.value)}
+                      placeholder="Last"
+                      className="h-12 border-zinc-800 bg-zinc-900 text-white placeholder:text-zinc-500"
+                      disabled={submittingCoach}
+                    />
+                  </div>
+                </div>
+
+                {coachError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{coachError}</Card> : null}
+                {coachSuccess ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{coachSuccess}</Card> : null}
+
+                <Button type="submit" disabled={submittingCoach} className="w-full">
+                  {submittingCoach ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Adding coach...
+                    </>
+                  ) : (
+                    'Add coach'
+                  )}
+                </Button>
+              </form>
+            </div>
+          ) : (
+            <p className="mt-3 text-sm text-zinc-500">Could not load club details.</p>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }

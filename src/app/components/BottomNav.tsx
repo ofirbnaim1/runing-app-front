@@ -1,22 +1,25 @@
 import { Home, TrendingUp, Activity, Users, UserCircle2, Shield } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
-import { isOwner, useSession } from '../session-provider';
+import { isGlobalOwner, isOwner, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 
 export function BottomNav() {
   const location = useLocation();
   const { authContext } = useSession();
   const role = (authContext?.role || '').trim().toLowerCase();
   const ownerMode = isOwner(authContext);
+  const ownerDashboardDefault = shouldUseOwnerDashboardAsDefault(authContext);
   const showCoach = role === 'owner' || role === 'admin' || role === 'coach';
 
   console.info('[owner-debug] current path', location.pathname);
   console.info('[owner-debug] role', role || 'unknown');
-  console.info('[owner-debug] isGlobalOwner', Boolean(authContext?.isGlobalOwner));
+  console.info('[owner-debug] isGlobalOwner', isGlobalOwner(authContext));
   console.info('[owner-debug] isOwner', ownerMode);
+  console.info('[owner-debug] ownerDashboardDefault', ownerDashboardDefault);
 
-  const navItems = ownerMode
+  const navItems = ownerDashboardDefault
     ? [{ icon: Shield, label: 'Owner', path: '/owner' }]
     : [
+        ...(isGlobalOwner(authContext) ? [{ icon: Shield, label: 'Owner', path: '/owner' }] : []),
         { icon: Home, label: 'Home', path: '/' },
         { icon: Activity, label: 'Workouts', path: '/workouts' },
         { icon: TrendingUp, label: 'Compare', path: '/compare' },

@@ -3,7 +3,7 @@ import { ArrowLeft, Copy, Loader2, Lock, Mail } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
-import { isOwner, useSession } from '../session-provider';
+import { isOwner, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 import { toApiError } from '../api/client';
 import { forgotPassword } from '../api/runcompare';
 
@@ -35,10 +35,11 @@ export function Login() {
       const target = typeof location.state === 'object' && location.state && 'from' in location.state
         ? String((location.state as { from?: string }).from || '/')
         : '/';
-      const nextTarget = isOwner(auth) ? '/owner' : target;
+      const nextTarget = shouldUseOwnerDashboardAsDefault(auth) ? '/owner' : target;
       console.info('[owner-debug] role', (auth.role || '').trim().toLowerCase() || 'unknown');
       console.info('[owner-debug] isGlobalOwner', Boolean(auth.isGlobalOwner));
       console.info('[owner-debug] isOwner', isOwner(auth));
+      console.info('[owner-debug] ownerDashboardDefault', shouldUseOwnerDashboardAsDefault(auth));
       console.info('[owner-debug] current path', location.pathname);
       console.info('[owner-debug] redirect target', nextTarget);
       navigate(nextTarget, { replace: true });

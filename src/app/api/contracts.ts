@@ -99,7 +99,50 @@ export interface CreateOwnerClubRequestDto {
 export interface CreateOwnerClubResponseDto {
   clubId: string;
   clubName: string;
-  message?: string;
+  createdAt: string;
+}
+
+export interface OwnerClubListItemDto {
+  clubId: string;
+  clubName: string;
+  createdAt: string;
+  coachCount: number;
+  athleteCount: number;
+}
+
+export interface OwnerClubMemberSummaryDto {
+  userId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  role: string;
+  status: string;
+}
+
+export interface OwnerClubDetailDto {
+  clubId: string;
+  clubName: string;
+  createdAt: string;
+  coachCount: number;
+  athleteCount: number;
+  coaches: OwnerClubMemberSummaryDto[];
+}
+
+export interface AddOwnerClubCoachRequestDto {
+  email: string;
+  firstName: string;
+  lastName: string;
+}
+
+export interface AddOwnerClubCoachResponseDto {
+  userId: string;
+  clubId: string;
+  email: string;
+  firstName: string;
+  lastName: string;
+  fullName: string;
+  role: string;
 }
 
 export interface ForgotPasswordRequestDto {

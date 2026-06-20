@@ -27,7 +27,7 @@ import { ClubMembers } from "./screens/ClubMembers";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
 import { Card } from "./components/ui/card";
 import { Loader2 } from "lucide-react";
-import { isOwner, resolveAuthenticatedRoute, useSession } from "./session-provider";
+import { hasCoachWorkspace, isGlobalOwner, isOwner, resolveAuthenticatedRoute, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
 
 // Protected route wrapper
@@ -85,7 +85,7 @@ function PublicEntryRoute({ children }: { children: React.ReactNode }) {
 function CoachRoute({ children }: { children: React.ReactNode }) {
   const { loading, authenticated, error, canReadPlanning, context } = usePlanningAuth();
   const { authContext } = useSession();
-  if (isOwner(authContext)) {
+  if (shouldUseOwnerDashboardAsDefault(authContext)) {
     console.info('[owner-debug] current path', '/coach');
     console.info('[owner-debug] redirect target', '/owner');
     return <Navigate to="/owner" replace />;
@@ -151,10 +151,12 @@ function OwnerRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/change-password" replace />;
   }
 
-  if (!isOwner(authContext)) {
+  if (!isGlobalOwner(authContext)) {
     console.info('[owner-debug] redirect target', resolveAuthenticatedRoute(authContext, garmin));
     return <Navigate to={resolveAuthenticatedRoute(authContext, garmin)} replace />;
   }
+
+  console.info('[owner-debug] hasCoachWorkspace', hasCoachWorkspace(authContext));
 
   return <>{children}</>;
 }

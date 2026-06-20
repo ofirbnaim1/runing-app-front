@@ -28,7 +28,6 @@ function applyLocalSession(bootstrap: SessionBootstrapDto) {
 
 function resolveAuthenticatedEmail(auth: AuthMeDto | null) {
   if (!auth) return '';
-  if (isOwner(auth)) return '';
   return (auth.athleteEmail?.trim() || auth.user?.email?.trim() || '');
 }
 
@@ -46,18 +45,32 @@ export function isGlobalOwner(auth: AuthMeDto | null | undefined) {
 }
 
 export function isOwner(auth: AuthMeDto | null | undefined) {
-  const role = (auth?.role || '').trim().toLowerCase();
-  return isGlobalOwner(auth) || role === 'owner';
+  return isGlobalOwner(auth);
+}
+
+export function hasCoachWorkspace(auth: AuthMeDto | null | undefined) {
+  const permissions = auth?.permissions ?? [];
+  return Boolean(
+    auth?.club?.clubId
+    || auth?.activeClub?.clubId
+    || auth?.activeClubId
+    || permissions.includes('planning.read')
+    || permissions.includes('planning.write'),
+  );
+}
+
+export function shouldUseOwnerDashboardAsDefault(auth: AuthMeDto | null | undefined) {
+  return isGlobalOwner(auth) && !hasCoachWorkspace(auth);
 }
 
 function syncPlanningContext(auth: AuthMeDto) {
-  if (isOwner(auth)) {
+  if (!hasCoachWorkspace(auth)) {
     clearPlanningSession();
     return;
   }
 
   setPlanningSession({
-    clubId: auth.club?.clubId ?? '',
+    clubId: auth.activeClub?.clubId ?? auth.club?.clubId ?? auth.activeClubId ?? '',
     coachEmail: auth.coachEmail || auth.user?.email || '',
   });
 }
@@ -98,16 +111,19 @@ async function enrichAthleteAuthContext(auth: AuthMeDto) {
 
 export function resolveAuthenticatedRoute(auth: AuthMeDto | null, garmin: GarminConnectionStatusDto | null) {
   const ownerMode = isOwner(auth);
+  const ownerDashboardDefault = shouldUseOwnerDashboardAsDefault(auth);
   console.info('[owner-debug] role', (auth?.role || '').trim().toLowerCase() || 'unknown');
   console.info('[owner-debug] isGlobalOwner', isGlobalOwner(auth));
   console.info('[owner-debug] isOwner', ownerMode);
+  console.info('[owner-debug] hasCoachWorkspace', hasCoachWorkspace(auth));
+  console.info('[owner-debug] ownerDashboardDefault', ownerDashboardDefault);
 
   if (auth?.mustChangePassword) {
     console.info('[owner-debug] redirect target', '/change-password');
     return '/change-password';
   }
 
-  if (ownerMode) {
+  if (ownerDashboardDefault) {
     console.info('[owner-debug] redirect target', '/owner');
     return '/owner';
   }
@@ -200,7 +216,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
       syncPlanningContext(enrichedAuth);
 
-      if (resolvedEmail && !isOwner(enrichedAuth)) {
+      if (resolvedEmail) {
         const status = await fetchGarminConnectionStatus(resolvedEmail);
         setGarmin(status);
       } else {
@@ -246,7 +262,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
     syncPlanningContext(enrichedAuth);
 
-    if (resolvedEmail && !isOwner(enrichedAuth)) {
+    if (resolvedEmail) {
       const status = await fetchGarminConnectionStatus(resolvedEmail);
       setGarmin(status);
     } else {
