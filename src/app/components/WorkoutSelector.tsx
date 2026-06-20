@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Search, X, Calendar, GripVertical, ChevronUp, ChevronDown } from 'lucide-react';
+import { Search, X, ChevronUp, ChevronDown } from 'lucide-react';
 import { Card } from './ui/card';
 import { Input } from './ui/input';
 import { Workout } from '../data/workouts';
+import { DateRangeFields } from './DateRangeFields';
 
 interface WorkoutSelectorProps {
   workouts: Workout[];
@@ -28,6 +29,13 @@ export function WorkoutSelector({
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
+  const clearFilters = () => {
+    setSearchQuery('');
+    setStartDate('');
+    setEndDate('');
+    setShowDropdown(false);
+  };
+
   const filteredWorkouts = workouts.filter(w => {
     if (selectedIds.includes(w.id)) return false;
 
@@ -41,9 +49,9 @@ export function WorkoutSelector({
     }
 
     // Date range filter
-    const workoutDate = new Date(w.date);
-    if (startDate && workoutDate < new Date(startDate)) return false;
-    if (endDate && workoutDate > new Date(endDate)) return false;
+    const workoutDate = w.date.slice(0, 10);
+    if (startDate && workoutDate < startDate) return false;
+    if (endDate && workoutDate > endDate) return false;
 
     return true;
   });
@@ -53,6 +61,7 @@ export function WorkoutSelector({
     .filter(Boolean) as Workout[];
 
   const canAddMore = selectedIds.length < maxSelections;
+  const hasActiveFilters = Boolean(searchQuery || startDate || endDate);
 
   const formatDate = (dateStr: string) => {
     return new Date(dateStr).toLocaleDateString('en-US', {
@@ -83,7 +92,7 @@ export function WorkoutSelector({
           <h3 className="text-sm font-medium text-zinc-300">Add Workouts</h3>
 
           {/* Search */}
-          <div className="relative">
+          <div className="relative min-w-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
             <Input
               placeholder="Search by name or type..."
@@ -138,26 +147,22 @@ export function WorkoutSelector({
           </div>
 
           {/* Date Range Filter */}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="relative">
-              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none" />
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-full pl-10 pr-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-              />
-            </div>
-            <div className="relative">
-              <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500 pointer-events-none" />
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full pl-10 pr-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-              />
-            </div>
-          </div>
+          <DateRangeFields
+            startDate={startDate}
+            endDate={endDate}
+            onStartDateChange={setStartDate}
+            onEndDateChange={setEndDate}
+          />
+
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="text-left text-xs text-zinc-400 transition-colors hover:text-white"
+            >
+              Clear all filters
+            </button>
+          ) : null}
 
           {/* Filtered workouts quick add */}
           {!searchQuery && filteredWorkouts.length > 0 && filteredWorkouts.length <= 8 && (

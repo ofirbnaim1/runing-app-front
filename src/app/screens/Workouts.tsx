@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../components/ui/card';
 import { BottomNav } from '../components/BottomNav';
+import { DateRangeFields } from '../components/DateRangeFields';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
@@ -251,26 +252,12 @@ export function Workouts() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2">
-            <div className="relative">
-              <Calendar className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${getIconSemanticClass('date')}`} />
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-full pl-10 pr-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-              />
-            </div>
-            <div className="relative">
-              <Calendar className={`absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none ${getIconSemanticClass('date')}`} />
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-full pl-10 pr-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-sm text-white focus:outline-none focus:ring-2 focus:ring-purple-500"
-              />
-            </div>
-          </div>
+          <DateRangeFields
+            startDate={startDate}
+            endDate={endDate}
+            onStartDateChange={setStartDate}
+            onEndDateChange={setEndDate}
+          />
 
           {hasActiveFilters ? (
             <button onClick={clearFilters} className="text-xs text-zinc-400 hover:text-white transition-colors">
