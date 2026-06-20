@@ -13,7 +13,7 @@ type SessionContextValue = {
   athleteEmail: string;
   garmin: GarminConnectionStatusDto | null;
   refresh: () => Promise<void>;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<AuthMeDto>;
   logout: () => Promise<void>;
   updateGarminStatus: (status: GarminConnectionStatusDto | null) => void;
 };
@@ -28,7 +28,7 @@ function applyLocalSession(bootstrap: SessionBootstrapDto) {
 
 function resolveAuthenticatedEmail(auth: AuthMeDto | null) {
   if (!auth) return '';
-  if (isGlobalOwner(auth)) return '';
+  if (isOwner(auth)) return '';
   return (auth.athleteEmail?.trim() || auth.user?.email?.trim() || '');
 }
 
@@ -45,8 +45,13 @@ export function isGlobalOwner(auth: AuthMeDto | null | undefined) {
   return Boolean(auth?.isGlobalOwner);
 }
 
+export function isOwner(auth: AuthMeDto | null | undefined) {
+  const role = (auth?.role || '').trim().toLowerCase();
+  return isGlobalOwner(auth) || role === 'owner';
+}
+
 function syncPlanningContext(auth: AuthMeDto) {
-  if (isGlobalOwner(auth)) {
+  if (isOwner(auth)) {
     clearPlanningSession();
     return;
   }
@@ -92,11 +97,18 @@ async function enrichAthleteAuthContext(auth: AuthMeDto) {
 }
 
 export function resolveAuthenticatedRoute(auth: AuthMeDto | null, garmin: GarminConnectionStatusDto | null) {
+  const ownerMode = isOwner(auth);
+  console.info('[owner-debug] role', (auth?.role || '').trim().toLowerCase() || 'unknown');
+  console.info('[owner-debug] isGlobalOwner', isGlobalOwner(auth));
+  console.info('[owner-debug] isOwner', ownerMode);
+
   if (auth?.mustChangePassword) {
+    console.info('[owner-debug] redirect target', '/change-password');
     return '/change-password';
   }
 
-  if (isGlobalOwner(auth)) {
+  if (ownerMode) {
+    console.info('[owner-debug] redirect target', '/owner');
     return '/owner';
   }
 
@@ -108,6 +120,7 @@ export function resolveAuthenticatedRoute(auth: AuthMeDto | null, garmin: Garmin
     console.info('[route-debug] permissions', permissions.join(','));
     console.info('[route-debug] garmin status', garmin?.status ?? 'none');
     console.info('[route-debug] selected route', target);
+    console.info('[owner-debug] redirect target', target);
     return target;
   }
 
@@ -117,6 +130,7 @@ export function resolveAuthenticatedRoute(auth: AuthMeDto | null, garmin: Garmin
     console.info('[route-debug] permissions', permissions.join(','));
     console.info('[route-debug] garmin status', garmin?.status ?? 'none');
     console.info('[route-debug] selected route', target);
+    console.info('[owner-debug] redirect target', target);
     return target;
   }
 
@@ -141,6 +155,7 @@ export function resolveAuthenticatedRoute(auth: AuthMeDto | null, garmin: Garmin
   console.info('[route-debug] permissions', permissions.join(','));
   console.info('[route-debug] garmin status', garmin?.status ?? 'none');
   console.info('[route-debug] selected route', target);
+  console.info('[owner-debug] redirect target', target);
   return target;
 }
 
@@ -185,7 +200,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
       syncPlanningContext(enrichedAuth);
 
-      if (resolvedEmail && !isGlobalOwner(enrichedAuth)) {
+      if (resolvedEmail && !isOwner(enrichedAuth)) {
         const status = await fetchGarminConnectionStatus(resolvedEmail);
         setGarmin(status);
       } else {
@@ -231,7 +246,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
     syncPlanningContext(enrichedAuth);
 
-    if (resolvedEmail && !isGlobalOwner(enrichedAuth)) {
+    if (resolvedEmail && !isOwner(enrichedAuth)) {
       const status = await fetchGarminConnectionStatus(resolvedEmail);
       setGarmin(status);
     } else {
@@ -239,7 +254,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
     setError('');
     setLoading(false);
-    return;
+    return enrichedAuth;
   }, []);
 
   const logout = useCallback(async () => {

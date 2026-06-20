@@ -1,15 +1,20 @@
 import { Home, TrendingUp, Activity, Users, UserCircle2, Shield } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
-import { isGlobalOwner, useSession } from '../session-provider';
+import { isOwner, useSession } from '../session-provider';
 
 export function BottomNav() {
   const location = useLocation();
   const { authContext } = useSession();
   const role = (authContext?.role || '').trim().toLowerCase();
-  const globalOwner = isGlobalOwner(authContext);
+  const ownerMode = isOwner(authContext);
   const showCoach = role === 'owner' || role === 'admin' || role === 'coach';
 
-  const navItems = globalOwner
+  console.info('[owner-debug] current path', location.pathname);
+  console.info('[owner-debug] role', role || 'unknown');
+  console.info('[owner-debug] isGlobalOwner', Boolean(authContext?.isGlobalOwner));
+  console.info('[owner-debug] isOwner', ownerMode);
+
+  const navItems = ownerMode
     ? [{ icon: Shield, label: 'Owner', path: '/owner' }]
     : [
         { icon: Home, label: 'Home', path: '/' },
