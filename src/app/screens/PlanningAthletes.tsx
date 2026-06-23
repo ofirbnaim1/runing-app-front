@@ -213,6 +213,7 @@ export function PlanningAthletes() {
   const [editing, setEditing] = useState<Athlete | null>(null);
   const [form, setForm] = useState<AthleteFormState>(emptyForm);
   const [deletingAthleteId, setDeletingAthleteId] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Athlete | null>(null);
   const [selectedProfileImageFile, setSelectedProfileImageFile] = useState<File | null>(null);
   const [pbFieldErrors, setPbFieldErrors] = useState<PbFieldErrors>({});
   const [basePaceError, setBasePaceError] = useState('');
@@ -508,15 +509,12 @@ export function PlanningAthletes() {
   };
 
   const handleDelete = async (athlete: Athlete) => {
-    if (!window.confirm('Delete athlete? This action cannot be undone.')) {
-      return;
-    }
-
     try {
       setDeletingAthleteId(athlete.athleteId);
       setError('');
       setSuccess('');
       await deletePlanningAthlete(clubId, coachEmail, athlete.athleteId);
+      setDeleteTarget(null);
       setSuccess('Athlete deleted.');
       await loadAthletes();
     } catch (err) {
@@ -642,7 +640,7 @@ export function PlanningAthletes() {
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8 text-zinc-400 hover:text-red-300"
-                      onClick={() => void handleDelete(athlete)}
+                      onClick={() => setDeleteTarget(athlete)}
                       disabled={deletingAthleteId === athlete.athleteId}
                       title="Delete"
                       aria-label={`Delete athlete ${displayNameOf(athlete)}`}
@@ -767,6 +765,38 @@ export function PlanningAthletes() {
               onClick={() => setActionErrorDialog((current) => ({ ...current, open: false }))}
             >
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+          }
+        }}
+      >
+        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete athlete?</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              This will permanently remove this athlete from the current club.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => deleteTarget ? void handleDelete(deleteTarget) : undefined}
+              disabled={!deleteTarget || deletingAthleteId === deleteTarget.athleteId}
+            >
+              {deleteTarget && deletingAthleteId === deleteTarget.athleteId ? 'Deleting...' : 'Delete athlete'}
             </Button>
           </DialogFooter>
         </DialogContent>

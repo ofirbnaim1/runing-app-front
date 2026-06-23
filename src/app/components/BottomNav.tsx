@@ -1,31 +1,48 @@
 import { Home, TrendingUp, Activity, Users, UserCircle2, Shield } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
-import { isGlobalOwner, isOwner, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
+import { debugDualOwnerState, hasCoachWorkspace, isDualOwnerCoach, isGlobalOwner, isOwnerOnly, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 
 export function BottomNav() {
   const location = useLocation();
   const { authContext } = useSession();
+  const email = (authContext?.user?.email || '').trim().toLowerCase();
   const role = (authContext?.role || '').trim().toLowerCase();
-  const ownerMode = isOwner(authContext);
+  const ownerOnly = isOwnerOnly(authContext);
+  const dualOwnerCoach = isDualOwnerCoach(authContext);
   const ownerDashboardDefault = shouldUseOwnerDashboardAsDefault(authContext);
-  const showCoach = role === 'owner' || role === 'admin' || role === 'coach';
+  const showCoach = hasCoachWorkspace(authContext);
+  const showCompare = !showCoach && role === 'athlete';
 
   console.info('[owner-debug] current path', location.pathname);
   console.info('[owner-debug] role', role || 'unknown');
   console.info('[owner-debug] isGlobalOwner', isGlobalOwner(authContext));
-  console.info('[owner-debug] isOwner', ownerMode);
+  console.info('[owner-debug] hasCoachWorkspace', hasCoachWorkspace(authContext));
+  console.info('[owner-debug] isOwnerOnly', ownerOnly);
+  console.info('[owner-debug] isDualOwnerCoach', dualOwnerCoach);
   console.info('[owner-debug] ownerDashboardDefault', ownerDashboardDefault);
+  console.info('[owner-debug] nav items', ownerDashboardDefault ? 'Owner' : [
+    'Home',
+    'Workouts',
+    ...(showCompare ? ['Compare'] : []),
+    'Profile',
+    ...(showCoach ? ['Coach'] : []),
+    ...(isGlobalOwner(authContext) ? ['Owner'] : []),
+  ].join(', '));
 
   const navItems = ownerDashboardDefault
     ? [{ icon: Shield, label: 'Owner', path: '/owner' }]
     : [
-        ...(isGlobalOwner(authContext) ? [{ icon: Shield, label: 'Owner', path: '/owner' }] : []),
         { icon: Home, label: 'Home', path: '/' },
         { icon: Activity, label: 'Workouts', path: '/workouts' },
-        { icon: TrendingUp, label: 'Compare', path: '/compare' },
+        ...(showCompare ? [{ icon: TrendingUp, label: 'Compare', path: '/compare' }] : []),
         { icon: UserCircle2, label: 'Profile', path: '/profile' },
         ...(showCoach ? [{ icon: Users, label: 'Coach', path: '/coach' }] : []),
+        ...(isGlobalOwner(authContext) ? [{ icon: Shield, label: 'Owner', path: '/owner' }] : []),
       ];
+
+  if (email === 'ofir2880@gmail.com') {
+    debugDualOwnerState('BottomNav', authContext, navItems.map((item) => item.label));
+  }
   
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-800 bg-zinc-900/95 pb-safe backdrop-blur-lg">

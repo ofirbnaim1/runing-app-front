@@ -27,7 +27,7 @@ import { ClubMembers } from "./screens/ClubMembers";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
 import { Card } from "./components/ui/card";
 import { Loader2 } from "lucide-react";
-import { hasCoachWorkspace, isGlobalOwner, isOwner, resolveAuthenticatedRoute, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
+import { hasCoachWorkspace, isGlobalOwner, resolveAuthenticatedRoute, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
 
 // Protected route wrapper

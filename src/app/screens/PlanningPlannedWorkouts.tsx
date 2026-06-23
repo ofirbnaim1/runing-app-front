@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarPlus, Copy, Loader2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { BottomNav } from '../components/BottomNav';
 import { DateInputField } from '../components/DateRangeFields';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
@@ -29,9 +35,9 @@ import {
 } from '../components/planning/workout-step-utils';
 import {
   assignPlannedWorkout,
-  archivePlannedWorkout,
   createPlannedWorkout,
   createWorkoutTemplate,
+  deletePlannedWorkout,
   duplicatePlannedWorkout,
   getPlannedWorkouts,
   getPlanningAthletes,
@@ -225,6 +231,9 @@ export function PlanningPlannedWorkouts() {
   const [scheduleError, setScheduleError] = useState('');
   const [scheduling, setScheduling] = useState(false);
   const [postCreate, setPostCreate] = useState<{ plannedWorkoutId: string; name: string } | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<PlannedWorkout | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -531,16 +540,25 @@ export function PlanningPlannedWorkouts() {
     }
   };
 
-  const handleArchive = async (plannedWorkout: PlannedWorkout) => {
-    if (!window.confirm(`Archive planned workout "${plannedWorkout.name}"?`)) return;
+  const openDeleteDialog = (plannedWorkout: PlannedWorkout) => {
+    setDeleteTarget(plannedWorkout);
+    setDeleteOpen(true);
+  };
+
+  const handleDelete = async (plannedWorkout: PlannedWorkout) => {
     try {
+      setDeleting(true);
       setError('');
       setSuccess('');
-      await archivePlannedWorkout(clubId, coachEmail, plannedWorkout.plannedWorkoutId);
-      setSuccess('Planned workout archived.');
+      await deletePlannedWorkout(clubId, coachEmail, plannedWorkout.plannedWorkoutId);
+      setDeleteOpen(false);
+      setDeleteTarget(null);
+      setSuccess('Planned workout deleted.');
       await loadData();
     } catch (err) {
       setError(toApiError(err).message);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -588,36 +606,42 @@ export function PlanningPlannedWorkouts() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="truncate text-sm font-semibold text-zinc-100">{plannedWorkout.name}</p>
-                      <Badge className={statusClass(plannedWorkout.status)}>{plannedWorkout.status}</Badge>
+                      <Badge className={statusClass(plannedWorkout.status)}>
+                        {plannedWorkout.status ? `${plannedWorkout.status[0].toUpperCase()}${plannedWorkout.status.slice(1)}` : 'Draft'}
+                      </Badge>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-zinc-400">{plannedWorkout.notes || 'No notes'}</p>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      {plannedWorkout.steps.length} steps | source library workout: {plannedWorkout.sourceTemplateId ?? '-'}
-                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">{plannedWorkout.steps.length} steps</p>
                     <p className="mt-1 text-xs text-zinc-500">updated {new Date(plannedWorkout.updatedAt).toLocaleString()}</p>
                   </div>
-                  <div className="flex gap-1">
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8 text-zinc-300"
-                      title="Schedule workout"
-                      aria-label="Schedule workout"
-                      onClick={() => openScheduleDialog(plannedWorkout.plannedWorkoutId)}
-                    >
-                      <CalendarPlus className="h-4 w-4" />
-                    </Button>
-                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-300" title="Edit" aria-label="Edit" onClick={() => openEdit(plannedWorkout)}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-300" title="Duplicate" aria-label="Duplicate" onClick={() => void handleDuplicate(plannedWorkout.plannedWorkoutId)}>
-                      <Copy className="h-4 w-4" />
-                    </Button>
-                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-300 hover:text-red-300" title="Archive" aria-label="Archive" onClick={() => void handleArchive(plannedWorkout)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8 shrink-0 text-zinc-300"
+                        title="More actions"
+                        aria-label={`More actions for ${plannedWorkout.name}`}
+                      >
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" sideOffset={8} className="w-48">
+                      <DropdownMenuItem onClick={() => openScheduleDialog(plannedWorkout.plannedWorkoutId)}>
+                        Schedule workout
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => openEdit(plannedWorkout)}>
+                        Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => void handleDuplicate(plannedWorkout.plannedWorkoutId)}>
+                        Duplicate
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => openDeleteDialog(plannedWorkout)} variant="destructive">
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </Card>
             ))}
@@ -1007,6 +1031,39 @@ export function PlanningPlannedWorkouts() {
             </Button>
             <Button type="button" onClick={() => void submitSchedule()} disabled={scheduling}>
               {scheduling ? 'Scheduling...' : 'Schedule workout'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete planned workout?</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              This will permanently delete this planned workout.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-zinc-700"
+              onClick={() => {
+                setDeleteOpen(false);
+                setDeleteTarget(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => deleteTarget ? void handleDelete(deleteTarget) : undefined}
+              disabled={deleting || !deleteTarget}
+            >
+              {deleting ? 'Deleting...' : 'Delete workout'}
             </Button>
           </DialogFooter>
         </DialogContent>

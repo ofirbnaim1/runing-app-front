@@ -59,6 +59,7 @@ export function PlanningGroups() {
   const [editing, setEditing] = useState<AthleteGroup | null>(null);
   const [form, setForm] = useState<GroupFormState>(emptyForm);
   const [deletingGroupId, setDeletingGroupId] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<AthleteGroup | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -189,15 +190,12 @@ export function PlanningGroups() {
   };
 
   const handleDelete = async (group: AthleteGroup) => {
-    if (!window.confirm('Delete group? This action cannot be undone.')) {
-      return;
-    }
-
     try {
       setDeletingGroupId(group.groupId);
       setError('');
       setSuccess('');
       await deletePlanningGroup(clubId, coachEmail, group.groupId);
+      setDeleteTarget(null);
       setSuccess('Group deleted.');
       await loadData();
     } catch (err) {
@@ -283,7 +281,7 @@ export function PlanningGroups() {
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8 text-zinc-400 hover:text-red-300"
-                      onClick={() => void handleDelete(group)}
+                      onClick={() => setDeleteTarget(group)}
                       disabled={deletingGroupId === group.groupId}
                       title="Delete"
                       aria-label={`Delete group ${group.name}`}
@@ -383,8 +381,39 @@ export function PlanningGroups() {
         </DialogContent>
       </Dialog>
 
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleteTarget(null);
+          }
+        }}
+      >
+        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete group?</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              This will delete this group. Athletes will not be deleted.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setDeleteTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => deleteTarget ? void handleDelete(deleteTarget) : undefined}
+              disabled={!deleteTarget || deletingGroupId === deleteTarget.groupId}
+            >
+              {deleteTarget && deletingGroupId === deleteTarget.groupId ? 'Deleting...' : 'Delete group'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <BottomNav />
     </div>
   );
 }
-

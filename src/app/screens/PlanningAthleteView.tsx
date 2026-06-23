@@ -27,14 +27,12 @@ import { getPlanningSession } from '../planning-session';
 import { formatDistanceMeters, formatDurationHms } from '../utils/formatters';
 
 type AthleteViewFilters = {
-  status: string;
   dateFrom: string;
   dateTo: string;
 };
 
 function emptyFilters(): AthleteViewFilters {
   return {
-    status: '',
     dateFrom: '',
     dateTo: '',
   };
@@ -49,6 +47,16 @@ function statusClass(status: string) {
 
 function athleteDisplay(athlete: Athlete) {
   return athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
+}
+
+function scheduledDateSortValue(assignment: AssignedWorkout) {
+  const scheduledDate = assignment.scheduledDate?.trim();
+  if (!scheduledDate) {
+    return Number.NEGATIVE_INFINITY;
+  }
+
+  const timestamp = Date.parse(scheduledDate);
+  return Number.isNaN(timestamp) ? Number.NEGATIVE_INFINITY : timestamp;
 }
 
 export function PlanningAthleteView() {
@@ -80,7 +88,14 @@ export function PlanningAthleteView() {
   );
 
   const sortedAssignments = useMemo(
-    () => [...assignments].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    () => [...assignments].sort((a, b) => {
+      const dateDiff = scheduledDateSortValue(b) - scheduledDateSortValue(a);
+      if (dateDiff !== 0) {
+        return dateDiff;
+      }
+
+      return b.updatedAt.localeCompare(a.updatedAt);
+    }),
     [assignments],
   );
 
@@ -121,7 +136,6 @@ export function PlanningAthleteView() {
         athleteEmail: selectedAthlete.email,
       };
 
-      if (filters.status) query.status = filters.status;
       if (filters.dateFrom) query.dateFrom = filters.dateFrom;
       if (filters.dateTo) query.dateTo = filters.dateTo;
 
@@ -133,7 +147,7 @@ export function PlanningAthleteView() {
     } finally {
       setLoadingAssignments(false);
     }
-  }, [clubId, filters.dateFrom, filters.dateTo, filters.status, selectedAthlete]);
+  }, [clubId, filters.dateFrom, filters.dateTo, selectedAthlete]);
 
   useEffect(() => {
     void loadAthletes();
@@ -219,31 +233,16 @@ export function PlanningAthleteView() {
             </select>
           </div>
 
-          <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-3">
-            <div className="w-full min-w-0 max-w-full space-y-1">
-              <Label>Status</Label>
-              <select
-                value={filters.status}
-                onChange={(e) => setFilter('status', e.target.value)}
-                className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 box-border"
-              >
-                <option value="">Default (backend)</option>
-                <option value="assigned">assigned</option>
-                <option value="completed">completed</option>
-                <option value="cancelled">cancelled</option>
-              </select>
-            </div>
-            <div className="sm:col-span-2 w-full min-w-0 max-w-full">
-              <DateRangeFields
-                startDate={filters.dateFrom}
-                endDate={filters.dateTo}
-                onStartDateChange={(value) => setFilter('dateFrom', value)}
-                onEndDateChange={(value) => setFilter('dateTo', value)}
-                startLabel="Date from"
-                endLabel="Date to"
-                className="w-full min-w-0 max-w-full"
-              />
-            </div>
+          <div className="w-full min-w-0 max-w-full">
+            <DateRangeFields
+              startDate={filters.dateFrom}
+              endDate={filters.dateTo}
+              onStartDateChange={(value) => setFilter('dateFrom', value)}
+              onEndDateChange={(value) => setFilter('dateTo', value)}
+              startLabel="Date from"
+              endLabel="Date to"
+              className="w-full min-w-0 max-w-full"
+            />
           </div>
 
           <div className="flex flex-wrap gap-2">

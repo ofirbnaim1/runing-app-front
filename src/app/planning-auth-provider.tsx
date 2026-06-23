@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useSession } from './session-provider';
+import { debugDualOwnerState, hasCoachWorkspace, useSession } from './session-provider';
 
 type PlanningAuthContextValue = {
   loading: boolean;
@@ -20,17 +20,22 @@ export function usePlanningAuth(): PlanningAuthContextValue {
   return useMemo(() => {
     const auth = session.authContext;
     const permissions = auth?.permissions ?? [];
-    const canReadPlanning = permissions.includes('planning.read');
-    const canWritePlanning = permissions.includes('planning.write');
-    const clubId = auth?.club?.clubId ?? '';
+    const activeClubPermissions = auth?.activeClub?.permissions ?? [];
+    const canReadPlanning = permissions.includes('planning.read') || activeClubPermissions.includes('planning.read');
+    const canWritePlanning = permissions.includes('planning.write') || activeClubPermissions.includes('planning.write');
+    const clubId = auth?.activeClub?.clubId ?? auth?.club?.clubId ?? auth?.activeClubId ?? '';
     const coachEmail = auth?.coachEmail || auth?.user?.email || '';
+    const coachWorkspace = hasCoachWorkspace(auth);
 
     const authenticated = Boolean(
       session.authenticated
       && auth?.isAuthenticated
       && clubId
+      && coachWorkspace
       && canReadPlanning
     );
+
+    debugDualOwnerState('planning-auth-provider', auth);
 
     return {
       loading: session.loading,

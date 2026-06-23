@@ -4,6 +4,7 @@ import type { OwnerClubDetailDto, OwnerClubListItemDto } from '../api/contracts'
 import { addOwnerClubCoach, createOwnerClub, fetchOwnerClubDetails, fetchOwnerClubs } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { SettingsDialog } from '../components/SettingsDialog';
+import { BottomNav } from '../components/BottomNav';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -151,7 +152,7 @@ export function OwnerDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-10 text-white">
+    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
       <div className="px-4 pb-4 pt-8 pt-safe">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -376,6 +377,8 @@ export function OwnerDashboard() {
           )}
         </Card>
       </div>
+
+      <BottomNav />
     </div>
   );
 }

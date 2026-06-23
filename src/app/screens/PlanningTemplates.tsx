@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Copy, Loader2, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
+import { Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
@@ -26,8 +32,8 @@ import {
   generateStepKey,
 } from '../components/planning/workout-step-utils';
 import {
-  archiveWorkoutTemplate,
   createWorkoutTemplate,
+  deleteWorkoutTemplate,
   duplicateWorkoutTemplate,
   getWorkoutTemplates,
   updateWorkoutTemplate,
@@ -155,6 +161,9 @@ export function PlanningTemplates() {
   const [editing, setEditing] = useState<WorkoutTemplate | null>(null);
   const [form, setForm] = useState<TemplateFormState>(emptyForm);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<WorkoutTemplate | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const loadTemplates = useCallback(async () => {
     try {
@@ -271,19 +280,25 @@ export function PlanningTemplates() {
     }
   };
 
-  const handleArchive = async (template: WorkoutTemplate) => {
-    if (!window.confirm(`Archive workout "${template.name}"?`)) {
-      return;
-    }
+  const openDeleteDialog = (template: WorkoutTemplate) => {
+    setDeleteTarget(template);
+    setDeleteOpen(true);
+  };
 
+  const handleDelete = async (template: WorkoutTemplate) => {
     try {
+      setDeleting(true);
       setError('');
       setSuccess('');
-      await archiveWorkoutTemplate(clubId, coachEmail, template.templateId);
-      setSuccess('Workout archived.');
+      await deleteWorkoutTemplate(clubId, coachEmail, template.templateId);
+      setDeleteOpen(false);
+      setDeleteTarget(null);
+      setSuccess('Workout deleted.');
       await loadTemplates();
     } catch (err) {
       setError(toApiError(err).message);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -342,17 +357,31 @@ export function PlanningTemplates() {
                       {template.steps.length} steps | v{template.version} | updated {new Date(template.updatedAt).toLocaleString()}
                     </p>
                   </div>
-                  <div className="flex gap-1">
-                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-300" title="Edit" aria-label="Edit" onClick={() => openEdit(template)}>
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-300" title="Duplicate workout" aria-label="Duplicate workout" onClick={() => void handleDuplicate(template.templateId)}>
-                      <Copy className="h-4 w-4" />
-                    </Button>
-                    <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-300 hover:text-red-300" title="Archive workout" aria-label="Archive workout" onClick={() => void handleArchive(template)}>
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8 shrink-0 text-zinc-300"
+                        title="More actions"
+                        aria-label={`More actions for ${template.name}`}
+                      >
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" sideOffset={8} className="w-44">
+                      <DropdownMenuItem onClick={() => openEdit(template)}>
+                        Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => void handleDuplicate(template.templateId)}>
+                        Duplicate
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => openDeleteDialog(template)} variant="destructive">
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
               </Card>
             ))}
@@ -449,6 +478,39 @@ export function PlanningTemplates() {
               disabled={saving}
             >
               {saving ? 'Creating...' : 'Confirm and create'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete library workout?</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              This will permanently delete this workout from the library.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-zinc-700"
+              onClick={() => {
+                setDeleteOpen(false);
+                setDeleteTarget(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => deleteTarget ? void handleDelete(deleteTarget) : undefined}
+              disabled={deleting || !deleteTarget}
+            >
+              {deleting ? 'Deleting...' : 'Delete workout'}
             </Button>
           </DialogFooter>
         </DialogContent>

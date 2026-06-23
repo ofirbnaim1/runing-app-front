@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Loader2, Plus, RefreshCw, XCircle } from 'lucide-react';
+import { CalendarClock, Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { BottomNav } from '../components/BottomNav';
 import { DateInputField, DateRangeFields } from '../components/DateRangeFields';
+import { formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu';
 import { Label } from '../components/ui/label';
-import { Input } from '../components/ui/input';
 import {
   Dialog,
   DialogContent,
@@ -14,12 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
-import {
-  calculateSmartWorkoutTotals,
-  formatDistance,
-  formatDuration,
-  formatPace,
-} from '../components/planning/workout-step-utils';
+import { calculateSmartWorkoutTotals, formatDistance, formatDuration, formatPace } from '../components/planning/workout-step-utils';
 import {
   assignPlannedWorkout,
   cancelAssignment,
@@ -70,6 +71,12 @@ type AthleteEstimateRow = {
   missingBasePace: boolean;
 };
 
+const ASSIGNMENT_STATUS_OPTIONS = [
+  { value: 'assigned', label: 'Scheduled' },
+  { value: 'completed', label: 'Completed' },
+  { value: 'cancelled', label: 'Cancelled' },
+] as const;
+
 function emptyCreateForm(): CreateAssignmentFormState {
   return {
     plannedWorkoutId: '',
@@ -83,7 +90,7 @@ function emptyCreateForm(): CreateAssignmentFormState {
 
 function emptyFilters(): FilterState {
   return {
-    status: '',
+    status: 'assigned',
     athleteId: '',
     dateFrom: '',
     dateTo: '',
@@ -146,6 +153,12 @@ export function PlanningAssignments() {
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleError, setRescheduleError] = useState('');
   const [rescheduling, setRescheduling] = useState(false);
+  const [cancelSingleOpen, setCancelSingleOpen] = useState(false);
+  const [cancelSingleTarget, setCancelSingleTarget] = useState<AssignedWorkout | null>(null);
+  const [cancelSingleLoading, setCancelSingleLoading] = useState(false);
+  const [cancelBatchOpen, setCancelBatchOpen] = useState(false);
+  const [cancelBatchTarget, setCancelBatchTarget] = useState<AssignedWorkout | null>(null);
+  const [cancelBatchLoading, setCancelBatchLoading] = useState(false);
 
   const loadBaseData = useCallback(async () => {
     const [athleteResponse, groupResponse, plannedResponse] = await Promise.all([
@@ -294,10 +307,6 @@ export function PlanningAssignments() {
     setFilters((current) => ({ ...current, [key]: value }));
   };
 
-  const applyFilters = async () => {
-    await loadAssignments(filters);
-  };
-
   const resetFilters = async () => {
     const next = emptyFilters();
     setFilters(next);
@@ -365,6 +374,16 @@ export function PlanningAssignments() {
     setRescheduleOpen(true);
   };
 
+  const openCancelSingleDialog = (assignment: AssignedWorkout) => {
+    setCancelSingleTarget(assignment);
+    setCancelSingleOpen(true);
+  };
+
+  const openCancelBatchDialog = (assignment: AssignedWorkout) => {
+    setCancelBatchTarget(assignment);
+    setCancelBatchOpen(true);
+  };
+
   const submitReschedule = async () => {
     if (!rescheduleTarget) return;
     try {
@@ -387,28 +406,36 @@ export function PlanningAssignments() {
   };
 
   const handleCancelSingle = async (assignment: AssignedWorkout) => {
-    if (!window.confirm(`Cancel this scheduled workout for ${assignment.athleteEmail}?`)) return;
     try {
+      setCancelSingleLoading(true);
       setError('');
       setSuccess('');
       await cancelAssignment(assignment.assignedWorkoutId, { clubId, coachEmail });
+      setCancelSingleOpen(false);
+      setCancelSingleTarget(null);
       setSuccess('Scheduled workout cancelled.');
       await loadAssignments(filters);
     } catch (err) {
       setError(toApiError(err).message);
+    } finally {
+      setCancelSingleLoading(false);
     }
   };
 
   const handleCancelBatch = async (assignmentBatchId: string) => {
-    if (!window.confirm('Cancel this workout for all athletes who received it together?\n\nThis will cancel every scheduled copy created in the same scheduling action.')) return;
     try {
+      setCancelBatchLoading(true);
       setError('');
       setSuccess('');
       const response = await cancelAssignmentBatch({ clubId, coachEmail, assignmentBatchId });
-      setSuccess(`Cancelled for everyone (${response.cancelledCount} workouts).`);
+      setCancelBatchOpen(false);
+      setCancelBatchTarget(null);
+      setSuccess(`Cancelled for all athletes (${response.cancelledCount} workouts).`);
       await loadAssignments(filters);
     } catch (err) {
       setError(toApiError(err).message);
+    } finally {
+      setCancelBatchLoading(false);
     }
   };
 
@@ -500,10 +527,11 @@ export function PlanningAssignments() {
             <div className="space-y-1">
               <Label>Status</Label>
               <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 box-border">
-                <option value="">All</option>
-                <option value="assigned">assigned</option>
-                <option value="completed">completed</option>
-                <option value="cancelled">cancelled</option>
+                {ASSIGNMENT_STATUS_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
               </select>
             </div>
             <div className="space-y-1">
@@ -531,11 +559,8 @@ export function PlanningAssignments() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void applyFilters()}>
-              Apply filters
-            </Button>
             <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void resetFilters()}>
-              Reset
+              Reset filters
             </Button>
             <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void reloadAll()}>
               <RefreshCw className="mr-1 h-3.5 w-3.5" />
@@ -561,8 +586,6 @@ export function PlanningAssignments() {
           <div className="space-y-2">
             {sortedAssignments.map((assignment) => {
               const athlete = athleteMap.get(assignment.athleteId);
-              const groupName = assignment.groupId ? groupMap.get(assignment.groupId)?.name : null;
-              const estimate = getAssignmentEstimate(assignment);
               const isAssigned = assignment.status === 'assigned';
               const canCancelSingle = assignment.status === 'assigned' || assignment.status === 'completed';
               const canSendToGarmin = assignment.deliveryStatus === 'not_sent' || assignment.deliveryStatus === 'failed';
@@ -573,7 +596,9 @@ export function PlanningAssignments() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <p className="truncate text-sm font-semibold text-zinc-100">{assignment.name}</p>
-                        <span className={`rounded-full border px-2 py-0.5 text-[11px] ${statusClass(assignment.status)}`}>{assignment.status}</span>
+                        <span className={`rounded-full border px-2 py-0.5 text-[11px] ${statusClass(assignment.status)}`}>
+                          {formatAssignmentStatusLabel(assignment.status)}
+                        </span>
                         <span className={`rounded-full border px-2 py-0.5 text-[11px] ${deliveryStatusClass(assignment.deliveryStatus)}`}>
                           {deliveryStatusLabel(assignment.deliveryStatus)}
                         </span>
@@ -582,18 +607,6 @@ export function PlanningAssignments() {
                         {athlete ? `${athleteDisplay(athlete)} (${assignment.athleteEmail})` : assignment.athleteEmail || assignment.athleteId}
                       </p>
                       <p className="mt-1 text-xs text-zinc-500">Scheduled date: {new Date(assignment.scheduledDate).toLocaleDateString()}</p>
-                      {groupName ? <p className="mt-1 text-xs text-zinc-500">Group: {groupName}</p> : null}
-                      {assignment.groupId && !groupName ? <p className="mt-1 text-xs text-zinc-500">Group workout</p> : null}
-                      {assignment.assignmentBatchId ? <p className="mt-1 text-xs text-zinc-500">Scheduled together with other athletes</p> : null}
-                      {estimate ? <p className="mt-1 text-xs text-zinc-500">Estimate: {estimate.text}</p> : null}
-                      {estimate?.warning ? <p className="mt-1 text-xs text-amber-300">{estimate.warning}</p> : null}
-                      {assignment.lastDeliveryError ? (
-                        <p className="mt-1 text-xs text-red-300">Garmin delivery error: {assignment.lastDeliveryError}</p>
-                      ) : null}
-                      {assignment.sentAt ? (
-                        <p className="mt-1 text-xs text-zinc-500">Garmin sent at: {new Date(assignment.sentAt).toLocaleString()}</p>
-                      ) : null}
-                      <p className="mt-1 text-xs text-zinc-500">Updated: {new Date(assignment.updatedAt).toLocaleString()}</p>
                     </div>
 
                     <div className="flex flex-wrap justify-end gap-1">
@@ -608,20 +621,38 @@ export function PlanningAssignments() {
                           Send to Garmin
                         </Button>
                       ) : null}
-                      {isAssigned ? (
-                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-400 hover:text-zinc-200" onClick={() => openRescheduleDialog(assignment)} title="Reschedule" aria-label={`Reschedule scheduled workout ${assignment.name}`}>
-                          <CalendarClock className="h-4 w-4" />
-                        </Button>
-                      ) : null}
-                      {canCancelSingle ? (
-                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-400 hover:text-red-300" onClick={() => void handleCancelSingle(assignment)} title="Cancel this scheduled workout" aria-label={`Cancel scheduled workout ${assignment.name}`}>
-                          <XCircle className="h-4 w-4" />
-                        </Button>
-                      ) : null}
-                      {assignment.assignmentBatchId ? (
-                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8 text-zinc-400 hover:text-amber-300" onClick={() => void handleCancelBatch(assignment.assignmentBatchId)} title="Cancel for everyone" aria-label="Cancel scheduled workout for everyone who received it together">
-                          <XCircle className="h-4 w-4" />
-                        </Button>
+                      {(isAssigned || canCancelSingle || assignment.assignmentBatchId) ? (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 shrink-0 text-zinc-400 hover:text-zinc-200"
+                              title="More actions"
+                              aria-label={`More actions for ${assignment.name}`}
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end" sideOffset={8} className="w-52">
+                            {isAssigned ? (
+                              <DropdownMenuItem onClick={() => openRescheduleDialog(assignment)}>
+                                Reschedule
+                              </DropdownMenuItem>
+                            ) : null}
+                            {canCancelSingle ? (
+                              <DropdownMenuItem onClick={() => openCancelSingleDialog(assignment)}>
+                                Cancel for athlete
+                              </DropdownMenuItem>
+                            ) : null}
+                            {assignment.assignmentBatchId ? (
+                              <DropdownMenuItem onClick={() => openCancelBatchDialog(assignment)}>
+                                Cancel for all athletes
+                              </DropdownMenuItem>
+                            ) : null}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       ) : null}
                     </div>
                   </div>
@@ -806,6 +837,72 @@ export function PlanningAssignments() {
             </Button>
             <Button type="button" onClick={() => void submitReschedule()} disabled={rescheduling}>
               {rescheduling ? 'Saving...' : 'Save date'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={cancelSingleOpen} onOpenChange={setCancelSingleOpen}>
+        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cancel workout for this athlete?</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              This will cancel the scheduled workout for this athlete.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-zinc-700"
+              onClick={() => {
+                setCancelSingleOpen(false);
+                setCancelSingleTarget(null);
+              }}
+            >
+              Keep workout
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => cancelSingleTarget ? void handleCancelSingle(cancelSingleTarget) : undefined}
+              disabled={cancelSingleLoading || !cancelSingleTarget}
+            >
+              {cancelSingleLoading ? 'Cancelling...' : 'Cancel workout'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={cancelBatchOpen} onOpenChange={setCancelBatchOpen}>
+        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Cancel workout for all athletes?</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              This will cancel the scheduled workout for all athletes in the group.
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-zinc-700"
+              onClick={() => {
+                setCancelBatchOpen(false);
+                setCancelBatchTarget(null);
+              }}
+            >
+              Keep workouts
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => cancelBatchTarget?.assignmentBatchId ? void handleCancelBatch(cancelBatchTarget.assignmentBatchId) : undefined}
+              disabled={cancelBatchLoading || !cancelBatchTarget?.assignmentBatchId}
+            >
+              {cancelBatchLoading ? 'Cancelling...' : 'Cancel for all athletes'}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -141,7 +141,7 @@ export async function duplicateWorkoutTemplate(templateId: string, payload: Dupl
   return response.data;
 }
 
-export async function archiveWorkoutTemplate(clubId: string, coachEmail: string, templateId: string) {
+export async function deleteWorkoutTemplate(clubId: string, coachEmail: string, templateId: string) {
   const response = await apiClient.delete<WorkoutTemplate>(`/api/coach/workout-templates/${templateId}`, {
     params: { clubId, coachEmail },
   });
@@ -180,7 +180,7 @@ export async function duplicatePlannedWorkout(plannedWorkoutId: string, payload:
   return response.data;
 }
 
-export async function archivePlannedWorkout(clubId: string, coachEmail: string, plannedWorkoutId: string) {
+export async function deletePlannedWorkout(clubId: string, coachEmail: string, plannedWorkoutId: string) {
   const response = await apiClient.delete<PlannedWorkout>(`/api/coach/planned-workouts/${plannedWorkoutId}`, {
     params: { clubId, coachEmail },
   });
