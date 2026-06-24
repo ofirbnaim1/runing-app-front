@@ -23,6 +23,8 @@ import type {
   PlannedWorkoutCreateRequest,
   PlannedWorkoutUpdateRequest,
   RescheduleAssignmentRequest,
+  RescheduleAssignmentBatchRequest,
+  RescheduleAssignmentBatchResponse,
   UpdatePlanningAthleteRequest,
   UpdatePlanningGroupRequest,
   UpdateWorkoutTemplateRequest,
@@ -217,6 +219,11 @@ export async function cancelAssignment(assignedWorkoutId: string, payload: Cance
 
 export async function cancelAssignmentBatch(payload: CancelAssignmentBatchRequest) {
   const response = await apiClient.post<AssignmentBatchCancelResponse>('/api/coach/assignments/batches/cancel', payload);
+  return response.data;
+}
+
+export async function rescheduleAssignmentBatch(assignmentBatchId: string, payload: RescheduleAssignmentBatchRequest) {
+  const response = await apiClient.put<RescheduleAssignmentBatchResponse>(`/api/coach/assignments/batches/${assignmentBatchId}/schedule`, payload);
   return response.data;
 }
 

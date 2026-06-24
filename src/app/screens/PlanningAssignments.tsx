@@ -30,6 +30,7 @@ import {
   getPlanningGroups,
   listCoachAssignments,
   rescheduleAssignment,
+  rescheduleAssignmentBatch,
   sendAssignmentToGarmin,
 } from '../api/coach';
 import type {
@@ -150,6 +151,7 @@ export function PlanningAssignments() {
 
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [rescheduleTarget, setRescheduleTarget] = useState<AssignedWorkout | null>(null);
+  const [rescheduleBatchTarget, setRescheduleBatchTarget] = useState<AssignedWorkout | null>(null);
   const [rescheduleDate, setRescheduleDate] = useState('');
   const [rescheduleError, setRescheduleError] = useState('');
   const [rescheduling, setRescheduling] = useState(false);
@@ -369,6 +371,15 @@ export function PlanningAssignments() {
 
   const openRescheduleDialog = (assignment: AssignedWorkout) => {
     setRescheduleTarget(assignment);
+    setRescheduleBatchTarget(null);
+    setRescheduleDate(assignment.scheduledDate);
+    setRescheduleError('');
+    setRescheduleOpen(true);
+  };
+
+  const openRescheduleBatchDialog = (assignment: AssignedWorkout) => {
+    setRescheduleBatchTarget(assignment);
+    setRescheduleTarget(null);
     setRescheduleDate(assignment.scheduledDate);
     setRescheduleError('');
     setRescheduleOpen(true);
@@ -385,7 +396,7 @@ export function PlanningAssignments() {
   };
 
   const submitReschedule = async () => {
-    if (!rescheduleTarget) return;
+    if (!rescheduleTarget && !rescheduleBatchTarget) return;
     try {
       setRescheduleError('');
       setRescheduling(true);
@@ -393,10 +404,24 @@ export function PlanningAssignments() {
       setSuccess('');
       if (!rescheduleDate.trim()) throw new Error('Scheduled date is required.');
 
-      await rescheduleAssignment(rescheduleTarget.assignedWorkoutId, { clubId, coachEmail, scheduledDate: rescheduleDate });
+      if (rescheduleBatchTarget?.assignmentBatchId && rescheduleBatchTarget.isMultiAthleteBatch) {
+        const response = await rescheduleAssignmentBatch(rescheduleBatchTarget.assignmentBatchId, {
+          clubId,
+          coachEmail,
+          scheduledDate: rescheduleDate,
+        });
+        if (response.failedCount > 0) {
+          setError('Some athletes were updated, but Garmin update failed for others.');
+        }
+        setSuccess(`Rescheduled ${response.rescheduledCount} workout${response.rescheduledCount === 1 ? '' : 's'}.`);
+      } else if (rescheduleTarget) {
+        await rescheduleAssignment(rescheduleTarget.assignedWorkoutId, { clubId, coachEmail, scheduledDate: rescheduleDate });
+        setSuccess('Scheduled workout updated.');
+      }
+
       setRescheduleOpen(false);
       setRescheduleTarget(null);
-      setSuccess('Scheduled workout updated.');
+      setRescheduleBatchTarget(null);
       await loadAssignments(filters);
     } catch (err) {
       setRescheduleError(toApiError(err).message);
@@ -428,6 +453,9 @@ export function PlanningAssignments() {
       setError('');
       setSuccess('');
       const response = await cancelAssignmentBatch({ clubId, coachEmail, assignmentBatchId });
+      if (response.failedCount > 0) {
+        setError('Some athletes were updated, but Garmin update failed for others.');
+      }
       setCancelBatchOpen(false);
       setCancelBatchTarget(null);
       setSuccess(`Cancelled for all athletes (${response.cancelledCount} workouts).`);
@@ -588,7 +616,11 @@ export function PlanningAssignments() {
               const athlete = athleteMap.get(assignment.athleteId);
               const isAssigned = assignment.status === 'assigned';
               const canCancelSingle = assignment.status === 'assigned' || assignment.status === 'completed';
-              const canSendToGarmin = assignment.deliveryStatus === 'not_sent' || assignment.deliveryStatus === 'failed';
+              const isMultiAthleteBatch = assignment.isMultiAthleteBatch === true;
+              const canRescheduleBatch = isAssigned && isMultiAthleteBatch;
+              const canCancelBatch = canCancelSingle && isMultiAthleteBatch;
+              const canSendToGarmin = isAssigned && (assignment.deliveryStatus === 'not_sent' || assignment.deliveryStatus === 'failed');
+              const hasMoreActions = isAssigned || canCancelSingle || canRescheduleBatch || canCancelBatch;
 
               return (
                 <Card key={assignment.assignedWorkoutId} className="border-zinc-800 bg-zinc-900/60 p-3">
@@ -621,7 +653,7 @@ export function PlanningAssignments() {
                           Send to Garmin
                         </Button>
                       ) : null}
-                      {(isAssigned || canCancelSingle || assignment.assignmentBatchId) ? (
+                      {hasMoreActions ? (
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <Button
@@ -636,17 +668,32 @@ export function PlanningAssignments() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" sideOffset={8} className="w-52">
-                            {isAssigned ? (
+                            {isAssigned && !isMultiAthleteBatch ? (
                               <DropdownMenuItem onClick={() => openRescheduleDialog(assignment)}>
                                 Reschedule
                               </DropdownMenuItem>
                             ) : null}
-                            {canCancelSingle ? (
-                              <DropdownMenuItem onClick={() => openCancelSingleDialog(assignment)}>
-                                Cancel for athlete
+                            {canRescheduleBatch ? (
+                              <DropdownMenuItem onClick={() => openRescheduleDialog(assignment)}>
+                                Reschedule for this athlete
                               </DropdownMenuItem>
                             ) : null}
-                            {assignment.assignmentBatchId ? (
+                            {canRescheduleBatch ? (
+                              <DropdownMenuItem onClick={() => openRescheduleBatchDialog(assignment)}>
+                                Reschedule for all athletes
+                              </DropdownMenuItem>
+                            ) : null}
+                            {canCancelSingle && !isMultiAthleteBatch ? (
+                              <DropdownMenuItem onClick={() => openCancelSingleDialog(assignment)}>
+                                Cancel workout
+                              </DropdownMenuItem>
+                            ) : null}
+                            {canCancelSingle && isMultiAthleteBatch ? (
+                              <DropdownMenuItem onClick={() => openCancelSingleDialog(assignment)}>
+                                Cancel for this athlete
+                              </DropdownMenuItem>
+                            ) : null}
+                            {canCancelBatch ? (
                               <DropdownMenuItem onClick={() => openCancelBatchDialog(assignment)}>
                                 Cancel for all athletes
                               </DropdownMenuItem>
@@ -812,11 +859,24 @@ export function PlanningAssignments() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={rescheduleOpen} onOpenChange={setRescheduleOpen}>
+      <Dialog
+        open={rescheduleOpen}
+        onOpenChange={(open) => {
+          setRescheduleOpen(open);
+          if (!open) {
+            setRescheduleTarget(null);
+            setRescheduleBatchTarget(null);
+          }
+        }}
+      >
         <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Reschedule scheduled workout</DialogTitle>
-            <DialogDescription className="text-zinc-400">Update the scheduled date for this workout.</DialogDescription>
+            <DialogTitle>{rescheduleBatchTarget ? 'Reschedule workout for all athletes' : 'Reschedule scheduled workout'}</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              {rescheduleBatchTarget
+                ? 'Update the scheduled date for all athletes in this batch.'
+                : 'Update the scheduled date for this workout.'}
+            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-1.5">
@@ -832,11 +892,20 @@ export function PlanningAssignments() {
           {rescheduleError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{rescheduleError}</Card> : null}
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setRescheduleOpen(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-zinc-700"
+              onClick={() => {
+                setRescheduleOpen(false);
+                setRescheduleTarget(null);
+                setRescheduleBatchTarget(null);
+              }}
+            >
               Cancel
             </Button>
             <Button type="button" onClick={() => void submitReschedule()} disabled={rescheduling}>
-              {rescheduling ? 'Saving...' : 'Save date'}
+              {rescheduling ? 'Saving...' : rescheduleBatchTarget ? 'Reschedule all athletes' : 'Save date'}
             </Button>
           </DialogFooter>
         </DialogContent>

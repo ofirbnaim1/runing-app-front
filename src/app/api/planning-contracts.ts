@@ -112,6 +112,8 @@ export interface PlannedWorkout extends AuditMetadata {
 export interface AssignedWorkout extends AuditMetadata {
   assignedWorkoutId: string;
   assignmentBatchId: string;
+  batchSize?: number;
+  isMultiAthleteBatch?: boolean;
   athleteId: string;
   athleteEmail: string;
   groupId: string | null;
@@ -152,8 +154,30 @@ export interface AssignmentGarminSendResponse {
 
 export interface AssignmentBatchCancelResponse {
   assignmentBatchId: string;
+  totalCount: number;
   cancelledCount: number;
+  garminDeletedCount: number;
+  failedCount: number;
   cancelledAssignmentIds: string[];
+  failures: AssignmentBatchFailure[];
+}
+
+export interface AssignmentBatchFailure {
+  assignedWorkoutId: string;
+  athleteId: string;
+  athleteName: string;
+  message: string;
+}
+
+export interface RescheduleAssignmentBatchResponse {
+  assignmentBatchId: string;
+  scheduledDate: string;
+  totalCount: number;
+  rescheduledCount: number;
+  garminUpdatedCount: number;
+  failedCount: number;
+  rescheduledAssignmentIds: string[];
+  failures: AssignmentBatchFailure[];
 }
 
 export interface CreateCoachRequest {
@@ -274,6 +298,10 @@ export interface RescheduleAssignmentRequest extends PlanningOwnershipInput {
 
 export interface CancelAssignmentBatchRequest extends PlanningOwnershipInput {
   assignmentBatchId: string;
+}
+
+export interface RescheduleAssignmentBatchRequest extends PlanningOwnershipInput {
+  scheduledDate: string;
 }
 
 export interface AthletePlannedWorkoutsQuery {
