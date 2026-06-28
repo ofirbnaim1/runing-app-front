@@ -676,7 +676,7 @@ export function PlanningAthletes() {
       </div>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit athlete' : 'Create athlete'}</DialogTitle>
             <DialogDescription className="text-zinc-400">

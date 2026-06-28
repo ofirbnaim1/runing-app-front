@@ -284,7 +284,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
         <select
           value={selectableMode}
           onChange={(e) => updateMode(e.target.value as TargetMode)}
-          className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+          className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
         >
           <option value="none">No target</option>
           <option value="custom_pace">Custom pace</option>
@@ -297,7 +297,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
       </div>
 
       {target.mode === 'custom_pace' ? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>Minutes</Label>
             <Input
@@ -339,7 +339,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
       ) : null}
 
       {target.mode === 'pace_offset' ? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>Direction</Label>
             <select
@@ -352,7 +352,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                   }),
                 )
               }
-              className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+              className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
             >
               <option value="faster">Faster</option>
               <option value="slower">Slower</option>
@@ -436,7 +436,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                   }),
                 )
               }
-              className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+              className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
             >
               <option value="single">Single BPM</option>
               <option value="range">BPM range</option>
@@ -444,7 +444,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
           </div>
 
           {target.useHeartRateRange ? (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Min BPM</Label>
                 <Input
@@ -518,7 +518,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                 }),
               )
             }
-            className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+            className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
           >
             {EFFORT_LEVELS.map((value) => (
               <option key={value} value={value}>
@@ -736,7 +736,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                             children: e.target.value === 'repeat' ? current.children : [],
                           }))
                         }
-                        className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                        className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                       >
                         {STEP_TYPES.map((value) => (
                           <option key={value} value={value}>
@@ -753,7 +753,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                           <select
                             value={step.advancementType}
                             onChange={(e) => updateStep(index, (current) => ({ ...current, advancementType: e.target.value }))}
-                            className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                            className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                           >
                             {ADVANCEMENT_TYPES.map((value) => (
                               <option key={value} value={value}>
@@ -773,7 +773,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                 durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
                               }))
                             }
-                            className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                            className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                           >
                             {DURATION_KINDS.map((value) => (
                               <option key={value} value={value}>
@@ -804,7 +804,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                             <select
                               value={normalizeDurationUnit(step.durationKind, step.durationUnit)}
                               onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
-                              className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                              className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                             >
                               {stepDurationUnits.map((value) => (
                                 <option key={value} value={value}>
@@ -933,7 +933,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                         stepType: e.target.value,
                                       }))
                                     }
-                                    className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                                    className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                                   >
                                     {CHILD_STEP_TYPES.map((value) => (
                                       <option key={value} value={value}>
@@ -949,7 +949,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                         advancementType: e.target.value,
                                       }))
                                     }
-                                    className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                                    className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                                   >
                                     {ADVANCEMENT_TYPES.map((value) => (
                                       <option key={value} value={value}>
@@ -966,7 +966,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                         durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
                                       }))
                                     }
-                                    className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                                    className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                                   >
                                     {DURATION_KINDS.map((value) => (
                                       <option key={value} value={value}>
@@ -980,7 +980,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                       onChange={(e) =>
                                         updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
                                       }
-                                      className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                                      className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                                     >
                                       {childDurationUnits.map((value) => (
                                         <option key={value} value={value}>

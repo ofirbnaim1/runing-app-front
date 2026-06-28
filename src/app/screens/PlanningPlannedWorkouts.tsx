@@ -574,9 +574,9 @@ export function PlanningPlannedWorkouts() {
         {error ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card> : null}
 
         <Card className="border-zinc-800 bg-zinc-900/60 p-3">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-zinc-400">{sortedPlannedWorkouts.length} planned workouts</p>
-            <div className="flex gap-2">
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="min-w-0 text-xs text-zinc-400">{sortedPlannedWorkouts.length} planned workouts</p>
+            <div className="flex min-w-0 flex-col gap-2 sm:w-auto sm:flex-row">
               <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void loadData()}>
                 <RefreshCw className="mr-1 h-3.5 w-3.5" />
                 Refresh
@@ -650,7 +650,7 @@ export function PlanningPlannedWorkouts() {
       </div>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit planned workout' : 'Create planned workout'}</DialogTitle>
             <DialogDescription className="text-zinc-400">
@@ -674,7 +674,7 @@ export function PlanningPlannedWorkouts() {
                       setLibraryBehavior('use_as_is');
                     }
                   }}
-                  className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                 >
                   <option value="library">Use existing workout from library</option>
                   <option value="quick">Create quick one-time workout</option>
@@ -699,7 +699,7 @@ export function PlanningPlannedWorkouts() {
                       steps: selectedTemplate ? cloneStepsWithNewKeys(selectedTemplate.steps) : current.steps,
                     }));
                   }}
-                  className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                 >
                   <option value="">Select workout</option>
                   {activeTemplates.map((template) => (
@@ -717,7 +717,7 @@ export function PlanningPlannedWorkouts() {
                 <select
                   value={libraryBehavior}
                   onChange={(e) => setLibraryBehavior(e.target.value as LibraryCreationBehavior)}
-                  className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                 >
                   <option value="use_as_is">Use as-is</option>
                   <option value="customize_copy">Customize copy</option>
@@ -743,7 +743,7 @@ export function PlanningPlannedWorkouts() {
               <select
                 value={form.status}
                 onChange={(e) => setForm((current) => ({ ...current, status: e.target.value === 'active' ? 'active' : 'draft' }))}
-                className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
               >
                 <option value="draft">draft</option>
                 <option value="active">active</option>
@@ -779,7 +779,7 @@ export function PlanningPlannedWorkouts() {
       </Dialog>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Planned Workout Preview</DialogTitle>
             <DialogDescription className="text-zinc-400">Confirm before creating this planned workout.</DialogDescription>
@@ -875,7 +875,7 @@ export function PlanningPlannedWorkouts() {
       </Dialog>
 
       <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
-        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Schedule workout</DialogTitle>
             <DialogDescription className="text-zinc-400">Schedule this planned workout for athlete(s) or a group.</DialogDescription>
@@ -905,7 +905,7 @@ export function PlanningPlannedWorkouts() {
                     groupId: '',
                   }))
                 }
-                className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
               >
                 <option value="single">Single athlete</option>
                 <option value="multiple">Multiple athletes</option>
@@ -919,7 +919,7 @@ export function PlanningPlannedWorkouts() {
                 <select
                   value={scheduleForm.athleteId}
                   onChange={(e) => setScheduleForm((current) => ({ ...current, athleteId: e.target.value }))}
-                  className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                 >
                   <option value="">Select athlete</option>
                   {sortedAthletes.map((athlete) => (
@@ -960,7 +960,7 @@ export function PlanningPlannedWorkouts() {
                 <select
                   value={scheduleForm.groupId}
                   onChange={(e) => setScheduleForm((current) => ({ ...current, groupId: e.target.value }))}
-                  className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100"
+                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                 >
                   <option value="">Select group</option>
                   {sortedGroups.map((group) => (

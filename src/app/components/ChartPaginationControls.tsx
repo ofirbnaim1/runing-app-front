@@ -23,12 +23,12 @@ export function ChartPaginationControls({
   const end = Math.min(totalCount, (safePage + 1) * pageSize);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+    <div className="mb-4 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="text-xs text-zinc-500">
         Showing {start}-{end} of {totalCount} {label}
       </div>
-      <div className="flex items-center gap-2">
-        <label className="text-xs text-zinc-400">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
+        <label className="shrink-0 text-xs text-zinc-400">
           Page size
         </label>
         <select
@@ -49,7 +49,7 @@ export function ChartPaginationControls({
         >
           Previous
         </button>
-        <span className="min-w-12 text-center text-xs text-zinc-400">
+        <span className="min-w-12 shrink-0 text-center text-xs text-zinc-400">
           {safePage + 1}/{totalPages}
         </span>
         <button

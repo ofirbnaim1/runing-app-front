@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { Plus, RefreshCw } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { BottomNav } from '../components/BottomNav';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
 import { createCoach } from '../api/coach';
 import { toApiError } from '../api/client';
@@ -49,6 +51,7 @@ export function ClubMembers() {
   const [coachFirstName, setCoachFirstName] = useState('');
   const [coachLastName, setCoachLastName] = useState('');
   const [creating, setCreating] = useState(false);
+  const [formOpen, setFormOpen] = useState(false);
 
   const canManageCoaches = useMemo(() => {
     const role = (authContext?.role || '').trim().toLowerCase();
@@ -80,17 +83,22 @@ export function ClubMembers() {
       const firstName = coachFirstName.trim();
       const lastName = coachLastName.trim();
       const fullName = `${firstName} ${lastName}`.trim();
-      await createCoach({
+      const response = await createCoach({
         email: coachEmail.trim(),
         firstName,
         lastName,
         fullName,
         displayName: fullName || coachEmail.trim(),
       });
-      setSuccess('Coach created. Initial password is the coach email.');
+      setSuccess(
+        response.temporaryPassword
+          ? `Coach created. Temporary password: ${response.temporaryPassword} The coach must change password on first login.`
+          : 'Coach created. Ask the coach to use the existing password or generate a temporary password from the login screen.',
+      );
       setCoachEmail('');
       setCoachFirstName('');
       setCoachLastName('');
+      setFormOpen(false);
       await reload();
     } catch (err) {
       setError(toApiError(err).message);
@@ -108,26 +116,30 @@ export function ClubMembers() {
       </div>
 
       <div className="px-4 space-y-3">
-        <Card className="border-zinc-800 bg-zinc-900/60 p-3 flex items-center justify-between">
-          <Button type="button" variant="outline" className="border-zinc-700" onClick={() => void reload()} disabled={loading}>
-            {loading ? 'Refreshing...' : 'Refresh'}
-          </Button>
-          <Link to="/planning/athletes" className="text-xs text-blue-300">Open Athletes Management</Link>
-        </Card>
-
-        {canManageCoaches ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
-            <p className="text-sm font-semibold">Add Coach</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <Input value={coachEmail} onChange={(e) => setCoachEmail(e.target.value)} placeholder="Coach email" className="border-zinc-700 bg-zinc-900" />
-              <Input value={coachFirstName} onChange={(e) => setCoachFirstName(e.target.value)} placeholder="First name" className="border-zinc-700 bg-zinc-900" />
-              <Input value={coachLastName} onChange={(e) => setCoachLastName(e.target.value)} placeholder="Last name" className="border-zinc-700 bg-zinc-900" />
+        <Card className="border-zinc-800 bg-zinc-900/60 p-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-xs text-zinc-400">
+                {(data?.owners.length || 0) + (data?.coaches.length || 0) + (data?.athletes.length || 0)} members
+              </p>
+              <Link to="/planning/athletes" className="mt-1 inline-flex text-xs text-blue-300">
+                Open Athletes Management
+              </Link>
             </div>
-            <Button type="button" disabled={creating || !coachEmail.trim()} onClick={() => void handleAddCoach()}>
-              {creating ? 'Creating...' : 'Create coach'}
-            </Button>
-          </Card>
-        ) : null}
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void reload()} disabled={loading}>
+                <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                {loading ? 'Refreshing...' : 'Refresh'}
+              </Button>
+              {canManageCoaches ? (
+                <Button type="button" size="sm" onClick={() => setFormOpen(true)}>
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  Add coach
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </Card>
 
         {error ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">{error}</Card> : null}
         {success ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">{success}</Card> : null}
@@ -136,8 +148,43 @@ export function ClubMembers() {
         <MemberList title="Coaches" members={data?.coaches || []} />
         <MemberList title="Athletes" members={data?.athletes || []} />
       </div>
+
+      <Dialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          setFormOpen(open);
+          if (!open && !creating) {
+            setCoachEmail('');
+            setCoachFirstName('');
+            setCoachLastName('');
+          }
+        }}
+      >
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add coach</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              Create a new coach for this club with the existing single-club membership flow.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid grid-cols-1 gap-3">
+            <Input value={coachEmail} onChange={(e) => setCoachEmail(e.target.value)} placeholder="Coach email" className="border-zinc-700 bg-zinc-900" />
+            <Input value={coachFirstName} onChange={(e) => setCoachFirstName(e.target.value)} placeholder="First name" className="border-zinc-700 bg-zinc-900" />
+            <Input value={coachLastName} onChange={(e) => setCoachLastName(e.target.value)} placeholder="Last name" className="border-zinc-700 bg-zinc-900" />
+          </div>
+
+          <DialogFooter>
+            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setFormOpen(false)} disabled={creating}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={creating || !coachEmail.trim()} onClick={() => void handleAddCoach()}>
+              {creating ? 'Creating...' : 'Create coach'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <BottomNav />
     </div>
   );
 }
-

@@ -8,6 +8,7 @@ body {
   padding: 0;
   overflow-x: hidden;
   overscroll-behavior-y: none;
+  background: #09090b;
 }
 
 html {
@@ -17,6 +18,7 @@ html {
 
 #root {
   min-height: 100%;
+  width: 100%;
 }
 
 /* Safe area for mobile devices */
@@ -36,23 +38,12 @@ html {
 .app-content {
   width: 100%;
   max-width: 100%;
-  overflow-x: clip;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
-/* Mobile viewport optimization */
 @media (min-width: 768px) {
   body {
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
     background: #18181b;
-  }
-  
-  #root {
-    max-width: 480px;
-    width: 100%;
-    min-height: 100vh;
-    background: #09090b;
-    box-shadow: 0 0 40px rgba(0, 0, 0, 0.5);
   }
 }

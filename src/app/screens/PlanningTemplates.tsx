@@ -390,7 +390,7 @@ export function PlanningTemplates() {
       </div>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit library workout' : 'Create library workout'}</DialogTitle>
             <DialogDescription className="text-zinc-400">Build reusable workouts. Step IDs are managed automatically.</DialogDescription>
@@ -442,7 +442,7 @@ export function PlanningTemplates() {
       </Dialog>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Workout Summary Preview</DialogTitle>
             <DialogDescription className="text-zinc-400">Review before creating this library workout.</DialogDescription>

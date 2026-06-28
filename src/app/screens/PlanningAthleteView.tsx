@@ -221,7 +221,7 @@ export function PlanningAthleteView() {
             <select
               value={selectedAthleteId}
               onChange={(e) => setSelectedAthleteId(e.target.value)}
-              className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 box-border"
+              className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 box-border md:text-sm"
               disabled={loadingAthletes || sortedAthletes.length === 0}
             >
               <option value="">Select athlete</option>
@@ -359,7 +359,7 @@ export function PlanningAthleteView() {
       </div>
 
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-4xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>
               {detailAssignment?.status === 'completed' ? 'Completed workout' : 'Scheduled workout'}

@@ -55,7 +55,7 @@ export function PeriodSelector({
                       value={period.label}
                       onChange={(e) => onUpdateLabel(period.id, e.target.value)}
                       placeholder={`Period ${idx + 1}`}
-                      className="bg-zinc-800 border-zinc-700 text-sm h-8"
+                      className="h-8 border-zinc-700 bg-zinc-800 text-base md:text-sm"
                     />
                   </div>
 

@@ -393,8 +393,8 @@ export function AthleteFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-zinc-950 border-zinc-800 text-white max-h-[calc(100vh-7rem)] sm:max-h-[calc(100vh-4rem)] overflow-hidden p-0 flex flex-col">
-        <DialogHeader className="px-6 pt-6 pb-3 border-b border-zinc-800">
+      <DialogContent className="flex max-h-[calc(100dvh-1rem)] flex-col overflow-hidden border-zinc-800 bg-zinc-950 p-0 text-white sm:max-h-[calc(100dvh-4rem)]">
+        <DialogHeader className="border-b border-zinc-800 px-4 pb-3 pt-4 sm:px-6 sm:pt-6">
           <DialogTitle>{isEditMode ? 'Edit athlete' : 'Create athlete'}</DialogTitle>
           <DialogDescription className="text-zinc-400">
             Store a coach-owned athlete profile locally for Phase 1 planning workflows.
@@ -402,7 +402,7 @@ export function AthleteFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-          <div className="flex-1 overflow-y-auto px-6 py-4 pb-8 space-y-4">
+          <div className="flex-1 space-y-4 overflow-x-hidden overflow-y-auto px-4 py-4 pb-8 sm:px-6">
             <AthleteProfileEditorSections
               values={editorValues}
               onFieldChange={(key, value) => {
@@ -473,7 +473,7 @@ export function AthleteFormDialog({
             ) : null}
           </div>
 
-          <DialogFooter className="px-6 py-4 border-t border-zinc-800 bg-zinc-950/95">
+          <DialogFooter className="border-t border-zinc-800 bg-zinc-950/95 px-4 py-4 sm:px-6">
             <Button
               type="button"
               variant="outline"

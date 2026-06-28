@@ -195,6 +195,7 @@ export interface CoachMembershipResponse {
   email: string;
   clubId: string;
   role: string;
+  temporaryPassword: string;
   userCreated: boolean;
   membershipCreated: boolean;
   credentialExists: boolean;

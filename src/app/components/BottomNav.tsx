@@ -46,7 +46,7 @@ export function BottomNav() {
   
   return (
     <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-800 bg-zinc-900/95 pb-safe backdrop-blur-lg">
-      <div className="mx-auto max-w-md px-2 py-2 sm:px-4 sm:py-3">
+      <div className="mx-auto w-full max-w-6xl px-2 py-2 sm:px-4 sm:py-3">
         <div className={`flex items-center ${navItems.length === 1 ? 'justify-center' : 'justify-around'}`}>
           {navItems.map(({ icon: Icon, label, path }) => {
             // Special handling for nested routes

@@ -554,7 +554,7 @@ export function PlanningAssignments() {
           <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label>Status</Label>
-              <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 box-border">
+              <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 box-border md:text-sm">
                 {ASSIGNMENT_STATUS_OPTIONS.map((option) => (
                   <option key={option.value} value={option.value}>
                     {option.label}
@@ -564,7 +564,7 @@ export function PlanningAssignments() {
             </div>
             <div className="space-y-1">
               <Label>Athlete</Label>
-              <select value={filters.athleteId} onChange={(e) => setFilter('athleteId', e.target.value)} className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100 box-border">
+              <select value={filters.athleteId} onChange={(e) => setFilter('athleteId', e.target.value)} className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 box-border md:text-sm">
                 <option value="">All athletes</option>
                 {sortedAthletes.map((athlete) => (
                   <option key={athlete.athleteId} value={athlete.athleteId}>
@@ -711,7 +711,7 @@ export function PlanningAssignments() {
       </div>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[calc(100vh-6rem)] overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Schedule workout</DialogTitle>
             <DialogDescription className="text-zinc-400">Schedule a planned workout for athlete(s) or a group.</DialogDescription>
@@ -720,7 +720,7 @@ export function PlanningAssignments() {
           <div className="space-y-3">
             <div className="space-y-1.5">
               <Label>Planned workout</Label>
-              <select value={createForm.plannedWorkoutId} onChange={(e) => setCreateField('plannedWorkoutId', e.target.value)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+              <select value={createForm.plannedWorkoutId} onChange={(e) => setCreateField('plannedWorkoutId', e.target.value)} className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm">
                 <option value="">Select planned workout</option>
                 {activePlannedWorkouts.map((plannedWorkout) => (
                   <option key={plannedWorkout.plannedWorkoutId} value={plannedWorkout.plannedWorkoutId}>
@@ -742,7 +742,7 @@ export function PlanningAssignments() {
 
             <div className="space-y-1.5">
               <Label>Target mode</Label>
-              <select value={createForm.mode} onChange={(e) => setCreateField('mode', e.target.value as AssignmentTargetMode)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+              <select value={createForm.mode} onChange={(e) => setCreateField('mode', e.target.value as AssignmentTargetMode)} className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm">
                 <option value="single">Single athlete</option>
                 <option value="multiple">Multiple athletes</option>
                 <option value="group">Group</option>
@@ -752,7 +752,7 @@ export function PlanningAssignments() {
             {createForm.mode === 'single' ? (
               <div className="space-y-1.5">
                 <Label>Athlete</Label>
-                <select value={createForm.athleteId} onChange={(e) => setCreateField('athleteId', e.target.value)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+                <select value={createForm.athleteId} onChange={(e) => setCreateField('athleteId', e.target.value)} className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm">
                   <option value="">Select athlete</option>
                   {sortedAthletes.map((athlete) => (
                     <option key={athlete.athleteId} value={athlete.athleteId}>
@@ -784,7 +784,7 @@ export function PlanningAssignments() {
             {createForm.mode === 'group' ? (
               <div className="space-y-1.5">
                 <Label>Group</Label>
-                <select value={createForm.groupId} onChange={(e) => setCreateField('groupId', e.target.value)} className="h-9 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-sm text-zinc-100">
+                <select value={createForm.groupId} onChange={(e) => setCreateField('groupId', e.target.value)} className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm">
                   <option value="">Select group</option>
                   {sortedGroups.map((group) => (
                     <option key={group.groupId} value={group.groupId}>

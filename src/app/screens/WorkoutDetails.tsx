@@ -806,8 +806,8 @@ export function WorkoutDetails() {
 
           <div className={`${stepsView === 'table' ? 'block' : 'hidden'}`}>
             {hasGroupedComparison || isPlannedOnly || isLegacyFallback ? (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/50">
-                <table className="w-full table-fixed text-sm">
+              <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50">
+                <table className="min-w-[36rem] w-full table-fixed text-sm">
                   <thead>
                     <tr className="border-b border-zinc-800 bg-zinc-900/40 text-[11px] uppercase tracking-[0.14em] text-zinc-500">
                       <th className="w-8 px-1.5 py-2 text-left font-medium">#</th>
@@ -884,7 +884,8 @@ export function WorkoutDetails() {
                             <tr className="border-b border-zinc-800/70 bg-zinc-950/90">
                               <td colSpan={7} className="px-3 py-3">
                                 {!isPlannedOnly && group.actualLaps.length > 0 ? (
-                                  <table className="w-full table-fixed text-xs">
+                                  <div className="overflow-x-auto">
+                                    <table className="min-w-[28rem] w-full table-fixed text-xs">
                                     <thead>
                                       <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-[0.14em] text-zinc-500">
                                         <th className="w-12 px-2 py-2 text-left font-medium">Lap</th>
@@ -921,7 +922,8 @@ export function WorkoutDetails() {
                                         );
                                       })}
                                     </tbody>
-                                  </table>
+                                    </table>
+                                  </div>
                                 ) : !isPlannedOnly ? (
                                   <div className="rounded-lg border border-zinc-800 bg-zinc-900/30 px-3 py-2 text-xs text-zinc-400">
                                     No matching laps.
@@ -963,8 +965,9 @@ export function WorkoutDetails() {
                         </tr>
                         {unassignedExpanded ? (
                           <tr className="border-b border-zinc-800/70 bg-zinc-950/90">
-                            <td colSpan={7} className="px-3 py-3">
-                                <table className="w-full table-fixed text-xs">
+                              <td colSpan={7} className="px-3 py-3">
+                                <div className="overflow-x-auto">
+                                  <table className="min-w-[28rem] w-full table-fixed text-xs">
                                 <thead>
                                   <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-[0.14em] text-zinc-500">
                                     <th className="w-12 px-2 py-2 text-left font-medium">Lap</th>
@@ -993,7 +996,8 @@ export function WorkoutDetails() {
                                     </tr>
                                   ))}
                                 </tbody>
-                              </table>
+                                  </table>
+                                </div>
                             </td>
                           </tr>
                         ) : null}
