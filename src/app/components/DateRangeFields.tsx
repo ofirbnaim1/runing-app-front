@@ -49,16 +49,17 @@ export function DateInputField({
         </div>
         <Input
           type="date"
+          data-date-input="true"
           value={value}
           onChange={handleValueChange}
           onInput={handleValueChange}
-          className={`h-11 w-full min-w-0 max-w-full box-border border-zinc-800 bg-zinc-900 pl-10 ${clearable ? 'pr-16' : 'pr-4'} text-base text-white [color-scheme:dark] md:text-sm ${inputClassName}`.trim()}
+          className={`date-input-field h-11 w-full min-w-0 max-w-full box-border border-zinc-800 bg-zinc-900 pl-10 ${clearable ? 'pr-16' : 'pr-4'} text-base text-white [color-scheme:dark] md:text-sm ${inputClassName}`.trim()}
         />
         {clearable && value ? (
           <button
             type="button"
             onClick={() => onChange('')}
-            className="absolute right-2 top-1/2 inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+            className="absolute right-2 top-1/2 z-10 inline-flex h-7 -translate-y-1/2 items-center gap-1 rounded-md px-2 text-xs text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
             aria-label={`Clear ${label.toLowerCase()} date`}
           >
             <X className="h-3 w-3" />

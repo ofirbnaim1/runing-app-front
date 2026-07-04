@@ -21,6 +21,40 @@ html {
   width: 100%;
 }
 
+input[data-date-input='true'],
+.date-input-field {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-inline-size: 0;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+input[data-date-input='true']::-webkit-calendar-picker-indicator,
+.date-input-field::-webkit-calendar-picker-indicator {
+  margin: 0;
+  opacity: 0;
+}
+
+input[data-date-input='true']::-webkit-clear-button,
+input[data-date-input='true']::-webkit-inner-spin-button,
+.date-input-field::-webkit-clear-button,
+.date-input-field::-webkit-inner-spin-button {
+  display: none;
+}
+
+input[data-date-input='true']::-webkit-datetime-edit,
+input[data-date-input='true']::-webkit-datetime-edit-fields-wrapper,
+input[data-date-input='true']::-webkit-date-and-time-value,
+.date-input-field::-webkit-datetime-edit,
+.date-input-field::-webkit-datetime-edit-fields-wrapper,
+.date-input-field::-webkit-date-and-time-value {
+  min-width: 0;
+  padding: 0;
+}
+
 /* Safe area for mobile devices */
 .pt-safe {
   padding-top: env(safe-area-inset-top);
