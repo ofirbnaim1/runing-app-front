@@ -4,6 +4,7 @@
   import { registerAppServiceWorker } from "./registerSW.ts";
   import "./styles/index.css";
 
+  console.info("RunCompare build", __APP_VERSION__);
   document.documentElement.classList.add("dark");
   document.body.classList.add("dark");
   registerAppServiceWorker();

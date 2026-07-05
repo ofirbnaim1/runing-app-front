@@ -19,14 +19,22 @@ export function registerAppServiceWorker() {
 
   let reloading = false
 
+  const applyPendingUpdate = async () => {
+    if (reloading || !hasPendingUpdate()) {
+      return
+    }
+
+    reloading = true
+    clearPendingUpdate()
+
+    await updateServiceWorker(true)
+  }
+
   const updateServiceWorker = registerSW({
     immediate: true,
     onNeedRefresh() {
       markUpdatePending()
-
-      if (document.visibilityState === 'hidden') {
-        void applyPendingUpdate()
-      }
+      void applyPendingUpdate()
     },
     onOfflineReady() {
       clearPendingUpdate()
@@ -43,17 +51,6 @@ export function registerAppServiceWorker() {
       }, 60 * 1000)
     },
   })
-
-  const applyPendingUpdate = async () => {
-    if (reloading || !hasPendingUpdate()) {
-      return
-    }
-
-    reloading = true
-    clearPendingUpdate()
-
-    await updateServiceWorker(true)
-  }
 
   window.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && hasPendingUpdate()) {
