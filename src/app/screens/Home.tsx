@@ -11,6 +11,7 @@ import { toApiError } from '../api/client';
 import { getAthleteEmail } from '../session';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { useSession } from '../session-provider';
+import { formatDurationHms } from '../utils/formatters';
 
 export function Home() {
   const athleteEmail = getAthleteEmail();
@@ -92,6 +93,32 @@ export function Home() {
       previous: point.comparisonDistanceKm,
     }));
   }, [dashboard]);
+
+  const weeklyMileageTotalKm = useMemo(() => {
+    const currentPeriodDistance = dashboard?.currentPeriod.totalDistanceKm;
+    if (Number.isFinite(currentPeriodDistance)) {
+      return currentPeriodDistance;
+    }
+
+    if (weeklyMileageData.length > 0) {
+      return weeklyMileageData.reduce((sum, point) => sum + point.current, 0);
+    }
+
+    return 0;
+  }, [dashboard, weeklyMileageData]);
+
+  const formatWeeklyMileage = (value: number) => {
+    if (!Number.isFinite(value) || value <= 0) {
+      return '0 km';
+    }
+
+    const normalized = String(value);
+    return `${normalized} km`;
+  };
+
+  const weeklyMileageLabel = weeklyMileageTotalKm > 0
+    ? formatWeeklyMileage(weeklyMileageTotalKm)
+    : '0 km';
 
   const reload = async () => {
     if (!athleteEmail) {
@@ -282,8 +309,7 @@ export function Home() {
               <span className="text-xs text-zinc-500 uppercase tracking-wide">Total Time</span>
             </div>
             <div className="mb-1">
-              <span className="text-2xl font-bold text-white">{dashboard.currentPeriod.totalTimeMinutes}</span>
-              <span className="text-sm text-zinc-500 ml-1">min</span>
+              <span className="text-2xl font-bold text-white">{formatDurationHms(dashboard.currentPeriod.totalTimeSeconds)}</span>
             </div>
             <div className={`flex items-center gap-1 text-xs ${changeColor(dashboard.changes.durationPct)}`}>
               {dashboard.changes.durationPct >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
@@ -310,7 +336,12 @@ export function Home() {
 
       <div className="app-content px-4 mb-8">
         <div className="mb-4">
-          <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider">Weekly Mileage</h2>
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider">Weekly Mileage</h2>
+              <p className="mt-1 text-2xl font-bold text-white">{weeklyMileageLabel}</p>
+            </div>
+          </div>
           <div className="flex items-center gap-3 mt-1">
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-3 bg-cyan-500 rounded"></div>

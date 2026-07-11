@@ -25,7 +25,6 @@ export function WorkoutSelector({
   colors
 }: WorkoutSelectorProps) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [showDropdown, setShowDropdown] = useState(false);
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
@@ -33,23 +32,23 @@ export function WorkoutSelector({
     setSearchQuery('');
     setStartDate('');
     setEndDate('');
-    setShowDropdown(false);
   };
 
-  const filteredWorkouts = workouts.filter(w => {
-    if (selectedIds.includes(w.id)) return false;
+  const filteredWorkouts = workouts.filter((workout) => {
+    if (selectedIds.includes(workout.id)) return false;
 
-    // Search filter
-    if (searchQuery && !(
-      w.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      w.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      new Date(w.date).toLocaleDateString('en-US').includes(searchQuery)
-    )) {
+    if (
+      searchQuery &&
+      !(
+        workout.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        workout.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        new Date(workout.date).toLocaleDateString('en-US').includes(searchQuery)
+      )
+    ) {
       return false;
     }
 
-    // Date range filter
-    const workoutDate = w.date.slice(0, 10);
+    const workoutDate = workout.date.slice(0, 10);
     if (startDate && workoutDate < startDate) return false;
     if (endDate && workoutDate > endDate) return false;
 
@@ -57,7 +56,7 @@ export function WorkoutSelector({
   });
 
   const selectedWorkouts = selectedIds
-    .map(id => workouts.find(w => w.id === id))
+    .map((id) => workouts.find((workout) => workout.id === id))
     .filter(Boolean) as Workout[];
 
   const canAddMore = selectedIds.length < maxSelections;
@@ -86,67 +85,20 @@ export function WorkoutSelector({
 
   return (
     <div className="w-full min-w-0 space-y-3">
-      {/* Selection Options */}
       {canAddMore && (
         <div className="space-y-3">
           <h3 className="text-sm font-medium text-zinc-300">Add Workouts</h3>
 
-          {/* Search */}
           <div className="relative min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-500" />
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
             <Input
               placeholder="Search by name or type..."
               value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setShowDropdown(true);
-              }}
-              onFocus={() => setShowDropdown(true)}
-              className="pl-10 bg-zinc-900 border-zinc-800 text-white"
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="border-zinc-800 bg-zinc-900 pl-10 text-white"
             />
-
-            {/* Dropdown */}
-            {showDropdown && searchQuery && filteredWorkouts.length > 0 && (
-              <>
-                <div
-                  className="fixed inset-0 z-10"
-                  onClick={() => setShowDropdown(false)}
-                />
-                <Card className="absolute top-full mt-2 w-full bg-zinc-900 border-zinc-800 z-20 max-h-64 overflow-y-auto">
-                  {filteredWorkouts.slice(0, 8).map((workout) => (
-                    <button
-                      key={workout.id}
-                      onClick={() => {
-                        onSelect(workout.id);
-                        setSearchQuery('');
-                        setShowDropdown(false);
-                      }}
-                      className="w-full px-4 py-3 text-left hover:bg-zinc-800 transition-colors border-b border-zinc-800 last:border-0"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium text-white truncate">{workout.title}</div>
-                          <div className="text-xs text-zinc-400 mt-0.5">
-                            {formatDate(workout.date)} • {workout.distance} km
-                          </div>
-                        </div>
-                        <span className={`ml-2 text-xs px-2 py-1 rounded flex-shrink-0 ${
-                          workout.type === 'tempo' ? 'bg-orange-500/10 text-orange-400' :
-                          workout.type === 'interval' ? 'bg-red-500/10 text-red-400' :
-                          workout.type === 'long' ? 'bg-purple-500/10 text-purple-400' :
-                          'bg-blue-500/10 text-blue-400'
-                        }`}>
-                          {workout.type}
-                        </span>
-                      </div>
-                    </button>
-                  ))}
-                </Card>
-              </>
-            )}
           </div>
 
-          {/* Date Range Filter */}
           <DateRangeFields
             startDate={startDate}
             endDate={endDate}
@@ -165,42 +117,44 @@ export function WorkoutSelector({
             </button>
           ) : null}
 
-          {/* Filtered workouts quick add */}
-          {!searchQuery && filteredWorkouts.length > 0 && filteredWorkouts.length <= 8 && (
-            <div className="space-y-2">
-              <div className="text-xs text-zinc-400">
-                {startDate || endDate ? 'Workouts in date range' : 'Quick Add'}
-              </div>
-              <div className="max-h-48 overflow-y-auto space-y-1">
-                {filteredWorkouts.slice(0, 6).map((workout) => (
-                  <button
-                    key={workout.id}
-                    onClick={() => onSelect(workout.id)}
-                    className="w-full px-3 py-2 text-left bg-zinc-900 hover:bg-zinc-800 rounded-lg transition-colors border border-zinc-800"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1 min-w-0">
-                        <div className="text-sm font-medium text-white truncate">{workout.title}</div>
-                        <div className="text-xs text-zinc-400">{formatDate(workout.date)}</div>
-                      </div>
-                      <span className={`ml-2 text-xs px-2 py-0.5 rounded flex-shrink-0 ${
-                        workout.type === 'tempo' ? 'bg-orange-500/10 text-orange-400' :
-                        workout.type === 'interval' ? 'bg-red-500/10 text-red-400' :
-                        workout.type === 'long' ? 'bg-purple-500/10 text-purple-400' :
-                        'bg-blue-500/10 text-blue-400'
-                      }`}>
-                        {workout.type}
-                      </span>
-                    </div>
-                  </button>
-                ))}
-              </div>
+          <div className="space-y-2">
+            <div className="text-xs text-zinc-400">
+              {searchQuery
+                ? `Filtered workouts (${filteredWorkouts.length})`
+                : startDate || endDate
+                  ? `Workouts in date range (${filteredWorkouts.length})`
+                  : `Available workouts (${filteredWorkouts.length})`}
             </div>
-          )}
+            <Card className="border-zinc-800 bg-zinc-900/80">
+              <div className="max-h-[min(20rem,45dvh)] overflow-x-hidden overflow-y-auto p-2 pb-3 sm:max-h-72">
+                {filteredWorkouts.length > 0 ? (
+                  <div className="space-y-1">
+                    {filteredWorkouts.map((workout) => (
+                      <button
+                        key={workout.id}
+                        onClick={() => onSelect(workout.id)}
+                        className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-left transition-colors hover:bg-zinc-800"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium text-white">{workout.title}</div>
+                          <div className="mt-0.5 text-xs text-zinc-400">
+                            {formatDate(workout.date)} • {workout.distance} km
+                          </div>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-zinc-800 px-3 py-4 text-sm text-zinc-400">
+                    No workouts match the current filters.
+                  </div>
+                )}
+              </div>
+            </Card>
+          </div>
         </div>
       )}
 
-      {/* Selected Workouts */}
       {selectedWorkouts.length > 0 && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
@@ -217,28 +171,28 @@ export function WorkoutSelector({
               return (
                 <div
                   key={workout.id}
-                  className={`flex items-center gap-2 px-3 py-2 rounded-lg border-2 ${colors[colorIndex]} bg-zinc-900`}
+                  className={`flex items-center gap-2 rounded-lg border-2 bg-zinc-900 px-3 py-2 ${colors[colorIndex]}`}
                 >
                   {onReorder && selectedWorkouts.length > 1 && (
                     <div className="flex flex-col gap-0.5">
                       <button
                         onClick={() => moveUp(idx)}
                         disabled={idx === 0}
-                        className={`${idx === 0 ? 'text-zinc-700 cursor-not-allowed' : 'text-zinc-400 hover:text-white'}`}
+                        className={idx === 0 ? 'cursor-not-allowed text-zinc-700' : 'text-zinc-400 hover:text-white'}
                       >
-                        <ChevronUp className="w-3 h-3" />
+                        <ChevronUp className="h-3 w-3" />
                       </button>
                       <button
                         onClick={() => moveDown(idx)}
                         disabled={idx === selectedWorkouts.length - 1}
-                        className={`${idx === selectedWorkouts.length - 1 ? 'text-zinc-700 cursor-not-allowed' : 'text-zinc-400 hover:text-white'}`}
+                        className={idx === selectedWorkouts.length - 1 ? 'cursor-not-allowed text-zinc-700' : 'text-zinc-400 hover:text-white'}
                       >
-                        <ChevronDown className="w-3 h-3" />
+                        <ChevronDown className="h-3 w-3" />
                       </button>
                     </div>
                   )}
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-medium text-white truncate">
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium text-white">
                       {workout.title}
                     </div>
                     <div className="text-xs text-zinc-400">
@@ -247,9 +201,9 @@ export function WorkoutSelector({
                   </div>
                   <button
                     onClick={() => onRemove(workout.id)}
-                    className="text-zinc-400 hover:text-white transition-colors flex-shrink-0"
+                    className="flex-shrink-0 text-zinc-400 transition-colors hover:text-white"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="h-4 w-4" />
                   </button>
                 </div>
               );
@@ -259,7 +213,7 @@ export function WorkoutSelector({
       )}
 
       {!canAddMore && (
-        <div className="text-xs text-yellow-400 text-center py-2 bg-yellow-500/10 rounded-lg">
+        <div className="rounded-lg bg-yellow-500/10 py-2 text-center text-xs text-yellow-400">
           Maximum {maxSelections} workouts selected
         </div>
       )}

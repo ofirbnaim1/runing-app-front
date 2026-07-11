@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Copy, Plus, Trash2 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { cloneStepWithNewKeys, generateStepKey } from './workout-step-utils';
 import { Button } from '../ui/button';
@@ -267,6 +267,73 @@ type TargetEditorProps = {
   value: string;
   onChange: (nextValue: string) => void;
 };
+
+type EditableNumberInputProps = {
+  value: number | null;
+  onChange: (nextValue: number | null) => void;
+  onBlurValue?: (nextValue: number | null) => number | null;
+  min?: string;
+  max?: string;
+  step?: string;
+  placeholder?: string;
+  className?: string;
+};
+
+function EditableNumberInput({
+  value,
+  onChange,
+  onBlurValue,
+  min,
+  max,
+  step,
+  placeholder,
+  className,
+}: EditableNumberInputProps) {
+  const [draftValue, setDraftValue] = useState(value == null ? '' : String(value));
+
+  useEffect(() => {
+    const nextValue = value == null ? '' : String(value);
+    setDraftValue((current) => (current === nextValue ? current : nextValue));
+  }, [value]);
+
+  const commit = (rawValue: string) => {
+    const trimmed = rawValue.trim();
+    const parsedValue = trimmed === '' ? null : Number(trimmed);
+    const normalizedValue =
+      parsedValue == null || Number.isNaN(parsedValue)
+        ? null
+        : parsedValue;
+    const nextValue = onBlurValue ? onBlurValue(normalizedValue) : normalizedValue;
+    setDraftValue(nextValue == null ? '' : String(nextValue));
+    onChange(nextValue);
+  };
+
+  return (
+    <Input
+      type="number"
+      min={min}
+      max={max}
+      step={step}
+      value={draftValue}
+      onChange={(e) => {
+        const nextDraft = e.target.value;
+        setDraftValue(nextDraft);
+        if (nextDraft.trim() === '') {
+          onChange(null);
+          return;
+        }
+
+        const parsedValue = Number(nextDraft);
+        if (!Number.isNaN(parsedValue)) {
+          onChange(parsedValue);
+        }
+      }}
+      onBlur={(e) => commit(e.target.value)}
+      className={className}
+      placeholder={placeholder}
+    />
+  );
+}
 
 function TargetEditor({ value, onChange }: TargetEditorProps) {
   const target = parseTarget(value);
@@ -542,6 +609,14 @@ function formatStepType(stepType: string) {
   return stepType[0].toUpperCase() + stepType.slice(1);
 }
 
+function summarizeStep(step: WorkoutStep) {
+  if (step.stepType === 'repeat') {
+    return `${summarizeDuration(step)} - ${(step.children ?? []).length} steps - ${summarizeRepeatChildren(step)}`;
+  }
+
+  return `${formatStepType(step.stepType)} - ${summarizeDuration(step)} - ${summarizeTarget(step.plannedNotes)}`;
+}
+
 export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEditorProps) {
   const safeSteps = useMemo(() => (Array.isArray(steps) ? steps.map(normalizeForEditor) : []), [steps]);
   const [collapsedStepKeys, setCollapsedStepKeys] = useState<Record<string, boolean>>({});
@@ -586,10 +661,12 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
   };
 
   const addChildStep = (index: number) => {
+    const created = createStep({ stepType: 'run' });
     updateStep(index, (step) => ({
       ...step,
-      children: [...(step.children ?? []), createStep({ stepType: 'run' })],
+      children: [...(step.children ?? []), created],
     }));
+    setStepCollapsed(created.stepKey, false);
   };
 
   const updateChildStep = (stepIndex: number, childIndex: number, updater: (step: WorkoutStep) => WorkoutStep) => {
@@ -607,14 +684,16 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
   };
 
   const duplicateChildStep = (stepIndex: number, childIndex: number) => {
+    const duplicated = cloneStepWithNewKeys(safeSteps[stepIndex].children?.[childIndex] ?? createStep({ stepType: 'run' }));
     updateStep(stepIndex, (step) => {
       const children = [...(step.children ?? [])];
-      children.splice(childIndex + 1, 0, cloneStepWithNewKeys(children[childIndex]));
+      children.splice(childIndex + 1, 0, duplicated);
       return {
         ...step,
         children,
       };
     });
+    setStepCollapsed(duplicated.stepKey, false);
   };
 
   const moveChildStep = (stepIndex: number, childIndex: number, direction: 'up' | 'down') => {
@@ -649,18 +728,16 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
           const isRepeat = step.stepType === 'repeat';
           const stepDurationUnits = durationUnitOptions(step.durationKind);
           const isCollapsed = collapsedStepKeys[step.stepKey] ?? false;
-          const summary = step.stepType === 'repeat'
-            ? `${summarizeDuration(step)} - ${(step.children ?? []).length} steps - ${summarizeRepeatChildren(step)}`
-            : `${formatStepType(step.stepType)} - ${summarizeDuration(step)} - ${summarizeTarget(step.plannedNotes)}`;
+          const summary = summarizeStep(step);
 
           return (
-            <Card key={`${step.stepKey}-${index}`} className="space-y-3 border-zinc-800 bg-zinc-900/50 p-3">
+            <Card key={`${step.stepKey}-${index}`} className="space-y-3 overflow-hidden border-zinc-800 bg-zinc-900/50 p-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Step {index + 1}</p>
                   <p className="truncate text-xs text-zinc-300">{summary}</p>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
                   <Button
                     type="button"
                     variant="ghost"
@@ -784,15 +861,14 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                         </div>
                         <div className="space-y-1.5">
                           <Label>Duration value</Label>
-                          <Input
-                            type="number"
+                          <EditableNumberInput
                             min="0"
                             step="any"
-                            value={step.durationValue ?? ''}
-                            onChange={(e) =>
+                            value={step.durationValue ?? null}
+                            onChange={(nextValue) =>
                               updateStep(index, (current) => ({
                                 ...current,
-                                durationValue: e.target.value.trim() === '' ? null : Number(e.target.value),
+                                durationValue: nextValue,
                               }))
                             }
                             className="border-zinc-700 bg-zinc-900"
@@ -824,17 +900,22 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                     ) : (
                       <div className="space-y-1.5">
                         <Label>Repeat count</Label>
-                        <Input
-                          type="number"
+                        <EditableNumberInput
                           min="2"
                           step="1"
-                          value={step.repeatCount ?? 2}
-                          onChange={(e) =>
+                          value={step.repeatCount}
+                          onChange={(nextValue) =>
                             updateStep(index, (current) => ({
                               ...current,
-                              repeatCount: e.target.value.trim() === '' ? null : Number(e.target.value),
+                              repeatCount: nextValue,
                             }))
                           }
+                          onBlurValue={(nextValue) => {
+                            if (nextValue == null || nextValue < 2) {
+                              return 2;
+                            }
+                            return Math.floor(nextValue);
+                          }}
                           className="border-zinc-700 bg-zinc-900"
                         />
                       </div>
@@ -870,12 +951,16 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                         <div className="space-y-2">
                           {step.children.map((child, childIndex) => {
                             const childDurationUnits = durationUnitOptions(child.durationKind);
+                            const isChildCollapsed = collapsedStepKeys[child.stepKey] ?? false;
 
                             return (
-                              <Card key={`${child.stepKey}-${childIndex}`} className="space-y-2 border-zinc-700 bg-zinc-900/60 p-2">
-                                <div className="flex items-center justify-between">
-                                  <p className="text-xs text-zinc-400">Child {childIndex + 1}</p>
-                                  <div className="flex items-center gap-1">
+                              <Card key={`${child.stepKey}-${childIndex}`} className="space-y-2 overflow-hidden border-zinc-700 bg-zinc-900/60 p-2">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <p className="text-xs text-zinc-400">Child {childIndex + 1}</p>
+                                    <p className="truncate text-xs text-zinc-300">{summarizeStep(child)}</p>
+                                  </div>
+                                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
                                     <Button
                                       type="button"
                                       variant="ghost"
@@ -887,6 +972,21 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                       disabled={childIndex === 0}
                                     >
                                       <ArrowUp className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-6 w-6 text-zinc-400 hover:text-zinc-200"
+                                      title={isChildCollapsed ? 'Expand child' : 'Collapse child'}
+                                      aria-label={isChildCollapsed ? 'Expand child' : 'Collapse child'}
+                                      onClick={() => setStepCollapsed(child.stepKey, !isChildCollapsed)}
+                                    >
+                                      {isChildCollapsed ? (
+                                        <ChevronDown className="h-3.5 w-3.5" />
+                                      ) : (
+                                        <ChevronUp className="h-3.5 w-3.5" />
+                                      )}
                                     </Button>
                                     <Button
                                       type="button"
@@ -924,100 +1024,103 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                     </Button>
                                   </div>
                                 </div>
-                                <div className="space-y-2">
-                                  <select
-                                    value={child.stepType}
-                                    onChange={(e) =>
-                                      updateChildStep(index, childIndex, (current) => ({
-                                        ...current,
-                                        stepType: e.target.value,
-                                      }))
-                                    }
-                                    className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                                  >
-                                    {CHILD_STEP_TYPES.map((value) => (
-                                      <option key={value} value={value}>
-                                        {value}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  <select
-                                    value={child.advancementType}
-                                    onChange={(e) =>
-                                      updateChildStep(index, childIndex, (current) => ({
-                                        ...current,
-                                        advancementType: e.target.value,
-                                      }))
-                                    }
-                                    className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                                  >
-                                    {ADVANCEMENT_TYPES.map((value) => (
-                                      <option key={value} value={value}>
-                                        {value}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  <select
-                                    value={child.durationKind}
-                                    onChange={(e) =>
-                                      updateChildStep(index, childIndex, (current) => ({
-                                        ...current,
-                                        durationKind: e.target.value,
-                                        durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
-                                      }))
-                                    }
-                                    className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                                  >
-                                    {DURATION_KINDS.map((value) => (
-                                      <option key={value} value={value}>
-                                        {value}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  {childDurationUnits.length > 0 ? (
-                                    <select
-                                      value={normalizeDurationUnit(child.durationKind, child.durationUnit)}
-                                      onChange={(e) =>
-                                        updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
+                                {isChildCollapsed ? null : (
+                                  <>
+                                    <div className="space-y-2">
+                                      <select
+                                        value={child.stepType}
+                                        onChange={(e) =>
+                                          updateChildStep(index, childIndex, (current) => ({
+                                            ...current,
+                                            stepType: e.target.value,
+                                          }))
+                                        }
+                                        className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                                      >
+                                        {CHILD_STEP_TYPES.map((value) => (
+                                          <option key={value} value={value}>
+                                            {value}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <select
+                                        value={child.advancementType}
+                                        onChange={(e) =>
+                                          updateChildStep(index, childIndex, (current) => ({
+                                            ...current,
+                                            advancementType: e.target.value,
+                                          }))
+                                        }
+                                        className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                                      >
+                                        {ADVANCEMENT_TYPES.map((value) => (
+                                          <option key={value} value={value}>
+                                            {value}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      <select
+                                        value={child.durationKind}
+                                        onChange={(e) =>
+                                          updateChildStep(index, childIndex, (current) => ({
+                                            ...current,
+                                            durationKind: e.target.value,
+                                            durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
+                                          }))
+                                        }
+                                        className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                                      >
+                                        {DURATION_KINDS.map((value) => (
+                                          <option key={value} value={value}>
+                                            {value}
+                                          </option>
+                                        ))}
+                                      </select>
+                                      {childDurationUnits.length > 0 ? (
+                                        <select
+                                          value={normalizeDurationUnit(child.durationKind, child.durationUnit)}
+                                          onChange={(e) =>
+                                            updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
+                                          }
+                                          className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                                        >
+                                          {childDurationUnits.map((value) => (
+                                            <option key={value} value={value}>
+                                              {value}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      ) : (
+                                        <Input
+                                          value={child.durationUnit}
+                                          onChange={(e) =>
+                                            updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
+                                          }
+                                          className="border-zinc-700 bg-zinc-900"
+                                        />
+                                      )}
+                                      <EditableNumberInput
+                                        min="0"
+                                        step="any"
+                                        value={child.durationValue ?? null}
+                                        onChange={(nextValue) =>
+                                          updateChildStep(index, childIndex, (current) => ({
+                                            ...current,
+                                            durationValue: nextValue,
+                                          }))
+                                        }
+                                        className="border-zinc-700 bg-zinc-900"
+                                        placeholder="Duration value"
+                                      />
+                                    </div>
+                                    <TargetEditor
+                                      value={child.plannedNotes}
+                                      onChange={(value) =>
+                                        updateChildStep(index, childIndex, (current) => ({ ...current, plannedNotes: value }))
                                       }
-                                      className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                                    >
-                                      {childDurationUnits.map((value) => (
-                                        <option key={value} value={value}>
-                                          {value}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  ) : (
-                                    <Input
-                                      value={child.durationUnit}
-                                      onChange={(e) =>
-                                        updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
-                                      }
-                                      className="border-zinc-700 bg-zinc-900"
                                     />
-                                  )}
-                                  <Input
-                                    type="number"
-                                    min="0"
-                                    step="any"
-                                    value={child.durationValue ?? ''}
-                                    onChange={(e) =>
-                                      updateChildStep(index, childIndex, (current) => ({
-                                        ...current,
-                                        durationValue: e.target.value.trim() === '' ? null : Number(e.target.value),
-                                      }))
-                                    }
-                                    className="border-zinc-700 bg-zinc-900"
-                                    placeholder="Duration value"
-                                  />
-                                </div>
-                                <TargetEditor
-                                  value={child.plannedNotes}
-                                  onChange={(value) =>
-                                    updateChildStep(index, childIndex, (current) => ({ ...current, plannedNotes: value }))
-                                  }
-                                />
+                                  </>
+                                )}
                               </Card>
                             );
                           })}

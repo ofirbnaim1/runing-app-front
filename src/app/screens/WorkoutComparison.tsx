@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight, Activity, Heart, Timer, TrendingUp, CalendarDays } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router';
+import { ArrowLeftRight, Activity, Heart, Timer, TrendingUp } from 'lucide-react';
+import { useLocation } from 'react-router';
 import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
@@ -23,6 +23,7 @@ import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
 import { formatDurationHms } from '../utils/formatters';
 import type { Workout } from '../data/workouts';
+import { WeeklyComparisonPanel } from './WeeklyComparison';
 
 type SelectionMode = 'workouts' | 'periods';
 type ChartView = 'chart' | 'table';
@@ -191,7 +192,6 @@ function getSeriesValueByWorkout<T extends { activityId: string }>(
 export function WorkoutComparison() {
   const { athleteEmail } = useSession();
   const location = useLocation();
-  const navigate = useNavigate();
   const [selectionMode, setSelectionMode] = useState<SelectionMode>('workouts');
   const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<string[]>([]);
   const [availableWorkouts, setAvailableWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
@@ -506,11 +506,11 @@ export function WorkoutComparison() {
 
       <div className="app-content px-4 mb-6">
         <Tabs value={selectionMode} onValueChange={(value) => setSelectionMode(value as SelectionMode)} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 bg-zinc-900 border-2 border-zinc-800 p-1 mb-4">
-            <TabsTrigger value="workouts" className="data-[state=active]:bg-blue-500 data-[state=active]:text-white transition-all duration-200">
+          <TabsList className="grid h-11 w-full grid-cols-2 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-1 mb-4">
+            <TabsTrigger value="workouts" className="h-full rounded-xl text-sm data-[state=active]:bg-blue-500 data-[state=active]:text-white transition-all duration-200">
               By Workout
             </TabsTrigger>
-            <TabsTrigger value="periods" className="data-[state=active]:bg-purple-500 data-[state=active]:text-white transition-all duration-200">
+            <TabsTrigger value="periods" className="h-full rounded-xl text-sm data-[state=active]:bg-purple-500 data-[state=active]:text-white transition-all duration-200">
               By Period
             </TabsTrigger>
           </TabsList>
@@ -536,39 +536,17 @@ export function WorkoutComparison() {
               <InfoTip message="No local running workouts are available yet for comparison." />
             )}
             {!libraryLoading && !libraryError && selectedWorkouts.length === 0 && selectorWorkouts.length > 0 && (
-              <InfoTip message="Select up to 8 workouts to compare their performance side-by-side." />
+              <div className="mt-3">
+                <InfoTip message="Select up to 8 workouts to compare their performance side-by-side." />
+              </div>
             )}
           </TabsContent>
 
           <TabsContent value="periods">
-            <Card className="p-5 bg-zinc-900/50 border-zinc-800">
-              <div className="flex items-start gap-3 mb-3">
-                <CalendarDays className="w-5 h-5 text-purple-400 mt-0.5" />
-                <div>
-                  <h3 className="font-semibold text-white mb-1">Weekly comparison moved to its dedicated screen</h3>
-                  <p className="text-sm text-zinc-400">
-                    Use the weekly analysis flow for backend-driven period totals, deltas, and historical trend.
-                  </p>
-                </div>
-              </div>
-              <button
-                onClick={() => navigate('/weekly')}
-                className="px-4 py-2 rounded-lg bg-purple-500 hover:bg-purple-600 text-white text-sm font-medium transition-colors"
-              >
-                Open Weekly Comparison
-              </button>
-            </Card>
+            <WeeklyComparisonPanel embedded />
           </TabsContent>
         </Tabs>
       </div>
-
-      {selectionMode === 'workouts' && selectedWorkoutIds.length < 2 && (
-        <div className="px-4">
-          <Card className="p-8 bg-zinc-900/50 border-zinc-800 text-center">
-            <p className="text-zinc-400">Select at least 2 workouts to compare.</p>
-          </Card>
-        </div>
-      )}
 
       {selectionMode === 'workouts' && selectedWorkoutIds.length >= 2 && (
         <div className="px-4 space-y-6">

@@ -13,6 +13,7 @@ import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, LineChart, L
 import type {
   WeeklyComparisonPeriodRequestDto,
   WeeklyComparisonResponseDto,
+  WeeklyComparisonPeriodSummaryDto,
   WorkoutSummaryListItemDto,
 } from '../api/contracts';
 import { compareWeekly, fetchWorkouts } from '../api/runcompare';
@@ -24,66 +25,112 @@ type WeekOption = WeeklyComparisonPeriodRequestDto & {
   id: string;
 };
 
+type WeeklyComparisonPanelProps = {
+  embedded?: boolean;
+};
+
 const COMPARISON_COLORS = [
   { border: 'border-blue-500', text: 'text-blue-400', bg: 'bg-blue-500/10', stroke: '#3b82f6' },
   { border: 'border-purple-500', text: 'text-purple-400', bg: 'bg-purple-500/10', stroke: '#8b5cf6' },
 ];
 
-function toUtcDate(dateValue: string) {
-  return new Date(`${dateValue}T00:00:00Z`);
+function parseWorkoutDate(dateValue: string) {
+  if (!dateValue) {
+    return null;
+  }
+
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+    const [year, month, day] = dateValue.split('-').map((part) => Number.parseInt(part, 10));
+    return new Date(year, (month ?? 1) - 1, day ?? 1);
+  }
+
+  if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateValue)) {
+    const [day, month, year] = dateValue.split('/').map((part) => Number.parseInt(part, 10));
+    return new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
+  }
+
+  const fallback = new Date(dateValue);
+  return Number.isNaN(fallback.getTime()) ? null : fallback;
 }
 
-function formatDayLabel(dateValue: string) {
-  return toUtcDate(dateValue).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+function normalizeDate(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
 }
 
-function startOfWeek(dateValue: string) {
-  const date = toUtcDate(dateValue);
-  const diff = date.getUTCDay();
-  date.setUTCDate(date.getUTCDate() - diff);
+function startOfWeek(dateValue: string | Date) {
+  const baseDate = typeof dateValue === 'string' ? parseWorkoutDate(dateValue) : normalizeDate(dateValue);
+  if (!baseDate) {
+    return null;
+  }
+
+  const date = normalizeDate(baseDate);
+  date.setDate(date.getDate() - date.getDay());
   return date;
 }
 
-function endOfWeek(dateValue: string) {
+function endOfWeek(dateValue: string | Date) {
   const start = startOfWeek(dateValue);
+  if (!start) {
+    return null;
+  }
+
   const end = new Date(start);
-  end.setUTCDate(start.getUTCDate() + 6);
+  end.setDate(start.getDate() + 6);
   return end;
 }
 
 function toIsoDate(date: Date) {
-  return date.toISOString().slice(0, 10);
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, '0');
+  const day = `${date.getDate()}`.padStart(2, '0');
+  return `${year}-${month}-${day}`;
 }
 
-function buildWeekOptions(workouts: WorkoutSummaryListItemDto[]): WeekOption[] {
-  const map = new Map<string, WeekOption>();
+function formatDayLabel(dateValue: string) {
+  const date = parseWorkoutDate(dateValue);
+  if (!date) {
+    return dateValue;
+  }
 
-  workouts.forEach((workout) => {
-    const activityDate = workout.activityDate || workout.date;
-    if (!activityDate) {
-      return;
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function buildWeekOptions(workouts: WorkoutSummaryListItemDto[]) {
+  const workoutWeekStarts = workouts
+    .map((workout) => startOfWeek(workout.activityDate || workout.date))
+    .filter((value): value is Date => value !== null)
+    .sort((left, right) => left.getTime() - right.getTime());
+
+  const currentWeekStart = startOfWeek(new Date());
+  if (!currentWeekStart) {
+    return [];
+  }
+
+  const firstWeekStart = workoutWeekStarts[0] ?? currentWeekStart;
+  const weeks: WeekOption[] = [];
+
+  for (let cursor = normalizeDate(firstWeekStart); cursor.getTime() <= currentWeekStart.getTime(); cursor.setDate(cursor.getDate() + 7)) {
+    const start = normalizeDate(cursor);
+    const end = endOfWeek(start);
+    if (!end) {
+      continue;
     }
 
-    const start = startOfWeek(activityDate);
-    const end = endOfWeek(activityDate);
     const id = toIsoDate(start);
+    weeks.push({
+      id,
+      label: `Week of ${formatDayLabel(id)}`,
+      dateFrom: id,
+      dateTo: toIsoDate(end),
+    });
+  }
 
-    if (!map.has(id)) {
-      map.set(id, {
-        id,
-        label: `Week of ${formatDayLabel(id)}`,
-        dateFrom: toIsoDate(start),
-        dateTo: toIsoDate(end),
-      });
-    }
-  });
-
-  return Array.from(map.values()).sort((left, right) => right.dateFrom.localeCompare(left.dateFrom));
+  return weeks.sort((left, right) => right.dateFrom.localeCompare(left.dateFrom));
 }
 
 function formatPace(paceSeconds: number) {
   if (!Number.isFinite(paceSeconds) || paceSeconds <= 0) {
-    return '-';
+    return '—';
   }
 
   const rounded = Math.round(paceSeconds);
@@ -93,7 +140,7 @@ function formatPace(paceSeconds: number) {
 }
 
 function formatPaceLabel(paceValue: string) {
-  return paceValue || '-';
+  return paceValue?.trim() ? paceValue : '—';
 }
 
 function parsePaceValue(paceValue: string) {
@@ -117,7 +164,46 @@ function calculateChange(current: number, previous: number, lowerIsBetter = fals
   return lowerIsBetter ? -change : change;
 }
 
-export function WeeklyComparison() {
+function formatDistanceValue(distanceKm: number) {
+  return Number.isFinite(distanceKm) ? `${String(distanceKm)} km` : '0 km';
+}
+
+function formatAvgHeartRate(avgHr: number) {
+  return avgHr > 0 ? `${avgHr} bpm` : '—';
+}
+
+function mergeWeekSummaries(
+  weekOptions: WeekOption[],
+  comparisonResponse: WeeklyComparisonResponseDto | null,
+): WeeklyComparisonPeriodSummaryDto[] {
+  const summariesById = new Map(
+    (comparisonResponse?.periods ?? []).map((period) => [`${period.dateFrom}:${period.dateTo}`, period]),
+  );
+
+  return weekOptions.map((week) => {
+    const existing = summariesById.get(`${week.dateFrom}:${week.dateTo}`);
+    if (existing) {
+      return existing;
+    }
+
+    return {
+      label: week.label,
+      dateFrom: week.dateFrom,
+      dateTo: week.dateTo,
+      totalDistanceKm: 0,
+      totalTimeSeconds: 0,
+      totalTimeMinutes: 0,
+      workoutCount: 0,
+      avgHr: 0,
+      avgPace: '',
+      distanceDeltaPct: 0,
+      durationDeltaPct: 0,
+      paceImprovementPct: 0,
+    };
+  });
+}
+
+export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPanelProps) {
   const { athleteEmail } = useSession();
   const [workouts, setWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
   const [comparisonResponse, setComparisonResponse] = useState<WeeklyComparisonResponseDto | null>(null);
@@ -174,6 +260,10 @@ export function WeeklyComparison() {
   }, [athleteEmail]);
 
   const weekOptions = useMemo(() => buildWeekOptions(workouts), [workouts]);
+  const periods = useMemo(
+    () => mergeWeekSummaries(weekOptions, comparisonResponse),
+    [comparisonResponse, weekOptions],
+  );
 
   useEffect(() => {
     if (weekOptions.length >= 2) {
@@ -182,10 +272,13 @@ export function WeeklyComparison() {
         const next = Math.min(current, weekOptions.length - 1);
         return next === 0 && weekOptions.length > 1 ? 1 : next;
       });
+      return;
     }
+
+    setWeek1Index(0);
+    setWeek2Index(1);
   }, [weekOptions]);
 
-  const periods = comparisonResponse?.periods ?? [];
   const week1 = periods[week1Index];
   const week2 = periods[week2Index];
 
@@ -213,8 +306,8 @@ export function WeeklyComparison() {
       {
         id: 'distance',
         metric: 'Distance',
-        period1: `${week1.totalDistanceKm.toFixed(1)} km`,
-        period2: `${week2.totalDistanceKm.toFixed(1)} km`,
+        period1: formatDistanceValue(week1.totalDistanceKm),
+        period2: formatDistanceValue(week2.totalDistanceKm),
         chart1: week1.totalDistanceKm,
         chart2: week2.totalDistanceKm,
       },
@@ -237,8 +330,8 @@ export function WeeklyComparison() {
       {
         id: 'heart-rate',
         metric: 'Avg HR',
-        period1: `${week1.avgHr} bpm`,
-        period2: `${week2.avgHr} bpm`,
+        period1: formatAvgHeartRate(week1.avgHr),
+        period2: formatAvgHeartRate(week2.avgHr),
         chart1: week1.avgHr,
         chart2: week2.avgHr,
       },
@@ -246,15 +339,16 @@ export function WeeklyComparison() {
   }, [week1, week2]);
 
   const trendData = useMemo(() => {
-    return [...(comparisonResponse?.trend ?? [])]
+    return periods
+      .slice()
       .reverse()
       .map((point) => ({
-        id: point.id,
+        id: `${point.dateFrom}:${point.dateTo}`,
         date: point.label,
-        distance: point.distanceKm,
-        pace: point.paceSeconds,
+        distance: point.totalDistanceKm,
+        pace: parsePaceValue(point.avgPace),
       }));
-  }, [comparisonResponse?.trend]);
+  }, [periods]);
 
   const comparisonLegendItems = useMemo(() => {
     if (!week1 || !week2) {
@@ -262,8 +356,8 @@ export function WeeklyComparison() {
     }
 
     return [
-      { id: week1.id, label: week1.label, color: COMPARISON_COLORS[0].stroke },
-      { id: week2.id, label: week2.label, color: COMPARISON_COLORS[1].stroke },
+      { id: week1.dateFrom, label: week1.label, color: COMPARISON_COLORS[0].stroke },
+      { id: week2.dateFrom, label: week2.label, color: COMPARISON_COLORS[1].stroke },
     ];
   }, [week1, week2]);
 
@@ -276,7 +370,7 @@ export function WeeklyComparison() {
 
   if (!athleteEmail) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
+      <div className={`${embedded ? 'px-0' : 'min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6'}`}>
         <Card className="p-6 bg-zinc-900/50 border-zinc-800 max-w-md w-full">
           <h1 className="text-xl font-semibold mb-2">Missing athlete context</h1>
           <p className="text-sm text-zinc-400">Log in again before loading weekly analysis.</p>
@@ -285,20 +379,20 @@ export function WeeklyComparison() {
     );
   }
 
-  return (
-    <div className="min-h-screen bg-zinc-950 text-white pb-24">
-      <div className="px-4 pt-safe pt-8 pb-4">
+  const content = (
+    <>
+      <div className={embedded ? 'mb-4' : 'px-4 pt-safe pt-8 pb-4'}>
         <div className="flex items-center gap-3 mb-2">
           <Calendar className="w-6 h-6 text-blue-400" />
-          <h1 className="text-2xl font-bold">Weekly Analysis</h1>
+          <h1 className="text-2xl font-bold">Weekly analysis</h1>
         </div>
-        <p className="text-zinc-400 text-sm">Compare locally stored training volume across weeks</p>
+        <p className="text-zinc-400 text-sm">Compare completed running workouts by Sunday-Saturday calendar week</p>
       </div>
 
-      <div className="px-4 mb-4">
+      <div className={embedded ? 'mb-4' : 'px-4 mb-4'}>
         <div className="mb-2">
-          <h3 className="text-sm font-semibold mb-1">Quick Presets</h3>
-          <p className="text-xs text-zinc-400">Common comparison periods</p>
+          <h3 className="text-sm font-semibold mb-1">Quick presets</h3>
+          <p className="text-xs text-zinc-400">Common calendar week comparisons from completed runs</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -308,7 +402,7 @@ export function WeeklyComparison() {
           >
             <div className="flex items-center justify-center gap-1.5">
               <Zap className="w-3 h-3 text-blue-400" />
-              <span>Last Week vs Previous</span>
+              <span>Last week vs previous</span>
             </div>
           </button>
           <button
@@ -318,40 +412,40 @@ export function WeeklyComparison() {
           >
             <div className="flex items-center justify-center gap-1.5">
               <Zap className="w-3 h-3 text-purple-400" />
-              <span>Recent vs 4 Weeks Ago</span>
+              <span>Recent vs 4 weeks ago</span>
             </div>
           </button>
         </div>
       </div>
 
       {loading ? (
-        <div className="px-4">
+        <div className={embedded ? '' : 'px-4'}>
           <Card className="p-8 bg-zinc-900/50 border-zinc-800 text-center">
-            <p className="text-zinc-400">Loading weekly comparison from local workout data...</p>
+            <p className="text-zinc-400">Loading completed running workouts by calendar week...</p>
           </Card>
         </div>
       ) : error ? (
-        <div className="px-4">
+        <div className={embedded ? '' : 'px-4'}>
           <Card className="p-8 bg-zinc-900/50 border-zinc-800 text-center">
             <p className="text-zinc-300 mb-3">{error}</p>
           </Card>
         </div>
       ) : weekOptions.length < 2 || !week1 || !week2 ? (
-        <div className="px-4">
+        <div className={embedded ? '' : 'px-4'}>
           <Card className="p-8 bg-zinc-900/50 border-zinc-800 text-center">
-            <p className="text-zinc-400">At least two weeks with workouts are needed for weekly comparison.</p>
+            <p className="text-zinc-400">At least two calendar weeks are needed for weekly comparison.</p>
           </Card>
         </div>
       ) : (
         <>
-          <div className="px-4 mb-6">
+          <div className={embedded ? 'mb-6' : 'px-4 mb-6'}>
             <div className="mb-2">
-              <h3 className="text-sm font-semibold mb-1">Custom Selection</h3>
-              <p className="text-xs text-zinc-400">Choose specific weeks to compare</p>
+              <h3 className="text-sm font-semibold mb-1">Custom selection</h3>
+              <p className="text-xs text-zinc-400">Choose specific Sunday-Saturday weeks to compare</p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-medium text-blue-400 mb-2 block">Selected Period</label>
+                <label className="text-xs font-medium text-blue-400 mb-2 block">Selected period</label>
                 <Select value={week1Index.toString()} onValueChange={(value) => setWeek1Index(Number.parseInt(value, 10))}>
                   <SelectTrigger className="bg-zinc-900 border-2 border-blue-500/30 text-white hover:border-blue-500/50 transition-colors">
                     <SelectValue />
@@ -366,7 +460,7 @@ export function WeeklyComparison() {
                 </Select>
               </div>
               <div>
-                <label className="text-xs font-medium text-purple-400 mb-2 block">Comparison Period</label>
+                <label className="text-xs font-medium text-purple-400 mb-2 block">Comparison period</label>
                 <Select value={week2Index.toString()} onValueChange={(value) => setWeek2Index(Number.parseInt(value, 10))}>
                   <SelectTrigger className="bg-zinc-900 border-2 border-purple-500/30 text-white hover:border-purple-500/50 transition-colors">
                     <SelectValue />
@@ -384,30 +478,30 @@ export function WeeklyComparison() {
           </div>
 
           {comparisonResponse && comparisonResponse.insights.length > 0 && (
-            <div className="px-4 mb-6">
+            <div className={embedded ? 'mb-6' : 'px-4 mb-6'}>
               <InsightCard insights={comparisonResponse.insights} />
             </div>
           )}
 
-          <div className="px-4 mb-6">
+          <div className={embedded ? 'mb-6' : 'px-4 mb-6'}>
             <div className="mb-3">
               <h2 className="font-semibold text-lg">Overview</h2>
               <p className="text-xs text-zinc-400">Key metrics comparison</p>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Card className="p-4 bg-zinc-900/50 border-zinc-800">
                 <div className="flex items-center gap-2 mb-2">
                   <Activity className="w-4 h-4 text-blue-400" />
-                  <span className="text-xs text-zinc-400">Total Distance</span>
+                  <span className="text-xs text-zinc-400">Total distance</span>
                 </div>
                 <div className="space-y-2">
                   <div>
                     <div className="text-xs font-medium text-blue-400">{week1.label}</div>
-                    <div className="text-xl font-semibold text-white">{week1.totalDistanceKm.toFixed(1)} km</div>
+                    <div className="text-xl font-semibold text-white">{formatDistanceValue(week1.totalDistanceKm)}</div>
                   </div>
                   <div>
                     <div className="text-xs font-medium text-purple-400">{week2.label}</div>
-                    <div className="text-xl font-semibold text-white">{week2.totalDistanceKm.toFixed(1)} km</div>
+                    <div className="text-xl font-semibold text-white">{formatDistanceValue(week2.totalDistanceKm)}</div>
                   </div>
                 </div>
                 <div className={`mt-2 text-xs font-medium ${week1.totalDistanceKm >= week2.totalDistanceKm ? 'text-emerald-400' : 'text-red-400'}`}>
@@ -418,7 +512,7 @@ export function WeeklyComparison() {
               <Card className="p-4 bg-zinc-900/50 border-zinc-800">
                 <div className="flex items-center gap-2 mb-2">
                   <TrendingUp className="w-4 h-4 text-teal-400" />
-                  <span className="text-xs text-zinc-400">Avg Pace</span>
+                  <span className="text-xs text-zinc-400">Avg pace</span>
                 </div>
                 <div className="space-y-2">
                   <div>
@@ -438,7 +532,7 @@ export function WeeklyComparison() {
               <Card className="p-4 bg-zinc-900/50 border-zinc-800">
                 <div className="flex items-center gap-2 mb-2">
                   <Clock className="w-4 h-4 text-orange-400" />
-                  <span className="text-xs text-zinc-400">Total Time</span>
+                  <span className="text-xs text-zinc-400">Total time</span>
                 </div>
                 <div className="space-y-2">
                   <div>
@@ -477,10 +571,10 @@ export function WeeklyComparison() {
             </div>
           </div>
 
-          <div className="px-4 mb-6">
-            <div className="flex items-start justify-between mb-3">
+          <div className={embedded ? 'mb-6' : 'px-4 mb-6'}>
+            <div className="flex items-start justify-between mb-3 gap-3">
               <div>
-                <h2 className="font-semibold text-lg">Visual Comparison</h2>
+                <h2 className="font-semibold text-lg">Visual comparison</h2>
                 <p className="text-xs text-zinc-400">Side-by-side metrics analysis</p>
               </div>
               <ViewToggle view={comparisonView} onViewChange={setComparisonView} />
@@ -516,11 +610,11 @@ export function WeeklyComparison() {
             </Card>
           </div>
 
-          <div className="px-4 mb-6">
-            <div className="flex items-start justify-between mb-3">
+          <div className={embedded ? '' : 'px-4 mb-6'}>
+            <div className="flex items-start justify-between mb-3 gap-3">
               <div>
-                <h2 className="font-semibold text-lg">Historical Trend</h2>
-                <p className="text-xs text-zinc-400">Weekly volume progression over time</p>
+                <h2 className="font-semibold text-lg">Historical trend</h2>
+                <p className="text-xs text-zinc-400">Calendar week progression over time</p>
               </div>
               <ViewToggle view={trendView} onViewChange={setTrendView} />
             </div>
@@ -566,8 +660,21 @@ export function WeeklyComparison() {
           </div>
         </>
       )}
+    </>
+  );
 
+  if (embedded) {
+    return <div className="space-y-6">{content}</div>;
+  }
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-white pb-24">
+      {content}
       <BottomNav />
     </div>
   );
+}
+
+export function WeeklyComparison() {
+  return <WeeklyComparisonPanel />;
 }

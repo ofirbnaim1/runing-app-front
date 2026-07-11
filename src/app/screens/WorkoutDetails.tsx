@@ -53,7 +53,7 @@ type UnassignedLapRow = {
   avgHr: number;
 };
 
-const STEP_TYPE_ORDER = ['Warmup', 'Main', 'Recovery', 'Cooldown', 'Rest'] as const;
+const STEP_TYPE_ORDER = ['Warmup', 'Run', 'Recovery', 'Cooldown', 'Rest'] as const;
 const EXTRA_KM_FILTER = 'Extra KM';
 
 function formatPaceFromSeconds(paceSeconds: number) {
@@ -335,7 +335,7 @@ function normalizeStepTypeLabel(intensity: string) {
       return 'Warmup';
     case 'active':
     case 'main':
-      return 'Main';
+      return 'Run';
     case 'recovery':
       return 'Recovery';
     case 'cooldown':
@@ -343,8 +343,26 @@ function normalizeStepTypeLabel(intensity: string) {
     case 'rest':
       return 'Rest';
     default:
-      return 'Main';
+      return 'Run';
   }
+}
+
+function formatStepMetricType(group: WorkoutStepGroupDto) {
+  const primaryComparisonType = (group.primaryComparisonType || '').trim().toLowerCase();
+  if (primaryComparisonType === 'time' || primaryComparisonType === 'distance') {
+    return formatComparisonType(primaryComparisonType);
+  }
+
+  const durationType = (group.durationType || '').trim().toLowerCase();
+  if (durationType === 'time' || durationType === 'distance') {
+    return formatComparisonType(durationType);
+  }
+
+  return '—';
+}
+
+function hasExpandableActualLaps(group: WorkoutStepGroupDto) {
+  return group.actualLaps.length > 1;
 }
 
 function formatStepTypeLabel(group: WorkoutStepGroupDto) {
@@ -807,16 +825,25 @@ export function WorkoutDetails() {
           <div className={`${stepsView === 'table' ? 'block' : 'hidden'}`}>
             {hasGroupedComparison || isPlannedOnly || isLegacyFallback ? (
               <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50">
-                <table className="min-w-[36rem] w-full table-fixed text-sm">
+                <table className="min-w-full w-full table-fixed text-[11px] sm:min-w-[36rem] sm:text-sm">
                   <thead>
-                    <tr className="border-b border-zinc-800 bg-zinc-900/40 text-[11px] uppercase tracking-[0.14em] text-zinc-500">
-                      <th className="w-8 px-1.5 py-2 text-left font-medium">#</th>
-                      <th className="w-[18%] px-2 py-2 text-left font-medium">Type</th>
-                      <th className="w-[22%] px-2.5 py-2 text-left font-medium">Planned</th>
-                      <th className="w-[16%] px-2.5 py-2 text-left font-medium">Actual</th>
+                    <tr className="border-b border-zinc-800 bg-zinc-900/40 text-[9px] uppercase tracking-[0.04em] text-zinc-500 sm:text-[11px] sm:tracking-[0.14em]">
+                      <th className="w-5 px-0.5 py-1.5 text-left font-medium sm:w-8 sm:px-1.5 sm:py-2">#</th>
+                      <th className="w-[16%] px-0.5 py-1.5 text-left font-medium sm:w-[18%] sm:px-2 sm:py-2">Type</th>
+                      <th className="w-[25%] px-0.5 py-1.5 text-left font-medium sm:w-[22%] sm:px-2.5 sm:py-2">
+                        <span className="sm:hidden">Plan</span>
+                        <span className="hidden sm:inline">Planned</span>
+                      </th>
+                      <th className="w-[25%] px-0.5 py-1.5 text-left font-medium sm:w-[16%] sm:px-2.5 sm:py-2">
+                        <span className="sm:hidden">Act</span>
+                        <span className="hidden sm:inline">Actual</span>
+                      </th>
                       <th className="w-[14%] px-2 py-2 text-center font-medium">Δ</th>
-                      <th className="w-[12%] px-1.5 py-2 text-left font-medium">Avg Pace</th>
-                      <th className="w-7 px-0.5 py-2 text-right font-medium"></th>
+                      <th className="w-[13%] px-0.5 py-1.5 text-left font-medium sm:w-[12%] sm:px-1.5 sm:py-2">
+                        <span className="sm:hidden">Pace</span>
+                        <span className="hidden sm:inline">Avg Pace</span>
+                      </th>
+                      <th className="w-5 px-0 py-1.5 text-right font-medium sm:w-7 sm:py-2"></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -825,30 +852,31 @@ export function WorkoutDetails() {
                       const plannedValue = getNotesPlannedDisplay(group);
                       const actualValue = getActualPaceValue(group);
                       const avgPaceValue = actualValue;
-                      const isExpanded = expandedStepIndexes.includes(group.stepIndex);
+                      const hasExpandableLaps = !isPlannedOnly && hasExpandableActualLaps(group);
+                      const isExpanded = hasExpandableLaps && expandedStepIndexes.includes(group.stepIndex);
 
                       return (
                         <Fragment key={`group-${group.stepIndex}`}>
                           <tr className="border-b border-zinc-800/70 hover:bg-zinc-900/25">
-                            <td className="whitespace-nowrap px-1.5 py-2.5 text-sm font-semibold text-white">
+                            <td className="whitespace-nowrap px-0.5 py-2 text-[11px] font-semibold tabular-nums text-white sm:px-1.5 sm:py-2.5 sm:text-sm">
                               {group.stepIndex + 1}
                             </td>
-                            <td className="px-2 py-2.5">
-                              <div className="whitespace-nowrap text-sm font-medium text-zinc-200">
-                                {formatStepTypeLabel(group)}
+                            <td className="px-0.5 py-2 sm:px-2 sm:py-2.5">
+                              <div className="truncate whitespace-nowrap text-[11px] font-medium text-zinc-200 sm:text-sm">
+                                {formatStepMetricType(group)}
                               </div>
                             </td>
-                            <td className="px-2.5 py-2.5">
-                              <div className="overflow-hidden text-ellipsis whitespace-nowrap text-sm text-zinc-100">
+                            <td className="px-0.5 py-2 sm:px-2.5 sm:py-2.5">
+                              <div className="overflow-hidden text-ellipsis whitespace-nowrap text-[11px] tabular-nums text-zinc-100 sm:text-sm">
                                 {plannedValue.label}
                               </div>
                             </td>
-                            <td className="px-2.5 py-2.5">
-                              <div className="truncate whitespace-nowrap text-sm text-zinc-100">
+                            <td className="px-0.5 py-2 sm:px-2.5 sm:py-2.5">
+                              <div className="truncate whitespace-nowrap text-[11px] tabular-nums text-zinc-100 sm:text-sm">
                                 {actualValue}
                               </div>
                             </td>
-                            <td className="px-2 py-2.5 text-center">
+                            <td className="px-0.5 py-2 text-center sm:px-2 sm:py-2.5">
                               {!isPlannedOnly && plannedValue.kind === 'pace' && differenceSummary.isExact ? (
                                 <span
                                   className="inline-flex items-center justify-center text-base leading-none"
@@ -858,26 +886,28 @@ export function WorkoutDetails() {
                                   🎯
                                 </span>
                               ) : (
-                                <div className={`whitespace-nowrap text-center text-sm font-semibold ${differenceSummary.className}`}>
+                                <div className={`whitespace-nowrap text-center text-[11px] font-semibold tabular-nums sm:text-sm ${differenceSummary.className}`}>
                                   {!isPlannedOnly && plannedValue.kind === 'pace' ? differenceSummary.label : '—'}
                                 </div>
                               )}
                             </td>
-                            <td className="px-1.5 py-2.5">
-                              <div className="truncate whitespace-nowrap text-sm text-zinc-300">
+                            <td className="px-0.5 py-2 sm:px-1.5 sm:py-2.5">
+                              <div className="truncate whitespace-nowrap text-[11px] tabular-nums text-zinc-300 sm:text-sm">
                                 {avgPaceValue}
                               </div>
                             </td>
-                            <td className="px-0.5 py-2 text-right">
-                              <button
-                                type="button"
-                                onClick={() => toggleExpandedStep(group.stepIndex)}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-zinc-800 bg-zinc-900/60 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
-                                aria-expanded={isExpanded}
-                                aria-label={isExpanded ? `Collapse step ${group.stepIndex + 1}` : `Expand step ${group.stepIndex + 1}`}
-                              >
-                                <ChevronDown className={`h-3 w-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-                              </button>
+                            <td className="px-0 py-1.5 text-right sm:py-2">
+                              {hasExpandableLaps ? (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleExpandedStep(group.stepIndex)}
+                                  className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-zinc-800 bg-zinc-900/60 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white sm:h-6 sm:w-6"
+                                  aria-expanded={isExpanded}
+                                  aria-label={isExpanded ? `Collapse step ${group.stepIndex + 1}` : `Expand step ${group.stepIndex + 1}`}
+                                >
+                                  <ChevronDown className={`h-3 w-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                                </button>
+                              ) : null}
                             </td>
                           </tr>
                           {isExpanded ? (
@@ -885,14 +915,14 @@ export function WorkoutDetails() {
                               <td colSpan={7} className="px-3 py-3">
                                 {!isPlannedOnly && group.actualLaps.length > 0 ? (
                                   <div className="overflow-x-auto">
-                                    <table className="min-w-[28rem] w-full table-fixed text-xs">
+                                    <table className="min-w-[24rem] w-full table-fixed text-[11px] sm:min-w-[28rem] sm:text-xs">
                                     <thead>
-                                      <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-                                        <th className="w-12 px-2 py-2 text-left font-medium">Lap</th>
-                                        <th className="w-[22%] px-2 py-2 text-left font-medium">Distance</th>
-                                        <th className="w-[22%] px-2 py-2 text-left font-medium">Time</th>
-                                        <th className="w-[22%] px-2 py-2 text-left font-medium">Pace</th>
-                                        <th className="w-[14%] px-2 py-2 text-right font-medium">HR</th>
+                                      <tr className="border-b border-zinc-800 text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.14em]">
+                                        <th className="w-10 px-1 py-1.5 text-left font-medium sm:w-12 sm:px-2 sm:py-2">Lap</th>
+                                        <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Dist</th>
+                                        <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Time</th>
+                                        <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Pace</th>
+                                        <th className="w-[14%] px-1 py-1.5 text-right font-medium sm:px-2 sm:py-2">HR</th>
                                       </tr>
                                     </thead>
                                     <tbody>
@@ -905,17 +935,17 @@ export function WorkoutDetails() {
 
                                         return (
                                           <tr key={`lap-${group.stepIndex}-${lap.lapIndex}`} className="border-b border-zinc-800/50 last:border-0">
-                                            <td className="whitespace-nowrap px-2 py-2 text-zinc-200">{lap.lapIndex + 1}</td>
-                                            <td className="truncate whitespace-nowrap px-2 py-2 text-zinc-300">
+                                            <td className="whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-200 sm:px-2 sm:py-2">{lap.lapIndex + 1}</td>
+                                            <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
                                               {formatDistanceValue(lap.distanceKm)}
                                             </td>
-                                            <td className="truncate whitespace-nowrap px-2 py-2 text-zinc-300">
+                                            <td className="truncate whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-300 sm:px-2 sm:py-2">
                                               {lapDuration}
                                             </td>
-                                            <td className="truncate whitespace-nowrap px-2 py-2 text-zinc-300">
+                                            <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
                                               {lapPace}
                                             </td>
-                                            <td className="whitespace-nowrap px-2 py-2 text-right text-zinc-200">
+                                            <td className="whitespace-nowrap px-1 py-1.5 text-right tabular-nums text-zinc-200 sm:px-2 sm:py-2">
                                               {lap.avgHr || '-'}
                                             </td>
                                           </tr>
@@ -944,14 +974,15 @@ export function WorkoutDetails() {
                       <>
                         <tr className="border-b border-zinc-800/70 bg-zinc-900/20">
                           <td className="whitespace-nowrap px-2 py-2.5 text-sm font-semibold text-zinc-200">—</td>
-                          <td className="px-2 py-2.5">
-                            <div className="truncate whitespace-nowrap text-sm font-medium text-white">Extra KM</div>
+                          <td className="px-1 py-2 sm:px-2 sm:py-2.5">
+                            <div className="truncate whitespace-nowrap text-xs font-medium text-white sm:text-sm">Extra KM</div>
                           </td>
                           <td className="px-2 py-2.5 text-sm text-zinc-400">—</td>
                           <td className="px-2 py-2.5 text-sm text-zinc-400">—</td>
                           <td className="px-2 py-2.5 text-sm text-zinc-400">—</td>
                           <td className="px-2 py-2.5 text-sm text-zinc-300">{extraKmSummaryMetrics.avgPaceLabel}</td>
                           <td className="px-2 py-2.5 text-right">
+                            {visibleUnassignedLapRows.length > 1 ? (
                               <button
                                 type="button"
                                 onClick={() => setUnassignedExpanded((current) => !current)}
@@ -959,38 +990,39 @@ export function WorkoutDetails() {
                                 aria-expanded={unassignedExpanded}
                                 aria-label={unassignedExpanded ? 'Collapse extra laps' : 'Expand extra laps'}
                               >
-                              <ChevronDown className={`h-3 w-3 transition-transform ${unassignedExpanded ? 'rotate-180' : ''}`} />
-                            </button>
+                                <ChevronDown className={`h-3 w-3 transition-transform ${unassignedExpanded ? 'rotate-180' : ''}`} />
+                              </button>
+                            ) : null}
                           </td>
                         </tr>
-                        {unassignedExpanded ? (
+                        {unassignedExpanded && visibleUnassignedLapRows.length > 1 ? (
                           <tr className="border-b border-zinc-800/70 bg-zinc-950/90">
                               <td colSpan={7} className="px-3 py-3">
                                 <div className="overflow-x-auto">
-                                  <table className="min-w-[28rem] w-full table-fixed text-xs">
+                                  <table className="min-w-[24rem] w-full table-fixed text-[11px] sm:min-w-[28rem] sm:text-xs">
                                 <thead>
-                                  <tr className="border-b border-zinc-800 text-[10px] uppercase tracking-[0.14em] text-zinc-500">
-                                    <th className="w-12 px-2 py-2 text-left font-medium">Lap</th>
-                                    <th className="w-[22%] px-2 py-2 text-left font-medium">Distance</th>
-                                    <th className="w-[22%] px-2 py-2 text-left font-medium">Time</th>
-                                    <th className="w-[22%] px-2 py-2 text-left font-medium">Pace</th>
-                                    <th className="w-[14%] px-2 py-2 text-right font-medium">HR</th>
+                                  <tr className="border-b border-zinc-800 text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.14em]">
+                                    <th className="w-10 px-1 py-1.5 text-left font-medium sm:w-12 sm:px-2 sm:py-2">Lap</th>
+                                    <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Dist</th>
+                                    <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Time</th>
+                                    <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Pace</th>
+                                    <th className="w-[14%] px-1 py-1.5 text-right font-medium sm:px-2 sm:py-2">HR</th>
                                   </tr>
                                 </thead>
                                 <tbody>
                                   {visibleUnassignedLapRows.map((lap) => (
                                     <tr key={`unassigned-${lap.lapIndex}`} className="border-b border-zinc-800/50 last:border-0">
-                                      <td className="whitespace-nowrap px-2 py-2 text-zinc-200">{lap.lapIndex}</td>
-                                      <td className="truncate whitespace-nowrap px-2 py-2 text-zinc-300">
+                                      <td className="whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-200 sm:px-2 sm:py-2">{lap.lapIndex}</td>
+                                      <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
                                         {formatDistanceValue(lap.distanceKm)}
                                       </td>
-                                      <td className="truncate whitespace-nowrap px-2 py-2 text-zinc-300">
+                                      <td className="truncate whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-300 sm:px-2 sm:py-2">
                                         {lap.timeLabel}
                                       </td>
-                                      <td className="truncate whitespace-nowrap px-2 py-2 text-zinc-300">
+                                      <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
                                         {lap.paceLabel}
                                       </td>
-                                      <td className="whitespace-nowrap px-2 py-2 text-right text-zinc-200">
+                                      <td className="whitespace-nowrap px-1 py-1.5 text-right tabular-nums text-zinc-200 sm:px-2 sm:py-2">
                                         {lap.avgHr || '-'}
                                       </td>
                                     </tr>
@@ -1007,29 +1039,29 @@ export function WorkoutDetails() {
                   {(stepsRenderableCount > 0 || visibleUnassignedLapRows.length > 0) ? (
                     <tfoot>
                       <tr className="border-t border-zinc-800 bg-zinc-950/80 text-xs text-zinc-400">
-                        <td className="px-2 py-2.5"></td>
-                        <td className="px-2 py-2.5">
-                          <div className="whitespace-nowrap text-sm font-medium text-zinc-200">Summary</div>
+                        <td className="px-1 py-2 sm:px-2 sm:py-2.5"></td>
+                        <td className="px-1 py-2 sm:px-2 sm:py-2.5">
+                          <div className="whitespace-nowrap text-xs font-medium text-zinc-200 sm:text-sm">Summary</div>
                         </td>
-                        <td className="px-3 py-2.5 text-center">
-                          <div className="whitespace-nowrap text-[10px] uppercase tracking-[0.12em] text-zinc-500">Distance</div>
-                          <div className="whitespace-nowrap text-sm text-zinc-100">{summaryMetrics.distanceLabel}</div>
+                        <td className="px-1 py-2 text-center sm:px-3 sm:py-2.5">
+                          <div className="whitespace-nowrap text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.12em]">Dist</div>
+                          <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.distanceLabel}</div>
                         </td>
-                        <td className="px-3 py-2.5 text-center">
-                          <div className="whitespace-nowrap text-[10px] uppercase tracking-[0.12em] text-zinc-500">Time</div>
-                          <div className="whitespace-nowrap text-sm text-zinc-100">{summaryMetrics.timeLabel}</div>
+                        <td className="px-1 py-2 text-center sm:px-3 sm:py-2.5">
+                          <div className="whitespace-nowrap text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.12em]">Time</div>
+                          <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.timeLabel}</div>
                         </td>
-                        <td className="px-2 py-2.5 text-center">
-                          <div className="whitespace-nowrap text-[10px] uppercase tracking-[0.12em] text-zinc-500">HR</div>
-                          <div className="whitespace-nowrap text-sm text-zinc-100">
+                        <td className="hidden px-1 py-2 text-center sm:table-cell sm:px-2 sm:py-2.5">
+                          <div className="whitespace-nowrap text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.12em]">HR</div>
+                          <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">
                             {summaryMetrics.avgHrLabel}
                           </div>
                         </td>
-                        <td className="px-2 py-2.5 text-center">
-                          <div className="whitespace-nowrap text-[10px] uppercase tracking-[0.12em] text-zinc-500">Avg Pace</div>
-                          <div className="whitespace-nowrap text-sm text-zinc-100">{summaryMetrics.avgPaceLabel}</div>
+                        <td className="hidden px-1 py-2 text-center sm:table-cell sm:px-2 sm:py-2.5">
+                          <div className="whitespace-nowrap text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.12em]">Avg Pace</div>
+                          <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.avgPaceLabel}</div>
                         </td>
-                        <td className="px-1 py-2.5"></td>
+                        <td className="px-0.5 py-2 sm:px-1 sm:py-2.5"></td>
                       </tr>
                     </tfoot>
                   ) : null}
