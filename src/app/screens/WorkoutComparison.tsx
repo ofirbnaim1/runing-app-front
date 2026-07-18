@@ -208,6 +208,14 @@ export function WorkoutComparison() {
   const [lapPageSize, setLapPageSize] = useState(10);
 
   useEffect(() => {
+    setSelectedWorkoutIds([]);
+    setAvailableWorkouts([]);
+    setComparison(null);
+    setLibraryError('');
+    setComparisonError('');
+  }, [athleteEmail]);
+
+  useEffect(() => {
     const ids = (location.state as { selectedWorkoutIds?: string[] } | null)?.selectedWorkoutIds ?? [];
     if (ids.length > 0) {
       setSelectedWorkoutIds(ids);

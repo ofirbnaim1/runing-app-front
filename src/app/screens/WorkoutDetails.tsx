@@ -11,7 +11,7 @@ import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recha
 import type { WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 import { fetchWorkoutDetails } from '../api/runcompare';
 import { toApiError } from '../api/client';
-import { getAthleteEmail } from '../session';
+import { useSession } from '../session-provider';
 import { formatDurationHms } from '../utils/formatters';
 import { getIconSemanticClass } from '../design/iconSemantics';
 
@@ -327,7 +327,7 @@ function formatChartMetricValue(metricType: GroupChartRow['metricType'], value: 
   return formatDistanceValue(value);
 }
 
-const NO_PLANNED_STEPS_MESSAGE = 'This workout does not contain planned steps. Use the Laps card below to review the actual execution.';
+const NO_PLANNED_STEPS_MESSAGE = 'This workout does not contain planned steps.';
 
 function normalizeStepTypeLabel(intensity: string) {
   switch ((intensity || '').trim().toLowerCase()) {
@@ -363,6 +363,50 @@ function formatStepMetricType(group: WorkoutStepGroupDto) {
 
 function hasExpandableActualLaps(group: WorkoutStepGroupDto) {
   return group.actualLaps.length > 1;
+}
+
+function formatStepDistanceTarget(distanceKm: number) {
+  if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
+    return '—';
+  }
+
+  if (distanceKm < 1) {
+    return `${Math.round(distanceKm * 1000)} m`;
+  }
+
+  return `${Number.parseFloat(distanceKm.toFixed(2)).toString()} km`;
+}
+
+function formatStepDurationTarget(totalSeconds: number) {
+  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) {
+    return '—';
+  }
+
+  if (totalSeconds >= 3600) {
+    return formatDurationHms(Math.round(totalSeconds));
+  }
+
+  const rounded = Math.round(totalSeconds);
+  const minutes = Math.floor(rounded / 60);
+  const seconds = rounded % 60;
+  return `${minutes > 0 ? minutes : '00'}:${seconds.toString().padStart(2, '0')}`;
+}
+
+function formatStepStructuralTarget(group: WorkoutStepGroupDto) {
+  const durationType = (group.durationType || '').trim().toLowerCase();
+  if (durationType === 'time') {
+    return group.plannedTimeSeconds > 0
+      ? formatStepDurationTarget(group.plannedTimeSeconds)
+      : formatStepDurationTarget(group.actualSummary.timeSeconds);
+  }
+
+  if (durationType === 'distance') {
+    return group.plannedDistanceKm > 0
+      ? formatStepDistanceTarget(group.plannedDistanceKm)
+      : formatStepDistanceTarget(group.actualSummary.distanceKm);
+  }
+
+  return '—';
 }
 
 function formatStepTypeLabel(group: WorkoutStepGroupDto) {
@@ -409,22 +453,22 @@ export function WorkoutDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const athleteEmail = getAthleteEmail();
+  const { athleteEmail } = useSession();
   const [workout, setWorkout] = useState<WorkoutDetailsDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [stepsView, setStepsView] = useState<ChartView>('table');
-  const [lapsView, setLapsView] = useState<ChartView>('chart');
   const [stepsPage, setStepsPage] = useState(0);
   const [stepsPageSize, setStepsPageSize] = useState(10);
-  const [lapsPage, setLapsPage] = useState(0);
-  const [lapsPageSize, setLapsPageSize] = useState(10);
   const [expandedStepIndexes, setExpandedStepIndexes] = useState<number[]>([]);
   const [unassignedExpanded, setUnassignedExpanded] = useState(false);
   const [selectedStepFilter, setSelectedStepFilter] = useState('Total');
   const plannedVsActualRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    setWorkout(null);
+    setError('');
+
     if (!athleteEmail || !id) {
       setLoading(false);
       return;
@@ -509,10 +553,6 @@ export function WorkoutDetails() {
     return groups.filter((group) => formatStepTypeLabel(group) === selectedStepFilter);
   }, [selectedStepFilter, workout]);
 
-  const lapsChartData = useMemo(() => {
-    return workout ? buildLapsChartData(workout.laps) : [];
-  }, [workout]);
-
   const unassignedLapRows = useMemo(() => {
     return workout ? buildUnassignedLapRows(workout.plannedVsActual.unassignedActualLaps) : [];
   }, [workout]);
@@ -543,10 +583,6 @@ export function WorkoutDetails() {
     return buildSummaryFromLaps(relevantLaps);
   }, [filteredStepGroups, selectedStepFilter, unassignedActualLaps, workout]);
 
-  const extraKmSummaryMetrics = useMemo(() => {
-    return buildSummaryFromLaps(unassignedActualLaps);
-  }, [unassignedActualLaps]);
-
   const structureLegendItems = useMemo(() => {
     if (!hasGroupedComparison) {
       return [];
@@ -574,10 +610,6 @@ export function WorkoutDetails() {
     setSelectedStepFilter('Total');
   }, [workout?.activityId]);
 
-  useEffect(() => {
-    setLapsPage(0);
-  }, [lapsPageSize, lapsChartData.length]);
-
   const pagedStructureRows = useMemo(() => {
     const start = stepsPage * stepsPageSize;
     return filteredStepGroups.slice(start, start + stepsPageSize);
@@ -586,20 +618,6 @@ export function WorkoutDetails() {
   const pagedPaceChartData = useMemo(() => {
     return buildPaceChartRows(pagedStructureRows);
   }, [pagedStructureRows]);
-
-  const pagedLapsChartData = useMemo(() => {
-    const start = lapsPage * lapsPageSize;
-    return lapsChartData.slice(start, start + lapsPageSize);
-  }, [lapsChartData, lapsPage, lapsPageSize]);
-
-  const pagedWorkoutLaps = useMemo(() => {
-    if (!workout) {
-      return [];
-    }
-
-    const start = lapsPage * lapsPageSize;
-    return workout.laps.slice(start, start + lapsPageSize);
-  }, [workout, lapsPage, lapsPageSize]);
 
   const stepsRenderableCount =
     hasGroupedComparison || isPlannedOnly || isLegacyFallback
@@ -706,7 +724,7 @@ export function WorkoutDetails() {
 
           {isLegacyFallback && (
             <div className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-              Reliable step-to-lap linkage is missing for this saved workout. Planned steps are shown below, and raw laps remain available in the laps card.
+              Reliable step-to-lap linkage is missing for this saved workout. Planned steps are shown below with the recorded data that could be matched.
             </div>
           )}
 
@@ -816,7 +834,7 @@ export function WorkoutDetails() {
                 {isPlannedOnly
                   ? 'No recorded laps were saved for this workout yet.'
                   : isLegacyFallback
-                  ? 'Use the table view below to review planned steps. Raw lap data is still available in the Laps card.'
+                  ? 'Use the table view below to review planned steps and the available recorded data.'
                   : NO_PLANNED_STEPS_MESSAGE}
               </div>
             )}
@@ -825,24 +843,14 @@ export function WorkoutDetails() {
           <div className={`${stepsView === 'table' ? 'block' : 'hidden'}`}>
             {hasGroupedComparison || isPlannedOnly || isLegacyFallback ? (
               <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50">
-                <table className="min-w-full w-full table-fixed text-[11px] sm:min-w-[36rem] sm:text-sm">
+                <table className="min-w-full w-full table-fixed text-[11px] sm:min-w-[34rem] sm:text-sm">
                   <thead>
                     <tr className="border-b border-zinc-800 bg-zinc-900/40 text-[9px] uppercase tracking-[0.04em] text-zinc-500 sm:text-[11px] sm:tracking-[0.14em]">
                       <th className="w-5 px-0.5 py-1.5 text-left font-medium sm:w-8 sm:px-1.5 sm:py-2">#</th>
-                      <th className="w-[16%] px-0.5 py-1.5 text-left font-medium sm:w-[18%] sm:px-2 sm:py-2">Type</th>
-                      <th className="w-[25%] px-0.5 py-1.5 text-left font-medium sm:w-[22%] sm:px-2.5 sm:py-2">
-                        <span className="sm:hidden">Plan</span>
-                        <span className="hidden sm:inline">Planned</span>
-                      </th>
-                      <th className="w-[25%] px-0.5 py-1.5 text-left font-medium sm:w-[16%] sm:px-2.5 sm:py-2">
-                        <span className="sm:hidden">Act</span>
-                        <span className="hidden sm:inline">Actual</span>
-                      </th>
+                      <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[18%] sm:px-2 sm:py-2">Target</th>
+                      <th className="w-[28%] px-0.5 py-1.5 text-left font-medium sm:w-[25%] sm:px-2.5 sm:py-2">Planned</th>
+                      <th className="w-[28%] px-0.5 py-1.5 text-left font-medium sm:w-[22%] sm:px-2.5 sm:py-2">Actual</th>
                       <th className="w-[14%] px-2 py-2 text-center font-medium">Δ</th>
-                      <th className="w-[13%] px-0.5 py-1.5 text-left font-medium sm:w-[12%] sm:px-1.5 sm:py-2">
-                        <span className="sm:hidden">Pace</span>
-                        <span className="hidden sm:inline">Avg Pace</span>
-                      </th>
                       <th className="w-5 px-0 py-1.5 text-right font-medium sm:w-7 sm:py-2"></th>
                     </tr>
                   </thead>
@@ -851,7 +859,6 @@ export function WorkoutDetails() {
                       const differenceSummary = getPaceDeltaSummary(group);
                       const plannedValue = getNotesPlannedDisplay(group);
                       const actualValue = getActualPaceValue(group);
-                      const avgPaceValue = actualValue;
                       const hasExpandableLaps = !isPlannedOnly && hasExpandableActualLaps(group);
                       const isExpanded = hasExpandableLaps && expandedStepIndexes.includes(group.stepIndex);
 
@@ -863,7 +870,7 @@ export function WorkoutDetails() {
                             </td>
                             <td className="px-0.5 py-2 sm:px-2 sm:py-2.5">
                               <div className="truncate whitespace-nowrap text-[11px] font-medium text-zinc-200 sm:text-sm">
-                                {formatStepMetricType(group)}
+                                {formatStepStructuralTarget(group)}
                               </div>
                             </td>
                             <td className="px-0.5 py-2 sm:px-2.5 sm:py-2.5">
@@ -891,11 +898,6 @@ export function WorkoutDetails() {
                                 </div>
                               )}
                             </td>
-                            <td className="px-0.5 py-2 sm:px-1.5 sm:py-2.5">
-                              <div className="truncate whitespace-nowrap text-[11px] tabular-nums text-zinc-300 sm:text-sm">
-                                {avgPaceValue}
-                              </div>
-                            </td>
                             <td className="px-0 py-1.5 text-right sm:py-2">
                               {hasExpandableLaps ? (
                                 <button
@@ -912,7 +914,7 @@ export function WorkoutDetails() {
                           </tr>
                           {isExpanded ? (
                             <tr className="border-b border-zinc-800/70 bg-zinc-950/90">
-                              <td colSpan={7} className="px-3 py-3">
+                              <td colSpan={6} className="px-3 py-3">
                                 {!isPlannedOnly && group.actualLaps.length > 0 ? (
                                   <div className="overflow-x-auto">
                                     <table className="min-w-[24rem] w-full table-fixed text-[11px] sm:min-w-[28rem] sm:text-xs">
@@ -980,7 +982,6 @@ export function WorkoutDetails() {
                           <td className="px-2 py-2.5 text-sm text-zinc-400">—</td>
                           <td className="px-2 py-2.5 text-sm text-zinc-400">—</td>
                           <td className="px-2 py-2.5 text-sm text-zinc-400">—</td>
-                          <td className="px-2 py-2.5 text-sm text-zinc-300">{extraKmSummaryMetrics.avgPaceLabel}</td>
                           <td className="px-2 py-2.5 text-right">
                             {visibleUnassignedLapRows.length > 1 ? (
                               <button
@@ -997,7 +998,7 @@ export function WorkoutDetails() {
                         </tr>
                         {unassignedExpanded && visibleUnassignedLapRows.length > 1 ? (
                           <tr className="border-b border-zinc-800/70 bg-zinc-950/90">
-                              <td colSpan={7} className="px-3 py-3">
+                              <td colSpan={6} className="px-3 py-3">
                                 <div className="overflow-x-auto">
                                   <table className="min-w-[24rem] w-full table-fixed text-[11px] sm:min-w-[28rem] sm:text-xs">
                                 <thead>
@@ -1051,15 +1052,11 @@ export function WorkoutDetails() {
                           <div className="whitespace-nowrap text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.12em]">Time</div>
                           <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.timeLabel}</div>
                         </td>
-                        <td className="hidden px-1 py-2 text-center sm:table-cell sm:px-2 sm:py-2.5">
+                        <td className="px-1 py-2 text-center sm:px-2 sm:py-2.5">
                           <div className="whitespace-nowrap text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.12em]">HR</div>
                           <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">
                             {summaryMetrics.avgHrLabel}
                           </div>
-                        </td>
-                        <td className="hidden px-1 py-2 text-center sm:table-cell sm:px-2 sm:py-2.5">
-                          <div className="whitespace-nowrap text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.12em]">Avg Pace</div>
-                          <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.avgPaceLabel}</div>
                         </td>
                         <td className="px-0.5 py-2 sm:px-1 sm:py-2.5"></td>
                       </tr>
@@ -1076,96 +1073,6 @@ export function WorkoutDetails() {
         </Card>
       </div>
 
-      <div className="px-4 mb-6">
-        <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <h3 className="font-semibold mb-1">Laps</h3>
-              <p className="text-sm leading-6 text-zinc-400">Actual lap-by-lap pace, time, and heart rate from the completed run.</p>
-            </div>
-            <ViewToggle view={lapsView} onViewChange={setLapsView} />
-          </div>
-
-          {lapsChartData.length > 0 && (
-            <ChartPaginationControls
-              page={lapsPage}
-              pageSize={lapsPageSize}
-              totalCount={lapsChartData.length}
-              onPageChange={setLapsPage}
-              onPageSizeChange={setLapsPageSize}
-              label="laps"
-            />
-          )}
-
-          <div className={`${lapsView === 'chart' ? 'block' : 'hidden'}`}>
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={pagedLapsChartData} margin={DEFAULT_CHART_MARGIN}>
-                <XAxis
-                  dataKey="lapIndex"
-                  stroke="#71717a"
-                  fontSize={11}
-                  tickLine={false}
-                  label={{ value: 'Lap', position: 'bottom', offset: 10, style: DEFAULT_AXIS_LABEL_STYLE }}
-                />
-                <YAxis
-                  stroke="#71717a"
-                  fontSize={11}
-                  tickLine={false}
-                  tickFormatter={(value) => formatPaceFromSeconds(Number(value))}
-                  label={{ value: 'Pace', angle: -90, position: 'insideLeft', style: DEFAULT_AXIS_LABEL_STYLE }}
-                />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#18181b', border: '1px solid #27272a', borderRadius: '8px', fontSize: '12px' }}
-                  content={({ active, payload }) => {
-                    if (!active || !payload || payload.length === 0) {
-                      return null;
-                    }
-
-                    const point = payload[0]?.payload as (typeof pagedLapsChartData)[number];
-                    return (
-                      <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs text-zinc-200">
-                        <div className="mb-2 font-semibold text-white">Lap {point.lapIndex}</div>
-                        <div className="mb-1 text-zinc-300">Pace: <span className="text-purple-400">{formatPaceFromSeconds(point.paceSeconds)}</span></div>
-                        <div className="mb-1 text-zinc-300">Time: <span className="text-white">{point.timeLabel}</span></div>
-                        <div className="mb-1 text-zinc-300">Distance: <span className="text-white">{point.distanceKm.toFixed(2)} km</span></div>
-                        {point.avgHr ? <div className="text-zinc-300">Avg HR: <span className="text-white">{point.avgHr} bpm</span></div> : null}
-                      </div>
-                    );
-                  }}
-                />
-                <Bar dataKey="paceSeconds" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className={`${lapsView === 'table' ? 'block' : 'hidden'} overflow-x-auto`}>
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-zinc-800">
-                  <th className="text-left py-3 px-3 text-zinc-400 font-medium text-sm">Lap</th>
-                  <th className="text-right py-3 px-3 text-zinc-400 font-medium text-sm">Distance</th>
-                  <th className="text-right py-3 px-3 text-zinc-400 font-medium text-sm">Time</th>
-                  <th className="text-right py-3 px-3 text-zinc-400 font-medium text-sm">Pace</th>
-                  <th className="text-right py-3 px-3 text-zinc-400 font-medium text-sm">HR</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pagedWorkoutLaps.map((lap) => (
-                  <tr key={lap.lapIndex} className="border-b border-zinc-800/50">
-                    <td className="py-3 px-3 text-base font-medium">{lap.lapIndex + 1}</td>
-                    <td className="py-3 px-3 text-right text-sm">{lap.distanceKm.toFixed(2)} km</td>
-                    <td className="py-3 px-3 text-right text-sm">{lap.timeSeconds > 0 ? formatDurationHms(lap.timeSeconds) : lap.time}</td>
-                    <td className="py-3 px-3 text-right text-sm text-purple-400">
-                      {lap.distanceKm > 0 ? formatPaceFromSeconds(lap.timeSeconds / lap.distanceKm) : '-'}
-                    </td>
-                    <td className="py-3 px-3 text-right text-sm">{lap.avgHr}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      </div>
     </div>
   );
 }

@@ -710,10 +710,10 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <p className="text-sm font-medium text-zinc-200">Steps</p>
-        <Button type="button" size="sm" onClick={addStep}>
+    <div className="w-full min-w-0 max-w-full space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="min-w-0 flex-1 text-sm font-medium text-zinc-200">Steps</p>
+        <Button type="button" size="sm" className="shrink-0 whitespace-nowrap" onClick={addStep}>
           <Plus className="mr-1 h-3.5 w-3.5" />
           Add step
         </Button>
@@ -733,7 +733,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
           return (
             <Card key={`${step.stepKey}-${index}`} className="space-y-3 overflow-hidden border-zinc-800 bg-zinc-900/50 p-3">
               <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Step {index + 1}</p>
                   <p className="truncate text-xs text-zinc-300">{summary}</p>
                 </div>
@@ -930,14 +930,14 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                   ) : null}
 
                   {isRepeat ? (
-                    <Card className="space-y-2 border-zinc-700 bg-zinc-950/60 p-3">
-                      <div className="flex items-center justify-between">
-                        <p className="text-xs font-medium text-zinc-300">Repeat children</p>
+                    <Card className="min-w-0 max-w-full space-y-2 border-zinc-700 bg-zinc-950/60 p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="min-w-0 flex-1 text-xs font-medium text-zinc-300">Repeat children</p>
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="border-zinc-700"
+                          className="shrink-0 whitespace-nowrap border-zinc-700"
                           onClick={() => addChildStep(index)}
                         >
                           <Plus className="mr-1 h-3.5 w-3.5" />
@@ -948,15 +948,18 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                       {(step.children ?? []).length === 0 ? (
                         <p className="text-xs text-zinc-500">Add at least one child step.</p>
                       ) : (
-                        <div className="space-y-2">
+                        <div className="min-w-0 max-w-full space-y-2">
                           {step.children.map((child, childIndex) => {
                             const childDurationUnits = durationUnitOptions(child.durationKind);
                             const isChildCollapsed = collapsedStepKeys[child.stepKey] ?? false;
 
                             return (
-                              <Card key={`${child.stepKey}-${childIndex}`} className="space-y-2 overflow-hidden border-zinc-700 bg-zinc-900/60 p-2">
+                              <Card
+                                key={`${child.stepKey}-${childIndex}`}
+                                className="min-w-0 max-w-full space-y-2 overflow-hidden border-zinc-700 bg-zinc-900/60 p-2"
+                              >
                                 <div className="flex items-start justify-between gap-2">
-                                  <div className="min-w-0">
+                                  <div className="min-w-0 flex-1">
                                     <p className="text-xs text-zinc-400">Child {childIndex + 1}</p>
                                     <p className="truncate text-xs text-zinc-300">{summarizeStep(child)}</p>
                                   </div>
@@ -977,6 +980,18 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                       type="button"
                                       variant="ghost"
                                       size="icon"
+                                      className="h-6 w-6 text-zinc-400 hover:text-zinc-200 disabled:opacity-40"
+                                      title="Move down"
+                                      aria-label="Move down"
+                                      onClick={() => moveChildStep(index, childIndex, 'down')}
+                                      disabled={childIndex === (step.children?.length ?? 0) - 1}
+                                    >
+                                      <ArrowDown className="h-3.5 w-3.5" />
+                                    </Button>
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="icon"
                                       className="h-6 w-6 text-zinc-400 hover:text-zinc-200"
                                       title={isChildCollapsed ? 'Expand child' : 'Collapse child'}
                                       aria-label={isChildCollapsed ? 'Expand child' : 'Collapse child'}
@@ -987,18 +1002,6 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                       ) : (
                                         <ChevronUp className="h-3.5 w-3.5" />
                                       )}
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6 text-zinc-400 hover:text-zinc-200 disabled:opacity-40"
-                                      title="Move down"
-                                      aria-label="Move down"
-                                      onClick={() => moveChildStep(index, childIndex, 'down')}
-                                      disabled={childIndex === (step.children?.length ?? 0) - 1}
-                                    >
-                                      <ArrowDown className="h-3.5 w-3.5" />
                                     </Button>
                                     <Button
                                       type="button"

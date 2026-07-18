@@ -8,14 +8,12 @@ import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import type { DashboardRange, HomeDashboardDto } from '../api/contracts';
 import { fetchHomeDashboard } from '../api/runcompare';
 import { toApiError } from '../api/client';
-import { getAthleteEmail } from '../session';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { useSession } from '../session-provider';
 import { formatDurationHms } from '../utils/formatters';
 
 export function Home() {
-  const athleteEmail = getAthleteEmail();
-  const { authContext } = useSession();
+  const { athleteEmail, authContext } = useSession();
   const [timeRange, setTimeRange] = useState<DashboardRange>('this-week');
   const [cache, setCache] = useState<Partial<Record<DashboardRange, HomeDashboardDto>>>({});
   const [loading, setLoading] = useState(false);
@@ -39,6 +37,11 @@ export function Home() {
   useEffect(() => {
     setAvatarLoadFailed(false);
   }, [userProfileImageUrl]);
+
+  useEffect(() => {
+    setCache({});
+    setError('');
+  }, [athleteEmail]);
 
   useEffect(() => {
     if (!athleteEmail || cache[timeRange]) {

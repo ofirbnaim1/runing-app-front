@@ -117,6 +117,12 @@ export function Workouts() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    setWorkouts([]);
+    setSelectedWorkoutIds([]);
+    setError('');
+  }, [athleteEmail]);
+
+  useEffect(() => {
     if (!athleteEmail) {
       return;
     }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Card } from '../components/ui/card';
-import { Input } from '../components/ui/input';
 import { Button } from '../components/ui/button';
+import { PasswordInput } from '../components/ui/password-input';
 import { changePassword } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { BottomNav } from '../components/BottomNav';
@@ -17,8 +17,15 @@ export function ChangePassword() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const navigate = useNavigate();
-  const { authContext, refresh } = useSession();
+  const { authContext, refresh, logout } = useSession();
   const mustChangePassword = Boolean(authContext?.mustChangePassword);
+
+  const handleBackToLogin = async () => {
+    setError('');
+    setSuccess('');
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   const submit = async () => {
     setError('');
@@ -51,20 +58,50 @@ export function ChangePassword() {
         <p className="text-sm text-zinc-400 mt-2">Update your account password (minimum {passwordMinLength} characters).</p>
       </div>
       <div className="px-4">
-        <Card className="border-zinc-800 bg-zinc-900/60 p-4 space-y-3">
+        <Card className="space-y-3 border-zinc-800 bg-zinc-900/60 p-4">
           {mustChangePassword ? (
             <p className="text-xs text-amber-200">
               You are using a temporary password. Please choose a new password to continue.
             </p>
           ) : null}
-          <Input type="password" placeholder="Current password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className="border-zinc-700 bg-zinc-900" />
-          <Input type="password" placeholder="New password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="border-zinc-700 bg-zinc-900" />
-          <Input type="password" placeholder="Confirm new password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="border-zinc-700 bg-zinc-900" />
-          {error ? <p className="text-xs text-red-300">{error}</p> : null}
-          {success ? <p className="text-xs text-emerald-300">{success}</p> : null}
-          <Button type="button" onClick={() => void submit()} disabled={saving} className="w-full">
-            {saving ? 'Updating password...' : 'Update Password'}
-          </Button>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
+            }}
+            className="space-y-3"
+          >
+            <PasswordInput
+              placeholder="Current password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className="border-zinc-700 bg-zinc-900"
+            />
+            <PasswordInput
+              placeholder="New password"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              className="border-zinc-700 bg-zinc-900"
+            />
+            <PasswordInput
+              placeholder="Confirm new password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              className="border-zinc-700 bg-zinc-900"
+            />
+            {error ? <p className="text-xs text-red-300">{error}</p> : null}
+            {success ? <p className="text-xs text-emerald-300">{success}</p> : null}
+            <div className="space-y-2">
+              <Button type="submit" disabled={saving} className="w-full">
+                {saving ? 'Updating password...' : 'Update Password'}
+              </Button>
+              {(mustChangePassword || error) ? (
+                <Button type="button" variant="outline" onClick={() => void handleBackToLogin()} className="w-full border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 hover:text-white">
+                  Back to login
+                </Button>
+              ) : null}
+            </div>
+          </form>
         </Card>
       </div>
       {!mustChangePassword ? <BottomNav /> : null}

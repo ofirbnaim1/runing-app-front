@@ -1,5 +1,5 @@
 import { XCircle, RefreshCw, HelpCircle, ArrowLeft, Loader2 } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { Card } from '../components/ui/card';
 import { useEffect, useMemo, useState } from 'react';
 import type { GarminConnectionStatusDto } from '../api/contracts';
@@ -9,6 +9,7 @@ import { useSession } from '../session-provider';
 
 export function GarminError() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { athleteEmail, updateGarminStatus, loading: sessionLoading } = useSession();
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<GarminConnectionStatusDto | null>(null);
@@ -71,6 +72,21 @@ export function GarminError() {
   };
 
   const content = useMemo(() => {
+    const callbackErrorCode = searchParams.get('errorCode')?.trim() || '';
+    const callbackMessage = searchParams.get('message')?.trim() || '';
+    if (callbackErrorCode === 'GARMIN_ACCOUNT_ALREADY_CONNECTED') {
+      return {
+        title: 'Garmin account already connected',
+        description: callbackMessage || 'This Garmin account is already connected to another RunCompare user.',
+        buttonLabel: 'Try again',
+        helpItems: [
+          'Sign out of Garmin in this browser before reconnecting',
+          'Use the correct Garmin account for this athlete',
+          'If needed, retry in a private or incognito window',
+        ],
+      };
+    }
+
     if (transportError) {
       return {
         title: 'Could not verify Garmin state',
@@ -131,7 +147,7 @@ export function GarminError() {
           ],
         };
     }
-  }, [status, transportError]);
+  }, [searchParams, status, transportError]);
 
   if (sessionLoading || loading) {
     return (

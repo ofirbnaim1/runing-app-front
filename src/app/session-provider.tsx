@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { AuthMeDto, GarminConnectionStatusDto, MyProfileDto, SessionBootstrapDto } from './api/contracts';
 import { fetchAuthMe, fetchGarminConnectionStatus, fetchMyProfile, fetchSessionBootstrap, loginAuth, logoutSession } from './api/runcompare';
 import { toApiError } from './api/client';
-import { clearAccessToken, clearFrontendSession, getAccessToken, setAccessToken, syncFrontendAthleteEmail } from './session';
+import { clearAccessToken, clearCoachEmail, clearFrontendSession, getAccessToken, setAccessToken, syncFrontendAthleteEmail } from './session';
 import { clearPlanningSession, setPlanningSession } from './planning-session';
 
 type SessionContextValue = {
@@ -295,6 +295,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setAthleteEmail('');
       setGarmin(null);
       clearAccessToken();
+      clearCoachEmail();
       clearPlanningSession();
       clearFrontendSession();
     } finally {
@@ -348,6 +349,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // Continue local cleanup even if legacy session logout fails.
     }
     clearAccessToken();
+    clearCoachEmail();
     clearPlanningSession();
     clearFrontendSession();
     setAuthenticated(false);

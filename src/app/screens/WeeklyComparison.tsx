@@ -215,6 +215,12 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
   const [trendView, setTrendView] = useState<'chart' | 'table'>('chart');
 
   useEffect(() => {
+    setWorkouts([]);
+    setComparisonResponse(null);
+    setError('');
+  }, [athleteEmail]);
+
+  useEffect(() => {
     if (!athleteEmail) {
       return;
     }

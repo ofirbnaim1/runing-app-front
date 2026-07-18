@@ -3,6 +3,7 @@ import { ArrowLeft, Copy, Loader2, Lock, Mail } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
+import { PasswordInput } from '../components/ui/password-input';
 import { hasCoachWorkspace, isDualOwnerCoach, isOwner, isOwnerOnly, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 import { toApiError } from '../api/client';
 import { forgotPassword } from '../api/runcompare';
@@ -130,8 +131,7 @@ export function Login() {
               <label className="text-sm font-medium mb-2 block text-zinc-300">Password</label>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-500" />
-                <Input
-                  type="password"
+                <PasswordInput
                   placeholder="Enter your password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
