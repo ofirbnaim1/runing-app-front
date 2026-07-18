@@ -1,34 +1,39 @@
+import { Calendar, Clock, Loader2, RefreshCw, Route, TrendingUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Activity, Calendar, Clock, Eye, Loader2, RefreshCw } from 'lucide-react';
-import { Link } from 'react-router';
-import { BottomNav } from '../components/BottomNav';
-import { DateRangeFields } from '../components/DateRangeFields';
-import { AssignedWorkoutPlanView, CompletedWorkoutActualView, formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
-import { Button } from '../components/ui/button';
-import { Card } from '../components/ui/card';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '../components/ui/dialog';
-import { Label } from '../components/ui/label';
-import type { WorkoutDetailsDto } from '../api/contracts';
-import {
-  getAthletePlannedWorkoutDetail,
-  getPlanningAthletes,
-  listAthletePlannedWorkouts,
-} from '../api/coach';
+import { Link, useNavigate } from 'react-router';
+import type { WorkoutSummaryListItemDto } from '../api/contracts';
+import { getPlanningAthletes, listAthletePlannedWorkouts } from '../api/coach';
 import { toApiError } from '../api/client';
 import type { AssignedWorkout, Athlete, AthletePlannedWorkoutsQuery } from '../api/planning-contracts';
-import { fetchWorkoutDetails } from '../api/runcompare';
+import { fetchWorkouts } from '../api/runcompare';
 import { getPlanningSession } from '../planning-session';
+import { BottomNav } from '../components/BottomNav';
+import { DateRangeFields } from '../components/DateRangeFields';
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { Label } from '../components/ui/label';
+import { formatPace } from '../components/planning/workout-step-utils';
 import { formatAppDate, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
 
 type AthleteViewFilters = {
   dateFrom: string;
   dateTo: string;
+};
+
+type OverviewStatus = 'completed' | 'scheduled' | 'missed' | 'cancelled';
+
+type AthleteWorkoutOverviewRow = {
+  id: string;
+  title: string;
+  date: string;
+  status: OverviewStatus;
+  distanceMeters: number | null;
+  durationSeconds: number | null;
+  avgPace: string;
+  activityId: string | null;
+  assignedWorkoutId: string | null;
+  plannedWorkoutKey: string | null;
+  comparisonAvailable: boolean;
 };
 
 function emptyFilters(): AthleteViewFilters {
@@ -38,44 +43,172 @@ function emptyFilters(): AthleteViewFilters {
   };
 }
 
-function statusClass(status: string) {
-  if (status === 'assigned') return 'bg-blue-500/20 text-blue-300 border-blue-500/30';
-  if (status === 'completed') return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
-  if (status === 'cancelled') return 'bg-zinc-700/40 text-zinc-300 border-zinc-600';
-  return 'bg-amber-500/20 text-amber-300 border-amber-500/30';
-}
-
 function athleteDisplay(athlete: Athlete) {
   return athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
 }
 
-function scheduledDateSortValue(assignment: AssignedWorkout) {
-  const scheduledDate = assignment.scheduledDate?.trim();
-  if (!scheduledDate) {
-    return Number.NEGATIVE_INFINITY;
+function getTodayIsoDate() {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getStatusLabel(status: OverviewStatus) {
+  if (status === 'completed') return 'Completed';
+  if (status === 'missed') return 'Missed';
+  if (status === 'cancelled') return 'Cancelled';
+  return 'Scheduled';
+}
+
+function getStatusClass(status: OverviewStatus) {
+  if (status === 'completed') return 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200';
+  if (status === 'missed') return 'border-amber-400/30 bg-amber-500/15 text-amber-200';
+  if (status === 'cancelled') return 'border-zinc-600 bg-zinc-800/70 text-zinc-200';
+  return 'border-sky-400/30 bg-sky-500/15 text-sky-200';
+}
+
+function compareDatesDescending(left: string, right: string) {
+  const leftValue = Date.parse(left);
+  const rightValue = Date.parse(right);
+
+  if (Number.isNaN(leftValue) && Number.isNaN(rightValue)) {
+    return 0;
   }
 
-  const timestamp = Date.parse(scheduledDate);
-  return Number.isNaN(timestamp) ? Number.NEGATIVE_INFINITY : timestamp;
+  if (Number.isNaN(leftValue)) {
+    return 1;
+  }
+
+  if (Number.isNaN(rightValue)) {
+    return -1;
+  }
+
+  return rightValue - leftValue;
+}
+
+function toCompletedOverviewRow(
+  workout: WorkoutSummaryListItemDto,
+  assignment: AssignedWorkout | null,
+): AthleteWorkoutOverviewRow {
+  return {
+    id: assignment?.assignedWorkoutId || workout.activityId,
+    title: assignment?.name || workout.workoutName,
+    date: workout.activityDate || workout.date || assignment?.completedAt || assignment?.scheduledDate || '',
+    status: 'completed',
+    distanceMeters: Number.isFinite(workout.totalDistanceKm) ? Math.round(workout.totalDistanceKm * 1000) : null,
+    durationSeconds: Number.isFinite(workout.totalTimeSeconds) ? workout.totalTimeSeconds : null,
+    avgPace: workout.avgPace || '',
+    activityId: workout.activityId,
+    assignedWorkoutId: assignment?.assignedWorkoutId ?? null,
+    plannedWorkoutKey: assignment?.plannedWorkoutKey ?? null,
+    comparisonAvailable: Boolean(assignment?.plannedWorkoutKey && workout.activityId),
+  };
+}
+
+function toFallbackCompletedOverviewRow(assignment: AssignedWorkout): AthleteWorkoutOverviewRow {
+  return {
+    id: assignment.assignedWorkoutId,
+    title: assignment.name,
+    date: assignment.completedAt || assignment.scheduledDate,
+    status: 'completed',
+    distanceMeters: assignment.estimatedDistanceMeters ?? null,
+    durationSeconds: assignment.estimatedDurationSeconds ?? null,
+    avgPace: assignment.estimatedAvgPaceSecondsPerKm ? formatPace(assignment.estimatedAvgPaceSecondsPerKm) : '',
+    activityId: assignment.garminActivityId ?? null,
+    assignedWorkoutId: assignment.assignedWorkoutId,
+    plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,
+    comparisonAvailable: Boolean(assignment.plannedWorkoutKey && assignment.garminActivityId),
+  };
+}
+
+function getOverviewStatus(assignment: AssignedWorkout): OverviewStatus {
+  if (assignment.status === 'completed') {
+    return 'completed';
+  }
+
+  if (assignment.status === 'cancelled') {
+    return 'cancelled';
+  }
+
+  const scheduledDate = assignment.scheduledDate?.trim();
+  if (scheduledDate && scheduledDate < getTodayIsoDate()) {
+    return 'missed';
+  }
+
+  return 'scheduled';
+}
+
+function toScheduledOverviewRow(assignment: AssignedWorkout): AthleteWorkoutOverviewRow {
+  return {
+    id: assignment.assignedWorkoutId,
+    title: assignment.name,
+    date: assignment.scheduledDate,
+    status: getOverviewStatus(assignment),
+    distanceMeters: assignment.estimatedDistanceMeters ?? null,
+    durationSeconds: assignment.estimatedDurationSeconds ?? null,
+    avgPace: assignment.estimatedAvgPaceSecondsPerKm ? formatPace(assignment.estimatedAvgPaceSecondsPerKm) : '',
+    activityId: assignment.garminActivityId ?? null,
+    assignedWorkoutId: assignment.assignedWorkoutId,
+    plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,
+    comparisonAvailable: false,
+  };
+}
+
+function formatMetric(value: string | null | undefined) {
+  return value && value.trim() ? value : '—';
+}
+
+function buildOverviewRows(
+  assignments: AssignedWorkout[],
+  completedWorkouts: WorkoutSummaryListItemDto[],
+) {
+  const rows: AthleteWorkoutOverviewRow[] = [];
+  const representedAssignmentIds = new Set<string>();
+  const assignmentByActivityId = new Map<string, AssignedWorkout>();
+
+  for (const assignment of assignments) {
+    if (assignment.garminActivityId && !assignmentByActivityId.has(assignment.garminActivityId)) {
+      assignmentByActivityId.set(assignment.garminActivityId, assignment);
+    }
+  }
+
+  for (const workout of completedWorkouts) {
+    const matchingAssignment = assignmentByActivityId.get(workout.activityId) ?? null;
+    if (matchingAssignment) {
+      representedAssignmentIds.add(matchingAssignment.assignedWorkoutId);
+    }
+    rows.push(toCompletedOverviewRow(workout, matchingAssignment));
+  }
+
+  for (const assignment of assignments) {
+    if (representedAssignmentIds.has(assignment.assignedWorkoutId)) {
+      continue;
+    }
+
+    if (assignment.status === 'completed') {
+      rows.push(toFallbackCompletedOverviewRow(assignment));
+      continue;
+    }
+
+    rows.push(toScheduledOverviewRow(assignment));
+  }
+
+  return rows.sort((left, right) => compareDatesDescending(left.date, right.date));
 }
 
 export function PlanningAthleteView() {
+  const navigate = useNavigate();
   const { clubId } = getPlanningSession();
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [selectedAthleteId, setSelectedAthleteId] = useState('');
   const [filters, setFilters] = useState<AthleteViewFilters>(emptyFilters);
   const [assignments, setAssignments] = useState<AssignedWorkout[]>([]);
+  const [completedWorkouts, setCompletedWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
   const [loadingAthletes, setLoadingAthletes] = useState(false);
-  const [loadingAssignments, setLoadingAssignments] = useState(false);
+  const [loadingWorkouts, setLoadingWorkouts] = useState(false);
   const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailError, setDetailError] = useState('');
-  const [detailAssignment, setDetailAssignment] = useState<AssignedWorkout | null>(null);
-  const [completedWorkoutDetail, setCompletedWorkoutDetail] = useState<WorkoutDetailsDto | null>(null);
-  const [completedWorkoutError, setCompletedWorkoutError] = useState('');
 
   const selectedAthlete = useMemo(
     () => athletes.find((athlete) => athlete.athleteId === selectedAthleteId) ?? null,
@@ -87,16 +220,9 @@ export function PlanningAthleteView() {
     [athletes],
   );
 
-  const sortedAssignments = useMemo(
-    () => [...assignments].sort((a, b) => {
-      const dateDiff = scheduledDateSortValue(b) - scheduledDateSortValue(a);
-      if (dateDiff !== 0) {
-        return dateDiff;
-      }
-
-      return b.updatedAt.localeCompare(a.updatedAt);
-    }),
-    [assignments],
+  const overviewRows = useMemo(
+    () => buildOverviewRows(assignments, completedWorkouts),
+    [assignments, completedWorkouts],
   );
 
   const loadAthletes = useCallback(async () => {
@@ -120,16 +246,16 @@ export function PlanningAthleteView() {
     }
   }, [clubId, selectedAthleteId]);
 
-  const loadAssignments = useCallback(async () => {
+  const loadWorkouts = useCallback(async () => {
     if (!selectedAthlete) {
       setAssignments([]);
+      setCompletedWorkouts([]);
       return;
     }
 
     try {
-      setLoadingAssignments(true);
+      setLoadingWorkouts(true);
       setError('');
-      setSuccess('');
 
       const query: AthletePlannedWorkoutsQuery = {
         clubId,
@@ -139,13 +265,23 @@ export function PlanningAthleteView() {
       if (filters.dateFrom) query.dateFrom = filters.dateFrom;
       if (filters.dateTo) query.dateTo = filters.dateTo;
 
-      const response = await listAthletePlannedWorkouts(query);
-      setAssignments(response.items);
+      const [assignmentResponse, completedResponse] = await Promise.all([
+        listAthletePlannedWorkouts(query),
+        fetchWorkouts({
+          athleteEmail: selectedAthlete.email,
+          dateFrom: filters.dateFrom || undefined,
+          dateTo: filters.dateTo || undefined,
+        }),
+      ]);
+
+      setAssignments(assignmentResponse.items);
+      setCompletedWorkouts(completedResponse.items);
     } catch (err) {
       setAssignments([]);
+      setCompletedWorkouts([]);
       setError(toApiError(err).message);
     } finally {
-      setLoadingAssignments(false);
+      setLoadingWorkouts(false);
     }
   }, [clubId, filters.dateFrom, filters.dateTo, selectedAthlete]);
 
@@ -154,8 +290,8 @@ export function PlanningAthleteView() {
   }, [loadAthletes]);
 
   useEffect(() => {
-    void loadAssignments();
-  }, [loadAssignments]);
+    void loadWorkouts();
+  }, [loadWorkouts]);
 
   const setFilter = (key: keyof AthleteViewFilters, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -165,52 +301,53 @@ export function PlanningAthleteView() {
     setFilters(emptyFilters());
   };
 
-  const openDetail = async (assignment: AssignedWorkout) => {
-    if (!selectedAthlete) {
+  const openRow = (row: AthleteWorkoutOverviewRow) => {
+    if (row.status === 'completed' && row.activityId) {
+      navigate(`/workout/${row.activityId}`, {
+        state: {
+          workoutTitle: row.title,
+          comparisonAvailable: row.comparisonAvailable,
+          plannedWorkoutKey: row.plannedWorkoutKey,
+        },
+      });
       return;
     }
 
-    try {
-      setDetailLoading(true);
-      setDetailError('');
-      setCompletedWorkoutDetail(null);
-      setCompletedWorkoutError('');
-      setDetailOpen(true);
-      setDetailAssignment(null);
-
-      const detail = await getAthletePlannedWorkoutDetail(assignment.assignedWorkoutId, {
-        clubId,
-        athleteEmail: selectedAthlete.email,
+    if (row.assignedWorkoutId) {
+      navigate(`/workouts/scheduled/${row.assignedWorkoutId}`, {
+        state: {
+          preview: {
+            id: row.id,
+            title: row.title,
+            date: row.date,
+            status: row.status === 'completed' ? 'completed' : 'scheduled',
+            type: row.status === 'completed' ? 'activity' : 'planned',
+            distanceMeters: row.distanceMeters,
+            durationSeconds: row.durationSeconds,
+            avgPace: row.avgPace,
+            avgHr: null,
+            targetSummary: '',
+            activityId: row.activityId,
+            assignedWorkoutId: row.assignedWorkoutId,
+            plannedWorkoutKey: row.plannedWorkoutKey,
+            comparisonAvailable: row.comparisonAvailable,
+            source: '',
+          },
+          clubId,
+          athleteEmail: selectedAthlete?.email || '',
+        },
       });
-
-      setDetailAssignment(detail);
-
-      if (detail.status === 'completed' && detail.garminActivityId) {
-        try {
-          const completedDetail = await fetchWorkoutDetails(selectedAthlete.email, detail.garminActivityId);
-          setCompletedWorkoutDetail(completedDetail);
-        } catch (actualErr) {
-          setCompletedWorkoutError(toApiError(actualErr).message);
-        }
-      }
-    } catch (err) {
-      setDetailError(toApiError(err).message);
-    } finally {
-      setDetailLoading(false);
     }
   };
 
   return (
     <div className="min-h-screen bg-zinc-950 pb-24 text-white">
       <div className="px-4 pb-4 pt-8 pt-safe">
-        <h1 className="text-2xl font-bold">Athlete Planned View</h1>
-        <p className="mt-2 text-sm text-zinc-400">Inspect assigned planned workouts for an athlete in the active club.</p>
+        <h1 className="text-2xl font-bold">Athlete Workouts Overview</h1>
+        <p className="mt-2 text-sm text-zinc-400">Completed and scheduled workouts for the selected athlete.</p>
       </div>
 
       <div className="space-y-3 overflow-x-hidden px-4">
-        {success ? (
-          <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card>
-        ) : null}
         {error ? (
           <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card>
         ) : null}
@@ -220,7 +357,7 @@ export function PlanningAthleteView() {
             <Label>Athlete</Label>
             <select
               value={selectedAthleteId}
-              onChange={(e) => setSelectedAthleteId(e.target.value)}
+              onChange={(event) => setSelectedAthleteId(event.target.value)}
               className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 box-border md:text-sm"
               disabled={loadingAthletes || sortedAthletes.length === 0}
             >
@@ -246,7 +383,7 @@ export function PlanningAthleteView() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void loadAssignments()}>
+            <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void loadWorkouts()}>
               <RefreshCw className="mr-1 h-3.5 w-3.5" />
               Refresh
             </Button>
@@ -270,138 +407,112 @@ export function PlanningAthleteView() {
           </Card>
         ) : !selectedAthlete ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
-            <p className="text-sm text-zinc-400">Select an athlete to view planned workouts.</p>
+            <p className="text-sm text-zinc-400">Select an athlete to view workouts.</p>
           </Card>
-        ) : loadingAssignments ? (
+        ) : loadingWorkouts ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
             <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
-            <p className="text-sm text-zinc-400">Loading planned workouts...</p>
+            <p className="text-sm text-zinc-400">Loading athlete workouts...</p>
           </Card>
-        ) : sortedAssignments.length === 0 ? (
+        ) : overviewRows.length === 0 ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
-            <p className="text-sm text-zinc-400">No planned workouts found for this athlete and filter set.</p>
+            <p className="text-sm text-zinc-400">No workouts yet.</p>
           </Card>
         ) : (
-          <div className="space-y-2">
-            {sortedAssignments.map((assignment) => (
-              <Card
-                key={assignment.assignedWorkoutId}
-                className={`min-w-0 overflow-hidden border-2 p-4 transition-all ${
-                  assignment.status === 'assigned'
-                    ? 'border-sky-500/25 bg-zinc-900/50 hover:border-sky-400/35'
-                    : 'border-zinc-800 bg-zinc-900/50 hover:border-zinc-700'
-                }`}
-              >
-                <div className="flex min-w-0 flex-col gap-4">
-                  <div className="flex min-w-0 flex-col gap-3">
-                    <div className="flex min-w-0 items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <span className={`rounded-full border px-2 py-0.5 text-[11px] ${statusClass(assignment.status)}`}>
-                          {formatAssignmentStatusLabel(assignment.status)}
-                        </span>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="h-9 w-9 shrink-0 border-zinc-700 text-zinc-200 hover:bg-zinc-800 hover:text-white"
-                        onClick={() => void openDetail(assignment)}
-                        title={assignment.status === 'completed' ? 'View details' : 'View schedule'}
-                        aria-label={`${assignment.status === 'completed' ? 'View details' : 'View schedule'} for ${assignment.name}`}
+          <>
+            <Card className="hidden overflow-hidden border-zinc-800 bg-zinc-900/60 md:block">
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-sm">
+                  <thead className="bg-zinc-900/90 text-left text-zinc-400">
+                    <tr>
+                      <th className="px-4 py-3 font-medium">Workout</th>
+                      <th className="px-4 py-3 font-medium">Date</th>
+                      <th className="px-4 py-3 font-medium">Status</th>
+                      <th className="px-4 py-3 font-medium">Distance</th>
+                      <th className="px-4 py-3 font-medium">Time</th>
+                      <th className="px-4 py-3 font-medium">Avg Pace</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {overviewRows.map((row) => (
+                      <tr
+                        key={row.id}
+                        className="cursor-pointer border-t border-zinc-800/80 transition-colors hover:bg-zinc-800/45"
+                        onClick={() => openRow(row)}
                       >
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    </div>
+                        <td className="px-4 py-3 font-medium text-zinc-100">{row.title}</td>
+                        <td className="px-4 py-3 text-zinc-300">{formatAppDate(row.date) || '—'}</td>
+                        <td className="px-4 py-3">
+                          <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${getStatusClass(row.status)}`}>
+                            {getStatusLabel(row.status)}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-zinc-300">{formatMetric(formatDistanceMeters(row.distanceMeters ?? 0))}</td>
+                        <td className="px-4 py-3 text-zinc-300">{formatMetric(row.durationSeconds ? formatDurationHms(row.durationSeconds) : '')}</td>
+                        <td className="px-4 py-3 text-zinc-300">{formatMetric(row.avgPace)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
 
-                    <div className="min-w-0">
-                      <p className="text-base font-semibold leading-6 text-zinc-100 break-words">
-                        {assignment.name}
+            <div className="space-y-2 md:hidden">
+              {overviewRows.map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  onClick={() => openRow(row)}
+                  className="w-full min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left transition-colors hover:border-zinc-700 hover:bg-zinc-900"
+                >
+                  <div className="flex min-w-0 items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-base font-semibold leading-6 text-zinc-100 break-words">{row.title}</p>
+                      <p className="mt-1 text-sm text-zinc-400">{formatAppDate(row.date) || '—'}</p>
+                    </div>
+                    <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${getStatusClass(row.status)}`}>
+                      {getStatusLabel(row.status)}
+                    </span>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <div className="min-w-0 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+                      <div className="flex items-center gap-2 text-xs text-zinc-500">
+                        <Route className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
+                        Distance
+                      </div>
+                      <p className="mt-2 text-sm font-semibold text-white">{formatMetric(formatDistanceMeters(row.distanceMeters ?? 0))}</p>
+                    </div>
+                    <div className="min-w-0 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+                      <div className="flex items-center gap-2 text-xs text-zinc-500">
+                        <Clock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                        Time
+                      </div>
+                      <p className="mt-2 text-sm font-semibold text-white">
+                        {formatMetric(row.durationSeconds ? formatDurationHms(row.durationSeconds) : '')}
                       </p>
                     </div>
-                  </div>
-
-                  <div className="min-w-0 rounded-2xl border border-sky-900/40 bg-slate-950/35 p-4">
-                    <div className="grid grid-cols-1 gap-4 min-[460px]:grid-cols-3">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
-                          <Calendar className="h-4 w-4 shrink-0 text-violet-300" />
-                          Date
-                        </div>
-                        <div className="mt-2 whitespace-nowrap pr-2 text-sm font-semibold leading-tight text-white sm:text-base">
-                          {formatAppDate(assignment.scheduledDate) || '-'}
-                        </div>
+                    <div className="min-w-0 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+                      <div className="flex items-center gap-2 text-xs text-zinc-500">
+                        <Calendar className="h-3.5 w-3.5 shrink-0 text-violet-300" />
+                        Date
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
-                          <Activity className="h-4 w-4 shrink-0 text-emerald-300" />
-                          Distance
-                        </div>
-                        <div className="mt-2 whitespace-nowrap pr-2 text-lg font-semibold leading-tight text-white">
-                          {assignment.estimatedDistanceMeters ? formatDistanceMeters(assignment.estimatedDistanceMeters) : '-'}
-                        </div>
+                      <p className="mt-2 text-sm font-semibold text-white">{formatAppDate(row.date) || '—'}</p>
+                    </div>
+                    <div className="min-w-0 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
+                      <div className="flex items-center gap-2 text-xs text-zinc-500">
+                        <TrendingUp className="h-3.5 w-3.5 shrink-0 text-sky-300" />
+                        Avg Pace
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
-                          <Clock className="h-4 w-4 shrink-0 text-amber-300" />
-                          Time
-                        </div>
-                        <div className="mt-2 whitespace-nowrap pr-2 text-lg font-semibold leading-tight text-white">
-                          {assignment.estimatedDurationSeconds ? formatDurationHms(assignment.estimatedDurationSeconds) : '-'}
-                        </div>
-                      </div>
+                      <p className="mt-2 text-sm font-semibold text-white">{formatMetric(row.avgPace)}</p>
                     </div>
                   </div>
-                </div>
-              </Card>
-            ))}
-          </div>
+                </button>
+              ))}
+            </div>
+          </>
         )}
       </div>
-
-      <Dialog open={detailOpen} onOpenChange={setDetailOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-4xl">
-          <DialogHeader>
-            <DialogTitle>
-              {detailAssignment?.status === 'completed' ? 'Completed workout' : 'Scheduled workout'}
-            </DialogTitle>
-            <DialogDescription className="text-zinc-400">
-              {selectedAthlete ? `${athleteDisplay(selectedAthlete)} workout view` : 'Workout view'}
-            </DialogDescription>
-          </DialogHeader>
-
-          {detailLoading ? (
-            <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
-              <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
-              <p className="text-sm text-zinc-400">Loading workout detail...</p>
-            </Card>
-          ) : detailError ? (
-            <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{detailError}</Card>
-          ) : detailAssignment ? (
-            <div className="space-y-3">
-              {detailAssignment.status === 'completed' && completedWorkoutDetail ? (
-                <CompletedWorkoutActualView workout={completedWorkoutDetail} fallbackDate={detailAssignment.scheduledDate} />
-              ) : (
-                <AssignedWorkoutPlanView
-                  workout={{
-                    ...detailAssignment,
-                    status: detailAssignment.status === 'completed' ? 'assigned' : detailAssignment.status,
-                  }}
-                />
-              )}
-
-              {detailAssignment.status === 'completed' && completedWorkoutError ? (
-                <Card className="border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-100">
-                  Recorded workout details could not be loaded, so the coach view is showing the scheduled workout structure only.
-                </Card>
-              ) : null}
-            </div>
-          ) : (
-            <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
-              <p className="text-sm text-zinc-400">No detail loaded.</p>
-            </Card>
-          )}
-        </DialogContent>
-      </Dialog>
 
       <BottomNav />
     </div>

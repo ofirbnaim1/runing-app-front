@@ -127,18 +127,6 @@ function formatDistanceValue(distanceKm: number) {
   return Number.isFinite(distanceKm) && distanceKm > 0 ? formatDistanceKm(distanceKm) : '0.00 km';
 }
 
-function formatAvgHeartRate(avgHr: number) {
-  return avgHr > 0 ? `${avgHr} bpm` : '-';
-}
-
-function formatAvgPaceValue(avgPace: string) {
-  if (!avgPace?.trim()) {
-    return '-';
-  }
-
-  return avgPace.replace('/km', '');
-}
-
 function mergeWeekSummaries(
   weekOptions: WeekOption[],
   comparisonResponse: WeeklyComparisonResponseDto | null,
@@ -242,7 +230,7 @@ function MetricWithChange({
   return (
     <div className="min-w-0">
       <div className="whitespace-nowrap text-zinc-200">{value}</div>
-      <div className="mt-1 text-[11px] leading-tight">
+      <div className="mt-0.5 text-[10px] leading-tight sm:text-[11px]">
         <ChangeCell label={changeLabel} state={changeState} />
       </div>
     </div>
@@ -406,45 +394,37 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
           </div>
 
           <Card className="border-zinc-800 bg-zinc-900/50">
-            <div className="w-full overflow-x-auto">
-              <table className="w-full min-w-[640px] text-left text-xs sm:text-sm">
-                <thead className="bg-zinc-900/80 text-[11px] tracking-[0.04em] text-zinc-400 sm:text-xs sm:tracking-[0.08em]">
+            <div className="w-full overflow-x-auto" data-weekly-table-wrapper>
+              <table className="w-full min-w-[520px] text-left text-[11px] sm:min-w-[560px] sm:text-sm" data-weekly-table>
+                <thead className="bg-zinc-900/80 text-[10px] tracking-[0.03em] text-zinc-400 sm:text-xs sm:tracking-[0.06em]">
                   <tr>
-                    <th className="px-2 py-2.5 font-medium sm:px-3 sm:py-3">Week</th>
-                    <th className="px-2 py-2.5 font-medium sm:px-3 sm:py-3">Dist</th>
-                    <th className="px-2 py-2.5 font-medium sm:px-3 sm:py-3">Time</th>
-                    <th className="px-2 py-2.5 font-medium sm:px-3 sm:py-3">Pace</th>
-                    <th className="px-2 py-2.5 font-medium sm:px-3 sm:py-3">HR</th>
-                    <th className="px-2 py-2.5 font-medium sm:px-3 sm:py-3">Runs</th>
+                    <th className="px-1.5 py-2 font-medium sm:px-2.5 sm:py-2.5">Week</th>
+                    <th className="px-1.5 py-2 font-medium sm:px-2.5 sm:py-2.5">Dist</th>
+                    <th className="px-1.5 py-2 font-medium sm:px-2.5 sm:py-2.5">Time</th>
+                    <th className="px-1.5 py-2 font-medium sm:px-2.5 sm:py-2.5">Runs</th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleRows.map((row) => (
                     <tr key={`${row.dateFrom}:${row.dateTo}`} className="border-t border-zinc-800 align-top">
-                      <td className="px-2 py-2.5 font-medium text-white sm:px-3 sm:py-3" dir="ltr">
+                      <td className="px-1.5 py-2 font-medium text-white sm:px-2.5 sm:py-2.5" dir="ltr">
                         <div className="whitespace-nowrap">{row.weekLabel}</div>
                       </td>
-                      <td className="px-2 py-2.5 sm:px-3 sm:py-3">
+                      <td className="px-1.5 py-2 sm:px-2.5 sm:py-2.5">
                         <MetricWithChange
                           value={formatDistanceValue(row.totalDistanceKm)}
                           changeLabel={row.distanceChangeLabel}
                           changeState={row.distanceChangeState}
                         />
                       </td>
-                      <td className="px-2 py-2.5 sm:px-3 sm:py-3">
+                      <td className="px-1.5 py-2 sm:px-2.5 sm:py-2.5">
                         <MetricWithChange
                           value={formatDurationHms(row.totalTimeSeconds)}
                           changeLabel={row.totalTimeChangeLabel}
                           changeState={row.totalTimeChangeState}
                         />
                       </td>
-                      <td className="px-2 py-2.5 text-zinc-200 sm:px-3 sm:py-3">
-                        <div className="whitespace-nowrap">{formatAvgPaceValue(row.avgPace)}</div>
-                      </td>
-                      <td className="px-2 py-2.5 text-zinc-200 sm:px-3 sm:py-3">
-                        <div className="whitespace-nowrap">{row.avgHr > 0 ? row.avgHr : '-'}</div>
-                      </td>
-                      <td className="px-2 py-2.5 text-zinc-200 sm:px-3 sm:py-3">
+                      <td className="px-1.5 py-2 text-zinc-200 sm:px-2.5 sm:py-2.5">
                         <div className="whitespace-nowrap">{row.workoutCount}</div>
                       </td>
                     </tr>

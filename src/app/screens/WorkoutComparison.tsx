@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { useLocation } from 'react-router';
-import { BottomNav } from '../components/BottomNav';
-import { Card } from '../components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
-import { WorkoutSelector } from '../components/WorkoutSelector';
-import { InfoTip } from '../components/InfoTip';
 import type {
   WorkoutComparisonItemDto,
   WorkoutComparisonLapPointDto,
@@ -16,11 +11,16 @@ import type {
   WorkoutComparisonStepValueDto,
   WorkoutSummaryListItemDto,
 } from '../api/contracts';
-import { compareWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
-import { useSession } from '../session-provider';
-import { formatAppDateShortYear, formatDistanceKm } from '../utils/formatters';
+import { compareWorkouts, fetchWorkouts } from '../api/runcompare';
+import { BottomNav } from '../components/BottomNav';
+import { InfoTip } from '../components/InfoTip';
+import { WorkoutSelector } from '../components/WorkoutSelector';
+import { Card } from '../components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import type { Workout } from '../data/workouts';
+import { useSession } from '../session-provider';
+import { formatAppDateShortYear, formatDistanceKm, formatDurationHms } from '../utils/formatters';
 import { WeeklyComparisonPanel } from './WeeklyComparison';
 
 type SelectionMode = 'workouts' | 'periods';
@@ -82,6 +82,14 @@ function formatFullDuration(totalSeconds: number | null | undefined) {
   const minutes = Math.floor((safeSeconds % 3600) / 60);
   const seconds = safeSeconds % 60;
   return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
+}
+
+function formatSegmentDuration(totalSeconds: number | null | undefined) {
+  if (!Number.isFinite(totalSeconds) || (totalSeconds ?? 0) <= 0) {
+    return '—';
+  }
+
+  return formatDurationHms(totalSeconds ?? 0);
 }
 
 function formatPaceFromSeconds(value: number | null | undefined) {
@@ -345,28 +353,75 @@ function buildLapRows(items: WorkoutComparisonItemDto[], lapSeries: WorkoutCompa
   });
 }
 
-function ComparisonTableCell({ cell }: { cell: CompareCell | null }) {
-  if (!cell) {
-    return <div className="text-sm text-zinc-500">—</div>;
-  }
-
+function ComparisonMetricLine({
+  distance,
+  duration,
+  pace,
+  heartRate,
+}: {
+  distance: string;
+  duration: string;
+  pace: string;
+  heartRate: string;
+}) {
   return (
-    <div className="space-y-1 text-left">
-      <div className="flex items-center justify-between gap-3 text-xs text-zinc-500">
-        <span>Distance</span>
-        <span className="whitespace-nowrap text-zinc-200">{cell.distanceKm ? formatDistanceKm(cell.distanceKm) : '—'}</span>
+    <div className="flex flex-wrap gap-x-3 gap-y-2 text-sm text-zinc-300">
+      <span className="whitespace-nowrap">{distance}</span>
+      <span className="whitespace-nowrap">{duration}</span>
+      <span className="whitespace-nowrap">{pace}</span>
+      <span className="whitespace-nowrap">{heartRate}</span>
+    </div>
+  );
+}
+
+function SummaryWorkoutCard({
+  item,
+  cell,
+}: {
+  item: WorkoutComparisonItemDto;
+  cell: CompareCell | null;
+}) {
+  return (
+    <div className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4">
+      <h3 className="line-clamp-2 break-words text-base font-semibold text-white">{item.workoutName || 'Workout'}</h3>
+      <p className="mt-1 text-xs text-zinc-500">{buildHeaderDate(item)}</p>
+      <div className="mt-3">
+        <ComparisonMetricLine
+          distance={cell?.distanceKm ? formatDistanceKm(cell.distanceKm) : '—'}
+          duration={formatFullDuration(cell?.timeSeconds)}
+          pace={formatPaceFromSeconds(cell?.paceSeconds)}
+          heartRate={formatHeartRate(cell?.avgHr)}
+        />
       </div>
-      <div className="flex items-center justify-between gap-3 text-xs text-zinc-500">
-        <span>Time</span>
-        <span className="whitespace-nowrap text-zinc-200">{formatFullDuration(cell.timeSeconds)}</span>
+    </div>
+  );
+}
+
+function SegmentWorkoutRow({
+  item,
+  cell,
+}: {
+  item: WorkoutComparisonItemDto;
+  cell: CompareCell | null;
+}) {
+  return (
+    <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/50 p-3">
+      <div className="min-w-0">
+        <div className="line-clamp-2 break-words text-sm font-medium text-white">{item.workoutName || 'Workout'}</div>
+        <div className="mt-1 text-xs text-zinc-500">{buildHeaderDate(item)}</div>
       </div>
-      <div className="flex items-center justify-between gap-3 text-xs text-zinc-500">
-        <span>Pace</span>
-        <span className="whitespace-nowrap text-zinc-200">{formatPaceFromSeconds(cell.paceSeconds)}</span>
-      </div>
-      <div className="flex items-center justify-between gap-3 text-xs text-zinc-500">
-        <span>HR</span>
-        <span className="whitespace-nowrap text-zinc-200">{formatHeartRate(cell.avgHr)}</span>
+
+      <div className="mt-3">
+        {cell ? (
+          <ComparisonMetricLine
+            distance={cell.distanceKm ? formatDistanceKm(cell.distanceKm) : '—'}
+            duration={formatSegmentDuration(cell.timeSeconds)}
+            pace={formatPaceFromSeconds(cell.paceSeconds)}
+            heartRate={formatHeartRate(cell.avgHr)}
+          />
+        ) : (
+          <div className="text-sm text-zinc-500">—</div>
+        )}
       </div>
     </div>
   );
@@ -501,6 +556,9 @@ export function WorkoutComparison() {
     return rows;
   }, [comparedItems, comparison]);
 
+  const totalRow = comparisonRows.find((row) => row.key === 'total') ?? null;
+  const segmentRows = comparisonRows.filter((row) => row.key !== 'total');
+
   const handleSelectWorkout = (id: string) => {
     if (selectedWorkoutIds.length < 8 && !selectedWorkoutIds.includes(id)) {
       setSelectedWorkoutIds((current) => [...current, id]);
@@ -590,51 +648,54 @@ export function WorkoutComparison() {
 
           {comparison && (
             <Card className="border-zinc-800 bg-zinc-900/50 p-4 sm:p-5">
-              <div className="mb-4">
-                <h2 className="text-lg font-semibold">Workout comparison</h2>
-                <p className="mt-1 text-sm text-zinc-400">Compare actual performance across the selected workouts.</p>
-              </div>
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-lg font-semibold">Workout Comparison</h2>
+                </div>
 
-              {comparisonRows.length === 0 ? (
-                <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-4 py-5 text-sm text-zinc-400">
-                  No comparison data is available for this selection yet.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-[42rem] w-full border-separate border-spacing-0 text-sm">
-                    <thead>
-                      <tr>
-                        <th className="sticky left-0 z-10 min-w-[8.5rem] border-b border-zinc-800 bg-zinc-900/95 px-3 py-3 text-left text-xs font-medium text-zinc-400 backdrop-blur">
-                          Segment
-                        </th>
-                        {comparedItems.map((item, index) => (
-                          <th
-                            key={item.activityId}
-                            className={`min-w-[12rem] border-b border-zinc-800 px-3 py-3 text-left align-bottom ${WORKOUT_COLORS[index % WORKOUT_COLORS.length].text}`}
-                          >
-                            <div className="line-clamp-2 text-sm font-semibold text-white">{item.workoutName || `Workout ${index + 1}`}</div>
-                            <div className="mt-1 text-xs font-medium text-zinc-500">{buildHeaderDate(item)}</div>
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {comparisonRows.map((row, rowIndex) => (
-                        <tr key={row.key} className={rowIndex > 0 ? 'border-t border-zinc-800/70' : ''}>
-                          <td className="sticky left-0 z-10 border-b border-zinc-800 bg-zinc-950/95 px-3 py-4 align-top backdrop-blur">
-                            <div className={`text-sm font-semibold ${row.key === 'total' ? 'text-white' : 'text-zinc-200'}`}>{row.label}</div>
-                          </td>
+                {comparisonRows.length === 0 ? (
+                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-4 py-5 text-sm text-zinc-400">
+                    No comparison data is available for this selection yet.
+                  </div>
+                ) : (
+                  <>
+                    {totalRow && (
+                      <section>
+                        <h3 className="text-sm font-semibold text-zinc-200">Summary</h3>
+                        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
                           {comparedItems.map((item) => (
-                            <td key={`${row.key}-${item.activityId}`} className="border-b border-zinc-800 px-3 py-4 align-top">
-                              <ComparisonTableCell cell={row.cells[item.activityId] ?? null} />
-                            </td>
+                            <SummaryWorkoutCard
+                              key={`summary-${item.activityId}`}
+                              item={item}
+                              cell={totalRow.cells[item.activityId] ?? null}
+                            />
                           ))}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                        </div>
+                      </section>
+                    )}
+
+                    <section>
+                      <h3 className="text-sm font-semibold text-zinc-200">Segments</h3>
+                      <div className="mt-3 space-y-3">
+                        {segmentRows.map((row) => (
+                          <div key={row.key} className="rounded-2xl border border-zinc-800 bg-zinc-950/40 p-4">
+                            <h4 className="text-base font-semibold text-white">{row.label}</h4>
+                            <div className="mt-3 space-y-3">
+                              {comparedItems.map((item) => (
+                                <SegmentWorkoutRow
+                                  key={`${row.key}-${item.activityId}`}
+                                  item={item}
+                                  cell={row.cells[item.activityId] ?? null}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  </>
+                )}
+              </div>
             </Card>
           )}
         </div>
