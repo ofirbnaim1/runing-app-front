@@ -9,6 +9,7 @@ export function ConnectGarmin() {
   const navigate = useNavigate();
   const { athleteEmail, authenticated, authContext, garmin, loading: sessionLoading, logout } = useSession();
   const [connectError, setConnectError] = useState('');
+  const normalizedRole = (authContext?.role || '').trim().toLowerCase();
 
   useEffect(() => {
     if (sessionLoading) {
@@ -20,8 +21,7 @@ export function ConnectGarmin() {
       return;
     }
 
-    const role = (authContext?.role || '').trim().toLowerCase();
-    if (role === 'owner' || role === 'admin' || role === 'coach') {
+    if (normalizedRole === 'owner' || normalizedRole === 'admin' || normalizedRole === 'coach') {
       navigate('/', { replace: true });
       return;
     }
@@ -29,7 +29,7 @@ export function ConnectGarmin() {
     if (garmin?.status === 'connected' || garmin?.status === 'syncing') {
       navigate(resolveAuthenticatedRoute(authContext, garmin), { replace: true });
     }
-  }, [authenticated, authContext, garmin, navigate, sessionLoading]);
+  }, [authenticated, authContext, garmin, navigate, normalizedRole, sessionLoading]);
 
   const selectedEmail = useMemo(() => {
     const authAthleteEmail = authContext?.athleteEmail?.trim() ?? '';
@@ -37,8 +37,13 @@ export function ConnectGarmin() {
       return { email: authAthleteEmail, source: 'auth.athleteEmail' as const };
     }
 
+    const legacyAthleteEmail = athleteEmail?.trim() ?? '';
+    if (legacyAthleteEmail) {
+      return { email: legacyAthleteEmail, source: 'session.athleteEmail' as const };
+    }
+
     const authUserEmail = authContext?.user?.email?.trim() ?? '';
-    if (authUserEmail) {
+    if (normalizedRole === 'athlete' && authUserEmail) {
       return { email: authUserEmail, source: 'auth.user.email' as const };
     }
 
@@ -46,13 +51,8 @@ export function ConnectGarmin() {
       return { email: '', source: 'authenticated-no-email' as const };
     }
 
-    const legacyAthleteEmail = athleteEmail?.trim() ?? '';
-    if (legacyAthleteEmail) {
-      return { email: legacyAthleteEmail, source: 'session.athleteEmail' as const };
-    }
-
     return { email: '', source: 'none' as const };
-  }, [athleteEmail, authContext?.athleteEmail, authContext?.user?.email, authenticated]);
+  }, [athleteEmail, authContext?.athleteEmail, authContext?.user?.email, authenticated, normalizedRole]);
 
   const connectUrl = useMemo(() => {
     if (!selectedEmail.email) {

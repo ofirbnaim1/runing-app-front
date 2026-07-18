@@ -80,6 +80,10 @@ export interface Athlete extends AuditMetadata {
   base10kPaceSeconds: number | null;
   maxHr: number | null;
   status: AthleteProfileStatus;
+  temporaryPassword?: string;
+  userCreated?: boolean;
+  membershipCreated?: boolean;
+  credentialExists?: boolean;
 }
 
 export interface AthleteGroup extends AuditMetadata {

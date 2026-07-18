@@ -11,6 +11,7 @@ export function BottomNav() {
   const dualOwnerCoach = isDualOwnerCoach(authContext);
   const ownerDashboardDefault = shouldUseOwnerDashboardAsDefault(authContext);
   const showCoach = hasCoachWorkspace(authContext);
+  const showWorkouts = role === 'athlete';
   const showCompare = !showCoach && role === 'athlete';
 
   console.info('[owner-debug] current path', location.pathname);
@@ -22,7 +23,7 @@ export function BottomNav() {
   console.info('[owner-debug] ownerDashboardDefault', ownerDashboardDefault);
   console.info('[owner-debug] nav items', ownerDashboardDefault ? 'Owner' : [
     'Home',
-    'Workouts',
+    ...(showWorkouts ? ['Workouts'] : []),
     ...(showCompare ? ['Compare'] : []),
     'Profile',
     ...(showCoach ? ['Coach'] : []),
@@ -33,7 +34,7 @@ export function BottomNav() {
     ? [{ icon: Shield, label: 'Owner', path: '/owner' }]
     : [
         { icon: Home, label: 'Home', path: '/' },
-        { icon: Activity, label: 'Workouts', path: '/workouts' },
+        ...(showWorkouts ? [{ icon: Activity, label: 'Workouts', path: '/workouts' }] : []),
         ...(showCompare ? [{ icon: TrendingUp, label: 'Compare', path: '/compare' }] : []),
         { icon: UserCircle2, label: 'Profile', path: '/profile' },
         ...(showCoach ? [{ icon: Users, label: 'Coach', path: '/coach' }] : []),

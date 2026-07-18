@@ -432,8 +432,16 @@ export function PlanningAthletes() {
         await updatePlanningAthlete(editing.athleteId, payload);
         setSuccess('Athlete updated.');
       } else {
-        await createPlanningAthlete(payload);
-        setSuccess('Athlete created. Initial password is the athlete email.');
+        const createdAthlete = await createPlanningAthlete(payload);
+        if (createdAthlete.temporaryPassword?.trim()) {
+          setSuccess(
+            `Athlete created. Temporary password: ${createdAthlete.temporaryPassword}. The athlete must sign in with their email and this password, then change it on first login.`,
+          );
+        } else {
+          setSuccess(
+            'Athlete created. This email already has credentials, so no new temporary password was issued. Ask the athlete to use the existing password or generate a temporary password from the login screen.',
+          );
+        }
       }
 
       setFormOpen(false);
