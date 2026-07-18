@@ -1,5 +1,5 @@
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../../api/contracts';
-import type { CalendarDayCellModel, CalendarWorkoutItem, CalendarWorkoutStatus } from './types';
+import type { CalendarDayCellModel, CalendarRangeMode, CalendarWorkoutItem, CalendarWorkoutStatus } from './types';
 
 function pad(value: number) {
   return String(value).padStart(2, '0');
@@ -33,22 +33,30 @@ export function toDayKey(value: Date | string | null | undefined) {
   return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}`;
 }
 
+export function addDays(date: Date, delta: number) {
+  const next = new Date(date);
+  next.setDate(date.getDate() + delta);
+  return next;
+}
+
+export function startOfWeek(date: Date) {
+  return addDays(date, -date.getDay());
+}
+
+export function endOfWeek(date: Date) {
+  return addDays(startOfWeek(date), 6);
+}
+
 export function startOfMonth(date: Date) {
   return new Date(date.getFullYear(), date.getMonth(), 1);
 }
 
-export function addMonths(date: Date, delta: number) {
-  return new Date(date.getFullYear(), date.getMonth() + delta, 1);
+export function endOfMonth(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0);
 }
 
-export function isSameMonth(left: Date | string, right: Date | string) {
-  const leftDate = left instanceof Date ? left : parseLocalDate(left);
-  const rightDate = right instanceof Date ? right : parseLocalDate(right);
-  if (!leftDate || !rightDate) {
-    return false;
-  }
-
-  return leftDate.getFullYear() === rightDate.getFullYear() && leftDate.getMonth() === rightDate.getMonth();
+export function addMonths(date: Date, delta: number) {
+  return new Date(date.getFullYear(), date.getMonth() + delta, 1);
 }
 
 export function getMonthKey(date: Date) {
@@ -60,14 +68,47 @@ export function getMonthLabel(date: Date) {
 }
 
 export function getWeekdayLabels() {
-  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  return ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+}
+
+function formatRangeDate(date: Date) {
+  return new Intl.DateTimeFormat('en-US', {
+    day: 'numeric',
+    month: 'short',
+  }).format(date);
+}
+
+export function getRangeLabel(rangeStart: Date, rangeEnd: Date, rangeMode: CalendarRangeMode) {
+  if (rangeMode === 'month') {
+    return getMonthLabel(rangeStart);
+  }
+
+  return `${formatRangeDate(rangeStart)} to ${formatRangeDate(rangeEnd)} ${rangeEnd.getFullYear()}`;
+}
+
+export function getRangeStepDays(rangeMode: CalendarRangeMode) {
+  if (rangeMode === 'twoWeeks') return 14;
+  if (rangeMode === 'fourWeeks') return 28;
+  return 7;
+}
+
+export function getRangeModeLabel(rangeMode: CalendarRangeMode) {
+  if (rangeMode === 'twoWeeks') return '2 weeks';
+  if (rangeMode === 'fourWeeks') return '4 weeks';
+  if (rangeMode === 'month') return 'Month';
+  return '1 week';
+}
+
+export function getRangeCellMinHeight(rangeMode: CalendarRangeMode) {
+  if (rangeMode === 'month' || rangeMode === 'fourWeeks') return 'min-h-[56px] sm:min-h-[60px]';
+  if (rangeMode === 'twoWeeks') return 'min-h-[64px] sm:min-h-[68px]';
+  return 'min-h-[76px] sm:min-h-[82px]';
 }
 
 function compareStatusPriority(left: CalendarWorkoutStatus, right: CalendarWorkoutStatus) {
   const priority: Record<CalendarWorkoutStatus, number> = {
-    missed: 0,
-    completed: 1,
-    scheduled: 2,
+    completed: 0,
+    scheduled: 1,
   };
 
   return priority[left] - priority[right];
@@ -83,12 +124,7 @@ function normalizeAthleteWorkoutItem(workout: AthleteWorkoutListItemDto, todayKe
     return null;
   }
 
-  let primaryStatus: CalendarWorkoutStatus = 'scheduled';
-  if (completed) {
-    primaryStatus = 'completed';
-  } else if (scheduledDateKey && scheduledDateKey < todayKey) {
-    primaryStatus = 'missed';
-  }
+  const primaryStatus: CalendarWorkoutStatus = completed ? 'completed' : 'scheduled';
 
   return {
     id: workout.id,
@@ -200,57 +236,103 @@ export function groupWorkoutsByDay(items: CalendarWorkoutItem[]) {
   }, {});
 }
 
-export function buildMonthGrid(
-  visibleMonth: Date,
+function monthTransitionLabel(current: Date, rangeStart: Date) {
+  if (current.getDate() === 1) {
+    return current.toLocaleString('en-US', { month: 'short' });
+  }
+
+  if (current.getDate() === rangeStart.getDate() && current.getMonth() === rangeStart.getMonth()) {
+    return current.toLocaleString('en-US', { month: 'short' });
+  }
+
+  return undefined;
+}
+
+function createCell(
+  current: Date,
+  rangeStart: Date,
+  anchorDate: Date,
   workoutsByDay: Record<string, CalendarWorkoutItem[]>,
   todayKey: string,
   selectedDayKey: string,
 ) {
-  const monthStart = startOfMonth(visibleMonth);
-  const firstGridDay = new Date(monthStart);
-  firstGridDay.setDate(monthStart.getDate() - monthStart.getDay());
+  const dayKey = toDayKey(current);
+  const dayItems = workoutsByDay[dayKey] ?? [];
+  const statuses = Array.from(new Set(dayItems.map((item) => item.primaryStatus))).sort(compareStatusPriority);
 
-  const cells: CalendarDayCellModel[] = [];
-
-  for (let index = 0; index < 42; index += 1) {
-    const current = new Date(firstGridDay);
-    current.setDate(firstGridDay.getDate() + index);
-    const dayKey = toDayKey(current);
-    const dayItems = workoutsByDay[dayKey] ?? [];
-    const statuses = Array.from(new Set(dayItems.map((item) => item.primaryStatus))).sort(compareStatusPriority);
-
-    cells.push({
-      dayKey,
-      dayNumber: current.getDate(),
-      inCurrentMonth: current.getMonth() === visibleMonth.getMonth() && current.getFullYear() === visibleMonth.getFullYear(),
-      isToday: dayKey === todayKey,
-      isSelected: dayKey === selectedDayKey,
-      indicators: statuses.slice(0, 2),
-      extraCount: Math.max(dayItems.length - 2, 0),
-      totalCount: dayItems.length,
-    });
-  }
-
-  return cells;
+  return {
+    dayKey,
+    dayNumber: current.getDate(),
+    inCurrentMonth: current.getMonth() === anchorDate.getMonth() && current.getFullYear() === anchorDate.getFullYear(),
+    isToday: dayKey === todayKey,
+    isSelected: dayKey === selectedDayKey,
+    indicators: statuses.slice(0, 2),
+    extraCount: Math.max(dayItems.length - 2, 0),
+    totalCount: dayItems.length,
+    monthLabel: monthTransitionLabel(current, rangeStart),
+  } satisfies CalendarDayCellModel;
 }
 
-export function pickDefaultSelectedDate(
-  visibleMonth: Date,
+export function buildCalendarRangeGrid(
+  anchorDate: Date,
+  rangeMode: CalendarRangeMode,
+  workoutsByDay: Record<string, CalendarWorkoutItem[]>,
+  todayKey: string,
+  selectedDayKey: string,
+) {
+  let rangeStart = startOfWeek(anchorDate);
+  let rangeEnd = endOfWeek(anchorDate);
+
+  if (rangeMode === 'twoWeeks') {
+    rangeEnd = addDays(rangeStart, 13);
+  } else if (rangeMode === 'fourWeeks') {
+    rangeEnd = addDays(rangeStart, 27);
+  } else if (rangeMode === 'month') {
+    const monthStart = startOfMonth(anchorDate);
+    const monthEnd = endOfMonth(anchorDate);
+    rangeStart = startOfWeek(monthStart);
+    rangeEnd = endOfWeek(monthEnd);
+  }
+
+  const cells: CalendarDayCellModel[] = [];
+  let cursor = new Date(rangeStart);
+  while (cursor <= rangeEnd) {
+    cells.push(createCell(cursor, rangeStart, anchorDate, workoutsByDay, todayKey, selectedDayKey));
+    cursor = addDays(cursor, 1);
+  }
+
+  return {
+    rangeStart,
+    rangeEnd,
+    cells,
+  };
+}
+
+export function pickSelectedDateForRange(
+  currentSelectedDate: string,
+  rangeStart: Date,
+  rangeEnd: Date,
   workoutsByDay: Record<string, CalendarWorkoutItem[]>,
   todayKey: string,
 ) {
-  if (isSameMonth(visibleMonth, todayKey)) {
+  const rangeStartKey = toDayKey(rangeStart);
+  const rangeEndKey = toDayKey(rangeEnd);
+
+  if (currentSelectedDate && currentSelectedDate >= rangeStartKey && currentSelectedDate <= rangeEndKey) {
+    return currentSelectedDate;
+  }
+
+  if (todayKey >= rangeStartKey && todayKey <= rangeEndKey) {
     return todayKey;
   }
 
-  const monthKey = getMonthKey(visibleMonth);
-  const workoutDay = Object.keys(workoutsByDay)
-    .filter((dayKey) => dayKey.startsWith(monthKey))
+  const firstWorkoutDay = Object.keys(workoutsByDay)
+    .filter((dayKey) => dayKey >= rangeStartKey && dayKey <= rangeEndKey)
     .sort()[0];
 
-  if (workoutDay) {
-    return workoutDay;
+  if (firstWorkoutDay) {
+    return firstWorkoutDay;
   }
 
-  return `${monthKey}-01`;
+  return rangeStartKey;
 }

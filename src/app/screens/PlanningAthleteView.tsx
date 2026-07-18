@@ -20,7 +20,7 @@ type AthleteViewFilters = {
   dateTo: string;
 };
 
-type OverviewStatus = 'completed' | 'scheduled' | 'missed' | 'cancelled';
+type OverviewStatus = 'completed' | 'scheduled' | 'cancelled';
 
 type AthleteWorkoutOverviewRow = {
   id: string;
@@ -47,24 +47,14 @@ function athleteDisplay(athlete: Athlete) {
   return athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
 }
 
-function getTodayIsoDate() {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = String(now.getMonth() + 1).padStart(2, '0');
-  const day = String(now.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
 function getStatusLabel(status: OverviewStatus) {
   if (status === 'completed') return 'Completed';
-  if (status === 'missed') return 'Missed';
   if (status === 'cancelled') return 'Cancelled';
   return 'Scheduled';
 }
 
 function getStatusClass(status: OverviewStatus) {
   if (status === 'completed') return 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200';
-  if (status === 'missed') return 'border-amber-400/30 bg-amber-500/15 text-amber-200';
   if (status === 'cancelled') return 'border-zinc-600 bg-zinc-800/70 text-zinc-200';
   return 'border-sky-400/30 bg-sky-500/15 text-sky-200';
 }
@@ -130,11 +120,6 @@ function getOverviewStatus(assignment: AssignedWorkout): OverviewStatus {
 
   if (assignment.status === 'cancelled') {
     return 'cancelled';
-  }
-
-  const scheduledDate = assignment.scheduledDate?.trim();
-  if (scheduledDate && scheduledDate < getTodayIsoDate()) {
-    return 'missed';
   }
 
   return 'scheduled';
@@ -302,12 +287,21 @@ export function PlanningAthleteView() {
   };
 
   const openRow = (row: AthleteWorkoutOverviewRow) => {
+    const athleteEmail = selectedAthlete?.email?.trim() || '';
+    if (!athleteEmail) {
+      setError('Select an athlete before opening workout details.');
+      return;
+    }
+
     if (row.status === 'completed' && row.activityId) {
       navigate(`/workout/${row.activityId}`, {
         state: {
           workoutTitle: row.title,
           comparisonAvailable: row.comparisonAvailable,
           plannedWorkoutKey: row.plannedWorkoutKey,
+          athleteEmail,
+          clubId,
+          source: 'coach-athlete-overview',
         },
       });
       return;
@@ -334,10 +328,14 @@ export function PlanningAthleteView() {
             source: '',
           },
           clubId,
-          athleteEmail: selectedAthlete?.email || '',
+          athleteEmail,
+          source: 'coach-athlete-overview',
         },
       });
+      return;
     }
+
+    setError('This workout cannot be opened yet because its details are not available.');
   };
 
   return (

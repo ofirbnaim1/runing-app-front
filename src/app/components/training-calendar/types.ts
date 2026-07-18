@@ -1,6 +1,8 @@
-export type CalendarWorkoutStatus = 'scheduled' | 'completed' | 'missed';
+export type CalendarWorkoutStatus = 'scheduled' | 'completed';
 
 export type CalendarWorkoutActionType = 'viewDetails' | 'viewSchedule';
+
+export type CalendarRangeMode = 'week' | 'twoWeeks' | 'fourWeeks' | 'month';
 
 export type CalendarWorkoutItem = {
   id: string;
@@ -29,4 +31,5 @@ export type CalendarDayCellModel = {
   indicators: CalendarWorkoutStatus[];
   extraCount: number;
   totalCount: number;
+  monthLabel?: string;
 };

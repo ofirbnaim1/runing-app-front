@@ -5,39 +5,39 @@ import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { BottomNav } from '../components/BottomNav';
 import {
+  addDays,
   addMonths,
+  buildCalendarRangeGrid,
   buildCalendarWorkoutItems,
-  buildMonthGrid,
   getMonthKey,
-  getMonthLabel,
+  getRangeLabel,
+  getRangeStepDays,
   groupWorkoutsByDay,
-  pickDefaultSelectedDate,
+  pickSelectedDateForRange,
   startOfMonth,
+  startOfWeek,
   toDayKey,
 } from '../components/training-calendar/calendar-utils';
 import { SelectedCalendarDay } from '../components/training-calendar/SelectedCalendarDay';
 import { TrainingCalendarGrid } from '../components/training-calendar/TrainingCalendarGrid';
-import type { CalendarWorkoutItem } from '../components/training-calendar/types';
+import type { CalendarRangeMode, CalendarWorkoutItem } from '../components/training-calendar/types';
 import { Card } from '../components/ui/card';
 import { useSession } from '../session-provider';
 
-function getTodayDate() {
-  return new Date();
-}
+const TODAY = new Date('2026-07-18T12:00:00');
 
 export function TrainingCalendar() {
   const navigate = useNavigate();
   const { athleteEmail, authContext } = useSession();
   const clubId = authContext?.club?.clubId?.trim() || '';
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
+  const todayKey = toDayKey(TODAY);
   const [items, setItems] = useState<CalendarWorkoutItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const today = getTodayDate();
-  const todayKey = toDayKey(today);
-  const [visibleMonth, setVisibleMonth] = useState(startOfMonth(today));
+  const [rangeMode, setRangeMode] = useState<CalendarRangeMode>('week');
+  const [anchorDate, setAnchorDate] = useState(startOfWeek(TODAY));
   const [selectedDate, setSelectedDate] = useState(todayKey);
-  const [autoSelectedMonthKey, setAutoSelectedMonthKey] = useState(getMonthKey(startOfMonth(today)));
 
   useEffect(() => {
     if (!athleteEmail || !isAthlete) {
@@ -84,44 +84,85 @@ export function TrainingCalendar() {
   }, [athleteEmail, isAthlete, todayKey]);
 
   const workoutsByDay = useMemo(() => groupWorkoutsByDay(items), [items]);
-  const visibleMonthKey = useMemo(() => getMonthKey(visibleMonth), [visibleMonth]);
+
+  const rangeGrid = useMemo(
+    () => buildCalendarRangeGrid(anchorDate, rangeMode, workoutsByDay, todayKey, selectedDate),
+    [anchorDate, rangeMode, selectedDate, todayKey, workoutsByDay],
+  );
+
+  useEffect(() => {
+    const nextSelectedDate = pickSelectedDateForRange(
+      selectedDate,
+      rangeGrid.rangeStart,
+      rangeGrid.rangeEnd,
+      workoutsByDay,
+      todayKey,
+    );
+
+    if (nextSelectedDate !== selectedDate) {
+      setSelectedDate(nextSelectedDate);
+    }
+  }, [rangeGrid.rangeEnd, rangeGrid.rangeStart, selectedDate, todayKey, workoutsByDay]);
+
   const selectedDayWorkouts = useMemo(
     () => (selectedDate ? workoutsByDay[selectedDate] ?? [] : []),
     [selectedDate, workoutsByDay],
   );
-  const monthHasWorkouts = useMemo(
-    () => Object.keys(workoutsByDay).some((dayKey) => dayKey.startsWith(visibleMonthKey)),
-    [visibleMonthKey, workoutsByDay],
-  );
 
-  useEffect(() => {
-    const shouldAutoSelect = autoSelectedMonthKey !== visibleMonthKey || !selectedDate || !selectedDate.startsWith(visibleMonthKey);
-    if (!shouldAutoSelect) {
-      return;
-    }
-
-    const nextSelectedDate = pickDefaultSelectedDate(visibleMonth, workoutsByDay, todayKey);
-    setSelectedDate(nextSelectedDate);
-    setAutoSelectedMonthKey(visibleMonthKey);
-  }, [autoSelectedMonthKey, selectedDate, todayKey, visibleMonth, visibleMonthKey, workoutsByDay]);
-
-  const cells = useMemo(
-    () => buildMonthGrid(visibleMonth, workoutsByDay, todayKey, selectedDate),
-    [selectedDate, todayKey, visibleMonth, workoutsByDay],
-  );
+  const periodHasWorkouts = useMemo(() => {
+    const startKey = toDayKey(rangeGrid.rangeStart);
+    const endKey = toDayKey(rangeGrid.rangeEnd);
+    return Object.keys(workoutsByDay).some((dayKey) => dayKey >= startKey && dayKey <= endKey);
+  }, [rangeGrid.rangeEnd, rangeGrid.rangeStart, workoutsByDay]);
 
   const handleSelectDay = (dayKey: string) => {
     setSelectedDate(dayKey);
+
+    if (rangeMode !== 'month') {
+      return;
+    }
+
     const [year, month] = dayKey.split('-').map(Number);
     if (!Number.isFinite(year) || !Number.isFinite(month)) {
       return;
     }
 
     const targetMonth = new Date(year, month - 1, 1);
-    if (getMonthKey(targetMonth) !== visibleMonthKey) {
-      setVisibleMonth(targetMonth);
-      setAutoSelectedMonthKey(getMonthKey(targetMonth));
+    if (getMonthKey(targetMonth) !== getMonthKey(anchorDate)) {
+      setAnchorDate(targetMonth);
     }
+  };
+
+  const handleRangeModeChange = (nextRangeMode: CalendarRangeMode) => {
+    setRangeMode(nextRangeMode);
+    if (nextRangeMode === 'month') {
+      setAnchorDate(startOfMonth(anchorDate));
+    } else {
+      setAnchorDate(startOfWeek(anchorDate));
+    }
+  };
+
+  const handlePreviousRange = () => {
+    if (rangeMode === 'month') {
+      setAnchorDate((current) => addMonths(startOfMonth(current), -1));
+      return;
+    }
+
+    setAnchorDate((current) => addDays(startOfWeek(current), -getRangeStepDays(rangeMode)));
+  };
+
+  const handleNextRange = () => {
+    if (rangeMode === 'month') {
+      setAnchorDate((current) => addMonths(startOfMonth(current), 1));
+      return;
+    }
+
+    setAnchorDate((current) => addDays(startOfWeek(current), getRangeStepDays(rangeMode)));
+  };
+
+  const handleToday = () => {
+    setAnchorDate(rangeMode === 'month' ? startOfMonth(TODAY) : startOfWeek(TODAY));
+    setSelectedDate(todayKey);
   };
 
   const handleOpenWorkout = (workout: CalendarWorkoutItem) => {
@@ -131,6 +172,9 @@ export function TrainingCalendar() {
           workoutTitle: workout.title,
           comparisonAvailable: workout.comparisonAvailable,
           plannedWorkoutKey: workout.plannedWorkoutKey,
+          athleteEmail,
+          clubId,
+          source: 'calendar',
         },
       });
       return;
@@ -154,10 +198,11 @@ export function TrainingCalendar() {
             assignedWorkoutId: workout.assignedWorkoutId,
             plannedWorkoutKey: workout.plannedWorkoutKey,
             comparisonAvailable: workout.comparisonAvailable,
-            source: '',
+            source: 'calendar',
           },
           clubId,
           athleteEmail,
+          source: 'calendar',
         },
       });
     }
@@ -192,23 +237,21 @@ export function TrainingCalendar() {
         ) : null}
 
         <TrainingCalendarGrid
-          monthLabel={getMonthLabel(visibleMonth)}
-          cells={cells}
-          onPreviousMonth={() => setVisibleMonth((current) => addMonths(current, -1))}
-          onNextMonth={() => setVisibleMonth((current) => addMonths(current, 1))}
-          onToday={() => {
-            const currentMonth = startOfMonth(today);
-            setVisibleMonth(currentMonth);
-            setSelectedDate(todayKey);
-            setAutoSelectedMonthKey(getMonthKey(currentMonth));
-          }}
+          title="Calendar"
+          rangeLabel={getRangeLabel(rangeGrid.rangeStart, rangeGrid.rangeEnd, rangeMode)}
+          rangeMode={rangeMode}
+          cells={rangeGrid.cells}
+          onPreviousRange={handlePreviousRange}
+          onNextRange={handleNextRange}
+          onToday={handleToday}
+          onRangeModeChange={handleRangeModeChange}
           onSelectDay={handleSelectDay}
         />
 
         <SelectedCalendarDay
           selectedDate={selectedDate}
           workouts={selectedDayWorkouts}
-          monthHasWorkouts={monthHasWorkouts}
+          periodHasWorkouts={periodHasWorkouts}
           onOpenWorkout={handleOpenWorkout}
         />
       </div>

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useParams, useNavigate } from 'react-router';
-import { ArrowLeft, Activity, Heart, Clock, TrendingUp, RefreshCw, CalendarDays, ChevronDown, GitCompareArrows } from 'lucide-react';
+import { useLocation, useParams } from 'react-router';
+import { Activity, Heart, Clock, TrendingUp, RefreshCw, CalendarDays, ChevronDown, GitCompareArrows } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { MetricCard } from '../components/MetricCard';
 import { ViewToggle } from '../components/ViewToggle';
@@ -451,9 +451,16 @@ function buildSummaryFromWorkout(workout: WorkoutDetailsDto) {
 
 export function WorkoutDetails() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const location = useLocation();
-  const { athleteEmail } = useSession();
+  const { athleteEmail: sessionAthleteEmail } = useSession();
+  const routeState = location.state as {
+    athleteEmail?: string | null;
+    workoutTitle?: string | null;
+    comparisonAvailable?: boolean;
+    plannedWorkoutKey?: string | null;
+    focusPlannedVsActual?: boolean;
+  } | null;
+  const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
   const [workout, setWorkout] = useState<WorkoutDetailsDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -504,7 +511,7 @@ export function WorkoutDetails() {
 
   const comparisonMode = workout?.plannedVsActual.mode ?? 'actual_only';
   const displayWorkoutTitle = (
-    (location.state as { workoutTitle?: string | null } | null)?.workoutTitle?.trim()
+    routeState?.workoutTitle?.trim()
     || workout?.displayTitle
     || workout?.workoutName
     || ''
@@ -519,7 +526,7 @@ export function WorkoutDetails() {
   );
   const shouldShowPlannedVsActualCta = Boolean(
     hasPlannedVsActualExperience
-    || (location.state as { comparisonAvailable?: boolean; plannedWorkoutKey?: string | null } | null)?.comparisonAvailable,
+    || routeState?.comparisonAvailable,
   );
 
   useEffect(() => {
@@ -527,7 +534,7 @@ export function WorkoutDetails() {
       return;
     }
 
-    const wantsFocusFromState = Boolean((location.state as { focusPlannedVsActual?: boolean } | null)?.focusPlannedVsActual);
+    const wantsFocusFromState = Boolean(routeState?.focusPlannedVsActual);
     const wantsFocusFromHash = location.hash === '#planned-vs-actual';
     if (!wantsFocusFromState && !wantsFocusFromHash) {
       return;
@@ -662,9 +669,6 @@ export function WorkoutDetails() {
       <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
         <Card className="p-6 bg-zinc-900/50 border-zinc-800 max-w-md w-full">
           <p className="text-zinc-300 mb-4">{error || 'Workout not found'}</p>
-          <button onClick={() => navigate('/workouts')} className="text-sm font-medium text-blue-400 hover:text-white">
-            Back to workouts
-          </button>
         </Card>
       </div>
     );
@@ -673,13 +677,6 @@ export function WorkoutDetails() {
   return (
     <div className="app-screen bg-zinc-950 text-white">
       <div className="app-content px-4 pt-safe pt-5 pb-6">
-        <button
-          onClick={() => navigate('/workouts')}
-          className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-2 text-sm text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
-        >
-          <ArrowLeft className={`w-5 h-5 ${getIconSemanticClass('action')}`} />
-          <span>Back to workouts</span>
-        </button>
         <div className="flex justify-center sm:justify-start">
           <div className="max-w-2xl text-center sm:text-left">
             <p className="mb-3 text-sm font-semibold tracking-[0.12em] text-zinc-500">Workout Details</p>

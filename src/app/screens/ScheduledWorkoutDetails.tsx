@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { useLocation, useParams } from 'react-router';
+import { RefreshCw } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import type { AssignedWorkout } from '../api/planning-contracts';
 import type { UnifiedWorkoutPreviewState } from './scheduledWorkoutTypes';
@@ -12,11 +12,12 @@ import { useSession } from '../session-provider';
 
 export function ScheduledWorkoutDetails() {
   const { assignedWorkoutId } = useParams();
-  const navigate = useNavigate();
   const location = useLocation();
-  const { athleteEmail, authContext } = useSession();
-  const clubId = authContext?.club?.clubId?.trim() || '';
-  const preview = (location.state as UnifiedWorkoutPreviewState | null)?.preview ?? null;
+  const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
+  const routeState = location.state as (Partial<UnifiedWorkoutPreviewState> & { source?: string }) | null;
+  const clubId = routeState?.clubId?.trim() || authContext?.club?.clubId?.trim() || '';
+  const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
+  const preview = routeState?.preview ?? null;
   const [workout, setWorkout] = useState<AssignedWorkout | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -84,9 +85,6 @@ export function ScheduledWorkoutDetails() {
       <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
         <Card className="p-6 bg-zinc-900/50 border-zinc-800 max-w-md w-full">
           <p className="text-zinc-300 mb-4">{error || 'Scheduled workout not found.'}</p>
-          <button onClick={() => navigate('/workouts')} className="text-sm font-medium text-sky-300 hover:text-white">
-            Back to workouts
-          </button>
         </Card>
       </div>
     );
@@ -102,14 +100,6 @@ export function ScheduledWorkoutDetails() {
   return (
     <div className="app-screen bg-zinc-950 text-white">
       <div className="app-content px-4 pt-safe pt-4 pb-6">
-        <button
-          onClick={() => navigate('/workouts')}
-          className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/70 px-4 py-2 text-sm text-zinc-200 transition-colors hover:bg-zinc-800 hover:text-white"
-        >
-          <ArrowLeft className={`w-5 h-5 ${getIconSemanticClass('action')}`} />
-          Back to workouts
-        </button>
-
         <AssignedWorkoutPlanView workout={mergedWorkout} />
       </div>
     </div>

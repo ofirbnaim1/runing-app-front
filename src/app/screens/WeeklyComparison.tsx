@@ -199,8 +199,8 @@ function getChangeTone(state: ChangeState) {
 function ChangeCell({ label, state }: { label: string; state: ChangeState }) {
   if (state === 'up') {
     return (
-      <span className={`inline-flex items-center gap-1 ${getChangeTone(state)}`}>
-        <ArrowUp className="h-3.5 w-3.5 shrink-0" />
+      <span className={`inline-flex min-w-0 items-center gap-0.5 ${getChangeTone(state)}`}>
+        <ArrowUp className="h-3 w-3 shrink-0" />
         <span>{label}</span>
       </span>
     );
@@ -208,8 +208,8 @@ function ChangeCell({ label, state }: { label: string; state: ChangeState }) {
 
   if (state === 'down') {
     return (
-      <span className={`inline-flex items-center gap-1 ${getChangeTone(state)}`}>
-        <ArrowDown className="h-3.5 w-3.5 shrink-0" />
+      <span className={`inline-flex min-w-0 items-center gap-0.5 ${getChangeTone(state)}`}>
+        <ArrowDown className="h-3 w-3 shrink-0" />
         <span>{label}</span>
       </span>
     );
@@ -228,8 +228,8 @@ function MetricWithChange({
   changeState: ChangeState;
 }) {
   return (
-    <div className="min-w-0">
-      <div className="whitespace-nowrap text-zinc-200">{value}</div>
+    <div className="min-w-0 leading-tight">
+      <div className="truncate text-zinc-200">{value}</div>
       <div className="mt-0.5 text-[10px] leading-tight sm:text-[11px]">
         <ChangeCell label={changeLabel} state={changeState} />
       </div>
@@ -395,37 +395,43 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
 
           <Card className="border-zinc-800 bg-zinc-900/50">
             <div className="w-full overflow-x-auto" data-weekly-table-wrapper>
-              <table className="w-full min-w-[520px] text-left text-[11px] sm:min-w-[560px] sm:text-sm" data-weekly-table>
-                <thead className="bg-zinc-900/80 text-[10px] tracking-[0.03em] text-zinc-400 sm:text-xs sm:tracking-[0.06em]">
+              <table className="w-full table-fixed text-left text-[10px] min-[380px]:text-[11px] sm:text-sm" data-weekly-table>
+                <colgroup>
+                  <col className="w-[40%]" />
+                  <col className="w-[25%]" />
+                  <col className="w-[25%]" />
+                  <col className="w-[10%]" />
+                </colgroup>
+                <thead className="bg-zinc-900/80 text-[9px] tracking-[0.02em] text-zinc-400 min-[380px]:text-[10px] sm:text-xs sm:tracking-[0.04em]">
                   <tr>
-                    <th className="px-1.5 py-2 font-medium sm:px-2.5 sm:py-2.5">Week</th>
-                    <th className="px-1.5 py-2 font-medium sm:px-2.5 sm:py-2.5">Dist</th>
-                    <th className="px-1.5 py-2 font-medium sm:px-2.5 sm:py-2.5">Time</th>
-                    <th className="px-1.5 py-2 font-medium sm:px-2.5 sm:py-2.5">Runs</th>
+                    <th className="px-1 py-2 font-medium sm:px-2 sm:py-2.5">Week</th>
+                    <th className="px-1 py-2 font-medium sm:px-2 sm:py-2.5">Dist</th>
+                    <th className="px-1 py-2 font-medium sm:px-2 sm:py-2.5">Time</th>
+                    <th className="px-0.5 py-2 text-center font-medium sm:px-1 sm:py-2.5">Runs</th>
                   </tr>
                 </thead>
                 <tbody>
                   {visibleRows.map((row) => (
                     <tr key={`${row.dateFrom}:${row.dateTo}`} className="border-t border-zinc-800 align-top">
-                      <td className="px-1.5 py-2 font-medium text-white sm:px-2.5 sm:py-2.5" dir="ltr">
-                        <div className="whitespace-nowrap">{row.weekLabel}</div>
+                      <td className="px-1 py-2 font-medium text-white sm:px-2 sm:py-2.5" dir="ltr">
+                        <div className="truncate">{row.weekLabel}</div>
                       </td>
-                      <td className="px-1.5 py-2 sm:px-2.5 sm:py-2.5">
+                      <td className="px-1 py-2 sm:px-2 sm:py-2.5">
                         <MetricWithChange
                           value={formatDistanceValue(row.totalDistanceKm)}
                           changeLabel={row.distanceChangeLabel}
                           changeState={row.distanceChangeState}
                         />
                       </td>
-                      <td className="px-1.5 py-2 sm:px-2.5 sm:py-2.5">
+                      <td className="px-1 py-2 sm:px-2 sm:py-2.5">
                         <MetricWithChange
                           value={formatDurationHms(row.totalTimeSeconds)}
                           changeLabel={row.totalTimeChangeLabel}
                           changeState={row.totalTimeChangeState}
                         />
                       </td>
-                      <td className="px-1.5 py-2 text-zinc-200 sm:px-2.5 sm:py-2.5">
-                        <div className="whitespace-nowrap">{row.workoutCount}</div>
+                      <td className="px-0.5 py-2 text-center text-zinc-200 sm:px-1 sm:py-2.5">
+                        <div>{row.workoutCount}</div>
                       </td>
                     </tr>
                   ))}

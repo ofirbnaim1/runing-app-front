@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { ArrowLeftRight } from 'lucide-react';
 import { useLocation } from 'react-router';
 import type {
@@ -49,6 +49,15 @@ const WORKOUT_COLORS = [
   { border: 'border-cyan-500', text: 'text-cyan-300' },
 ];
 
+const COMPARISON_METRICS = [
+  { key: 'distance', label: 'Distance' },
+  { key: 'time', label: 'Time' },
+  { key: 'pace', label: 'Pace' },
+  { key: 'hr', label: 'HR' },
+] as const;
+
+type ComparisonMetricKey = (typeof COMPARISON_METRICS)[number]['key'];
+
 function toSelectorWorkout(workout: WorkoutSummaryListItemDto): Workout {
   const paceParts = workout.avgPace.split(':');
   const minutes = Number.parseInt(paceParts[0] ?? '0', 10);
@@ -61,7 +70,7 @@ function toSelectorWorkout(workout: WorkoutSummaryListItemDto): Workout {
     type: 'easy',
     distance: workout.totalDistanceKm,
     duration: Math.round(workout.totalTimeSeconds / 60),
-    avgPace: minutes + (seconds / 60),
+    avgPace: minutes + seconds / 60,
     avgHeartRate: workout.avgHr,
     calories: 0,
     elevation: 0,
@@ -131,7 +140,7 @@ function parsePaceSeconds(value: string | null | undefined) {
 
   const minutes = Number.parseInt(match[1], 10);
   const seconds = Number.parseInt(match[2], 10);
-  return (minutes * 60) + seconds;
+  return minutes * 60 + seconds;
 }
 
 function parseDistanceKm(value: string | null | undefined) {
@@ -162,13 +171,13 @@ function parseDurationSeconds(value: string | null | undefined) {
   const hhmmssMatch = normalized.match(/^(\d{2}):(\d{2}):(\d{2})$/);
   if (hhmmssMatch) {
     const [, hours, minutes, seconds] = hhmmssMatch;
-    return (Number.parseInt(hours, 10) * 3600) + (Number.parseInt(minutes, 10) * 60) + Number.parseInt(seconds, 10);
+    return Number.parseInt(hours, 10) * 3600 + Number.parseInt(minutes, 10) * 60 + Number.parseInt(seconds, 10);
   }
 
   const mmssMatch = normalized.match(/^(\d{1,2}):(\d{2})$/);
   if (mmssMatch) {
     const [, minutes, seconds] = mmssMatch;
-    return (Number.parseInt(minutes, 10) * 60) + Number.parseInt(seconds, 10);
+    return Number.parseInt(minutes, 10) * 60 + Number.parseInt(seconds, 10);
   }
 
   return null;
@@ -197,9 +206,7 @@ function normalizeStepType(value: string | null | undefined) {
 }
 
 function resolveStepType(point: WorkoutComparisonStepPointDto) {
-  const fromValue = point.values
-    .map((value) => normalizeStepType(value.intensity))
-    .find(Boolean);
+  const fromValue = point.values.map((value) => normalizeStepType(value.intensity)).find(Boolean);
   if (fromValue) {
     return fromValue;
   }
@@ -353,77 +360,102 @@ function buildLapRows(items: WorkoutComparisonItemDto[], lapSeries: WorkoutCompa
   });
 }
 
-function ComparisonMetricLine({
-  distance,
-  duration,
-  pace,
-  heartRate,
-}: {
-  distance: string;
-  duration: string;
-  pace: string;
-  heartRate: string;
-}) {
-  return (
-    <div className="flex flex-wrap gap-x-3 gap-y-2 text-sm text-zinc-300">
-      <span className="whitespace-nowrap">{distance}</span>
-      <span className="whitespace-nowrap">{duration}</span>
-      <span className="whitespace-nowrap">{pace}</span>
-      <span className="whitespace-nowrap">{heartRate}</span>
-    </div>
-  );
+function formatComparisonMetricValue(metric: ComparisonMetricKey, cell: CompareCell | null, isSummary: boolean) {
+  if (!cell) {
+    return '—';
+  }
+
+  switch (metric) {
+    case 'distance':
+      return cell.distanceKm ? formatDistanceKm(cell.distanceKm) : '—';
+    case 'time':
+      return isSummary ? formatFullDuration(cell.timeSeconds) : formatSegmentDuration(cell.timeSeconds);
+    case 'pace':
+      return formatPaceFromSeconds(cell.paceSeconds);
+    case 'hr':
+      return formatHeartRate(cell.avgHr);
+    default:
+      return '—';
+  }
 }
 
-function SummaryWorkoutCard({
-  item,
-  cell,
-}: {
-  item: WorkoutComparisonItemDto;
-  cell: CompareCell | null;
-}) {
-  return (
-    <div className="rounded-2xl border border-zinc-800 bg-zinc-950/60 p-4">
-      <h3 className="line-clamp-2 break-words text-base font-semibold text-white">{item.workoutName || 'Workout'}</h3>
-      <p className="mt-1 text-xs text-zinc-500">{buildHeaderDate(item)}</p>
-      <div className="mt-3">
-        <ComparisonMetricLine
-          distance={cell?.distanceKm ? formatDistanceKm(cell.distanceKm) : '—'}
-          duration={formatFullDuration(cell?.timeSeconds)}
-          pace={formatPaceFromSeconds(cell?.paceSeconds)}
-          heartRate={formatHeartRate(cell?.avgHr)}
-        />
-      </div>
-    </div>
-  );
+function getComparisonColumnTemplate(count: number) {
+  return `4.5rem repeat(${count}, minmax(6.25rem, 1fr))`;
 }
 
-function SegmentWorkoutRow({
-  item,
-  cell,
-}: {
-  item: WorkoutComparisonItemDto;
-  cell: CompareCell | null;
-}) {
-  return (
-    <div className="rounded-xl border border-zinc-800/80 bg-zinc-950/50 p-3">
-      <div className="min-w-0">
-        <div className="line-clamp-2 break-words text-sm font-medium text-white">{item.workoutName || 'Workout'}</div>
-        <div className="mt-1 text-xs text-zinc-500">{buildHeaderDate(item)}</div>
-      </div>
+function getComparisonMinWidth(count: number) {
+  if (count <= 2) {
+    return undefined;
+  }
 
-      <div className="mt-3">
-        {cell ? (
-          <ComparisonMetricLine
-            distance={cell.distanceKm ? formatDistanceKm(cell.distanceKm) : '—'}
-            duration={formatSegmentDuration(cell.timeSeconds)}
-            pace={formatPaceFromSeconds(cell.paceSeconds)}
-            heartRate={formatHeartRate(cell.avgHr)}
-          />
-        ) : (
-          <div className="text-sm text-zinc-500">—</div>
-        )}
+  return `${232 + count * 108}px`;
+}
+
+function ComparisonMatrix({
+  items,
+  rows,
+  sectionTitle,
+  isSummary = false,
+}: {
+  items: WorkoutComparisonItemDto[];
+  rows: CompareRow[];
+  sectionTitle: string;
+  isSummary?: boolean;
+}) {
+  const columnTemplate = getComparisonColumnTemplate(items.length);
+  const minWidth = getComparisonMinWidth(items.length);
+
+  return (
+    <section>
+      <h3 className="text-sm font-semibold text-zinc-200">{sectionTitle}</h3>
+      <div className="mt-3 overflow-x-auto pb-1">
+        <div className="rounded-2xl border border-zinc-800 bg-zinc-950/40" style={{ minWidth }}>
+          {rows.map((row, rowIndex) => (
+            <Fragment key={row.key}>
+              <div className="px-3 py-3 sm:px-4">
+                <div className="mb-3">
+                  <h4 className="text-sm font-semibold text-white">{row.label}</h4>
+                </div>
+
+                <div
+                  className="grid items-start gap-x-2 gap-y-2 sm:gap-x-3"
+                  style={{ gridTemplateColumns: columnTemplate }}
+                >
+                  <div className="text-[11px] font-medium text-zinc-500">Metric</div>
+                  {items.map((item) => (
+                    <div key={`${row.key}-${item.activityId}-header`} className="min-w-0">
+                      <div className="line-clamp-2 text-xs font-semibold leading-4 text-zinc-100">
+                        {item.workoutName || 'Workout'}
+                      </div>
+                      <div className="mt-1 text-[11px] text-zinc-500" dir="ltr">
+                        {buildHeaderDate(item)}
+                      </div>
+                    </div>
+                  ))}
+
+                  {COMPARISON_METRICS.map((metric) => (
+                    <Fragment key={`${row.key}-${metric.key}`}>
+                      <div className="text-[11px] font-medium text-zinc-500">{metric.label}</div>
+                      {items.map((item) => (
+                        <div
+                          key={`${row.key}-${item.activityId}-${metric.key}`}
+                          className="min-w-0 rounded-xl border border-zinc-800/70 bg-zinc-900/70 px-2.5 py-2 text-xs text-zinc-100 sm:px-3"
+                        >
+                          <div className="truncate" dir="ltr">
+                            {formatComparisonMetricValue(metric.key, row.cells[item.activityId] ?? null, isSummary)}
+                          </div>
+                        </div>
+                      ))}
+                    </Fragment>
+                  ))}
+                </div>
+              </div>
+              {rowIndex === rows.length - 1 ? null : <div className="h-px bg-zinc-800/60" />}
+            </Fragment>
+          ))}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -660,39 +692,21 @@ export function WorkoutComparison() {
                 ) : (
                   <>
                     {totalRow && (
-                      <section>
-                        <h3 className="text-sm font-semibold text-zinc-200">Summary</h3>
-                        <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
-                          {comparedItems.map((item) => (
-                            <SummaryWorkoutCard
-                              key={`summary-${item.activityId}`}
-                              item={item}
-                              cell={totalRow.cells[item.activityId] ?? null}
-                            />
-                          ))}
-                        </div>
-                      </section>
+                      <ComparisonMatrix
+                        items={comparedItems}
+                        rows={[{ ...totalRow, label: 'Summary' }]}
+                        sectionTitle="Summary"
+                        isSummary
+                      />
                     )}
 
-                    <section>
-                      <h3 className="text-sm font-semibold text-zinc-200">Segments</h3>
-                      <div className="mt-3 space-y-3">
-                        {segmentRows.map((row) => (
-                          <div key={row.key} className="rounded-2xl border border-zinc-800 bg-zinc-950/40 p-4">
-                            <h4 className="text-base font-semibold text-white">{row.label}</h4>
-                            <div className="mt-3 space-y-3">
-                              {comparedItems.map((item) => (
-                                <SegmentWorkoutRow
-                                  key={`${row.key}-${item.activityId}`}
-                                  item={item}
-                                  cell={row.cells[item.activityId] ?? null}
-                                />
-                              ))}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
+                    {segmentRows.length > 0 && (
+                      <ComparisonMatrix
+                        items={comparedItems}
+                        rows={segmentRows}
+                        sectionTitle="Segments"
+                      />
+                    )}
                   </>
                 )}
               </div>

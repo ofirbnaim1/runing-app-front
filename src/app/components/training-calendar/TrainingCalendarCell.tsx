@@ -1,15 +1,13 @@
-import type { CalendarDayCellModel, CalendarWorkoutStatus } from './types';
+import { getRangeCellMinHeight } from './calendar-utils';
+import type { CalendarDayCellModel, CalendarRangeMode, CalendarWorkoutStatus } from './types';
 
 type TrainingCalendarCellProps = {
   cell: CalendarDayCellModel;
+  rangeMode: CalendarRangeMode;
   onSelectDay: (dayKey: string) => void;
 };
 
 function indicatorClass(status: CalendarWorkoutStatus) {
-  if (status === 'missed') {
-    return 'bg-amber-300';
-  }
-
   if (status === 'completed') {
     return 'bg-emerald-300';
   }
@@ -17,31 +15,35 @@ function indicatorClass(status: CalendarWorkoutStatus) {
   return 'bg-sky-300';
 }
 
-export function TrainingCalendarCell({ cell, onSelectDay }: TrainingCalendarCellProps) {
+export function TrainingCalendarCell({ cell, rangeMode, onSelectDay }: TrainingCalendarCellProps) {
   return (
     <button
       type="button"
       onClick={() => onSelectDay(cell.dayKey)}
       className={[
-        'flex min-h-[72px] w-full min-w-0 flex-col items-start justify-between rounded-xl border p-2 text-left transition-colors',
+        'flex w-full min-w-0 flex-col items-start justify-between rounded-lg border px-2 py-1.5 text-left transition-colors',
+        getRangeCellMinHeight(rangeMode),
         cell.isSelected
-          ? 'border-blue-400/50 bg-blue-500/15'
+          ? 'border-blue-400/50 bg-blue-500/12 ring-1 ring-blue-400/20'
           : cell.isToday
-            ? 'border-zinc-600 bg-zinc-900/80'
-            : 'border-zinc-800 bg-zinc-900/50 hover:border-zinc-700',
+            ? 'border-zinc-600 bg-zinc-900/70'
+            : 'border-zinc-800/80 bg-zinc-900/35 hover:border-zinc-700/90 hover:bg-zinc-900/50',
         cell.inCurrentMonth ? 'text-white' : 'text-zinc-500',
       ].join(' ')}
       aria-pressed={cell.isSelected}
     >
-      <span className={`text-sm font-medium ${cell.isSelected ? 'text-blue-200' : cell.isToday ? 'text-zinc-100' : ''}`}>
-        {cell.dayNumber}
-      </span>
+      <div className="min-w-0">
+        {cell.monthLabel ? <div className="mb-0.5 text-[10px] font-medium uppercase tracking-[0.12em] text-zinc-500">{cell.monthLabel}</div> : null}
+        <span className={`text-sm font-semibold ${cell.isSelected ? 'text-blue-200' : cell.isToday ? 'text-zinc-100' : ''}`}>
+          {cell.dayNumber}
+        </span>
+      </div>
 
-      <div className="flex min-h-4 items-center gap-1">
+      <div className="mt-2 flex min-h-4 items-center gap-1">
         {cell.indicators.map((status) => (
-          <span key={status} className={`h-2 w-2 shrink-0 rounded-full ${indicatorClass(status)}`} />
+          <span key={status} className={`h-1.5 w-1.5 shrink-0 rounded-full ${indicatorClass(status)}`} />
         ))}
-        {cell.extraCount > 0 ? <span className="text-[10px] text-zinc-400">+{cell.extraCount}</span> : null}
+        {cell.extraCount > 0 ? <span className="text-[10px] font-medium text-zinc-400">+{cell.extraCount}</span> : null}
       </div>
     </button>
   );

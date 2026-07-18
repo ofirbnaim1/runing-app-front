@@ -6,14 +6,14 @@ import type { CalendarWorkoutItem } from './types';
 type SelectedCalendarDayProps = {
   selectedDate: string;
   workouts: CalendarWorkoutItem[];
-  monthHasWorkouts: boolean;
+  periodHasWorkouts: boolean;
   onOpenWorkout: (workout: CalendarWorkoutItem) => void;
 };
 
 export function SelectedCalendarDay({
   selectedDate,
   workouts,
-  monthHasWorkouts,
+  periodHasWorkouts,
   onOpenWorkout,
 }: SelectedCalendarDayProps) {
   return (
@@ -27,7 +27,7 @@ export function SelectedCalendarDay({
 
       {workouts.length === 0 ? (
         <Card className="border-zinc-800 bg-zinc-900/60 p-4 text-sm text-zinc-400">
-          {monthHasWorkouts ? 'No workouts for this day.' : 'No workouts this month yet.'}
+          {periodHasWorkouts ? 'No workouts for this day.' : 'No workouts in this range yet.'}
         </Card>
       ) : (
         <div className="space-y-3">
