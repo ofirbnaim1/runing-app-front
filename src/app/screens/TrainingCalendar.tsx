@@ -110,6 +110,20 @@ export function TrainingCalendar() {
     [selectedDate, todayKey, visibleMonth, workoutsByDay],
   );
 
+  const handleSelectDay = (dayKey: string) => {
+    setSelectedDate(dayKey);
+    const [year, month] = dayKey.split('-').map(Number);
+    if (!Number.isFinite(year) || !Number.isFinite(month)) {
+      return;
+    }
+
+    const targetMonth = new Date(year, month - 1, 1);
+    if (getMonthKey(targetMonth) !== visibleMonthKey) {
+      setVisibleMonth(targetMonth);
+      setAutoSelectedMonthKey(getMonthKey(targetMonth));
+    }
+  };
+
   const handleOpenWorkout = (workout: CalendarWorkoutItem) => {
     if (workout.actionType === 'viewDetails' && workout.activityId) {
       navigate(`/workout/${workout.activityId}`, {
@@ -188,7 +202,7 @@ export function TrainingCalendar() {
             setSelectedDate(todayKey);
             setAutoSelectedMonthKey(getMonthKey(currentMonth));
           }}
-          onSelectDay={setSelectedDate}
+          onSelectDay={handleSelectDay}
         />
 
         <SelectedCalendarDay

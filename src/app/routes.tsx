@@ -25,6 +25,7 @@ import { Profile } from "./screens/Profile";
 import { ChangePassword } from "./screens/ChangePassword";
 import { ClubMembers } from "./screens/ClubMembers";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
+import { TrainingCalendar } from "./screens/TrainingCalendar";
 import { Card } from "./components/ui/card";
 import { Loader2 } from "lucide-react";
 import { hasCoachWorkspace, isGlobalOwner, resolveAuthenticatedRoute, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
@@ -200,6 +201,10 @@ export const router = createBrowserRouter([
   {
     path: "/workouts",
     element: <ProtectedRoute><Workouts /></ProtectedRoute>,
+  },
+  {
+    path: "/calendar",
+    element: <ProtectedRoute><TrainingCalendar /></ProtectedRoute>,
   },
   {
     path: "/compare",
