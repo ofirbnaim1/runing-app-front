@@ -82,6 +82,30 @@ export function formatAppDate(value: string | Date | null | undefined) {
   return `${padDatePart(parsed.getDate())}/${padDatePart(parsed.getMonth() + 1)}/${parsed.getFullYear()}`;
 }
 
+export function formatAppDateShortYear(value: string | Date | null | undefined) {
+  if (!value) {
+    return '';
+  }
+
+  const parsed = parseDateLike(value);
+  if (!parsed) {
+    return typeof value === 'string' ? value : '';
+  }
+
+  return `${padDatePart(parsed.getDate())}/${padDatePart(parsed.getMonth() + 1)}/${padDatePart(parsed.getFullYear() % 100)}`;
+}
+
+export function formatWeekRangeCompact(start: string | Date | null | undefined, end: string | Date | null | undefined) {
+  const startLabel = formatAppDateShortYear(start);
+  const endLabel = formatAppDateShortYear(end);
+
+  if (!startLabel || !endLabel) {
+    return startLabel || endLabel;
+  }
+
+  return `${startLabel}-${endLabel}`;
+}
+
 export function formatAppDateTime(value: string | Date | null | undefined) {
   if (!value) {
     return '';

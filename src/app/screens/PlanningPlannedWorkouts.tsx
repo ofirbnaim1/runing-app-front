@@ -13,7 +13,6 @@ import {
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
-import { Badge } from '../components/ui/badge';
 import {
   Dialog,
   DialogContent,
@@ -132,13 +131,6 @@ function emptyForm(): PlannedWorkoutFormState {
     status: 'draft',
     steps: [createDefaultStep()],
   };
-}
-
-function statusClass(status: string) {
-  if (status === 'active') return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
-  if (status === 'draft') return 'bg-amber-500/20 text-amber-300 border-amber-500/30';
-  if (status === 'archived') return 'bg-zinc-700/40 text-zinc-300 border-zinc-600';
-  return 'bg-blue-500/20 text-blue-300 border-blue-500/30';
 }
 
 function athleteDisplay(athlete: Athlete) {
@@ -607,9 +599,6 @@ export function PlanningPlannedWorkouts() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="truncate text-sm font-semibold text-zinc-100">{plannedWorkout.name}</p>
-                      <Badge className={statusClass(plannedWorkout.status)}>
-                        {plannedWorkout.status ? `${plannedWorkout.status[0].toUpperCase()}${plannedWorkout.status.slice(1)}` : 'Draft'}
-                      </Badge>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-zinc-400">{plannedWorkout.notes || 'No notes'}</p>
                     <p className="mt-1 text-xs text-zinc-500">{plannedWorkout.steps.length} steps</p>
@@ -654,9 +643,6 @@ export function PlanningPlannedWorkouts() {
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit planned workout' : 'Create planned workout'}</DialogTitle>
-            <DialogDescription className="text-zinc-400">
-              Using Workout Library creates a copy. Editing planned workouts never changes library workouts.
-            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3">

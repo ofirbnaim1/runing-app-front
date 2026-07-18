@@ -711,9 +711,9 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
 
   return (
     <div className="w-full min-w-0 max-w-full space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="min-w-0 flex-1 text-sm font-medium text-zinc-200">Steps</p>
-        <Button type="button" size="sm" className="shrink-0 whitespace-nowrap" onClick={addStep}>
+        <Button type="button" size="sm" className="w-full min-w-0 sm:w-auto sm:shrink-0 sm:whitespace-nowrap" onClick={addStep}>
           <Plus className="mr-1 h-3.5 w-3.5" />
           Add step
         </Button>
@@ -731,13 +731,13 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
           const summary = summarizeStep(step);
 
           return (
-            <Card key={`${step.stepKey}-${index}`} className="space-y-3 overflow-hidden border-zinc-800 bg-zinc-900/50 p-3">
-              <div className="flex items-start justify-between gap-2">
+            <Card key={`${step.stepKey}-${index}`} className="min-w-0 max-w-full space-y-3 overflow-hidden border-zinc-800 bg-zinc-900/50 p-3">
+              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Step {index + 1}</p>
-                  <p className="truncate text-xs text-zinc-300">{summary}</p>
+                  <p className="break-words text-xs text-zinc-300">{summary}</p>
                 </div>
-                <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-1 sm:w-auto sm:shrink-0 sm:justify-end">
                   <Button
                     type="button"
                     variant="ghost"
@@ -930,14 +930,14 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                   ) : null}
 
                   {isRepeat ? (
-                    <Card className="min-w-0 max-w-full space-y-2 border-zinc-700 bg-zinc-950/60 p-3">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Card className="min-w-0 max-w-full space-y-2 overflow-x-hidden border-zinc-700 bg-zinc-950/60 p-3">
+                      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                         <p className="min-w-0 flex-1 text-xs font-medium text-zinc-300">Repeat children</p>
                         <Button
                           type="button"
                           size="sm"
                           variant="outline"
-                          className="shrink-0 whitespace-nowrap border-zinc-700"
+                          className="w-full min-w-0 border-zinc-700 sm:w-auto sm:shrink-0 sm:whitespace-nowrap"
                           onClick={() => addChildStep(index)}
                         >
                           <Plus className="mr-1 h-3.5 w-3.5" />
@@ -958,12 +958,12 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                 key={`${child.stepKey}-${childIndex}`}
                                 className="min-w-0 max-w-full space-y-2 overflow-hidden border-zinc-700 bg-zinc-900/60 p-2"
                               >
-                                <div className="flex items-start justify-between gap-2">
+                                <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                                   <div className="min-w-0 flex-1">
                                     <p className="text-xs text-zinc-400">Child {childIndex + 1}</p>
-                                    <p className="truncate text-xs text-zinc-300">{summarizeStep(child)}</p>
+                                    <p className="break-words text-xs text-zinc-300">{summarizeStep(child)}</p>
                                   </div>
-                                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-1">
+                                  <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-1 sm:w-auto sm:shrink-0 sm:justify-end">
                                     <Button
                                       type="button"
                                       variant="ghost"

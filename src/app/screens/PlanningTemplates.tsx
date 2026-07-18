@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
@@ -151,6 +152,7 @@ function buildPreviewItems(steps: WorkoutStep[]): PreviewItem[] {
 }
 
 export function PlanningTemplates() {
+  const navigate = useNavigate();
   const { clubId, coachEmail } = getPlanningSession();
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [loading, setLoading] = useState(false);
@@ -162,6 +164,7 @@ export function PlanningTemplates() {
   const [editing, setEditing] = useState<WorkoutTemplate | null>(null);
   const [form, setForm] = useState<TemplateFormState>(emptyForm);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [postCreateOpen, setPostCreateOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WorkoutTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -232,6 +235,7 @@ export function PlanningTemplates() {
       } else {
         await createWorkoutTemplate(payload);
         setSuccess('Workout created.');
+        setPostCreateOpen(true);
       }
 
       setFormOpen(false);
@@ -394,7 +398,6 @@ export function PlanningTemplates() {
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit library workout' : 'Create library workout'}</DialogTitle>
-            <DialogDescription className="text-zinc-400">Build reusable workouts. Step IDs are managed automatically.</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-3">
@@ -479,6 +482,34 @@ export function PlanningTemplates() {
               disabled={saving}
             >
               {saving ? 'Creating...' : 'Confirm and create'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={postCreateOpen} onOpenChange={setPostCreateOpen}>
+        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Workout created. Go to Planned Workouts?</DialogTitle>
+          </DialogHeader>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-zinc-700"
+              onClick={() => setPostCreateOpen(false)}
+            >
+              Stay in Library
+            </Button>
+            <Button
+              type="button"
+              onClick={() => {
+                setPostCreateOpen(false);
+                navigate('/planning/planned-workouts');
+              }}
+            >
+              Go to Planned Workouts
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -625,10 +625,9 @@ export function PlanningAssignments() {
 
               return (
                 <Card key={assignment.assignedWorkoutId} className="border-zinc-800 bg-zinc-900/60 p-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-semibold text-zinc-100">{assignment.name}</p>
+                  <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-full border px-2 py-0.5 text-[11px] ${statusClass(assignment.status)}`}>
                           {formatAssignmentStatusLabel(assignment.status)}
                         </span>
@@ -636,13 +635,14 @@ export function PlanningAssignments() {
                           {deliveryStatusLabel(assignment.deliveryStatus)}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-zinc-400">
+                      <p className="break-words text-sm font-semibold text-zinc-100">{assignment.name}</p>
+                      <p className="text-xs text-zinc-400">
                         {athlete ? `${athleteDisplay(athlete)} (${assignment.athleteEmail})` : assignment.athleteEmail || assignment.athleteId}
                       </p>
-                      <p className="mt-1 text-xs text-zinc-500">Scheduled date: {formatAppDate(assignment.scheduledDate)}</p>
+                      <p className="text-xs text-zinc-500">Scheduled date: {formatAppDate(assignment.scheduledDate)}</p>
                     </div>
 
-                    <div className="flex flex-wrap justify-end gap-1">
+                    <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end">
                       {canSendToGarmin ? (
                         <Button
                           type="button"
