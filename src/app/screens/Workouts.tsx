@@ -8,7 +8,7 @@ import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../ap
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
-import { formatDistanceMeters, formatDurationHms } from '../utils/formatters';
+import { formatAppDate, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import type { UnifiedWorkoutCardPreview } from './workoutCardTypes';
 
@@ -208,7 +208,13 @@ export function Workouts() {
 
   const handleOpenWorkout = (workout: UnifiedWorkoutCard) => {
     if (workout.status === 'completed' && workout.activityId) {
-      navigate(`/workout/${workout.activityId}`);
+      navigate(`/workout/${workout.activityId}`, {
+        state: {
+          workoutTitle: workout.title,
+          comparisonAvailable: workout.comparisonAvailable,
+          plannedWorkoutKey: workout.plannedWorkoutKey,
+        },
+      });
       return;
     }
 
@@ -295,7 +301,7 @@ export function Workouts() {
                 >
                   <div className="text-xs">
                     <div className="font-medium">{workout.title}</div>
-                    <div className="text-zinc-400">{workout.date}</div>
+                    <div className="text-zinc-400">{formatAppDate(workout.date)}</div>
                   </div>
                   <button onClick={() => removeFromSelection(workout.activityId!)} className="text-zinc-400 hover:text-white">
                     <X className="w-3 h-3" />
@@ -326,7 +332,7 @@ export function Workouts() {
             <p className="text-zinc-400 text-sm">
               {hasActiveFilters
                 ? 'Try adjusting your search or date filters.'
-                : 'Scheduled coach workouts and completed Garmin workouts will appear here.'}
+                : 'Workouts sent by your coach and completed Garmin activities will appear here.'}
             </p>
           </Card>
         ) : (
@@ -359,7 +365,7 @@ export function Workouts() {
                       </span>
                     </div>
                     <h3 className="text-xl font-semibold leading-tight text-white mb-1">{workout.title}</h3>
-                    <p className="text-sm text-zinc-400">{workout.date}</p>
+                    <p className="text-sm text-zinc-400">{formatAppDate(workout.date)}</p>
                   </div>
 
                   {workout.status === 'scheduled' ? (
@@ -396,7 +402,7 @@ export function Workouts() {
                             <div>Date</div>
                           </div>
                           <div className="mt-2 whitespace-nowrap pr-3 text-base font-semibold leading-tight text-white sm:text-lg">
-                            {workout.date}
+                            {formatAppDate(workout.date)}
                           </div>
                         </div>
                       </div>
@@ -407,7 +413,7 @@ export function Workouts() {
                         <div>
                           <div className="flex items-center gap-1 mb-1">
                             <Activity className={`w-3.5 h-3.5 ${getIconSemanticClass('distance')}`} />
-                            <div className="text-xs text-zinc-400 uppercase tracking-wide">Distance</div>
+                            <div className="text-xs text-zinc-400 tracking-wide">Distance</div>
                           </div>
                           <div className="text-lg font-semibold text-white leading-tight">{formatDistanceMeters(workout.distanceMeters ?? 0)}</div>
                         </div>
@@ -416,7 +422,7 @@ export function Workouts() {
                         <div>
                           <div className="flex items-center gap-1 mb-1">
                             <TrendingUp className={`w-3.5 h-3.5 ${getIconSemanticClass('pace')}`} />
-                            <div className="text-xs text-zinc-400 uppercase tracking-wide">Pace</div>
+                            <div className="text-xs text-zinc-400 tracking-wide">Pace</div>
                           </div>
                           <div className="text-lg font-semibold text-white leading-tight">{workout.avgPace}</div>
                         </div>
@@ -425,7 +431,7 @@ export function Workouts() {
                         <div>
                           <div className="flex items-center gap-1 mb-1">
                             <Clock className={`w-3.5 h-3.5 ${getIconSemanticClass('duration')}`} />
-                            <div className="text-xs text-zinc-400 uppercase tracking-wide">Time</div>
+                            <div className="text-xs text-zinc-400 tracking-wide">Time</div>
                           </div>
                           <div className="text-lg font-semibold text-white leading-tight">{formatDurationHms(workout.durationSeconds ?? 0)}</div>
                         </div>
@@ -433,7 +439,7 @@ export function Workouts() {
                       <div>
                         <div className="flex items-center gap-1 mb-1">
                           <Heart className={`w-3.5 h-3.5 ${getIconSemanticClass('heartRate')}`} />
-                          <div className="text-xs text-zinc-400 uppercase tracking-wide">HR</div>
+                          <div className="text-xs text-zinc-400 tracking-wide">HR</div>
                         </div>
                         <div className="text-lg font-semibold text-white leading-tight">{workout.avgHr ?? '-'}</div>
                       </div>

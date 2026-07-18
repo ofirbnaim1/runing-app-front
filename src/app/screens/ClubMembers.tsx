@@ -12,6 +12,7 @@ import { toApiError } from '../api/client';
 import { fetchClubMembers } from '../api/runcompare';
 import type { ClubMemberItemDto, ClubMembersDto } from '../api/contracts';
 import { useSession } from '../session-provider';
+import { formatAppDate } from '../utils/formatters';
 
 function initials(fullName: string, email: string) {
   const source = (fullName || email || 'U').trim();
@@ -34,7 +35,7 @@ function MemberList({ title, members }: { title: string; members: ClubMemberItem
             <p className="truncate text-xs text-zinc-400">{member.email}</p>
             <p className="text-[11px] text-zinc-500">{member.role} · {member.status || 'active'}</p>
           </div>
-          <div className="text-[11px] text-zinc-500">{member.createdAt ? member.createdAt.slice(0, 10) : '-'}</div>
+          <div className="text-[11px] text-zinc-500">{member.createdAt ? formatAppDate(member.createdAt) : '-'}</div>
         </div>
       ))}
     </Card>

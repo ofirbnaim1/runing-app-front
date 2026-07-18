@@ -57,6 +57,7 @@ import type {
 } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
+import { formatAppDate, formatAppDateTime } from '../utils/formatters';
 
 type PlannedWorkoutCreateMode = 'library' | 'quick' | 'save_to_library';
 
@@ -612,7 +613,7 @@ export function PlanningPlannedWorkouts() {
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-zinc-400">{plannedWorkout.notes || 'No notes'}</p>
                     <p className="mt-1 text-xs text-zinc-500">{plannedWorkout.steps.length} steps</p>
-                    <p className="mt-1 text-xs text-zinc-500">updated {new Date(plannedWorkout.updatedAt).toLocaleString()}</p>
+                    <p className="mt-1 text-xs text-zinc-500">updated {formatAppDateTime(plannedWorkout.updatedAt)}</p>
                   </div>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -981,7 +982,7 @@ export function PlanningPlannedWorkouts() {
                   </p>
                   <p>
                     <span className="text-zinc-500">Date:</span>{' '}
-                    {scheduleForm.scheduledDate ? new Date(scheduleForm.scheduledDate).toLocaleDateString() : 'Not selected'}
+                    {scheduleForm.scheduledDate ? formatAppDate(scheduleForm.scheduledDate) : 'Not selected'}
                   </p>
                   <p>
                     <span className="text-zinc-500">Recipients:</span> {scheduleRecipientSummary}

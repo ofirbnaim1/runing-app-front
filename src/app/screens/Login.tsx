@@ -141,13 +141,6 @@ export function Login() {
               </div>
             </div>
 
-            {/* Info Card */}
-            <Card className="p-4 bg-blue-500/5 border-blue-500/20">
-              <p className="text-sm text-zinc-300">
-                We&apos;ll create a secure auth session and load the right account context automatically.
-              </p>
-            </Card>
-
             {error && (
               <Card className="p-4 bg-red-500/5 border-red-500/20">
                 <p className="text-sm text-red-200">{error}</p>
@@ -259,13 +252,6 @@ export function Login() {
               </button>
             </form>
           )}
-
-          {/* Trust Indicators */}
-          <div className="mt-8 text-center">
-            <p className="text-xs text-zinc-500">
-              Protected by end-to-end encryption
-            </p>
-          </div>
         </div>
       </div>
     </div>

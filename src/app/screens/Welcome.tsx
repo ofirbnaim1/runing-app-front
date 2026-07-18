@@ -29,7 +29,7 @@ export function Welcome() {
 
           {/* App Name */}
           <h1 className="text-4xl font-bold mb-3 bg-gradient-to-r from-blue-400 via-purple-400 to-blue-400 bg-clip-text text-transparent animate-in fade-in duration-700">
-            RunCompare
+            Welcome
           </h1>
 
           {/* Value Proposition */}
@@ -46,7 +46,7 @@ export function Welcome() {
                 </div>
                 <div className="text-left">
                   <h3 className="text-sm font-medium mb-0.5">Compare Workouts</h3>
-                  <p className="text-xs text-zinc-400">Analyze up to 4 runs side-by-side</p>
+                  <p className="text-xs text-zinc-400">Analyze side-by-side</p>
                 </div>
               </div>
             </Card>

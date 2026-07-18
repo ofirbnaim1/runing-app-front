@@ -11,6 +11,22 @@ export function formatDurationHms(totalSeconds: number) {
   return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
 }
 
+export function formatDistanceKmValue(totalKm: number) {
+  if (!Number.isFinite(totalKm)) {
+    return '0.00';
+  }
+
+  return totalKm.toFixed(2);
+}
+
+export function formatDistanceKm(totalKm: number) {
+  if (!Number.isFinite(totalKm) || totalKm <= 0) {
+    return '—';
+  }
+
+  return `${formatDistanceKmValue(totalKm)} km`;
+}
+
 export function formatDistanceMeters(totalMeters: number) {
   if (!Number.isFinite(totalMeters) || totalMeters <= 0) {
     return '—';
@@ -20,10 +36,61 @@ export function formatDistanceMeters(totalMeters: number) {
     return `${Math.round(totalMeters)} m`;
   }
 
-  const km = totalMeters / 1000;
-  if (Math.abs(Math.round(km * 10) / 10 - km) < 0.001) {
-    return `${(Math.round(km * 10) / 10).toFixed(1)} km`;
+  return formatDistanceKm(totalMeters / 1000);
+}
+
+function padDatePart(value: number) {
+  return value.toString().padStart(2, '0');
+}
+
+function parseDateLike(value: string | Date) {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
   }
 
-  return `${km.toFixed(2)} km`;
+  const normalized = value.trim();
+  if (!normalized) {
+    return null;
+  }
+
+  const isoDateMatch = normalized.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (isoDateMatch) {
+    const [, year, month, day] = isoDateMatch;
+    return new Date(Number.parseInt(year, 10), Number.parseInt(month, 10) - 1, Number.parseInt(day, 10));
+  }
+
+  const israeliDateMatch = normalized.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (israeliDateMatch) {
+    const [, day, month, year] = israeliDateMatch;
+    return new Date(Number.parseInt(year, 10), Number.parseInt(month, 10) - 1, Number.parseInt(day, 10));
+  }
+
+  const parsed = new Date(normalized);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+export function formatAppDate(value: string | Date | null | undefined) {
+  if (!value) {
+    return '';
+  }
+
+  const parsed = parseDateLike(value);
+  if (!parsed) {
+    return typeof value === 'string' ? value : '';
+  }
+
+  return `${padDatePart(parsed.getDate())}/${padDatePart(parsed.getMonth() + 1)}/${parsed.getFullYear()}`;
+}
+
+export function formatAppDateTime(value: string | Date | null | undefined) {
+  if (!value) {
+    return '';
+  }
+
+  const parsed = parseDateLike(value);
+  if (!parsed) {
+    return typeof value === 'string' ? value : '';
+  }
+
+  return `${formatAppDate(parsed)} ${padDatePart(parsed.getHours())}:${padDatePart(parsed.getMinutes())}`;
 }

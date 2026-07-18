@@ -423,6 +423,7 @@ export interface WorkoutPlannedVsActualDto {
 
 export interface WorkoutDetailsDto {
   activityId: string;
+  displayTitle: string;
   workoutName: string;
   sport: string;
   date: string;
@@ -452,15 +453,15 @@ export interface DashboardPeriodDto {
   totalTimeSeconds: number;
   totalTimeMinutes: number;
   totalRuns: number;
-  avgHr: number;
+  avgHr: number | null;
   avgPace: string;
 }
 
 export interface DashboardChangeSetDto {
-  distancePct: number;
-  durationPct: number;
-  paceImprovementPct: number;
-  avgHrDelta: number;
+  distancePct: number | null;
+  durationPct: number | null;
+  paceImprovementPct: number | null;
+  avgHrDelta: number | null;
 }
 
 export interface DashboardMileagePointDto {

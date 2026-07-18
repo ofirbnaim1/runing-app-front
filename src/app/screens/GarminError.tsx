@@ -77,7 +77,7 @@ export function GarminError() {
     if (callbackErrorCode === 'GARMIN_ACCOUNT_ALREADY_CONNECTED') {
       return {
         title: 'Garmin account already connected',
-        description: callbackMessage || 'This Garmin account is already connected to another RunCompare user.',
+        description: callbackMessage || 'This Garmin account is already connected to another app user.',
         buttonLabel: 'Try again',
         helpItems: [
           'Sign out of Garmin in this browser before reconnecting',
@@ -104,11 +104,11 @@ export function GarminError() {
       case 'reconnect_required':
         return {
           title: 'Reconnect Garmin',
-          description: status.errorMessage || 'Your stored Garmin credentials are no longer valid. Reconnect your account to continue syncing.',
+          description: status.errorMessage || 'Your stored Garmin credentials are no longer valid. Reconnect your account to continue using Garmin features.',
           buttonLabel: 'Reconnect Garmin',
           helpItems: [
             'Your Garmin access token could not be refreshed',
-            'Reconnect the same Garmin account to restore syncing',
+            'Reconnect the same Garmin account to restore Garmin features',
             'After reconnecting, the backend will become the source of truth again',
           ],
         };

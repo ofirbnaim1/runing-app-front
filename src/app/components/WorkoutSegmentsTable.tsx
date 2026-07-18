@@ -1,3 +1,5 @@
+import { formatDistanceKm } from '../utils/formatters';
+
 interface WorkoutSegmentsTableProps {
   data: Array<{
     id: string;
@@ -35,7 +37,7 @@ export function WorkoutSegmentsTable({ data, formatPace }: WorkoutSegmentsTableP
               <td className={`py-2 px-3 font-medium ${getSegmentColor(row.type)}`}>
                 {row.type}
               </td>
-              <td className="py-2 px-3 text-right">{row.distance.toFixed(1)} km</td>
+              <td className="py-2 px-3 text-right">{formatDistanceKm(row.distance)}</td>
               <td className="py-2 px-3 text-right">{formatPace(row.pace)}</td>
               <td className="py-2 px-3 text-right">{row.heartRate} bpm</td>
             </tr>

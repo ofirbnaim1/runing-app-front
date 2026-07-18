@@ -4,6 +4,7 @@ import { Card } from './ui/card';
 import { Input } from './ui/input';
 import { Workout } from '../data/workouts';
 import { DateRangeFields } from './DateRangeFields';
+import { formatAppDate } from '../utils/formatters';
 
 interface WorkoutSelectorProps {
   workouts: Workout[];
@@ -42,7 +43,7 @@ export function WorkoutSelector({
       !(
         workout.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
         workout.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        new Date(workout.date).toLocaleDateString('en-US').includes(searchQuery)
+        formatAppDate(workout.date).includes(searchQuery)
       )
     ) {
       return false;
@@ -63,10 +64,7 @@ export function WorkoutSelector({
   const hasActiveFilters = Boolean(searchQuery || startDate || endDate);
 
   const formatDate = (dateStr: string) => {
-    return new Date(dateStr).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric'
-    });
+    return formatAppDate(dateStr);
   };
 
   const moveUp = (index: number) => {

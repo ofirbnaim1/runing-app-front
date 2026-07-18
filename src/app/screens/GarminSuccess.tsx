@@ -73,8 +73,6 @@ export function GarminSuccess() {
     );
   }
 
-  const syncing = status.status === 'syncing';
-
   return (
     <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center px-6">
       <div className={`max-w-md w-full transition-all duration-500 ${showContent ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
@@ -88,11 +86,9 @@ export function GarminSuccess() {
         </div>
 
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold mb-3">{syncing ? 'Garmin connected, sync in progress' : 'Garmin connected!'}</h1>
+          <h1 className="text-3xl font-bold mb-3">Garmin connected</h1>
           <p className="text-zinc-400 leading-relaxed">
-            {syncing
-              ? 'Your account is linked and the initial Garmin sync is still running. You can continue into the app while the backend finishes processing.'
-              : 'Your account is linked and ready. We can now analyze workouts from the backend as the single source of truth.'}
+            Your Garmin account is linked. New workouts sent to your Garmin and completed activities from now on will appear in the app.
           </p>
         </div>
 
@@ -104,7 +100,7 @@ export function GarminSuccess() {
               </div>
               <div>
                 <h3 className="text-sm font-medium mb-1">Workout Analysis</h3>
-                <p className="text-xs text-zinc-400">Your persisted Garmin workouts are available for details and comparisons.</p>
+                <p className="text-xs text-zinc-400">New completed workouts will be available for details and comparisons.</p>
               </div>
             </div>
           </Card>
@@ -116,7 +112,7 @@ export function GarminSuccess() {
               </div>
               <div>
                 <h3 className="text-sm font-medium mb-1">Progress Tracking</h3>
-                <p className="text-xs text-zinc-400">Home and Workouts now read the live backend connection state on refresh.</p>
+                <p className="text-xs text-zinc-400">Home and Workouts use your live app data.</p>
               </div>
             </div>
           </Card>
@@ -128,10 +124,7 @@ export function GarminSuccess() {
               </div>
               <div>
                 <h3 className="text-sm font-medium mb-1">Reliable connection state</h3>
-                <p className="text-xs text-zinc-400">
-                  Status source: {status.status}
-                  {status.lastSyncAt ? ` • Last sync ${status.lastSyncAt}` : ''}
-                </p>
+                <p className="text-xs text-zinc-400">Connection confirmed by the backend status endpoint.</p>
               </div>
             </div>
           </Card>
@@ -146,9 +139,7 @@ export function GarminSuccess() {
         </button>
 
         <div className="mt-6 text-center">
-          <p className="text-xs text-zinc-500">
-            {syncing ? 'Background sync is still running.' : 'Connection confirmed by backend status endpoint.'}
-          </p>
+          <p className="text-xs text-zinc-500">Connection confirmed.</p>
         </div>
       </div>
     </div>

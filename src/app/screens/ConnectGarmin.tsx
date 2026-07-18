@@ -129,7 +129,7 @@ export function ConnectGarmin() {
           <div className="text-center mb-8">
             <h1 className="text-3xl font-bold mb-3">Connect your Garmin account</h1>
             <p className="text-zinc-400 leading-relaxed">
-              Link your Garmin to unlock intelligent workout analysis and performance insights
+              Link Garmin to receive workouts from your coach and sync completed activities back to the app.
             </p>
           </div>
 
@@ -151,7 +151,7 @@ export function ConnectGarmin() {
                   <div className="w-8 h-8 rounded-lg bg-red-500/10 flex items-center justify-center flex-shrink-0">
                     <Heart className="w-4 h-4 text-red-400" />
                   </div>
-                  <div className="text-sm text-zinc-300">Heart rate and health data</div>
+                  <div className="text-sm text-zinc-300">Heart rate and performance data</div>
                 </div>
               </Card>
 
@@ -160,7 +160,7 @@ export function ConnectGarmin() {
                   <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center flex-shrink-0">
                     <Activity className="w-4 h-4 text-emerald-400" />
                   </div>
-                  <div className="text-sm text-zinc-300">Performance metrics and stats</div>
+                  <div className="text-sm text-zinc-300">Training metrics</div>
                 </div>
               </Card>
             </div>
@@ -173,7 +173,7 @@ export function ConnectGarmin() {
               <div>
                 <h4 className="text-sm font-medium text-blue-400 mb-1">Your data is secure</h4>
                 <p className="text-xs text-zinc-300 leading-relaxed">
-                  We only use your data for analysis and performance insights. We never share your information with third parties.
+                  We use your Garmin data only for workout analysis and coaching insights.
                 </p>
               </div>
             </div>

@@ -1,6 +1,7 @@
 import { Card } from './ui/card';
 import { Link } from 'react-router';
 import { Workout } from '../data/workouts';
+import { formatAppDate } from '../utils/formatters';
 
 interface WorkoutComparisonPreviewProps {
   workout: Workout;
@@ -18,7 +19,7 @@ export function WorkoutComparisonPreview({ workout, color, formatPace }: Workout
       <Card className={`p-3 bg-zinc-900/50 border-2 ${color.border} hover:bg-zinc-900/70 transition-colors`}>
         <div className="mb-2">
           <div className={`text-xs ${color.text} mb-1 font-medium`}>
-            {new Date(workout.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            {formatAppDate(workout.date)}
           </div>
           <div className="text-xs text-zinc-400 truncate">{workout.title}</div>
         </div>

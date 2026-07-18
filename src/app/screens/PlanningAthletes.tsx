@@ -18,6 +18,7 @@ import {
 import type { Athlete, AthleteGroup, AthletePersonalBests, CreatePlanningAthleteRequest } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { buildApiUrl, toApiError } from '../api/client';
+import { formatAppDate } from '../utils/formatters';
 
 type AthleteFormState = {
   firstName: string;
@@ -623,7 +624,7 @@ export function PlanningAthletes() {
                       </p>
                       <p className="mt-1 truncate text-xs text-zinc-500">
                         {athlete.age != null ? `Age: ${athlete.age}` : 'Age: -'}
-                        {athlete.dateOfBirth ? ` | DOB: ${athlete.dateOfBirth}` : ''}
+                        {athlete.dateOfBirth ? ` | DOB: ${formatAppDate(athlete.dateOfBirth)}` : ''}
                       </p>
                       <p className="mt-1 truncate text-xs text-zinc-500">
                         Base 10K: {formatPace(athlete.base10kPaceSeconds)} | Max HR: {athlete.maxHr ? `${athlete.maxHr} bpm` : '-'}

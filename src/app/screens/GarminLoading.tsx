@@ -20,11 +20,7 @@ export function GarminLoading() {
       return 0;
     }
 
-    if (status.status === 'syncing') {
-      return 2;
-    }
-
-    if (status.status === 'connected') {
+    if (status.status === 'connected' || status.status === 'syncing') {
       return 3;
     }
 
@@ -132,7 +128,7 @@ export function GarminLoading() {
 
         <h2 className="text-2xl font-bold mb-2">Connecting to Garmin</h2>
         <p className="text-zinc-400 mb-8">
-          We&apos;re checking your Garmin connection and waiting for the backend to confirm the final state.
+          We&apos;re confirming your Garmin connection with the app.
         </p>
 
         <div className="space-y-3 mb-8">
@@ -142,16 +138,16 @@ export function GarminLoading() {
           </div>
           <div className="flex items-center gap-3 text-sm">
             <div className={`w-2 h-2 rounded-full transition-all duration-300 ${progress >= 1 ? 'bg-blue-500' : 'bg-zinc-700'} ${progress === 1 ? 'animate-pulse' : ''}`} />
-            <span className={`transition-colors duration-300 ${progress >= 1 ? 'text-zinc-300' : 'text-zinc-600'}`}>Verifying stored Garmin credentials</span>
+            <span className={`transition-colors duration-300 ${progress >= 1 ? 'text-zinc-300' : 'text-zinc-600'}`}>Verifying Garmin authorization</span>
           </div>
           <div className="flex items-center gap-3 text-sm">
             <div className={`w-2 h-2 rounded-full transition-all duration-300 ${progress >= 2 ? 'bg-blue-500' : 'bg-zinc-700'} ${progress === 2 ? 'animate-pulse' : ''}`} />
-            <span className={`transition-colors duration-300 ${progress >= 2 ? 'text-zinc-300' : 'text-zinc-600'}`}>Syncing your activities</span>
+            <span className={`transition-colors duration-300 ${progress >= 2 ? 'text-zinc-300' : 'text-zinc-600'}`}>Saving your connection</span>
           </div>
         </div>
 
-        {status?.status === 'syncing' && (
-          <p className="text-xs text-zinc-500 mb-6">Connection confirmed. Initial backfill is still running.</p>
+        {(status?.status === 'connected' || status?.status === 'syncing') && (
+          <p className="text-xs text-zinc-500 mb-6">Connection confirmed. You can continue to the app.</p>
         )}
 
         {error && (
@@ -160,7 +156,7 @@ export function GarminLoading() {
 
         <div className="inline-flex items-center gap-2 px-4 py-2 bg-zinc-900/50 border border-zinc-800 rounded-full text-xs text-zinc-400">
           <Shield className="w-3 h-3 text-emerald-400" />
-          <span>Secure OAuth 2.0 Connection</span>
+          <span>Secure Garmin connection</span>
         </div>
       </div>
     </div>

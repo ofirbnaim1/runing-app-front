@@ -9,12 +9,10 @@ import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { useSession } from '../session-provider';
+import { formatAppDateTime } from '../utils/formatters';
 
 function formatCreatedAt(value: string) {
-  if (!value) return '';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString();
+  return formatAppDateTime(value);
 }
 
 export function OwnerDashboard() {

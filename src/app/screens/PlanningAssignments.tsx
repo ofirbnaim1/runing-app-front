@@ -21,6 +21,7 @@ import {
   DialogTitle,
 } from '../components/ui/dialog';
 import { calculateSmartWorkoutTotals, formatDistance, formatDuration, formatPace } from '../components/planning/workout-step-utils';
+import { formatAppDate } from '../utils/formatters';
 import {
   assignPlannedWorkout,
   cancelAssignment,
@@ -638,7 +639,7 @@ export function PlanningAssignments() {
                       <p className="mt-1 text-xs text-zinc-400">
                         {athlete ? `${athleteDisplay(athlete)} (${assignment.athleteEmail})` : assignment.athleteEmail || assignment.athleteId}
                       </p>
-                      <p className="mt-1 text-xs text-zinc-500">Scheduled date: {new Date(assignment.scheduledDate).toLocaleDateString()}</p>
+                      <p className="mt-1 text-xs text-zinc-500">Scheduled date: {formatAppDate(assignment.scheduledDate)}</p>
                     </div>
 
                     <div className="flex flex-wrap justify-end gap-1">
@@ -804,7 +805,7 @@ export function PlanningAssignments() {
                   </p>
                   <p>
                     <span className="text-zinc-500">Date:</span>{' '}
-                    {createForm.scheduledDate ? new Date(createForm.scheduledDate).toLocaleDateString() : 'Not selected'}
+                    {createForm.scheduledDate ? formatAppDate(createForm.scheduledDate) : 'Not selected'}
                   </p>
                   <p>
                     <span className="text-zinc-500">Recipients:</span> {createRecipientSummary}

@@ -1,15 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Calendar, TrendingUp, Activity, Clock, Zap, Heart } from 'lucide-react';
+import { ArrowDown, ArrowUp, Calendar } from 'lucide-react';
 import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { ViewToggle } from '../components/ViewToggle';
-import { ComparisonMetricsTable } from '../components/ComparisonMetricsTable';
-import { PaceTrendTable } from '../components/PaceTrendTable';
-import { InsightCard } from '../components/InsightCard';
-import { ChartLegendList } from '../components/ChartLegendList';
-import { DEFAULT_CHART_MARGIN } from '../components/chartDefaults';
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, LineChart, Line } from 'recharts';
 import type {
   WeeklyComparisonPeriodRequestDto,
   WeeklyComparisonResponseDto,
@@ -19,7 +12,7 @@ import type {
 import { compareWeekly, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
-import { formatDurationHms } from '../utils/formatters';
+import { formatAppDate, formatDistanceKm, formatDurationHms } from '../utils/formatters';
 
 type WeekOption = WeeklyComparisonPeriodRequestDto & {
   id: string;
@@ -29,10 +22,16 @@ type WeeklyComparisonPanelProps = {
   embedded?: boolean;
 };
 
-const COMPARISON_COLORS = [
-  { border: 'border-blue-500', text: 'text-blue-400', bg: 'bg-blue-500/10', stroke: '#3b82f6' },
-  { border: 'border-purple-500', text: 'text-purple-400', bg: 'bg-purple-500/10', stroke: '#8b5cf6' },
-];
+type VisibleRange = '4' | '8' | '12' | 'all';
+type ChangeState = 'up' | 'down' | 'flat' | 'new' | 'none';
+
+type TableRow = WeeklyComparisonPeriodSummaryDto & {
+  weekLabel: string;
+  distanceChangeLabel: string;
+  distanceChangeState: ChangeState;
+  totalTimeChangeLabel: string;
+  totalTimeChangeState: ChangeState;
+};
 
 function parseWorkoutDate(dateValue: string) {
   if (!dateValue) {
@@ -86,13 +85,10 @@ function toIsoDate(date: Date) {
   return `${year}-${month}-${day}`;
 }
 
-function formatDayLabel(dateValue: string) {
-  const date = parseWorkoutDate(dateValue);
-  if (!date) {
-    return dateValue;
-  }
-
-  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+function buildWeekLabel(dateFrom: string, dateTo: string) {
+  const start = formatAppDate(dateFrom) || dateFrom;
+  const end = formatAppDate(dateTo) || dateTo;
+  return `${start} - ${end}`;
 }
 
 function buildWeekOptions(workouts: WorkoutSummaryListItemDto[]) {
@@ -116,60 +112,33 @@ function buildWeekOptions(workouts: WorkoutSummaryListItemDto[]) {
       continue;
     }
 
-    const id = toIsoDate(start);
+    const dateFrom = toIsoDate(start);
+    const dateTo = toIsoDate(end);
     weeks.push({
-      id,
-      label: `Week of ${formatDayLabel(id)}`,
-      dateFrom: id,
-      dateTo: toIsoDate(end),
+      id: dateFrom,
+      label: buildWeekLabel(dateFrom, dateTo),
+      dateFrom,
+      dateTo,
     });
   }
 
   return weeks.sort((left, right) => right.dateFrom.localeCompare(left.dateFrom));
 }
 
-function formatPace(paceSeconds: number) {
-  if (!Number.isFinite(paceSeconds) || paceSeconds <= 0) {
-    return '—';
-  }
-
-  const rounded = Math.round(paceSeconds);
-  const minutes = Math.floor(rounded / 60);
-  const seconds = rounded % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-}
-
-function formatPaceLabel(paceValue: string) {
-  return paceValue?.trim() ? paceValue : '—';
-}
-
-function parsePaceValue(paceValue: string) {
-  const parts = paceValue.split(':');
-  const minutes = Number.parseInt(parts[0] ?? '0', 10);
-  const seconds = Number.parseInt(parts[1] ?? '0', 10);
-
-  if (!Number.isFinite(minutes) || !Number.isFinite(seconds)) {
-    return 0;
-  }
-
-  return (minutes * 60) + seconds;
-}
-
-function calculateChange(current: number, previous: number, lowerIsBetter = false) {
-  if (!Number.isFinite(previous) || previous === 0) {
-    return 0;
-  }
-
-  const change = ((current - previous) / previous) * 100;
-  return lowerIsBetter ? -change : change;
-}
-
 function formatDistanceValue(distanceKm: number) {
-  return Number.isFinite(distanceKm) ? `${String(distanceKm)} km` : '0 km';
+  return Number.isFinite(distanceKm) && distanceKm > 0 ? formatDistanceKm(distanceKm) : '0.00 km';
 }
 
 function formatAvgHeartRate(avgHr: number) {
-  return avgHr > 0 ? `${avgHr} bpm` : '—';
+  return avgHr > 0 ? `${avgHr} bpm` : '-';
+}
+
+function formatAvgPaceValue(avgPace: string) {
+  if (!avgPace?.trim()) {
+    return '-';
+  }
+
+  return avgPace.includes('/km') ? avgPace : `${avgPace}/km`;
 }
 
 function mergeWeekSummaries(
@@ -203,16 +172,73 @@ function mergeWeekSummaries(
   });
 }
 
+function buildPercentChange(current: number, previous: number) {
+  if (!Number.isFinite(previous) || previous < 0) {
+    return { label: '-', state: 'none' as ChangeState };
+  }
+
+  if (previous === 0) {
+    if (current === 0) {
+      return { label: '0.0%', state: 'flat' as ChangeState };
+    }
+
+    return { label: 'New', state: 'new' as ChangeState };
+  }
+
+  const raw = ((current - previous) / previous) * 100;
+  if (Math.abs(raw) < 0.05) {
+    return { label: '0.0%', state: 'flat' as ChangeState };
+  }
+
+  return {
+    label: `${Math.abs(raw).toFixed(1)}%`,
+    state: raw > 0 ? 'up' as ChangeState : 'down' as ChangeState,
+  };
+}
+
+function getChangeTone(state: ChangeState) {
+  switch (state) {
+    case 'up':
+    case 'new':
+      return 'text-emerald-400';
+    case 'down':
+      return 'text-red-400';
+    case 'flat':
+      return 'text-zinc-300';
+    default:
+      return 'text-zinc-500';
+  }
+}
+
+function ChangeCell({ label, state }: { label: string; state: ChangeState }) {
+  if (state === 'up') {
+    return (
+      <span className={`inline-flex items-center gap-1 ${getChangeTone(state)}`}>
+        <ArrowUp className="h-3.5 w-3.5 shrink-0" />
+        <span>{label}</span>
+      </span>
+    );
+  }
+
+  if (state === 'down') {
+    return (
+      <span className={`inline-flex items-center gap-1 ${getChangeTone(state)}`}>
+        <ArrowDown className="h-3.5 w-3.5 shrink-0" />
+        <span>{label}</span>
+      </span>
+    );
+  }
+
+  return <span className={getChangeTone(state)}>{label}</span>;
+}
+
 export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPanelProps) {
   const { athleteEmail } = useSession();
   const [workouts, setWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
   const [comparisonResponse, setComparisonResponse] = useState<WeeklyComparisonResponseDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [week1Index, setWeek1Index] = useState(0);
-  const [week2Index, setWeek2Index] = useState(1);
-  const [comparisonView, setComparisonView] = useState<'chart' | 'table'>('chart');
-  const [trendView, setTrendView] = useState<'chart' | 'table'>('chart');
+  const [visibleRange, setVisibleRange] = useState<VisibleRange>('8');
 
   useEffect(() => {
     setWorkouts([]);
@@ -239,7 +265,10 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
         setWorkouts(workoutResponse.items);
         const weekOptions = buildWeekOptions(workoutResponse.items);
         if (weekOptions.length >= 2) {
-          const response = await compareWeekly(athleteEmail, weekOptions);
+          const response = await compareWeekly(
+            athleteEmail,
+            weekOptions.slice().sort((left, right) => left.dateFrom.localeCompare(right.dateFrom)),
+          );
           if (!cancelled) {
             setComparisonResponse(response);
           }
@@ -271,114 +300,41 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
     [comparisonResponse, weekOptions],
   );
 
-  useEffect(() => {
-    if (weekOptions.length >= 2) {
-      setWeek1Index((current) => Math.min(current, weekOptions.length - 1));
-      setWeek2Index((current) => {
-        const next = Math.min(current, weekOptions.length - 1);
-        return next === 0 && weekOptions.length > 1 ? 1 : next;
-      });
-      return;
-    }
+  const tableRows = useMemo<TableRow[]>(() => {
+    return periods.map((period, index) => {
+      const previousWeek = periods[index + 1];
+      const distanceChange = previousWeek
+        ? buildPercentChange(period.totalDistanceKm, previousWeek.totalDistanceKm)
+        : { label: '-', state: 'none' as ChangeState };
+      const totalTimeChange = previousWeek
+        ? buildPercentChange(period.totalTimeSeconds, previousWeek.totalTimeSeconds)
+        : { label: '-', state: 'none' as ChangeState };
 
-    setWeek1Index(0);
-    setWeek2Index(1);
-  }, [weekOptions]);
-
-  const week1 = periods[week1Index];
-  const week2 = periods[week2Index];
-
-  const applyPreset = (preset: string) => {
-    switch (preset) {
-      case 'last-vs-previous':
-        setWeek1Index(0);
-        setWeek2Index(Math.min(1, Math.max(weekOptions.length - 1, 1)));
-        break;
-      case 'this-vs-last-month':
-        setWeek1Index(0);
-        setWeek2Index(Math.min(3, Math.max(weekOptions.length - 1, 1)));
-        break;
-      default:
-        break;
-    }
-  };
-
-  const comparisonData = useMemo(() => {
-    if (!week1 || !week2) {
-      return [];
-    }
-
-    return [
-      {
-        id: 'distance',
-        metric: 'Distance',
-        period1: formatDistanceValue(week1.totalDistanceKm),
-        period2: formatDistanceValue(week2.totalDistanceKm),
-        chart1: week1.totalDistanceKm,
-        chart2: week2.totalDistanceKm,
-      },
-      {
-        id: 'duration',
-        metric: 'Duration',
-        period1: formatDurationHms(week1.totalTimeSeconds),
-        period2: formatDurationHms(week2.totalTimeSeconds),
-        chart1: week1.totalTimeMinutes,
-        chart2: week2.totalTimeMinutes,
-      },
-      {
-        id: 'workouts',
-        metric: 'Workouts',
-        period1: `${week1.workoutCount}`,
-        period2: `${week2.workoutCount}`,
-        chart1: week1.workoutCount,
-        chart2: week2.workoutCount,
-      },
-      {
-        id: 'heart-rate',
-        metric: 'Avg HR',
-        period1: formatAvgHeartRate(week1.avgHr),
-        period2: formatAvgHeartRate(week2.avgHr),
-        chart1: week1.avgHr,
-        chart2: week2.avgHr,
-      },
-    ];
-  }, [week1, week2]);
-
-  const trendData = useMemo(() => {
-    return periods
-      .slice()
-      .reverse()
-      .map((point) => ({
-        id: `${point.dateFrom}:${point.dateTo}`,
-        date: point.label,
-        distance: point.totalDistanceKm,
-        pace: parsePaceValue(point.avgPace),
-      }));
+      return {
+        ...period,
+        weekLabel: buildWeekLabel(period.dateFrom, period.dateTo),
+        distanceChangeLabel: distanceChange.label,
+        distanceChangeState: distanceChange.state,
+        totalTimeChangeLabel: totalTimeChange.label,
+        totalTimeChangeState: totalTimeChange.state,
+      };
+    });
   }, [periods]);
 
-  const comparisonLegendItems = useMemo(() => {
-    if (!week1 || !week2) {
-      return [];
+  const visibleRows = useMemo(() => {
+    if (visibleRange === 'all') {
+      return tableRows;
     }
 
-    return [
-      { id: week1.dateFrom, label: week1.label, color: COMPARISON_COLORS[0].stroke },
-      { id: week2.dateFrom, label: week2.label, color: COMPARISON_COLORS[1].stroke },
-    ];
-  }, [week1, week2]);
-
-  const trendLegendItems = useMemo(() => {
-    return [
-      { id: 'trend-distance', label: 'Distance (km)', color: '#10b981' },
-      { id: 'trend-pace', label: 'Pace (sec/km)', color: '#06b6d4' },
-    ];
-  }, []);
+    const limit = Number.parseInt(visibleRange, 10);
+    return tableRows.slice(0, limit);
+  }, [tableRows, visibleRange]);
 
   if (!athleteEmail) {
     return (
       <div className={`${embedded ? 'px-0' : 'min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6'}`}>
-        <Card className="p-6 bg-zinc-900/50 border-zinc-800 max-w-md w-full">
-          <h1 className="text-xl font-semibold mb-2">Missing athlete context</h1>
+        <Card className="max-w-md w-full border-zinc-800 bg-zinc-900/50 p-6">
+          <h1 className="mb-2 text-xl font-semibold">Missing athlete context</h1>
           <p className="text-sm text-zinc-400">Log in again before loading weekly analysis.</p>
         </Card>
       </div>
@@ -388,283 +344,94 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
   const content = (
     <>
       <div className={embedded ? 'mb-4' : 'px-4 pt-safe pt-8 pb-4'}>
-        <div className="flex items-center gap-3 mb-2">
-          <Calendar className="w-6 h-6 text-blue-400" />
+        <div className="mb-2 flex items-center gap-3">
+          <Calendar className="h-6 w-6 text-blue-400" />
           <h1 className="text-2xl font-bold">Weekly analysis</h1>
         </div>
-        <p className="text-zinc-400 text-sm">Compare completed running workouts by Sunday-Saturday calendar week</p>
-      </div>
-
-      <div className={embedded ? 'mb-4' : 'px-4 mb-4'}>
-        <div className="mb-2">
-          <h3 className="text-sm font-semibold mb-1">Quick presets</h3>
-          <p className="text-xs text-zinc-400">Common calendar week comparisons from completed runs</p>
-        </div>
-        <div className="flex gap-2">
-          <button
-            onClick={() => applyPreset('last-vs-previous')}
-            disabled={weekOptions.length < 2}
-            className="flex-1 px-3 py-2 bg-zinc-900 border border-zinc-800 rounded hover:border-blue-500/50 hover:bg-blue-500/5 transition-all text-xs disabled:opacity-50"
-          >
-            <div className="flex items-center justify-center gap-1.5">
-              <Zap className="w-3 h-3 text-blue-400" />
-              <span>Last week vs previous</span>
-            </div>
-          </button>
-          <button
-            onClick={() => applyPreset('this-vs-last-month')}
-            disabled={weekOptions.length < 4}
-            className="flex-1 px-3 py-2 bg-zinc-900 border border-zinc-800 rounded hover:border-purple-500/50 hover:bg-purple-500/5 transition-all text-xs disabled:opacity-50"
-          >
-            <div className="flex items-center justify-center gap-1.5">
-              <Zap className="w-3 h-3 text-purple-400" />
-              <span>Recent vs 4 weeks ago</span>
-            </div>
-          </button>
-        </div>
+        <p className="text-sm text-zinc-400">Historical trend for completed running workouts by Sunday-Saturday calendar week</p>
       </div>
 
       {loading ? (
         <div className={embedded ? '' : 'px-4'}>
-          <Card className="p-8 bg-zinc-900/50 border-zinc-800 text-center">
+          <Card className="border-zinc-800 bg-zinc-900/50 p-8 text-center">
             <p className="text-zinc-400">Loading completed running workouts by calendar week...</p>
           </Card>
         </div>
       ) : error ? (
         <div className={embedded ? '' : 'px-4'}>
-          <Card className="p-8 bg-zinc-900/50 border-zinc-800 text-center">
-            <p className="text-zinc-300 mb-3">{error}</p>
+          <Card className="border-zinc-800 bg-zinc-900/50 p-8 text-center">
+            <p className="text-zinc-300">{error}</p>
           </Card>
         </div>
-      ) : weekOptions.length < 2 || !week1 || !week2 ? (
+      ) : weekOptions.length < 2 ? (
         <div className={embedded ? '' : 'px-4'}>
-          <Card className="p-8 bg-zinc-900/50 border-zinc-800 text-center">
+          <Card className="border-zinc-800 bg-zinc-900/50 p-8 text-center">
             <p className="text-zinc-400">At least two calendar weeks are needed for weekly comparison.</p>
           </Card>
         </div>
       ) : (
-        <>
-          <div className={embedded ? 'mb-6' : 'px-4 mb-6'}>
-            <div className="mb-2">
-              <h3 className="text-sm font-semibold mb-1">Custom selection</h3>
-              <p className="text-xs text-zinc-400">Choose specific Sunday-Saturday weeks to compare</p>
+        <div className={embedded ? '' : 'px-4'}>
+          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold">Historical Trend</h2>
+              <p className="text-xs text-zinc-400">Distance, total time, weekly changes, average pace, heart rate and workout count</p>
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div>
-                <label className="text-xs font-medium text-blue-400 mb-2 block">Selected period</label>
-                <Select value={week1Index.toString()} onValueChange={(value) => setWeek1Index(Number.parseInt(value, 10))}>
-                  <SelectTrigger className="bg-zinc-900 border-2 border-blue-500/30 text-white hover:border-blue-500/50 transition-colors">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="bg-zinc-900 border-zinc-800">
-                    {weekOptions.map((week, index) => (
-                      <SelectItem key={week.id} value={index.toString()} className="text-white">
-                        {week.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <label className="text-xs font-medium text-purple-400 mb-2 block">Comparison period</label>
-                <Select value={week2Index.toString()} onValueChange={(value) => setWeek2Index(Number.parseInt(value, 10))}>
-                  <SelectTrigger className="bg-zinc-900 border-2 border-purple-500/30 text-white hover:border-purple-500/50 transition-colors">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent className="bg-zinc-900 border-zinc-800">
-                    {weekOptions.map((week, index) => (
-                      <SelectItem key={week.id} value={index.toString()} className="text-white">
-                        {week.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+            <div className="w-full min-w-0 sm:w-52">
+              <label className="mb-2 block text-xs font-medium text-zinc-400">Show</label>
+              <Select value={visibleRange} onValueChange={(value) => setVisibleRange(value as VisibleRange)}>
+                <SelectTrigger className="w-full min-w-0 bg-zinc-900 text-base text-white sm:text-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="border-zinc-800 bg-zinc-900">
+                  <SelectItem value="4" className="text-white">Last 4 weeks</SelectItem>
+                  <SelectItem value="8" className="text-white">Last 8 weeks</SelectItem>
+                  <SelectItem value="12" className="text-white">Last 12 weeks</SelectItem>
+                  <SelectItem value="all" className="text-white">All weeks</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
-          {comparisonResponse && comparisonResponse.insights.length > 0 && (
-            <div className={embedded ? 'mb-6' : 'px-4 mb-6'}>
-              <InsightCard insights={comparisonResponse.insights} />
+          <Card className="border-zinc-800 bg-zinc-900/50">
+            <div className="w-full overflow-x-auto">
+              <table className="w-full min-w-[980px] text-left text-sm">
+                <thead className="bg-zinc-900/80 text-xs tracking-[0.08em] text-zinc-400">
+                  <tr>
+                    <th className="px-3 py-3 font-medium">Week</th>
+                    <th className="px-3 py-3 font-medium">Distance</th>
+                    <th className="px-3 py-3 font-medium">Distance Change</th>
+                    <th className="px-3 py-3 font-medium">Total Time</th>
+                    <th className="px-3 py-3 font-medium">Total Time Change</th>
+                    <th className="px-3 py-3 font-medium">Avg Pace</th>
+                    <th className="px-3 py-3 font-medium">Avg HR</th>
+                    <th className="px-3 py-3 font-medium">Workouts Count</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((row) => (
+                    <tr key={`${row.dateFrom}:${row.dateTo}`} className="border-t border-zinc-800 align-top">
+                      <td className="px-3 py-3 font-medium text-white" dir="ltr">{row.weekLabel}</td>
+                      <td className="px-3 py-3 text-zinc-200">{formatDistanceValue(row.totalDistanceKm)}</td>
+                      <td className="px-3 py-3">
+                        <ChangeCell label={row.distanceChangeLabel} state={row.distanceChangeState} />
+                      </td>
+                      <td className="px-3 py-3 text-zinc-200">{formatDurationHms(row.totalTimeSeconds)}</td>
+                      <td className="px-3 py-3">
+                        <ChangeCell label={row.totalTimeChangeLabel} state={row.totalTimeChangeState} />
+                      </td>
+                      <td className="px-3 py-3 text-zinc-200">{formatAvgPaceValue(row.avgPace)}</td>
+                      <td className="px-3 py-3 text-zinc-200">{formatAvgHeartRate(row.avgHr)}</td>
+                      <td className="px-3 py-3 text-zinc-200">{row.workoutCount}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          )}
-
-          <div className={embedded ? 'mb-6' : 'px-4 mb-6'}>
-            <div className="mb-3">
-              <h2 className="font-semibold text-lg">Overview</h2>
-              <p className="text-xs text-zinc-400">Key metrics comparison</p>
+            <div className="border-t border-zinc-800 px-3 py-2 text-xs text-zinc-500">
+              Showing {visibleRows.length} of {tableRows.length} weeks
             </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-                <div className="flex items-center gap-2 mb-2">
-                  <Activity className="w-4 h-4 text-blue-400" />
-                  <span className="text-xs text-zinc-400">Total distance</span>
-                </div>
-                <div className="space-y-2">
-                  <div>
-                    <div className="text-xs font-medium text-blue-400">{week1.label}</div>
-                    <div className="text-xl font-semibold text-white">{formatDistanceValue(week1.totalDistanceKm)}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-purple-400">{week2.label}</div>
-                    <div className="text-xl font-semibold text-white">{formatDistanceValue(week2.totalDistanceKm)}</div>
-                  </div>
-                </div>
-                <div className={`mt-2 text-xs font-medium ${week1.totalDistanceKm >= week2.totalDistanceKm ? 'text-emerald-400' : 'text-red-400'}`}>
-                  {calculateChange(week1.totalDistanceKm, week2.totalDistanceKm).toFixed(1)}% change
-                </div>
-              </Card>
-
-              <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-                <div className="flex items-center gap-2 mb-2">
-                  <TrendingUp className="w-4 h-4 text-teal-400" />
-                  <span className="text-xs text-zinc-400">Avg pace</span>
-                </div>
-                <div className="space-y-2">
-                  <div>
-                    <div className="text-xs font-medium text-blue-400">{week1.label}</div>
-                    <div className="text-xl font-semibold text-white">{formatPaceLabel(week1.avgPace)}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-purple-400">{week2.label}</div>
-                    <div className="text-xl font-semibold text-white">{formatPaceLabel(week2.avgPace)}</div>
-                  </div>
-                </div>
-                <div className={`mt-2 text-xs font-medium ${parsePaceValue(week1.avgPace) <= parsePaceValue(week2.avgPace) ? 'text-emerald-400' : 'text-red-400'}`}>
-                  {calculateChange(parsePaceValue(week1.avgPace), parsePaceValue(week2.avgPace), true).toFixed(1)}% change
-                </div>
-              </Card>
-
-              <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-                <div className="flex items-center gap-2 mb-2">
-                  <Clock className="w-4 h-4 text-orange-400" />
-                  <span className="text-xs text-zinc-400">Total time</span>
-                </div>
-                <div className="space-y-2">
-                  <div>
-                    <div className="text-xs font-medium text-blue-400">{week1.label}</div>
-                    <div className="text-xl font-semibold text-white">{formatDurationHms(week1.totalTimeSeconds)}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-purple-400">{week2.label}</div>
-                    <div className="text-xl font-semibold text-white">{formatDurationHms(week2.totalTimeSeconds)}</div>
-                  </div>
-                </div>
-                <div className={`mt-2 text-xs font-medium ${week1.totalTimeSeconds >= week2.totalTimeSeconds ? 'text-emerald-400' : 'text-red-400'}`}>
-                  {calculateChange(week1.totalTimeSeconds, week2.totalTimeSeconds).toFixed(1)}% change
-                </div>
-              </Card>
-
-              <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-                <div className="flex items-center gap-2 mb-2">
-                  <Heart className="w-4 h-4 text-red-400" />
-                  <span className="text-xs text-zinc-400">Workouts</span>
-                </div>
-                <div className="space-y-2">
-                  <div>
-                    <div className="text-xs font-medium text-blue-400">{week1.label}</div>
-                    <div className="text-xl font-semibold text-white">{week1.workoutCount}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs font-medium text-purple-400">{week2.label}</div>
-                    <div className="text-xl font-semibold text-white">{week2.workoutCount}</div>
-                  </div>
-                </div>
-                <div className={`mt-2 text-xs font-medium ${week1.workoutCount >= week2.workoutCount ? 'text-emerald-400' : 'text-red-400'}`}>
-                  {calculateChange(week1.workoutCount, week2.workoutCount).toFixed(1)}% change
-                </div>
-              </Card>
-            </div>
-          </div>
-
-          <div className={embedded ? 'mb-6' : 'px-4 mb-6'}>
-            <div className="flex items-start justify-between mb-3 gap-3">
-              <div>
-                <h2 className="font-semibold text-lg">Visual comparison</h2>
-                <p className="text-xs text-zinc-400">Side-by-side metrics analysis</p>
-              </div>
-              <ViewToggle view={comparisonView} onViewChange={setComparisonView} />
-            </div>
-            <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-              <div className={`${comparisonView === 'chart' ? 'block' : 'hidden'}`}>
-                <ResponsiveContainer width="100%" height={240}>
-                  <BarChart data={comparisonData} margin={DEFAULT_CHART_MARGIN}>
-                    <XAxis dataKey="metric" stroke="#71717a" fontSize={11} tickLine={false} />
-                    <YAxis stroke="#71717a" fontSize={11} tickLine={false} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#18181b',
-                        border: '1px solid #27272a',
-                        borderRadius: '8px',
-                        fontSize: '12px',
-                      }}
-                    />
-                    <Bar dataKey="chart1" name={week1.label} fill={COMPARISON_COLORS[0].stroke} radius={[4, 4, 0, 0]} />
-                    <Bar dataKey="chart2" name={week2.label} fill={COMPARISON_COLORS[1].stroke} radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-                <ChartLegendList items={comparisonLegendItems} />
-              </div>
-
-              <div className={`${comparisonView === 'table' ? 'block' : 'hidden'}`}>
-                <ComparisonMetricsTable
-                  data={comparisonData}
-                  columns={[week1.label, week2.label]}
-                  colors={COMPARISON_COLORS}
-                />
-              </div>
-            </Card>
-          </div>
-
-          <div className={embedded ? '' : 'px-4 mb-6'}>
-            <div className="flex items-start justify-between mb-3 gap-3">
-              <div>
-                <h2 className="font-semibold text-lg">Historical trend</h2>
-                <p className="text-xs text-zinc-400">Calendar week progression over time</p>
-              </div>
-              <ViewToggle view={trendView} onViewChange={setTrendView} />
-            </div>
-            <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-              <div className={`${trendView === 'chart' ? 'block' : 'hidden'}`}>
-                <ResponsiveContainer width="100%" height={220}>
-                  <LineChart data={trendData} margin={DEFAULT_CHART_MARGIN}>
-                    <XAxis dataKey="date" stroke="#71717a" fontSize={11} tickLine={false} />
-                    <YAxis stroke="#71717a" fontSize={11} tickLine={false} />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#18181b',
-                        border: '1px solid #27272a',
-                        borderRadius: '8px',
-                        fontSize: '12px',
-                      }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="distance"
-                      stroke="#10b981"
-                      strokeWidth={2}
-                      dot={{ fill: '#10b981', r: 4 }}
-                      name="Distance (km)"
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="pace"
-                      stroke="#06b6d4"
-                      strokeWidth={2}
-                      dot={{ fill: '#06b6d4', r: 4 }}
-                      name="Pace (sec/km)"
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-                <ChartLegendList items={trendLegendItems} />
-              </div>
-
-              <div className={`${trendView === 'table' ? 'block' : 'hidden'}`}>
-                <PaceTrendTable data={trendData} formatPace={formatPace} />
-              </div>
-            </Card>
-          </div>
-        </>
+          </Card>
+        </div>
       )}
     </>
   );
@@ -674,7 +441,7 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white pb-24">
+    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
       {content}
       <BottomNav />
     </div>

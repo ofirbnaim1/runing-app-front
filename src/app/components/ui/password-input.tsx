@@ -11,7 +11,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
     const [visible, setVisible] = React.useState(false);
 
     return (
-      <div className="relative">
+      <div className="relative w-full">
         <Input
           {...props}
           ref={ref}
@@ -21,6 +21,7 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
         <button
           type="button"
           aria-label={visible ? "Hide password" : "Show password"}
+          aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
           className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 transition-colors hover:text-white"
         >

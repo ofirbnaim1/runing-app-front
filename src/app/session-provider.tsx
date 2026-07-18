@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { AuthMeDto, GarminConnectionStatusDto, MyProfileDto, SessionBootstrapDto } from './api/contracts';
 import { fetchAuthMe, fetchGarminConnectionStatus, fetchMyProfile, fetchSessionBootstrap, loginAuth, logoutSession } from './api/runcompare';
 import { toApiError } from './api/client';
+import { buildApiUrl } from './api/client';
 import { clearAccessToken, clearCoachEmail, clearFrontendSession, getAccessToken, setAccessToken, syncFrontendAthleteEmail } from './session';
 import { clearPlanningSession, setPlanningSession } from './planning-session';
 
@@ -140,12 +141,35 @@ function syncPlanningContext(auth: AuthMeDto) {
   });
 }
 
+function toAbsoluteProfileImageUrl(rawUrl: string | null | undefined) {
+  const normalized = rawUrl?.trim() ?? '';
+  if (!normalized) {
+    return '';
+  }
+
+  if (/^https?:\/\//i.test(normalized) || normalized.startsWith('data:image/')) {
+    return normalized;
+  }
+
+  return buildApiUrl(normalized);
+}
+
+function normalizeAuthProfileImageUrl(auth: AuthMeDto): AuthMeDto {
+  return {
+    ...auth,
+    user: {
+      ...auth.user,
+      profileImageUrl: toAbsoluteProfileImageUrl(auth.user?.profileImageUrl),
+    },
+  };
+}
+
 function mergeAuthWithProfile(auth: AuthMeDto, profile: MyProfileDto): AuthMeDto {
   const firstName = profile.firstName?.trim() || auth.user?.firstName || '';
   const lastName = profile.lastName?.trim() || auth.user?.lastName || '';
   const fullName = profile.fullName?.trim() || [firstName, lastName].filter(Boolean).join(' ').trim() || auth.user?.fullName || '';
   const displayName = fullName || auth.user?.displayName || auth.user?.email || '';
-  const profileImageUrl = profile.profileImageUrl?.trim() || auth.user?.profileImageUrl || '';
+  const profileImageUrl = toAbsoluteProfileImageUrl(profile.profileImageUrl?.trim() || auth.user?.profileImageUrl || '');
 
   return {
     ...auth,
@@ -163,14 +187,14 @@ function mergeAuthWithProfile(auth: AuthMeDto, profile: MyProfileDto): AuthMeDto
 
 async function enrichAthleteAuthContext(auth: AuthMeDto) {
   if (!auth.isAuthenticated || auth.mustChangePassword || !isAthleteRole(auth.role)) {
-    return auth;
+    return normalizeAuthProfileImageUrl(auth);
   }
 
   try {
     const profile = await fetchMyProfile();
-    return mergeAuthWithProfile(auth, profile);
+    return normalizeAuthProfileImageUrl(mergeAuthWithProfile(auth, profile));
   } catch {
-    return auth;
+    return normalizeAuthProfileImageUrl(auth);
   }
 }
 

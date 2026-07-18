@@ -71,24 +71,54 @@ export function ChangePassword() {
             }}
             className="space-y-3"
           >
+            <div className="space-y-2">
+              <label htmlFor="current-password" className="text-sm font-medium text-zinc-300">
+                Current password
+              </label>
             <PasswordInput
+              id="current-password"
+              name="currentPassword"
               placeholder="Current password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
+              autoComplete="current-password"
+              autoCapitalize="none"
+              autoCorrect="off"
               className="border-zinc-700 bg-zinc-900"
             />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="new-password" className="text-sm font-medium text-zinc-300">
+                New password
+              </label>
             <PasswordInput
+              id="new-password"
+              name="newPassword"
               placeholder="New password"
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
+              autoComplete="new-password"
+              autoCapitalize="none"
+              autoCorrect="off"
               className="border-zinc-700 bg-zinc-900"
             />
+            </div>
+            <div className="space-y-2">
+              <label htmlFor="confirm-password" className="text-sm font-medium text-zinc-300">
+                Confirm new password
+              </label>
             <PasswordInput
+              id="confirm-password"
+              name="confirmPassword"
               placeholder="Confirm new password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              autoComplete="new-password"
+              autoCapitalize="none"
+              autoCorrect="off"
               className="border-zinc-700 bg-zinc-900"
             />
+            </div>
             {error ? <p className="text-xs text-red-300">{error}</p> : null}
             {success ? <p className="text-xs text-emerald-300">{success}</p> : null}
             <div className="space-y-2">

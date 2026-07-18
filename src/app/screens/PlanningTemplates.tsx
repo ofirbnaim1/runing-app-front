@@ -41,6 +41,7 @@ import {
 import type { CreateWorkoutTemplateRequest, WorkoutStep, WorkoutTemplate } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
+import { formatAppDateTime } from '../utils/formatters';
 
 type TemplateFormState = {
   name: string;
@@ -354,7 +355,7 @@ export function PlanningTemplates() {
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-zinc-400">{template.notes || 'No notes'}</p>
                     <p className="mt-1 text-xs text-zinc-500">
-                      {template.steps.length} steps | v{template.version} | updated {new Date(template.updatedAt).toLocaleString()}
+                      {template.steps.length} steps | v{template.version} | updated {formatAppDateTime(template.updatedAt)}
                     </p>
                   </div>
                   <DropdownMenu>

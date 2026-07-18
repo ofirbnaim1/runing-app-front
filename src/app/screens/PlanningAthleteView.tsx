@@ -24,7 +24,7 @@ import { toApiError } from '../api/client';
 import type { AssignedWorkout, Athlete, AthletePlannedWorkoutsQuery } from '../api/planning-contracts';
 import { fetchWorkoutDetails } from '../api/runcompare';
 import { getPlanningSession } from '../planning-session';
-import { formatDistanceMeters, formatDurationHms } from '../utils/formatters';
+import { formatAppDate, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -328,7 +328,7 @@ export function PlanningAthleteView() {
                           Date
                         </div>
                         <div className="mt-2 whitespace-nowrap pr-2 text-sm font-semibold leading-tight text-white sm:text-base">
-                          {assignment.scheduledDate || '-'}
+                          {formatAppDate(assignment.scheduledDate) || '-'}
                         </div>
                       </div>
                       <div className="min-w-0">

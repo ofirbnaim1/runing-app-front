@@ -88,10 +88,6 @@ export function SettingsDialog() {
             <LogOut className="w-4 h-4" />
             Log out
           </button>
-
-          <p className="text-xs text-zinc-500 text-center">
-            Logging out only clears local app session.
-          </p>
         </div>
       </DialogContent>
     </Dialog>

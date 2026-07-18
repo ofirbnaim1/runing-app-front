@@ -12,7 +12,7 @@ import type { WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../a
 import { fetchWorkoutDetails } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
-import { formatDurationHms } from '../utils/formatters';
+import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDurationHms } from '../utils/formatters';
 import { getIconSemanticClass } from '../design/iconSemantics';
 
 type ChartView = 'chart' | 'table';
@@ -140,7 +140,7 @@ function getPlannedVsActualMessage(workout: WorkoutDetailsDto) {
   switch (model.mode) {
     case 'planned_vs_actual':
       return model.hasReliableMapping
-        ? 'Planned workout steps matched to the recorded laps from this run.'
+        ? 'Compare planned pace with the actual pace'
         : 'Planned steps were found, but some recorded laps could not be matched confidently. Planned and actual data are shown separately where needed.';
     case 'legacy_fallback':
       return 'This workout includes planned steps, but the saved lap data does not contain reliable step linkage. Planned and actual data are shown separately.';
@@ -156,7 +156,7 @@ function formatDistanceValue(value: number) {
     return '-';
   }
 
-  return `${value.toFixed(value >= 10 ? 1 : 2)} km`;
+  return formatDistanceKm(value);
 }
 
 function formatMetricValue(metricType: 'distance' | 'time', value: number) {
@@ -374,7 +374,7 @@ function formatStepDistanceTarget(distanceKm: number) {
     return `${Math.round(distanceKm * 1000)} m`;
   }
 
-  return `${Number.parseFloat(distanceKm.toFixed(2)).toString()} km`;
+  return formatDistanceKm(distanceKm);
 }
 
 function formatStepDurationTarget(totalSeconds: number) {
@@ -503,6 +503,12 @@ export function WorkoutDetails() {
   }, [athleteEmail, id]);
 
   const comparisonMode = workout?.plannedVsActual.mode ?? 'actual_only';
+  const displayWorkoutTitle = (
+    (location.state as { workoutTitle?: string | null } | null)?.workoutTitle?.trim()
+    || workout?.displayTitle
+    || workout?.workoutName
+    || ''
+  );
   const isLegacyFallback = comparisonMode === 'legacy_fallback';
   const isPlannedOnly = comparisonMode === 'planned_only';
   const hasGroupedComparison = comparisonMode === 'planned_vs_actual';
@@ -676,12 +682,12 @@ export function WorkoutDetails() {
         </button>
         <div className="flex justify-center sm:justify-start">
           <div className="max-w-2xl text-center sm:text-left">
-            <p className="mb-3 text-sm font-semibold tracking-[0.18em] text-zinc-500 uppercase">Workout Details</p>
-            <h1 className="text-3xl font-semibold tracking-tight text-white leading-tight sm:text-4xl">{workout.workoutName}</h1>
+            <p className="mb-3 text-sm font-semibold tracking-[0.12em] text-zinc-500">Workout Details</p>
+            <h1 className="text-3xl font-semibold tracking-tight text-white leading-tight break-words sm:text-4xl">{displayWorkoutTitle}</h1>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm text-zinc-400 sm:justify-start">
               <div className="flex items-center gap-2">
                 <CalendarDays className={`w-4 h-4 ${getIconSemanticClass('date')}`} />
-                <span>{workout.activityDate}</span>
+                <span>{formatAppDate(workout.activityDate || workout.date)}</span>
               </div>
               <span className="h-1 w-1 rounded-full bg-zinc-700" />
               <span className="font-medium text-zinc-300">{workout.sport}</span>
@@ -693,7 +699,7 @@ export function WorkoutDetails() {
       <div className="px-4 mb-6">
         <h2 className="font-semibold mb-3">Overview</h2>
         <div className="grid grid-cols-2 gap-3 mb-3">
-          <MetricCard icon={Activity} iconSemantic="distance" label="Distance" value={workout.totalDistanceKm.toFixed(1)} unit="km" compact />
+          <MetricCard icon={Activity} iconSemantic="distance" label="Distance" value={formatDistanceKmValue(workout.totalDistanceKm)} unit="km" compact />
           <MetricCard icon={TrendingUp} iconSemantic="pace" label="Avg Pace" value={workout.avgPace} unit="/km" compact />
         </div>
         <div className="grid grid-cols-2 gap-3">
@@ -769,9 +775,6 @@ export function WorkoutDetails() {
               </div>
             ) : hasGroupedComparison ? (
               <>
-                <p className="mb-4 text-sm leading-6 text-zinc-400">
-                  Compare planned pace from workout notes with the actual pace completed for each visible step.
-                </p>
                 {pagedPaceChartData.length > 0 ? (
                   <div className="mb-6">
                     <ResponsiveContainer width="100%" height={220}>
@@ -812,7 +815,6 @@ export function WorkoutDetails() {
                                 </div>
                                 <div className="mb-1 text-zinc-300">Distance: <span className="text-white">{point.actualDistanceLabel}</span></div>
                                 <div className="mb-1 text-zinc-300">Time: <span className="text-white">{point.actualTimeLabel}</span></div>
-                                <div className="text-zinc-300">Recorded: <span className="text-white">{point.lapCount} laps</span></div>
                               </div>
                             );
                           }}
@@ -845,7 +847,7 @@ export function WorkoutDetails() {
               <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50">
                 <table className="min-w-full w-full table-fixed text-[11px] sm:min-w-[34rem] sm:text-sm">
                   <thead>
-                    <tr className="border-b border-zinc-800 bg-zinc-900/40 text-[9px] uppercase tracking-[0.04em] text-zinc-500 sm:text-[11px] sm:tracking-[0.14em]">
+                    <tr className="border-b border-zinc-800 bg-zinc-900/40 text-[9px] tracking-[0.04em] text-zinc-500 sm:text-[11px] sm:tracking-[0.08em]">
                       <th className="w-5 px-0.5 py-1.5 text-left font-medium sm:w-8 sm:px-1.5 sm:py-2">#</th>
                       <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[18%] sm:px-2 sm:py-2">Target</th>
                       <th className="w-[28%] px-0.5 py-1.5 text-left font-medium sm:w-[25%] sm:px-2.5 sm:py-2">Planned</th>
@@ -919,7 +921,7 @@ export function WorkoutDetails() {
                                   <div className="overflow-x-auto">
                                     <table className="min-w-[24rem] w-full table-fixed text-[11px] sm:min-w-[28rem] sm:text-xs">
                                     <thead>
-                                      <tr className="border-b border-zinc-800 text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.14em]">
+                                      <tr className="border-b border-zinc-800 text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">
                                         <th className="w-10 px-1 py-1.5 text-left font-medium sm:w-12 sm:px-2 sm:py-2">Lap</th>
                                         <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Dist</th>
                                         <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Time</th>
@@ -1002,7 +1004,7 @@ export function WorkoutDetails() {
                                 <div className="overflow-x-auto">
                                   <table className="min-w-[24rem] w-full table-fixed text-[11px] sm:min-w-[28rem] sm:text-xs">
                                 <thead>
-                                  <tr className="border-b border-zinc-800 text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.14em]">
+                                  <tr className="border-b border-zinc-800 text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">
                                     <th className="w-10 px-1 py-1.5 text-left font-medium sm:w-12 sm:px-2 sm:py-2">Lap</th>
                                     <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Dist</th>
                                     <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Time</th>
@@ -1045,15 +1047,15 @@ export function WorkoutDetails() {
                           <div className="whitespace-nowrap text-xs font-medium text-zinc-200 sm:text-sm">Summary</div>
                         </td>
                         <td className="px-1 py-2 text-center sm:px-3 sm:py-2.5">
-                          <div className="whitespace-nowrap text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.12em]">Dist</div>
+                          <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Dist</div>
                           <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.distanceLabel}</div>
                         </td>
                         <td className="px-1 py-2 text-center sm:px-3 sm:py-2.5">
-                          <div className="whitespace-nowrap text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.12em]">Time</div>
+                          <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Time</div>
                           <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.timeLabel}</div>
                         </td>
                         <td className="px-1 py-2 text-center sm:px-2 sm:py-2.5">
-                          <div className="whitespace-nowrap text-[9px] uppercase tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.12em]">HR</div>
+                          <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">HR</div>
                           <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">
                             {summaryMetrics.avgHrLabel}
                           </div>

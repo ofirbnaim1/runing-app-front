@@ -91,11 +91,11 @@ export function InstallAppPrompt() {
           {showIosPrompt ? <Share className="h-4 w-4" /> : <Download className="h-4 w-4" />}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">Install RunCompare</p>
+          <p className="text-sm font-semibold">Install the app</p>
           <p className="mt-1 text-xs leading-5 text-zinc-300">
             {showIosPrompt
               ? 'Open this app in Safari, tap Share, then choose Add to Home Screen.'
-              : 'Install RunCompare for a faster full-screen experience from your home screen.'}
+              : 'Install the app for a faster full-screen experience from your home screen.'}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {!showIosPrompt ? (

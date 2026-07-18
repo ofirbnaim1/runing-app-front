@@ -365,8 +365,6 @@ export function formatDistance(totalMeters: number) {
   if (totalMeters < 1000) return `${Math.round(totalMeters)} m`;
 
   const km = totalMeters / 1000;
-  if (Number.isInteger(km)) return `${km.toFixed(1)} km`;
-  if (Math.abs(Math.round(km * 10) / 10 - km) < 0.001) return `${(Math.round(km * 10) / 10).toFixed(1)} km`;
   return `${km.toFixed(2)} km`;
 }
 

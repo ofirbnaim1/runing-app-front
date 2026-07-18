@@ -2,7 +2,7 @@ import { Activity, Calendar, ChevronDown, Clock, GitCompareArrows, Heart, ListOr
 import type { WorkoutDetailsDto, WorkoutStepGroupDto } from '../../api/contracts';
 import type { AssignedWorkout, ResolvedWorkoutStep } from '../../api/planning-contracts';
 import { getIconSemanticClass } from '../../design/iconSemantics';
-import { formatDistanceMeters, formatDurationHms } from '../../utils/formatters';
+import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../../utils/formatters';
 import { MetricCard } from '../MetricCard';
 import { Card } from '../ui/card';
 
@@ -93,7 +93,7 @@ function formatDistanceValue(value: number) {
     return '—';
   }
 
-  return `${value.toFixed(value >= 10 ? 1 : 2)} km`;
+  return formatDistanceKm(value);
 }
 
 function normalizeStepTypeLabel(intensity: string) {
@@ -221,7 +221,7 @@ export function AssignedWorkoutPlanView({
             </span>
           </div>
           <h2 className="mb-1 text-xl font-semibold leading-tight text-white">{workout.name}</h2>
-          <p className="text-sm text-zinc-400">{workout.scheduledDate || 'Date not set'}</p>
+          <p className="text-sm text-zinc-400">{formatAppDate(workout.scheduledDate) || 'Date not set'}</p>
         </div>
         <div className="rounded-2xl border border-sky-900/50 bg-slate-950/40 p-4">
           <p className="mb-2.5 text-[11px] font-semibold tracking-[0.12em] text-sky-200/80">
@@ -252,7 +252,7 @@ export function AssignedWorkoutPlanView({
                 <div>Date</div>
               </div>
               <div className="mt-2 whitespace-nowrap pr-3 text-sm font-semibold leading-tight text-white sm:text-lg">
-                {workout.scheduledDate || '-'}
+                {formatAppDate(workout.scheduledDate) || '-'}
               </div>
             </div>
           </div>
@@ -296,7 +296,7 @@ export function CompletedWorkoutActualView({
   const groups = workout.plannedVsActual.groups ?? [];
   const unassignedLapCount = workout.plannedVsActual.unassignedActualLaps.length;
   const summaryMessage = getPlannedVsActualMessage(workout);
-  const dateLabel = workout.activityDate || workout.date || fallbackDate || '';
+  const dateLabel = formatAppDate(workout.activityDate || workout.date || fallbackDate || '');
   const hasGroupedComparison = workout.plannedVsActual.mode === 'planned_vs_actual' && groups.length > 0;
   const isLegacyFallback = workout.plannedVsActual.mode === 'legacy_fallback';
   const isPlannedOnly = workout.plannedVsActual.mode === 'planned_only';
@@ -315,7 +315,7 @@ export function CompletedWorkoutActualView({
         </div>
         <h3 className="mb-3 font-semibold text-white">Overview</h3>
         <div className="grid grid-cols-2 gap-3">
-          <MetricCard icon={Activity} iconSemantic="distance" label="Distance" value={workout.totalDistanceKm.toFixed(1)} unit="km" compact />
+          <MetricCard icon={Activity} iconSemantic="distance" label="Distance" value={formatDistanceKmValue(workout.totalDistanceKm)} unit="km" compact />
           <MetricCard icon={TrendingUp} iconSemantic="pace" label="Avg Pace" value={workout.avgPace} unit="/km" compact />
           <MetricCard icon={Clock} iconSemantic="duration" label="Duration" value={formatDurationHms(workout.totalTimeSeconds)} compact />
           <MetricCard icon={Heart} iconSemantic="heartRate" label="Avg Heart Rate" value={workout.avgHr > 0 ? workout.avgHr.toString() : '-'} unit="bpm" compact />
