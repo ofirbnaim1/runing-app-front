@@ -1,4 +1,4 @@
-import { Home, TrendingUp, Activity, Users, UserCircle2, Shield } from 'lucide-react';
+import { Home, TrendingUp, Activity, Users, UserCircle2, Shield, Calendar } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { debugDualOwnerState, hasCoachWorkspace, isDualOwnerCoach, isGlobalOwner, isOwnerOnly, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 
@@ -12,6 +12,7 @@ export function BottomNav() {
   const ownerDashboardDefault = shouldUseOwnerDashboardAsDefault(authContext);
   const showCoach = hasCoachWorkspace(authContext);
   const showWorkouts = role === 'athlete';
+  const showCalendar = role === 'athlete';
   const showCompare = !showCoach && role === 'athlete';
 
   console.info('[owner-debug] current path', location.pathname);
@@ -24,6 +25,7 @@ export function BottomNav() {
   console.info('[owner-debug] nav items', ownerDashboardDefault ? 'Owner' : [
     'Home',
     ...(showWorkouts ? ['Workouts'] : []),
+    ...(showCalendar ? ['Calendar'] : []),
     ...(showCompare ? ['Compare'] : []),
     'Profile',
     ...(showCoach ? ['Coach'] : []),
@@ -35,6 +37,7 @@ export function BottomNav() {
     : [
         { icon: Home, label: 'Home', path: '/' },
         ...(showWorkouts ? [{ icon: Activity, label: 'Workouts', path: '/workouts' }] : []),
+        ...(showCalendar ? [{ icon: Calendar, label: 'Calendar', path: '/calendar' }] : []),
         ...(showCompare ? [{ icon: TrendingUp, label: 'Compare', path: '/compare' }] : []),
         { icon: UserCircle2, label: 'Profile', path: '/profile' },
         ...(showCoach ? [{ icon: Users, label: 'Coach', path: '/coach' }] : []),
@@ -57,6 +60,8 @@ export function BottomNav() {
               ? location.pathname === path || location.pathname.startsWith('/owner/')
               : path === '/workouts'
               ? location.pathname === path || location.pathname.startsWith('/workout/')
+              : path === '/calendar'
+              ? location.pathname === path
               : path === '/coach'
               ? location.pathname === path || location.pathname.startsWith('/coach/') || location.pathname.startsWith('/planning/')
               : location.pathname === path;
