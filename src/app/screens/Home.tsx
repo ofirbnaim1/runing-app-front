@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Activity, TrendingUp, Clock, Heart, Sparkles, TrendingDown, RefreshCw } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Line, ComposedChart } from 'recharts';
+import { Link } from 'react-router';
 import { SettingsDialog } from '../components/SettingsDialog';
 import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
@@ -9,7 +10,7 @@ import type { DashboardRange, HomeDashboardDto } from '../api/contracts';
 import { fetchHomeDashboard } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { getIconSemanticClass } from '../design/iconSemantics';
-import { useSession } from '../session-provider';
+import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 import { formatDurationHms } from '../utils/formatters';
 
 export function Home() {
@@ -23,6 +24,10 @@ export function Home() {
   const dashboard = cache[timeRange];
   const userDisplayName = authContext?.user?.fullName || authContext?.user?.displayName || 'Athlete';
   const userRole = authContext?.role || '';
+  const normalizedRole = userRole.trim().toLowerCase();
+  const isAthlete = normalizedRole === 'athlete';
+  const canUseCoachWorkspace = hasCoachWorkspace(authContext);
+  const canUseOwnerWorkspace = isGlobalOwner(authContext);
   const userProfileImageUrl = authContext?.user?.profileImageUrl?.trim() || '';
   const avatarInitials = useMemo(() => {
     const source = userDisplayName || authContext?.user?.email || 'U';
@@ -44,7 +49,7 @@ export function Home() {
   }, [athleteEmail]);
 
   useEffect(() => {
-    if (!athleteEmail || cache[timeRange]) {
+    if (!isAthlete || !athleteEmail || cache[timeRange]) {
       return;
     }
 
@@ -74,7 +79,7 @@ export function Home() {
     return () => {
       cancelled = true;
     };
-  }, [athleteEmail, cache, timeRange]);
+  }, [athleteEmail, cache, isAthlete, timeRange]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -124,7 +129,7 @@ export function Home() {
     : '0 km';
 
   const reload = async () => {
-    if (!athleteEmail) {
+    if (!isAthlete || !athleteEmail) {
       return;
     }
 
@@ -139,6 +144,71 @@ export function Home() {
       setLoading(false);
     }
   };
+
+  if (!isAthlete) {
+    return (
+      <div className="app-screen bg-black text-white">
+        <div className="app-content px-4 pt-safe pt-8 pb-6 space-y-6">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <Avatar className="h-16 w-16 border border-zinc-700 shadow-md shadow-black/20">
+                {userProfileImageUrl && !avatarLoadFailed ? (
+                  <AvatarImage
+                    src={userProfileImageUrl}
+                    alt={`${userDisplayName} profile`}
+                    onError={() => setAvatarLoadFailed(true)}
+                    className="object-cover"
+                  />
+                ) : null}
+                <AvatarFallback className="bg-zinc-800 text-zinc-100 text-base font-semibold">{avatarInitials}</AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 truncate">{getGreeting()}</p>
+                <h1 className="text-lg md:text-xl font-semibold text-zinc-100 leading-tight truncate">{userDisplayName}</h1>
+                {userRole ? <p className="text-sm text-zinc-500 truncate">{userRole.toLowerCase()}</p> : null}
+              </div>
+            </div>
+            <div className="shrink-0">
+              <SettingsDialog />
+            </div>
+          </div>
+
+          <Card className="border-zinc-800 bg-zinc-950 p-6">
+            <h1 className="text-xl font-semibold text-zinc-100">Coach workspace ready</h1>
+            <p className="mt-2 text-sm text-zinc-400">
+              Your home route is using coach context, so it will not request an athlete dashboard unless an athlete is selected explicitly.
+            </p>
+
+            <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {canUseCoachWorkspace ? (
+                <Link
+                  to="/coach"
+                  className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-sm font-medium text-cyan-100 transition hover:bg-cyan-500/15"
+                >
+                  Open Coach Workspace
+                </Link>
+              ) : null}
+              {canUseOwnerWorkspace ? (
+                <Link
+                  to="/owner"
+                  className="rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm font-medium text-zinc-100 transition hover:bg-zinc-800"
+                >
+                  Open Owner Dashboard
+                </Link>
+              ) : null}
+              <Link
+                to="/profile"
+                className="rounded-xl border border-zinc-800 bg-zinc-900 px-4 py-3 text-sm font-medium text-zinc-200 transition hover:bg-zinc-800"
+              >
+                Open Profile
+              </Link>
+            </div>
+          </Card>
+        </div>
+        <BottomNav />
+      </div>
+    );
+  }
 
   if (!athleteEmail) {
     return (

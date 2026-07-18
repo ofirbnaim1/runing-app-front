@@ -28,7 +28,11 @@ function applyLocalSession(bootstrap: SessionBootstrapDto) {
 
 function resolveAuthenticatedEmail(auth: AuthMeDto | null) {
   if (!auth) return '';
-  return (auth.athleteEmail?.trim() || auth.user?.email?.trim() || '');
+  if (isAthleteRole(auth.role)) {
+    return auth.athleteEmail?.trim() || auth.user?.email?.trim() || '';
+  }
+
+  return auth.athleteEmail?.trim() || '';
 }
 
 function isCoachSideRole(role: string | undefined) {
@@ -308,6 +312,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   const login = useCallback(async (email: string, password: string) => {
+    clearAccessToken();
+    clearCoachEmail();
+    clearPlanningSession();
     clearFrontendSession();
     const authLogin = await loginAuth(email, password);
     const accessToken = authLogin.accessToken?.trim() ?? '';
