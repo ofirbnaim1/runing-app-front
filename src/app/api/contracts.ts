@@ -26,6 +26,10 @@ export interface GarminConnectionStatusDto {
   errorMessage: string | null;
 }
 
+export interface GarminAuthorizationStartResponseDto {
+  authorizationUrl: string;
+}
+
 export interface SessionBootstrapDto {
   authenticated: boolean;
   athleteEmail: string | null;

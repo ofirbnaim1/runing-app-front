@@ -2,13 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Shield, Activity, Heart, TrendingUp, AlertCircle } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
-import { buildGarminConnectUrl } from '../api/runcompare';
+import { requestGarminAuthorizationUrl } from '../api/runcompare';
+import { toApiError } from '../api/client';
 import { resolveAuthenticatedRoute, useSession } from '../session-provider';
 
 export function ConnectGarmin() {
   const navigate = useNavigate();
   const { athleteEmail, authenticated, authContext, garmin, loading: sessionLoading, logout } = useSession();
   const [connectError, setConnectError] = useState('');
+  const [isConnecting, setIsConnecting] = useState(false);
   const normalizedRole = (authContext?.role || '').trim().toLowerCase();
 
   useEffect(() => {
@@ -54,20 +56,12 @@ export function ConnectGarmin() {
     return { email: '', source: 'none' as const };
   }, [athleteEmail, authContext?.athleteEmail, authContext?.user?.email, authenticated, normalizedRole]);
 
-  const connectUrl = useMemo(() => {
-    if (!selectedEmail.email) {
-      return '';
-    }
-
-    return buildGarminConnectUrl(selectedEmail.email);
-  }, [selectedEmail.email]);
-
-  const handleConnect = () => {
+  const handleConnect = async () => {
     console.info('[garmin-connect-debug] connect button clicked');
     console.info('[garmin-connect-debug] auth email exists', Boolean(selectedEmail.email));
     console.info('[garmin-connect-debug] selected email source', selectedEmail.source);
 
-    if (!selectedEmail.email || !connectUrl) {
+    if (!selectedEmail.email) {
       setConnectError('Cannot start Garmin connection: missing authenticated email context. Please sign in again.');
       setTimeout(() => {
         void logout().finally(() => navigate('/login', { replace: true }));
@@ -76,9 +70,19 @@ export function ConnectGarmin() {
     }
 
     setConnectError('');
-    console.info('[garmin-connect-debug] connect/start called', true);
-    console.info('[garmin-connect-debug] response status', 'n/a (browser navigation request)');
-    window.location.assign(connectUrl);
+    setIsConnecting(true);
+
+    try {
+      const authorizationUrl = await requestGarminAuthorizationUrl(selectedEmail.email);
+      console.info('[garmin-connect-debug] connect/start called', true);
+      console.info('[garmin-connect-debug] response type', 'authorizationUrl json');
+      window.location.assign(authorizationUrl);
+    } catch (error) {
+      const message = toApiError(error).message;
+      console.error('[garmin-connect-debug] connect/start failed', message);
+      setConnectError(message);
+      setIsConnecting(false);
+    }
   };
 
   const handleBackToLogin = async () => {
@@ -178,10 +182,10 @@ export function ConnectGarmin() {
           {/* Connect Button */}
           <button
             onClick={handleConnect}
-            disabled={!selectedEmail.email}
+            disabled={!selectedEmail.email || isConnecting}
             className="w-full py-4 px-6 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 rounded-xl font-semibold text-white shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition-all duration-200"
           >
-            Connect to Garmin
+            {isConnecting ? 'Redirecting to Garmin...' : 'Connect to Garmin'}
           </button>
 
           {connectError && (
@@ -190,14 +194,14 @@ export function ConnectGarmin() {
                 <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
                 <div>
                   <p className="text-sm text-red-200">{connectError}</p>
-                  {connectUrl && (
-                    <a
-                      href={connectUrl}
-                      className="inline-flex mt-2 text-sm text-blue-400 hover:text-blue-300 transition-colors"
-                    >
-                      Continue to Garmin authorization
-                    </a>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => void handleConnect()}
+                    disabled={isConnecting || !selectedEmail.email}
+                    className="inline-flex mt-2 text-sm text-blue-400 hover:text-blue-300 transition-colors disabled:opacity-60"
+                  >
+                    Try Garmin connection again
+                  </button>
                 </div>
               </div>
             </Card>

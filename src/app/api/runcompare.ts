@@ -12,6 +12,7 @@ import type {
   CreateProfileImageUploadUrlRequestDto,
   MyProfileDto,
   ProfileImageUploadUrlResponseDto,
+  GarminAuthorizationStartResponseDto,
   GarminConnectionStatusDto,
   HomeDashboardDto,
   OwnerClubDetailDto,
@@ -178,11 +179,13 @@ export async function disconnectGarmin(athleteEmail: string) {
   });
 }
 
-export function buildGarminConnectUrl(athleteEmail: string, requestHistoricalExport = true) {
-  const url = new URL(buildApiUrl('/api/garmin/connect/start'));
+export async function requestGarminAuthorizationUrl(athleteEmail: string, requestHistoricalExport = true) {
+  const response = await apiClient.get<GarminAuthorizationStartResponseDto>('/api/garmin/connect/start', {
+    params: {
+      athleteEmail,
+      requestHistoricalExport,
+    },
+  });
 
-  url.searchParams.set('athleteEmail', athleteEmail);
-  url.searchParams.set('requestHistoricalExport', String(requestHistoricalExport));
-
-  return url.toString();
+  return response.data.authorizationUrl;
 }
