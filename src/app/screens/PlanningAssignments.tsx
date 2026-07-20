@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
-import { BottomNav } from '../components/BottomNav';
 import { DateInputField, DateRangeFields } from '../components/DateRangeFields';
 import { formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
 import { Card } from '../components/ui/card';
@@ -978,7 +977,6 @@ export function PlanningAssignments() {
         </DialogContent>
       </Dialog>
 
-      <BottomNav />
     </div>
   );
 }

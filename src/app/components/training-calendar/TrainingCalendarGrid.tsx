@@ -74,7 +74,7 @@ export function TrainingCalendarGrid({
         ))}
       </div>
 
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 items-stretch gap-1.5">
         {cells.map((cell) => (
           <div key={cell.dayKey} className="min-w-0">
             <TrainingCalendarCell cell={cell} rangeMode={rangeMode} onSelectDay={onSelectDay} />

@@ -1,4 +1,4 @@
-import { Home, TrendingUp, Activity, Users, UserCircle2, Shield, Calendar } from 'lucide-react';
+import { Activity, Calendar, LayoutDashboard, Settings, Shield, TrendingUp, Users } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import { debugDualOwnerState, hasCoachWorkspace, isDualOwnerCoach, isGlobalOwner, isOwnerOnly, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 
@@ -23,11 +23,11 @@ export function BottomNav() {
   console.info('[owner-debug] isDualOwnerCoach', dualOwnerCoach);
   console.info('[owner-debug] ownerDashboardDefault', ownerDashboardDefault);
   console.info('[owner-debug] nav items', ownerDashboardDefault ? 'Owner' : [
-    'Home',
-    ...(showWorkouts ? ['Workouts'] : []),
     ...(showCalendar ? ['Calendar'] : []),
+    ...(showWorkouts ? ['Workouts'] : []),
     ...(showCompare ? ['Compare'] : []),
-    'Profile',
+    'Dashboard',
+    'Settings',
     ...(showCoach ? ['Coach'] : []),
     ...(isGlobalOwner(authContext) ? ['Owner'] : []),
   ].join(', '));
@@ -35,11 +35,11 @@ export function BottomNav() {
   const navItems = ownerDashboardDefault
     ? [{ icon: Shield, label: 'Owner', path: '/owner' }]
     : [
-        { icon: Home, label: 'Home', path: '/' },
-        ...(showWorkouts ? [{ icon: Activity, label: 'Workouts', path: '/workouts' }] : []),
         ...(showCalendar ? [{ icon: Calendar, label: 'Calendar', path: '/calendar' }] : []),
+        ...(showWorkouts ? [{ icon: Activity, label: 'Workouts', path: '/workouts' }] : []),
         ...(showCompare ? [{ icon: TrendingUp, label: 'Compare', path: '/compare' }] : []),
-        { icon: UserCircle2, label: 'Profile', path: '/profile' },
+        { icon: LayoutDashboard, label: 'Dashboard', path: '/dashboard' },
+        { icon: Settings, label: 'Settings', path: '/settings' },
         ...(showCoach ? [{ icon: Users, label: 'Coach', path: '/coach' }] : []),
         ...(isGlobalOwner(authContext) ? [{ icon: Shield, label: 'Owner', path: '/owner' }] : []),
       ];
@@ -59,11 +59,16 @@ export function BottomNav() {
               : path === '/owner'
               ? location.pathname === path || location.pathname.startsWith('/owner/')
               : path === '/workouts'
-              ? location.pathname === path || location.pathname.startsWith('/workout/')
+              ? location.pathname === path || location.pathname.startsWith('/workout/') || location.pathname.startsWith('/workouts/scheduled/')
               : path === '/calendar'
               ? location.pathname === path
+              : path === '/settings'
+              ? location.pathname === path || location.pathname === '/profile' || location.pathname === '/change-password'
               : path === '/coach'
-              ? location.pathname === path || location.pathname.startsWith('/coach/') || location.pathname.startsWith('/planning/')
+              ? location.pathname === path
+                || location.pathname.startsWith('/coach/')
+                || location.pathname.startsWith('/planning/')
+                || (!showWorkouts && (location.pathname.startsWith('/workout/') || location.pathname.startsWith('/workouts/scheduled/')))
               : location.pathname === path;
 
             return (

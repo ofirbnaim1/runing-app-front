@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { Loader2, Pencil, Plus, RefreshCw, Trash2, Trophy, UserRound } from 'lucide-react';
-import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
@@ -811,7 +810,6 @@ export function PlanningAthletes() {
         </DialogContent>
       </Dialog>
 
-      <BottomNav />
     </div>
   );
 }

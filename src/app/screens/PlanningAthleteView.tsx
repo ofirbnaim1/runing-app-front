@@ -6,14 +6,13 @@ import { getPlanningAthletes, listAthletePlannedWorkouts } from '../api/coach';
 import { toApiError } from '../api/client';
 import type { AssignedWorkout, Athlete, AthletePlannedWorkoutsQuery } from '../api/planning-contracts';
 import { fetchWorkouts } from '../api/runcompare';
-import { getPlanningSession } from '../planning-session';
-import { BottomNav } from '../components/BottomNav';
 import { DateRangeFields } from '../components/DateRangeFields';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Label } from '../components/ui/label';
 import { formatPace } from '../components/planning/workout-step-utils';
-import { formatAppDate, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
+import { getPlanningSession } from '../planning-session';
+import { formatAppDate, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -145,6 +144,15 @@ function formatMetric(value: string | null | undefined) {
   return value && value.trim() ? value : '—';
 }
 
+function formatSummaryDuration(totalSeconds: number) {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+
+  return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
+}
+
 function buildOverviewRows(
   assignments: AssignedWorkout[],
   completedWorkouts: WorkoutSummaryListItemDto[],
@@ -209,6 +217,39 @@ export function PlanningAthleteView() {
     () => buildOverviewRows(assignments, completedWorkouts),
     [assignments, completedWorkouts],
   );
+
+  const completedSummary = useMemo(() => {
+    const actualCompletedIds = new Set(
+      completedWorkouts.map((workout) => workout.activityId).filter((activityId): activityId is string => Boolean(activityId)),
+    );
+    const countedActivityIds = new Set<string>();
+    let totalDistanceMeters = 0;
+    let totalTimeSeconds = 0;
+    let runs = 0;
+
+    overviewRows.forEach((row) => {
+      if (row.status !== 'completed' || !row.activityId || !actualCompletedIds.has(row.activityId) || countedActivityIds.has(row.activityId)) {
+        return;
+      }
+
+      countedActivityIds.add(row.activityId);
+      runs += 1;
+
+      if (Number.isFinite(row.distanceMeters) && (row.distanceMeters ?? 0) > 0) {
+        totalDistanceMeters += row.distanceMeters ?? 0;
+      }
+
+      if (Number.isFinite(row.durationSeconds) && (row.durationSeconds ?? 0) > 0) {
+        totalTimeSeconds += row.durationSeconds ?? 0;
+      }
+    });
+
+    return {
+      totalDistanceLabel: `${formatDistanceKmValue(totalDistanceMeters / 1000)} km`,
+      totalTimeLabel: formatSummaryDuration(totalTimeSeconds),
+      runs,
+    };
+  }, [completedWorkouts, overviewRows]);
 
   const loadAthletes = useCallback(async () => {
     try {
@@ -350,7 +391,7 @@ export function PlanningAthleteView() {
           <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card>
         ) : null}
 
-        <Card className="w-full max-w-full min-w-0 space-y-3 overflow-hidden border-zinc-800 bg-zinc-900/60 p-3 box-border">
+        <Card className="relative w-full max-w-full min-w-0 space-y-3 overflow-visible border-zinc-800 bg-zinc-900/60 p-3 box-border">
           <div className="space-y-1">
             <Label>Athlete</Label>
             <select
@@ -368,7 +409,7 @@ export function PlanningAthleteView() {
             </select>
           </div>
 
-          <div className="w-full min-w-0 max-w-full">
+          <div className="relative z-10 w-full min-w-0 max-w-full">
             <DateRangeFields
               startDate={filters.dateFrom}
               endDate={filters.dateTo}
@@ -390,6 +431,23 @@ export function PlanningAthleteView() {
             </Button>
           </div>
         </Card>
+
+        {selectedAthlete && !loadingWorkouts ? (
+          <div className="grid grid-cols-3 gap-2 md:gap-3">
+            <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
+              <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Distance</p>
+              <p className="mt-1 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalDistanceLabel}</p>
+            </Card>
+            <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
+              <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Time</p>
+              <p className="mt-1 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalTimeLabel}</p>
+            </Card>
+            <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
+              <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Runs</p>
+              <p className="mt-1 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.runs}</p>
+            </Card>
+          </div>
+        ) : null}
 
         {loadingAthletes ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
@@ -465,7 +523,7 @@ export function PlanningAthleteView() {
                 >
                   <div className="flex min-w-0 items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="text-base font-semibold leading-6 text-zinc-100 break-words">{row.title}</p>
+                      <p className="break-words text-base font-semibold leading-6 text-zinc-100">{row.title}</p>
                       <p className="mt-1 text-sm text-zinc-400">{formatAppDate(row.date) || '—'}</p>
                     </div>
                     <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${getStatusClass(row.status)}`}>
@@ -512,7 +570,6 @@ export function PlanningAthleteView() {
         )}
       </div>
 
-      <BottomNav />
     </div>
   );
 }

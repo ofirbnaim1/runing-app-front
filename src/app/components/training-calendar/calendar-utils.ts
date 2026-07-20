@@ -99,10 +99,10 @@ export function getRangeModeLabel(rangeMode: CalendarRangeMode) {
   return '1 week';
 }
 
-export function getRangeCellMinHeight(rangeMode: CalendarRangeMode) {
-  if (rangeMode === 'month' || rangeMode === 'fourWeeks') return 'min-h-[56px] sm:min-h-[60px]';
-  if (rangeMode === 'twoWeeks') return 'min-h-[64px] sm:min-h-[68px]';
-  return 'min-h-[76px] sm:min-h-[82px]';
+export function getRangeCellHeight(rangeMode: CalendarRangeMode) {
+  if (rangeMode === 'month' || rangeMode === 'fourWeeks') return 'h-[56px] sm:h-[60px]';
+  if (rangeMode === 'twoWeeks') return 'h-[64px] sm:h-[68px]';
+  return 'h-[76px] sm:h-[82px]';
 }
 
 function compareStatusPriority(left: CalendarWorkoutStatus, right: CalendarWorkoutStatus) {

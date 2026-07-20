@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Mail, Pencil, Plus, RefreshCw, Trash2, Trophy, UserRound, Users } from 'lucide-react';
-import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
@@ -358,7 +357,6 @@ export function CoachAthletes() {
         onConfirm={handleDeleteConfirm}
       />
 
-      <BottomNav />
     </div>
   );
 }

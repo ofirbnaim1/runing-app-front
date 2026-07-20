@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Plus, RefreshCw } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
-import { BottomNav } from '../components/BottomNav';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
@@ -185,7 +184,6 @@ export function ClubMembers() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <BottomNav />
     </div>
   );
 }

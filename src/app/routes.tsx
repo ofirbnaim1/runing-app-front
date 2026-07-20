@@ -22,14 +22,25 @@ import { GarminSuccess } from "./screens/GarminSuccess";
 import { GarminError } from "./screens/GarminError";
 import { DevTools } from "./screens/DevTools";
 import { Profile } from "./screens/Profile";
+import { Settings } from "./screens/Settings";
 import { ChangePassword } from "./screens/ChangePassword";
 import { ClubMembers } from "./screens/ClubMembers";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
 import { TrainingCalendar } from "./screens/TrainingCalendar";
 import { Card } from "./components/ui/card";
 import { Loader2 } from "lucide-react";
+import { BottomNav } from "./components/BottomNav";
 import { hasCoachWorkspace, isGlobalOwner, resolveAuthenticatedRoute, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
+
+function AppShell({ children, showBottomNav = true }: { children: React.ReactNode; showBottomNav?: boolean }) {
+  return (
+    <>
+      {children}
+      {showBottomNav ? <BottomNav /> : null}
+    </>
+  );
+}
 
 // Protected route wrapper
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -59,10 +70,16 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   const target = resolveAuthenticatedRoute(authContext, garmin);
   if (target !== "/" && location.pathname !== '/change-password' && location.pathname !== target) {
+    if (target === '/calendar' && location.pathname !== '/') {
+      return <AppShell>{children}</AppShell>;
+    }
+
     return <Navigate to={target} replace />;
   }
 
-  return <>{children}</>;
+  const isForcedPasswordChange = location.pathname === '/change-password' && Boolean(authContext?.mustChangePassword);
+
+  return <AppShell showBottomNav={!isForcedPasswordChange}>{children}</AppShell>;
 }
 
 function PublicEntryRoute({ children }: { children: React.ReactNode }) {
@@ -125,7 +142,7 @@ function CoachRoute({ children }: { children: React.ReactNode }) {
     );
   }
 
-  return <>{children}</>;
+  return <AppShell>{children}</AppShell>;
 }
 
 function OwnerRoute({ children }: { children: React.ReactNode }) {
@@ -159,7 +176,7 @@ function OwnerRoute({ children }: { children: React.ReactNode }) {
 
   console.info('[owner-debug] hasCoachWorkspace', hasCoachWorkspace(authContext));
 
-  return <>{children}</>;
+  return <AppShell>{children}</AppShell>;
 }
 
 export const router = createBrowserRouter([
@@ -199,6 +216,10 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute><Home /></ProtectedRoute>,
   },
   {
+    path: "/dashboard",
+    element: <ProtectedRoute><Home /></ProtectedRoute>,
+  },
+  {
     path: "/workouts",
     element: <ProtectedRoute><Workouts /></ProtectedRoute>,
   },
@@ -225,6 +246,10 @@ export const router = createBrowserRouter([
   {
     path: "/profile",
     element: <ProtectedRoute><Profile /></ProtectedRoute>,
+  },
+  {
+    path: "/settings",
+    element: <ProtectedRoute><Settings /></ProtectedRoute>,
   },
   {
     path: "/change-password",

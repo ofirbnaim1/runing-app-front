@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
-import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import {
@@ -548,7 +547,6 @@ export function PlanningTemplates() {
         </DialogContent>
       </Dialog>
 
-      <BottomNav />
     </div>
   );
 }

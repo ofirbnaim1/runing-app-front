@@ -13,7 +13,6 @@ import type {
 } from '../api/contracts';
 import { toApiError } from '../api/client';
 import { compareWorkouts, fetchWorkouts } from '../api/runcompare';
-import { BottomNav } from '../components/BottomNav';
 import { InfoTip } from '../components/InfoTip';
 import { WorkoutSelector } from '../components/WorkoutSelector';
 import { Card } from '../components/ui/card';
@@ -325,7 +324,7 @@ function buildStepRows(
     const count = (runCounters.get(stepType) ?? 0) + 1;
     runCounters.set(stepType, count);
 
-    const label = stepType === 'Run' ? `Run ${count}` : stepType;
+    const label = stepType === 'Run' ? `Lap ${count}` : stepType;
     const splitPoint = splitSeries[index];
     const cells: Record<string, CompareCell | null> = {};
 
@@ -462,7 +461,8 @@ function ComparisonMatrix({
 export function WorkoutComparison() {
   const { athleteEmail } = useSession();
   const location = useLocation();
-  const [selectionMode, setSelectionMode] = useState<SelectionMode>('workouts');
+  const initialSelectedIds = (location.state as { selectedWorkoutIds?: string[] } | null)?.selectedWorkoutIds ?? [];
+  const [selectionMode, setSelectionMode] = useState<SelectionMode>(initialSelectedIds.length > 0 ? 'workouts' : 'periods');
   const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<string[]>([]);
   const [availableWorkouts, setAvailableWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
   const [comparison, setComparison] = useState<WorkoutComparisonResponseDto | null>(null);
@@ -483,6 +483,7 @@ export function WorkoutComparison() {
     const ids = (location.state as { selectedWorkoutIds?: string[] } | null)?.selectedWorkoutIds ?? [];
     if (ids.length > 0) {
       setSelectedWorkoutIds(ids);
+      setSelectionMode('workouts');
     }
   }, [location.state]);
 
@@ -610,25 +611,31 @@ export function WorkoutComparison() {
       <div className="app-content px-4 pt-safe pt-8 pb-4">
         <div className="mb-2 flex items-center gap-3">
           <ArrowLeftRight className="h-6 w-6 text-blue-400" />
-          <h1 className="text-2xl font-bold">Compare</h1>
+          <h1 className="text-2xl font-bold">
+            {selectionMode === 'periods' ? 'Weekly Analysis' : 'Workout Comparison'}
+          </h1>
         </div>
         <p className="text-sm text-zinc-400">
-          {selectionMode === 'workouts'
-            ? 'Analyze performance across individual workouts'
-            : 'Compare weekly periods with backend-driven summaries'}
+          {selectionMode === 'periods'
+            ? 'Historical trend...'
+            : 'Analyze performance across individual workouts'}
         </p>
       </div>
 
       <div className="app-content mb-6 px-4">
         <Tabs value={selectionMode} onValueChange={(value) => setSelectionMode(value as SelectionMode)} className="w-full">
           <TabsList className="mb-4 grid h-11 w-full grid-cols-2 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-1">
-            <TabsTrigger value="workouts" className="h-full rounded-xl text-sm transition-all duration-200 data-[state=active]:bg-blue-500 data-[state=active]:text-white">
-              By Workout
-            </TabsTrigger>
             <TabsTrigger value="periods" className="h-full rounded-xl text-sm transition-all duration-200 data-[state=active]:bg-purple-500 data-[state=active]:text-white">
               By Period
             </TabsTrigger>
+            <TabsTrigger value="workouts" className="h-full rounded-xl text-sm transition-all duration-200 data-[state=active]:bg-blue-500 data-[state=active]:text-white">
+              By Workout
+            </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="periods">
+            <WeeklyComparisonPanel embedded />
+          </TabsContent>
 
           <TabsContent value="workouts">
             <WorkoutSelector
@@ -655,10 +662,6 @@ export function WorkoutComparison() {
                 <InfoTip message="Select up to 8 workouts to compare their performance side-by-side." />
               </div>
             )}
-          </TabsContent>
-
-          <TabsContent value="periods">
-            <WeeklyComparisonPanel embedded />
           </TabsContent>
         </Tabs>
       </div>
@@ -715,7 +718,6 @@ export function WorkoutComparison() {
         </div>
       )}
 
-      <BottomNav />
     </div>
   );
 }

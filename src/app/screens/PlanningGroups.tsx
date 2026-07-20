@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Pencil, Plus, RefreshCw, Trash2, UsersRound } from 'lucide-react';
-import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -413,7 +412,6 @@ export function PlanningGroups() {
         </DialogContent>
       </Dialog>
 
-      <BottomNav />
     </div>
   );
 }

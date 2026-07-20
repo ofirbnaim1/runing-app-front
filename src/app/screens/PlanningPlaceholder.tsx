@@ -1,6 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router';
-import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 
 type PlanningPlaceholderProps = {
@@ -26,7 +25,6 @@ export function PlanningPlaceholder({ title, description }: PlanningPlaceholderP
         </Card>
       </div>
 
-      <BottomNav />
     </div>
   );
 }

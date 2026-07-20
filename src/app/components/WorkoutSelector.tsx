@@ -42,7 +42,6 @@ export function WorkoutSelector({
       searchQuery &&
       !(
         workout.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        workout.type.toLowerCase().includes(searchQuery.toLowerCase()) ||
         formatAppDate(workout.date).includes(searchQuery)
       )
     ) {
@@ -90,7 +89,7 @@ export function WorkoutSelector({
           <div className="relative min-w-0">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
             <Input
-              placeholder="Search by name or type..."
+              placeholder="Search workouts by name..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="border-zinc-800 bg-zinc-900 pl-10 text-white"

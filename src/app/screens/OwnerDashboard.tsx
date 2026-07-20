@@ -4,7 +4,6 @@ import type { OwnerClubDetailDto, OwnerClubListItemDto } from '../api/contracts'
 import { addOwnerClubCoach, createOwnerClub, fetchOwnerClubDetails, fetchOwnerClubs } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { SettingsDialog } from '../components/SettingsDialog';
-import { BottomNav } from '../components/BottomNav';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -376,7 +375,6 @@ export function OwnerDashboard() {
         </Card>
       </div>
 
-      <BottomNav />
     </div>
   );
 }

@@ -246,7 +246,7 @@ export function resolveAuthenticatedRoute(auth: AuthMeDto | null, garmin: Garmin
   switch (garmin?.status) {
     case 'connected':
     case 'syncing':
-      target = '/';
+      target = '/calendar';
       break;
     case 'reconnect_required':
     case 'error':

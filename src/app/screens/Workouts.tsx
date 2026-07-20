@@ -2,7 +2,6 @@ import { Activity, ArrowRight, Calendar, Clock, Heart, Plus, RefreshCw, Search, 
 import { useNavigate } from 'react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../components/ui/card';
-import { BottomNav } from '../components/BottomNav';
 import { DateRangeFields } from '../components/DateRangeFields';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
@@ -479,7 +478,6 @@ export function Workouts() {
         )}
       </div>
 
-      <BottomNav />
     </div>
   );
 }

@@ -2,7 +2,6 @@ import type { ComponentType } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ClipboardList, Dumbbell, Loader2, Users, UsersRound, Workflow } from 'lucide-react';
 import { Link } from 'react-router';
-import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 import {
   getPlanningAthletes,
@@ -201,7 +200,6 @@ export function PlanningDashboard() {
         </div>
       </div>
 
-      <BottomNav />
     </div>
   );
 }

@@ -4,7 +4,6 @@ import { Button } from '../components/ui/button';
 import { PasswordInput } from '../components/ui/password-input';
 import { changePassword } from '../api/runcompare';
 import { toApiError } from '../api/client';
-import { BottomNav } from '../components/BottomNav';
 import { useSession } from '../session-provider';
 import { useNavigate } from 'react-router';
 
@@ -134,7 +133,6 @@ export function ChangePassword() {
           </form>
         </Card>
       </div>
-      {!mustChangePassword ? <BottomNav /> : null}
     </div>
   );
 }

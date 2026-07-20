@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
-import { BottomNav } from '../components/BottomNav';
 import {
   addDays,
   addMonths,
@@ -217,7 +216,6 @@ export function TrainingCalendar() {
             <p className="text-sm text-zinc-400">Open this tab from an athlete session to view the training calendar.</p>
           </Card>
         </div>
-        <BottomNav />
       </div>
     );
   }
@@ -256,7 +254,6 @@ export function TrainingCalendar() {
         />
       </div>
 
-      <BottomNav />
     </div>
   );
 }

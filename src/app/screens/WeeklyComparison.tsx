@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Calendar } from 'lucide-react';
-import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import type {
@@ -348,13 +347,15 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
 
   const content = (
     <>
-      <div className={embedded ? 'mb-4' : 'px-4 pt-safe pt-8 pb-4'}>
-        <div className="mb-2 flex items-center gap-3">
-          <Calendar className="h-6 w-6 text-blue-400" />
-          <h1 className="text-2xl font-bold">Weekly analysis</h1>
+      {!embedded ? (
+        <div className="px-4 pt-safe pt-8 pb-4">
+          <div className="mb-2 flex items-center gap-3">
+            <Calendar className="h-6 w-6 text-blue-400" />
+            <h1 className="text-2xl font-bold">Weekly Analysis</h1>
+          </div>
+          <p className="text-sm text-zinc-400">Track weekly distance, time, and run count over time.</p>
         </div>
-        <p className="text-sm text-zinc-400">Historical trend for completed running workouts.</p>
-      </div>
+      ) : null}
 
       {loading ? (
         <div className={embedded ? '' : 'px-4'}>
@@ -405,7 +406,7 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
                 <thead className="bg-zinc-900/80 text-[9px] tracking-[0.02em] text-zinc-400 min-[380px]:text-[10px] sm:text-xs sm:tracking-[0.04em]">
                   <tr>
                     <th className="px-1 py-2 font-medium sm:px-2 sm:py-2.5">Week</th>
-                    <th className="px-1 py-2 font-medium sm:px-2 sm:py-2.5">Dist</th>
+                    <th className="px-1 py-2 text-[9px] font-medium min-[380px]:text-[10px] sm:px-2 sm:py-2.5 sm:text-xs">Distance</th>
                     <th className="px-1 py-2 font-medium sm:px-2 sm:py-2.5">Time</th>
                     <th className="px-0.5 py-2 text-center font-medium sm:px-1 sm:py-2.5">Runs</th>
                   </tr>
@@ -454,7 +455,6 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
   return (
     <div className="min-h-screen bg-zinc-950 pb-24 text-white">
       {content}
-      <BottomNav />
     </div>
   );
 }

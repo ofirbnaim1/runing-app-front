@@ -36,7 +36,9 @@ export function Login() {
       const target = typeof location.state === 'object' && location.state && 'from' in location.state
         ? String((location.state as { from?: string }).from || '/')
         : '/';
-      const nextTarget = shouldUseOwnerDashboardAsDefault(auth) ? '/owner' : target;
+      const role = (auth.role || '').trim().toLowerCase();
+      const athleteDefaultTarget = role === 'athlete' && target === '/' ? '/calendar' : target;
+      const nextTarget = shouldUseOwnerDashboardAsDefault(auth) ? '/owner' : athleteDefaultTarget;
       console.info('[owner-debug] role', (auth.role || '').trim().toLowerCase() || 'unknown');
       console.info('[owner-debug] isGlobalOwner', Boolean(auth.isGlobalOwner));
       console.info('[owner-debug] isOwner', isOwner(auth));

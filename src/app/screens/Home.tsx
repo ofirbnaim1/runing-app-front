@@ -3,7 +3,6 @@ import { Activity, TrendingUp, Clock, Heart, Sparkles, TrendingDown, RefreshCw }
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Line, ComposedChart } from 'recharts';
 import { Link } from 'react-router';
 import { SettingsDialog } from '../components/SettingsDialog';
-import { BottomNav } from '../components/BottomNav';
 import { Card } from '../components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import type { DashboardRange, HomeDashboardDto } from '../api/contracts';
@@ -234,7 +233,6 @@ export function Home() {
             </div>
           </Card>
         </div>
-        <BottomNav />
       </div>
     );
   }
@@ -467,7 +465,6 @@ export function Home() {
         </Card>
       </div>
 
-      <BottomNav />
     </div>
   );
 }

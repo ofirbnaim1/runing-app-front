@@ -3,7 +3,6 @@ import { Loader2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { BottomNav } from '../components/BottomNav';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
 import { createMyProfileImageUploadUrl, fetchMyProfile, removeMyProfileImage, updateMyProfile } from '../api/runcompare';
 import { buildApiUrl } from '../api/client';
@@ -352,7 +351,6 @@ export function Profile() {
         </Button>
       </div>
 
-      <BottomNav />
     </div>
   );
 }
