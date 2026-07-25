@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Mail, Pencil, Plus, RefreshCw, Trash2, Trophy, UserRound, Users } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { LoadingState } from '../components/LoadingState';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { CoachEmailGate } from '../components/coach/CoachEmailGate';
 import { AthleteFormDialog } from '../components/coach/AthleteFormDialog';
@@ -215,10 +216,7 @@ export function CoachAthletes() {
             </p>
           </Card>
         ) : loading ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
-            <Loader2 className="mx-auto mb-3 h-5 w-5 animate-spin text-blue-400" />
-            <p className="text-sm text-zinc-400">Loading coach athletes...</p>
-          </Card>
+          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60 p-8" />
         ) : sortedAthletes.length === 0 ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
             <UserRound className="mx-auto mb-3 h-5 w-5 text-zinc-500" />

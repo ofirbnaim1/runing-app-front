@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
+import { Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { DateInputField, DateRangeFields } from '../components/DateRangeFields';
+import { LoadingState } from '../components/LoadingState';
 import { formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -19,7 +20,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog';
-import { calculateSmartWorkoutTotals, formatDistance, formatDuration, formatPace } from '../components/planning/workout-step-utils';
+import {
+  calculateSmartWorkoutTotals,
+  formatDistance,
+  formatDuration,
+  formatPace,
+  getWorkoutEstimateAvailability,
+} from '../components/planning/workout-step-utils';
 import { formatAppDate } from '../utils/formatters';
 import {
   assignPlannedWorkout,
@@ -70,6 +77,7 @@ type AthleteEstimateRow = {
   averagePace: string;
   hasEstimate: boolean;
   missingBasePace: boolean;
+  unavailableReason: 'missing_base_pace' | 'open_steps' | null;
 };
 
 const ASSIGNMENT_STATUS_OPTIONS = [
@@ -133,6 +141,19 @@ function athleteDisplay(athlete: Athlete) {
   return athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
 }
 
+function formatEstimateParts(totalSeconds: number, totalMeters: number, averagePace: string) {
+  const parts = [];
+  if (totalSeconds > 0) parts.push(formatDuration(totalSeconds));
+  if (totalMeters > 0) parts.push(formatDistance(totalMeters));
+  if (averagePace && averagePace !== '\u2014') parts.push(averagePace);
+  return parts.join(' · ');
+}
+
+function estimateUnavailableText(reason: AthleteEstimateRow['unavailableReason']) {
+  if (reason === 'open_steps') return 'Open steps do not have estimated distance or time.';
+  return 'Missing base pace — estimate unavailable';
+}
+
 export function PlanningAssignments() {
   const { clubId, coachEmail } = getPlanningSession();
   const [assignments, setAssignments] = useState<AssignedWorkout[]>([]);
@@ -161,6 +182,7 @@ export function PlanningAssignments() {
   const [cancelBatchOpen, setCancelBatchOpen] = useState(false);
   const [cancelBatchTarget, setCancelBatchTarget] = useState<AssignedWorkout | null>(null);
   const [cancelBatchLoading, setCancelBatchLoading] = useState(false);
+  const [sendingBatchId, setSendingBatchId] = useState<string | null>(null);
 
   const loadBaseData = useCallback(async () => {
     const [athleteResponse, groupResponse, plannedResponse] = await Promise.all([
@@ -224,6 +246,25 @@ export function PlanningAssignments() {
     () => [...assignments].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [assignments],
   );
+  const assignmentsByBatch = useMemo(() => {
+    const map = new Map<string, AssignedWorkout[]>();
+    sortedAssignments.forEach((assignment) => {
+      if (!assignment.isMultiAthleteBatch || !assignment.assignmentBatchId) return;
+      const current = map.get(assignment.assignmentBatchId) ?? [];
+      current.push(assignment);
+      map.set(assignment.assignmentBatchId, current);
+    });
+    return map;
+  }, [sortedAssignments]);
+  const firstAssignmentIdByBatch = useMemo(() => {
+    const map = new Map<string, string>();
+    sortedAssignments.forEach((assignment) => {
+      if (assignment.isMultiAthleteBatch && assignment.assignmentBatchId && !map.has(assignment.assignmentBatchId)) {
+        map.set(assignment.assignmentBatchId, assignment.assignedWorkoutId);
+      }
+    });
+    return map;
+  }, [sortedAssignments]);
 
   const sortedAthletes = useMemo(
     () => [...athletes].sort((a, b) => athleteDisplay(a).localeCompare(athleteDisplay(b))),
@@ -275,6 +316,7 @@ export function PlanningAssignments() {
   }, [createForm.mode, createRecipients, selectedCreateGroup?.name]);
   const createEstimateRows = useMemo<AthleteEstimateRow[]>(() => {
     if (!selectedCreatePlannedWorkout) return [];
+    const availability = getWorkoutEstimateAvailability(selectedCreatePlannedWorkout.steps);
     return createRecipients.map((athlete) => {
       const base10kPaceSeconds = athlete.base10kPaceSeconds ?? null;
       if (!base10kPaceSeconds || base10kPaceSeconds <= 0) {
@@ -283,20 +325,23 @@ export function PlanningAssignments() {
           name: athleteDisplay(athlete),
           totalSeconds: 0,
           totalMeters: 0,
-          averagePace: '—',
+          averagePace: '\u2014',
           hasEstimate: false,
-          missingBasePace: true,
+          missingBasePace: !availability.hasOnlyOpenSteps,
+          unavailableReason: availability.hasOnlyOpenSteps ? 'open_steps' : 'missing_base_pace',
         };
       }
       const totals = calculateSmartWorkoutTotals(selectedCreatePlannedWorkout.steps, { base10kPaceSeconds });
+      const hasEstimate = totals.totalSeconds > 0 || totals.totalMeters > 0;
       return {
         athleteId: athlete.athleteId,
         name: athleteDisplay(athlete),
         totalSeconds: totals.totalSeconds,
         totalMeters: totals.totalMeters,
-        averagePace: totals.canComputeReliableAveragePace ? formatPace((totals.totalSeconds / totals.totalMeters) * 1000) : '—',
-        hasEstimate: totals.totalSeconds > 0 || totals.totalMeters > 0,
+        averagePace: totals.canComputeReliableAveragePace ? formatPace((totals.totalSeconds / totals.totalMeters) * 1000) : '\u2014',
+        hasEstimate,
         missingBasePace: false,
+        unavailableReason: hasEstimate ? null : (availability.hasOnlyOpenSteps ? 'open_steps' : null),
       };
     });
   }, [createRecipients, selectedCreatePlannedWorkout]);
@@ -483,6 +528,60 @@ export function PlanningAssignments() {
     }
   };
 
+  const handleSendBatchToGarmin = async (assignment: AssignedWorkout) => {
+    if (!assignment.assignmentBatchId) return;
+    const batchAssignments = assignmentsByBatch.get(assignment.assignmentBatchId) ?? [assignment];
+    const sendable = batchAssignments.filter(
+      (item) => item.status === 'assigned' && (item.deliveryStatus === 'not_sent' || item.deliveryStatus === 'failed'),
+    );
+
+    if (sendable.length === 0) {
+      setSuccess('No workouts in this group need Garmin delivery.');
+      return;
+    }
+
+    try {
+      setSendingBatchId(assignment.assignmentBatchId);
+      setError('');
+      setSuccess('');
+      const results = await Promise.all(sendable.map(async (item) => {
+        try {
+          const response = await sendAssignmentToGarmin(item.assignedWorkoutId);
+          return {
+            assignment: item,
+            ok: response.deliveryStatus !== 'failed',
+            message: response.error || response.message || '',
+          };
+        } catch (err) {
+          return {
+            assignment: item,
+            ok: false,
+            message: toApiError(err).message,
+          };
+        }
+      }));
+
+      const sentCount = results.filter((result) => result.ok).length;
+      const failed = results.filter((result) => !result.ok);
+      const alreadySentCount = batchAssignments.filter(
+        (item) => item.deliveryStatus === 'sent' || item.deliveryStatus === 'completed',
+      ).length;
+      if (failed.length > 0) {
+        const firstFailure = failed[0];
+        setError(
+          `${sentCount} sent, ${alreadySentCount} already sent, ${failed.length} failed. `
+          + `${firstFailure.assignment.athleteEmail}: ${firstFailure.message}`,
+        );
+      }
+      if (sentCount > 0) {
+        setSuccess(`Sent ${sentCount} workout${sentCount === 1 ? '' : 's'} to Garmin for this group.`);
+      }
+      await loadAssignments(filters);
+    } finally {
+      setSendingBatchId(null);
+    }
+  };
+
   const getAssignmentEstimate = useCallback((assignment: AssignedWorkout) => {
     if (assignment.estimatedDurationSeconds != null || assignment.estimatedDistanceMeters != null || assignment.estimateStatus) {
       if (assignment.estimateStatus === 'unavailable') {
@@ -602,10 +701,7 @@ export function PlanningAssignments() {
         </Card>
 
         {loading ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
-            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
-            <p className="text-sm text-zinc-400">Loading scheduled workouts...</p>
-          </Card>
+          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60 p-8" />
         ) : sortedAssignments.length === 0 ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
             <p className="text-sm text-zinc-400">No scheduled workouts found for current filters.</p>
@@ -619,8 +715,22 @@ export function PlanningAssignments() {
               const isMultiAthleteBatch = assignment.isMultiAthleteBatch === true;
               const canRescheduleBatch = isAssigned && isMultiAthleteBatch;
               const canCancelBatch = canCancelSingle && isMultiAthleteBatch;
-              const canSendToGarmin = isAssigned && (assignment.deliveryStatus === 'not_sent' || assignment.deliveryStatus === 'failed');
+              const canSendToGarmin = !isMultiAthleteBatch && isAssigned && (assignment.deliveryStatus === 'not_sent' || assignment.deliveryStatus === 'failed');
               const hasMoreActions = isAssigned || canCancelSingle || canRescheduleBatch || canCancelBatch;
+              const batchAssignments = assignment.assignmentBatchId
+                ? assignmentsByBatch.get(assignment.assignmentBatchId) ?? []
+                : [];
+              const isFirstBatchAssignment = assignment.assignmentBatchId
+                ? firstAssignmentIdByBatch.get(assignment.assignmentBatchId) === assignment.assignedWorkoutId
+                : false;
+              const batchReadyCount = batchAssignments.filter(
+                (item) => item.status === 'assigned' && (item.deliveryStatus === 'not_sent' || item.deliveryStatus === 'failed'),
+              ).length;
+              const batchAlreadySentCount = batchAssignments.filter(
+                (item) => item.deliveryStatus === 'sent' || item.deliveryStatus === 'completed',
+              ).length;
+              const batchFailedCount = batchAssignments.filter((item) => item.deliveryStatus === 'failed').length;
+              const canSendBatchToGarmin = isMultiAthleteBatch && isFirstBatchAssignment && batchReadyCount > 0;
 
               return (
                 <Card key={assignment.assignedWorkoutId} className="border-zinc-800 bg-zinc-900/60 p-3">
@@ -639,9 +749,26 @@ export function PlanningAssignments() {
                         {athlete ? `${athleteDisplay(athlete)} (${assignment.athleteEmail})` : assignment.athleteEmail || assignment.athleteId}
                       </p>
                       <p className="text-xs text-zinc-500">Scheduled date: {formatAppDate(assignment.scheduledDate)}</p>
+                      {isMultiAthleteBatch && isFirstBatchAssignment ? (
+                        <p className="text-xs text-zinc-500">
+                          Group Garmin: {batchReadyCount} ready · {batchAlreadySentCount} already sent · {batchFailedCount} failed
+                        </p>
+                      ) : null}
                     </div>
 
                     <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end">
+                      {canSendBatchToGarmin ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="border-zinc-700"
+                          onClick={() => void handleSendBatchToGarmin(assignment)}
+                          disabled={sendingBatchId === assignment.assignmentBatchId}
+                        >
+                          {sendingBatchId === assignment.assignmentBatchId ? 'Sending...' : 'Send all to Garmin'}
+                        </Button>
+                      ) : null}
                       {canSendToGarmin ? (
                         <Button
                           type="button"
@@ -824,11 +951,9 @@ export function PlanningAssignments() {
                         >
                           <span className="truncate text-zinc-200">{row.name}</span>
                           {row.hasEstimate ? (
-                            <span className="text-zinc-300">
-                              {formatDuration(row.totalSeconds)} · {formatDistance(row.totalMeters)} · {row.averagePace}
-                            </span>
+                            <span className="text-zinc-300">{formatEstimateParts(row.totalSeconds, row.totalMeters, row.averagePace)}</span>
                           ) : (
-                            <span className="text-zinc-500">Missing base pace — estimate unavailable</span>
+                            <span className="text-zinc-500">{estimateUnavailableText(row.unavailableReason)}</span>
                           )}
                         </div>
                       ))}

@@ -14,6 +14,8 @@ import type {
 import { toApiError } from '../api/client';
 import { compareWorkouts, fetchWorkouts } from '../api/runcompare';
 import { InfoTip } from '../components/InfoTip';
+import { LoadingState } from '../components/LoadingState';
+import { MobileSortControl, compareSortValues, parseDateSortValue, useSortableRows, type SortDirection, type SortOption, type SortValue } from '../components/table/sorting';
 import { WorkoutSelector } from '../components/WorkoutSelector';
 import { Card } from '../components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
@@ -23,6 +25,7 @@ import { formatAppDateShortYear, formatDistanceKm, formatDurationHms } from '../
 import { WeeklyComparisonPanel } from './WeeklyComparison';
 
 type SelectionMode = 'workouts' | 'periods';
+type ComparisonSortKey = 'order' | 'workout' | 'date' | 'distance' | 'time' | 'pace' | 'hr';
 
 type CompareCell = {
   distanceKm: number | null;
@@ -54,6 +57,16 @@ const COMPARISON_METRICS = [
   { key: 'pace', label: 'Pace' },
   { key: 'hr', label: 'HR' },
 ] as const;
+
+const COMPARISON_SORT_OPTIONS: SortOption<ComparisonSortKey>[] = [
+  { key: 'order', label: 'Default' },
+  { key: 'workout', label: 'Workout' },
+  { key: 'date', label: 'Date' },
+  { key: 'distance', label: 'Distance' },
+  { key: 'time', label: 'Time' },
+  { key: 'pace', label: 'Pace' },
+  { key: 'hr', label: 'HR' },
+];
 
 type ComparisonMetricKey = (typeof COMPARISON_METRICS)[number]['key'];
 
@@ -220,6 +233,47 @@ function resolveStepType(point: WorkoutComparisonStepPointDto) {
 
 function buildHeaderDate(item: WorkoutComparisonItemDto) {
   return formatAppDateShortYear(item.activityDate || item.date);
+}
+
+function getComparisonSortValue(
+  item: WorkoutComparisonItemDto & { originalIndex?: number },
+  totalRow: CompareRow | null,
+  key: ComparisonSortKey,
+): SortValue {
+  if (key === 'order') {
+    return item.originalIndex ?? 0;
+  }
+
+  if (key === 'workout') {
+    return item.workoutName || 'Workout';
+  }
+
+  if (key === 'date') {
+    return parseDateSortValue(item.activityDate || item.date);
+  }
+
+  const cell = totalRow?.cells[item.activityId] ?? null;
+  if (key === 'distance') {
+    return cell?.distanceKm ?? null;
+  }
+
+  if (key === 'time') {
+    return cell?.timeSeconds ?? null;
+  }
+
+  if (key === 'pace') {
+    return cell?.paceSeconds ?? null;
+  }
+
+  return cell?.avgHr ?? null;
+}
+
+function compareComparisonSortValues(left: SortValue, right: SortValue, key: ComparisonSortKey, direction: SortDirection) {
+  if (key === 'order') {
+    return compareSortValues(left, right, 'asc');
+  }
+
+  return compareSortValues(left, right, direction);
 }
 
 function buildWeightedHrMap(lapSeries: WorkoutComparisonLapPointDto[]) {
@@ -569,6 +623,7 @@ export function WorkoutComparison() {
     return (comparison?.items ?? []).map((item, index) => ({
       ...item,
       activityId: item.activityId || selectedWorkoutIds[index] || `comparison-${index}`,
+      originalIndex: index,
     }));
   }, [comparison?.items, selectedWorkoutIds]);
 
@@ -591,6 +646,17 @@ export function WorkoutComparison() {
 
   const totalRow = comparisonRows.find((row) => row.key === 'total') ?? null;
   const segmentRows = comparisonRows.filter((row) => row.key !== 'total');
+  const {
+    sortedRows: sortedComparedItems,
+    sortState: comparisonSortState,
+    setSortKey: setComparisonSortKey,
+    toggleDirection: toggleComparisonSortDirection,
+  } = useSortableRows({
+    rows: comparedItems,
+    initialSort: { key: 'order', direction: 'asc' },
+    getValue: (item, key) => getComparisonSortValue(item, totalRow, key),
+    compareValues: compareComparisonSortValues,
+  });
 
   const handleSelectWorkout = (id: string) => {
     if (selectedWorkoutIds.length < 8 && !selectedWorkoutIds.includes(id)) {
@@ -612,12 +678,12 @@ export function WorkoutComparison() {
         <div className="mb-2 flex items-center gap-3">
           <ArrowLeftRight className="h-6 w-6 text-blue-400" />
           <h1 className="text-2xl font-bold">
-            {selectionMode === 'periods' ? 'Weekly Analysis' : 'Workout Comparison'}
+            {selectionMode === 'periods' ? 'Weekly Comparison' : 'Workout Comparison'}
           </h1>
         </div>
         <p className="text-sm text-zinc-400">
           {selectionMode === 'periods'
-            ? 'Historical trend...'
+            ? 'Compare your weekly distance, time, and run count over time.'
             : 'Analyze performance across individual workouts'}
         </p>
       </div>
@@ -648,7 +714,11 @@ export function WorkoutComparison() {
               colors={WORKOUT_COLORS.map((color) => color.border)}
             />
 
-            {libraryLoading && <InfoTip message="Loading your local workout library..." />}
+            {libraryLoading && (
+              <div className="mt-4">
+                <LoadingState cardClassName="border-zinc-800 bg-zinc-900/50 p-4" />
+              </div>
+            )}
             {libraryError && (
               <Card className="mt-3 border-zinc-800 bg-zinc-900/50 p-4">
                 <p className="text-sm text-zinc-300">{libraryError}</p>
@@ -669,9 +739,7 @@ export function WorkoutComparison() {
       {selectionMode === 'workouts' && selectedWorkoutIds.length >= 2 && (
         <div className="px-4 pb-6">
           {comparisonLoading && !comparison && (
-            <Card className="border-zinc-800 bg-zinc-900/50 p-8 text-center">
-              <p className="text-zinc-400">Building comparison from local workout data...</p>
-            </Card>
+            <LoadingState cardClassName="border-zinc-800 bg-zinc-900/50 p-8" />
           )}
 
           {comparisonError && !comparisonLoading && (
@@ -694,9 +762,19 @@ export function WorkoutComparison() {
                   </div>
                 ) : (
                   <>
+                    <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-3">
+                      <MobileSortControl
+                        id="workout-comparison-sort-key"
+                        options={COMPARISON_SORT_OPTIONS}
+                        sortState={comparisonSortState}
+                        onSortKeyChange={setComparisonSortKey}
+                        onToggleDirection={toggleComparisonSortDirection}
+                        className=""
+                      />
+                    </div>
                     {totalRow && (
                       <ComparisonMatrix
-                        items={comparedItems}
+                        items={sortedComparedItems}
                         rows={[{ ...totalRow, label: 'Summary' }]}
                         sectionTitle="Summary"
                         isSummary
@@ -705,7 +783,7 @@ export function WorkoutComparison() {
 
                     {segmentRows.length > 0 && (
                       <ComparisonMatrix
-                        items={comparedItems}
+                        items={sortedComparedItems}
                         rows={segmentRows}
                         sectionTitle="Segments"
                       />

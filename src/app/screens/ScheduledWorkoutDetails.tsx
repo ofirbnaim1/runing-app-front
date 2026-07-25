@@ -7,6 +7,7 @@ import type { UnifiedWorkoutPreviewState } from './scheduledWorkoutTypes';
 import { getAthletePlannedWorkoutDetail } from '../api/coach';
 import { toApiError } from '../api/client';
 import { AssignedWorkoutPlanView } from '../components/planning/AssignedWorkoutPresentation';
+import { LoadingState } from '../components/LoadingState';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { useSession } from '../session-provider';
 
@@ -70,14 +71,7 @@ export function ScheduledWorkoutDetails() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
-        <Card className="p-6 bg-zinc-900/50 border-zinc-800 max-w-md w-full text-center">
-          <RefreshCw className={`w-6 h-6 animate-spin mx-auto mb-3 ${getIconSemanticClass('action')}`} />
-          <p className="text-sm text-zinc-300">Loading scheduled workout...</p>
-        </Card>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   if (error || !workout) {

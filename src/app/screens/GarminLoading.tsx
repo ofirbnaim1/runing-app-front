@@ -5,6 +5,7 @@ import { Card } from '../components/ui/card';
 import { toApiError } from '../api/client';
 import { fetchGarminConnectionStatus } from '../api/runcompare';
 import type { GarminConnectionStatusDto } from '../api/contracts';
+import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 
 const POLL_INTERVAL_MS = 2500;
@@ -76,14 +77,7 @@ export function GarminLoading() {
   }, [athleteEmail, navigate, sessionLoading, updateGarminStatus]);
 
   if (sessionLoading) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center px-6">
-        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
-          <Loader2 className="w-8 h-8 text-blue-400 animate-spin mx-auto mb-3" />
-          <p className="text-sm text-zinc-300">Loading session state...</p>
-        </Card>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   if (!athleteEmail) {

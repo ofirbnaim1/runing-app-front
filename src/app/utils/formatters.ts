@@ -1,4 +1,4 @@
-export function formatDurationHms(totalSeconds: number) {
+﻿export function formatDurationHms(totalSeconds: number) {
   const safeSeconds = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(safeSeconds / 3600);
   const minutes = Math.floor((safeSeconds % 3600) / 60);
@@ -21,7 +21,7 @@ export function formatDistanceKmValue(totalKm: number) {
 
 export function formatDistanceKm(totalKm: number) {
   if (!Number.isFinite(totalKm) || totalKm <= 0) {
-    return '—';
+    return '\u2014';
   }
 
   return `${formatDistanceKmValue(totalKm)} km`;
@@ -29,7 +29,7 @@ export function formatDistanceKm(totalKm: number) {
 
 export function formatDistanceMeters(totalMeters: number) {
   if (!Number.isFinite(totalMeters) || totalMeters <= 0) {
-    return '—';
+    return '\u2014';
   }
 
   if (totalMeters < 1000) {
@@ -117,4 +117,29 @@ export function formatAppDateTime(value: string | Date | null | undefined) {
   }
 
   return `${formatAppDate(parsed)} ${padDatePart(parsed.getHours())}:${padDatePart(parsed.getMinutes())}`;
+}
+
+export function formatUserRole(value: string | null | undefined, fallback = 'Account') {
+  const normalized = (value || '').trim().toLowerCase();
+  if (!normalized) {
+    return fallback;
+  }
+
+  const knownRoles: Record<string, string> = {
+    admin: 'Admin',
+    athlete: 'Athlete',
+    coach: 'Coach',
+    global_owner: 'Owner',
+    owner: 'Owner',
+  };
+
+  if (knownRoles[normalized]) {
+    return knownRoles[normalized];
+  }
+
+  return normalized
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
 }

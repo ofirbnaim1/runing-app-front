@@ -1,16 +1,20 @@
-import { Calendar, Clock, Loader2, RefreshCw, Route, TrendingUp } from 'lucide-react';
+﻿import { Loader2, RefreshCw, TrendingUp } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import type { WorkoutSummaryListItemDto } from '../api/contracts';
-import { getPlanningAthletes, listAthletePlannedWorkouts } from '../api/coach';
+import { getPlanningAthletes, getPlanningGroups, listAthletePlannedWorkouts, listCoachAssignments } from '../api/coach';
 import { toApiError } from '../api/client';
-import type { AssignedWorkout, Athlete, AthletePlannedWorkoutsQuery } from '../api/planning-contracts';
+import type { AssignedWorkout, Athlete, AthleteGroup, AthletePlannedWorkoutsQuery, CoachAssignmentsQuery, WorkoutStep } from '../api/planning-contracts';
 import { fetchWorkouts } from '../api/runcompare';
 import { DateRangeFields } from '../components/DateRangeFields';
+import { LoadingState } from '../components/LoadingState';
+import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
+import { MobileSortControl, SortableColumnHeader, parseDateSortValue, useSortableRows, type SortOption, type SortValue } from '../components/table/sorting';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Label } from '../components/ui/label';
-import { formatPace } from '../components/planning/workout-step-utils';
+import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { getPlanningSession } from '../planning-session';
 import { formatAppDate, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
 
@@ -20,6 +24,8 @@ type AthleteViewFilters = {
 };
 
 type OverviewStatus = 'completed' | 'scheduled' | 'cancelled';
+type OverviewMode = 'athlete' | 'group';
+type GroupSortKey = 'workout' | 'date';
 
 type AthleteWorkoutOverviewRow = {
   id: string;
@@ -35,6 +41,20 @@ type AthleteWorkoutOverviewRow = {
   comparisonAvailable: boolean;
 };
 
+type GroupWorkoutOverviewRow = {
+  id: string;
+  title: string;
+  date: string;
+  notes: string;
+  steps: WorkoutStep[];
+};
+
+const EMPTY_METRIC = '\u2014';
+const GROUP_SORT_OPTIONS: SortOption<GroupSortKey>[] = [
+  { key: 'workout', label: 'Workout' },
+  { key: 'date', label: 'Date' },
+];
+
 function emptyFilters(): AthleteViewFilters {
   return {
     dateFrom: '',
@@ -44,6 +64,10 @@ function emptyFilters(): AthleteViewFilters {
 
 function athleteDisplay(athlete: Athlete) {
   return athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
+}
+
+function groupDisplay(group: AthleteGroup) {
+  return group.name || 'Unnamed group';
 }
 
 function getStatusLabel(status: OverviewStatus) {
@@ -102,9 +126,9 @@ function toFallbackCompletedOverviewRow(assignment: AssignedWorkout): AthleteWor
     title: assignment.name,
     date: assignment.completedAt || assignment.scheduledDate,
     status: 'completed',
-    distanceMeters: assignment.estimatedDistanceMeters ?? null,
-    durationSeconds: assignment.estimatedDurationSeconds ?? null,
-    avgPace: assignment.estimatedAvgPaceSecondsPerKm ? formatPace(assignment.estimatedAvgPaceSecondsPerKm) : '',
+    distanceMeters: null,
+    durationSeconds: null,
+    avgPace: '',
     activityId: assignment.garminActivityId ?? null,
     assignedWorkoutId: assignment.assignedWorkoutId,
     plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,
@@ -130,9 +154,9 @@ function toScheduledOverviewRow(assignment: AssignedWorkout): AthleteWorkoutOver
     title: assignment.name,
     date: assignment.scheduledDate,
     status: getOverviewStatus(assignment),
-    distanceMeters: assignment.estimatedDistanceMeters ?? null,
-    durationSeconds: assignment.estimatedDurationSeconds ?? null,
-    avgPace: assignment.estimatedAvgPaceSecondsPerKm ? formatPace(assignment.estimatedAvgPaceSecondsPerKm) : '',
+    distanceMeters: null,
+    durationSeconds: null,
+    avgPace: '',
     activityId: assignment.garminActivityId ?? null,
     assignedWorkoutId: assignment.assignedWorkoutId,
     plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,
@@ -141,7 +165,31 @@ function toScheduledOverviewRow(assignment: AssignedWorkout): AthleteWorkoutOver
 }
 
 function formatMetric(value: string | null | undefined) {
-  return value && value.trim() ? value : '—';
+  return value && value.trim() ? value : EMPTY_METRIC;
+}
+
+function isActualCompletedRow(row: AthleteWorkoutOverviewRow) {
+  return row.status === 'completed' && Boolean(row.activityId);
+}
+
+function formatRowDistance(row: AthleteWorkoutOverviewRow) {
+  if (!isActualCompletedRow(row) || !row.distanceMeters || row.distanceMeters <= 0) {
+    return EMPTY_METRIC;
+  }
+
+  return formatMetric(formatDistanceMeters(row.distanceMeters));
+}
+
+function formatRowTime(row: AthleteWorkoutOverviewRow) {
+  if (!isActualCompletedRow(row) || !row.durationSeconds || row.durationSeconds <= 0) {
+    return EMPTY_METRIC;
+  }
+
+  return formatMetric(formatDurationHms(row.durationSeconds));
+}
+
+function formatRowPace(row: AthleteWorkoutOverviewRow) {
+  return isActualCompletedRow(row) ? formatMetric(row.avgPace) : EMPTY_METRIC;
 }
 
 function formatSummaryDuration(totalSeconds: number) {
@@ -151,6 +199,23 @@ function formatSummaryDuration(totalSeconds: number) {
   const seconds = safeSeconds % 60;
 
   return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
+}
+
+function getGroupSortValue(row: GroupWorkoutOverviewRow, key: GroupSortKey): SortValue {
+  if (key === 'date') {
+    return parseDateSortValue(row.date);
+  }
+
+  return row.title;
+}
+
+function MobileOverviewField({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-500">{label}</p>
+      <p className="mt-1 break-words text-sm font-semibold text-zinc-100">{value}</p>
+    </div>
+  );
 }
 
 function buildOverviewRows(
@@ -191,21 +256,57 @@ function buildOverviewRows(
   return rows.sort((left, right) => compareDatesDescending(left.date, right.date));
 }
 
+function buildGroupOverviewRows(assignments: AssignedWorkout[]) {
+  const rowsByKey = new Map<string, GroupWorkoutOverviewRow>();
+
+  assignments.forEach((assignment) => {
+    const key = [
+      assignment.assignmentBatchId || assignment.assignedWorkoutId,
+      assignment.plannedWorkoutId,
+      assignment.scheduledDate,
+      assignment.name,
+    ].join('|');
+
+    if (rowsByKey.has(key)) {
+      return;
+    }
+
+    rowsByKey.set(key, {
+      id: key,
+      title: assignment.name,
+      date: assignment.scheduledDate,
+      notes: assignment.notes || '',
+      steps: assignment.resolvedSteps || [],
+    });
+  });
+
+  return Array.from(rowsByKey.values()).sort((left, right) => compareDatesDescending(left.date, right.date));
+}
+
 export function PlanningAthleteView() {
   const navigate = useNavigate();
   const { clubId } = getPlanningSession();
+  const [overviewMode, setOverviewMode] = useState<OverviewMode>('athlete');
   const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [selectedAthleteId, setSelectedAthleteId] = useState('');
+  const [selectedGroupId, setSelectedGroupId] = useState('');
   const [filters, setFilters] = useState<AthleteViewFilters>(emptyFilters);
   const [assignments, setAssignments] = useState<AssignedWorkout[]>([]);
   const [completedWorkouts, setCompletedWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
-  const [loadingAthletes, setLoadingAthletes] = useState(false);
+  const [loadingTargets, setLoadingTargets] = useState(false);
   const [loadingWorkouts, setLoadingWorkouts] = useState(false);
   const [error, setError] = useState('');
+  const [groupPreviewRow, setGroupPreviewRow] = useState<GroupWorkoutOverviewRow | null>(null);
 
   const selectedAthlete = useMemo(
     () => athletes.find((athlete) => athlete.athleteId === selectedAthleteId) ?? null,
     [athletes, selectedAthleteId],
+  );
+
+  const selectedGroup = useMemo(
+    () => groups.find((group) => group.groupId === selectedGroupId) ?? null,
+    [groups, selectedGroupId],
   );
 
   const sortedAthletes = useMemo(
@@ -213,9 +314,35 @@ export function PlanningAthleteView() {
     [athletes],
   );
 
+  const sortedGroups = useMemo(
+    () => [...groups].sort((a, b) => groupDisplay(a).localeCompare(groupDisplay(b))),
+    [groups],
+  );
+
   const overviewRows = useMemo(
     () => buildOverviewRows(assignments, completedWorkouts),
     [assignments, completedWorkouts],
+  );
+
+  const groupOverviewRows = useMemo(
+    () => buildGroupOverviewRows(assignments),
+    [assignments],
+  );
+  const {
+    sortedRows: sortedGroupOverviewRows,
+    sortState: groupSortState,
+    setSort: setGroupSort,
+    setSortKey: setGroupSortKey,
+    toggleDirection: toggleGroupSortDirection,
+  } = useSortableRows({
+    rows: groupOverviewRows,
+    initialSort: { key: 'date', direction: 'desc' },
+    getValue: getGroupSortValue,
+    tieBreaker: (left, right) => left.title.localeCompare(right.title, undefined, { sensitivity: 'base' }),
+  });
+  const groupPreviewItems = useMemo(
+    () => (groupPreviewRow ? buildWorkoutPreviewItems(groupPreviewRow.steps) : []),
+    [groupPreviewRow],
   );
 
   const completedSummary = useMemo(() => {
@@ -251,29 +378,48 @@ export function PlanningAthleteView() {
     };
   }, [completedWorkouts, overviewRows]);
 
-  const loadAthletes = useCallback(async () => {
+  const loadTargets = useCallback(async () => {
     try {
-      setLoadingAthletes(true);
+      setLoadingTargets(true);
       setError('');
-      const response = await getPlanningAthletes(clubId);
-      setAthletes(response.items);
+      const [athleteResponse, groupResponse] = await Promise.all([
+        getPlanningAthletes(clubId),
+        getPlanningGroups(clubId),
+      ]);
 
-      if (!selectedAthleteId && response.items.length > 0) {
-        setSelectedAthleteId(response.items[0].athleteId);
-      } else if (selectedAthleteId && !response.items.some((athlete) => athlete.athleteId === selectedAthleteId)) {
+      setAthletes(athleteResponse.items);
+      setGroups(groupResponse.items);
+
+      if (!selectedAthleteId && athleteResponse.items.length > 0) {
+        setSelectedAthleteId(athleteResponse.items[0].athleteId);
+      } else if (selectedAthleteId && !athleteResponse.items.some((athlete) => athlete.athleteId === selectedAthleteId)) {
         setSelectedAthleteId('');
+      }
+
+      if (!selectedGroupId && groupResponse.items.length > 0) {
+        setSelectedGroupId(groupResponse.items[0].groupId);
+      } else if (selectedGroupId && !groupResponse.items.some((group) => group.groupId === selectedGroupId)) {
+        setSelectedGroupId('');
       }
     } catch (err) {
       setError(toApiError(err).message);
       setAthletes([]);
+      setGroups([]);
       setSelectedAthleteId('');
+      setSelectedGroupId('');
     } finally {
-      setLoadingAthletes(false);
+      setLoadingTargets(false);
     }
-  }, [clubId, selectedAthleteId]);
+  }, [clubId, selectedAthleteId, selectedGroupId]);
 
   const loadWorkouts = useCallback(async () => {
-    if (!selectedAthlete) {
+    if (overviewMode === 'athlete' && !selectedAthlete) {
+      setAssignments([]);
+      setCompletedWorkouts([]);
+      return;
+    }
+
+    if (overviewMode === 'group' && !selectedGroup) {
       setAssignments([]);
       setCompletedWorkouts([]);
       return;
@@ -282,6 +428,27 @@ export function PlanningAthleteView() {
     try {
       setLoadingWorkouts(true);
       setError('');
+
+      if (overviewMode === 'group' && selectedGroup) {
+        const query: CoachAssignmentsQuery = {
+          clubId,
+          groupId: selectedGroup.groupId,
+        };
+
+        if (filters.dateFrom) query.dateFrom = filters.dateFrom;
+        if (filters.dateTo) query.dateTo = filters.dateTo;
+
+        const assignmentResponse = await listCoachAssignments(query);
+        setAssignments(assignmentResponse.items);
+        setCompletedWorkouts([]);
+        return;
+      }
+
+      if (!selectedAthlete) {
+        setAssignments([]);
+        setCompletedWorkouts([]);
+        return;
+      }
 
       const query: AthletePlannedWorkoutsQuery = {
         clubId,
@@ -309,11 +476,11 @@ export function PlanningAthleteView() {
     } finally {
       setLoadingWorkouts(false);
     }
-  }, [clubId, filters.dateFrom, filters.dateTo, selectedAthlete]);
+  }, [clubId, filters.dateFrom, filters.dateTo, overviewMode, selectedAthlete, selectedGroup]);
 
   useEffect(() => {
-    void loadAthletes();
-  }, [loadAthletes]);
+    void loadTargets();
+  }, [loadTargets]);
 
   useEffect(() => {
     void loadWorkouts();
@@ -326,6 +493,10 @@ export function PlanningAthleteView() {
   const resetFilters = () => {
     setFilters(emptyFilters());
   };
+
+  const showAthleteSummary = overviewMode === 'athlete' && selectedAthlete && !loadingWorkouts;
+  const hasSelectableTarget = overviewMode === 'athlete' ? Boolean(selectedAthlete) : Boolean(selectedGroup);
+  const activeRowsCount = overviewMode === 'athlete' ? overviewRows.length : groupOverviewRows.length;
 
   const openRow = (row: AthleteWorkoutOverviewRow) => {
     const athleteEmail = selectedAthlete?.email?.trim() || '';
@@ -380,10 +551,10 @@ export function PlanningAthleteView() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
-      <div className="px-4 pb-4 pt-8 pt-safe">
-        <h1 className="text-2xl font-bold">Athlete Workouts Overview</h1>
-        <p className="mt-2 text-sm text-zinc-400">Completed and scheduled workouts for the selected athlete.</p>
+      <div className="min-h-screen bg-zinc-950 pb-24 text-white">
+        <div className="px-4 pb-4 pt-8 pt-safe">
+          <h1 className="text-2xl font-bold">Athlete Workouts Overview</h1>
+        <p className="mt-2 text-sm text-zinc-400">Completed and scheduled workouts by athlete or group.</p>
       </div>
 
       <div className="space-y-3 overflow-x-hidden px-4">
@@ -392,21 +563,61 @@ export function PlanningAthleteView() {
         ) : null}
 
         <Card className="relative w-full max-w-full min-w-0 space-y-3 overflow-visible border-zinc-800 bg-zinc-900/60 p-3 box-border">
+          <div className="space-y-2">
+            <Label>View by</Label>
+            <div className="grid grid-cols-2 gap-2 rounded-xl border border-zinc-800 bg-zinc-950/70 p-1">
+              <button
+                type="button"
+                onClick={() => setOverviewMode('athlete')}
+                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  overviewMode === 'athlete' ? 'bg-blue-500 text-white' : 'text-zinc-300 hover:bg-zinc-800'
+                }`}
+              >
+                Athlete
+              </button>
+              <button
+                type="button"
+                onClick={() => setOverviewMode('group')}
+                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  overviewMode === 'group' ? 'bg-blue-500 text-white' : 'text-zinc-300 hover:bg-zinc-800'
+                }`}
+              >
+                Group
+              </button>
+            </div>
+          </div>
+
           <div className="space-y-1">
-            <Label>Athlete</Label>
-            <select
-              value={selectedAthleteId}
-              onChange={(event) => setSelectedAthleteId(event.target.value)}
-              className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 box-border md:text-sm"
-              disabled={loadingAthletes || sortedAthletes.length === 0}
-            >
-              <option value="">Select athlete</option>
-              {sortedAthletes.map((athlete) => (
-                <option key={athlete.athleteId} value={athlete.athleteId}>
-                  {athleteDisplay(athlete)} ({athlete.email})
-                </option>
-              ))}
-            </select>
+            <Label>{overviewMode === 'athlete' ? 'Athlete' : 'Group'}</Label>
+            {overviewMode === 'athlete' ? (
+              <select
+                value={selectedAthleteId}
+                onChange={(event) => setSelectedAthleteId(event.target.value)}
+                className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 box-border md:text-sm"
+                disabled={loadingTargets || sortedAthletes.length === 0}
+              >
+                <option value="">Select athlete</option>
+                {sortedAthletes.map((athlete) => (
+                  <option key={athlete.athleteId} value={athlete.athleteId}>
+                    {athleteDisplay(athlete)} ({athlete.email})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <select
+                value={selectedGroupId}
+                onChange={(event) => setSelectedGroupId(event.target.value)}
+                className="h-9 w-full max-w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 box-border md:text-sm"
+                disabled={loadingTargets || sortedGroups.length === 0}
+              >
+                <option value="">Select group</option>
+                {sortedGroups.map((group) => (
+                  <option key={group.groupId} value={group.groupId}>
+                    {groupDisplay(group)} ({group.memberCount} athletes)
+                  </option>
+                ))}
+              </select>
+            )}
           </div>
 
           <div className="relative z-10 w-full min-w-0 max-w-full">
@@ -432,7 +643,7 @@ export function PlanningAthleteView() {
           </div>
         </Card>
 
-        {selectedAthlete && !loadingWorkouts ? (
+        {showAthleteSummary ? (
           <div className="grid grid-cols-3 gap-2 md:gap-3">
             <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
               <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Distance</p>
@@ -449,63 +660,52 @@ export function PlanningAthleteView() {
           </div>
         ) : null}
 
-        {loadingAthletes ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
-            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
-            <p className="text-sm text-zinc-400">Loading athletes...</p>
-          </Card>
-        ) : sortedAthletes.length === 0 ? (
+        {loadingTargets ? (
+          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60" />
+        ) : overviewMode === 'athlete' && sortedAthletes.length === 0 ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
             <p className="text-sm text-zinc-400">No athletes found for this club.</p>
             <Link to="/planning/athletes" className="mt-2 inline-block text-xs text-blue-300 hover:text-blue-200">
               Go to Athletes
             </Link>
           </Card>
-        ) : !selectedAthlete ? (
+        ) : overviewMode === 'group' && sortedGroups.length === 0 ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
-            <p className="text-sm text-zinc-400">Select an athlete to view workouts.</p>
+            <p className="text-sm text-zinc-400">No groups found for this club.</p>
+            <Link to="/planning/groups" className="mt-2 inline-block text-xs text-blue-300 hover:text-blue-200">
+              Go to Groups
+            </Link>
+          </Card>
+        ) : !hasSelectableTarget ? (
+          <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
+            <p className="text-sm text-zinc-400">Select an {overviewMode} to view workouts.</p>
           </Card>
         ) : loadingWorkouts ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
-            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
-            <p className="text-sm text-zinc-400">Loading athlete workouts...</p>
-          </Card>
-        ) : overviewRows.length === 0 ? (
+          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60" />
+        ) : activeRowsCount === 0 ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
             <p className="text-sm text-zinc-400">No workouts yet.</p>
           </Card>
-        ) : (
+        ) : overviewMode === 'group' ? (
           <>
             <Card className="hidden overflow-hidden border-zinc-800 bg-zinc-900/60 md:block">
               <div className="overflow-x-auto">
                 <table className="min-w-full text-sm">
                   <thead className="bg-zinc-900/90 text-left text-zinc-400">
                     <tr>
-                      <th className="px-4 py-3 font-medium">Workout</th>
-                      <th className="px-4 py-3 font-medium">Date</th>
-                      <th className="px-4 py-3 font-medium">Status</th>
-                      <th className="px-4 py-3 font-medium">Distance</th>
-                      <th className="px-4 py-3 font-medium">Time</th>
-                      <th className="px-4 py-3 font-medium">Avg Pace</th>
+                      <SortableColumnHeader sortKey="workout" sortState={groupSortState} onSort={setGroupSort}>Workout</SortableColumnHeader>
+                      <SortableColumnHeader sortKey="date" sortState={groupSortState} onSort={setGroupSort}>Date</SortableColumnHeader>
                     </tr>
                   </thead>
                   <tbody>
-                    {overviewRows.map((row) => (
+                    {sortedGroupOverviewRows.map((row) => (
                       <tr
                         key={row.id}
                         className="cursor-pointer border-t border-zinc-800/80 transition-colors hover:bg-zinc-800/45"
-                        onClick={() => openRow(row)}
+                        onClick={() => setGroupPreviewRow(row)}
                       >
                         <td className="px-4 py-3 font-medium text-zinc-100">{row.title}</td>
-                        <td className="px-4 py-3 text-zinc-300">{formatAppDate(row.date) || '—'}</td>
-                        <td className="px-4 py-3">
-                          <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${getStatusClass(row.status)}`}>
-                            {getStatusLabel(row.status)}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-zinc-300">{formatMetric(formatDistanceMeters(row.distanceMeters ?? 0))}</td>
-                        <td className="px-4 py-3 text-zinc-300">{formatMetric(row.durationSeconds ? formatDurationHms(row.durationSeconds) : '')}</td>
-                        <td className="px-4 py-3 text-zinc-300">{formatMetric(row.avgPace)}</td>
+                        <td className="px-4 py-3 text-zinc-300">{formatAppDate(row.date) || EMPTY_METRIC}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -514,61 +714,74 @@ export function PlanningAthleteView() {
             </Card>
 
             <div className="space-y-2 md:hidden">
-              {overviewRows.map((row) => (
+              <Card className="border-zinc-800 bg-zinc-900/60 p-3">
+                <MobileSortControl
+                  id="coach-group-sort-key"
+                  options={GROUP_SORT_OPTIONS}
+                  sortState={groupSortState}
+                  onSortKeyChange={setGroupSortKey}
+                  onToggleDirection={toggleGroupSortDirection}
+                  className=""
+                />
+              </Card>
+              {sortedGroupOverviewRows.map((row) => (
                 <button
                   key={row.id}
                   type="button"
-                  onClick={() => openRow(row)}
+                  onClick={() => setGroupPreviewRow(row)}
                   className="w-full min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left transition-colors hover:border-zinc-700 hover:bg-zinc-900"
                 >
-                  <div className="flex min-w-0 items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="break-words text-base font-semibold leading-6 text-zinc-100">{row.title}</p>
-                      <p className="mt-1 text-sm text-zinc-400">{formatAppDate(row.date) || '—'}</p>
-                    </div>
-                    <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${getStatusClass(row.status)}`}>
-                      {getStatusLabel(row.status)}
-                    </span>
-                  </div>
-
-                  <div className="mt-4 grid grid-cols-2 gap-3">
-                    <div className="min-w-0 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
-                      <div className="flex items-center gap-2 text-xs text-zinc-500">
-                        <Route className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
-                        Distance
-                      </div>
-                      <p className="mt-2 text-sm font-semibold text-white">{formatMetric(formatDistanceMeters(row.distanceMeters ?? 0))}</p>
-                    </div>
-                    <div className="min-w-0 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
-                      <div className="flex items-center gap-2 text-xs text-zinc-500">
-                        <Clock className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-                        Time
-                      </div>
-                      <p className="mt-2 text-sm font-semibold text-white">
-                        {formatMetric(row.durationSeconds ? formatDurationHms(row.durationSeconds) : '')}
-                      </p>
-                    </div>
-                    <div className="min-w-0 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
-                      <div className="flex items-center gap-2 text-xs text-zinc-500">
-                        <Calendar className="h-3.5 w-3.5 shrink-0 text-violet-300" />
-                        Date
-                      </div>
-                      <p className="mt-2 text-sm font-semibold text-white">{formatAppDate(row.date) || '—'}</p>
-                    </div>
-                    <div className="min-w-0 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
-                      <div className="flex items-center gap-2 text-xs text-zinc-500">
-                        <TrendingUp className="h-3.5 w-3.5 shrink-0 text-sky-300" />
-                        Avg Pace
-                      </div>
-                      <p className="mt-2 text-sm font-semibold text-white">{formatMetric(row.avgPace)}</p>
-                    </div>
+                  <div className="grid min-w-0 grid-cols-1 gap-3">
+                    <MobileOverviewField label="Workout" value={row.title} />
+                    <MobileOverviewField label="Date" value={formatAppDate(row.date) || EMPTY_METRIC} />
                   </div>
                 </button>
               ))}
             </div>
           </>
+        ) : (
+          <WorkoutOverviewList
+            rows={overviewRows.map((row) => ({
+              ...row,
+              hasActualMetrics: isActualCompletedRow(row),
+            }))}
+            onRowClick={openRow}
+          />
         )}
       </div>
+
+      <Dialog open={Boolean(groupPreviewRow)} onOpenChange={(open) => (!open ? setGroupPreviewRow(null) : null)}>
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Workout Preview</DialogTitle>
+          </DialogHeader>
+
+          {groupPreviewRow ? (
+            <Card className="space-y-3 border-zinc-800 bg-zinc-900/60 p-3">
+              <div>
+                <p className="text-sm font-semibold text-zinc-100">{groupPreviewRow.title}</p>
+                <p className="mt-1 text-xs text-zinc-500">Date: {formatAppDate(groupPreviewRow.date) || EMPTY_METRIC}</p>
+                {groupPreviewRow.notes.trim() ? (
+                  <p className="mt-2 whitespace-pre-wrap text-xs text-zinc-400">{groupPreviewRow.notes.trim()}</p>
+                ) : null}
+              </div>
+
+              <div className="space-y-1.5 border-t border-zinc-800 pt-2">
+                {groupPreviewItems.length === 0 ? (
+                  <p className="text-xs text-zinc-500">No workout steps available.</p>
+                ) : (
+                  groupPreviewItems.map((item, index) => (
+                    <div key={`${item.label}-${index}`} className={item.nested ? 'pl-4' : ''}>
+                      <p className="text-xs font-medium text-zinc-200">{item.label}</p>
+                      {item.details ? <p className="pl-3 text-xs text-zinc-400">{item.details}</p> : null}
+                    </div>
+                  ))
+                )}
+              </div>
+            </Card>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
     </div>
   );

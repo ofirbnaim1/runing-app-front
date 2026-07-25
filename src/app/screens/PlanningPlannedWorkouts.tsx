@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import { Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { DateInputField } from '../components/DateRangeFields';
+import { LoadingState } from '../components/LoadingState';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import {
@@ -30,7 +32,9 @@ import {
   formatDuration,
   formatPace,
   generateStepKey,
+  getWorkoutEstimateAvailability,
 } from '../components/planning/workout-step-utils';
+import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
 import {
   assignPlannedWorkout,
   createPlannedWorkout,
@@ -41,9 +45,11 @@ import {
   getPlanningAthletes,
   getPlanningGroups,
   getWorkoutTemplates,
+  sendAssignmentToGarmin,
   updatePlannedWorkout,
 } from '../api/coach';
 import type {
+  AssignedWorkout,
   Athlete,
   AthleteGroup,
   CreateWorkoutAssignmentRequest,
@@ -94,6 +100,17 @@ type AthleteEstimateRow = {
   totalMeters: number;
   averagePace: string;
   hasEstimate: boolean;
+  unavailableReason: 'missing_base_pace' | 'open_steps' | null;
+};
+
+type ScheduleTemplateLocationState = {
+  scheduleTemplateId?: string;
+} | null;
+
+type PostScheduleState = {
+  assignments: AssignedWorkout[];
+  mode: ScheduleMode;
+  recipientSummary: string;
 };
 
 function emptyScheduleForm(plannedWorkoutId = ''): ScheduleFormState {
@@ -105,6 +122,19 @@ function emptyScheduleForm(plannedWorkoutId = ''): ScheduleFormState {
     athleteIds: [],
     groupId: '',
   };
+}
+
+function formatEstimateParts(totalSeconds: number, totalMeters: number, averagePace: string) {
+  const parts = [];
+  if (totalSeconds > 0) parts.push(formatDuration(totalSeconds));
+  if (totalMeters > 0) parts.push(formatDistance(totalMeters));
+  if (averagePace && averagePace !== '\u2014') parts.push(averagePace);
+  return parts.join(' · ');
+}
+
+function estimateUnavailableText(reason: AthleteEstimateRow['unavailableReason']) {
+  if (reason === 'open_steps') return 'Open steps do not have estimated distance or time.';
+  return 'Missing base pace — estimate unavailable';
 }
 
 function createDefaultStep(): WorkoutStep {
@@ -127,7 +157,7 @@ function emptyForm(): PlannedWorkoutFormState {
     sourceTemplateId: '',
     name: '',
     notes: '',
-    status: 'draft',
+    status: 'active',
     steps: [createDefaultStep()],
   };
 }
@@ -203,6 +233,8 @@ function toForm(plannedWorkout: PlannedWorkout): PlannedWorkoutFormState {
 }
 
 export function PlanningPlannedWorkouts() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const { clubId, coachEmail } = getPlanningSession();
   const [plannedWorkouts, setPlannedWorkouts] = useState<PlannedWorkout[]>([]);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
@@ -223,6 +255,9 @@ export function PlanningPlannedWorkouts() {
   const [scheduleError, setScheduleError] = useState('');
   const [scheduling, setScheduling] = useState(false);
   const [postCreate, setPostCreate] = useState<{ plannedWorkoutId: string; name: string } | null>(null);
+  const [postSchedule, setPostSchedule] = useState<PostScheduleState | null>(null);
+  const [sendingPostSchedule, setSendingPostSchedule] = useState(false);
+  const [autoSchedulingTemplateId, setAutoSchedulingTemplateId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PlannedWorkout | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -253,6 +288,52 @@ export function PlanningPlannedWorkouts() {
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    const state = location.state as ScheduleTemplateLocationState;
+    const templateId = state?.scheduleTemplateId?.trim();
+    if (!templateId || autoSchedulingTemplateId === templateId || templates.length === 0) return;
+
+    const template = templates.find((item) => item.templateId === templateId);
+    if (!template) {
+      setError('The newly created library workout was not found.');
+      navigate(location.pathname, { replace: true, state: null });
+      return;
+    }
+
+    const prepareSchedule = async () => {
+      try {
+        setAutoSchedulingTemplateId(templateId);
+        setError('');
+        setSuccess('Preparing workout for scheduling...');
+        const created = await createPlannedWorkout({
+          clubId,
+          coachEmail,
+          sourceTemplateId: template.templateId,
+          name: template.name,
+          notes: template.notes,
+          status: 'active',
+          steps: [],
+        });
+        await loadData();
+        setPlannedWorkouts((current) =>
+          current.some((item) => item.plannedWorkoutId === created.plannedWorkoutId)
+            ? current
+            : [created, ...current],
+        );
+        setPostCreate(null);
+        setSuccess('Workout ready to schedule.');
+        openScheduleDialog(created.plannedWorkoutId);
+      } catch (err) {
+        setError(toApiError(err).message);
+      } finally {
+        setAutoSchedulingTemplateId(null);
+        navigate(location.pathname, { replace: true, state: null });
+      }
+    };
+
+    void prepareSchedule();
+  }, [autoSchedulingTemplateId, clubId, coachEmail, loadData, location.pathname, location.state, navigate, templates]);
+
   const sortedPlannedWorkouts = useMemo(
     () => [...plannedWorkouts].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [plannedWorkouts],
@@ -264,7 +345,7 @@ export function PlanningPlannedWorkouts() {
     [athletes],
   );
   const sortedGroups = useMemo(() => [...groups].sort((a, b) => a.name.localeCompare(b.name)), [groups]);
-  const previewItems = useMemo(() => buildPreviewItems(form.steps), [form.steps]);
+  const previewItems = useMemo(() => buildWorkoutPreviewItems(form.steps), [form.steps]);
   const scheduleTargetWorkout = useMemo(
     () => plannedWorkouts.find((item) => item.plannedWorkoutId === scheduleForm.plannedWorkoutId) ?? null,
     [plannedWorkouts, scheduleForm.plannedWorkoutId],
@@ -290,6 +371,7 @@ export function PlanningPlannedWorkouts() {
   }, [athletes, scheduleForm.athleteId, scheduleForm.athleteIds, scheduleForm.mode, selectedGroup]);
   const scheduleEstimateRows = useMemo<AthleteEstimateRow[]>(() => {
     if (!scheduleTargetWorkout) return [];
+    const availability = getWorkoutEstimateAvailability(scheduleTargetWorkout.steps);
     return scheduleRecipients.map((athlete) => {
       const base10kPaceSeconds = athlete.base10kPaceSeconds ?? null;
       if (!base10kPaceSeconds || base10kPaceSeconds <= 0) {
@@ -299,15 +381,17 @@ export function PlanningPlannedWorkouts() {
           base10kPaceSeconds: null,
           totalSeconds: 0,
           totalMeters: 0,
-          averagePace: '—',
+          averagePace: '\u2014',
           hasEstimate: false,
+          unavailableReason: availability.hasOnlyOpenSteps ? 'open_steps' : 'missing_base_pace',
         };
       }
 
       const totals = calculateSmartWorkoutTotals(scheduleTargetWorkout.steps, { base10kPaceSeconds });
       const averagePace = totals.canComputeReliableAveragePace
         ? formatPace((totals.totalSeconds / totals.totalMeters) * 1000)
-        : '—';
+        : '\u2014';
+      const hasEstimate = totals.totalSeconds > 0 || totals.totalMeters > 0;
       return {
         athleteId: athlete.athleteId,
         name: athleteDisplay(athlete),
@@ -315,12 +399,13 @@ export function PlanningPlannedWorkouts() {
         totalSeconds: totals.totalSeconds,
         totalMeters: totals.totalMeters,
         averagePace,
-        hasEstimate: totals.totalSeconds > 0 || totals.totalMeters > 0,
+        hasEstimate,
+        unavailableReason: hasEstimate ? null : (availability.hasOnlyOpenSteps ? 'open_steps' : null),
       };
     });
   }, [scheduleRecipients, scheduleTargetWorkout]);
   const hasMissingBasePaceRecipients = useMemo(
-    () => scheduleEstimateRows.some((row) => row.base10kPaceSeconds == null),
+    () => scheduleEstimateRows.some((row) => row.unavailableReason === 'missing_base_pace'),
     [scheduleEstimateRows],
   );
   const scheduleRecipientSummary = useMemo(() => {
@@ -388,10 +473,15 @@ export function PlanningPlannedWorkouts() {
         athleteIds: scheduleForm.mode === 'multiple' ? scheduleForm.athleteIds : undefined,
         groupId: scheduleForm.mode === 'group' ? scheduleForm.groupId : undefined,
       };
-      await assignPlannedWorkout(scheduleForm.plannedWorkoutId, payload);
+      const response = await assignPlannedWorkout(scheduleForm.plannedWorkoutId, payload);
 
       setScheduleOpen(false);
       setPostCreate(null);
+      setPostSchedule({
+        assignments: response.items,
+        mode: scheduleForm.mode,
+        recipientSummary: scheduleRecipientSummary,
+      });
       setSuccess('Workout scheduled.');
     } catch (err) {
       setScheduleError(toApiError(err).message);
@@ -532,6 +622,54 @@ export function PlanningPlannedWorkouts() {
     }
   };
 
+  const sendPostScheduleToGarmin = async () => {
+    if (!postSchedule || postSchedule.assignments.length === 0) return;
+    try {
+      setSendingPostSchedule(true);
+      setError('');
+      setSuccess('');
+      const sendable = postSchedule.assignments.filter(
+        (assignment) => assignment.status === 'assigned' && (assignment.deliveryStatus === 'not_sent' || assignment.deliveryStatus === 'failed'),
+      );
+      if (sendable.length === 0) {
+        setPostSchedule(null);
+        setSuccess('No scheduled workouts need Garmin delivery.');
+        return;
+      }
+
+      const results = await Promise.all(sendable.map(async (assignment) => {
+        try {
+          const response = await sendAssignmentToGarmin(assignment.assignedWorkoutId);
+          return {
+            assignment,
+            ok: response.deliveryStatus !== 'failed',
+            message: response.error || response.message || '',
+          };
+        } catch (err) {
+          return {
+            assignment,
+            ok: false,
+            message: toApiError(err).message,
+          };
+        }
+      }));
+
+      const sentCount = results.filter((result) => result.ok).length;
+      const failed = results.filter((result) => !result.ok);
+      setPostSchedule(null);
+      if (failed.length > 0) {
+        const firstFailure = failed[0];
+        setError(`${sentCount} sent, ${failed.length} failed. ${firstFailure.assignment.athleteEmail}: ${firstFailure.message}`);
+      }
+      if (sentCount > 0) {
+        setSuccess(`Sent ${sentCount} workout${sentCount === 1 ? '' : 's'} to Garmin.`);
+      }
+      await loadData();
+    } finally {
+      setSendingPostSchedule(false);
+    }
+  };
+
   const openDeleteDialog = (plannedWorkout: PlannedWorkout) => {
     setDeleteTarget(plannedWorkout);
     setDeleteOpen(true);
@@ -582,10 +720,7 @@ export function PlanningPlannedWorkouts() {
         </Card>
 
         {loading ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
-            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
-            <p className="text-sm text-zinc-400">Loading planned workouts...</p>
-          </Card>
+          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60 p-8" />
         ) : sortedPlannedWorkouts.length === 0 ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
             <p className="text-sm text-zinc-400">No planned workouts yet.</p>
@@ -724,18 +859,6 @@ export function PlanningPlannedWorkouts() {
               <Textarea value={form.notes} onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))} className="border-zinc-700 bg-zinc-900" />
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Status</Label>
-              <select
-                value={form.status}
-                onChange={(e) => setForm((current) => ({ ...current, status: e.target.value === 'active' ? 'active' : 'draft' }))}
-                className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-              >
-                <option value="draft">draft</option>
-                <option value="active">active</option>
-              </select>
-            </div>
-
             {editing || form.mode !== 'library' || libraryBehavior === 'customize_copy' ? (
               <BasicWorkoutStepEditor steps={form.steps} onChange={(steps) => setForm((current) => ({ ...current, steps }))} />
             ) : (
@@ -797,9 +920,9 @@ export function PlanningPlannedWorkouts() {
             ) : (
               <div className="space-y-1.5 border-t border-zinc-800 pt-2">
                 {previewItems.map((item, index) => (
-                  <div key={`${item.label}-${index}`} className={item.nested ? 'pl-4' : ''}>
-                    <p className="text-xs font-medium text-zinc-200">{item.label}</p>
-                    <p className="pl-3 text-xs text-zinc-400">{item.details}</p>
+                  <div key={`${item.label}-${index}`} className={`min-w-0 ${item.nested ? 'pl-4' : ''}`}>
+                    <p className="break-words text-xs font-medium text-zinc-200">{item.label}</p>
+                    {item.details ? <p className="break-words pl-3 text-xs text-zinc-400">{item.details}</p> : null}
                   </div>
                 ))}
               </div>
@@ -987,11 +1110,9 @@ export function PlanningPlannedWorkouts() {
                         >
                           <span className="truncate text-zinc-200">{row.name}</span>
                           {row.hasEstimate ? (
-                            <span className="text-zinc-300">
-                              {formatDuration(row.totalSeconds)} · {formatDistance(row.totalMeters)} · {row.averagePace}
-                            </span>
+                            <span className="text-zinc-300">{formatEstimateParts(row.totalSeconds, row.totalMeters, row.averagePace)}</span>
                           ) : (
-                            <span className="text-zinc-500">Missing base pace — estimate unavailable</span>
+                            <span className="text-zinc-500">{estimateUnavailableText(row.unavailableReason)}</span>
                           )}
                         </div>
                       ))}
@@ -1017,6 +1138,47 @@ export function PlanningPlannedWorkouts() {
             </Button>
             <Button type="button" onClick={() => void submitSchedule()} disabled={scheduling}>
               {scheduling ? 'Scheduling...' : 'Schedule workout'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(postSchedule)} onOpenChange={(open) => (!open ? setPostSchedule(null) : null)}>
+        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Workout scheduled.</DialogTitle>
+            <DialogDescription className="text-zinc-400">
+              {postSchedule?.recipientSummary ?? ''}
+            </DialogDescription>
+          </DialogHeader>
+
+          <Card className="space-y-2 border-zinc-800 bg-zinc-900/60 p-3 text-xs text-zinc-300">
+            <p>
+              {postSchedule?.assignments.length ?? 0} assignment{postSchedule?.assignments.length === 1 ? '' : 's'} created.
+            </p>
+            {postSchedule?.mode === 'group' || postSchedule?.mode === 'multiple' ? (
+              <p className="text-zinc-500">Send to Garmin runs once from here and reports per-athlete failures.</p>
+            ) : (
+              <p className="text-zinc-500">Send to Garmin uses the same manual delivery action as the assignments screen.</p>
+            )}
+          </Card>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              className="border-zinc-700"
+              onClick={() => setPostSchedule(null)}
+              disabled={sendingPostSchedule}
+            >
+              Later
+            </Button>
+            <Button
+              type="button"
+              onClick={() => void sendPostScheduleToGarmin()}
+              disabled={sendingPostSchedule || !postSchedule?.assignments.length}
+            >
+              {sendingPostSchedule ? 'Sending...' : postSchedule?.mode === 'single' ? 'Send to Garmin now' : 'Send all to Garmin'}
             </Button>
           </DialogFooter>
         </DialogContent>

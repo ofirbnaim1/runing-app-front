@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeft, Copy, Loader2, Lock, Mail } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { PasswordInput } from '../components/ui/password-input';
@@ -21,7 +21,6 @@ export function Login() {
   const [copyStatus, setCopyStatus] = useState('');
   const [resetWarning, setResetWarning] = useState('');
   const navigate = useNavigate();
-  const location = useLocation();
   const { login } = useSession();
 
   const handleContinue = async (e: React.FormEvent) => {
@@ -33,12 +32,14 @@ export function Login() {
 
     try {
       const auth = await login(email, password);
-      const target = typeof location.state === 'object' && location.state && 'from' in location.state
-        ? String((location.state as { from?: string }).from || '/')
-        : '/';
       const role = (auth.role || '').trim().toLowerCase();
-      const athleteDefaultTarget = role === 'athlete' && target === '/' ? '/calendar' : target;
-      const nextTarget = shouldUseOwnerDashboardAsDefault(auth) ? '/owner' : athleteDefaultTarget;
+      const nextTarget = shouldUseOwnerDashboardAsDefault(auth)
+        ? '/owner'
+        : role === 'athlete'
+          ? '/'
+          : hasCoachWorkspace(auth)
+            ? '/planning'
+            : '/';
       console.info('[owner-debug] role', (auth.role || '').trim().toLowerCase() || 'unknown');
       console.info('[owner-debug] isGlobalOwner', Boolean(auth.isGlobalOwner));
       console.info('[owner-debug] isOwner', isOwner(auth));
@@ -46,7 +47,6 @@ export function Login() {
       console.info('[owner-debug] isOwnerOnly', isOwnerOnly(auth));
       console.info('[owner-debug] isDualOwnerCoach', isDualOwnerCoach(auth));
       console.info('[owner-debug] ownerDashboardDefault', shouldUseOwnerDashboardAsDefault(auth));
-      console.info('[owner-debug] current path', location.pathname);
       console.info('[owner-debug] redirect target', nextTarget);
       navigate(nextTarget, { replace: true });
     } catch (err) {

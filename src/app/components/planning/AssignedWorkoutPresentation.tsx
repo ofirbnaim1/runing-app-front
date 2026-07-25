@@ -1,15 +1,11 @@
-import { Activity, Calendar, ChevronDown, Clock, GitCompareArrows, Heart, ListOrdered, Repeat, StickyNote, TrendingUp } from 'lucide-react';
+import { Activity, ArrowRight, Calendar, ChevronDown, Clock, GitCompareArrows, Heart, ListOrdered, Repeat, StickyNote, TrendingUp } from 'lucide-react';
 import type { WorkoutDetailsDto, WorkoutStepGroupDto } from '../../api/contracts';
 import type { AssignedWorkout, ResolvedWorkoutStep } from '../../api/planning-contracts';
 import { getIconSemanticClass } from '../../design/iconSemantics';
 import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../../utils/formatters';
 import { MetricCard } from '../MetricCard';
 import { Card } from '../ui/card';
-
-function formatStepType(stepType: string) {
-  if (!stepType) return 'Step';
-  return stepType[0].toUpperCase() + stepType.slice(1);
-}
+import { buildWorkoutPreviewItems } from './workout-preview';
 
 function normalizeStepText(value: string | null | undefined) {
   const normalized = (value || '').trim().replace(/\s+/g, ' ');
@@ -32,60 +28,6 @@ function normalizeBlockText(value: string | null | undefined) {
   }
 
   return normalized;
-}
-
-function formatDurationLabel(step: ResolvedWorkoutStep) {
-  if (step.stepType === 'repeat') {
-    return `${step.repeatCount ?? 1} rounds`;
-  }
-
-  if (!Number.isFinite(step.durationValue as number) || !step.durationUnit) {
-    return '';
-  }
-
-  return `${step.durationValue} ${step.durationUnit}`;
-}
-
-function formatStepSummary(step: ResolvedWorkoutStep) {
-  return [formatDurationLabel(step), normalizeStepText(step.resolvedDisplayText)].filter(Boolean).join('  |  ');
-}
-
-function getSectionTitle(step: ResolvedWorkoutStep) {
-  switch (step.stepType) {
-    case 'warmup':
-      return 'Warmup';
-    case 'cooldown':
-      return 'Cooldown';
-    case 'repeat':
-      return `Repeat x${step.repeatCount ?? 1}`;
-    default:
-      return formatStepType(step.stepType);
-  }
-}
-
-function getStepCoachNote(step: ResolvedWorkoutStep) {
-  const note = normalizeStepText(step.plannedNotes);
-  if (!note) {
-    return '';
-  }
-
-  const summary = normalizeStepText(formatStepSummary(step)).toLowerCase();
-  const resolvedDisplay = normalizeStepText(step.resolvedDisplayText).toLowerCase();
-  const noteLower = note.toLowerCase();
-
-  if (summary && (summary.includes(noteLower) || noteLower.includes(summary))) {
-    return '';
-  }
-
-  if (resolvedDisplay && (resolvedDisplay.includes(noteLower) || noteLower.includes(resolvedDisplay))) {
-    return '';
-  }
-
-  if (step.effortLabel && noteLower === step.effortLabel.trim().toLowerCase()) {
-    return '';
-  }
-
-  return note;
 }
 
 function formatDistanceValue(value: number) {
@@ -133,49 +75,6 @@ function getPlannedVsActualMessage(workout: WorkoutDetailsDto) {
   }
 }
 
-function StepTree({ steps, depth = 0 }: { steps: ResolvedWorkoutStep[]; depth?: number }) {
-  return (
-    <div className="space-y-2.5">
-      {steps.map((step, index) => (
-        <div
-          key={`${step.stepKey || step.stepType || 'step'}-${depth}-${index}`}
-          className={`rounded-2xl border p-3.5 ${step.stepType === 'repeat' ? 'border-sky-500/20 bg-sky-500/[0.05]' : 'border-zinc-800 bg-zinc-950/60'}`}
-          style={{ marginLeft: depth > 0 ? `${depth * 12}px` : 0 }}
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              {depth === 0 ? (
-                <div className="mb-1 text-[11px] font-medium tracking-[0.12em] text-zinc-500">
-                  Step {index + 1}
-                </div>
-              ) : null}
-              <div className="text-sm font-semibold text-white">
-                {depth === 0 ? getSectionTitle(step) : formatStepType(step.stepType)}
-              </div>
-              {step.stepType !== 'repeat' && formatStepSummary(step) ? (
-                <div className="mt-1 text-sm text-zinc-300">{formatStepSummary(step)}</div>
-              ) : null}
-              {step.stepType !== 'repeat' && getStepCoachNote(step) ? (
-                <div className="mt-1 text-xs text-zinc-500">Coach note: {getStepCoachNote(step)}</div>
-              ) : null}
-            </div>
-          </div>
-
-          {step.children.length > 0 ? (
-            <div className="mt-3">
-              <div className="mb-2 flex items-center gap-2 text-xs tracking-[0.12em] text-zinc-500">
-                <Repeat className={`h-3.5 w-3.5 ${getIconSemanticClass('action')}`} />
-                Loop steps
-              </div>
-              <StepTree steps={step.children} depth={depth + 1} />
-            </div>
-          ) : null}
-        </div>
-      ))}
-    </div>
-  );
-}
-
 export function formatAssignmentStatusLabel(status: string) {
   switch ((status || '').trim().toLowerCase()) {
     case 'assigned':
@@ -201,6 +100,111 @@ function statusBadgeClass(statusLabel: string) {
   return 'border-sky-400/30 bg-sky-500/15 text-sky-200';
 }
 
+type ScheduledWorkoutSummaryCardProps = {
+  title: string;
+  scheduledDate: string;
+  statusLabel?: string;
+  estimatedDistanceMeters?: number | null;
+  estimatedDurationSeconds?: number | null;
+  targetSummary?: string | null;
+  actionLabel?: string;
+  onAction?: () => void;
+};
+
+export function ScheduledWorkoutSummaryCard({
+  title,
+  scheduledDate,
+  statusLabel = 'Scheduled',
+  estimatedDistanceMeters = null,
+  estimatedDurationSeconds = null,
+  targetSummary = '',
+  actionLabel,
+  onAction,
+}: ScheduledWorkoutSummaryCardProps) {
+  const normalizedSummary = normalizeBlockText(targetSummary);
+  const estimatedFields = [
+    estimatedDistanceMeters && estimatedDistanceMeters > 0 ? 'distance' : null,
+    estimatedDurationSeconds && estimatedDurationSeconds > 0 ? 'duration' : null,
+    scheduledDate ? 'date' : null,
+  ].filter(Boolean).length;
+
+  return (
+    <Card className="border-zinc-800 bg-zinc-900/60 p-3.5">
+      <div className="space-y-2.5">
+        <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0">
+            <div className="mb-1 flex flex-wrap items-center gap-2">
+              <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${statusBadgeClass(statusLabel)}`}>
+                {statusLabel}
+              </span>
+            </div>
+            <h3 className="mb-1 break-words text-lg font-semibold leading-tight text-white sm:text-xl">{title}</h3>
+            <p className="text-sm text-zinc-400">{formatAppDate(scheduledDate) || 'Date not set'}</p>
+          </div>
+          {actionLabel && onAction ? (
+            <button
+              type="button"
+              onClick={onAction}
+              className="inline-flex w-full shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm font-medium text-zinc-100 transition-colors hover:bg-zinc-800 sm:w-auto"
+            >
+              {actionLabel}
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </button>
+          ) : null}
+        </div>
+
+        <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-3">
+          <p className="mb-2 text-[11px] font-semibold tracking-[0.12em] text-zinc-500">
+            Estimated workout
+          </p>
+          <div className={`grid grid-cols-1 gap-3 ${estimatedFields >= 3 ? 'min-[460px]:grid-cols-3' : 'min-[460px]:grid-cols-2'}`}>
+            {estimatedDistanceMeters && estimatedDistanceMeters > 0 ? (
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-zinc-500">
+                  <Activity className={`h-4 w-4 shrink-0 ${getIconSemanticClass('distance')}`} />
+                  <div>Distance</div>
+                </div>
+                <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-white sm:text-lg">
+                  {formatDistanceMeters(estimatedDistanceMeters)}
+                </div>
+              </div>
+            ) : null}
+            {estimatedDurationSeconds && estimatedDurationSeconds > 0 ? (
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-zinc-500">
+                  <Clock className={`h-4 w-4 shrink-0 ${getIconSemanticClass('duration')}`} />
+                  <div>Time</div>
+                </div>
+                <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-white sm:text-lg">
+                  {formatDurationHms(estimatedDurationSeconds)}
+                </div>
+              </div>
+            ) : null}
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-zinc-500">
+                <Calendar className={`h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
+                <div>Date</div>
+              </div>
+              <div className="mt-1.5 whitespace-nowrap pr-3 text-base font-semibold leading-tight text-white sm:text-lg">
+                {formatAppDate(scheduledDate) || '-'}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {normalizedSummary ? (
+          <div className="rounded-2xl border border-zinc-800 bg-zinc-950/50 px-4 py-3">
+            <p className="mb-1 text-[11px] font-semibold tracking-[0.12em] text-zinc-500">
+              Workout preview
+            </p>
+            <p className="break-words text-sm leading-6 text-zinc-300">{normalizedSummary}</p>
+          </div>
+        ) : null}
+      </div>
+    </Card>
+  );
+}
+
 export function AssignedWorkoutPlanView({
   workout,
   statusLabel = formatAssignmentStatusLabel(workout.status),
@@ -210,48 +214,49 @@ export function AssignedWorkoutPlanView({
 }) {
   const notes = normalizeBlockText(workout.notes);
   const sections = workout.resolvedSteps ?? [];
+  const previewItems = buildWorkoutPreviewItems(sections, { base10kPaceSeconds: workout.estimateBasePaceSeconds ?? null });
 
   return (
     <div className="space-y-4">
-      <Card className="border-zinc-800 bg-zinc-900/60 p-4">
-        <div className="mb-3">
-          <div className="mb-1.5 flex flex-wrap items-center gap-2">
+      <Card className="border-zinc-800 bg-zinc-900/60 p-3.5">
+        <div className="mb-2.5">
+          <div className="mb-1 flex flex-wrap items-center gap-2">
             <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold ${statusBadgeClass(statusLabel)}`}>
               {statusLabel}
             </span>
           </div>
-          <h2 className="mb-1 text-xl font-semibold leading-tight text-white">{workout.name}</h2>
+          <h2 className="mb-1 text-lg font-semibold leading-tight text-white sm:text-xl">{workout.name}</h2>
           <p className="text-sm text-zinc-400">{formatAppDate(workout.scheduledDate) || 'Date not set'}</p>
         </div>
-        <div className="rounded-2xl border border-sky-900/50 bg-slate-950/40 p-4">
-          <p className="mb-2.5 text-[11px] font-semibold tracking-[0.12em] text-sky-200/80">
-            Scheduled workout
+        <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-3">
+          <p className="mb-2 text-[11px] font-semibold tracking-[0.12em] text-zinc-500">
+            Estimated workout
           </p>
-          <div className="grid grid-cols-1 gap-4 min-[460px]:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
+              <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-zinc-500">
                 <Activity className={`h-4 w-4 shrink-0 ${getIconSemanticClass('distance')}`} />
                 <div>Distance</div>
               </div>
-              <div className="mt-2 whitespace-nowrap pr-2 text-lg font-semibold leading-tight text-white">
+              <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-white sm:text-lg">
                 {workout.estimatedDistanceMeters ? formatDistanceMeters(workout.estimatedDistanceMeters) : '-'}
               </div>
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
+              <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-zinc-500">
                 <Clock className={`h-4 w-4 shrink-0 ${getIconSemanticClass('duration')}`} />
                 <div>Time</div>
               </div>
-              <div className="mt-2 whitespace-nowrap pr-2 text-lg font-semibold leading-tight text-white">
+              <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-white sm:text-lg">
                 {workout.estimatedDurationSeconds ? formatDurationHms(workout.estimatedDurationSeconds) : '-'}
               </div>
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
+              <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-zinc-500">
                 <Calendar className={`h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
                 <div>Date</div>
               </div>
-              <div className="mt-2 whitespace-nowrap pr-3 text-sm font-semibold leading-tight text-white sm:text-lg">
+              <div className="mt-1.5 whitespace-nowrap pr-3 text-sm font-semibold leading-tight text-white sm:text-lg">
                 {formatAppDate(workout.scheduledDate) || '-'}
               </div>
             </div>
@@ -275,7 +280,14 @@ export function AssignedWorkoutPlanView({
           Workout steps
         </div>
         {sections.length > 0 ? (
-          <StepTree steps={sections} />
+          <div className="space-y-1.5">
+            {previewItems.map((item, index) => (
+              <div key={`${item.label}-${index}`} className={`min-w-0 ${item.nested ? 'pl-4' : ''}`}>
+                <p className="break-words text-xs font-medium text-zinc-200">{item.label}</p>
+                {item.details ? <p className="break-words pl-3 text-xs text-zinc-400">{item.details}</p> : null}
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-3 py-4 text-sm text-zinc-400">
             No planned steps were returned for this scheduled workout.

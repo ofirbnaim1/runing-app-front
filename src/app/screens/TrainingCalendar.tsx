@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
+import { LoadingState } from '../components/LoadingState';
 import {
   addDays,
   addMonths,
@@ -23,20 +24,35 @@ import type { CalendarRangeMode, CalendarWorkoutItem } from '../components/train
 import { Card } from '../components/ui/card';
 import { useSession } from '../session-provider';
 
-const TODAY = new Date('2026-07-18T12:00:00');
+function getLocalToday() {
+  return new Date();
+}
+
+function getLocalTodayKey() {
+  return toDayKey(getLocalToday());
+}
+
+function dateFromDayKey(dayKey: string) {
+  const [year, month, day] = dayKey.split('-').map(Number);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+    return null;
+  }
+
+  return new Date(year, month - 1, day);
+}
 
 export function TrainingCalendar() {
   const navigate = useNavigate();
   const { athleteEmail, authContext } = useSession();
   const clubId = authContext?.club?.clubId?.trim() || '';
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
-  const todayKey = toDayKey(TODAY);
+  const todayKey = getLocalTodayKey();
   const [items, setItems] = useState<CalendarWorkoutItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [rangeMode, setRangeMode] = useState<CalendarRangeMode>('week');
-  const [anchorDate, setAnchorDate] = useState(startOfWeek(TODAY));
-  const [selectedDate, setSelectedDate] = useState(todayKey);
+  const [anchorDate, setAnchorDate] = useState(() => startOfWeek(getLocalToday()));
+  const [selectedDate, setSelectedDate] = useState(() => getLocalTodayKey());
 
   useEffect(() => {
     if (!athleteEmail || !isAthlete) {
@@ -133,11 +149,12 @@ export function TrainingCalendar() {
   };
 
   const handleRangeModeChange = (nextRangeMode: CalendarRangeMode) => {
+    const baseDate = dateFromDayKey(selectedDate) ?? getLocalToday();
     setRangeMode(nextRangeMode);
     if (nextRangeMode === 'month') {
-      setAnchorDate(startOfMonth(anchorDate));
+      setAnchorDate(startOfMonth(baseDate));
     } else {
-      setAnchorDate(startOfWeek(anchorDate));
+      setAnchorDate(startOfWeek(baseDate));
     }
   };
 
@@ -160,8 +177,10 @@ export function TrainingCalendar() {
   };
 
   const handleToday = () => {
-    setAnchorDate(rangeMode === 'month' ? startOfMonth(TODAY) : startOfWeek(TODAY));
-    setSelectedDate(todayKey);
+    const today = getLocalToday();
+    const nextTodayKey = toDayKey(today);
+    setAnchorDate(rangeMode === 'month' ? startOfMonth(today) : startOfWeek(today));
+    setSelectedDate(nextTodayKey);
   };
 
   const handleOpenWorkout = (workout: CalendarWorkoutItem) => {
@@ -228,10 +247,7 @@ export function TrainingCalendar() {
         ) : null}
 
         {loading ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
-            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
-            <p className="text-sm text-zinc-400">Loading calendar...</p>
-          </Card>
+          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60" />
         ) : null}
 
         <TrainingCalendarGrid

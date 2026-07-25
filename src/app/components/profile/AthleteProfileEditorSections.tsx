@@ -21,6 +21,9 @@ export type AthleteProfileEditorValues = {
   pb10k: string;
   pbHalf: string;
   pbMarathon: string;
+  goalName?: string;
+  goalDate?: string;
+  goalTargetTime?: string;
 };
 
 type PersonalBestErrors = Partial<Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string>>;
@@ -34,6 +37,8 @@ type AthleteProfileEditorSectionsProps = {
   basePaceOptions: number[];
   showAthleteFields: boolean;
   showDateOfBirth?: boolean;
+  showAddress?: boolean;
+  showWorkplace?: boolean;
   emailNote?: string;
   addressNote?: string;
   basePaceNote?: string;
@@ -51,6 +56,7 @@ type AthleteProfileEditorSectionsProps = {
   maxHrPlaceholder?: string;
   personalBestsNote?: string;
   personalBestPlaceholder?: string;
+  showGoalFields?: boolean;
 };
 
 function formatPaceOption(seconds: number) {
@@ -65,6 +71,8 @@ export function AthleteProfileEditorSections({
   basePaceOptions,
   showAthleteFields,
   showDateOfBirth = false,
+  showAddress = true,
+  showWorkplace = true,
   emailNote,
   addressNote,
   basePaceNote,
@@ -82,6 +90,7 @@ export function AthleteProfileEditorSections({
   maxHrPlaceholder,
   personalBestsNote = 'Enter race results in HH:MM:SS format.',
   personalBestPlaceholder = 'HH:MM:SS',
+  showGoalFields = false,
 }: AthleteProfileEditorSectionsProps) {
   const displayNamePreview = [values.firstName.trim(), values.lastName.trim()].filter(Boolean).join(' ').trim();
 
@@ -164,17 +173,21 @@ export function AthleteProfileEditorSections({
             <Input value={values.phone} onChange={(e) => onFieldChange('phone', e.target.value)} className="border-zinc-700 bg-zinc-900" />
             {fieldErrors?.phone ? <p className="text-xs text-red-300">{fieldErrors.phone}</p> : null}
           </div>
-          <div className="space-y-1.5">
-            <Label>Address</Label>
-            <Input value={values.address} onChange={(e) => onFieldChange('address', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            {addressNote ? <p className="text-xs text-zinc-500">{addressNote}</p> : null}
-            {fieldErrors?.address ? <p className="text-xs text-red-300">{fieldErrors.address}</p> : null}
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label>Workplace</Label>
-            <Input value={values.workplaceName} onChange={(e) => onFieldChange('workplaceName', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            {fieldErrors?.workplaceName ? <p className="text-xs text-red-300">{fieldErrors.workplaceName}</p> : null}
-          </div>
+          {showAddress ? (
+            <div className="space-y-1.5">
+              <Label>Address</Label>
+              <Input value={values.address} onChange={(e) => onFieldChange('address', e.target.value)} className="border-zinc-700 bg-zinc-900" />
+              {addressNote ? <p className="text-xs text-zinc-500">{addressNote}</p> : null}
+              {fieldErrors?.address ? <p className="text-xs text-red-300">{fieldErrors.address}</p> : null}
+            </div>
+          ) : null}
+          {showWorkplace ? (
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Workplace</Label>
+              <Input value={values.workplaceName} onChange={(e) => onFieldChange('workplaceName', e.target.value)} className="border-zinc-700 bg-zinc-900" />
+              {fieldErrors?.workplaceName ? <p className="text-xs text-red-300">{fieldErrors.workplaceName}</p> : null}
+            </div>
+          ) : null}
           {showDateOfBirth ? (
             <div className="space-y-1.5 sm:col-span-2">
               <DateInputField
@@ -249,6 +262,43 @@ export function AthleteProfileEditorSections({
               </div>
             </div>
           </Card>
+
+          {showGoalFields ? (
+            <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-3">
+              <div>
+                <p className="text-sm font-semibold">Next Goal</p>
+                <p className="text-xs text-zinc-500">Set the race or target shown on your Dashboard.</p>
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label>Goal name</Label>
+                  <Input
+                    value={values.goalName ?? ''}
+                    onChange={(event) => onFieldChange('goalName', event.target.value)}
+                    placeholder="Marathon Sevilla"
+                    className="border-zinc-700 bg-zinc-900"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <DateInputField
+                    label="Goal date"
+                    value={values.goalDate ?? ''}
+                    onChange={(value) => onFieldChange('goalDate', value)}
+                    className="w-full min-w-0 max-w-full"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Target time</Label>
+                  <Input
+                    value={values.goalTargetTime ?? ''}
+                    onChange={(event) => onFieldChange('goalTargetTime', event.target.value)}
+                    placeholder="sub 02:30:00"
+                    className="border-zinc-700 bg-zinc-900"
+                  />
+                </div>
+              </div>
+            </Card>
+          ) : null}
         </>
       ) : null}
     </>

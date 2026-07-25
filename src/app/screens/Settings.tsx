@@ -1,13 +1,14 @@
-import { KeyRound, LogOut, Satellite, User } from 'lucide-react';
+import { KeyRound, LogOut, User } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
-import { isGlobalOwner, useSession } from '../session-provider';
+import { resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
+import { formatUserRole } from '../utils/formatters';
 
 export function Settings() {
   const navigate = useNavigate();
-  const { athleteEmail, authContext, garmin, logout } = useSession();
-  const globalOwner = isGlobalOwner(authContext);
+  const { athleteEmail, authContext, logout } = useSession();
+  const roleLabel = resolveCoachOwnerRoleLabel(authContext, '/settings') || formatUserRole(authContext?.role);
   const fullName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || athleteEmail || 'User';
   const email = athleteEmail || authContext?.user?.email || 'No email';
 
@@ -26,24 +27,13 @@ export function Settings() {
         <Card className="border-zinc-800 bg-zinc-900/60 p-4">
           <p className="text-sm font-semibold text-zinc-100">{fullName}</p>
           <p className="mt-1 truncate text-xs text-zinc-500">{email}</p>
-          <p className="mt-2 text-xs text-zinc-400">
-            {globalOwner ? 'Global Owner Account' : garmin?.connected ? 'Garmin Connected' : 'Garmin Not Connected'}
-          </p>
+          <p className="mt-2 text-xs text-zinc-400">{roleLabel}</p>
         </Card>
 
-        {!globalOwner ? (
-          <Button type="button" variant="outline" className="w-full justify-start border-zinc-700" onClick={() => navigate('/profile')}>
-            <User className="mr-2 h-4 w-4" />
-            Profile
-          </Button>
-        ) : null}
-
-        {!globalOwner ? (
-          <Button type="button" variant="outline" className="w-full justify-start border-zinc-700" onClick={() => navigate('/connect-garmin')}>
-            <Satellite className="mr-2 h-4 w-4" />
-            {garmin?.connected ? 'Garmin settings' : 'Connect Garmin'}
-          </Button>
-        ) : null}
+        <Button type="button" variant="outline" className="w-full justify-start border-zinc-700" onClick={() => navigate('/profile')}>
+          <User className="mr-2 h-4 w-4" />
+          Profile
+        </Button>
 
         <Button type="button" variant="outline" className="w-full justify-start border-zinc-700" onClick={() => navigate('/change-password')}>
           <KeyRound className="mr-2 h-4 w-4" />

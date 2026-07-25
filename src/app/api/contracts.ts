@@ -198,6 +198,9 @@ export interface MyProfileDto {
   preferredDistance: string;
   weeklyMileageKm: number | null;
   notes: string;
+  goalName: string;
+  goalDate: string;
+  goalTargetTime: string;
   hasAthleteProfile: boolean;
   maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
@@ -226,6 +229,9 @@ export interface UpdateMyProfileRequestDto {
   preferredDistance: string;
   weeklyMileageKm: number | null;
   notes: string;
+  goalName: string;
+  goalDate: string;
+  goalTargetTime: string;
   maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
@@ -236,6 +242,18 @@ export interface UpdateMyProfileRequestDto {
     halfMarathon: number | null;
     marathon: number | null;
   };
+}
+
+export interface MyGoalDto {
+  goalName: string;
+  goalDate: string;
+  goalTargetTime: string;
+}
+
+export interface UpdateMyGoalRequestDto {
+  goalName: string;
+  goalDate: string;
+  goalTargetTime: string;
 }
 
 export interface CreateProfileImageUploadUrlRequestDto {

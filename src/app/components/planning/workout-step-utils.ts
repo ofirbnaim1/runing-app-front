@@ -52,6 +52,54 @@ export type StepCalculatedSummary = {
   children: StepCalculatedSummary[];
 };
 
+export type WorkoutEstimateAvailability = {
+  leafStepCount: number;
+  openStepCount: number;
+  hasOnlyOpenSteps: boolean;
+  hasOpenSteps: boolean;
+};
+
+function isLapButtonPressStep(step: WorkoutStep) {
+  return step.stepType !== 'repeat' && step.advancementType === 'lap_button_press';
+}
+
+function collectEstimateAvailability(step: WorkoutStep): Pick<WorkoutEstimateAvailability, 'leafStepCount' | 'openStepCount'> {
+  if (step.stepType === 'repeat') {
+    return (step.children || []).reduce(
+      (acc, child) => {
+        const childAvailability = collectEstimateAvailability(child);
+        acc.leafStepCount += childAvailability.leafStepCount;
+        acc.openStepCount += childAvailability.openStepCount;
+        return acc;
+      },
+      { leafStepCount: 0, openStepCount: 0 },
+    );
+  }
+
+  return {
+    leafStepCount: 1,
+    openStepCount: isLapButtonPressStep(step) ? 1 : 0,
+  };
+}
+
+export function getWorkoutEstimateAvailability(steps: WorkoutStep[]): WorkoutEstimateAvailability {
+  const totals = (steps || []).reduce(
+    (acc, step) => {
+      const current = collectEstimateAvailability(step);
+      acc.leafStepCount += current.leafStepCount;
+      acc.openStepCount += current.openStepCount;
+      return acc;
+    },
+    { leafStepCount: 0, openStepCount: 0 },
+  );
+
+  return {
+    ...totals,
+    hasOnlyOpenSteps: totals.leafStepCount > 0 && totals.leafStepCount === totals.openStepCount,
+    hasOpenSteps: totals.openStepCount > 0,
+  };
+}
+
 function unitToSeconds(value: number, unit: string) {
   if (!Number.isFinite(value)) return 0;
   if (unit === 'minutes') return value * 60;

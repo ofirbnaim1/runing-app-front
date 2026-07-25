@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
-import { Activity, Heart, Clock, TrendingUp, RefreshCw, CalendarDays, ChevronDown, GitCompareArrows } from 'lucide-react';
+import { Activity, Heart, Clock, TrendingUp, RefreshCw, CalendarDays, ChevronDown } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { MetricCard } from '../components/MetricCard';
 import { ViewToggle } from '../components/ViewToggle';
@@ -11,6 +11,7 @@ import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recha
 import type { WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 import { fetchWorkoutDetails } from '../api/runcompare';
 import { toApiError } from '../api/client';
+import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDurationHms } from '../utils/formatters';
 import { getIconSemanticClass } from '../design/iconSemantics';
@@ -55,6 +56,8 @@ type UnassignedLapRow = {
 
 const STEP_TYPE_ORDER = ['Warmup', 'Run', 'Recovery', 'Cooldown', 'Rest'] as const;
 const EXTRA_KM_FILTER = 'Extra KM';
+const EXTRA_DISTANCE_TOLERANCE_KM = 0.05;
+const EXTRA_DURATION_TOLERANCE_SECONDS = 30;
 
 function formatPaceFromSeconds(paceSeconds: number) {
   if (!Number.isFinite(paceSeconds) || paceSeconds <= 0) {
@@ -132,6 +135,18 @@ function buildUnassignedLapRows(laps: WorkoutLapDto[]): UnassignedLapRow[] {
     paceLabel: lap.avgPace || (lap.distanceKm > 0 ? formatPaceFromSeconds(lap.timeSeconds / lap.distanceKm) : '-'),
     avgHr: lap.avgHr,
   }));
+}
+
+function isMeaningfulExtraLap(lap: WorkoutLapDto) {
+  const distanceKm = Number(lap.distanceKm);
+  const timeSeconds = Number(lap.timeSeconds);
+  const hasExtraDistance = Number.isFinite(distanceKm) && distanceKm > EXTRA_DISTANCE_TOLERANCE_KM;
+  const hasExtraDuration = Number.isFinite(timeSeconds) && timeSeconds > EXTRA_DURATION_TOLERANCE_SECONDS;
+  return hasExtraDistance || hasExtraDuration;
+}
+
+function getMeaningfulExtraLaps(laps: WorkoutLapDto[]) {
+  return (laps || []).filter(isMeaningfulExtraLap);
 }
 
 function getPlannedVsActualMessage(workout: WorkoutDetailsDto) {
@@ -519,14 +534,9 @@ export function WorkoutDetails() {
   const isLegacyFallback = comparisonMode === 'legacy_fallback';
   const isPlannedOnly = comparisonMode === 'planned_only';
   const hasGroupedComparison = comparisonMode === 'planned_vs_actual';
-  const hasPlannedVsActualExperience = Boolean(
-    workout?.plannedVsActual.hasPlannedSteps
-    || workout?.plannedVsActual.groups.length
-    || workout?.plannedVsActual.unassignedActualLaps.length,
-  );
-  const shouldShowPlannedVsActualCta = Boolean(
-    hasPlannedVsActualExperience
-    || routeState?.comparisonAvailable,
+  const meaningfulExtraLaps = useMemo(
+    () => getMeaningfulExtraLaps(workout?.plannedVsActual.unassignedActualLaps ?? []),
+    [workout],
   );
 
   useEffect(() => {
@@ -549,9 +559,15 @@ export function WorkoutDetails() {
     return [
       'Total',
       ...STEP_TYPE_ORDER.filter((label) => present.has(label)),
-      ...(workout?.plannedVsActual.unassignedActualLaps.length ? [EXTRA_KM_FILTER] : []),
+      ...(meaningfulExtraLaps.length ? [EXTRA_KM_FILTER] : []),
     ];
-  }, [workout]);
+  }, [meaningfulExtraLaps.length, workout]);
+
+  useEffect(() => {
+    if (!availableStepFilters.includes(selectedStepFilter)) {
+      setSelectedStepFilter('Total');
+    }
+  }, [availableStepFilters, selectedStepFilter]);
 
   const filteredStepGroups = useMemo(() => {
     const groups = workout?.plannedVsActual.groups ?? [];
@@ -567,12 +583,12 @@ export function WorkoutDetails() {
   }, [selectedStepFilter, workout]);
 
   const unassignedLapRows = useMemo(() => {
-    return workout ? buildUnassignedLapRows(workout.plannedVsActual.unassignedActualLaps) : [];
-  }, [workout]);
+    return buildUnassignedLapRows(meaningfulExtraLaps);
+  }, [meaningfulExtraLaps]);
 
   const unassignedActualLaps = useMemo(() => {
-    return workout?.plannedVsActual.unassignedActualLaps ?? [];
-  }, [workout]);
+    return meaningfulExtraLaps;
+  }, [meaningfulExtraLaps]);
 
   const visibleUnassignedLapRows = useMemo(() => {
     if (selectedStepFilter === 'Total' || selectedStepFilter === EXTRA_KM_FILTER) {
@@ -581,6 +597,10 @@ export function WorkoutDetails() {
 
     return [];
   }, [selectedStepFilter, unassignedLapRows]);
+
+  const extraSummaryMetrics = useMemo(() => {
+    return buildSummaryFromLaps(unassignedActualLaps);
+  }, [unassignedActualLaps]);
 
   const summaryMetrics = useMemo(() => {
     if (workout && selectedStepFilter === 'Total') {
@@ -654,14 +674,7 @@ export function WorkoutDetails() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
-        <Card className="p-6 bg-zinc-900/50 border-zinc-800 max-w-md w-full text-center">
-          <RefreshCw className={`w-6 h-6 animate-spin mx-auto mb-3 ${getIconSemanticClass('action')}`} />
-          <p className="text-sm text-zinc-300">Loading workout details...</p>
-        </Card>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   if (error || !workout) {
@@ -703,16 +716,6 @@ export function WorkoutDetails() {
           <MetricCard icon={Clock} iconSemantic="duration" label="Duration" value={formatDurationHms(workout.totalTimeSeconds)} compact />
           <MetricCard icon={Heart} iconSemantic="heartRate" label="Avg Heart Rate" value={workout.avgHr.toString()} unit="bpm" compact />
         </div>
-        {shouldShowPlannedVsActualCta ? (
-          <button
-            type="button"
-            onClick={() => plannedVsActualRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className="mt-4 inline-flex items-center gap-2 rounded-xl border border-purple-400/20 bg-purple-500/10 px-4 py-2 text-sm font-medium text-purple-200 transition-colors hover:bg-purple-500/20 hover:text-white"
-          >
-            <GitCompareArrows className="w-4 h-4" />
-            Planned vs Actual
-          </button>
-        ) : null}
       </div>
 
       <div className="px-4 mb-6" id="planned-vs-actual" ref={plannedVsActualRef}>
@@ -974,13 +977,17 @@ export function WorkoutDetails() {
                     {visibleUnassignedLapRows.length > 0 && (hasGroupedComparison || isLegacyFallback || selectedStepFilter === EXTRA_KM_FILTER) ? (
                       <>
                         <tr className="border-b border-zinc-800/70 bg-zinc-900/20">
-                          <td className="whitespace-nowrap px-2 py-2.5 text-sm font-semibold text-zinc-200">—</td>
+                          <td className="whitespace-nowrap px-2 py-2.5 text-sm font-semibold text-zinc-200">{'\u2014'}</td>
                           <td className="px-1 py-2 sm:px-2 sm:py-2.5">
                             <div className="truncate whitespace-nowrap text-xs font-medium text-white sm:text-sm">Extra KM</div>
                           </td>
-                          <td className="px-2 py-2.5 text-sm text-zinc-400">—</td>
-                          <td className="px-2 py-2.5 text-sm text-zinc-400">—</td>
-                          <td className="px-2 py-2.5 text-sm text-zinc-400">—</td>
+                          <td className="px-2 py-2.5 text-sm text-zinc-400">Not planned</td>
+                          <td className="px-2 py-2.5 text-sm text-zinc-200">
+                            {extraSummaryMetrics.distanceLabel}
+                            {' · '}
+                            {extraSummaryMetrics.timeLabel}
+                          </td>
+                          <td className="px-2 py-2.5 text-sm text-zinc-400"></td>
                           <td className="px-2 py-2.5 text-right">
                             {visibleUnassignedLapRows.length > 1 ? (
                               <button

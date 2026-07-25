@@ -52,6 +52,21 @@ export interface WorkoutStep {
   children: WorkoutStep[];
 }
 
+export interface PlannedStepEstimate {
+  estimatedDurationSeconds: number | null;
+  estimatedDistanceMeters: number | null;
+  estimatedPaceSecondsPerKm: number | null;
+  targetHeartRateBpm?: number | null;
+  targetHeartRateLowBpm?: number | null;
+  targetHeartRateHighBpm?: number | null;
+  targetType?: string;
+  targetValue?: string;
+  notes?: string;
+  estimateStatus?: string;
+  estimateSource?: string;
+  estimateNote?: string;
+}
+
 export interface ResolvedWorkoutStep extends WorkoutStep {
   targetKind: string;
   resolvedDisplayText: string;
@@ -59,6 +74,7 @@ export interface ResolvedWorkoutStep extends WorkoutStep {
   resolvedHeartRateBpm: number | null;
   effortLabel: string;
   isNumericComparable: boolean;
+  stepEstimate?: PlannedStepEstimate | null;
   children: ResolvedWorkoutStep[];
 }
 

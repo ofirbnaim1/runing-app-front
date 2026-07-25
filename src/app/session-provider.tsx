@@ -129,6 +129,37 @@ export function shouldUseOwnerDashboardAsDefault(auth: AuthMeDto | null | undefi
   return isOwnerOnly(auth);
 }
 
+export function resolveCoachOwnerRoleLabel(auth: AuthMeDto | null | undefined, pathname: string) {
+  if (!auth || auth.mustChangePassword) {
+    return null;
+  }
+
+  if (isAthleteRole(auth.role)) {
+    return null;
+  }
+
+  if (isOwnerOnly(auth) || pathname.startsWith('/owner')) {
+    return 'Owner' as const;
+  }
+
+  if (hasCoachWorkspace(auth)) {
+    return 'Coach' as const;
+  }
+
+  const normalizedRole = (auth.role || '').trim().toLowerCase();
+  const normalizedActiveRole = (auth.activeRole || auth.activeClub?.role || '').trim().toLowerCase();
+
+  if (isGlobalOwner(auth) || normalizedRole === 'owner' || normalizedRole === 'global_owner' || normalizedActiveRole === 'owner') {
+    return 'Owner' as const;
+  }
+
+  if (normalizedRole === 'coach' || normalizedRole === 'admin' || normalizedActiveRole === 'coach' || normalizedActiveRole === 'admin') {
+    return 'Coach' as const;
+  }
+
+  return null;
+}
+
 function syncPlanningContext(auth: AuthMeDto) {
   if (!hasCoachWorkspace(auth)) {
     clearPlanningSession();
@@ -185,8 +216,8 @@ function mergeAuthWithProfile(auth: AuthMeDto, profile: MyProfileDto): AuthMeDto
   };
 }
 
-async function enrichAthleteAuthContext(auth: AuthMeDto) {
-  if (!auth.isAuthenticated || auth.mustChangePassword || !isAthleteRole(auth.role)) {
+async function enrichAuthContext(auth: AuthMeDto) {
+  if (!auth.isAuthenticated || auth.mustChangePassword) {
     return normalizeAuthProfileImageUrl(auth);
   }
 
@@ -223,7 +254,7 @@ export function resolveAuthenticatedRoute(auth: AuthMeDto | null, garmin: Garmin
   const role = (auth?.role || '').trim().toLowerCase();
   const permissions = auth?.permissions ?? [];
   if (isCoachSideRole(role)) {
-    const target = '/';
+    const target = '/planning';
     console.info('[route-debug] role', role);
     console.info('[route-debug] permissions', permissions.join(','));
     console.info('[route-debug] garmin status', garmin?.status ?? 'none');
@@ -242,22 +273,7 @@ export function resolveAuthenticatedRoute(auth: AuthMeDto | null, garmin: Garmin
     return target;
   }
 
-  let target = '/connect-garmin';
-  switch (garmin?.status) {
-    case 'connected':
-    case 'syncing':
-      target = '/calendar';
-      break;
-    case 'reconnect_required':
-    case 'error':
-      target = '/garmin-error';
-      break;
-    case 'never_connected':
-    case 'disconnected':
-    default:
-      target = '/connect-garmin';
-      break;
-  }
+  const target = '/';
 
   console.info('[route-debug] role', role);
   console.info('[route-debug] permissions', permissions.join(','));
@@ -299,7 +315,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
       const auth = await fetchAuthMe();
       debugDualOwnerState('refresh auth/me raw', auth);
-      const enrichedAuth = await enrichAthleteAuthContext(auth);
+      const enrichedAuth = await enrichAuthContext(auth);
       debugDualOwnerState('refresh auth/me enriched', enrichedAuth);
       setAuthContext(enrichedAuth);
       setAuthenticated(Boolean(enrichedAuth.isAuthenticated));
@@ -351,7 +367,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     console.info('[auth-debug] auth/me called', true);
     const auth = await fetchAuthMe();
     debugDualOwnerState('login auth/me raw', auth);
-    const enrichedAuth = await enrichAthleteAuthContext(auth);
+    const enrichedAuth = await enrichAuthContext(auth);
     debugDualOwnerState('login auth/me enriched', enrichedAuth);
     setAuthContext(enrichedAuth);
     setAuthenticated(Boolean(enrichedAuth.isAuthenticated));

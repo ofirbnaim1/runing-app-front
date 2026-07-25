@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Loader2, Pencil, Plus, RefreshCw, Trash2, UsersRound } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { LoadingState } from '../components/LoadingState';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Checkbox } from '../components/ui/checkbox';
@@ -208,7 +209,7 @@ export function PlanningGroups() {
     <div className="min-h-screen bg-zinc-950 pb-24 text-white">
       <div className="px-4 pb-4 pt-8 pt-safe">
         <h1 className="text-2xl font-bold">Planning Groups</h1>
-        <p className="mt-2 text-sm text-zinc-400">Create and maintain athlete groups for assignment workflows.</p>
+        <p className="mt-2 text-sm text-zinc-400">Create and maintain athlete groups.</p>
       </div>
 
       <div className="space-y-3 px-4">
@@ -236,10 +237,7 @@ export function PlanningGroups() {
         </Card>
 
         {loading ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
-            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
-            <p className="text-sm text-zinc-400">Loading groups...</p>
-          </Card>
+          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60 p-8" />
         ) : sortedGroups.length === 0 ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
             <UsersRound className="mx-auto mb-2 h-5 w-5 text-zinc-500" />

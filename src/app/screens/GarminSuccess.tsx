@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { fetchGarminConnectionStatus } from '../api/runcompare';
 import type { GarminConnectionStatusDto } from '../api/contracts';
 import { toApiError } from '../api/client';
+import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 
 export function GarminSuccess() {
@@ -62,15 +63,7 @@ export function GarminSuccess() {
   };
 
   if (sessionLoading || loading || !status) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center px-6">
-        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
-          <Loader2 className="w-8 h-8 text-emerald-400 animate-spin mx-auto mb-3" />
-          <h2 className="text-xl font-semibold mb-2">Confirming Garmin connection</h2>
-          <p className="text-sm text-zinc-400">We&apos;re loading the latest connection state from the backend.</p>
-        </Card>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   return (

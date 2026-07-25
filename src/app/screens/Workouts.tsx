@@ -1,13 +1,16 @@
-import { Activity, ArrowRight, Calendar, Clock, Heart, Plus, RefreshCw, Search, TrendingUp, X } from 'lucide-react';
+import { ArrowRight, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../components/ui/card';
 import { DateRangeFields } from '../components/DateRangeFields';
+import { LoadingState } from '../components/LoadingState';
+import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
+import { Button } from '../components/ui/button';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
-import { formatAppDate, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
+import { formatAppDate, formatDistanceKmValue } from '../utils/formatters';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import type { UnifiedWorkoutCardPreview } from './workoutCardTypes';
 
@@ -92,14 +95,32 @@ function mergeCompletedMetrics(
   });
 }
 
-function getStatusBadgeClass(status: UnifiedWorkoutCard['status']) {
-  return status === 'scheduled'
-    ? 'bg-sky-500/15 text-sky-200 border border-sky-400/30'
-    : 'bg-emerald-500/15 text-emerald-200 border border-emerald-400/30';
+function compareDatesDescending(left: string, right: string) {
+  const leftValue = Date.parse(left);
+  const rightValue = Date.parse(right);
+
+  if (Number.isNaN(leftValue) && Number.isNaN(rightValue)) {
+    return 0;
+  }
+
+  if (Number.isNaN(leftValue)) {
+    return 1;
+  }
+
+  if (Number.isNaN(rightValue)) {
+    return -1;
+  }
+
+  return rightValue - leftValue;
 }
 
-function getStatusLabel(status: UnifiedWorkoutCard['status']) {
-  return status === 'scheduled' ? 'Scheduled' : 'Completed';
+function formatSummaryDuration(totalSeconds: number) {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+
+  return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
 }
 
 export function Workouts() {
@@ -176,12 +197,42 @@ export function Workouts() {
       const matchesEnd = !endDate || workout.date <= endDate;
 
       return matchesSearch && matchesStart && matchesEnd;
-    });
+    }).sort((left, right) => compareDatesDescending(left.date, right.date));
   }, [endDate, searchQuery, startDate, workouts]);
 
   const selectedWorkouts = selectedWorkoutIds
     .map((id) => workouts.find((workout) => workout.activityId === id))
     .filter(Boolean) as UnifiedWorkoutCard[];
+
+  const completedSummary = useMemo(() => {
+    const countedActivityIds = new Set<string>();
+    let totalDistanceMeters = 0;
+    let totalTimeSeconds = 0;
+    let runs = 0;
+
+    filteredWorkouts.forEach((workout) => {
+      if (workout.status !== 'completed' || !workout.activityId || countedActivityIds.has(workout.activityId)) {
+        return;
+      }
+
+      countedActivityIds.add(workout.activityId);
+      runs += 1;
+
+      if (Number.isFinite(workout.distanceMeters) && (workout.distanceMeters ?? 0) > 0) {
+        totalDistanceMeters += workout.distanceMeters ?? 0;
+      }
+
+      if (Number.isFinite(workout.durationSeconds) && (workout.durationSeconds ?? 0) > 0) {
+        totalTimeSeconds += workout.durationSeconds ?? 0;
+      }
+    });
+
+    return {
+      totalDistanceLabel: `${formatDistanceKmValue(totalDistanceMeters / 1000)} km`,
+      totalTimeLabel: formatSummaryDuration(totalTimeSeconds),
+      runs,
+    };
+  }, [filteredWorkouts]);
 
   const addToCompare = (workoutId: string) => {
     if (selectedWorkoutIds.includes(workoutId) || selectedWorkoutIds.length >= 8) {
@@ -314,10 +365,7 @@ export function Workouts() {
 
       <div className="app-content px-4">
         {loading ? (
-          <Card className="p-8 bg-zinc-900/50 border-zinc-800 text-center">
-            <RefreshCw className={`w-5 h-5 animate-spin mx-auto mb-3 ${getIconSemanticClass('action')}`} />
-            <p className="text-zinc-400">{isAthlete ? 'Loading workouts...' : 'Loading workouts from local storage...'}</p>
-          </Card>
+          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/50 p-8" />
         ) : error ? (
           <Card className="p-8 bg-zinc-900/50 border-zinc-800 text-center">
             <p className="text-zinc-300 mb-3">{error}</p>
@@ -336,144 +384,58 @@ export function Workouts() {
           </Card>
         ) : (
           <div className="space-y-3">
-            {filteredWorkouts.map((workout) => {
-              const canCompare = workout.status === 'completed' && Boolean(workout.activityId);
-              const isSelected = workout.activityId ? selectedWorkoutIds.includes(workout.activityId) : false;
-              const selectionIndex = workout.activityId ? selectedWorkoutIds.indexOf(workout.activityId) : -1;
-              const scheduledMetricCount = [
-                (workout.distanceMeters ?? 0) > 0,
-                (workout.durationSeconds ?? 0) > 0,
-                Boolean(workout.date),
-              ].filter(Boolean).length;
+            <div className="grid grid-cols-3 gap-2 md:gap-3">
+              <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
+                <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Distance</p>
+                <p className="mt-1 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalDistanceLabel}</p>
+              </Card>
+              <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
+                <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Time</p>
+                <p className="mt-1 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalTimeLabel}</p>
+              </Card>
+              <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
+                <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Runs</p>
+                <p className="mt-1 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.runs}</p>
+              </Card>
+            </div>
 
-              return (
-                <Card
-                  key={workout.id}
-                  className={`p-4 bg-zinc-900/50 border-2 transition-all ${
-                    isSelected
-                      ? `${WORKOUT_COLORS[selectionIndex % WORKOUT_COLORS.length]} bg-zinc-800/50`
-                      : workout.status === 'scheduled'
-                        ? 'border-sky-500/25 hover:border-sky-400/35'
-                        : 'border-zinc-800 hover:border-zinc-700'
-                  }`}
-                >
-                  <div className="mb-3">
-                    <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                      <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${getStatusBadgeClass(workout.status)}`}>
-                        {getStatusLabel(workout.status)}
-                      </span>
-                    </div>
-                    <h3 className="text-xl font-semibold leading-tight text-white mb-1">{workout.title}</h3>
-                    <p className="text-sm text-zinc-400">{formatAppDate(workout.date)}</p>
-                  </div>
+            <WorkoutOverviewList
+              rows={filteredWorkouts.map((workout) => ({
+                ...workout,
+                hasActualMetrics: workout.status === 'completed' && Boolean(workout.activityId),
+              }))}
+              onRowClick={handleOpenWorkout}
+              renderRowActions={(workout) => {
+                const canCompare = workout.status === 'completed' && Boolean(workout.activityId);
+                if (!canCompare || !workout.activityId) {
+                  return null;
+                }
 
-                  {workout.status === 'scheduled' ? (
-                    <div className="mb-3.5 rounded-2xl border border-sky-900/50 bg-slate-950/40 p-4">
-                      <p className="mb-3 text-[11px] font-semibold tracking-[0.12em] text-sky-200/80">
-                        Estimated workout
-                      </p>
-                      <div className={`grid grid-cols-1 gap-4 ${scheduledMetricCount >= 3 ? 'min-[460px]:grid-cols-3' : 'min-[460px]:grid-cols-2'}`}>
-                        {(workout.distanceMeters ?? 0) > 0 ? (
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
-                              <Activity className={`h-4 w-4 shrink-0 ${getIconSemanticClass('distance')}`} />
-                              <div>Distance</div>
-                            </div>
-                            <div className="mt-2 whitespace-nowrap pr-2 text-lg font-semibold leading-tight text-white">
-                              {formatDistanceMeters(workout.distanceMeters ?? 0)}
-                            </div>
-                          </div>
-                        ) : null}
-                        {(workout.durationSeconds ?? 0) > 0 ? (
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
-                              <Clock className={`h-4 w-4 shrink-0 ${getIconSemanticClass('duration')}`} />
-                              <div>Time</div>
-                            </div>
-                            <div className="mt-2 whitespace-nowrap pr-2 text-lg font-semibold leading-tight text-white">
-                              {formatDurationHms(workout.durationSeconds ?? 0)}
-                            </div>
-                          </div>
-                        ) : null}
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-slate-400">
-                            <Calendar className={`h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
-                            <div>Date</div>
-                          </div>
-                          <div className="mt-2 whitespace-nowrap pr-3 text-base font-semibold leading-tight text-white sm:text-lg">
-                            {formatAppDate(workout.date)}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mb-3.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {(workout.distanceMeters ?? 0) > 0 ? (
-                        <div>
-                          <div className="flex items-center gap-1 mb-1">
-                            <Activity className={`w-3.5 h-3.5 ${getIconSemanticClass('distance')}`} />
-                            <div className="text-xs text-zinc-400 tracking-wide">Distance</div>
-                          </div>
-                          <div className="text-lg font-semibold text-white leading-tight">{formatDistanceMeters(workout.distanceMeters ?? 0)}</div>
-                        </div>
-                      ) : null}
-                      {workout.avgPace ? (
-                        <div>
-                          <div className="flex items-center gap-1 mb-1">
-                            <TrendingUp className={`w-3.5 h-3.5 ${getIconSemanticClass('pace')}`} />
-                            <div className="text-xs text-zinc-400 tracking-wide">Pace</div>
-                          </div>
-                          <div className="text-lg font-semibold text-white leading-tight">{workout.avgPace}</div>
-                        </div>
-                      ) : null}
-                      {(workout.durationSeconds ?? 0) > 0 ? (
-                        <div>
-                          <div className="flex items-center gap-1 mb-1">
-                            <Clock className={`w-3.5 h-3.5 ${getIconSemanticClass('duration')}`} />
-                            <div className="text-xs text-zinc-400 tracking-wide">Time</div>
-                          </div>
-                          <div className="text-lg font-semibold text-white leading-tight">{formatDurationHms(workout.durationSeconds ?? 0)}</div>
-                        </div>
-                      ) : null}
-                      <div>
-                        <div className="flex items-center gap-1 mb-1">
-                          <Heart className={`w-3.5 h-3.5 ${getIconSemanticClass('heartRate')}`} />
-                          <div className="text-xs text-zinc-400 tracking-wide">HR</div>
-                        </div>
-                        <div className="text-lg font-semibold text-white leading-tight">{workout.avgHr ?? '-'}</div>
-                      </div>
-                    </div>
-                  )}
+                const isSelected = selectedWorkoutIds.includes(workout.activityId);
+                const selectionIndex = selectedWorkoutIds.indexOf(workout.activityId);
 
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleOpenWorkout(workout)}
-                      className="flex-1 px-3 py-2 text-sm bg-zinc-800 hover:bg-zinc-700 rounded-lg transition-colors font-medium"
-                    >
-                      {workout.status === 'scheduled' ? 'View Schedule' : 'View Details'}
-                    </button>
-                    {canCompare && workout.activityId ? (
-                      <button
-                        onClick={() => addToCompare(workout.activityId)}
-                        disabled={isSelected || selectedWorkoutIds.length >= 8}
-                        className={`flex-1 px-3 py-2 text-sm rounded-lg transition-colors font-medium flex items-center justify-center gap-1 ${
-                          isSelected
-                            ? 'bg-purple-500/20 text-purple-400 cursor-default'
-                            : selectedWorkoutIds.length >= 8
-                              ? 'bg-zinc-800/50 text-zinc-600 cursor-not-allowed'
-                              : 'bg-purple-500/10 text-purple-300 hover:bg-purple-500/20'
-                        }`}
-                      >
-                        <>
-                          <Plus className="w-3 h-3" />
-                          Add to Compare
-                        </>
-                      </button>
-                    ) : null}
-                  </div>
-                </Card>
-              );
-            })}
+                return (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isSelected || selectedWorkoutIds.length >= 8}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      addToCompare(workout.activityId!);
+                    }}
+                    className={`border-zinc-700 text-xs ${
+                      isSelected
+                        ? `${WORKOUT_COLORS[selectionIndex % WORKOUT_COLORS.length]} bg-zinc-800/60 text-zinc-100`
+                        : 'bg-zinc-900/80 text-zinc-200 hover:bg-zinc-800'
+                    }`}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    {isSelected ? 'Selected' : 'Compare'}
+                  </Button>
+                );
+              }}
+            />
           </div>
         )}
       </div>

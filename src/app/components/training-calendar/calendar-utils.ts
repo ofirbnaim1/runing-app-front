@@ -80,7 +80,7 @@ function formatRangeDate(date: Date) {
 
 export function getRangeLabel(rangeStart: Date, rangeEnd: Date, rangeMode: CalendarRangeMode) {
   if (rangeMode === 'month') {
-    return getMonthLabel(rangeStart);
+    return getMonthLabel(addDays(rangeStart, 7));
   }
 
   return `${formatRangeDate(rangeStart)} to ${formatRangeDate(rangeEnd)} ${rangeEnd.getFullYear()}`;

@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Loader2, Pencil, Plus, RefreshCw, Trash2, Trophy, UserRound } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { LoadingState } from '../components/LoadingState';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
@@ -556,7 +557,7 @@ export function PlanningAthletes() {
     <div className="min-h-screen bg-zinc-950 pb-24 text-white">
       <div className="px-4 pb-4 pt-8 pt-safe">
         <h1 className="text-2xl font-bold">Planning Athletes</h1>
-        <p className="mt-2 text-sm text-zinc-400">Manage athlete profiles for the active planning club.</p>
+        <p className="mt-2 text-sm text-zinc-400">Manage athlete profiles.</p>
       </div>
 
       <div className="space-y-3 px-4">
@@ -584,10 +585,7 @@ export function PlanningAthletes() {
         </Card>
 
         {loading ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
-            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
-            <p className="text-sm text-zinc-400">Loading athletes...</p>
-          </Card>
+          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60 p-8" />
         ) : sortedAthletes.length === 0 ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
             <UserRound className="mx-auto mb-2 h-5 w-5 text-zinc-500" />

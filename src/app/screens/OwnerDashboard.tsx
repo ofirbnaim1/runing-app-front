@@ -3,6 +3,7 @@ import { Building2, Loader2, Shield, Sparkles, UserPlus, Users } from 'lucide-re
 import type { OwnerClubDetailDto, OwnerClubListItemDto } from '../api/contracts';
 import { addOwnerClubCoach, createOwnerClub, fetchOwnerClubDetails, fetchOwnerClubs } from '../api/runcompare';
 import { toApiError } from '../api/client';
+import { LoadingState } from '../components/LoadingState';
 import { SettingsDialog } from '../components/SettingsDialog';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -231,9 +232,8 @@ export function OwnerDashboard() {
           <p className="mt-2 text-sm text-zinc-400">Select a club to review its current overview and add the first coach.</p>
 
           {clubsLoading ? (
-            <div className="mt-4 flex items-center gap-2 text-sm text-zinc-400">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading clubs...
+            <div className="mt-4">
+              <LoadingState variant="inline" />
             </div>
           ) : clubs.length === 0 ? (
             <p className="mt-4 text-sm text-zinc-500">No clubs yet.</p>
@@ -276,9 +276,8 @@ export function OwnerDashboard() {
           {!selectedClubId ? (
             <p className="mt-3 text-sm text-zinc-500">Select a club to manage it.</p>
           ) : selectedClubLoading ? (
-            <div className="mt-4 flex items-center gap-2 text-sm text-zinc-400">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading club details...
+            <div className="mt-4">
+              <LoadingState variant="inline" />
             </div>
           ) : selectedClub ? (
             <div className="mt-4 space-y-4">

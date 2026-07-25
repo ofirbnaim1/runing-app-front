@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { LoadingState } from '../components/LoadingState';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -12,7 +13,6 @@ import {
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
-import { Badge } from '../components/ui/badge';
 import {
   Dialog,
   DialogContent,
@@ -31,6 +31,7 @@ import {
   formatPace,
   generateStepKey,
 } from '../components/planning/workout-step-utils';
+import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
 import {
   createWorkoutTemplate,
   deleteWorkoutTemplate,
@@ -83,12 +84,6 @@ function toForm(template: WorkoutTemplate): TemplateFormState {
     notes: template.notes,
     steps: cloneStepsWithNewKeys(template.steps),
   };
-}
-
-function statusClass(status: string) {
-  if (status === 'active') return 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
-  if (status === 'archived') return 'bg-zinc-700/40 text-zinc-300 border-zinc-600';
-  return 'bg-blue-500/20 text-blue-300 border-blue-500/30';
 }
 
 function summarizeStep(step: WorkoutStep): string {
@@ -162,8 +157,8 @@ export function PlanningTemplates() {
   const [formError, setFormError] = useState('');
   const [editing, setEditing] = useState<WorkoutTemplate | null>(null);
   const [form, setForm] = useState<TemplateFormState>(emptyForm);
+  const [scheduleAfterTemplateSaveId, setScheduleAfterTemplateSaveId] = useState<string | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [postCreateOpen, setPostCreateOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WorkoutTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -193,6 +188,7 @@ export function PlanningTemplates() {
 
   const openCreate = () => {
     setEditing(null);
+    setScheduleAfterTemplateSaveId(null);
     setForm(emptyForm());
     setFormError('');
     setFormOpen(true);
@@ -200,6 +196,7 @@ export function PlanningTemplates() {
 
   const openEdit = (template: WorkoutTemplate) => {
     setEditing(template);
+    setScheduleAfterTemplateSaveId(null);
     setForm(toForm(template));
     setFormError('');
     setFormOpen(true);
@@ -228,18 +225,31 @@ export function PlanningTemplates() {
         steps: cloneStepsWithNewKeys(form.steps),
       };
 
+      let templateToSchedule: WorkoutTemplate | null = null;
+
       if (editing) {
-        await updateWorkoutTemplate(editing.templateId, payload);
+        const updated = await updateWorkoutTemplate(editing.templateId, payload);
         setSuccess('Workout updated.');
+        if (scheduleAfterTemplateSaveId === editing.templateId) {
+          templateToSchedule = updated;
+        }
       } else {
-        await createWorkoutTemplate(payload);
+        const created = await createWorkoutTemplate(payload);
         setSuccess('Workout created.');
-        setPostCreateOpen(true);
+        templateToSchedule = created;
       }
 
       setFormOpen(false);
       setEditing(null);
+      setScheduleAfterTemplateSaveId(null);
       await loadTemplates();
+      if (templateToSchedule) {
+        navigate('/planning/planned-workouts', {
+          state: {
+            scheduleTemplateId: templateToSchedule.templateId,
+          },
+        });
+      }
     } catch (err) {
       setFormError(toApiError(err).message);
     } finally {
@@ -261,7 +271,7 @@ export function PlanningTemplates() {
     setPreviewOpen(true);
   };
 
-  const previewItems = useMemo(() => buildPreviewItems(form.steps), [form.steps]);
+  const previewItems = useMemo(() => buildWorkoutPreviewItems(form.steps), [form.steps]);
   const handleDuplicate = async (templateId: string) => {
     try {
       setError('');
@@ -269,7 +279,7 @@ export function PlanningTemplates() {
       const duplicated = await duplicateWorkoutTemplate(templateId, { clubId, coachEmail });
 
       // Ensure duplicated library workouts do not reuse source step keys.
-      await updateWorkoutTemplate(duplicated.templateId, {
+      const duplicatedCopy = await updateWorkoutTemplate(duplicated.templateId, {
         clubId,
         coachEmail,
         name: duplicated.name,
@@ -277,8 +287,13 @@ export function PlanningTemplates() {
         steps: cloneStepsWithNewKeys(duplicated.steps),
       });
 
-      setSuccess('Workout duplicated.');
+      setSuccess('Workout duplicated. Review and save to schedule it.');
       await loadTemplates();
+      setEditing(duplicatedCopy);
+      setScheduleAfterTemplateSaveId(duplicatedCopy.templateId);
+      setForm(toForm(duplicatedCopy));
+      setFormError('');
+      setFormOpen(true);
     } catch (err) {
       setError(toApiError(err).message);
     }
@@ -338,10 +353,7 @@ export function PlanningTemplates() {
         </Card>
 
         {loading ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
-            <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-blue-400" />
-            <p className="text-sm text-zinc-400">Loading workout library...</p>
-          </Card>
+          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60 p-8" />
         ) : sortedTemplates.length === 0 ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
             <p className="text-sm text-zinc-400">No library workouts yet.</p>
@@ -354,7 +366,6 @@ export function PlanningTemplates() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <p className="truncate text-sm font-semibold text-zinc-100">{template.name}</p>
-                      <Badge className={statusClass(template.status)}>{template.status}</Badge>
                     </div>
                     <p className="mt-1 line-clamp-2 text-xs text-zinc-400">{template.notes || 'No notes'}</p>
                     <p className="mt-1 text-xs text-zinc-500">
@@ -455,14 +466,14 @@ export function PlanningTemplates() {
             <p className="text-sm font-semibold text-zinc-100">{form.name.trim() || 'Untitled workout'}</p>
             <p className="text-xs text-zinc-400">{form.notes.trim() || 'No notes'}</p>
             <p className="text-xs text-zinc-500">{form.steps.length} steps</p>
-            <div className="space-y-1.5 border-t border-zinc-800 pt-2">
-              {previewItems.map((item, index) => (
-                <div key={`${item.label}-${index}`} className={item.nested ? 'pl-4' : ''}>
-                  <p className="text-xs font-medium text-zinc-200">{item.label}</p>
-                  <p className="pl-3 text-xs text-zinc-400">{item.details}</p>
-                </div>
-              ))}
-            </div>
+              <div className="space-y-1.5 border-t border-zinc-800 pt-2">
+                {previewItems.map((item, index) => (
+                  <div key={`${item.label}-${index}`} className={`min-w-0 ${item.nested ? 'pl-4' : ''}`}>
+                    <p className="break-words text-xs font-medium text-zinc-200">{item.label}</p>
+                    {item.details ? <p className="break-words pl-3 text-xs text-zinc-400">{item.details}</p> : null}
+                  </div>
+                ))}
+              </div>
             <p className="border-t border-zinc-800 pt-2 text-[11px] text-zinc-500">
               Athlete-specific estimates are shown when scheduling this workout.
             </p>
@@ -481,34 +492,6 @@ export function PlanningTemplates() {
               disabled={saving}
             >
               {saving ? 'Creating...' : 'Confirm and create'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={postCreateOpen} onOpenChange={setPostCreateOpen}>
-        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Workout created. Go to Planned Workouts?</DialogTitle>
-          </DialogHeader>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              className="border-zinc-700"
-              onClick={() => setPostCreateOpen(false)}
-            >
-              Stay in Library
-            </Button>
-            <Button
-              type="button"
-              onClick={() => {
-                setPostCreateOpen(false);
-                navigate('/planning/planned-workouts');
-              }}
-            >
-              Go to Planned Workouts
             </Button>
           </DialogFooter>
         </DialogContent>

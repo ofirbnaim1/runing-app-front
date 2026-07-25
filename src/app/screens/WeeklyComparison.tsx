@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Calendar } from 'lucide-react';
 import { Card } from '../components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { SortableColumnHeader, parseDateSortValue, useSortableRows, type SortValue } from '../components/table/sorting';
 import type {
   WeeklyComparisonPeriodRequestDto,
   WeeklyComparisonResponseDto,
@@ -10,6 +11,7 @@ import type {
 } from '../api/contracts';
 import { compareWeekly, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
+import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 import { formatDistanceKm, formatDurationHms, formatWeekRangeCompact } from '../utils/formatters';
 
@@ -23,6 +25,7 @@ type WeeklyComparisonPanelProps = {
 
 type VisibleRange = '4' | '8' | '12' | 'all';
 type ChangeState = 'up' | 'down' | 'flat' | 'new' | 'none';
+type WeeklySortKey = 'week' | 'distance' | 'time' | 'runs';
 
 type TableRow = WeeklyComparisonPeriodSummaryDto & {
   weekLabel: string;
@@ -124,6 +127,22 @@ function buildWeekOptions(workouts: WorkoutSummaryListItemDto[]) {
 
 function formatDistanceValue(distanceKm: number) {
   return Number.isFinite(distanceKm) && distanceKm > 0 ? formatDistanceKm(distanceKm) : '0.00 km';
+}
+
+function getWeeklySortValue(row: TableRow, key: WeeklySortKey): SortValue {
+  if (key === 'week') {
+    return parseDateSortValue(row.dateFrom);
+  }
+
+  if (key === 'distance') {
+    return row.totalDistanceKm;
+  }
+
+  if (key === 'time') {
+    return row.totalTimeSeconds;
+  }
+
+  return row.workoutCount;
 }
 
 function mergeWeekSummaries(
@@ -333,6 +352,15 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
     const limit = Number.parseInt(visibleRange, 10);
     return tableRows.slice(0, limit);
   }, [tableRows, visibleRange]);
+  const {
+    sortedRows: sortedVisibleRows,
+    sortState: weeklySortState,
+    setSort: setWeeklySort,
+  } = useSortableRows({
+    rows: visibleRows,
+    initialSort: { key: 'week', direction: 'desc' },
+    getValue: getWeeklySortValue,
+  });
 
   if (!athleteEmail) {
     return (
@@ -351,17 +379,15 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
         <div className="px-4 pt-safe pt-8 pb-4">
           <div className="mb-2 flex items-center gap-3">
             <Calendar className="h-6 w-6 text-blue-400" />
-            <h1 className="text-2xl font-bold">Weekly Analysis</h1>
+            <h1 className="text-2xl font-bold">Weekly Comparison</h1>
           </div>
-          <p className="text-sm text-zinc-400">Track weekly distance, time, and run count over time.</p>
+          <p className="text-sm text-zinc-400">Compare your weekly distance, time, and run count over time.</p>
         </div>
       ) : null}
 
       {loading ? (
         <div className={embedded ? '' : 'px-4'}>
-          <Card className="border-zinc-800 bg-zinc-900/50 p-8 text-center">
-            <p className="text-zinc-400">Loading completed running workouts by calendar week...</p>
-          </Card>
+          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/50 p-8" />
         </div>
       ) : error ? (
         <div className={embedded ? '' : 'px-4'}>
@@ -405,14 +431,46 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
                 </colgroup>
                 <thead className="bg-zinc-900/80 text-[9px] tracking-[0.02em] text-zinc-400 min-[380px]:text-[10px] sm:text-xs sm:tracking-[0.04em]">
                   <tr>
-                    <th className="px-1 py-2 font-medium sm:px-2 sm:py-2.5">Week</th>
-                    <th className="px-1 py-2 text-[9px] font-medium min-[380px]:text-[10px] sm:px-2 sm:py-2.5 sm:text-xs">Distance</th>
-                    <th className="px-1 py-2 font-medium sm:px-2 sm:py-2.5">Time</th>
-                    <th className="px-0.5 py-2 text-center font-medium sm:px-1 sm:py-2.5">Runs</th>
+                    <SortableColumnHeader
+                      sortKey="week"
+                      sortState={weeklySortState}
+                      onSort={setWeeklySort}
+                      className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-zinc-100"
+                    >
+                      Week
+                    </SortableColumnHeader>
+                    <SortableColumnHeader
+                      sortKey="distance"
+                      sortState={weeklySortState}
+                      onSort={setWeeklySort}
+                      className="px-1 py-2 text-[9px] font-medium min-[380px]:text-[10px] sm:px-2 sm:py-2.5 sm:text-xs"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-zinc-100"
+                    >
+                      Distance
+                    </SortableColumnHeader>
+                    <SortableColumnHeader
+                      sortKey="time"
+                      sortState={weeklySortState}
+                      onSort={setWeeklySort}
+                      className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-zinc-100"
+                    >
+                      Time
+                    </SortableColumnHeader>
+                    <SortableColumnHeader
+                      sortKey="runs"
+                      sortState={weeklySortState}
+                      onSort={setWeeklySort}
+                      className="px-0.5 py-2 text-center font-medium sm:px-1 sm:py-2.5"
+                      buttonClassName="inline-flex max-w-full items-center justify-center gap-1 text-center transition-colors hover:text-zinc-100"
+                    >
+                      Runs
+                    </SortableColumnHeader>
                   </tr>
                 </thead>
                 <tbody>
-                  {visibleRows.map((row) => (
+                  {sortedVisibleRows.map((row) => (
                     <tr key={`${row.dateFrom}:${row.dateTo}`} className="border-t border-zinc-800 align-top">
                       <td className="px-1 py-2 font-medium text-white sm:px-2 sm:py-2.5" dir="ltr">
                         <div className="truncate">{row.weekLabel}</div>

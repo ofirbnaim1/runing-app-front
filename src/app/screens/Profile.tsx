@@ -3,12 +3,14 @@ import { Loader2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { LoadingState } from '../components/LoadingState';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
-import { createMyProfileImageUploadUrl, fetchMyProfile, removeMyProfileImage, updateMyProfile } from '../api/runcompare';
+import { createMyProfileImageUploadUrl, fetchMyProfile, removeMyProfileImage, updateMyGoal, updateMyProfile } from '../api/runcompare';
 import { buildApiUrl } from '../api/client';
 import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
 import type { MyProfileDto } from '../api/contracts';
+import { formatUserRole } from '../utils/formatters';
 
 const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -86,6 +88,9 @@ export function Profile() {
     pb10k: '',
     pbHalf: '',
     pbMarathon: '',
+    goalName: '',
+    goalDate: '',
+    goalTargetTime: '',
   });
 
   const hydrateFromProfile = (current: MyProfileDto) => {
@@ -105,6 +110,9 @@ export function Profile() {
       pb10k: formatTime(current.personalBests.tenKm),
       pbHalf: formatTime(current.personalBests.halfMarathon),
       pbMarathon: formatTime(current.personalBests.marathon),
+      goalName: current.goalName || '',
+      goalDate: current.goalDate || '',
+      goalTargetTime: current.goalTargetTime || '',
     });
   };
 
@@ -172,6 +180,9 @@ export function Profile() {
     pb10k: form.pb10k,
     pbHalf: form.pbHalf,
     pbMarathon: form.pbMarathon,
+    goalName: form.goalName,
+    goalDate: form.goalDate,
+    goalTargetTime: form.goalTargetTime,
   };
 
   const handleImageSelect = async (file?: File) => {
@@ -238,12 +249,15 @@ export function Profile() {
         profileImageUrl,
         dateOfBirth: form.dateOfBirth,
         phone: form.phone.trim(),
-        address: athleteMode ? form.address.trim() : '',
+        address: form.address.trim(),
         workplaceName: athleteMode ? form.workplaceName.trim() : '',
         bio: '',
         preferredDistance: '',
         weeklyMileageKm: null,
         notes: '',
+        goalName: athleteMode ? form.goalName.trim() : profile?.goalName || '',
+        goalDate: athleteMode ? form.goalDate.trim() : profile?.goalDate || '',
+        goalTargetTime: athleteMode ? form.goalTargetTime.trim() : profile?.goalTargetTime || '',
         maxPaceSecondsPerKm: null,
         base10kPaceSeconds: athleteMode ? parseOptionalInteger(form.basePace, 'Base pace') : null,
         maxHr: athleteMode ? parseOptionalInteger(form.maxHr, 'Max HR') : null,
@@ -260,8 +274,20 @@ export function Profile() {
           marathon: athleteMode ? parseOptionalTime(form.pbMarathon, 'Marathon PB') : null,
         },
       });
+      const updatedGoal = athleteMode
+        ? await updateMyGoal({
+            goalName: form.goalName.trim(),
+            goalDate: form.goalDate.trim(),
+            goalTargetTime: form.goalTargetTime.trim(),
+          })
+        : null;
 
-      hydrateFromProfile(updated);
+      hydrateFromProfile({
+        ...updated,
+        goalName: updatedGoal?.goalName ?? updated.goalName,
+        goalDate: updatedGoal?.goalDate ?? updated.goalDate,
+        goalTargetTime: updatedGoal?.goalTargetTime ?? updated.goalTargetTime,
+      });
       setSelectedImageFile(null);
       await refresh();
       setSuccess('Profile updated.');
@@ -290,14 +316,7 @@ export function Profile() {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white p-8">
-        <div className="max-w-md mx-auto text-center">
-          <Loader2 className="w-6 h-6 animate-spin mx-auto mb-3 text-blue-400" />
-          <p className="text-sm text-zinc-400">Loading profile...</p>
-        </div>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   return (
@@ -324,7 +343,7 @@ export function Profile() {
           <div className="min-w-0">
             <p className="text-base font-semibold truncate">{`${form.firstName} ${form.lastName}`.trim() || form.email}</p>
             <p className="text-xs text-zinc-500 truncate">{form.email}</p>
-            <p className="text-xs text-zinc-400">{profile?.role || '-'}</p>
+            <p className="text-xs text-zinc-400">{formatUserRole(profile?.role, '-')}</p>
             {athleteMode && profile?.age != null ? <p className="text-xs text-zinc-500">Age: {profile.age}</p> : null}
           </div>
         </Card>
@@ -337,6 +356,9 @@ export function Profile() {
           basePaceOptions={basePaceOptions}
           showAthleteFields={athleteMode}
           showDateOfBirth={athleteMode}
+          showAddress
+          showWorkplace={athleteMode}
+          showGoalFields={athleteMode}
           emailNote={athleteMode ? 'This email must be the same email connected to Garmin.' : undefined}
           basePaceNote={athleteMode ? `Current: ${formatPace(Number(form.basePace) || null)}` : undefined}
           imageNote="JPEG, PNG, or WEBP only. Maximum size: 2MB."

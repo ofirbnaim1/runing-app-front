@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, ClipboardList, Dumbbell, Loader2, Users, UsersRound, Workflow } from 'lucide-react';
 import { Link } from 'react-router';
 import { Card } from '../components/ui/card';
+import { LoadingState } from '../components/LoadingState';
 import {
   getPlanningAthletes,
   getPlanningGroups,
@@ -150,22 +151,14 @@ export function PlanningDashboard() {
   return (
     <div className="app-screen bg-zinc-950 text-white">
       <div className="app-content px-4 pb-4 pt-8 pt-safe">
-        <h1 className="text-2xl font-bold">Planning</h1>
-        <p className="mt-2 text-sm text-zinc-400">
-          Club-scoped coach workflow hub for athletes, groups, workouts, and assignment distribution.
-        </p>
-        <p className="mt-1 text-xs text-zinc-500">Active club context: {clubId}</p>
+        <h1 className="text-2xl font-bold">Coach Planning Hub</h1>
       </div>
 
       <div className="app-content space-y-4 px-4">
         <Card className="border-zinc-800 bg-zinc-900/60 p-4">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-medium text-zinc-200">Planning Overview</h2>
             {loadingCounts ? (
-              <span className="inline-flex items-center gap-1 text-xs text-zinc-400">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                Loading counts
-              </span>
+              <LoadingState variant="inline" className="text-xs" textClassName="text-xs text-zinc-400" />
             ) : null}
           </div>
           {countsError ? <p className="mt-2 text-xs text-amber-300">{countsError}</p> : null}

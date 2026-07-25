@@ -15,9 +15,11 @@ import type {
   GarminAuthorizationStartResponseDto,
   GarminConnectionStatusDto,
   HomeDashboardDto,
+  MyGoalDto,
   OwnerClubDetailDto,
   OwnerClubListItemDto,
   SessionBootstrapDto,
+  UpdateMyGoalRequestDto,
   UpdateMyProfileRequestDto,
   ForgotPasswordResponseDto,
   AthleteWorkoutListResponseDto,
@@ -135,6 +137,16 @@ export async function fetchMyProfile() {
 
 export async function updateMyProfile(payload: UpdateMyProfileRequestDto) {
   const response = await apiClient.put<MyProfileDto>('/api/profile/me', payload);
+  return response.data;
+}
+
+export async function fetchMyGoal() {
+  const response = await apiClient.get<MyGoalDto>('/api/profile/me/goal');
+  return response.data;
+}
+
+export async function updateMyGoal(payload: UpdateMyGoalRequestDto) {
+  const response = await apiClient.put<MyGoalDto>('/api/profile/me/goal', payload);
   return response.data;
 }
 

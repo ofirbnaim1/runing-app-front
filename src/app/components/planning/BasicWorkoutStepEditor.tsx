@@ -13,7 +13,7 @@ const ADVANCEMENT_TYPES = ['automatic', 'lap_button_press'] as const;
 const DURATION_KINDS = ['time', 'distance'] as const;
 const TIME_DURATION_UNITS = ['seconds', 'minutes'] as const;
 const DISTANCE_DURATION_UNITS = ['meters', 'km'] as const;
-const EFFORT_LEVELS = ['easy', 'medium', 'fast'] as const;
+const EFFORT_LEVELS = ['easy', 'medium', 'hard', 'fast'] as const;
 
 type TargetMode =
   | 'none'
@@ -37,7 +37,7 @@ type TargetState = {
   heartRateMin: number;
   heartRateMax: number;
   useHeartRateRange: boolean;
-  effortLevel: 'easy' | 'medium' | 'fast';
+  effortLevel: 'easy' | 'medium' | 'hard' | 'fast';
   legacyText: string;
 };
 
@@ -157,11 +157,12 @@ function parseTarget(plannedNotes: string): TargetState {
     };
   }
 
-  const effortMatch = value.match(/^(easy|medium|fast)$/i);
+  const effortMatch = value.match(/^(easy|med|medium|hard|fast)$/i);
   if (effortMatch) {
+    const normalizedEffort = effortMatch[1].toLowerCase();
     return {
       ...defaultTargetState('effort'),
-      effortLevel: effortMatch[1].toLowerCase() as 'easy' | 'medium' | 'fast',
+      effortLevel: (normalizedEffort === 'med' ? 'medium' : normalizedEffort) as 'easy' | 'medium' | 'hard' | 'fast',
     };
   }
 
@@ -210,6 +211,9 @@ function summarizeDuration(step: WorkoutStep) {
   if (step.stepType === 'repeat') {
     return `Repeat x${step.repeatCount ?? 2}`;
   }
+  if (step.advancementType === 'lap_button_press') {
+    return 'Lap Button Press';
+  }
   if (step.durationValue == null || Number.isNaN(step.durationValue)) {
     return 'No duration';
   }
@@ -236,7 +240,9 @@ function summarizeTarget(plannedNotes: string) {
         ? `HR ${target.heartRateMin}-${target.heartRateMax} bpm`
         : `HR ${target.heartRateBpm} bpm`;
     case 'effort':
-      return target.effortLevel[0].toUpperCase() + target.effortLevel.slice(1);
+      return target.effortLevel === 'medium'
+        ? 'Medium'
+        : target.effortLevel[0].toUpperCase() + target.effortLevel.slice(1);
     default:
       return target.legacyText || 'Legacy target';
   }
@@ -614,7 +620,22 @@ function summarizeStep(step: WorkoutStep) {
     return `${summarizeDuration(step)} - ${(step.children ?? []).length} steps - ${summarizeRepeatChildren(step)}`;
   }
 
+  if (step.advancementType === 'lap_button_press') {
+    return `${formatStepType(step.stepType)} - Lap Button Press`;
+  }
+
   return `${formatStepType(step.stepType)} - ${summarizeDuration(step)} - ${summarizeTarget(step.plannedNotes)}`;
+}
+
+function toLapButtonPressStep(step: WorkoutStep): WorkoutStep {
+  return {
+    ...step,
+    advancementType: 'lap_button_press',
+    durationKind: 'time',
+    durationValue: null,
+    durationUnit: '',
+    plannedNotes: '',
+  };
 }
 
 export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEditorProps) {
@@ -726,6 +747,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
       ) : (
         safeSteps.map((step, index) => {
           const isRepeat = step.stepType === 'repeat';
+          const isLapButtonPress = !isRepeat && step.advancementType === 'lap_button_press';
           const stepDurationUnits = durationUnitOptions(step.durationKind);
           const isCollapsed = collapsedStepKeys[step.stepKey] ?? false;
           const summary = summarizeStep(step);
@@ -829,7 +851,13 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                           <Label>Advancement</Label>
                           <select
                             value={step.advancementType}
-                            onChange={(e) => updateStep(index, (current) => ({ ...current, advancementType: e.target.value }))}
+                            onChange={(e) =>
+                              updateStep(index, (current) =>
+                                e.target.value === 'lap_button_press'
+                                  ? toLapButtonPressStep(current)
+                                  : { ...current, advancementType: e.target.value },
+                              )
+                            }
                             className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
                           >
                             {ADVANCEMENT_TYPES.map((value) => (
@@ -839,63 +867,67 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                             ))}
                           </select>
                         </div>
-                        <div className="space-y-1.5">
-                          <Label>Duration kind</Label>
-                          <select
-                            value={step.durationKind}
-                            onChange={(e) =>
-                              updateStep(index, (current) => ({
-                                ...current,
-                                durationKind: e.target.value,
-                                durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
-                              }))
-                            }
-                            className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                          >
-                            {DURATION_KINDS.map((value) => (
-                              <option key={value} value={value}>
-                                {value}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label>Duration value</Label>
-                          <EditableNumberInput
-                            min="0"
-                            step="any"
-                            value={step.durationValue ?? null}
-                            onChange={(nextValue) =>
-                              updateStep(index, (current) => ({
-                                ...current,
-                                durationValue: nextValue,
-                              }))
-                            }
-                            className="border-zinc-700 bg-zinc-900"
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label>Duration unit</Label>
-                          {stepDurationUnits.length > 0 ? (
-                            <select
-                              value={normalizeDurationUnit(step.durationKind, step.durationUnit)}
-                              onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
-                              className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                            >
-                              {stepDurationUnits.map((value) => (
-                                <option key={value} value={value}>
-                                  {value}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <Input
-                              value={step.durationUnit}
-                              onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
-                              className="border-zinc-700 bg-zinc-900"
-                            />
-                          )}
-                        </div>
+                        {isLapButtonPress ? null : (
+                          <>
+                            <div className="space-y-1.5">
+                              <Label>Duration kind</Label>
+                              <select
+                                value={step.durationKind}
+                                onChange={(e) =>
+                                  updateStep(index, (current) => ({
+                                    ...current,
+                                    durationKind: e.target.value,
+                                    durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
+                                  }))
+                                }
+                                className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                              >
+                                {DURATION_KINDS.map((value) => (
+                                  <option key={value} value={value}>
+                                    {value}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label>Duration value</Label>
+                              <EditableNumberInput
+                                min="0"
+                                step="any"
+                                value={step.durationValue ?? null}
+                                onChange={(nextValue) =>
+                                  updateStep(index, (current) => ({
+                                    ...current,
+                                    durationValue: nextValue,
+                                  }))
+                                }
+                                className="border-zinc-700 bg-zinc-900"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label>Duration unit</Label>
+                              {stepDurationUnits.length > 0 ? (
+                                <select
+                                  value={normalizeDurationUnit(step.durationKind, step.durationUnit)}
+                                  onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
+                                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                                >
+                                  {stepDurationUnits.map((value) => (
+                                    <option key={value} value={value}>
+                                      {value}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <Input
+                                  value={step.durationUnit}
+                                  onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
+                                  className="border-zinc-700 bg-zinc-900"
+                                />
+                              )}
+                            </div>
+                          </>
+                        )}
                       </>
                     ) : (
                       <div className="space-y-1.5">
@@ -922,7 +954,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                     )}
                   </div>
 
-                  {!isRepeat ? (
+                  {!isRepeat && !isLapButtonPress ? (
                     <TargetEditor
                       value={step.plannedNotes}
                       onChange={(value) => updateStep(index, (current) => ({ ...current, plannedNotes: value }))}
@@ -952,6 +984,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                           {step.children.map((child, childIndex) => {
                             const childDurationUnits = durationUnitOptions(child.durationKind);
                             const isChildCollapsed = collapsedStepKeys[child.stepKey] ?? false;
+                            const isChildLapButtonPress = child.advancementType === 'lap_button_press';
 
                             return (
                               <Card
@@ -1050,8 +1083,9 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                         value={child.advancementType}
                                         onChange={(e) =>
                                           updateChildStep(index, childIndex, (current) => ({
-                                            ...current,
-                                            advancementType: e.target.value,
+                                            ...(e.target.value === 'lap_button_press'
+                                              ? toLapButtonPressStep(current)
+                                              : { ...current, advancementType: e.target.value }),
                                           }))
                                         }
                                         className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
@@ -1062,66 +1096,72 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                           </option>
                                         ))}
                                       </select>
-                                      <select
-                                        value={child.durationKind}
-                                        onChange={(e) =>
-                                          updateChildStep(index, childIndex, (current) => ({
-                                            ...current,
-                                            durationKind: e.target.value,
-                                            durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
-                                          }))
-                                        }
-                                        className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                                      >
-                                        {DURATION_KINDS.map((value) => (
-                                          <option key={value} value={value}>
-                                            {value}
-                                          </option>
-                                        ))}
-                                      </select>
-                                      {childDurationUnits.length > 0 ? (
-                                        <select
-                                          value={normalizeDurationUnit(child.durationKind, child.durationUnit)}
-                                          onChange={(e) =>
-                                            updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
-                                          }
-                                          className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                                        >
-                                          {childDurationUnits.map((value) => (
-                                            <option key={value} value={value}>
-                                              {value}
-                                            </option>
-                                          ))}
-                                        </select>
-                                      ) : (
-                                        <Input
-                                          value={child.durationUnit}
-                                          onChange={(e) =>
-                                            updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
-                                          }
-                                          className="border-zinc-700 bg-zinc-900"
-                                        />
+                                      {isChildLapButtonPress ? null : (
+                                        <>
+                                          <select
+                                            value={child.durationKind}
+                                            onChange={(e) =>
+                                              updateChildStep(index, childIndex, (current) => ({
+                                                ...current,
+                                                durationKind: e.target.value,
+                                                durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
+                                              }))
+                                            }
+                                            className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                                          >
+                                            {DURATION_KINDS.map((value) => (
+                                              <option key={value} value={value}>
+                                                {value}
+                                              </option>
+                                            ))}
+                                          </select>
+                                          {childDurationUnits.length > 0 ? (
+                                            <select
+                                              value={normalizeDurationUnit(child.durationKind, child.durationUnit)}
+                                              onChange={(e) =>
+                                                updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
+                                              }
+                                              className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                                            >
+                                              {childDurationUnits.map((value) => (
+                                                <option key={value} value={value}>
+                                                  {value}
+                                                </option>
+                                              ))}
+                                            </select>
+                                          ) : (
+                                            <Input
+                                              value={child.durationUnit}
+                                              onChange={(e) =>
+                                                updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
+                                              }
+                                              className="border-zinc-700 bg-zinc-900"
+                                            />
+                                          )}
+                                          <EditableNumberInput
+                                            min="0"
+                                            step="any"
+                                            value={child.durationValue ?? null}
+                                            onChange={(nextValue) =>
+                                              updateChildStep(index, childIndex, (current) => ({
+                                                ...current,
+                                                durationValue: nextValue,
+                                              }))
+                                            }
+                                            className="border-zinc-700 bg-zinc-900"
+                                            placeholder="Duration value"
+                                          />
+                                        </>
                                       )}
-                                      <EditableNumberInput
-                                        min="0"
-                                        step="any"
-                                        value={child.durationValue ?? null}
-                                        onChange={(nextValue) =>
-                                          updateChildStep(index, childIndex, (current) => ({
-                                            ...current,
-                                            durationValue: nextValue,
-                                          }))
-                                        }
-                                        className="border-zinc-700 bg-zinc-900"
-                                        placeholder="Duration value"
-                                      />
                                     </div>
-                                    <TargetEditor
-                                      value={child.plannedNotes}
-                                      onChange={(value) =>
-                                        updateChildStep(index, childIndex, (current) => ({ ...current, plannedNotes: value }))
-                                      }
-                                    />
+                                    {!isChildLapButtonPress ? (
+                                      <TargetEditor
+                                        value={child.plannedNotes}
+                                        onChange={(value) =>
+                                          updateChildStep(index, childIndex, (current) => ({ ...current, plannedNotes: value }))
+                                        }
+                                      />
+                                    ) : null}
                                   </>
                                 )}
                               </Card>

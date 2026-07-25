@@ -1,28 +1,279 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, TrendingUp, Clock, Heart, Sparkles, TrendingDown, RefreshCw } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip, Line, ComposedChart } from 'recharts';
-import { Link } from 'react-router';
-import { SettingsDialog } from '../components/SettingsDialog';
+import { CalendarClock, Clock, PersonStanding, RefreshCw, Route, Sparkles, Target, Trophy } from 'lucide-react';
+import { Link, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
-import type { DashboardRange, HomeDashboardDto } from '../api/contracts';
-import { fetchHomeDashboard } from '../api/runcompare';
+import type {
+  AthleteWorkoutListItemDto,
+  DashboardRange,
+  HomeDashboardDto,
+  MyGoalDto,
+  MyProfileDto,
+  WorkoutSummaryListItemDto,
+} from '../api/contracts';
+import { fetchAthleteWorkouts, fetchHomeDashboard, fetchMyGoal, fetchMyProfile } from '../api/runcompare';
 import { toApiError } from '../api/client';
+import { LoadingState } from '../components/LoadingState';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
-import { formatDistanceKm, formatDistanceKmValue, formatDurationHms } from '../utils/formatters';
+import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDistanceMeters, formatUserRole } from '../utils/formatters';
+
+type AthleteGoal = {
+  name: string;
+  date: string;
+  targetTime: string;
+};
+
+type GoalCountdown = {
+  days: string;
+  hours: string;
+  minutes: string;
+  seconds: string;
+  status: 'idle' | 'live' | 'passed' | 'invalid';
+  message: string;
+};
+
+const EMPTY_GOAL: AthleteGoal = {
+  name: '',
+  date: '',
+  targetTime: '',
+};
+
+function toLocalDayKey(value: Date | string | null | undefined) {
+  if (!value) return '';
+  const parsed = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const month = String(parsed.getMonth() + 1).padStart(2, '0');
+  const day = String(parsed.getDate()).padStart(2, '0');
+  return `${parsed.getFullYear()}-${month}-${day}`;
+}
+
+function parseLocalDay(value: Date | string | null | undefined) {
+  const key = toLocalDayKey(value);
+  if (!key) return null;
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function getLocalWeekRange(reference = new Date()) {
+  const start = new Date(reference.getFullYear(), reference.getMonth(), reference.getDate());
+  start.setDate(start.getDate() - start.getDay());
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  return {
+    startKey: toLocalDayKey(start),
+    endKey: toLocalDayKey(end),
+  };
+}
+
+function isWithinCurrentLocalWeek(value: string | Date | null | undefined) {
+  const key = toLocalDayKey(value);
+  if (!key) return false;
+  const { startKey, endKey } = getLocalWeekRange();
+  return key >= startKey && key <= endKey;
+}
+
+function formatRelativeWorkoutDate(value: string) {
+  const workoutKey = toLocalDayKey(value);
+  const today = new Date();
+  const todayKey = toLocalDayKey(today);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+
+  if (workoutKey && workoutKey === todayKey) return 'Today';
+  if (workoutKey && workoutKey === toLocalDayKey(tomorrow)) return 'Tomorrow';
+  return formatAppDate(value) || 'Date unavailable';
+}
+
+function pickLastActivity(workouts: WorkoutSummaryListItemDto[]) {
+  return [...(workouts || [])]
+    .filter((workout) => Boolean(workout.activityId))
+    .sort((left, right) => {
+      const rightDate = Date.parse(right.activityDate || right.date || '');
+      const leftDate = Date.parse(left.activityDate || left.date || '');
+      return (Number.isNaN(rightDate) ? 0 : rightDate) - (Number.isNaN(leftDate) ? 0 : leftDate);
+    })[0] ?? null;
+}
+
+function pickNextWorkout(workouts: AthleteWorkoutListItemDto[]) {
+  const todayKey = toLocalDayKey(new Date());
+  return [...(workouts || [])]
+    .filter((workout) => {
+      const status = (workout.status || '').trim().toLowerCase();
+      const scheduledKey = toLocalDayKey(workout.scheduledDate);
+      return status === 'scheduled' && scheduledKey && scheduledKey >= todayKey;
+    })
+    .sort((left, right) => toLocalDayKey(left.scheduledDate).localeCompare(toLocalDayKey(right.scheduledDate)))[0] ?? null;
+}
+
+function joinMetricParts(parts: Array<string | null | undefined>) {
+  return parts
+    .map((part) => (part ?? '').trim())
+    .filter(Boolean)
+    .join(' · ');
+}
+
+function formatDurationHmsFull(totalSeconds: number | null | undefined) {
+  if (!Number.isFinite(totalSeconds ?? NaN) || (totalSeconds ?? 0) <= 0) return '00:00:00';
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds ?? 0));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+  return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':');
+}
+
+function formatActivityPace(value: string | null | undefined) {
+  const normalized = (value || '').trim();
+  if (!normalized) return '';
+  return normalized.includes('/km') ? normalized : `${normalized}/km`;
+}
+
+function formatEstimatedWorkout(workout: AthleteWorkoutListItemDto) {
+  const parts = [
+    workout.distanceMeters && workout.distanceMeters > 0 ? formatDistanceMeters(workout.distanceMeters) : '',
+    workout.durationSeconds && workout.durationSeconds > 0 ? formatDurationHmsFull(workout.durationSeconds) : '',
+  ];
+  const body = joinMetricParts(parts);
+  return body ? `Estimated ${body}` : 'Estimated details unavailable';
+}
+
+function calculateWeeklyTotals(workouts: WorkoutSummaryListItemDto[]) {
+  const seen = new Set<string>();
+  return (workouts || []).reduce(
+    (acc, workout) => {
+      const activityId = workout.activityId?.trim();
+      if (!activityId || seen.has(activityId)) return acc;
+      const activityDate = workout.activityDate || workout.date;
+      if (!isWithinCurrentLocalWeek(activityDate)) return acc;
+      seen.add(activityId);
+      if (Number.isFinite(workout.totalDistanceKm) && workout.totalDistanceKm > 0) {
+        acc.distanceKm += workout.totalDistanceKm;
+      }
+      if (Number.isFinite(workout.totalTimeSeconds) && workout.totalTimeSeconds > 0) {
+        acc.timeSeconds += workout.totalTimeSeconds;
+      }
+      return acc;
+    },
+    { distanceKm: 0, timeSeconds: 0 },
+  );
+}
+
+function normalizeGoal(profile: MyProfileDto | null | undefined): AthleteGoal {
+  return {
+    name: profile?.goalName?.trim() || '',
+    date: profile?.goalDate?.trim() || '',
+    targetTime: profile?.goalTargetTime?.trim() || '',
+  };
+}
+
+function normalizeGoalDto(goal: MyGoalDto | null | undefined): AthleteGoal {
+  return {
+    name: goal?.goalName?.trim() || '',
+    date: goal?.goalDate?.trim() || '',
+    targetTime: goal?.goalTargetTime?.trim() || '',
+  };
+}
+
+function getGoalCountdownTarget(date: string) {
+  const goalDay = parseLocalDay(date);
+  if (!goalDay) return null;
+  return new Date(goalDay.getFullYear(), goalDay.getMonth(), goalDay.getDate(), 23, 59, 59, 999);
+}
+
+function buildGoalCountdown(date: string, now = new Date()): GoalCountdown {
+  if (!date.trim()) {
+    return {
+      days: '0',
+      hours: '00',
+      minutes: '00',
+      seconds: '00',
+      status: 'idle',
+      message: '',
+    };
+  }
+
+  const target = getGoalCountdownTarget(date);
+  if (!target) {
+    return {
+      days: '0',
+      hours: '00',
+      minutes: '00',
+      seconds: '00',
+      status: 'invalid',
+      message: '',
+    };
+  }
+
+  const diffMs = target.getTime() - now.getTime();
+  if (diffMs <= 0) {
+    return {
+      days: '0',
+      hours: '00',
+      minutes: '00',
+      seconds: '00',
+      status: 'passed',
+      message: 'Goal date passed',
+    };
+  }
+
+  const totalSeconds = Math.floor(diffMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  return {
+    days: String(days),
+    hours: String(hours).padStart(2, '0'),
+    minutes: String(minutes).padStart(2, '0'),
+    seconds: String(seconds).padStart(2, '0'),
+    status: 'live',
+    message: '',
+  };
+}
+
+function formatGoalCountdownText(countdown: GoalCountdown) {
+  if (countdown.status === 'live') {
+    return `${countdown.days}d ${countdown.hours}h ${countdown.minutes}m ${countdown.seconds}s`;
+  }
+
+  if (countdown.status === 'passed') {
+    return 'Goal date passed';
+  }
+
+  return '';
+}
+
+function formatPbValue(value: number | null | undefined) {
+  if (!Number.isFinite(value ?? NaN) || (value ?? 0) <= 0) return '—';
+  return formatDurationHmsFull(value);
+}
+
+function getPersonalBestRows(profile: MyProfileDto | null) {
+  const personalBests = profile?.personalBests;
+  return [
+    { label: '5K', value: formatPbValue(personalBests?.fiveKm) },
+    { label: '10K', value: formatPbValue(personalBests?.tenKm) },
+    { label: 'Half Marathon', value: formatPbValue(personalBests?.halfMarathon) },
+    { label: 'Marathon', value: formatPbValue(personalBests?.marathon) },
+  ];
+}
 
 export function Home() {
+  const navigate = useNavigate();
   const { athleteEmail, authContext } = useSession();
-  const [timeRange, setTimeRange] = useState<DashboardRange>('this-week');
-  const [cache, setCache] = useState<Partial<Record<DashboardRange, HomeDashboardDto>>>({});
+  const [dashboard, setDashboard] = useState<HomeDashboardDto | null>(null);
+  const [athleteWorkouts, setAthleteWorkouts] = useState<AthleteWorkoutListItemDto[]>([]);
+  const [profile, setProfile] = useState<MyProfileDto | null>(null);
+  const [goal, setGoal] = useState<AthleteGoal>(EMPTY_GOAL);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
+  const [goalNow, setGoalNow] = useState(() => Date.now());
 
-  const dashboard = cache[timeRange];
   const userDisplayName = authContext?.user?.fullName || authContext?.user?.displayName || 'Athlete';
   const userRole = authContext?.role || '';
+  const userRoleLabel = formatUserRole(userRole, '');
   const normalizedRole = userRole.trim().toLowerCase();
   const isAthlete = normalizedRole === 'athlete';
   const canUseCoachWorkspace = hasCoachWorkspace(authContext);
@@ -43,42 +294,60 @@ export function Home() {
   }, [userProfileImageUrl]);
 
   useEffect(() => {
-    setCache({});
+    setDashboard(null);
+    setAthleteWorkouts([]);
+    setProfile(null);
+    setGoal(EMPTY_GOAL);
     setError('');
   }, [athleteEmail]);
 
   useEffect(() => {
-    if (!isAthlete || !athleteEmail || cache[timeRange]) {
+    if (!goal.date.trim()) {
+      return undefined;
+    }
+
+    setGoalNow(Date.now());
+    const intervalId = window.setInterval(() => {
+      setGoalNow(Date.now());
+    }, 1000);
+
+    return () => {
+      window.clearInterval(intervalId);
+    };
+  }, [goal.date]);
+
+  const loadDashboard = async () => {
+    if (!isAthlete || !athleteEmail) {
       return;
     }
 
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        setLoading(true);
-        setError('');
-        const next = await fetchHomeDashboard(athleteEmail, timeRange);
-        if (!cancelled) {
-          setCache((current) => ({ ...current, [timeRange]: next }));
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setError(toApiError(err).message);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+    try {
+      setLoading(true);
+      setError('');
+      const [nextDashboard, athleteWorkoutResponse, goalResponse, profileResponse] = await Promise.all([
+        fetchHomeDashboard(athleteEmail, 'this-week' as DashboardRange),
+        fetchAthleteWorkouts().catch(() => ({ items: [] as AthleteWorkoutListItemDto[] })),
+        fetchMyGoal().catch(() => null),
+        fetchMyProfile().catch(() => null),
+      ]);
+      const nextGoal = normalizeGoalDto(goalResponse);
+      setDashboard(nextDashboard);
+      setAthleteWorkouts(athleteWorkoutResponse.items);
+      setProfile(profileResponse);
+      setGoal(nextGoal);
+      if (!goalResponse && profileResponse) {
+        setGoal(normalizeGoal(profileResponse));
       }
-    };
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    load();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [athleteEmail, cache, isAthlete, timeRange]);
+  useEffect(() => {
+    void loadDashboard();
+  }, [athleteEmail, isAthlete]);
 
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -87,120 +356,10 @@ export function Home() {
     return 'Good evening';
   };
 
-  const changeColor = (value: number, positiveIsGood = true) => {
-    const positive = positiveIsGood ? value >= 0 : value <= 0;
-    return positive ? 'text-emerald-400' : 'text-red-400';
-  };
-
-  const renderPercentChange = (value: number | null, comparisonLabel: string, positiveIsGood = true) => {
-    if (value === null) {
-      return <span>No baseline vs {comparisonLabel}</span>;
-    }
-
-    return (
-      <>
-        {value >= 0 ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-        <span>{Math.abs(value).toFixed(1)}% vs {comparisonLabel}</span>
-      </>
-    );
-  };
-
-  const getPercentChangeColor = (value: number | null, positiveIsGood = true) => {
-    if (value === null) {
-      return 'text-zinc-400';
-    }
-
-    return changeColor(value, positiveIsGood);
-  };
-
-  const renderHrDelta = (value: number | null, comparisonLabel: string) => {
-    if (value === null) {
-      return <span>No baseline vs {comparisonLabel}</span>;
-    }
-
-    const prefix = value > 0 ? '+' : '';
-    return <span>{prefix}{value} bpm vs {comparisonLabel}</span>;
-  };
-
-  const weeklyMileageData = useMemo(() => {
-    return (dashboard?.weeklyMileage ?? []).map((point, index) => ({
-      id: `day-${index}`,
-      day: point.label,
-      current: point.currentDistanceKm,
-      previous: point.comparisonDistanceKm,
-    }));
-  }, [dashboard]);
-
-  const weeklyMileageTotalKm = useMemo(() => {
-    const currentPeriodDistance = dashboard?.currentPeriod.totalDistanceKm;
-    if (Number.isFinite(currentPeriodDistance)) {
-      return currentPeriodDistance;
-    }
-
-    if (weeklyMileageData.length > 0) {
-      return weeklyMileageData.reduce((sum, point) => sum + point.current, 0);
-    }
-
-    return 0;
-  }, [dashboard, weeklyMileageData]);
-
-  const formatWeeklyMileage = (value: number) => {
-    if (!Number.isFinite(value) || value <= 0) {
-      return '0.00 km';
-    }
-
-    return formatDistanceKm(value);
-  };
-
-  const weeklyMileageLabel = weeklyMileageTotalKm > 0
-    ? formatWeeklyMileage(weeklyMileageTotalKm)
-    : '0.00 km';
-
-  const reload = async () => {
-    if (!isAthlete || !athleteEmail) {
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError('');
-      const next = await fetchHomeDashboard(athleteEmail, timeRange);
-      setCache((current) => ({ ...current, [timeRange]: next }));
-    } catch (err) {
-      setError(toApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   if (!isAthlete) {
     return (
       <div className="app-screen bg-black text-white">
         <div className="app-content px-4 pt-safe pt-8 pb-6 space-y-6">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <Avatar className="h-16 w-16 border border-zinc-700 shadow-md shadow-black/20">
-                {userProfileImageUrl && !avatarLoadFailed ? (
-                  <AvatarImage
-                    src={userProfileImageUrl}
-                    alt={`${userDisplayName} profile`}
-                    onError={() => setAvatarLoadFailed(true)}
-                    className="object-cover"
-                  />
-                ) : null}
-                <AvatarFallback className="bg-zinc-800 text-zinc-100 text-base font-semibold">{avatarInitials}</AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-xs font-medium tracking-wide text-zinc-500 truncate">{getGreeting()}</p>
-                <h1 className="text-lg md:text-xl font-semibold text-zinc-100 leading-tight truncate">{userDisplayName}</h1>
-                {userRole ? <p className="text-sm text-zinc-500 truncate">{userRole.toLowerCase()}</p> : null}
-              </div>
-            </div>
-            <div className="shrink-0">
-              <SettingsDialog />
-            </div>
-          </div>
-
           <Card className="border-zinc-800 bg-zinc-950 p-6">
             <h1 className="text-xl font-semibold text-zinc-100">Coach workspace ready</h1>
             <p className="mt-2 text-sm text-zinc-400">
@@ -249,14 +408,7 @@ export function Home() {
   }
 
   if (loading && !dashboard) {
-    return (
-      <div className="min-h-screen bg-black text-white flex items-center justify-center px-6">
-        <Card className="p-6 bg-zinc-950 border-zinc-800 max-w-md w-full text-center">
-          <RefreshCw className={`w-6 h-6 animate-spin mx-auto mb-3 ${getIconSemanticClass('action')}`} />
-          <p className="text-sm text-zinc-300">Loading your local dashboard...</p>
-        </Card>
-      </div>
-    );
+    return <LoadingState cardClassName="border-zinc-800 bg-zinc-950" />;
   }
 
   if (error && !dashboard) {
@@ -265,7 +417,7 @@ export function Home() {
         <Card className="p-6 bg-zinc-950 border-zinc-800 max-w-md w-full">
           <h1 className="text-xl font-semibold mb-2">Could not load dashboard</h1>
           <p className="text-sm text-zinc-400 mb-4">{error}</p>
-          <button onClick={reload} className="px-4 py-2 rounded-lg bg-cyan-500 text-black font-medium">
+          <button type="button" onClick={() => void loadDashboard()} className="px-4 py-2 rounded-lg bg-cyan-500 text-black font-medium">
             Try again
           </button>
         </Card>
@@ -278,13 +430,84 @@ export function Home() {
   }
 
   const disconnected = !dashboard.sync.connected;
+  const lastActivity = pickLastActivity(dashboard.recentWorkouts);
+  const nextWorkout = pickNextWorkout(athleteWorkouts);
+  const weeklyTotals = calculateWeeklyTotals(dashboard.recentWorkouts);
+  const personalBestRows = getPersonalBestRows(profile);
+  const hasAnyPersonalBest = personalBestRows.some((row) => row.value !== '—');
+  const hasGoal = Boolean(goal.name || goal.date || goal.targetTime);
+  const goalCountdown = buildGoalCountdown(goal.date, new Date(goalNow));
+  const goalCountdownText = formatGoalCountdownText(goalCountdown);
+  const lastActivityMetrics = lastActivity
+    ? joinMetricParts([
+        lastActivity.totalTimeSeconds > 0 ? formatDurationHmsFull(lastActivity.totalTimeSeconds) : '',
+        lastActivity.totalDistanceKm > 0 ? formatDistanceKm(lastActivity.totalDistanceKm) : '',
+        formatActivityPace(lastActivity.avgPace),
+      ])
+    : '';
+
+  const canOpenLastActivity = Boolean(lastActivity?.activityId);
+  const canOpenNextWorkout = Boolean(nextWorkout?.assignedWorkoutId && athleteEmail);
+
+  const handleOpenLastActivity = () => {
+    if (!lastActivity?.activityId) {
+      return;
+    }
+
+    navigate(`/workout/${lastActivity.activityId}`, {
+      state: {
+        workoutTitle: lastActivity.workoutName || 'Activity',
+        source: 'dashboard',
+      },
+    });
+  };
+
+  const handleOpenNextWorkout = () => {
+    if (!nextWorkout?.assignedWorkoutId || !athleteEmail) {
+      return;
+    }
+
+    navigate(`/workouts/scheduled/${nextWorkout.assignedWorkoutId}`, {
+      state: {
+        preview: {
+          id: nextWorkout.id,
+          title: nextWorkout.title,
+          date: nextWorkout.scheduledDate,
+          status: nextWorkout.status === 'completed' ? 'completed' : 'scheduled',
+          type: nextWorkout.type === 'planned' ? 'planned' : 'activity',
+          distanceMeters: nextWorkout.distanceMeters,
+          durationSeconds: nextWorkout.durationSeconds,
+          avgPace: '',
+          avgHr: null,
+          targetSummary: nextWorkout.targetSummary || '',
+          activityId: nextWorkout.activityId,
+          assignedWorkoutId: nextWorkout.assignedWorkoutId,
+          plannedWorkoutKey: nextWorkout.plannedWorkoutKey,
+          comparisonAvailable: Boolean(nextWorkout.comparisonAvailable && nextWorkout.activityId && nextWorkout.plannedWorkoutKey),
+          source: nextWorkout.source || '',
+        },
+        athleteEmail,
+        clubId: authContext?.club?.clubId?.trim() || '',
+        source: 'dashboard',
+      },
+    });
+  };
+
+  const handleCardKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, onActivate: () => void) => {
+    if (event.key !== 'Enter' && event.key !== ' ') {
+      return;
+    }
+
+    event.preventDefault();
+    onActivate();
+  };
 
   return (
     <div className="app-screen bg-black text-white">
-      <div className="app-content px-4 pt-safe pt-8 pb-6">
-        <div className="flex items-center justify-between gap-3 mb-6">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
-            <Avatar className="h-16 w-16 border border-zinc-700 shadow-md shadow-black/20">
+      <div className="app-content space-y-5 px-4 pb-28 pt-safe pt-8">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Avatar className="h-[4.5rem] w-[4.5rem] shrink-0 border border-zinc-700/80 shadow-sm shadow-black/10">
               {userProfileImageUrl && !avatarLoadFailed ? (
                 <AvatarImage
                   src={userProfileImageUrl}
@@ -293,178 +516,163 @@ export function Home() {
                   className="object-cover"
                 />
               ) : null}
-              <AvatarFallback className="bg-zinc-800 text-zinc-100 text-base font-semibold">{avatarInitials}</AvatarFallback>
+              <AvatarFallback className="rounded-full bg-zinc-800 text-lg font-semibold text-zinc-100">{avatarInitials}</AvatarFallback>
             </Avatar>
             <div className="min-w-0 space-y-0.5">
-              <p className="text-xs font-medium tracking-wide text-zinc-500 truncate">{getGreeting()}</p>
-              <h1 className="text-lg md:text-xl font-semibold text-zinc-100 leading-tight truncate">{userDisplayName}</h1>
-              {userRole ? <p className="text-sm text-zinc-500 truncate">{userRole.toLowerCase()}</p> : null}
+              <p className="truncate text-xs font-medium tracking-wide text-zinc-500">{getGreeting()}</p>
+              <h1 className="truncate text-lg font-semibold leading-tight text-zinc-100 md:text-xl">{userDisplayName}</h1>
+              {userRoleLabel ? <p className="truncate text-sm text-zinc-500">{userRoleLabel}</p> : null}
             </div>
           </div>
-          <div className="shrink-0">
-            <SettingsDialog />
-          </div>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          {[
-            { value: 'this-week' as DashboardRange, label: 'This Week' },
-            { value: 'last-week' as DashboardRange, label: 'Last Week' },
-            { value: 'this-month' as DashboardRange, label: 'This Month' },
-          ].map((option) => (
-            <button
-              key={option.value}
-              onClick={() => setTimeRange(option.value)}
-              className={`px-4 py-2 rounded-full text-xs font-medium transition-all ${
-                timeRange === option.value
-                  ? 'bg-cyan-500 text-black'
-                  : 'bg-zinc-900 text-zinc-400 hover:bg-zinc-800'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {disconnected && (
-      <div className="app-content px-4 mb-6">
-          <Card className="p-4 bg-red-500/10 border-red-500/20">
-            <h3 className="font-semibold mb-1">Garmin is not connected</h3>
-            <p className="text-sm text-zinc-300">Reconnect Garmin before relying on dashboard metrics.</p>
+        {disconnected ? (
+          <Card className="border-red-500/20 bg-red-500/10 p-4">
+            <h3 className="font-semibold text-red-100">Garmin is not connected</h3>
+            <p className="mt-1 text-sm text-zinc-300">Reconnect Garmin before relying on dashboard metrics.</p>
           </Card>
-        </div>
-      )}
+        ) : null}
 
-      {error && dashboard && (
-        <div className="px-4 mb-6">
-          <Card className="p-4 bg-red-500/10 border-red-500/20 flex items-center justify-between gap-4">
+        {error && dashboard ? (
+          <Card className="flex items-center justify-between gap-4 border-red-500/20 bg-red-500/10 p-4">
             <p className="text-sm text-zinc-300">Showing cached dashboard data. Latest refresh failed: {error}</p>
-            <button onClick={reload} className="text-sm font-medium text-red-300 hover:text-white">
+            <button type="button" onClick={() => void loadDashboard()} className="text-sm font-medium text-red-300 hover:text-white">
               Retry
             </button>
           </Card>
-        </div>
-      )}
+        ) : null}
 
-      <div className="app-content px-4 mb-8">
-        <Card className="p-5 bg-gradient-to-br from-cyan-500/20 via-purple-500/10 to-transparent border-cyan-500/30">
+        <Card className="overflow-hidden border-cyan-500/25 bg-gradient-to-br from-cyan-500/20 via-zinc-950 to-purple-500/10 p-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-cyan-500/20 flex items-center justify-center flex-shrink-0">
-              <Sparkles className={`w-5 h-5 ${getIconSemanticClass('insight')}`} />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-500/20">
+              <Sparkles className={`h-5 w-5 ${getIconSemanticClass('insight')}`} />
             </div>
-            <div className="flex-1">
-              <h3 className="font-semibold mb-1 text-white">{dashboard.insight.headline}</h3>
-              <p className="text-sm text-zinc-300 leading-relaxed">{dashboard.insight.body}</p>
+            <div className="min-w-0">
+              <p className="text-xs font-medium uppercase tracking-[0.16em] text-cyan-200/80">Athlete Dashboard</p>
+              <h2 className="mt-1 text-base font-semibold text-white">{dashboard.insight.headline}</h2>
+              <p className="mt-1 text-sm leading-relaxed text-zinc-300">{dashboard.insight.body}</p>
             </div>
           </div>
         </Card>
-      </div>
 
-      <div className="app-content px-4 mb-8">
-        <h2 className="mb-4 text-sm font-semibold text-zinc-400 tracking-wide">Overview</h2>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4">
-          <Card className="p-4 bg-zinc-950 border-zinc-800">
-            <div className="flex items-center gap-2 mb-2">
-              <Activity className={`w-4 h-4 ${getIconSemanticClass('distance')}`} />
-              <span className="text-xs text-zinc-500 tracking-wide">Distance</span>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Card
+            className={`min-w-0 border-zinc-800 bg-zinc-950 p-4 transition-colors ${
+              canOpenLastActivity ? 'cursor-pointer hover:border-zinc-700 hover:bg-zinc-900/80 focus-within:border-zinc-700' : ''
+            }`}
+          >
+            <div
+              role={canOpenLastActivity ? 'button' : undefined}
+              tabIndex={canOpenLastActivity ? 0 : undefined}
+              onClick={canOpenLastActivity ? handleOpenLastActivity : undefined}
+              onKeyDown={canOpenLastActivity ? (event) => handleCardKeyDown(event, handleOpenLastActivity) : undefined}
+              className="min-w-0 outline-none"
+            >
+            <div className="mb-3 flex items-center gap-2">
+              <CalendarClock className={`h-4 w-4 ${getIconSemanticClass('date')}`} />
+              <span className="text-xs font-medium text-zinc-500">Last Activity</span>
             </div>
-            <div className="mb-1">
-              <span className="text-2xl font-bold text-white">{formatDistanceKmValue(dashboard.currentPeriod.totalDistanceKm)}</span>
-              <span className="text-sm text-zinc-500 ml-1">km</span>
-            </div>
-            <div className={`flex items-center gap-1 text-xs ${getPercentChangeColor(dashboard.changes.distancePct)}`}>
-              {renderPercentChange(dashboard.changes.distancePct, dashboard.comparisonPeriod.label)}
+            {lastActivity ? (
+              <div className="min-w-0 space-y-2">
+                <p className="truncate text-base font-semibold text-white">{lastActivity.workoutName || 'Activity'}</p>
+                <p className="break-words text-sm text-zinc-300">{lastActivityMetrics || 'No metrics available'}</p>
+              </div>
+            ) : (
+              <p className="text-sm text-zinc-400">No recent activity yet.</p>
+            )}
             </div>
           </Card>
 
-          <Card className="p-4 bg-zinc-950 border-zinc-800">
-            <div className="flex items-center gap-2 mb-2">
-              <TrendingUp className={`w-4 h-4 ${getIconSemanticClass('pace')}`} />
-              <span className="text-xs text-zinc-500 tracking-wide">Avg Pace</span>
+          <Card
+            className={`min-w-0 border-zinc-800 bg-zinc-950 p-4 transition-colors ${
+              canOpenNextWorkout ? 'cursor-pointer hover:border-zinc-700 hover:bg-zinc-900/80 focus-within:border-zinc-700' : ''
+            }`}
+          >
+            <div
+              role={canOpenNextWorkout ? 'button' : undefined}
+              tabIndex={canOpenNextWorkout ? 0 : undefined}
+              onClick={canOpenNextWorkout ? handleOpenNextWorkout : undefined}
+              onKeyDown={canOpenNextWorkout ? (event) => handleCardKeyDown(event, handleOpenNextWorkout) : undefined}
+              className="min-w-0 outline-none"
+            >
+            <div className="mb-3 flex items-center gap-2">
+              <PersonStanding className="h-5 w-5 text-cyan-300" />
+              <span className="text-xs font-medium text-zinc-500">Next Workout</span>
             </div>
-            <div className="mb-1">
-              <span className="text-2xl font-bold text-white">{dashboard.currentPeriod.avgPace || '-'}</span>
-              {dashboard.currentPeriod.avgPace ? <span className="text-sm text-zinc-500 ml-1">/km</span> : null}
-            </div>
-            <div className={`flex items-center gap-1 text-xs ${getPercentChangeColor(dashboard.changes.paceImprovementPct)}`}>
-              {renderPercentChange(dashboard.changes.paceImprovementPct, dashboard.comparisonPeriod.label)}
-            </div>
-          </Card>
-
-          <Card className="p-4 bg-zinc-950 border-zinc-800">
-            <div className="flex items-center gap-2 mb-2">
-              <Clock className={`w-4 h-4 ${getIconSemanticClass('duration')}`} />
-              <span className="text-xs text-zinc-500 tracking-wide">Total Time</span>
-            </div>
-            <div className="mb-1">
-              <span className="text-2xl font-bold text-white">{formatDurationHms(dashboard.currentPeriod.totalTimeSeconds)}</span>
-            </div>
-            <div className={`flex items-center gap-1 text-xs ${getPercentChangeColor(dashboard.changes.durationPct)}`}>
-              {renderPercentChange(dashboard.changes.durationPct, dashboard.comparisonPeriod.label)}
-            </div>
-          </Card>
-
-          <Card className="p-4 bg-zinc-950 border-zinc-800">
-            <div className="flex items-center gap-2 mb-2">
-              <Heart className={`w-4 h-4 ${getIconSemanticClass('heartRate')}`} />
-              <span className="text-xs text-zinc-500 tracking-wide">Avg HR</span>
-            </div>
-            <div className="mb-1">
-              <span className="text-2xl font-bold text-white">{dashboard.currentPeriod.avgHr ?? '-'}</span>
-              {dashboard.currentPeriod.avgHr !== null ? <span className="text-sm text-zinc-500 ml-1">bpm</span> : null}
-            </div>
-            <div className="flex items-center gap-1 text-xs text-zinc-400">
-              {renderHrDelta(dashboard.changes.avgHrDelta, dashboard.comparisonPeriod.label)}
+            {nextWorkout ? (
+              <div className="min-w-0 space-y-2">
+                <p className="truncate text-base font-semibold text-white">{nextWorkout.title || 'Upcoming workout'}</p>
+                <p className="text-sm text-zinc-400">{formatRelativeWorkoutDate(nextWorkout.scheduledDate)}</p>
+                <p className="break-words text-sm text-zinc-300">{formatEstimatedWorkout(nextWorkout)}</p>
+              </div>
+            ) : (
+              <p className="text-sm text-zinc-400">No upcoming workout.</p>
+            )}
             </div>
           </Card>
         </div>
-      </div>
 
-      <div className="app-content px-4 mb-8">
-        <div className="mb-4">
-          <div className="flex items-end justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold text-zinc-400 tracking-wide">Weekly Mileage</h2>
-              <p className="mt-1 text-2xl font-bold text-white">{weeklyMileageLabel}</p>
+        <div className="grid grid-cols-2 gap-3">
+          <Card className="min-w-0 border-zinc-800 bg-zinc-950 p-4">
+            <div className="mb-3 flex items-center gap-2">
+              <Route className={`h-4 w-4 ${getIconSemanticClass('distance')}`} />
+              <span className="text-xs font-medium text-zinc-500">Weekly Distance</span>
             </div>
-          </div>
-          <div className="flex items-center gap-3 mt-1">
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 bg-cyan-500 rounded"></div>
-              <span className="text-xs text-zinc-500">Current</span>
+            <p className="text-2xl font-bold text-white">{formatDistanceKmValue(weeklyTotals.distanceKm)} km</p>
+            <p className="mt-1 text-xs text-zinc-500">Sunday-Saturday</p>
+          </Card>
+
+          <Card className="min-w-0 border-zinc-800 bg-zinc-950 p-4">
+            <div className="mb-3 flex items-center gap-2">
+              <Clock className={`h-4 w-4 ${getIconSemanticClass('duration')}`} />
+              <span className="text-xs font-medium text-zinc-500">Weekly Time</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-3 h-3 bg-zinc-700 rounded"></div>
-              <span className="text-xs text-zinc-500">Previous</span>
-            </div>
-          </div>
+            <p className="text-2xl font-bold text-white">{formatDurationHmsFull(weeklyTotals.timeSeconds)}</p>
+          </Card>
         </div>
-        <Card className="p-4 bg-zinc-950 border-zinc-800">
-          <ResponsiveContainer width="100%" height={200}>
-            <ComposedChart data={weeklyMileageData}>
-              <XAxis dataKey="day" stroke="#52525b" fontSize={11} tickLine={false} axisLine={false} />
-              <YAxis stroke="#52525b" fontSize={11} tickLine={false} axisLine={false} />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#09090b',
-                  border: '1px solid #27272a',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                }}
-                formatter={(value: number, name: string) => [
-                  formatDistanceKm(value),
-                  name === 'current' ? dashboard.currentPeriod.label : dashboard.comparisonPeriod.label,
-                ]}
-              />
-              <Bar dataKey="previous" fill="#3f3f46" radius={[4, 4, 0, 0]} opacity={0.5} />
-              <Bar dataKey="current" fill="#06b6d4" radius={[4, 4, 0, 0]} />
-              <Line type="monotone" dataKey="previous" stroke="#71717a" strokeWidth={1} strokeDasharray="3 3" dot={false} />
-            </ComposedChart>
-          </ResponsiveContainer>
+
+        <Card className="border-zinc-800 bg-zinc-950 p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <Target className={`h-4 w-4 ${getIconSemanticClass('insight')}`} />
+            <span className="text-xs font-medium text-zinc-500">Next Goal</span>
+          </div>
+
+          {hasGoal ? (
+            <div className="space-y-2">
+              <p className="text-lg font-semibold text-white">{goal.name || 'Untitled goal'}</p>
+              {goal.targetTime ? <p className="text-sm text-zinc-300">Target: {goal.targetTime}</p> : null}
+              {goal.date ? <p className="text-sm text-zinc-400">Date: {formatAppDate(goal.date)}</p> : null}
+              {goalCountdownText ? <p className="text-sm text-zinc-400">Countdown: {goalCountdownText}</p> : null}
+            </div>
+          ) : (
+            <div className="space-y-2 text-sm text-zinc-400">
+              <p>Set your next goal in Profile.</p>
+              <Link to="/profile" className="inline-flex text-xs font-medium text-cyan-300 hover:text-cyan-100">
+                Open Profile
+              </Link>
+            </div>
+          )}
+        </Card>
+
+        <Card className="border-zinc-800 bg-zinc-950 p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-amber-400" />
+            <span className="text-xs font-medium text-zinc-500">Personal Bests</span>
+          </div>
+          {hasAnyPersonalBest ? (
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {personalBestRows.map((row) => (
+                <div key={row.label} className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
+                  <p className="text-xs text-zinc-500">{row.label}</p>
+                  <p className="mt-1 text-sm font-semibold text-zinc-100">{row.value}</p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-zinc-400">No personal bests set yet.</p>
+          )}
         </Card>
       </div>
-
     </div>
   );
 }

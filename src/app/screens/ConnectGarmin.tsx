@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { requestGarminAuthorizationUrl } from '../api/runcompare';
 import { toApiError } from '../api/client';
+import { LoadingState } from '../components/LoadingState';
 import { resolveAuthenticatedRoute, useSession } from '../session-provider';
 
 export function ConnectGarmin() {
@@ -91,14 +92,7 @@ export function ConnectGarmin() {
   };
 
   if (sessionLoading) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
-        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
-          <Activity className="w-8 h-8 text-blue-400 mx-auto mb-3 animate-pulse" />
-          <p className="text-sm text-zinc-300">Loading Garmin session...</p>
-        </Card>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   return (

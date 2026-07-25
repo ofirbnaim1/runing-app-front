@@ -27,15 +27,34 @@ import { ChangePassword } from "./screens/ChangePassword";
 import { ClubMembers } from "./screens/ClubMembers";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
 import { TrainingCalendar } from "./screens/TrainingCalendar";
+import { LoadingState } from "./components/LoadingState";
 import { Card } from "./components/ui/card";
-import { Loader2 } from "lucide-react";
 import { BottomNav } from "./components/BottomNav";
-import { hasCoachWorkspace, isGlobalOwner, resolveAuthenticatedRoute, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
+import { UserRoleHeader } from "./components/UserRoleHeader";
+import { hasCoachWorkspace, isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
 
 function AppShell({ children, showBottomNav = true }: { children: React.ReactNode; showBottomNav?: boolean }) {
+  const location = useLocation();
+  const { authContext } = useSession();
+  const roleLabel = resolveCoachOwnerRoleLabel(authContext, location.pathname);
+  const headerName = authContext?.user?.fullName?.trim()
+    || authContext?.user?.displayName?.trim()
+    || authContext?.user?.email?.trim()
+    || '';
+  const headerEmail = authContext?.user?.email?.trim() || '';
+  const headerImageUrl = authContext?.user?.profileImageUrl?.trim() || '';
+
   return (
     <>
+      {roleLabel ? (
+        <UserRoleHeader
+          name={headerName}
+          email={headerEmail}
+          profileImageUrl={headerImageUrl}
+          role={roleLabel}
+        />
+      ) : null}
       {children}
       {showBottomNav ? <BottomNav /> : null}
     </>
@@ -49,14 +68,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   console.info('[owner-debug] current path', location.pathname);
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
-        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
-          <Loader2 className="w-8 h-8 text-blue-400 animate-spin mx-auto mb-3" />
-          <p className="text-sm text-zinc-300">Loading session...</p>
-        </Card>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   if (!authenticated) {
@@ -70,6 +82,14 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   const target = resolveAuthenticatedRoute(authContext, garmin);
   if (target !== "/" && location.pathname !== '/change-password' && location.pathname !== target) {
+    if (['/settings', '/profile'].includes(location.pathname)) {
+      return <AppShell>{children}</AppShell>;
+    }
+
+    if (target === '/planning' && (location.pathname.startsWith('/workout/') || location.pathname.startsWith('/workouts/scheduled/'))) {
+      return <AppShell>{children}</AppShell>;
+    }
+
     if (target === '/calendar' && location.pathname !== '/') {
       return <AppShell>{children}</AppShell>;
     }
@@ -112,14 +132,7 @@ function CoachRoute({ children }: { children: React.ReactNode }) {
   const isCoachRole = role === 'owner' || role === 'admin' || role === 'coach';
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
-        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
-          <Loader2 className="w-8 h-8 text-blue-400 animate-spin mx-auto mb-3" />
-          <p className="text-sm text-zinc-300">Loading planning access context...</p>
-        </Card>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   if (!authenticated) {
@@ -151,14 +164,7 @@ function OwnerRoute({ children }: { children: React.ReactNode }) {
   console.info('[owner-debug] current path', location.pathname);
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
-        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
-          <Loader2 className="w-8 h-8 text-blue-400 animate-spin mx-auto mb-3" />
-          <p className="text-sm text-zinc-300">Loading owner access...</p>
-        </Card>
-      </div>
-    );
+    return <LoadingState />;
   }
 
   if (!authenticated) {
