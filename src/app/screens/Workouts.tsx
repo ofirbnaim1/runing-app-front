@@ -387,15 +387,15 @@ export function Workouts() {
             <div className="grid grid-cols-3 gap-2">
               <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-2.5 sm:p-3">
                 <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Distance</p>
-                <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-[15px]" dir="ltr">{completedSummary.totalDistanceLabel}</p>
+                <p className="mt-0.5 text-base font-semibold leading-tight text-white" dir="ltr">{completedSummary.totalDistanceLabel}</p>
               </Card>
               <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-2.5 sm:p-3">
                 <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Time</p>
-                <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-[15px]" dir="ltr">{completedSummary.totalTimeLabel}</p>
+                <p className="mt-0.5 text-base font-semibold leading-tight text-white" dir="ltr">{completedSummary.totalTimeLabel}</p>
               </Card>
               <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-2.5 sm:p-3">
                 <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Runs</p>
-                <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-[15px]" dir="ltr">{completedSummary.runs}</p>
+                <p className="mt-0.5 text-base font-semibold leading-tight text-white" dir="ltr">{completedSummary.runs}</p>
               </Card>
             </div>
 

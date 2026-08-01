@@ -646,15 +646,15 @@ export function PlanningAthleteView() {
           <div className="grid grid-cols-3 gap-2 md:gap-3">
             <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-2.5 sm:p-3">
               <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Distance</p>
-              <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-[15px]" dir="ltr">{completedSummary.totalDistanceLabel}</p>
+              <p className="mt-0.5 text-base font-semibold leading-tight text-white" dir="ltr">{completedSummary.totalDistanceLabel}</p>
             </Card>
             <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-2.5 sm:p-3">
               <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Time</p>
-              <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-[15px]" dir="ltr">{completedSummary.totalTimeLabel}</p>
+              <p className="mt-0.5 text-base font-semibold leading-tight text-white" dir="ltr">{completedSummary.totalTimeLabel}</p>
             </Card>
             <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-2.5 sm:p-3">
               <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Runs</p>
-              <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-[15px]" dir="ltr">{completedSummary.runs}</p>
+              <p className="mt-0.5 text-base font-semibold leading-tight text-white" dir="ltr">{completedSummary.runs}</p>
             </Card>
           </div>
         ) : null}
@@ -699,7 +699,7 @@ export function PlanningAthleteView() {
                 aria-label="Group workout table"
                 tabIndex={0}
               >
-              <table className="w-full min-w-[360px] text-[11px] sm:text-sm">
+              <table className="w-full min-w-[360px] text-sm">
                 <thead className="bg-zinc-900/90 text-left text-zinc-400">
                   <tr>
                     <SortableColumnHeader sortKey="workout" sortState={groupSortState} onSort={setGroupSort}>Workout</SortableColumnHeader>

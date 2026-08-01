@@ -149,7 +149,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
             aria-label="Workout table"
             tabIndex={0}
           >
-          <table className="w-full min-w-[680px] text-[11px] sm:text-sm md:min-w-full">
+          <table className="w-full min-w-[680px] text-sm md:min-w-full">
             <thead className="bg-zinc-900 text-left text-zinc-400 shadow-[0_1px_0_rgba(63,63,70,0.8)]">
               <tr>
                 <SortHeader sort="date">Date</SortHeader>
@@ -175,7 +175,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   tabIndex={0}
                 >
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3" dir="ltr">{formatAppDateShortYear(row.date) || EMPTY_WORKOUT_METRIC}</td>
-                  <td className="min-w-44 px-2.5 py-2.5 font-medium text-zinc-100 sm:px-4 sm:py-3">
+                  <td className="min-w-44 px-2.5 py-2.5 text-sm font-medium leading-5 text-zinc-100 sm:px-4 sm:py-3">
                     <span className="block truncate">{row.title}</span>
                   </td>
                   <td className="px-2.5 py-2.5 sm:px-4 sm:py-3">
