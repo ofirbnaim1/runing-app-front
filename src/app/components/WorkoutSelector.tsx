@@ -23,7 +23,7 @@ export function WorkoutSelector({
   onRemove,
   onReorder,
   maxSelections = 8,
-  colors
+  colors,
 }: WorkoutSelectorProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -82,9 +82,77 @@ export function WorkoutSelector({
 
   return (
     <div className="w-full min-w-0 space-y-3">
-      {canAddMore && (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <div className="text-sm font-medium text-zinc-300">
+            Selected Workouts ({selectedWorkouts.length}/{maxSelections})
+          </div>
+          {onReorder && selectedWorkouts.length > 1 ? (
+            <div className="shrink-0 text-xs text-zinc-500">Use arrows to reorder</div>
+          ) : null}
+        </div>
+
+        {selectedWorkouts.length > 0 ? (
+          <div className="space-y-2">
+            {selectedWorkouts.map((workout, idx) => {
+              const colorIndex = selectedIds.indexOf(workout.id);
+
+              return (
+                <div
+                  key={workout.id}
+                  className={`flex items-center gap-2 rounded-lg border-2 bg-zinc-900 px-3 py-2 ${colors[colorIndex]}`}
+                >
+                  {onReorder && selectedWorkouts.length > 1 ? (
+                    <div className="flex flex-col gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => moveUp(idx)}
+                        disabled={idx === 0}
+                        className={idx === 0 ? 'cursor-not-allowed text-zinc-700' : 'text-zinc-400 hover:text-white'}
+                      >
+                        <ChevronUp className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => moveDown(idx)}
+                        disabled={idx === selectedWorkouts.length - 1}
+                        className={idx === selectedWorkouts.length - 1 ? 'cursor-not-allowed text-zinc-700' : 'text-zinc-400 hover:text-white'}
+                      >
+                        <ChevronDown className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ) : null}
+
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium text-white">
+                      {workout.title}
+                    </div>
+                    <div className="text-xs text-zinc-400">
+                      {formatDate(workout.date)} - {workout.distance} km
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onRemove(workout.id)}
+                    className="flex-shrink-0 text-zinc-400 transition-colors hover:text-white"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="rounded-lg border border-dashed border-zinc-800 px-3 py-3 text-sm text-zinc-500">
+            No workouts selected yet.
+          </div>
+        )}
+      </div>
+
+      {canAddMore ? (
         <div className="space-y-3">
-          <h3 className="text-sm font-medium text-zinc-300">Add Workouts</h3>
+          <h3 className="text-sm font-medium text-zinc-300">Available Workouts</h3>
 
           <div className="relative min-w-0">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
@@ -120,7 +188,7 @@ export function WorkoutSelector({
                 ? `Filtered workouts (${filteredWorkouts.length})`
                 : startDate || endDate
                   ? `Workouts in date range (${filteredWorkouts.length})`
-                  : `Available workouts (${filteredWorkouts.length})`}
+                  : `Available Workouts (${filteredWorkouts.length})`}
             </div>
             <Card className="border-zinc-800 bg-zinc-900/80">
               <div className="max-h-[min(20rem,45dvh)] overflow-x-hidden overflow-y-auto p-2 pb-3 sm:max-h-72">
@@ -129,13 +197,14 @@ export function WorkoutSelector({
                     {filteredWorkouts.map((workout) => (
                       <button
                         key={workout.id}
+                        type="button"
                         onClick={() => onSelect(workout.id)}
                         className="w-full rounded-lg border border-zinc-800 bg-zinc-900 px-3 py-2 text-left transition-colors hover:bg-zinc-800"
                       >
                         <div className="min-w-0">
                           <div className="truncate text-sm font-medium text-white">{workout.title}</div>
                           <div className="mt-0.5 text-xs text-zinc-400">
-                            {formatDate(workout.date)} • {workout.distance} km
+                            {formatDate(workout.date)} - {workout.distance} km
                           </div>
                         </div>
                       </button>
@@ -150,70 +219,13 @@ export function WorkoutSelector({
             </Card>
           </div>
         </div>
-      )}
+      ) : null}
 
-      {selectedWorkouts.length > 0 && (
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="text-sm font-medium text-zinc-300">
-              Selected Workouts ({selectedWorkouts.length}/{maxSelections})
-            </div>
-            {onReorder && selectedWorkouts.length > 1 && (
-              <div className="text-xs text-zinc-500">Drag to reorder</div>
-            )}
-          </div>
-          <div className="space-y-2">
-            {selectedWorkouts.map((workout, idx) => {
-              const colorIndex = selectedIds.indexOf(workout.id);
-              return (
-                <div
-                  key={workout.id}
-                  className={`flex items-center gap-2 rounded-lg border-2 bg-zinc-900 px-3 py-2 ${colors[colorIndex]}`}
-                >
-                  {onReorder && selectedWorkouts.length > 1 && (
-                    <div className="flex flex-col gap-0.5">
-                      <button
-                        onClick={() => moveUp(idx)}
-                        disabled={idx === 0}
-                        className={idx === 0 ? 'cursor-not-allowed text-zinc-700' : 'text-zinc-400 hover:text-white'}
-                      >
-                        <ChevronUp className="h-3 w-3" />
-                      </button>
-                      <button
-                        onClick={() => moveDown(idx)}
-                        disabled={idx === selectedWorkouts.length - 1}
-                        className={idx === selectedWorkouts.length - 1 ? 'cursor-not-allowed text-zinc-700' : 'text-zinc-400 hover:text-white'}
-                      >
-                        <ChevronDown className="h-3 w-3" />
-                      </button>
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-white">
-                      {workout.title}
-                    </div>
-                    <div className="text-xs text-zinc-400">
-                      {formatDate(workout.date)} • {workout.distance} km
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => onRemove(workout.id)}
-                    className="flex-shrink-0 text-zinc-400 transition-colors hover:text-white"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {!canAddMore && (
+      {!canAddMore ? (
         <div className="rounded-lg bg-yellow-500/10 py-2 text-center text-xs text-yellow-400">
           Maximum {maxSelections} workouts selected
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
