@@ -50,10 +50,10 @@ const WORKOUT_COLORS = [
 ];
 
 const COMPARISON_METRICS = [
-  { key: 'distance', label: 'Distance' },
-  { key: 'time', label: 'Time' },
-  { key: 'pace', label: 'Pace' },
-  { key: 'hr', label: 'HR' },
+  { key: 'distance', label: 'Distance', unit: 'km' },
+  { key: 'time', label: 'Time', unit: 'hh:mm:ss' },
+  { key: 'pace', label: 'Pace', unit: '/km' },
+  { key: 'hr', label: 'HR', unit: 'bpm' },
 ] as const;
 
 type ComparisonMetricKey = (typeof COMPARISON_METRICS)[number]['key'];
@@ -379,16 +379,8 @@ function formatComparisonMetricValue(metric: ComparisonMetricKey, cell: CompareC
   }
 }
 
-function getComparisonColumnTemplate(count: number) {
-  return `4.5rem repeat(${count}, minmax(6.25rem, 1fr))`;
-}
-
 function getComparisonMinWidth(count: number) {
-  if (count <= 2) {
-    return undefined;
-  }
-
-  return `${232 + count * 108}px`;
+  return `${248 + count * 164}px`;
 }
 
 function ComparisonMatrix({
@@ -402,57 +394,86 @@ function ComparisonMatrix({
   sectionTitle: string;
   isSummary?: boolean;
 }) {
-  const columnTemplate = getComparisonColumnTemplate(items.length);
   const minWidth = getComparisonMinWidth(items.length);
 
   return (
     <section>
       <h3 className="text-sm font-semibold text-zinc-200">{sectionTitle}</h3>
-      <div className="mt-3 overflow-x-auto pb-1">
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-950/40" style={{ minWidth }}>
-          {rows.map((row, rowIndex) => (
-            <Fragment key={row.key}>
-              <div className="px-3 py-3 sm:px-4">
-                <div className="mb-3">
-                  <h4 className="text-sm font-semibold text-white">{row.label}</h4>
-                </div>
-
-                <div
-                  className="grid items-start gap-x-2 gap-y-2 sm:gap-x-3"
-                  style={{ gridTemplateColumns: columnTemplate }}
-                >
-                  <div className="text-[11px] font-medium text-zinc-500">Metric</div>
-                  {items.map((item) => (
-                    <div key={`${row.key}-${item.activityId}-header`} className="min-w-0">
-                      <div className="line-clamp-2 text-xs font-semibold leading-4 text-zinc-100">
-                        {item.workoutName || 'Workout'}
-                      </div>
-                      <div className="mt-1 text-[11px] text-zinc-500" dir="ltr">
-                        {buildHeaderDate(item)}
-                      </div>
+      <div className="mt-3 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/40">
+        <div
+          className="w-full overflow-x-auto overscroll-x-contain pb-1 [touch-action:pan-x]"
+          role="region"
+          aria-label={`${sectionTitle} workout comparison table`}
+          tabIndex={0}
+        >
+          <table className="w-full text-left text-xs sm:text-sm" style={{ minWidth }}>
+            <thead className="bg-zinc-900/85 text-zinc-400 shadow-[0_1px_0_rgba(63,63,70,0.8)]">
+              <tr>
+                <th className="w-28 px-3 py-2.5 font-medium sm:w-32 sm:px-4 sm:py-3">
+                  {isSummary ? 'Section' : 'Segment'}
+                </th>
+                <th className="w-24 px-3 py-2.5 font-medium sm:w-28 sm:px-4 sm:py-3">Metric</th>
+                {items.map((item) => (
+                  <th
+                    key={`${sectionTitle}-${item.activityId}-header`}
+                    className="min-w-36 px-3 py-2.5 font-medium sm:min-w-40 sm:px-4 sm:py-3"
+                  >
+                    <div className="line-clamp-2 text-xs font-semibold leading-4 text-zinc-100 sm:text-sm">
+                      {item.workoutName || 'Workout'}
                     </div>
-                  ))}
-
-                  {COMPARISON_METRICS.map((metric) => (
-                    <Fragment key={`${row.key}-${metric.key}`}>
-                      <div className="text-[11px] font-medium text-zinc-500">{metric.label}</div>
-                      {items.map((item) => (
-                        <div
-                          key={`${row.key}-${item.activityId}-${metric.key}`}
-                          className="min-w-0 rounded-xl border border-zinc-800/70 bg-zinc-900/70 px-2.5 py-2 text-xs text-zinc-100 sm:px-3"
+                    <div className="mt-1 text-[11px] font-normal text-zinc-500" dir="ltr">
+                      {buildHeaderDate(item)}
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row, rowIndex) => (
+                <Fragment key={row.key}>
+                  {COMPARISON_METRICS.map((metric, metricIndex) => (
+                    <tr
+                      key={`${row.key}-${metric.key}`}
+                      className={`border-t border-zinc-800/70 ${
+                        metricIndex === 0 ? 'bg-zinc-950/20' : 'bg-transparent'
+                      }`}
+                    >
+                      {metricIndex === 0 ? (
+                        <th
+                          rowSpan={COMPARISON_METRICS.length}
+                          scope="rowgroup"
+                          className="align-top px-3 py-3 text-left font-semibold text-white sm:px-4"
                         >
-                          <div className="truncate" dir="ltr">
-                            {formatComparisonMetricValue(metric.key, row.cells[item.activityId] ?? null, isSummary)}
-                          </div>
-                        </div>
+                          {row.label}
+                        </th>
+                      ) : null}
+                      <th
+                        scope="row"
+                        className="px-3 py-2 text-left font-medium text-zinc-300 sm:px-4 sm:py-2.5"
+                      >
+                        <div>{metric.label}</div>
+                        <div className="mt-0.5 text-[11px] font-normal text-zinc-500">{metric.unit}</div>
+                      </th>
+                      {items.map((item) => (
+                        <td
+                          key={`${row.key}-${item.activityId}-${metric.key}`}
+                          className="whitespace-nowrap px-3 py-2 text-zinc-100 sm:px-4 sm:py-2.5"
+                          dir="ltr"
+                        >
+                          {formatComparisonMetricValue(metric.key, row.cells[item.activityId] ?? null, isSummary)}
+                        </td>
                       ))}
-                    </Fragment>
+                    </tr>
                   ))}
-                </div>
-              </div>
-              {rowIndex === rows.length - 1 ? null : <div className="h-px bg-zinc-800/60" />}
-            </Fragment>
-          ))}
+                  {rowIndex === rows.length - 1 ? null : (
+                    <tr aria-hidden="true">
+                      <td colSpan={items.length + 2} className="h-2 bg-zinc-950/30 p-0" />
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
         </div>
       </div>
     </section>
