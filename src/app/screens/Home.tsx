@@ -556,7 +556,7 @@ export function Home() {
           </Card>
         ) : null}
 
-        <Card className="overflow-hidden border-cyan-500/25 bg-gradient-to-br from-cyan-500/20 via-zinc-950 to-purple-500/10 p-4">
+        <Card className="gap-0 overflow-hidden border-cyan-500/25 bg-gradient-to-br from-cyan-500/20 via-zinc-950 to-purple-500/10 p-4">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-500/20">
               <Sparkles className={`h-5 w-5 ${getIconSemanticClass('insight')}`} />
@@ -571,7 +571,7 @@ export function Home() {
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Card
-            className={`min-w-0 border-zinc-800 bg-zinc-950 p-4 transition-colors ${
+            className={`min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-4 transition-colors ${
               canOpenLastActivity ? 'cursor-pointer hover:border-zinc-700 hover:bg-zinc-900/80 focus-within:border-zinc-700' : ''
             }`}
           >
@@ -598,7 +598,7 @@ export function Home() {
           </Card>
 
           <Card
-            className={`min-w-0 border-zinc-800 bg-zinc-950 p-4 transition-colors ${
+            className={`min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-4 transition-colors ${
               canOpenNextWorkout ? 'cursor-pointer hover:border-zinc-700 hover:bg-zinc-900/80 focus-within:border-zinc-700' : ''
             }`}
           >
@@ -627,7 +627,7 @@ export function Home() {
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <Card className="min-w-0 border-zinc-800 bg-zinc-950 p-4">
+          <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-4">
             <div className="mb-2 flex items-center gap-2">
               <Route className={`h-4 w-4 ${getIconSemanticClass('distance')}`} />
               <span className="text-xs font-medium text-zinc-500">Weekly Distance</span>
@@ -636,7 +636,7 @@ export function Home() {
             <p className="mt-1 text-xs text-zinc-500">Sunday-Saturday</p>
           </Card>
 
-          <Card className="min-w-0 border-zinc-800 bg-zinc-950 p-4">
+          <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-4">
             <div className="mb-2 flex items-center gap-2">
               <Clock className={`h-4 w-4 ${getIconSemanticClass('duration')}`} />
               <span className="text-xs font-medium text-zinc-500">Weekly Time</span>
@@ -645,7 +645,7 @@ export function Home() {
           </Card>
         </div>
 
-        <Card className="border-zinc-800 bg-zinc-950 p-4">
+        <Card className="gap-0 border-zinc-800 bg-zinc-950 p-4">
           <div className="mb-2 flex items-center gap-2">
             <Target className={`h-4 w-4 ${getIconSemanticClass('insight')}`} />
             <span className="text-xs font-medium text-zinc-500">Next Goal</span>
@@ -672,7 +672,7 @@ export function Home() {
           )}
         </Card>
 
-        <Card className="border-zinc-800 bg-zinc-950 p-4">
+        <Card className="gap-0 border-zinc-800 bg-zinc-950 p-4">
           <div className="mb-2 flex items-center gap-2">
             <Trophy className="h-4 w-4 text-amber-400" />
             <span className="text-xs font-medium text-zinc-500">Personal Bests</span>

@@ -417,21 +417,22 @@ export function Workouts() {
                 return (
                   <Button
                     type="button"
-                    size="sm"
+                    size="icon"
                     variant="outline"
                     disabled={isSelected || selectedWorkoutIds.length >= 8}
+                    aria-label={isSelected ? 'Added to compare' : 'Add to compare'}
+                    title={isSelected ? 'Added to compare' : 'Add to compare'}
                     onClick={(event) => {
                       event.stopPropagation();
                       addToCompare(workout.activityId!);
                     }}
-                    className={`border-zinc-700 text-xs ${
+                    className={`h-7 w-7 border-zinc-700 text-sm ${
                       isSelected
                         ? `${WORKOUT_COLORS[selectionIndex % WORKOUT_COLORS.length]} bg-zinc-800/60 text-zinc-100`
                         : 'bg-zinc-900/80 text-zinc-200 hover:bg-zinc-800'
                     }`}
                   >
-                    <Plus className="h-3.5 w-3.5" />
-                    {isSelected ? 'Selected' : 'Compare'}
+                    <Plus className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 );
               }}

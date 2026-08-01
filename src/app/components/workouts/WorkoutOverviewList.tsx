@@ -10,7 +10,7 @@ import {
   type SortValue,
 } from '../table/sorting';
 import { Card } from '../ui/card';
-import { formatAppDate, formatDistanceMeters, formatDurationHms } from '../../utils/formatters';
+import { formatAppDateShortYear, formatDistanceMeters, formatDurationHms } from '../../utils/formatters';
 
 export type WorkoutOverviewStatus = 'completed' | 'scheduled' | 'cancelled';
 
@@ -138,20 +138,25 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
   );
 
   return (
-      <Card className="max-w-full overflow-hidden border-zinc-800 bg-zinc-900/60">
+      <Card className="max-w-full gap-0 overflow-hidden border-zinc-800 bg-zinc-900/60">
         <p className="border-b border-zinc-800/80 px-3 py-2 text-[11px] text-zinc-500 sm:hidden">
           Swipe horizontally to view all workout metrics.
         </p>
-        <div className="max-w-full touch-pan-x overscroll-x-contain overflow-x-auto" role="region" aria-label="Workout table" tabIndex={0}>
-          <table className="w-full min-w-[620px] text-[11px] sm:text-sm md:min-w-full">
-            <thead className="bg-zinc-900/90 text-left text-zinc-400">
+        <div className="max-h-[min(60dvh,32rem)] max-w-full overflow-auto overscroll-contain" role="region" aria-label="Workout table" tabIndex={0}>
+          <table className="w-full min-w-[680px] text-[11px] sm:text-sm md:min-w-full">
+            <thead className="sticky top-0 z-10 bg-zinc-900 text-left text-zinc-400 shadow-[0_1px_0_rgba(63,63,70,0.8)]">
               <tr>
-                <SortHeader sort="workout">Workout</SortHeader>
                 <SortHeader sort="date">Date</SortHeader>
+                <SortHeader sort="workout">Workout</SortHeader>
                 <SortHeader sort="status">Status</SortHeader>
                 <SortHeader sort="distance">Distance</SortHeader>
                 <SortHeader sort="time">Time</SortHeader>
                 <SortHeader sort="pace">Avg Pace</SortHeader>
+                {renderRowActions ? (
+                  <th scope="col" className="w-12 px-2.5 py-2.5 text-center sm:px-4 sm:py-3">
+                    <span className="sr-only">Compare</span>
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody>
@@ -163,20 +168,10 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   onKeyDown={(event) => handleRowKeyDown(event, row)}
                   tabIndex={0}
                 >
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3" dir="ltr">{formatAppDateShortYear(row.date) || EMPTY_WORKOUT_METRIC}</td>
                   <td className="min-w-44 px-2.5 py-2.5 font-medium text-zinc-100 sm:px-4 sm:py-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="min-w-0 flex-1 truncate">{row.title}</span>
-                      {renderRowActions ? (
-                        <span
-                          className="shrink-0"
-                          onClick={(event) => event.stopPropagation()}
-                        >
-                          {renderRowActions(row)}
-                        </span>
-                      ) : null}
-                    </div>
+                    <span className="block truncate">{row.title}</span>
                   </td>
-                  <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3" dir="ltr">{formatAppDate(row.date) || EMPTY_WORKOUT_METRIC}</td>
                   <td className="px-2.5 py-2.5 sm:px-4 sm:py-3">
                     <span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-medium sm:px-2.5 sm:text-xs ${getWorkoutOverviewStatusClass(row.status)}`}>
                       {getWorkoutOverviewStatusLabel(row.status)}
@@ -185,6 +180,14 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewDistance(row)}</td>
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewTime(row)}</td>
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewPace(row)}</td>
+                  {renderRowActions ? (
+                    <td
+                      className="w-12 px-2.5 py-2.5 text-center sm:px-4 sm:py-3"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      {renderRowActions(row)}
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
