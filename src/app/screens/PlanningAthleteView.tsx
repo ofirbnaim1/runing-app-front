@@ -535,7 +535,7 @@ export function PlanningAthleteView() {
   };
 
   return (
-      <div className="min-h-screen bg-zinc-950 pb-24 text-white">
+      <div className="min-h-screen overflow-x-hidden bg-zinc-950 pb-24 text-white">
         <div className="px-4 pb-4 pt-8 pt-safe">
           <h1 className="text-2xl font-bold">Athlete Workouts Overview</h1>
         <p className="mt-2 text-sm text-zinc-400">Completed and scheduled workouts by athlete or group.</p>
@@ -688,11 +688,17 @@ export function PlanningAthleteView() {
             </p>
           </Card>
         ) : overviewMode === 'group' ? (
-          <Card className="max-w-full overflow-hidden border-zinc-800 bg-zinc-900/60">
+          <Card className="w-full min-w-0 max-w-full overflow-hidden border-zinc-800 bg-zinc-900/60">
             <p className="border-b border-zinc-800/80 px-3 py-2 text-[11px] text-zinc-500 sm:hidden">
               Swipe horizontally to view the full table.
             </p>
-            <div className="max-w-full touch-pan-x overscroll-x-contain overflow-x-auto" role="region" aria-label="Group workout table" tabIndex={0}>
+            <div className="relative w-full min-w-0 max-w-full overflow-hidden">
+              <div
+                className="max-h-[min(60dvh,32rem)] w-full max-w-full overflow-x-auto overflow-y-auto overscroll-x-contain overscroll-y-contain [touch-action:pan-x_pan-y]"
+                role="region"
+                aria-label="Group workout table"
+                tabIndex={0}
+              >
               <table className="w-full min-w-[360px] text-[11px] sm:text-sm">
                 <thead className="bg-zinc-900/90 text-left text-zinc-400">
                   <tr>
@@ -720,6 +726,7 @@ export function PlanningAthleteView() {
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           </Card>
         ) : (

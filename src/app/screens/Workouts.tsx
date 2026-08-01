@@ -293,7 +293,7 @@ export function Workouts() {
   }
 
   return (
-    <div className="app-screen bg-zinc-950 text-white">
+    <div className="app-screen overflow-x-hidden bg-zinc-950 text-white">
       <div className="app-content px-4 pt-safe pt-8 pb-4">
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -384,18 +384,18 @@ export function Workouts() {
           </Card>
         ) : (
           <div className="space-y-3">
-            <div className="grid grid-cols-3 gap-2 md:gap-3">
-              <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
-                <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Distance</p>
-                <p className="mt-0.5 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalDistanceLabel}</p>
+            <div className="grid grid-cols-3 gap-2">
+              <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-2.5 sm:p-3">
+                <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Distance</p>
+                <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-base" dir="ltr">{completedSummary.totalDistanceLabel}</p>
               </Card>
-              <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
-                <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Time</p>
-                <p className="mt-0.5 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalTimeLabel}</p>
+              <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-2.5 sm:p-3">
+                <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Time</p>
+                <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-base" dir="ltr">{completedSummary.totalTimeLabel}</p>
               </Card>
-              <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
-                <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Runs</p>
-                <p className="mt-0.5 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.runs}</p>
+              <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-2.5 sm:p-3">
+                <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Runs</p>
+                <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-base" dir="ltr">{completedSummary.runs}</p>
               </Card>
             </div>
 

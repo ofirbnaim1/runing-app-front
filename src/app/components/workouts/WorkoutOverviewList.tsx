@@ -138,11 +138,17 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
   );
 
   return (
-      <Card className="max-w-full gap-0 overflow-hidden border-zinc-800 bg-zinc-900/60">
+      <Card className="w-full min-w-0 max-w-full gap-0 overflow-hidden border-zinc-800 bg-zinc-900/60">
         <p className="border-b border-zinc-800/80 px-3 py-2 text-[11px] text-zinc-500 sm:hidden">
           Swipe horizontally to view all workout metrics.
         </p>
-        <div className="max-h-[min(60dvh,32rem)] max-w-full overflow-auto overscroll-contain" role="region" aria-label="Workout table" tabIndex={0}>
+        <div className="relative w-full min-w-0 max-w-full overflow-hidden">
+          <div
+            className="max-h-[min(60dvh,32rem)] w-full max-w-full overflow-x-auto overflow-y-auto overscroll-x-contain overscroll-y-contain [touch-action:pan-x_pan-y]"
+            role="region"
+            aria-label="Workout table"
+            tabIndex={0}
+          >
           <table className="w-full min-w-[680px] text-[11px] sm:text-sm md:min-w-full">
             <thead className="sticky top-0 z-10 bg-zinc-900 text-left text-zinc-400 shadow-[0_1px_0_rgba(63,63,70,0.8)]">
               <tr>
@@ -192,6 +198,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       </Card>
   );
