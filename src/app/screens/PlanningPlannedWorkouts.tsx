@@ -921,8 +921,8 @@ export function PlanningPlannedWorkouts() {
               <div className="space-y-1.5 border-t border-zinc-800 pt-2">
                 {previewItems.map((item, index) => (
                   <div key={`${item.label}-${index}`} className={`min-w-0 ${item.nested ? 'pl-4' : ''}`}>
-                    <p className="break-words text-xs font-medium text-zinc-200">{item.label}</p>
-                    {item.details ? <p className="break-words pl-3 text-xs text-zinc-400">{item.details}</p> : null}
+                    <p className="break-words text-sm font-medium leading-5 text-zinc-200">{item.label}</p>
+                    {item.details ? <p className="break-words pl-3 text-sm leading-5 text-zinc-400">{item.details}</p> : null}
                   </div>
                 ))}
               </div>

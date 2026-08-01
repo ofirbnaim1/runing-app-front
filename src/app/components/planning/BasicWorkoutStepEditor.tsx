@@ -757,7 +757,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
               <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Step {index + 1}</p>
-                  <p className="break-words text-xs text-zinc-300">{summary}</p>
+                  <p className="break-words text-sm leading-5 text-zinc-300">{summary}</p>
                 </div>
                 <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-1 sm:w-auto sm:shrink-0 sm:justify-end">
                   <Button
@@ -994,7 +994,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                 <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                                   <div className="min-w-0 flex-1">
                                     <p className="text-xs text-zinc-400">Child {childIndex + 1}</p>
-                                    <p className="break-words text-xs text-zinc-300">{summarizeStep(child)}</p>
+                                    <p className="break-words text-sm leading-5 text-zinc-300">{summarizeStep(child)}</p>
                                   </div>
                                   <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-1 sm:w-auto sm:shrink-0 sm:justify-end">
                                     <Button

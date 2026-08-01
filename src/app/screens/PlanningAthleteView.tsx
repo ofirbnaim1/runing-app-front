@@ -762,8 +762,8 @@ export function PlanningAthleteView() {
                 ) : (
                   groupPreviewItems.map((item, index) => (
                     <div key={`${item.label}-${index}`} className={item.nested ? 'pl-4' : ''}>
-                      <p className="text-xs font-medium text-zinc-200">{item.label}</p>
-                      {item.details ? <p className="pl-3 text-xs text-zinc-400">{item.details}</p> : null}
+                      <p className="text-sm font-medium leading-5 text-zinc-200">{item.label}</p>
+                      {item.details ? <p className="pl-3 text-sm leading-5 text-zinc-400">{item.details}</p> : null}
                     </div>
                   ))
                 )}
