@@ -154,6 +154,17 @@ function estimateUnavailableText(reason: AthleteEstimateRow['unavailableReason']
   return 'Missing base pace — estimate unavailable';
 }
 
+function getAssignmentActionKey(assignment: AssignedWorkout, index: number) {
+  return [
+    assignment.assignedWorkoutId,
+    assignment.assignmentBatchId,
+    assignment.athleteId,
+    assignment.athleteEmail,
+    assignment.scheduledDate,
+    index,
+  ].filter(Boolean).join(':');
+}
+
 export function PlanningAssignments() {
   const { clubId, coachEmail } = getPlanningSession();
   const [assignments, setAssignments] = useState<AssignedWorkout[]>([]);
@@ -183,6 +194,7 @@ export function PlanningAssignments() {
   const [cancelBatchTarget, setCancelBatchTarget] = useState<AssignedWorkout | null>(null);
   const [cancelBatchLoading, setCancelBatchLoading] = useState(false);
   const [sendingBatchId, setSendingBatchId] = useState<string | null>(null);
+  const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
 
   const loadBaseData = useCallback(async () => {
     const [athleteResponse, groupResponse, plannedResponse] = await Promise.all([
@@ -708,7 +720,8 @@ export function PlanningAssignments() {
           </Card>
         ) : (
           <div className="space-y-2">
-            {sortedAssignments.map((assignment) => {
+            {sortedAssignments.map((assignment, assignmentIndex) => {
+              const actionMenuId = getAssignmentActionKey(assignment, assignmentIndex);
               const athlete = athleteMap.get(assignment.athleteId);
               const isAssigned = assignment.status === 'assigned';
               const canCancelSingle = assignment.status === 'assigned' || assignment.status === 'completed';
@@ -733,7 +746,7 @@ export function PlanningAssignments() {
               const canSendBatchToGarmin = isMultiAthleteBatch && isFirstBatchAssignment && batchReadyCount > 0;
 
               return (
-                <Card key={assignment.assignedWorkoutId} className="border-zinc-800 bg-zinc-900/60 p-3">
+                <Card key={actionMenuId} className="border-zinc-800 bg-zinc-900/60 p-3">
                   <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -781,9 +794,13 @@ export function PlanningAssignments() {
                         </Button>
                       ) : null}
                       {hasMoreActions ? (
-                        <DropdownMenu>
+                        <DropdownMenu
+                          open={openActionMenuId === actionMenuId}
+                          onOpenChange={(open) => setOpenActionMenuId(open ? actionMenuId : null)}
+                        >
                           <DropdownMenuTrigger asChild>
                             <Button
+                              id={`assignment-actions-${actionMenuId}`}
                               type="button"
                               size="icon"
                               variant="ghost"
@@ -794,34 +811,34 @@ export function PlanningAssignments() {
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" sideOffset={8} className="w-52">
+                          <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-52">
                             {isAssigned && !isMultiAthleteBatch ? (
-                              <DropdownMenuItem onClick={() => openRescheduleDialog(assignment)}>
+                              <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleDialog(assignment); }}>
                                 Reschedule
                               </DropdownMenuItem>
                             ) : null}
                             {canRescheduleBatch ? (
-                              <DropdownMenuItem onClick={() => openRescheduleDialog(assignment)}>
+                              <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleDialog(assignment); }}>
                                 Reschedule for this athlete
                               </DropdownMenuItem>
                             ) : null}
                             {canRescheduleBatch ? (
-                              <DropdownMenuItem onClick={() => openRescheduleBatchDialog(assignment)}>
+                              <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleBatchDialog(assignment); }}>
                                 Reschedule for all athletes
                               </DropdownMenuItem>
                             ) : null}
                             {canCancelSingle && !isMultiAthleteBatch ? (
-                              <DropdownMenuItem onClick={() => openCancelSingleDialog(assignment)}>
+                              <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openCancelSingleDialog(assignment); }}>
                                 Cancel workout
                               </DropdownMenuItem>
                             ) : null}
                             {canCancelSingle && isMultiAthleteBatch ? (
-                              <DropdownMenuItem onClick={() => openCancelSingleDialog(assignment)}>
+                              <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openCancelSingleDialog(assignment); }}>
                                 Cancel for this athlete
                               </DropdownMenuItem>
                             ) : null}
                             {canCancelBatch ? (
-                              <DropdownMenuItem onClick={() => openCancelBatchDialog(assignment)}>
+                              <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openCancelBatchDialog(assignment); }}>
                                 Cancel for all athletes
                               </DropdownMenuItem>
                             ) : null}
