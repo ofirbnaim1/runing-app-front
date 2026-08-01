@@ -144,13 +144,13 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
         </p>
         <div className="relative w-full min-w-0 max-w-full overflow-hidden">
           <div
-            className="max-h-[min(60dvh,32rem)] w-full max-w-full overflow-x-auto overflow-y-auto overscroll-x-contain overscroll-y-contain [touch-action:pan-x_pan-y]"
+            className="w-full max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain [touch-action:pan-x]"
             role="region"
             aria-label="Workout table"
             tabIndex={0}
           >
           <table className="w-full min-w-[680px] text-[11px] sm:text-sm md:min-w-full">
-            <thead className="sticky top-0 z-10 bg-zinc-900 text-left text-zinc-400 shadow-[0_1px_0_rgba(63,63,70,0.8)]">
+            <thead className="bg-zinc-900 text-left text-zinc-400 shadow-[0_1px_0_rgba(63,63,70,0.8)]">
               <tr>
                 <SortHeader sort="date">Date</SortHeader>
                 <SortHeader sort="workout">Workout</SortHeader>

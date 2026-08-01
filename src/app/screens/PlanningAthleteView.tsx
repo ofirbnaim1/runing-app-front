@@ -644,17 +644,17 @@ export function PlanningAthleteView() {
 
         {showAthleteSummary ? (
           <div className="grid grid-cols-3 gap-2 md:gap-3">
-            <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
-              <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Distance</p>
-              <p className="mt-0.5 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalDistanceLabel}</p>
+            <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-2.5 sm:p-3">
+              <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Distance</p>
+              <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-[15px]" dir="ltr">{completedSummary.totalDistanceLabel}</p>
             </Card>
-            <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
-              <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Time</p>
-              <p className="mt-0.5 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalTimeLabel}</p>
+            <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-2.5 sm:p-3">
+              <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Time</p>
+              <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-[15px]" dir="ltr">{completedSummary.totalTimeLabel}</p>
             </Card>
-            <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
-              <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Runs</p>
-              <p className="mt-0.5 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.runs}</p>
+            <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-2.5 sm:p-3">
+              <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Runs</p>
+              <p className="mt-0.5 text-sm font-semibold leading-tight text-white sm:text-[15px]" dir="ltr">{completedSummary.runs}</p>
             </Card>
           </div>
         ) : null}
@@ -694,7 +694,7 @@ export function PlanningAthleteView() {
             </p>
             <div className="relative w-full min-w-0 max-w-full overflow-hidden">
               <div
-                className="max-h-[min(60dvh,32rem)] w-full max-w-full overflow-x-auto overflow-y-auto overscroll-x-contain overscroll-y-contain [touch-action:pan-x_pan-y]"
+                className="w-full max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain [touch-action:pan-x]"
                 role="region"
                 aria-label="Group workout table"
                 tabIndex={0}
