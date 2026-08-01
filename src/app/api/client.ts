@@ -51,59 +51,160 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.';
+const NETWORK_ERROR_MESSAGE = 'Could not reach the API. Check API URL or network connection.';
+const REQUEST_ID_LABEL = 'Request ID';
+
+function looksInternal(message: string) {
+  return [
+    'amazon.',
+    'amazondynamodbexception',
+    'accessdeniedexception',
+    'resourcenotfoundexception',
+    'conditionalcheckfailedexception',
+    'validationexception',
+    'arn:aws:',
+    'dynamodb:',
+    'lambda:',
+    'iam:',
+    ' is not authorized to perform ',
+    'exception:',
+    'stacktrace',
+    'innerexception',
+    ' at ',
+    ' in c:\\',
+    'garminworkoutstore.',
+    'services\\',
+    'table/',
+    '-index',
+    'traceback',
+    'sqlstate',
+  ].some((marker) => message.toLowerCase().includes(marker));
+}
+
+function normalizeMessage(candidate: unknown) {
+  return typeof candidate === 'string' ? candidate.trim() : '';
+}
+
+function sanitizeApiErrorMessage(candidate: unknown) {
+  const message = normalizeMessage(candidate);
+  if (!message || looksInternal(message)) {
+    return '';
+  }
+
+  return message;
+}
+
+function extractBackendMessage(data: unknown) {
+  if (!data || typeof data !== 'object') {
+    return sanitizeApiErrorMessage(data);
+  }
+
+  const body = data as {
+    error?: { message?: unknown };
+    message?: unknown;
+    title?: unknown;
+  };
+
+  return (
+    sanitizeApiErrorMessage(body.error?.message) ||
+    sanitizeApiErrorMessage(body.message) ||
+    sanitizeApiErrorMessage(body.title)
+  );
+}
+
+function extractRequestId(data: unknown, headers?: Record<string, unknown>) {
+  if (data && typeof data === 'object') {
+    const body = data as {
+      error?: { requestId?: unknown };
+      requestId?: unknown;
+    };
+
+    const bodyRequestId =
+      normalizeMessage(body.error?.requestId) ||
+      normalizeMessage(body.requestId);
+
+    if (bodyRequestId) {
+      return bodyRequestId;
+    }
+  }
+
+  return (
+    normalizeMessage(headers?.['x-request-id']) ||
+    normalizeMessage(headers?.['x-amzn-requestid']) ||
+    normalizeMessage(headers?.['request-id'])
+  );
+}
+
+function withRequestId(message: string, requestId: string) {
+  const trimmedMessage = message.trim();
+  const trimmedRequestId = requestId.trim();
+  if (!trimmedRequestId) {
+    return trimmedMessage;
+  }
+
+  return `${trimmedMessage} ${REQUEST_ID_LABEL}: ${trimmedRequestId}`;
+}
+
+function isSafeStatusForBackendMessage(status: number) {
+  return status === 400 || status === 403 || status === 404 || status === 409;
+}
+
+function getDefaultStatusMessage(status: number) {
+  if (status === 400) return 'Validation failed.';
+  if (status === 403) return 'You do not have permission for this action.';
+  if (status === 404) return 'Requested resource was not found.';
+  if (status === 409) return 'Request conflict.';
+  return GENERIC_ERROR_MESSAGE;
+}
+
+function getPreferredBusinessMessage(status: number, backendMessage: string) {
+  if (!backendMessage) {
+    return '';
+  }
+
+  if (status === 403) {
+    if (/belongs to another club/i.test(backendMessage)) {
+      return 'User already belongs to another club.';
+    }
+    if (/multiple active memberships|supports exactly one/i.test(backendMessage)) {
+      return 'User has multiple active memberships.';
+    }
+  }
+
+  if (status === 409 && /already exists/i.test(backendMessage)) {
+    return backendMessage;
+  }
+
+  return backendMessage;
+}
+
+function buildSafeErrorMessage(status: number, backendMessage: string, requestId: string) {
+  if (status >= 500) {
+    return withRequestId(GENERIC_ERROR_MESSAGE, requestId);
+  }
+
+  if (!isSafeStatusForBackendMessage(status)) {
+    return withRequestId(GENERIC_ERROR_MESSAGE, requestId);
+  }
+
+  return withRequestId(
+    getPreferredBusinessMessage(status, backendMessage) || getDefaultStatusMessage(status),
+    requestId,
+  );
+}
+
 export function toApiError(error: unknown): Error {
   if (axios.isAxiosError(error)) {
     if (!error.response) {
-      return new Error('Could not reach the API. Check API URL or network connection.');
+      return new Error(NETWORK_ERROR_MESSAGE);
     }
 
-    const { status, data } = error.response;
-    const backendMessage =
-      (typeof data === 'string' ? data.trim() : '') ||
-      (typeof data?.message === 'string' ? data.message.trim() : '') ||
-      (typeof data?.title === 'string' ? data.title.trim() : '') ||
-      '';
-
-    if (status === 409 && /already exists/i.test(backendMessage)) {
-      return new Error(backendMessage || 'An athlete with this email already exists.');
-    }
-
-    if (status === 409) {
-      return new Error(backendMessage || 'Request conflict.');
-    }
-
-    if (status === 403) {
-      if (/belongs to another club/i.test(backendMessage)) {
-        return new Error('User already belongs to another club.');
-      }
-      if (/multiple active memberships|supports exactly one/i.test(backendMessage)) {
-        return new Error('User has multiple active memberships.');
-      }
-      if (/not permitted|forbidden|not allowed|permission/i.test(backendMessage)) {
-        return new Error(backendMessage || 'You do not have permission for this action.');
-      }
-      return new Error(backendMessage || 'Forbidden.');
-    }
-
-    if (status >= 500) {
-      return new Error(`Server returned ${status}. Check backend logs.`);
-    }
-
-    if (status === 400) {
-      return new Error(backendMessage || 'Validation failed.');
-    }
-
-    const message =
-      backendMessage ||
-      error.message ||
-      'Request failed';
-
-    return new Error(message);
+    const { status, data, headers } = error.response;
+    const backendMessage = extractBackendMessage(data);
+    const requestId = extractRequestId(data, headers as Record<string, unknown> | undefined);
+    return new Error(buildSafeErrorMessage(status, backendMessage, requestId));
   }
 
-  if (error instanceof Error) {
-    return error;
-  }
-
-  return new Error('Unknown error');
+  return new Error(GENERIC_ERROR_MESSAGE);
 }
