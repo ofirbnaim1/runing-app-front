@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Clock, PersonStanding, RefreshCw, Route, Sparkles, Target, Trophy } from 'lucide-react';
+import { CalendarClock, Clock, PersonStanding, Route, Target, Trophy } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
@@ -556,17 +556,31 @@ export function Home() {
           </Card>
         ) : null}
 
-        <Card className="gap-0 overflow-hidden border-cyan-500/25 bg-gradient-to-br from-cyan-500/20 via-zinc-950 to-purple-500/10 p-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-500/20">
-              <Sparkles className={`h-5 w-5 ${getIconSemanticClass('insight')}`} />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-medium uppercase tracking-[0.16em] text-cyan-200/80">Athlete Dashboard</p>
-              <h2 className="mt-1 text-base font-semibold text-white">{dashboard.insight.headline}</h2>
-              <p className="mt-1 text-sm leading-relaxed text-zinc-300">{dashboard.insight.body}</p>
-            </div>
+        <Card className="gap-0 border-zinc-800 bg-zinc-950 p-4">
+          <div className="mb-2 flex items-center gap-2">
+            <Target className={`h-4 w-4 ${getIconSemanticClass('insight')}`} />
+            <span className="text-xs font-medium text-zinc-500">Next Goal</span>
           </div>
+
+          {hasGoal ? (
+            <div className="space-y-2">
+              <p className="text-lg font-semibold text-white">{goal.name || 'Untitled goal'}</p>
+              {goal.targetTime ? <p className="text-sm text-zinc-300">Target: {goal.targetTime}</p> : null}
+              {goal.date ? <p className="text-sm text-zinc-400">Date: {formatAppDate(goal.date)}</p> : null}
+              {goalCountdownText ? (
+                <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-xs text-zinc-400 sm:text-sm" title={goalCountdownText}>
+                  Countdown: {goalCountdownText}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <div className="space-y-2 text-sm text-zinc-400">
+              <p>Set your next goal in Profile.</p>
+              <Link to="/profile" className="inline-flex text-xs font-medium text-cyan-300 hover:text-cyan-100">
+                Open Profile
+              </Link>
+            </div>
+          )}
         </Card>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -644,33 +658,6 @@ export function Home() {
             <p className="text-2xl font-bold text-white">{formatDurationHmsFull(weeklyTotals.timeSeconds)}</p>
           </Card>
         </div>
-
-        <Card className="gap-0 border-zinc-800 bg-zinc-950 p-4">
-          <div className="mb-2 flex items-center gap-2">
-            <Target className={`h-4 w-4 ${getIconSemanticClass('insight')}`} />
-            <span className="text-xs font-medium text-zinc-500">Next Goal</span>
-          </div>
-
-          {hasGoal ? (
-            <div className="space-y-2">
-              <p className="text-lg font-semibold text-white">{goal.name || 'Untitled goal'}</p>
-              {goal.targetTime ? <p className="text-sm text-zinc-300">Target: {goal.targetTime}</p> : null}
-              {goal.date ? <p className="text-sm text-zinc-400">Date: {formatAppDate(goal.date)}</p> : null}
-              {goalCountdownText ? (
-                <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-xs text-zinc-400 sm:text-sm" title={goalCountdownText}>
-                  Countdown: {goalCountdownText}
-                </p>
-              ) : null}
-            </div>
-          ) : (
-            <div className="space-y-2 text-sm text-zinc-400">
-              <p>Set your next goal in Profile.</p>
-              <Link to="/profile" className="inline-flex text-xs font-medium text-cyan-300 hover:text-cyan-100">
-                Open Profile
-              </Link>
-            </div>
-          )}
-        </Card>
 
         <Card className="gap-0 border-zinc-800 bg-zinc-950 p-4">
           <div className="mb-2 flex items-center gap-2">
