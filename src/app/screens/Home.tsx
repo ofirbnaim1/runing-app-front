@@ -660,16 +660,21 @@ export function Home() {
         </div>
 
         <Card className="gap-0 border-zinc-800 bg-zinc-950 p-4">
-          <div className="mb-2 flex items-center gap-2">
-            <Trophy className="h-4 w-4 text-amber-400" />
-            <span className="text-xs font-medium text-zinc-500">Personal Bests</span>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <Trophy className="h-4 w-4 text-amber-400" />
+              <span className="text-xs font-medium text-zinc-500">Personal Bests</span>
+            </div>
+            {hasAnyPersonalBest && (
+              <span className="text-[11px] font-medium uppercase tracking-[0.18em] text-zinc-600">PB</span>
+            )}
           </div>
           {hasAnyPersonalBest ? (
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="divide-y divide-zinc-800/80">
               {personalBestRows.map((row) => (
-                <div key={row.label} className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3">
-                  <p className="text-xs text-zinc-500">{row.label}</p>
-                  <p className="mt-1 text-sm font-semibold text-zinc-100">{row.value}</p>
+                <div key={row.label} className="flex items-center justify-between gap-4 py-2 first:pt-0 last:pb-0">
+                  <p className="text-sm text-zinc-400">{row.label}</p>
+                  <p className="shrink-0 font-mono text-sm font-semibold tabular-nums text-zinc-100">{row.value}</p>
                 </div>
               ))}
             </div>
