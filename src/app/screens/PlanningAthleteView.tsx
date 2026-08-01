@@ -1,5 +1,6 @@
-﻿import { Loader2, RefreshCw, TrendingUp } from 'lucide-react';
+﻿import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import type { WorkoutSummaryListItemDto } from '../api/contracts';
 import { getPlanningAthletes, getPlanningGroups, listAthletePlannedWorkouts, listCoachAssignments } from '../api/coach';
@@ -9,7 +10,7 @@ import { fetchWorkouts } from '../api/runcompare';
 import { DateRangeFields } from '../components/DateRangeFields';
 import { LoadingState } from '../components/LoadingState';
 import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
-import { MobileSortControl, SortableColumnHeader, parseDateSortValue, useSortableRows, type SortOption, type SortValue } from '../components/table/sorting';
+import { SortableColumnHeader, parseDateSortValue, useSortableRows, type SortValue } from '../components/table/sorting';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
@@ -50,11 +51,6 @@ type GroupWorkoutOverviewRow = {
 };
 
 const EMPTY_METRIC = '\u2014';
-const GROUP_SORT_OPTIONS: SortOption<GroupSortKey>[] = [
-  { key: 'workout', label: 'Workout' },
-  { key: 'date', label: 'Date' },
-];
-
 function emptyFilters(): AthleteViewFilters {
   return {
     dateFrom: '',
@@ -68,18 +64,6 @@ function athleteDisplay(athlete: Athlete) {
 
 function groupDisplay(group: AthleteGroup) {
   return group.name || 'Unnamed group';
-}
-
-function getStatusLabel(status: OverviewStatus) {
-  if (status === 'completed') return 'Completed';
-  if (status === 'cancelled') return 'Cancelled';
-  return 'Scheduled';
-}
-
-function getStatusClass(status: OverviewStatus) {
-  if (status === 'completed') return 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200';
-  if (status === 'cancelled') return 'border-zinc-600 bg-zinc-800/70 text-zinc-200';
-  return 'border-sky-400/30 bg-sky-500/15 text-sky-200';
 }
 
 function compareDatesDescending(left: string, right: string) {
@@ -209,15 +193,6 @@ function getGroupSortValue(row: GroupWorkoutOverviewRow, key: GroupSortKey): Sor
   return row.title;
 }
 
-function MobileOverviewField({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-500">{label}</p>
-      <p className="mt-1 break-words text-sm font-semibold text-zinc-100">{value}</p>
-    </div>
-  );
-}
-
 function buildOverviewRows(
   assignments: AssignedWorkout[],
   completedWorkouts: WorkoutSummaryListItemDto[],
@@ -291,6 +266,7 @@ export function PlanningAthleteView() {
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [selectedAthleteId, setSelectedAthleteId] = useState('');
   const [selectedGroupId, setSelectedGroupId] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<AthleteViewFilters>(emptyFilters);
   const [assignments, setAssignments] = useState<AssignedWorkout[]>([]);
   const [completedWorkouts, setCompletedWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
@@ -328,14 +304,21 @@ export function PlanningAthleteView() {
     () => buildGroupOverviewRows(assignments),
     [assignments],
   );
+  const normalizedSearchQuery = searchQuery.trim().toLowerCase();
+  const filteredOverviewRows = useMemo(
+    () => overviewRows.filter((row) => !normalizedSearchQuery || row.title.toLowerCase().includes(normalizedSearchQuery)),
+    [normalizedSearchQuery, overviewRows],
+  );
+  const filteredGroupOverviewRows = useMemo(
+    () => groupOverviewRows.filter((row) => !normalizedSearchQuery || row.title.toLowerCase().includes(normalizedSearchQuery)),
+    [groupOverviewRows, normalizedSearchQuery],
+  );
   const {
     sortedRows: sortedGroupOverviewRows,
     sortState: groupSortState,
     setSort: setGroupSort,
-    setSortKey: setGroupSortKey,
-    toggleDirection: toggleGroupSortDirection,
   } = useSortableRows({
-    rows: groupOverviewRows,
+    rows: filteredGroupOverviewRows,
     initialSort: { key: 'date', direction: 'desc' },
     getValue: getGroupSortValue,
     tieBreaker: (left, right) => left.title.localeCompare(right.title, undefined, { sensitivity: 'base' }),
@@ -354,7 +337,7 @@ export function PlanningAthleteView() {
     let totalTimeSeconds = 0;
     let runs = 0;
 
-    overviewRows.forEach((row) => {
+    filteredOverviewRows.forEach((row) => {
       if (row.status !== 'completed' || !row.activityId || !actualCompletedIds.has(row.activityId) || countedActivityIds.has(row.activityId)) {
         return;
       }
@@ -376,7 +359,7 @@ export function PlanningAthleteView() {
       totalTimeLabel: formatSummaryDuration(totalTimeSeconds),
       runs,
     };
-  }, [completedWorkouts, overviewRows]);
+  }, [completedWorkouts, filteredOverviewRows]);
 
   const loadTargets = useCallback(async () => {
     try {
@@ -491,12 +474,13 @@ export function PlanningAthleteView() {
   };
 
   const resetFilters = () => {
+    setSearchQuery('');
     setFilters(emptyFilters());
   };
 
   const showAthleteSummary = overviewMode === 'athlete' && selectedAthlete && !loadingWorkouts;
   const hasSelectableTarget = overviewMode === 'athlete' ? Boolean(selectedAthlete) : Boolean(selectedGroup);
-  const activeRowsCount = overviewMode === 'athlete' ? overviewRows.length : groupOverviewRows.length;
+  const activeRowsCount = overviewMode === 'athlete' ? filteredOverviewRows.length : filteredGroupOverviewRows.length;
 
   const openRow = (row: AthleteWorkoutOverviewRow) => {
     const athleteEmail = selectedAthlete?.email?.trim() || '';
@@ -620,6 +604,21 @@ export function PlanningAthleteView() {
             )}
           </div>
 
+          <div className="space-y-1">
+            <Label htmlFor="athlete-workout-search">Filter workouts</Label>
+            <div className="relative min-w-0">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+              <input
+                id="athlete-workout-search"
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search by workout name..."
+                className="h-10 w-full min-w-0 rounded-lg border border-zinc-700 bg-zinc-950 py-2 pl-10 pr-3 text-base text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500 md:text-sm"
+              />
+            </div>
+          </div>
+
           <div className="relative z-10 w-full min-w-0 max-w-full">
             <DateRangeFields
               startDate={filters.dateFrom}
@@ -647,15 +646,15 @@ export function PlanningAthleteView() {
           <div className="grid grid-cols-3 gap-2 md:gap-3">
             <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
               <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Distance</p>
-              <p className="mt-1 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalDistanceLabel}</p>
+              <p className="mt-0.5 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalDistanceLabel}</p>
             </Card>
             <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
               <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Time</p>
-              <p className="mt-1 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalTimeLabel}</p>
+              <p className="mt-0.5 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.totalTimeLabel}</p>
             </Card>
             <Card className="min-w-0 border-zinc-800 bg-zinc-900/60 p-3">
               <p className="text-[11px] font-medium text-zinc-500 sm:text-xs">Runs</p>
-              <p className="mt-1 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.runs}</p>
+              <p className="mt-0.5 text-sm font-semibold text-white sm:text-base" dir="ltr">{completedSummary.runs}</p>
             </Card>
           </div>
         ) : null}
@@ -684,64 +683,48 @@ export function PlanningAthleteView() {
           <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60" />
         ) : activeRowsCount === 0 ? (
           <Card className="border-zinc-800 bg-zinc-900/60 p-6 text-center">
-            <p className="text-sm text-zinc-400">No workouts yet.</p>
+            <p className="text-sm text-zinc-400">
+              {searchQuery.trim() ? 'No workouts match the current filters.' : 'No workouts yet.'}
+            </p>
           </Card>
         ) : overviewMode === 'group' ? (
-          <>
-            <Card className="hidden overflow-hidden border-zinc-800 bg-zinc-900/60 md:block">
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-sm">
-                  <thead className="bg-zinc-900/90 text-left text-zinc-400">
-                    <tr>
-                      <SortableColumnHeader sortKey="workout" sortState={groupSortState} onSort={setGroupSort}>Workout</SortableColumnHeader>
-                      <SortableColumnHeader sortKey="date" sortState={groupSortState} onSort={setGroupSort}>Date</SortableColumnHeader>
+          <Card className="max-w-full overflow-hidden border-zinc-800 bg-zinc-900/60">
+            <p className="border-b border-zinc-800/80 px-3 py-2 text-[11px] text-zinc-500 sm:hidden">
+              Swipe horizontally to view the full table.
+            </p>
+            <div className="max-w-full touch-pan-x overscroll-x-contain overflow-x-auto" role="region" aria-label="Group workout table" tabIndex={0}>
+              <table className="w-full min-w-[360px] text-[11px] sm:text-sm">
+                <thead className="bg-zinc-900/90 text-left text-zinc-400">
+                  <tr>
+                    <SortableColumnHeader sortKey="workout" sortState={groupSortState} onSort={setGroupSort}>Workout</SortableColumnHeader>
+                    <SortableColumnHeader sortKey="date" sortState={groupSortState} onSort={setGroupSort}>Date</SortableColumnHeader>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedGroupOverviewRows.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="cursor-pointer border-t border-zinc-800/80 transition-colors hover:bg-zinc-800/45"
+                      onClick={() => setGroupPreviewRow(row)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
+                          setGroupPreviewRow(row);
+                        }
+                      }}
+                      tabIndex={0}
+                    >
+                      <td className="min-w-48 px-3 py-2.5 font-medium text-zinc-100 sm:px-4 sm:py-3">{row.title}</td>
+                      <td className="whitespace-nowrap px-3 py-2.5 text-zinc-300 sm:px-4 sm:py-3" dir="ltr">{formatAppDate(row.date) || EMPTY_METRIC}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {sortedGroupOverviewRows.map((row) => (
-                      <tr
-                        key={row.id}
-                        className="cursor-pointer border-t border-zinc-800/80 transition-colors hover:bg-zinc-800/45"
-                        onClick={() => setGroupPreviewRow(row)}
-                      >
-                        <td className="px-4 py-3 font-medium text-zinc-100">{row.title}</td>
-                        <td className="px-4 py-3 text-zinc-300">{formatAppDate(row.date) || EMPTY_METRIC}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </Card>
-
-            <div className="space-y-2 md:hidden">
-              <Card className="border-zinc-800 bg-zinc-900/60 p-3">
-                <MobileSortControl
-                  id="coach-group-sort-key"
-                  options={GROUP_SORT_OPTIONS}
-                  sortState={groupSortState}
-                  onSortKeyChange={setGroupSortKey}
-                  onToggleDirection={toggleGroupSortDirection}
-                  className=""
-                />
-              </Card>
-              {sortedGroupOverviewRows.map((row) => (
-                <button
-                  key={row.id}
-                  type="button"
-                  onClick={() => setGroupPreviewRow(row)}
-                  className="w-full min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left transition-colors hover:border-zinc-700 hover:bg-zinc-900"
-                >
-                  <div className="grid min-w-0 grid-cols-1 gap-3">
-                    <MobileOverviewField label="Workout" value={row.title} />
-                    <MobileOverviewField label="Date" value={formatAppDate(row.date) || EMPTY_METRIC} />
-                  </div>
-                </button>
-              ))}
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </>
+          </Card>
         ) : (
           <WorkoutOverviewList
-            rows={overviewRows.map((row) => ({
+            rows={filteredOverviewRows.map((row) => ({
               ...row,
               hasActualMetrics: isActualCompletedRow(row),
             }))}

@@ -151,7 +151,7 @@ export function OwnerDashboard() {
 
   return (
     <div className="min-h-screen bg-zinc-950 pb-24 text-white">
-      <div className="px-4 pb-4 pt-8 pt-safe">
+      <div className="px-4 pb-6 pt-10 pt-safe sm:pt-12">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-200">

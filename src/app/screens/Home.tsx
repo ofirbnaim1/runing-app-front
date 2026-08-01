@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { CalendarClock, Clock, PersonStanding, RefreshCw, Route, Sparkles, Target, Trophy } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
@@ -25,12 +25,13 @@ type AthleteGoal = {
 };
 
 type GoalCountdown = {
+  months: string;
+  weeks: string;
   days: string;
   hours: string;
   minutes: string;
   seconds: string;
   status: 'idle' | 'live' | 'passed' | 'invalid';
-  message: string;
 };
 
 const EMPTY_GOAL: AthleteGoal = {
@@ -183,62 +184,75 @@ function getGoalCountdownTarget(date: string) {
 function buildGoalCountdown(date: string, now = new Date()): GoalCountdown {
   if (!date.trim()) {
     return {
+      months: '0',
+      weeks: '0',
       days: '0',
       hours: '00',
       minutes: '00',
       seconds: '00',
       status: 'idle',
-      message: '',
     };
   }
 
   const target = getGoalCountdownTarget(date);
   if (!target) {
     return {
+      months: '0',
+      weeks: '0',
       days: '0',
       hours: '00',
       minutes: '00',
       seconds: '00',
       status: 'invalid',
-      message: '',
     };
   }
 
   const diffMs = target.getTime() - now.getTime();
   if (diffMs <= 0) {
     return {
+      months: '0',
+      weeks: '0',
       days: '0',
       hours: '00',
       minutes: '00',
       seconds: '00',
       status: 'passed',
-      message: 'Goal date passed',
     };
   }
 
   const totalSeconds = Math.floor(diffMs / 1000);
-  const days = Math.floor(totalSeconds / 86400);
+  const totalDays = Math.floor(totalSeconds / 86400);
+  const months = Math.floor(totalDays / 30);
+  const weeks = Math.floor((totalDays % 30) / 7);
+  const days = totalDays % 7;
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
   return {
+    months: String(months),
+    weeks: String(weeks),
     days: String(days),
     hours: String(hours).padStart(2, '0'),
     minutes: String(minutes).padStart(2, '0'),
     seconds: String(seconds).padStart(2, '0'),
     status: 'live',
-    message: '',
   };
 }
 
 function formatGoalCountdownText(countdown: GoalCountdown) {
   if (countdown.status === 'live') {
-    return `${countdown.days}d ${countdown.hours}h ${countdown.minutes}m ${countdown.seconds}s`;
+    const dateParts = [
+      Number(countdown.months) > 0 ? `${countdown.months}mo` : '',
+      Number(countdown.weeks) > 0 ? `${countdown.weeks}w` : '',
+      Number(countdown.days) > 0 ? `${countdown.days}d` : '',
+    ].filter(Boolean);
+    const time = `${countdown.hours}:${countdown.minutes}:${countdown.seconds}`;
+    return dateParts.length > 0 ? `${dateParts.join(' ')} · ${time}` : time;
   }
 
   if (countdown.status === 'passed') {
-    return 'Goal date passed';
+    return 'Goal date passed · 00:00:00';
   }
 
   return '';
@@ -568,7 +582,7 @@ export function Home() {
               onKeyDown={canOpenLastActivity ? (event) => handleCardKeyDown(event, handleOpenLastActivity) : undefined}
               className="min-w-0 outline-none"
             >
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-2 flex items-center gap-2">
               <CalendarClock className={`h-4 w-4 ${getIconSemanticClass('date')}`} />
               <span className="text-xs font-medium text-zinc-500">Last Activity</span>
             </div>
@@ -595,7 +609,7 @@ export function Home() {
               onKeyDown={canOpenNextWorkout ? (event) => handleCardKeyDown(event, handleOpenNextWorkout) : undefined}
               className="min-w-0 outline-none"
             >
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-2 flex items-center gap-2">
               <PersonStanding className="h-5 w-5 text-cyan-300" />
               <span className="text-xs font-medium text-zinc-500">Next Workout</span>
             </div>
@@ -614,7 +628,7 @@ export function Home() {
 
         <div className="grid grid-cols-2 gap-3">
           <Card className="min-w-0 border-zinc-800 bg-zinc-950 p-4">
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-2 flex items-center gap-2">
               <Route className={`h-4 w-4 ${getIconSemanticClass('distance')}`} />
               <span className="text-xs font-medium text-zinc-500">Weekly Distance</span>
             </div>
@@ -623,7 +637,7 @@ export function Home() {
           </Card>
 
           <Card className="min-w-0 border-zinc-800 bg-zinc-950 p-4">
-            <div className="mb-3 flex items-center gap-2">
+            <div className="mb-2 flex items-center gap-2">
               <Clock className={`h-4 w-4 ${getIconSemanticClass('duration')}`} />
               <span className="text-xs font-medium text-zinc-500">Weekly Time</span>
             </div>
@@ -632,7 +646,7 @@ export function Home() {
         </div>
 
         <Card className="border-zinc-800 bg-zinc-950 p-4">
-          <div className="mb-3 flex items-center gap-2">
+          <div className="mb-2 flex items-center gap-2">
             <Target className={`h-4 w-4 ${getIconSemanticClass('insight')}`} />
             <span className="text-xs font-medium text-zinc-500">Next Goal</span>
           </div>
@@ -642,7 +656,11 @@ export function Home() {
               <p className="text-lg font-semibold text-white">{goal.name || 'Untitled goal'}</p>
               {goal.targetTime ? <p className="text-sm text-zinc-300">Target: {goal.targetTime}</p> : null}
               {goal.date ? <p className="text-sm text-zinc-400">Date: {formatAppDate(goal.date)}</p> : null}
-              {goalCountdownText ? <p className="text-sm text-zinc-400">Countdown: {goalCountdownText}</p> : null}
+              {goalCountdownText ? (
+                <p className="max-w-full overflow-hidden text-ellipsis whitespace-nowrap text-xs text-zinc-400 sm:text-sm" title={goalCountdownText}>
+                  Countdown: {goalCountdownText}
+                </p>
+              ) : null}
             </div>
           ) : (
             <div className="space-y-2 text-sm text-zinc-400">
@@ -655,7 +673,7 @@ export function Home() {
         </Card>
 
         <Card className="border-zinc-800 bg-zinc-950 p-4">
-          <div className="mb-3 flex items-center gap-2">
+          <div className="mb-2 flex items-center gap-2">
             <Trophy className="h-4 w-4 text-amber-400" />
             <span className="text-xs font-medium text-zinc-500">Personal Bests</span>
           </div>

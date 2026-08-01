@@ -1,14 +1,11 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { TrendingUp } from 'lucide-react';
+import { type ReactNode } from 'react';
 import {
-  MobileSortControl,
   SortableColumnHeader,
   compareSortValues,
   parseDateSortValue,
   parsePaceSortValue,
   useSortableRows,
   type SortDirection,
-  type SortOption,
   type SortState,
   type SortValue,
 } from '../table/sorting';
@@ -31,15 +28,6 @@ export type WorkoutOverviewRow = {
 export const EMPTY_WORKOUT_METRIC = '\u2014';
 
 type SortKey = 'workout' | 'date' | 'status' | 'distance' | 'time' | 'pace';
-
-const SORT_OPTIONS: SortOption<SortKey>[] = [
-  { key: 'workout', label: 'Workout' },
-  { key: 'date', label: 'Date' },
-  { key: 'status', label: 'Status' },
-  { key: 'distance', label: 'Distance' },
-  { key: 'time', label: 'Time' },
-  { key: 'pace', label: 'Avg Pace' },
-];
 
 const STATUS_SORT_ORDER: Record<WorkoutOverviewStatus, number> = {
   scheduled: 0,
@@ -115,29 +103,18 @@ function compareWorkoutOverviewValues(left: SortValue, right: SortValue, sortKey
   return compareSortValues(left, right, direction);
 }
 
-function MobileField({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="min-w-0">
-      <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-500">{label}</p>
-      <p className="mt-1 break-words text-sm font-semibold text-zinc-100">{value}</p>
-    </div>
-  );
-}
-
 type WorkoutOverviewListProps<T extends WorkoutOverviewRow> = {
   rows: T[];
   onRowClick: (row: T) => void;
   renderRowActions?: (row: T) => ReactNode;
-  emptyActionLabel?: string;
 };
 
 export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
   rows,
   onRowClick,
   renderRowActions,
-  emptyActionLabel = 'Open workout',
 }: WorkoutOverviewListProps<T>) {
-  const { sortedRows, sortState, setSort, setSortKey, toggleDirection } = useSortableRows({
+  const { sortedRows, sortState, setSort } = useSortableRows({
     rows,
     initialSort: { key: 'date', direction: 'desc' },
     getValue: getWorkoutOverviewSortValue,
@@ -145,7 +122,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
     tieBreaker: (left, right) => left.title.localeCompare(right.title, undefined, { sensitivity: 'base' }),
   });
 
-  const handleRowKeyDown = (event: React.KeyboardEvent<HTMLDivElement>, row: T) => {
+  const handleRowKeyDown = (event: React.KeyboardEvent<HTMLTableRowElement>, row: T) => {
     if (event.key !== 'Enter' && event.key !== ' ') {
       return;
     }
@@ -161,21 +138,12 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
   );
 
   return (
-    <>
-      <Card className="border-zinc-800 bg-zinc-900/60 p-3 md:hidden">
-        <MobileSortControl
-          id="workout-sort-key"
-          options={SORT_OPTIONS}
-          sortState={sortState}
-          onSortKeyChange={setSortKey}
-          onToggleDirection={toggleDirection}
-          className=""
-        />
-      </Card>
-
-      <Card className="hidden overflow-hidden border-zinc-800 bg-zinc-900/60 md:block">
-        <div className="overflow-x-auto">
-          <table className="min-w-full text-sm">
+      <Card className="max-w-full overflow-hidden border-zinc-800 bg-zinc-900/60">
+        <p className="border-b border-zinc-800/80 px-3 py-2 text-[11px] text-zinc-500 sm:hidden">
+          Swipe horizontally to view all workout metrics.
+        </p>
+        <div className="max-w-full touch-pan-x overscroll-x-contain overflow-x-auto" role="region" aria-label="Workout table" tabIndex={0}>
+          <table className="w-full min-w-[620px] text-[11px] sm:text-sm md:min-w-full">
             <thead className="bg-zinc-900/90 text-left text-zinc-400">
               <tr>
                 <SortHeader sort="workout">Workout</SortHeader>
@@ -192,8 +160,10 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   key={row.id}
                   className="cursor-pointer border-t border-zinc-800/80 transition-colors hover:bg-zinc-800/45"
                   onClick={() => onRowClick(row)}
+                  onKeyDown={(event) => handleRowKeyDown(event, row)}
+                  tabIndex={0}
                 >
-                  <td className="px-4 py-3 font-medium text-zinc-100">
+                  <td className="min-w-44 px-2.5 py-2.5 font-medium text-zinc-100 sm:px-4 sm:py-3">
                     <div className="flex items-center justify-between gap-3">
                       <span className="min-w-0 flex-1 truncate">{row.title}</span>
                       {renderRowActions ? (
@@ -206,66 +176,20 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                       ) : null}
                     </div>
                   </td>
-                  <td className="px-4 py-3 text-zinc-300" dir="ltr">{formatAppDate(row.date) || EMPTY_WORKOUT_METRIC}</td>
-                  <td className="px-4 py-3">
-                    <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-medium ${getWorkoutOverviewStatusClass(row.status)}`}>
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3" dir="ltr">{formatAppDate(row.date) || EMPTY_WORKOUT_METRIC}</td>
+                  <td className="px-2.5 py-2.5 sm:px-4 sm:py-3">
+                    <span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-medium sm:px-2.5 sm:text-xs ${getWorkoutOverviewStatusClass(row.status)}`}>
                       {getWorkoutOverviewStatusLabel(row.status)}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-zinc-300">{formatWorkoutOverviewDistance(row)}</td>
-                  <td className="px-4 py-3 text-zinc-300">{formatWorkoutOverviewTime(row)}</td>
-                  <td className="px-4 py-3 text-zinc-300">{formatWorkoutOverviewPace(row)}</td>
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewDistance(row)}</td>
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewTime(row)}</td>
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewPace(row)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </Card>
-
-      <div className="space-y-2 md:hidden">
-        {sortedRows.map((row) => (
-          <div
-            key={row.id}
-            onClick={() => onRowClick(row)}
-            onKeyDown={(event) => handleRowKeyDown(event, row)}
-            role="button"
-            tabIndex={0}
-            className="w-full min-w-0 rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 text-left transition-colors hover:border-zinc-700 hover:bg-zinc-900"
-          >
-            <div className="grid min-w-0 grid-cols-[1fr_auto] items-start gap-3">
-              <MobileField label="Workout" value={row.title} />
-              <span className={`shrink-0 rounded-full border px-2.5 py-1 text-xs font-medium ${getWorkoutOverviewStatusClass(row.status)}`}>
-                {getWorkoutOverviewStatusLabel(row.status)}
-              </span>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3">
-              <MobileField label="Date" value={formatAppDate(row.date) || EMPTY_WORKOUT_METRIC} />
-              <MobileField label="Status" value={getWorkoutOverviewStatusLabel(row.status)} />
-              <MobileField label="Distance" value={formatWorkoutOverviewDistance(row)} />
-              <MobileField label="Time" value={formatWorkoutOverviewTime(row)} />
-              <div className="col-span-2 min-w-0 rounded-xl border border-zinc-800/80 bg-zinc-950/60 p-3">
-                <div className="flex items-center gap-2 text-xs text-zinc-500">
-                  <TrendingUp className="h-3.5 w-3.5 shrink-0 text-sky-300" />
-                  Avg Pace
-                </div>
-                <p className="mt-2 text-sm font-semibold text-white">{formatWorkoutOverviewPace(row)}</p>
-              </div>
-            </div>
-
-            {renderRowActions ? (
-              <div
-                className="mt-3 flex items-center justify-end"
-                onClick={(event) => event.stopPropagation()}
-              >
-                {renderRowActions(row)}
-              </div>
-            ) : (
-              <p className="mt-3 text-right text-xs font-medium text-zinc-500">{emptyActionLabel}</p>
-            )}
-          </div>
-        ))}
-      </div>
-    </>
   );
 }
