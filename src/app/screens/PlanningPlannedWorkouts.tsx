@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { DateInputField } from '../components/DateRangeFields';
@@ -62,6 +62,7 @@ import type {
 import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
 import { formatAppDate, formatAppDateTime } from '../utils/formatters';
+import { createAsyncActionGate } from '../utils/asyncActionGate';
 
 type PlannedWorkoutCreateMode = 'library' | 'quick' | 'save_to_library';
 
@@ -261,6 +262,7 @@ export function PlanningPlannedWorkouts() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PlannedWorkout | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const saveGateRef = useRef(createAsyncActionGate());
 
   const loadData = useCallback(async () => {
     try {
@@ -490,7 +492,7 @@ export function PlanningPlannedWorkouts() {
     }
   };
 
-  const savePlannedWorkout = async () => {
+  const savePlannedWorkout = async () => saveGateRef.current.run(async () => {
     try {
       setSaving(true);
       setFormError('');
@@ -590,7 +592,7 @@ export function PlanningPlannedWorkouts() {
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   const openPreview = () => {
     setFormError('');
