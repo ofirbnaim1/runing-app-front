@@ -45,6 +45,11 @@ type ActionErrorDialogState = {
 type PbFieldKey = 'fiveKm' | 'tenKm' | 'halfMarathon' | 'marathon';
 
 type PbFieldErrors = Partial<Record<PbFieldKey, string>>;
+type LoadAthletesOptions = {
+  surfaceError?: boolean;
+  showLoading?: boolean;
+  clearDataOnError?: boolean;
+};
 
 const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -201,6 +206,25 @@ function formatPace(seconds: number | null | undefined) {
   return `${minutes}:${String(remainder).padStart(2, '0')}/km`;
 }
 
+function normalizeAthlete(athlete: Athlete): Athlete {
+  return {
+    ...athlete,
+    profileImageUrl: resolveProfileImageUrl(athlete.profileImageUrl ?? ''),
+  };
+}
+
+function upsertAthlete(athletes: Athlete[], athlete: Athlete) {
+  const normalized = normalizeAthlete(athlete);
+  const existingIndex = athletes.findIndex((item) => item.athleteId === normalized.athleteId);
+  if (existingIndex === -1) {
+    return [...athletes, normalized];
+  }
+
+  const next = [...athletes];
+  next[existingIndex] = normalized;
+  return next;
+}
+
 export function PlanningAthletes() {
   const { clubId, coachEmail } = getPlanningSession();
   const [athletes, setAthletes] = useState<Athlete[]>([]);
@@ -232,27 +256,39 @@ export function PlanningAthletes() {
     });
   };
 
-  const loadAthletes = useCallback(async () => {
+  const loadAthletes = useCallback(async ({
+    surfaceError = true,
+    showLoading = true,
+    clearDataOnError = true,
+  }: LoadAthletesOptions = {}) => {
     try {
-      setLoading(true);
-      setError('');
+      if (showLoading) {
+        setLoading(true);
+      }
+      if (surfaceError) {
+        setError('');
+      }
       const [athletesResponse, groupsResponse] = await Promise.all([
         getPlanningAthletes(clubId),
         getPlanningGroups(clubId),
       ]);
       setGroups(groupsResponse.items);
-      setAthletes(
-        athletesResponse.items.map((athlete) => ({
-          ...athlete,
-          profileImageUrl: resolveProfileImageUrl(athlete.profileImageUrl ?? ''),
-        })),
-      );
+      setAthletes(athletesResponse.items.map(normalizeAthlete));
+      return { ok: true as const };
     } catch (err) {
-      setError(toApiError(err).message);
-      setAthletes([]);
-      setGroups([]);
+      const message = toApiError(err).message;
+      if (surfaceError) {
+        setError(message);
+      }
+      if (clearDataOnError) {
+        setAthletes([]);
+        setGroups([]);
+      }
+      return { ok: false as const, message };
     } finally {
-      setLoading(false);
+      if (showLoading) {
+        setLoading(false);
+      }
     }
   }, [clubId]);
 
@@ -429,27 +465,28 @@ export function PlanningAthletes() {
       setSaving(true);
       attemptedServerAction = true;
       console.info('[athlete-add-debug] create/update called', { editing: Boolean(editing) });
+      let successMessage = '';
       if (editing) {
-        await updatePlanningAthlete(editing.athleteId, payload);
-        setSuccess('Athlete updated.');
+        const updatedAthlete = await updatePlanningAthlete(editing.athleteId, payload);
+        setAthletes((current) => upsertAthlete(current, updatedAthlete));
+        successMessage = 'Athlete updated.';
       } else {
         const createdAthlete = await createPlanningAthlete(payload);
+        setAthletes((current) => upsertAthlete(current, createdAthlete));
         if (createdAthlete.temporaryPassword?.trim()) {
-          setSuccess(
-            `Athlete created. Temporary password: ${createdAthlete.temporaryPassword}. The athlete must sign in with their email and this password, then change it on first login.`,
-          );
+          successMessage = `Athlete created. Temporary password: ${createdAthlete.temporaryPassword}. The athlete must sign in with their email and this password, then change it on first login.`;
         } else {
-          setSuccess(
-            'Athlete created. This email already has credentials, so no new temporary password was issued. Ask the athlete to use the existing password or generate a temporary password from the login screen.',
-          );
+          successMessage = 'Athlete created. This email already has credentials, so no new temporary password was issued. Ask the athlete to use the existing password or generate a temporary password from the login screen.';
         }
       }
 
+      setSuccess(successMessage);
       setFormOpen(false);
       setEditing(null);
       setSelectedProfileImageFile(null);
-      await loadAthletes();
+      void loadAthletes({ surfaceError: false, showLoading: false, clearDataOnError: false });
     } catch (err) {
+      setSuccess('');
       const apiError = toApiError(err);
       if (attemptedServerAction) {
         const status = axios.isAxiosError(err) ? err.response?.status : undefined;
@@ -523,9 +560,10 @@ export function PlanningAthletes() {
       setError('');
       setSuccess('');
       await deletePlanningAthlete(clubId, coachEmail, athlete.athleteId);
+      setAthletes((current) => current.filter((item) => item.athleteId !== athlete.athleteId));
       setDeleteTarget(null);
       setSuccess('Athlete deleted.');
-      await loadAthletes();
+      void loadAthletes({ surfaceError: false, showLoading: false, clearDataOnError: false });
     } catch (err) {
       const apiError = toApiError(err);
       openActionErrorDialog(

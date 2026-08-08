@@ -13,6 +13,12 @@ import type { AthleteProfileDto, AthleteProfileUpsertRequestDto } from '../api/p
 import { toApiError } from '../api/client';
 import { formatDurationHms } from '../utils/formatters';
 
+type LoadAthletesOptions = {
+  surfaceError?: boolean;
+  showLoading?: boolean;
+  clearDataOnError?: boolean;
+};
+
 function formatPacePerKm(seconds: number | null | undefined) {
   if (seconds == null || seconds <= 0) {
     return '-';
@@ -65,6 +71,25 @@ function buildPersonalBestItems(athlete: AthleteProfileDto) {
   ];
 }
 
+function normalizeAthlete(athlete: AthleteProfileDto): AthleteProfileDto {
+  return {
+    ...athlete,
+    profileImageUrl: athlete.profileImageUrl ?? '',
+  };
+}
+
+function upsertAthlete(athletes: AthleteProfileDto[], athlete: AthleteProfileDto) {
+  const normalized = normalizeAthlete(athlete);
+  const existingIndex = athletes.findIndex((item) => item.athleteId === normalized.athleteId);
+  if (existingIndex === -1) {
+    return [...athletes, normalized];
+  }
+
+  const next = [...athletes];
+  next[existingIndex] = normalized;
+  return next;
+}
+
 export function CoachAthletes() {
   const { coachEmail, setCoachEmail, clearCoachEmail } = useCoachSession();
   const [athletes, setAthletes] = useState<AthleteProfileDto[]>([]);
@@ -76,24 +101,47 @@ export function CoachAthletes() {
   const [deleteTarget, setDeleteTarget] = useState<AthleteProfileDto | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const loadAthletes = useCallback(async (nextCoachEmail: string) => {
+  const loadAthletes = useCallback(async (nextCoachEmail: string, {
+    surfaceError = true,
+    showLoading = true,
+    clearDataOnError = true,
+  }: LoadAthletesOptions = {}) => {
     if (!nextCoachEmail.trim()) {
-      setAthletes([]);
-      setError('');
-      setLoading(false);
-      return;
+      if (clearDataOnError) {
+        setAthletes([]);
+      }
+      if (surfaceError) {
+        setError('');
+      }
+      if (showLoading) {
+        setLoading(false);
+      }
+      return { ok: false as const, message: '' };
     }
 
     try {
-      setLoading(true);
-      setError('');
+      if (showLoading) {
+        setLoading(true);
+      }
+      if (surfaceError) {
+        setError('');
+      }
       const response = await fetchCoachAthletes(nextCoachEmail.trim());
-      setAthletes(response.items);
+      setAthletes(response.items.map(normalizeAthlete));
+      return { ok: true as const };
     } catch (err) {
-      setError(toApiError(err).message);
-      setAthletes([]);
+      const message = toApiError(err).message;
+      if (surfaceError) {
+        setError(message);
+      }
+      if (clearDataOnError) {
+        setAthletes([]);
+      }
+      return { ok: false as const, message };
     } finally {
-      setLoading(false);
+      if (showLoading) {
+        setLoading(false);
+      }
     }
   }, []);
 
@@ -133,17 +181,20 @@ export function CoachAthletes() {
       setError('');
       setSuccess('');
       if (editingAthlete) {
-        await updateCoachAthlete(editingAthlete.athleteId, payload);
+        const updatedAthlete = await updateCoachAthlete(editingAthlete.athleteId, payload);
+        setAthletes((current) => upsertAthlete(current, updatedAthlete));
         setSuccess('Athlete updated.');
       } else {
-        await createCoachAthlete(payload);
+        const createdAthlete = await createCoachAthlete(payload);
+        setAthletes((current) => upsertAthlete(current, createdAthlete));
         setSuccess('Athlete created.');
       }
 
       setFormOpen(false);
       setEditingAthlete(null);
-      await loadAthletes(payload.coachEmail);
+      void loadAthletes(payload.coachEmail, { surfaceError: false, showLoading: false, clearDataOnError: false });
     } catch (err) {
+      setSuccess('');
       throw toApiError(err);
     }
   };
@@ -158,9 +209,10 @@ export function CoachAthletes() {
       setError('');
       setSuccess('');
       await deleteCoachAthlete(coachEmail, deleteTarget.athleteId);
+      setAthletes((current) => current.filter((athlete) => athlete.athleteId !== deleteTarget.athleteId));
       setDeleteTarget(null);
       setSuccess('Athlete deleted.');
-      await loadAthletes(coachEmail);
+      void loadAthletes(coachEmail, { surfaceError: false, showLoading: false, clearDataOnError: false });
     } catch (err) {
       setError(toApiError(err).message);
     } finally {
