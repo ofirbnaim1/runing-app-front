@@ -81,6 +81,7 @@ type AthleteEstimateRow = {
 };
 
 const ASSIGNMENT_STATUS_OPTIONS = [
+  { value: '', label: 'All visible' },
   { value: 'assigned', label: 'Scheduled' },
   { value: 'completed', label: 'Completed' },
   { value: 'cancelled', label: 'Cancelled' },
@@ -99,7 +100,7 @@ function emptyCreateForm(): CreateAssignmentFormState {
 
 function emptyFilters(): FilterState {
   return {
-    status: 'assigned',
+    status: '',
     athleteId: '',
     dateFrom: '',
     dateTo: '',
