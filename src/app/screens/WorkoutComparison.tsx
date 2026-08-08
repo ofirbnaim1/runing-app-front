@@ -21,6 +21,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs'
 import type { Workout } from '../data/workouts';
 import { useSession } from '../session-provider';
 import { formatAppDateShortYear, formatDistanceKm, formatDurationHms } from '../utils/formatters';
+import { WORKOUT_COMPARISON_METRICS, type ComparisonMetricKey } from '../utils/workoutStepMetrics';
 import { WeeklyComparisonPanel } from './WeeklyComparison';
 
 type SelectionMode = 'workouts' | 'periods';
@@ -48,15 +49,6 @@ const WORKOUT_COLORS = [
   { border: 'border-pink-500', text: 'text-pink-300' },
   { border: 'border-cyan-500', text: 'text-cyan-300' },
 ];
-
-const COMPARISON_METRICS = [
-  { key: 'distance', label: 'Distance', unit: 'km' },
-  { key: 'time', label: 'Time', unit: 'hh:mm:ss' },
-  { key: 'pace', label: 'Pace', unit: '/km' },
-  { key: 'hr', label: 'HR', unit: 'bpm' },
-] as const;
-
-type ComparisonMetricKey = (typeof COMPARISON_METRICS)[number]['key'];
 
 function toSelectorWorkout(workout: WorkoutSummaryListItemDto): Workout {
   const paceParts = workout.avgPace.split(':');
@@ -300,16 +292,18 @@ function buildCellFromStepValue(value: WorkoutComparisonStepValueDto | undefined
     return null;
   }
 
-  const durationType = (value.durationType || value.primaryComparisonType || '').trim().toLowerCase();
-  const distanceKm = durationType === 'distance' ? parseDistanceKm(value.actualPrimaryDisplay) : null;
-  const timeSeconds = durationType === 'time' ? parseDurationSeconds(value.actualPrimaryDisplay) : null;
-  const paceSeconds = parsePaceSeconds(value.actualPaceDisplay);
+  const distanceKm = value.actualDistanceKm > 0 ? value.actualDistanceKm : null;
+  const timeSeconds = value.actualTimeSeconds > 0
+    ? value.actualTimeSeconds
+    : parseDurationSeconds(value.actualTime);
+  const paceSeconds = parsePaceSeconds(value.actualPaceDisplay)
+    ?? calculatePaceSeconds(distanceKm, timeSeconds);
 
   return {
     distanceKm,
     timeSeconds,
     paceSeconds,
-    avgHr: null,
+    avgHr: value.actualAvgHr > 0 ? value.actualAvgHr : null,
   } satisfies CompareCell;
 }
 
@@ -431,7 +425,7 @@ function ComparisonMatrix({
             <tbody>
               {rows.map((row, rowIndex) => (
                 <Fragment key={row.key}>
-                  {COMPARISON_METRICS.map((metric, metricIndex) => (
+                  {WORKOUT_COMPARISON_METRICS.map((metric, metricIndex) => (
                     <tr
                       key={`${row.key}-${metric.key}`}
                       className={`border-t border-zinc-800/70 ${

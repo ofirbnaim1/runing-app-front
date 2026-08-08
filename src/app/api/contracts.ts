@@ -583,6 +583,10 @@ export interface WorkoutComparisonStepValueDto {
   primaryDeltaUnavailableReason: string;
   plannedPaceDisplay: string;
   actualPaceDisplay: string;
+  actualDistanceKm: number;
+  actualTimeSeconds: number;
+  actualTime: string;
+  actualAvgHr: number;
   paceDeltaDisplay: string;
   paceDeltaIsReliable: boolean;
   paceDeltaUnavailableReason: string;
