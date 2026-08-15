@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Copy, Plus, Trash2 } from '
 import { useEffect, useMemo, useState } from 'react';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { cloneStepWithNewKeys, generateStepKey } from './workout-step-utils';
+import { commitDraftNumber, parseDraftNumberChange, resolveStepDurationValue } from './editable-number';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Input } from '../ui/input';
@@ -57,12 +58,13 @@ function normalizeDurationUnit(durationKind: string, durationUnit: string) {
 
 function createStep(partial?: Partial<WorkoutStep>): WorkoutStep {
   const durationKind = partial?.durationKind ?? 'time';
+  const hasExplicitDurationValue = partial ? Object.prototype.hasOwnProperty.call(partial, 'durationValue') : false;
   return {
     stepKey: partial?.stepKey ?? generateStepKey(partial?.stepType),
     stepType: partial?.stepType ?? 'run',
     advancementType: partial?.advancementType ?? 'automatic',
     durationKind,
-    durationValue: partial?.durationValue ?? 60,
+    durationValue: resolveStepDurationValue(partial?.durationValue, hasExplicitDurationValue),
     durationUnit: normalizeDurationUnit(durationKind, partial?.durationUnit ?? 'seconds'),
     plannedNotes: partial?.plannedNotes ?? '',
     repeatCount: partial?.repeatCount ?? null,
@@ -303,15 +305,9 @@ function EditableNumberInput({
   }, [value]);
 
   const commit = (rawValue: string) => {
-    const trimmed = rawValue.trim();
-    const parsedValue = trimmed === '' ? null : Number(trimmed);
-    const normalizedValue =
-      parsedValue == null || Number.isNaN(parsedValue)
-        ? null
-        : parsedValue;
-    const nextValue = onBlurValue ? onBlurValue(normalizedValue) : normalizedValue;
-    setDraftValue(nextValue == null ? '' : String(nextValue));
-    onChange(nextValue);
+    const next = commitDraftNumber(rawValue, onBlurValue);
+    setDraftValue(next.draft);
+    onChange(next.value);
   };
 
   return (
@@ -322,21 +318,80 @@ function EditableNumberInput({
       step={step}
       value={draftValue}
       onChange={(e) => {
-        const nextDraft = e.target.value;
-        setDraftValue(nextDraft);
-        if (nextDraft.trim() === '') {
+        const nextChange = parseDraftNumberChange(e.target.value);
+        setDraftValue(nextChange.draft);
+        if (nextChange.kind === 'empty') {
           onChange(null);
           return;
         }
 
-        const parsedValue = Number(nextDraft);
-        if (!Number.isNaN(parsedValue)) {
-          onChange(parsedValue);
+        if (nextChange.kind === 'valid') {
+          onChange(nextChange.value);
         }
       }}
       onBlur={(e) => commit(e.target.value)}
       className={className}
       placeholder={placeholder}
+    />
+  );
+}
+
+type BufferedNumberInputProps = {
+  value: number;
+  onChange: (nextValue: number) => void;
+  onBlurValue?: (nextValue: number | null, currentValue: number) => number;
+  min?: string;
+  max?: string;
+  step?: string;
+  className?: string;
+};
+
+function BufferedNumberInput({
+  value,
+  onChange,
+  onBlurValue,
+  min,
+  max,
+  step,
+  className,
+}: BufferedNumberInputProps) {
+  const [draftValue, setDraftValue] = useState(String(value));
+
+  useEffect(() => {
+    const nextValue = String(value);
+    setDraftValue((current) => (current === nextValue ? current : nextValue));
+  }, [value]);
+
+  const commit = (rawValue: string) => {
+    const next = commitDraftNumber(rawValue, (nextValue) => {
+      if (onBlurValue) {
+        return onBlurValue(nextValue, value);
+      }
+
+      return nextValue ?? value;
+    });
+
+    const committedValue = next.value ?? value;
+    setDraftValue(String(committedValue));
+    onChange(committedValue);
+  };
+
+  return (
+    <Input
+      type="number"
+      min={min}
+      max={max}
+      step={step}
+      value={draftValue}
+      onChange={(e) => {
+        const nextChange = parseDraftNumberChange(e.target.value);
+        setDraftValue(nextChange.draft);
+        if (nextChange.kind === 'valid') {
+          onChange(nextChange.value);
+        }
+      }}
+      onBlur={(e) => commit(e.target.value)}
+      className={className}
     />
   );
 }
@@ -373,38 +428,38 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="space-y-1.5">
             <Label>Minutes</Label>
-            <Input
-              type="number"
+            <BufferedNumberInput
               min="0"
               step="1"
               value={target.customPaceMinutes}
-              onChange={(e) =>
+              onChange={(nextValue) =>
                 onChange(
                   formatTarget({
                     ...target,
-                    customPaceMinutes: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                    customPaceMinutes: nextValue,
                   }),
                 )
               }
+              onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
               className="border-zinc-700 bg-zinc-900"
             />
           </div>
           <div className="space-y-1.5">
             <Label>Seconds</Label>
-            <Input
-              type="number"
+            <BufferedNumberInput
               min="0"
               max="59"
               step="1"
               value={target.customPaceSeconds}
-              onChange={(e) =>
+              onChange={(nextValue) =>
                 onChange(
                   formatTarget({
                     ...target,
-                    customPaceSeconds: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                    customPaceSeconds: nextValue,
                   }),
                 )
               }
+              onBlurValue={(nextValue) => Math.max(0, Math.min(59, Math.floor(nextValue ?? 0)))}
               className="border-zinc-700 bg-zinc-900"
             />
           </div>
@@ -433,19 +488,19 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
           </div>
           <div className="space-y-1.5">
             <Label>Seconds</Label>
-            <Input
-              type="number"
+            <BufferedNumberInput
               min="0"
               step="1"
               value={target.paceOffsetSeconds}
-              onChange={(e) =>
+              onChange={(nextValue) =>
                 onChange(
                   formatTarget({
                     ...target,
-                    paceOffsetSeconds: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                    paceOffsetSeconds: nextValue,
                   }),
                 )
               }
+              onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
               className="border-zinc-700 bg-zinc-900"
             />
           </div>
@@ -455,19 +510,19 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
       {target.mode === 'pace_intensity_percent' ? (
         <div className="space-y-1.5">
           <Label>Pace intensity %</Label>
-          <Input
-            type="number"
+          <BufferedNumberInput
             min="0"
             step="1"
             value={target.paceIntensityPercent}
-            onChange={(e) =>
+            onChange={(nextValue) =>
               onChange(
                 formatTarget({
                   ...target,
-                  paceIntensityPercent: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                  paceIntensityPercent: nextValue,
                 }),
               )
             }
+            onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
             className="border-zinc-700 bg-zinc-900"
           />
           <p className="text-xs text-zinc-500">Stored as a relative pace instruction for backend compatibility.</p>
@@ -477,19 +532,19 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
       {target.mode === 'hr_intensity_percent' ? (
         <div className="space-y-1.5">
           <Label>HR intensity %</Label>
-          <Input
-            type="number"
+          <BufferedNumberInput
             min="0"
             step="1"
             value={target.hrIntensityPercent}
-            onChange={(e) =>
+            onChange={(nextValue) =>
               onChange(
                 formatTarget({
                   ...target,
-                  hrIntensityPercent: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                  hrIntensityPercent: nextValue,
                 }),
               )
             }
+            onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
             className="border-zinc-700 bg-zinc-900"
           />
         </div>
@@ -520,37 +575,37 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Min BPM</Label>
-                <Input
-                  type="number"
+                <BufferedNumberInput
                   min="1"
                   step="1"
                   value={target.heartRateMin}
-                  onChange={(e) =>
+                  onChange={(nextValue) =>
                     onChange(
                       formatTarget({
                         ...target,
-                        heartRateMin: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                        heartRateMin: nextValue,
                       }),
                     )
                   }
+                  onBlurValue={(nextValue) => Math.max(1, Math.floor(nextValue ?? 1))}
                   className="border-zinc-700 bg-zinc-900"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label>Max BPM</Label>
-                <Input
-                  type="number"
+                <BufferedNumberInput
                   min="1"
                   step="1"
                   value={target.heartRateMax}
-                  onChange={(e) =>
+                  onChange={(nextValue) =>
                     onChange(
                       formatTarget({
                         ...target,
-                        heartRateMax: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                        heartRateMax: nextValue,
                       }),
                     )
                   }
+                  onBlurValue={(nextValue) => Math.max(1, Math.floor(nextValue ?? 1))}
                   className="border-zinc-700 bg-zinc-900"
                 />
               </div>
@@ -558,19 +613,19 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
           ) : (
             <div className="space-y-1.5">
               <Label>BPM</Label>
-              <Input
-                type="number"
+              <BufferedNumberInput
                 min="1"
                 step="1"
                 value={target.heartRateBpm}
-                onChange={(e) =>
+                onChange={(nextValue) =>
                   onChange(
                     formatTarget({
                       ...target,
-                      heartRateBpm: e.target.value.trim() === '' ? 0 : Number(e.target.value),
+                      heartRateBpm: nextValue,
                     }),
                   )
                 }
+                onBlurValue={(nextValue) => Math.max(1, Math.floor(nextValue ?? 1))}
                 className="border-zinc-700 bg-zinc-900"
               />
             </div>
