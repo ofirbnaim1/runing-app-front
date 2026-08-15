@@ -1,10 +1,18 @@
-import type { PlannedStepEstimate, WorkoutStep } from '../../api/planning-contracts';
-import { calculateStepSummaries, formatCoachTargetDisplay, formatDistance, formatDuration } from './workout-step-utils';
+import type { PlannedStepEstimate, WorkoutStep } from '../../api/planning-contracts.ts';
+import { calculateStepSummaries, formatCoachTargetDisplay, formatDistance, formatDuration } from './workout-step-utils.ts';
 
 export type WorkoutPreviewItem = {
   label: string;
   details: string;
   nested?: boolean;
+};
+
+export type AthleteWorkoutStepItem = {
+  orderLabel: string;
+  title: string;
+  details: string;
+  depth: number;
+  isRepeat: boolean;
 };
 
 type PreviewStep = WorkoutStep & {
@@ -149,5 +157,45 @@ export function buildWorkoutPreviewItems(
   };
 
   append(steps, summaries);
+  return items;
+}
+
+/**
+ * Builds the athlete instruction list without calculated per-step estimates.
+ * Total estimates belong in the summary card; these rows only describe what
+ * the athlete should do and how repeat children are ordered.
+ */
+export function buildAthleteWorkoutStepItems(steps: PreviewStep[]): AthleteWorkoutStepItem[] {
+  const items: AthleteWorkoutStepItem[] = [];
+
+  const append = (nodes: PreviewStep[], path: number[] = []) => {
+    nodes.forEach((step, index) => {
+      const currentPath = [...path, index + 1];
+      const isRepeat = step.stepType === 'repeat';
+      const repeatCount = Math.max(1, Number(step.repeatCount) || 1);
+      const target = formatTargetLabel(step);
+      const details = isRepeat
+        ? target
+        : isLapButtonPress(step)
+          ? ['Lap Button Press', target].filter(Boolean).join(' · ')
+          : [formatDurationLabel(step), target].filter(Boolean).join(' · ');
+
+      items.push({
+        orderLabel: currentPath.join('.'),
+        title: isRepeat
+          ? `Repeat ${repeatCount} ${repeatCount === 1 ? 'time' : 'times'}`
+          : formatStepType(step.stepType),
+        details,
+        depth: currentPath.length - 1,
+        isRepeat,
+      });
+
+      if ((step.children ?? []).length > 0) {
+        append(step.children as PreviewStep[], currentPath);
+      }
+    });
+  };
+
+  append(steps);
   return items;
 }

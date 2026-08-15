@@ -1,11 +1,11 @@
 import { Activity, ArrowRight, Calendar, ChevronDown, Clock, GitCompareArrows, Heart, ListOrdered, Repeat, StickyNote, TrendingUp } from 'lucide-react';
 import type { WorkoutDetailsDto, WorkoutStepGroupDto } from '../../api/contracts';
-import type { AssignedWorkout, ResolvedWorkoutStep } from '../../api/planning-contracts';
+import type { AssignedWorkout } from '../../api/planning-contracts';
 import { getIconSemanticClass } from '../../design/iconSemantics';
 import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../../utils/formatters';
 import { MetricCard } from '../MetricCard';
 import { Card } from '../ui/card';
-import { buildWorkoutPreviewItems } from './workout-preview';
+import { buildAthleteWorkoutStepItems } from './workout-preview';
 
 function normalizeStepText(value: string | null | undefined) {
   const normalized = (value || '').trim().replace(/\s+/g, ' ');
@@ -214,7 +214,7 @@ export function AssignedWorkoutPlanView({
 }) {
   const notes = normalizeBlockText(workout.notes);
   const sections = workout.resolvedSteps ?? [];
-  const previewItems = buildWorkoutPreviewItems(sections, { base10kPaceSeconds: workout.estimateBasePaceSeconds ?? null });
+  const stepItems = buildAthleteWorkoutStepItems(sections);
 
   return (
     <div className="space-y-4">
@@ -280,11 +280,40 @@ export function AssignedWorkoutPlanView({
           Workout steps
         </div>
         {sections.length > 0 ? (
-          <div className="space-y-1.5">
-            {previewItems.map((item, index) => (
-              <div key={`${item.label}-${index}`} className={`min-w-0 ${item.nested ? 'pl-4' : ''}`}>
-                <p className="break-words text-sm font-medium leading-5 text-zinc-200">{item.label}</p>
-                {item.details ? <p className="break-words pl-3 text-sm leading-5 text-zinc-400">{item.details}</p> : null}
+          <div className="space-y-2.5" aria-label="Workout step instructions">
+            {stepItems.map((item, index) => (
+              <div
+                key={`${item.orderLabel}-${index}`}
+                className={item.depth > 0 ? 'ml-2 border-l-2 border-sky-400/30 pl-2.5 sm:ml-4 sm:pl-3' : ''}
+              >
+                <div
+                  className={`min-w-0 rounded-xl border p-3 ${
+                    item.isRepeat
+                      ? 'border-sky-400/30 bg-sky-500/10'
+                      : item.depth > 0
+                        ? 'border-zinc-700/80 bg-zinc-950/70'
+                        : 'border-zinc-800 bg-zinc-950/50'
+                  }`}
+                >
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <span
+                      className={`inline-flex min-w-8 shrink-0 items-center justify-center rounded-md px-1.5 py-1 text-xs font-semibold ${
+                        item.isRepeat ? 'bg-sky-400/15 text-sky-200' : 'bg-zinc-800 text-zinc-300'
+                      }`}
+                    >
+                      {item.orderLabel}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex min-w-0 items-center gap-2">
+                        {item.isRepeat ? <Repeat className="h-4 w-4 shrink-0 text-sky-300" /> : null}
+                        <p className="min-w-0 break-words text-sm font-semibold leading-5 text-zinc-100">{item.title}</p>
+                      </div>
+                      {item.details ? (
+                        <p className="mt-1 break-words text-sm leading-5 text-zinc-400">{item.details}</p>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
               </div>
             ))}
           </div>

@@ -1,4 +1,4 @@
-import type { WorkoutStep } from '../../api/planning-contracts';
+import type { WorkoutStep } from '../../api/planning-contracts.ts';
 
 export function generateStepKey(stepType?: string) {
   const prefix = (stepType || 'step').toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'step';
