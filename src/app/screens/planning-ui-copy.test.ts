@@ -41,5 +41,6 @@ test('planned workout creation is guarded in direct and auto-schedule flows', ()
   assert.equal(planned.includes('clientRequestId: createRequestIdRef.current'), true);
   assert.equal(planned.includes('clientRequestId,'), true);
   assert.equal(templates.includes('saveGateRef.current.run'), true);
+  assert.equal(templates.includes('clientRequestId: createRequestIdRef.current'), true);
   assert.equal(templates.includes('createRequestId: globalThis.crypto.randomUUID()'), true);
 });

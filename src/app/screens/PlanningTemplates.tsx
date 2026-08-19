@@ -34,7 +34,7 @@ import {
   getWorkoutTemplates,
   updateWorkoutTemplate,
 } from '../api/coach';
-import type { CreateWorkoutTemplateRequest, WorkoutStep, WorkoutTemplate } from '../api/planning-contracts';
+import type { WorkoutStep, WorkoutTemplate } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
 import { formatAppDateTime } from '../utils/formatters';
@@ -94,6 +94,7 @@ export function PlanningTemplates() {
   const [deleteTarget, setDeleteTarget] = useState<WorkoutTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
   const saveGateRef = useRef(createAsyncActionGate());
+  const createRequestIdRef = useRef(globalThis.crypto.randomUUID());
 
   const loadTemplates = useCallback(async () => {
     try {
@@ -120,6 +121,7 @@ export function PlanningTemplates() {
 
   const openCreate = () => {
     setEditing(null);
+    createRequestIdRef.current = globalThis.crypto.randomUUID();
     setScheduleAfterTemplateSaveId(null);
     setForm(emptyForm());
     setFormError('');
@@ -149,7 +151,7 @@ export function PlanningTemplates() {
         throw new Error('At least one step is required.');
       }
 
-      const payload: CreateWorkoutTemplateRequest = {
+      const payload = {
         clubId,
         coachEmail,
         name,
@@ -166,7 +168,10 @@ export function PlanningTemplates() {
           templateToSchedule = updated;
         }
       } else {
-        const created = await createWorkoutTemplate(payload);
+        const created = await createWorkoutTemplate({
+          ...payload,
+          clientRequestId: createRequestIdRef.current,
+        });
         setSuccess('Workout created.');
         templateToSchedule = created;
       }

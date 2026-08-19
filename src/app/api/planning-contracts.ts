@@ -273,7 +273,9 @@ export interface WorkoutTemplateUpsertRequest extends PlanningOwnershipInput {
   steps: WorkoutStep[];
 }
 
-export type CreateWorkoutTemplateRequest = WorkoutTemplateUpsertRequest;
+export interface CreateWorkoutTemplateRequest extends WorkoutTemplateUpsertRequest {
+  clientRequestId: string;
+}
 export type UpdateWorkoutTemplateRequest = WorkoutTemplateUpsertRequest;
 
 export interface DuplicateWorkoutTemplateRequest extends PlanningOwnershipInput {}

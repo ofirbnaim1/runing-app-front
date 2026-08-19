@@ -501,6 +501,7 @@ export function PlanningPlannedWorkouts() {
       } else if (!editing && form.mode === 'save_to_library') {
         if (!form.steps || form.steps.length === 0) throw new Error('At least one step is required to save to Workout Library.');
         const createdTemplate = await createWorkoutTemplate({
+          clientRequestId: `${createRequestIdRef.current}:template`,
           clubId,
           coachEmail,
           name,
