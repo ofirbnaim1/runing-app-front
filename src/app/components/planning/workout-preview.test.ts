@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
-import { buildAthleteWorkoutStepItems } from './workout-preview.ts';
+import { buildAthleteWorkoutStepItems, buildWorkoutPreviewItems } from './workout-preview.ts';
 
 function step(overrides: Partial<WorkoutStep>): WorkoutStep {
   return {
@@ -36,29 +36,62 @@ test('athlete step rows omit calculated estimate text but keep actionable instru
   assert.equal(items[0].details.includes('est.'), false);
 });
 
-test('repeat blocks and children expose clear hierarchical execution labels', () => {
-  const items = buildAthleteWorkoutStepItems([
+function repeatWorkoutWithResolvedParentPace() {
+  return [
     step({
       stepType: 'repeat',
       repeatCount: 4,
       durationKind: '',
       durationValue: null,
       durationUnit: '',
+      resolvedDisplayText: '03:30 /km',
+      stepEstimate: {
+        estimatedDurationSeconds: 910,
+        estimatedDistanceMeters: 4400,
+        estimatedPaceSecondsPerKm: 210,
+      },
       children: [
-        step({ stepKey: 'run', stepType: 'active', durationKind: 'distance', durationValue: 400, durationUnit: 'meters' }),
-        step({ stepKey: 'recover', stepType: 'recovery', durationValue: 90, durationUnit: 'seconds' }),
+        step({
+          stepKey: 'run',
+          stepType: 'active',
+          durationKind: 'distance',
+          durationValue: 1,
+          durationUnit: 'km',
+          plannedNotes: '03:25 /km',
+          resolvedDisplayText: '03:25 /km',
+        }),
+        step({
+          stepKey: 'cooldown',
+          stepType: 'cooldown',
+          durationValue: 75,
+          durationUnit: 'seconds',
+          plannedNotes: 'Easy',
+          resolvedDisplayText: 'Easy',
+        }),
       ],
     }),
-  ]);
+  ];
+}
+
+test('coach preview omits derived repeat pace and estimates while preserving child instructions', () => {
+  const items = buildWorkoutPreviewItems(repeatWorkoutWithResolvedParentPace());
+
+  assert.equal(items[0].details, 'Repeat x4');
+  assert.equal(items[0].details.includes('03:30'), false);
+  assert.equal(items[0].details.includes('est.'), false);
+  assert.equal(items[1].details, '1 km · 03:25 /km · est. 00:03:25');
+  assert.equal(items[2].details, '75 seconds · Easy');
+});
+
+test('athlete repeat blocks and children expose only actionable instructions', () => {
+  const items = buildAthleteWorkoutStepItems(repeatWorkoutWithResolvedParentPace());
 
   assert.deepEqual(
-    items.map(({ orderLabel, title, depth }) => ({ orderLabel, title, depth })),
+    items.map(({ orderLabel, title, details, depth }) => ({ orderLabel, title, details, depth })),
     [
-      { orderLabel: '1', title: 'Repeat 4 times', depth: 0 },
-      { orderLabel: '1.1', title: 'Active', depth: 1 },
-      { orderLabel: '1.2', title: 'Recovery', depth: 1 },
+      { orderLabel: '1', title: 'Repeat 4 times', details: '', depth: 0 },
+      { orderLabel: '1.1', title: 'Active', details: '1 km · 03:25 /km', depth: 1 },
+      { orderLabel: '1.2', title: 'Cooldown', details: '75 seconds · Easy', depth: 1 },
     ],
   );
-  assert.equal(items[1].details, '400 meters');
-  assert.equal(items[2].details, '90 seconds');
 });

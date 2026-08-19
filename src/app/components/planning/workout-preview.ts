@@ -113,6 +113,10 @@ function formatPreviewDetails(
     inferredDistanceMeters: number;
   },
 ) {
+  if (step.stepType === 'repeat') {
+    return formatDurationLabel(step);
+  }
+
   if (isLapButtonPress(step)) {
     const target = formatTargetLabel(step);
     return ['Lap Button Press', target].filter(Boolean).join(' · ');
@@ -173,9 +177,9 @@ export function buildAthleteWorkoutStepItems(steps: PreviewStep[]): AthleteWorko
       const currentPath = [...path, index + 1];
       const isRepeat = step.stepType === 'repeat';
       const repeatCount = Math.max(1, Number(step.repeatCount) || 1);
-      const target = formatTargetLabel(step);
+      const target = isRepeat ? '' : formatTargetLabel(step);
       const details = isRepeat
-        ? target
+        ? ''
         : isLapButtonPress(step)
           ? ['Lap Button Press', target].filter(Boolean).join(' · ')
           : [formatDurationLabel(step), target].filter(Boolean).join(' · ');
