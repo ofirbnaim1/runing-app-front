@@ -279,6 +279,7 @@ export type UpdateWorkoutTemplateRequest = WorkoutTemplateUpsertRequest;
 export interface DuplicateWorkoutTemplateRequest extends PlanningOwnershipInput {}
 
 export interface PlannedWorkoutCreateRequest extends PlanningOwnershipInput {
+  clientRequestId: string;
   sourceTemplateId?: string | null;
   name: string;
   notes: string;

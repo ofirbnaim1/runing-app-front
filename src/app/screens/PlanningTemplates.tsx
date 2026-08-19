@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { Card } from '../components/ui/card';
@@ -38,6 +38,7 @@ import type { CreateWorkoutTemplateRequest, WorkoutStep, WorkoutTemplate } from 
 import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
 import { formatAppDateTime } from '../utils/formatters';
+import { createAsyncActionGate } from '../utils/asyncActionGate';
 
 type TemplateFormState = {
   name: string;
@@ -92,6 +93,7 @@ export function PlanningTemplates() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WorkoutTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const saveGateRef = useRef(createAsyncActionGate());
 
   const loadTemplates = useCallback(async () => {
     try {
@@ -132,7 +134,7 @@ export function PlanningTemplates() {
     setFormOpen(true);
   };
 
-  const saveTemplate = async () => {
+  const saveTemplate = async () => saveGateRef.current.run(async () => {
     try {
       setSaving(true);
       setFormError('');
@@ -177,6 +179,7 @@ export function PlanningTemplates() {
         navigate('/planning/planned-workouts', {
           state: {
             scheduleTemplateId: templateToSchedule.templateId,
+            createRequestId: globalThis.crypto.randomUUID(),
           },
         });
       }
@@ -185,7 +188,7 @@ export function PlanningTemplates() {
     } finally {
       setSaving(false);
     }
-  };
+  });
 
   const openPreview = () => {
     setFormError('');

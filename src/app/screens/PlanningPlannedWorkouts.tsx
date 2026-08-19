@@ -98,6 +98,7 @@ type AthleteEstimateRow = {
 
 type ScheduleTemplateLocationState = {
   scheduleTemplateId?: string;
+  createRequestId?: string;
 } | null;
 
 type PostScheduleState = {
@@ -200,6 +201,9 @@ export function PlanningPlannedWorkouts() {
   const [deleteTarget, setDeleteTarget] = useState<PlannedWorkout | null>(null);
   const [deleting, setDeleting] = useState(false);
   const saveGateRef = useRef(createAsyncActionGate());
+  const autoScheduleGateRef = useRef(createAsyncActionGate());
+  const handledAutoScheduleRequestIdsRef = useRef(new Set<string>());
+  const createRequestIdRef = useRef(globalThis.crypto.randomUUID());
 
   const loadData = useCallback(async () => {
     try {
@@ -230,7 +234,11 @@ export function PlanningPlannedWorkouts() {
   useEffect(() => {
     const state = location.state as ScheduleTemplateLocationState;
     const templateId = state?.scheduleTemplateId?.trim();
-    if (!templateId || autoSchedulingTemplateId === templateId || templates.length === 0) return;
+    const clientRequestId = state?.createRequestId?.trim() || `schedule-template:${templateId}`;
+    if (!templateId
+      || autoSchedulingTemplateId === templateId
+      || handledAutoScheduleRequestIdsRef.current.has(clientRequestId)
+      || templates.length === 0) return;
 
     const template = templates.find((item) => item.templateId === templateId);
     if (!template) {
@@ -239,12 +247,14 @@ export function PlanningPlannedWorkouts() {
       return;
     }
 
-    const prepareSchedule = async () => {
+    handledAutoScheduleRequestIdsRef.current.add(clientRequestId);
+    const prepareSchedule = async () => autoScheduleGateRef.current.run(async () => {
       try {
         setAutoSchedulingTemplateId(templateId);
         setError('');
         setSuccess('Preparing workout for scheduling...');
         const created = await createPlannedWorkout({
+          clientRequestId,
           clubId,
           coachEmail,
           sourceTemplateId: template.templateId,
@@ -268,7 +278,7 @@ export function PlanningPlannedWorkouts() {
         setAutoSchedulingTemplateId(null);
         navigate(location.pathname, { replace: true, state: null });
       }
-    };
+    });
 
     void prepareSchedule();
   }, [autoSchedulingTemplateId, clubId, coachEmail, loadData, location.pathname, location.state, navigate, templates]);
@@ -363,6 +373,7 @@ export function PlanningPlannedWorkouts() {
 
   const openCreate = () => {
     setEditing(null);
+    createRequestIdRef.current = globalThis.crypto.randomUUID();
     setForm(emptyForm());
     setLibraryBehavior('use_as_is');
     setFormError('');
@@ -444,6 +455,7 @@ export function PlanningPlannedWorkouts() {
       if (!editing && form.mode === 'library') {
         if (!form.sourceTemplateId.trim()) throw new Error('Select a workout from Workout Library.');
         const basePayload: PlannedWorkoutCreateRequest = {
+          clientRequestId: createRequestIdRef.current,
           clubId,
           coachEmail,
           sourceTemplateId: form.sourceTemplateId.trim(),
@@ -475,6 +487,7 @@ export function PlanningPlannedWorkouts() {
       } else if (!editing && form.mode === 'quick') {
         if (!form.steps || form.steps.length === 0) throw new Error('At least one step is required for quick one-time workout.');
         const payload: PlannedWorkoutCreateRequest = {
+          clientRequestId: createRequestIdRef.current,
           clubId,
           coachEmail,
           sourceTemplateId: null,
@@ -495,6 +508,7 @@ export function PlanningPlannedWorkouts() {
           steps: form.steps,
         });
         createdPlannedWorkout = await createPlannedWorkout({
+          clientRequestId: createRequestIdRef.current,
           clubId,
           coachEmail,
           sourceTemplateId: createdTemplate.templateId,

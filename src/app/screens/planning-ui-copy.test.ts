@@ -30,3 +30,16 @@ test('post-schedule modal keeps key actions while removing noisy success copy', 
   assert.equal(planned.includes('Later'), true);
   assert.equal(planned.includes('Send to Garmin now'), true);
 });
+
+test('planned workout creation is guarded in direct and auto-schedule flows', () => {
+  const planned = read('src/app/screens/PlanningPlannedWorkouts.tsx');
+  const templates = read('src/app/screens/PlanningTemplates.tsx');
+
+  assert.equal(planned.includes('autoScheduleGateRef.current.run'), true);
+  assert.equal(planned.includes('handledAutoScheduleRequestIdsRef.current.has(clientRequestId)'), true);
+  assert.equal(planned.includes('handledAutoScheduleRequestIdsRef.current.add(clientRequestId)'), true);
+  assert.equal(planned.includes('clientRequestId: createRequestIdRef.current'), true);
+  assert.equal(planned.includes('clientRequestId,'), true);
+  assert.equal(templates.includes('saveGateRef.current.run'), true);
+  assert.equal(templates.includes('createRequestId: globalThis.crypto.randomUUID()'), true);
+});
