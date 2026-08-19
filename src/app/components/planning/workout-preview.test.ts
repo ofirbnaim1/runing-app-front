@@ -83,15 +83,28 @@ test('coach preview omits derived repeat pace and estimates while preserving chi
   assert.equal(items[2].details, '75 seconds · Easy');
 });
 
-test('athlete repeat blocks and children expose only actionable instructions', () => {
+test('athlete repeat blocks keep children grouped without numeric path labels', () => {
   const items = buildAthleteWorkoutStepItems(repeatWorkoutWithResolvedParentPace());
 
-  assert.deepEqual(
-    items.map(({ orderLabel, title, details, depth }) => ({ orderLabel, title, details, depth })),
-    [
-      { orderLabel: '1', title: 'Repeat 4 times', details: '', depth: 0 },
-      { orderLabel: '1.1', title: 'Active', details: '1 km · 03:25 /km', depth: 1 },
-      { orderLabel: '1.2', title: 'Cooldown', details: '75 seconds · Easy', depth: 1 },
-    ],
-  );
+  assert.equal(items[0].title, 'Repeat 4 times');
+  assert.equal(items[0].details, '');
+  assert.equal(items[0].children.length, 2);
+  assert.equal(items[0].children[0].title, 'Active');
+  assert.equal(items[0].children[0].details, '1 km · 03:25 /km');
+  assert.equal(items[0].children[1].title, 'Cooldown');
+  assert.equal(items[0].children[1].details, '75 seconds · Easy');
+  assert.equal('orderLabel' in items[0], false);
+  assert.equal(JSON.stringify(items).includes('1.1'), false);
+});
+
+test('regular athlete steps remain visible outside repeat groups', () => {
+  const items = buildAthleteWorkoutStepItems([
+    step({ stepKey: 'warmup', stepType: 'warmup', durationValue: 10, plannedNotes: 'Easy' }),
+  ]);
+
+  assert.equal(items.length, 1);
+  assert.equal(items[0].title, 'Warmup');
+  assert.equal(items[0].details, '10 minutes · Easy');
+  assert.equal(items[0].isRepeat, false);
+  assert.deepEqual(items[0].children, []);
 });

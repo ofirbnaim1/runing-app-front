@@ -5,7 +5,7 @@ import { getIconSemanticClass } from '../../design/iconSemantics';
 import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../../utils/formatters';
 import { MetricCard } from '../MetricCard';
 import { Card } from '../ui/card';
-import { buildAthleteWorkoutStepItems } from './workout-preview';
+import { buildAthleteWorkoutStepItems, type AthleteWorkoutStepItem } from './workout-preview';
 
 function normalizeStepText(value: string | null | undefined) {
   const normalized = (value || '').trim().replace(/\s+/g, ' ');
@@ -205,6 +205,49 @@ export function ScheduledWorkoutSummaryCard({
   );
 }
 
+function AthleteWorkoutStepCard({ item, nested = false }: { item: AthleteWorkoutStepItem; nested?: boolean }) {
+  if (item.isRepeat) {
+    return (
+      <section aria-label={item.title} className="min-w-0 overflow-hidden rounded-2xl border border-sky-400/30 bg-sky-500/10">
+        <div className="p-3">
+          <div className="flex min-w-0 items-center gap-2">
+            <Repeat className="h-4 w-4 shrink-0 text-sky-300" />
+            <h3 className="min-w-0 break-words text-sm font-semibold leading-5 text-sky-100">{item.title}</h3>
+          </div>
+          {item.details ? <p className="mt-1 break-words text-sm leading-5 text-zinc-400">{item.details}</p> : null}
+        </div>
+
+        {item.children.length > 0 ? (
+          <div className="border-t border-sky-400/20 bg-zinc-950/35 px-3 py-3">
+            <div className="relative space-y-2 pl-4">
+              <div aria-hidden="true" className="absolute bottom-3 left-0 top-3 w-px bg-sky-400/45" />
+              {item.children.map((child, index) => (
+                <div
+                  key={`${child.stepKey}-${index}`}
+                  className="relative before:absolute before:-left-4 before:top-5 before:h-px before:w-4 before:bg-sky-400/45"
+                >
+                  <AthleteWorkoutStepCard item={child} nested />
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
+      </section>
+    );
+  }
+
+  return (
+    <article
+      className={`min-w-0 rounded-xl border p-3 ${
+        nested ? 'border-zinc-700/80 bg-zinc-900/75' : 'border-zinc-800 bg-zinc-950/50'
+      }`}
+    >
+      <p className="break-words text-sm font-semibold leading-5 text-zinc-100">{item.title}</p>
+      {item.details ? <p className="mt-1 break-words text-sm leading-5 text-zinc-400">{item.details}</p> : null}
+    </article>
+  );
+}
+
 export function AssignedWorkoutPlanView({
   workout,
   statusLabel = formatAssignmentStatusLabel(workout.status),
@@ -280,41 +323,9 @@ export function AssignedWorkoutPlanView({
           Workout steps
         </div>
         {sections.length > 0 ? (
-          <div className="space-y-2.5" aria-label="Workout step instructions">
+          <div className="space-y-3" aria-label="Workout step instructions">
             {stepItems.map((item, index) => (
-              <div
-                key={`${item.orderLabel}-${index}`}
-                className={item.depth > 0 ? 'ml-2 border-l-2 border-sky-400/30 pl-2.5 sm:ml-4 sm:pl-3' : ''}
-              >
-                <div
-                  className={`min-w-0 rounded-xl border p-3 ${
-                    item.isRepeat
-                      ? 'border-sky-400/30 bg-sky-500/10'
-                      : item.depth > 0
-                        ? 'border-zinc-700/80 bg-zinc-950/70'
-                        : 'border-zinc-800 bg-zinc-950/50'
-                  }`}
-                >
-                  <div className="flex min-w-0 items-start gap-2.5">
-                    <span
-                      className={`inline-flex min-w-8 shrink-0 items-center justify-center rounded-md px-1.5 py-1 text-xs font-semibold ${
-                        item.isRepeat ? 'bg-sky-400/15 text-sky-200' : 'bg-zinc-800 text-zinc-300'
-                      }`}
-                    >
-                      {item.orderLabel}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex min-w-0 items-center gap-2">
-                        {item.isRepeat ? <Repeat className="h-4 w-4 shrink-0 text-sky-300" /> : null}
-                        <p className="min-w-0 break-words text-sm font-semibold leading-5 text-zinc-100">{item.title}</p>
-                      </div>
-                      {item.details ? (
-                        <p className="mt-1 break-words text-sm leading-5 text-zinc-400">{item.details}</p>
-                      ) : null}
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <AthleteWorkoutStepCard key={`${item.stepKey}-${index}`} item={item} />
             ))}
           </div>
         ) : (

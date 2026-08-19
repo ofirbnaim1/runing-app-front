@@ -8,11 +8,11 @@ export type WorkoutPreviewItem = {
 };
 
 export type AthleteWorkoutStepItem = {
-  orderLabel: string;
+  stepKey: string;
   title: string;
   details: string;
-  depth: number;
   isRepeat: boolean;
+  children: AthleteWorkoutStepItem[];
 };
 
 type PreviewStep = WorkoutStep & {
@@ -170,36 +170,24 @@ export function buildWorkoutPreviewItems(
  * the athlete should do and how repeat children are ordered.
  */
 export function buildAthleteWorkoutStepItems(steps: PreviewStep[]): AthleteWorkoutStepItem[] {
-  const items: AthleteWorkoutStepItem[] = [];
+  return steps.map((step) => {
+    const isRepeat = step.stepType === 'repeat';
+    const repeatCount = Math.max(1, Number(step.repeatCount) || 1);
+    const target = isRepeat ? '' : formatTargetLabel(step);
+    const details = isRepeat
+      ? ''
+      : isLapButtonPress(step)
+        ? ['Lap Button Press', target].filter(Boolean).join(' · ')
+        : [formatDurationLabel(step), target].filter(Boolean).join(' · ');
 
-  const append = (nodes: PreviewStep[], path: number[] = []) => {
-    nodes.forEach((step, index) => {
-      const currentPath = [...path, index + 1];
-      const isRepeat = step.stepType === 'repeat';
-      const repeatCount = Math.max(1, Number(step.repeatCount) || 1);
-      const target = isRepeat ? '' : formatTargetLabel(step);
-      const details = isRepeat
-        ? ''
-        : isLapButtonPress(step)
-          ? ['Lap Button Press', target].filter(Boolean).join(' · ')
-          : [formatDurationLabel(step), target].filter(Boolean).join(' · ');
-
-      items.push({
-        orderLabel: currentPath.join('.'),
-        title: isRepeat
-          ? `Repeat ${repeatCount} ${repeatCount === 1 ? 'time' : 'times'}`
-          : formatStepType(step.stepType),
-        details,
-        depth: currentPath.length - 1,
-        isRepeat,
-      });
-
-      if ((step.children ?? []).length > 0) {
-        append(step.children as PreviewStep[], currentPath);
-      }
-    });
-  };
-
-  append(steps);
-  return items;
+    return {
+      stepKey: step.stepKey,
+      title: isRepeat
+        ? `Repeat ${repeatCount} ${repeatCount === 1 ? 'time' : 'times'}`
+        : formatStepType(step.stepType),
+      details,
+      isRepeat,
+      children: buildAthleteWorkoutStepItems(step.children ?? []),
+    };
+  });
 }
