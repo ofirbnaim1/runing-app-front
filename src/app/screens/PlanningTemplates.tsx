@@ -23,12 +23,7 @@ import {
 } from '../components/ui/dialog';
 import { BasicWorkoutStepEditor } from '../components/planning/BasicWorkoutStepEditor';
 import {
-  calculateStepSummaries,
   cloneStepsWithNewKeys,
-  formatCoachTargetDisplay,
-  formatDistance,
-  formatDuration,
-  formatPace,
   generateStepKey,
 } from '../components/planning/workout-step-utils';
 import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
@@ -48,12 +43,6 @@ type TemplateFormState = {
   name: string;
   notes: string;
   steps: WorkoutStep[];
-};
-
-type PreviewItem = {
-  label: string;
-  details: string;
-  nested?: boolean;
 };
 
 function createDefaultStep(): WorkoutStep {
@@ -84,65 +73,6 @@ function toForm(template: WorkoutTemplate): TemplateFormState {
     notes: template.notes,
     steps: cloneStepsWithNewKeys(template.steps),
   };
-}
-
-function summarizeStep(step: WorkoutStep): string {
-  if (step.stepType === 'repeat') {
-    return `Repeat x${step.repeatCount ?? 2}`;
-  }
-  const duration =
-    step.durationValue == null || Number.isNaN(step.durationValue)
-      ? 'No duration'
-      : `${step.durationValue} ${step.durationUnit}`;
-  return `${duration} - ${formatCoachTargetDisplay(step.plannedNotes || '')}`;
-}
-
-function formatInlineDuration(totalSeconds: number): string {
-  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return '';
-  const rounded = Math.round(totalSeconds);
-  const minutes = Math.floor(rounded / 60);
-  const seconds = rounded % 60;
-  if (minutes >= 60) return formatDuration(rounded);
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-}
-
-function summarizeWithCalculated(
-  step: WorkoutStep,
-  calc?: { inferredTimeSeconds: number; inferredDistanceMeters: number; resolvedPaceSecondsPerKm: number | null },
-): string {
-  const base = summarizeStep(step);
-  if (!calc) return base;
-
-  const extras: string[] = [];
-  if (calc.inferredTimeSeconds > 0) extras.push(`est. ${formatInlineDuration(calc.inferredTimeSeconds)}`);
-  if (calc.inferredDistanceMeters > 0) extras.push(`est. ${formatDistance(calc.inferredDistanceMeters)}`);
-  if (calc.resolvedPaceSecondsPerKm && Number.isFinite(calc.resolvedPaceSecondsPerKm) && calc.resolvedPaceSecondsPerKm > 0) {
-    extras.push(formatPace(calc.resolvedPaceSecondsPerKm));
-  }
-  return extras.length > 0 ? `${base} · ${extras.join(' · ')}` : base;
-}
-
-function buildPreviewItems(steps: WorkoutStep[]): PreviewItem[] {
-  const summaries = calculateStepSummaries(steps);
-  const items: PreviewItem[] = [];
-  steps.forEach((step, index) => {
-    const summary = summaries[index];
-    items.push({
-      label: `${index + 1}. ${step.stepType[0].toUpperCase()}${step.stepType.slice(1)}`,
-      details: summarizeWithCalculated(step, summary),
-    });
-    if (step.stepType === 'repeat' && (step.children ?? []).length > 0) {
-      step.children.forEach((child, childIndex) => {
-        const childSummary = summary?.children?.[childIndex];
-        items.push({
-          label: `${index + 1}.${childIndex + 1} ${child.stepType[0].toUpperCase()}${child.stepType.slice(1)}`,
-          details: summarizeWithCalculated(child, childSummary),
-          nested: true,
-        });
-      });
-    }
-  });
-  return items;
 }
 
 export function PlanningTemplates() {
@@ -474,9 +404,6 @@ export function PlanningTemplates() {
                   </div>
                 ))}
               </div>
-            <p className="border-t border-zinc-800 pt-2 text-[11px] text-zinc-500">
-              Athlete-specific estimates are shown when scheduling this workout.
-            </p>
           </Card>
 
           <DialogFooter>

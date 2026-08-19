@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
+import { CalendarCheck2, Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { DateInputField } from '../components/DateRangeFields';
 import { LoadingState } from '../components/LoadingState';
 import { Card } from '../components/ui/card';
@@ -24,10 +24,8 @@ import {
 } from '../components/ui/dialog';
 import { BasicWorkoutStepEditor } from '../components/planning/BasicWorkoutStepEditor';
 import {
-  calculateStepSummaries,
   calculateSmartWorkoutTotals,
   cloneStepsWithNewKeys,
-  formatCoachTargetDisplay,
   formatDistance,
   formatDuration,
   formatPace,
@@ -76,12 +74,6 @@ type PlannedWorkoutFormState = {
 };
 
 type LibraryCreationBehavior = 'use_as_is' | 'customize_copy';
-type PreviewItem = {
-  label: string;
-  details: string;
-  nested?: boolean;
-};
-
 type ScheduleMode = 'single' | 'multiple' | 'group';
 
 type ScheduleFormState = {
@@ -165,61 +157,6 @@ function emptyForm(): PlannedWorkoutFormState {
 
 function athleteDisplay(athlete: Athlete) {
   return athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
-}
-
-function summarizeStep(step: WorkoutStep): string {
-  if (step.stepType === 'repeat') return `Repeat x${step.repeatCount ?? 2}`;
-  const duration =
-    step.durationValue == null || Number.isNaN(step.durationValue) ? 'No duration' : `${step.durationValue} ${step.durationUnit}`;
-  return `${duration} - ${formatCoachTargetDisplay(step.plannedNotes || '')}`;
-}
-
-function formatInlineDuration(totalSeconds: number): string {
-  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return '';
-  const rounded = Math.round(totalSeconds);
-  const minutes = Math.floor(rounded / 60);
-  const seconds = rounded % 60;
-  if (minutes >= 60) return formatDuration(rounded);
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
-}
-
-function summarizeWithCalculated(
-  step: WorkoutStep,
-  calc?: { inferredTimeSeconds: number; inferredDistanceMeters: number; resolvedPaceSecondsPerKm: number | null },
-): string {
-  const base = summarizeStep(step);
-  if (!calc) return base;
-
-  const extras: string[] = [];
-  if (calc.inferredTimeSeconds > 0) extras.push(`est. ${formatInlineDuration(calc.inferredTimeSeconds)}`);
-  if (calc.inferredDistanceMeters > 0) extras.push(`est. ${formatDistance(calc.inferredDistanceMeters)}`);
-  if (calc.resolvedPaceSecondsPerKm && Number.isFinite(calc.resolvedPaceSecondsPerKm) && calc.resolvedPaceSecondsPerKm > 0) {
-    extras.push(formatPace(calc.resolvedPaceSecondsPerKm));
-  }
-  return extras.length > 0 ? `${base} · ${extras.join(' · ')}` : base;
-}
-
-function buildPreviewItems(steps: WorkoutStep[], base10kPaceSeconds?: number | null): PreviewItem[] {
-  const summaries = calculateStepSummaries(steps, { base10kPaceSeconds: base10kPaceSeconds ?? null });
-  const items: PreviewItem[] = [];
-  steps.forEach((step, index) => {
-    const summary = summaries[index];
-    items.push({
-      label: `${index + 1}. ${step.stepType[0].toUpperCase()}${step.stepType.slice(1)}`,
-      details: summarizeWithCalculated(step, summary),
-    });
-    if (step.stepType === 'repeat' && (step.children ?? []).length > 0) {
-      step.children.forEach((child, childIndex) => {
-        const childSummary = summary?.children?.[childIndex];
-        items.push({
-          label: `${index + 1}.${childIndex + 1} ${child.stepType[0].toUpperCase()}${child.stepType.slice(1)}`,
-          details: summarizeWithCalculated(child, childSummary),
-          nested: true,
-        });
-      });
-    }
-  });
-  return items;
 }
 
 function toForm(plannedWorkout: PlannedWorkout): PlannedWorkoutFormState {
@@ -929,9 +866,6 @@ export function PlanningPlannedWorkouts() {
                 ))}
               </div>
             )}
-            <p className="border-t border-zinc-800 pt-2 text-[11px] text-zinc-500">
-              Athlete-specific estimates are shown when scheduling this workout.
-            </p>
           </Card>
 
           <DialogFooter>
@@ -1122,12 +1056,6 @@ export function PlanningPlannedWorkouts() {
                   )}
                 </div>
 
-                <p className="text-[11px] text-zinc-500">
-                  Estimated from planned duration and pace targets.
-                  {hasMissingBasePaceRecipients
-                    ? ' Some selected athletes are missing base pace, so their relative pace totals are unavailable.'
-                    : ''}
-                </p>
               </div>
             ) : null}
           </div>
@@ -1154,16 +1082,17 @@ export function PlanningPlannedWorkouts() {
             </DialogDescription>
           </DialogHeader>
 
-          <Card className="space-y-2 border-zinc-800 bg-zinc-900/60 p-3 text-xs text-zinc-300">
-            <p>
-              {postSchedule?.assignments.length ?? 0} assignment{postSchedule?.assignments.length === 1 ? '' : 's'} created.
-            </p>
-            {postSchedule?.mode === 'group' || postSchedule?.mode === 'multiple' ? (
-              <p className="text-zinc-500">Send to Garmin runs once from here and reports per-athlete failures.</p>
-            ) : (
-              <p className="text-zinc-500">Send to Garmin uses the same manual delivery action as the assignments screen.</p>
-            )}
-          </Card>
+          <div className="flex justify-center">
+            <div className="flex w-full max-w-xs items-center justify-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-4 text-center">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-400/10 text-emerald-300">
+                <CalendarCheck2 className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm font-medium text-zinc-100">Ready to deliver</p>
+                <p className="text-xs text-zinc-400">Your schedule is saved and can be sent to Garmin now or later.</p>
+              </div>
+            </div>
+          </div>
 
           <DialogFooter>
             <Button

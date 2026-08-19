@@ -979,12 +979,6 @@ export function PlanningAssignments() {
                   )}
                 </div>
 
-                <p className="text-[11px] text-zinc-500">
-                  Estimated from planned duration and pace targets.
-                  {createHasMissingBasePace
-                    ? ' Some selected athletes are missing base pace, so their relative pace totals are unavailable.'
-                    : ''}
-                </p>
               </div>
             ) : null}
           </div>

@@ -76,7 +76,9 @@ function repeatWorkoutWithResolvedParentPace() {
 test('coach preview omits derived repeat pace and estimates while preserving child instructions', () => {
   const items = buildWorkoutPreviewItems(repeatWorkoutWithResolvedParentPace());
 
-  assert.equal(items[0].details, 'Repeat x4');
+  assert.equal(items[0].label, '1. Repeat x4');
+  assert.equal(items[0].details, '');
+  assert.equal(`${items[0].label} ${items[0].details}`.includes('Repeat x4 Repeat x4'), false);
   assert.equal(items[0].details.includes('03:30'), false);
   assert.equal(items[0].details.includes('est.'), false);
   assert.equal(items[1].details, '1 km · 03:25 /km · est. 00:03:25');

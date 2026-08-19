@@ -39,7 +39,7 @@ function normalizeText(value: string | null | undefined) {
 
 function formatDurationLabel(step: PreviewStep) {
   if (step.stepType === 'repeat') {
-    return `Repeat x${step.repeatCount ?? 1}`;
+    return '';
   }
 
   if (isLapButtonPress(step)) {
@@ -129,7 +129,7 @@ function formatPreviewDetails(
 function buildStepLabel(indexPath: number[], step: PreviewStep) {
   const prefix = indexPath.join('.');
   if (step.stepType === 'repeat') {
-    return `${prefix}. Repeat`;
+    return `${prefix}. Repeat x${step.repeatCount ?? 1}`;
   }
 
   return `${prefix}. ${formatStepType(step.stepType)}`;
