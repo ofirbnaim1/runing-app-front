@@ -27,6 +27,7 @@ import {
   generateStepKey,
 } from '../components/planning/workout-step-utils';
 import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
+import { createClientId } from '../utils/clientId';
 import {
   createWorkoutTemplate,
   deleteWorkoutTemplate,
@@ -94,7 +95,7 @@ export function PlanningTemplates() {
   const [deleteTarget, setDeleteTarget] = useState<WorkoutTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
   const saveGateRef = useRef(createAsyncActionGate());
-  const createRequestIdRef = useRef(globalThis.crypto.randomUUID());
+  const createRequestIdRef = useRef(createClientId());
 
   const loadTemplates = useCallback(async () => {
     try {
@@ -121,7 +122,7 @@ export function PlanningTemplates() {
 
   const openCreate = () => {
     setEditing(null);
-    createRequestIdRef.current = globalThis.crypto.randomUUID();
+    createRequestIdRef.current = createClientId();
     setScheduleAfterTemplateSaveId(null);
     setForm(emptyForm());
     setFormError('');
@@ -184,7 +185,7 @@ export function PlanningTemplates() {
         navigate('/planning/planned-workouts', {
           state: {
             scheduleTemplateId: templateToSchedule.templateId,
-            createRequestId: globalThis.crypto.randomUUID(),
+            createRequestId: createClientId(),
           },
         });
       }

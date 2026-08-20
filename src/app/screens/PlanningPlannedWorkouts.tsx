@@ -33,6 +33,7 @@ import {
   getWorkoutEstimateAvailability,
 } from '../components/planning/workout-step-utils';
 import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
+import { createClientId } from '../utils/clientId';
 import {
   assignPlannedWorkout,
   createPlannedWorkout,
@@ -203,7 +204,7 @@ export function PlanningPlannedWorkouts() {
   const saveGateRef = useRef(createAsyncActionGate());
   const autoScheduleGateRef = useRef(createAsyncActionGate());
   const handledAutoScheduleRequestIdsRef = useRef(new Set<string>());
-  const createRequestIdRef = useRef(globalThis.crypto.randomUUID());
+  const createRequestIdRef = useRef(createClientId());
 
   const loadData = useCallback(async () => {
     try {
@@ -373,7 +374,7 @@ export function PlanningPlannedWorkouts() {
 
   const openCreate = () => {
     setEditing(null);
-    createRequestIdRef.current = globalThis.crypto.randomUUID();
+    createRequestIdRef.current = createClientId();
     setForm(emptyForm());
     setLibraryBehavior('use_as_is');
     setFormError('');

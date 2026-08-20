@@ -42,7 +42,9 @@ test('planned workout creation is guarded in direct and auto-schedule flows', ()
   assert.equal(planned.includes('clientRequestId,'), true);
   assert.equal(templates.includes('saveGateRef.current.run'), true);
   assert.equal(templates.includes('clientRequestId: createRequestIdRef.current'), true);
-  assert.equal(templates.includes('createRequestId: globalThis.crypto.randomUUID()'), true);
+  assert.equal(templates.includes('createRequestId: createClientId()'), true);
+  assert.equal(templates.includes('globalThis.crypto.randomUUID()'), false);
+  assert.equal(planned.includes('globalThis.crypto.randomUUID()'), false);
 });
 
 test('athlete repeat cards use simple nesting without rails or numeric chips', () => {
