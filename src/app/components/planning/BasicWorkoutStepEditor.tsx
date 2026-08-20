@@ -3,6 +3,11 @@ import { useEffect, useMemo, useState } from 'react';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { cloneStepWithNewKeys, generateStepKey } from './workout-step-utils';
 import { commitDraftNumber, parseDraftNumberChange, resolveStepDurationValue } from './editable-number';
+import {
+  COACH_EFFORT_OPTIONS,
+  normalizeCoachEffortLevel,
+  type CoachEffortLevel,
+} from './effort-options';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Input } from '../ui/input';
@@ -14,7 +19,6 @@ const ADVANCEMENT_TYPES = ['automatic', 'lap_button_press'] as const;
 const DURATION_KINDS = ['time', 'distance'] as const;
 const TIME_DURATION_UNITS = ['seconds', 'minutes'] as const;
 const DISTANCE_DURATION_UNITS = ['meters', 'km'] as const;
-const EFFORT_LEVELS = ['easy', 'medium', 'hard', 'fast'] as const;
 
 type TargetMode =
   | 'none'
@@ -38,7 +42,7 @@ type TargetState = {
   heartRateMin: number;
   heartRateMax: number;
   useHeartRateRange: boolean;
-  effortLevel: 'easy' | 'medium' | 'hard' | 'fast';
+  effortLevel: CoachEffortLevel;
   legacyText: string;
 };
 
@@ -159,12 +163,11 @@ function parseTarget(plannedNotes: string): TargetState {
     };
   }
 
-  const effortMatch = value.match(/^(easy|med|medium|hard|fast)$/i);
-  if (effortMatch) {
-    const normalizedEffort = effortMatch[1].toLowerCase();
+  const effortLevel = normalizeCoachEffortLevel(value);
+  if (effortLevel) {
     return {
       ...defaultTargetState('effort'),
-      effortLevel: (normalizedEffort === 'med' ? 'medium' : normalizedEffort) as 'easy' | 'medium' | 'hard' | 'fast',
+      effortLevel,
     };
   }
 
@@ -642,15 +645,15 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
               onChange(
                 formatTarget({
                   ...target,
-                  effortLevel: e.target.value as (typeof EFFORT_LEVELS)[number],
+                  effortLevel: e.target.value as CoachEffortLevel,
                 }),
               )
             }
             className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
           >
-            {EFFORT_LEVELS.map((value) => (
-              <option key={value} value={value}>
-                {value[0].toUpperCase() + value.slice(1)}
+            {COACH_EFFORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
               </option>
             ))}
           </select>

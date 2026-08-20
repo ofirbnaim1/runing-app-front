@@ -138,6 +138,15 @@ test('athlete steps recover structured pace, heart-rate, and effort instructions
   assert.equal(items[2].details, '75 seconds · Easy');
 });
 
+test('athlete preview safely preserves a legacy Hard effort value', () => {
+  const items = buildAthleteWorkoutStepItems([
+    step({ stepKey: 'legacy-hard', stepType: 'run', durationValue: 10, plannedNotes: 'Hard' }),
+  ]);
+
+  assert.equal(items.length, 1);
+  assert.equal(items[0].details, '10 minutes · Hard');
+});
+
 test('repeat parents suppress structured derived pace while children keep structured targets', () => {
   const repeat = repeatWorkoutWithResolvedParentPace()[0];
   const items = buildAthleteWorkoutStepItems([
