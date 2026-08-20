@@ -20,18 +20,17 @@ import { Card } from '../components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import type { Workout } from '../data/workouts';
 import { useSession } from '../session-provider';
-import { formatAppDateShortYear, formatDistanceKm, formatDurationHms } from '../utils/formatters';
-import { WORKOUT_COMPARISON_METRICS, type ComparisonMetricKey } from '../utils/workoutStepMetrics';
+import { formatAppDateShortYear } from '../utils/formatters';
+import {
+  formatWorkoutComparisonMetric,
+  WORKOUT_COMPARISON_METRICS,
+  type WorkoutComparisonMetricCell,
+} from '../utils/workoutStepMetrics';
 import { WeeklyComparisonPanel } from './WeeklyComparison';
 
 type SelectionMode = 'workouts' | 'periods';
 
-type CompareCell = {
-  distanceKm: number | null;
-  timeSeconds: number | null;
-  paceSeconds: number | null;
-  avgHr: number | null;
-};
+type CompareCell = WorkoutComparisonMetricCell;
 
 type CompareRow = {
   key: string;
@@ -71,45 +70,6 @@ function toSelectorWorkout(workout: WorkoutSummaryListItemDto): Workout {
     splitType: 'distance',
     detailedSplits: [],
   };
-}
-
-function formatFullDuration(totalSeconds: number | null | undefined) {
-  if (!Number.isFinite(totalSeconds) || (totalSeconds ?? 0) <= 0) {
-    return '—';
-  }
-
-  const safeSeconds = Math.max(0, Math.round(totalSeconds ?? 0));
-  const hours = Math.floor(safeSeconds / 3600);
-  const minutes = Math.floor((safeSeconds % 3600) / 60);
-  const seconds = safeSeconds % 60;
-  return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
-}
-
-function formatSegmentDuration(totalSeconds: number | null | undefined) {
-  if (!Number.isFinite(totalSeconds) || (totalSeconds ?? 0) <= 0) {
-    return '—';
-  }
-
-  return formatDurationHms(totalSeconds ?? 0);
-}
-
-function formatPaceFromSeconds(value: number | null | undefined) {
-  if (!Number.isFinite(value) || (value ?? 0) <= 0) {
-    return '—';
-  }
-
-  const rounded = Math.round(value ?? 0);
-  const minutes = Math.floor(rounded / 60);
-  const seconds = rounded % 60;
-  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}/km`;
-}
-
-function formatHeartRate(value: number | null | undefined) {
-  if (!Number.isFinite(value) || (value ?? 0) <= 0) {
-    return '—';
-  }
-
-  return `${Math.round(value ?? 0)} bpm`;
 }
 
 function calculatePaceSeconds(distanceKm: number | null | undefined, timeSeconds: number | null | undefined) {
@@ -354,25 +314,6 @@ function buildLapRows(items: WorkoutComparisonItemDto[], lapSeries: WorkoutCompa
   });
 }
 
-function formatComparisonMetricValue(metric: ComparisonMetricKey, cell: CompareCell | null, isSummary: boolean) {
-  if (!cell) {
-    return '—';
-  }
-
-  switch (metric) {
-    case 'distance':
-      return cell.distanceKm ? formatDistanceKm(cell.distanceKm) : '—';
-    case 'time':
-      return isSummary ? formatFullDuration(cell.timeSeconds) : formatSegmentDuration(cell.timeSeconds);
-    case 'pace':
-      return formatPaceFromSeconds(cell.paceSeconds);
-    case 'hr':
-      return formatHeartRate(cell.avgHr);
-    default:
-      return '—';
-  }
-}
-
 function getComparisonMinWidth(count: number) {
   return `${248 + count * 164}px`;
 }
@@ -434,7 +375,7 @@ function ComparisonMatrix({
                     >
                       {metricIndex === 0 ? (
                         <th
-                          rowSpan={COMPARISON_METRICS.length}
+                          rowSpan={WORKOUT_COMPARISON_METRICS.length}
                           scope="rowgroup"
                           className="align-top px-3 py-3 text-left font-semibold text-white sm:px-4"
                         >
@@ -454,7 +395,7 @@ function ComparisonMatrix({
                           className="whitespace-nowrap px-3 py-2 text-zinc-100 sm:px-4 sm:py-2.5"
                           dir="ltr"
                         >
-                          {formatComparisonMetricValue(metric.key, row.cells[item.activityId] ?? null, isSummary)}
+                          {formatWorkoutComparisonMetric(metric.key, row.cells[item.activityId] ?? null, isSummary)}
                         </td>
                       ))}
                     </tr>
@@ -594,15 +535,18 @@ export function WorkoutComparison() {
       return [] as CompareRow[];
     }
 
-    const weightedHrMap = buildWeightedHrMap(comparison.lapSeries);
+    const lapSeries = comparison.lapSeries ?? [];
+    const stepSeries = comparison.stepSeries ?? [];
+    const splitSeries = comparison.splitSeries ?? [];
+    const weightedHrMap = buildWeightedHrMap(lapSeries);
     const rows: CompareRow[] = [buildTotalRow(comparedItems, weightedHrMap)];
 
-    if (comparison.stepSeries.length > 0) {
-      rows.push(...buildStepRows(comparedItems, comparison.stepSeries, comparison.splitSeries));
+    if (stepSeries.length > 0) {
+      rows.push(...buildStepRows(comparedItems, stepSeries, splitSeries));
       return rows;
     }
 
-    rows.push(...buildLapRows(comparedItems, comparison.lapSeries));
+    rows.push(...buildLapRows(comparedItems, lapSeries));
     return rows;
   }, [comparedItems, comparison]);
 

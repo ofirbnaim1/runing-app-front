@@ -10,6 +10,75 @@ export const WORKOUT_COMPARISON_METRICS = [
 
 export type ComparisonMetricKey = (typeof WORKOUT_COMPARISON_METRICS)[number]['key'];
 
+export type WorkoutComparisonMetricCell = {
+  distanceKm: number | null;
+  timeSeconds: number | null;
+  paceSeconds: number | null;
+  avgHr: number | null;
+};
+
+function formatFullDuration(totalSeconds: number | null | undefined) {
+  if (!Number.isFinite(totalSeconds) || (totalSeconds ?? 0) <= 0) {
+    return '—';
+  }
+
+  const safeSeconds = Math.max(0, Math.round(totalSeconds ?? 0));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+  return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
+}
+
+function formatSegmentDuration(totalSeconds: number | null | undefined) {
+  if (!Number.isFinite(totalSeconds) || (totalSeconds ?? 0) <= 0) {
+    return '—';
+  }
+
+  return formatDurationHms(totalSeconds ?? 0);
+}
+
+function formatPaceFromSeconds(value: number | null | undefined) {
+  if (!Number.isFinite(value) || (value ?? 0) <= 0) {
+    return '—';
+  }
+
+  const rounded = Math.round(value ?? 0);
+  const minutes = Math.floor(rounded / 60);
+  const seconds = rounded % 60;
+  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}/km`;
+}
+
+function formatHeartRate(value: number | null | undefined) {
+  if (!Number.isFinite(value) || (value ?? 0) <= 0) {
+    return '—';
+  }
+
+  return `${Math.round(value ?? 0)} bpm`;
+}
+
+export function formatWorkoutComparisonMetric(
+  metric: ComparisonMetricKey,
+  cell: WorkoutComparisonMetricCell | null | undefined,
+  isSummary: boolean,
+) {
+  if (!cell) {
+    return '—';
+  }
+
+  switch (metric) {
+    case 'distance':
+      return cell.distanceKm ? formatDistanceKm(cell.distanceKm) : '—';
+    case 'time':
+      return isSummary ? formatFullDuration(cell.timeSeconds) : formatSegmentDuration(cell.timeSeconds);
+    case 'pace':
+      return formatPaceFromSeconds(cell.paceSeconds);
+    case 'hr':
+      return formatHeartRate(cell.avgHr);
+    default:
+      return '—';
+  }
+}
+
 export const ACTUAL_STEP_METRICS = [
   { key: 'duration', label: 'Duration' },
   { key: 'distance', label: 'Distance' },
