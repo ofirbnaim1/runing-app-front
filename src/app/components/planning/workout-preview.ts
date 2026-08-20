@@ -1,5 +1,5 @@
 import type { PlannedStepEstimate, WorkoutStep } from '../../api/planning-contracts.ts';
-import { calculateStepSummaries, formatCoachTargetDisplay, formatDistance, formatDuration } from './workout-step-utils.ts';
+import { calculateStepSummaries, formatCoachTargetDisplay, formatDistance, formatDuration, formatPace } from './workout-step-utils.ts';
 
 export type WorkoutPreviewItem = {
   label: string;
@@ -17,6 +17,9 @@ export type AthleteWorkoutStepItem = {
 
 type PreviewStep = WorkoutStep & {
   resolvedDisplayText?: string | null;
+  resolvedPaceSecondsPerKm?: number | null;
+  resolvedHeartRateBpm?: number | null;
+  effortLabel?: string | null;
   stepEstimate?: PlannedStepEstimate | null;
   children: PreviewStep[];
 };
@@ -33,16 +36,12 @@ function isLapButtonPress(step: PreviewStep) {
 function normalizeText(value: string | null | undefined) {
   const normalized = (value || '').trim().replace(/\s+/g, ' ');
   if (!normalized) return '';
-  if (normalized.toLowerCase() === 'unknown') return '';
+  if (['unknown', 'empty', 'no target'].includes(normalized.toLowerCase())) return '';
   return normalized;
 }
 
 function formatDurationLabel(step: PreviewStep) {
   if (step.stepType === 'repeat') {
-    return '';
-  }
-
-  if (isLapButtonPress(step)) {
     return '';
   }
 
@@ -61,6 +60,19 @@ function formatTargetLabel(step: PreviewStep) {
 
   if (isLapButtonPress(step)) {
     return '';
+  }
+
+  if (step.resolvedPaceSecondsPerKm && step.resolvedPaceSecondsPerKm > 0) {
+    return formatPace(step.resolvedPaceSecondsPerKm);
+  }
+
+  if (step.resolvedHeartRateBpm && step.resolvedHeartRateBpm > 0) {
+    return `HR ${step.resolvedHeartRateBpm} bpm`;
+  }
+
+  const effort = normalizeText(step.effortLabel);
+  if (effort) {
+    return effort;
   }
 
   const coachDisplay = formatCoachTargetDisplay(step.plannedNotes || '');

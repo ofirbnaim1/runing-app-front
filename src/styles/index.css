@@ -21,6 +21,16 @@ html {
   width: 100%;
 }
 
+.app-shell {
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #09090b;
+}
+
+.app-shell-with-bottom-nav {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+}
+
 input[data-date-input='true'],
 .date-input-field {
   display: block;
@@ -66,7 +76,7 @@ input[data-date-input='true']::-webkit-date-and-time-value,
 
 .app-screen {
   min-height: 100vh;
-  padding-bottom: calc(6rem + env(safe-area-inset-bottom));
+  min-height: 100dvh;
 }
 
 .app-content {

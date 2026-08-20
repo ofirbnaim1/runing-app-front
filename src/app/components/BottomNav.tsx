@@ -48,7 +48,7 @@ export function BottomNav() {
   }
   
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 border-t border-zinc-800 bg-black pb-safe">
+    <nav className="fixed inset-x-0 bottom-0 z-40 w-full border-t border-zinc-800 bg-black/95 pb-safe shadow-[0_-8px_24px_rgba(0,0,0,0.35)] backdrop-blur">
       <div className="mx-auto w-full max-w-6xl px-2 py-2 sm:px-4 sm:py-3">
         <div className={`flex items-center ${navItems.length === 1 ? 'justify-center' : 'justify-around'}`}>
           {navItems.map(({ icon: Icon, label, path }) => {

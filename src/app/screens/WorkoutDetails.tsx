@@ -846,16 +846,16 @@ export function WorkoutDetails() {
           <div className={`${stepsView === 'table' ? 'block' : 'hidden'}`}>
             {hasGroupedComparison || isPlannedOnly || isLegacyFallback ? (
               <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50">
-                <table className="min-w-[43rem] w-full table-fixed text-[11px] sm:min-w-[52rem] sm:text-sm">
+                <table className="min-w-[38rem] w-full table-fixed text-[11px] sm:min-w-[44rem] sm:text-sm">
                   <thead>
                     <tr className="border-b border-zinc-800 bg-zinc-900/40 text-[9px] tracking-[0.04em] text-zinc-500 sm:text-[11px] sm:tracking-[0.08em]">
                       <th className="w-5 px-0.5 py-1.5 text-left font-medium sm:w-8 sm:px-1.5 sm:py-2">#</th>
                       <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[12%] sm:px-2 sm:py-2">Target</th>
-                      <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[18%] sm:px-2.5 sm:py-2">Planned</th>
-                      <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[16%] sm:px-2.5 sm:py-2">Actual</th>
+                      <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[18%] sm:px-2 sm:py-2">Planned</th>
+                      <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[16%] sm:px-2 sm:py-2">Actual</th>
                       <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[14%] sm:px-2 sm:py-2">Duration</th>
                       <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[14%] sm:px-2 sm:py-2">Distance</th>
-                      <th className="w-[14%] px-2 py-2 text-center font-medium">Δ</th>
+                      <th className="w-[14%] px-1 py-1.5 text-center font-medium sm:px-1.5 sm:py-2">Δ</th>
                       <th className="w-5 px-0 py-1.5 text-right font-medium sm:w-7 sm:py-2"></th>
                     </tr>
                   </thead>
@@ -878,12 +878,12 @@ export function WorkoutDetails() {
                                 {formatStepStructuralTarget(group)}
                               </div>
                             </td>
-                            <td className="px-0.5 py-2 sm:px-2.5 sm:py-2.5">
+                            <td className="px-0.5 py-2 sm:px-2 sm:py-2.5">
                               <div className="overflow-hidden text-ellipsis whitespace-nowrap text-[11px] tabular-nums text-zinc-100 sm:text-sm">
                                 {plannedValue.label}
                               </div>
                             </td>
-                            <td className="px-0.5 py-2 sm:px-2.5 sm:py-2.5">
+                            <td className="px-0.5 py-2 sm:px-2 sm:py-2.5">
                               <div className="truncate whitespace-nowrap text-[11px] tabular-nums text-zinc-100 sm:text-sm">
                                 {actualValue}
                               </div>
@@ -1062,30 +1062,29 @@ export function WorkoutDetails() {
                   {(stepsRenderableCount > 0 || visibleUnassignedLapRows.length > 0) ? (
                     <tfoot>
                       <tr className="border-t border-zinc-800 bg-zinc-950/80 text-xs text-zinc-400">
-                        <td className="px-1 py-2 sm:px-2 sm:py-2.5"></td>
-                        <td className="px-1 py-2 sm:px-2 sm:py-2.5">
-                          <div className="whitespace-nowrap text-xs font-medium text-zinc-200 sm:text-sm">Summary</div>
-                        </td>
-                        <td className="px-1 py-2 sm:px-3 sm:py-2.5"></td>
-                        <td className="px-1 py-2 text-center sm:px-3 sm:py-2.5">
-                          <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Pace</div>
-                          <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.avgPaceLabel}</div>
-                        </td>
-                        <td className="px-1 py-2 text-center sm:px-3 sm:py-2.5">
-                          <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Duration</div>
-                          <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.timeLabel}</div>
-                        </td>
-                        <td className="px-1 py-2 text-center sm:px-2 sm:py-2.5">
-                          <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Distance</div>
-                          <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.distanceLabel}</div>
-                        </td>
-                        <td className="px-1 py-2 text-center sm:px-2 sm:py-2.5">
-                          <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">HR</div>
-                          <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">
-                            {summaryMetrics.avgHrLabel}
+                        <td colSpan={8} className="px-2 py-2 sm:px-3 sm:py-2.5">
+                          <div className="flex items-center gap-4 sm:gap-6">
+                            <div className="shrink-0 whitespace-nowrap text-xs font-medium text-zinc-200 sm:text-sm">Summary</div>
+                            <div className="grid min-w-0 flex-1 grid-cols-4 gap-2 sm:gap-4">
+                              <div className="text-center">
+                                <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Pace</div>
+                                <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.avgPaceLabel}</div>
+                              </div>
+                              <div className="text-center">
+                                <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Duration</div>
+                                <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.timeLabel}</div>
+                              </div>
+                              <div className="text-center">
+                                <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Distance</div>
+                                <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.distanceLabel}</div>
+                              </div>
+                              <div className="text-center">
+                                <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">HR</div>
+                                <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.avgHrLabel}</div>
+                              </div>
+                            </div>
                           </div>
                         </td>
-                        <td className="px-0.5 py-2 sm:px-1 sm:py-2.5"></td>
                       </tr>
                     </tfoot>
                   ) : null}

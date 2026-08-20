@@ -46,7 +46,7 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
   const headerImageUrl = authContext?.user?.profileImageUrl?.trim() || '';
 
   return (
-    <>
+    <div className={`app-shell ${showBottomNav ? 'app-shell-with-bottom-nav' : ''}`}>
       {roleLabel ? (
         <UserRoleHeader
           name={headerName}
@@ -57,7 +57,7 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
       ) : null}
       {children}
       {showBottomNav ? <BottomNav /> : null}
-    </>
+    </div>
   );
 }
 

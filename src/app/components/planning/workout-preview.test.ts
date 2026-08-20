@@ -110,3 +110,52 @@ test('regular athlete steps remain visible outside repeat groups', () => {
   assert.equal(items[0].isRepeat, false);
   assert.deepEqual(items[0].children, []);
 });
+
+test('athlete steps recover structured pace, heart-rate, and effort instructions', () => {
+  const items = buildAthleteWorkoutStepItems([
+    {
+      ...step({ stepKey: 'pace', durationKind: 'time', durationValue: 60, durationUnit: 'seconds' }),
+      resolvedDisplayText: '',
+      resolvedPaceSecondsPerKm: 205,
+      children: [],
+    },
+    {
+      ...step({ stepKey: 'hr', durationValue: 5 }),
+      resolvedDisplayText: '',
+      resolvedHeartRateBpm: 152,
+      children: [],
+    },
+    {
+      ...step({ stepKey: 'effort', stepType: 'cooldown', durationValue: 75, durationUnit: 'seconds' }),
+      resolvedDisplayText: '',
+      effortLabel: 'Easy',
+      children: [],
+    },
+  ]);
+
+  assert.equal(items[0].details, '60 seconds · 03:25 /km');
+  assert.equal(items[1].details, '5 minutes · HR 152 bpm');
+  assert.equal(items[2].details, '75 seconds · Easy');
+});
+
+test('repeat parents suppress structured derived pace while children keep structured targets', () => {
+  const repeat = repeatWorkoutWithResolvedParentPace()[0];
+  const items = buildAthleteWorkoutStepItems([
+    {
+      ...repeat,
+      resolvedDisplayText: '',
+      resolvedPaceSecondsPerKm: 210,
+      children: [
+        {
+          ...repeat.children[0],
+          resolvedDisplayText: '',
+          plannedNotes: '',
+          resolvedPaceSecondsPerKm: 205,
+        },
+      ],
+    },
+  ]);
+
+  assert.equal(items[0].details, '');
+  assert.equal(items[0].children[0].details, '1 km · 03:25 /km');
+});

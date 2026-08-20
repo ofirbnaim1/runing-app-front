@@ -34,6 +34,9 @@ type GoalCountdown = {
   status: 'idle' | 'live' | 'passed' | 'invalid';
 };
 
+const HOME_METRIC_VALUE_CLASS = 'text-lg font-semibold tabular-nums text-white';
+const HOME_PERSONAL_BEST_VALUE_CLASS = 'text-base font-semibold tabular-nums text-zinc-100';
+
 const EMPTY_GOAL: AthleteGoal = {
   name: '',
   date: '',
@@ -646,7 +649,7 @@ export function Home() {
               <Route className={`h-4 w-4 ${getIconSemanticClass('distance')}`} />
               <span className="text-xs font-medium text-zinc-500">Weekly Distance</span>
             </div>
-            <p className="text-2xl font-bold text-white">{formatDistanceKmValue(weeklyTotals.distanceKm)} km</p>
+            <p className={HOME_METRIC_VALUE_CLASS}>{formatDistanceKmValue(weeklyTotals.distanceKm)} km</p>
             <p className="mt-1 text-xs text-zinc-500">Sunday-Saturday</p>
           </Card>
 
@@ -655,7 +658,7 @@ export function Home() {
               <Clock className={`h-4 w-4 ${getIconSemanticClass('duration')}`} />
               <span className="text-xs font-medium text-zinc-500">Weekly Time</span>
             </div>
-            <p className="text-2xl font-bold text-white">{formatDurationHmsFull(weeklyTotals.timeSeconds)}</p>
+            <p className={HOME_METRIC_VALUE_CLASS}>{formatDurationHmsFull(weeklyTotals.timeSeconds)}</p>
           </Card>
         </div>
 
@@ -674,7 +677,7 @@ export function Home() {
               {personalBestRows.map((row) => (
                 <div key={row.label} className="flex items-center justify-between gap-4 py-2 first:pt-0 last:pb-0">
                   <p className="text-sm text-zinc-400">{row.label}</p>
-                  <p className="shrink-0 font-mono text-sm font-semibold tabular-nums text-zinc-100">{row.value}</p>
+                  <p className={`shrink-0 ${HOME_PERSONAL_BEST_VALUE_CLASS}`}>{row.value}</p>
                 </div>
               ))}
             </div>

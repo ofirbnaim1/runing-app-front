@@ -219,13 +219,9 @@ function AthleteWorkoutStepCard({ item, nested = false }: { item: AthleteWorkout
 
         {item.children.length > 0 ? (
           <div className="border-t border-sky-400/20 bg-zinc-950/35 px-3 py-3">
-            <div className="relative space-y-2 pl-4">
-              <div aria-hidden="true" className="absolute bottom-3 left-0 top-3 w-px bg-sky-400/45" />
+            <div className="space-y-2 pl-2 sm:pl-3">
               {item.children.map((child, index) => (
-                <div
-                  key={`${child.stepKey}-${index}`}
-                  className="relative before:absolute before:-left-4 before:top-5 before:h-px before:w-4 before:bg-sky-400/45"
-                >
+                <div key={`${child.stepKey}-${index}`}>
                   <AthleteWorkoutStepCard item={child} nested />
                 </div>
               ))}
