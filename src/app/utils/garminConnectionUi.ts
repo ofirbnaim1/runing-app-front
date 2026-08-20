@@ -1,0 +1,66 @@
+import type { GarminConnectionStatusDto } from '../api/contracts';
+
+export const GARMIN_CONNECT_PATH = '/connect-garmin';
+
+export type GarminConnectionUi = {
+  kind: 'connect' | 'reconnect' | 'connected';
+  actionLabel: 'Connect Garmin' | 'Reconnect Garmin' | null;
+  homeTitle: string;
+  settingsStatus: string;
+  description: string;
+};
+
+type GarminStatusSource = Pick<GarminConnectionStatusDto, 'connected' | 'needsReconnect' | 'status'>;
+
+export function resolveGarminConnectionUi(
+  garmin: GarminStatusSource | null | undefined,
+  connectedFallback = false,
+): GarminConnectionUi {
+  const status = garmin?.status?.trim().toLowerCase() || '';
+  const connected = Boolean(
+    garmin?.connected
+    || status === 'connected'
+    || status === 'syncing'
+    || (!garmin && connectedFallback),
+  );
+
+  if (connected) {
+    return {
+      kind: 'connected',
+      actionLabel: null,
+      homeTitle: 'Garmin connected',
+      settingsStatus: 'Garmin connected',
+      description: status === 'syncing'
+        ? 'Garmin is connected and workout sync is getting ready.'
+        : 'Garmin is connected and completed workouts can sync to RunCompare.',
+    };
+  }
+
+  const reconnectRequired = Boolean(
+    garmin?.needsReconnect
+    || status === 'reconnect_required'
+    || status === 'error',
+  );
+
+  if (reconnectRequired) {
+    return {
+      kind: 'reconnect',
+      actionLabel: 'Reconnect Garmin',
+      homeTitle: 'Garmin needs to be reconnected',
+      settingsStatus: 'Garmin connection needs attention',
+      description: 'Reconnect Garmin to resume syncing completed workouts.',
+    };
+  }
+
+  return {
+    kind: 'connect',
+    actionLabel: 'Connect Garmin',
+    homeTitle: 'Connect Garmin',
+    settingsStatus: 'Garmin is not connected',
+    description: 'Connect Garmin to sync completed workouts with RunCompare.',
+  };
+}
+
+export function navigateToGarminConnection(navigate: (path: string) => void) {
+  navigate(GARMIN_CONNECT_PATH);
+}

@@ -17,6 +17,7 @@ import { LoadingState } from '../components/LoadingState';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDistanceMeters, formatUserRole } from '../utils/formatters';
+import { navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 
 type AthleteGoal = {
   name: string;
@@ -278,7 +279,7 @@ function getPersonalBestRows(profile: MyProfileDto | null) {
 
 export function Home() {
   const navigate = useNavigate();
-  const { athleteEmail, authContext } = useSession();
+  const { athleteEmail, authContext, garmin } = useSession();
   const [dashboard, setDashboard] = useState<HomeDashboardDto | null>(null);
   const [athleteWorkouts, setAthleteWorkouts] = useState<AthleteWorkoutListItemDto[]>([]);
   const [profile, setProfile] = useState<MyProfileDto | null>(null);
@@ -446,7 +447,8 @@ export function Home() {
     return null;
   }
 
-  const disconnected = !dashboard.sync.connected;
+  const garminConnectionUi = resolveGarminConnectionUi(garmin, dashboard.sync.connected);
+  const showGarminAction = garminConnectionUi.kind !== 'connected';
   const lastActivity = pickLastActivity(dashboard.recentWorkouts);
   const nextWorkout = pickNextWorkout(athleteWorkouts);
   const weeklyTotals = calculateWeeklyTotals(dashboard.recentWorkouts);
@@ -543,10 +545,17 @@ export function Home() {
           </div>
         </div>
 
-        {disconnected ? (
+        {showGarminAction ? (
           <Card className="border-red-500/20 bg-red-500/10 p-4">
-            <h3 className="font-semibold text-red-100">Garmin is not connected</h3>
-            <p className="mt-1 text-sm text-zinc-300">Reconnect Garmin before relying on dashboard metrics.</p>
+            <h3 className="font-semibold text-red-100">{garminConnectionUi.homeTitle}</h3>
+            <p className="mt-1 text-sm text-zinc-300">{garminConnectionUi.description}</p>
+            <button
+              type="button"
+              onClick={() => navigateToGarminConnection(navigate)}
+              className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-blue-500 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300 sm:w-auto"
+            >
+              {garminConnectionUi.actionLabel}
+            </button>
           </Card>
         ) : null}
 

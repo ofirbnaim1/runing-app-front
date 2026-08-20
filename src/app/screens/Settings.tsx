@@ -1,16 +1,19 @@
-import { KeyRound, LogOut, User } from 'lucide-react';
+import { KeyRound, LogOut, Satellite, User } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
 import { formatUserRole } from '../utils/formatters';
+import { navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 
 export function Settings() {
   const navigate = useNavigate();
-  const { athleteEmail, authContext, logout } = useSession();
+  const { athleteEmail, authContext, garmin, logout } = useSession();
   const roleLabel = resolveCoachOwnerRoleLabel(authContext, '/settings') || formatUserRole(authContext?.role);
   const fullName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || athleteEmail || 'User';
   const email = athleteEmail || authContext?.user?.email || 'No email';
+  const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
+  const garminConnectionUi = resolveGarminConnectionUi(garmin);
 
   const handleLogout = async () => {
     await logout();
@@ -34,6 +37,30 @@ export function Settings() {
           <User className="mr-2 h-4 w-4" />
           Profile
         </Button>
+
+        {isAthlete ? (
+          <Card className="border-zinc-800 bg-zinc-900/60 p-4">
+            <div className="flex items-start gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400">
+                <Satellite className="h-4 w-4" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-zinc-100">{garminConnectionUi.settingsStatus}</p>
+                <p className="mt-1 text-xs leading-relaxed text-zinc-400">{garminConnectionUi.description}</p>
+              </div>
+            </div>
+
+            {garminConnectionUi.actionLabel ? (
+              <Button
+                type="button"
+                className="mt-4 min-h-11 w-full"
+                onClick={() => navigateToGarminConnection(navigate)}
+              >
+                {garminConnectionUi.actionLabel}
+              </Button>
+            ) : null}
+          </Card>
+        ) : null}
 
         <Button type="button" variant="outline" className="w-full justify-start border-zinc-700" onClick={() => navigate('/change-password')}>
           <KeyRound className="mr-2 h-4 w-4" />
