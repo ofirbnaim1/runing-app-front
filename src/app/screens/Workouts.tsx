@@ -405,6 +405,8 @@ export function Workouts() {
                 ...workout,
                 hasActualMetrics: workout.status === 'completed' && Boolean(workout.activityId),
                 origin: workout.origin,
+                showStatus: workout.origin !== 'garmin',
+                showOrigin: workout.origin === 'garmin',
               }))}
               onRowClick={handleOpenWorkout}
               renderRowActions={(workout) => {
