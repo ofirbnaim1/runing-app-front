@@ -20,6 +20,7 @@ export type CalendarWorkoutItem = {
   plannedWorkoutKey: string | null;
   actionType: CalendarWorkoutActionType;
   comparisonAvailable: boolean;
+  origin: 'planned' | 'garmin';
 };
 
 export type CalendarDayCellModel = {

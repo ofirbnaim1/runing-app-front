@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Clock, PersonStanding, Route, Target, Trophy } from 'lucide-react';
+import { Activity, CalendarClock, Clock, PersonStanding, Route, Target, Trophy } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
@@ -58,24 +58,6 @@ function parseLocalDay(value: Date | string | null | undefined) {
   if (!key) return null;
   const [year, month, day] = key.split('-').map(Number);
   return new Date(year, month - 1, day);
-}
-
-function getLocalWeekRange(reference = new Date()) {
-  const start = new Date(reference.getFullYear(), reference.getMonth(), reference.getDate());
-  start.setDate(start.getDate() - start.getDay());
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
-  return {
-    startKey: toLocalDayKey(start),
-    endKey: toLocalDayKey(end),
-  };
-}
-
-function isWithinCurrentLocalWeek(value: string | Date | null | undefined) {
-  const key = toLocalDayKey(value);
-  if (!key) return false;
-  const { startKey, endKey } = getLocalWeekRange();
-  return key >= startKey && key <= endKey;
 }
 
 function formatRelativeWorkoutDate(value: string) {
@@ -140,27 +122,6 @@ function formatEstimatedWorkout(workout: AthleteWorkoutListItemDto) {
   ];
   const body = joinMetricParts(parts);
   return body ? `Estimated ${body}` : 'Estimated details unavailable';
-}
-
-function calculateWeeklyTotals(workouts: WorkoutSummaryListItemDto[]) {
-  const seen = new Set<string>();
-  return (workouts || []).reduce(
-    (acc, workout) => {
-      const activityId = workout.activityId?.trim();
-      if (!activityId || seen.has(activityId)) return acc;
-      const activityDate = workout.activityDate || workout.date;
-      if (!isWithinCurrentLocalWeek(activityDate)) return acc;
-      seen.add(activityId);
-      if (Number.isFinite(workout.totalDistanceKm) && workout.totalDistanceKm > 0) {
-        acc.distanceKm += workout.totalDistanceKm;
-      }
-      if (Number.isFinite(workout.totalTimeSeconds) && workout.totalTimeSeconds > 0) {
-        acc.timeSeconds += workout.totalTimeSeconds;
-      }
-      return acc;
-    },
-    { distanceKm: 0, timeSeconds: 0 },
-  );
 }
 
 function normalizeGoal(profile: MyProfileDto | null | undefined): AthleteGoal {
@@ -451,7 +412,7 @@ export function Home() {
   const showGarminAction = garminConnectionUi.kind !== 'connected';
   const lastActivity = pickLastActivity(dashboard.recentWorkouts);
   const nextWorkout = pickNextWorkout(athleteWorkouts);
-  const weeklyTotals = calculateWeeklyTotals(dashboard.recentWorkouts);
+  const weeklyTotals = dashboard.currentPeriod;
   const personalBestRows = getPersonalBestRows(profile);
   const hasAnyPersonalBest = personalBestRows.some((row) => row.value !== '—');
   const hasGoal = Boolean(goal.name || goal.date || goal.targetTime);
@@ -652,13 +613,13 @@ export function Home() {
           </Card>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
           <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-4">
             <div className="mb-2 flex items-center gap-2">
               <Route className={`h-4 w-4 ${getIconSemanticClass('distance')}`} />
               <span className="text-xs font-medium text-zinc-500">Weekly Distance</span>
             </div>
-            <p className={HOME_METRIC_VALUE_CLASS}>{formatDistanceKmValue(weeklyTotals.distanceKm)} km</p>
+            <p className={HOME_METRIC_VALUE_CLASS}>{formatDistanceKmValue(weeklyTotals.totalDistanceKm)} km</p>
             <p className="mt-1 text-xs text-zinc-500">Sunday-Saturday</p>
           </Card>
 
@@ -667,7 +628,15 @@ export function Home() {
               <Clock className={`h-4 w-4 ${getIconSemanticClass('duration')}`} />
               <span className="text-xs font-medium text-zinc-500">Weekly Time</span>
             </div>
-            <p className={HOME_METRIC_VALUE_CLASS}>{formatDurationHmsFull(weeklyTotals.timeSeconds)}</p>
+            <p className={HOME_METRIC_VALUE_CLASS}>{formatDurationHmsFull(weeklyTotals.totalTimeSeconds)}</p>
+          </Card>
+
+          <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-4">
+            <div className="mb-2 flex items-center gap-2">
+              <Activity className={`h-4 w-4 ${getIconSemanticClass('insight')}`} />
+              <span className="text-xs font-medium text-zinc-500">Weekly Runs</span>
+            </div>
+            <p className={HOME_METRIC_VALUE_CLASS}>{weeklyTotals.totalRuns}</p>
           </Card>
         </div>
 

@@ -27,6 +27,7 @@ import {
   type WorkoutComparisonMetricCell,
 } from '../utils/workoutStepMetrics';
 import { WeeklyComparisonPanel } from './WeeklyComparison';
+import { getRunOrigin, getRunOriginLabel, isRunningWorkoutSummary } from '../utils/runningActivities';
 
 type SelectionMode = 'workouts' | 'periods';
 
@@ -69,6 +70,7 @@ function toSelectorWorkout(workout: WorkoutSummaryListItemDto): Workout {
     splits: [],
     splitType: 'distance',
     detailedSplits: [],
+    origin: getRunOrigin(workout),
   };
 }
 
@@ -359,6 +361,7 @@ function ComparisonMatrix({
                     <div className="mt-1 text-[11px] font-normal text-zinc-500" dir="ltr">
                       {buildHeaderDate(item)}
                     </div>
+                    <div className="mt-1 text-[10px] font-normal text-zinc-500">{getRunOriginLabel(getRunOrigin(item))}</div>
                   </th>
                 ))}
               </tr>
@@ -457,7 +460,7 @@ export function WorkoutComparison() {
         setLibraryError('');
         const response = await fetchWorkouts({ athleteEmail });
         if (!cancelled) {
-          setAvailableWorkouts(response.items);
+          setAvailableWorkouts(response.items.filter(isRunningWorkoutSummary));
         }
       } catch (error) {
         if (!cancelled) {

@@ -14,6 +14,7 @@ import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 import { formatDistanceKm, formatDurationHms, formatWeekRangeCompact } from '../utils/formatters';
+import { isRunningWorkoutSummary } from '../utils/runningActivities';
 
 type WeekOption = WeeklyComparisonPeriodRequestDto & {
   id: string;
@@ -285,8 +286,9 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
           return;
         }
 
-        setWorkouts(workoutResponse.items);
-        const weekOptions = buildWeekOptions(workoutResponse.items);
+        const runningWorkouts = workoutResponse.items.filter(isRunningWorkoutSummary);
+        setWorkouts(runningWorkouts);
+        const weekOptions = buildWeekOptions(runningWorkouts);
         if (weekOptions.length >= 2) {
           const response = await compareWeekly(
             athleteEmail,

@@ -14,4 +14,5 @@ export type UnifiedWorkoutCardPreview = {
   plannedWorkoutKey: string | null;
   comparisonAvailable: boolean;
   source: string;
+  origin: 'planned' | 'garmin';
 };

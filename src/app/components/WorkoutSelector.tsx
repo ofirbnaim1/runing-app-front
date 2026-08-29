@@ -5,6 +5,7 @@ import { Input } from './ui/input';
 import { Workout } from '../data/workouts';
 import { DateRangeFields } from './DateRangeFields';
 import { formatAppDate } from '../utils/formatters';
+import { getRunOriginLabel } from '../utils/runningActivities';
 
 interface WorkoutSelectorProps {
   workouts: Workout[];
@@ -130,6 +131,7 @@ export function WorkoutSelector({
                     <div className="text-xs text-zinc-400">
                       {formatDate(workout.date)} - {workout.distance} km
                     </div>
+                    {workout.origin ? <div className="mt-0.5 text-[10px] text-zinc-500">{getRunOriginLabel(workout.origin)}</div> : null}
                   </div>
 
                   <button
@@ -206,6 +208,7 @@ export function WorkoutSelector({
                           <div className="mt-0.5 text-xs text-zinc-400">
                             {formatDate(workout.date)} - {workout.distance} km
                           </div>
+                          {workout.origin ? <div className="mt-0.5 text-[10px] text-zinc-500">{getRunOriginLabel(workout.origin)}</div> : null}
                         </div>
                       </button>
                     ))}

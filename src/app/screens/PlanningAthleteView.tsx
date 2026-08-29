@@ -18,6 +18,7 @@ import { Label } from '../components/ui/label';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { getPlanningSession } from '../planning-session';
 import { formatAppDate, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
+import { getRunOrigin, isRunningWorkoutSummary, type RunOrigin } from '../utils/runningActivities';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -40,6 +41,7 @@ type AthleteWorkoutOverviewRow = {
   assignedWorkoutId: string | null;
   plannedWorkoutKey: string | null;
   comparisonAvailable: boolean;
+  origin?: RunOrigin;
 };
 
 type GroupWorkoutOverviewRow = {
@@ -101,6 +103,7 @@ function toCompletedOverviewRow(
     assignedWorkoutId: assignment?.assignedWorkoutId ?? null,
     plannedWorkoutKey: assignment?.plannedWorkoutKey ?? null,
     comparisonAvailable: Boolean(assignment?.plannedWorkoutKey && workout.activityId),
+    origin: assignment ? 'planned' : getRunOrigin(workout),
   };
 }
 
@@ -117,6 +120,7 @@ function toFallbackCompletedOverviewRow(assignment: AssignedWorkout): AthleteWor
     assignedWorkoutId: assignment.assignedWorkoutId,
     plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,
     comparisonAvailable: Boolean(assignment.plannedWorkoutKey && assignment.garminActivityId),
+    origin: 'planned',
   };
 }
 
@@ -145,6 +149,7 @@ function toScheduledOverviewRow(assignment: AssignedWorkout): AthleteWorkoutOver
     assignedWorkoutId: assignment.assignedWorkoutId,
     plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,
     comparisonAvailable: false,
+    origin: undefined,
   };
 }
 
@@ -207,7 +212,7 @@ function buildOverviewRows(
     }
   }
 
-  for (const workout of completedWorkouts) {
+  for (const workout of completedWorkouts.filter(isRunningWorkoutSummary)) {
     const matchingAssignment = assignmentByActivityId.get(workout.activityId) ?? null;
     if (matchingAssignment) {
       representedAssignmentIds.add(matchingAssignment.assignedWorkoutId);
@@ -734,6 +739,7 @@ export function PlanningAthleteView() {
             rows={filteredOverviewRows.map((row) => ({
               ...row,
               hasActualMetrics: isActualCompletedRow(row),
+              origin: row.origin,
             }))}
             onRowClick={openRow}
           />

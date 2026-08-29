@@ -1,5 +1,6 @@
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../../api/contracts';
 import type { CalendarDayCellModel, CalendarRangeMode, CalendarWorkoutItem, CalendarWorkoutStatus } from './types';
+import { getAthleteWorkoutOrigin, getRunOrigin, isRunningWorkoutSummary } from '../../utils/runningActivities.ts';
 
 function pad(value: number) {
   return String(value).padStart(2, '0');
@@ -142,6 +143,7 @@ function normalizeAthleteWorkoutItem(workout: AthleteWorkoutListItemDto, todayKe
     plannedWorkoutKey: workout.plannedWorkoutKey ?? null,
     actionType: completed ? 'viewDetails' : 'viewSchedule',
     comparisonAvailable: Boolean(workout.comparisonAvailable && workout.activityId && workout.plannedWorkoutKey),
+    origin: getAthleteWorkoutOrigin(workout),
   } satisfies CalendarWorkoutItem;
 }
 
@@ -167,6 +169,7 @@ function normalizeCompletedWorkoutItem(workout: WorkoutSummaryListItemDto) {
     plannedWorkoutKey: null,
     actionType: 'viewDetails',
     comparisonAvailable: false,
+    origin: getRunOrigin(workout),
   } satisfies CalendarWorkoutItem;
 }
 
@@ -179,7 +182,15 @@ export function buildCalendarWorkoutItems(
     .map((workout) => normalizeAthleteWorkoutItem(workout, todayKey))
     .filter((item): item is CalendarWorkoutItem => Boolean(item));
 
-  const completedByActivityId = new Map(completedWorkouts.map((item) => [item.activityId, item] as const));
+  const runningCompletedWorkouts = Array.from(
+    new Map(
+      completedWorkouts
+        .filter(isRunningWorkoutSummary)
+        .filter((workout) => Boolean(workout.activityId?.trim()))
+        .map((workout) => [workout.activityId, workout] as const),
+    ).values(),
+  );
+  const completedByActivityId = new Map(runningCompletedWorkouts.map((item) => [item.activityId, item] as const));
   const representedActivityIds = new Set<string>();
 
   const mergedCanonical = normalizedItems.map((item) => {
@@ -207,10 +218,11 @@ export function buildCalendarWorkoutItems(
       avgPace: completed.avgPace || item.avgPace,
       avgHr: completed.avgHr || item.avgHr,
       comparisonAvailable: Boolean(item.comparisonAvailable && item.activityId && item.plannedWorkoutKey),
+      origin: item.origin === 'planned' ? 'planned' : getRunOrigin(completed),
     };
   });
 
-  const standaloneCompleted = completedWorkouts
+  const standaloneCompleted = runningCompletedWorkouts
     .filter((workout) => !representedActivityIds.has(workout.activityId))
     .map((workout) => normalizeCompletedWorkoutItem(workout))
     .filter((item): item is CalendarWorkoutItem => Boolean(item));

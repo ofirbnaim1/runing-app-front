@@ -13,6 +13,12 @@ import { useSession } from '../session-provider';
 import { formatAppDate, formatDistanceKmValue } from '../utils/formatters';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import type { UnifiedWorkoutCardPreview } from './workoutCardTypes';
+import {
+  getAthleteWorkoutOrigin,
+  getRunOrigin,
+  isRunningWorkoutSummary,
+  mergeRunningActivities,
+} from '../utils/runningActivities';
 
 const WORKOUT_COLORS = [
   'border-blue-500',
@@ -44,6 +50,7 @@ function toCompletedCard(workout: WorkoutSummaryListItemDto): UnifiedWorkoutCard
     plannedWorkoutKey: null,
     comparisonAvailable: false,
     source: workout.sport || 'RUNNING',
+    origin: getRunOrigin(workout),
   };
 }
 
@@ -64,35 +71,29 @@ function toUnifiedCard(workout: AthleteWorkoutListItemDto): UnifiedWorkoutCard {
     plannedWorkoutKey: workout.plannedWorkoutKey,
     comparisonAvailable: Boolean(workout.comparisonAvailable && workout.activityId && workout.plannedWorkoutKey),
     source: workout.source || '',
+    origin: getAthleteWorkoutOrigin(workout),
   };
 }
 
-function mergeCompletedMetrics(
+export function mergeCompletedMetrics(
   workouts: AthleteWorkoutListItemDto[],
   completedLibrary: WorkoutSummaryListItemDto[],
 ) {
-  const completedByActivityId = new Map(completedLibrary.map((item) => [item.activityId, item] as const));
-
-  return workouts.map((workout) => {
-    const base = toUnifiedCard(workout);
-    if (!base.activityId) {
-      return base;
-    }
-
-    const completed = completedByActivityId.get(base.activityId);
-    if (!completed) {
-      return base;
-    }
-
-    return {
+  return mergeRunningActivities(
+    workouts.map(toUnifiedCard),
+    completedLibrary,
+    (workout) => workout.activityId,
+    (base, completed) => ({
       ...base,
       distanceMeters: Math.round((completed.totalDistanceKm || 0) * 1000),
       durationSeconds: completed.totalTimeSeconds || base.durationSeconds,
       avgPace: completed.avgPace || '',
       avgHr: completed.avgHr || null,
       source: completed.sport || base.source,
-    };
-  });
+      origin: base.origin === 'planned' ? 'planned' : getRunOrigin(completed),
+    }),
+    toCompletedCard,
+  );
 }
 
 function compareDatesDescending(left: string, right: string) {
@@ -166,7 +167,7 @@ export function Workouts() {
 
         const response = await fetchWorkouts({ athleteEmail });
         if (!cancelled) {
-          setWorkouts(response.items.map(toCompletedCard));
+          setWorkouts(response.items.filter(isRunningWorkoutSummary).map(toCompletedCard));
         }
       } catch (err) {
         if (!cancelled) {
@@ -403,6 +404,7 @@ export function Workouts() {
               rows={filteredWorkouts.map((workout) => ({
                 ...workout,
                 hasActualMetrics: workout.status === 'completed' && Boolean(workout.activityId),
+                origin: workout.origin,
               }))}
               onRowClick={handleOpenWorkout}
               renderRowActions={(workout) => {

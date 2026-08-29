@@ -16,6 +16,7 @@ import { useSession } from '../session-provider';
 import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDurationHms } from '../utils/formatters';
 import { ACTUAL_STEP_METRICS, formatWorkoutStepActualMetric } from '../utils/workoutStepMetrics';
 import { getIconSemanticClass } from '../design/iconSemantics';
+import { getRunOrigin, getRunOriginLabel } from '../utils/runningActivities';
 
 type ChartView = 'chart' | 'table';
 
@@ -535,6 +536,8 @@ export function WorkoutDetails() {
   const isLegacyFallback = comparisonMode === 'legacy_fallback';
   const isPlannedOnly = comparisonMode === 'planned_only';
   const hasGroupedComparison = comparisonMode === 'planned_vs_actual';
+  const isActualOnly = comparisonMode === 'actual_only';
+  const workoutOrigin = workout ? getRunOrigin(workout) : 'garmin';
   const meaningfulExtraLaps = useMemo(
     () => getMeaningfulExtraLaps(workout?.plannedVsActual.unassignedActualLaps ?? []),
     [workout],
@@ -702,6 +705,9 @@ export function WorkoutDetails() {
               </div>
               <span className="h-1 w-1 rounded-full bg-zinc-700" />
               <span className="font-medium text-zinc-300">{workout.sport}</span>
+              <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-xs font-medium text-zinc-300">
+                {getRunOriginLabel(workoutOrigin)}
+              </span>
             </div>
           </div>
         </div>
@@ -711,11 +717,11 @@ export function WorkoutDetails() {
         <h2 className="font-semibold mb-3">Overview</h2>
         <div className="grid grid-cols-2 gap-3 mb-3">
           <MetricCard icon={Activity} iconSemantic="distance" label="Distance" value={formatDistanceKmValue(workout.totalDistanceKm)} unit="km" compact />
-          <MetricCard icon={TrendingUp} iconSemantic="pace" label="Avg Pace" value={workout.avgPace} unit="/km" compact />
+          <MetricCard icon={TrendingUp} iconSemantic="pace" label="Avg Pace" value={workout.avgPace || '—'} unit={workout.avgPace ? '/km' : ''} compact />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <MetricCard icon={Clock} iconSemantic="duration" label="Duration" value={formatDurationHms(workout.totalTimeSeconds)} compact />
-          <MetricCard icon={Heart} iconSemantic="heartRate" label="Avg Heart Rate" value={workout.avgHr.toString()} unit="bpm" compact />
+          <MetricCard icon={Heart} iconSemantic="heartRate" label="Avg Heart Rate" value={workout.avgHr > 0 ? workout.avgHr.toString() : '—'} unit={workout.avgHr > 0 ? 'bpm' : ''} compact />
         </div>
       </div>
 
@@ -723,10 +729,10 @@ export function WorkoutDetails() {
         <Card className="p-4 bg-zinc-900/50 border-zinc-800">
           <div className="flex items-start justify-between mb-4">
             <div>
-              <h3 className="font-semibold mb-1">Workout Steps</h3>
+              <h3 className="font-semibold mb-1">{isActualOnly ? 'Recorded Laps' : 'Workout Steps'}</h3>
               <p className="text-sm leading-6 text-zinc-400">{getPlannedVsActualMessage(workout)}</p>
             </div>
-            <ViewToggle view={stepsView} onViewChange={setStepsView} />
+            {!isActualOnly ? <ViewToggle view={stepsView} onViewChange={setStepsView} /> : null}
           </div>
 
           {isLegacyFallback && (
@@ -769,7 +775,7 @@ export function WorkoutDetails() {
             </div>
           ) : null}
 
-          <div className={`${stepsView === 'chart' ? 'block' : 'hidden'}`}>
+          <div className={`${isActualOnly || stepsView === 'chart' ? 'block' : 'hidden'}`}>
             {selectedStepFilter === EXTRA_KM_FILTER ? (
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-5 text-sm text-zinc-300">
                 No planned step chart for Extra KM.
@@ -832,6 +838,35 @@ export function WorkoutDetails() {
                 )}
                 <ChartLegendList items={structureLegendItems} />
               </>
+            ) : isActualOnly && workout.laps.length > 0 ? (
+              <div className="overflow-x-auto rounded-xl border border-zinc-800">
+                <table className="min-w-[32rem] w-full table-fixed text-xs sm:text-sm">
+                  <thead className="bg-zinc-900/90 text-zinc-400">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-medium">Lap</th>
+                      <th className="px-3 py-2 text-left font-medium">Distance</th>
+                      <th className="px-3 py-2 text-left font-medium">Duration</th>
+                      <th className="px-3 py-2 text-left font-medium">Pace</th>
+                      <th className="px-3 py-2 text-right font-medium">HR</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {workout.laps.map((lap) => (
+                      <tr key={`actual-lap-${lap.lapIndex}`} className="border-t border-zinc-800/70">
+                        <td className="px-3 py-2 text-zinc-200">{lap.lapIndex + 1}</td>
+                        <td className="px-3 py-2 text-zinc-300">{formatDistanceValue(lap.distanceKm)}</td>
+                        <td className="px-3 py-2 text-zinc-300">{lap.timeSeconds > 0 ? formatDurationHms(lap.timeSeconds) : lap.time || '—'}</td>
+                        <td className="px-3 py-2 text-zinc-300">{lap.avgPace || (lap.distanceKm > 0 ? formatPaceFromSeconds(lap.timeSeconds / lap.distanceKm) : '—')}</td>
+                        <td className="px-3 py-2 text-right text-zinc-300">{lap.avgHr > 0 ? lap.avgHr : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : isActualOnly ? (
+              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-5 text-sm text-zinc-300">
+                No recorded laps are available for this Garmin run.
+              </div>
             ) : (
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-5 text-sm text-zinc-300">
                 {isPlannedOnly
@@ -843,7 +878,7 @@ export function WorkoutDetails() {
             )}
           </div>
 
-          <div className={`${stepsView === 'table' ? 'block' : 'hidden'}`}>
+          <div className={`${!isActualOnly && stepsView === 'table' ? 'block' : 'hidden'}`}>
             {hasGroupedComparison || isPlannedOnly || isLegacyFallback ? (
               <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50">
                 <table className="min-w-[38rem] w-full table-fixed text-[11px] sm:min-w-[44rem] sm:text-sm">

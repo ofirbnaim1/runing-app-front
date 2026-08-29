@@ -308,6 +308,10 @@ export interface WorkoutSummaryListItemDto {
   totalDistanceKm: number;
   avgHr: number;
   avgPace: string;
+  source?: string;
+  isPlanned?: boolean;
+  plannedWorkoutKey?: string | null;
+  assignedWorkoutId?: string | null;
 }
 
 export interface WorkoutSearchResponseDto {
@@ -454,6 +458,10 @@ export interface WorkoutDetailsDto {
   splits: WorkoutSplitDto[];
   laps: WorkoutLapDto[];
   plannedVsActual: WorkoutPlannedVsActualDto;
+  source?: string;
+  isPlanned?: boolean;
+  plannedWorkoutKey?: string | null;
+  assignedWorkoutId?: string | null;
 }
 
 export interface DashboardSyncStateDto {

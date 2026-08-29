@@ -5,6 +5,7 @@ import { formatAppDate, formatDistanceMeters, formatDurationHms } from '../../ut
 import { CalendarMetricRow } from './CalendarMetricRow';
 import { CalendarStatusBadge } from './CalendarStatusBadge';
 import type { CalendarWorkoutItem } from './types';
+import { getRunOriginLabel } from '../../utils/runningActivities';
 
 type CalendarWorkoutCardProps = {
   workout: CalendarWorkoutItem;
@@ -31,6 +32,11 @@ export function CalendarWorkoutCard({ workout, onOpen }: CalendarWorkoutCardProp
         <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 space-y-1">
             <CalendarStatusBadge status={workout.primaryStatus} />
+            {workout.primaryStatus === 'completed' ? (
+              <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
+                {getRunOriginLabel(workout.origin)}
+              </span>
+            ) : null}
             <h3 className="break-words text-base font-semibold leading-6 text-zinc-100">{workout.title}</h3>
             <p className="text-sm text-zinc-400">{formatAppDate(workout.displayDate) || 'Date unavailable'}</p>
           </div>

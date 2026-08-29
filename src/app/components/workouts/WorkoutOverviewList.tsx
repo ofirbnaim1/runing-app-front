@@ -11,6 +11,7 @@ import {
 } from '../table/sorting';
 import { Card } from '../ui/card';
 import { formatAppDateShortYear, formatDistanceMeters, formatDurationHms } from '../../utils/formatters';
+import { getRunOriginLabel, type RunOrigin } from '../../utils/runningActivities';
 
 export type WorkoutOverviewStatus = 'completed' | 'scheduled' | 'cancelled';
 
@@ -23,6 +24,7 @@ export type WorkoutOverviewRow = {
   durationSeconds: number | null;
   avgPace: string;
   hasActualMetrics: boolean;
+  origin?: RunOrigin;
 };
 
 export const EMPTY_WORKOUT_METRIC = '\u2014';
@@ -177,6 +179,11 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3" dir="ltr">{formatAppDateShortYear(row.date) || EMPTY_WORKOUT_METRIC}</td>
                   <td className="min-w-44 px-2.5 py-2.5 text-sm font-medium leading-5 text-zinc-100 sm:px-4 sm:py-3">
                     <span className="block truncate">{row.title}</span>
+                    {row.status === 'completed' && row.origin ? (
+                      <span className="mt-1 inline-flex rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
+                        {getRunOriginLabel(row.origin)}
+                      </span>
+                    ) : null}
                   </td>
                   <td className="px-2.5 py-2.5 sm:px-4 sm:py-3">
                     <span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-medium sm:px-2.5 sm:text-xs ${getWorkoutOverviewStatusClass(row.status)}`}>

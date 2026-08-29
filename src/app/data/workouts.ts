@@ -29,6 +29,7 @@ export interface Workout {
   splits: number[]; // pace for each km (legacy)
   detailedSplits?: Split[]; // New detailed split structure
   splitType: 'distance' | 'time'; // Determines split mode
+  origin?: 'planned' | 'garmin';
 }
 
 export const workouts: Workout[] = [
