@@ -11,6 +11,7 @@ import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
 import type { MyProfileDto } from '../api/contracts';
 import { formatUserRole } from '../utils/formatters';
+import { ProfileSaveFailure, uploadProfileImageIfNeeded } from '../utils/profileSave';
 
 const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -209,24 +210,16 @@ export function Profile() {
   };
 
   const uploadImageIfNeeded = async () => {
-    if (!selectedImageFile) return form.profileImageUrl.trim();
-    const uploadTarget = await createMyProfileImageUploadUrl({
-      fileName: selectedImageFile.name,
-      contentType: selectedImageFile.type,
-      fileSizeBytes: selectedImageFile.size,
-    });
-
-    const uploadResponse = await fetch(uploadTarget.uploadUrl, {
-      method: 'PUT',
-      headers: { 'Content-Type': selectedImageFile.type },
-      body: selectedImageFile,
-    });
-
-    if (!uploadResponse.ok) {
-      throw new Error(`Could not upload image. Upload returned ${uploadResponse.status}.`);
-    }
-
-    return uploadTarget.objectKey || uploadTarget.profileImageUrl || form.profileImageUrl.trim();
+    return uploadProfileImageIfNeeded(
+      selectedImageFile,
+      form.profileImageUrl,
+      createMyProfileImageUploadUrl,
+      (uploadUrl) => fetch(uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': selectedImageFile?.type || '' },
+        body: selectedImageFile,
+      }),
+    );
   };
 
   const submit = async () => {
@@ -241,7 +234,10 @@ export function Profile() {
       }
 
       const profileImageUrl = await uploadImageIfNeeded();
-      const updated = await updateMyProfile({
+      let updated: MyProfileDto;
+      let updatedGoal: Awaited<ReturnType<typeof updateMyGoal>> | null;
+      try {
+        updated = await updateMyProfile({
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         fullName: `${form.firstName} ${form.lastName}`.trim(),
@@ -273,14 +269,17 @@ export function Profile() {
           halfMarathon: athleteMode ? parseOptionalTime(form.pbHalf, 'Half Marathon PB') : null,
           marathon: athleteMode ? parseOptionalTime(form.pbMarathon, 'Marathon PB') : null,
         },
-      });
-      const updatedGoal = athleteMode
-        ? await updateMyGoal({
+        });
+        updatedGoal = athleteMode
+          ? await updateMyGoal({
             goalName: form.goalName.trim(),
             goalDate: form.goalDate.trim(),
             goalTargetTime: form.goalTargetTime.trim(),
           })
-        : null;
+          : null;
+      } catch (err) {
+        throw new ProfileSaveFailure('profile_save_failed', toApiError(err).message);
+      }
 
       hydrateFromProfile({
         ...updated,
@@ -292,7 +291,7 @@ export function Profile() {
       await refresh();
       setSuccess('Profile updated.');
     } catch (err) {
-      setError(toApiError(err).message);
+      setError(err instanceof ProfileSaveFailure ? err.message : toApiError(err).message);
     } finally {
       setSaving(false);
     }
