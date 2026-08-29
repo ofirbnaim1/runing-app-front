@@ -6,12 +6,12 @@ import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import type {
   AthleteWorkoutListItemDto,
   DashboardRange,
-  HomeDashboardDto,
+  HomeDashboardDto, WeeklyRunningTargetDto,
   MyGoalDto,
   MyProfileDto,
   WorkoutSummaryListItemDto,
 } from '../api/contracts';
-import { fetchAthleteWorkouts, fetchHomeDashboard, fetchMyGoal, fetchMyProfile } from '../api/runcompare';
+import { fetchAthleteWorkouts, fetchHomeDashboard, fetchMyGoal, fetchMyProfile, fetchMyWeeklyRunningTarget } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { getIconSemanticClass } from '../design/iconSemantics';
@@ -242,6 +242,7 @@ export function Home() {
   const navigate = useNavigate();
   const { athleteEmail, authContext, garmin } = useSession();
   const [dashboard, setDashboard] = useState<HomeDashboardDto | null>(null);
+  const [weeklyTarget, setWeeklyTarget] = useState<WeeklyRunningTargetDto | null>(null);
   const [athleteWorkouts, setAthleteWorkouts] = useState<AthleteWorkoutListItemDto[]>([]);
   const [profile, setProfile] = useState<MyProfileDto | null>(null);
   const [goal, setGoal] = useState<AthleteGoal>(EMPTY_GOAL);
@@ -274,6 +275,7 @@ export function Home() {
 
   useEffect(() => {
     setDashboard(null);
+    setWeeklyTarget(null);
     setAthleteWorkouts([]);
     setProfile(null);
     setGoal(EMPTY_GOAL);
@@ -303,16 +305,18 @@ export function Home() {
     try {
       setLoading(true);
       setError('');
-      const [nextDashboard, athleteWorkoutResponse, goalResponse, profileResponse] = await Promise.all([
+      const [nextDashboard, athleteWorkoutResponse, goalResponse, profileResponse, targetResponse] = await Promise.all([
         fetchHomeDashboard(athleteEmail, 'this-week' as DashboardRange),
         fetchAthleteWorkouts().catch(() => ({ items: [] as AthleteWorkoutListItemDto[] })),
         fetchMyGoal().catch(() => null),
         fetchMyProfile().catch(() => null),
+        fetchMyWeeklyRunningTarget().catch(() => null),
       ]);
       const nextGoal = normalizeGoalDto(goalResponse);
       setDashboard(nextDashboard);
       setAthleteWorkouts(athleteWorkoutResponse.items);
       setProfile(profileResponse);
+      setWeeklyTarget(targetResponse);
       setGoal(nextGoal);
       if (!goalResponse && profileResponse) {
         setGoal(normalizeGoal(profileResponse));
@@ -612,6 +616,19 @@ export function Home() {
             </div>
           </Card>
         </div>
+
+        <Card className="gap-0 border-zinc-800 bg-zinc-950 p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <Target className={`h-4 w-4 ${getIconSemanticClass('distance')}`} />
+            <span className="text-xs font-medium text-zinc-500">Weekly Running Target</span>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div><p className="text-xs text-zinc-500">Target</p><p className="mt-1 font-semibold">{weeklyTarget?.hasTarget ? `${formatDistanceKmValue(weeklyTarget.targetKm ?? 0)} km` : 'Not set'}</p></div>
+            <div><p className="text-xs text-zinc-500">Completed</p><p className="mt-1 font-semibold">{formatDistanceKmValue(weeklyTarget?.completedKm ?? weeklyTotals.totalDistanceKm)} km</p></div>
+            <div><p className="text-xs text-zinc-500">Remaining</p><p className="mt-1 font-semibold">{weeklyTarget?.remainingKm == null ? '—' : `${formatDistanceKmValue(weeklyTarget.remainingKm)} km`}</p></div>
+          </div>
+          <p className="mt-3 text-xs text-zinc-500">Sunday-Saturday</p>
+        </Card>
 
         <div className="grid grid-cols-3 gap-2 sm:gap-3">
           <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-4">

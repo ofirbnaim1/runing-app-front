@@ -29,6 +29,7 @@ import type {
   WorkoutDetailsDto,
   WorkoutSearchParams,
   WorkoutSearchResponseDto,
+  WeeklyRunningTargetDto,
 } from './contracts';
 
 export async function fetchHomeDashboard(athleteEmail: string, range: DashboardRange) {
@@ -36,6 +37,11 @@ export async function fetchHomeDashboard(athleteEmail: string, range: DashboardR
     params: { athleteEmail, range },
   });
 
+  return response.data;
+}
+
+export async function fetchMyWeeklyRunningTarget() {
+  const response = await apiClient.get<WeeklyRunningTargetDto>('/api/weekly-running-target');
   return response.data;
 }
 

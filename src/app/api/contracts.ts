@@ -514,6 +514,15 @@ export interface HomeDashboardDto {
   insight: DashboardInsightDto;
 }
 
+export interface WeeklyRunningTargetDto {
+  weekStart: string;
+  weekEnd: string;
+  hasTarget: boolean;
+  targetKm: number | null;
+  completedKm: number;
+  remainingKm: number | null;
+}
+
 export interface WorkoutSearchParams {
   athleteEmail: string;
   activityId?: string;

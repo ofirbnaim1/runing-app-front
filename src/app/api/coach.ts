@@ -33,6 +33,17 @@ import type {
   CoachMembershipResponse,
 } from './planning-contracts';
 import { getPlanningSession } from '../planning-session';
+import type { WeeklyRunningTargetDto } from './contracts';
+
+export async function getAthleteWeeklyRunningTarget(athleteId: string) {
+  const response = await apiClient.get<WeeklyRunningTargetDto>(`/api/weekly-running-target/coach/athletes/${athleteId}`);
+  return response.data;
+}
+
+export async function updateAthleteWeeklyRunningTarget(athleteId: string, targetKm: number) {
+  const response = await apiClient.put<WeeklyRunningTargetDto>(`/api/weekly-running-target/coach/athletes/${athleteId}`, { targetKm });
+  return response.data;
+}
 
 export async function getPlanningAthletes(clubId: string) {
   const response = await apiClient.get<ListResponse<Athlete>>('/api/coach/athletes', {

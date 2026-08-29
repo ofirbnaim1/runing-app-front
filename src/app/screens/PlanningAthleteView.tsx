@@ -2,8 +2,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
-import type { WorkoutSummaryListItemDto } from '../api/contracts';
-import { getPlanningAthletes, getPlanningGroups, listAthletePlannedWorkouts, listCoachAssignments } from '../api/coach';
+import type { WeeklyRunningTargetDto, WorkoutSummaryListItemDto } from '../api/contracts';
+import { getAthleteWeeklyRunningTarget, getPlanningAthletes, getPlanningGroups, listAthletePlannedWorkouts, listCoachAssignments, updateAthleteWeeklyRunningTarget } from '../api/coach';
 import { toApiError } from '../api/client';
 import type { AssignedWorkout, Athlete, AthleteGroup, AthletePlannedWorkoutsQuery, CoachAssignmentsQuery, WorkoutStep } from '../api/planning-contracts';
 import { fetchWorkouts } from '../api/runcompare';
@@ -279,6 +279,10 @@ export function PlanningAthleteView() {
   const [loadingWorkouts, setLoadingWorkouts] = useState(false);
   const [error, setError] = useState('');
   const [groupPreviewRow, setGroupPreviewRow] = useState<GroupWorkoutOverviewRow | null>(null);
+  const [weeklyTarget, setWeeklyTarget] = useState<WeeklyRunningTargetDto | null>(null);
+  const [targetInput, setTargetInput] = useState('');
+  const [savingTarget, setSavingTarget] = useState(false);
+  const [targetError, setTargetError] = useState('');
 
   const selectedAthlete = useMemo(
     () => athletes.find((athlete) => athlete.athleteId === selectedAthleteId) ?? null,
@@ -474,6 +478,40 @@ export function PlanningAthleteView() {
     void loadWorkouts();
   }, [loadWorkouts]);
 
+  useEffect(() => {
+    if (overviewMode !== 'athlete' || !selectedAthleteId) {
+      setWeeklyTarget(null);
+      setTargetInput('');
+      return;
+    }
+    void getAthleteWeeklyRunningTarget(selectedAthleteId)
+      .then((value) => {
+        setWeeklyTarget(value);
+        setTargetInput(value.targetKm?.toString() ?? '');
+        setTargetError('');
+      })
+      .catch((err) => setTargetError(toApiError(err).message));
+  }, [overviewMode, selectedAthleteId]);
+
+  const saveWeeklyTarget = async () => {
+    const value = Number(targetInput);
+    if (!Number.isFinite(value) || value <= 0 || value > 300) {
+      setTargetError('Enter a target greater than 0 and no more than 300 km.');
+      return;
+    }
+    try {
+      setSavingTarget(true);
+      setTargetError('');
+      const result = await updateAthleteWeeklyRunningTarget(selectedAthleteId, value);
+      setWeeklyTarget(result);
+      setTargetInput(result.targetKm?.toString() ?? '');
+    } catch (err) {
+      setTargetError(toApiError(err).message);
+    } finally {
+      setSavingTarget(false);
+    }
+  };
+
   const setFilter = (key: keyof AthleteViewFilters, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
   };
@@ -648,6 +686,28 @@ export function PlanningAthleteView() {
         </Card>
 
         {showAthleteSummary ? (
+          <>
+          <Card className="space-y-3 border-zinc-800 bg-zinc-950 p-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold text-white">Weekly Running Target</p>
+                <p className="text-xs text-zinc-500">Current week · Sunday-Saturday</p>
+              </div>
+              <div className="flex items-end gap-2">
+                <div>
+                  <Label htmlFor="weekly-running-target">Target (km)</Label>
+                  <input id="weekly-running-target" type="number" min="0.01" max="300" step="0.1" value={targetInput} onChange={(event) => setTargetInput(event.target.value)} className="mt-1 h-9 w-32 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-white md:text-sm" />
+                </div>
+                <Button type="button" size="sm" onClick={() => void saveWeeklyTarget()} disabled={savingTarget}>{savingTarget ? 'Saving…' : 'Save target'}</Button>
+              </div>
+            </div>
+            {targetError ? <p className="text-xs text-red-300">{targetError}</p> : null}
+            <div className="grid grid-cols-3 gap-2 text-sm">
+              <div><p className="text-xs text-zinc-500">Target</p><p className="font-semibold">{weeklyTarget?.hasTarget ? `${formatDistanceKmValue(weeklyTarget.targetKm ?? 0)} km` : 'Not set'}</p></div>
+              <div><p className="text-xs text-zinc-500">Completed</p><p className="font-semibold">{formatDistanceKmValue(weeklyTarget?.completedKm ?? 0)} km</p></div>
+              <div><p className="text-xs text-zinc-500">Remaining</p><p className="font-semibold">{weeklyTarget?.remainingKm == null ? '—' : `${formatDistanceKmValue(weeklyTarget.remainingKm)} km`}</p></div>
+            </div>
+          </Card>
           <div className="grid grid-cols-3 gap-2 md:gap-3">
             <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-2.5 sm:p-3">
               <p className="text-[10px] font-medium text-zinc-500 sm:text-xs">Distance</p>
@@ -662,6 +722,7 @@ export function PlanningAthleteView() {
               <p className="mt-0.5 text-base font-semibold leading-tight text-white" dir="ltr">{completedSummary.runs}</p>
             </Card>
           </div>
+          </>
         ) : null}
 
         {loadingTargets ? (
