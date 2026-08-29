@@ -32,6 +32,7 @@ import {
   generateStepKey,
   getWorkoutEstimateAvailability,
 } from '../components/planning/workout-step-utils';
+import { AthleteEstimateBreakdown } from '../components/planning/AthleteEstimateBreakdown';
 import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
 import { createClientId } from '../utils/clientId';
 import {
@@ -194,6 +195,7 @@ export function PlanningPlannedWorkouts() {
   const [scheduleForm, setScheduleForm] = useState<ScheduleFormState>(emptyScheduleForm());
   const [scheduleError, setScheduleError] = useState('');
   const [scheduling, setScheduling] = useState(false);
+  const [expandedEstimateAthletes, setExpandedEstimateAthletes] = useState<Set<string>>(new Set());
   const [postCreate, setPostCreate] = useState<{ plannedWorkoutId: string; name: string } | null>(null);
   const [postSchedule, setPostSchedule] = useState<PostScheduleState | null>(null);
   const [sendingPostSchedule, setSendingPostSchedule] = useState(false);
@@ -1056,17 +1058,16 @@ export function PlanningPlannedWorkouts() {
                   ) : (
                     <div className="space-y-1.5 text-xs">
                       {scheduleEstimateRows.map((row) => (
-                        <div
+                        <AthleteEstimateBreakdown
                           key={row.athleteId}
-                          className="flex items-center justify-between gap-2 rounded-md border border-zinc-800 bg-zinc-950/50 px-2 py-1.5"
-                        >
-                          <span className="truncate text-zinc-200">{row.name}</span>
-                          {row.hasEstimate ? (
-                            <span className="text-zinc-300">{formatEstimateParts(row.totalSeconds, row.totalMeters, row.averagePace)}</span>
-                          ) : (
-                            <span className="text-zinc-500">{estimateUnavailableText(row.unavailableReason)}</span>
-                          )}
-                        </div>
+                          steps={scheduleTargetWorkout.steps}
+                          base10kPaceSeconds={row.base10kPaceSeconds}
+                          expanded={expandedEstimateAthletes.has(row.athleteId)}
+                          onToggle={() => setExpandedEstimateAthletes((current) => { const next = new Set(current); next.has(row.athleteId) ? next.delete(row.athleteId) : next.add(row.athleteId); return next; })}
+                          name={row.name}
+                          summary={row.hasEstimate ? formatEstimateParts(row.totalSeconds, row.totalMeters, row.averagePace) : estimateUnavailableText(row.unavailableReason)}
+                          unavailable={row.hasEstimate ? null : estimateUnavailableText(row.unavailableReason)}
+                        />
                       ))}
                     </div>
                   )}
