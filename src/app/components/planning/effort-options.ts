@@ -2,6 +2,7 @@ export const COACH_EFFORT_OPTIONS = [
   { value: 'easy', label: 'Easy' },
   { value: 'medium', label: 'Medium' },
   { value: 'fast', label: 'Fast' },
+  { value: 'walk', label: 'Walk' },
 ] as const;
 
 export type CoachEffortLevel = (typeof COACH_EFFORT_OPTIONS)[number]['value'];

@@ -4,11 +4,12 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { COACH_EFFORT_OPTIONS, normalizeCoachEffortLevel } from './effort-options.ts';
 
-test('coach effort options are exactly Easy, Medium, and Fast', () => {
+test('coach effort options are exactly Easy, Medium, Fast, and Walk', () => {
   assert.deepEqual(COACH_EFFORT_OPTIONS, [
     { value: 'easy', label: 'Easy' },
     { value: 'medium', label: 'Medium' },
     { value: 'fast', label: 'Fast' },
+    { value: 'walk', label: 'Walk' },
   ]);
 });
 
@@ -17,6 +18,7 @@ test('Hard cannot be normalized as a selectable coach effort', () => {
   assert.equal(normalizeCoachEffortLevel('Med'), 'medium');
   assert.equal(normalizeCoachEffortLevel('Medium'), 'medium');
   assert.equal(normalizeCoachEffortLevel('Fast'), 'fast');
+  assert.equal(normalizeCoachEffortLevel('Walk'), 'walk');
   assert.equal(normalizeCoachEffortLevel('Hard'), null);
 });
 

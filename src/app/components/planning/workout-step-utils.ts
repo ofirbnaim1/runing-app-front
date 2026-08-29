@@ -129,7 +129,18 @@ function parseFixedPaceSecondsPerKm(plannedNotes: string): number | null {
 function parseRelativePaceSecondsPerKm(plannedNotes: string, base10kPaceSeconds?: number | null): number | null {
   const value = (plannedNotes || '').trim();
   if (!value) return null;
+  const effort = value.toLowerCase();
+  if (effort === 'walk') return 600;
   if (!base10kPaceSeconds || !Number.isFinite(base10kPaceSeconds) || base10kPaceSeconds <= 0) return null;
+  if (effort === 'easy') return base10kPaceSeconds;
+  if (effort === 'medium') {
+    const resolved = base10kPaceSeconds - 30;
+    return resolved > 0 ? resolved : null;
+  }
+  if (effort === 'fast') {
+    const resolved = base10kPaceSeconds - 60;
+    return resolved > 0 ? resolved : null;
+  }
 
   const offsetMatch = value.match(/^pace\s*([+-])\s*(\d+)\s*s$/i);
   if (offsetMatch) {
@@ -265,7 +276,7 @@ function accumulateSmartStep(step: WorkoutStep, context?: SmartWorkoutTotalsCont
     }
   }
 
-  if (!paceSecondsPerKm && /(pace\s*[+-]\s*\d+\s*s|pace\s*intensity\s*\d+(?:\.\d+)?%|\d+(?:\.\d+)?%\s*(faster|easier|slower|harder))/i.test((step.plannedNotes || '').trim())) {
+  if (!paceSecondsPerKm && /(pace\s*[+-]\s*\d+\s*s|pace\s*intensity\s*\d+(?:\.\d+)?%|\d+(?:\.\d+)?%\s*(faster|easier|slower|harder)|^(easy|medium|fast))$/i.test((step.plannedNotes || '').trim())) {
     totals.partial = true;
     totals.notes.push('Relative pace targets could not be resolved without athlete/base pace context.');
     totals.unresolvedTargets.push(step.plannedNotes || 'relative pace target');

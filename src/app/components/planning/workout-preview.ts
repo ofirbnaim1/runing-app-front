@@ -62,17 +62,20 @@ function formatTargetLabel(step: PreviewStep) {
     return '';
   }
 
+  // Effort-derived pace is estimation metadata only; keep the coach-authored
+  // effort label in athlete-facing instructions. Explicit pace targets have no
+  // effortLabel and continue through to the pace display below.
+  const effort = normalizeText(step.effortLabel);
+  if (effort) {
+    return effort;
+  }
+
   if (step.resolvedPaceSecondsPerKm && step.resolvedPaceSecondsPerKm > 0) {
     return formatPace(step.resolvedPaceSecondsPerKm);
   }
 
   if (step.resolvedHeartRateBpm && step.resolvedHeartRateBpm > 0) {
     return `HR ${step.resolvedHeartRateBpm} bpm`;
-  }
-
-  const effort = normalizeText(step.effortLabel);
-  if (effort) {
-    return effort;
   }
 
   const coachDisplay = formatCoachTargetDisplay(step.plannedNotes || '');

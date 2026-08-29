@@ -147,6 +147,31 @@ test('athlete preview safely preserves a legacy Hard effort value', () => {
   assert.equal(items[0].details, '10 minutes · Hard');
 });
 
+test('athlete preview keeps effort labels when an estimated pace is available', () => {
+  const items = buildAthleteWorkoutStepItems([
+    step({
+      stepKey: 'easy-estimate',
+      stepType: 'run',
+      durationValue: 25,
+      plannedNotes: 'Easy',
+      resolvedDisplayText: '',
+      effortLabel: 'Easy',
+      resolvedPaceSecondsPerKm: 360,
+    }),
+    step({
+      stepKey: 'explicit-pace',
+      stepType: 'run',
+      durationValue: 10,
+      plannedNotes: '05:30 /km',
+      resolvedDisplayText: '',
+      resolvedPaceSecondsPerKm: 330,
+    }),
+  ]);
+
+  assert.equal(items[0].details, '25 minutes · Easy');
+  assert.equal(items[1].details, '10 minutes · 05:30 /km');
+});
+
 test('repeat parents suppress structured derived pace while children keep structured targets', () => {
   const repeat = repeatWorkoutWithResolvedParentPace()[0];
   const items = buildAthleteWorkoutStepItems([
