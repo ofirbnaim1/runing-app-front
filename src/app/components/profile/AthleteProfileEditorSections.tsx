@@ -27,7 +27,7 @@ export type AthleteProfileEditorValues = {
 };
 
 type PersonalBestErrors = Partial<Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string>>;
-type FieldErrors = Partial<Record<'firstName' | 'lastName' | 'email' | 'phone' | 'address' | 'workplaceName' | 'maxHr', string>>;
+type FieldErrors = Partial<Record<'firstName' | 'lastName' | 'email' | 'phone' | 'address' | 'workplaceName' | 'maxHr' | 'goalTargetTime', string>>;
 
 type AthleteProfileEditorSectionsProps = {
   values: AthleteProfileEditorValues;
@@ -88,7 +88,7 @@ export function AthleteProfileEditorSections({
   basePaceInputMode = 'select',
   basePacePlaceholder,
   maxHrPlaceholder,
-  personalBestsNote = 'Enter race results in HH:MM:SS format.',
+  personalBestsNote = 'Use the format shown under each race. Leave optional results empty if unknown.',
   personalBestPlaceholder = 'HH:MM:SS',
   showGoalFields = false,
 }: AthleteProfileEditorSectionsProps) {
@@ -242,22 +242,26 @@ export function AthleteProfileEditorSections({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>5K PB</Label>
-                <Input value={values.pb5k} onChange={(e) => onFieldChange('pb5k', e.target.value)} placeholder={personalBestPlaceholder} className="border-zinc-700 bg-zinc-900" />
+                <Input value={values.pb5k} onChange={(e) => onFieldChange('pb5k', e.target.value)} placeholder="26:32" className="border-zinc-700 bg-zinc-900" />
+                <p className="text-xs text-zinc-500">Use mm:ss, for example 26:32. Leave empty if unknown.</p>
                 {personalBestErrors?.pb5k ? <p className="text-xs text-red-300">{personalBestErrors.pb5k}</p> : null}
               </div>
               <div className="space-y-1.5">
                 <Label>10K PB</Label>
-                <Input value={values.pb10k} onChange={(e) => onFieldChange('pb10k', e.target.value)} placeholder={personalBestPlaceholder} className="border-zinc-700 bg-zinc-900" />
+                <Input value={values.pb10k} onChange={(e) => onFieldChange('pb10k', e.target.value)} placeholder="54:28" className="border-zinc-700 bg-zinc-900" />
+                <p className="text-xs text-zinc-500">Use mm:ss, for example 54:28. Leave empty if unknown.</p>
                 {personalBestErrors?.pb10k ? <p className="text-xs text-red-300">{personalBestErrors.pb10k}</p> : null}
               </div>
               <div className="space-y-1.5">
                 <Label>Half Marathon PB</Label>
-                <Input value={values.pbHalf} onChange={(e) => onFieldChange('pbHalf', e.target.value)} placeholder={personalBestPlaceholder} className="border-zinc-700 bg-zinc-900" />
+                <Input value={values.pbHalf} onChange={(e) => onFieldChange('pbHalf', e.target.value)} placeholder="2:05:56" className="border-zinc-700 bg-zinc-900" />
+                <p className="text-xs text-zinc-500">Use h:mm:ss, for example 2:05:56. Leave empty if unknown.</p>
                 {personalBestErrors?.pbHalf ? <p className="text-xs text-red-300">{personalBestErrors.pbHalf}</p> : null}
               </div>
               <div className="space-y-1.5">
                 <Label>Marathon PB</Label>
-                <Input value={values.pbMarathon} onChange={(e) => onFieldChange('pbMarathon', e.target.value)} placeholder={personalBestPlaceholder} className="border-zinc-700 bg-zinc-900" />
+                <Input value={values.pbMarathon} onChange={(e) => onFieldChange('pbMarathon', e.target.value)} placeholder="4:30:00" className="border-zinc-700 bg-zinc-900" />
+                <p className="text-xs text-zinc-500">Use h:mm:ss, for example 4:30:00. Leave empty if unknown.</p>
                 {personalBestErrors?.pbMarathon ? <p className="text-xs text-red-300">{personalBestErrors.pbMarathon}</p> : null}
               </div>
             </div>
@@ -292,9 +296,11 @@ export function AthleteProfileEditorSections({
                   <Input
                     value={values.goalTargetTime ?? ''}
                     onChange={(event) => onFieldChange('goalTargetTime', event.target.value)}
-                    placeholder="sub 02:30:00"
+                    placeholder="1:55:00"
                     className="border-zinc-700 bg-zinc-900"
                   />
+                  <p className="text-xs text-zinc-500">Use h:mm:ss or mm:ss, for example 1:55:00. Leave empty if unknown.</p>
+                  {fieldErrors?.goalTargetTime ? <p className="text-xs text-red-300">{fieldErrors.goalTargetTime}</p> : null}
                 </div>
               </div>
             </Card>

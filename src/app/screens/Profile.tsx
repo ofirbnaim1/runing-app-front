@@ -12,6 +12,7 @@ import { useSession } from '../session-provider';
 import type { MyProfileDto } from '../api/contracts';
 import { formatUserRole } from '../utils/formatters';
 import { ProfileSaveFailure, uploadProfileImageIfNeeded } from '../utils/profileSave';
+import { formatProfileTime, parseOptionalProfileTime, validateOptionalTargetTime } from '../utils/profileTimeValidation';
 
 const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -30,34 +31,6 @@ function parseOptionalInteger(value: string, label: string) {
   return parsed;
 }
 
-function parseOptionalTime(value: string, label: string) {
-  const normalized = value.trim();
-  if (!normalized) return null;
-  const parts = normalized.split(':').map((part) => Number(part));
-  if (parts.length !== 3 || parts.some((part) => Number.isNaN(part))) {
-    throw new Error(`${label} must use HH:MM:SS format.`);
-  }
-  if (parts[1] > 59 || parts[2] > 59) {
-    throw new Error(`${label} must use HH:MM:SS format.`);
-  }
-  return (parts[0] * 3600) + (parts[1] * 60) + parts[2];
-}
-
-function formatTime(seconds: number | null | undefined) {
-  if (seconds == null) return '';
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = seconds % 60;
-  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-function formatPace(seconds: number | null | undefined) {
-  if (seconds == null || seconds <= 0) return '-';
-  const mins = Math.floor(seconds / 60);
-  const secs = seconds % 60;
-  return `${mins}:${String(secs).padStart(2, '0')} /km`;
-}
-
 function toAbsoluteUrl(rawUrl: string) {
   const normalized = rawUrl.trim();
   if (!normalized) return '';
@@ -74,6 +47,9 @@ export function Profile() {
   const [imageLoadFailed, setImageLoadFailed] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [basePaceError, setBasePaceError] = useState('');
+  const [personalBestErrors, setPersonalBestErrors] = useState<Record<string, string>>({});
+  const [targetTimeError, setTargetTimeError] = useState('');
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
@@ -105,12 +81,12 @@ export function Profile() {
       workplaceName: current.workplaceName || '',
       profileImageUrl: toAbsoluteUrl(current.profileImageUrl || ''),
       dateOfBirth: current.dateOfBirth || '',
-      basePace: current.base10kPaceSeconds == null ? '' : String(current.base10kPaceSeconds),
+      basePace: formatProfileTime(current.base10kPaceSeconds, 'mm:ss'),
       maxHr: current.maxHr == null ? '' : String(current.maxHr),
-      pb5k: formatTime(current.personalBests.fiveKm),
-      pb10k: formatTime(current.personalBests.tenKm),
-      pbHalf: formatTime(current.personalBests.halfMarathon),
-      pbMarathon: formatTime(current.personalBests.marathon),
+      pb5k: formatProfileTime(current.personalBests.fiveKm, 'mm:ss'),
+      pb10k: formatProfileTime(current.personalBests.tenKm, 'mm:ss'),
+      pbHalf: formatProfileTime(current.personalBests.halfMarathon, 'h:mm:ss'),
+      pbMarathon: formatProfileTime(current.personalBests.marathon, 'h:mm:ss'),
       goalName: current.goalName || '',
       goalDate: current.goalDate || '',
       goalTargetTime: current.goalTargetTime || '',
@@ -233,6 +209,33 @@ export function Profile() {
         throw new Error('Please enter a valid email address.');
       }
 
+      setBasePaceError('');
+      setPersonalBestErrors({});
+      setTargetTimeError('');
+      const nextPbErrors: Record<string, string> = {};
+      let base10kPaceSeconds: number | null = null;
+      let pb5k: number | null = null;
+      let pb10k: number | null = null;
+      let pbHalf: number | null = null;
+      let pbMarathon: number | null = null;
+      let goalTargetTime = form.goalTargetTime.trim();
+      let targetTimeInvalid = false;
+
+      try { base10kPaceSeconds = parseOptionalProfileTime(form.basePace, 'mm:ss'); } catch { setBasePaceError('Use mm:ss per km, for example 05:30.'); }
+      try { pb5k = parseOptionalProfileTime(form.pb5k, 'mm:ss'); } catch (err) { nextPbErrors.pb5k = err instanceof Error && err.message === 'zero_time' ? '0 is not a valid race time.' : 'Use mm:ss, for example 26:32.'; }
+      try { pb10k = parseOptionalProfileTime(form.pb10k, 'mm:ss'); } catch (err) { nextPbErrors.pb10k = err instanceof Error && err.message === 'zero_time' ? '0 is not a valid race time.' : 'Use mm:ss, for example 54:28.'; }
+      try { pbHalf = parseOptionalProfileTime(form.pbHalf, 'h:mm:ss'); } catch (err) { nextPbErrors.pbHalf = err instanceof Error && err.message === 'zero_time' ? '0 is not a valid race time.' : 'Use h:mm:ss, for example 2:05:56.'; }
+      try { pbMarathon = parseOptionalProfileTime(form.pbMarathon, 'h:mm:ss'); } catch (err) { nextPbErrors.pbMarathon = err instanceof Error && err.message === 'zero_time' ? '0 is not a valid race time.' : 'Use h:mm:ss, for example 4:30:00.'; }
+      try { goalTargetTime = validateOptionalTargetTime(form.goalTargetTime); } catch { targetTimeInvalid = true; setTargetTimeError('Use h:mm:ss or mm:ss, for example 1:55:00.'); }
+
+      if (Object.keys(nextPbErrors).length > 0) setPersonalBestErrors(nextPbErrors);
+      const hasTimeErrors = Boolean(
+        (form.basePace.trim() && base10kPaceSeconds == null)
+        || Object.keys(nextPbErrors).length
+        || targetTimeInvalid,
+      );
+      if (hasTimeErrors) return;
+
       const profileImageUrl = await uploadImageIfNeeded();
       let updated: MyProfileDto;
       let updatedGoal: Awaited<ReturnType<typeof updateMyGoal>> | null;
@@ -253,9 +256,9 @@ export function Profile() {
         notes: '',
         goalName: athleteMode ? form.goalName.trim() : profile?.goalName || '',
         goalDate: athleteMode ? form.goalDate.trim() : profile?.goalDate || '',
-        goalTargetTime: athleteMode ? form.goalTargetTime.trim() : profile?.goalTargetTime || '',
+        goalTargetTime: athleteMode ? goalTargetTime : profile?.goalTargetTime || '',
         maxPaceSecondsPerKm: null,
-        base10kPaceSeconds: athleteMode ? parseOptionalInteger(form.basePace, 'Base pace') : null,
+        base10kPaceSeconds: athleteMode ? base10kPaceSeconds : null,
         maxHr: athleteMode ? parseOptionalInteger(form.maxHr, 'Max HR') : null,
         personalRecords: {
           fiveKm: { timeSeconds: null, date: '', eventLocation: '', notes: '' },
@@ -264,17 +267,17 @@ export function Profile() {
           marathon: { timeSeconds: null, date: '', eventLocation: '', notes: '' },
         },
         personalBests: {
-          fiveKm: athleteMode ? parseOptionalTime(form.pb5k, '5K PB') : null,
-          tenKm: athleteMode ? parseOptionalTime(form.pb10k, '10K PB') : null,
-          halfMarathon: athleteMode ? parseOptionalTime(form.pbHalf, 'Half Marathon PB') : null,
-          marathon: athleteMode ? parseOptionalTime(form.pbMarathon, 'Marathon PB') : null,
+          fiveKm: athleteMode ? pb5k : null,
+          tenKm: athleteMode ? pb10k : null,
+          halfMarathon: athleteMode ? pbHalf : null,
+          marathon: athleteMode ? pbMarathon : null,
         },
         });
         updatedGoal = athleteMode
           ? await updateMyGoal({
             goalName: form.goalName.trim(),
             goalDate: form.goalDate.trim(),
-            goalTargetTime: form.goalTargetTime.trim(),
+            goalTargetTime,
           })
           : null;
       } catch (err) {
@@ -353,13 +356,18 @@ export function Profile() {
           onImageSelect={(file) => void handleImageSelect(file)}
           onRemoveImage={() => void removeImage()}
           basePaceOptions={basePaceOptions}
+          basePaceInputMode="text"
+          basePacePlaceholder="05:30"
           showAthleteFields={athleteMode}
           showDateOfBirth={athleteMode}
           showAddress
           showWorkplace={athleteMode}
           showGoalFields={athleteMode}
           emailNote={athleteMode ? 'This email must be the same email connected to Garmin.' : undefined}
-          basePaceNote={athleteMode ? `Current: ${formatPace(Number(form.basePace) || null)}` : undefined}
+          basePaceNote={athleteMode ? 'Use mm:ss per km, for example 05:30.' : undefined}
+          basePaceError={basePaceError}
+          personalBestErrors={personalBestErrors}
+          fieldErrors={targetTimeError ? { goalTargetTime: targetTimeError } : undefined}
           imageNote="JPEG, PNG, or WEBP only. Maximum size: 2MB."
           saving={saving}
         />
