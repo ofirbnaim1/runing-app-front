@@ -1,6 +1,6 @@
 ﻿import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { ChevronDown, ChevronUp, Search } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import type { WeeklyRunningTargetDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import { getAthleteWeeklyRunningTarget, getPlanningAthletes, getPlanningGroups, listAthletePlannedWorkouts, listCoachAssignments, updateAthleteWeeklyRunningTarget } from '../api/coach';
@@ -10,6 +10,7 @@ import { fetchWorkouts } from '../api/runcompare';
 import { DateRangeFields } from '../components/DateRangeFields';
 import { LoadingState } from '../components/LoadingState';
 import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
+import { AssignedWorkoutInlineDetails } from '../components/planning/AssignedWorkoutPresentation';
 import { SortableColumnHeader, parseDateSortValue, useSortableRows, type SortValue } from '../components/table/sorting';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -18,7 +19,7 @@ import { Label } from '../components/ui/label';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { getPlanningSession } from '../planning-session';
 import { formatAppDate, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
-import { getRunOrigin, isRunningWorkoutSummary, type RunOrigin } from '../utils/runningActivities';
+import { getRunOrigin, getRunOriginLabel, isRunningWorkoutSummary, type RunOrigin } from '../utils/runningActivities';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -42,6 +43,7 @@ type AthleteWorkoutOverviewRow = {
   plannedWorkoutKey: string | null;
   comparisonAvailable: boolean;
   origin?: RunOrigin;
+  plannedDetails: AssignedWorkout | null;
 };
 
 type GroupWorkoutOverviewRow = {
@@ -104,6 +106,7 @@ function toCompletedOverviewRow(
     plannedWorkoutKey: assignment?.plannedWorkoutKey ?? null,
     comparisonAvailable: Boolean(assignment?.plannedWorkoutKey && workout.activityId),
     origin: assignment ? 'planned' : getRunOrigin(workout),
+    plannedDetails: assignment,
   };
 }
 
@@ -121,6 +124,7 @@ function toFallbackCompletedOverviewRow(assignment: AssignedWorkout): AthleteWor
     plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,
     comparisonAvailable: Boolean(assignment.plannedWorkoutKey && assignment.garminActivityId),
     origin: 'planned',
+    plannedDetails: assignment,
   };
 }
 
@@ -149,7 +153,8 @@ function toScheduledOverviewRow(assignment: AssignedWorkout): AthleteWorkoutOver
     assignedWorkoutId: assignment.assignedWorkoutId,
     plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,
     comparisonAvailable: false,
-    origin: undefined,
+    origin: 'planned',
+    plannedDetails: assignment,
   };
 }
 
@@ -283,6 +288,7 @@ export function PlanningAthleteView() {
   const [targetInput, setTargetInput] = useState('');
   const [savingTarget, setSavingTarget] = useState(false);
   const [targetError, setTargetError] = useState('');
+  const [expandedWorkoutIds, setExpandedWorkoutIds] = useState<Set<string>>(() => new Set());
 
   const selectedAthlete = useMemo(
     () => athletes.find((athlete) => athlete.athleteId === selectedAthleteId) ?? null,
@@ -477,6 +483,19 @@ export function PlanningAthleteView() {
   useEffect(() => {
     void loadWorkouts();
   }, [loadWorkouts]);
+
+  useEffect(() => {
+    setExpandedWorkoutIds(new Set());
+  }, [overviewMode, selectedAthleteId, selectedGroupId]);
+
+  const toggleWorkoutDetails = (workoutId: string) => {
+    setExpandedWorkoutIds((current) => {
+      const next = new Set(current);
+      if (next.has(workoutId)) next.delete(workoutId);
+      else next.add(workoutId);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (overviewMode !== 'athlete' || !selectedAthleteId) {
@@ -801,8 +820,38 @@ export function PlanningAthleteView() {
               ...row,
               hasActualMetrics: isActualCompletedRow(row),
               origin: row.origin,
+              showOrigin: false,
+              statusLabel: row.origin === 'garmin' ? getRunOriginLabel(row.origin) : undefined,
             }))}
             onRowClick={openRow}
+            isRowExpanded={(row) => expandedWorkoutIds.has(row.id)}
+            renderExpandedRow={(row) => {
+              if (row.origin === 'garmin') {
+                return <p className="text-sm text-zinc-300">No planned workout details. This run was imported from Garmin.</p>;
+              }
+              return row.plannedDetails
+                ? <AssignedWorkoutInlineDetails workout={row.plannedDetails} />
+                : <p className="text-sm text-red-300">Could not load workout details. Please try again.</p>;
+            }}
+            renderRowActions={(row) => {
+              const expanded = expandedWorkoutIds.has(row.id);
+              return (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  aria-label={expanded ? 'Collapse workout details' : 'Expand workout details'}
+                  aria-expanded={expanded}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggleWorkoutDetails(row.id);
+                  }}
+                  className="h-7 w-7 shrink-0 border-zinc-700 bg-zinc-900/80 text-zinc-200 hover:bg-zinc-800"
+                >
+                  {expanded ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
+                </Button>
+              );
+            }}
           />
         )}
       </div>
