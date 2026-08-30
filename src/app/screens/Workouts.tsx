@@ -481,41 +481,43 @@ export function Workouts() {
 
                 return (
                   <div className="flex items-center justify-center gap-1.5">
-                  {canCompare && workout.activityId ? (
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    disabled={isSelected || selectedWorkoutIds.length >= 8}
-                    aria-label={isSelected ? 'Added to compare' : 'Add to compare'}
-                    title={isSelected ? 'Added to compare' : 'Add to compare'}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      addToCompare(workout.activityId!);
-                    }}
-                    className={`h-7 w-7 border-zinc-700 text-sm ${
-                      isSelected
-                        ? `${WORKOUT_COLORS[selectionIndex % WORKOUT_COLORS.length]} bg-zinc-800/60 text-zinc-100`
-                        : 'bg-zinc-900/80 text-zinc-200 hover:bg-zinc-800'
-                    }`}
-                  >
-                    <Plus className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                  ) : null}
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="outline"
-                    aria-label={expanded ? 'Collapse workout details' : 'Expand workout details'}
-                    aria-expanded={expanded}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      void toggleWorkoutDetails(workout);
-                    }}
-                    className="h-7 w-7 border-zinc-700 bg-zinc-900/80 text-zinc-200 hover:bg-zinc-800"
-                  >
-                    {expanded ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
-                  </Button>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="outline"
+                      aria-label={expanded ? 'Collapse workout details' : 'Expand workout details'}
+                      aria-expanded={expanded}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void toggleWorkoutDetails(workout);
+                      }}
+                      className="h-7 w-7 shrink-0 border-zinc-700 bg-zinc-900/80 text-zinc-200 hover:bg-zinc-800"
+                    >
+                      {expanded ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
+                    </Button>
+                    {canCompare && workout.activityId ? (
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="outline"
+                        disabled={isSelected || selectedWorkoutIds.length >= 8}
+                        aria-label={isSelected ? 'Added to compare' : 'Add to compare'}
+                        title={isSelected ? 'Added to compare' : 'Add to compare'}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          addToCompare(workout.activityId!);
+                        }}
+                        className={`h-7 w-7 shrink-0 border-zinc-700 text-sm ${
+                          isSelected
+                            ? `${WORKOUT_COLORS[selectionIndex % WORKOUT_COLORS.length]} bg-zinc-800/60 text-zinc-100`
+                            : 'bg-zinc-900/80 text-zinc-200 hover:bg-zinc-800'
+                        }`}
+                      >
+                        <Plus className="h-4 w-4" aria-hidden="true" />
+                      </Button>
+                    ) : (
+                      <span aria-hidden="true" data-workout-action-placeholder className="h-7 w-7 shrink-0" />
+                    )}
                   </div>
                 );
               }}

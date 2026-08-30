@@ -15,6 +15,18 @@ test('Workouts keeps compare plus separate from the chevron expansion control', 
   assert.match(source, /ChevronDown/);
 });
 
+test('row actions keep chevron left and reserve the right-side plus position', () => {
+  const source = read('src/app/screens/Workouts.tsx');
+  const actions = source.match(/<div className="flex items-center justify-center gap-1\.5">[\s\S]*?<\/div>/)?.[0] ?? '';
+  const chevronIndex = actions.indexOf("aria-label={expanded ? 'Collapse workout details' : 'Expand workout details'}");
+  const plusIndex = actions.indexOf("aria-label={isSelected ? 'Added to compare' : 'Add to compare'}");
+
+  assert.ok(chevronIndex >= 0 && plusIndex > chevronIndex);
+  assert.match(actions, /data-workout-action-placeholder/);
+  assert.match(actions, /<span aria-hidden="true" data-workout-action-placeholder className="h-7 w-7 shrink-0" \/>/);
+  assert.doesNotMatch(actions, /data-workout-action-placeholder[^>]*(tabIndex|onClick|role="button")/);
+});
+
 test('planned details lazy-load only after expansion and render existing resolved step structure', () => {
   const source = read('src/app/screens/Workouts.tsx');
   const presentation = read('src/app/components/planning/AssignedWorkoutPresentation.tsx');
