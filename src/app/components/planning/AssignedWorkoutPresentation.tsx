@@ -244,6 +244,31 @@ function AthleteWorkoutStepCard({ item, nested = false }: { item: AthleteWorkout
   );
 }
 
+export function AssignedWorkoutInlineDetails({ workout }: { workout: AssignedWorkout }) {
+  const notes = normalizeBlockText(workout.notes);
+  const stepItems = buildAthleteWorkoutStepItems(workout.resolvedSteps ?? []);
+
+  return (
+    <div className="space-y-3">
+      {notes ? (
+        <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 p-3">
+          <p className="mb-1 text-xs font-medium text-zinc-500">Coach notes</p>
+          <p className="whitespace-pre-line text-sm leading-6 text-zinc-300">{notes}</p>
+        </div>
+      ) : null}
+      {stepItems.length > 0 ? (
+        <div className="space-y-2" aria-label="Planned workout details">
+          {stepItems.map((item, index) => (
+            <AthleteWorkoutStepCard key={`${item.stepKey}-${index}`} item={item} />
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-zinc-400">No planned workout steps are available.</p>
+      )}
+    </div>
+  );
+}
+
 export function AssignedWorkoutPlanView({
   workout,
   statusLabel = formatAssignmentStatusLabel(workout.status),

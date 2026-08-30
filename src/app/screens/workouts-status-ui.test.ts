@@ -4,22 +4,29 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
-test('Workouts keeps coach statuses and leaves Garmin-only status blank', () => {
+test('Workouts puts the Garmin-only label in Status and not Workout', () => {
   const workouts = read('src/app/screens/Workouts.tsx');
   const overview = read('src/app/components/workouts/WorkoutOverviewList.tsx');
 
-  assert.match(workouts, /showStatus: workout\.origin !== 'garmin'/);
-  assert.match(overview, /row\.showStatus !== false/);
-  assert.match(overview, /return 'Completed'/);
-  assert.match(overview, /return 'Scheduled'/);
+  assert.match(workouts, /showOrigin: false/);
+  assert.match(workouts, /statusLabel: workout\.origin === 'garmin' \? getRunOriginLabel\(workout\.origin\) : undefined/);
+
+  const workoutCell = overview.match(/<td className="min-w-44[\s\S]*?<\/td>/)?.[0] ?? '';
+  const statusCell = overview.match(/<td className="px-2\.5 py-2\.5 sm:px-4 sm:py-3">[\s\S]*?<\/td>/)?.[0] ?? '';
+
+  assert.doesNotMatch(workoutCell, /row\.statusLabel/);
+  assert.match(statusCell, /row\.statusLabel \? 'border-zinc-700 bg-zinc-900 text-zinc-300'/);
+  assert.match(statusCell, /row\.statusLabel \?\? getWorkoutOverviewStatusLabel\(row\.status\)/);
+  assert.match(statusCell, /whitespace-nowrap/);
 });
 
-test('Workouts removes Planned origin tags while retaining Garmin run source labels and rows', () => {
+test('Workouts keeps coach lifecycle statuses, removes Planned tags, and retains all running rows', () => {
   const workouts = read('src/app/screens/Workouts.tsx');
   const overview = read('src/app/components/workouts/WorkoutOverviewList.tsx');
 
-  assert.match(workouts, /showOrigin: workout\.origin === 'garmin'/);
-  assert.match(overview, /row\.showOrigin !== false/);
   assert.match(workouts, /mergeRunningActivities/);
-  assert.match(overview, /getRunOriginLabel\(row\.origin\)/);
+  assert.match(overview, /return 'Completed'/);
+  assert.match(overview, /return 'Scheduled'/);
+  assert.doesNotMatch(workouts, /showStatus: workout\.origin !== 'garmin'/);
+  assert.doesNotMatch(workouts, /showOrigin: workout\.origin === 'garmin'/);
 });

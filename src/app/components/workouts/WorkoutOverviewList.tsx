@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import {
   SortableColumnHeader,
   compareSortValues,
@@ -27,6 +27,7 @@ export type WorkoutOverviewRow = {
   origin?: RunOrigin;
   showStatus?: boolean;
   showOrigin?: boolean;
+  statusLabel?: string;
 };
 
 export const EMPTY_WORKOUT_METRIC = '\u2014';
@@ -111,12 +112,16 @@ type WorkoutOverviewListProps<T extends WorkoutOverviewRow> = {
   rows: T[];
   onRowClick: (row: T) => void;
   renderRowActions?: (row: T) => ReactNode;
+  isRowExpanded?: (row: T) => boolean;
+  renderExpandedRow?: (row: T) => ReactNode;
 };
 
 export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
   rows,
   onRowClick,
   renderRowActions,
+  isRowExpanded,
+  renderExpandedRow,
 }: WorkoutOverviewListProps<T>) {
   const { sortedRows, sortState, setSort } = useSortableRows({
     rows,
@@ -163,16 +168,16 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                 <SortHeader sort="time">Time</SortHeader>
                 <SortHeader sort="pace">Avg Pace</SortHeader>
                 {renderRowActions ? (
-                  <th scope="col" className="w-12 px-2.5 py-2.5 text-center sm:px-4 sm:py-3">
-                    <span className="sr-only">Compare</span>
+                  <th scope="col" className="w-20 px-2.5 py-2.5 text-center sm:px-4 sm:py-3">
+                    <span className="sr-only">Row actions</span>
                   </th>
                 ) : null}
               </tr>
             </thead>
             <tbody>
               {sortedRows.map((row) => (
+                <Fragment key={row.id}>
                 <tr
-                  key={row.id}
                   className="cursor-pointer border-t border-zinc-800/80 transition-colors hover:bg-zinc-800/45"
                   onClick={() => onRowClick(row)}
                   onKeyDown={(event) => handleRowKeyDown(event, row)}
@@ -189,8 +194,8 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   </td>
                   <td className="px-2.5 py-2.5 sm:px-4 sm:py-3">
                     {row.showStatus !== false ? (
-                      <span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-medium sm:px-2.5 sm:text-xs ${getWorkoutOverviewStatusClass(row.status)}`}>
-                        {getWorkoutOverviewStatusLabel(row.status)}
+                      <span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-medium sm:px-2.5 sm:text-xs ${row.statusLabel ? 'border-zinc-700 bg-zinc-900 text-zinc-300' : getWorkoutOverviewStatusClass(row.status)}`}>
+                        {row.statusLabel ?? getWorkoutOverviewStatusLabel(row.status)}
                       </span>
                     ) : null}
                   </td>
@@ -199,13 +204,23 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewPace(row)}</td>
                   {renderRowActions ? (
                     <td
-                      className="w-12 px-2.5 py-2.5 text-center sm:px-4 sm:py-3"
+                      className="w-20 px-2.5 py-2.5 text-center sm:px-4 sm:py-3"
                       onClick={(event) => event.stopPropagation()}
                     >
                       {renderRowActions(row)}
                     </td>
                   ) : null}
                 </tr>
+                {isRowExpanded?.(row) && renderExpandedRow ? (
+                  <tr className="border-t border-zinc-800/80 bg-zinc-950/70">
+                    <td colSpan={renderRowActions ? 7 : 6} className="px-3 py-4 sm:px-5">
+                      <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 sm:p-4">
+                        {renderExpandedRow(row)}
+                      </div>
+                    </td>
+                  </tr>
+                ) : null}
+                </Fragment>
               ))}
             </tbody>
           </table>

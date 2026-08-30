@@ -1,4 +1,4 @@
-import { ArrowRight, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Plus, RefreshCw, Search, X } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../components/ui/card';
@@ -6,6 +6,9 @@ import { DateRangeFields } from '../components/DateRangeFields';
 import { LoadingState } from '../components/LoadingState';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { Button } from '../components/ui/button';
+import type { AssignedWorkout } from '../api/planning-contracts';
+import { getAthletePlannedWorkoutDetail } from '../api/coach';
+import { AssignedWorkoutInlineDetails } from '../components/planning/AssignedWorkoutPresentation';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
@@ -16,6 +19,7 @@ import type { UnifiedWorkoutCardPreview } from './workoutCardTypes';
 import {
   getAthleteWorkoutOrigin,
   getRunOrigin,
+  getRunOriginLabel,
   isRunningWorkoutSummary,
   mergeRunningActivities,
 } from '../utils/runningActivities';
@@ -136,11 +140,19 @@ export function Workouts() {
   const [workouts, setWorkouts] = useState<UnifiedWorkoutCard[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [expandedWorkoutIds, setExpandedWorkoutIds] = useState<Set<string>>(() => new Set());
+  const [plannedDetails, setPlannedDetails] = useState<Record<string, AssignedWorkout>>({});
+  const [detailLoadingIds, setDetailLoadingIds] = useState<Set<string>>(() => new Set());
+  const [detailErrorIds, setDetailErrorIds] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     setWorkouts([]);
     setSelectedWorkoutIds([]);
     setError('');
+    setExpandedWorkoutIds(new Set());
+    setPlannedDetails({});
+    setDetailLoadingIds(new Set());
+    setDetailErrorIds(new Set());
   }, [athleteEmail]);
 
   useEffect(() => {
@@ -280,6 +292,44 @@ export function Workouts() {
     }
   };
 
+  const toggleWorkoutDetails = async (workout: UnifiedWorkoutCard) => {
+    if (expandedWorkoutIds.has(workout.id)) {
+      setExpandedWorkoutIds((current) => {
+        const next = new Set(current);
+        next.delete(workout.id);
+        return next;
+      });
+      return;
+    }
+
+    setExpandedWorkoutIds((current) => new Set(current).add(workout.id));
+    if (workout.origin === 'garmin' || plannedDetails[workout.id] || detailLoadingIds.has(workout.id)) return;
+
+    if (!workout.assignedWorkoutId || !clubId || !athleteEmail) {
+      setDetailErrorIds((current) => new Set(current).add(workout.id));
+      return;
+    }
+
+    setDetailLoadingIds((current) => new Set(current).add(workout.id));
+    setDetailErrorIds((current) => {
+      const next = new Set(current);
+      next.delete(workout.id);
+      return next;
+    });
+    try {
+      const details = await getAthletePlannedWorkoutDetail(workout.assignedWorkoutId, { clubId, athleteEmail });
+      setPlannedDetails((current) => ({ ...current, [workout.id]: details }));
+    } catch {
+      setDetailErrorIds((current) => new Set(current).add(workout.id));
+    } finally {
+      setDetailLoadingIds((current) => {
+        const next = new Set(current);
+        next.delete(workout.id);
+        return next;
+      });
+    }
+  };
+
   const hasActiveFilters = Boolean(searchQuery || startDate || endDate);
 
   if (!athleteEmail) {
@@ -405,20 +455,33 @@ export function Workouts() {
                 ...workout,
                 hasActualMetrics: workout.status === 'completed' && Boolean(workout.activityId),
                 origin: workout.origin,
-                showStatus: workout.origin !== 'garmin',
-                showOrigin: workout.origin === 'garmin',
+                showOrigin: false,
+                statusLabel: workout.origin === 'garmin' ? getRunOriginLabel(workout.origin) : undefined,
               }))}
               onRowClick={handleOpenWorkout}
+              isRowExpanded={(workout) => expandedWorkoutIds.has(workout.id)}
+              renderExpandedRow={(workout) => {
+                if (workout.origin === 'garmin') {
+                  return <p className="text-sm text-zinc-300">No planned workout details. This run was imported from Garmin.</p>;
+                }
+                if (detailLoadingIds.has(workout.id)) {
+                  return <p className="text-sm text-zinc-400" role="status">Loading workout details…</p>;
+                }
+                if (detailErrorIds.has(workout.id)) {
+                  return <p className="text-sm text-red-300">Could not load workout details. Please try again.</p>;
+                }
+                const details = plannedDetails[workout.id];
+                return details ? <AssignedWorkoutInlineDetails workout={details} /> : null;
+              }}
               renderRowActions={(workout) => {
                 const canCompare = workout.status === 'completed' && Boolean(workout.activityId);
-                if (!canCompare || !workout.activityId) {
-                  return null;
-                }
-
                 const isSelected = selectedWorkoutIds.includes(workout.activityId);
                 const selectionIndex = selectedWorkoutIds.indexOf(workout.activityId);
+                const expanded = expandedWorkoutIds.has(workout.id);
 
                 return (
+                  <div className="flex items-center justify-center gap-1.5">
+                  {canCompare && workout.activityId ? (
                   <Button
                     type="button"
                     size="icon"
@@ -438,6 +501,22 @@ export function Workouts() {
                   >
                     <Plus className="h-4 w-4" aria-hidden="true" />
                   </Button>
+                  ) : null}
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="outline"
+                    aria-label={expanded ? 'Collapse workout details' : 'Expand workout details'}
+                    aria-expanded={expanded}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      void toggleWorkoutDetails(workout);
+                    }}
+                    className="h-7 w-7 border-zinc-700 bg-zinc-900/80 text-zinc-200 hover:bg-zinc-800"
+                  >
+                    {expanded ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
+                  </Button>
+                  </div>
                 );
               }}
             />
