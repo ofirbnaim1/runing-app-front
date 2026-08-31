@@ -74,13 +74,13 @@ test('shared shell reserves viewport-bottom navigation space', () => {
   assert.equal(navigation.includes('fixed inset-x-0 bottom-0'), true);
 });
 
-test('workout table stays horizontally constrained with a nearby summary layout', () => {
+test('workout table fills the card and keeps a compact summary layout', () => {
   const details = read('src/app/screens/WorkoutDetails.tsx');
 
   assert.equal(details.includes('overflow-x-auto rounded-xl'), true);
-  assert.equal(details.includes('w-[36rem] table-fixed'), true);
-  assert.equal(details.includes('sm:w-[42rem]'), true);
-  assert.equal(details.includes('min-w-[43rem] w-full table-fixed'), false);
-  assert.equal(details.includes('flex items-center gap-4 sm:gap-6'), true);
-  assert.equal(details.includes('grid min-w-0 flex-1 grid-cols-4'), true);
+  assert.equal(details.includes('w-full min-w-[36rem] table-fixed'), true);
+  assert.equal(details.includes('sm:min-w-0'), true);
+  assert.equal(details.includes('data-layout="balanced"'), true);
+  assert.equal(details.includes('flex items-center gap-3 sm:gap-4'), true);
+  assert.equal(details.includes('grid min-w-0 flex-1 grid-cols-4 gap-1 sm:gap-2'), true);
 });

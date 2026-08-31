@@ -922,19 +922,20 @@ export function WorkoutDetails() {
             {hasGroupedComparison || isPlannedOnly || isLegacyFallback ? (
               <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50">
                 <table
-                  className="w-[36rem] table-fixed text-[11px] sm:w-[42rem] sm:text-sm"
+                  className="w-full min-w-[36rem] table-fixed text-[11px] sm:min-w-0 sm:text-sm"
+                  data-layout="balanced"
                   data-testid="workout-comparison-table"
                 >
                   <thead>
                     <tr className="border-b border-zinc-800 bg-zinc-900/40 text-[9px] tracking-[0.04em] text-zinc-500 sm:text-[11px] sm:tracking-[0.08em]">
                       <th className="w-5 px-0.5 py-1.5 text-left font-medium sm:w-8 sm:px-1.5 sm:py-2">#</th>
                       <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[12%] sm:px-1.5 sm:py-2">Target</th>
-                      <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[18%] sm:px-1.5 sm:py-2">Pace</th>
-                      <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[16%] sm:px-1.5 sm:py-2">Actual pace</th>
-                      <th className="w-[14%] px-1 py-1.5 text-center font-medium sm:px-1.5 sm:py-2">Δ</th>
+                      <th className="w-[17%] px-0.5 py-1.5 text-left font-medium sm:w-[17%] sm:px-1.5 sm:py-2">Pace</th>
+                      <th className="w-[17%] px-0.5 py-1.5 text-left font-medium sm:w-[16%] sm:px-1.5 sm:py-2">Actual pace</th>
+                      <th className="w-[12%] px-1 py-1.5 text-center font-medium sm:w-[12%] sm:px-1.5 sm:py-2">Δ</th>
                       <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[14%] sm:px-1.5 sm:py-2">Duration</th>
                       <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[14%] sm:px-1.5 sm:py-2">Distance</th>
-                      <th className="w-5 px-0 py-1.5 text-right font-medium sm:w-7 sm:py-2"></th>
+                      <th className="w-[7%] px-0 py-1.5 text-right font-medium sm:w-[7%] sm:py-2"></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1141,9 +1142,9 @@ export function WorkoutDetails() {
                     <tfoot>
                       <tr className="border-t border-zinc-800 bg-zinc-950/80 text-xs text-zinc-400">
                         <td colSpan={8} className="px-2 py-2 sm:px-3 sm:py-2.5">
-                          <div className="flex items-center gap-4 sm:gap-6">
+                          <div className="flex items-center gap-3 sm:gap-4">
                             <div className="shrink-0 whitespace-nowrap text-xs font-medium text-zinc-200 sm:text-sm">Summary</div>
-                            <div className="grid min-w-0 flex-1 grid-cols-4 gap-2 sm:gap-4">
+                            <div className="grid min-w-0 flex-1 grid-cols-4 gap-1 sm:gap-2">
                               <div className="text-center">
                                 <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Pace</div>
                                 <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.avgPaceLabel}</div>

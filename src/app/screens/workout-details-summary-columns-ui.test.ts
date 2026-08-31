@@ -16,13 +16,14 @@ test('comparison table places delta before duration and distance', () => {
   assert.match(source, /differenceSummary\.label[\s\S]*?ACTUAL_STEP_METRICS\.map/);
 });
 
-test('comparison table uses a compact explicit width instead of stretching full width', () => {
+test('comparison table fills the card while retaining a compact mobile scroll width', () => {
   const marker = source.indexOf('data-testid="workout-comparison-table"');
   const table = marker >= 0 ? source.slice(source.lastIndexOf('<table', marker), marker + 40) : '';
 
+  assert.match(table, /data-layout="balanced"/);
+  assert.match(table, /\bw-full\b/);
   assert.match(table, /w-\[36rem\]/);
-  assert.match(table, /sm:w-\[42rem\]/);
-  assert.doesNotMatch(table, /\bw-full\b/);
+  assert.match(table, /sm:min-w-0/);
 });
 
 test('comparison summary retains pace, duration, distance, and heart rate', () => {
