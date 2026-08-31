@@ -78,7 +78,7 @@ test('workout table stays horizontally constrained with a nearby summary layout'
   const details = read('src/app/screens/WorkoutDetails.tsx');
 
   assert.equal(details.includes('overflow-x-auto rounded-xl'), true);
-  assert.equal(details.includes('min-w-[38rem] w-full table-fixed'), true);
+  assert.equal(details.includes('min-w-[36rem] w-full table-fixed'), true);
   assert.equal(details.includes('min-w-[43rem] w-full table-fixed'), false);
   assert.equal(details.includes('flex items-center gap-4 sm:gap-6'), true);
   assert.equal(details.includes('grid min-w-0 flex-1 grid-cols-4'), true);

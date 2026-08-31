@@ -881,16 +881,16 @@ export function WorkoutDetails() {
           <div className={`${!isActualOnly && stepsView === 'table' ? 'block' : 'hidden'}`}>
             {hasGroupedComparison || isPlannedOnly || isLegacyFallback ? (
               <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50">
-                <table className="min-w-[38rem] w-full table-fixed text-[11px] sm:min-w-[44rem] sm:text-sm">
+                <table className="min-w-[36rem] w-full table-fixed text-[11px] sm:min-w-[42rem] sm:text-sm">
                   <thead>
                     <tr className="border-b border-zinc-800 bg-zinc-900/40 text-[9px] tracking-[0.04em] text-zinc-500 sm:text-[11px] sm:tracking-[0.08em]">
                       <th className="w-5 px-0.5 py-1.5 text-left font-medium sm:w-8 sm:px-1.5 sm:py-2">#</th>
-                      <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[12%] sm:px-2 sm:py-2">Target</th>
-                      <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[18%] sm:px-2 sm:py-2">Planned</th>
-                      <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[16%] sm:px-2 sm:py-2">Actual</th>
-                      <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[14%] sm:px-2 sm:py-2">Duration</th>
-                      <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[14%] sm:px-2 sm:py-2">Distance</th>
+                      <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[12%] sm:px-1.5 sm:py-2">Target</th>
+                      <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[18%] sm:px-1.5 sm:py-2">Pace</th>
+                      <th className="w-[18%] px-0.5 py-1.5 text-left font-medium sm:w-[16%] sm:px-1.5 sm:py-2">Actual pace</th>
                       <th className="w-[14%] px-1 py-1.5 text-center font-medium sm:px-1.5 sm:py-2">Δ</th>
+                      <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[14%] sm:px-1.5 sm:py-2">Duration</th>
+                      <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[14%] sm:px-1.5 sm:py-2">Distance</th>
                       <th className="w-5 px-0 py-1.5 text-right font-medium sm:w-7 sm:py-2"></th>
                     </tr>
                   </thead>
@@ -923,17 +923,6 @@ export function WorkoutDetails() {
                                 {actualValue}
                               </div>
                             </td>
-                            {ACTUAL_STEP_METRICS.map((metric) => (
-                              <td
-                                key={`group-${group.stepIndex}-${metric.key}`}
-                                className="px-0.5 py-2 sm:px-2 sm:py-2.5"
-                                dir="ltr"
-                              >
-                                <div className="truncate whitespace-nowrap text-[11px] tabular-nums text-zinc-100 sm:text-sm">
-                                  {formatWorkoutStepActualMetric(group, metric.key)}
-                                </div>
-                              </td>
-                            ))}
                             <td className="px-0.5 py-2 text-center sm:px-2 sm:py-2.5">
                               {!isPlannedOnly && plannedValue.kind === 'pace' && differenceSummary.isExact ? (
                                 <span
@@ -949,6 +938,17 @@ export function WorkoutDetails() {
                                 </div>
                               )}
                             </td>
+                            {ACTUAL_STEP_METRICS.map((metric) => (
+                              <td
+                                key={`group-${group.stepIndex}-${metric.key}`}
+                                className="px-0.5 py-2 sm:px-1.5 sm:py-2.5"
+                                dir="ltr"
+                              >
+                                <div className="truncate whitespace-nowrap text-[11px] tabular-nums text-zinc-100 sm:text-sm">
+                                  {formatWorkoutStepActualMetric(group, metric.key)}
+                                </div>
+                              </td>
+                            ))}
                             <td className="px-0 py-1.5 text-right sm:py-2">
                               {hasExpandableLaps ? (
                                 <button
@@ -1036,9 +1036,9 @@ export function WorkoutDetails() {
                             {' · '}
                             {extraSummaryMetrics.timeLabel}
                           </td>
+                          <td className="px-2 py-2.5 text-sm text-zinc-400"></td>
                           <td className="px-2 py-2.5 text-sm text-zinc-200" dir="ltr">{extraSummaryMetrics.timeLabel}</td>
                           <td className="px-2 py-2.5 text-sm text-zinc-200" dir="ltr">{extraSummaryMetrics.distanceLabel}</td>
-                          <td className="px-2 py-2.5 text-sm text-zinc-400"></td>
                           <td className="px-2 py-2.5 text-right">
                             {visibleUnassignedLapRows.length > 1 ? (
                               <button
