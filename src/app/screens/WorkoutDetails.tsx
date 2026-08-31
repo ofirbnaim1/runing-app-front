@@ -387,12 +387,11 @@ type RepeatContext = { repeatCount: number; childIndex: number };
 function buildRepeatContextMap(groups: WorkoutStepGroupDto[]) {
   const contexts = new Map<number, RepeatContext>();
   groups.forEach((group) => {
-    const candidate = group as WorkoutStepGroupDto & { repeatCount?: number; repeatIndex?: number; repeatChildIndex?: number };
-    const repeatCount = Number(candidate.repeatCount);
-    if (Number.isFinite(repeatCount) && repeatCount > 1) {
+    const repeatCount = Number(group.repeatCount);
+    if (group.isInsideRepeat && Number.isFinite(repeatCount) && repeatCount > 1) {
       contexts.set(group.stepIndex, {
         repeatCount: Math.round(repeatCount),
-        childIndex: Math.max(0, Number(candidate.repeatChildIndex ?? candidate.repeatIndex) || 0),
+        childIndex: Math.max(0, Number(group.repeatChildIndex) || 0),
       });
     }
   });

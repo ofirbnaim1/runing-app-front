@@ -399,6 +399,10 @@ export interface WorkoutStepPaceCandidateDto {
 
 export interface WorkoutStepGroupDto {
   stepIndex: number;
+  isInsideRepeat?: boolean;
+  repeatParentStepIndex?: number | null;
+  repeatCount?: number | null;
+  repeatChildIndex?: number | null;
   intensity: string;
   durationType: string;
   plannedDistanceKm: number;
