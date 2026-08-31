@@ -133,7 +133,7 @@ function buildUnassignedLapRows(laps: WorkoutLapDto[]): UnassignedLapRow[] {
   return laps.map((lap) => ({
     lapIndex: lap.lapIndex + 1,
     distanceKm: lap.distanceKm,
-    timeLabel: lap.timeSeconds > 0 ? formatDurationHms(lap.timeSeconds) : lap.time || '-',
+    timeLabel: formatWorkoutLapDuration(lap),
     paceLabel: lap.avgPace || (lap.distanceKm > 0 ? formatPaceFromSeconds(lap.timeSeconds / lap.distanceKm) : '-'),
     avgHr: lap.avgHr,
   }));
@@ -382,6 +382,47 @@ function hasExpandableActualLaps(group: WorkoutStepGroupDto) {
   return group.actualLaps.length > 1;
 }
 
+type RepeatContext = { repeatCount: number; childIndex: number };
+
+function buildRepeatContextMap(groups: WorkoutStepGroupDto[]) {
+  const contexts = new Map<number, RepeatContext>();
+  groups.forEach((group) => {
+    const candidate = group as WorkoutStepGroupDto & { repeatCount?: number; repeatIndex?: number; repeatChildIndex?: number };
+    const repeatCount = Number(candidate.repeatCount);
+    if (Number.isFinite(repeatCount) && repeatCount > 1) {
+      contexts.set(group.stepIndex, {
+        repeatCount: Math.round(repeatCount),
+        childIndex: Math.max(0, Number(candidate.repeatChildIndex ?? candidate.repeatIndex) || 0),
+      });
+    }
+  });
+  return contexts;
+}
+
+function isMeaningfulWorkoutStepGroup(group: WorkoutStepGroupDto) {
+  return Boolean(
+    group.hasActualData
+    || group.plannedDistanceKm > 0
+    || group.plannedTimeSeconds > 0
+    || group.plannedNotes?.trim()
+    || group.plannedPrimaryDisplay?.trim()
+    || group.plannedPaceDisplay?.trim(),
+  );
+}
+
+function formatWorkoutLapDuration(lap: WorkoutLapDto) {
+  if (lap.timeSeconds > 0) {
+    return formatDurationHms(lap.timeSeconds);
+  }
+
+  const source = lap.time?.trim() || '';
+  if (source && source !== '00:00' && source !== '00:00:00') {
+    return source;
+  }
+
+  return '—';
+}
+
 function formatStepDistanceTarget(distanceKm: number) {
   if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
     return '—';
@@ -576,14 +617,14 @@ export function WorkoutDetails() {
   const filteredStepGroups = useMemo(() => {
     const groups = workout?.plannedVsActual.groups ?? [];
     if (selectedStepFilter === 'Total') {
-      return groups;
+      return groups.filter(isMeaningfulWorkoutStepGroup);
     }
 
     if (selectedStepFilter === EXTRA_KM_FILTER) {
       return [];
     }
 
-    return groups.filter((group) => formatStepTypeLabel(group) === selectedStepFilter);
+    return groups.filter((group) => isMeaningfulWorkoutStepGroup(group) && formatStepTypeLabel(group) === selectedStepFilter);
   }, [selectedStepFilter, workout]);
 
   const unassignedLapRows = useMemo(() => {
@@ -881,7 +922,10 @@ export function WorkoutDetails() {
           <div className={`${!isActualOnly && stepsView === 'table' ? 'block' : 'hidden'}`}>
             {hasGroupedComparison || isPlannedOnly || isLegacyFallback ? (
               <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50">
-                <table className="min-w-[36rem] w-full table-fixed text-[11px] sm:min-w-[42rem] sm:text-sm">
+                <table
+                  className="w-[36rem] table-fixed text-[11px] sm:w-[42rem] sm:text-sm"
+                  data-testid="workout-comparison-table"
+                >
                   <thead>
                     <tr className="border-b border-zinc-800 bg-zinc-900/40 text-[9px] tracking-[0.04em] text-zinc-500 sm:text-[11px] sm:tracking-[0.08em]">
                       <th className="w-5 px-0.5 py-1.5 text-left font-medium sm:w-8 sm:px-1.5 sm:py-2">#</th>
@@ -896,6 +940,7 @@ export function WorkoutDetails() {
                   </thead>
                   <tbody>
                     {pagedStructureRows.map((group) => {
+                      const repeatContext = buildRepeatContextMap(filteredStepGroups).get(group.stepIndex);
                       const differenceSummary = getPaceDeltaSummary(group);
                       const plannedValue = getNotesPlannedDisplay(group);
                       const actualValue = getActualPaceValue(group);
@@ -910,7 +955,7 @@ export function WorkoutDetails() {
                             </td>
                             <td className="px-0.5 py-2 sm:px-2 sm:py-2.5">
                               <div className="truncate whitespace-nowrap text-[11px] font-medium text-zinc-200 sm:text-sm">
-                                {formatStepStructuralTarget(group)}
+                                {repeatContext ? <>Repeat {repeatContext.repeatCount} times — </> : null}{formatStepStructuralTarget(group)}
                               </div>
                             </td>
                             <td className="px-0.5 py-2 sm:px-2 sm:py-2.5">
@@ -983,8 +1028,7 @@ export function WorkoutDetails() {
                                         const lapPace =
                                           lap.avgPace ||
                                           (lap.distanceKm > 0 ? formatPaceFromSeconds(lap.timeSeconds / lap.distanceKm) : '-');
-                                        const lapDuration =
-                                          lap.timeSeconds > 0 ? formatDurationHms(lap.timeSeconds) : lap.time || '-';
+                                        const lapDuration = formatWorkoutLapDuration(lap);
 
                                         return (
                                           <tr key={`lap-${group.stepIndex}-${lap.lapIndex}`} className="border-b border-zinc-800/50 last:border-0">
