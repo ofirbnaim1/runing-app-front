@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import test from 'node:test';
+
+const repoRoot = process.cwd();
+
+function read(relativePath: string) {
+  return readFileSync(resolve(repoRoot, relativePath), 'utf8');
+}
+
+test('athlete workout entry points retain Workouts and Calendar origins', () => {
+  const workouts = read('src/app/screens/Workouts.tsx');
+  const calendar = read('src/app/screens/TrainingCalendar.tsx');
+
+  assert.match(workouts, /withBackNavigation\([\s\S]*?to: '\/workouts', label: 'Workouts'/);
+  assert.match(calendar, /withBackNavigation\([\s\S]*?to: '\/calendar', label: 'Calendar'/);
+});
+
+test('workout details use a Workouts direct-entry fallback and allow Calendar origin', () => {
+  const details = read('src/app/screens/WorkoutDetails.tsx');
+
+  assert.match(details, /isAthlete[\s\S]*?to: '\/workouts', label: 'Workouts'/);
+  assert.match(details, /allowedOrigins=[\s\S]*?to: '\/calendar', label: 'Calendar'/);
+});
+
+test('coach detail origins retain the selected athlete and overview restores it', () => {
+  const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
+  const details = read('src/app/screens/WorkoutDetails.tsx');
+
+  assert.match(athleteView, /searchParams\.get\('athleteId'\)/);
+  assert.match(athleteView, /athleteOverviewRoute = `\/planning\/athlete-view\?athleteId=\$\{encodeURIComponent\(selectedAthleteId\)\}`/);
+  assert.match(athleteView, /label: 'Athlete Workouts'/);
+  assert.match(details, /to: '\/planning\/athlete-view', label: 'Athlete Workouts'/);
+});
+
+test('athlete overview returns to Athletes and settings child returns to Settings', () => {
+  const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
+  const changePassword = read('src/app/screens/ChangePassword.tsx');
+
+  assert.match(athleteView, /PageBackNavigation fallback=\{\{ to: '\/planning\/athletes', label: 'Athletes' \}\}/);
+  assert.match(changePassword, /!mustChangePassword/);
+  assert.match(changePassword, /PageBackNavigation fallback=\{\{ to: '\/settings', label: 'Settings' \}\}/);
+});
+
+test('root screens do not render a page Back control', () => {
+  const rootScreens = [
+    'Workouts.tsx',
+    'TrainingCalendar.tsx',
+    'Settings.tsx',
+    'Profile.tsx',
+    'PlanningAthletes.tsx',
+    'PlanningTemplates.tsx',
+    'PlanningDashboard.tsx',
+  ];
+
+  rootScreens.forEach((screen) => {
+    assert.doesNotMatch(read(`src/app/screens/${screen}`), /PageBackNavigation/);
+  });
+});
+
+test('shared Back control is mobile-safe and navigates to a route rather than browser history', () => {
+  const component = read('src/app/components/PageBackNavigation.tsx');
+
+  assert.match(component, /min-h-11/);
+  assert.match(component, /sm:hidden/);
+  assert.match(component, /hidden sm:inline/);
+  assert.match(component, /rtl:rotate-180/);
+  assert.match(component, /navigate\(target\.to\)/);
+  assert.doesNotMatch(component, /navigate\(-1\)|history\.back|window\.history/);
+});
+
+test('existing primary navigation remains route-based', () => {
+  const bottomNav = read('src/app/components/BottomNav.tsx');
+
+  assert.match(bottomNav, /<Link/);
+  assert.match(bottomNav, /to=\{path\}/);
+});
+
+test('template editing remains a dialog flow instead of page Back navigation', () => {
+  const templates = read('src/app/screens/PlanningTemplates.tsx');
+
+  assert.match(templates, /<DialogTitle>\{editing \? 'Edit library workout' : 'Create library workout'\}<\/DialogTitle>/);
+  assert.doesNotMatch(templates, /PageBackNavigation/);
+});

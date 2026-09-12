@@ -1,7 +1,7 @@
 ﻿import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Search } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { WeeklyRunningTargetDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import { getAthleteWeeklyRunningTarget, getPlanningAthletes, getPlanningGroups, listAthletePlannedWorkouts, listCoachAssignments, updateAthleteWeeklyRunningTarget } from '../api/coach';
 import { toApiError } from '../api/client';
@@ -20,6 +20,8 @@ import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList'
 import { getPlanningSession } from '../planning-session';
 import { formatAppDate, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
 import { getRunOrigin, getRunOriginLabel, isRunningWorkoutSummary, type RunOrigin } from '../utils/runningActivities';
+import { PageBackNavigation } from '../components/PageBackNavigation';
+import { withBackNavigation } from '../navigation/backNavigation';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -270,11 +272,12 @@ function buildGroupOverviewRows(assignments: AssignedWorkout[]) {
 
 export function PlanningAthleteView() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { clubId } = getPlanningSession();
   const [overviewMode, setOverviewMode] = useState<OverviewMode>('athlete');
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
-  const [selectedAthleteId, setSelectedAthleteId] = useState('');
+  const [selectedAthleteId, setSelectedAthleteId] = useState(() => searchParams.get('athleteId')?.trim() || '');
   const [selectedGroupId, setSelectedGroupId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [filters, setFilters] = useState<AthleteViewFilters>(emptyFilters);
@@ -551,23 +554,25 @@ export function PlanningAthleteView() {
       return;
     }
 
+    const athleteOverviewRoute = `/planning/athlete-view?athleteId=${encodeURIComponent(selectedAthleteId)}`;
+
     if (row.status === 'completed' && row.activityId) {
       navigate(`/workout/${row.activityId}`, {
-        state: {
+        state: withBackNavigation({
           workoutTitle: row.title,
           comparisonAvailable: row.comparisonAvailable,
           plannedWorkoutKey: row.plannedWorkoutKey,
           athleteEmail,
           clubId,
           source: 'coach-athlete-overview',
-        },
+        }, { to: athleteOverviewRoute, label: 'Athlete Workouts' }),
       });
       return;
     }
 
     if (row.assignedWorkoutId) {
       navigate(`/workouts/scheduled/${row.assignedWorkoutId}`, {
-        state: {
+        state: withBackNavigation({
           preview: {
             id: row.id,
             title: row.title,
@@ -588,7 +593,7 @@ export function PlanningAthleteView() {
           clubId,
           athleteEmail,
           source: 'coach-athlete-overview',
-        },
+        }, { to: athleteOverviewRoute, label: 'Athlete Workouts' }),
       });
       return;
     }
@@ -599,6 +604,7 @@ export function PlanningAthleteView() {
   return (
       <div className="min-h-screen overflow-x-hidden bg-zinc-950 pb-24 text-white">
         <div className="px-4 pb-4 pt-8 pt-safe">
+          <PageBackNavigation fallback={{ to: '/planning/athletes', label: 'Athletes' }} className="mb-2" />
           <h1 className="text-2xl font-bold">Athlete Workouts Overview</h1>
         <p className="mt-2 text-sm text-zinc-400">Completed and scheduled workouts by athlete or group.</p>
       </div>

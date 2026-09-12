@@ -18,6 +18,7 @@ import { getIconSemanticClass } from '../design/iconSemantics';
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDistanceMeters, formatUserRole } from '../utils/formatters';
 import { navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { withBackNavigation } from '../navigation/backNavigation';
 
 type AthleteGoal = {
   name: string;
@@ -439,10 +440,10 @@ export function Home() {
     }
 
     navigate(`/workout/${lastActivity.activityId}`, {
-      state: {
+      state: withBackNavigation({
         workoutTitle: lastActivity.workoutName || 'Activity',
         source: 'dashboard',
-      },
+      }, { to: '/', label: 'Home' }),
     });
   };
 
@@ -452,7 +453,7 @@ export function Home() {
     }
 
     navigate(`/workouts/scheduled/${nextWorkout.assignedWorkoutId}`, {
-      state: {
+      state: withBackNavigation({
         preview: {
           id: nextWorkout.id,
           title: nextWorkout.title,
@@ -473,7 +474,7 @@ export function Home() {
         athleteEmail,
         clubId: authContext?.club?.clubId?.trim() || '',
         source: 'dashboard',
-      },
+      }, { to: '/', label: 'Home' }),
     });
   };
 

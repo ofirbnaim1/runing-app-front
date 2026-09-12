@@ -10,6 +10,7 @@ import { AssignedWorkoutPlanView } from '../components/planning/AssignedWorkoutP
 import { LoadingState } from '../components/LoadingState';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { useSession } from '../session-provider';
+import { PageBackNavigation } from '../components/PageBackNavigation';
 
 export function ScheduledWorkoutDetails() {
   const { assignedWorkoutId } = useParams();
@@ -18,6 +19,10 @@ export function ScheduledWorkoutDetails() {
   const routeState = location.state as (Partial<UnifiedWorkoutPreviewState> & { source?: string }) | null;
   const clubId = routeState?.clubId?.trim() || authContext?.club?.clubId?.trim() || '';
   const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
+  const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
+  const backFallback = isAthlete
+    ? { to: '/workouts', label: 'Workouts' }
+    : { to: '/planning/athlete-view', label: 'Athlete Workouts' };
   const preview = routeState?.preview ?? null;
   const [workout, setWorkout] = useState<AssignedWorkout | null>(null);
   const [loading, setLoading] = useState(true);
@@ -94,6 +99,15 @@ export function ScheduledWorkoutDetails() {
   return (
     <div className="app-screen bg-zinc-950 text-white">
       <div className="app-content px-4 pt-safe pt-4 pb-6">
+        <PageBackNavigation
+          fallback={backFallback}
+          allowedOrigins={[
+            { to: '/', label: 'Home' },
+            { to: '/calendar', label: 'Calendar' },
+            { to: '/planning/athlete-view', label: 'Athlete Workouts' },
+          ]}
+          className="mb-3"
+        />
         <AssignedWorkoutPlanView workout={mergedWorkout} />
       </div>
     </div>

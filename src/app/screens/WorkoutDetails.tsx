@@ -17,6 +17,7 @@ import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDurationH
 import { ACTUAL_STEP_METRICS, formatWorkoutStepActualMetric } from '../utils/workoutStepMetrics';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { getRunOrigin, getRunOriginLabel } from '../utils/runningActivities';
+import { PageBackNavigation } from '../components/PageBackNavigation';
 
 type ChartView = 'chart' | 'table';
 
@@ -493,7 +494,7 @@ function buildSummaryFromWorkout(workout: WorkoutDetailsDto) {
 export function WorkoutDetails() {
   const { id } = useParams();
   const location = useLocation();
-  const { athleteEmail: sessionAthleteEmail } = useSession();
+  const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
   const routeState = location.state as {
     athleteEmail?: string | null;
     workoutTitle?: string | null;
@@ -502,6 +503,10 @@ export function WorkoutDetails() {
     focusPlannedVsActual?: boolean;
   } | null;
   const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
+  const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
+  const backFallback = isAthlete
+    ? { to: '/workouts', label: 'Workouts' }
+    : { to: '/planning/athlete-view', label: 'Athlete Workouts' };
   const [workout, setWorkout] = useState<WorkoutDetailsDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -718,6 +723,15 @@ export function WorkoutDetails() {
   return (
     <div className="app-screen bg-zinc-950 text-white">
       <div className="app-content px-4 pt-safe pt-5 pb-6">
+        <PageBackNavigation
+          fallback={backFallback}
+          allowedOrigins={[
+            { to: '/', label: 'Home' },
+            { to: '/calendar', label: 'Calendar' },
+            { to: '/planning/athlete-view', label: 'Athlete Workouts' },
+          ]}
+          className="mb-3"
+        />
         <div className="flex justify-center sm:justify-start">
           <div className="max-w-2xl text-center sm:text-left">
             <p className="mb-3 text-sm font-semibold tracking-[0.12em] text-zinc-500">Workout Details</p>

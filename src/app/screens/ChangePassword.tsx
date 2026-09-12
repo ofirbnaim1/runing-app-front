@@ -6,6 +6,7 @@ import { changePassword } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
 import { useNavigate } from 'react-router';
+import { PageBackNavigation } from '../components/PageBackNavigation';
 
 export function ChangePassword() {
   const passwordMinLength = 3;
@@ -53,6 +54,9 @@ export function ChangePassword() {
   return (
     <div className="min-h-screen bg-zinc-950 pb-24 text-white">
       <div className="px-4 pt-safe pt-8 pb-4">
+        {!mustChangePassword ? (
+          <PageBackNavigation fallback={{ to: '/settings', label: 'Settings' }} className="mb-2" />
+        ) : null}
         <h1 className="text-2xl font-bold">Change Password</h1>
         <p className="text-sm text-zinc-400 mt-2">Update your account password (minimum {passwordMinLength} characters).</p>
       </div>

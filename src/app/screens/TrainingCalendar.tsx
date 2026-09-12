@@ -23,6 +23,7 @@ import { TrainingCalendarGrid } from '../components/training-calendar/TrainingCa
 import type { CalendarRangeMode, CalendarWorkoutItem } from '../components/training-calendar/types';
 import { Card } from '../components/ui/card';
 import { useSession } from '../session-provider';
+import { withBackNavigation } from '../navigation/backNavigation';
 
 function getLocalToday() {
   return new Date();
@@ -186,21 +187,21 @@ export function TrainingCalendar() {
   const handleOpenWorkout = (workout: CalendarWorkoutItem) => {
     if (workout.actionType === 'viewDetails' && workout.activityId) {
       navigate(`/workout/${workout.activityId}`, {
-        state: {
+        state: withBackNavigation({
           workoutTitle: workout.title,
           comparisonAvailable: workout.comparisonAvailable,
           plannedWorkoutKey: workout.plannedWorkoutKey,
           athleteEmail,
           clubId,
           source: 'calendar',
-        },
+        }, { to: '/calendar', label: 'Calendar' }),
       });
       return;
     }
 
     if (workout.actionType === 'viewSchedule' && workout.assignedWorkoutId) {
       navigate(`/workouts/scheduled/${workout.assignedWorkoutId}`, {
-        state: {
+        state: withBackNavigation({
           preview: {
             id: workout.id,
             title: workout.title,
@@ -221,7 +222,7 @@ export function TrainingCalendar() {
           clubId,
           athleteEmail,
           source: 'calendar',
-        },
+        }, { to: '/calendar', label: 'Calendar' }),
       });
     }
   };

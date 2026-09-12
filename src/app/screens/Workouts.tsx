@@ -16,6 +16,7 @@ import { useSession } from '../session-provider';
 import { formatAppDate, formatDistanceKmValue } from '../utils/formatters';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import type { UnifiedWorkoutCardPreview } from './workoutCardTypes';
+import { withBackNavigation } from '../navigation/backNavigation';
 import {
   getAthleteWorkoutOrigin,
   getRunOrigin,
@@ -272,22 +273,22 @@ export function Workouts() {
   const handleOpenWorkout = (workout: UnifiedWorkoutCard) => {
     if (workout.status === 'completed' && workout.activityId) {
       navigate(`/workout/${workout.activityId}`, {
-        state: {
+        state: withBackNavigation({
           workoutTitle: workout.title,
           comparisonAvailable: workout.comparisonAvailable,
           plannedWorkoutKey: workout.plannedWorkoutKey,
-        },
+        }, { to: '/workouts', label: 'Workouts' }),
       });
       return;
     }
 
     if (workout.assignedWorkoutId) {
       navigate(`/workouts/scheduled/${workout.assignedWorkoutId}`, {
-        state: {
+        state: withBackNavigation({
           preview: workout,
           clubId,
           athleteEmail,
-        },
+        }, { to: '/workouts', label: 'Workouts' }),
       });
     }
   };
