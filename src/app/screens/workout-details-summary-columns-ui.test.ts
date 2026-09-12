@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import type { WorkoutStepGroupDto } from '../api/contracts';
-import { buildRepeatContextMap, startsVisibleRepeatBlock } from '../utils/workoutRepeatContext.ts';
+import { buildRepeatContextMap } from '../utils/workoutRepeatContext.ts';
 
 const source = readFileSync(resolve(process.cwd(), 'src/app/screens/WorkoutDetails.tsx'), 'utf8');
 
@@ -32,11 +32,26 @@ test('comparison summary retains pace, duration, distance, and heart rate', () =
   assert.match(source, />Summary<[\s\S]*?>Pace<[\s\S]*?>Duration<[\s\S]*?>Distance<[\s\S]*?>HR</);
 });
 
-test('comparison table renders explicit repeat context without empty control rows', () => {
-  assert.match(source, /buildRepeatContextMap/);
-  assert.match(source, /Repeat \{repeatContext\.repeatCount\} times/);
-  assert.match(source, /Rep \$\{repeatContext\.iterationIndex\}/);
+test('comparison table renders repeat occurrences as normal rows without presentation labels', () => {
+  assert.doesNotMatch(source, /data-repeat-header/);
+  assert.doesNotMatch(source, /Repeat \{repeatContext\.repeatCount\} times/);
+  assert.doesNotMatch(source, /Rep \$\{repeatContext\.iterationIndex\}/);
+  assert.doesNotMatch(source, /pagedRepeatContexts/);
   assert.match(source, /isMeaningfulWorkoutStepGroup/);
+});
+
+test('target cell contains only the structural planned value', () => {
+  const targetValue = '{formatStepStructuralTarget(group)}';
+  const valueIndex = source.indexOf(targetValue);
+  const cellStart = source.lastIndexOf('<td', valueIndex);
+  const cellEnd = source.indexOf('</td>', valueIndex);
+  const targetCell = valueIndex >= 0 && cellStart >= 0 && cellEnd >= 0
+    ? source.slice(cellStart, cellEnd)
+    : '';
+
+  assert.match(targetCell, /formatStepStructuralTarget\(group\)/);
+  assert.doesNotMatch(targetCell, /formatStepTypeLabel/);
+  assert.doesNotMatch(targetCell, /repeatContext|Rep \$\{/);
 });
 
 function repeatRow(stepIndex: number, iterationIndex: number, childIndex: number): WorkoutStepGroupDto {
@@ -69,8 +84,6 @@ test('five-repeat response retains every iteration and child in display order', 
   assert.equal(groups.some((group) => group.plannedDistanceKm === 7.5), false);
   assert.equal(groups.filter((group) => group.plannedTimeSeconds === 90).length, 5);
   assert.equal(groups.some((group) => group.plannedTimeSeconds === 425), false);
-  assert.equal(startsVisibleRepeatBlock(groups, 0, contexts), true);
-  assert.equal(startsVisibleRepeatBlock(groups, 1, contexts), false);
 });
 
 test('missing iteration metadata degrades without a fake repeat label', () => {

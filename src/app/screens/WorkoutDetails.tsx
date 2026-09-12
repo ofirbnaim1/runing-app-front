@@ -15,7 +15,6 @@ import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDurationHms } from '../utils/formatters';
 import { ACTUAL_STEP_METRICS, formatWorkoutStepActualMetric } from '../utils/workoutStepMetrics';
-import { buildRepeatContextMap, startsVisibleRepeatBlock } from '../utils/workoutRepeatContext';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { getRunOrigin, getRunOriginLabel } from '../utils/runningActivities';
 
@@ -677,10 +676,6 @@ export function WorkoutDetails() {
     return filteredStepGroups.slice(start, start + stepsPageSize);
   }, [filteredStepGroups, stepsPage, stepsPageSize]);
 
-  const pagedRepeatContexts = useMemo(() => {
-    return buildRepeatContextMap(pagedStructureRows);
-  }, [pagedStructureRows]);
-
   const pagedPaceChartData = useMemo(() => {
     return buildPaceChartRows(pagedStructureRows);
   }, [pagedStructureRows]);
@@ -928,9 +923,7 @@ export function WorkoutDetails() {
                     </tr>
                   </thead>
                   <tbody>
-                    {pagedStructureRows.map((group, rowIndex) => {
-                      const repeatContext = pagedRepeatContexts.get(group.stepIndex);
-                      const showRepeatHeader = startsVisibleRepeatBlock(pagedStructureRows, rowIndex, pagedRepeatContexts);
+                    {pagedStructureRows.map((group) => {
                       const differenceSummary = getPaceDeltaSummary(group);
                       const plannedValue = getNotesPlannedDisplay(group);
                       const actualValue = getActualPaceValue(group);
@@ -939,21 +932,11 @@ export function WorkoutDetails() {
 
                       return (
                         <Fragment key={`group-${group.stepIndex}`}>
-                          {showRepeatHeader && repeatContext ? (
-                            <tr className="border-b border-blue-500/20 bg-blue-500/10" data-repeat-header="true">
-                              <td colSpan={8} className="px-2 py-1.5 text-[10px] font-semibold tracking-wide text-blue-200 sm:px-3 sm:py-2 sm:text-xs">
-                                Repeat {repeatContext.repeatCount} times
-                              </td>
-                            </tr>
-                          ) : null}
                           <tr className="border-b border-zinc-800/70 hover:bg-zinc-900/25">
                             <td className="whitespace-nowrap px-0.5 py-2 text-[11px] font-semibold tabular-nums text-white sm:px-1.5 sm:py-2.5 sm:text-sm">
                               {group.displayOrder ?? group.stepIndex + 1}
                             </td>
                             <td className="px-0.5 py-2 sm:px-2 sm:py-2.5">
-                              <div className="truncate whitespace-nowrap text-[10px] font-medium text-zinc-400 sm:text-xs">
-                                {repeatContext ? `Rep ${repeatContext.iterationIndex} · ${formatStepTypeLabel(group)}` : formatStepTypeLabel(group)}
-                              </div>
                               <div className="truncate whitespace-nowrap text-[11px] font-medium text-zinc-200 sm:text-sm">
                                 {formatStepStructuralTarget(group)}
                               </div>
