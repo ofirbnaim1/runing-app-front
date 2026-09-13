@@ -34,12 +34,25 @@ test('Option B uses accessible expandable lap rows without lap-count copy', () =
   assert.doesNotMatch(pocSource, /recorded laps/i);
 });
 
-test('Option B preserves repeat hierarchy and lap detail columns', () => {
-  assert.match(pocSource, /Repeat \{row\.repeatCount\} times/);
-  assert.match(pocSource, /Rep \$\{rep\} · Run/);
-  assert.match(pocSource, /Rep \$\{rep\} · Recovery/);
+test('Option B simplifies repeated rows without collapsing their data', () => {
+  const optionBSource = pocSource.slice(pocSource.indexOf('function TwoLineTable'), pocSource.indexOf('function RepeatBlockTable'));
+  assert.doesNotMatch(optionBSource, /Repeat \{row\.repeatCount\} times/);
+  assert.doesNotMatch(optionBSource, /row\.step/);
+  assert.match(optionBSource, /run: 'Run'/);
+  assert.match(optionBSource, /recovery: 'Recovery'/);
+  assert.match(optionBSource, /data-testid={`option-b-step-\$\{row\.id\}`}/);
+  assert.match(pocSource, /Array\.from\(\{ length: 5 \}/);
+  assert.match(pocSource, /id: `run-\$\{rep\}`/);
+  assert.match(pocSource, /id: `recovery-\$\{rep\}`/);
+});
+
+test('Option B keeps a minimal accessible chevron and lap detail columns', () => {
+  const optionBSource = pocSource.slice(pocSource.indexOf('function TwoLineTable'), pocSource.indexOf('function RepeatBlockTable'));
+  assert.match(optionBSource, /focus-visible:ring-2/);
+  assert.doesNotMatch(optionBSource, /border border-zinc-700 bg-zinc-900/);
+  assert.match(optionBSource, /rotate-180/);
   for (const heading of ['Lap', 'Type', 'Duration', 'Distance', 'Pace', 'HR']) {
-    assert.match(pocSource, new RegExp(`>${heading}(?:<|\\s)`));
+    assert.match(optionBSource, new RegExp(`>${heading}(?:<|\\s)`));
   }
 });
 

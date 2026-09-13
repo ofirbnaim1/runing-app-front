@@ -122,23 +122,28 @@ function GroupedTable({ rows }: { rows: SampleRow[] }) {
 
 function TwoLineTable({ rows }: { rows: SampleRow[] }) {
   const [expandedRowId, setExpandedRowId] = useState<string | null>(rows.find((row) => row.kind === 'run')?.id ?? null);
-  let repeatHeaderShown = false;
+  const stepLabel = (row: SampleRow) => ({
+    warmup: 'Warmup',
+    run: 'Run',
+    recovery: 'Recovery',
+    cooldown: 'Cooldown',
+    extra: 'Extra KM',
+  })[row.kind];
   return (
     <div className="overflow-hidden rounded-lg border border-zinc-800">
       <table className="w-full table-fixed border-collapse bg-zinc-950" data-testid="poc-option-b-table">
         <thead className="bg-zinc-900"><tr><th className={th}>Step</th><th className={th}>Target</th><th className={th}>Actual</th><th className={th}>Δ</th></tr></thead>
         <tbody>{rows.map((row) => {
-          const showRepeatHeader = Boolean(row.repeat && !repeatHeaderShown);
-          if (showRepeatHeader) repeatHeaderShown = true;
           const hasLaps = Boolean(row.laps?.length);
           const isExpanded = expandedRowId === row.id;
+          const visibleStep = stepLabel(row);
+          const lapReference = row.laps?.[0]?.lap;
           return <Fragment key={row.id}>
-            {showRepeatHeader ? <tr className="border-y border-cyan-900/70 bg-cyan-950/80"><td colSpan={4} className="px-4 py-2.5 text-sm font-semibold text-cyan-200">Repeat {row.repeatCount} times <span className="ml-2 font-normal text-cyan-400">Run + recovery</span></td></tr> : null}
             <tr className={`border-t border-zinc-800 ${rowTone[row.kind]}`}>
               <td className="w-[30%] px-2 py-3 align-top text-sm font-semibold text-white sm:w-[25%] sm:px-4 sm:py-3.5">
-                <div className="flex items-center gap-2">
-                  {hasLaps ? <button type="button" onClick={() => setExpandedRowId(isExpanded ? null : row.id)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-zinc-700 bg-zinc-900 text-zinc-300 transition hover:border-zinc-500 hover:text-white" aria-expanded={isExpanded} aria-controls={`option-b-laps-${row.id}`} aria-label={`${isExpanded ? 'Collapse' : 'Expand'} lap details for ${row.step}`} data-testid={`option-b-expand-${row.id}`}><ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} /></button> : <span className="h-9 w-9 shrink-0" />}
-                  <span>{row.step}</span>
+                <div className="flex items-center gap-1">
+                  {hasLaps ? <button type="button" onClick={() => setExpandedRowId(isExpanded ? null : row.id)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-zinc-500 transition-colors hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950" aria-expanded={isExpanded} aria-controls={`option-b-laps-${row.id}`} aria-label={`${isExpanded ? 'Collapse' : 'Expand'} lap details for ${visibleStep}${lapReference ? `, lap ${lapReference}` : ''}`} data-testid={`option-b-expand-${row.id}`}><ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} /></button> : <span className="h-9 w-9 shrink-0" />}
+                  <span data-testid={`option-b-step-${row.id}`}>{visibleStep}</span>
                 </div>
               </td>
               <td className="w-[23%] px-2 py-3 align-top text-sm text-zinc-200 sm:w-[25%] sm:px-4 sm:py-3.5"><span className="font-semibold text-white">{row.target}</span><span className="mt-1 block text-xs text-zinc-400">Planned pace · {row.plannedPace}</span></td>
@@ -146,7 +151,7 @@ function TwoLineTable({ rows }: { rows: SampleRow[] }) {
               <td className="w-[16%] px-2 py-3 text-right align-top text-xs font-semibold tabular-nums text-cyan-300 sm:px-4 sm:py-3.5 sm:text-left sm:text-sm">{row.delta}</td>
             </tr>
             {isExpanded && row.laps ? <tr className="border-t border-zinc-800 bg-zinc-900/45" id={`option-b-laps-${row.id}`} data-testid={`option-b-laps-${row.id}`}><td colSpan={4} className="px-3 py-3 sm:px-5">
-              <table className="w-full table-fixed border-collapse text-xs sm:text-sm" aria-label={`Laps for ${row.step}`}>
+              <table className="w-full table-fixed border-collapse text-xs sm:text-sm" aria-label={`Laps for ${visibleStep}${lapReference ? `, starting at lap ${lapReference}` : ''}`}>
                 <thead><tr className="text-zinc-500"><th className="w-[22%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Lap <span className="sm:hidden">/ type</span></th><th className="hidden px-1 py-2 text-left font-medium sm:table-cell sm:px-2">Type</th><th className="w-[24%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Duration</th><th className="w-[26%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Distance</th><th className="w-[28%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Pace <span className="sm:hidden">/ HR</span></th><th className="hidden px-1 py-2 text-right font-medium sm:table-cell sm:px-2">HR</th></tr></thead>
                 <tbody>{row.laps.map((lap) => <tr key={`${row.id}-lap-${lap.lap}`} className="border-t border-zinc-800/80 text-zinc-200"><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.lap}<span className="mt-0.5 block text-[11px] text-zinc-500 sm:hidden">{lap.type}</span></td><td className="hidden px-1 py-2.5 sm:table-cell sm:px-2">{lap.type}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.duration}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.distance}</td><td className="px-1 py-2.5 tabular-nums text-emerald-400 sm:px-2">{lap.pace}<span className="mt-0.5 block text-[11px] text-zinc-500 sm:hidden">HR {lap.hr}</span></td><td className="hidden px-1 py-2.5 text-right tabular-nums sm:table-cell sm:px-2">{lap.hr}</td></tr>)}</tbody>
               </table>
@@ -227,7 +232,7 @@ export function WorkoutComparisonTablePoc() {
           <div className="px-4 sm:px-8">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-400">Recommendation</p>
             <h2 className="mt-2 text-2xl font-semibold">Develop Option B as the production direction.</h2>
-            <p className="mt-3 max-w-4xl text-base leading-7 text-zinc-300">The two-line rows keep planned versus actual values easy to compare, while a chevron reveals the exact laps for one step directly beneath it. The spanning repeat header preserves interval structure without adding cards or cluttering the Step column.</p>
+            <p className="mt-3 max-w-4xl text-base leading-7 text-zinc-300">The two-line rows keep planned versus actual values easy to compare, while a subtle chevron reveals the exact laps for one step directly beneath it. Repeated steps stay in chronological order without adding cards or extra labels to the Step column.</p>
           </div>
         </section>
       </div>
