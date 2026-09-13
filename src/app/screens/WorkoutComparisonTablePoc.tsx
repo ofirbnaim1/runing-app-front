@@ -33,6 +33,13 @@ type SampleWorkout = {
   rows: SampleRow[];
 };
 
+type OptionBSummary = {
+  duration: string;
+  distance: string;
+  pace: string;
+  hr: string;
+};
+
 const intervalRows: SampleRow[] = [
   { id: 'warmup', step: 'Warmup', kind: 'warmup', target: '25:00', plannedPace: 'Easy', actual: '3.89 km · 25:00', actualPace: '6:26/km', delta: 'On plan', hr: '142', details: 'Easy opening segment', laps: [
     { lap: 1, type: 'Warmup', duration: '12:42', distance: '2.00 km', pace: '6:21/km', hr: '138' },
@@ -72,6 +79,12 @@ const samples: SampleWorkout[] = [
     { id: 's-cooldown', step: 'Cooldown', kind: 'cooldown', target: '10:00', plannedPace: 'Easy', actual: '1.48 km · 10:00', actualPace: '6:45/km', delta: 'On plan', hr: '141', details: 'Easy finish' },
   ] },
 ];
+
+const optionBSummaries: Record<string, OptionBSummary> = {
+  intervals: { duration: '1:31:21', distance: '14.77 km', pace: '6:11/km', hr: '148' },
+  fartlek: { duration: '30:00', distance: '6.06 km', pace: '4:57/km', hr: '154' },
+  steady: { duration: '1:00:00', distance: '9.94 km', pace: '6:02/km', hr: '148' },
+};
 
 const rowTone: Record<SampleRow['kind'], string> = {
   warmup: 'border-l-2 border-l-amber-400',
@@ -120,23 +133,38 @@ function GroupedTable({ rows }: { rows: SampleRow[] }) {
   );
 }
 
-function TwoLineTable({ rows }: { rows: SampleRow[] }) {
+const optionBStepLabel = (row: SampleRow) => ({
+  warmup: 'Warmup',
+  run: 'Run',
+  recovery: 'Recovery',
+  cooldown: 'Cooldown',
+  extra: 'Extra KM',
+})[row.kind];
+
+const optionBFilterOptions = ['All', 'Warmup', 'Run', 'Recovery', 'Cooldown', 'Extra KM', 'Not planned'] as const;
+type OptionBFilter = typeof optionBFilterOptions[number];
+
+const optionBMatchesFilter = (row: SampleRow, filter: OptionBFilter) => filter === 'All'
+  || optionBStepLabel(row) === filter
+  || (filter === 'Not planned' && row.target === 'Not planned');
+
+function TwoLineTable({ rows, summary }: { rows: SampleRow[]; summary: OptionBSummary }) {
   const [expandedRowId, setExpandedRowId] = useState<string | null>(rows.find((row) => row.kind === 'run')?.id ?? null);
-  const stepLabel = (row: SampleRow) => ({
-    warmup: 'Warmup',
-    run: 'Run',
-    recovery: 'Recovery',
-    cooldown: 'Cooldown',
-    extra: 'Extra KM',
-  })[row.kind];
+  const [typeFilter, setTypeFilter] = useState<OptionBFilter>('All');
+  const visibleRows = rows.filter((row) => optionBMatchesFilter(row, typeFilter));
   return (
-    <div className="overflow-hidden rounded-lg border border-zinc-800">
+    <div>
+      <div className="mb-3 flex flex-wrap items-center gap-1.5" aria-label="Filter Option B by type" data-testid="option-b-type-filter">
+        <span className="mr-1 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">Type</span>
+        {optionBFilterOptions.map((filter) => <button key={filter} type="button" onClick={() => setTypeFilter(filter)} aria-pressed={typeFilter === filter} className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${typeFilter === filter ? 'bg-cyan-400 text-zinc-950' : 'bg-zinc-900 text-zinc-400 hover:text-white'}`}>{filter}</button>)}
+      </div>
+      <div className="overflow-hidden rounded-lg border border-zinc-800">
       <table className="w-full table-fixed border-collapse bg-zinc-950" data-testid="poc-option-b-table">
         <thead className="bg-zinc-900"><tr><th className={th}>Step</th><th className={th}>Target</th><th className={th}>Actual</th><th className={th}>Δ</th></tr></thead>
-        <tbody>{rows.map((row) => {
+        <tbody>{visibleRows.map((row) => {
           const hasLaps = Boolean(row.laps?.length);
           const isExpanded = expandedRowId === row.id;
-          const visibleStep = stepLabel(row);
+          const visibleStep = optionBStepLabel(row);
           const lapReference = row.laps?.[0]?.lap;
           return <Fragment key={row.id}>
             <tr className={`border-t border-zinc-800 ${rowTone[row.kind]}`}>
@@ -152,13 +180,15 @@ function TwoLineTable({ rows }: { rows: SampleRow[] }) {
             </tr>
             {isExpanded && row.laps ? <tr className="border-t border-zinc-800 bg-zinc-900/45" id={`option-b-laps-${row.id}`} data-testid={`option-b-laps-${row.id}`}><td colSpan={4} className="px-3 py-3 sm:px-5">
               <table className="w-full table-fixed border-collapse text-xs sm:text-sm" aria-label={`Laps for ${visibleStep}${lapReference ? `, starting at lap ${lapReference}` : ''}`}>
-                <thead><tr className="text-zinc-500"><th className="w-[22%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Lap <span className="sm:hidden">/ type</span></th><th className="hidden px-1 py-2 text-left font-medium sm:table-cell sm:px-2">Type</th><th className="w-[24%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Duration</th><th className="w-[26%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Distance</th><th className="w-[28%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Pace <span className="sm:hidden">/ HR</span></th><th className="hidden px-1 py-2 text-right font-medium sm:table-cell sm:px-2">HR</th></tr></thead>
-                <tbody>{row.laps.map((lap) => <tr key={`${row.id}-lap-${lap.lap}`} className="border-t border-zinc-800/80 text-zinc-200"><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.lap}<span className="mt-0.5 block text-[11px] text-zinc-500 sm:hidden">{lap.type}</span></td><td className="hidden px-1 py-2.5 sm:table-cell sm:px-2">{lap.type}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.duration}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.distance}</td><td className="px-1 py-2.5 tabular-nums text-emerald-400 sm:px-2">{lap.pace}<span className="mt-0.5 block text-[11px] text-zinc-500 sm:hidden">HR {lap.hr}</span></td><td className="hidden px-1 py-2.5 text-right tabular-nums sm:table-cell sm:px-2">{lap.hr}</td></tr>)}</tbody>
+                <thead><tr className="text-zinc-500"><th className="w-[14%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Lap</th><th className="w-[22%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Duration</th><th className="w-[24%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Distance</th><th className="w-[26%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Pace</th><th className="w-[14%] px-1 py-2 text-right font-medium sm:w-auto sm:px-2">HR</th></tr></thead>
+                <tbody>{row.laps.map((lap) => <tr key={`${row.id}-lap-${lap.lap}`} className="border-t border-zinc-800/80 text-zinc-200"><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.lap}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.duration}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.distance}</td><td className="px-1 py-2.5 tabular-nums text-emerald-400 sm:px-2">{lap.pace}</td><td className="px-1 py-2.5 text-right tabular-nums sm:px-2">{lap.hr}</td></tr>)}</tbody>
               </table>
             </td></tr> : null}
           </Fragment>;
         })}</tbody>
+        <tfoot data-testid="option-b-summary"><tr className="border-t-2 border-zinc-700 bg-zinc-900/80"><th scope="row" className="px-2 py-4 text-left text-sm font-semibold text-white sm:px-4">Summary</th><td className="px-2 py-4 text-xs text-zinc-400 sm:px-4">Sample workout totals</td><td className="px-2 py-4 text-sm font-semibold text-white sm:px-4"><span className="block">{summary.distance} · {summary.duration}</span><span className="mt-1 block text-xs font-normal text-emerald-400">Avg pace · {summary.pace} · Avg HR {summary.hr}</span></td><td className="px-2 py-4 text-right text-xs font-medium text-zinc-400 sm:px-4 sm:text-left">Actual</td></tr></tfoot>
       </table>
+      </div>
     </div>
   );
 }
@@ -218,7 +248,7 @@ export function WorkoutComparisonTablePoc() {
 
         <div className="space-y-14 pt-10">
           <OptionFrame title="Option A" description="Grouped planned / actual comparison" pros="Five generous columns create the fastest side-by-side scan and reduce horizontal travel." cons="Still needs horizontal scrolling at phone widths." useCase="Desktop-first analysis and coach review."><GroupedTable rows={sample.rows} /></OptionFrame>
-          <OptionFrame title="Option B · User preferred direction" description="Two-line rows with expandable laps" pros="The chevron preserves detailed lap inspection without cluttering the Step column or shrinking the primary comparison." cons="Rows are taller, so long repeat workouts require more vertical scrolling." useCase="Preferred production direction across desktop and mobile."><TwoLineTable rows={sample.rows} /></OptionFrame>
+          <OptionFrame title="Option B · User preferred direction" description="Two-line rows with expandable laps" pros="The chevron preserves detailed lap inspection without cluttering the Step column or shrinking the primary comparison." cons="Rows are taller, so long repeat workouts require more vertical scrolling." useCase="Preferred production direction across desktop and mobile."><TwoLineTable rows={sample.rows} summary={optionBSummaries[sample.id]} /></OptionFrame>
           <OptionFrame title="Option C" description="Repeat blocks with sticky headers" pros="Repeat structure remains visible while scrolling through long interval or fartlek sessions." cons="Seven columns still require a wider viewport and the grouping adds visual hierarchy." useCase="Long, repeat-heavy workouts on desktop."><RepeatBlockTable rows={sample.rows} /></OptionFrame>
           <OptionFrame title="Option D" description="Desktop full table + mobile condensed table" pros="Uses the available width on desktop and preserves readable 14px table rows at 390px without horizontal scrolling." cons="Secondary metrics move to a second line on mobile, so the desktop and mobile scans differ slightly." useCase="Production: one responsive table pattern across athlete and coach devices.">
             <div className="space-y-6">

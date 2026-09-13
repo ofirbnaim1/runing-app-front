@@ -38,8 +38,8 @@ test('Option B simplifies repeated rows without collapsing their data', () => {
   const optionBSource = pocSource.slice(pocSource.indexOf('function TwoLineTable'), pocSource.indexOf('function RepeatBlockTable'));
   assert.doesNotMatch(optionBSource, /Repeat \{row\.repeatCount\} times/);
   assert.doesNotMatch(optionBSource, /row\.step/);
-  assert.match(optionBSource, /run: 'Run'/);
-  assert.match(optionBSource, /recovery: 'Recovery'/);
+  assert.match(pocSource, /run: 'Run'/);
+  assert.match(pocSource, /recovery: 'Recovery'/);
   assert.match(optionBSource, /data-testid={`option-b-step-\$\{row\.id\}`}/);
   assert.match(pocSource, /Array\.from\(\{ length: 5 \}/);
   assert.match(pocSource, /id: `run-\$\{rep\}`/);
@@ -51,9 +51,33 @@ test('Option B keeps a minimal accessible chevron and lap detail columns', () =>
   assert.match(optionBSource, /focus-visible:ring-2/);
   assert.doesNotMatch(optionBSource, /border border-zinc-700 bg-zinc-900/);
   assert.match(optionBSource, /rotate-180/);
-  for (const heading of ['Lap', 'Type', 'Duration', 'Distance', 'Pace', 'HR']) {
+  assert.doesNotMatch(optionBSource, />Type<\/th>/);
+  assert.doesNotMatch(optionBSource, /\{lap\.type\}/);
+  for (const heading of ['Lap', 'Duration', 'Distance', 'Pace', 'HR']) {
     assert.match(optionBSource, new RegExp(`>${heading}(?:<|\\s)`));
   }
+});
+
+test('Option B renders a table summary with workout totals', () => {
+  assert.match(pocSource, /data-testid="option-b-summary"/);
+  assert.match(pocSource, /summary\.distance/);
+  assert.match(pocSource, /summary\.duration/);
+  assert.match(pocSource, /summary\.pace/);
+  assert.match(pocSource, /summary\.hr/);
+});
+
+test('Option B filters types without mutating or reordering source rows', () => {
+  const optionBSource = pocSource.slice(pocSource.indexOf('function TwoLineTable'), pocSource.indexOf('function RepeatBlockTable'));
+  for (const filter of ['All', 'Warmup', 'Run', 'Recovery', 'Cooldown', 'Extra KM', 'Not planned']) {
+    assert.match(pocSource, new RegExp(`'${filter}'`));
+  }
+  assert.match(optionBSource, /data-testid="option-b-type-filter"/);
+  assert.match(optionBSource, /aria-pressed=\{typeFilter === filter\}/);
+  assert.match(optionBSource, /rows\.filter\(\(row\) => optionBMatchesFilter\(row, typeFilter\)\)/);
+  assert.match(pocSource, /optionBStepLabel\(row\) === filter/);
+  assert.match(pocSource, /filter === 'Not planned' && row\.target === 'Not planned'/);
+  assert.match(optionBSource, /visibleRows\.map\(\(row\)/);
+  assert.match(optionBSource, /expandedRowId === row\.id/);
 });
 
 test('keeps the production comparison table implementation intact', () => {
