@@ -23,6 +23,26 @@ test('includes four table alternatives and representative workout samples', () =
   assert.doesNotMatch(pocSource, /\bCard\b/);
 });
 
+test('Option B uses accessible expandable lap rows without lap-count copy', () => {
+  assert.match(pocSource, /Option B · User preferred direction/);
+  assert.match(pocSource, /data-testid={`option-b-expand-\$\{row\.id\}`}/);
+  assert.match(pocSource, /aria-expanded=\{isExpanded\}/);
+  assert.match(pocSource, /aria-controls={`option-b-laps-\$\{row\.id\}`}/);
+  assert.match(pocSource, /setExpandedRowId\(isExpanded \? null : row\.id\)/);
+  assert.match(pocSource, /data-testid={`option-b-laps-\$\{row\.id\}`}/);
+  assert.match(pocSource, /<td colSpan=\{4\}/);
+  assert.doesNotMatch(pocSource, /recorded laps/i);
+});
+
+test('Option B preserves repeat hierarchy and lap detail columns', () => {
+  assert.match(pocSource, /Repeat \{row\.repeatCount\} times/);
+  assert.match(pocSource, /Rep \$\{rep\} · Run/);
+  assert.match(pocSource, /Rep \$\{rep\} · Recovery/);
+  for (const heading of ['Lap', 'Type', 'Duration', 'Distance', 'Pace', 'HR']) {
+    assert.match(pocSource, new RegExp(`>${heading}(?:<|\\s)`));
+  }
+});
+
 test('keeps the production comparison table implementation intact', () => {
   assert.match(productionSource, /data-testid="workout-comparison-table"/);
   assert.doesNotMatch(productionSource, /WorkoutComparisonTablePoc/);

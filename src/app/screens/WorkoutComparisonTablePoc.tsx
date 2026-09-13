@@ -1,4 +1,14 @@
 import { Fragment, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+
+type SampleLap = {
+  lap: number;
+  type: string;
+  duration: string;
+  distance: string;
+  pace: string;
+  hr: string;
+};
 
 type SampleRow = {
   id: string;
@@ -13,6 +23,7 @@ type SampleRow = {
   delta: string;
   hr: string;
   details: string;
+  laps?: SampleLap[];
 };
 
 type SampleWorkout = {
@@ -23,22 +34,29 @@ type SampleWorkout = {
 };
 
 const intervalRows: SampleRow[] = [
-  { id: 'warmup', step: 'Warmup', kind: 'warmup', target: '25:00', plannedPace: 'Easy', actual: '3.89 km · 25:00', actualPace: '6:26/km', delta: 'On plan', hr: '142', details: '4 recorded laps' },
+  { id: 'warmup', step: 'Warmup', kind: 'warmup', target: '25:00', plannedPace: 'Easy', actual: '3.89 km · 25:00', actualPace: '6:26/km', delta: 'On plan', hr: '142', details: 'Easy opening segment', laps: [
+    { lap: 1, type: 'Warmup', duration: '12:42', distance: '2.00 km', pace: '6:21/km', hr: '138' },
+    { lap: 2, type: 'Warmup', duration: '12:18', distance: '1.89 km', pace: '6:30/km', hr: '146' },
+  ] },
   ...Array.from({ length: 5 }, (_, index) => {
     const rep = index + 1;
     return [
-      { id: `run-${rep}`, step: `Rep ${rep} · Run`, kind: 'run' as const, repeat: rep, repeatCount: 5, target: '1.50 km', plannedPace: '5:30/km', actual: `1.50 km · 8:${String(10 + index).padStart(2, '0')}`, actualPace: `${index % 2 ? '5:29' : '5:27'}/km`, delta: index % 2 ? '-0:01/km' : '-0:03/km', hr: String(152 + index), details: '2 recorded laps' },
-      { id: `recovery-${rep}`, step: `Rep ${rep} · Recovery`, kind: 'recovery' as const, repeat: rep, repeatCount: 5, target: '1:30', plannedPace: 'Easy', actual: `0.${13 + index} km · 1:30`, actualPace: `${6 + index}:5${index}/km`, delta: 'On plan', hr: String(139 + index), details: 'Recovery interval' },
+      { id: `run-${rep}`, step: `Rep ${rep} · Run`, kind: 'run' as const, repeat: rep, repeatCount: 5, target: '1.50 km', plannedPace: '5:30/km', actual: `1.50 km · 8:${String(10 + index).padStart(2, '0')}`, actualPace: `${index % 2 ? '5:29' : '5:27'}/km`, delta: index % 2 ? '-0:01/km' : '-0:03/km', hr: String(152 + index), details: 'Run interval', laps: [
+        { lap: 3 + index * 2, type: 'Run', duration: `8:${String(10 + index).padStart(2, '0')}`, distance: '1.50 km', pace: `${index % 2 ? '5:29' : '5:27'}/km`, hr: String(152 + index) },
+      ] },
+      { id: `recovery-${rep}`, step: `Rep ${rep} · Recovery`, kind: 'recovery' as const, repeat: rep, repeatCount: 5, target: '1:30', plannedPace: 'Easy', actual: `0.${13 + index} km · 1:30`, actualPace: `${6 + index}:5${index}/km`, delta: 'On plan', hr: String(139 + index), details: 'Recovery interval', laps: [
+        { lap: 4 + index * 2, type: 'Recovery', duration: '1:30', distance: `0.${13 + index} km`, pace: `${6 + index}:5${index}/km`, hr: String(139 + index) },
+      ] },
     ];
   }).flat(),
-  { id: 'cooldown', step: 'Cooldown', kind: 'cooldown', target: '15:00', plannedPace: 'Easy', actual: '2.21 km · 15:00', actualPace: '6:47/km', delta: 'On plan', hr: '145', details: '3 recorded laps' },
-  { id: 'extra', step: 'Extra KM', kind: 'extra', target: 'Not planned', plannedPace: '—', actual: '0.42 km · 2:51', actualPace: '6:47/km', delta: '+0.42 km', hr: '149', details: 'Recorded after cooldown' },
+  { id: 'cooldown', step: 'Cooldown', kind: 'cooldown', target: '15:00', plannedPace: 'Easy', actual: '2.21 km · 15:00', actualPace: '6:47/km', delta: 'On plan', hr: '145', details: 'Easy closing segment', laps: [{ lap: 13, type: 'Cooldown', duration: '15:00', distance: '2.21 km', pace: '6:47/km', hr: '145' }] },
+  { id: 'extra', step: 'Extra KM', kind: 'extra', target: 'Not planned', plannedPace: '—', actual: '0.42 km · 2:51', actualPace: '6:47/km', delta: '+0.42 km', hr: '149', details: 'Recorded after cooldown', laps: [{ lap: 14, type: 'Extra', duration: '2:51', distance: '0.42 km', pace: '6:47/km', hr: '149' }] },
 ];
 
 const fartlekRows: SampleRow[] = Array.from({ length: 6 }, (_, index) => {
   const rep = index + 1;
   return [
-    { id: `f-fast-a-${rep}`, step: `Rep ${rep} · Fast`, kind: 'run' as const, repeat: rep, repeatCount: 6, target: '2:00', plannedPace: 'Fast', actual: `0.${48 + index} km · 2:00`, actualPace: `4:${8 + index}/km`, delta: 'On target', hr: String(158 + index), details: 'Fast interval' },
+    { id: `f-fast-a-${rep}`, step: `Rep ${rep} · Fast`, kind: 'run' as const, repeat: rep, repeatCount: 6, target: '2:00', plannedPace: 'Fast', actual: `0.${48 + index} km · 2:00`, actualPace: `4:${8 + index}/km`, delta: 'On target', hr: String(158 + index), details: 'Fast interval', laps: [{ lap: index * 4 + 1, type: 'Fast', duration: '2:00', distance: `0.${48 + index} km`, pace: `4:${8 + index}/km`, hr: String(158 + index) }] },
     { id: `f-easy-a-${rep}`, step: `Rep ${rep} · Easy`, kind: 'recovery' as const, repeat: rep, repeatCount: 6, target: '1:00', plannedPace: 'Easy', actual: '0.15 km · 1:00', actualPace: '6:40/km', delta: 'On target', hr: String(148 + index), details: 'Easy interval' },
     { id: `f-fast-b-${rep}`, step: `Rep ${rep} · Fast`, kind: 'run' as const, repeat: rep, repeatCount: 6, target: '1:00', plannedPace: 'Fast', actual: '0.24 km · 1:00', actualPace: '4:10/km', delta: 'On target', hr: String(160 + index), details: 'Fast interval' },
     { id: `f-easy-b-${rep}`, step: `Rep ${rep} · Easy`, kind: 'recovery' as const, repeat: rep, repeatCount: 6, target: '1:00', plannedPace: 'Easy', actual: '0.14 km · 1:00', actualPace: '7:09/km', delta: '+0:29/km', hr: String(146 + index), details: 'Easy interval' },
@@ -103,16 +121,38 @@ function GroupedTable({ rows }: { rows: SampleRow[] }) {
 }
 
 function TwoLineTable({ rows }: { rows: SampleRow[] }) {
+  const [expandedRowId, setExpandedRowId] = useState<string | null>(rows.find((row) => row.kind === 'run')?.id ?? null);
+  let repeatHeaderShown = false;
   return (
-    <div className="overflow-x-auto rounded-lg border border-zinc-800">
-      <table className="w-full min-w-[680px] border-collapse bg-zinc-950" data-testid="poc-option-b-table">
+    <div className="overflow-hidden rounded-lg border border-zinc-800">
+      <table className="w-full table-fixed border-collapse bg-zinc-950" data-testid="poc-option-b-table">
         <thead className="bg-zinc-900"><tr><th className={th}>Step</th><th className={th}>Target</th><th className={th}>Actual</th><th className={th}>Δ</th></tr></thead>
-        <tbody>{rows.map((row) => <tr key={row.id} className={`border-t border-zinc-800 ${rowTone[row.kind]}`}>
-          <td className={`${td} w-[25%] font-semibold text-white`}>{row.step}<span className="mt-1 block text-xs font-normal text-zinc-500">{row.details}</span></td>
-          <td className={`${td} w-[25%]`}><span className="font-semibold text-white">{row.target}</span><span className="mt-1 block text-xs text-zinc-400">Planned pace · {row.plannedPace}</span></td>
-          <td className={`${td} w-[34%]`}><span className="font-semibold text-white">{row.actual}</span><span className="mt-1 block text-xs text-emerald-400">Actual pace · {row.actualPace} · HR {row.hr}</span></td>
-          <td className={`${td} w-[16%] font-semibold tabular-nums text-cyan-300`}>{row.delta}</td>
-        </tr>)}</tbody>
+        <tbody>{rows.map((row) => {
+          const showRepeatHeader = Boolean(row.repeat && !repeatHeaderShown);
+          if (showRepeatHeader) repeatHeaderShown = true;
+          const hasLaps = Boolean(row.laps?.length);
+          const isExpanded = expandedRowId === row.id;
+          return <Fragment key={row.id}>
+            {showRepeatHeader ? <tr className="border-y border-cyan-900/70 bg-cyan-950/80"><td colSpan={4} className="px-4 py-2.5 text-sm font-semibold text-cyan-200">Repeat {row.repeatCount} times <span className="ml-2 font-normal text-cyan-400">Run + recovery</span></td></tr> : null}
+            <tr className={`border-t border-zinc-800 ${rowTone[row.kind]}`}>
+              <td className="w-[30%] px-2 py-3 align-top text-sm font-semibold text-white sm:w-[25%] sm:px-4 sm:py-3.5">
+                <div className="flex items-center gap-2">
+                  {hasLaps ? <button type="button" onClick={() => setExpandedRowId(isExpanded ? null : row.id)} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-zinc-700 bg-zinc-900 text-zinc-300 transition hover:border-zinc-500 hover:text-white" aria-expanded={isExpanded} aria-controls={`option-b-laps-${row.id}`} aria-label={`${isExpanded ? 'Collapse' : 'Expand'} lap details for ${row.step}`} data-testid={`option-b-expand-${row.id}`}><ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`} /></button> : <span className="h-9 w-9 shrink-0" />}
+                  <span>{row.step}</span>
+                </div>
+              </td>
+              <td className="w-[23%] px-2 py-3 align-top text-sm text-zinc-200 sm:w-[25%] sm:px-4 sm:py-3.5"><span className="font-semibold text-white">{row.target}</span><span className="mt-1 block text-xs text-zinc-400">Planned pace · {row.plannedPace}</span></td>
+              <td className="w-[31%] px-2 py-3 align-top text-sm text-zinc-200 sm:w-[34%] sm:px-4 sm:py-3.5"><span className="font-semibold text-white">{row.actual}</span><span className="mt-1 block text-xs text-emerald-400">Actual pace · {row.actualPace} · HR {row.hr}</span></td>
+              <td className="w-[16%] px-2 py-3 text-right align-top text-xs font-semibold tabular-nums text-cyan-300 sm:px-4 sm:py-3.5 sm:text-left sm:text-sm">{row.delta}</td>
+            </tr>
+            {isExpanded && row.laps ? <tr className="border-t border-zinc-800 bg-zinc-900/45" id={`option-b-laps-${row.id}`} data-testid={`option-b-laps-${row.id}`}><td colSpan={4} className="px-3 py-3 sm:px-5">
+              <table className="w-full table-fixed border-collapse text-xs sm:text-sm" aria-label={`Laps for ${row.step}`}>
+                <thead><tr className="text-zinc-500"><th className="w-[22%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Lap <span className="sm:hidden">/ type</span></th><th className="hidden px-1 py-2 text-left font-medium sm:table-cell sm:px-2">Type</th><th className="w-[24%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Duration</th><th className="w-[26%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Distance</th><th className="w-[28%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Pace <span className="sm:hidden">/ HR</span></th><th className="hidden px-1 py-2 text-right font-medium sm:table-cell sm:px-2">HR</th></tr></thead>
+                <tbody>{row.laps.map((lap) => <tr key={`${row.id}-lap-${lap.lap}`} className="border-t border-zinc-800/80 text-zinc-200"><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.lap}<span className="mt-0.5 block text-[11px] text-zinc-500 sm:hidden">{lap.type}</span></td><td className="hidden px-1 py-2.5 sm:table-cell sm:px-2">{lap.type}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.duration}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.distance}</td><td className="px-1 py-2.5 tabular-nums text-emerald-400 sm:px-2">{lap.pace}<span className="mt-0.5 block text-[11px] text-zinc-500 sm:hidden">HR {lap.hr}</span></td><td className="hidden px-1 py-2.5 text-right tabular-nums sm:table-cell sm:px-2">{lap.hr}</td></tr>)}</tbody>
+              </table>
+            </td></tr> : null}
+          </Fragment>;
+        })}</tbody>
       </table>
     </div>
   );
@@ -173,7 +213,7 @@ export function WorkoutComparisonTablePoc() {
 
         <div className="space-y-14 pt-10">
           <OptionFrame title="Option A" description="Grouped planned / actual comparison" pros="Five generous columns create the fastest side-by-side scan and reduce horizontal travel." cons="Still needs horizontal scrolling at phone widths." useCase="Desktop-first analysis and coach review."><GroupedTable rows={sample.rows} /></OptionFrame>
-          <OptionFrame title="Option B" description="Two-line rows" pros="Keeps four stable columns while exposing pace, duration, distance, and HR without tiny type." cons="Rows are taller, so long repeat workouts require more vertical scrolling." useCase="Mixed desktop and tablet use where every metric should remain visible."><TwoLineTable rows={sample.rows} /></OptionFrame>
+          <OptionFrame title="Option B · User preferred direction" description="Two-line rows with expandable laps" pros="The chevron preserves detailed lap inspection without cluttering the Step column or shrinking the primary comparison." cons="Rows are taller, so long repeat workouts require more vertical scrolling." useCase="Preferred production direction across desktop and mobile."><TwoLineTable rows={sample.rows} /></OptionFrame>
           <OptionFrame title="Option C" description="Repeat blocks with sticky headers" pros="Repeat structure remains visible while scrolling through long interval or fartlek sessions." cons="Seven columns still require a wider viewport and the grouping adds visual hierarchy." useCase="Long, repeat-heavy workouts on desktop."><RepeatBlockTable rows={sample.rows} /></OptionFrame>
           <OptionFrame title="Option D" description="Desktop full table + mobile condensed table" pros="Uses the available width on desktop and preserves readable 14px table rows at 390px without horizontal scrolling." cons="Secondary metrics move to a second line on mobile, so the desktop and mobile scans differ slightly." useCase="Production: one responsive table pattern across athlete and coach devices.">
             <div className="space-y-6">
@@ -186,8 +226,8 @@ export function WorkoutComparisonTablePoc() {
         <section className="mt-16 border-y border-cyan-900/60 bg-cyan-950/20 py-10">
           <div className="px-4 sm:px-8">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-cyan-400">Recommendation</p>
-            <h2 className="mt-2 text-2xl font-semibold">Adopt Option D, using Option C’s repeat header.</h2>
-            <p className="mt-3 max-w-4xl text-base leading-7 text-zinc-300">The responsive column strategy solves the mobile-width problem without hiding the planned-versus-actual comparison. A spanning “Repeat N times” row adds the strongest part of Option C for interval workouts, while non-repeat and Extra KM rows remain in the same table grammar.</p>
+            <h2 className="mt-2 text-2xl font-semibold">Develop Option B as the production direction.</h2>
+            <p className="mt-3 max-w-4xl text-base leading-7 text-zinc-300">The two-line rows keep planned versus actual values easy to compare, while a chevron reveals the exact laps for one step directly beneath it. The spanning repeat header preserves interval structure without adding cards or cluttering the Step column.</p>
           </div>
         </section>
       </div>
