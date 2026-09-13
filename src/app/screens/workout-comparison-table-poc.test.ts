@@ -80,7 +80,9 @@ test('Option B filters types without mutating or reordering source rows', () => 
   assert.match(optionBSource, /expandedRowId === row\.id/);
 });
 
-test('keeps the production comparison table implementation intact', () => {
+test('keeps the POC isolated while production uses the approved Option B layout', () => {
   assert.match(productionSource, /data-testid="workout-comparison-table"/);
+  assert.match(productionSource, /data-layout="option-b"/);
+  assert.match(productionSource, /data-testid="workout-step-type-filter"/);
   assert.doesNotMatch(productionSource, /WorkoutComparisonTablePoc/);
 });

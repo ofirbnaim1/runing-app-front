@@ -7,29 +7,36 @@ import { buildRepeatContextMap } from '../utils/workoutRepeatContext.ts';
 
 const source = readFileSync(resolve(process.cwd(), 'src/app/screens/WorkoutDetails.tsx'), 'utf8');
 
-test('comparison table keeps structural target separate from pace', () => {
-  assert.match(source, /<th[^>]*>Target<\/th>[\s\S]*?<th[^>]*>Pace<\/th>/);
+test('comparison table uses one Option B planned versus actual layout', () => {
+  assert.equal((source.match(/data-testid="workout-comparison-table"/g) || []).length, 1);
+  assert.match(source, /data-layout="option-b"/);
+  assert.match(source, />Step<\/th>[\s\S]*?>Target<\/th>[\s\S]*?>Actual<\/th>[\s\S]*?>Δ<\/th>/);
+  assert.doesNotMatch(source, /data-layout="balanced"/);
+  assert.doesNotMatch(source, />Actual pace<\/th>/);
+});
+
+test('comparison table keeps structural target separate from planned pace', () => {
   assert.match(source, /\{formatStepStructuralTarget\(group\)\}[\s\S]*?\{plannedValue\.label\}/);
   assert.doesNotMatch(source, /formatStepStructuralTarget\(group\)[^}]*plannedValue\.label/);
 });
 
-test('comparison table places delta before duration and distance', () => {
-  assert.match(source, />Δ<\/th>[\s\S]*?>Duration<\/th>[\s\S]*?>Distance<\/th>/);
-  assert.match(source, /differenceSummary\.label[\s\S]*?ACTUAL_STEP_METRICS\.map/);
+test('comparison rows keep actual distance, duration, pace, HR, then delta', () => {
+  assert.match(source, /formatWorkoutStepActualMetric\(group, 'distance'\)[\s\S]*?formatWorkoutStepActualMetric\(group, 'time'\)/);
+  assert.match(source, /Actual pace · \{actualValue\} · HR \{formatWorkoutStepActualMetric\(group, 'hr'\)\}[\s\S]*?differenceSummary\.label/);
 });
 
-test('comparison table fills the card while retaining a compact mobile scroll width', () => {
+test('comparison table fills the card without the old dense minimum width', () => {
   const marker = source.indexOf('data-testid="workout-comparison-table"');
   const table = marker >= 0 ? source.slice(source.lastIndexOf('<table', marker), marker + 40) : '';
 
-  assert.match(table, /data-layout="balanced"/);
+  assert.match(table, /data-layout="option-b"/);
   assert.match(table, /\bw-full\b/);
-  assert.match(table, /w-\[36rem\]/);
-  assert.match(table, /sm:min-w-0/);
+  assert.doesNotMatch(table, /min-w-\[36rem\]/);
 });
 
 test('comparison summary retains pace, duration, distance, and heart rate', () => {
-  assert.match(source, />Summary<[\s\S]*?>Pace<[\s\S]*?>Duration<[\s\S]*?>Distance<[\s\S]*?>HR</);
+  assert.match(source, />Summary<[\s\S]*?summaryMetrics\.distanceLabel[\s\S]*?summaryMetrics\.timeLabel[\s\S]*?summaryMetrics\.avgPaceLabel[\s\S]*?summaryMetrics\.avgHrLabel/);
+  assert.match(source, /selectedStepFilter === 'All' \? 'Workout totals'/);
 });
 
 test('comparison table renders repeat occurrences as normal rows without presentation labels', () => {
@@ -52,6 +59,52 @@ test('target cell contains only the structural planned value', () => {
   assert.match(targetCell, /formatStepStructuralTarget\(group\)/);
   assert.doesNotMatch(targetCell, /formatStepTypeLabel/);
   assert.doesNotMatch(targetCell, /repeatContext|Rep \$\{/);
+});
+
+test('Option B step labels are type-only while repeat rows stay separate', () => {
+  assert.match(source, /data-testid={`workout-step-label-\$\{group\.stepIndex\}`}>\{formatStepTypeLabel\(group\)\}/);
+  assert.doesNotMatch(source, /Rep \$\{/);
+  assert.doesNotMatch(source, /Repeat \{.*repeatCount.*\} times/);
+  assert.doesNotMatch(source, /7\.50 km|7:05/);
+});
+
+test('Option B chevrons are accessible, subtle, and only appear for rows with laps', () => {
+  assert.match(source, /function hasExpandableActualLaps[\s\S]*?actualLaps\.length > 0/);
+  assert.match(source, /data-testid={`workout-step-expand-\$\{group\.stepIndex\}`}/);
+  assert.match(source, /aria-expanded=\{isExpanded\}/);
+  assert.match(source, /aria-controls={`workout-step-laps-\$\{group\.stepIndex\}`}/);
+  assert.match(source, /focus-visible:ring-2/);
+  assert.match(source, /rotate-180/);
+  assert.doesNotMatch(source, /h-5 w-5 items-center justify-center rounded-md border/);
+});
+
+test('expanded row-specific lap table has five columns and no Type column', () => {
+  const start = source.indexOf('aria-label={`Laps for ${formatStepTypeLabel(group)}');
+  const end = source.indexOf('</table>', start);
+  const lapTable = start >= 0 && end >= 0 ? source.slice(start, end) : '';
+  assert.match(lapTable, />Lap<\/th>[\s\S]*?>Duration<\/th>[\s\S]*?>Distance<\/th>[\s\S]*?>Pace<\/th>[\s\S]*?>HR<\/th>/);
+  assert.doesNotMatch(lapTable, />Type<\/th>/);
+  assert.match(lapTable, /group\.actualLaps\.map/);
+  assert.match(source, /data-testid={`workout-step-laps-\$\{group\.stepIndex\}`}/);
+  assert.match(source, /<td colSpan=\{4\}/);
+});
+
+test('type filters preserve source order and hide nonmatching rows', () => {
+  assert.match(source, /data-testid="workout-step-type-filter"/);
+  for (const filter of ['All', 'Warmup', 'Run', 'Recovery', 'Cooldown', 'Extra KM', 'Not planned']) {
+    assert.match(source, new RegExp(`['\"]${filter}['\"]`));
+  }
+  assert.match(source, /groups\.filter\(\(group\) => isMeaningfulWorkoutStepGroup\(group\) && formatStepTypeLabel\(group\) === selectedStepFilter\)/);
+  assert.match(source, /pagedStructureRows = useMemo[\s\S]*?filteredStepGroups\.slice/);
+  assert.match(source, /setExpandedStepIndexes\(\[\]\)/);
+});
+
+test('Extra KM remains not planned and uses real unassigned lap summary data', () => {
+  assert.match(source, />Extra KM<\/span>/);
+  assert.match(source, />Not planned<\/span>/);
+  assert.match(source, /extraSummaryMetrics\.distanceLabel/);
+  assert.match(source, /extraSummaryMetrics\.timeLabel/);
+  assert.match(source, /visibleUnassignedLapRows\.map/);
 });
 
 function repeatRow(stepIndex: number, iterationIndex: number, childIndex: number): WorkoutStepGroupDto {

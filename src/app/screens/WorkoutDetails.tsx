@@ -14,7 +14,7 @@ import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDurationHms } from '../utils/formatters';
-import { ACTUAL_STEP_METRICS, formatWorkoutStepActualMetric } from '../utils/workoutStepMetrics';
+import { formatWorkoutStepActualMetric } from '../utils/workoutStepMetrics';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { getRunOrigin, getRunOriginLabel } from '../utils/runningActivities';
 import { PageBackNavigation } from '../components/PageBackNavigation';
@@ -59,6 +59,7 @@ type UnassignedLapRow = {
 
 const STEP_TYPE_ORDER = ['Warmup', 'Run', 'Recovery', 'Cooldown', 'Rest'] as const;
 const EXTRA_KM_FILTER = 'Extra KM';
+const NOT_PLANNED_FILTER = 'Not planned';
 const EXTRA_DISTANCE_TOLERANCE_KM = 0.05;
 const EXTRA_DURATION_TOLERANCE_SECONDS = 30;
 
@@ -380,7 +381,7 @@ function formatStepMetricType(group: WorkoutStepGroupDto) {
 }
 
 function hasExpandableActualLaps(group: WorkoutStepGroupDto) {
-  return group.actualLaps.length > 1;
+  return group.actualLaps.length > 0;
 }
 
 function isMeaningfulWorkoutStepGroup(group: WorkoutStepGroupDto) {
@@ -515,7 +516,7 @@ export function WorkoutDetails() {
   const [stepsPageSize, setStepsPageSize] = useState(10);
   const [expandedStepIndexes, setExpandedStepIndexes] = useState<number[]>([]);
   const [unassignedExpanded, setUnassignedExpanded] = useState(false);
-  const [selectedStepFilter, setSelectedStepFilter] = useState('Total');
+  const [selectedStepFilter, setSelectedStepFilter] = useState('All');
   const plannedVsActualRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -590,25 +591,25 @@ export function WorkoutDetails() {
     const groups = workout?.plannedVsActual.groups ?? [];
     const present = new Set(groups.map((group) => normalizeStepTypeLabel(group.intensity)));
     return [
-      'Total',
+      'All',
       ...STEP_TYPE_ORDER.filter((label) => present.has(label)),
-      ...(meaningfulExtraLaps.length ? [EXTRA_KM_FILTER] : []),
+      ...(meaningfulExtraLaps.length ? [EXTRA_KM_FILTER, NOT_PLANNED_FILTER] : []),
     ];
   }, [meaningfulExtraLaps.length, workout]);
 
   useEffect(() => {
     if (!availableStepFilters.includes(selectedStepFilter)) {
-      setSelectedStepFilter('Total');
+      setSelectedStepFilter('All');
     }
   }, [availableStepFilters, selectedStepFilter]);
 
   const filteredStepGroups = useMemo(() => {
     const groups = workout?.plannedVsActual.groups ?? [];
-    if (selectedStepFilter === 'Total') {
+    if (selectedStepFilter === 'All') {
       return groups.filter(isMeaningfulWorkoutStepGroup);
     }
 
-    if (selectedStepFilter === EXTRA_KM_FILTER) {
+    if (selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER) {
       return [];
     }
 
@@ -624,7 +625,7 @@ export function WorkoutDetails() {
   }, [meaningfulExtraLaps]);
 
   const visibleUnassignedLapRows = useMemo(() => {
-    if (selectedStepFilter === 'Total' || selectedStepFilter === EXTRA_KM_FILTER) {
+    if (selectedStepFilter === 'All' || selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER) {
       return unassignedLapRows;
     }
 
@@ -636,13 +637,13 @@ export function WorkoutDetails() {
   }, [unassignedActualLaps]);
 
   const summaryMetrics = useMemo(() => {
-    if (workout && selectedStepFilter === 'Total') {
+    if (workout && selectedStepFilter === 'All') {
       return buildSummaryFromWorkout(workout);
     }
 
     const groupedLaps = filteredStepGroups.flatMap((group) => group.actualLaps);
     const relevantLaps =
-      selectedStepFilter === EXTRA_KM_FILTER
+      selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER
         ? unassignedActualLaps
         : groupedLaps;
 
@@ -662,6 +663,8 @@ export function WorkoutDetails() {
 
   useEffect(() => {
     setStepsPage(0);
+    setExpandedStepIndexes([]);
+    setUnassignedExpanded(false);
   }, [stepsPageSize, filteredStepGroups.length, selectedStepFilter]);
 
   useEffect(() => {
@@ -673,7 +676,7 @@ export function WorkoutDetails() {
   }, [workout?.activityId]);
 
   useEffect(() => {
-    setSelectedStepFilter('Total');
+    setSelectedStepFilter('All');
   }, [workout?.activityId]);
 
   const pagedStructureRows = useMemo(() => {
@@ -791,7 +794,7 @@ export function WorkoutDetails() {
           )}
 
           {availableStepFilters.length > 1 ? (
-            <div className="mb-4 flex flex-wrap gap-2">
+            <div className="mb-4 flex flex-wrap gap-2" aria-label="Filter workout steps by type" data-testid="workout-step-type-filter">
               {availableStepFilters.map((filter) => {
                 const isActive = selectedStepFilter === filter;
                 return (
@@ -814,7 +817,7 @@ export function WorkoutDetails() {
           ) : null}
 
           <div className={`${isActualOnly || stepsView === 'chart' ? 'block' : 'hidden'}`}>
-            {selectedStepFilter === EXTRA_KM_FILTER ? (
+            {selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER ? (
               <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-5 text-sm text-zinc-300">
                 No planned step chart for Extra KM.
               </div>
@@ -918,22 +921,18 @@ export function WorkoutDetails() {
 
           <div className={`${!isActualOnly && stepsView === 'table' ? 'block' : 'hidden'}`}>
             {hasGroupedComparison || isPlannedOnly || isLegacyFallback ? (
-              <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-zinc-950/50">
+              <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/50">
                 <table
-                  className="w-full min-w-[36rem] table-fixed text-[11px] sm:min-w-0 sm:text-sm"
-                  data-layout="balanced"
+                  className="w-full table-fixed text-sm"
+                  data-layout="option-b"
                   data-testid="workout-comparison-table"
                 >
                   <thead>
-                    <tr className="border-b border-zinc-800 bg-zinc-900/40 text-[9px] tracking-[0.04em] text-zinc-500 sm:text-[11px] sm:tracking-[0.08em]">
-                      <th className="w-5 px-0.5 py-1.5 text-left font-medium sm:w-8 sm:px-1.5 sm:py-2">#</th>
-                      <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[12%] sm:px-1.5 sm:py-2">Target</th>
-                      <th className="w-[17%] px-0.5 py-1.5 text-left font-medium sm:w-[17%] sm:px-1.5 sm:py-2">Pace</th>
-                      <th className="w-[17%] px-0.5 py-1.5 text-left font-medium sm:w-[16%] sm:px-1.5 sm:py-2">Actual pace</th>
-                      <th className="w-[12%] px-1 py-1.5 text-center font-medium sm:w-[12%] sm:px-1.5 sm:py-2">Δ</th>
-                      <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[14%] sm:px-1.5 sm:py-2">Duration</th>
-                      <th className="w-[14%] px-0.5 py-1.5 text-left font-medium sm:w-[14%] sm:px-1.5 sm:py-2">Distance</th>
-                      <th className="w-[7%] px-0 py-1.5 text-right font-medium sm:w-[7%] sm:py-2"></th>
+                    <tr className="border-b border-zinc-800 bg-zinc-900/60 text-[10px] uppercase tracking-[0.08em] text-zinc-500 sm:text-xs sm:tracking-[0.12em]">
+                      <th className="w-[30%] px-2 py-3 text-left font-semibold sm:w-[25%] sm:px-4">Step</th>
+                      <th className="w-[23%] px-2 py-3 text-left font-semibold sm:w-[25%] sm:px-4">Target</th>
+                      <th className="w-[31%] px-2 py-3 text-left font-semibold sm:w-[34%] sm:px-4">Actual</th>
+                      <th className="w-[16%] px-2 py-3 text-right font-semibold sm:px-4 sm:text-left">Δ</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -946,26 +945,34 @@ export function WorkoutDetails() {
 
                       return (
                         <Fragment key={`group-${group.stepIndex}`}>
-                          <tr className="border-b border-zinc-800/70 hover:bg-zinc-900/25">
-                            <td className="whitespace-nowrap px-0.5 py-2 text-[11px] font-semibold tabular-nums text-white sm:px-1.5 sm:py-2.5 sm:text-sm">
-                              {group.displayOrder ?? group.stepIndex + 1}
-                            </td>
-                            <td className="px-0.5 py-2 sm:px-2 sm:py-2.5">
-                              <div className="truncate whitespace-nowrap text-[11px] font-medium text-zinc-200 sm:text-sm">
-                                {formatStepStructuralTarget(group)}
+                          <tr className="border-b border-zinc-800/70 hover:bg-zinc-900/25" data-testid={`workout-step-row-${group.stepIndex}`}>
+                            <td className="px-2 py-3 align-top sm:px-4 sm:py-3.5">
+                              <div className="flex items-center gap-1">
+                                {hasExpandableLaps ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleExpandedStep(group.stepIndex)}
+                                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-zinc-500 transition-colors hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
+                                    aria-expanded={isExpanded}
+                                    aria-controls={`workout-step-laps-${group.stepIndex}`}
+                                    aria-label={`${isExpanded ? 'Collapse' : 'Expand'} lap details for ${formatStepTypeLabel(group)}, step ${group.stepIndex + 1}`}
+                                    data-testid={`workout-step-expand-${group.stepIndex}`}
+                                  >
+                                    <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
+                                  </button>
+                                ) : <span className="h-9 w-9 shrink-0" />}
+                                <span className="font-semibold text-white" data-testid={`workout-step-label-${group.stepIndex}`}>{formatStepTypeLabel(group)}</span>
                               </div>
                             </td>
-                            <td className="px-0.5 py-2 sm:px-2 sm:py-2.5">
-                              <div className="overflow-hidden text-ellipsis whitespace-nowrap text-[11px] tabular-nums text-zinc-100 sm:text-sm">
-                                {plannedValue.label}
-                              </div>
+                            <td className="px-2 py-3 align-top text-zinc-200 sm:px-4 sm:py-3.5">
+                              <span className="font-semibold text-white">{formatStepStructuralTarget(group)}</span>
+                              <span className="mt-1 block text-xs text-zinc-400">Planned pace · {plannedValue.label}</span>
                             </td>
-                            <td className="px-0.5 py-2 sm:px-2 sm:py-2.5">
-                              <div className="truncate whitespace-nowrap text-[11px] tabular-nums text-zinc-100 sm:text-sm">
-                                {actualValue}
-                              </div>
+                            <td className="px-2 py-3 align-top text-zinc-200 sm:px-4 sm:py-3.5">
+                              <span className="font-semibold text-white">{formatWorkoutStepActualMetric(group, 'distance')} · {formatWorkoutStepActualMetric(group, 'time')}</span>
+                              <span className="mt-1 block text-xs text-emerald-400">Actual pace · {actualValue} · HR {formatWorkoutStepActualMetric(group, 'hr')}</span>
                             </td>
-                            <td className="px-0.5 py-2 text-center sm:px-2 sm:py-2.5">
+                            <td className="px-2 py-3 text-right align-top text-xs font-semibold tabular-nums sm:px-4 sm:py-3.5 sm:text-left sm:text-sm">
                               {!isPlannedOnly && plannedValue.kind === 'pace' && differenceSummary.isExact ? (
                                 <span
                                   className="inline-flex items-center justify-center text-base leading-none"
@@ -980,42 +987,18 @@ export function WorkoutDetails() {
                                 </div>
                               )}
                             </td>
-                            {ACTUAL_STEP_METRICS.map((metric) => (
-                              <td
-                                key={`group-${group.stepIndex}-${metric.key}`}
-                                className="px-0.5 py-2 sm:px-1.5 sm:py-2.5"
-                                dir="ltr"
-                              >
-                                <div className="truncate whitespace-nowrap text-[11px] tabular-nums text-zinc-100 sm:text-sm">
-                                  {formatWorkoutStepActualMetric(group, metric.key)}
-                                </div>
-                              </td>
-                            ))}
-                            <td className="px-0 py-1.5 text-right sm:py-2">
-                              {hasExpandableLaps ? (
-                                <button
-                                  type="button"
-                                  onClick={() => toggleExpandedStep(group.stepIndex)}
-                                  className="inline-flex h-5 w-5 items-center justify-center rounded-md border border-zinc-800 bg-zinc-900/60 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white sm:h-6 sm:w-6"
-                                  aria-expanded={isExpanded}
-                                  aria-label={isExpanded ? `Collapse step ${group.stepIndex + 1}` : `Expand step ${group.stepIndex + 1}`}
-                                >
-                                  <ChevronDown className={`h-3 w-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
-                                </button>
-                              ) : null}
-                            </td>
                           </tr>
                           {isExpanded ? (
-                            <tr className="border-b border-zinc-800/70 bg-zinc-950/90">
-                              <td colSpan={8} className="px-3 py-3">
+                            <tr className="border-b border-zinc-800/70 bg-zinc-950/90" id={`workout-step-laps-${group.stepIndex}`} data-testid={`workout-step-laps-${group.stepIndex}`}>
+                              <td colSpan={4} className="px-3 py-3 sm:px-5">
                                 {!isPlannedOnly && group.actualLaps.length > 0 ? (
                                   <div className="overflow-x-auto">
-                                    <table className="min-w-[24rem] w-full table-fixed text-[11px] sm:min-w-[28rem] sm:text-xs">
+                                    <table className="w-full table-fixed text-xs sm:text-sm" aria-label={`Laps for ${formatStepTypeLabel(group)}, step ${group.stepIndex + 1}`}>
                                     <thead>
                                       <tr className="border-b border-zinc-800 text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">
                                         <th className="w-10 px-1 py-1.5 text-left font-medium sm:w-12 sm:px-2 sm:py-2">Lap</th>
-                                        <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Distance</th>
                                         <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Duration</th>
+                                        <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Distance</th>
                                         <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Pace</th>
                                         <th className="w-[14%] px-1 py-1.5 text-right font-medium sm:px-2 sm:py-2">HR</th>
                                       </tr>
@@ -1030,11 +1013,11 @@ export function WorkoutDetails() {
                                         return (
                                           <tr key={`lap-${group.stepIndex}-${lap.lapIndex}`} className="border-b border-zinc-800/50 last:border-0">
                                             <td className="whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-200 sm:px-2 sm:py-2">{lap.lapIndex + 1}</td>
-                                            <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
-                                              {formatDistanceValue(lap.distanceKm)}
-                                            </td>
                                             <td className="truncate whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-300 sm:px-2 sm:py-2">
                                               {lapDuration}
+                                            </td>
+                                            <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
+                                              {formatDistanceValue(lap.distanceKm)}
                                             </td>
                                             <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
                                               {lapPace}
@@ -1064,46 +1047,41 @@ export function WorkoutDetails() {
                       );
                     })}
 
-                    {visibleUnassignedLapRows.length > 0 && (hasGroupedComparison || isLegacyFallback || selectedStepFilter === EXTRA_KM_FILTER) ? (
+                    {visibleUnassignedLapRows.length > 0 && (hasGroupedComparison || isLegacyFallback || selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER) ? (
                       <>
                         <tr className="border-b border-zinc-800/70 bg-zinc-900/20">
-                          <td className="whitespace-nowrap px-2 py-2.5 text-sm font-semibold text-zinc-200">{'\u2014'}</td>
-                          <td className="px-1 py-2 sm:px-2 sm:py-2.5">
-                            <div className="truncate whitespace-nowrap text-xs font-medium text-white sm:text-sm">Extra KM</div>
-                          </td>
-                          <td className="px-2 py-2.5 text-sm text-zinc-400">Not planned</td>
-                          <td className="px-2 py-2.5 text-sm text-zinc-200">
-                            {extraSummaryMetrics.distanceLabel}
-                            {' · '}
-                            {extraSummaryMetrics.timeLabel}
-                          </td>
-                          <td className="px-2 py-2.5 text-sm text-zinc-400"></td>
-                          <td className="px-2 py-2.5 text-sm text-zinc-200" dir="ltr">{extraSummaryMetrics.timeLabel}</td>
-                          <td className="px-2 py-2.5 text-sm text-zinc-200" dir="ltr">{extraSummaryMetrics.distanceLabel}</td>
-                          <td className="px-2 py-2.5 text-right">
-                            {visibleUnassignedLapRows.length > 1 ? (
+                          <td className="px-2 py-3 align-top sm:px-4 sm:py-3.5">
+                            <div className="flex items-center gap-1">
+                            {visibleUnassignedLapRows.length > 0 ? (
                               <button
                                 type="button"
                                 onClick={() => setUnassignedExpanded((current) => !current)}
-                                className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-zinc-800 bg-zinc-900/60 text-zinc-400 transition-colors hover:bg-zinc-800 hover:text-white"
+                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-zinc-500 transition-colors hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
                                 aria-expanded={unassignedExpanded}
+                                aria-controls="workout-extra-laps"
                                 aria-label={unassignedExpanded ? 'Collapse extra laps' : 'Expand extra laps'}
+                                data-testid="workout-extra-expand"
                               >
-                                <ChevronDown className={`h-3 w-3 transition-transform ${unassignedExpanded ? 'rotate-180' : ''}`} />
+                                <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform duration-200 ${unassignedExpanded ? 'rotate-180' : ''}`} />
                               </button>
                             ) : null}
+                            <span className="font-semibold text-white">Extra KM</span>
+                            </div>
                           </td>
+                          <td className="px-2 py-3 align-top sm:px-4 sm:py-3.5"><span className="font-semibold text-white">Not planned</span><span className="mt-1 block text-xs text-zinc-500">Planned pace · —</span></td>
+                          <td className="px-2 py-3 align-top sm:px-4 sm:py-3.5"><span className="font-semibold text-white">{extraSummaryMetrics.distanceLabel} · {extraSummaryMetrics.timeLabel}</span><span className="mt-1 block text-xs text-emerald-400">Actual pace · {extraSummaryMetrics.avgPaceLabel} · HR {extraSummaryMetrics.avgHrLabel}</span></td>
+                          <td className="px-2 py-3 text-right align-top text-xs font-semibold text-zinc-400 sm:px-4 sm:py-3.5 sm:text-left">—</td>
                         </tr>
-                        {unassignedExpanded && visibleUnassignedLapRows.length > 1 ? (
-                          <tr className="border-b border-zinc-800/70 bg-zinc-950/90">
-                              <td colSpan={8} className="px-3 py-3">
+                        {unassignedExpanded && visibleUnassignedLapRows.length > 0 ? (
+                          <tr className="border-b border-zinc-800/70 bg-zinc-950/90" id="workout-extra-laps" data-testid="workout-extra-laps">
+                              <td colSpan={4} className="px-3 py-3 sm:px-5">
                                 <div className="overflow-x-auto">
-                                  <table className="min-w-[24rem] w-full table-fixed text-[11px] sm:min-w-[28rem] sm:text-xs">
+                                  <table className="w-full table-fixed text-xs sm:text-sm" aria-label="Extra KM laps">
                                 <thead>
                                   <tr className="border-b border-zinc-800 text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">
                                     <th className="w-10 px-1 py-1.5 text-left font-medium sm:w-12 sm:px-2 sm:py-2">Lap</th>
-                                    <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Distance</th>
                                     <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Duration</th>
+                                    <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Distance</th>
                                     <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Pace</th>
                                     <th className="w-[14%] px-1 py-1.5 text-right font-medium sm:px-2 sm:py-2">HR</th>
                                   </tr>
@@ -1112,11 +1090,11 @@ export function WorkoutDetails() {
                                   {visibleUnassignedLapRows.map((lap) => (
                                     <tr key={`unassigned-${lap.lapIndex}`} className="border-b border-zinc-800/50 last:border-0">
                                       <td className="whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-200 sm:px-2 sm:py-2">{lap.lapIndex}</td>
-                                      <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
-                                        {formatDistanceValue(lap.distanceKm)}
-                                      </td>
                                       <td className="truncate whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-300 sm:px-2 sm:py-2">
                                         {lap.timeLabel}
+                                      </td>
+                                      <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
+                                        {formatDistanceValue(lap.distanceKm)}
                                       </td>
                                       <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
                                         {lap.paceLabel}
@@ -1138,29 +1116,10 @@ export function WorkoutDetails() {
                   {(stepsRenderableCount > 0 || visibleUnassignedLapRows.length > 0) ? (
                     <tfoot>
                       <tr className="border-t border-zinc-800 bg-zinc-950/80 text-xs text-zinc-400">
-                        <td colSpan={8} className="px-2 py-2 sm:px-3 sm:py-2.5">
-                          <div className="flex items-center gap-3 sm:gap-4">
-                            <div className="shrink-0 whitespace-nowrap text-xs font-medium text-zinc-200 sm:text-sm">Summary</div>
-                            <div className="grid min-w-0 flex-1 grid-cols-4 gap-1 sm:gap-2">
-                              <div className="text-center">
-                                <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Pace</div>
-                                <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.avgPaceLabel}</div>
-                              </div>
-                              <div className="text-center">
-                                <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Duration</div>
-                                <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.timeLabel}</div>
-                              </div>
-                              <div className="text-center">
-                                <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">Distance</div>
-                                <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.distanceLabel}</div>
-                              </div>
-                              <div className="text-center">
-                                <div className="whitespace-nowrap text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">HR</div>
-                                <div className="whitespace-nowrap text-xs text-zinc-100 sm:text-sm">{summaryMetrics.avgHrLabel}</div>
-                              </div>
-                            </div>
-                          </div>
-                        </td>
+                        <th scope="row" className="px-2 py-4 text-left text-sm font-semibold text-white sm:px-4">Summary</th>
+                        <td className="px-2 py-4 text-xs text-zinc-400 sm:px-4">{selectedStepFilter === 'All' ? 'Workout totals' : `${selectedStepFilter} totals`}</td>
+                        <td className="px-2 py-4 text-sm font-semibold text-white sm:px-4"><span className="block">{summaryMetrics.distanceLabel} · {summaryMetrics.timeLabel}</span><span className="mt-1 block text-xs font-normal text-emerald-400">Avg pace · {summaryMetrics.avgPaceLabel} · Avg HR {summaryMetrics.avgHrLabel}</span></td>
+                        <td className="px-2 py-4 text-right text-xs font-medium text-zinc-400 sm:px-4 sm:text-left">Actual</td>
                       </tr>
                     </tfoot>
                   ) : null}
