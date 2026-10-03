@@ -37,3 +37,10 @@ test('Weekly Running Target editor and existing overview summary remain alongsid
   assert.match(source, /completedSummary\.totalTimeLabel/);
   assert.match(source, /completedSummary\.runs/);
 });
+
+test('coach Athlete Workouts Overview opts into authoritative actual Run pace', () => {
+  assert.match(source, /actualRunDistanceKm: workout\.actualRunDistanceKm \?\? null/);
+  assert.match(source, /actualRunDurationSeconds: workout\.actualRunDurationSeconds \?\? null/);
+  assert.match(source, /<WorkoutOverviewList\s+showRunAveragePace/);
+  assert.doesNotMatch(source, /actualRun(?:DistanceKm|DurationSeconds): workout\.avgPace/);
+});

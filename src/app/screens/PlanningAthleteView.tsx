@@ -40,6 +40,8 @@ type AthleteWorkoutOverviewRow = {
   distanceMeters: number | null;
   durationSeconds: number | null;
   avgPace: string;
+  actualRunDistanceKm: number | null;
+  actualRunDurationSeconds: number | null;
   activityId: string | null;
   assignedWorkoutId: string | null;
   plannedWorkoutKey: string | null;
@@ -103,6 +105,8 @@ function toCompletedOverviewRow(
     distanceMeters: Number.isFinite(workout.totalDistanceKm) ? Math.round(workout.totalDistanceKm * 1000) : null,
     durationSeconds: Number.isFinite(workout.totalTimeSeconds) ? workout.totalTimeSeconds : null,
     avgPace: workout.avgPace || '',
+    actualRunDistanceKm: workout.actualRunDistanceKm ?? null,
+    actualRunDurationSeconds: workout.actualRunDurationSeconds ?? null,
     activityId: workout.activityId,
     assignedWorkoutId: assignment?.assignedWorkoutId ?? null,
     plannedWorkoutKey: assignment?.plannedWorkoutKey ?? null,
@@ -121,6 +125,8 @@ function toFallbackCompletedOverviewRow(assignment: AssignedWorkout): AthleteWor
     distanceMeters: null,
     durationSeconds: null,
     avgPace: '',
+    actualRunDistanceKm: null,
+    actualRunDurationSeconds: null,
     activityId: assignment.garminActivityId ?? null,
     assignedWorkoutId: assignment.assignedWorkoutId,
     plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,
@@ -151,6 +157,8 @@ function toScheduledOverviewRow(assignment: AssignedWorkout): AthleteWorkoutOver
     distanceMeters: null,
     durationSeconds: null,
     avgPace: '',
+    actualRunDistanceKm: null,
+    actualRunDurationSeconds: null,
     activityId: assignment.garminActivityId ?? null,
     assignedWorkoutId: assignment.assignedWorkoutId,
     plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,
@@ -826,6 +834,7 @@ export function PlanningAthleteView() {
           </Card>
         ) : (
           <WorkoutOverviewList
+            showRunAveragePace
             rows={filteredOverviewRows.map((row) => ({
               ...row,
               hasActualMetrics: isActualCompletedRow(row),

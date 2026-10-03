@@ -308,6 +308,8 @@ export interface WorkoutSummaryListItemDto {
   totalDistanceKm: number;
   avgHr: number;
   avgPace: string;
+  actualRunDistanceKm?: number | null;
+  actualRunDurationSeconds?: number | null;
   source?: string;
   isPlanned?: boolean;
   plannedWorkoutKey?: string | null;

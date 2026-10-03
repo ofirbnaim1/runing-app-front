@@ -12,6 +12,9 @@ import {
 import { Card } from '../ui/card';
 import { formatAppDateShortYear, formatDistanceMeters, formatDurationHms } from '../../utils/formatters';
 import { getRunOriginLabel, type RunOrigin } from '../../utils/runningActivities';
+import { EMPTY_WORKOUT_METRIC, formatWorkoutOverviewRunPace, getWorkoutOverviewRunPaceSeconds } from './workout-overview-metrics';
+
+export { EMPTY_WORKOUT_METRIC, formatWorkoutOverviewRunPace, getWorkoutOverviewRunPaceSeconds } from './workout-overview-metrics';
 
 export type WorkoutOverviewStatus = 'completed' | 'scheduled' | 'cancelled';
 
@@ -23,6 +26,8 @@ export type WorkoutOverviewRow = {
   distanceMeters: number | null;
   durationSeconds: number | null;
   avgPace: string;
+  actualRunDistanceKm?: number | null;
+  actualRunDurationSeconds?: number | null;
   hasActualMetrics: boolean;
   origin?: RunOrigin;
   showStatus?: boolean;
@@ -30,9 +35,7 @@ export type WorkoutOverviewRow = {
   statusLabel?: string;
 };
 
-export const EMPTY_WORKOUT_METRIC = '\u2014';
-
-type SortKey = 'workout' | 'date' | 'status' | 'distance' | 'time' | 'pace';
+type SortKey = 'workout' | 'date' | 'status' | 'distance' | 'time' | 'pace' | 'runPace';
 
 const STATUS_SORT_ORDER: Record<WorkoutOverviewStatus, number> = {
   scheduled: 0,
@@ -97,6 +100,10 @@ function getWorkoutOverviewSortValue(row: WorkoutOverviewRow, key: SortKey): Sor
     return row.durationSeconds && row.durationSeconds > 0 ? row.durationSeconds : null;
   }
 
+  if (key === 'runPace') {
+    return getWorkoutOverviewRunPaceSeconds(row);
+  }
+
   return row.avgPace.trim() ? parsePaceSortValue(row.avgPace) : null;
 }
 
@@ -114,6 +121,7 @@ type WorkoutOverviewListProps<T extends WorkoutOverviewRow> = {
   renderRowActions?: (row: T) => ReactNode;
   isRowExpanded?: (row: T) => boolean;
   renderExpandedRow?: (row: T) => ReactNode;
+  showRunAveragePace?: boolean;
 };
 
 export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
@@ -122,6 +130,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
   renderRowActions,
   isRowExpanded,
   renderExpandedRow,
+  showRunAveragePace = false,
 }: WorkoutOverviewListProps<T>) {
   const { sortedRows, sortState, setSort } = useSortableRows({
     rows,
@@ -158,7 +167,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
             aria-label="Workout table"
             tabIndex={0}
           >
-          <table className="w-full min-w-[680px] text-sm md:min-w-full">
+          <table className={`w-full text-sm md:min-w-full ${showRunAveragePace ? 'min-w-[800px]' : 'min-w-[680px]'}`}>
             <thead className="bg-zinc-900 text-left text-zinc-400 shadow-[0_1px_0_rgba(63,63,70,0.8)]">
               <tr>
                 <SortHeader sort="date">Date</SortHeader>
@@ -167,6 +176,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                 <SortHeader sort="distance">Distance</SortHeader>
                 <SortHeader sort="time">Time</SortHeader>
                 <SortHeader sort="pace">Avg Pace</SortHeader>
+                {showRunAveragePace ? <SortHeader sort="runPace">Run Avg Pace</SortHeader> : null}
                 {renderRowActions ? (
                   <th scope="col" className="w-20 px-2.5 py-2.5 text-center sm:px-4 sm:py-3">
                     <span className="sr-only">Row actions</span>
@@ -202,6 +212,9 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewDistance(row)}</td>
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewTime(row)}</td>
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewPace(row)}</td>
+                  {showRunAveragePace ? (
+                    <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewRunPace(row)}</td>
+                  ) : null}
                   {renderRowActions ? (
                     <td
                       className="w-20 px-2.5 py-2.5 text-center sm:px-4 sm:py-3"
@@ -213,7 +226,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                 </tr>
                 {isRowExpanded?.(row) && renderExpandedRow ? (
                   <tr className="border-t border-zinc-800/80 bg-zinc-950/70">
-                    <td colSpan={renderRowActions ? 7 : 6} className="px-3 py-4 sm:px-5">
+                    <td colSpan={(renderRowActions ? 7 : 6) + (showRunAveragePace ? 1 : 0)} className="px-3 py-4 sm:px-5">
                       <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 sm:p-4">
                         {renderExpandedRow(row)}
                       </div>

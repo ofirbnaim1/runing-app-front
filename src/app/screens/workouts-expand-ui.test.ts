@@ -52,5 +52,5 @@ test('expanded rows are nested without changing the sorted row sequence', () => 
   assert.match(overview, /sortedRows\.map/);
   assert.match(overview, /isRowExpanded\?\.\(row\)/);
   assert.match(overview, /renderExpandedRow\(row\)/);
-  assert.match(overview, /colSpan=\{renderRowActions \? 7 : 6\}/);
+  assert.match(overview, /colSpan=\{\(renderRowActions \? 7 : 6\) \+ \(showRunAveragePace \? 1 : 0\)\}/);
 });
