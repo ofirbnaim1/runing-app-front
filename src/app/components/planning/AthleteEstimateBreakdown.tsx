@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { WorkoutStep } from '../../api/planning-contracts';
+import { RunAveragePace } from './RunAveragePace';
 import {
   calculateStepSummaries,
   formatDistance,
@@ -57,12 +58,15 @@ function line(step: WorkoutStep, summary: StepCalculatedSummary, depth = 0): Rea
 export function AthleteEstimateBreakdown({ steps, base10kPaceSeconds, expanded, onToggle, name, summary, unavailable }: Props) {
   return (
     <div className="rounded-md border border-zinc-800 bg-zinc-950/50">
-      <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex w-full min-w-0 items-center justify-between gap-2 px-2 py-1.5 text-left">
+      <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex w-full min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1 px-2 py-1.5 text-left">
         <span className="flex min-w-0 items-center gap-1.5">
           {expanded ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-500" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-zinc-500" />}
           <span className="truncate text-zinc-200">{name}</span>
         </span>
-        <span className="shrink-0 text-zinc-300">{summary}</span>
+        <span className="min-w-0 text-zinc-300">
+          <span className="block">{summary}</span>
+          <RunAveragePace steps={steps} base10kPaceSeconds={base10kPaceSeconds} />
+        </span>
       </button>
       {expanded ? (
         <div className="border-t border-zinc-800 px-2 pb-1 pt-1">

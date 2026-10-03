@@ -27,6 +27,7 @@ import {
   generateStepKey,
 } from '../components/planning/workout-step-utils';
 import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
+import { RunAveragePace } from '../components/planning/RunAveragePace';
 import { createClientId } from '../utils/clientId';
 import {
   createWorkoutTemplate,
@@ -405,6 +406,7 @@ export function PlanningTemplates() {
             <p className="text-sm font-semibold text-zinc-100">{form.name.trim() || 'Untitled workout'}</p>
             <p className="text-xs text-zinc-400">{form.notes.trim() || 'No notes'}</p>
             <p className="text-xs text-zinc-500">{form.steps.length} steps</p>
+            <RunAveragePace steps={form.steps} />
               <div className="space-y-1.5 border-t border-zinc-800 pt-2">
                 {previewItems.map((item, index) => (
                   <div key={`${item.label}-${index}`} className={`min-w-0 ${item.nested ? 'pl-4' : ''}`}>

@@ -33,6 +33,7 @@ import {
   getWorkoutEstimateAvailability,
 } from '../components/planning/workout-step-utils';
 import { AthleteEstimateBreakdown } from '../components/planning/AthleteEstimateBreakdown';
+import { RunAveragePace } from '../components/planning/RunAveragePace';
 import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
 import { createClientId } from '../utils/clientId';
 import {
@@ -869,6 +870,9 @@ export function PlanningPlannedWorkouts() {
                 </p>
               ) : null}
             </div>
+            <RunAveragePace steps={form.mode === 'library' && libraryBehavior === 'use_as_is'
+              ? activeTemplates.find((template) => template.templateId === form.sourceTemplateId)?.steps ?? []
+              : form.steps} />
             {form.mode === 'library' && libraryBehavior === 'use_as_is' ? (
               <div className="border-t border-zinc-800 pt-2 text-xs text-zinc-300">
                 Library workout source:{' '}
