@@ -13,6 +13,7 @@ import {
 } from '../api/coach';
 import { toApiError } from '../api/client';
 import { getPlanningSession } from '../planning-session';
+import { withBackNavigation } from '../navigation/backNavigation';
 
 type PlanningMetric = {
   key: string;
@@ -170,7 +171,13 @@ export function PlanningDashboard() {
             const hasCount = typeof card.count === 'number';
 
             return (
-              <Link key={card.key} to={card.path}>
+              <Link
+                key={card.key}
+                to={card.path}
+                state={card.key === 'athleteView'
+                  ? withBackNavigation({}, { to: '/planning', label: 'Planning' })
+                  : undefined}
+              >
                 <Card className="border-zinc-800 bg-zinc-900/60 p-4 transition-colors hover:border-zinc-700 hover:bg-zinc-900/80">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">

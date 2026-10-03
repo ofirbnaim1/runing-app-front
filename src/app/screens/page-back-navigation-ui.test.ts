@@ -34,11 +34,34 @@ test('coach detail origins retain the selected athlete and overview restores it'
   assert.match(details, /to: '\/planning\/athlete-view', label: 'Athlete Workouts'/);
 });
 
-test('athlete overview returns to Athletes and settings child returns to Settings', () => {
+test('planning hub origin is retained for the coach athlete overview', () => {
+  const dashboard = read('src/app/screens/PlanningDashboard.tsx');
+  const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
+
+  assert.match(dashboard, /card\.key === 'athleteView'[\s\S]*?withBackNavigation\(\{\}, \{ to: '\/planning', label: 'Planning' \}\)/);
+  assert.match(athleteView, /allowedOrigins=\{\[\{ to: '\/planning', label: 'Planning' \}\]\}/);
+});
+
+test('coach workout detail failure states retain deterministic Back navigation', () => {
+  const details = read('src/app/screens/WorkoutDetails.tsx');
+  const scheduledDetails = read('src/app/screens/ScheduledWorkoutDetails.tsx');
+
+  for (const source of [details, scheduledDetails]) {
+    const missingContextBranch = source.match(/if \(!athleteEmail\) \{([\s\S]*?)\n  \}/)?.[1] || '';
+    const errorBranch = source.match(/if \(error \|\| !workout\) \{([\s\S]*?)\n  \}/)?.[1] || '';
+
+    assert.match(missingContextBranch, /PageBackNavigation/);
+    assert.match(errorBranch, /PageBackNavigation/);
+    assert.match(missingContextBranch, /fallback=\{backFallback\}/);
+    assert.match(errorBranch, /fallback=\{backFallback\}/);
+  }
+});
+
+test('athlete overview direct entry returns to Athletes and settings child returns to Settings', () => {
   const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
   const changePassword = read('src/app/screens/ChangePassword.tsx');
 
-  assert.match(athleteView, /PageBackNavigation fallback=\{\{ to: '\/planning\/athletes', label: 'Athletes' \}\}/);
+  assert.match(athleteView, /fallback=\{\{ to: '\/planning\/athletes', label: 'Athletes' \}\}/);
   assert.match(changePassword, /!mustChangePassword/);
   assert.match(changePassword, /PageBackNavigation fallback=\{\{ to: '\/settings', label: 'Settings' \}\}/);
 });

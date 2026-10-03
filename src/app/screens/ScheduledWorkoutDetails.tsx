@@ -67,10 +67,21 @@ export function ScheduledWorkoutDetails() {
 
   if (!athleteEmail) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
-        <Card className="p-6 bg-zinc-900/50 border-zinc-800 max-w-md w-full">
-          <p className="text-sm text-zinc-300">Missing athlete context.</p>
-        </Card>
+      <div className="app-screen bg-zinc-950 text-white">
+        <div className="app-content px-4 pt-safe pt-4 pb-6">
+          <PageBackNavigation
+            fallback={backFallback}
+            allowedOrigins={[
+              { to: '/', label: 'Home' },
+              { to: '/calendar', label: 'Calendar' },
+              { to: '/planning/athlete-view', label: 'Athlete Workouts' },
+            ]}
+            className="mb-3"
+          />
+          <Card className="mx-auto max-w-md border-zinc-800 bg-zinc-900/50 p-6">
+            <p className="text-sm text-zinc-300">Missing athlete context.</p>
+          </Card>
+        </div>
       </div>
     );
   }
@@ -81,10 +92,21 @@ export function ScheduledWorkoutDetails() {
 
   if (error || !workout) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
-        <Card className="p-6 bg-zinc-900/50 border-zinc-800 max-w-md w-full">
-          <p className="text-zinc-300 mb-4">{error || 'Scheduled workout not found.'}</p>
-        </Card>
+      <div className="app-screen bg-zinc-950 text-white">
+        <div className="app-content px-4 pt-safe pt-4 pb-6">
+          <PageBackNavigation
+            fallback={backFallback}
+            allowedOrigins={[
+              { to: '/', label: 'Home' },
+              { to: '/calendar', label: 'Calendar' },
+              { to: '/planning/athlete-view', label: 'Athlete Workouts' },
+            ]}
+            className="mb-3"
+          />
+          <Card className="mx-auto max-w-md border-zinc-800 bg-zinc-900/50 p-6">
+            <p className="text-zinc-300">{error || 'Scheduled workout not found.'}</p>
+          </Card>
+        </div>
       </div>
     );
   }

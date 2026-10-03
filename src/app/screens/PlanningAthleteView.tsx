@@ -604,7 +604,11 @@ export function PlanningAthleteView() {
   return (
       <div className="min-h-screen overflow-x-hidden bg-zinc-950 pb-24 text-white">
         <div className="px-4 pb-4 pt-8 pt-safe">
-          <PageBackNavigation fallback={{ to: '/planning/athletes', label: 'Athletes' }} className="mb-2" />
+          <PageBackNavigation
+            fallback={{ to: '/planning/athletes', label: 'Athletes' }}
+            allowedOrigins={[{ to: '/planning', label: 'Planning' }]}
+            className="mb-2"
+          />
           <h1 className="text-2xl font-bold">Athlete Workouts Overview</h1>
         <p className="mt-2 text-sm text-zinc-400">Completed and scheduled workouts by athlete or group.</p>
       </div>
