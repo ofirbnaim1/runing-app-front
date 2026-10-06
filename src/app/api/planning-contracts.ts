@@ -90,6 +90,9 @@ export interface Athlete extends AuditMetadata {
   address: string;
   workplaceName: string;
   profileImageUrl: string;
+  goalName: string;
+  goalDate: string;
+  goalTargetTime: string;
   personalBests: AthletePersonalBests;
   personalRecords: PersonalRecordSet;
   maxPaceSecondsPerKm: number | null;

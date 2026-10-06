@@ -22,6 +22,7 @@ import { formatAppDate, formatDistanceKmValue, formatDistanceMeters, formatDurat
 import { getRunOrigin, getRunOriginLabel, isRunningWorkoutSummary, type RunOrigin } from '../utils/runningActivities';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { withBackNavigation } from '../navigation/backNavigation';
+import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -683,6 +684,10 @@ export function PlanningAthleteView() {
               </select>
             )}
           </div>
+
+          {overviewMode === 'athlete' && selectedAthlete ? (
+            <AthleteGoalSummary athlete={selectedAthlete} />
+          ) : null}
 
           <div className="space-y-1">
             <Label htmlFor="athlete-workout-search">Filter workouts</Label>
