@@ -261,10 +261,10 @@ export function Profile() {
         base10kPaceSeconds: athleteMode ? base10kPaceSeconds : null,
         maxHr: athleteMode ? parseOptionalInteger(form.maxHr, 'Max HR') : null,
         personalRecords: {
-          fiveKm: { timeSeconds: null, date: '', eventLocation: '', notes: '' },
-          tenKm: { timeSeconds: null, date: '', eventLocation: '', notes: '' },
-          halfMarathon: { timeSeconds: null, date: '', eventLocation: '', notes: '' },
-          marathon: { timeSeconds: null, date: '', eventLocation: '', notes: '' },
+          fiveKm: { ...(profile?.personalRecords?.fiveKm ?? { date: '', eventLocation: '', notes: '' }), timeSeconds: athleteMode ? pb5k : null },
+          tenKm: { ...(profile?.personalRecords?.tenKm ?? { date: '', eventLocation: '', notes: '' }), timeSeconds: athleteMode ? pb10k : null },
+          halfMarathon: { ...(profile?.personalRecords?.halfMarathon ?? { date: '', eventLocation: '', notes: '' }), timeSeconds: athleteMode ? pbHalf : null },
+          marathon: { ...(profile?.personalRecords?.marathon ?? { date: '', eventLocation: '', notes: '' }), timeSeconds: athleteMode ? pbMarathon : null },
         },
         personalBests: {
           fiveKm: athleteMode ? pb5k : null,

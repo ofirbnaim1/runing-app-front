@@ -33,6 +33,10 @@ type AthleteFormState = {
   tenKm: string;
   halfMarathon: string;
   marathon: string;
+  fiveKmDate: string;
+  tenKmDate: string;
+  halfMarathonDate: string;
+  marathonDate: string;
   profileImageDataUrl: string;
 };
 
@@ -106,6 +110,10 @@ function emptyForm(): AthleteFormState {
     tenKm: '',
     halfMarathon: '',
     marathon: '',
+    fiveKmDate: '',
+    tenKmDate: '',
+    halfMarathonDate: '',
+    marathonDate: '',
     profileImageDataUrl: '',
   };
 }
@@ -180,6 +188,10 @@ function toFormState(athlete: Athlete): AthleteFormState {
     tenKm: formatSecondsToHHMMSS(athlete.personalBests.tenKm),
     halfMarathon: formatSecondsToHHMMSS(athlete.personalBests.halfMarathon),
     marathon: formatSecondsToHHMMSS(athlete.personalBests.marathon),
+    fiveKmDate: athlete.personalRecords?.fiveKm?.date ?? '',
+    tenKmDate: athlete.personalRecords?.tenKm?.date ?? '',
+    halfMarathonDate: athlete.personalRecords?.halfMarathon?.date ?? '',
+    marathonDate: athlete.personalRecords?.marathon?.date ?? '',
     profileImageDataUrl: resolveProfileImageUrl(athlete.profileImageUrl ?? ''),
   };
 }
@@ -458,6 +470,12 @@ export function PlanningAthletes() {
         profileImageUrl,
         removeProfileImage: Boolean(editing && !selectedProfileImageFile && form.profileImageDataUrl.trim() === '' && existingImageObjectKey),
         personalBests: buildPersonalBests(),
+        personalRecords: {
+          fiveKm: { timeSeconds: parseTimeToSeconds(form.fiveKm, '5K PB'), date: form.fiveKmDate, eventLocation: editing?.personalRecords?.fiveKm?.eventLocation ?? '', notes: editing?.personalRecords?.fiveKm?.notes ?? '' },
+          tenKm: { timeSeconds: parseTimeToSeconds(form.tenKm, '10K PB'), date: form.tenKmDate, eventLocation: editing?.personalRecords?.tenKm?.eventLocation ?? '', notes: editing?.personalRecords?.tenKm?.notes ?? '' },
+          halfMarathon: { timeSeconds: parseTimeToSeconds(form.halfMarathon, 'Half Marathon PB'), date: form.halfMarathonDate, eventLocation: editing?.personalRecords?.halfMarathon?.eventLocation ?? '', notes: editing?.personalRecords?.halfMarathon?.notes ?? '' },
+          marathon: { timeSeconds: parseTimeToSeconds(form.marathon, 'Marathon PB'), date: form.marathonDate, eventLocation: editing?.personalRecords?.marathon?.eventLocation ?? '', notes: editing?.personalRecords?.marathon?.notes ?? '' },
+        },
         base10kPaceSeconds,
         maxHr: toNullableInt(form.maxHr, 'Max HR'),
       };
@@ -589,6 +607,10 @@ export function PlanningAthletes() {
     pb10k: form.tenKm,
     pbHalf: form.halfMarathon,
     pbMarathon: form.marathon,
+    pb5kDate: form.fiveKmDate,
+    pb10kDate: form.tenKmDate,
+    pbHalfDate: form.halfMarathonDate,
+    pbMarathonDate: form.marathonDate,
   };
 
   return (
@@ -746,6 +768,10 @@ export function PlanningAthletes() {
                   pb10k: 'tenKm',
                   pbHalf: 'halfMarathon',
                   pbMarathon: 'marathon',
+                  pb5kDate: 'fiveKmDate',
+                  pb10kDate: 'tenKmDate',
+                  pbHalfDate: 'halfMarathonDate',
+                  pbMarathonDate: 'marathonDate',
                 };
                 const targetKey = mapping[key];
                 if (!targetKey) return;
@@ -773,6 +799,7 @@ export function PlanningAthletes() {
                 pbHalf: pbFieldErrors.halfMarathon,
                 pbMarathon: pbFieldErrors.marathon,
               }}
+              showPersonalRecordDates
               saving={saving}
             />
           </div>

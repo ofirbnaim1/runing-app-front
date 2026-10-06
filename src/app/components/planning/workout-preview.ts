@@ -1,5 +1,6 @@
 import type { PlannedStepEstimate, WorkoutStep } from '../../api/planning-contracts.ts';
 import { calculateStepSummaries, formatCoachTargetDisplay, formatDistance, formatDuration, formatPace } from './workout-step-utils.ts';
+import { formatVdotTargetLabel, isVdotTarget } from './vdot-targets.ts';
 
 export type WorkoutPreviewItem = {
   label: string;
@@ -21,6 +22,7 @@ type PreviewStep = WorkoutStep & {
   resolvedHeartRateBpm?: number | null;
   effortLabel?: string | null;
   stepEstimate?: PlannedStepEstimate | null;
+  targetKind?: string | null;
   children: PreviewStep[];
 };
 
@@ -52,7 +54,22 @@ function formatDurationLabel(step: PreviewStep) {
   return `${step.durationValue} ${step.durationUnit}`;
 }
 
-function formatTargetLabel(step: PreviewStep) {
+function resolveVdotTarget(step: PreviewStep) {
+  if (isVdotTarget(step.targetKind)) return step.targetKind;
+  if (isVdotTarget(step.plannedNotes)) return step.plannedNotes;
+  return null;
+}
+
+function formatTargetLabel(step: PreviewStep, audience: 'coach' | 'athlete') {
+  const vdotTarget = resolveVdotTarget(step);
+  if (vdotTarget) {
+    const pace = step.resolvedPaceSecondsPerKm && step.resolvedPaceSecondsPerKm > 0
+      ? formatPace(step.resolvedPaceSecondsPerKm)
+      : '';
+    if (audience === 'athlete') return pace;
+    return [`VDOT ${formatVdotTargetLabel(vdotTarget)}`, pace].filter(Boolean).join(' · ');
+  }
+
   const resolved = normalizeText(step.resolvedDisplayText);
   if (resolved) {
     return resolved;
@@ -133,11 +150,11 @@ function formatPreviewDetails(
   }
 
   if (isLapButtonPress(step)) {
-    const target = formatTargetLabel(step);
+    const target = formatTargetLabel(step, 'coach');
     return ['Lap Button Press', target].filter(Boolean).join(' · ');
   }
 
-  const parts = [formatDurationLabel(step), formatTargetLabel(step), ...formatEstimateParts(step, calc)].filter(Boolean);
+  const parts = [formatDurationLabel(step), formatTargetLabel(step, 'coach'), ...formatEstimateParts(step, calc)].filter(Boolean);
   return parts.join(' · ');
 }
 
@@ -188,7 +205,7 @@ export function buildAthleteWorkoutStepItems(steps: PreviewStep[]): AthleteWorko
   return steps.map((step) => {
     const isRepeat = step.stepType === 'repeat';
     const repeatCount = Math.max(1, Number(step.repeatCount) || 1);
-    const target = isRepeat ? '' : formatTargetLabel(step);
+    const target = isRepeat ? '' : formatTargetLabel(step, 'athlete');
     const details = isRepeat
       ? ''
       : isLapButtonPress(step)

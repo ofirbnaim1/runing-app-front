@@ -21,6 +21,10 @@ export type AthleteProfileEditorValues = {
   pb10k: string;
   pbHalf: string;
   pbMarathon: string;
+  pb5kDate?: string;
+  pb10kDate?: string;
+  pbHalfDate?: string;
+  pbMarathonDate?: string;
   goalName?: string;
   goalDate?: string;
   goalTargetTime?: string;
@@ -57,6 +61,7 @@ type AthleteProfileEditorSectionsProps = {
   personalBestsNote?: string;
   personalBestPlaceholder?: string;
   showGoalFields?: boolean;
+  showPersonalRecordDates?: boolean;
 };
 
 function formatPaceOption(seconds: number) {
@@ -91,6 +96,7 @@ export function AthleteProfileEditorSections({
   personalBestsNote = 'Use the format shown under each race. Leave optional results empty if unknown.',
   personalBestPlaceholder = 'HH:MM:SS',
   showGoalFields = false,
+  showPersonalRecordDates = false,
 }: AthleteProfileEditorSectionsProps) {
   const displayNamePreview = [values.firstName.trim(), values.lastName.trim()].filter(Boolean).join(' ').trim();
 
@@ -243,24 +249,36 @@ export function AthleteProfileEditorSections({
               <div className="space-y-1.5">
                 <Label>5K PB</Label>
                 <Input value={values.pb5k} onChange={(e) => onFieldChange('pb5k', e.target.value)} placeholder="26:32" className="border-zinc-700 bg-zinc-900" />
+                {showPersonalRecordDates ? (
+                  <DateInputField label="5K result date" value={values.pb5kDate ?? ''} onChange={(value) => onFieldChange('pb5kDate', value)} />
+                ) : null}
                 <p className="text-xs text-zinc-500">Use mm:ss, for example 26:32. Leave empty if unknown.</p>
                 {personalBestErrors?.pb5k ? <p className="text-xs text-red-300">{personalBestErrors.pb5k}</p> : null}
               </div>
               <div className="space-y-1.5">
                 <Label>10K PB</Label>
                 <Input value={values.pb10k} onChange={(e) => onFieldChange('pb10k', e.target.value)} placeholder="54:28" className="border-zinc-700 bg-zinc-900" />
+                {showPersonalRecordDates ? (
+                  <DateInputField label="10K result date" value={values.pb10kDate ?? ''} onChange={(value) => onFieldChange('pb10kDate', value)} />
+                ) : null}
                 <p className="text-xs text-zinc-500">Use mm:ss, for example 54:28. Leave empty if unknown.</p>
                 {personalBestErrors?.pb10k ? <p className="text-xs text-red-300">{personalBestErrors.pb10k}</p> : null}
               </div>
               <div className="space-y-1.5">
                 <Label>Half Marathon PB</Label>
                 <Input value={values.pbHalf} onChange={(e) => onFieldChange('pbHalf', e.target.value)} placeholder="2:05:56" className="border-zinc-700 bg-zinc-900" />
+                {showPersonalRecordDates ? (
+                  <DateInputField label="Half Marathon result date" value={values.pbHalfDate ?? ''} onChange={(value) => onFieldChange('pbHalfDate', value)} />
+                ) : null}
                 <p className="text-xs text-zinc-500">Use h:mm:ss, for example 2:05:56. Leave empty if unknown.</p>
                 {personalBestErrors?.pbHalf ? <p className="text-xs text-red-300">{personalBestErrors.pbHalf}</p> : null}
               </div>
               <div className="space-y-1.5">
                 <Label>Marathon PB</Label>
                 <Input value={values.pbMarathon} onChange={(e) => onFieldChange('pbMarathon', e.target.value)} placeholder="4:30:00" className="border-zinc-700 bg-zinc-900" />
+                {showPersonalRecordDates ? (
+                  <DateInputField label="Marathon result date" value={values.pbMarathonDate ?? ''} onChange={(value) => onFieldChange('pbMarathonDate', value)} />
+                ) : null}
                 <p className="text-xs text-zinc-500">Use h:mm:ss, for example 4:30:00. Leave empty if unknown.</p>
                 {personalBestErrors?.pbMarathon ? <p className="text-xs text-red-300">{personalBestErrors.pbMarathon}</p> : null}
               </div>

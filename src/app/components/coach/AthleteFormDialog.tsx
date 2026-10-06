@@ -39,6 +39,12 @@ type AthleteFormValues = {
     halfMarathon: string;
     marathon: string;
   };
+  personalRecordDates: {
+    fiveKm: string;
+    tenKm: string;
+    halfMarathon: string;
+    marathon: string;
+  };
   base10kPace: string;
   maxHr: string;
 };
@@ -179,6 +185,12 @@ function getDefaultValues(athlete: AthleteProfileDto | null): AthleteFormValues 
       halfMarathon: formatResultTime(athlete?.personalBests?.halfMarathon),
       marathon: formatResultTime(athlete?.personalBests?.marathon),
     },
+    personalRecordDates: {
+      fiveKm: athlete?.personalRecords?.fiveKm?.date ?? '',
+      tenKm: athlete?.personalRecords?.tenKm?.date ?? '',
+      halfMarathon: athlete?.personalRecords?.halfMarathon?.date ?? '',
+      marathon: athlete?.personalRecords?.marathon?.date ?? '',
+    },
     base10kPace: formatPace(athlete?.base10kPaceSeconds),
     maxHr: athlete?.maxHr == null ? '' : String(athlete.maxHr),
   };
@@ -230,6 +242,10 @@ export function AthleteFormDialog({
     pb10k: watchedValues.personalBests?.tenKm ?? '',
     pbHalf: watchedValues.personalBests?.halfMarathon ?? '',
     pbMarathon: watchedValues.personalBests?.marathon ?? '',
+    pb5kDate: watchedValues.personalRecordDates?.fiveKm ?? '',
+    pb10kDate: watchedValues.personalRecordDates?.tenKm ?? '',
+    pbHalfDate: watchedValues.personalRecordDates?.halfMarathon ?? '',
+    pbMarathonDate: watchedValues.personalRecordDates?.marathon ?? '',
   };
 
   const handleImageSelect = async (file: File | undefined) => {
@@ -344,6 +360,12 @@ export function AthleteFormDialog({
           halfMarathon: parseTimeToSeconds(values.personalBests.halfMarathon, 'Half Marathon PB'),
           marathon: parseTimeToSeconds(values.personalBests.marathon, 'Marathon PB'),
         },
+        personalRecords: {
+          fiveKm: { timeSeconds: parseTimeToSeconds(values.personalBests.fiveKm, '5K PB'), date: values.personalRecordDates.fiveKm, eventLocation: athlete?.personalRecords?.fiveKm?.eventLocation ?? '', notes: athlete?.personalRecords?.fiveKm?.notes ?? '' },
+          tenKm: { timeSeconds: parseTimeToSeconds(values.personalBests.tenKm, '10K PB'), date: values.personalRecordDates.tenKm, eventLocation: athlete?.personalRecords?.tenKm?.eventLocation ?? '', notes: athlete?.personalRecords?.tenKm?.notes ?? '' },
+          halfMarathon: { timeSeconds: parseTimeToSeconds(values.personalBests.halfMarathon, 'Half Marathon PB'), date: values.personalRecordDates.halfMarathon, eventLocation: athlete?.personalRecords?.halfMarathon?.eventLocation ?? '', notes: athlete?.personalRecords?.halfMarathon?.notes ?? '' },
+          marathon: { timeSeconds: parseTimeToSeconds(values.personalBests.marathon, 'Marathon PB'), date: values.personalRecordDates.marathon, eventLocation: athlete?.personalRecords?.marathon?.eventLocation ?? '', notes: athlete?.personalRecords?.marathon?.notes ?? '' },
+        },
         base10kPaceSeconds: parseTimeToSeconds(values.base10kPace, 'Base 10K pace'),
         maxHr: parseOptionalPositiveInteger(values.maxHr, 'Max HR'),
       };
@@ -420,6 +442,10 @@ export function AthleteFormDialog({
                   pb10k: 'personalBests.tenKm',
                   pbHalf: 'personalBests.halfMarathon',
                   pbMarathon: 'personalBests.marathon',
+                  pb5kDate: 'personalRecordDates.fiveKm',
+                  pb10kDate: 'personalRecordDates.tenKm',
+                  pbHalfDate: 'personalRecordDates.halfMarathon',
+                  pbMarathonDate: 'personalRecordDates.marathon',
                 };
                 const targetKey = mapping[key];
                 if (!targetKey) return;
@@ -464,6 +490,7 @@ export function AthleteFormDialog({
                 pbHalf: form.formState.errors.personalBests?.halfMarathon?.message,
                 pbMarathon: form.formState.errors.personalBests?.marathon?.message,
               }}
+              showPersonalRecordDates
             />
 
             {submitError ? (

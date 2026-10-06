@@ -12,6 +12,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { formatVdotTargetLabel, isVdotTarget, VDOT_TARGET_OPTIONS, type VdotTarget } from './vdot-targets';
 
 const STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown', 'repeat'] as const;
 const CHILD_STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown'] as const;
@@ -27,6 +28,7 @@ type TargetMode =
   | 'pace_intensity_percent'
   | 'hr_intensity_percent'
   | 'heart_rate_bpm'
+  | 'vdot'
   | 'effort'
   | 'legacy_text';
 
@@ -42,6 +44,7 @@ type TargetState = {
   heartRateMin: number;
   heartRateMax: number;
   useHeartRateRange: boolean;
+  vdotTarget: VdotTarget;
   effortLevel: CoachEffortLevel;
   legacyText: string;
 };
@@ -96,6 +99,7 @@ function defaultTargetState(mode: TargetMode = 'none'): TargetState {
     heartRateMin: 145,
     heartRateMax: 155,
     useHeartRateRange: false,
+    vdotTarget: 'vdot_easy',
     effortLevel: 'easy',
     legacyText: '',
   };
@@ -171,6 +175,13 @@ function parseTarget(plannedNotes: string): TargetState {
     };
   }
 
+  if (isVdotTarget(value)) {
+    return {
+      ...defaultTargetState('vdot'),
+      vdotTarget: value.toLowerCase() as VdotTarget,
+    };
+  }
+
   return {
     ...defaultTargetState('legacy_text'),
     legacyText: value,
@@ -208,6 +219,7 @@ function formatTarget(target: TargetState): string {
     }
     return `hr ${Math.max(1, Math.floor(target.heartRateBpm))} bpm`;
   }
+  if (target.mode === 'vdot') return target.vdotTarget;
   if (target.mode === 'effort') return target.effortLevel;
   return target.legacyText.trim();
 }
@@ -244,6 +256,8 @@ function summarizeTarget(plannedNotes: string) {
       return target.useHeartRateRange
         ? `HR ${target.heartRateMin}-${target.heartRateMax} bpm`
         : `HR ${target.heartRateBpm} bpm`;
+    case 'vdot':
+      return `VDOT ${formatVdotTargetLabel(target.vdotTarget)}`;
     case 'effort':
       return target.effortLevel === 'medium'
         ? 'Medium'
@@ -402,9 +416,21 @@ function BufferedNumberInput({
 function TargetEditor({ value, onChange }: TargetEditorProps) {
   const target = parseTarget(value);
 
-  const selectableMode = target.mode === 'legacy_text' ? 'none' : target.mode;
+  const selectableMode = target.mode === 'legacy_text'
+    ? 'none'
+    : target.mode === 'vdot'
+      ? `vdot:${target.vdotTarget}`
+      : target.mode;
 
-  const updateMode = (mode: TargetMode) => {
+  const updateMode = (rawMode: string) => {
+    if (rawMode.startsWith('vdot:')) {
+      const vdotTarget = rawMode.slice('vdot:'.length);
+      if (isVdotTarget(vdotTarget)) {
+        onChange(vdotTarget);
+      }
+      return;
+    }
+    const mode = rawMode as TargetMode;
     onChange(formatTarget({ ...defaultTargetState(mode), mode }));
   };
 
@@ -414,18 +440,36 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
         <Label>Target</Label>
         <select
           value={selectableMode}
-          onChange={(e) => updateMode(e.target.value as TargetMode)}
+          onChange={(e) => updateMode(e.target.value)}
           className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
         >
           <option value="none">No target</option>
           <option value="custom_pace">Custom pace</option>
           <option value="pace_offset">Pace offset</option>
-          <option value="pace_intensity_percent">Pace intensity %</option>
+          {target.mode === 'pace_intensity_percent' ? (
+            <option value="pace_intensity_percent">Pace intensity % (legacy)</option>
+          ) : null}
           <option value="hr_intensity_percent">HR intensity %</option>
           <option value="heart_rate_bpm">Heart rate BPM</option>
           <option value="effort">Effort</option>
+          <optgroup label="VDOT training pace">
+            {VDOT_TARGET_OPTIONS.map((option) => (
+              <option key={option.value} value={`vdot:${option.value}`}>
+                {option.label}
+              </option>
+            ))}
+          </optgroup>
         </select>
       </div>
+
+      {target.mode === 'vdot' ? (
+        <div className="flex items-center gap-2 rounded-md border border-sky-500/20 bg-sky-500/5 px-2.5 py-2">
+          <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300">
+            VDOT
+          </span>
+          <span className="text-xs text-zinc-400">Resolved to the athlete&apos;s current training pace when assigned.</span>
+        </div>
+      ) : null}
 
       {target.mode === 'custom_pace' ? (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

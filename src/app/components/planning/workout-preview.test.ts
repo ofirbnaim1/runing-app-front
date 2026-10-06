@@ -193,3 +193,26 @@ test('repeat parents suppress structured derived pace while children keep struct
   assert.equal(items[0].details, '');
   assert.equal(items[0].children[0].details, '1 km · 03:25 /km');
 });
+
+test('coach sees semantic VDOT target and numeric pace while athlete sees only the actionable pace', () => {
+  const vdotStep = {
+    ...step({ stepKey: 'vdot', stepType: 'run', plannedNotes: 'vdot_threshold' }),
+    targetKind: 'vdot_threshold',
+    resolvedDisplayText: 'VDOT Threshold',
+    resolvedPaceSecondsPerKm: 252,
+    children: [],
+  };
+  const coachItems = buildWorkoutPreviewItems([vdotStep]);
+  const athleteItems = buildAthleteWorkoutStepItems([vdotStep]);
+  assert.match(coachItems[0].details, /VDOT Threshold · 04:12 \/km/);
+  assert.equal(athleteItems[0].details, '5 minutes · 04:12 /km');
+  assert.equal(athleteItems[0].details.includes('VDOT'), false);
+});
+
+test('unresolved VDOT semantics are not exposed in athlete instructions', () => {
+  const items = buildAthleteWorkoutStepItems([
+    step({ stepKey: 'unresolved-vdot', stepType: 'run', plannedNotes: 'vdot_easy' }),
+  ]);
+  assert.equal(items[0].details, '5 minutes');
+  assert.equal(JSON.stringify(items).includes('VDOT'), false);
+});

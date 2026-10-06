@@ -237,6 +237,7 @@ export interface AthleteUpsertRequest extends PlanningOwnershipInput {
   profileImageUrl: string;
   removeProfileImage?: boolean;
   personalBests: AthletePersonalBests;
+  personalRecords: PersonalRecordSet;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
 }
