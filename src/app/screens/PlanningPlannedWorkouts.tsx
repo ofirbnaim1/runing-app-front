@@ -64,6 +64,7 @@ import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
 import { formatAppDate, formatAppDateTime } from '../utils/formatters';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
+import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
 
 type PlannedWorkoutCreateMode = 'library' | 'quick' | 'save_to_library';
 
@@ -204,6 +205,7 @@ export function PlanningPlannedWorkouts() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PlannedWorkout | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [openActionMenuKey, setOpenActionMenuKey] = useState<string | null>(null);
   const saveGateRef = useRef(createAsyncActionGate());
   const autoScheduleGateRef = useRef(createAsyncActionGate());
   const handledAutoScheduleRequestIdsRef = useRef(new Set<string>());
@@ -685,8 +687,11 @@ export function PlanningPlannedWorkouts() {
           </Card>
         ) : (
           <div className="space-y-2">
-            {sortedPlannedWorkouts.map((plannedWorkout) => (
-              <Card key={plannedWorkout.plannedWorkoutId} className="border-zinc-800 bg-zinc-900/60 p-3">
+            {sortedPlannedWorkouts.map((plannedWorkout, index) => {
+              const rowKey = workoutActionRowKey('planned', plannedWorkout.plannedWorkoutId, plannedWorkout.createdAt, index);
+              const hasPlannedWorkoutId = hasPersistedWorkoutId(plannedWorkout.plannedWorkoutId);
+              return (
+              <Card key={rowKey} className="border-zinc-800 bg-zinc-900/60 p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -696,7 +701,10 @@ export function PlanningPlannedWorkouts() {
                     <p className="mt-1 text-xs text-zinc-500">{plannedWorkout.steps.length} steps</p>
                     <p className="mt-1 text-xs text-zinc-500">updated {formatAppDateTime(plannedWorkout.updatedAt)}</p>
                   </div>
-                  <DropdownMenu>
+                  <DropdownMenu
+                    open={openActionMenuKey === rowKey}
+                    onOpenChange={(open) => setOpenActionMenuKey(open ? rowKey : null)}
+                  >
                     <DropdownMenuTrigger asChild>
                       <Button
                         type="button"
@@ -705,28 +713,43 @@ export function PlanningPlannedWorkouts() {
                         className="h-8 w-8 shrink-0 text-zinc-300"
                         title="More actions"
                         aria-label={`More actions for ${plannedWorkout.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openActionMenuKey === rowKey}
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onClick={(event) => event.stopPropagation()}
                       >
                         <MoreHorizontal className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" sideOffset={8} className="w-48">
-                      <DropdownMenuItem onClick={() => openScheduleDialog(plannedWorkout.plannedWorkoutId)}>
+                    <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-48">
+                      <DropdownMenuItem
+                        disabled={!hasPlannedWorkoutId}
+                        onSelect={() => { setOpenActionMenuKey(null); if (hasPlannedWorkoutId) openScheduleDialog(plannedWorkout.plannedWorkoutId); }}
+                      >
                         Schedule workout
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => openEdit(plannedWorkout)}>
+                      <DropdownMenuItem onSelect={() => { setOpenActionMenuKey(null); openEdit(plannedWorkout); }}>
                         Edit
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => void handleDuplicate(plannedWorkout.plannedWorkoutId)}>
+                      <DropdownMenuItem
+                        disabled={!hasPlannedWorkoutId}
+                        onSelect={() => { setOpenActionMenuKey(null); if (hasPlannedWorkoutId) void handleDuplicate(plannedWorkout.plannedWorkoutId); }}
+                      >
                         Duplicate
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => openDeleteDialog(plannedWorkout)} variant="destructive">
+                      <DropdownMenuItem
+                        disabled={!hasPlannedWorkoutId}
+                        onSelect={() => { setOpenActionMenuKey(null); if (hasPlannedWorkoutId) openDeleteDialog(plannedWorkout); }}
+                        variant="destructive"
+                      >
                         Delete
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

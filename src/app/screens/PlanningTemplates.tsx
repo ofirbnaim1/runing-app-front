@@ -41,6 +41,7 @@ import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
 import { formatAppDateTime } from '../utils/formatters';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
+import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
 
 type TemplateFormState = {
   name: string;
@@ -95,6 +96,7 @@ export function PlanningTemplates() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WorkoutTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [openActionMenuKey, setOpenActionMenuKey] = useState<string | null>(null);
   const saveGateRef = useRef(createAsyncActionGate());
   const createRequestIdRef = useRef(createClientId());
 
@@ -300,8 +302,11 @@ export function PlanningTemplates() {
           </Card>
         ) : (
           <div className="space-y-2">
-            {sortedTemplates.map((template) => (
-              <Card key={template.templateId} className="border-zinc-800 bg-zinc-900/60 p-3">
+            {sortedTemplates.map((template, index) => {
+              const rowKey = workoutActionRowKey('template', template.templateId, template.createdAt, index);
+              const hasTemplateId = hasPersistedWorkoutId(template.templateId);
+              return (
+              <Card key={rowKey} className="border-zinc-800 bg-zinc-900/60 p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -312,7 +317,10 @@ export function PlanningTemplates() {
                       {template.steps.length} steps | v{template.version} | updated {formatAppDateTime(template.updatedAt)}
                     </p>
                   </div>
-                  <DropdownMenu>
+                  <DropdownMenu
+                    open={openActionMenuKey === rowKey}
+                    onOpenChange={(open) => setOpenActionMenuKey(open ? rowKey : null)}
+                  >
                     <DropdownMenuTrigger asChild>
                       <Button
                         type="button"
@@ -321,25 +329,37 @@ export function PlanningTemplates() {
                         className="h-8 w-8 shrink-0 text-zinc-300"
                         title="More actions"
                         aria-label={`More actions for ${template.name}`}
+                        aria-haspopup="menu"
+                        aria-expanded={openActionMenuKey === rowKey}
+                        onPointerDown={(event) => event.stopPropagation()}
+                        onClick={(event) => event.stopPropagation()}
                       >
                         <MoreHorizontal className="h-4 w-4" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" sideOffset={8} className="w-44">
-                      <DropdownMenuItem onClick={() => openEdit(template)}>
+                    <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-44">
+                      <DropdownMenuItem onSelect={() => { setOpenActionMenuKey(null); openEdit(template); }}>
                         Edit
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => void handleDuplicate(template.templateId)}>
+                      <DropdownMenuItem
+                        disabled={!hasTemplateId}
+                        onSelect={() => { setOpenActionMenuKey(null); if (hasTemplateId) void handleDuplicate(template.templateId); }}
+                      >
                         Duplicate
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => openDeleteDialog(template)} variant="destructive">
+                      <DropdownMenuItem
+                        disabled={!hasTemplateId}
+                        onSelect={() => { setOpenActionMenuKey(null); if (hasTemplateId) openDeleteDialog(template); }}
+                        variant="destructive"
+                      >
                         Delete
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
