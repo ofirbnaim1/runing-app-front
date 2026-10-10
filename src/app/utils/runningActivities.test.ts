@@ -4,6 +4,8 @@ import type { WorkoutSummaryListItemDto } from '../api/contracts.ts';
 import {
   getRunOrigin,
   isRunningActivityType,
+  matchesWorkoutFilters,
+  matchesWorkoutSource,
   mergeRunningActivities,
 } from './runningActivities.ts';
 
@@ -39,6 +41,25 @@ test('origin prefers explicit planned linkage and otherwise identifies a Garmin 
   assert.equal(getRunOrigin(summary('planned', 'RUNNING', { isPlanned: true })), 'planned');
   assert.equal(getRunOrigin(summary('linked', 'RUNNING', { assignedWorkoutId: 'assignment-1' })), 'planned');
   assert.equal(getRunOrigin(summary('garmin', 'TREADMILL_RUNNING', { source: 'garmin' })), 'garmin');
+});
+
+test('source filter keeps planned workouts under Coach Workouts regardless of completion', () => {
+  assert.equal(matchesWorkoutSource('planned', 'coach'), true);
+  assert.equal(matchesWorkoutSource('garmin', 'coach'), false);
+});
+
+test('source filter keeps standalone Garmin runs separate and All includes both origins', () => {
+  assert.equal(matchesWorkoutSource('garmin', 'garmin'), true);
+  assert.equal(matchesWorkoutSource('planned', 'garmin'), false);
+  assert.equal(matchesWorkoutSource('planned', 'all'), true);
+  assert.equal(matchesWorkoutSource('garmin', 'all'), true);
+});
+
+test('source and existing workout-name filters compose', () => {
+  assert.equal(matchesWorkoutFilters('Tempo intervals', 'planned', 'coach', 'tempo'), true);
+  assert.equal(matchesWorkoutFilters('Tempo intervals', 'garmin', 'coach', 'tempo'), false);
+  assert.equal(matchesWorkoutFilters('Easy morning run', 'garmin', 'garmin', 'easy'), true);
+  assert.equal(matchesWorkoutFilters('Easy morning run', 'garmin', 'garmin', 'tempo'), false);
 });
 
 test('merge enriches linked rows, appends Garmin-only runs, deduplicates, and excludes non-runs', () => {

@@ -1,6 +1,7 @@
 import type { AthleteWorkoutListItemDto, WorkoutDetailsDto, WorkoutSummaryListItemDto } from '../api/contracts';
 
 export type RunOrigin = 'planned' | 'garmin';
+export type WorkoutSourceFilter = 'coach' | 'all' | 'garmin';
 
 const RUNNING_TYPE_PATTERN = /(^|_)(run|running)($|_)/;
 
@@ -47,6 +48,22 @@ export function getAthleteWorkoutOrigin(workout: AthleteWorkoutListItemDto): Run
 
 export function getRunOriginLabel(origin: RunOrigin) {
   return origin === 'planned' ? 'Planned' : 'Garmin run';
+}
+
+export function matchesWorkoutSource(origin: RunOrigin | undefined, source: WorkoutSourceFilter) {
+  if (source === 'all') return true;
+  return source === 'coach' ? origin === 'planned' : origin === 'garmin';
+}
+
+export function matchesWorkoutFilters(
+  title: string,
+  origin: RunOrigin | undefined,
+  source: WorkoutSourceFilter,
+  nameQuery: string,
+) {
+  const normalizedQuery = nameQuery.trim().toLowerCase();
+  return matchesWorkoutSource(origin, source) &&
+    (!normalizedQuery || title.toLowerCase().includes(normalizedQuery));
 }
 
 export function mergeRunningActivities<T>(

@@ -44,3 +44,24 @@ test('coach Athlete Workouts Overview opts into authoritative actual Run pace', 
   assert.match(source, /<WorkoutOverviewList\s+showRunAveragePace/);
   assert.doesNotMatch(source, /actualRun(?:DistanceKm|DurationSeconds): workout\.avgPace/);
 });
+
+test('athlete overview defaults source to Coach Workouts and exposes all options', () => {
+  assert.match(source, /useState<WorkoutSourceFilter>\('coach'\)/);
+  assert.match(source, /<option value="coach">Coach Workouts<\/option>/);
+  assert.match(source, /<option value="all">All<\/option>/);
+  assert.match(source, /<option value="garmin">Garmin Runs<\/option>/);
+});
+
+test('source and workout-name filters compose without changing Run pace rendering', () => {
+  assert.match(source, /matchesWorkoutFilters\(row\.title, row\.origin, workoutSource, normalizedSearchQuery\)/);
+  assert.match(source, /showRunAveragePace/);
+  assert.match(source, /actualRunDistanceKm: workout\.actualRunDistanceKm/);
+  assert.match(source, /actualRunDurationSeconds: workout\.actualRunDurationSeconds/);
+});
+
+test('source controls remain bounded and stack before the small-screen breakpoint', () => {
+  assert.match(source, /grid min-w-0 gap-3/);
+  assert.match(source, /sm:grid-cols-\[minmax\(0,12rem\)_minmax\(0,1fr\)\]/);
+  assert.match(source, /id="athlete-workout-source"/);
+  assert.match(source, /id="athlete-workout-search"/);
+});

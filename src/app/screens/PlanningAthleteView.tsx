@@ -19,7 +19,14 @@ import { Label } from '../components/ui/label';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { getPlanningSession } from '../planning-session';
 import { formatAppDate, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
-import { getRunOrigin, getRunOriginLabel, isRunningWorkoutSummary, type RunOrigin } from '../utils/runningActivities';
+import {
+  getRunOrigin,
+  getRunOriginLabel,
+  isRunningWorkoutSummary,
+  matchesWorkoutFilters,
+  type RunOrigin,
+  type WorkoutSourceFilter,
+} from '../utils/runningActivities';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
@@ -289,6 +296,7 @@ export function PlanningAthleteView() {
   const [selectedAthleteId, setSelectedAthleteId] = useState(() => searchParams.get('athleteId')?.trim() || '');
   const [selectedGroupId, setSelectedGroupId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [workoutSource, setWorkoutSource] = useState<WorkoutSourceFilter>('coach');
   const [filters, setFilters] = useState<AthleteViewFilters>(emptyFilters);
   const [assignments, setAssignments] = useState<AssignedWorkout[]>([]);
   const [completedWorkouts, setCompletedWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
@@ -333,8 +341,8 @@ export function PlanningAthleteView() {
   );
   const normalizedSearchQuery = searchQuery.trim().toLowerCase();
   const filteredOverviewRows = useMemo(
-    () => overviewRows.filter((row) => !normalizedSearchQuery || row.title.toLowerCase().includes(normalizedSearchQuery)),
-    [normalizedSearchQuery, overviewRows],
+    () => overviewRows.filter((row) => matchesWorkoutFilters(row.title, row.origin, workoutSource, normalizedSearchQuery)),
+    [normalizedSearchQuery, overviewRows, workoutSource],
   );
   const filteredGroupOverviewRows = useMemo(
     () => groupOverviewRows.filter((row) => !normalizedSearchQuery || row.title.toLowerCase().includes(normalizedSearchQuery)),
@@ -549,6 +557,7 @@ export function PlanningAthleteView() {
 
   const resetFilters = () => {
     setSearchQuery('');
+    setWorkoutSource('coach');
     setFilters(emptyFilters());
   };
 
@@ -689,18 +698,35 @@ export function PlanningAthleteView() {
             <AthleteGoalSummary athlete={selectedAthlete} />
           ) : null}
 
-          <div className="space-y-1">
-            <Label htmlFor="athlete-workout-search">Filter workouts</Label>
-            <div className="relative min-w-0">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
-              <input
-                id="athlete-workout-search"
-                type="search"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search by workout name..."
-                className="h-10 w-full min-w-0 rounded-lg border border-zinc-700 bg-zinc-950 py-2 pl-10 pr-3 text-base text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500 md:text-sm"
-              />
+          <div className={`grid min-w-0 gap-3 ${overviewMode === 'athlete' ? 'sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]' : ''}`}>
+            {overviewMode === 'athlete' ? (
+              <div className="min-w-0 space-y-1">
+                <Label htmlFor="athlete-workout-source">Source</Label>
+                <select
+                  id="athlete-workout-source"
+                  value={workoutSource}
+                  onChange={(event) => setWorkoutSource(event.target.value as WorkoutSourceFilter)}
+                  className="h-10 w-full min-w-0 rounded-lg border border-zinc-700 bg-zinc-950 px-3 text-base text-zinc-100 focus:outline-none focus:ring-2 focus:ring-blue-500 md:text-sm"
+                >
+                  <option value="coach">Coach Workouts</option>
+                  <option value="all">All</option>
+                  <option value="garmin">Garmin Runs</option>
+                </select>
+              </div>
+            ) : null}
+            <div className="min-w-0 space-y-1">
+              <Label htmlFor="athlete-workout-search">Filter workouts</Label>
+              <div className="relative min-w-0">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
+                <input
+                  id="athlete-workout-search"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(event) => setSearchQuery(event.target.value)}
+                  placeholder="Search by workout name..."
+                  className="h-10 w-full min-w-0 rounded-lg border border-zinc-700 bg-zinc-950 py-2 pl-10 pr-3 text-base text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-blue-500 md:text-sm"
+                />
+              </div>
             </div>
           </div>
 
