@@ -29,6 +29,7 @@ import type {
   UpdatePlanningGroupRequest,
   UpdateWorkoutTemplateRequest,
   WorkoutTemplate,
+  WorkoutAssignmentPreviewListResponse,
   CreateCoachRequest,
   CoachMembershipResponse,
 } from './planning-contracts';
@@ -207,6 +208,14 @@ export async function assignPlannedWorkout(plannedWorkoutId: string, payload: Cr
     payload,
   );
 
+  return response.data;
+}
+
+export async function previewPlannedWorkoutAssignments(plannedWorkoutId: string, payload: CreateWorkoutAssignmentRequest) {
+  const response = await apiClient.post<WorkoutAssignmentPreviewListResponse>(
+    `/api/coach/planned-workouts/${plannedWorkoutId}/assignment-preview`,
+    payload,
+  );
   return response.data;
 }
 

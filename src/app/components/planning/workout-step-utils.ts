@@ -1,4 +1,4 @@
-import type { WorkoutStep } from '../../api/planning-contracts.ts';
+import type { ResolvedWorkoutStep, WorkoutStep } from '../../api/planning-contracts.ts';
 import { formatVdotTargetLabel, isVdotTarget } from './vdot-targets.ts';
 
 export function generateStepKey(stepType?: string) {
@@ -177,6 +177,13 @@ function parseRelativePaceSecondsPerKm(plannedNotes: string, base10kPaceSeconds?
   return null;
 }
 
+function resolveStepPaceSecondsPerKm(step: WorkoutStep, context?: SmartWorkoutTotalsContext): number | null {
+  const backendResolved = (step as Partial<ResolvedWorkoutStep>).resolvedPaceSecondsPerKm;
+  if (backendResolved && Number.isFinite(backendResolved) && backendResolved > 0) return backendResolved;
+  return parseFixedPaceSecondsPerKm(step.plannedNotes || '') ??
+    parseRelativePaceSecondsPerKm(step.plannedNotes || '', context?.base10kPaceSeconds);
+}
+
 function accumulateStep(step: WorkoutStep): WorkoutTotals {
   const totals: WorkoutTotals = { totalSeconds: 0, totalMeters: 0 };
 
@@ -247,9 +254,7 @@ function accumulateSmartStep(step: WorkoutStep, context?: SmartWorkoutTotalsCont
   const value = Number(step.durationValue);
   if (!Number.isFinite(value) || value <= 0) return totals;
 
-  const fixedPaceSecondsPerKm = parseFixedPaceSecondsPerKm(step.plannedNotes || '');
-  const relativePaceSecondsPerKm = parseRelativePaceSecondsPerKm(step.plannedNotes || '', context?.base10kPaceSeconds);
-  const paceSecondsPerKm = fixedPaceSecondsPerKm ?? relativePaceSecondsPerKm;
+  const paceSecondsPerKm = resolveStepPaceSecondsPerKm(step, context);
 
   if (step.durationKind === 'time') {
     const explicitSeconds = unitToSeconds(value, step.durationUnit);
@@ -306,7 +311,7 @@ function calculateStepSummary(step: WorkoutStep, context?: SmartWorkoutTotalsCon
   }
 
   const value = Number(step.durationValue);
-  const paceSecondsPerKm = parseFixedPaceSecondsPerKm(step.plannedNotes || '') ?? parseRelativePaceSecondsPerKm(step.plannedNotes || '', context?.base10kPaceSeconds);
+  const paceSecondsPerKm = resolveStepPaceSecondsPerKm(step, context);
   let explicitSeconds = 0;
   let explicitMeters = 0;
   let inferredSeconds = 0;

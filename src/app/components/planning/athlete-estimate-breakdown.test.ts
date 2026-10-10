@@ -10,4 +10,7 @@ test('athlete estimate breakdown exposes accessible expansion and repeat details
   assert.match(source, /Estimated step breakdown/);
   assert.match(source, /Repeat ×/);
   assert.match(source, /summary\.children/);
+  assert.match(source, /formatVdotTargetLabel/);
+  assert.match(source, />VDOT</);
+  assert.match(source, /Pace unavailable/);
 });

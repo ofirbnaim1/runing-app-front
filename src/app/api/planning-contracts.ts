@@ -175,6 +175,20 @@ export interface AssignmentGarminSendResponse {
   updatedAt: string;
 }
 
+export interface WorkoutAssignmentPreviewItem {
+  athleteId: string;
+  resolvedSteps: ResolvedWorkoutStep[];
+  estimatedDurationSeconds: number | null;
+  estimatedDistanceMeters: number | null;
+  estimatedAvgPaceSecondsPerKm: number | null;
+  estimateStatus: 'complete' | 'partial' | 'unavailable' | string;
+  estimateWarnings: string[];
+}
+
+export interface WorkoutAssignmentPreviewListResponse {
+  items: WorkoutAssignmentPreviewItem[];
+}
+
 export interface AssignmentBatchCancelResponse {
   assignmentBatchId: string;
   totalCount: number;

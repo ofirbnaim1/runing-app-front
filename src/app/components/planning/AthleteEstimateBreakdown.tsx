@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { WorkoutStep } from '../../api/planning-contracts';
+import type { ResolvedWorkoutStep, WorkoutStep } from '../../api/planning-contracts';
 import { RunAveragePace } from './RunAveragePace';
 import {
   calculateStepSummaries,
@@ -9,6 +9,7 @@ import {
   formatPace,
   type StepCalculatedSummary,
 } from './workout-step-utils';
+import { formatVdotTargetLabel, isVdotTarget } from './vdot-targets';
 
 type Props = {
   steps: WorkoutStep[];
@@ -28,8 +29,10 @@ function label(step: WorkoutStep, summary: StepCalculatedSummary) {
 
 function line(step: WorkoutStep, summary: StepCalculatedSummary, depth = 0): ReactNode {
   const duration = step.durationValue && step.durationUnit ? `${step.durationValue} ${step.durationUnit}` : 'Open';
-  const target = step.plannedNotes?.trim() || 'No target';
-  const pace = summary.resolvedPaceSecondsPerKm ? formatPace(summary.resolvedPaceSecondsPerKm) : '—';
+  const resolved = step as Partial<ResolvedWorkoutStep>;
+  const vdotTarget = isVdotTarget(resolved.targetKind) ? resolved.targetKind : (isVdotTarget(step.plannedNotes) ? step.plannedNotes : null);
+  const target = vdotTarget ? formatVdotTargetLabel(vdotTarget) : step.plannedNotes?.trim() || 'No target';
+  const pace = summary.resolvedPaceSecondsPerKm ? formatPace(summary.resolvedPaceSecondsPerKm) : (vdotTarget ? 'Pace unavailable' : '—');
   const distance = summary.finalDistanceMeters > 0 ? formatDistance(summary.finalDistanceMeters) : '—';
   const children = step.stepType === 'repeat'
     ? (step.children || []).map((child, index) => line(child, summary.children[index], depth + 1))
@@ -40,7 +43,10 @@ function line(step: WorkoutStep, summary: StepCalculatedSummary, depth = 0): Rea
       <div className="flex min-w-0 items-start justify-between gap-2 py-1">
         <div className="min-w-0">
           <p className="truncate text-zinc-200">{label(step, summary)}</p>
-          <p className="truncate text-[11px] text-zinc-500">{duration} · {target}</p>
+          <p className="flex min-w-0 flex-wrap items-center gap-1 text-[11px] text-zinc-500">
+            <span className="truncate">{duration} · {target}</span>
+            {vdotTarget ? <span className="rounded border border-blue-400/30 bg-blue-500/10 px-1 py-0.5 text-[9px] font-semibold text-blue-200">VDOT</span> : null}
+          </p>
         </div>
         <div className="shrink-0 text-right text-[11px] text-zinc-400">
           <p>{pace}</p>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { WorkoutStep } from '../../api/planning-contracts.ts';
+import type { ResolvedWorkoutStep, WorkoutStep } from '../../api/planning-contracts.ts';
 import { calculateRunAveragePace } from './run-average-pace.ts';
 import { calculateStepSummaries, formatPace } from './workout-step-utils.ts';
 
@@ -42,6 +42,30 @@ test('repeat leaves contribute once per occurrence and control totals are exclud
     step({ stepType: 'recover', durationKind: 'time', durationValue: 90, durationUnit: 'seconds' }),
   ]), step({ durationValue: 2.5, plannedNotes: '4:00' })];
   assert.equal(calculateRunAveragePace(steps), (7.5 * 300 + 2.5 * 240) / 10);
+});
+
+test('resolved VDOT Run leaves drive the average while non-Run leaves stay excluded', () => {
+  const resolved = (overrides: Partial<ResolvedWorkoutStep>): ResolvedWorkoutStep => ({
+    ...step(),
+    targetKind: 'vdot_repetition',
+    resolvedDisplayText: 'Repetition',
+    resolvedPaceSecondsPerKm: 210,
+    resolvedHeartRateBpm: null,
+    effortLabel: 'Repetition',
+    isNumericComparable: true,
+    stepEstimate: null,
+    children: [],
+    ...overrides,
+  });
+  const steps = [
+    resolved({ stepType: 'warmup', durationValue: 2, resolvedPaceSecondsPerKm: 360 }),
+    resolved({ stepType: 'repeat', repeatCount: 10, children: [
+      resolved({ durationValue: 800, durationUnit: 'meters', resolvedPaceSecondsPerKm: 210 }),
+      resolved({ stepType: 'recover', durationValue: 200, durationUnit: 'meters', resolvedPaceSecondsPerKm: 420 }),
+    ] }),
+    resolved({ stepType: 'cooldown', durationValue: 2, resolvedPaceSecondsPerKm: 360 }),
+  ];
+  assert.equal(calculateRunAveragePace(steps), 210);
 });
 
 test('nested repeats multiply all ancestors without double counting', () => {

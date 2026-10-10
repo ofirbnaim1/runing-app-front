@@ -34,6 +34,26 @@ test('coach preview and scheduled athlete summaries render Run-only pace', async
     assert.equal((group.match(/Average Run pace:/g) || []).length, 2);
     assert.match(group, /05:00 \/km/);
     assert.match(group, /06:00 \/km/);
+
+    const vdotStep = {
+      ...step('run', 'vdot_marathon', 2), targetKind: 'vdot_marathon',
+      resolvedDisplayText: 'Marathon', resolvedPaceSecondsPerKm: 275,
+      resolvedHeartRateBpm: null, effortLabel: 'Marathon', isNumericComparable: true, stepEstimate: null,
+    };
+    const vdot = renderToStaticMarkup(createElement(AthleteEstimateBreakdown, {
+      steps: [vdotStep], base10kPaceSeconds: null, expanded: true, onToggle: () => {},
+      name: 'Example athlete', summary: '09:10 · 2.00 km',
+    }));
+    assert.match(vdot, /Marathon</);
+    assert.match(vdot, />VDOT</);
+    assert.match(vdot, /04:35 \/km/);
+    assert.doesNotMatch(vdot, />vdot_marathon</);
+
+    const unavailableVdot = renderToStaticMarkup(createElement(AthleteEstimateBreakdown, {
+      steps: [{ ...vdotStep, resolvedPaceSecondsPerKm: null }], base10kPaceSeconds: null,
+      expanded: true, onToggle: () => {}, name: 'Example athlete', summary: 'Estimate unavailable',
+    }));
+    assert.match(unavailableVdot, /Pace unavailable/);
   } finally {
     await server.close();
   }
@@ -49,5 +69,7 @@ test('both scheduling entry points and pre-scheduling previews use the shared me
   for (const source of [planned, read('PlanningAssignments.tsx')]) {
     assert.match(source, /EstimateRows.map\(\(row\) => \(\s*<AthleteEstimateBreakdown/);
     assert.match(source, /base10kPaceSeconds=\{row.base10kPaceSeconds\}/);
+    assert.match(source, /previewPlannedWorkoutAssignments/);
+    assert.match(source, /steps=\{row.steps\}/);
   }
 });

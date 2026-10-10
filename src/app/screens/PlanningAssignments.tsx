@@ -25,7 +25,6 @@ import {
   formatDistance,
   formatDuration,
   formatPace,
-  getWorkoutEstimateAvailability,
 } from '../components/planning/workout-step-utils';
 import { AthleteEstimateBreakdown } from '../components/planning/AthleteEstimateBreakdown';
 import { formatAppDate } from '../utils/formatters';
@@ -37,6 +36,7 @@ import {
   getPlanningAthletes,
   getPlanningGroups,
   listCoachAssignments,
+  previewPlannedWorkoutAssignments,
   rescheduleAssignment,
   rescheduleAssignmentBatch,
   sendAssignmentToGarmin,
@@ -48,6 +48,8 @@ import type {
   AthleteGroup,
   CoachAssignmentsQuery,
   PlannedWorkout,
+  WorkoutAssignmentPreviewItem,
+  WorkoutStep,
 } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
@@ -80,6 +82,7 @@ type AthleteEstimateRow = {
   hasEstimate: boolean;
   missingBasePace: boolean;
   unavailableReason: 'missing_base_pace' | 'open_steps' | null;
+  steps: WorkoutStep[];
 };
 
 const ASSIGNMENT_STATUS_OPTIONS = [
@@ -184,6 +187,8 @@ export function PlanningAssignments() {
   const [createError, setCreateError] = useState('');
   const [creating, setCreating] = useState(false);
   const [expandedEstimateAthletes, setExpandedEstimateAthletes] = useState<Set<string>>(new Set());
+  const [createPreviewItems, setCreatePreviewItems] = useState<WorkoutAssignmentPreviewItem[]>([]);
+  const [createPreviewError, setCreatePreviewError] = useState('');
 
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [rescheduleTarget, setRescheduleTarget] = useState<AssignedWorkout | null>(null);
@@ -330,12 +335,42 @@ export function PlanningAssignments() {
     if (createForm.mode === 'group') return `${selectedCreateGroup?.name || 'Selected group'} — ${createRecipients.length} athletes`;
     return 'Recipients not selected';
   }, [createForm.mode, createRecipients, selectedCreateGroup?.name]);
+
+  useEffect(() => {
+    if (!createOpen || !createForm.plannedWorkoutId || !createForm.scheduledDate || createRecipients.length === 0) {
+      setCreatePreviewItems([]);
+      setCreatePreviewError('');
+      return;
+    }
+
+    let cancelled = false;
+    setCreatePreviewError('');
+    setCreatePreviewItems([]);
+    void previewPlannedWorkoutAssignments(createForm.plannedWorkoutId, {
+      clubId,
+      coachEmail,
+      scheduledDate: createForm.scheduledDate,
+      athleteId: createForm.mode === 'single' ? createForm.athleteId : undefined,
+      athleteIds: createForm.mode === 'multiple' ? createForm.athleteIds : undefined,
+      groupId: createForm.mode === 'group' ? createForm.groupId : undefined,
+    }).then((response) => {
+      if (!cancelled) setCreatePreviewItems(response.items);
+    }).catch((err) => {
+      if (!cancelled) {
+        setCreatePreviewItems([]);
+        setCreatePreviewError(toApiError(err).message);
+      }
+    });
+
+    return () => { cancelled = true; };
+  }, [clubId, coachEmail, createForm, createOpen, createRecipients.length]);
+
   const createEstimateRows = useMemo<AthleteEstimateRow[]>(() => {
     if (!selectedCreatePlannedWorkout) return [];
-    const availability = getWorkoutEstimateAvailability(selectedCreatePlannedWorkout.steps);
     return createRecipients.map((athlete) => {
       const base10kPaceSeconds = athlete.base10kPaceSeconds ?? null;
-      if (!base10kPaceSeconds || base10kPaceSeconds <= 0) {
+      const preview = createPreviewItems.find((item) => item.athleteId === athlete.athleteId);
+      if (!preview) {
         return {
           athleteId: athlete.athleteId,
           name: athleteDisplay(athlete),
@@ -344,11 +379,12 @@ export function PlanningAssignments() {
           totalMeters: 0,
           averagePace: '\u2014',
           hasEstimate: false,
-          missingBasePace: !availability.hasOnlyOpenSteps,
-          unavailableReason: availability.hasOnlyOpenSteps ? 'open_steps' : 'missing_base_pace',
+          missingBasePace: false,
+          unavailableReason: 'open_steps',
+          steps: selectedCreatePlannedWorkout.steps,
         };
       }
-      const totals = calculateSmartWorkoutTotals(selectedCreatePlannedWorkout.steps, { base10kPaceSeconds });
+      const totals = calculateSmartWorkoutTotals(preview.resolvedSteps, { base10kPaceSeconds });
       const hasEstimate = totals.totalSeconds > 0 || totals.totalMeters > 0;
       return {
         athleteId: athlete.athleteId,
@@ -359,14 +395,11 @@ export function PlanningAssignments() {
         averagePace: totals.canComputeReliableAveragePace ? formatPace((totals.totalSeconds / totals.totalMeters) * 1000) : '\u2014',
         hasEstimate,
         missingBasePace: false,
-        unavailableReason: hasEstimate ? null : (availability.hasOnlyOpenSteps ? 'open_steps' : null),
+        unavailableReason: null,
+        steps: preview.resolvedSteps,
       };
     });
-  }, [createRecipients, selectedCreatePlannedWorkout]);
-  const createHasMissingBasePace = useMemo(
-    () => createEstimateRows.some((row) => row.missingBasePace),
-    [createEstimateRows],
-  );
+  }, [createPreviewItems, createRecipients, selectedCreatePlannedWorkout]);
 
   const setFilter = (key: keyof FilterState, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -970,13 +1003,13 @@ export function PlanningAssignments() {
                       {createEstimateRows.map((row) => (
                         <AthleteEstimateBreakdown
                           key={row.athleteId}
-                          steps={selectedCreatePlannedWorkout.steps}
+                          steps={row.steps}
                           base10kPaceSeconds={row.base10kPaceSeconds}
                           expanded={expandedEstimateAthletes.has(row.athleteId)}
                           onToggle={() => setExpandedEstimateAthletes((current) => { const next = new Set(current); next.has(row.athleteId) ? next.delete(row.athleteId) : next.add(row.athleteId); return next; })}
                           name={row.name}
                           summary={row.hasEstimate ? formatEstimateParts(row.totalSeconds, row.totalMeters, row.averagePace) : estimateUnavailableText(row.unavailableReason)}
-                          unavailable={row.hasEstimate ? null : estimateUnavailableText(row.unavailableReason)}
+                          unavailable={row.steps === selectedCreatePlannedWorkout.steps ? (createPreviewError || estimateUnavailableText(row.unavailableReason)) : null}
                         />
                       ))}
                     </div>
