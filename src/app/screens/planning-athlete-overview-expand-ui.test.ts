@@ -39,10 +39,9 @@ test('Weekly Running Target editor and existing overview summary remain alongsid
 });
 
 test('coach Athlete Workouts Overview opts into authoritative actual Run pace', () => {
-  assert.match(source, /actualRunDistanceKm: workout\.actualRunDistanceKm \?\? null/);
-  assert.match(source, /actualRunDurationSeconds: workout\.actualRunDurationSeconds \?\? null/);
+  assert.match(source, /actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm \?\? null/);
   assert.match(source, /<WorkoutOverviewList\s+showRunAveragePace/);
-  assert.doesNotMatch(source, /actualRun(?:DistanceKm|DurationSeconds): workout\.avgPace/);
+  assert.doesNotMatch(source, /actualRunAvgPaceSecondsPerKm: workout\.avgPace/);
 });
 
 test('athlete overview defaults source to Coach Workouts and exposes all options', () => {
@@ -55,8 +54,7 @@ test('athlete overview defaults source to Coach Workouts and exposes all options
 test('source and workout-name filters compose without changing Run pace rendering', () => {
   assert.match(source, /matchesWorkoutFilters\(row\.title, row\.origin, workoutSource, normalizedSearchQuery\)/);
   assert.match(source, /showRunAveragePace/);
-  assert.match(source, /actualRunDistanceKm: workout\.actualRunDistanceKm/);
-  assert.match(source, /actualRunDurationSeconds: workout\.actualRunDurationSeconds/);
+  assert.match(source, /actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm/);
 });
 
 test('source controls remain bounded and stack before the small-screen breakpoint', () => {

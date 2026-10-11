@@ -48,6 +48,7 @@ function toCompletedCard(workout: WorkoutSummaryListItemDto): UnifiedWorkoutCard
     distanceMeters: Math.round((workout.totalDistanceKm || 0) * 1000),
     durationSeconds: workout.totalTimeSeconds,
     avgPace: workout.avgPace,
+    actualRunAvgPaceSecondsPerKm: workout.actualRunAvgPaceSecondsPerKm ?? null,
     avgHr: workout.avgHr || null,
     targetSummary: '',
     activityId: workout.activityId,
@@ -69,6 +70,7 @@ function toUnifiedCard(workout: AthleteWorkoutListItemDto): UnifiedWorkoutCard {
     distanceMeters: workout.distanceMeters,
     durationSeconds: workout.durationSeconds,
     avgPace: '',
+    actualRunAvgPaceSecondsPerKm: null,
     avgHr: null,
     targetSummary: workout.targetSummary || '',
     activityId: workout.activityId,
@@ -93,6 +95,7 @@ export function mergeCompletedMetrics(
       distanceMeters: Math.round((completed.totalDistanceKm || 0) * 1000),
       durationSeconds: completed.totalTimeSeconds || base.durationSeconds,
       avgPace: completed.avgPace || '',
+      actualRunAvgPaceSecondsPerKm: completed.actualRunAvgPaceSecondsPerKm ?? null,
       avgHr: completed.avgHr || null,
       source: completed.sport || base.source,
       origin: base.origin === 'planned' ? 'planned' : getRunOrigin(completed),
@@ -452,6 +455,7 @@ export function Workouts() {
             </div>
 
             <WorkoutOverviewList
+              showRunAveragePace
               rows={filteredWorkouts.map((workout) => ({
                 ...workout,
                 hasActualMetrics: workout.status === 'completed' && Boolean(workout.activityId),

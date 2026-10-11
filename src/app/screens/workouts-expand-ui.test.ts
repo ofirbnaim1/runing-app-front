@@ -54,3 +54,25 @@ test('expanded rows are nested without changing the sorted row sequence', () => 
   assert.match(overview, /renderExpandedRow\(row\)/);
   assert.match(overview, /colSpan=\{\(renderRowActions \? 7 : 6\) \+ \(showRunAveragePace \? 1 : 0\)\}/);
 });
+
+test('athlete workouts table shows canonical Run Avg Pace without fallbacks or layout replacement', () => {
+  const source = read('src/app/screens/Workouts.tsx');
+  const contracts = read('src/app/api/contracts.ts');
+  const cardType = read('src/app/screens/workoutCardTypes.ts');
+  const metrics = read('src/app/components/workouts/workout-overview-metrics.ts');
+  const overview = read('src/app/components/workouts/WorkoutOverviewList.tsx');
+
+  assert.match(source, /<WorkoutOverviewList\s+showRunAveragePace/);
+  assert.match(source, /actualRunAvgPaceSecondsPerKm: completed\.actualRunAvgPaceSecondsPerKm \?\? null/);
+  assert.match(source, /actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm \?\? null/);
+  assert.match(contracts, /actualRunAvgPaceSecondsPerKm\?: number \| null/);
+  assert.match(cardType, /actualRunAvgPaceSecondsPerKm: number \| null/);
+  assert.match(metrics, /const paceSeconds = row\.actualRunAvgPaceSecondsPerKm/);
+  assert.doesNotMatch(metrics, /row\.avgPace|actualRunDurationSeconds\s*\/|durationSeconds\s*\/\s*distanceKm/);
+  assert.match(source, /navigate\(`\/workout\/\$\{workout\.activityId\}`/);
+  for (const header of ['Date', 'Workout', 'Status', 'Distance', 'Time', 'Avg Pace', 'Run Avg Pace']) {
+    assert.match(overview, new RegExp(`>${header}<`));
+  }
+  assert.match(overview, /overflow-x-auto/);
+  assert.match(overview, /showRunAveragePace \? 'min-w-\[800px\]'/);
+});

@@ -26,8 +26,7 @@ export type WorkoutOverviewRow = {
   distanceMeters: number | null;
   durationSeconds: number | null;
   avgPace: string;
-  actualRunDistanceKm?: number | null;
-  actualRunDurationSeconds?: number | null;
+  actualRunAvgPaceSecondsPerKm?: number | null;
   hasActualMetrics: boolean;
   origin?: RunOrigin;
   showStatus?: boolean;

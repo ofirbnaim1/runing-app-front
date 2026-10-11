@@ -7,6 +7,7 @@ export type UnifiedWorkoutCardPreview = {
   distanceMeters: number | null;
   durationSeconds: number | null;
   avgPace: string;
+  actualRunAvgPaceSecondsPerKm: number | null;
   avgHr: number | null;
   targetSummary: string;
   activityId: string | null;

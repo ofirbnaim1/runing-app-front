@@ -50,6 +50,7 @@ type AthleteWorkoutOverviewRow = {
   avgPace: string;
   actualRunDistanceKm: number | null;
   actualRunDurationSeconds: number | null;
+  actualRunAvgPaceSecondsPerKm: number | null;
   activityId: string | null;
   assignedWorkoutId: string | null;
   plannedWorkoutKey: string | null;
@@ -115,6 +116,7 @@ function toCompletedOverviewRow(
     avgPace: workout.avgPace || '',
     actualRunDistanceKm: workout.actualRunDistanceKm ?? null,
     actualRunDurationSeconds: workout.actualRunDurationSeconds ?? null,
+    actualRunAvgPaceSecondsPerKm: workout.actualRunAvgPaceSecondsPerKm ?? null,
     activityId: workout.activityId,
     assignedWorkoutId: assignment?.assignedWorkoutId ?? null,
     plannedWorkoutKey: assignment?.plannedWorkoutKey ?? null,
@@ -135,6 +137,7 @@ function toFallbackCompletedOverviewRow(assignment: AssignedWorkout): AthleteWor
     avgPace: '',
     actualRunDistanceKm: null,
     actualRunDurationSeconds: null,
+    actualRunAvgPaceSecondsPerKm: null,
     activityId: assignment.garminActivityId ?? null,
     assignedWorkoutId: assignment.assignedWorkoutId,
     plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,
@@ -167,6 +170,7 @@ function toScheduledOverviewRow(assignment: AssignedWorkout): AthleteWorkoutOver
     avgPace: '',
     actualRunDistanceKm: null,
     actualRunDurationSeconds: null,
+    actualRunAvgPaceSecondsPerKm: null,
     activityId: assignment.garminActivityId ?? null,
     assignedWorkoutId: assignment.assignedWorkoutId,
     plannedWorkoutKey: assignment.plannedWorkoutKey ?? null,

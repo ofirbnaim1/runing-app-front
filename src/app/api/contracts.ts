@@ -310,6 +310,7 @@ export interface WorkoutSummaryListItemDto {
   avgPace: string;
   actualRunDistanceKm?: number | null;
   actualRunDurationSeconds?: number | null;
+  actualRunAvgPaceSecondsPerKm?: number | null;
   source?: string;
   isPlanned?: boolean;
   plannedWorkoutKey?: string | null;
