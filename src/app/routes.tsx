@@ -28,6 +28,7 @@ import { ClubMembers } from "./screens/ClubMembers";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
 import { TrainingCalendar } from "./screens/TrainingCalendar";
 import { WorkoutComparisonTablePoc } from "./screens/WorkoutComparisonTablePoc";
+import { WorkoutDetailsV2Poc } from "./screens/WorkoutDetailsV2Poc";
 import { LoadingState } from "./components/LoadingState";
 import { Card } from "./components/ui/card";
 import { BottomNav } from "./components/BottomNav";
@@ -195,6 +196,10 @@ export const router = createBrowserRouter([
   {
     path: "/dev/workout-comparison-table-poc",
     element: import.meta.env.DEV ? <WorkoutComparisonTablePoc /> : <Navigate to="/" replace />,
+  },
+  {
+    path: "/dev/workout-details-v2",
+    element: import.meta.env.DEV ? <WorkoutDetailsV2Poc /> : <Navigate to="/" replace />,
   },
   // Auth flow routes
   {
