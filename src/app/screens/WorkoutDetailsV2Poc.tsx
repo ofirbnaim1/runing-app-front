@@ -28,7 +28,6 @@ const summaryMetrics = [
   { label: 'Distance', value: '12.78 km' },
   { label: 'Duration', value: '1:05:12' },
   { label: 'Run Avg Pace', value: '03:29/km' },
-  { label: 'Completed', value: '10 / 10' },
 ];
 
 export function WorkoutDetailsV2Poc() {
@@ -45,7 +44,7 @@ export function WorkoutDetailsV2Poc() {
             <p className="max-w-md text-sm leading-6 text-zinc-500 lg:text-right">Planned workout compared with the athlete’s recorded run.</p>
           </div>
 
-          <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6 border-t border-white/10 pt-6 sm:grid-cols-4 lg:gap-x-12">
+          <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6 border-t border-white/10 pt-6 sm:grid-cols-3 lg:gap-x-12">
             {summaryMetrics.map((metric) => (
               <div key={metric.label}>
                 <dt className="text-xs font-medium text-zinc-500">{metric.label}</dt>
@@ -62,10 +61,6 @@ export function WorkoutDetailsV2Poc() {
               <h2 id="main-set-heading" className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-white sm:text-4xl">
                 800 m × 10 <span className="font-normal text-zinc-600">·</span> Interval
               </h2>
-              <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-                <span className="font-medium text-cyan-300">VDOT pace</span>
-                <span className="text-zinc-500">Recovery <strong className="ml-1 font-semibold tabular-nums text-zinc-200">1:00</strong></span>
-              </div>
             </div>
 
             <dl className="grid grid-cols-3 gap-x-7 sm:gap-x-12">

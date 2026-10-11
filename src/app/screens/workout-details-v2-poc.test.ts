@@ -15,10 +15,12 @@ test('registers the Workout Details redesign as an isolated development-only rou
 
 test('makes the interval main set the primary comparison surface', () => {
   assert.match(pocSource, /800 m × 10/);
-  assert.match(pocSource, /VDOT pace/);
-  assert.match(pocSource, /Recovery/);
   assert.match(pocSource, /mainSetSplits\.map/);
   assert.match(pocSource, /data-testid="main-set-table"/);
+  assert.doesNotMatch(pocSource, /VDOT pace/);
+  assert.doesNotMatch(pocSource, /Recovery\s*<strong/);
+  assert.doesNotMatch(pocSource, /Completed/);
+  assert.doesNotMatch(pocSource, /10 \/ 10/);
   assert.doesNotMatch(pocSource, />Rep</);
   assert.doesNotMatch(pocSource, /10 splits/i);
 });
