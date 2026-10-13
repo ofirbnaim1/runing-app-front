@@ -74,13 +74,13 @@ test('shared shell reserves viewport-bottom navigation space', () => {
   assert.equal(navigation.includes('fixed inset-x-0 bottom-0'), true);
 });
 
-test('workout table fills the card with the Option B summary layout', () => {
+test('workout table uses the full-width V2 Main Set layout', () => {
   const details = read('src/app/screens/WorkoutDetails.tsx');
 
-  assert.equal(details.includes('overflow-hidden rounded-xl'), true);
-  assert.equal(details.includes('w-full table-fixed text-sm'), true);
-  assert.equal(details.includes('data-layout="option-b"'), true);
+  assert.equal(details.includes('data-testid="workout-details-v2"'), true);
+  assert.equal(details.includes('max-w-[1520px]'), true);
+  assert.equal(details.includes('data-layout="v2-main-set"'), true);
   assert.equal(details.includes('data-testid="workout-step-type-filter"'), true);
   assert.equal(details.includes('data-testid={`workout-step-expand-${group.stepIndex}`}'), true);
-  assert.equal(details.includes('summaryMetrics.avgPaceLabel'), true);
+  assert.equal(details.includes('data-testid="supporting-workout-parts"'), true);
 });

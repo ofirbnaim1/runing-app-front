@@ -1,134 +1,82 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useParams } from 'react-router';
-import { Activity, Heart, Clock, TrendingUp, RefreshCw, CalendarDays, ChevronDown } from 'lucide-react';
-import { Card } from '../components/ui/card';
-import { MetricCard } from '../components/MetricCard';
-import { ViewToggle } from '../components/ViewToggle';
-import { ChartPaginationControls } from '../components/ChartPaginationControls';
-import { ChartLegendList } from '../components/ChartLegendList';
-import { DEFAULT_AXIS_LABEL_STYLE, DEFAULT_CHART_MARGIN } from '../components/chartDefaults';
-import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts';
+import { CalendarDays, ChevronDown } from 'lucide-react';
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 import { fetchWorkoutDetails } from '../api/runcompare';
 import { toApiError } from '../api/client';
+import { Card } from '../components/ui/card';
+import { ChartPaginationControls } from '../components/ChartPaginationControls';
 import { LoadingState } from '../components/LoadingState';
+import { PageBackNavigation } from '../components/PageBackNavigation';
+import { ViewToggle } from '../components/ViewToggle';
+import { DEFAULT_AXIS_LABEL_STYLE, DEFAULT_CHART_MARGIN } from '../components/chartDefaults';
+import { getIconSemanticClass } from '../design/iconSemantics';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDurationHms } from '../utils/formatters';
-import { formatWorkoutStepActualMetric } from '../utils/workoutStepMetrics';
-import { getIconSemanticClass } from '../design/iconSemantics';
 import { getRunOrigin, getRunOriginLabel } from '../utils/runningActivities';
-import { PageBackNavigation } from '../components/PageBackNavigation';
+import { formatWorkoutStepActualMetric } from '../utils/workoutStepMetrics';
+import {
+  formatPaceDelta,
+  formatPacePerKm,
+  formatWorkoutSplit,
+  getActualPaceSecondsForDisplay,
+  getPlannedPaceSeconds,
+  getPlannedRestLabel,
+  normalizeWorkoutStepType,
+  summarizeMainSetPaces,
+} from '../utils/workoutDetailsPresentation';
 
 type ChartView = 'chart' | 'table';
-
-type GroupChartRow = {
-  index: number;
-  metricType: 'distance' | 'time' | 'heartRate';
-  plannedLabel: string;
-  actualLabel: string;
-  deltaLabel: string;
-  plannedValue: number;
-  actualValue: number;
-  actualHr: number;
-  lapCount: number;
-};
-
-type PaceChartRow = {
-  index: number;
-  typeLabel: string;
-  plannedLabel: string;
-  plannedKind: 'pace' | 'effort' | 'text' | 'none';
-  plannedPaceSeconds: number | null;
-  actualLabel: string;
-  actualPaceSeconds: number | null;
-  deltaLabel: string;
-  deltaClassName: string;
-  isExact: boolean;
-  lapCount: number;
-  actualDistanceLabel: string;
-  actualTimeLabel: string;
-};
-
-type UnassignedLapRow = {
-  lapIndex: number;
-  distanceKm: number;
-  timeLabel: string;
-  paceLabel: string;
-  avgHr: number;
-};
+type PaceChartRow = { index: number; plannedLabel: string; plannedPaceSeconds: number | null; actualLabel: string; actualPaceSeconds: number | null; deltaLabel: string };
+type UnassignedLapRow = { lapIndex: number; distanceKm: number; timeLabel: string; paceLabel: string; avgHr: number };
 
 const STEP_TYPE_ORDER = ['Warmup', 'Run', 'Recovery', 'Cooldown', 'Rest'] as const;
 const EXTRA_KM_FILTER = 'Extra KM';
 const NOT_PLANNED_FILTER = 'Not planned';
 const EXTRA_DISTANCE_TOLERANCE_KM = 0.05;
 const EXTRA_DURATION_TOLERANCE_SECONDS = 30;
+const NO_PLANNED_STEPS_MESSAGE = 'This workout does not contain planned steps.';
 
-function formatPaceFromSeconds(paceSeconds: number) {
-  if (!Number.isFinite(paceSeconds) || paceSeconds <= 0) {
-    return '-';
-  }
-
-  const rounded = Math.round(paceSeconds);
-  const minutes = Math.floor(rounded / 60);
-  const seconds = rounded % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+function formatDistanceValue(value: number) {
+  return Number.isFinite(value) && value > 0 ? formatDistanceKm(value) : '—';
 }
 
-function formatComparisonType(metricType: string) {
-  switch (metricType.toLowerCase()) {
-    case 'time':
-      return 'Time';
-    case 'heartrate':
-      return 'HR';
-    case 'distance':
-      return 'Distance';
-    default:
-      return 'Step';
-  }
+function formatWorkoutLapDuration(lap: WorkoutLapDto) {
+  if (lap.timeSeconds > 0) return formatDurationHms(lap.timeSeconds);
+  const source = lap.time?.trim() || '';
+  return source && source !== '00:00' && source !== '00:00:00' ? source : '—';
 }
 
-function buildGroupedChartRows(groups: WorkoutStepGroupDto[]): GroupChartRow[] {
-  return groups
-    .filter((group) => group.primaryDeltaIsReliable)
-    .map((group) => ({
-    index: group.stepIndex + 1,
-    metricType: group.primaryComparisonType === 'time'
-      ? 'time'
-      : group.primaryComparisonType === 'heartRate'
-      ? 'heartRate'
-      : 'distance',
-    plannedLabel: group.plannedPrimaryDisplay || formatGroupPlannedTarget(group),
-    actualLabel: group.actualPrimaryDisplay || '-',
-    deltaLabel: group.primaryDeltaDisplay || 'Unavailable',
-    plannedValue: group.plannedPrimaryValue,
-    actualValue: group.actualPrimaryValue,
-    actualHr: group.actualSummary.avgHr,
-    lapCount: group.actualSummary.lapCount,
-  }));
+function getPlannedPaceLabel(group: WorkoutStepGroupDto) {
+  const numericPace = getPlannedPaceSeconds(group);
+  if (numericPace) return formatPacePerKm(numericPace);
+  const effort = (group.plannedNotes?.trim() || '').match(/\b(walk|fast|medium|easy)\b/i)?.[1];
+  return effort ? `${effort[0].toUpperCase()}${effort.slice(1).toLowerCase()}` : '—';
 }
 
-function buildLapsChartData(laps: WorkoutLapDto[]) {
-  return laps.map((lap) => ({
-    id: `lap-${lap.lapIndex}`,
-    lapIndex: lap.lapIndex + 1,
-    paceSeconds: lap.distanceKm > 0 ? lap.timeSeconds / lap.distanceKm : 0,
-    avgHr: lap.avgHr,
-    distanceKm: lap.distanceKm,
-    timeLabel: lap.timeSeconds > 0 ? formatDurationHms(lap.timeSeconds) : lap.time,
-    timeSeconds: lap.timeSeconds,
-  }));
+function getActualPaceLabel(group: WorkoutStepGroupDto) {
+  return formatPacePerKm(getActualPaceSecondsForDisplay(group));
 }
 
-function formatGroupPlannedTarget(group: WorkoutStepGroupDto) {
-  if (group.primaryComparisonType === 'heartRate' && group.plannedPrimaryDisplay) {
-    return group.plannedPrimaryDisplay;
-  }
+function getActualHeartRateLabel(group: WorkoutStepGroupDto) {
+  return group.hasActualData && group.actualSummary.avgHr > 0 ? `${Math.round(group.actualSummary.avgHr)} bpm` : '—';
+}
 
-  if (group.durationType.toLowerCase() === 'time') {
-    return group.plannedTimeSeconds > 0 ? formatDurationHms(group.plannedTimeSeconds) : '-';
-  }
+function getPaceDeltaLabel(group: WorkoutStepGroupDto, isPlannedOnly: boolean) {
+  if (isPlannedOnly || !group.hasActualData || !group.hasReliableMapping) return '—';
+  return formatPaceDelta(getActualPaceSecondsForDisplay(group), getPlannedPaceSeconds(group));
+}
 
-  return group.plannedDistanceKm > 0 ? `${group.plannedDistanceKm.toFixed(2)} km` : '-';
+function isMeaningfulWorkoutStepGroup(group: WorkoutStepGroupDto) {
+  return Boolean(group.hasActualData || group.plannedDistanceKm > 0 || group.plannedTimeSeconds > 0 || group.plannedNotes?.trim() || group.plannedPrimaryDisplay?.trim() || group.plannedPaceDisplay?.trim());
+}
+
+function isMeaningfulExtraLap(lap: WorkoutLapDto) {
+  const distanceKm = Number(lap.distanceKm);
+  const timeSeconds = Number(lap.timeSeconds);
+  return (Number.isFinite(distanceKm) && distanceKm > EXTRA_DISTANCE_TOLERANCE_KM)
+    || (Number.isFinite(timeSeconds) && timeSeconds > EXTRA_DURATION_TOLERANCE_SECONDS);
 }
 
 function buildUnassignedLapRows(laps: WorkoutLapDto[]): UnassignedLapRow[] {
@@ -136,378 +84,51 @@ function buildUnassignedLapRows(laps: WorkoutLapDto[]): UnassignedLapRow[] {
     lapIndex: lap.lapIndex + 1,
     distanceKm: lap.distanceKm,
     timeLabel: formatWorkoutLapDuration(lap),
-    paceLabel: lap.avgPace || (lap.distanceKm > 0 ? formatPaceFromSeconds(lap.timeSeconds / lap.distanceKm) : '-'),
+    paceLabel: lap.avgPace || formatPacePerKm(lap.distanceKm > 0 ? lap.timeSeconds / lap.distanceKm : null),
     avgHr: lap.avgHr,
   }));
 }
 
-function isMeaningfulExtraLap(lap: WorkoutLapDto) {
-  const distanceKm = Number(lap.distanceKm);
-  const timeSeconds = Number(lap.timeSeconds);
-  const hasExtraDistance = Number.isFinite(distanceKm) && distanceKm > EXTRA_DISTANCE_TOLERANCE_KM;
-  const hasExtraDuration = Number.isFinite(timeSeconds) && timeSeconds > EXTRA_DURATION_TOLERANCE_SECONDS;
-  return hasExtraDistance || hasExtraDuration;
-}
-
-function getMeaningfulExtraLaps(laps: WorkoutLapDto[]) {
-  return (laps || []).filter(isMeaningfulExtraLap);
-}
-
-function getPlannedVsActualMessage(workout: WorkoutDetailsDto) {
-  const model = workout.plannedVsActual;
-
-  switch (model.mode) {
-    case 'planned_vs_actual':
-      return model.hasReliableMapping
-        ? 'Compare planned pace with the actual pace'
-        : 'Planned steps were found, but some recorded laps could not be matched confidently. Planned and actual data are shown separately where needed.';
-    case 'legacy_fallback':
-      return 'This workout includes planned steps, but the saved lap data does not contain reliable step linkage. Planned and actual data are shown separately.';
-    case 'planned_only':
-      return 'Planned workout structure is available, but no recorded laps were saved for this session.';
-    default:
-      return 'Recorded lap data from the completed workout. No structured plan was saved for this session.';
-  }
-}
-
-function formatDistanceValue(value: number) {
-  if (!Number.isFinite(value) || value <= 0) {
-    return '-';
-  }
-
-  return formatDistanceKm(value);
-}
-
-function formatMetricValue(metricType: 'distance' | 'time', value: number) {
-  if (!Number.isFinite(value) || value <= 0) {
-    return '-';
-  }
-
-  return metricType === 'time' ? formatDurationHms(Math.round(value)) : formatDistanceValue(value);
-}
-
-function formatHeartRateValue(value: number) {
-  if (!Number.isFinite(value) || value <= 0) {
-    return '-';
-  }
-
-  return `${Math.round(value)}`;
-}
-
-function formatCompactDeltaSeconds(totalSeconds: number) {
-  const rounded = Math.abs(Math.round(totalSeconds));
-  const minutes = Math.floor(rounded / 60);
-  const seconds = rounded % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-}
-
-function getActualPaceValue(group: WorkoutStepGroupDto) {
-  if (!group.hasActualData) {
-    return '—';
-  }
-
-  return group.actualPaceDisplay || group.actualSummary.avgPace || '—';
-}
-
-function getEffortLabel(notes: string) {
-  const match = notes.match(/\b(fast|medium|easy)\b/i);
-  if (!match) {
-    return null;
-  }
-
-  const value = match[1].toLowerCase();
-  if (value === 'fast') {
-    return 'Fast';
-  }
-
-  if (value === 'medium') {
-    return 'Medium';
-  }
-
-  return 'Easy';
-}
-
-function getNotesPlannedDisplay(group: WorkoutStepGroupDto) {
-  const notesCandidate = getNotesPaceCandidate(group);
-  if (notesCandidate?.display) {
-    return {
-      label: notesCandidate.display,
-      kind: 'pace' as const,
-    };
-  }
-
-  const plannedNotes = group.plannedNotes?.trim() || '';
-  const effort = getEffortLabel(plannedNotes);
-  if (effort) {
-    return {
-      label: effort,
-      kind: 'effort' as const,
-    };
-  }
-
-  if (plannedNotes) {
-    return {
-      label: plannedNotes,
-      kind: 'text' as const,
-    };
-  }
-
-  return {
-    label: '—',
-    kind: 'none' as const,
-  };
-}
-
-function getNotesPaceCandidate(group: WorkoutStepGroupDto) {
-  return group.plannedPaceCandidates.find((candidate) => candidate.source === 'notes');
-}
-
-function getPaceDeltaSummary(group: WorkoutStepGroupDto) {
-  if (!group.paceDeltaIsReliable || !group.paceDeltaDisplay) {
-    return {
-      label: '—',
-      className: 'text-zinc-300',
-      isExact: false,
-    };
-  }
-
-  if (Math.round(group.paceDelta) === 0) {
-    return {
-      label: '',
-      className: 'text-emerald-400',
-      isExact: true,
-    };
-  }
-
-  return {
-    label: `${group.paceDelta > 0 ? '+' : '-'}${formatCompactDeltaSeconds(group.paceDelta)}`,
-    className: group.paceDelta > 0 ? 'text-rose-400' : 'text-emerald-400',
-    isExact: false,
-  };
-}
-
-function getActualPaceSeconds(group: WorkoutStepGroupDto) {
-  if (!group.hasActualData) {
-    return null;
-  }
-
-  if (group.actualPace > 0) {
-    return group.actualPace;
-  }
-
-  if (group.actualSummary.distanceKm > 0 && group.actualSummary.timeSeconds > 0) {
-    return group.actualSummary.timeSeconds / group.actualSummary.distanceKm;
-  }
-
-  return null;
-}
-
-function buildPaceChartRows(groups: WorkoutStepGroupDto[]): PaceChartRow[] {
-  return groups.map((group) => {
-    const plannedValue = getNotesPlannedDisplay(group);
-    const notesCandidate = getNotesPaceCandidate(group);
-    const deltaSummary = getPaceDeltaSummary(group);
-
-    return {
-      index: group.stepIndex + 1,
-      typeLabel: formatStepTypeLabel(group),
-      plannedLabel: plannedValue.label,
-      plannedKind: plannedValue.kind,
-      plannedPaceSeconds:
-        plannedValue.kind === 'pace' && notesCandidate && notesCandidate.pace > 0 ? notesCandidate.pace : null,
-      actualLabel: getActualPaceValue(group),
-      actualPaceSeconds: getActualPaceSeconds(group),
-      deltaLabel: plannedValue.kind === 'pace' ? (deltaSummary.isExact ? '🎯' : deltaSummary.label) : '—',
-      deltaClassName: plannedValue.kind === 'pace' ? deltaSummary.className : 'text-zinc-300',
-      isExact: plannedValue.kind === 'pace' && deltaSummary.isExact,
-      lapCount: group.actualSummary.lapCount,
-      actualDistanceLabel: formatDistanceValue(group.actualSummary.distanceKm),
-      actualTimeLabel:
-        group.actualSummary.timeSeconds > 0
-          ? formatDurationHms(group.actualSummary.timeSeconds)
-          : group.actualSummary.time || '—',
-    };
-  });
-}
-
-function formatChartMetricValue(metricType: GroupChartRow['metricType'], value: number) {
-  if (!Number.isFinite(value) || value <= 0) {
-    return '-';
-  }
-
-  if (metricType === 'time') {
-    return formatDurationHms(Math.round(value));
-  }
-
-  if (metricType === 'heartRate') {
-    return formatHeartRateValue(value);
-  }
-
-  return formatDistanceValue(value);
-}
-
-const NO_PLANNED_STEPS_MESSAGE = 'This workout does not contain planned steps.';
-
-function normalizeStepTypeLabel(intensity: string) {
-  switch ((intensity || '').trim().toLowerCase()) {
-    case 'warmup':
-      return 'Warmup';
-    case 'active':
-    case 'main':
-      return 'Run';
-    case 'recovery':
-      return 'Recovery';
-    case 'cooldown':
-      return 'Cooldown';
-    case 'rest':
-      return 'Rest';
-    default:
-      return 'Run';
-  }
-}
-
-function formatStepMetricType(group: WorkoutStepGroupDto) {
-  const primaryComparisonType = (group.primaryComparisonType || '').trim().toLowerCase();
-  if (primaryComparisonType === 'time' || primaryComparisonType === 'distance') {
-    return formatComparisonType(primaryComparisonType);
-  }
-
-  const durationType = (group.durationType || '').trim().toLowerCase();
-  if (durationType === 'time' || durationType === 'distance') {
-    return formatComparisonType(durationType);
-  }
-
-  return '—';
-}
-
-function hasExpandableActualLaps(group: WorkoutStepGroupDto) {
-  return group.actualLaps.length > 0;
-}
-
-function isMeaningfulWorkoutStepGroup(group: WorkoutStepGroupDto) {
-  return Boolean(
-    group.hasActualData
-    || group.plannedDistanceKm > 0
-    || group.plannedTimeSeconds > 0
-    || group.plannedNotes?.trim()
-    || group.plannedPrimaryDisplay?.trim()
-    || group.plannedPaceDisplay?.trim(),
-  );
-}
-
-function formatWorkoutLapDuration(lap: WorkoutLapDto) {
-  if (lap.timeSeconds > 0) {
-    return formatDurationHms(lap.timeSeconds);
-  }
-
-  const source = lap.time?.trim() || '';
-  if (source && source !== '00:00' && source !== '00:00:00') {
-    return source;
-  }
-
-  return '—';
-}
-
-function formatStepDistanceTarget(distanceKm: number) {
-  if (!Number.isFinite(distanceKm) || distanceKm <= 0) {
-    return '—';
-  }
-
-  if (distanceKm < 1) {
-    return `${Math.round(distanceKm * 1000)} m`;
-  }
-
-  return formatDistanceKm(distanceKm);
-}
-
-function formatStepDurationTarget(totalSeconds: number) {
-  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) {
-    return '—';
-  }
-
-  if (totalSeconds >= 3600) {
-    return formatDurationHms(Math.round(totalSeconds));
-  }
-
-  const rounded = Math.round(totalSeconds);
-  const minutes = Math.floor(rounded / 60);
-  const seconds = rounded % 60;
-  return `${minutes > 0 ? minutes : '00'}:${seconds.toString().padStart(2, '0')}`;
-}
-
-function formatStepStructuralTarget(group: WorkoutStepGroupDto) {
-  const durationType = (group.durationType || '').trim().toLowerCase();
-  if (durationType === 'time') {
-    return group.plannedTimeSeconds > 0
-      ? formatStepDurationTarget(group.plannedTimeSeconds)
-      : formatStepDurationTarget(group.actualSummary.timeSeconds);
-  }
-
-  if (durationType === 'distance') {
-    return group.plannedDistanceKm > 0
-      ? formatStepDistanceTarget(group.plannedDistanceKm)
-      : formatStepDistanceTarget(group.actualSummary.distanceKm);
-  }
-
-  return '—';
-}
-
-function formatStepTypeLabel(group: WorkoutStepGroupDto) {
-  return normalizeStepTypeLabel(group.intensity);
+function buildPaceChartRows(groups: WorkoutStepGroupDto[], isPlannedOnly: boolean): PaceChartRow[] {
+  return groups.map((group, index) => ({
+    index: index + 1,
+    plannedLabel: getPlannedPaceLabel(group),
+    plannedPaceSeconds: getPlannedPaceSeconds(group),
+    actualLabel: getActualPaceLabel(group),
+    actualPaceSeconds: getActualPaceSecondsForDisplay(group),
+    deltaLabel: getPaceDeltaLabel(group, isPlannedOnly),
+  }));
 }
 
 function buildSummaryFromLaps(laps: WorkoutLapDto[]) {
-  const totalDistanceKm = laps.reduce((sum, lap) => sum + (lap.distanceKm || 0), 0);
-  const totalTimeSeconds = laps.reduce((sum, lap) => sum + (lap.timeSeconds || 0), 0);
-  const hrWithDuration = laps.filter((lap) => lap.avgHr > 0 && lap.timeSeconds > 0);
-  const hrOnly = laps.filter((lap) => lap.avgHr > 0);
-
-  let avgHrLabel = '—';
-  if (hrWithDuration.length > 0) {
-    const totalWeightedHr = hrWithDuration.reduce((sum, lap) => sum + (lap.avgHr * lap.timeSeconds), 0);
-    const totalDuration = hrWithDuration.reduce((sum, lap) => sum + lap.timeSeconds, 0);
-    avgHrLabel = totalDuration > 0 ? `${Math.round(totalWeightedHr / totalDuration)}` : '—';
-  } else if (hrOnly.length > 0) {
-    const avg = hrOnly.reduce((sum, lap) => sum + lap.avgHr, 0) / hrOnly.length;
-    avgHrLabel = `${Math.round(avg)}`;
-  }
-
+  const distanceKm = laps.reduce((sum, lap) => sum + (lap.distanceKm || 0), 0);
+  const timeSeconds = laps.reduce((sum, lap) => sum + (lap.timeSeconds || 0), 0);
   return {
-    distanceLabel: totalDistanceKm > 0 ? formatDistanceValue(totalDistanceKm) : '—',
-    timeLabel: totalTimeSeconds > 0 ? formatDurationHms(totalTimeSeconds) : '—',
-    avgPaceLabel:
-      totalDistanceKm > 0 && totalTimeSeconds > 0
-        ? formatPaceFromSeconds(totalTimeSeconds / totalDistanceKm)
-        : '—',
-    avgHrLabel,
+    distance: formatDistanceValue(distanceKm),
+    duration: timeSeconds > 0 ? formatDurationHms(timeSeconds) : '—',
+    pace: formatPacePerKm(distanceKm > 0 && timeSeconds > 0 ? timeSeconds / distanceKm : null),
   };
 }
 
-function buildSummaryFromWorkout(workout: WorkoutDetailsDto) {
-  return {
-    distanceLabel: workout.totalDistanceKm > 0 ? formatDistanceValue(workout.totalDistanceKm) : '—',
-    timeLabel: workout.totalTimeSeconds > 0 ? formatDurationHms(workout.totalTimeSeconds) : '—',
-    avgPaceLabel: workout.avgPace || '—',
-    avgHrLabel: workout.avgHr > 0 ? `${Math.round(workout.avgHr)}` : '—',
-  };
+function LapDetails({ group }: { group: WorkoutStepGroupDto }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[32rem] table-fixed text-xs sm:text-sm" aria-label={`Laps for ${normalizeWorkoutStepType(group.intensity)}, step ${group.stepIndex + 1}`}>
+        <thead><tr className="border-b border-white/10 text-[10px] uppercase tracking-[0.1em] text-zinc-600"><th className="w-12 px-2 py-2 text-left font-medium">Lap</th><th className="px-2 py-2 text-left font-medium">Duration</th><th className="px-2 py-2 text-left font-medium">Distance</th><th className="px-2 py-2 text-left font-medium">Pace</th><th className="px-2 py-2 text-right font-medium">HR</th></tr></thead>
+        <tbody>{group.actualLaps.map((lap) => <tr key={`lap-${group.stepIndex}-${lap.lapIndex}`} className="border-b border-white/[0.06] last:border-0"><td className="px-2 py-2.5 tabular-nums text-zinc-300">{lap.lapIndex + 1}</td><td className="px-2 py-2.5 tabular-nums text-zinc-400">{formatWorkoutLapDuration(lap)}</td><td className="px-2 py-2.5 tabular-nums text-zinc-400">{formatDistanceValue(lap.distanceKm)}</td><td className="px-2 py-2.5 tabular-nums text-zinc-300">{lap.avgPace || formatPacePerKm(lap.distanceKm > 0 ? lap.timeSeconds / lap.distanceKm : null)}</td><td className="px-2 py-2.5 text-right tabular-nums text-zinc-400">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
 }
 
 export function WorkoutDetails() {
   const { id } = useParams();
   const location = useLocation();
   const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
-  const routeState = location.state as {
-    athleteEmail?: string | null;
-    workoutTitle?: string | null;
-    comparisonAvailable?: boolean;
-    plannedWorkoutKey?: string | null;
-    focusPlannedVsActual?: boolean;
-  } | null;
+  const routeState = location.state as { athleteEmail?: string | null; workoutTitle?: string | null; comparisonAvailable?: boolean; plannedWorkoutKey?: string | null; focusPlannedVsActual?: boolean } | null;
   const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
-  const backFallback = isAthlete
-    ? { to: '/workouts', label: 'Workouts' }
-    : { to: '/planning/athlete-view', label: 'Athlete Workouts' };
+  const backFallback = isAthlete ? { to: '/workouts', label: 'Workouts' } : { to: '/planning/athlete-view', label: 'Athlete Workouts' };
   const [workout, setWorkout] = useState<WorkoutDetailsDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -517,648 +138,146 @@ export function WorkoutDetails() {
   const [expandedStepIndexes, setExpandedStepIndexes] = useState<number[]>([]);
   const [unassignedExpanded, setUnassignedExpanded] = useState(false);
   const [selectedStepFilter, setSelectedStepFilter] = useState('All');
-  const plannedVsActualRef = useRef<HTMLDivElement | null>(null);
+  const plannedVsActualRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     setWorkout(null);
     setError('');
-
-    if (!athleteEmail || !id) {
-      setLoading(false);
-      return;
-    }
-
+    if (!athleteEmail || !id) { setLoading(false); return; }
     let cancelled = false;
-
     const load = async () => {
       try {
         setLoading(true);
-        setError('');
         const next = await fetchWorkoutDetails(athleteEmail, id);
-        if (!cancelled) {
-          setWorkout(next);
-        }
+        if (!cancelled) setWorkout(next);
       } catch (err) {
-        if (!cancelled) {
-          setError(toApiError(err).message);
-        }
+        if (!cancelled) setError(toApiError(err).message);
       } finally {
-        if (!cancelled) {
-          setLoading(false);
-        }
+        if (!cancelled) setLoading(false);
       }
     };
-
     load();
-
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, [athleteEmail, id]);
 
   const comparisonMode = workout?.plannedVsActual.mode ?? 'actual_only';
-  const displayWorkoutTitle = (
-    routeState?.workoutTitle?.trim()
-    || workout?.displayTitle
-    || workout?.workoutName
-    || ''
-  );
   const isLegacyFallback = comparisonMode === 'legacy_fallback';
   const isPlannedOnly = comparisonMode === 'planned_only';
-  const hasGroupedComparison = comparisonMode === 'planned_vs_actual';
   const isActualOnly = comparisonMode === 'actual_only';
-  const workoutOrigin = workout ? getRunOrigin(workout) : 'garmin';
-  const meaningfulExtraLaps = useMemo(
-    () => getMeaningfulExtraLaps(workout?.plannedVsActual.unassignedActualLaps ?? []),
-    [workout],
-  );
-
-  useEffect(() => {
-    if (!workout || !plannedVsActualRef.current) {
-      return;
-    }
-
-    const wantsFocusFromState = Boolean(routeState?.focusPlannedVsActual);
-    const wantsFocusFromHash = location.hash === '#planned-vs-actual';
-    if (!wantsFocusFromState && !wantsFocusFromHash) {
-      return;
-    }
-
-    plannedVsActualRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, [location.hash, location.state, workout]);
-
+  const meaningfulStepGroups = useMemo(() => (workout?.plannedVsActual.groups ?? []).filter(isMeaningfulWorkoutStepGroup), [workout]);
+  const meaningfulExtraLaps = useMemo(() => (workout?.plannedVsActual.unassignedActualLaps ?? []).filter(isMeaningfulExtraLap), [workout]);
   const availableStepFilters = useMemo(() => {
-    const groups = workout?.plannedVsActual.groups ?? [];
-    const present = new Set(groups.map((group) => normalizeStepTypeLabel(group.intensity)));
-    return [
-      'All',
-      ...STEP_TYPE_ORDER.filter((label) => present.has(label)),
-      ...(meaningfulExtraLaps.length ? [EXTRA_KM_FILTER, NOT_PLANNED_FILTER] : []),
-    ];
-  }, [meaningfulExtraLaps.length, workout]);
-
-  useEffect(() => {
-    if (!availableStepFilters.includes(selectedStepFilter)) {
-      setSelectedStepFilter('All');
-    }
-  }, [availableStepFilters, selectedStepFilter]);
-
+    const present = new Set(meaningfulStepGroups.map((group) => normalizeWorkoutStepType(group.intensity)));
+    return ['All', ...STEP_TYPE_ORDER.filter((label) => present.has(label)), ...(meaningfulExtraLaps.length > 0 ? [EXTRA_KM_FILTER, NOT_PLANNED_FILTER] : [])];
+  }, [meaningfulExtraLaps.length, meaningfulStepGroups]);
   const filteredStepGroups = useMemo(() => {
-    const groups = workout?.plannedVsActual.groups ?? [];
-    if (selectedStepFilter === 'All') {
-      return groups.filter(isMeaningfulWorkoutStepGroup);
-    }
+    if (selectedStepFilter === 'All') return meaningfulStepGroups;
+    if (selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER) return [];
+    return meaningfulStepGroups.filter((group) => normalizeWorkoutStepType(group.intensity) === selectedStepFilter);
+  }, [meaningfulStepGroups, selectedStepFilter]);
+  const allMainSetGroups = useMemo(() => meaningfulStepGroups.filter((group) => normalizeWorkoutStepType(group.intensity) === 'Run'), [meaningfulStepGroups]);
+  const mainSetGroups = useMemo(() => filteredStepGroups.filter((group) => normalizeWorkoutStepType(group.intensity) === 'Run'), [filteredStepGroups]);
+  const supportingStepGroups = useMemo(() => filteredStepGroups.filter((group) => normalizeWorkoutStepType(group.intensity) !== 'Run'), [filteredStepGroups]);
+  const showExtra = selectedStepFilter === 'All' || selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER;
+  const visibleExtraLaps = showExtra ? meaningfulExtraLaps : [];
+  const unassignedRows = useMemo(() => buildUnassignedLapRows(visibleExtraLaps), [visibleExtraLaps]);
+  const extraSummary = useMemo(() => buildSummaryFromLaps(visibleExtraLaps), [visibleExtraLaps]);
+  const mainSetSummary = useMemo(() => summarizeMainSetPaces(allMainSetGroups), [allMainSetGroups]);
+  const mainSetTitle = useMemo(() => {
+    if (allMainSetGroups.length === 0) return isActualOnly ? 'Recorded laps' : 'Main set';
+    const splits = allMainSetGroups.map(formatWorkoutSplit);
+    const first = splits[0];
+    if (first !== '—' && splits.every((split) => split === first) && splits.length > 1) return `${first} × ${splits.length} · Interval`;
+    if (first !== '—' && splits.length === 1) return `${first} · Run`;
+    return 'Main set';
+  }, [allMainSetGroups, isActualOnly]);
+  const pagedMainSetGroups = useMemo(() => { const start = stepsPage * stepsPageSize; return mainSetGroups.slice(start, start + stepsPageSize); }, [mainSetGroups, stepsPage, stepsPageSize]);
+  const paceChartRows = useMemo(() => buildPaceChartRows(pagedMainSetGroups, isPlannedOnly), [isPlannedOnly, pagedMainSetGroups]);
+  const displayWorkoutTitle = routeState?.workoutTitle?.trim() || workout?.displayTitle || workout?.workoutName || '';
+  const workoutOrigin = workout ? getRunOrigin(workout) : 'garmin';
 
-    if (selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER) {
-      return [];
-    }
-
-    return groups.filter((group) => isMeaningfulWorkoutStepGroup(group) && formatStepTypeLabel(group) === selectedStepFilter);
-  }, [selectedStepFilter, workout]);
-
-  const unassignedLapRows = useMemo(() => {
-    return buildUnassignedLapRows(meaningfulExtraLaps);
-  }, [meaningfulExtraLaps]);
-
-  const unassignedActualLaps = useMemo(() => {
-    return meaningfulExtraLaps;
-  }, [meaningfulExtraLaps]);
-
-  const visibleUnassignedLapRows = useMemo(() => {
-    if (selectedStepFilter === 'All' || selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER) {
-      return unassignedLapRows;
-    }
-
-    return [];
-  }, [selectedStepFilter, unassignedLapRows]);
-
-  const extraSummaryMetrics = useMemo(() => {
-    return buildSummaryFromLaps(unassignedActualLaps);
-  }, [unassignedActualLaps]);
-
-  const summaryMetrics = useMemo(() => {
-    if (workout && selectedStepFilter === 'All') {
-      return buildSummaryFromWorkout(workout);
-    }
-
-    const groupedLaps = filteredStepGroups.flatMap((group) => group.actualLaps);
-    const relevantLaps =
-      selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER
-        ? unassignedActualLaps
-        : groupedLaps;
-
-    return buildSummaryFromLaps(relevantLaps);
-  }, [filteredStepGroups, selectedStepFilter, unassignedActualLaps, workout]);
-
-  const structureLegendItems = useMemo(() => {
-    if (!hasGroupedComparison) {
-      return [];
-    }
-
-    return [
-      { id: 'planned-pace', label: 'Planned pace', color: '#3b82f6' },
-      { id: 'actual-pace', label: 'Actual pace', color: '#10b981' },
-    ];
-  }, [hasGroupedComparison]);
-
+  useEffect(() => { if (!availableStepFilters.includes(selectedStepFilter)) setSelectedStepFilter('All'); }, [availableStepFilters, selectedStepFilter]);
+  useEffect(() => { setStepsPage(0); setExpandedStepIndexes([]); setUnassignedExpanded(false); }, [mainSetGroups.length, selectedStepFilter, stepsPageSize]);
+  useEffect(() => { setSelectedStepFilter('All'); }, [workout?.activityId]);
   useEffect(() => {
-    setStepsPage(0);
-    setExpandedStepIndexes([]);
-    setUnassignedExpanded(false);
-  }, [stepsPageSize, filteredStepGroups.length, selectedStepFilter]);
+    if (!workout || !plannedVsActualRef.current) return;
+    if (routeState?.focusPlannedVsActual || location.hash === '#planned-vs-actual') plannedVsActualRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [location.hash, location.state, routeState?.focusPlannedVsActual, workout]);
 
-  useEffect(() => {
-    setExpandedStepIndexes([]);
-  }, [workout?.activityId, stepsPage, stepsPageSize]);
+  const toggleExpandedStep = (stepIndex: number) => setExpandedStepIndexes((current) => current.includes(stepIndex) ? current.filter((value) => value !== stepIndex) : [...current, stepIndex]);
+  const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[{ to: '/', label: 'Home' }, { to: '/calendar', label: 'Calendar' }, { to: '/planning/athlete-view', label: 'Athlete Workouts' }]} className="mb-5" />;
 
-  useEffect(() => {
-    setUnassignedExpanded(false);
-  }, [workout?.activityId]);
+  if (!athleteEmail) return <div className="app-screen bg-zinc-950 text-white"><div className="app-content px-4 pt-safe pt-5 pb-6">{backNavigation}<Card className="mx-auto max-w-md border-zinc-800 bg-zinc-900/50 p-6"><p className="text-sm text-zinc-300">Missing athlete context.</p></Card></div></div>;
+  if (loading) return <LoadingState />;
+  if (error || !workout) return <div className="app-screen bg-zinc-950 text-white"><div className="app-content px-4 pt-safe pt-5 pb-6">{backNavigation}<Card className="mx-auto max-w-md border-zinc-800 bg-zinc-900/50 p-6"><p className="text-zinc-300">{error || 'Workout not found'}</p></Card></div></div>;
 
-  useEffect(() => {
-    setSelectedStepFilter('All');
-  }, [workout?.activityId]);
-
-  const pagedStructureRows = useMemo(() => {
-    const start = stepsPage * stepsPageSize;
-    return filteredStepGroups.slice(start, start + stepsPageSize);
-  }, [filteredStepGroups, stepsPage, stepsPageSize]);
-
-  const pagedPaceChartData = useMemo(() => {
-    return buildPaceChartRows(pagedStructureRows);
-  }, [pagedStructureRows]);
-
-  const stepsRenderableCount =
-    hasGroupedComparison || isPlannedOnly || isLegacyFallback
-      ? filteredStepGroups.length
-      : 0;
-
-  const toggleExpandedStep = (stepIndex: number) => {
-    setExpandedStepIndexes((current) =>
-      current.includes(stepIndex)
-        ? current.filter((value) => value !== stepIndex)
-        : [...current, stepIndex],
-    );
-  };
-
-  if (!athleteEmail) {
-    return (
-      <div className="app-screen bg-zinc-950 text-white">
-        <div className="app-content px-4 pt-safe pt-5 pb-6">
-          <PageBackNavigation
-            fallback={backFallback}
-            allowedOrigins={[
-              { to: '/', label: 'Home' },
-              { to: '/calendar', label: 'Calendar' },
-              { to: '/planning/athlete-view', label: 'Athlete Workouts' },
-            ]}
-            className="mb-3"
-          />
-          <Card className="mx-auto max-w-md border-zinc-800 bg-zinc-900/50 p-6">
-            <p className="text-sm text-zinc-300">Missing athlete context.</p>
-          </Card>
-        </div>
-      </div>
-    );
-  }
-
-  if (loading) {
-    return <LoadingState />;
-  }
-
-  if (error || !workout) {
-    return (
-      <div className="app-screen bg-zinc-950 text-white">
-        <div className="app-content px-4 pt-safe pt-5 pb-6">
-          <PageBackNavigation
-            fallback={backFallback}
-            allowedOrigins={[
-              { to: '/', label: 'Home' },
-              { to: '/calendar', label: 'Calendar' },
-              { to: '/planning/athlete-view', label: 'Athlete Workouts' },
-            ]}
-            className="mb-3"
-          />
-          <Card className="mx-auto max-w-md border-zinc-800 bg-zinc-900/50 p-6">
-            <p className="text-zinc-300">{error || 'Workout not found'}</p>
-          </Card>
-        </div>
-      </div>
-    );
-  }
+  const hasSupportingContent = supportingStepGroups.length > 0 || visibleExtraLaps.length > 0;
+  const supportingOpen = selectedStepFilter !== 'All' && selectedStepFilter !== 'Run';
 
   return (
-    <div className="app-screen bg-zinc-950 text-white">
-      <div className="app-content px-4 pt-safe pt-5 pb-6">
-        <PageBackNavigation
-          fallback={backFallback}
-          allowedOrigins={[
-            { to: '/', label: 'Home' },
-            { to: '/calendar', label: 'Calendar' },
-            { to: '/planning/athlete-view', label: 'Athlete Workouts' },
-          ]}
-          className="mb-3"
-        />
-        <div className="flex justify-center sm:justify-start">
-          <div className="max-w-2xl text-center sm:text-left">
-            <p className="mb-3 text-sm font-semibold tracking-[0.12em] text-zinc-500">Workout Details</p>
-            <h1 className="text-3xl font-semibold tracking-tight text-white leading-tight break-words sm:text-4xl">{displayWorkoutTitle}</h1>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-sm text-zinc-400 sm:justify-start">
-              <div className="flex items-center gap-2">
-                <CalendarDays className={`w-4 h-4 ${getIconSemanticClass('date')}`} />
-                <span>{formatAppDate(workout.activityDate || workout.date)}</span>
-              </div>
-              <span className="h-1 w-1 rounded-full bg-zinc-700" />
-              <span className="font-medium text-zinc-300">{workout.sport}</span>
-              <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-xs font-medium text-zinc-300">
-                {getRunOriginLabel(workoutOrigin)}
-              </span>
-            </div>
-          </div>
-        </div>
+    <main className="app-screen min-h-screen overflow-x-hidden bg-[#080a0d] text-zinc-100" data-testid="workout-details-v2">
+      <div className="app-content mx-auto w-full max-w-[1520px] px-4 pb-20 pt-safe sm:px-7 lg:px-12 xl:px-16">
+        {backNavigation}
+        <header className="border-b border-white/10 pb-8 sm:pb-10">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-cyan-300">Workout Details</p>
+          <h1 className="mt-4 text-3xl font-semibold tracking-[-0.035em] text-white break-words sm:text-5xl">{displayWorkoutTitle}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-zinc-500"><span className="inline-flex items-center gap-2"><CalendarDays className={`h-4 w-4 ${getIconSemanticClass('date')}`} />{formatAppDate(workout.activityDate || workout.date)}</span><span aria-hidden="true" className="h-1 w-1 rounded-full bg-zinc-700" /><span>{workout.sport}</span><span aria-hidden="true" className="h-1 w-1 rounded-full bg-zinc-700" /><span>{getRunOriginLabel(workoutOrigin)}</span></div>
+          <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-6 border-t border-white/10 pt-6 sm:grid-cols-3 lg:gap-x-12"><div><dt className="text-xs font-medium text-zinc-500">Distance</dt><dd className="mt-1.5 text-lg font-semibold tabular-nums text-zinc-100 sm:text-xl">{formatDistanceKmValue(workout.totalDistanceKm)} km</dd></div><div><dt className="text-xs font-medium text-zinc-500">Duration</dt><dd className="mt-1.5 text-lg font-semibold tabular-nums text-zinc-100 sm:text-xl">{formatDurationHms(workout.totalTimeSeconds)}</dd></div><div><dt className="text-xs font-medium text-zinc-500">Run Avg Pace</dt><dd className="mt-1.5 text-lg font-semibold tabular-nums text-zinc-100 sm:text-xl">{workout.avgPace ? `${workout.avgPace}${workout.avgPace.includes('/km') ? '' : '/km'}` : '—'}</dd></div></dl>
+        </header>
+
+        <section ref={plannedVsActualRef} id="planned-vs-actual" className="pb-14 pt-10 sm:pb-20 sm:pt-14" aria-labelledby="main-set-heading">
+          {!isActualOnly && availableStepFilters.length > 1 ? <div className="mb-8 flex flex-wrap gap-2" aria-label="Filter workout steps by type" data-testid="workout-step-type-filter">{availableStepFilters.map((filter) => <button key={filter} type="button" onClick={() => setSelectedStepFilter(filter)} aria-pressed={selectedStepFilter === filter} className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${selectedStepFilter === filter ? 'border-zinc-500 bg-zinc-200 text-zinc-950' : 'border-zinc-800 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'}`}>{filter}</button>)}</div> : null}
+          <div className="flex flex-col justify-between gap-7 border-b border-white/15 pb-7 lg:flex-row lg:items-end"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">{isActualOnly ? 'Activity detail' : 'Main set'}</p><h2 id="main-set-heading" className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-white sm:text-4xl">{mainSetTitle}</h2></div>{!isActualOnly && allMainSetGroups.length > 0 ? <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-end"><dl className="grid grid-cols-3 gap-x-7 sm:gap-x-12"><div><dt className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-600">Planned</dt><dd className="mt-2 text-base font-semibold tabular-nums text-zinc-200 sm:text-lg">{mainSetSummary.plannedLabel}</dd></div><div><dt className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-600">Actual</dt><dd className="mt-2 text-base font-semibold tabular-nums text-white sm:text-lg">{isPlannedOnly ? '—' : mainSetSummary.actualLabel}</dd></div><div><dt className="text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-600">Δ</dt><dd className="mt-2 text-base font-semibold tabular-nums text-cyan-300 sm:text-lg">{isPlannedOnly || isLegacyFallback ? '—' : mainSetSummary.deltaLabel}</dd></div></dl><ViewToggle view={stepsView} onViewChange={setStepsView} /></div> : null}</div>
+          {isLegacyFallback ? <p className="mt-5 border-l-2 border-amber-500/50 pl-4 text-sm leading-6 text-amber-100">Reliable step-to-lap linkage is missing for this saved workout. Available planned and recorded data remain separate where a match is uncertain.</p> : null}
+          {isPlannedOnly ? <p className="mt-5 border-l-2 border-zinc-700 pl-4 text-sm leading-6 text-zinc-400">Planned workout structure is available, but no recorded laps were saved for this session.</p> : null}
+          {!isActualOnly && mainSetGroups.length > 0 ? <div className="mt-6"><ChartPaginationControls page={stepsPage} pageSize={stepsPageSize} totalCount={mainSetGroups.length} onPageChange={setStepsPage} onPageSizeChange={setStepsPageSize} label="rows" /></div> : null}
+
+          {isActualOnly ? <RecordedLaps workout={workout} /> : stepsView === 'chart' ? <MainSetChart rows={paceChartRows} /> : pagedMainSetGroups.length > 0 ? (
+            <div className="mt-2 w-full overflow-x-auto" data-testid="main-set-table-scroll"><table className="w-full min-w-[680px] border-collapse" data-testid="workout-comparison-table" data-layout="v2-main-set"><thead><tr className="border-b border-white/10 text-left text-[11px] font-semibold uppercase tracking-[0.13em] text-zinc-600"><th className="w-[25%] px-1 py-4">Split</th><th className="w-[21%] px-4 py-4">Planned pace</th><th className="w-[17%] px-4 py-4">Rest</th><th className="w-[25%] px-4 py-4">Actual pace</th><th className="w-[12%] px-1 py-4 text-right">Δ</th></tr></thead><tbody>{pagedMainSetGroups.map((group) => {
+              const expandable = !isPlannedOnly && group.actualLaps.length > 0;
+              const expanded = expandable && expandedStepIndexes.includes(group.stepIndex);
+              const delta = getPaceDeltaLabel(group, isPlannedOnly);
+              return <Fragment key={`group-${group.stepIndex}`}><tr className="border-b border-white/[0.07] transition-colors hover:bg-white/[0.025]" data-testid={`workout-step-row-${group.stepIndex}`}><td className="px-1 py-4 text-base font-semibold text-zinc-100"><div className="flex items-center gap-2">{expandable ? <button type="button" onClick={() => toggleExpandedStep(group.stepIndex)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-zinc-600 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400" aria-expanded={expanded} aria-controls={`workout-step-laps-${group.stepIndex}`} aria-label={`${expanded ? 'Collapse' : 'Expand'} lap details for split ${formatWorkoutSplit(group)}`} data-testid={`workout-step-expand-${group.stepIndex}`}><ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} /></button> : <span className="h-8 w-8" />}<span data-testid={`workout-step-label-${group.stepIndex}`}>{formatWorkoutSplit(group)}</span></div></td><td className="px-4 py-4 text-sm tabular-nums text-zinc-400 sm:text-base">{getPlannedPaceLabel(group)}</td><td className="px-4 py-4 text-sm tabular-nums text-zinc-500 sm:text-base">{getPlannedRestLabel(meaningfulStepGroups, group)}</td><td className="px-4 py-4"><span className="block text-base font-semibold tabular-nums text-white">{getActualPaceLabel(group)}</span><span className="mt-1 block text-xs text-zinc-600">{formatWorkoutStepActualMetric(group, 'distance')} · {formatWorkoutStepActualMetric(group, 'duration')} · HR {getActualHeartRateLabel(group)}</span></td><td className={`px-1 py-4 text-right text-sm font-semibold tabular-nums sm:text-base ${delta === '—' ? 'text-zinc-500' : 'text-cyan-300'}`}>{delta}</td></tr>{expanded ? <tr className="border-b border-white/[0.07] bg-white/[0.015]" id={`workout-step-laps-${group.stepIndex}`} data-testid={`workout-step-laps-${group.stepIndex}`}><td colSpan={5} className="px-3 py-3 sm:px-5"><LapDetails group={group} /></td></tr> : null}</Fragment>;
+            })}</tbody></table></div>
+          ) : <p className="mt-7 text-sm text-zinc-400">{selectedStepFilter === 'All' || selectedStepFilter === 'Run' ? NO_PLANNED_STEPS_MESSAGE : `No Main Set rows match ${selectedStepFilter}.`}</p>}
+        </section>
+
+        {hasSupportingContent ? <SupportingParts groups={supportingStepGroups} visibleExtraLaps={visibleExtraLaps} unassignedRows={unassignedRows} extraSummary={extraSummary} expandedStepIndexes={expandedStepIndexes} toggleExpandedStep={toggleExpandedStep} unassignedExpanded={unassignedExpanded} setUnassignedExpanded={setUnassignedExpanded} isPlannedOnly={isPlannedOnly} open={supportingOpen} /> : null}
       </div>
-
-      <div className="px-4 mb-6">
-        <h2 className="font-semibold mb-3">Overview</h2>
-        <div className="grid grid-cols-2 gap-3 mb-3">
-          <MetricCard icon={Activity} iconSemantic="distance" label="Distance" value={formatDistanceKmValue(workout.totalDistanceKm)} unit="km" compact />
-          <MetricCard icon={TrendingUp} iconSemantic="pace" label="Avg Pace" value={workout.avgPace || '—'} unit={workout.avgPace ? '/km' : ''} compact />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <MetricCard icon={Clock} iconSemantic="duration" label="Duration" value={formatDurationHms(workout.totalTimeSeconds)} compact />
-          <MetricCard icon={Heart} iconSemantic="heartRate" label="Avg Heart Rate" value={workout.avgHr > 0 ? workout.avgHr.toString() : '—'} unit={workout.avgHr > 0 ? 'bpm' : ''} compact />
-        </div>
-      </div>
-
-      <div className="px-4 mb-6" id="planned-vs-actual" ref={plannedVsActualRef}>
-        <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-          <div className="flex items-start justify-between mb-4">
-            <div>
-              <h3 className="font-semibold mb-1">{isActualOnly ? 'Recorded Laps' : 'Workout Steps'}</h3>
-              <p className="text-sm leading-6 text-zinc-400">{getPlannedVsActualMessage(workout)}</p>
-            </div>
-            {!isActualOnly ? <ViewToggle view={stepsView} onViewChange={setStepsView} /> : null}
-          </div>
-
-          {isLegacyFallback && (
-            <div className="mb-4 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-              Reliable step-to-lap linkage is missing for this saved workout. Planned steps are shown below with the recorded data that could be matched.
-            </div>
-          )}
-
-          {stepsRenderableCount > 0 && (
-            <ChartPaginationControls
-              page={stepsPage}
-              pageSize={stepsPageSize}
-              totalCount={stepsRenderableCount}
-              onPageChange={setStepsPage}
-              onPageSizeChange={setStepsPageSize}
-              label={hasGroupedComparison || isPlannedOnly || isLegacyFallback ? 'steps' : 'laps'}
-            />
-          )}
-
-          {availableStepFilters.length > 1 ? (
-            <div className="mb-4 flex flex-wrap gap-2" aria-label="Filter workout steps by type" data-testid="workout-step-type-filter">
-              {availableStepFilters.map((filter) => {
-                const isActive = selectedStepFilter === filter;
-                return (
-                  <button
-                    key={filter}
-                    type="button"
-                    onClick={() => setSelectedStepFilter(filter)}
-                    className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-                      isActive
-                        ? 'border-zinc-500 bg-zinc-200 text-zinc-950'
-                        : 'border-zinc-700 bg-zinc-900/70 text-zinc-300 hover:border-zinc-500 hover:text-white'
-                    }`}
-                    aria-pressed={isActive}
-                  >
-                    {filter}
-                  </button>
-                );
-              })}
-            </div>
-          ) : null}
-
-          <div className={`${isActualOnly || stepsView === 'chart' ? 'block' : 'hidden'}`}>
-            {selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER ? (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-5 text-sm text-zinc-300">
-                No planned step chart for Extra KM.
-              </div>
-            ) : hasGroupedComparison ? (
-              <>
-                {pagedPaceChartData.length > 0 ? (
-                  <div className="mb-6">
-                    <ResponsiveContainer width="100%" height={220}>
-                      <BarChart data={pagedPaceChartData} margin={DEFAULT_CHART_MARGIN}>
-                        <XAxis
-                          dataKey="index"
-                          interval={0}
-                          stroke="#71717a"
-                          fontSize={11}
-                          tickLine={false}
-                          label={{ value: 'Step', position: 'bottom', offset: 10, style: DEFAULT_AXIS_LABEL_STYLE }}
-                        />
-                        <YAxis
-                          stroke="#71717a"
-                          fontSize={11}
-                          tickLine={false}
-                          tickFormatter={(value) => formatPaceFromSeconds(Number(value))}
-                          label={{ value: 'Pace', angle: -90, position: 'insideLeft', style: DEFAULT_AXIS_LABEL_STYLE }}
-                        />
-                        <Tooltip
-                          contentStyle={{ backgroundColor: '#18181b', border: '1px solid #27272a', borderRadius: '8px', fontSize: '12px' }}
-                          content={({ active, payload }) => {
-                            if (!active || !payload || payload.length === 0) {
-                              return null;
-                            }
-
-                            const point = payload[0]?.payload as PaceChartRow;
-                            return (
-                              <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs text-zinc-200">
-                                <div className="mb-2 font-semibold text-white">Step {point.index} · {point.typeLabel}</div>
-                                <div className="mb-1 text-zinc-300">Planned: <span className="text-blue-400">{point.plannedLabel}</span></div>
-                                <div className="mb-1 text-zinc-300">Actual pace: <span className="text-emerald-400">{point.actualLabel}</span></div>
-                                <div className="mb-1 text-zinc-300">
-                                  Δ:{' '}
-                                  <span className={point.deltaClassName} title={point.isExact ? 'On target' : undefined}>
-                                    {point.deltaLabel}
-                                  </span>
-                                </div>
-                                <div className="mb-1 text-zinc-300">Distance: <span className="text-white">{point.actualDistanceLabel}</span></div>
-                                <div className="mb-1 text-zinc-300">Time: <span className="text-white">{point.actualTimeLabel}</span></div>
-                              </div>
-                            );
-                          }}
-                        />
-                        <Bar dataKey="plannedPaceSeconds" name="Planned pace" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-                        <Bar dataKey="actualPaceSeconds" name="Actual pace" fill="#10b981" radius={[4, 4, 0, 0]} />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-5 text-sm text-zinc-300">
-                    No pace targets were found in the visible planned steps.
-                  </div>
-                )}
-                <ChartLegendList items={structureLegendItems} />
-              </>
-            ) : isActualOnly && workout.laps.length > 0 ? (
-              <div className="overflow-x-auto rounded-xl border border-zinc-800">
-                <table className="min-w-[32rem] w-full table-fixed text-xs sm:text-sm">
-                  <thead className="bg-zinc-900/90 text-zinc-400">
-                    <tr>
-                      <th className="px-3 py-2 text-left font-medium">Lap</th>
-                      <th className="px-3 py-2 text-left font-medium">Distance</th>
-                      <th className="px-3 py-2 text-left font-medium">Duration</th>
-                      <th className="px-3 py-2 text-left font-medium">Pace</th>
-                      <th className="px-3 py-2 text-right font-medium">HR</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {workout.laps.map((lap) => (
-                      <tr key={`actual-lap-${lap.lapIndex}`} className="border-t border-zinc-800/70">
-                        <td className="px-3 py-2 text-zinc-200">{lap.lapIndex + 1}</td>
-                        <td className="px-3 py-2 text-zinc-300">{formatDistanceValue(lap.distanceKm)}</td>
-                        <td className="px-3 py-2 text-zinc-300">{lap.timeSeconds > 0 ? formatDurationHms(lap.timeSeconds) : lap.time || '—'}</td>
-                        <td className="px-3 py-2 text-zinc-300">{lap.avgPace || (lap.distanceKm > 0 ? formatPaceFromSeconds(lap.timeSeconds / lap.distanceKm) : '—')}</td>
-                        <td className="px-3 py-2 text-right text-zinc-300">{lap.avgHr > 0 ? lap.avgHr : '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : isActualOnly ? (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-5 text-sm text-zinc-300">
-                No recorded laps are available for this Garmin run.
-              </div>
-            ) : (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-5 text-sm text-zinc-300">
-                {isPlannedOnly
-                  ? 'No recorded laps were saved for this workout yet.'
-                  : isLegacyFallback
-                  ? 'Use the table view below to review planned steps and the available recorded data.'
-                  : NO_PLANNED_STEPS_MESSAGE}
-              </div>
-            )}
-          </div>
-
-          <div className={`${!isActualOnly && stepsView === 'table' ? 'block' : 'hidden'}`}>
-            {hasGroupedComparison || isPlannedOnly || isLegacyFallback ? (
-              <div className="overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950/50">
-                <table
-                  className="w-full table-fixed text-sm"
-                  data-layout="option-b"
-                  data-testid="workout-comparison-table"
-                >
-                  <thead>
-                    <tr className="border-b border-zinc-800 bg-zinc-900/60 text-[10px] uppercase tracking-[0.08em] text-zinc-500 sm:text-xs sm:tracking-[0.12em]">
-                      <th className="w-[30%] px-2 py-3 text-left font-semibold sm:w-[25%] sm:px-4">Step</th>
-                      <th className="w-[23%] px-2 py-3 text-left font-semibold sm:w-[25%] sm:px-4">Target</th>
-                      <th className="w-[31%] px-2 py-3 text-left font-semibold sm:w-[34%] sm:px-4">Actual</th>
-                      <th className="w-[16%] px-2 py-3 text-right font-semibold sm:px-4 sm:text-left">Δ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pagedStructureRows.map((group) => {
-                      const differenceSummary = getPaceDeltaSummary(group);
-                      const plannedValue = getNotesPlannedDisplay(group);
-                      const actualValue = getActualPaceValue(group);
-                      const hasExpandableLaps = !isPlannedOnly && hasExpandableActualLaps(group);
-                      const isExpanded = hasExpandableLaps && expandedStepIndexes.includes(group.stepIndex);
-
-                      return (
-                        <Fragment key={`group-${group.stepIndex}`}>
-                          <tr className="border-b border-zinc-800/70 hover:bg-zinc-900/25" data-testid={`workout-step-row-${group.stepIndex}`}>
-                            <td className="px-2 py-3 align-top sm:px-4 sm:py-3.5">
-                              <div className="flex items-center gap-1">
-                                {hasExpandableLaps ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => toggleExpandedStep(group.stepIndex)}
-                                    className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-zinc-500 transition-colors hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
-                                    aria-expanded={isExpanded}
-                                    aria-controls={`workout-step-laps-${group.stepIndex}`}
-                                    aria-label={`${isExpanded ? 'Collapse' : 'Expand'} lap details for ${formatStepTypeLabel(group)}, step ${group.stepIndex + 1}`}
-                                    data-testid={`workout-step-expand-${group.stepIndex}`}
-                                  >
-                                    <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} />
-                                  </button>
-                                ) : <span className="h-9 w-9 shrink-0" />}
-                                <span className="font-semibold text-white" data-testid={`workout-step-label-${group.stepIndex}`}>{formatStepTypeLabel(group)}</span>
-                              </div>
-                            </td>
-                            <td className="px-2 py-3 align-top text-zinc-200 sm:px-4 sm:py-3.5">
-                              <span className="font-semibold text-white">{formatStepStructuralTarget(group)}</span>
-                              <span className="mt-1 block text-xs text-zinc-400">Planned pace · {plannedValue.label}</span>
-                            </td>
-                            <td className="px-2 py-3 align-top text-zinc-200 sm:px-4 sm:py-3.5">
-                              <span className="font-semibold text-white">{formatWorkoutStepActualMetric(group, 'distance')} · {formatWorkoutStepActualMetric(group, 'time')}</span>
-                              <span className="mt-1 block text-xs text-emerald-400">Actual pace · {actualValue} · HR {formatWorkoutStepActualMetric(group, 'hr')}</span>
-                            </td>
-                            <td className="px-2 py-3 text-right align-top text-xs font-semibold tabular-nums sm:px-4 sm:py-3.5 sm:text-left sm:text-sm">
-                              {!isPlannedOnly && plannedValue.kind === 'pace' && differenceSummary.isExact ? (
-                                <span
-                                  className="inline-flex items-center justify-center text-base leading-none"
-                                  aria-label="On target"
-                                  title="On target"
-                                >
-                                  🎯
-                                </span>
-                              ) : (
-                                <div className={`whitespace-nowrap text-center text-[11px] font-semibold tabular-nums sm:text-sm ${differenceSummary.className}`}>
-                                  {!isPlannedOnly && plannedValue.kind === 'pace' ? differenceSummary.label : '—'}
-                                </div>
-                              )}
-                            </td>
-                          </tr>
-                          {isExpanded ? (
-                            <tr className="border-b border-zinc-800/70 bg-zinc-950/90" id={`workout-step-laps-${group.stepIndex}`} data-testid={`workout-step-laps-${group.stepIndex}`}>
-                              <td colSpan={4} className="px-3 py-3 sm:px-5">
-                                {!isPlannedOnly && group.actualLaps.length > 0 ? (
-                                  <div className="overflow-x-auto">
-                                    <table className="w-full table-fixed text-xs sm:text-sm" aria-label={`Laps for ${formatStepTypeLabel(group)}, step ${group.stepIndex + 1}`}>
-                                    <thead>
-                                      <tr className="border-b border-zinc-800 text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">
-                                        <th className="w-10 px-1 py-1.5 text-left font-medium sm:w-12 sm:px-2 sm:py-2">Lap</th>
-                                        <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Duration</th>
-                                        <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Distance</th>
-                                        <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Pace</th>
-                                        <th className="w-[14%] px-1 py-1.5 text-right font-medium sm:px-2 sm:py-2">HR</th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {group.actualLaps.map((lap) => {
-                                        const lapPace =
-                                          lap.avgPace ||
-                                          (lap.distanceKm > 0 ? formatPaceFromSeconds(lap.timeSeconds / lap.distanceKm) : '-');
-                                        const lapDuration = formatWorkoutLapDuration(lap);
-
-                                        return (
-                                          <tr key={`lap-${group.stepIndex}-${lap.lapIndex}`} className="border-b border-zinc-800/50 last:border-0">
-                                            <td className="whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-200 sm:px-2 sm:py-2">{lap.lapIndex + 1}</td>
-                                            <td className="truncate whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-300 sm:px-2 sm:py-2">
-                                              {lapDuration}
-                                            </td>
-                                            <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
-                                              {formatDistanceValue(lap.distanceKm)}
-                                            </td>
-                                            <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
-                                              {lapPace}
-                                            </td>
-                                            <td className="whitespace-nowrap px-1 py-1.5 text-right tabular-nums text-zinc-200 sm:px-2 sm:py-2">
-                                              {lap.avgHr || '-'}
-                                            </td>
-                                          </tr>
-                                        );
-                                      })}
-                                    </tbody>
-                                    </table>
-                                  </div>
-                                ) : !isPlannedOnly ? (
-                                  <div className="rounded-lg border border-zinc-800 bg-zinc-900/30 px-3 py-2 text-xs text-zinc-400">
-                                    No matching laps.
-                                  </div>
-                                ) : (
-                                  <div className="rounded-lg border border-zinc-800 bg-zinc-900/30 px-3 py-2 text-xs text-zinc-400">
-                                    No recorded laps were saved for this planned step.
-                                  </div>
-                                )}
-                              </td>
-                            </tr>
-                          ) : null}
-                        </Fragment>
-                      );
-                    })}
-
-                    {visibleUnassignedLapRows.length > 0 && (hasGroupedComparison || isLegacyFallback || selectedStepFilter === EXTRA_KM_FILTER || selectedStepFilter === NOT_PLANNED_FILTER) ? (
-                      <>
-                        <tr className="border-b border-zinc-800/70 bg-zinc-900/20">
-                          <td className="px-2 py-3 align-top sm:px-4 sm:py-3.5">
-                            <div className="flex items-center gap-1">
-                            {visibleUnassignedLapRows.length > 0 ? (
-                              <button
-                                type="button"
-                                onClick={() => setUnassignedExpanded((current) => !current)}
-                                className="inline-flex h-9 w-9 shrink-0 items-center justify-center text-zinc-500 transition-colors hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950"
-                                aria-expanded={unassignedExpanded}
-                                aria-controls="workout-extra-laps"
-                                aria-label={unassignedExpanded ? 'Collapse extra laps' : 'Expand extra laps'}
-                                data-testid="workout-extra-expand"
-                              >
-                                <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform duration-200 ${unassignedExpanded ? 'rotate-180' : ''}`} />
-                              </button>
-                            ) : null}
-                            <span className="font-semibold text-white">Extra KM</span>
-                            </div>
-                          </td>
-                          <td className="px-2 py-3 align-top sm:px-4 sm:py-3.5"><span className="font-semibold text-white">Not planned</span><span className="mt-1 block text-xs text-zinc-500">Planned pace · —</span></td>
-                          <td className="px-2 py-3 align-top sm:px-4 sm:py-3.5"><span className="font-semibold text-white">{extraSummaryMetrics.distanceLabel} · {extraSummaryMetrics.timeLabel}</span><span className="mt-1 block text-xs text-emerald-400">Actual pace · {extraSummaryMetrics.avgPaceLabel} · HR {extraSummaryMetrics.avgHrLabel}</span></td>
-                          <td className="px-2 py-3 text-right align-top text-xs font-semibold text-zinc-400 sm:px-4 sm:py-3.5 sm:text-left">—</td>
-                        </tr>
-                        {unassignedExpanded && visibleUnassignedLapRows.length > 0 ? (
-                          <tr className="border-b border-zinc-800/70 bg-zinc-950/90" id="workout-extra-laps" data-testid="workout-extra-laps">
-                              <td colSpan={4} className="px-3 py-3 sm:px-5">
-                                <div className="overflow-x-auto">
-                                  <table className="w-full table-fixed text-xs sm:text-sm" aria-label="Extra KM laps">
-                                <thead>
-                                  <tr className="border-b border-zinc-800 text-[9px] tracking-[0.08em] text-zinc-500 sm:text-[10px] sm:tracking-[0.1em]">
-                                    <th className="w-10 px-1 py-1.5 text-left font-medium sm:w-12 sm:px-2 sm:py-2">Lap</th>
-                                    <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Duration</th>
-                                    <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Distance</th>
-                                    <th className="w-[24%] px-1 py-1.5 text-left font-medium sm:w-[22%] sm:px-2 sm:py-2">Pace</th>
-                                    <th className="w-[14%] px-1 py-1.5 text-right font-medium sm:px-2 sm:py-2">HR</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {visibleUnassignedLapRows.map((lap) => (
-                                    <tr key={`unassigned-${lap.lapIndex}`} className="border-b border-zinc-800/50 last:border-0">
-                                      <td className="whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-200 sm:px-2 sm:py-2">{lap.lapIndex}</td>
-                                      <td className="truncate whitespace-nowrap px-1 py-1.5 tabular-nums text-zinc-300 sm:px-2 sm:py-2">
-                                        {lap.timeLabel}
-                                      </td>
-                                      <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
-                                        {formatDistanceValue(lap.distanceKm)}
-                                      </td>
-                                      <td className="truncate whitespace-nowrap px-1 py-1.5 text-zinc-300 sm:px-2 sm:py-2">
-                                        {lap.paceLabel}
-                                      </td>
-                                      <td className="whitespace-nowrap px-1 py-1.5 text-right tabular-nums text-zinc-200 sm:px-2 sm:py-2">
-                                        {lap.avgHr || '-'}
-                                      </td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                                  </table>
-                                </div>
-                            </td>
-                          </tr>
-                        ) : null}
-                      </>
-                    ) : null}
-                  </tbody>
-                  {(stepsRenderableCount > 0 || visibleUnassignedLapRows.length > 0) ? (
-                    <tfoot>
-                      <tr className="border-t border-zinc-800 bg-zinc-950/80 text-xs text-zinc-400">
-                        <th scope="row" className="px-2 py-4 text-left text-sm font-semibold text-white sm:px-4">Summary</th>
-                        <td className="px-2 py-4 text-xs text-zinc-400 sm:px-4">{selectedStepFilter === 'All' ? 'Workout totals' : `${selectedStepFilter} totals`}</td>
-                        <td className="px-2 py-4 text-sm font-semibold text-white sm:px-4"><span className="block">{summaryMetrics.distanceLabel} · {summaryMetrics.timeLabel}</span><span className="mt-1 block text-xs font-normal text-emerald-400">Avg pace · {summaryMetrics.avgPaceLabel} · Avg HR {summaryMetrics.avgHrLabel}</span></td>
-                        <td className="px-2 py-4 text-right text-xs font-medium text-zinc-400 sm:px-4 sm:text-left">Actual</td>
-                      </tr>
-                    </tfoot>
-                  ) : null}
-                </table>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-4 py-5 text-sm text-zinc-300">
-                {NO_PLANNED_STEPS_MESSAGE}
-              </div>
-            )}
-          </div>
-        </Card>
-      </div>
-
-    </div>
+    </main>
   );
 }
 
+function RecordedLaps({ workout }: { workout: WorkoutDetailsDto }) {
+  if (workout.laps.length === 0) return <p className="mt-7 text-sm text-zinc-400">No recorded laps are available for this Garmin run.</p>;
+  return <div className="mt-7 w-full overflow-x-auto" data-testid="recorded-laps-scroll"><table className="w-full min-w-[42rem] border-collapse text-sm" data-testid="recorded-laps-table"><thead><tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-[0.13em] text-zinc-600"><th className="px-1 py-4">Lap</th><th className="px-4 py-4">Distance</th><th className="px-4 py-4">Duration</th><th className="px-4 py-4">Pace</th><th className="px-1 py-4 text-right">HR</th></tr></thead><tbody>{workout.laps.map((lap) => <tr key={`actual-lap-${lap.lapIndex}`} className="border-b border-white/[0.07]"><td className="px-1 py-4 text-zinc-200">{lap.lapIndex + 1}</td><td className="px-4 py-4 text-zinc-400">{formatDistanceValue(lap.distanceKm)}</td><td className="px-4 py-4 text-zinc-400">{formatWorkoutLapDuration(lap)}</td><td className="px-4 py-4 font-semibold text-zinc-100">{lap.avgPace || formatPacePerKm(lap.distanceKm > 0 ? lap.timeSeconds / lap.distanceKm : null)}</td><td className="px-1 py-4 text-right text-zinc-400">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody></table></div>;
+}
+
+function MainSetChart({ rows }: { rows: PaceChartRow[] }) {
+  if (rows.length === 0) return <p className="mt-7 text-sm text-zinc-400">No numeric pace targets are available for the selected Main Set.</p>;
+  return <div className="mt-8" data-testid="main-set-chart"><ResponsiveContainer width="100%" height={260}><BarChart data={rows} margin={DEFAULT_CHART_MARGIN}><XAxis dataKey="index" interval={0} stroke="#71717a" fontSize={11} tickLine={false} label={{ value: 'Split', position: 'bottom', offset: 10, style: DEFAULT_AXIS_LABEL_STYLE }} /><YAxis stroke="#71717a" fontSize={11} tickLine={false} tickFormatter={(value) => formatPacePerKm(Number(value)).replace('/km', '')} label={{ value: 'Pace', angle: -90, position: 'insideLeft', style: DEFAULT_AXIS_LABEL_STYLE }} /><Tooltip contentStyle={{ backgroundColor: '#18181b', border: '1px solid #27272a', borderRadius: '8px', fontSize: '12px' }} content={({ active, payload }) => { if (!active || !payload?.length) return null; const point = payload[0]?.payload as PaceChartRow; return <div className="rounded-lg border border-zinc-800 bg-zinc-900 p-3 text-xs text-zinc-200"><p className="font-semibold text-white">Split {point.index}</p><p className="mt-2">Planned: {point.plannedLabel}</p><p>Actual: {point.actualLabel}</p><p>Δ: {point.deltaLabel}</p></div>; }} /><Bar dataKey="plannedPaceSeconds" name="Planned pace" fill="#3b82f6" radius={[4, 4, 0, 0]} /><Bar dataKey="actualPaceSeconds" name="Actual pace" fill="#10b981" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer></div>;
+}
+
+type SupportingPartsProps = {
+  groups: WorkoutStepGroupDto[];
+  visibleExtraLaps: WorkoutLapDto[];
+  unassignedRows: UnassignedLapRow[];
+  extraSummary: ReturnType<typeof buildSummaryFromLaps>;
+  expandedStepIndexes: number[];
+  toggleExpandedStep: (stepIndex: number) => void;
+  unassignedExpanded: boolean;
+  setUnassignedExpanded: (value: boolean | ((current: boolean) => boolean)) => void;
+  isPlannedOnly: boolean;
+  open: boolean;
+};
+
+function SupportingParts({ groups, visibleExtraLaps, unassignedRows, extraSummary, expandedStepIndexes, toggleExpandedStep, unassignedExpanded, setUnassignedExpanded, isPlannedOnly, open }: SupportingPartsProps) {
+  return <section className="border-t border-white/10 pt-7" aria-labelledby="supporting-parts-heading" data-testid="supporting-workout-parts"><details className="group" open={open || undefined}><summary className="flex cursor-pointer list-none items-center justify-between gap-5 py-3 text-left marker:hidden"><div><h2 id="supporting-parts-heading" className="text-base font-semibold text-zinc-300">Other workout parts</h2><p className="mt-1 text-sm text-zinc-600">Warmup · Recovery · Cooldown · Extra running</p></div><ChevronDown aria-hidden="true" className="h-5 w-5 shrink-0 text-zinc-600 transition-transform group-open:rotate-180" /></summary><div className="mt-4 border-t border-white/[0.07]">
+    {groups.map((group) => {
+      const expanded = expandedStepIndexes.includes(group.stepIndex);
+      const expandable = group.actualLaps.length > 0;
+      return <Fragment key={`support-${group.stepIndex}`}><div className="grid grid-cols-[1fr_auto] gap-4 border-b border-white/[0.07] py-5 sm:grid-cols-[1.1fr_0.8fr_1.5fr_auto] sm:items-center"><div className="flex items-center gap-2">{expandable ? <button type="button" onClick={() => toggleExpandedStep(group.stepIndex)} className="inline-flex h-8 w-8 items-center justify-center text-zinc-600 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400" aria-expanded={expanded} aria-controls={`support-step-laps-${group.stepIndex}`} aria-label={`${expanded ? 'Collapse' : 'Expand'} ${normalizeWorkoutStepType(group.intensity)} details`}><ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${expanded ? 'rotate-180' : ''}`} /></button> : <span className="h-8 w-8" />}<div><p className="font-medium text-zinc-300">{normalizeWorkoutStepType(group.intensity)}</p><p className="mt-1 text-xs text-zinc-600">{formatWorkoutSplit(group)}</p></div></div><p className="text-right text-sm text-zinc-500 sm:text-left">{getPlannedPaceLabel(group)}</p><p className="col-span-2 text-sm tabular-nums text-zinc-400 sm:col-span-1">{formatWorkoutStepActualMetric(group, 'distance')} · {formatWorkoutStepActualMetric(group, 'duration')} · {getActualPaceLabel(group)} · HR {getActualHeartRateLabel(group)}</p><p className="hidden text-right text-sm tabular-nums text-zinc-500 sm:block">{getPaceDeltaLabel(group, isPlannedOnly)}</p></div>{expanded ? <div id={`support-step-laps-${group.stepIndex}`} className="border-b border-white/[0.07] px-3 py-3 sm:px-5"><LapDetails group={group} /></div> : null}</Fragment>;
+    })}
+    {visibleExtraLaps.length > 0 ? <><div className="grid grid-cols-[1fr_auto] gap-4 border-b border-white/[0.07] py-5 sm:grid-cols-[1.1fr_0.8fr_1.5fr_auto] sm:items-center"><div className="flex items-center gap-2"><button type="button" onClick={() => setUnassignedExpanded((current) => !current)} className="inline-flex h-8 w-8 items-center justify-center text-zinc-600 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400" aria-expanded={unassignedExpanded} aria-controls="workout-extra-laps" aria-label={unassignedExpanded ? 'Collapse extra laps' : 'Expand extra laps'} data-testid="workout-extra-expand"><ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${unassignedExpanded ? 'rotate-180' : ''}`} /></button><div><p className="font-medium text-zinc-300">Extra KM</p><p className="mt-1 text-xs text-zinc-600">Not planned</p></div></div><p className="text-right text-sm text-zinc-600 sm:text-left">—</p><p className="col-span-2 text-sm tabular-nums text-zinc-400 sm:col-span-1">{extraSummary.distance} · {extraSummary.duration} · {extraSummary.pace}</p><p className="hidden text-right text-sm text-zinc-600 sm:block">—</p></div>{unassignedExpanded ? <div id="workout-extra-laps" data-testid="workout-extra-laps" className="overflow-x-auto border-b border-white/[0.07] px-3 py-3 sm:px-5"><table className="w-full min-w-[32rem] text-xs sm:text-sm" aria-label="Extra KM laps"><thead><tr className="border-b border-white/10 text-zinc-600"><th className="px-2 py-2 text-left font-medium">Lap</th><th className="px-2 py-2 text-left font-medium">Duration</th><th className="px-2 py-2 text-left font-medium">Distance</th><th className="px-2 py-2 text-left font-medium">Pace</th><th className="px-2 py-2 text-right font-medium">HR</th></tr></thead><tbody>{unassignedRows.map((lap) => <tr key={`unassigned-${lap.lapIndex}`} className="border-b border-white/[0.06] last:border-0"><td className="px-2 py-2.5 text-zinc-300">{lap.lapIndex}</td><td className="px-2 py-2.5 text-zinc-400">{lap.timeLabel}</td><td className="px-2 py-2.5 text-zinc-400">{formatDistanceValue(lap.distanceKm)}</td><td className="px-2 py-2.5 text-zinc-300">{lap.paceLabel}</td><td className="px-2 py-2.5 text-right text-zinc-400">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody></table></div> : null}</> : null}
+  </div></details></section>;
+}

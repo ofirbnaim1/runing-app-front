@@ -46,7 +46,11 @@ test('coach workout detail failure states retain deterministic Back navigation',
   const details = read('src/app/screens/WorkoutDetails.tsx');
   const scheduledDetails = read('src/app/screens/ScheduledWorkoutDetails.tsx');
 
-  for (const source of [details, scheduledDetails]) {
+  assert.match(details, /const backNavigation = <PageBackNavigation fallback=\{backFallback\}/);
+  assert.match(details, /if \(!athleteEmail\) return[\s\S]*?\{backNavigation\}/);
+  assert.match(details, /if \(error \|\| !workout\) return[\s\S]*?\{backNavigation\}/);
+
+  for (const source of [scheduledDetails]) {
     const missingContextBranch = source.match(/if \(!athleteEmail\) \{([\s\S]*?)\n  \}/)?.[1] || '';
     const errorBranch = source.match(/if \(error \|\| !workout\) \{([\s\S]*?)\n  \}/)?.[1] || '';
 

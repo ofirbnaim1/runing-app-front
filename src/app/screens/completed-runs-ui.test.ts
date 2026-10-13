@@ -24,8 +24,8 @@ test('athlete workout list uses the shared merge and renders origin metadata', (
 
 test('Garmin-only workout details render recorded laps instead of empty planned steps', () => {
   const source = read('src/app/screens/WorkoutDetails.tsx');
-  assert.match(source, /isActualOnly && workout\.laps\.length > 0/);
-  assert.match(source, /Recorded Laps/);
+  assert.match(source, /isActualOnly \? <RecordedLaps workout=\{workout\}/);
+  assert.match(source, /data-testid="recorded-laps-table"/);
   assert.match(source, /No recorded laps are available for this Garmin run/);
 });
 
