@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import test from 'node:test';
+
+const root = process.cwd();
+const read = (relativePath: string) => readFileSync(resolve(root, relativePath), 'utf8');
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = join(dir, name);
+    return statSync(full).isDirectory() ? sourceFiles(full) : /\.(tsx?|jsx?)$/.test(name) ? [full] : [];
+  });
+}
+
+test('raw HTML is only injected by the chart theme styles', () => {
+  assert.equal(existsSync(resolve(root, 'src/app/components/InsightCard.tsx')), false);
+  const users = sourceFiles(resolve(root, 'src'))
+    .filter((file) => !/\.test\.ts$/.test(file) && /dangerouslySetInnerHTML/.test(readFileSync(file, 'utf8')))
+    .map((file) => relative(root, file).replace(/\\/g, '/'));
+  assert.deepEqual(users, ['src/app/components/ui/chart.tsx']);
+});
+
+test('the Garmin connect screen does not log to the console', () => {
+  const screen = read('src/app/screens/ConnectGarmin.tsx');
+  assert.doesNotMatch(screen, /garmin-connect-debug/);
+  assert.doesNotMatch(screen, /console\.(info|log|debug|error)\(/);
+});
+
+test('.env is ignored and .env.example documents the key without a value', () => {
+  assert.match(read('.gitignore'), /^\.env\r?$/m);
+  const example = read('.env.example');
+  assert.match(example, /^VITE_API_URL=https:\/\/<api-id>\.execute-api\.<region>\.amazonaws\.com\/Prod\r?$/m);
+});
+
+test('Garmin success waits for the session before deciding the user is signed out', () => {
+  const screen = read('src/app/screens/GarminSuccess.tsx');
+  const waits = screen.indexOf('if (sessionLoading) {');
+  const redirect = screen.indexOf("navigate('/login', { replace: true });");
+  assert.ok(waits > 0 && redirect > waits, 'the session check comes before the /login redirect');
+  assert.match(screen, /\}, \[athleteEmail, navigate, sessionLoading, updateGarminStatus\]\);/);
+});

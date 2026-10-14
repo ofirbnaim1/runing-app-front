@@ -63,10 +63,6 @@ export function ConnectGarmin() {
   }, [athleteEmail, authContext?.athleteEmail, authContext?.user?.email, authenticated, normalizedRole]);
 
   const handleConnect = async () => {
-    console.info('[garmin-connect-debug] connect button clicked');
-    console.info('[garmin-connect-debug] auth email exists', Boolean(selectedEmail.email));
-    console.info('[garmin-connect-debug] selected email source', selectedEmail.source);
-
     if (!selectedEmail.email) {
       setConnectError('Please sign in again to connect Garmin.');
       setTimeout(() => {
@@ -80,12 +76,9 @@ export function ConnectGarmin() {
 
     try {
       const authorizationUrl = await requestGarminAuthorizationUrl(selectedEmail.email);
-      console.info('[garmin-connect-debug] connect/start called', true);
-      console.info('[garmin-connect-debug] response type', 'authorizationUrl json');
       window.location.assign(authorizationUrl);
     } catch (error) {
       const message = toApiError(error).message;
-      console.error('[garmin-connect-debug] connect/start failed', message);
       setConnectError(message);
       setIsConnecting(false);
     }
