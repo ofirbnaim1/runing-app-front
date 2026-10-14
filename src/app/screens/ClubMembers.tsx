@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { Plus, RefreshCw } from 'lucide-react';
+import { KeyRound, Plus, RefreshCw } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
@@ -8,17 +8,30 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '../components/ui/input';
 import { createCoach } from '../api/coach';
 import { toApiError } from '../api/client';
-import { fetchClubMembers } from '../api/runcompare';
+import { fetchClubMembers, resetClubMemberPassword } from '../api/runcompare';
 import type { ClubMemberItemDto, ClubMembersDto } from '../api/contracts';
+import { useMemberPasswordReset } from '../components/MemberPasswordReset';
+import { TemporaryPasswordDialog, type TemporaryPasswordResult } from '../components/TemporaryPasswordDialog';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatUserRole } from '../utils/formatters';
+import { canResetMemberPassword } from '../utils/memberPasswordReset';
 
 function initials(fullName: string, email: string) {
   const source = (fullName || email || 'U').trim();
   return source.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'U';
 }
 
-function MemberList({ title, members }: { title: string; members: ClubMemberItemDto[] }) {
+function MemberList({
+  title,
+  members,
+  canReset,
+  onReset,
+}: {
+  title: string;
+  members: ClubMemberItemDto[];
+  canReset: (member: ClubMemberItemDto) => boolean;
+  onReset: (member: ClubMemberItemDto) => void;
+}) {
   return (
     <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
       <p className="text-sm font-semibold">{title} ({members.length})</p>
@@ -38,7 +51,21 @@ function MemberList({ title, members }: { title: string; members: ClubMemberItem
               {member.status || 'active'}
             </p>
           </div>
-          <div className="text-[11px] text-zinc-500">{member.createdAt ? formatAppDate(member.createdAt) : '-'}</div>
+          <div className="flex shrink-0 items-center gap-1">
+            <div className="text-[11px] text-zinc-500">{member.createdAt ? formatAppDate(member.createdAt) : '-'}</div>
+            {canReset(member) ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                title="Reset password"
+                aria-label={`Reset password for ${member.fullName || member.email}`}
+                onClick={() => onReset(member)}
+              >
+                <KeyRound className="h-4 w-4" />
+              </Button>
+            ) : null}
+          </div>
         </div>
       ))}
     </Card>
@@ -56,11 +83,18 @@ export function ClubMembers() {
   const [coachLastName, setCoachLastName] = useState('');
   const [creating, setCreating] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const [createdCoach, setCreatedCoach] = useState<TemporaryPasswordResult | null>(null);
+  const passwordReset = useMemberPasswordReset((target) => resetClubMemberPassword(target.userId));
 
   const canManageCoaches = useMemo(() => {
     const role = (authContext?.role || '').trim().toLowerCase();
     return role === 'owner' || role === 'admin';
   }, [authContext?.role]);
+
+  const canReset = (member: ClubMemberItemDto) =>
+    canResetMemberPassword(authContext?.role, member.role, member.userId === authContext?.user?.userId);
+  const requestReset = (member: ClubMemberItemDto) =>
+    passwordReset.request({ userId: member.userId, name: member.fullName || member.email, email: member.email });
 
   const reload = async () => {
     try {
@@ -94,11 +128,12 @@ export function ClubMembers() {
         fullName,
         displayName: fullName || coachEmail.trim(),
       });
-      setSuccess(
-        response.temporaryPassword
-          ? `Coach created. Temporary password: ${response.temporaryPassword} The coach must change password on first login.`
-          : 'Coach created. Ask the coach to use the existing password or generate a temporary password from the login screen.',
-      );
+      if (response.temporaryPassword) {
+        setCreatedCoach({ name: fullName || response.email, email: response.email, temporaryPassword: response.temporaryPassword });
+        setSuccess(`Coach created: ${fullName || response.email}.`);
+      } else {
+        setSuccess('Coach created. This email already has a password. If the coach cannot sign in, reset their password from this list.');
+      }
       setCoachEmail('');
       setCoachFirstName('');
       setCoachLastName('');
@@ -148,10 +183,13 @@ export function ClubMembers() {
         {error ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">{error}</Card> : null}
         {success ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">{success}</Card> : null}
 
-        <MemberList title="Owner" members={data?.owners || []} />
-        <MemberList title="Coaches" members={data?.coaches || []} />
-        <MemberList title="Athletes" members={data?.athletes || []} />
+        <MemberList title="Owner" members={data?.owners || []} canReset={canReset} onReset={requestReset} />
+        <MemberList title="Coaches" members={data?.coaches || []} canReset={canReset} onReset={requestReset} />
+        <MemberList title="Athletes" members={data?.athletes || []} canReset={canReset} onReset={requestReset} />
       </div>
+
+      {passwordReset.dialogs}
+      <TemporaryPasswordDialog result={createdCoach} title="Coach created" onClose={() => setCreatedCoach(null)} />
 
       <Dialog
         open={formOpen}

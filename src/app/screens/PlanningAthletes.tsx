@@ -476,7 +476,7 @@ export function PlanningAthletes() {
         if (createdAthlete.temporaryPassword?.trim()) {
           successMessage = `Athlete created. Temporary password: ${createdAthlete.temporaryPassword}. The athlete must sign in with their email and this password, then change it on first login.`;
         } else {
-          successMessage = 'Athlete created. This email already has credentials, so no new temporary password was issued. Ask the athlete to use the existing password or generate a temporary password from the login screen.';
+          successMessage = 'Athlete created. This email already has a password, so no new temporary password was issued. If the athlete cannot sign in, reset their password in Club Members.';
         }
       }
 
