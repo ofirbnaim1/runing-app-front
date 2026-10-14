@@ -27,6 +27,7 @@ export type WorkoutOverviewRow = {
   durationSeconds: number | null;
   avgPace: string;
   actualRunAvgPaceSecondsPerKm?: number | null;
+  avgHr?: number | null;
   hasActualMetrics: boolean;
   origin?: RunOrigin;
   showStatus?: boolean;
@@ -34,7 +35,7 @@ export type WorkoutOverviewRow = {
   statusLabel?: string;
 };
 
-type SortKey = 'workout' | 'date' | 'status' | 'distance' | 'time' | 'pace' | 'runPace';
+type SortKey = 'workout' | 'date' | 'status' | 'distance' | 'time' | 'pace' | 'runPace' | 'hr';
 
 const STATUS_SORT_ORDER: Record<WorkoutOverviewStatus, number> = {
   scheduled: 0,
@@ -70,6 +71,10 @@ export function formatWorkoutOverviewTime(row: WorkoutOverviewRow) {
   return formatDuration(row.durationSeconds);
 }
 
+export function formatWorkoutOverviewHeartRate(row: WorkoutOverviewRow) {
+  return row.hasActualMetrics && row.avgHr && row.avgHr > 0 ? `${Math.round(row.avgHr)} bpm` : EMPTY_WORKOUT_METRIC;
+}
+
 export function formatWorkoutOverviewPace(row: WorkoutOverviewRow) {
   return row.hasActualMetrics ? formatPaceText(row.avgPace) : EMPTY_WORKOUT_METRIC;
 }
@@ -103,6 +108,10 @@ function getWorkoutOverviewSortValue(row: WorkoutOverviewRow, key: SortKey): Sor
     return getWorkoutOverviewRunPaceSeconds(row);
   }
 
+  if (key === 'hr') {
+    return row.avgHr && row.avgHr > 0 ? row.avgHr : null;
+  }
+
   return row.avgPace.trim() ? parsePaceSortValue(row.avgPace) : null;
 }
 
@@ -121,6 +130,7 @@ type WorkoutOverviewListProps<T extends WorkoutOverviewRow> = {
   isRowExpanded?: (row: T) => boolean;
   renderExpandedRow?: (row: T) => ReactNode;
   showRunAveragePace?: boolean;
+  showAverageHeartRate?: boolean;
 };
 
 export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
@@ -130,6 +140,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
   isRowExpanded,
   renderExpandedRow,
   showRunAveragePace = false,
+  showAverageHeartRate = false,
 }: WorkoutOverviewListProps<T>) {
   const { sortedRows, sortState, setSort } = useSortableRows({
     rows,
@@ -166,7 +177,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
             aria-label="Workout table"
             tabIndex={0}
           >
-          <table className={`w-full text-sm md:min-w-full ${showRunAveragePace ? 'min-w-[800px]' : 'min-w-[680px]'}`}>
+          <table className={`w-full text-sm md:min-w-full ${showAverageHeartRate ? (showRunAveragePace ? 'min-w-[900px]' : 'min-w-[780px]') : showRunAveragePace ? 'min-w-[800px]' : 'min-w-[680px]'}`}>
             <thead className="bg-zinc-900 text-left text-zinc-400 shadow-[0_1px_0_rgba(63,63,70,0.8)]">
               <tr>
                 <SortHeader sort="date">Date</SortHeader>
@@ -176,6 +187,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                 <SortHeader sort="time">Time</SortHeader>
                 <SortHeader sort="pace">Avg Pace</SortHeader>
                 {showRunAveragePace ? <SortHeader sort="runPace">Run Avg Pace</SortHeader> : null}
+                {showAverageHeartRate ? <SortHeader sort="hr">Avg HR</SortHeader> : null}
                 {renderRowActions ? (
                   <th scope="col" className="w-20 px-2.5 py-2.5 text-center sm:px-4 sm:py-3">
                     <span className="sr-only">Row actions</span>
@@ -214,6 +226,9 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   {showRunAveragePace ? (
                     <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewRunPace(row)}</td>
                   ) : null}
+                  {showAverageHeartRate ? (
+                    <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewHeartRate(row)}</td>
+                  ) : null}
                   {renderRowActions ? (
                     <td
                       className="w-20 px-2.5 py-2.5 text-center sm:px-4 sm:py-3"
@@ -225,7 +240,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                 </tr>
                 {isRowExpanded?.(row) && renderExpandedRow ? (
                   <tr className="border-t border-zinc-800/80 bg-zinc-950/70">
-                    <td colSpan={(renderRowActions ? 7 : 6) + (showRunAveragePace ? 1 : 0)} className="px-3 py-4 sm:px-5">
+                    <td colSpan={(renderRowActions ? 7 : 6) + (showRunAveragePace ? 1 : 0) + (showAverageHeartRate ? 1 : 0)} className="px-3 py-4 sm:px-5">
                       <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 sm:p-4">
                         {renderExpandedRow(row)}
                       </div>

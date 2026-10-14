@@ -447,6 +447,7 @@ export function Workouts() {
 
             <WorkoutOverviewList
               showRunAveragePace
+              showAverageHeartRate
               rows={filteredWorkouts.map((workout) => ({
                 ...workout,
                 hasActualMetrics: workout.status === 'completed' && Boolean(workout.activityId),

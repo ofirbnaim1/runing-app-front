@@ -52,7 +52,7 @@ test('expanded rows are nested without changing the sorted row sequence', () => 
   assert.match(overview, /sortedRows\.map/);
   assert.match(overview, /isRowExpanded\?\.\(row\)/);
   assert.match(overview, /renderExpandedRow\(row\)/);
-  assert.match(overview, /colSpan=\{\(renderRowActions \? 7 : 6\) \+ \(showRunAveragePace \? 1 : 0\)\}/);
+  assert.match(overview, /colSpan=\{\(renderRowActions \? 7 : 6\) \+ \(showRunAveragePace \? 1 : 0\) \+ \(showAverageHeartRate \? 1 : 0\)\}/);
 });
 
 test('athlete workouts table shows canonical Run Avg Pace without fallbacks or layout replacement', () => {
@@ -70,9 +70,11 @@ test('athlete workouts table shows canonical Run Avg Pace without fallbacks or l
   assert.match(metrics, /const paceSeconds = row\.actualRunAvgPaceSecondsPerKm/);
   assert.doesNotMatch(metrics, /row\.avgPace|actualRunDurationSeconds\s*\/|durationSeconds\s*\/\s*distanceKm/);
   assert.match(source, /navigate\(`\/workout\/\$\{workout\.activityId\}`/);
-  for (const header of ['Date', 'Workout', 'Status', 'Distance', 'Time', 'Avg Pace', 'Run Avg Pace']) {
+  for (const header of ['Date', 'Workout', 'Status', 'Distance', 'Time', 'Avg Pace', 'Run Avg Pace', 'Avg HR']) {
     assert.match(overview, new RegExp(`>${header}<`));
   }
   assert.match(overview, /overflow-x-auto/);
   assert.match(overview, /showRunAveragePace \? 'min-w-\[800px\]'/);
+  assert.match(source, /<WorkoutOverviewList\s+showRunAveragePace\s+showAverageHeartRate/);
+  assert.match(overview, /formatWorkoutOverviewHeartRate\(row\)/);
 });

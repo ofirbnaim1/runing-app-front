@@ -1,7 +1,8 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
-import { Activity, CalendarClock, Clock, PersonStanding, Route, Target, Trophy } from 'lucide-react';
+import { Activity, BarChart3, CalendarClock, Clock, PersonStanding, Route, Target, Trophy } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
+import { WeeklyMileageChart } from '../components/home/WeeklyMileageChart';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import type {
   AthleteWorkoutListItemDto,
@@ -18,6 +19,7 @@ import { getIconSemanticClass } from '../design/iconSemantics';
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 import { formatAppDate, formatDistance, formatDuration, formatPaceText, formatUserRole } from '../utils/formatters';
 import { navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { buildWeekChangeItems } from '../utils/homeWeek';
 import { withBackNavigation } from '../navigation/backNavigation';
 
 type AthleteGoal = {
@@ -421,8 +423,10 @@ export function Home() {
         lastActivity.totalTimeSeconds > 0 ? formatDuration(lastActivity.totalTimeSeconds) : '',
         lastActivity.totalDistanceKm > 0 ? formatDistance(lastActivity.totalDistanceKm) : '',
         formatActivityPace(lastActivity.avgPace),
+        lastActivity.avgHr > 0 ? `${Math.round(lastActivity.avgHr)} bpm` : '',
       ])
     : '';
+  const weekChangeItems = buildWeekChangeItems(dashboard.changes, weeklyTotals.totalRuns);
 
   const canOpenLastActivity = Boolean(lastActivity?.activityId);
   const canOpenNextWorkout = Boolean(nextWorkout?.assignedWorkoutId && athleteEmail);
@@ -650,6 +654,22 @@ export function Home() {
             <p className={HOME_METRIC_VALUE_CLASS}>{weeklyTotals.totalRuns}</p>
           </Card>
         </div>
+
+        <Card className="gap-0 border-zinc-800 bg-zinc-950 p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <BarChart3 className={`h-4 w-4 ${getIconSemanticClass('distance')}`} />
+            <span className="text-xs font-medium text-zinc-500">This Week by Day</span>
+          </div>
+          <WeeklyMileageChart points={dashboard.weeklyMileage} />
+          {weekChangeItems.length > 0 ? (
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400" data-testid="week-change-row">
+              <span className="text-zinc-500">vs last week</span>
+              {weekChangeItems.map((item) => (
+                <span key={item.key}>{item.label} <span className="font-medium tabular-nums text-zinc-200">{item.value}</span></span>
+              ))}
+            </p>
+          ) : null}
+        </Card>
 
         <Card className="gap-0 border-zinc-800 bg-zinc-950 p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
