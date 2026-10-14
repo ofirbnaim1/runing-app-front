@@ -319,6 +319,12 @@ export interface WorkoutSummaryListItemDto {
   assignedWorkoutId?: string | null;
   /** Backend-computed; read with readExecutionStatus(). */
   executionStatus?: ExecutionStatus | null;
+  /** D1: the athlete's local calendar day of the run (yyyy-MM-dd). Prefer it over `date` for placing runs on days. */
+  localDate?: string | null;
+  /** D1: UTC start time (ISO). */
+  startTimeUtc?: string | null;
+  /** D2: compliance score 0–1 of the linked plan, null when not linked or not evaluated. */
+  complianceScore?: number | null;
 }
 
 export interface WorkoutSearchResponseDto {
@@ -346,6 +352,8 @@ export interface AthleteWorkoutListItemDto {
   comparisonAvailable: boolean;
   /** Backend-computed; read with readExecutionStatus(). */
   executionStatus?: ExecutionStatus | null;
+  /** D2: stored compliance summary, null when not linked or not evaluated. */
+  compliance?: WorkoutComplianceSummaryDto | null;
 }
 
 export interface AthleteWorkoutListResponseDto {
@@ -694,4 +702,105 @@ export interface WeeklyComparisonResponseDto {
   periods: WeeklyComparisonPeriodSummaryDto[];
   trend: WeeklyComparisonTrendPointDto[];
   insights: ComparisonInsightDto[];
+}
+
+// ---------------------------------------------------------------------------
+// Glass redesign additions (backend docs/api-contract.md, D1/D2/D5). All optional / additive.
+// ---------------------------------------------------------------------------
+
+/** D2 compliance summary on list items (`compliance`). Fields may be null on older links. */
+export interface WorkoutComplianceSummaryDto {
+  status?: string | null;
+  score?: number | null;
+  scorePercent?: number | null;
+  method?: 'steps' | 'distance_only' | 'totals' | string | null;
+  stepsHit?: number | null;
+  stepsTotal?: number | null;
+  paceAccuracy?: number | null;
+  distanceAccuracy?: number | null;
+}
+
+/** D1 query for `GET /api/athlete/workouts`. */
+export interface AthleteWorkoutsQuery {
+  /** Comma-separated, build it with toExecutionStatusFilter(). */
+  executionStatus?: string;
+}
+
+/** D1 body for `PUT /api/athlete/planned-workouts/{assignedWorkoutId}/activity`. */
+export interface LinkPlannedWorkoutActivityRequestDto {
+  activityId: string;
+}
+
+/** D5 `GET /api/athlete/training-load` week entry. */
+export interface TrainingLoadWeekDto {
+  weekStart: string;
+  weekEnd: string;
+  isCurrentWeek: boolean;
+  trimp: number;
+  runCount: number;
+  activitiesWithoutHr: number;
+}
+
+/** D5 `GET /api/athlete/training-load`. */
+export interface TrainingLoadResponseDto {
+  athleteId: string;
+  method: string;
+  restingHr: number | null;
+  maxHr: number | null;
+  hrInputsAvailable: boolean;
+  garminConnected: boolean;
+  weeks: TrainingLoadWeekDto[];
+}
+
+/** D5 heart-rate zone; null bounds are open ends. */
+export interface HrZoneDto {
+  zone: number;
+  name?: string;
+  label?: string;
+  lowBpm: number | null;
+  highBpm: number | null;
+}
+
+export interface AthleteHrZonesDto {
+  method: 'custom' | 'lthr' | 'hrr' | 'max_hr' | 'estimated' | 'none' | string;
+  available: boolean;
+  maxHrUsed: number | null;
+  zones: HrZoneDto[];
+  customUpdatedAt?: string | null;
+  customUpdatedBy?: string | null;
+}
+
+export interface AthleteVdotDto {
+  value: number;
+  source: string;
+  isProvisional: boolean;
+  sourceDate?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface VdotPaceRowDto {
+  code: string;
+  name: string;
+  targetIdentifier: string;
+  zone: number | null;
+  zoneName: string | null;
+  paceSecondsPerKm: number | null;
+  paceLowSecondsPerKm: number | null;
+  paceHighSecondsPerKm: number | null;
+  display: string | null;
+}
+
+/** D5 `GET /api/athlete/training-profile`. */
+export interface AthleteTrainingProfileDto {
+  athleteId: string;
+  displayName?: string;
+  maxHr: number | null;
+  restingHr: number | null;
+  lthr: number | null;
+  age?: number | null;
+  estimatedMaxHr?: number | null;
+  zones: AthleteHrZonesDto;
+  customZones?: { zones: HrZoneDto[] } | null;
+  vdot: AthleteVdotDto | null;
+  paceTable: VdotPaceRowDto[];
 }

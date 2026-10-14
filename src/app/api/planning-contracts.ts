@@ -1,4 +1,5 @@
 import type { ExecutionStatus } from './execution-status';
+import type { WorkoutComplianceSummaryDto } from './contracts';
 
 export interface ListResponse<TItem> {
   items: TItem[];
@@ -166,6 +167,12 @@ export interface AssignedWorkout extends AuditMetadata {
   lastDeliveryError?: string;
   /** Backend-computed; read with readExecutionStatus(). */
   executionStatus?: ExecutionStatus | null;
+  /** D1: how `garminActivityId` was linked (`fit_workout` | `manual`), null when nothing is linked. */
+  activityMatchSource?: 'fit_workout' | 'manual' | string | null;
+  activityMatchedAt?: string | null;
+  activityMatchedBy?: string | null;
+  /** D2: stored compliance summary, null when not linked or not evaluated. */
+  compliance?: WorkoutComplianceSummaryDto | null;
 }
 
 export interface AssignmentGarminSendResponse {
