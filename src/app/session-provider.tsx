@@ -246,7 +246,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
       syncPlanningContext(enrichedAuth);
 
-      if (resolvedEmail) {
+      // While a password change is required the server rejects everything except change-password,
+      // me and logout, so skip the Garmin status until the password is changed.
+      if (resolvedEmail && !enrichedAuth.mustChangePassword) {
         const status = await fetchGarminConnectionStatus(resolvedEmail);
         setGarmin(status);
       } else {
@@ -293,7 +295,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
     syncPlanningContext(enrichedAuth);
 
-    if (resolvedEmail) {
+    if (resolvedEmail && !enrichedAuth.mustChangePassword) {
       const status = await fetchGarminConnectionStatus(resolvedEmail);
       setGarmin(status);
     } else {
