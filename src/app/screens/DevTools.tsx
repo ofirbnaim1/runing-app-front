@@ -13,8 +13,14 @@ export function DevTools() {
     navigate('/welcome');
   };
 
+  // Never hardcode credentials here. Put them in .env.development.local (git-ignored).
+  const devLoginEmail = import.meta.env.VITE_DEV_LOGIN_EMAIL || athleteEmail || '';
+  const devLoginPassword = import.meta.env.VITE_DEV_LOGIN_PASSWORD || '';
+  const canSetAuth = Boolean(devLoginEmail && devLoginPassword);
+
   const handleSetAuth = async () => {
-    await login(athleteEmail || 'ofirbnaim@gmail.com', 'Secret123!');
+    if (!canSetAuth) return;
+    await login(devLoginEmail, devLoginPassword);
     navigate('/');
   };
 
@@ -46,11 +52,17 @@ export function DevTools() {
 
             <button
               onClick={handleSetAuth}
-              className="w-full py-3 px-4 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg text-emerald-400 font-medium transition-all flex items-center justify-center gap-2"
+              disabled={!canSetAuth}
+              className="w-full py-3 px-4 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg text-emerald-400 font-medium transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <CheckCircle2 className="w-4 h-4" />
               Set as Authenticated
             </button>
+            {!canSetAuth ? (
+              <p className="text-xs text-zinc-500">
+                Set VITE_DEV_LOGIN_EMAIL and VITE_DEV_LOGIN_PASSWORD in .env.development.local to enable.
+              </p>
+            ) : null}
 
             <button
               onClick={handleClearAuth}

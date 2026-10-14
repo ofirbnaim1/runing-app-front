@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { createBrowserRouter, Navigate, useLocation } from "react-router";
 import { Home } from "./screens/Home";
 import { Workouts } from "./screens/Workouts";
@@ -20,7 +21,6 @@ import { ConnectGarmin } from "./screens/ConnectGarmin";
 import { GarminLoading } from "./screens/GarminLoading";
 import { GarminSuccess } from "./screens/GarminSuccess";
 import { GarminError } from "./screens/GarminError";
-import { DevTools } from "./screens/DevTools";
 import { Profile } from "./screens/Profile";
 import { Settings } from "./screens/Settings";
 import { ChangePassword } from "./screens/ChangePassword";
@@ -34,6 +34,12 @@ import { BottomNav } from "./components/BottomNav";
 import { UserRoleHeader } from "./components/UserRoleHeader";
 import { isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
+
+// Dev-only screen. The dynamic import sits behind import.meta.env.DEV, so production builds
+// drop it entirely (no DevTools chunk is emitted) and /dev redirects home.
+const DevTools = import.meta.env.DEV
+  ? lazy(() => import("./screens/DevTools").then((module) => ({ default: module.DevTools })))
+  : null;
 
 function AppShell({ children, showBottomNav = true }: { children: React.ReactNode; showBottomNav?: boolean }) {
   const location = useLocation();
@@ -181,10 +187,10 @@ function OwnerRoute({ children }: { children: React.ReactNode }) {
 }
 
 export const router = createBrowserRouter([
-  // Dev tools (for testing)
+  // Dev tools (local development only)
   {
     path: "/dev",
-    Component: DevTools,
+    element: DevTools ? <Suspense fallback={<LoadingState />}><DevTools /></Suspense> : <Navigate to="/" replace />,
   },
   {
     path: "/dev/workout-comparison-table-poc",
