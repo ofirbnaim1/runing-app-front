@@ -1,3 +1,4 @@
+import { useId, type ComponentProps } from 'react';
 import { ImagePlus, Upload, X } from 'lucide-react';
 
 import { DateInputField } from '../DateRangeFields';
@@ -29,10 +30,14 @@ export type AthleteProfileEditorValues = {
   goalName?: string;
   goalDate?: string;
   goalTargetTime?: string;
+  /** D5 resting heart rate (bpm), shown with showHeartRateTrainingFields. */
+  restingHr?: string;
+  /** D5 lactate-threshold heart rate (bpm), shown with showHeartRateTrainingFields. */
+  lthr?: string;
 };
 
 type PersonalBestErrors = Partial<Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string>>;
-type FieldErrors = Partial<Record<'firstName' | 'lastName' | 'email' | 'phone' | 'address' | 'workplaceName' | 'maxHr' | 'goalTargetTime', string>>;
+type FieldErrors = Partial<Record<'firstName' | 'lastName' | 'email' | 'phone' | 'address' | 'workplaceName' | 'maxHr' | 'restingHr' | 'lthr' | 'goalTargetTime', string>>;
 
 type AthleteProfileEditorSectionsProps = {
   values: AthleteProfileEditorValues;
@@ -63,7 +68,21 @@ type AthleteProfileEditorSectionsProps = {
   personalBestPlaceholder?: string;
   showGoalFields?: boolean;
   showPersonalRecordDates?: boolean;
+  /** D5: Resting HR and LTHR inputs next to Max HR (athlete Profile screen). Default off. */
+  showHeartRateTrainingFields?: boolean;
+  /** Hide the image card when the screen renders its own photo controls. Default shown. */
+  showImageSection?: boolean;
+  /** `glass` renders the cards with the Glass surface classes (Profile screen). Default `legacy`. */
+  surface?: 'legacy' | 'glass';
 };
+
+// Glass look for the shadcn Input (its own utilities beat the layered g-input class).
+const GLASS_INPUT_CLASS = 'h-[46px] rounded-g-sm border-g-hair bg-black/30 px-3.5 text-[13.5px] text-g-text shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]';
+const LEGACY_INPUT_CLASS = 'border-zinc-700 bg-zinc-900';
+
+function GlassSurfaceDiv(props: ComponentProps<'div'>) {
+  return <div {...props} />;
+}
 
 function formatPaceOption(seconds: number) {
   return formatPace(seconds);
@@ -98,11 +117,33 @@ export function AthleteProfileEditorSections({
   personalBestPlaceholder = 'HH:MM:SS',
   showGoalFields = false,
   showPersonalRecordDates = false,
+  showHeartRateTrainingFields = false,
+  showImageSection = true,
+  surface = 'legacy',
 }: AthleteProfileEditorSectionsProps) {
   const displayNamePreview = [values.firstName.trim(), values.lastName.trim()].filter(Boolean).join(' ').trim();
+  const uid = useId();
+  const glass = surface === 'glass';
+  // Glass cards are plain divs: the shadcn Card utilities (bg-card, rounded-xl) would beat g-glass / g-card.
+  const Surface = glass ? GlassSurfaceDiv : Card;
+  const inputClass = glass ? GLASS_INPUT_CLASS : LEGACY_INPUT_CLASS;
+  const cardClass = (legacy: string) => (glass ? 'g-glass g-card g-pad-md flex min-w-0 flex-col gap-3' : legacy);
+  const titleClass = glass ? 'g-h3' : 'text-sm font-semibold';
+  const errorClass = glass ? 'text-xs text-[var(--g-negative)]' : 'text-xs text-red-300';
+  const fieldId = (key: string) => `${uid}-${key}`;
+  // id + error wiring for an input; the error paragraph uses `${id}-error`.
+  const field = (key: string, error?: string) => ({
+    id: fieldId(key),
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': error ? `${fieldId(key)}-error` : undefined,
+  });
+  const errorText = (key: string, error?: string) => (error
+    ? <p id={`${fieldId(key)}-error`} className={errorClass} role="alert">{error}</p>
+    : null);
 
   return (
     <>
+      {showImageSection ? (
       <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
         <p className="text-sm font-semibold">Profile Image</p>
         <div className="rounded-lg border border-dashed border-zinc-700 bg-zinc-900/70 p-3">
@@ -146,53 +187,54 @@ export function AthleteProfileEditorSections({
           </div>
         </div>
       </Card>
+      ) : null}
 
       {showDisplayNamePreview ? (
-        <Card className="border-zinc-800 bg-zinc-900/60 px-3 py-2">
+        <Surface className={glass ? 'g-glass g-card g-pad-sm' : 'border-zinc-800 bg-zinc-900/60 px-3 py-2'}>
           <p className="mb-1 text-xs uppercase tracking-wide text-zinc-500">{displayNameLabel}</p>
           <p className="text-sm text-zinc-200">
             {displayNamePreview || displayNameFallback}
           </p>
-        </Card>
+        </Surface>
       ) : null}
 
-      <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-3">
-        <p className="text-sm font-semibold">Personal Details</p>
+      <Surface className={cardClass('border-zinc-800 bg-zinc-900/60 p-3 space-y-3')}>
+        <p className={titleClass}>Personal Details</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label>First name</Label>
-            <Input value={values.firstName} onChange={(e) => onFieldChange('firstName', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            {fieldErrors?.firstName ? <p className="text-xs text-red-300">{fieldErrors.firstName}</p> : null}
+            <Label htmlFor={fieldId('firstName')}>First name</Label>
+            <Input {...field('firstName', fieldErrors?.firstName)} value={values.firstName} onChange={(e) => onFieldChange('firstName', e.target.value)} className={inputClass} />
+            {errorText('firstName', fieldErrors?.firstName)}
           </div>
           <div className="space-y-1.5">
-            <Label>Last name</Label>
-            <Input value={values.lastName} onChange={(e) => onFieldChange('lastName', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            {fieldErrors?.lastName ? <p className="text-xs text-red-300">{fieldErrors.lastName}</p> : null}
+            <Label htmlFor={fieldId('lastName')}>Last name</Label>
+            <Input {...field('lastName', fieldErrors?.lastName)} value={values.lastName} onChange={(e) => onFieldChange('lastName', e.target.value)} className={inputClass} />
+            {errorText('lastName', fieldErrors?.lastName)}
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label>Email</Label>
-            <Input type="email" value={values.email} onChange={(e) => onFieldChange('email', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            {emailNote ? <p className="text-xs text-red-300">{emailNote}</p> : null}
-            {fieldErrors?.email ? <p className="text-xs text-red-300">{fieldErrors.email}</p> : null}
+            <Label htmlFor={fieldId('email')}>Email</Label>
+            <Input type="email" autoComplete="email" {...field('email', fieldErrors?.email)} value={values.email} onChange={(e) => onFieldChange('email', e.target.value)} className={inputClass} />
+            {emailNote ? <p className={glass ? 'text-xs text-[var(--g-warning)]' : 'text-xs text-red-300'}>{emailNote}</p> : null}
+            {errorText('email', fieldErrors?.email)}
           </div>
           <div className="space-y-1.5">
-            <Label>Phone</Label>
-            <Input value={values.phone} onChange={(e) => onFieldChange('phone', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-            {fieldErrors?.phone ? <p className="text-xs text-red-300">{fieldErrors.phone}</p> : null}
+            <Label htmlFor={fieldId('phone')}>Phone</Label>
+            <Input {...field('phone', fieldErrors?.phone)} value={values.phone} onChange={(e) => onFieldChange('phone', e.target.value)} className={inputClass} />
+            {errorText('phone', fieldErrors?.phone)}
           </div>
           {showAddress ? (
             <div className="space-y-1.5">
-              <Label>Address</Label>
-              <Input value={values.address} onChange={(e) => onFieldChange('address', e.target.value)} className="border-zinc-700 bg-zinc-900" />
+              <Label htmlFor={fieldId('address')}>Address</Label>
+              <Input {...field('address', fieldErrors?.address)} value={values.address} onChange={(e) => onFieldChange('address', e.target.value)} className={inputClass} />
               {addressNote ? <p className="text-xs text-zinc-500">{addressNote}</p> : null}
-              {fieldErrors?.address ? <p className="text-xs text-red-300">{fieldErrors.address}</p> : null}
+              {errorText('address', fieldErrors?.address)}
             </div>
           ) : null}
           {showWorkplace ? (
             <div className="space-y-1.5 sm:col-span-2">
-              <Label>Workplace</Label>
-              <Input value={values.workplaceName} onChange={(e) => onFieldChange('workplaceName', e.target.value)} className="border-zinc-700 bg-zinc-900" />
-              {fieldErrors?.workplaceName ? <p className="text-xs text-red-300">{fieldErrors.workplaceName}</p> : null}
+              <Label htmlFor={fieldId('workplaceName')}>Workplace</Label>
+              <Input {...field('workplaceName', fieldErrors?.workplaceName)} value={values.workplaceName} onChange={(e) => onFieldChange('workplaceName', e.target.value)} className={inputClass} />
+              {errorText('workplaceName', fieldErrors?.workplaceName)}
             </div>
           ) : null}
           {showDateOfBirth ? (
@@ -206,22 +248,24 @@ export function AthleteProfileEditorSections({
             </div>
           ) : null}
         </div>
-      </Card>
+      </Surface>
 
       {showAthleteFields ? (
         <>
-          <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
-            <p className="text-sm font-semibold">Running Details</p>
-            <Label>Base pace</Label>
+          <Surface className={cardClass('border-zinc-800 bg-zinc-900/60 p-3 space-y-2')} id={glass ? 'running-details' : undefined}>
+            <p className={titleClass}>Running Details</p>
+            <Label htmlFor={fieldId('basePace')}>Base pace</Label>
             {basePaceInputMode === 'text' ? (
               <Input
+                {...field('basePace', basePaceError)}
                 value={values.basePace}
                 onChange={(e) => onFieldChange('basePace', e.target.value)}
                 placeholder={basePacePlaceholder}
-                className="border-zinc-700 bg-zinc-900"
+                className={inputClass}
               />
             ) : (
               <select
+                {...field('basePace', basePaceError)}
                 value={values.basePace}
                 onChange={(e) => onFieldChange('basePace', e.target.value)}
                 className="h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
@@ -235,71 +279,97 @@ export function AthleteProfileEditorSections({
               </select>
             )}
             {basePaceNote ? <p className="text-xs text-zinc-500">{basePaceNote}</p> : null}
-            {basePaceError ? <p className="text-xs text-red-300">{basePaceError}</p> : null}
-            <Label>Max HR</Label>
-            <Input value={values.maxHr} onChange={(e) => onFieldChange('maxHr', e.target.value)} placeholder={maxHrPlaceholder} className="border-zinc-700 bg-zinc-900" />
-            {fieldErrors?.maxHr ? <p className="text-xs text-red-300">{fieldErrors.maxHr}</p> : null}
-          </Card>
+            {errorText('basePace', basePaceError)}
+            {showHeartRateTrainingFields ? (
+              <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Label htmlFor={fieldId('maxHr')}>Max HR</Label>
+                  <Input inputMode="numeric" {...field('maxHr', fieldErrors?.maxHr)} value={values.maxHr} onChange={(e) => onFieldChange('maxHr', e.target.value)} placeholder={maxHrPlaceholder ?? '188'} className={inputClass} />
+                  {errorText('maxHr', fieldErrors?.maxHr)}
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Label htmlFor={fieldId('restingHr')}>Resting HR</Label>
+                  <Input inputMode="numeric" {...field('restingHr', fieldErrors?.restingHr)} value={values.restingHr ?? ''} onChange={(e) => onFieldChange('restingHr', e.target.value)} placeholder="50" className={inputClass} />
+                  {errorText('restingHr', fieldErrors?.restingHr)}
+                </div>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <Label htmlFor={fieldId('lthr')}>LTHR</Label>
+                  <Input inputMode="numeric" {...field('lthr', fieldErrors?.lthr)} value={values.lthr ?? ''} onChange={(e) => onFieldChange('lthr', e.target.value)} placeholder="170" className={inputClass} />
+                  {errorText('lthr', fieldErrors?.lthr)}
+                </div>
+                <p className="text-xs text-zinc-500 sm:col-span-3">
+                  Beats per minute. Resting HR 25–120, LTHR (lactate-threshold heart rate) 80–230, and resting &lt; LTHR &lt; max. Leave empty if unknown.
+                </p>
+              </div>
+            ) : (
+              <>
+                <Label htmlFor={fieldId('maxHr')}>Max HR</Label>
+                <Input {...field('maxHr', fieldErrors?.maxHr)} value={values.maxHr} onChange={(e) => onFieldChange('maxHr', e.target.value)} placeholder={maxHrPlaceholder} className={inputClass} />
+                {errorText('maxHr', fieldErrors?.maxHr)}
+              </>
+            )}
+          </Surface>
 
-          <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-3">
+          <Surface className={cardClass('border-zinc-800 bg-zinc-900/60 p-3 space-y-3')}>
             <div>
-              <p className="text-sm font-semibold">Personal Bests</p>
+              <p className={titleClass}>Personal Bests</p>
               <p className="text-xs text-zinc-500">{personalBestsNote}</p>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>5K PB</Label>
-                <Input value={values.pb5k} onChange={(e) => onFieldChange('pb5k', e.target.value)} placeholder="26:32" className="border-zinc-700 bg-zinc-900" />
+                <Label htmlFor={fieldId('pb5k')}>5K PB</Label>
+                <Input {...field('pb5k', personalBestErrors?.pb5k)} value={values.pb5k} onChange={(e) => onFieldChange('pb5k', e.target.value)} placeholder="26:32" className={inputClass} />
                 {showPersonalRecordDates ? (
                   <DateInputField label="5K result date" value={values.pb5kDate ?? ''} onChange={(value) => onFieldChange('pb5kDate', value)} />
                 ) : null}
                 <p className="text-xs text-zinc-500">Use mm:ss, for example 26:32. Leave empty if unknown.</p>
-                {personalBestErrors?.pb5k ? <p className="text-xs text-red-300">{personalBestErrors.pb5k}</p> : null}
+                {errorText('pb5k', personalBestErrors?.pb5k)}
               </div>
               <div className="space-y-1.5">
-                <Label>10K PB</Label>
-                <Input value={values.pb10k} onChange={(e) => onFieldChange('pb10k', e.target.value)} placeholder="54:28" className="border-zinc-700 bg-zinc-900" />
+                <Label htmlFor={fieldId('pb10k')}>10K PB</Label>
+                <Input {...field('pb10k', personalBestErrors?.pb10k)} value={values.pb10k} onChange={(e) => onFieldChange('pb10k', e.target.value)} placeholder="54:28" className={inputClass} />
                 {showPersonalRecordDates ? (
                   <DateInputField label="10K result date" value={values.pb10kDate ?? ''} onChange={(value) => onFieldChange('pb10kDate', value)} />
                 ) : null}
                 <p className="text-xs text-zinc-500">Use mm:ss, for example 54:28. Leave empty if unknown.</p>
-                {personalBestErrors?.pb10k ? <p className="text-xs text-red-300">{personalBestErrors.pb10k}</p> : null}
+                {errorText('pb10k', personalBestErrors?.pb10k)}
               </div>
               <div className="space-y-1.5">
-                <Label>Half Marathon PB</Label>
-                <Input value={values.pbHalf} onChange={(e) => onFieldChange('pbHalf', e.target.value)} placeholder="2:05:56" className="border-zinc-700 bg-zinc-900" />
+                <Label htmlFor={fieldId('pbHalf')}>Half Marathon PB</Label>
+                <Input {...field('pbHalf', personalBestErrors?.pbHalf)} value={values.pbHalf} onChange={(e) => onFieldChange('pbHalf', e.target.value)} placeholder="2:05:56" className={inputClass} />
                 {showPersonalRecordDates ? (
                   <DateInputField label="Half Marathon result date" value={values.pbHalfDate ?? ''} onChange={(value) => onFieldChange('pbHalfDate', value)} />
                 ) : null}
                 <p className="text-xs text-zinc-500">Use h:mm:ss, for example 2:05:56. Leave empty if unknown.</p>
-                {personalBestErrors?.pbHalf ? <p className="text-xs text-red-300">{personalBestErrors.pbHalf}</p> : null}
+                {errorText('pbHalf', personalBestErrors?.pbHalf)}
               </div>
               <div className="space-y-1.5">
-                <Label>Marathon PB</Label>
-                <Input value={values.pbMarathon} onChange={(e) => onFieldChange('pbMarathon', e.target.value)} placeholder="4:30:00" className="border-zinc-700 bg-zinc-900" />
+                <Label htmlFor={fieldId('pbMarathon')}>Marathon PB</Label>
+                <Input {...field('pbMarathon', personalBestErrors?.pbMarathon)} value={values.pbMarathon} onChange={(e) => onFieldChange('pbMarathon', e.target.value)} placeholder="4:30:00" className={inputClass} />
                 {showPersonalRecordDates ? (
                   <DateInputField label="Marathon result date" value={values.pbMarathonDate ?? ''} onChange={(value) => onFieldChange('pbMarathonDate', value)} />
                 ) : null}
                 <p className="text-xs text-zinc-500">Use h:mm:ss, for example 4:30:00. Leave empty if unknown.</p>
-                {personalBestErrors?.pbMarathon ? <p className="text-xs text-red-300">{personalBestErrors.pbMarathon}</p> : null}
+                {errorText('pbMarathon', personalBestErrors?.pbMarathon)}
               </div>
             </div>
-          </Card>
+          </Surface>
 
           {showGoalFields ? (
-            <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-3">
+            <Surface className={cardClass('border-zinc-800 bg-zinc-900/60 p-3 space-y-3')}>
               <div>
-                <p className="text-sm font-semibold">Next Goal</p>
+                <p className={titleClass}>Next Goal</p>
                 <p className="text-xs text-zinc-500">Set the race or target shown on your Dashboard.</p>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label>Goal name</Label>
+                  <Label htmlFor={fieldId('goalName')}>Goal name</Label>
                   <Input
+                    id={fieldId('goalName')}
                     value={values.goalName ?? ''}
                     onChange={(event) => onFieldChange('goalName', event.target.value)}
                     placeholder="Marathon Sevilla"
-                    className="border-zinc-700 bg-zinc-900"
+                    className={inputClass}
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -311,18 +381,19 @@ export function AthleteProfileEditorSections({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Target time</Label>
+                  <Label htmlFor={fieldId('goalTargetTime')}>Target time</Label>
                   <Input
+                    {...field('goalTargetTime', fieldErrors?.goalTargetTime)}
                     value={values.goalTargetTime ?? ''}
                     onChange={(event) => onFieldChange('goalTargetTime', event.target.value)}
                     placeholder="1:55:00"
-                    className="border-zinc-700 bg-zinc-900"
+                    className={inputClass}
                   />
                   <p className="text-xs text-zinc-500">Use h:mm:ss or mm:ss, for example 1:55:00. Leave empty if unknown.</p>
-                  {fieldErrors?.goalTargetTime ? <p className="text-xs text-red-300">{fieldErrors.goalTargetTime}</p> : null}
+                  {errorText('goalTargetTime', fieldErrors?.goalTargetTime)}
                 </div>
               </div>
-            </Card>
+            </Surface>
           ) : null}
         </>
       ) : null}

@@ -1,81 +1,101 @@
-import { KeyRound, LogOut, Satellite, User } from 'lucide-react';
-import { useNavigate } from 'react-router';
-import { Button } from '../components/ui/button';
-import { Card } from '../components/ui/card';
-import { resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
-import { formatUserRole } from '../utils/formatters';
+import { forwardRef } from 'react';
+import { ChevronRight, Gauge, KeyRound, LogOut, Satellite } from 'lucide-react';
+import { Link, Navigate, useNavigate } from 'react-router';
+import { ToneBadge } from '../components/glass';
+import { useSession } from '../session-provider';
 import { navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 
+// Profile and Settings are one screen. /settings keeps working (bottom nav, older links, the
+// Change Password back link) and lands on the settings section of /profile.
 export function Settings() {
+  return <Navigate to={{ pathname: '/profile', hash: '#settings' }} replace />;
+}
+
+const GARMIN_BADGE = {
+  connected: { tone: 'actual', label: 'Connected' },
+  reconnect: { tone: 'partial', label: 'Needs attention' },
+  connect: { tone: 'neutral', label: 'Not connected' },
+} as const;
+
+function formatLastSync(value: string | null | undefined) {
+  if (!value) return '';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+}
+
+type SettingsPanelProps = {
+  /** Show the "Goal & training paces" shortcut to the training section. */
+  showTrainingLink?: boolean;
+};
+
+/** Account settings: Garmin connection (athletes), change password, sign out. */
+export const SettingsPanel = forwardRef<HTMLHeadingElement, SettingsPanelProps>(({ showTrainingLink = false }, headingRef) => {
   const navigate = useNavigate();
-  const { athleteEmail, authContext, garmin, logout } = useSession();
-  const roleLabel = resolveCoachOwnerRoleLabel(authContext, '/settings') || formatUserRole(authContext?.role);
-  const fullName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || athleteEmail || 'User';
-  const email = athleteEmail || authContext?.user?.email || 'No email';
+  const { authContext, garmin, logout } = useSession();
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   const garminConnectionUi = resolveGarminConnectionUi(garmin);
+  const badge = GARMIN_BADGE[garminConnectionUi.kind];
+  const lastSync = garminConnectionUi.kind === 'connected' ? formatLastSync(garmin?.lastSyncAt) : '';
 
   const handleLogout = async () => {
     await logout();
     navigate('/login', { replace: true });
   };
 
+  const rowClass = 'flex min-h-12 w-full min-w-0 items-center gap-3 rounded-g-sm text-left text-[14.5px] no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--g-accent)]';
+
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
-      <div className="px-4 pt-safe pt-8 pb-4">
-        <h1 className="text-xl font-bold">Settings</h1>
-      </div>
-
-      <div className="space-y-3 px-4">
-        <Card className="border-zinc-800 bg-zinc-900/60 p-4">
-          <p className="text-sm font-semibold text-zinc-100">{fullName}</p>
-          <p className="mt-1 truncate text-xs text-zinc-500">{email}</p>
-          <p className="mt-2 text-xs text-zinc-400">{roleLabel}</p>
-        </Card>
-
-        <Button type="button" variant="outline" className="w-full justify-start border-zinc-700" onClick={() => navigate('/profile')}>
-          <User className="mr-2 h-4 w-4" />
-          Profile
-        </Button>
-
+    <section id="settings" aria-labelledby="settings-title" className="g-glass g-card g-pad-md flex min-w-0 scroll-mt-24 flex-col gap-1">
+      <h2 id="settings-title" ref={headingRef} tabIndex={-1} className="g-label m-0 outline-none">Settings</h2>
+      <div className="g-list flex min-w-0 flex-col">
         {isAthlete ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-4">
-            <div className="flex items-start gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400">
-                <Satellite className="h-4 w-4" />
-              </div>
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <Satellite className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-zinc-100">{garminConnectionUi.settingsStatus}</p>
-                <p className="mt-1 text-xs leading-relaxed text-zinc-400">{garminConnectionUi.description}</p>
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <h3 className="g-h3 m-0">{garminConnectionUi.settingsStatus}</h3>
+                  <ToneBadge tone={badge.tone}>{badge.label}</ToneBadge>
+                </div>
+                <p className="g-small g-sub m-0 mt-1 leading-relaxed">{garminConnectionUi.description}</p>
+                {lastSync ? <p className="g-small g-muted m-0 mt-1">Last sync {lastSync}</p> : null}
               </div>
             </div>
 
             {garminConnectionUi.actionLabel ? (
-              <Button
+              <button
                 type="button"
-                className="mt-4 min-h-11 w-full"
+                className="g-btn g-btn-accent g-btn-block"
                 onClick={() => navigateToGarminConnection(navigate)}
               >
                 {garminConnectionUi.actionLabel}
-              </Button>
+              </button>
             ) : null}
-          </Card>
+          </div>
         ) : null}
 
-        <Button type="button" variant="outline" className="w-full justify-start border-zinc-700" onClick={() => navigate('/change-password')}>
-          <KeyRound className="mr-2 h-4 w-4" />
-          Change Password
-        </Button>
+        {showTrainingLink ? (
+          <a href="#training" className={`${rowClass} text-g-text hover:text-g-accent`}>
+            <Gauge className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+            <span className="min-w-0 flex-1">Goal &amp; training paces</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+          </a>
+        ) : null}
 
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-800 px-4 py-3 font-medium text-zinc-100 transition-all duration-200 hover:border-zinc-600 hover:bg-zinc-700"
-        >
-          <LogOut className="h-4 w-4" />
-          Log out
+        <Link to="/change-password" className={`${rowClass} text-g-text hover:text-g-accent`}>
+          <KeyRound className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+          <span className="min-w-0 flex-1">Change password</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+        </Link>
+
+        <button type="button" onClick={() => void handleLogout()} className={`${rowClass} cursor-pointer border-0 bg-transparent text-[var(--g-missed)] hover:text-[var(--g-negative)]`}>
+          <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">Sign out</span>
         </button>
       </div>
-    </div>
+    </section>
   );
-}
+});
+
+SettingsPanel.displayName = 'SettingsPanel';
