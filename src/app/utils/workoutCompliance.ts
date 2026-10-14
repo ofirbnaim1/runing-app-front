@@ -3,9 +3,17 @@
 import type {
   ActivityMatchSource,
   ComplianceSummaryDto,
+  WorkoutComplianceDto,
   WorkoutComplianceStepDto,
+  WorkoutStepGroupDto,
 } from '../api/contracts';
 import type { ExecutionStatus } from '../api/execution-status';
+import {
+  evaluatePaceAgainstTarget,
+  getActualPaceSecondsForDisplay,
+  getPlannedPaceRange,
+  normalizeWorkoutStepType,
+} from './workoutDetailsPresentation.ts';
 
 export type ComplianceTone = 'actual' | 'partial' | 'missed' | 'planned' | 'neutral';
 
@@ -172,4 +180,88 @@ export function buildPaceChart(inputs: ReadonlyArray<PaceChartInput>): PaceChart
       };
     }),
   };
+}
+
+export type ComplianceSummaryView = {
+  percent: number | null;
+  /** "4/6" active steps hit. */
+  stepsHitLabel: string | null;
+  stepsHit: number | null;
+  stepsTotal: number | null;
+  /** "7/8" steps completed (any step type). */
+  stepsCompletedLabel: string | null;
+  paceAccuracyPercent: number | null;
+  distanceAccuracyPercent: number | null;
+  plannedDistanceKm: number | null;
+  /** Steps with result `missed`. */
+  missedSteps: number;
+  /** Steps flagged `tooFast`. */
+  tooFastSteps: number;
+};
+
+/** Everything the details screen shows about D2 compliance; null when the API sent none. */
+export function buildComplianceSummaryView(compliance: WorkoutComplianceDto | null | undefined): ComplianceSummaryView | null {
+  if (!compliance) return null;
+  const percent = getComplianceScorePercent(compliance);
+  const steps = compliance.steps ?? [];
+  const view: ComplianceSummaryView = {
+    percent,
+    stepsHitLabel: formatStepsFraction(compliance.stepsHit, compliance.stepsTotal),
+    stepsHit: isFiniteNumber(compliance.stepsHit) ? compliance.stepsHit : null,
+    stepsTotal: isFiniteNumber(compliance.stepsTotal) ? compliance.stepsTotal : null,
+    stepsCompletedLabel: formatStepsFraction(compliance.stepsCompleted, compliance.stepsCount),
+    paceAccuracyPercent: accuracyToPercent(compliance.paceAccuracy),
+    distanceAccuracyPercent: accuracyToPercent(compliance.distanceAccuracy),
+    plannedDistanceKm: isFiniteNumber(compliance.plannedDistanceKm) && compliance.plannedDistanceKm > 0 ? compliance.plannedDistanceKm : null,
+    missedSteps: steps.filter((step) => step?.result === 'missed').length,
+    tooFastSteps: steps.filter((step) => step?.tooFast === true).length,
+  };
+  const hasAnything = view.percent != null || view.stepsHitLabel != null || view.paceAccuracyPercent != null || view.distanceAccuracyPercent != null;
+  return hasAnything ? view : null;
+}
+
+function getChartLabel(group: WorkoutStepGroupDto, runNumber: number) {
+  const type = normalizeWorkoutStepType(group.intensity);
+  if (type === 'Warmup') return 'WU';
+  if (type === 'Cooldown') return 'CD';
+  return `R${runNumber}`;
+}
+
+/**
+ * Chart inputs for the pace-by-step chart: warm-up, run and cool-down groups in order (recovery
+ * and rest are left out). The tone follows the compliance result when there is one, else the
+ * pace-vs-target evaluation.
+ */
+export function buildPaceChartInputs(
+  groups: ReadonlyArray<WorkoutStepGroupDto>,
+  complianceSteps: ReadonlyMap<number, WorkoutComplianceStepDto>,
+  options: { includeActual: boolean },
+): PaceChartInput[] {
+  let runNumber = 0;
+  return groups
+    .filter((group) => {
+      const type = normalizeWorkoutStepType(group.intensity);
+      return type !== 'Recovery' && type !== 'Rest';
+    })
+    .map((group) => {
+      if (normalizeWorkoutStepType(group.intensity) === 'Run') runNumber += 1;
+      const range = getPlannedPaceRange(group);
+      const actual = options.includeActual && group.hasReliableMapping !== false ? getActualPaceSecondsForDisplay(group) : null;
+      const result = describeComplianceResult(complianceSteps.get(group.stepIndex));
+      let tone: ComplianceTone = 'neutral';
+      if (result) tone = result.tone;
+      else if (actual == null) tone = range ? 'missed' : 'neutral';
+      else {
+        const delta = evaluatePaceAgainstTarget(actual, range);
+        tone = !delta ? 'actual' : delta.status === 'on_target' ? 'actual' : 'partial';
+      }
+      return {
+        key: `step-${group.stepIndex}`,
+        label: getChartLabel(group, runNumber),
+        actualSeconds: actual,
+        plannedFastest: range?.fastestSeconds ?? null,
+        plannedSlowest: range?.slowestSeconds ?? null,
+        tone,
+      };
+    });
 }

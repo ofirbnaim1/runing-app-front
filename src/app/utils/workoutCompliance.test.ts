@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   accuracyToPercent,
+  buildComplianceSummaryView,
   buildPaceChart,
+  buildPaceChartInputs,
   describeActivityMatchSource,
   describeComplianceResult,
   formatStepsFraction,
@@ -88,4 +90,78 @@ test('pace chart is null without any actual pace', () => {
   const single = buildPaceChart([{ key: 'a', label: 'A', actualSeconds: 300, plannedFastest: null, plannedSlowest: null, tone: 'neutral' }]);
   assert.equal(single?.bars[0].plannedTopPercent, null);
   assert.ok((single?.bars[0].actualPercent ?? 0) > 0);
+});
+
+test('compliance summary view exposes the details card values', () => {
+  const view = buildComplianceSummaryView({
+    scorePercent: 74,
+    stepsHit: 4,
+    stepsTotal: 6,
+    stepsCompleted: 7,
+    stepsCount: 8,
+    paceAccuracy: 0.667,
+    distanceAccuracy: 0.962,
+    plannedDistanceKm: 10.4,
+    steps: [
+      { stepIndex: 1, result: 'missed' },
+      { stepIndex: 2, result: 'fast', tooFast: true },
+    ],
+  });
+  assert.deepEqual(view, {
+    percent: 74,
+    stepsHitLabel: '4/6',
+    stepsHit: 4,
+    stepsTotal: 6,
+    stepsCompletedLabel: '7/8',
+    paceAccuracyPercent: 67,
+    distanceAccuracyPercent: 96,
+    plannedDistanceKm: 10.4,
+    missedSteps: 1,
+    tooFastSteps: 1,
+  });
+  assert.equal(buildComplianceSummaryView(null), null);
+  assert.equal(buildComplianceSummaryView({ method: 'totals', steps: [] }), null);
+});
+
+function group(stepIndex: number, intensity: string, overrides: Record<string, unknown> = {}) {
+  return {
+    stepIndex,
+    intensity,
+    durationType: 'distance',
+    plannedDistanceKm: 1,
+    plannedTimeSeconds: 0,
+    plannedNotes: '',
+    hasActualData: true,
+    hasReliableMapping: true,
+    actualSummary: { lapCount: 1, distanceKm: 1, timeSeconds: 240, time: '4:00', avgPace: '4:00', avgHr: 150 },
+    plannedPace: 240,
+    plannedPaceMin: 235,
+    plannedPaceMax: 245,
+    plannedPaceCandidates: [],
+    selectedPlannedPaceSource: '',
+    actualPace: 240,
+    actualLaps: [],
+    ...overrides,
+  } as never;
+}
+
+test('chart inputs skip recoveries, label reps and join compliance on stepIndex', () => {
+  const inputs = buildPaceChartInputs(
+    [
+      group(0, 'warmup', { plannedPace: 0, actualPace: 330 }),
+      group(1, 'active'),
+      group(2, 'recovery'),
+      group(3, 'active', { actualPace: 270 }),
+      group(4, 'active', { hasActualData: false, actualPace: 0 }),
+      group(5, 'cooldown', { plannedPace: 0, actualPace: 340 }),
+    ],
+    new Map([[1, { stepIndex: 1, result: 'in_range' }]]),
+    { includeActual: true },
+  );
+  assert.deepEqual(inputs.map((input) => input.label), ['WU', 'R1', 'R2', 'R3', 'CD']);
+  assert.deepEqual(inputs.map((input) => input.tone), ['actual', 'actual', 'partial', 'missed', 'actual']);
+  assert.equal(inputs[1].plannedFastest, 235);
+  assert.equal(inputs[3].actualSeconds, null);
+  const plannedOnly = buildPaceChartInputs([group(1, 'active')], new Map(), { includeActual: false });
+  assert.equal(plannedOnly[0].actualSeconds, null);
 });
