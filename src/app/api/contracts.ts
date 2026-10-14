@@ -149,18 +149,6 @@ export interface AddOwnerClubCoachResponseDto {
   role: string;
 }
 
-export interface ForgotPasswordRequestDto {
-  email: string;
-}
-
-export interface ForgotPasswordResponseDto {
-  status: string;
-  temporaryPassword: string;
-  mustChangePassword: boolean;
-  expiresAtUtc: string;
-  message: string;
-}
-
 export interface ChangePasswordRequestDto {
   currentPassword: string;
   newPassword: string;
