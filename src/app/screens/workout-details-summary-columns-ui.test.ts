@@ -34,11 +34,8 @@ test('Main Set uses the exact approved five-column comparison', () => {
 test('real production groups drive repeat, non-repeat, pace, and actual mapping', () => {
   assert.match(source, /workout\?\.plannedVsActual\.groups/);
   assert.match(source, /normalizeWorkoutStepType\(group\.intensity\) === 'Run'/);
-  assert.match(source, /pagedMainSetGroups\.map/);
+  assert.match(source, /allMainSetGroups\.map/);
   assert.match(source, /group\.actualLaps\.length > 0/);
-  assert.match(source, /formatWorkoutStepActualMetric\(group, 'distance'\)/);
-  assert.match(source, /formatWorkoutStepActualMetric\(group, 'duration'\)/);
-  assert.match(source, /getActualHeartRateLabel\(group\)/);
   assert.doesNotMatch(source, /formatWorkoutStepActualMetric\(group, '(?:time|hr)'\)/);
   assert.match(helper, /group\.plannedPace > 0/);
   assert.match(helper, /group\.actualSummary\.timeSeconds \/ group\.actualSummary\.distanceKm/);
@@ -51,21 +48,20 @@ test('missing pace and unreliable mapping degrade to an em dash', () => {
   assert.match(source, /isPlannedOnly \|\| isLegacyFallback \? '—' : mainSetSummary\.deltaLabel/);
 });
 
-test('supporting parts remain accessible below Main Set', () => {
-  assert.match(source, /data-testid="supporting-workout-parts"/);
-  assert.doesNotMatch(source, /<details|<summary/);
-  assert.doesNotMatch(source, /supportingOpen|open=\{supportingOpen\}/);
-  for (const label of ['Warmup', 'Recovery', 'Cooldown', 'Extra running', 'Extra KM', 'Not planned']) {
-    assert.match(source, new RegExp(label));
+test('non-Run parts are summarized below Main Set as one compact row', () => {
+  assert.match(source, /data-testid="other-workout-summary"/);
+  assert.match(source, /summarizeSupportingActuals\(supportingStepGroups, meaningfulExtraLaps\)/);
+  for (const label of ['Other distance', 'Other duration', 'Other avg pace']) {
+    assert.match(source, new RegExp(`>${label}<`));
   }
-  assert.match(source, /data-testid="workout-extra-expand"/);
-  assert.match(source, /data-testid="workout-extra-laps"/);
+  assert.doesNotMatch(source, /<details|<summary/);
+  assert.doesNotMatch(source, /data-testid="supporting-workout-parts"|<SupportingParts/);
 });
 
-test('Main Set and supporting sections are directly visible without section disclosures', () => {
+test('Main Set and the other-workout summary are directly visible without section disclosures', () => {
   assert.match(source, /<section ref=\{plannedVsActualRef\}[\s\S]*?aria-labelledby="main-set-heading"/);
-  assert.match(source, /<SupportingParts groups=\{supportingStepGroups\}/);
-  assert.doesNotMatch(source, /Main Set[\s\S]*?<details|supporting-workout-parts[\s\S]*?<details/);
+  assert.match(source, /aria-label="Other workout summary"/);
+  assert.doesNotMatch(source, /Main Set[\s\S]*?<details|other-workout-summary[\s\S]*?<details/);
 });
 
 test('Main Set Actual pace cell contains pace only while lap detail metrics remain available', () => {
@@ -96,13 +92,9 @@ test('Main Set summary explicitly labels distance-weighted planned and actual av
   assert.match(helper, /actualTimeSeconds \/ actualDistanceKm/);
 });
 
-test('filters, chart, pagination, and lap expansion remain available', () => {
-  assert.match(source, /data-testid="workout-step-type-filter"/);
-  for (const filter of ['All', 'Warmup', 'Run', 'Recovery', 'Cooldown', 'Rest', 'Extra KM', 'Not planned']) {
-    assert.match(source, new RegExp(`['"]${filter}['"]`));
-  }
-  assert.match(source, /<ViewToggle view=\{stepsView\}/);
-  assert.match(source, /<ChartPaginationControls/);
+test('lap expansion remains available while filters, chart, and pagination stay removed', () => {
+  assert.doesNotMatch(source, /data-testid="workout-step-type-filter"/);
+  assert.doesNotMatch(source, /<ViewToggle|<ChartPaginationControls|<BarChart/);
   assert.match(source, /data-testid=\{`workout-step-expand-\$\{group\.stepIndex\}`\}/);
   assert.match(source, /<td colSpan=\{5\}/);
 });

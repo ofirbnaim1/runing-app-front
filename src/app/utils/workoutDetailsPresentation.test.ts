@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { WorkoutStepGroupDto } from '../api/contracts.ts';
+import type { WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts.ts';
 import {
   formatPaceDelta,
   formatPacePerKm,
@@ -10,7 +10,12 @@ import {
   getPlannedRestLabel,
   normalizeWorkoutStepType,
   summarizeMainSetPaces,
+  summarizeSupportingActuals,
 } from './workoutDetailsPresentation.ts';
+
+function lap(overrides: Partial<WorkoutLapDto> = {}): WorkoutLapDto {
+  return { lapIndex: 0, distanceKm: 0.5, time: '00:03:00', timeSeconds: 180, avgHr: 140, avgPace: '06:00', workoutStepIndex: null, lapTrigger: 'manual', intensity: 'active', ...overrides };
+}
 
 function group(overrides: Partial<WorkoutStepGroupDto> = {}): WorkoutStepGroupDto {
   return {
@@ -93,6 +98,24 @@ test('summarizes repeat occurrences without collapsing rows', () => {
   assert.equal(rows.length, 10);
   assert.equal(summary.plannedLabel, '03:20/km');
   assert.notEqual(summary.actualLabel, '—');
+});
+
+test('summarizes supporting groups and extra laps into distance, time, and pace', () => {
+  const warmup = group({ intensity: 'warmup', actualSummary: { distanceKm: 2, time: '00:12:00', timeSeconds: 720, avgPace: '06:00', avgHr: 130, lapCount: 1 } });
+  const cooldown = group({ intensity: 'cooldown', actualSummary: { distanceKm: 1, time: '00:06:00', timeSeconds: 360, avgPace: '06:00', avgHr: 125, lapCount: 1 } });
+  const summary = summarizeSupportingActuals([warmup, cooldown], [lap()]);
+  assert.equal(summary.distanceKm, 3.5);
+  assert.equal(summary.timeSeconds, 1260);
+  assert.equal(summary.avgPaceSeconds, 360);
+});
+
+test('supporting summary skips groups without actual data and degrades to nulls', () => {
+  const unrecorded = group({ intensity: 'warmup', hasActualData: false });
+  assert.deepEqual(summarizeSupportingActuals([unrecorded], []), { distanceKm: null, timeSeconds: null, avgPaceSeconds: null });
+  const timeOnly = summarizeSupportingActuals([], [lap({ distanceKm: 0, timeSeconds: 60 })]);
+  assert.equal(timeOnly.distanceKm, null);
+  assert.equal(timeOnly.timeSeconds, 60);
+  assert.equal(timeOnly.avgPaceSeconds, null);
 });
 
 test('normalizes legacy active and main steps as Run', () => {

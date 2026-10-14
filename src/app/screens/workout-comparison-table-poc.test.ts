@@ -83,6 +83,5 @@ test('Option B filters types without mutating or reordering source rows', () => 
 test('keeps the comparison-table POC isolated while production uses the approved V2 layout', () => {
   assert.match(productionSource, /data-testid="workout-comparison-table"/);
   assert.match(productionSource, /data-layout="v2-main-set"/);
-  assert.match(productionSource, /data-testid="workout-step-type-filter"/);
   assert.doesNotMatch(productionSource, /WorkoutComparisonTablePoc/);
 });

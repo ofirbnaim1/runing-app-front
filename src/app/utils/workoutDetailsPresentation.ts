@@ -1,4 +1,4 @@
-import type { WorkoutStepGroupDto } from '../api/contracts';
+import type { WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 
 export function normalizeWorkoutStepType(intensity: string) {
   switch ((intensity || '').trim().toLowerCase()) {
@@ -180,5 +180,27 @@ export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[]) {
     plannedLabel: formatPacePerKm(planned),
     actualLabel: formatPacePerKm(actual),
     deltaLabel: formatPaceDelta(actual, planned),
+  };
+}
+
+export function summarizeSupportingActuals(groups: WorkoutStepGroupDto[], extraLaps: WorkoutLapDto[]) {
+  let distanceKm = 0;
+  let timeSeconds = 0;
+
+  for (const group of groups) {
+    if (!group.hasActualData) continue;
+    if (group.actualSummary.distanceKm > 0) distanceKm += group.actualSummary.distanceKm;
+    if (group.actualSummary.timeSeconds > 0) timeSeconds += group.actualSummary.timeSeconds;
+  }
+
+  for (const lap of extraLaps) {
+    if (lap.distanceKm > 0) distanceKm += lap.distanceKm;
+    if (lap.timeSeconds > 0) timeSeconds += lap.timeSeconds;
+  }
+
+  return {
+    distanceKm: distanceKm > 0 ? distanceKm : null,
+    timeSeconds: timeSeconds > 0 ? timeSeconds : null,
+    avgPaceSeconds: distanceKm > 0 && timeSeconds > 0 ? timeSeconds / distanceKm : null,
   };
 }

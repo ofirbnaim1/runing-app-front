@@ -80,7 +80,6 @@ test('workout table uses the full-width V2 Main Set layout', () => {
   assert.equal(details.includes('data-testid="workout-details-v2"'), true);
   assert.equal(details.includes('max-w-[1520px]'), true);
   assert.equal(details.includes('data-layout="v2-main-set"'), true);
-  assert.equal(details.includes('data-testid="workout-step-type-filter"'), true);
   assert.equal(details.includes('data-testid={`workout-step-expand-${group.stepIndex}`}'), true);
-  assert.equal(details.includes('data-testid="supporting-workout-parts"'), true);
+  assert.equal(details.includes('data-testid="other-workout-summary"'), true);
 });
