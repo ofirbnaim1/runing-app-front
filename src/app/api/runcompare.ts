@@ -7,6 +7,7 @@ import type {
   ClubMembersDto,
   AddOwnerClubCoachRequestDto,
   AddOwnerClubCoachResponseDto,
+  MemberPasswordResetResponseDto,
   CreateOwnerClubRequestDto,
   CreateOwnerClubResponseDto,
   CreateProfileImageUploadUrlRequestDto,
@@ -155,6 +156,11 @@ export async function fetchClubMembers() {
   return response.data;
 }
 
+export async function resetClubMemberPassword(userId: string) {
+  const response = await apiClient.post<MemberPasswordResetResponseDto>(`/api/club/members/${encodeURIComponent(userId)}/reset-password`);
+  return response.data;
+}
+
 export async function createOwnerClub(payload: CreateOwnerClubRequestDto) {
   const response = await apiClient.post<CreateOwnerClubResponseDto>('/api/owner/clubs', payload);
   return response.data;
@@ -172,6 +178,13 @@ export async function fetchOwnerClubDetails(clubId: string) {
 
 export async function addOwnerClubCoach(clubId: string, payload: AddOwnerClubCoachRequestDto) {
   const response = await apiClient.post<AddOwnerClubCoachResponseDto>(`/api/owner/clubs/${clubId}/coaches`, payload);
+  return response.data;
+}
+
+export async function resetOwnerClubCoachPassword(clubId: string, userId: string) {
+  const response = await apiClient.post<MemberPasswordResetResponseDto>(
+    `/api/owner/clubs/${encodeURIComponent(clubId)}/coaches/${encodeURIComponent(userId)}/reset-password`,
+  );
   return response.data;
 }
 

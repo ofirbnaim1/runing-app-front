@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { isRejectedLogin, LOGIN_FAILED_MESSAGE } from './loginFailure.ts';
+import { isRejectedLogin, LOGIN_FAILED_MESSAGE, loginThrottledMessage } from './loginFailure.ts';
 
 const loginError = (status: number, url = '/api/auth/login') => ({ isAxiosError: true, response: { status }, config: { url } });
 
@@ -26,7 +26,21 @@ test('only the login request itself is masked', () => {
   assert.equal(isRejectedLogin(loginError(403, '/api/garmin/connection-status')), false);
 });
 
-test('the Login screen uses the uniform message for rejected logins', () => {
+test('a locked sign-in says how long to wait', () => {
+  const throttled = (retryAfter?: string, url = '/api/auth/login') => ({
+    isAxiosError: true,
+    response: { status: 429, headers: retryAfter === undefined ? {} : { 'retry-after': retryAfter } },
+    config: { url },
+  });
+  assert.equal(loginThrottledMessage(throttled('840')), 'Too many sign-in attempts. Try again in 14 minutes.');
+  assert.equal(loginThrottledMessage(throttled('30')), 'Too many sign-in attempts. Try again in 1 minute.');
+  assert.equal(loginThrottledMessage(throttled()), 'Too many sign-in attempts. Try again in a few minutes.');
+  assert.equal(loginThrottledMessage(throttled('840', '/api/auth/me')), null);
+  assert.equal(loginThrottledMessage(loginError(401)), null);
+  assert.equal(loginThrottledMessage(null), null);
+});
+
+test('the Login screen shows the lock message first, then the uniform message for rejected logins', () => {
   const login = readFileSync(resolve(process.cwd(), 'src/app/screens/Login.tsx'), 'utf8');
-  assert.match(login, /setError\(isRejectedLogin\(err\) \? LOGIN_FAILED_MESSAGE : toApiError\(err\)\.message\);/);
+  assert.match(login, /setError\(loginThrottledMessage\(err\) \?\? \(isRejectedLogin\(err\) \? LOGIN_FAILED_MESSAGE : toApiError\(err\)\.message\)\);/);
 });
