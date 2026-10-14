@@ -1,3 +1,5 @@
+import type { ExecutionStatus } from './execution-status';
+
 export type DashboardRange = 'this-week' | 'last-week' | 'this-month';
 
 export interface ApiErrorResponse {
@@ -315,6 +317,8 @@ export interface WorkoutSummaryListItemDto {
   isPlanned?: boolean;
   plannedWorkoutKey?: string | null;
   assignedWorkoutId?: string | null;
+  /** Backend-computed; read with readExecutionStatus(). */
+  executionStatus?: ExecutionStatus | null;
 }
 
 export interface WorkoutSearchResponseDto {
@@ -340,6 +344,8 @@ export interface AthleteWorkoutListItemDto {
   targetSummary: string;
   source: string;
   comparisonAvailable: boolean;
+  /** Backend-computed; read with readExecutionStatus(). */
+  executionStatus?: ExecutionStatus | null;
 }
 
 export interface AthleteWorkoutListResponseDto {
@@ -473,6 +479,8 @@ export interface WorkoutDetailsDto {
   isPlanned?: boolean;
   plannedWorkoutKey?: string | null;
   assignedWorkoutId?: string | null;
+  /** Backend-computed; read with readExecutionStatus(). */
+  executionStatus?: ExecutionStatus | null;
 }
 
 export interface DashboardSyncStateDto {

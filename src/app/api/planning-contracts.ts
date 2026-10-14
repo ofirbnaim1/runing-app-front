@@ -1,3 +1,5 @@
+import type { ExecutionStatus } from './execution-status';
+
 export interface ListResponse<TItem> {
   items: TItem[];
 }
@@ -162,6 +164,8 @@ export interface AssignedWorkout extends AuditMetadata {
   sentAt?: string | null;
   completedAt?: string | null;
   lastDeliveryError?: string;
+  /** Backend-computed; read with readExecutionStatus(). */
+  executionStatus?: ExecutionStatus | null;
 }
 
 export interface AssignmentGarminSendResponse {
