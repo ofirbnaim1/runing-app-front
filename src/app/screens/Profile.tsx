@@ -13,6 +13,13 @@ import type { MyProfileDto } from '../api/contracts';
 import { formatUserRole } from '../utils/formatters';
 import { ProfileSaveFailure, uploadProfileImageIfNeeded } from '../utils/profileSave';
 import { formatProfileTime, parseOptionalProfileTime, validateOptionalTargetTime } from '../utils/profileTimeValidation';
+import {
+  buildEditableProfilePayload,
+  changedProfileFields,
+  hasGoalChanges,
+  type EditableProfilePayload,
+  type ProfileParsedValues,
+} from '../utils/profileUpdatePayload';
 
 const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -38,6 +45,27 @@ function toAbsoluteUrl(rawUrl: string) {
   return buildApiUrl(normalized);
 }
 
+function parseOrDefault<T>(parse: () => T, fallback: T) {
+  try {
+    return parse();
+  } catch {
+    return fallback;
+  }
+}
+
+// Values as loaded, used as the baseline for detecting what the user changed.
+function parseLoadedTimes(form: { basePace: string; maxHr: string; pb5k: string; pb10k: string; pbHalf: string; pbMarathon: string; goalTargetTime: string }): ProfileParsedValues {
+  return {
+    base10kPaceSeconds: parseOrDefault(() => parseOptionalProfileTime(form.basePace, 'mm:ss'), null),
+    maxHr: parseOrDefault(() => parseOptionalInteger(form.maxHr, 'Max HR'), null),
+    pb5k: parseOrDefault(() => parseOptionalProfileTime(form.pb5k, 'mm:ss'), null),
+    pb10k: parseOrDefault(() => parseOptionalProfileTime(form.pb10k, 'mm:ss'), null),
+    pbHalf: parseOrDefault(() => parseOptionalProfileTime(form.pbHalf, 'h:mm:ss'), null),
+    pbMarathon: parseOrDefault(() => parseOptionalProfileTime(form.pbMarathon, 'h:mm:ss'), null),
+    goalTargetTime: parseOrDefault(() => validateOptionalTargetTime(form.goalTargetTime), form.goalTargetTime.trim()),
+  };
+}
+
 export function Profile() {
   const { refresh } = useSession();
   const [profile, setProfile] = useState<MyProfileDto | null>(null);
@@ -50,6 +78,7 @@ export function Profile() {
   const [basePaceError, setBasePaceError] = useState('');
   const [personalBestErrors, setPersonalBestErrors] = useState<Record<string, string>>({});
   const [targetTimeError, setTargetTimeError] = useState('');
+  const [baselinePayload, setBaselinePayload] = useState<EditableProfilePayload | null>(null);
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
@@ -72,7 +101,7 @@ export function Profile() {
 
   const hydrateFromProfile = (current: MyProfileDto) => {
     setProfile(current);
-    setForm({
+    const loadedForm = {
       firstName: current.firstName || '',
       lastName: current.lastName || '',
       email: current.email || '',
@@ -90,7 +119,15 @@ export function Profile() {
       goalName: current.goalName || '',
       goalDate: current.goalDate || '',
       goalTargetTime: current.goalTargetTime || '',
-    });
+    };
+    setForm(loadedForm);
+    setBaselinePayload(buildEditableProfilePayload({
+      values: loadedForm,
+      parsed: parseLoadedTimes(loadedForm),
+      profileImageUrl: loadedForm.profileImageUrl,
+      athleteMode: isAthleteRole(current.role || ''),
+      personalRecords: current.personalRecords,
+    }));
   };
 
   const athleteMode = isAthleteRole(profile?.role || '');
@@ -237,43 +274,27 @@ export function Profile() {
       if (hasTimeErrors) return;
 
       const profileImageUrl = await uploadImageIfNeeded();
+      // Send only what the user changed; the server keeps every field that is omitted.
+      const changes = changedProfileFields(baselinePayload, buildEditableProfilePayload({
+        values: form,
+        parsed: {
+          base10kPaceSeconds,
+          maxHr: athleteMode ? parseOptionalInteger(form.maxHr, 'Max HR') : null,
+          pb5k,
+          pb10k,
+          pbHalf,
+          pbMarathon,
+          goalTargetTime,
+        },
+        profileImageUrl,
+        athleteMode,
+        personalRecords: profile?.personalRecords,
+      }));
       let updated: MyProfileDto;
       let updatedGoal: Awaited<ReturnType<typeof updateMyGoal>> | null;
       try {
-        updated = await updateMyProfile({
-        firstName: form.firstName.trim(),
-        lastName: form.lastName.trim(),
-        fullName: `${form.firstName} ${form.lastName}`.trim(),
-        email: normalizedEmail,
-        profileImageUrl,
-        dateOfBirth: form.dateOfBirth,
-        phone: form.phone.trim(),
-        address: form.address.trim(),
-        workplaceName: athleteMode ? form.workplaceName.trim() : '',
-        bio: '',
-        preferredDistance: '',
-        weeklyMileageKm: null,
-        notes: '',
-        goalName: athleteMode ? form.goalName.trim() : profile?.goalName || '',
-        goalDate: athleteMode ? form.goalDate.trim() : profile?.goalDate || '',
-        goalTargetTime: athleteMode ? goalTargetTime : profile?.goalTargetTime || '',
-        maxPaceSecondsPerKm: null,
-        base10kPaceSeconds: athleteMode ? base10kPaceSeconds : null,
-        maxHr: athleteMode ? parseOptionalInteger(form.maxHr, 'Max HR') : null,
-        personalRecords: {
-          fiveKm: { ...(profile?.personalRecords?.fiveKm ?? { date: '', eventLocation: '', notes: '' }), timeSeconds: athleteMode ? pb5k : null },
-          tenKm: { ...(profile?.personalRecords?.tenKm ?? { date: '', eventLocation: '', notes: '' }), timeSeconds: athleteMode ? pb10k : null },
-          halfMarathon: { ...(profile?.personalRecords?.halfMarathon ?? { date: '', eventLocation: '', notes: '' }), timeSeconds: athleteMode ? pbHalf : null },
-          marathon: { ...(profile?.personalRecords?.marathon ?? { date: '', eventLocation: '', notes: '' }), timeSeconds: athleteMode ? pbMarathon : null },
-        },
-        personalBests: {
-          fiveKm: athleteMode ? pb5k : null,
-          tenKm: athleteMode ? pb10k : null,
-          halfMarathon: athleteMode ? pbHalf : null,
-          marathon: athleteMode ? pbMarathon : null,
-        },
-        });
-        updatedGoal = athleteMode
+        updated = await updateMyProfile(changes);
+        updatedGoal = athleteMode && hasGoalChanges(changes)
           ? await updateMyGoal({
             goalName: form.goalName.trim(),
             goalDate: form.goalDate.trim(),

@@ -141,7 +141,8 @@ export async function fetchMyProfile() {
   return response.data;
 }
 
-export async function updateMyProfile(payload: UpdateMyProfileRequestDto) {
+// Partial update: fields omitted from the payload keep their stored value on the server.
+export async function updateMyProfile(payload: Partial<UpdateMyProfileRequestDto>) {
   const response = await apiClient.put<MyProfileDto>('/api/profile/me', payload);
   return response.data;
 }
