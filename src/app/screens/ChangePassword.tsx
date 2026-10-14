@@ -7,9 +7,9 @@ import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
 import { useNavigate } from 'react-router';
 import { PageBackNavigation } from '../components/PageBackNavigation';
+import { PASSWORD_MIN_LENGTH, validatePasswordChange } from '../utils/passwordPolicy';
 
 export function ChangePassword() {
-  const passwordMinLength = 3;
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -30,10 +30,8 @@ export function ChangePassword() {
   const submit = async () => {
     setError('');
     setSuccess('');
-    if (!currentPassword.trim()) return setError('Current password is required.');
-    if (!newPassword.trim()) return setError('New password is required.');
-    if (newPassword.length < passwordMinLength) return setError(`New password must be at least ${passwordMinLength} characters.`);
-    if (newPassword !== confirmPassword) return setError('New password and confirmation do not match.');
+    const validationError = validatePasswordChange({ currentPassword, newPassword, confirmPassword });
+    if (validationError) return setError(validationError);
 
     try {
       setSaving(true);
@@ -58,7 +56,7 @@ export function ChangePassword() {
           <PageBackNavigation fallback={{ to: '/settings', label: 'Settings' }} className="mb-2" />
         ) : null}
         <h1 className="text-2xl font-bold">Change Password</h1>
-        <p className="text-sm text-zinc-400 mt-2">Update your account password (minimum {passwordMinLength} characters).</p>
+        <p className="text-sm text-zinc-400 mt-2">Update your account password (minimum {PASSWORD_MIN_LENGTH} characters).</p>
       </div>
       <div className="px-4">
         <Card className="space-y-3 border-zinc-800 bg-zinc-900/60 p-4">
