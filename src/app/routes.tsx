@@ -9,7 +9,7 @@ import { Coach } from "./screens/Coach";
 import { CoachAthletes } from "./screens/CoachAthletes";
 import { PlanningDashboard } from "./screens/PlanningDashboard";
 import { PlanningAthletes } from "./screens/PlanningAthletes";
-import { PlanningGroups } from "./screens/PlanningGroups";
+import { GroupsAndClub } from "./screens/GroupsAndClub";
 import { PlanningTemplates } from "./screens/PlanningTemplates";
 import { PlanningPlannedWorkouts } from "./screens/PlanningPlannedWorkouts";
 import { PlanningAssignments } from "./screens/PlanningAssignments";
@@ -24,7 +24,6 @@ import { GarminError } from "./screens/GarminError";
 import { Profile } from "./screens/Profile";
 import { Settings } from "./screens/Settings";
 import { ChangePassword } from "./screens/ChangePassword";
-import { ClubMembers } from "./screens/ClubMembers";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
 import { TrainingCalendar } from "./screens/TrainingCalendar";
 import { WorkoutComparisonTablePoc } from "./screens/WorkoutComparisonTablePoc";
@@ -311,11 +310,11 @@ export const router = createBrowserRouter([
   },
   {
     path: "/planning/members",
-    element: <CoachRoute><ClubMembers /></CoachRoute>,
+    element: <CoachRoute><GroupsAndClub /></CoachRoute>,
   },
   {
     path: "/planning/groups",
-    element: <CoachRoute><PlanningGroups /></CoachRoute>,
+    element: <CoachRoute><GroupsAndClub /></CoachRoute>,
   },
   {
     path: "/planning/templates",
