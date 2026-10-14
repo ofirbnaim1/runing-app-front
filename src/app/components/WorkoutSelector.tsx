@@ -4,7 +4,7 @@ import { Card } from './ui/card';
 import { Input } from './ui/input';
 import { Workout } from '../data/workouts';
 import { DateRangeFields } from './DateRangeFields';
-import { formatAppDate } from '../utils/formatters';
+import { formatAppDate, formatDistance } from '../utils/formatters';
 import { getRunOriginLabel } from '../utils/runningActivities';
 
 interface WorkoutSelectorProps {
@@ -129,7 +129,7 @@ export function WorkoutSelector({
                       {workout.title}
                     </div>
                     <div className="text-xs text-zinc-400">
-                      {formatDate(workout.date)} - {workout.distance} km
+                      {formatDate(workout.date)} - {formatDistance(workout.distance)}
                     </div>
                     {workout.origin ? <div className="mt-0.5 text-[10px] text-zinc-500">{getRunOriginLabel(workout.origin)}</div> : null}
                   </div>
@@ -206,7 +206,7 @@ export function WorkoutSelector({
                         <div className="min-w-0">
                           <div className="truncate text-sm font-medium text-white">{workout.title}</div>
                           <div className="mt-0.5 text-xs text-zinc-400">
-                            {formatDate(workout.date)} - {workout.distance} km
+                            {formatDate(workout.date)} - {formatDistance(workout.distance)}
                           </div>
                           {workout.origin ? <div className="mt-0.5 text-[10px] text-zinc-500">{getRunOriginLabel(workout.origin)}</div> : null}
                         </div>

@@ -1,4 +1,6 @@
-export const EMPTY_WORKOUT_METRIC = '\u2014';
+import { EMPTY_METRIC, formatPace } from '../../utils/formatters.ts';
+
+export const EMPTY_WORKOUT_METRIC = EMPTY_METRIC;
 
 export type ActualRunMetrics = {
   hasActualMetrics: boolean;
@@ -20,11 +22,5 @@ export function getWorkoutOverviewRunPaceSeconds(row: ActualRunMetrics) {
 }
 
 export function formatWorkoutOverviewRunPace(row: ActualRunMetrics) {
-  const paceSeconds = getWorkoutOverviewRunPaceSeconds(row);
-  if (paceSeconds === null) return EMPTY_WORKOUT_METRIC;
-
-  const roundedSeconds = Math.round(paceSeconds);
-  const minutes = Math.floor(roundedSeconds / 60);
-  const seconds = roundedSeconds % 60;
-  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}/km`;
+  return formatPace(getWorkoutOverviewRunPaceSeconds(row));
 }

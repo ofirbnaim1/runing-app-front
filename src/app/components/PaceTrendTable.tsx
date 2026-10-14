@@ -1,4 +1,4 @@
-import { formatDistanceKm } from '../utils/formatters';
+import { formatDistance } from '../utils/formatters';
 
 interface PaceTrendTableProps {
   data: Array<{
@@ -25,7 +25,7 @@ export function PaceTrendTable({ data, formatPace }: PaceTrendTableProps) {
           {data.map((row) => (
             <tr key={row.id} className="border-b border-zinc-800/50 hover:bg-zinc-900/30 transition-colors">
               <td className="py-2 px-3 font-medium">{row.date}</td>
-              <td className="py-2 px-3 text-right text-blue-400">{formatDistanceKm(row.distance)}</td>
+              <td className="py-2 px-3 text-right text-blue-400">{formatDistance(row.distance)}</td>
               <td className="py-2 px-3 text-right text-blue-400">{formatPace(row.pace)}</td>
             </tr>
           ))}

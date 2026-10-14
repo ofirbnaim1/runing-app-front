@@ -11,7 +11,7 @@ const step = (overrides: Partial<WorkoutStep> = {}): WorkoutStep => ({
 });
 const repeat = (count: number, children: WorkoutStep[]) => step({ stepType: 'repeat', repeatCount: count, children });
 
-test('Run average weights different distances and formats to mm:ss /km', () => {
+test('Run average weights different distances and formats to m:ss /km', () => {
   const pace = calculateRunAveragePace([
     step({ durationValue: 2 }),
     step({ durationValue: 3, plannedNotes: '4:50' }),
@@ -19,7 +19,7 @@ test('Run average weights different distances and formats to mm:ss /km', () => {
   ]);
   assert.equal(pace, (600 + 870 + 2565) / 14);
   assert.notEqual(pace, (300 + 290 + 285) / 3);
-  assert.equal(formatPace(pace!), '04:48 /km');
+  assert.equal(formatPace(pace!), '4:48\u00a0/km');
 });
 
 test('all non-Run types are excluded even when their estimates are valid', () => {

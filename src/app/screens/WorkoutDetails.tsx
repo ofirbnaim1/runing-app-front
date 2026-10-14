@@ -9,11 +9,10 @@ import { LoadingState } from '../components/LoadingState';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { useSession } from '../session-provider';
-import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDurationHms } from '../utils/formatters';
+import { formatAppDate, formatDistance, formatDuration, formatDurationText, formatPace, formatPaceText } from '../utils/formatters';
 import { getRunOrigin, getRunOriginLabel } from '../utils/runningActivities';
 import {
   formatPaceDelta,
-  formatPacePerKm,
   formatWorkoutSplit,
   getActualPaceSecondsForDisplay,
   getPlannedPaceSeconds,
@@ -28,24 +27,29 @@ const EXTRA_DURATION_TOLERANCE_SECONDS = 30;
 const NO_PLANNED_STEPS_MESSAGE = 'This workout does not contain planned steps.';
 
 function formatDistanceValue(value: number) {
-  return Number.isFinite(value) && value > 0 ? formatDistanceKm(value) : '—';
+  return Number.isFinite(value) && value > 0 ? formatDistance(value) : '—';
 }
 
 function formatWorkoutLapDuration(lap: WorkoutLapDto) {
-  if (lap.timeSeconds > 0) return formatDurationHms(lap.timeSeconds);
+  if (lap.timeSeconds > 0) return formatDuration(lap.timeSeconds);
   const source = lap.time?.trim() || '';
-  return source && source !== '00:00' && source !== '00:00:00' ? source : '—';
+  return source && source !== '00:00' && source !== '00:00:00' ? formatDurationText(source) : '—';
+}
+
+function formatLapPace(lap: WorkoutLapDto) {
+  if (lap.avgPace?.trim()) return formatPaceText(lap.avgPace);
+  return formatPace(lap.distanceKm > 0 ? lap.timeSeconds / lap.distanceKm : null);
 }
 
 function getPlannedPaceLabel(group: WorkoutStepGroupDto) {
   const numericPace = getPlannedPaceSeconds(group);
-  if (numericPace) return formatPacePerKm(numericPace);
+  if (numericPace) return formatPace(numericPace);
   const effort = (group.plannedNotes?.trim() || '').match(/\b(walk|fast|medium|easy)\b/i)?.[1];
   return effort ? `${effort[0].toUpperCase()}${effort.slice(1).toLowerCase()}` : '—';
 }
 
 function getActualPaceLabel(group: WorkoutStepGroupDto) {
-  return formatPacePerKm(getActualPaceSecondsForDisplay(group));
+  return formatPace(getActualPaceSecondsForDisplay(group));
 }
 
 function getPaceDeltaLabel(group: WorkoutStepGroupDto, isPlannedOnly: boolean) {
@@ -69,7 +73,7 @@ function LapDetails({ group }: { group: WorkoutStepGroupDto }) {
     <div className="overflow-x-auto">
       <table className="w-full min-w-[32rem] table-fixed text-xs sm:text-sm" aria-label={`Laps for ${normalizeWorkoutStepType(group.intensity)}, step ${group.stepIndex + 1}`}>
         <thead><tr className="border-b border-white/10 text-[10px] uppercase tracking-[0.1em] text-zinc-600"><th className="w-12 px-2 py-2 text-left font-medium">Lap</th><th className="px-2 py-2 text-left font-medium">Duration</th><th className="px-2 py-2 text-left font-medium">Distance</th><th className="px-2 py-2 text-left font-medium">Pace</th><th className="px-2 py-2 text-right font-medium">HR</th></tr></thead>
-        <tbody>{group.actualLaps.map((lap) => <tr key={`lap-${group.stepIndex}-${lap.lapIndex}`} className="border-b border-white/[0.06] last:border-0"><td className="px-2 py-2.5 tabular-nums text-zinc-300">{lap.lapIndex + 1}</td><td className="px-2 py-2.5 tabular-nums text-zinc-400">{formatWorkoutLapDuration(lap)}</td><td className="px-2 py-2.5 tabular-nums text-zinc-400">{formatDistanceValue(lap.distanceKm)}</td><td className="px-2 py-2.5 tabular-nums text-zinc-300">{lap.avgPace || formatPacePerKm(lap.distanceKm > 0 ? lap.timeSeconds / lap.distanceKm : null)}</td><td className="px-2 py-2.5 text-right tabular-nums text-zinc-400">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody>
+        <tbody>{group.actualLaps.map((lap) => <tr key={`lap-${group.stepIndex}-${lap.lapIndex}`} className="border-b border-white/[0.06] last:border-0"><td className="px-2 py-2.5 tabular-nums text-zinc-300">{lap.lapIndex + 1}</td><td className="px-2 py-2.5 tabular-nums text-zinc-400">{formatWorkoutLapDuration(lap)}</td><td className="px-2 py-2.5 tabular-nums text-zinc-400">{formatDistanceValue(lap.distanceKm)}</td><td className="px-2 py-2.5 tabular-nums text-zinc-300">{formatLapPace(lap)}</td><td className="px-2 py-2.5 text-right tabular-nums text-zinc-400">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody>
       </table>
     </div>
   );
@@ -151,7 +155,7 @@ export function WorkoutDetails() {
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-cyan-300">Workout Details</p>
           <h1 className="mt-4 text-3xl font-semibold tracking-[-0.035em] text-white break-words sm:text-5xl">{displayWorkoutTitle}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-zinc-500"><span className="inline-flex items-center gap-2"><CalendarDays className={`h-4 w-4 ${getIconSemanticClass('date')}`} />{formatAppDate(workout.activityDate || workout.date)}</span><span aria-hidden="true" className="h-1 w-1 rounded-full bg-zinc-700" /><span>{workout.sport}</span>{workoutOrigin === 'garmin' ? <><span aria-hidden="true" className="h-1 w-1 rounded-full bg-zinc-700" /><span>{getRunOriginLabel(workoutOrigin)}</span></> : null}</div>
-          <dl className="mt-8 grid grid-cols-3 gap-x-2 border-t border-white/10 pt-6 sm:gap-x-8 lg:gap-x-12" data-testid="workout-summary-metrics"><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Distance</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-100 sm:text-xl">{formatDistanceKmValue(workout.totalDistanceKm)} km</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Duration</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-100 sm:text-xl">{formatDurationHms(workout.totalTimeSeconds)}</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Run Avg Pace</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-100 sm:text-xl">{workout.avgPace ? `${workout.avgPace}${workout.avgPace.includes('/km') ? '' : '/km'}` : '—'}</dd></div></dl>
+          <dl className="mt-8 grid grid-cols-3 gap-x-2 border-t border-white/10 pt-6 sm:gap-x-8 lg:gap-x-12" data-testid="workout-summary-metrics"><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Distance</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-100 sm:text-xl">{formatDistance(workout.totalDistanceKm)}</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Duration</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-100 sm:text-xl">{formatDuration(workout.totalTimeSeconds)}</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Run Avg Pace</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-100 sm:text-xl">{formatPaceText(workout.avgPace)}</dd></div></dl>
         </header>
 
         <section ref={plannedVsActualRef} id="planned-vs-actual" className="pb-14 pt-10 sm:pb-20 sm:pt-14" aria-labelledby="main-set-heading">
@@ -169,7 +173,7 @@ export function WorkoutDetails() {
         </section>
 
         <section className="border-t border-white/10 py-8 sm:py-10" aria-label="Other workout summary" data-testid="other-workout-summary">
-          <dl className="grid grid-cols-3 gap-x-2 sm:gap-x-8 lg:gap-x-12"><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Other distance</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-200 sm:text-xl">{supportingSummary.distanceKm ? formatDistanceValue(supportingSummary.distanceKm) : '—'}</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Other duration</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-200 sm:text-xl">{supportingSummary.timeSeconds ? formatDurationHms(supportingSummary.timeSeconds) : '—'}</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Other avg pace</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-200 sm:text-xl">{formatPacePerKm(supportingSummary.avgPaceSeconds)}</dd></div></dl>
+          <dl className="grid grid-cols-3 gap-x-2 sm:gap-x-8 lg:gap-x-12"><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Other distance</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-200 sm:text-xl">{supportingSummary.distanceKm ? formatDistanceValue(supportingSummary.distanceKm) : '—'}</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Other duration</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-200 sm:text-xl">{supportingSummary.timeSeconds ? formatDuration(supportingSummary.timeSeconds) : '—'}</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Other avg pace</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-200 sm:text-xl">{formatPace(supportingSummary.avgPaceSeconds)}</dd></div></dl>
         </section>
       </div>
     </main>
@@ -178,5 +182,5 @@ export function WorkoutDetails() {
 
 function RecordedLaps({ workout }: { workout: WorkoutDetailsDto }) {
   if (workout.laps.length === 0) return <p className="mt-7 text-sm text-zinc-400">No recorded laps are available for this Garmin run.</p>;
-  return <div className="mt-7 w-full overflow-x-auto" data-testid="recorded-laps-scroll"><table className="w-full min-w-[42rem] border-collapse text-sm" data-testid="recorded-laps-table"><thead><tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-[0.13em] text-zinc-600"><th className="px-1 py-4">Lap</th><th className="px-4 py-4">Distance</th><th className="px-4 py-4">Duration</th><th className="px-4 py-4">Pace</th><th className="px-1 py-4 text-right">HR</th></tr></thead><tbody>{workout.laps.map((lap) => <tr key={`actual-lap-${lap.lapIndex}`} className="border-b border-white/[0.07]"><td className="px-1 py-4 text-zinc-200">{lap.lapIndex + 1}</td><td className="px-4 py-4 text-zinc-400">{formatDistanceValue(lap.distanceKm)}</td><td className="px-4 py-4 text-zinc-400">{formatWorkoutLapDuration(lap)}</td><td className="px-4 py-4 font-semibold text-zinc-100">{lap.avgPace || formatPacePerKm(lap.distanceKm > 0 ? lap.timeSeconds / lap.distanceKm : null)}</td><td className="px-1 py-4 text-right text-zinc-400">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody></table></div>;
+  return <div className="mt-7 w-full overflow-x-auto" data-testid="recorded-laps-scroll"><table className="w-full min-w-[42rem] border-collapse text-sm" data-testid="recorded-laps-table"><thead><tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-[0.13em] text-zinc-600"><th className="px-1 py-4">Lap</th><th className="px-4 py-4">Distance</th><th className="px-4 py-4">Duration</th><th className="px-4 py-4">Pace</th><th className="px-1 py-4 text-right">HR</th></tr></thead><tbody>{workout.laps.map((lap) => <tr key={`actual-lap-${lap.lapIndex}`} className="border-b border-white/[0.07]"><td className="px-1 py-4 text-zinc-200">{lap.lapIndex + 1}</td><td className="px-4 py-4 text-zinc-400">{formatDistanceValue(lap.distanceKm)}</td><td className="px-4 py-4 text-zinc-400">{formatWorkoutLapDuration(lap)}</td><td className="px-4 py-4 font-semibold text-zinc-100">{formatLapPace(lap)}</td><td className="px-1 py-4 text-right text-zinc-400">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody></table></div>;
 }

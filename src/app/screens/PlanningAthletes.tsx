@@ -18,7 +18,7 @@ import {
 import type { Athlete, AthleteGroup, AthletePersonalBests, CreatePlanningAthleteRequest } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { buildApiUrl, toApiError } from '../api/client';
-import { formatAppDate } from '../utils/formatters';
+import { EMPTY_METRIC, formatAppDate, formatDuration, formatPace } from '../utils/formatters';
 
 type AthleteFormState = {
   firstName: string;
@@ -197,25 +197,7 @@ function toFormState(athlete: Athlete): AthleteFormState {
 }
 
 function formatPb(seconds: number | null | undefined) {
-  if (seconds == null || seconds <= 0) return '-';
-
-  const total = Math.floor(seconds);
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.floor((total % 3600) / 60);
-  const remainder = total % 60;
-
-  if (hours > 0) {
-    return `${hours}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
-  }
-
-  return `${minutes}:${String(remainder).padStart(2, '0')}`;
-}
-
-function formatPace(seconds: number | null | undefined) {
-  if (seconds == null || seconds <= 0) return '-';
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  return `${minutes}:${String(remainder).padStart(2, '0')}/km`;
+  return seconds != null && seconds > 0 ? formatDuration(seconds) : EMPTY_METRIC;
 }
 
 function normalizeAthlete(athlete: Athlete): Athlete {

@@ -13,7 +13,7 @@ import { compareWeekly, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
-import { formatDistanceKm, formatDurationHms, formatWeekRangeCompact } from '../utils/formatters';
+import { formatDistance, formatDuration, formatWeekRangeCompact } from '../utils/formatters';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
 
 type WeekOption = WeeklyComparisonPeriodRequestDto & {
@@ -127,7 +127,7 @@ function buildWeekOptions(workouts: WorkoutSummaryListItemDto[]) {
 }
 
 function formatDistanceValue(distanceKm: number) {
-  return Number.isFinite(distanceKm) && distanceKm > 0 ? formatDistanceKm(distanceKm) : '0.00 km';
+  return formatDistance(Number.isFinite(distanceKm) && distanceKm > 0 ? distanceKm : 0);
 }
 
 function getWeeklySortValue(row: TableRow, key: WeeklySortKey): SortValue {
@@ -486,7 +486,7 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
                       </td>
                       <td className="px-1 py-2 sm:px-2 sm:py-2.5">
                         <MetricWithChange
-                          value={formatDurationHms(row.totalTimeSeconds)}
+                          value={formatDuration(row.totalTimeSeconds > 0 ? row.totalTimeSeconds : 0)}
                           changeLabel={row.totalTimeChangeLabel}
                           changeState={row.totalTimeChangeState}
                         />

@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts.ts';
+import { formatPace } from './formatters.ts';
 import {
   formatPaceDelta,
-  formatPacePerKm,
   formatWorkoutSplit,
   getActualPaceSecondsForDisplay,
   getPlannedPaceSeconds,
@@ -66,8 +66,8 @@ test('formats coach-defined distance and time split semantics', () => {
 
 test('formats planned, actual, and display-only delta with graceful gaps', () => {
   const run = group();
-  assert.equal(formatPacePerKm(getPlannedPaceSeconds(run)), '03:20/km');
-  assert.equal(formatPacePerKm(getActualPaceSecondsForDisplay(run)), '03:21/km');
+  assert.equal(formatPace(getPlannedPaceSeconds(run)), '3:20\u00a0/km');
+  assert.equal(formatPace(getActualPaceSecondsForDisplay(run)), '3:21\u00a0/km');
   assert.equal(formatPaceDelta(201, 200), '+0:01');
   assert.equal(formatPaceDelta(198, 200), '-0:02');
   assert.equal(formatPaceDelta(200, 200), '0:00');
@@ -78,7 +78,7 @@ test('formats planned, actual, and display-only delta with graceful gaps', () =>
 test('uses resolved pace candidates without exposing their semantic source', () => {
   const resolved = group({ plannedPace: 0, selectedPlannedPaceSource: 'vdot', plannedPaceCandidates: [{ source: 'vdot', pace: 210, paceMin: 210, paceMax: 210, display: '03:30/km' }] });
   assert.equal(getPlannedPaceSeconds(resolved), 210);
-  assert.equal(formatPacePerKm(getPlannedPaceSeconds(resolved)), '03:30/km');
+  assert.equal(formatPace(getPlannedPaceSeconds(resolved)), '3:30\u00a0/km');
 });
 
 test('pairs repeat and non-repeat runs with their planned recovery', () => {
@@ -96,7 +96,7 @@ test('summarizes repeat occurrences without collapsing rows', () => {
   const rows = Array.from({ length: 10 }, (_, index) => group({ stepIndex: index, actualPace: 200 + (index % 2) }));
   const summary = summarizeMainSetPaces(rows);
   assert.equal(rows.length, 10);
-  assert.equal(summary.plannedLabel, '03:20/km');
+  assert.equal(summary.plannedLabel, '3:20\u00a0/km');
   assert.notEqual(summary.actualLabel, '—');
 });
 

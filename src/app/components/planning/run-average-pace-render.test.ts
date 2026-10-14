@@ -18,7 +18,7 @@ test('coach preview and scheduled athlete summaries render Run-only pace', async
     const steps = [step(), step('run', '4:50', 3), step('run', '4:45', 9), step('warmup', '10:00', 20)];
     const preview = renderToStaticMarkup(createElement(RunAveragePace, { steps }));
     assert.match(preview, /Average Run pace:/);
-    assert.match(preview, /04:48 \/km/);
+    assert.match(preview, /4:48\u00a0\/km/);
     assert.match(renderToStaticMarkup(createElement(RunAveragePace, { steps: [step('cooldown')] })), /—/);
     assert.match(renderToStaticMarkup(createElement(RunAveragePace, { steps: [step('run', 'Easy')] })), /—/);
     const row = (base10kPaceSeconds: number | null, workoutSteps = steps) => createElement(AthleteEstimateBreakdown, {
@@ -27,13 +27,13 @@ test('coach preview and scheduled athlete summaries render Run-only pace', async
     });
     const scheduled = renderToStaticMarkup(row(null));
     assert.match(scheduled, /aria-expanded="false"/);
-    assert.match(scheduled, /04:48 \/km/);
+    assert.match(scheduled, /4:48\u00a0\/km/);
     assert.doesNotMatch(scheduled, /Estimated step breakdown/);
     const group = renderToStaticMarkup(createElement('div', null,
       row(300, [step('run', 'Easy')]), row(360, [step('run', 'Easy')])));
     assert.equal((group.match(/Average Run pace:/g) || []).length, 2);
-    assert.match(group, /05:00 \/km/);
-    assert.match(group, /06:00 \/km/);
+    assert.match(group, /5:00\u00a0\/km/);
+    assert.match(group, /6:00\u00a0\/km/);
 
     const vdotStep = {
       ...step('run', 'vdot_marathon', 2), targetKind: 'vdot_marathon',
@@ -46,7 +46,7 @@ test('coach preview and scheduled athlete summaries render Run-only pace', async
     }));
     assert.match(vdot, /Marathon</);
     assert.match(vdot, />VDOT</);
-    assert.match(vdot, /04:35 \/km/);
+    assert.match(vdot, /4:35\u00a0\/km/);
     assert.doesNotMatch(vdot, />vdot_marathon</);
 
     const unavailableVdot = renderToStaticMarkup(createElement(AthleteEstimateBreakdown, {

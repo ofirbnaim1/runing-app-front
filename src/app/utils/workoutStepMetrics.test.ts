@@ -23,9 +23,10 @@ test('workout comparison metric mapping formats all configured metrics', () => {
     avgHr: 150,
   };
 
-  assert.equal(formatWorkoutComparisonMetric('distance', cell, true), '10.00 km');
-  assert.equal(formatWorkoutComparisonMetric('time', cell, true), '01:00:00');
-  assert.equal(formatWorkoutComparisonMetric('pace', cell, true), '06:00/km');
+  assert.equal(formatWorkoutComparisonMetric('distance', cell, true), '10.00\u00a0km');
+  assert.equal(formatWorkoutComparisonMetric('time', cell, true), '1:00:00');
+  assert.equal(formatWorkoutComparisonMetric('time', { ...cell, timeSeconds: 182 }, false), '3:02');
+  assert.equal(formatWorkoutComparisonMetric('pace', cell, true), '6:00\u00a0/km');
   assert.equal(formatWorkoutComparisonMetric('hr', cell, true), '150 bpm');
 });
 
@@ -56,8 +57,8 @@ test('formatWorkoutStepActualMetric keeps duration and distance independent from
     },
   };
 
-  assert.equal(formatWorkoutStepActualMetric(row, 'duration'), '03:02');
-  assert.equal(formatWorkoutStepActualMetric(row, 'distance'), '0.91 km');
+  assert.equal(formatWorkoutStepActualMetric(row, 'duration'), '3:02');
+  assert.equal(formatWorkoutStepActualMetric(row, 'distance'), '0.91\u00a0km');
 });
 
 test('formatWorkoutStepActualMetric keeps duration visible when distance is missing', () => {
@@ -73,6 +74,6 @@ test('formatWorkoutStepActualMetric keeps duration visible when distance is miss
     },
   };
 
-  assert.equal(formatWorkoutStepActualMetric(row, 'duration'), '03:20');
+  assert.equal(formatWorkoutStepActualMetric(row, 'duration'), '3:20');
   assert.equal(formatWorkoutStepActualMetric(row, 'distance'), '—');
 });

@@ -10,7 +10,7 @@ import {
   type SortValue,
 } from '../table/sorting';
 import { Card } from '../ui/card';
-import { formatAppDateShortYear, formatDistanceMeters, formatDurationHms } from '../../utils/formatters';
+import { formatAppDateShortYear, formatDistance, formatDuration, formatPaceText } from '../../utils/formatters';
 import { getRunOriginLabel, type RunOrigin } from '../../utils/runningActivities';
 import { EMPTY_WORKOUT_METRIC, formatWorkoutOverviewRunPace, getWorkoutOverviewRunPaceSeconds } from './workout-overview-metrics';
 
@@ -59,7 +59,7 @@ export function formatWorkoutOverviewDistance(row: WorkoutOverviewRow) {
     return EMPTY_WORKOUT_METRIC;
   }
 
-  return formatDistanceMeters(row.distanceMeters);
+  return formatDistance(row.distanceMeters / 1000);
 }
 
 export function formatWorkoutOverviewTime(row: WorkoutOverviewRow) {
@@ -67,11 +67,11 @@ export function formatWorkoutOverviewTime(row: WorkoutOverviewRow) {
     return EMPTY_WORKOUT_METRIC;
   }
 
-  return formatDurationHms(row.durationSeconds);
+  return formatDuration(row.durationSeconds);
 }
 
 export function formatWorkoutOverviewPace(row: WorkoutOverviewRow) {
-  return row.hasActualMetrics && row.avgPace.trim() ? row.avgPace : EMPTY_WORKOUT_METRIC;
+  return row.hasActualMetrics ? formatPaceText(row.avgPace) : EMPTY_WORKOUT_METRIC;
 }
 
 function getWorkoutOverviewSortValue(row: WorkoutOverviewRow, key: SortKey): SortValue {

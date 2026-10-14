@@ -1,4 +1,5 @@
 import type { WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
+import { formatPace } from './formatters.ts';
 
 export function normalizeWorkoutStepType(intensity: string) {
   switch ((intensity || '').trim().toLowerCase()) {
@@ -49,17 +50,6 @@ export function formatWorkoutSplit(group: WorkoutStepGroupDto) {
   }
 
   return '—';
-}
-
-export function formatPacePerKm(paceSeconds: number | null | undefined) {
-  if (!Number.isFinite(paceSeconds) || Number(paceSeconds) <= 0) {
-    return '—';
-  }
-
-  const rounded = Math.round(Number(paceSeconds));
-  const minutes = Math.floor(rounded / 60);
-  const seconds = rounded % 60;
-  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}/km`;
 }
 
 export function getPlannedPaceSeconds(group: WorkoutStepGroupDto) {
@@ -177,8 +167,8 @@ export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[]) {
   return {
     plannedSeconds: planned,
     actualSeconds: actual,
-    plannedLabel: formatPacePerKm(planned),
-    actualLabel: formatPacePerKm(actual),
+    plannedLabel: formatPace(planned),
+    actualLabel: formatPace(actual),
     deltaLabel: formatPaceDelta(actual, planned),
   };
 }

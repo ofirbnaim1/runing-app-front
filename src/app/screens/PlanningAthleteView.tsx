@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Label } from '../components/ui/label';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { getPlanningSession } from '../planning-session';
-import { formatAppDate, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../utils/formatters';
+import { formatAppDate, formatDistance, formatDuration, formatPaceText } from '../utils/formatters';
 import {
   getRunOrigin,
   getRunOriginLabel,
@@ -193,7 +193,7 @@ function formatRowDistance(row: AthleteWorkoutOverviewRow) {
     return EMPTY_METRIC;
   }
 
-  return formatMetric(formatDistanceMeters(row.distanceMeters));
+  return formatMetric(formatDistance(row.distanceMeters / 1000));
 }
 
 function formatRowTime(row: AthleteWorkoutOverviewRow) {
@@ -201,20 +201,11 @@ function formatRowTime(row: AthleteWorkoutOverviewRow) {
     return EMPTY_METRIC;
   }
 
-  return formatMetric(formatDurationHms(row.durationSeconds));
+  return formatMetric(formatDuration(row.durationSeconds));
 }
 
 function formatRowPace(row: AthleteWorkoutOverviewRow) {
-  return isActualCompletedRow(row) ? formatMetric(row.avgPace) : EMPTY_METRIC;
-}
-
-function formatSummaryDuration(totalSeconds: number) {
-  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
-  const hours = Math.floor(safeSeconds / 3600);
-  const minutes = Math.floor((safeSeconds % 3600) / 60);
-  const seconds = safeSeconds % 60;
-
-  return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
+  return isActualCompletedRow(row) ? formatMetric(formatPaceText(row.avgPace)) : EMPTY_METRIC;
 }
 
 function getGroupSortValue(row: GroupWorkoutOverviewRow, key: GroupSortKey): SortValue {
@@ -394,8 +385,8 @@ export function PlanningAthleteView() {
     });
 
     return {
-      totalDistanceLabel: `${formatDistanceKmValue(totalDistanceMeters / 1000)} km`,
-      totalTimeLabel: formatSummaryDuration(totalTimeSeconds),
+      totalDistanceLabel: formatDistance(totalDistanceMeters / 1000),
+      totalTimeLabel: formatDuration(totalTimeSeconds),
       runs,
     };
   }, [completedWorkouts, filteredOverviewRows]);
@@ -775,9 +766,9 @@ export function PlanningAthleteView() {
             </div>
             {targetError ? <p className="text-xs text-red-300">{targetError}</p> : null}
             <div className="grid grid-cols-3 gap-2 text-sm">
-              <div><p className="text-xs text-zinc-500">Target</p><p className="font-semibold">{weeklyTarget?.hasTarget ? `${formatDistanceKmValue(weeklyTarget.targetKm ?? 0)} km` : 'Not set'}</p></div>
-              <div><p className="text-xs text-zinc-500">Completed</p><p className="font-semibold">{formatDistanceKmValue(weeklyTarget?.completedKm ?? 0)} km</p></div>
-              <div><p className="text-xs text-zinc-500">Remaining</p><p className="font-semibold">{weeklyTarget?.remainingKm == null ? '—' : `${formatDistanceKmValue(weeklyTarget.remainingKm)} km`}</p></div>
+              <div><p className="text-xs text-zinc-500">Target</p><p className="font-semibold">{weeklyTarget?.hasTarget ? formatDistance(weeklyTarget.targetKm ?? 0) : 'Not set'}</p></div>
+              <div><p className="text-xs text-zinc-500">Completed</p><p className="font-semibold">{formatDistance(weeklyTarget?.completedKm ?? 0)}</p></div>
+              <div><p className="text-xs text-zinc-500">Remaining</p><p className="font-semibold">{weeklyTarget?.remainingKm == null ? '—' : formatDistance(weeklyTarget.remainingKm)}</p></div>
             </div>
           </Card>
           <div className="grid grid-cols-3 gap-2 md:gap-3">

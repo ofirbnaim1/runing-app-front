@@ -1,42 +1,86 @@
-﻿export function formatDurationHms(totalSeconds: number) {
-  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
-  const hours = Math.floor(safeSeconds / 3600);
-  const minutes = Math.floor((safeSeconds % 3600) / 60);
-  const seconds = safeSeconds % 60;
+﻿// Shared run-metric formatting. Every pace, duration and distance shown in the app goes through
+// these functions so they look the same on every screen:
+//   pace      "5:30 /km"   (no leading zero, unit always shown)
+//   duration  "1:05:09" from one hour, "45:00" / "5:09" below
+//   distance  "10.24 km"   (two decimals, unit always shown)
+// Missing values render as EMPTY_METRIC. Units use a non-breaking space so cells never wrap
+// between the number and the unit.
 
-  if (hours <= 0) {
-    return [minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
-  }
+export const EMPTY_METRIC = '\u2014';
+const UNIT_SPACE = '\u00a0';
 
-  return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
+function padTwo(value: number) {
+  return value.toString().padStart(2, '0');
 }
 
-export function formatDistanceKmValue(totalKm: number) {
-  if (!Number.isFinite(totalKm)) {
-    return '0.00';
-  }
-
-  return totalKm.toFixed(2);
+function isPositiveFinite(value: number | null | undefined): value is number {
+  return value != null && Number.isFinite(value) && value > 0;
 }
 
-export function formatDistanceKm(totalKm: number) {
-  if (!Number.isFinite(totalKm) || totalKm <= 0) {
-    return '\u2014';
-  }
-
-  return `${formatDistanceKmValue(totalKm)} km`;
+function toPaceClock(secondsPerKm: number) {
+  const total = Math.round(secondsPerKm);
+  return `${Math.floor(total / 60)}:${padTwo(total % 60)}`;
 }
 
-export function formatDistanceMeters(totalMeters: number) {
-  if (!Number.isFinite(totalMeters) || totalMeters <= 0) {
-    return '\u2014';
-  }
+export function formatPace(secondsPerKm: number | null | undefined) {
+  return isPositiveFinite(secondsPerKm) ? `${toPaceClock(secondsPerKm)}${UNIT_SPACE}/km` : EMPTY_METRIC;
+}
 
-  if (totalMeters < 1000) {
-    return `${Math.round(totalMeters)} m`;
-  }
+// Target range as "4:10-4:20 /km" with an en dash (faster bound first); a single pace when the bounds round to
+// the same second or only one bound is known.
+export function formatPaceRange(minSecondsPerKm: number | null | undefined, maxSecondsPerKm: number | null | undefined) {
+  const hasMin = isPositiveFinite(minSecondsPerKm);
+  const hasMax = isPositiveFinite(maxSecondsPerKm);
+  if (!hasMin || !hasMax) return formatPace(hasMin ? minSecondsPerKm : maxSecondsPerKm);
 
-  return formatDistanceKm(totalMeters / 1000);
+  const fast = Math.min(minSecondsPerKm, maxSecondsPerKm);
+  const slow = Math.max(minSecondsPerKm, maxSecondsPerKm);
+  if (Math.round(fast) === Math.round(slow)) return formatPace(fast);
+  return `${toPaceClock(fast)}\u2013${toPaceClock(slow)}${UNIT_SPACE}/km`;
+}
+
+const PACE_TEXT_PATTERN = /^(\d{1,2}):([0-5]\d)(?:\s*[-\u2013]\s*(\d{1,2}):([0-5]\d))?\s*(?:min\s*)?(?:\/\s*km)?$/i;
+
+// Pace text from the API ("05:30", "5:30/km", "4:10-4:20") in the canonical format. Text that is
+// not a pace (e.g. "HR 150 bpm") is returned unchanged.
+export function formatPaceText(value: string | null | undefined) {
+  const text = (value || '').trim();
+  if (!text) return EMPTY_METRIC;
+  const match = text.match(PACE_TEXT_PATTERN);
+  if (!match) return text;
+
+  const first = Number(match[1]) * 60 + Number(match[2]);
+  if (match[3] == null) return formatPace(first);
+  return formatPaceRange(first, Number(match[3]) * 60 + Number(match[4]));
+}
+
+export function formatDuration(totalSeconds: number | null | undefined) {
+  if (totalSeconds == null || !Number.isFinite(totalSeconds) || totalSeconds < 0) return EMPTY_METRIC;
+  const total = Math.round(totalSeconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  return hours > 0 ? `${hours}:${padTwo(minutes)}:${padTwo(seconds)}` : `${minutes}:${padTwo(seconds)}`;
+}
+
+// Duration text from the API ("00:03:02", "45:00") in the canonical format; other text unchanged.
+export function formatDurationText(value: string | null | undefined) {
+  const text = (value || '').trim();
+  if (!text) return EMPTY_METRIC;
+  const match = text.match(/^(?:(\d+):)?([0-5]?\d):([0-5]\d)$/);
+  if (!match) return text;
+  return formatDuration(Number(match[1] ?? 0) * 3600 + Number(match[2]) * 60 + Number(match[3]));
+}
+
+// Distance in km without the unit ("10.24"), for layouts that render "km" separately.
+export function formatDistanceValue(km: number | null | undefined) {
+  if (km == null || !Number.isFinite(km) || km < 0) return EMPTY_METRIC;
+  return (Math.round(km * 100) / 100).toFixed(2);
+}
+
+export function formatDistance(km: number | null | undefined) {
+  const value = formatDistanceValue(km);
+  return value === EMPTY_METRIC ? value : `${value}${UNIT_SPACE}km`;
 }
 
 function padDatePart(value: number) {

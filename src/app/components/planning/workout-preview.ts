@@ -1,4 +1,5 @@
 import type { PlannedStepEstimate, WorkoutStep } from '../../api/planning-contracts.ts';
+import { formatPaceText } from '../../utils/formatters.ts';
 import { calculateStepSummaries, formatCoachTargetDisplay, formatDistance, formatDuration, formatPace } from './workout-step-utils.ts';
 import { formatVdotTargetLabel, isVdotTarget } from './vdot-targets.ts';
 
@@ -72,7 +73,7 @@ function formatTargetLabel(step: PreviewStep, audience: 'coach' | 'athlete') {
 
   const resolved = normalizeText(step.resolvedDisplayText);
   if (resolved) {
-    return resolved;
+    return formatPaceText(resolved);
   }
 
   if (isLapButtonPress(step)) {
