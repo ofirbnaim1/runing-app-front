@@ -1,14 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Loader2 } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
-import { Card } from '../components/ui/card';
-import { Button } from '../components/ui/button';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, Loader2, X } from 'lucide-react';
+import { useLocation } from 'react-router';
 import { LoadingState } from '../components/LoadingState';
+import { GlassAvatar, PageHeader, StatTile, ToneBadge } from '../components/glass';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
-import { createMyProfileImageUploadUrl, fetchMyProfile, removeMyProfileImage, updateMyGoal, updateMyProfile } from '../api/runcompare';
+import { TrainingProfileSection, type TrainingProfileState } from '../components/profile/TrainingProfileSection';
+import { createMyProfileImageUploadUrl, fetchMyProfile, fetchMyTrainingProfile, removeMyProfileImage, updateMyGoal, updateMyProfile } from '../api/runcompare';
 import { buildApiUrl } from '../api/client';
 import { toApiError } from '../api/client';
-import { useSession } from '../session-provider';
+import { resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
 import type { MyProfileDto } from '../api/contracts';
 import { formatUserRole } from '../utils/formatters';
 import { ProfileSaveFailure, uploadProfileImageIfNeeded } from '../utils/profileSave';
@@ -20,12 +20,20 @@ import {
   type EditableProfilePayload,
   type ProfileParsedValues,
 } from '../utils/profileUpdatePayload';
+import { formatVdotValue, hasHeartRateErrors, isTrainingProfileUnavailable, validateHeartRateInputs, type HeartRateField } from '../utils/trainingProfile';
+import { SettingsPanel } from './Settings';
 
 const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 function isAthleteRole(role: string) {
   return role.trim().toLowerCase() === 'athlete';
+}
+
+// D5 resting HR / LTHR are only edited once the server returns them (after the D5 deploy), so an
+// older server never receives fields it would silently drop.
+function supportsHeartRateTraining(profile: MyProfileDto | null) {
+  return Boolean(profile && ('restingHr' in profile || 'lthr' in profile));
 }
 
 function parseOptionalInteger(value: string, label: string) {
@@ -54,10 +62,17 @@ function parseOrDefault<T>(parse: () => T, fallback: T) {
 }
 
 // Values as loaded, used as the baseline for detecting what the user changed.
-function parseLoadedTimes(form: { basePace: string; maxHr: string; pb5k: string; pb10k: string; pbHalf: string; pbMarathon: string; goalTargetTime: string }): ProfileParsedValues {
+function parseLoadedTimes(
+  form: { basePace: string; maxHr: string; restingHr: string; lthr: string; pb5k: string; pb10k: string; pbHalf: string; pbMarathon: string; goalTargetTime: string },
+  heartRateTraining: boolean,
+): ProfileParsedValues {
   return {
     base10kPaceSeconds: parseOrDefault(() => parseOptionalProfileTime(form.basePace, 'mm:ss'), null),
     maxHr: parseOrDefault(() => parseOptionalInteger(form.maxHr, 'Max HR'), null),
+    ...(heartRateTraining ? {
+      restingHr: parseOrDefault(() => parseOptionalInteger(form.restingHr, 'Resting HR'), null),
+      lthr: parseOrDefault(() => parseOptionalInteger(form.lthr, 'LTHR'), null),
+    } : {}),
     pb5k: parseOrDefault(() => parseOptionalProfileTime(form.pb5k, 'mm:ss'), null),
     pb10k: parseOrDefault(() => parseOptionalProfileTime(form.pb10k, 'mm:ss'), null),
     pbHalf: parseOrDefault(() => parseOptionalProfileTime(form.pbHalf, 'h:mm:ss'), null),
@@ -67,18 +82,22 @@ function parseLoadedTimes(form: { basePace: string; maxHr: string; pb5k: string;
 }
 
 export function Profile() {
-  const { refresh } = useSession();
+  const { refresh, authContext } = useSession();
+  const location = useLocation();
+  const settingsHeadingRef = useRef<HTMLHeadingElement>(null);
   const [profile, setProfile] = useState<MyProfileDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
-  const [imageLoadFailed, setImageLoadFailed] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [basePaceError, setBasePaceError] = useState('');
   const [personalBestErrors, setPersonalBestErrors] = useState<Record<string, string>>({});
   const [targetTimeError, setTargetTimeError] = useState('');
+  const [heartRateErrors, setHeartRateErrors] = useState<Partial<Record<HeartRateField, string>>>({});
   const [baselinePayload, setBaselinePayload] = useState<EditableProfilePayload | null>(null);
+  // null = hidden (not an athlete, or the endpoint is not available yet).
+  const [training, setTraining] = useState<TrainingProfileState | null>(null);
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
@@ -90,6 +109,8 @@ export function Profile() {
     dateOfBirth: '',
     basePace: '',
     maxHr: '',
+    restingHr: '',
+    lthr: '',
     pb5k: '',
     pb10k: '',
     pbHalf: '',
@@ -101,6 +122,7 @@ export function Profile() {
 
   const hydrateFromProfile = (current: MyProfileDto) => {
     setProfile(current);
+    const heartRateTraining = supportsHeartRateTraining(current);
     const loadedForm = {
       firstName: current.firstName || '',
       lastName: current.lastName || '',
@@ -112,6 +134,8 @@ export function Profile() {
       dateOfBirth: current.dateOfBirth || '',
       basePace: formatProfileTime(current.base10kPaceSeconds, 'mm:ss'),
       maxHr: current.maxHr == null ? '' : String(current.maxHr),
+      restingHr: current.restingHr == null ? '' : String(current.restingHr),
+      lthr: current.lthr == null ? '' : String(current.lthr),
       pb5k: formatProfileTime(current.personalBests.fiveKm, 'mm:ss'),
       pb10k: formatProfileTime(current.personalBests.tenKm, 'mm:ss'),
       pbHalf: formatProfileTime(current.personalBests.halfMarathon, 'h:mm:ss'),
@@ -123,7 +147,7 @@ export function Profile() {
     setForm(loadedForm);
     setBaselinePayload(buildEditableProfilePayload({
       values: loadedForm,
-      parsed: parseLoadedTimes(loadedForm),
+      parsed: parseLoadedTimes(loadedForm, heartRateTraining),
       profileImageUrl: loadedForm.profileImageUrl,
       athleteMode: isAthleteRole(current.role || ''),
       personalRecords: current.personalRecords,
@@ -131,6 +155,19 @@ export function Profile() {
   };
 
   const athleteMode = isAthleteRole(profile?.role || '');
+  const heartRateTraining = athleteMode && supportsHeartRateTraining(profile);
+
+  const loadTraining = async () => {
+    setTraining((current) => (current?.status === 'ready' ? current : { status: 'loading' }));
+    try {
+      const data = await fetchMyTrainingProfile();
+      setTraining({ status: 'ready', data });
+    } catch (err) {
+      setTraining(isTrainingProfileUnavailable(err)
+        ? null
+        : { status: 'error', message: 'Training zones could not be loaded right now. Try again later.' });
+    }
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -139,6 +176,7 @@ export function Profile() {
         setError('');
         const current = await fetchMyProfile();
         hydrateFromProfile(current);
+        if (isAthleteRole(current.role || '')) void loadTraining();
       } catch (err) {
         setError(toApiError(err).message);
       } finally {
@@ -149,23 +187,18 @@ export function Profile() {
     void load();
   }, []);
 
-  const initials = useMemo(() => {
-    const source = `${form.firstName} ${form.lastName}`.trim() || form.email || 'U';
-    return source
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || 'U';
-  }, [form.firstName, form.lastName, form.email]);
+  // /settings redirects here with #settings; move focus to that section once the page is rendered.
+  useEffect(() => {
+    if (loading || location.hash !== '#settings') return;
+    const heading = settingsHeadingRef.current;
+    if (!heading) return;
+    heading.scrollIntoView({ block: 'start' });
+    heading.focus({ preventScroll: true });
+  }, [loading, location.hash]);
 
   const setField = (key: keyof typeof form, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
-
-  useEffect(() => {
-    setImageLoadFailed(false);
-  }, [form.profileImageUrl]);
 
   const basePaceOptions = useMemo(() => {
     const options = new Set<number>();
@@ -190,6 +223,8 @@ export function Profile() {
     dateOfBirth: form.dateOfBirth,
     basePace: form.basePace,
     maxHr: form.maxHr,
+    restingHr: form.restingHr,
+    lthr: form.lthr,
     pb5k: form.pb5k,
     pb10k: form.pb10k,
     pbHalf: form.pbHalf,
@@ -249,6 +284,7 @@ export function Profile() {
       setBasePaceError('');
       setPersonalBestErrors({});
       setTargetTimeError('');
+      setHeartRateErrors({});
       const nextPbErrors: Record<string, string> = {};
       let base10kPaceSeconds: number | null = null;
       let pb5k: number | null = null;
@@ -273,6 +309,15 @@ export function Profile() {
       );
       if (hasTimeErrors) return;
 
+      // Resting HR / LTHR follow the server rules (ranges and resting < LTHR < max).
+      const heartRate = heartRateTraining
+        ? validateHeartRateInputs({ maxHr: form.maxHr, restingHr: form.restingHr, lthr: form.lthr })
+        : null;
+      if (heartRate && hasHeartRateErrors(heartRate)) {
+        setHeartRateErrors(heartRate.errors);
+        return;
+      }
+
       const profileImageUrl = await uploadImageIfNeeded();
       // Send only what the user changed; the server keeps every field that is omitted.
       const changes = changedProfileFields(baselinePayload, buildEditableProfilePayload({
@@ -280,6 +325,7 @@ export function Profile() {
         parsed: {
           base10kPaceSeconds,
           maxHr: athleteMode ? parseOptionalInteger(form.maxHr, 'Max HR') : null,
+          ...(heartRate ? { restingHr: heartRate.values.restingHr, lthr: heartRate.values.lthr } : {}),
           pb5k,
           pb10k,
           pbHalf,
@@ -313,6 +359,7 @@ export function Profile() {
       });
       setSelectedImageFile(null);
       await refresh();
+      if (athleteMode && training) void loadTraining();
       setSuccess('Profile updated.');
     } catch (err) {
       setError(err instanceof ProfileSaveFailure ? err.message : toApiError(err).message);
@@ -342,65 +389,152 @@ export function Profile() {
     return <LoadingState />;
   }
 
+  const sessionName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || '';
+  const displayName = profile
+    ? `${form.firstName} ${form.lastName}`.trim() || form.email
+    : sessionName || authContext?.user?.email || 'User';
+  const displayEmail = profile ? form.email : authContext?.user?.email || '';
+  const roleLabel = profile
+    ? formatUserRole(profile.role, '-')
+    : resolveCoachOwnerRoleLabel(authContext, '/settings') || formatUserRole(authContext?.role);
+  const avatarUrl = profile ? form.profileImageUrl : authContext?.user?.profileImageUrl || '';
+  const vdotValue = training?.status === 'ready' ? formatVdotValue(training.data.vdot) : null;
+  const fieldErrors = {
+    ...(targetTimeError ? { goalTargetTime: targetTimeError } : {}),
+    ...heartRateErrors,
+  };
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-white pb-24">
-      <div className="px-4 pt-safe pt-8 pb-4">
-        <h1 className="text-xl font-bold">Profile</h1>
-      </div>
+    <div className="flex w-full min-w-0 flex-col gap-5 px-4 pb-24 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0">
+      <PageHeader
+        title="Profile & Settings"
+        subtitle={[roleLabel, displayEmail].filter(Boolean).join(' · ')}
+      />
 
-      <div className="px-4 space-y-3">
-        <Card className="border-zinc-800 bg-zinc-900/60 p-4 flex items-center gap-3">
-          <Avatar className="size-16 border border-zinc-700">
-            {form.profileImageUrl && !imageLoadFailed ? (
-              <AvatarImage
-                src={form.profileImageUrl}
-                alt="Profile avatar"
-                onError={() => {
-                  console.warn('Profile avatar failed to load, showing initials fallback.');
-                  setImageLoadFailed(true);
-                }}
-              />
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start">
+        {/* Identity, quick stats and account settings */}
+        <div className="flex min-w-0 flex-col gap-4">
+          <section className="g-solid g-card g-pad-md flex min-w-0 flex-col items-center gap-3 text-center" aria-label="Account">
+            <GlassAvatar
+              name={displayName}
+              email={displayEmail}
+              imageUrl={avatarUrl}
+              size="lg"
+              className="h-24 w-24 text-[30px] lg:h-[104px] lg:w-[104px]"
+            />
+            <div className="flex min-w-0 max-w-full flex-col gap-1">
+              <p className="g-h2 m-0 break-words">{displayName}</p>
+              {displayEmail ? <p className="g-small g-muted m-0 break-all">{displayEmail}</p> : null}
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <ToneBadge tone="neutral">{roleLabel}</ToneBadge>
+              {athleteMode && form.goalName.trim() ? <ToneBadge tone="planned">{form.goalName.trim()}</ToneBadge> : null}
+              {athleteMode && profile?.age != null ? <ToneBadge tone="neutral" plain>Age {profile.age}</ToneBadge> : null}
+            </div>
+
+            {profile ? (
+              <div className="flex flex-col items-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <label className="g-btn g-btn-sm cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--g-accent)]">
+                    <Camera aria-hidden="true" />
+                    Change photo
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      disabled={saving}
+                      onChange={(event) => {
+                        void handleImageSelect(event.target.files?.[0]);
+                        event.currentTarget.value = '';
+                      }}
+                    />
+                  </label>
+                  {form.profileImageUrl ? (
+                    <button type="button" className="g-btn g-btn-sm" disabled={saving} onClick={() => void removeImage()}>
+                      <X aria-hidden="true" />
+                      Remove photo
+                    </button>
+                  ) : null}
+                </div>
+                <p className="g-small g-muted m-0">JPEG, PNG, or WEBP only. Maximum size: 2MB.</p>
+              </div>
             ) : null}
-            <AvatarFallback className="bg-zinc-800 text-zinc-100">{initials}</AvatarFallback>
-          </Avatar>
-          <div className="min-w-0">
-            <p className="text-base font-semibold truncate">{`${form.firstName} ${form.lastName}`.trim() || form.email}</p>
-            <p className="text-xs text-zinc-500 truncate">{form.email}</p>
-            <p className="text-xs text-zinc-400">{formatUserRole(profile?.role, '-')}</p>
-            {athleteMode && profile?.age != null ? <p className="text-xs text-zinc-500">Age: {profile.age}</p> : null}
-          </div>
-        </Card>
+          </section>
 
-        <AthleteProfileEditorSections
-          values={editorValues}
-          onFieldChange={setField}
-          onImageSelect={(file) => void handleImageSelect(file)}
-          onRemoveImage={() => void removeImage()}
-          basePaceOptions={basePaceOptions}
-          basePaceInputMode="text"
-          basePacePlaceholder="05:30"
-          showAthleteFields={athleteMode}
-          showDateOfBirth={athleteMode}
-          showAddress
-          showWorkplace={athleteMode}
-          showGoalFields={athleteMode}
-          emailNote={athleteMode ? 'This email must be the same email connected to Garmin.' : undefined}
-          basePaceNote={athleteMode ? 'Use mm:ss per km, for example 05:30.' : undefined}
-          basePaceError={basePaceError}
-          personalBestErrors={personalBestErrors}
-          fieldErrors={targetTimeError ? { goalTargetTime: targetTimeError } : undefined}
-          imageNote="JPEG, PNG, or WEBP only. Maximum size: 2MB."
-          saving={saving}
-        />
+          {athleteMode ? (
+            <div className="grid grid-cols-3 gap-3" aria-label="Training summary">
+              <StatTile label="VDOT" value={vdotValue ?? '—'} size="sm" className="items-center text-center" />
+              <StatTile label="Goal" value={form.goalTargetTime.trim() || '—'} size="sm" className="items-center text-center" />
+              <StatTile label="Max HR" value={form.maxHr.trim() || '—'} size="sm" className="items-center text-center" />
+            </div>
+          ) : null}
 
-        {error ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card> : null}
-        {success ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card> : null}
+          <SettingsPanel ref={settingsHeadingRef} showTrainingLink={athleteMode && training != null} />
+        </div>
 
-        <Button type="button" onClick={() => void submit()} disabled={saving} className="w-full">
-          {saving ? 'Saving...' : 'Save profile'}
-        </Button>
+        {/* Training zones and the profile form */}
+        <div className="flex min-w-0 flex-col gap-4">
+          {athleteMode && training ? <TrainingProfileSection state={training} /> : null}
+
+          {profile ? (
+            <form
+              className="flex min-w-0 flex-col gap-4"
+              aria-labelledby="profile-details-title"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void submit();
+              }}
+            >
+              <h2 id="profile-details-title" className="g-label m-0">Profile details</h2>
+              <AthleteProfileEditorSections
+                values={editorValues}
+                onFieldChange={setField}
+                onImageSelect={(file) => void handleImageSelect(file)}
+                onRemoveImage={() => void removeImage()}
+                basePaceOptions={basePaceOptions}
+                basePaceInputMode="text"
+                basePacePlaceholder="05:30"
+                showAthleteFields={athleteMode}
+                showDateOfBirth={athleteMode}
+                showAddress
+                showWorkplace={athleteMode}
+                showGoalFields={athleteMode}
+                showHeartRateTrainingFields={heartRateTraining}
+                showImageSection={false}
+                showDisplayNamePreview={false}
+                surface="glass"
+                emailNote={athleteMode ? 'This email must be the same email connected to Garmin.' : undefined}
+                basePaceNote={athleteMode ? 'Use mm:ss per km, for example 05:30.' : undefined}
+                basePaceError={basePaceError}
+                personalBestErrors={personalBestErrors}
+                fieldErrors={Object.keys(fieldErrors).length ? fieldErrors : undefined}
+                imageNote="JPEG, PNG, or WEBP only. Maximum size: 2MB."
+                saving={saving}
+              />
+
+              <div aria-live="polite" className="flex flex-col gap-3">
+                {error ? (
+                  <p role="alert" className="m-0 rounded-g-md border border-[rgba(255,122,92,0.35)] bg-[rgba(255,122,92,0.08)] p-3.5 text-sm text-[var(--g-negative)]">{error}</p>
+                ) : null}
+                {success ? (
+                  <p role="status" className="m-0 rounded-g-md border border-[rgba(227,160,255,0.3)] bg-[rgba(227,160,255,0.08)] p-3.5 text-sm text-g-accent">{success}</p>
+                ) : null}
+              </div>
+
+              <button type="submit" disabled={saving} className="g-btn g-btn-accent g-btn-block h-12 lg:w-auto lg:self-end lg:px-8">
+                {saving ? (
+                  <>
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                    Saving...
+                  </>
+                ) : 'Save profile'}
+              </button>
+            </form>
+          ) : error ? (
+            <p role="alert" className="m-0 rounded-g-md border border-[rgba(255,122,92,0.35)] bg-[rgba(255,122,92,0.08)] p-3.5 text-sm text-[var(--g-negative)]">{error}</p>
+          ) : null}
+        </div>
       </div>
-
     </div>
   );
 }

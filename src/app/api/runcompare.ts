@@ -23,6 +23,7 @@ import type {
   UpdateMyGoalRequestDto,
   UpdateMyProfileRequestDto,
   AthleteWorkoutListResponseDto,
+  AthleteTrainingProfileDto,
   WeeklyComparisonPeriodRequestDto,
   WeeklyComparisonResponseDto,
   WorkoutComparisonResponseDto,
@@ -128,6 +129,13 @@ export async function fetchMyProfile() {
 // Partial update: fields omitted from the payload keep their stored value on the server.
 export async function updateMyProfile(payload: Partial<UpdateMyProfileRequestDto>) {
   const response = await apiClient.put<MyProfileDto>('/api/profile/me', payload);
+  return response.data;
+}
+
+// D5: HR zones and the VDOT pace table for the signed-in athlete. Athlete role only; returns
+// 403 for coaches / owners and 404 when the athlete has no profile (or before the D5 deploy).
+export async function fetchMyTrainingProfile() {
+  const response = await apiClient.get<AthleteTrainingProfileDto>('/api/athlete/training-profile');
   return response.data;
 }
 
