@@ -559,9 +559,10 @@ export function Workouts() {
                   const expanded = expandedWorkoutIds.has(workout.id);
                   const canOpen = Boolean((workout.status === 'completed' && workout.activityId) || workout.assignedWorkoutId);
                   const showMetrics = hasActualMetrics(workout);
-                  const distance = showMetrics || (workout.distanceMeters ?? 0) > 0 ? formatDistanceValue((workout.distanceMeters ?? 0) / 1000) : EMPTY_METRIC;
+                  // Metric columns show recorded values only; planned estimates stay in the expanded plan.
+                  const distance = showMetrics && (workout.distanceMeters ?? 0) > 0 ? formatDistanceValue((workout.distanceMeters ?? 0) / 1000) : EMPTY_METRIC;
                   const pace = formatWorkoutOverviewRunPace({ hasActualMetrics: showMetrics, actualRunAvgPaceSecondsPerKm: workout.actualRunAvgPaceSecondsPerKm });
-                  const duration = (workout.durationSeconds ?? 0) > 0 ? formatDuration(workout.durationSeconds) : EMPTY_METRIC;
+                  const duration = showMetrics && (workout.durationSeconds ?? 0) > 0 ? formatDuration(workout.durationSeconds) : EMPTY_METRIC;
                   const metaParts = [formatListDay(getWorkoutDayKey(workout)), formatStartTime(workout.startTimeUtc), describeWorkoutContext(workout, status)].filter(Boolean);
                   const detailsId = `workout-details-${workout.id}`;
 
