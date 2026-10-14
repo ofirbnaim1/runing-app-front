@@ -1,6 +1,6 @@
-import { XCircle, RefreshCw, HelpCircle, ArrowLeft, Loader2 } from 'lucide-react';
+import { XCircle, RefreshCw, HelpCircle, ArrowLeft } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Card } from '../components/ui/card';
+import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScreenFrame';
 import { useEffect, useMemo, useState } from 'react';
 import type { GarminConnectionStatusDto } from '../api/contracts';
 import { fetchGarminConnectionStatus } from '../api/runcompare';
@@ -154,60 +154,53 @@ export function GarminError() {
     return <LoadingState />;
   }
 
+  const reconnect = status?.status === 'reconnect_required';
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center px-6">
-      <div className="max-w-md w-full">
-        <div className="mb-8 flex justify-center">
-          <div className="w-24 h-24 rounded-full bg-gradient-to-br from-red-500/20 to-red-600/20 border-2 border-red-500/30 flex items-center justify-center shadow-xl shadow-red-500/20">
-            <XCircle className="w-14 h-14 text-red-400" strokeWidth={2} />
+    <GarminScreenFrame>
+      <section className="g-solid g-card g-pad-lg flex min-w-0 flex-col gap-6" aria-labelledby="garmin-error-title">
+        <div className="flex min-w-0 flex-col items-center gap-4 text-center" role="alert">
+          <GarminStateIcon tone={reconnect ? 'partial' : 'missed'} size={80}>
+            {reconnect ? <RefreshCw /> : <XCircle />}
+          </GarminStateIcon>
+          <div className="flex flex-col gap-2">
+            <h1 id="garmin-error-title" className="g-h1">{content.title}</h1>
+            <p className="g-sub m-0 leading-relaxed">{content.description}</p>
+            {status?.errorCode && (
+              <p className="g-small g-muted m-0 mt-1">Reference code: <span className="g-num">{status.errorCode}</span></p>
+            )}
           </div>
         </div>
 
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold mb-3">{content.title}</h1>
-          <p className="text-zinc-400 leading-relaxed">{content.description}</p>
-          {status?.errorCode && (
-            <p className="mt-3 text-xs text-zinc-500">Reference code: {status.errorCode}</p>
-          )}
+        <div className="g-tile flex min-w-0 items-start gap-3 p-4">
+          <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
+          <div className="min-w-0">
+            <h2 className="g-h3 m-0 mb-2">What to check:</h2>
+            <ul className="g-small g-sub m-0 flex list-none flex-col gap-1.5 p-0">
+              {content.helpItems.map((item) => (
+                <li key={item} className="flex items-start gap-2">
+                  <span className="g-dot mt-[7px] shrink-0" style={{ background: 'var(--g-planned)' }} aria-hidden="true" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
 
-        <Card className="p-4 bg-zinc-900/50 border-zinc-800 mb-6">
-          <div className="flex items-start gap-3 mb-3">
-            <HelpCircle className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
-            <div>
-              <h3 className="text-sm font-medium mb-2">What to check:</h3>
-              <ul className="text-xs text-zinc-400 space-y-1.5">
-                {content.helpItems.map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <span className="text-blue-400 mt-1">•</span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-        </Card>
-
-        <div className="space-y-3">
-          <button
-            onClick={handleTryAgain}
-            className="w-full py-4 px-6 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 rounded-xl font-semibold text-white shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition-all duration-200 flex items-center justify-center gap-2"
-          >
-            <RefreshCw className="w-5 h-5" />
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <button type="button" onClick={handleTryAgain} className="g-btn g-btn-accent h-[52px] flex-1 text-[15px]">
+            <RefreshCw aria-hidden="true" />
             {content.buttonLabel}
           </button>
 
-          <button
-            onClick={handleGoBack}
-            className="w-full py-3 px-6 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 hover:border-zinc-700 rounded-xl font-medium text-white transition-all duration-200 flex items-center justify-center gap-2"
-          >
-            <ArrowLeft className="w-5 h-5" />
+          <button type="button" onClick={handleGoBack} className="g-btn h-[52px] flex-1">
+            <ArrowLeft aria-hidden="true" />
             Go to dashboard
           </button>
         </div>
 
         {/* A "Contact support" action is intentionally not shown until a real support channel exists. */}
-      </div>
-    </div>
+      </section>
+    </GarminScreenFrame>
   );
 }

@@ -1,7 +1,7 @@
 import { Loader2, Shield, AlertCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Card } from '../components/ui/card';
+import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScreenFrame';
 import { toApiError } from '../api/client';
 import { fetchGarminConnectionStatus } from '../api/runcompare';
 import type { GarminConnectionStatusDto } from '../api/contracts';
@@ -82,77 +82,61 @@ export function GarminLoading() {
 
   if (!athleteEmail) {
     return (
-      <div
-        className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center px-6"
-        style={{
-          background: 'radial-gradient(circle at center, rgb(59, 130, 246, 0.05) 0%, rgb(9, 9, 11) 50%)'
-        }}
-      >
-        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
-          <AlertCircle className="w-8 h-8 text-red-400 mx-auto mb-3" />
-          <h2 className="text-xl font-semibold mb-2">Please sign in again</h2>
-          <p className="text-sm text-zinc-400 mb-4">Sign in to RunCompare, then connect Garmin again.</p>
-          <button
-            onClick={() => navigate('/login')}
-            className="px-4 py-2 rounded-lg bg-blue-500 hover:bg-blue-600 text-white font-medium transition-colors"
-          >
+      <GarminScreenFrame>
+        <section className="g-solid g-card g-pad-lg flex min-w-0 flex-col items-center gap-4 text-center" role="alert">
+          <GarminStateIcon tone="missed"><AlertCircle /></GarminStateIcon>
+          <h1 className="g-h2 m-0">Please sign in again</h1>
+          <p className="g-sub m-0">Sign in to RunCompare, then connect Garmin again.</p>
+          <button type="button" onClick={() => navigate('/login')} className="g-btn g-btn-accent">
             Back to login
           </button>
-        </Card>
-      </div>
+        </section>
+      </GarminScreenFrame>
     );
   }
 
+  const steps = ['Establishing secure connection', 'Verifying Garmin authorization', 'Saving your connection'];
+
   return (
-    <div
-      className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center px-6"
-      style={{
-        background: 'radial-gradient(circle at center, rgb(59, 130, 246, 0.05) 0%, rgb(9, 9, 11) 50%)'
-      }}
-    >
-      <div className="max-w-md w-full text-center">
-        <div className="mb-8 flex justify-center">
-          <div className="relative">
-            <div className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center shadow-2xl shadow-blue-500/30 animate-pulse">
-              <Loader2 className="w-10 h-10 text-white animate-spin" />
-            </div>
-            <div className="absolute inset-0 w-20 h-20 rounded-full border-4 border-blue-500/20 animate-ping" />
-          </div>
+    <GarminScreenFrame>
+      <section className="g-solid g-card g-pad-lg flex min-w-0 flex-col items-center gap-5 text-center" aria-labelledby="garmin-loading-title" aria-busy="true">
+        <GarminStateIcon tone="planned" size={80}><Loader2 className="animate-spin" /></GarminStateIcon>
+        <div className="flex flex-col gap-2">
+          <h1 id="garmin-loading-title" className="g-h1">Connecting to Garmin</h1>
+          <p className="g-sub m-0">We&apos;re confirming your Garmin connection with the app.</p>
         </div>
 
-        <h2 className="text-2xl font-bold mb-2">Connecting to Garmin</h2>
-        <p className="text-zinc-400 mb-8">
-          We&apos;re confirming your Garmin connection with the app.
-        </p>
+        <ol className="m-0 flex w-full max-w-sm list-none flex-col gap-3 p-0 text-left" aria-label="Connection progress">
+          {steps.map((label, index) => {
+            const reached = progress >= index;
+            const current = progress === index;
+            return (
+              <li key={label} className="flex items-center gap-3 text-sm" aria-current={current ? 'step' : undefined}>
+                <span
+                  className={`h-2 w-2 shrink-0 rounded-full transition-colors duration-300 ${current ? 'animate-pulse' : ''}`}
+                  style={{ background: reached ? 'var(--g-planned)' : 'var(--g-hair-strong)' }}
+                  aria-hidden="true"
+                />
+                <span className={reached ? 'text-g-text-2' : 'text-g-muted'}>{label}</span>
+              </li>
+            );
+          })}
+        </ol>
 
-        <div className="space-y-3 mb-8">
-          <div className="flex items-center gap-3 text-sm">
-            <div className={`w-2 h-2 rounded-full transition-all duration-300 ${progress >= 0 ? 'bg-blue-500' : 'bg-zinc-700'} ${progress === 0 ? 'animate-pulse' : ''}`} />
-            <span className={`transition-colors duration-300 ${progress >= 0 ? 'text-zinc-300' : 'text-zinc-600'}`}>Establishing secure connection</span>
-          </div>
-          <div className="flex items-center gap-3 text-sm">
-            <div className={`w-2 h-2 rounded-full transition-all duration-300 ${progress >= 1 ? 'bg-blue-500' : 'bg-zinc-700'} ${progress === 1 ? 'animate-pulse' : ''}`} />
-            <span className={`transition-colors duration-300 ${progress >= 1 ? 'text-zinc-300' : 'text-zinc-600'}`}>Verifying Garmin authorization</span>
-          </div>
-          <div className="flex items-center gap-3 text-sm">
-            <div className={`w-2 h-2 rounded-full transition-all duration-300 ${progress >= 2 ? 'bg-blue-500' : 'bg-zinc-700'} ${progress === 2 ? 'animate-pulse' : ''}`} />
-            <span className={`transition-colors duration-300 ${progress >= 2 ? 'text-zinc-300' : 'text-zinc-600'}`}>Saving your connection</span>
-          </div>
+        <div role="status" aria-live="polite" className="flex flex-col gap-2">
+          {(status?.status === 'connected' || status?.status === 'syncing') && (
+            <p className="g-small g-muted m-0">Connection confirmed. You can continue to the app.</p>
+          )}
+          {error && (
+            <p className="m-0 text-xs text-[var(--g-negative)]">{error}</p>
+          )}
         </div>
 
-        {(status?.status === 'connected' || status?.status === 'syncing') && (
-          <p className="text-xs text-zinc-500 mb-6">Connection confirmed. You can continue to the app.</p>
-        )}
-
-        {error && (
-          <p className="text-xs text-red-400 mb-6">{error}</p>
-        )}
-
-        <div className="inline-flex items-center gap-2 px-4 py-2 bg-zinc-900/50 border border-zinc-800 rounded-full text-xs text-zinc-400">
-          <Shield className="w-3 h-3 text-emerald-400" />
-          <span>Secure Garmin connection</span>
-        </div>
-      </div>
-    </div>
+        <span className="g-badge g-badge-neutral g-badge-plain">
+          <Shield className="h-3 w-3 text-planned" aria-hidden="true" />
+          Secure Garmin connection
+        </span>
+      </section>
+    </GarminScreenFrame>
   );
 }
