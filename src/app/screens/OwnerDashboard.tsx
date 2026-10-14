@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, Loader2, Shield, Sparkles, UserPlus, Users } from 'lucide-react';
+import { Building2, KeyRound, Loader2, Shield, Sparkles, UserPlus, Users } from 'lucide-react';
 import type { OwnerClubDetailDto, OwnerClubListItemDto } from '../api/contracts';
-import { addOwnerClubCoach, createOwnerClub, fetchOwnerClubDetails, fetchOwnerClubs } from '../api/runcompare';
+import { addOwnerClubCoach, createOwnerClub, fetchOwnerClubDetails, fetchOwnerClubs, resetOwnerClubCoachPassword } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
+import { useMemberPasswordReset } from '../components/MemberPasswordReset';
 import { SettingsDialog } from '../components/SettingsDialog';
+import { TemporaryPasswordDialog, type TemporaryPasswordResult } from '../components/TemporaryPasswordDialog';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
@@ -34,6 +36,8 @@ export function OwnerDashboard() {
   const [submittingCoach, setSubmittingCoach] = useState(false);
   const [coachError, setCoachError] = useState('');
   const [coachSuccess, setCoachSuccess] = useState('');
+  const [addedCoach, setAddedCoach] = useState<TemporaryPasswordResult | null>(null);
+  const passwordReset = useMemberPasswordReset((target) => resetOwnerClubCoachPassword(selectedClubId, target.userId));
 
   const loadClubs = useCallback(async () => {
     try {
@@ -136,12 +140,20 @@ export function OwnerDashboard() {
         firstName: coachFirstName.trim(),
         lastName: coachLastName.trim(),
       });
-      setCoachSuccess(`Coach added: ${created.fullName || created.email}`);
       setCoachEmail('');
       setCoachFirstName('');
       setCoachLastName('');
+      if (created.temporaryPassword) {
+        setAddedCoach({ name: created.fullName || created.email, email: created.email, temporaryPassword: created.temporaryPassword });
+      }
       await loadClubs();
       await loadClubDetails(selectedClubId);
+      // Set after the reload, which clears the message.
+      setCoachSuccess(
+        created.temporaryPassword
+          ? `Coach added: ${created.fullName || created.email}`
+          : `Coach added: ${created.fullName || created.email}. This email already has a password. If the coach cannot sign in, reset their password.`,
+      );
     } catch (err) {
       setCoachError(toApiError(err).message);
     } finally {
@@ -297,9 +309,23 @@ export function OwnerDashboard() {
                 ) : (
                   <div className="mt-3 space-y-2">
                     {selectedClub.coaches.map((coach) => (
-                      <div key={coach.userId} className="rounded-lg border border-zinc-800 px-3 py-2">
-                        <p className="text-sm font-medium text-zinc-100">{coach.fullName || coach.email}</p>
-                        <p className="text-xs text-zinc-400">{coach.email}</p>
+                      <div key={coach.userId} className="flex items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium text-zinc-100">{coach.fullName || coach.email}</p>
+                          <p className="truncate text-xs text-zinc-400">{coach.email}</p>
+                        </div>
+                        {coach.userId !== authContext?.user?.userId ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            title="Reset password"
+                            aria-label={`Reset password for ${coach.fullName || coach.email}`}
+                            onClick={() => passwordReset.request({ userId: coach.userId, name: coach.fullName || coach.email, email: coach.email })}
+                          >
+                            <KeyRound className="h-4 w-4" />
+                          </Button>
+                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -374,6 +400,8 @@ export function OwnerDashboard() {
         </Card>
       </div>
 
+      {passwordReset.dialogs}
+      <TemporaryPasswordDialog result={addedCoach} title="Coach added" onClose={() => setAddedCoach(null)} />
     </div>
   );
 }

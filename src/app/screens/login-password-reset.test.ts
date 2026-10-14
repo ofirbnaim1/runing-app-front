@@ -13,7 +13,7 @@ test('Login offers no way to request or display a password', () => {
   const login = read('src/app/screens/Login.tsx');
 
   assert.doesNotMatch(login, /forgotPassword|temporaryPassword|Temporary Password|clipboard/);
-  assert.match(login, /PASSWORD_RESET_HELP_MESSAGE = 'To reset your password, contact your coach\.'/);
+  assert.match(login, /PASSWORD_RESET_HELP_MESSAGE = 'Ask your coach to reset your password\. Coaches can ask their club owner\.'/);
   assert.match(login, /\{showResetHelp \? \(/);
 });
 

@@ -9,7 +9,7 @@ import { toApiError } from '../api/client';
 import { isRejectedLogin, LOGIN_FAILED_MESSAGE } from '../utils/loginFailure';
 
 // Self-service reset is disabled on the server until an emailed reset link exists.
-export const PASSWORD_RESET_HELP_MESSAGE = 'To reset your password, contact your coach.';
+export const PASSWORD_RESET_HELP_MESSAGE = 'Ask your coach to reset your password. Coaches can ask their club owner.';
 
 export function Login() {
   const [email, setEmail] = useState('');

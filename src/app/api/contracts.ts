@@ -147,6 +147,18 @@ export interface AddOwnerClubCoachResponseDto {
   lastName: string;
   fullName: string;
   role: string;
+  // Only set when this request created the coach's password; shown once.
+  temporaryPassword?: string;
+}
+
+// Returned once by a password reset. The temporary password must be changed at the first sign-in.
+export interface MemberPasswordResetResponseDto {
+  userId: string;
+  clubId: string;
+  email: string;
+  role: string;
+  temporaryPassword: string;
+  temporaryPasswordExpiresAtUtc: string;
 }
 
 export interface ChangePasswordRequestDto {
