@@ -19,6 +19,11 @@ export function GarminSuccess() {
     let cancelled = false;
 
     const load = async () => {
+      // On a direct page load the session is still loading; the effect runs again once it has.
+      if (sessionLoading) {
+        return;
+      }
+
       if (!athleteEmail) {
         navigate('/login', { replace: true });
         return;

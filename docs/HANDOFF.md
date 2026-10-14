@@ -185,6 +185,7 @@ Update those documents in a separate, intentional documentation change after ver
 - Before removing or rewriting anything, audit the repository history privately for credentials or sensitive endpoints. If any credential has ever been committed, rotate/invalidate it first; history rewriting alone does not revoke it.
 - With explicit approval, plan a coordinated change to stop tracking `.env`, add the appropriate ignore rule, retain a sanitized example file, and communicate any history rewrite/force-push impact to collaborators.
 - No credential rotation, history rewrite, untracking, ignore change, or environment edit was performed in this handoff.
+- **Update 2026-10-14:** `.env` is no longer tracked and is ignored; `.env.example` holds the key for local setup, and Netlify provides `VITE_API_URL` at build time. The history only ever held `VITE_API_URL` (three commits, no credentials), so no rotation or history rewrite is needed. After pulling this change, recreate a local `.env` from `.env.example`, because Git removes the formerly tracked file.
 
 ## Known risks and next decisions
 
