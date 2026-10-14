@@ -91,12 +91,14 @@ export function Welcome() {
         </div>
       </div>
 
-      {/* Dev Tools Access (Hidden) */}
-      <Link to="/dev" className="fixed bottom-4 right-4 opacity-0 hover:opacity-100 transition-opacity">
-        <button className="px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded text-xs text-zinc-500 hover:text-zinc-300 transition-colors">
-          Dev Tools
-        </button>
-      </Link>
+      {/* Dev Tools access: local development only, compiled out of production builds */}
+      {import.meta.env.DEV ? (
+        <Link to="/dev" className="fixed bottom-4 right-4 opacity-0 hover:opacity-100 transition-opacity">
+          <button className="px-3 py-1.5 bg-zinc-900 border border-zinc-800 rounded text-xs text-zinc-500 hover:text-zinc-300 transition-colors">
+            Dev Tools
+          </button>
+        </Link>
+      ) : null}
     </div>
   );
 }

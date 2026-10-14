@@ -1,0 +1,100 @@
+import type { PersonalRecordSetDto, UpdateMyProfileRequestDto } from '../api/contracts';
+
+// Fields the Profile screen edits. Other profile data (bio, preferredDistance, weeklyMileageKm,
+// notes, maxPaceSecondsPerKm, coach-owned fields) is never sent from this screen, and
+// PUT /api/profile/me keeps every field that is omitted from the request.
+export type EditableProfilePayload = Pick<
+  UpdateMyProfileRequestDto,
+  'firstName' | 'lastName' | 'fullName' | 'email' | 'profileImageUrl' | 'dateOfBirth' | 'phone' | 'address'
+> & Partial<Pick<
+  UpdateMyProfileRequestDto,
+  'workplaceName' | 'goalName' | 'goalDate' | 'goalTargetTime' | 'base10kPaceSeconds' | 'maxHr' | 'personalRecords' | 'personalBests'
+>>;
+
+export type ProfileFormValues = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  address: string;
+  workplaceName: string;
+  dateOfBirth: string;
+  goalName: string;
+  goalDate: string;
+};
+
+export type ProfileParsedValues = {
+  base10kPaceSeconds: number | null;
+  maxHr: number | null;
+  pb5k: number | null;
+  pb10k: number | null;
+  pbHalf: number | null;
+  pbMarathon: number | null;
+  goalTargetTime: string;
+};
+
+const EMPTY_RECORD = { date: '', eventLocation: '', notes: '' };
+
+export function buildEditableProfilePayload(input: {
+  values: ProfileFormValues;
+  parsed: ProfileParsedValues;
+  profileImageUrl: string;
+  athleteMode: boolean;
+  personalRecords?: PersonalRecordSetDto | null;
+}): EditableProfilePayload {
+  const { values, parsed, athleteMode, personalRecords } = input;
+  const payload: EditableProfilePayload = {
+    firstName: values.firstName.trim(),
+    lastName: values.lastName.trim(),
+    fullName: `${values.firstName} ${values.lastName}`.trim(),
+    email: values.email.trim().toLowerCase(),
+    profileImageUrl: input.profileImageUrl.trim(),
+    dateOfBirth: values.dateOfBirth,
+    phone: values.phone.trim(),
+    address: values.address.trim(),
+  };
+
+  if (!athleteMode) return payload;
+
+  return {
+    ...payload,
+    workplaceName: values.workplaceName.trim(),
+    goalName: values.goalName.trim(),
+    goalDate: values.goalDate.trim(),
+    goalTargetTime: parsed.goalTargetTime,
+    base10kPaceSeconds: parsed.base10kPaceSeconds,
+    maxHr: parsed.maxHr,
+    personalRecords: {
+      fiveKm: { ...(personalRecords?.fiveKm ?? EMPTY_RECORD), timeSeconds: parsed.pb5k },
+      tenKm: { ...(personalRecords?.tenKm ?? EMPTY_RECORD), timeSeconds: parsed.pb10k },
+      halfMarathon: { ...(personalRecords?.halfMarathon ?? EMPTY_RECORD), timeSeconds: parsed.pbHalf },
+      marathon: { ...(personalRecords?.marathon ?? EMPTY_RECORD), timeSeconds: parsed.pbMarathon },
+    },
+    personalBests: {
+      fiveKm: parsed.pb5k,
+      tenKm: parsed.pb10k,
+      halfMarathon: parsed.pbHalf,
+      marathon: parsed.pbMarathon,
+    },
+  };
+}
+
+// Returns only the fields whose value differs from the baseline captured when the profile was
+// loaded. Without a baseline (profile never loaded) everything editable is sent.
+export function changedProfileFields(
+  baseline: EditableProfilePayload | null,
+  next: EditableProfilePayload,
+): Partial<EditableProfilePayload> {
+  if (!baseline) return next;
+  const changes: Partial<EditableProfilePayload> = {};
+  for (const key of Object.keys(next) as Array<keyof EditableProfilePayload>) {
+    if (JSON.stringify(baseline[key]) !== JSON.stringify(next[key])) {
+      (changes as Record<string, unknown>)[key] = next[key];
+    }
+  }
+  return changes;
+}
+
+export function hasGoalChanges(changes: Partial<EditableProfilePayload>) {
+  return 'goalName' in changes || 'goalDate' in changes || 'goalTargetTime' in changes;
+}

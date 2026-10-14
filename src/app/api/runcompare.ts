@@ -21,7 +21,6 @@ import type {
   SessionBootstrapDto,
   UpdateMyGoalRequestDto,
   UpdateMyProfileRequestDto,
-  ForgotPasswordResponseDto,
   AthleteWorkoutListResponseDto,
   WeeklyComparisonPeriodRequestDto,
   WeeklyComparisonResponseDto,
@@ -92,26 +91,10 @@ export async function fetchGarminConnectionStatus(athleteEmail: string) {
   return response.data;
 }
 
-export async function loginSession(athleteEmail: string) {
-  const response = await apiClient.post<SessionBootstrapDto>('/api/session/login', {
-    athleteEmail,
-  });
-
-  return response.data;
-}
-
 export async function loginAuth(email: string, password: string) {
   const response = await apiClient.post<AuthLoginDto>('/api/auth/login', {
     email,
     password,
-  });
-
-  return response.data;
-}
-
-export async function forgotPassword(email: string) {
-  const response = await apiClient.post<ForgotPasswordResponseDto>('/api/auth/forgot-password', {
-    email,
   });
 
   return response.data;
@@ -141,7 +124,8 @@ export async function fetchMyProfile() {
   return response.data;
 }
 
-export async function updateMyProfile(payload: UpdateMyProfileRequestDto) {
+// Partial update: fields omitted from the payload keep their stored value on the server.
+export async function updateMyProfile(payload: Partial<UpdateMyProfileRequestDto>) {
   const response = await apiClient.put<MyProfileDto>('/api/profile/me', payload);
   return response.data;
 }

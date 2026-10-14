@@ -7,6 +7,11 @@ import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { resolveAuthenticatedRoute, useSession } from '../session-provider';
 
+// TODO(legal): the Terms of Service and Privacy Policy pages are not published yet. Set
+// VITE_TERMS_URL / VITE_PRIVACY_URL once they exist; until then the names render as plain text.
+const termsOfServiceUrl = (import.meta.env.VITE_TERMS_URL || '').trim();
+const privacyPolicyUrl = (import.meta.env.VITE_PRIVACY_URL || '').trim();
+
 export function ConnectGarmin() {
   const navigate = useNavigate();
   const { athleteEmail, authenticated, authContext, garmin, loading: sessionLoading, logout } = useSession();
@@ -204,7 +209,14 @@ export function ConnectGarmin() {
           {/* Privacy Note */}
           <div className="mt-6 text-center">
             <p className="text-xs text-zinc-500">
-              By connecting, you agree to our Terms of Service and Privacy Policy
+              By connecting, you agree to our{' '}
+              {termsOfServiceUrl ? (
+                <a href={termsOfServiceUrl} target="_blank" rel="noreferrer" className="underline hover:text-zinc-300">Terms of Service</a>
+              ) : 'Terms of Service'}
+              {' '}and{' '}
+              {privacyPolicyUrl ? (
+                <a href={privacyPolicyUrl} target="_blank" rel="noreferrer" className="underline hover:text-zinc-300">Privacy Policy</a>
+              ) : 'Privacy Policy'}
             </p>
           </div>
         </div>

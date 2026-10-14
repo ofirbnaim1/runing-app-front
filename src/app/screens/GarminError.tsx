@@ -206,11 +206,7 @@ export function GarminError() {
           </button>
         </div>
 
-        <div className="mt-6 text-center">
-          <button className="text-sm text-blue-400 hover:text-blue-300 transition-colors">
-            Contact support for help
-          </button>
-        </div>
+        {/* A "Contact support" action is intentionally not shown until a real support channel exists. */}
       </div>
     </div>
   );
