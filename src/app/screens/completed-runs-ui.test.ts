@@ -19,7 +19,7 @@ test('Home uses authoritative dashboard period totals including run count', () =
 test('athlete workout list uses the shared merge and renders origin metadata', () => {
   const source = read('src/app/screens/Workouts.tsx');
   assert.match(source, /mergeRunningActivities/);
-  assert.match(source, /origin: workout\.origin/);
+  assert.match(source, /data-origin=\{workout\.origin\}/);
 });
 
 test('Garmin-only workout details render recorded laps instead of empty planned steps', () => {
