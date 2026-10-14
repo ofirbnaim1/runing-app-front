@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Copy, Plus, Trash2 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { cloneStepWithNewKeys, formatPace, generateStepKey } from './workout-step-utils';
 import { commitDraftNumber, parseDraftNumberChange, resolveStepDurationValue } from './editable-number';
@@ -8,11 +8,9 @@ import {
   normalizeCoachEffortLevel,
   type CoachEffortLevel,
 } from './effort-options';
-import { Button } from '../ui/button';
-import { Card } from '../ui/card';
-import { Input } from '../ui/input';
-import { Label } from '../ui/label';
+import { cn } from '../ui/utils';
 import { formatVdotTargetLabel, isVdotTarget, VDOT_TARGET_OPTIONS, type VdotTarget } from './vdot-targets';
+import { classifyStepIntensity, formatVdotZoneChip, type StepIntensity } from './builder-structure';
 
 const STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown', 'repeat'] as const;
 const CHILD_STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown'] as const;
@@ -281,6 +279,48 @@ function summarizeRepeatChildren(step: WorkoutStep) {
   return firstTwo.join(' | ') + suffix;
 }
 
+
+const STEP_TYPE_LABELS: Record<string, string> = {
+  warmup: 'Warm-up',
+  run: 'Run',
+  recover: 'Recover',
+  rest: 'Rest',
+  cooldown: 'Cool-down',
+  repeat: 'Repeat block',
+};
+
+const ADVANCEMENT_LABELS: Record<string, string> = {
+  automatic: 'Automatic',
+  lap_button_press: 'Lap button press',
+};
+
+const DURATION_KIND_LABELS: Record<string, string> = {
+  time: 'Time',
+  distance: 'Distance',
+};
+
+const DURATION_UNIT_LABELS: Record<string, string> = {
+  seconds: 'Seconds',
+  minutes: 'Minutes',
+  meters: 'Meters',
+  km: 'km',
+};
+
+const FIELD_CONTROL_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
+
+function optionLabel(labels: Record<string, string>, value: string) {
+  return labels[value] ?? value;
+}
+
+function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <label className={cn('g-field', className)}>
+      <span className="g-field-label">{label}</span>
+      {children}
+    </label>
+  );
+}
+
 type BasicWorkoutStepEditorProps = {
   steps: WorkoutStep[];
   onChange: (steps: WorkoutStep[]) => void;
@@ -326,8 +366,9 @@ function EditableNumberInput({
   };
 
   return (
-    <Input
+    <input
       type="number"
+      inputMode="decimal"
       min={min}
       max={max}
       step={step}
@@ -345,7 +386,7 @@ function EditableNumberInput({
         }
       }}
       onBlur={(e) => commit(e.target.value)}
-      className={className}
+      className={cn(FIELD_CONTROL_CLASS, 'g-num', className)}
       placeholder={placeholder}
     />
   );
@@ -392,8 +433,9 @@ function BufferedNumberInput({
   };
 
   return (
-    <Input
+    <input
       type="number"
+      inputMode="numeric"
       min={min}
       max={max}
       step={step}
@@ -406,7 +448,7 @@ function BufferedNumberInput({
         }
       }}
       onBlur={(e) => commit(e.target.value)}
-      className={className}
+      className={cn(FIELD_CONTROL_CLASS, 'g-num', className)}
     />
   );
 }
@@ -432,14 +474,15 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
     onChange(formatTarget({ ...defaultTargetState(mode), mode }));
   };
 
+  const vdotZone = target.mode === 'vdot' ? formatVdotZoneChip(target.vdotTarget) : null;
+
   return (
-    <div className="space-y-2 rounded-md border border-zinc-800 bg-zinc-900/60 p-3">
-      <div className="space-y-1.5">
-        <Label>Target</Label>
+    <div className="flex min-w-0 flex-col gap-3 rounded-g-md border border-g-hair-soft bg-black/20 p-3">
+      <Field label="Target">
         <select
           value={selectableMode}
           onChange={(e) => updateMode(e.target.value)}
-          className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+          className={FIELD_CONTROL_CLASS}
         >
           <option value="none">No target</option>
           <option value="custom_pace">Custom pace</option>
@@ -458,21 +501,18 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
             ))}
           </optgroup>
         </select>
-      </div>
+      </Field>
 
       {target.mode === 'vdot' ? (
-        <div className="flex items-center gap-2 rounded-md border border-sky-500/20 bg-sky-500/5 px-2.5 py-2">
-          <span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-300">
-            VDOT
-          </span>
-          <span className="text-xs text-zinc-400">Resolved to the athlete&apos;s current training pace when assigned.</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="g-badge g-badge-planned">VDOT{vdotZone ? ` · ${vdotZone}` : ''}</span>
+          <span className="g-small g-muted">Resolved to the athlete&apos;s current training pace when assigned.</span>
         </div>
       ) : null}
 
       {target.mode === 'custom_pace' ? (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label>Minutes</Label>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Minutes">
             <BufferedNumberInput
               min="0"
               step="1"
@@ -486,11 +526,9 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                 )
               }
               onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
-              className="border-zinc-700 bg-zinc-900"
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label>Seconds</Label>
+          </Field>
+          <Field label="Seconds">
             <BufferedNumberInput
               min="0"
               max="59"
@@ -505,16 +543,14 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                 )
               }
               onBlurValue={(nextValue) => Math.max(0, Math.min(59, Math.floor(nextValue ?? 0)))}
-              className="border-zinc-700 bg-zinc-900"
             />
-          </div>
+          </Field>
         </div>
       ) : null}
 
       {target.mode === 'pace_offset' ? (
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label>Direction</Label>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Direction">
             <select
               value={target.paceDirection}
               onChange={(e) =>
@@ -525,14 +561,13 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                   }),
                 )
               }
-              className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+              className={FIELD_CONTROL_CLASS}
             >
               <option value="faster">Faster</option>
               <option value="slower">Slower</option>
             </select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Seconds</Label>
+          </Field>
+          <Field label="Seconds">
             <BufferedNumberInput
               min="0"
               step="1"
@@ -546,37 +581,35 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                 )
               }
               onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
-              className="border-zinc-700 bg-zinc-900"
             />
-          </div>
+          </Field>
         </div>
       ) : null}
 
       {target.mode === 'pace_intensity_percent' ? (
-        <div className="space-y-1.5">
-          <Label>Pace intensity %</Label>
-          <BufferedNumberInput
-            min="0"
-            step="1"
-            value={target.paceIntensityPercent}
-            onChange={(nextValue) =>
-              onChange(
-                formatTarget({
-                  ...target,
-                  paceIntensityPercent: nextValue,
-                }),
-              )
-            }
-            onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
-            className="border-zinc-700 bg-zinc-900"
-          />
-          <p className="text-xs text-zinc-500">Stored as a relative pace instruction for backend compatibility.</p>
+        <div className="flex flex-col gap-1.5">
+          <Field label="Pace intensity %">
+            <BufferedNumberInput
+              min="0"
+              step="1"
+              value={target.paceIntensityPercent}
+              onChange={(nextValue) =>
+                onChange(
+                  formatTarget({
+                    ...target,
+                    paceIntensityPercent: nextValue,
+                  }),
+                )
+              }
+              onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
+            />
+          </Field>
+          <p className="g-small g-muted m-0">Stored as a relative pace instruction for backend compatibility.</p>
         </div>
       ) : null}
 
       {target.mode === 'hr_intensity_percent' ? (
-        <div className="space-y-1.5">
-          <Label>HR intensity %</Label>
+        <Field label="HR intensity %">
           <BufferedNumberInput
             min="0"
             step="1"
@@ -590,15 +623,13 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
               )
             }
             onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
-            className="border-zinc-700 bg-zinc-900"
           />
-        </div>
+        </Field>
       ) : null}
 
       {target.mode === 'heart_rate_bpm' ? (
-        <div className="space-y-2">
-          <div className="space-y-1.5">
-            <Label>Target style</Label>
+        <div className="flex flex-col gap-3">
+          <Field label="Target style">
             <select
               value={target.useHeartRateRange ? 'range' : 'single'}
               onChange={(e) =>
@@ -609,17 +640,16 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                   }),
                 )
               }
-              className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+              className={FIELD_CONTROL_CLASS}
             >
               <option value="single">Single BPM</option>
               <option value="range">BPM range</option>
             </select>
-          </div>
+          </Field>
 
           {target.useHeartRateRange ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Min BPM</Label>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Min BPM">
                 <BufferedNumberInput
                   min="1"
                   step="1"
@@ -633,11 +663,9 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                     )
                   }
                   onBlurValue={(nextValue) => Math.max(1, Math.floor(nextValue ?? 1))}
-                  className="border-zinc-700 bg-zinc-900"
                 />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Max BPM</Label>
+              </Field>
+              <Field label="Max BPM">
                 <BufferedNumberInput
                   min="1"
                   step="1"
@@ -651,13 +679,11 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                     )
                   }
                   onBlurValue={(nextValue) => Math.max(1, Math.floor(nextValue ?? 1))}
-                  className="border-zinc-700 bg-zinc-900"
                 />
-              </div>
+              </Field>
             </div>
           ) : (
-            <div className="space-y-1.5">
-              <Label>BPM</Label>
+            <Field label="BPM">
               <BufferedNumberInput
                 min="1"
                 step="1"
@@ -671,16 +697,14 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                   )
                 }
                 onBlurValue={(nextValue) => Math.max(1, Math.floor(nextValue ?? 1))}
-                className="border-zinc-700 bg-zinc-900"
               />
-            </div>
+            </Field>
           )}
         </div>
       ) : null}
 
       {target.mode === 'effort' ? (
-        <div className="space-y-1.5">
-          <Label>Effort level</Label>
+        <Field label="Effort level">
           <select
             value={target.effortLevel}
             onChange={(e) =>
@@ -691,7 +715,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                 }),
               )
             }
-            className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+            className={FIELD_CONTROL_CLASS}
           >
             {COACH_EFFORT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
@@ -699,11 +723,11 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
               </option>
             ))}
           </select>
-        </div>
+        </Field>
       ) : null}
 
       {target.mode === 'legacy_text' ? (
-        <div className="rounded-md border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-200">
+        <div className="rounded-g-sm border border-partial/35 bg-partial/10 px-3 py-2 text-xs text-g-text">
           Existing target text: {target.legacyText}
         </div>
       ) : null}
@@ -736,6 +760,117 @@ function toLapButtonPressStep(step: WorkoutStep): WorkoutStep {
     durationUnit: '',
     plannedNotes: '',
   };
+}
+
+const INTENSITY_DOT: Record<StepIntensity, string> = {
+  recovery: 'rgba(147, 164, 255, 0.55)',
+  easy: 'var(--g-z2)',
+  hard: 'var(--g-partial)',
+};
+
+type StepActionsProps = {
+  label: string;
+  isFirst: boolean;
+  isLast: boolean;
+  isCollapsed: boolean;
+  compact?: boolean;
+  onMove: (direction: 'up' | 'down') => void;
+  onToggle: () => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+};
+
+/** Reorder / collapse / duplicate / delete buttons. Up and down are the keyboard-accessible reorder controls. */
+function StepActions({ label, isFirst, isLast, isCollapsed, compact = false, onMove, onToggle, onDuplicate, onDelete }: StepActionsProps) {
+  const buttonClass = cn('g-icon-btn', compact ? '[&_svg]:h-4 [&_svg]:w-4' : '[&_svg]:h-[18px] [&_svg]:w-[18px]');
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label={`${label} actions`}>
+      <button
+        type="button"
+        className={buttonClass}
+        title="Move up"
+        aria-label={`Move ${label} up`}
+        onClick={() => onMove('up')}
+        disabled={isFirst}
+      >
+        <ArrowUp aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={buttonClass}
+        title="Move down"
+        aria-label={`Move ${label} down`}
+        onClick={() => onMove('down')}
+        disabled={isLast}
+      >
+        <ArrowDown aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={buttonClass}
+        title={isCollapsed ? 'Expand' : 'Collapse'}
+        aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${label}`}
+        aria-expanded={!isCollapsed}
+        onClick={onToggle}
+      >
+        {isCollapsed ? <ChevronDown aria-hidden="true" /> : <ChevronUp aria-hidden="true" />}
+      </button>
+      <button
+        type="button"
+        className={buttonClass}
+        title="Duplicate"
+        aria-label={`Duplicate ${label}`}
+        onClick={onDuplicate}
+      >
+        <Copy aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className={cn(buttonClass, 'hover:text-missed')}
+        title="Delete"
+        aria-label={`Delete ${label}`}
+        onClick={onDelete}
+      >
+        <Trash2 aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function StepHeader({ number, step, summary, actions }: { number: string; step: WorkoutStep; summary: string; actions: ReactNode }) {
+  const isRepeat = step.stepType === 'repeat';
+  const vdotZone = !isRepeat && step.advancementType !== 'lap_button_press' ? formatVdotZoneChip(step.plannedNotes) : null;
+  return (
+    <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
+        <span
+          className="g-num mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full border border-g-hair text-xs font-semibold text-g-text-2"
+          aria-hidden="true"
+        >
+          {number}
+        </span>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {isRepeat ? (
+              <span className="g-badge g-badge-partial">Repeat block</span>
+            ) : (
+              <span className="inline-flex items-center gap-2 text-sm font-semibold text-g-text">
+                <span
+                  className="h-2 w-2 shrink-0 rounded-full"
+                  style={{ background: INTENSITY_DOT[classifyStepIntensity(step)] }}
+                  aria-hidden="true"
+                />
+                {optionLabel(STEP_TYPE_LABELS, step.stepType)}
+              </span>
+            )}
+            {vdotZone ? <span className="g-badge g-badge-planned g-badge-plain">{vdotZone}</span> : null}
+          </div>
+          <p className="g-small g-sub m-0 break-words">{summary}</p>
+        </div>
+      </div>
+      <div className="min-w-0 sm:shrink-0">{actions}</div>
+    </div>
+  );
 }
 
 export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEditorProps) {
@@ -777,6 +912,17 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
 
   const addStep = () => {
     const created = createStep();
+    onChange([...safeSteps, created]);
+    setStepCollapsed(created.stepKey, false);
+  };
+
+  // Same shape as choosing "repeat" in the step type select on a new step, with one run child ready.
+  const addRepeatBlock = () => {
+    const created = createStep({
+      stepType: 'repeat',
+      repeatCount: 2,
+      children: [createStep({ stepType: 'run' })],
+    });
     onChange([...safeSteps, created]);
     setStepCollapsed(created.stepKey, false);
   };
@@ -831,452 +977,374 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
   };
 
   return (
-    <div className="w-full min-w-0 max-w-full space-y-3">
-      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="min-w-0 flex-1 text-sm font-medium text-zinc-200">Steps</p>
-        <Button type="button" size="sm" className="w-full min-w-0 sm:w-auto sm:shrink-0 sm:whitespace-nowrap" onClick={addStep}>
-          <Plus className="mr-1 h-3.5 w-3.5" />
-          Add step
-        </Button>
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-3">
+      <div className="flex min-w-0 items-center justify-between gap-3">
+        <span className="g-label">Steps</span>
+        <span className="g-small g-muted">Reorder with the arrow buttons</span>
       </div>
 
       {safeSteps.length === 0 ? (
-        <Card className="border-zinc-800 bg-zinc-900/50 p-3 text-xs text-zinc-400">
-          No steps yet. Add a step to begin.
-        </Card>
+        <div className="g-hint text-sm">No steps yet. Add a step to begin.</div>
       ) : (
-        safeSteps.map((step, index) => {
-          const isRepeat = step.stepType === 'repeat';
-          const isLapButtonPress = !isRepeat && step.advancementType === 'lap_button_press';
-          const stepDurationUnits = durationUnitOptions(step.durationKind);
-          const isCollapsed = collapsedStepKeys[step.stepKey] ?? false;
-          const summary = summarizeStep(step);
+        <ol className="m-0 flex min-w-0 list-none flex-col gap-3 p-0">
+          {safeSteps.map((step, index) => {
+            const isRepeat = step.stepType === 'repeat';
+            const isLapButtonPress = !isRepeat && step.advancementType === 'lap_button_press';
+            const stepDurationUnits = durationUnitOptions(step.durationKind);
+            const isCollapsed = collapsedStepKeys[step.stepKey] ?? false;
+            const summary = summarizeStep(step);
+            const stepLabel = `step ${index + 1}`;
 
-          return (
-            <Card key={`${step.stepKey}-${index}`} className="min-w-0 max-w-full space-y-3 overflow-hidden border-zinc-800 bg-zinc-900/50 p-3">
-              <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-zinc-400">Step {index + 1}</p>
-                  <p className="break-words text-sm leading-5 text-zinc-300">{summary}</p>
-                </div>
-                <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-1 sm:w-auto sm:shrink-0 sm:justify-end">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-zinc-400 hover:text-zinc-200 disabled:opacity-40"
-                    title="Move up"
-                    aria-label="Move up"
-                    onClick={() => moveStep(index, 'up')}
-                    disabled={index === 0}
-                  >
-                    <ArrowUp className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-zinc-400 hover:text-zinc-200 disabled:opacity-40"
-                    title="Move down"
-                    aria-label="Move down"
-                    onClick={() => moveStep(index, 'down')}
-                    disabled={index === safeSteps.length - 1}
-                  >
-                    <ArrowDown className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-zinc-400 hover:text-zinc-200"
-                    title={isCollapsed ? 'Expand' : 'Collapse'}
-                    aria-label={isCollapsed ? 'Expand' : 'Collapse'}
-                    onClick={() => setStepCollapsed(step.stepKey, !isCollapsed)}
-                  >
-                    {isCollapsed ? <ChevronDown className="h-4 w-4" /> : <ChevronUp className="h-4 w-4" />}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-zinc-400 hover:text-zinc-200"
-                    title="Duplicate"
-                    aria-label="Duplicate"
-                    onClick={() => duplicateStep(index)}
-                  >
-                    <Copy className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-7 w-7 text-zinc-400 hover:text-red-300"
-                    title="Delete"
-                    aria-label="Delete"
-                    onClick={() => removeStep(index)}
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
+            return (
+              <li
+                key={`${step.stepKey}-${index}`}
+                className={cn(
+                  'g-tile flex min-w-0 max-w-full flex-col gap-3 overflow-hidden',
+                  isRepeat && 'border-partial/45',
+                )}
+                aria-label={`Step ${index + 1}`}
+              >
+                <StepHeader
+                  number={String(index + 1)}
+                  step={step}
+                  summary={summary}
+                  actions={(
+                    <StepActions
+                      label={stepLabel}
+                      isFirst={index === 0}
+                      isLast={index === safeSteps.length - 1}
+                      isCollapsed={isCollapsed}
+                      onMove={(direction) => moveStep(index, direction)}
+                      onToggle={() => setStepCollapsed(step.stepKey, !isCollapsed)}
+                      onDuplicate={() => duplicateStep(index)}
+                      onDelete={() => removeStep(index)}
+                    />
+                  )}
+                />
 
-              {isCollapsed ? null : (
-                <>
-                  <div className="space-y-3">
-                    <div className="space-y-1.5">
-                      <Label>Step type</Label>
-                      <select
-                        value={step.stepType}
-                        onChange={(e) =>
-                          updateStep(index, (current) => ({
-                            ...current,
-                            stepType: e.target.value,
-                            repeatCount: e.target.value === 'repeat' ? current.repeatCount ?? 2 : null,
-                            children: e.target.value === 'repeat' ? current.children : [],
-                          }))
-                        }
-                        className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                      >
-                        {STEP_TYPES.map((value) => (
-                          <option key={value} value={value}>
-                            {value}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                {isCollapsed ? null : (
+                  <>
+                    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                      <Field label="Step type">
+                        <select
+                          value={step.stepType}
+                          onChange={(e) =>
+                            updateStep(index, (current) => ({
+                              ...current,
+                              stepType: e.target.value,
+                              repeatCount: e.target.value === 'repeat' ? current.repeatCount ?? 2 : null,
+                              children: e.target.value === 'repeat' ? current.children : [],
+                            }))
+                          }
+                          className={FIELD_CONTROL_CLASS}
+                        >
+                          {STEP_TYPES.map((value) => (
+                            <option key={value} value={value}>
+                              {optionLabel(STEP_TYPE_LABELS, value)}
+                            </option>
+                          ))}
+                        </select>
+                      </Field>
 
-                    {!isRepeat ? (
-                      <>
-                        <div className="space-y-1.5">
-                          <Label>Advancement</Label>
-                          <select
-                            value={step.advancementType}
-                            onChange={(e) =>
-                              updateStep(index, (current) =>
-                                e.target.value === 'lap_button_press'
-                                  ? toLapButtonPressStep(current)
-                                  : { ...current, advancementType: e.target.value },
-                              )
-                            }
-                            className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                          >
-                            {ADVANCEMENT_TYPES.map((value) => (
-                              <option key={value} value={value}>
-                                {value}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        {isLapButtonPress ? null : (
-                          <>
-                            <div className="space-y-1.5">
-                              <Label>Duration kind</Label>
-                              <select
-                                value={step.durationKind}
-                                onChange={(e) =>
-                                  updateStep(index, (current) => ({
-                                    ...current,
-                                    durationKind: e.target.value,
-                                    durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
-                                  }))
-                                }
-                                className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                              >
-                                {DURATION_KINDS.map((value) => (
-                                  <option key={value} value={value}>
-                                    {value}
-                                  </option>
-                                ))}
-                              </select>
-                            </div>
-                            <div className="space-y-1.5">
-                              <Label>Duration value</Label>
-                              <EditableNumberInput
-                                min="0"
-                                step="any"
-                                value={step.durationValue ?? null}
-                                onChange={(nextValue) =>
-                                  updateStep(index, (current) => ({
-                                    ...current,
-                                    durationValue: nextValue,
-                                  }))
-                                }
-                                className="border-zinc-700 bg-zinc-900"
-                              />
-                            </div>
-                            <div className="space-y-1.5">
-                              <Label>Duration unit</Label>
-                              {stepDurationUnits.length > 0 ? (
+                      {!isRepeat ? (
+                        <>
+                          <Field label="Advancement">
+                            <select
+                              value={step.advancementType}
+                              onChange={(e) =>
+                                updateStep(index, (current) =>
+                                  e.target.value === 'lap_button_press'
+                                    ? toLapButtonPressStep(current)
+                                    : { ...current, advancementType: e.target.value },
+                                )
+                              }
+                              className={FIELD_CONTROL_CLASS}
+                            >
+                              {ADVANCEMENT_TYPES.map((value) => (
+                                <option key={value} value={value}>
+                                  {optionLabel(ADVANCEMENT_LABELS, value)}
+                                </option>
+                              ))}
+                            </select>
+                          </Field>
+                          {isLapButtonPress ? null : (
+                            <>
+                              <Field label="Duration kind">
                                 <select
-                                  value={normalizeDurationUnit(step.durationKind, step.durationUnit)}
-                                  onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
-                                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                                  value={step.durationKind}
+                                  onChange={(e) =>
+                                    updateStep(index, (current) => ({
+                                      ...current,
+                                      durationKind: e.target.value,
+                                      durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
+                                    }))
+                                  }
+                                  className={FIELD_CONTROL_CLASS}
                                 >
-                                  {stepDurationUnits.map((value) => (
+                                  {DURATION_KINDS.map((value) => (
                                     <option key={value} value={value}>
-                                      {value}
+                                      {optionLabel(DURATION_KIND_LABELS, value)}
                                     </option>
                                   ))}
                                 </select>
-                              ) : (
-                                <Input
-                                  value={step.durationUnit}
-                                  onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
-                                  className="border-zinc-700 bg-zinc-900"
-                                />
-                              )}
-                            </div>
-                          </>
-                        )}
-                      </>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <Label>Repeat count</Label>
-                        <EditableNumberInput
-                          min="2"
-                          step="1"
-                          value={step.repeatCount}
-                          onChange={(nextValue) =>
-                            updateStep(index, (current) => ({
-                              ...current,
-                              repeatCount: nextValue,
-                            }))
-                          }
-                          onBlurValue={(nextValue) => {
-                            if (nextValue == null || nextValue < 2) {
-                              return 2;
-                            }
-                            return Math.floor(nextValue);
-                          }}
-                          className="border-zinc-700 bg-zinc-900"
-                        />
-                      </div>
-                    )}
-                  </div>
-
-                  {!isRepeat && !isLapButtonPress ? (
-                    <TargetEditor
-                      value={step.plannedNotes}
-                      onChange={(value) => updateStep(index, (current) => ({ ...current, plannedNotes: value }))}
-                    />
-                  ) : null}
-
-                  {isRepeat ? (
-                    <Card className="min-w-0 max-w-full space-y-2 overflow-x-hidden border-zinc-700 bg-zinc-950/60 p-3">
-                      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="min-w-0 flex-1 text-xs font-medium text-zinc-300">Repeat children</p>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="w-full min-w-0 border-zinc-700 sm:w-auto sm:shrink-0 sm:whitespace-nowrap"
-                          onClick={() => addChildStep(index)}
-                        >
-                          <Plus className="mr-1 h-3.5 w-3.5" />
-                          Add child
-                        </Button>
-                      </div>
-
-                      {(step.children ?? []).length === 0 ? (
-                        <p className="text-xs text-zinc-500">Add at least one child step.</p>
+                              </Field>
+                              <div className="grid min-w-0 grid-cols-2 gap-3">
+                                <Field label="Duration value">
+                                  <EditableNumberInput
+                                    min="0"
+                                    step="any"
+                                    value={step.durationValue ?? null}
+                                    onChange={(nextValue) =>
+                                      updateStep(index, (current) => ({
+                                        ...current,
+                                        durationValue: nextValue,
+                                      }))
+                                    }
+                                  />
+                                </Field>
+                                <Field label="Duration unit">
+                                  {stepDurationUnits.length > 0 ? (
+                                    <select
+                                      value={normalizeDurationUnit(step.durationKind, step.durationUnit)}
+                                      onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
+                                      className={FIELD_CONTROL_CLASS}
+                                    >
+                                      {stepDurationUnits.map((value) => (
+                                        <option key={value} value={value}>
+                                          {optionLabel(DURATION_UNIT_LABELS, value)}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    <input
+                                      value={step.durationUnit}
+                                      onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
+                                      className={FIELD_CONTROL_CLASS}
+                                    />
+                                  )}
+                                </Field>
+                              </div>
+                            </>
+                          )}
+                        </>
                       ) : (
-                        <div className="min-w-0 max-w-full space-y-2">
-                          {step.children.map((child, childIndex) => {
-                            const childDurationUnits = durationUnitOptions(child.durationKind);
-                            const isChildCollapsed = collapsedStepKeys[child.stepKey] ?? false;
-                            const isChildLapButtonPress = child.advancementType === 'lap_button_press';
+                        <Field label="Repeat count">
+                          <EditableNumberInput
+                            min="2"
+                            step="1"
+                            value={step.repeatCount}
+                            onChange={(nextValue) =>
+                              updateStep(index, (current) => ({
+                                ...current,
+                                repeatCount: nextValue,
+                              }))
+                            }
+                            onBlurValue={(nextValue) => {
+                              if (nextValue == null || nextValue < 2) {
+                                return 2;
+                              }
+                              return Math.floor(nextValue);
+                            }}
+                          />
+                        </Field>
+                      )}
+                    </div>
 
-                            return (
-                              <Card
-                                key={`${child.stepKey}-${childIndex}`}
-                                className="min-w-0 max-w-full space-y-2 overflow-hidden border-zinc-700 bg-zinc-900/60 p-2"
-                              >
-                                <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                                  <div className="min-w-0 flex-1">
-                                    <p className="text-xs text-zinc-400">Child {childIndex + 1}</p>
-                                    <p className="break-words text-sm leading-5 text-zinc-300">{summarizeStep(child)}</p>
-                                  </div>
-                                  <div className="flex w-full min-w-0 flex-wrap items-center justify-start gap-1 sm:w-auto sm:shrink-0 sm:justify-end">
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6 text-zinc-400 hover:text-zinc-200 disabled:opacity-40"
-                                      title="Move up"
-                                      aria-label="Move up"
-                                      onClick={() => moveChildStep(index, childIndex, 'up')}
-                                      disabled={childIndex === 0}
-                                    >
-                                      <ArrowUp className="h-3.5 w-3.5" />
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6 text-zinc-400 hover:text-zinc-200 disabled:opacity-40"
-                                      title="Move down"
-                                      aria-label="Move down"
-                                      onClick={() => moveChildStep(index, childIndex, 'down')}
-                                      disabled={childIndex === (step.children?.length ?? 0) - 1}
-                                    >
-                                      <ArrowDown className="h-3.5 w-3.5" />
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6 text-zinc-400 hover:text-zinc-200"
-                                      title={isChildCollapsed ? 'Expand child' : 'Collapse child'}
-                                      aria-label={isChildCollapsed ? 'Expand child' : 'Collapse child'}
-                                      onClick={() => setStepCollapsed(child.stepKey, !isChildCollapsed)}
-                                    >
-                                      {isChildCollapsed ? (
-                                        <ChevronDown className="h-3.5 w-3.5" />
-                                      ) : (
-                                        <ChevronUp className="h-3.5 w-3.5" />
-                                      )}
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6 text-zinc-400 hover:text-zinc-200"
-                                      title="Duplicate"
-                                      aria-label="Duplicate"
-                                      onClick={() => duplicateChildStep(index, childIndex)}
-                                    >
-                                      <Copy className="h-3.5 w-3.5" />
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-6 w-6 text-zinc-400 hover:text-red-300"
-                                      title="Delete"
-                                      aria-label="Delete"
-                                      onClick={() => removeChildStep(index, childIndex)}
-                                    >
-                                      <Trash2 className="h-3.5 w-3.5" />
-                                    </Button>
-                                  </div>
-                                </div>
-                                {isChildCollapsed ? null : (
-                                  <>
-                                    <div className="space-y-2">
-                                      <select
-                                        value={child.stepType}
-                                        onChange={(e) =>
-                                          updateChildStep(index, childIndex, (current) => ({
-                                            ...current,
-                                            stepType: e.target.value,
-                                          }))
-                                        }
-                                        className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                                      >
-                                        {CHILD_STEP_TYPES.map((value) => (
-                                          <option key={value} value={value}>
-                                            {value}
-                                          </option>
-                                        ))}
-                                      </select>
-                                      <select
-                                        value={child.advancementType}
-                                        onChange={(e) =>
-                                          updateChildStep(index, childIndex, (current) => ({
-                                            ...(e.target.value === 'lap_button_press'
-                                              ? toLapButtonPressStep(current)
-                                              : { ...current, advancementType: e.target.value }),
-                                          }))
-                                        }
-                                        className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                                      >
-                                        {ADVANCEMENT_TYPES.map((value) => (
-                                          <option key={value} value={value}>
-                                            {value}
-                                          </option>
-                                        ))}
-                                      </select>
-                                      {isChildLapButtonPress ? null : (
-                                        <>
+                    {!isRepeat && !isLapButtonPress ? (
+                      <TargetEditor
+                        value={step.plannedNotes}
+                        onChange={(value) => updateStep(index, (current) => ({ ...current, plannedNotes: value }))}
+                      />
+                    ) : null}
+
+                    {isRepeat ? (
+                      <div className="flex min-w-0 max-w-full flex-col gap-3 overflow-x-hidden">
+                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                          <span className="g-label">Repeated steps</span>
+                          <button
+                            type="button"
+                            className="g-btn"
+                            onClick={() => addChildStep(index)}
+                          >
+                            <Plus aria-hidden="true" />
+                            Add child
+                          </button>
+                        </div>
+
+                        {(step.children ?? []).length === 0 ? (
+                          <p className="g-small g-muted m-0">Add at least one child step.</p>
+                        ) : (
+                          <ol className="m-0 flex min-w-0 max-w-full list-none flex-col gap-2 p-0">
+                            {step.children.map((child, childIndex) => {
+                              const childDurationUnits = durationUnitOptions(child.durationKind);
+                              const isChildCollapsed = collapsedStepKeys[child.stepKey] ?? false;
+                              const isChildLapButtonPress = child.advancementType === 'lap_button_press';
+                              const childLabel = `step ${index + 1}.${childIndex + 1}`;
+
+                              return (
+                                <li
+                                  key={`${child.stepKey}-${childIndex}`}
+                                  className="flex min-w-0 max-w-full flex-col gap-3 overflow-hidden rounded-g-md border border-g-hair-soft bg-black/20 p-3"
+                                  aria-label={`Step ${index + 1}.${childIndex + 1}`}
+                                >
+                                  <StepHeader
+                                    number={`${index + 1}.${childIndex + 1}`}
+                                    step={child}
+                                    summary={summarizeStep(child)}
+                                    actions={(
+                                      <StepActions
+                                        compact
+                                        label={childLabel}
+                                        isFirst={childIndex === 0}
+                                        isLast={childIndex === (step.children?.length ?? 0) - 1}
+                                        isCollapsed={isChildCollapsed}
+                                        onMove={(direction) => moveChildStep(index, childIndex, direction)}
+                                        onToggle={() => setStepCollapsed(child.stepKey, !isChildCollapsed)}
+                                        onDuplicate={() => duplicateChildStep(index, childIndex)}
+                                        onDelete={() => removeChildStep(index, childIndex)}
+                                      />
+                                    )}
+                                  />
+                                  {isChildCollapsed ? null : (
+                                    <>
+                                      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                                        <Field label="Step type">
                                           <select
-                                            value={child.durationKind}
+                                            value={child.stepType}
                                             onChange={(e) =>
                                               updateChildStep(index, childIndex, (current) => ({
                                                 ...current,
-                                                durationKind: e.target.value,
-                                                durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
+                                                stepType: e.target.value,
                                               }))
                                             }
-                                            className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                                            className={FIELD_CONTROL_CLASS}
                                           >
-                                            {DURATION_KINDS.map((value) => (
+                                            {CHILD_STEP_TYPES.map((value) => (
                                               <option key={value} value={value}>
-                                                {value}
+                                                {optionLabel(STEP_TYPE_LABELS, value)}
                                               </option>
                                             ))}
                                           </select>
-                                          {childDurationUnits.length > 0 ? (
-                                            <select
-                                              value={normalizeDurationUnit(child.durationKind, child.durationUnit)}
-                                              onChange={(e) =>
-                                                updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
-                                              }
-                                              className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                                            >
-                                              {childDurationUnits.map((value) => (
-                                                <option key={value} value={value}>
-                                                  {value}
-                                                </option>
-                                              ))}
-                                            </select>
-                                          ) : (
-                                            <Input
-                                              value={child.durationUnit}
-                                              onChange={(e) =>
-                                                updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
-                                              }
-                                              className="border-zinc-700 bg-zinc-900"
-                                            />
-                                          )}
-                                          <EditableNumberInput
-                                            min="0"
-                                            step="any"
-                                            value={child.durationValue ?? null}
-                                            onChange={(nextValue) =>
+                                        </Field>
+                                        <Field label="Advancement">
+                                          <select
+                                            value={child.advancementType}
+                                            onChange={(e) =>
                                               updateChildStep(index, childIndex, (current) => ({
-                                                ...current,
-                                                durationValue: nextValue,
+                                                ...(e.target.value === 'lap_button_press'
+                                                  ? toLapButtonPressStep(current)
+                                                  : { ...current, advancementType: e.target.value }),
                                               }))
                                             }
-                                            className="border-zinc-700 bg-zinc-900"
-                                            placeholder="Duration value"
-                                          />
-                                        </>
-                                      )}
-                                    </div>
-                                    {!isChildLapButtonPress ? (
-                                      <TargetEditor
-                                        value={child.plannedNotes}
-                                        onChange={(value) =>
-                                          updateChildStep(index, childIndex, (current) => ({ ...current, plannedNotes: value }))
-                                        }
-                                      />
-                                    ) : null}
-                                  </>
-                                )}
-                              </Card>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </Card>
-                  ) : null}
-                </>
-              )}
-            </Card>
-          );
-        })
+                                            className={FIELD_CONTROL_CLASS}
+                                          >
+                                            {ADVANCEMENT_TYPES.map((value) => (
+                                              <option key={value} value={value}>
+                                                {optionLabel(ADVANCEMENT_LABELS, value)}
+                                              </option>
+                                            ))}
+                                          </select>
+                                        </Field>
+                                        {isChildLapButtonPress ? null : (
+                                          <>
+                                            <Field label="Duration kind">
+                                              <select
+                                                value={child.durationKind}
+                                                onChange={(e) =>
+                                                  updateChildStep(index, childIndex, (current) => ({
+                                                    ...current,
+                                                    durationKind: e.target.value,
+                                                    durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
+                                                  }))
+                                                }
+                                                className={FIELD_CONTROL_CLASS}
+                                              >
+                                                {DURATION_KINDS.map((value) => (
+                                                  <option key={value} value={value}>
+                                                    {optionLabel(DURATION_KIND_LABELS, value)}
+                                                  </option>
+                                                ))}
+                                              </select>
+                                            </Field>
+                                            <div className="grid min-w-0 grid-cols-2 gap-3">
+                                              <Field label="Duration value">
+                                                <EditableNumberInput
+                                                  min="0"
+                                                  step="any"
+                                                  value={child.durationValue ?? null}
+                                                  onChange={(nextValue) =>
+                                                    updateChildStep(index, childIndex, (current) => ({
+                                                      ...current,
+                                                      durationValue: nextValue,
+                                                    }))
+                                                  }
+                                                  placeholder="Duration value"
+                                                />
+                                              </Field>
+                                              <Field label="Duration unit">
+                                                {childDurationUnits.length > 0 ? (
+                                                  <select
+                                                    value={normalizeDurationUnit(child.durationKind, child.durationUnit)}
+                                                    onChange={(e) =>
+                                                      updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
+                                                    }
+                                                    className={FIELD_CONTROL_CLASS}
+                                                  >
+                                                    {childDurationUnits.map((value) => (
+                                                      <option key={value} value={value}>
+                                                        {optionLabel(DURATION_UNIT_LABELS, value)}
+                                                      </option>
+                                                    ))}
+                                                  </select>
+                                                ) : (
+                                                  <input
+                                                    value={child.durationUnit}
+                                                    onChange={(e) =>
+                                                      updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
+                                                    }
+                                                    className={FIELD_CONTROL_CLASS}
+                                                  />
+                                                )}
+                                              </Field>
+                                            </div>
+                                          </>
+                                        )}
+                                      </div>
+                                      {!isChildLapButtonPress ? (
+                                        <TargetEditor
+                                          value={child.plannedNotes}
+                                          onChange={(value) =>
+                                            updateChildStep(index, childIndex, (current) => ({ ...current, plannedNotes: value }))
+                                          }
+                                        />
+                                      ) : null}
+                                    </>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        )}
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </li>
+            );
+          })}
+        </ol>
       )}
+
+      <div className="flex min-w-0 flex-wrap gap-2">
+        <button type="button" className="g-btn" onClick={addStep}>
+          <Plus aria-hidden="true" />
+          Add step
+        </button>
+        <button type="button" className="g-btn" onClick={addRepeatBlock}>
+          <Plus aria-hidden="true" />
+          Add repeat block
+        </button>
+      </div>
     </div>
   );
 }
