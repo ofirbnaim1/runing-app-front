@@ -1,18 +1,27 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
-import { Card } from '../components/ui/card';
-import { Button } from '../components/ui/button';
-import { LoadingState } from '../components/LoadingState';
+import { CalendarPlus, Library, MoreHorizontal, Plus, RefreshCw, Search } from 'lucide-react';
+import {
+  GlassEmptyState,
+  GlassLoadingState,
+  PageHeader,
+  SegmentedControl,
+  type SegmentOption,
+} from '../components/glass';
+import { ShellTopbarActions } from '../components/shell/ShellSlots';
+import {
+  PlanningNotice,
+  StepsStructureBar,
+  WorkoutSummaryPanel,
+  formatWorkoutMeta,
+} from '../components/planning/WorkoutStructureBar';
+import { filterAndSortLibrary, type LibrarySort } from '../components/planning/library-filters';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Textarea } from '../components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -48,6 +57,13 @@ type TemplateFormState = {
   notes: string;
   steps: WorkoutStep[];
 };
+
+const INPUT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
+
+const LIBRARY_SORT_OPTIONS: ReadonlyArray<SegmentOption<LibrarySort>> = [
+  { value: 'recent', label: 'Recent' },
+  { value: 'az', label: 'A–Z' },
+];
 
 function createDefaultStep(): WorkoutStep {
   return {
@@ -121,6 +137,12 @@ export function PlanningTemplates() {
   const sortedTemplates = useMemo(
     () => [...templates].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [templates],
+  );
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<LibrarySort>('recent');
+  const visibleTemplates = useMemo(
+    () => filterAndSortLibrary(sortedTemplates, query, sort),
+    [query, sort, sortedTemplates],
   );
 
   const openCreate = () => {
@@ -263,70 +285,97 @@ export function PlanningTemplates() {
     }
   };
 
+  // Same hand-off as "save and schedule": Planned Workouts creates a copy and opens its schedule dialog.
+  const assignTemplate = (templateId: string) => {
+    navigate('/planning/planned-workouts', {
+      state: {
+        scheduleTemplateId: templateId,
+        createRequestId: createClientId(),
+      },
+    });
+  };
+
+  const headerActions = (
+    <>
+      <button type="button" className="g-btn" onClick={() => void loadTemplates()}>
+        <RefreshCw aria-hidden="true" />
+        Refresh
+      </button>
+      <button type="button" className="g-btn g-btn-accent" onClick={openCreate}>
+        <Plus aria-hidden="true" />
+        Create workout
+      </button>
+    </>
+  );
+
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
-      <div className="px-4 pb-4 pt-8 pt-safe">
-        <h1 className="text-2xl font-bold">Workout Library</h1>
-        <p className="mt-2 text-sm text-zinc-400">Library workouts are reusable. Editing them affects future uses only.</p>
+    <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4 text-g-text lg:p-0">
+      <ShellTopbarActions>{headerActions}</ShellTopbarActions>
+      <PageHeader
+        title="Workout Library"
+        subtitle={`${sortedTemplates.length} library workouts · reusable; editing affects future uses only`}
+        actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
+      />
+
+      {success ? <PlanningNotice tone="success">{success}</PlanningNotice> : null}
+      {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
+
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+        <label className="g-search min-w-0 flex-1">
+          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="sr-only">Search library workouts</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={`Search ${sortedTemplates.length} workouts`}
+            className="text-base md:text-[13.5px]"
+          />
+        </label>
+        <SegmentedControl
+          ariaLabel="Sort library"
+          value={sort}
+          onChange={setSort}
+          options={LIBRARY_SORT_OPTIONS}
+          className="self-start sm:self-auto"
+        />
       </div>
 
-      <div className="space-y-3 px-4">
-        {success ? (
-          <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card>
-        ) : null}
-        {error ? (
-          <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card>
-        ) : null}
-
-        <Card className="border-zinc-800 bg-zinc-900/60 p-3">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-zinc-400">{sortedTemplates.length} library workouts</p>
-            <div className="flex gap-2">
-              <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void loadTemplates()}>
-                <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                Refresh
-              </Button>
-              <Button type="button" size="sm" onClick={openCreate}>
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                Create workout
-              </Button>
-            </div>
-          </div>
-        </Card>
-
-        {loading ? (
-          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60 p-8" />
-        ) : sortedTemplates.length === 0 ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
-            <p className="text-sm text-zinc-400">No library workouts yet.</p>
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {sortedTemplates.map((template, index) => {
-              const rowKey = workoutActionRowKey('template', template.templateId, template.createdAt, index);
-              const hasTemplateId = hasPersistedWorkoutId(template.templateId);
-              return (
-              <Card key={rowKey} className="border-zinc-800 bg-zinc-900/60 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-zinc-100">{template.name}</p>
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-xs text-zinc-400">{template.notes || 'No notes'}</p>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      {template.steps.length} steps | v{template.version} | updated {formatAppDateTime(template.updatedAt)}
-                    </p>
+      {loading ? (
+        <GlassLoadingState label="Loading library workouts..." />
+      ) : sortedTemplates.length === 0 ? (
+        <GlassEmptyState
+          icon={<Library />}
+          title="No library workouts yet."
+          description="Build a workout once and reuse it for any athlete or group."
+          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>Create workout</button>}
+        />
+      ) : visibleTemplates.length === 0 ? (
+        <GlassEmptyState
+          icon={<Search />}
+          title="No workouts match your search."
+          action={<button type="button" className="g-btn" onClick={() => setQuery('')}>Clear search</button>}
+        />
+      ) : (
+        <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:gap-4 xl:grid-cols-4">
+          {visibleTemplates.map((template, index) => {
+            const rowKey = workoutActionRowKey('template', template.templateId, template.createdAt, index);
+            const hasTemplateId = hasPersistedWorkoutId(template.templateId);
+            return (
+              <li key={rowKey} className="g-card g-glass flex min-w-0 flex-col gap-3 p-[18px] lg:p-5">
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <span className="g-small g-muted g-num">v{template.version} · updated {formatAppDateTime(template.updatedAt)}</span>
+                    <h2 className="g-h3 m-0 break-words">{template.name}</h2>
                   </div>
                   <DropdownMenu
                     open={openActionMenuKey === rowKey}
                     onOpenChange={(open) => setOpenActionMenuKey(open ? rowKey : null)}
                   >
                     <DropdownMenuTrigger asChild>
-                      <Button
+                      <button
                         type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8 shrink-0 text-zinc-300"
+                        className="g-icon-btn shrink-0"
                         title="More actions"
                         aria-label={`More actions for ${template.name}`}
                         aria-haspopup="menu"
@@ -334,8 +383,8 @@ export function PlanningTemplates() {
                         onPointerDown={(event) => event.stopPropagation()}
                         onClick={(event) => event.stopPropagation()}
                       >
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
+                        <MoreHorizontal aria-hidden="true" />
+                      </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-44">
                       <DropdownMenuItem onSelect={() => { setOpenActionMenuKey(null); openEdit(template); }}>
@@ -357,92 +406,127 @@ export function PlanningTemplates() {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
-              </Card>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                <StepsStructureBar steps={template.steps} height={20} />
+                <p className="g-small g-sub m-0 g-num">{formatWorkoutMeta(template.steps)}</p>
+                <p className="g-small g-muted m-0 line-clamp-2 break-words">{template.notes || 'No notes'}</p>
+                <div className="mt-auto flex min-w-0 flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    className="g-btn g-btn-accent"
+                    disabled={!hasTemplateId}
+                    onClick={() => { if (hasTemplateId) assignTemplate(template.templateId); }}
+                  >
+                    <CalendarPlus aria-hidden="true" />
+                    Assign
+                  </button>
+                  <button type="button" className="g-btn" onClick={() => openEdit(template)}>
+                    Edit
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+          <li className="hidden min-w-0 xl:flex">
+            <button
+              type="button"
+              onClick={openCreate}
+              className="g-card flex w-full min-w-0 flex-col items-center justify-center gap-3 border border-dashed border-g-hair-strong bg-transparent p-5 text-g-text-2 hover:text-g-text"
+            >
+              <span className="g-icon-btn g-btn-accent" aria-hidden="true"><Plus /></span>
+              <span className="g-h3">New library workout</span>
+            </button>
+          </li>
+        </ul>
+      )}
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-2xl lg:max-w-5xl">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit library workout' : 'Create library workout'}</DialogTitle>
+            <DialogDescription className="text-g-muted">
+              Library workouts are reusable. Editing them affects future uses only.
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label>Name</Label>
-              <Input
-                value={form.name}
-                onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))}
-                className="border-zinc-700 bg-zinc-900"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Notes</Label>
-              <Textarea
-                value={form.notes}
-                onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))}
-                className="border-zinc-700 bg-zinc-900"
+          <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="flex min-w-0 flex-col gap-4">
+              <label className="g-field">
+                <span className="g-field-label">Name</span>
+                <input
+                  value={form.name}
+                  onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))}
+                  className={INPUT_CLASS}
+                />
+              </label>
+
+              <BasicWorkoutStepEditor
+                steps={form.steps}
+                onChange={(steps) => setForm((current) => ({ ...current, steps }))}
               />
             </div>
 
-            <BasicWorkoutStepEditor
-              steps={form.steps}
-              onChange={(steps) => setForm((current) => ({ ...current, steps }))}
-            />
+            <WorkoutSummaryPanel steps={form.steps} className="lg:self-start">
+              <label className="g-field">
+                <span className="g-field-label">Notes</span>
+                <textarea
+                  value={form.notes}
+                  onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))}
+                  className="g-input text-base md:text-[13.5px]"
+                  rows={4}
+                />
+              </label>
+            </WorkoutSummaryPanel>
           </div>
 
-          {formError ? (
-            <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{formError}</Card>
-          ) : null}
+          {formError ? <PlanningNotice tone="error">{formError}</PlanningNotice> : null}
 
-          <DialogFooter>
-            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setFormOpen(false)}>
+          <DialogFooter className="gap-2">
+            <button type="button" className="g-btn" onClick={() => setFormOpen(false)}>
               Cancel
-            </Button>
+            </button>
             {editing ? (
-              <Button type="button" onClick={() => void saveTemplate()} disabled={saving}>
+              <button type="button" className="g-btn g-btn-accent" onClick={() => void saveTemplate()} disabled={saving}>
                 {saving ? 'Saving...' : 'Save workout'}
-              </Button>
+              </button>
             ) : (
-              <Button type="button" onClick={openPreview} disabled={saving}>
+              <button type="button" className="g-btn g-btn-accent" onClick={openPreview} disabled={saving}>
                 Preview workout
-              </Button>
+              </button>
             )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-xl">
           <DialogHeader>
             <DialogTitle>Workout Summary Preview</DialogTitle>
-            <DialogDescription className="text-zinc-400">Review before creating this library workout.</DialogDescription>
+            <DialogDescription className="text-g-muted">Review before creating this library workout.</DialogDescription>
           </DialogHeader>
 
-          <Card className="space-y-2 border-zinc-800 bg-zinc-900/60 p-3">
-            <p className="text-sm font-semibold text-zinc-100">{form.name.trim() || 'Untitled workout'}</p>
-            <p className="text-xs text-zinc-400">{form.notes.trim() || 'No notes'}</p>
-            <p className="text-xs text-zinc-500">{form.steps.length} steps</p>
+          <div className="g-tile flex min-w-0 flex-col gap-2">
+            <p className="g-h3 m-0 break-words">{form.name.trim() || 'Untitled workout'}</p>
+            <p className="g-small g-muted m-0 break-words">{form.notes.trim() || 'No notes'}</p>
+            <p className="g-small g-muted m-0">{form.steps.length} steps</p>
+            <StepsStructureBar steps={form.steps} height={18} />
             <RunAveragePace steps={form.steps} />
-              <div className="space-y-1.5 border-t border-zinc-800 pt-2">
-                {previewItems.map((item, index) => (
-                  <div key={`${item.label}-${index}`} className={`min-w-0 ${item.nested ? 'pl-4' : ''}`}>
-                    <p className="break-words text-xs font-medium text-zinc-200">{item.label}</p>
-                    {item.details ? <p className="break-words pl-3 text-xs text-zinc-400">{item.details}</p> : null}
-                  </div>
-                ))}
-              </div>
-          </Card>
+            <div className="flex flex-col gap-1.5 border-t border-g-hair pt-2">
+              {previewItems.map((item, index) => (
+                <div key={`${item.label}-${index}`} className={`min-w-0 ${item.nested ? 'pl-4' : ''}`}>
+                  <p className="m-0 break-words text-xs font-medium text-g-text">{item.label}</p>
+                  {item.details ? <p className="m-0 break-words pl-3 text-xs text-g-muted">{item.details}</p> : null}
+                </div>
+              ))}
+            </div>
+          </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setPreviewOpen(false)}>
+          <DialogFooter className="gap-2">
+            <button type="button" className="g-btn" onClick={() => setPreviewOpen(false)}>
               Back to editing
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
+              className="g-btn g-btn-accent"
               onClick={async () => {
                 setPreviewOpen(false);
                 await saveTemplate();
@@ -450,40 +534,39 @@ export function PlanningTemplates() {
               disabled={saving}
             >
               {saving ? 'Creating...' : 'Confirm and create'}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Delete library workout?</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription className="text-g-muted">
               This will permanently delete this workout from the library.
             </DialogDescription>
           </DialogHeader>
 
-          <DialogFooter>
-            <Button
+          <DialogFooter className="gap-2">
+            <button
               type="button"
-              variant="outline"
-              className="border-zinc-700"
+              className="g-btn"
               onClick={() => {
                 setDeleteOpen(false);
                 setDeleteTarget(null);
               }}
             >
               Cancel
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
-              variant="destructive"
+              className="g-btn border-missed/45 text-missed"
               onClick={() => deleteTarget ? void handleDelete(deleteTarget) : undefined}
               disabled={deleting || !deleteTarget}
             >
               {deleting ? 'Deleting...' : 'Delete workout'}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
