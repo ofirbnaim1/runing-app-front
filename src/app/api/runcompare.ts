@@ -23,7 +23,6 @@ import type {
   UpdateMyGoalRequestDto,
   UpdateMyProfileRequestDto,
   AthleteWorkoutListResponseDto,
-  AthleteTrainingProfileDto,
   WeeklyComparisonPeriodRequestDto,
   WeeklyComparisonResponseDto,
   WorkoutComparisonResponseDto,
@@ -31,8 +30,12 @@ import type {
   WorkoutSearchParams,
   WorkoutSearchResponseDto,
   WeeklyRunningTargetDto,
+  AthleteWorkoutsQuery,
+  AthleteTrainingProfileDto,
+  LinkPlannedWorkoutActivityRequestDto,
   TrainingLoadResponseDto,
 } from './contracts';
+import type { AssignedWorkout } from './planning-contracts';
 
 export async function fetchHomeDashboard(athleteEmail: string, range: DashboardRange) {
   const response = await apiClient.get<HomeDashboardDto>('/api/dashboard/home', {
@@ -55,9 +58,8 @@ export async function fetchWorkouts(params: WorkoutSearchParams) {
   return response.data;
 }
 
-// `executionStatus` (D1) narrows the list, e.g. "completed,partial"; omit it for every item.
-export async function fetchAthleteWorkouts(query: { executionStatus?: string } = {}) {
-  const params = query.executionStatus ? { executionStatus: query.executionStatus } : undefined;
+export async function fetchAthleteWorkouts(query?: AthleteWorkoutsQuery) {
+  const params = query?.executionStatus ? { executionStatus: query.executionStatus } : undefined;
   const response = await apiClient.get<AthleteWorkoutListResponseDto>('/api/athlete/workouts', params ? { params } : undefined);
   return response.data;
 }
@@ -135,13 +137,6 @@ export async function updateMyProfile(payload: Partial<UpdateMyProfileRequestDto
   return response.data;
 }
 
-// D5: HR zones and the VDOT pace table for the signed-in athlete. Athlete role only; returns
-// 403 for coaches / owners and 404 when the athlete has no profile (or before the D5 deploy).
-export async function fetchMyTrainingProfile() {
-  const response = await apiClient.get<AthleteTrainingProfileDto>('/api/athlete/training-profile');
-  return response.data;
-}
-
 export async function fetchMyGoal() {
   const response = await apiClient.get<MyGoalDto>('/api/profile/me/goal');
   return response.data;
@@ -216,8 +211,34 @@ export async function requestGarminAuthorizationUrl(athleteEmail: string, reques
   return response.data.authorizationUrl;
 }
 
-// D5: weekly training load (TRIMP) for the signed-in athlete. `weeks` = full weeks before the current one (1-26).
+// D1 manual link: the athlete links one of their own runs to their planned workout.
+export async function linkMyPlannedWorkoutActivity(assignedWorkoutId: string, activityId: string) {
+  const body: LinkPlannedWorkoutActivityRequestDto = { activityId };
+  const response = await apiClient.put<AssignedWorkout>(
+    `/api/athlete/planned-workouts/${encodeURIComponent(assignedWorkoutId)}/activity`,
+    body,
+  );
+  return response.data;
+}
+
+export async function unlinkMyPlannedWorkoutActivity(assignedWorkoutId: string) {
+  const response = await apiClient.delete<AssignedWorkout>(
+    `/api/athlete/planned-workouts/${encodeURIComponent(assignedWorkoutId)}/activity`,
+  );
+  return response.data;
+}
+
+// D5: weekly TRIMP load; `weeks` = full weeks before the current one (1–26, default 8 on the server).
 export async function fetchMyTrainingLoad(weeks?: number) {
-  const response = await apiClient.get<TrainingLoadResponseDto>('/api/athlete/training-load', weeks ? { params: { weeks } } : undefined);
+  const response = await apiClient.get<TrainingLoadResponseDto>(
+    '/api/athlete/training-load',
+    weeks ? { params: { weeks } } : undefined,
+  );
+  return response.data;
+}
+
+// D5: HR zones, VDOT and pace table for the signed-in athlete.
+export async function fetchMyTrainingProfile() {
+  const response = await apiClient.get<AthleteTrainingProfileDto>('/api/athlete/training-profile');
   return response.data;
 }

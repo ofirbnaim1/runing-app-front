@@ -1,0 +1,436 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import type {
+  AthleteTrainingProfileDto,
+  AthleteWorkoutListItemDto,
+  TrainingLoadResponseDto,
+  WeeklyRunningTargetDto,
+  WorkoutSummaryListItemDto,
+} from '../../api/contracts';
+import { toApiError } from '../../api/client';
+import {
+  fetchAthleteWorkouts,
+  fetchMyTrainingLoad,
+  fetchMyTrainingProfile,
+  fetchMyWeeklyRunningTarget,
+  fetchWorkouts,
+} from '../../api/runcompare';
+import { useSession } from '../../session-provider';
+import { formatDuration, formatPace, formatWeekRangeCompact } from '../../utils/formatters';
+import { isRunningWorkoutSummary } from '../../utils/runningActivities';
+import {
+  addDaysToKey,
+  buildBaseline,
+  buildWeekSummary,
+  buildWeeklyHistory,
+  compareWeekToBaseline,
+  formatKmDelta,
+  formatMinutesDelta,
+  formatPaceDelta,
+  formatRunsDelta,
+  getWeekStartKey,
+  type WeekDaySummary,
+  type WeeklyBaselineMode,
+} from '../../utils/weeklySummary';
+import { ChipDock, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, Ring, SegmentedControl, StatTile, StatusBadge, ToneBadge } from '../glass';
+import { cn } from '../ui/utils';
+import { WeeklyBarsChart, type WeeklyBarPoint } from './WeeklyBarsChart';
+
+type WeeklyMetric = 'distance' | 'time' | 'load' | 'zones';
+
+const HISTORY_WEEKS = 8;
+
+const BASELINE_OPTIONS = [
+  { value: 'last-week', label: 'vs last week' },
+  { value: 'four-week-avg', label: 'vs 4-week avg' },
+] as const;
+
+const METRIC_ITEMS = [
+  { value: 'distance', label: 'Distance' },
+  { value: 'time', label: 'Time' },
+  { value: 'load', label: 'Load' },
+  { value: 'zones', label: 'Zones' },
+] as const;
+
+const ZONE_DOT = ['bg-z1', 'bg-z2', 'bg-z3', 'bg-z4', 'bg-z5'];
+
+const ZONE_METHOD_LABELS: Record<string, string> = {
+  custom: 'Set by coach',
+  lthr: 'From LTHR',
+  hrr: 'Karvonen (heart-rate reserve)',
+  max_hr: '% of max HR',
+  estimated: 'Estimated from age',
+};
+
+function formatKm(value: number) {
+  return (Math.round(value * 10) / 10).toFixed(1);
+}
+
+function formatWeekTick(weekStart: string, currentWeekStart: string) {
+  if (weekStart === currentWeekStart) return 'This wk';
+  const [year, month, day] = weekStart.split('-').map(Number);
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(year, month - 1, day));
+}
+
+function DayRow({ day }: { day: WeekDaySummary }) {
+  const plan = day.planned[0] ?? null;
+  const title = day.planned.length > 0
+    ? day.planned.map((entry) => entry.title).join(' + ')
+    : day.runCount > 0
+      ? `Run${day.runCount > 1 ? ` × ${day.runCount}` : ''}`
+      : 'Rest';
+  const kmLabel = day.actualKm > 0 ? formatKm(day.actualKm) : null;
+
+  let badge: ReactNode = <ToneBadge tone="neutral" title="No workout">—</ToneBadge>;
+  if (plan?.executionStatus) {
+    // A done plan reads as the km run that day; the colour still follows executionStatus.
+    const label = (plan.executionStatus === 'completed' || plan.executionStatus === 'partial') && kmLabel ? kmLabel : null;
+    badge = <StatusBadge status={plan.executionStatus} label={label} />;
+  } else if (day.runCount > 0) {
+    badge = <StatusBadge status="unplanned" label={kmLabel ? `${kmLabel} km` : null} />;
+  } else if (plan) {
+    badge = <ToneBadge tone="planned">Planned</ToneBadge>;
+  }
+
+  return (
+    <li className="flex min-h-[48px] min-w-0 items-center gap-3 border-b border-g-hair-soft py-2 last:border-0">
+      <span className="g-small g-muted w-9 shrink-0">{day.weekday}</span>
+      <span className={cn('min-w-0 flex-1 truncate text-[14.5px]', day.planned.length || day.runCount ? 'text-g-text' : 'text-g-muted')}>{title}</span>
+      {badge}
+    </li>
+  );
+}
+
+type WeeklyOverviewProps = {
+  /** Week-by-week table rendered under the overview, given the loaded runs (null while loading). */
+  renderHistory?: (runs: WorkoutSummaryListItemDto[] | null) => ReactNode;
+};
+
+export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
+  const { athleteEmail, authContext } = useSession();
+  const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
+  const currentWeekStart = getWeekStartKey(new Date());
+  const [weekStart, setWeekStart] = useState(currentWeekStart);
+  const [baselineMode, setBaselineMode] = useState<WeeklyBaselineMode>('last-week');
+  const [metric, setMetric] = useState<WeeklyMetric>('distance');
+  const [runs, setRuns] = useState<WorkoutSummaryListItemDto[] | null>(null);
+  const [plans, setPlans] = useState<AthleteWorkoutListItemDto[]>([]);
+  const [target, setTarget] = useState<WeeklyRunningTargetDto | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [load, setLoad] = useState<TrainingLoadResponseDto | null>(null);
+  const [loadState, setLoadState] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
+  const [profile, setProfile] = useState<AthleteTrainingProfileDto | null>(null);
+  const [profileState, setProfileState] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
+
+  useEffect(() => {
+    if (!athleteEmail) return;
+    let cancelled = false;
+    setLoading(true);
+    setError('');
+    setRuns(null);
+
+    Promise.all([
+      fetchWorkouts({ athleteEmail }),
+      isAthlete ? fetchAthleteWorkouts().catch(() => ({ items: [] as AthleteWorkoutListItemDto[] })) : Promise.resolve({ items: [] as AthleteWorkoutListItemDto[] }),
+      isAthlete ? fetchMyWeeklyRunningTarget().catch(() => null) : Promise.resolve(null),
+    ])
+      .then(([workoutResponse, athleteWorkouts, weeklyTarget]) => {
+        if (cancelled) return;
+        setRuns(workoutResponse.items);
+        setPlans(athleteWorkouts.items);
+        setTarget(weeklyTarget);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setRuns([]);
+        setError(toApiError(err).message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [athleteEmail, isAthlete]);
+
+  // D5 data is loaded only when its chip is opened.
+  useEffect(() => {
+    if (metric !== 'load' || loadState !== 'idle') return;
+    if (!isAthlete) {
+      setLoadState('unavailable');
+      return;
+    }
+    setLoadState('loading');
+    fetchMyTrainingLoad(HISTORY_WEEKS - 1)
+      .then((response) => {
+        setLoad(response);
+        setLoadState('ready');
+      })
+      .catch(() => setLoadState('unavailable'));
+  }, [isAthlete, loadState, metric]);
+
+  useEffect(() => {
+    if (metric !== 'zones' || profileState !== 'idle') return;
+    if (!isAthlete) {
+      setProfileState('unavailable');
+      return;
+    }
+    setProfileState('loading');
+    fetchMyTrainingProfile()
+      .then((response) => {
+        setProfile(response);
+        setProfileState('ready');
+      })
+      .catch(() => setProfileState('unavailable'));
+  }, [isAthlete, metric, profileState]);
+
+  const runningRuns = useMemo(() => (runs ?? []).filter(isRunningWorkoutSummary), [runs]);
+  const targetKm = target?.hasTarget && target.targetKm ? target.targetKm : null;
+  const summary = useMemo(
+    () => buildWeekSummary({ weekStart, plans, runs: runningRuns, targetKm }),
+    [plans, runningRuns, targetKm, weekStart],
+  );
+  const history = useMemo(() => buildWeeklyHistory(weekStart, HISTORY_WEEKS, plans, runningRuns), [plans, runningRuns, weekStart]);
+  const baseline = useMemo(() => buildBaseline(history, weekStart, baselineMode), [baselineMode, history, weekStart]);
+  const deltas = compareWeekToBaseline(summary, baseline);
+  const baselineLabel = baselineMode === 'last-week' ? 'vs last week' : 'vs 4-week avg';
+
+  if (!athleteEmail) {
+    return (
+      <div className="flex min-w-0 flex-col px-4 pt-safe pt-8 pb-8 lg:p-0">
+        <GlassEmptyState title="Missing athlete context" description="Log in again before loading weekly analysis." />
+      </div>
+    );
+  }
+
+  const isCurrentWeek = weekStart === currentWeekStart;
+  const rangeLabel = formatWeekRangeCompact(summary.weekStart, summary.weekEnd) || `${summary.weekStart} – ${summary.weekEnd}`;
+  const ringMax = summary.targetKm ?? (summary.plannedKm > 0 ? summary.plannedKm : null);
+  const ringSub = summary.targetKm ? `of ${formatKm(summary.targetKm)} km target` : summary.plannedKm > 0 ? `of ${formatKm(summary.plannedKm)} km planned` : 'km this week';
+
+  const distancePoints: WeeklyBarPoint[] = history.map((point) => ({
+    key: point.weekStart,
+    label: formatWeekTick(point.weekStart, currentWeekStart),
+    planned: point.plannedKm > 0 ? point.plannedKm : null,
+    actual: point.actualKm,
+    isCurrent: point.weekStart === currentWeekStart,
+  }));
+  const timePoints: WeeklyBarPoint[] = history.map((point) => ({
+    key: point.weekStart,
+    label: formatWeekTick(point.weekStart, currentWeekStart),
+    planned: point.plannedSeconds > 0 ? point.plannedSeconds / 3600 : null,
+    actual: point.actualSeconds / 3600,
+    isCurrent: point.weekStart === currentWeekStart,
+  }));
+  const loadPoints: WeeklyBarPoint[] = (load?.weeks ?? []).map((week) => ({
+    key: week.weekStart,
+    label: week.isCurrentWeek ? 'This wk' : formatWeekTick(week.weekStart, currentWeekStart),
+    planned: null,
+    actual: week.trimp,
+    isCurrent: week.isCurrentWeek,
+  }));
+  const withoutHr = (load?.weeks ?? []).reduce((sum, week) => sum + week.activitiesWithoutHr, 0);
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:gap-5 lg:p-0" data-screen="weekly">
+      <PageHeader
+        title="Weekly Comparison"
+        subtitle={`${rangeLabel} · planned vs actual volume`}
+        actions={(
+          <>
+            <div className="flex items-center gap-2">
+              <button type="button" className="g-icon-btn" aria-label="Previous week" onClick={() => setWeekStart((current) => addDaysToKey(current, -7))}>
+                <ChevronLeft aria-hidden="true" />
+              </button>
+              <button type="button" className="g-btn g-btn-sm" onClick={() => setWeekStart(currentWeekStart)} disabled={isCurrentWeek}>
+                This week
+              </button>
+              <button
+                type="button"
+                className="g-icon-btn disabled:opacity-40"
+                aria-label="Next week"
+                disabled={isCurrentWeek}
+                onClick={() => setWeekStart((current) => addDaysToKey(current, 7))}
+              >
+                <ChevronRight aria-hidden="true" />
+              </button>
+            </div>
+            <SegmentedControl ariaLabel="Compare with" options={BASELINE_OPTIONS} value={baselineMode} onChange={setBaselineMode} />
+          </>
+        )}
+      />
+
+      {error ? <div role="alert" className="g-glass g-card p-4 text-[13.5px] text-missed">{error}</div> : null}
+      {loading ? <GlassLoadingState variant="inline" label="Loading your weeks..." /> : null}
+
+      <GlassCard variant="solid" className="flex flex-col items-center gap-2 lg:hidden">
+        {ringMax ? (
+          <Ring
+            value={summary.actualKm}
+            max={ringMax}
+            size={200}
+            strokeWidth={10}
+            tone="actual"
+            label={formatKm(summary.actualKm)}
+            sub={ringSub}
+            ariaLabel={`${formatKm(summary.actualKm)} km ${ringSub}`}
+          />
+        ) : (
+          <StatTile variant="none" size="lg" label="Distance" value={formatKm(summary.actualKm)} unit=" km" />
+        )}
+      </GlassCard>
+
+      <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <StatTile
+          variant="glass"
+          className="hidden lg:flex"
+          label="Distance"
+          value={formatKm(summary.actualKm)}
+          unit=" km"
+          sub={formatKmDelta(deltas.distanceKm) ? `${formatKmDelta(deltas.distanceKm)} ${baselineLabel}` : undefined}
+          hint={summary.targetKm ? `${summary.targetPercent}% of ${formatKm(summary.targetKm)} km target` : undefined}
+        />
+        <StatTile
+          variant="glass"
+          label="Time"
+          value={formatDuration(summary.actualSeconds)}
+          sub={formatMinutesDelta(deltas.seconds) ? `${formatMinutesDelta(deltas.seconds)} ${baselineLabel}` : undefined}
+        />
+        <StatTile
+          variant="glass"
+          label="Runs"
+          value={String(summary.runCount)}
+          sub={summary.plannedCount > 0 ? `${summary.doneCount} of ${summary.plannedCount} planned done` : 'No planned workouts'}
+          hint={formatRunsDelta(deltas.runs) ? `${formatRunsDelta(deltas.runs)} ${baselineLabel}` : undefined}
+        />
+        <StatTile
+          variant="glass"
+          className="col-span-2 lg:col-span-1"
+          label="Avg pace"
+          value={summary.avgPaceSecondsPerKm ? formatPace(summary.avgPaceSecondsPerKm) : '—'}
+          sub={formatPaceDelta(deltas.paceSeconds) ? `${formatPaceDelta(deltas.paceSeconds)} ${baselineLabel}` : undefined}
+        />
+      </div>
+
+      <ChipDock ariaLabel="Weekly metric" items={METRIC_ITEMS} value={metric} onChange={setMetric} size="sm" className="max-w-full overflow-x-auto" />
+
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
+        <GlassCard as="section" aria-labelledby="weekly-chart-title" className="flex min-w-0 flex-col gap-4">
+          {metric === 'distance' || metric === 'time' ? (
+            <>
+              <h2 className="g-label m-0" id="weekly-chart-title">Last {HISTORY_WEEKS} weeks · {metric === 'distance' ? 'km' : 'hours'}</h2>
+              <WeeklyBarsChart
+                points={metric === 'distance' ? distancePoints : timePoints}
+                formatValue={metric === 'distance' ? (value) => `${formatKm(value)} km` : (value) => formatDuration(value * 3600)}
+                ariaLabel={`Planned and actual ${metric === 'distance' ? 'kilometres' : 'time'} per week, last ${HISTORY_WEEKS} weeks`}
+                plannedLabel={metric === 'distance' ? 'Planned' : 'Planned (est.)'}
+              />
+              <p className="g-small g-muted m-0">Planned uses your coach's estimated distance and time; weeks start on Sunday.</p>
+            </>
+          ) : metric === 'load' ? (
+            <>
+              <h2 className="g-label m-0" id="weekly-chart-title">Training load · TRIMP per week</h2>
+              {loadState === 'loading' || loadState === 'idle' ? (
+                <GlassLoadingState variant="inline" label="Loading training load..." />
+              ) : loadState === 'unavailable' || !load ? (
+                <p className="g-small g-muted m-0">Training load is not available yet.</p>
+              ) : !load.hrInputsAvailable ? (
+                <p className="g-small g-sub m-0">Add resting HR and max HR to your profile to see training load.</p>
+              ) : (
+                <>
+                  <WeeklyBarsChart
+                    points={loadPoints}
+                    showPlanned={false}
+                    actualLabel="Load"
+                    formatValue={(value) => `${Math.round(value)}`}
+                    ariaLabel="Training load (TRIMP) per week; the current week is still in progress"
+                  />
+                  {withoutHr > 0 ? (
+                    <p className="g-small g-muted m-0">{withoutHr} run{withoutHr === 1 ? '' : 's'} without heart-rate data could not be scored.</p>
+                  ) : null}
+                </>
+              )}
+            </>
+          ) : (
+            <>
+              <h2 className="g-label m-0" id="weekly-chart-title">Heart-rate zones</h2>
+              {profileState === 'loading' || profileState === 'idle' ? (
+                <GlassLoadingState variant="inline" label="Loading zones..." />
+              ) : profileState === 'unavailable' || !profile ? (
+                <p className="g-small g-muted m-0">Heart-rate zones are not available yet.</p>
+              ) : !profile.zones.available ? (
+                <p className="g-small g-sub m-0">Add max HR, resting HR or LTHR to your profile to see your zones.</p>
+              ) : (
+                <div className="flex min-w-0 flex-col gap-4">
+                  <ul className="m-0 flex list-none flex-col p-0" aria-label="Heart-rate zones">
+                    {profile.zones.zones.map((zone, index) => (
+                      <li key={zone.zone} className="flex min-h-[44px] items-center gap-3 border-b border-g-hair-soft last:border-0">
+                        <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-full', ZONE_DOT[index] ?? 'bg-g-muted')} />
+                        <span className="min-w-0 flex-1 truncate text-[14px] text-g-text">{zone.label || `Z${zone.zone}`}</span>
+                        <span className="g-num g-small g-sub">
+                          {zone.lowBpm === null ? `≤ ${zone.highBpm}` : zone.highBpm === null ? `≥ ${zone.lowBpm}` : `${zone.lowBpm}–${zone.highBpm}`} bpm
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="g-small g-muted m-0">
+                    {ZONE_METHOD_LABELS[profile.zones.method] ?? 'Calculated zones'}. Time in each zone per week is not available yet.
+                  </p>
+                  {profile.paceTable.length > 0 ? (
+                    <div className="g-table-scroll">
+                      <table className="g-table">
+                        <caption className="g-label pb-2 text-left">
+                          Training paces{profile.vdot ? ` · VDOT ${profile.vdot.value}${profile.vdot.isProvisional ? ' (estimate)' : ''}` : ''}
+                        </caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">Pace</th>
+                            <th scope="col">Zone</th>
+                            <th scope="col">Target</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {profile.paceTable.map((row) => (
+                            <tr key={row.code}>
+                              <td>{row.name}</td>
+                              <td>{row.zone ? `Z${row.zone}${row.zoneName ? ` ${row.zoneName}` : ''}` : '—'}</td>
+                              <td className="g-num">{row.display || '—'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  ) : null}
+                </div>
+              )}
+            </>
+          )}
+        </GlassCard>
+
+        <GlassCard as="section" aria-labelledby="weekly-days-title" className="flex min-w-0 flex-col gap-2">
+          <h2 className="g-label m-0" id="weekly-days-title">Day by day</h2>
+          <ul className="m-0 flex list-none flex-col p-0">
+            {summary.days.map((day) => (
+              <DayRow key={day.dayKey} day={day} />
+            ))}
+          </ul>
+          {summary.plannedCount > 0 ? (
+            <p className="g-small g-muted m-0 pt-1">
+              {summary.doneCount} of {summary.plannedCount} planned workouts done
+              {summary.missedCount > 0 ? ` · ${summary.missedCount} missed` : ''}
+            </p>
+          ) : null}
+        </GlassCard>
+      </div>
+
+      {renderHistory ? (
+        <section className="flex min-w-0 flex-col gap-3" aria-labelledby="weekly-history-title">
+          <h2 className="g-label m-0 px-1" id="weekly-history-title">All weeks</h2>
+          {renderHistory(loading ? null : runs)}
+        </section>
+      ) : null}
+    </div>
+  );
+}

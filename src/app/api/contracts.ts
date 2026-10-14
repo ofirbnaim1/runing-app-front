@@ -722,72 +722,23 @@ export interface WeeklyComparisonResponseDto {
   insights: ComparisonInsightDto[];
 }
 
-// D5: GET /api/athlete/training-profile (athlete, own data). Every field is optional so a
-// partial or older response never breaks the screen.
-export type HrZoneMethod = 'custom' | 'lthr' | 'hrr' | 'max_hr' | 'estimated' | 'none';
-
-export interface HrZoneDto {
-  zone: number;
-  name?: string | null;
-  label?: string | null;
-  /** Inclusive bpm; null = open end (Z1 lower bound / Z5 upper bound for the LTHR method). */
-  lowBpm: number | null;
-  highBpm: number | null;
-}
-
-export interface HrZoneSetDto {
-  method?: HrZoneMethod | string | null;
-  available?: boolean;
-  maxHrUsed?: number | null;
-  zones?: HrZoneDto[] | null;
-  customUpdatedAt?: string | null;
-  customUpdatedBy?: string | null;
-}
-
-export interface CustomHrZonesDto {
-  zones?: HrZoneDto[] | null;
-  updatedAt?: string | null;
-  updatedBy?: string | null;
-}
-
-export interface VdotSummaryDto {
-  value: number;
-  source?: 'recent_race' | 'base_pace' | string | null;
-  isProvisional?: boolean;
-  sourceDate?: string | null;
-  updatedAt?: string | null;
-}
-
-export interface VdotPaceRowDto {
-  code: string;
-  name?: string | null;
-  targetIdentifier?: string | null;
-  zone?: number | null;
-  zoneName?: string | null;
-  paceSecondsPerKm?: number | null;
-  paceLowSecondsPerKm?: number | null;
-  paceHighSecondsPerKm?: number | null;
-  display?: string | null;
-}
-
-export interface AthleteTrainingProfileDto {
-  athleteId?: string;
-  displayName?: string | null;
-  maxHr?: number | null;
-  restingHr?: number | null;
-  lthr?: number | null;
-  age?: number | null;
-  estimatedMaxHr?: number | null;
-  zones?: HrZoneSetDto | null;
-  customZones?: CustomHrZonesDto | null;
-  vdot?: VdotSummaryDto | null;
-  paceTable?: VdotPaceRowDto[] | null;
 // ---------------------------------------------------------------------------------------------
-// Glass redesign data phases (backend docs/api-contract.md). Every field is optional: older
-// responses omit them and the screens hide the matching section.
+// Glass redesign data phases (backend docs/api-contract.md: D1, D2, D5). Every field is optional:
+// older responses omit them and the screens hide the matching section.
 
 /** D1: `fit_workout` (watch ran the sent workout) or `manual` (coach / athlete linked it). */
 export type ActivityMatchSource = 'fit_workout' | 'manual' | string;
+
+/** D1 query for `GET /api/athlete/workouts`. */
+export interface AthleteWorkoutsQuery {
+  /** Comma-separated, build it with toExecutionStatusFilter(). */
+  executionStatus?: string;
+}
+
+/** D1 body for `PUT /api/athlete/planned-workouts/{assignedWorkoutId}/activity`. */
+export interface LinkPlannedWorkoutActivityRequestDto {
+  activityId: string;
+}
 
 export type ComplianceMethod = 'steps' | 'distance_only' | 'totals' | string;
 
@@ -802,6 +753,9 @@ export interface ComplianceSummaryDto {
   paceAccuracy?: number | null;
   distanceAccuracy?: number | null;
 }
+
+/** Same shape as ComplianceSummaryDto (name used by the calendar / scheduled screens). */
+export type WorkoutComplianceSummaryDto = ComplianceSummaryDto;
 
 export type ComplianceStepResult =
   | 'in_range'
@@ -849,6 +803,74 @@ export interface WorkoutComplianceDto extends ComplianceSummaryDto {
   mappingReliable?: boolean | null;
   rulesVersion?: number | null;
   steps?: WorkoutComplianceStepDto[] | null;
+}
+
+// D5: GET /api/athlete/training-profile (athlete, own data). Every field is optional so a
+// partial or older response never breaks the screen.
+export type HrZoneMethod = 'custom' | 'lthr' | 'hrr' | 'max_hr' | 'estimated' | 'none';
+
+export interface HrZoneDto {
+  zone: number;
+  name?: string | null;
+  label?: string | null;
+  /** Inclusive bpm; null = open end (Z1 lower bound / Z5 upper bound for the LTHR method). */
+  lowBpm: number | null;
+  highBpm: number | null;
+}
+
+export interface HrZoneSetDto {
+  method?: HrZoneMethod | string | null;
+  available?: boolean;
+  maxHrUsed?: number | null;
+  zones?: HrZoneDto[] | null;
+  customUpdatedAt?: string | null;
+  customUpdatedBy?: string | null;
+}
+
+/** Same shape as HrZoneSetDto (name used by the weekly screen). */
+export type AthleteHrZonesDto = HrZoneSetDto;
+
+export interface CustomHrZonesDto {
+  zones?: HrZoneDto[] | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+}
+
+export interface VdotSummaryDto {
+  value: number;
+  source?: 'recent_race' | 'base_pace' | string | null;
+  isProvisional?: boolean;
+  sourceDate?: string | null;
+  updatedAt?: string | null;
+}
+
+/** Same shape as VdotSummaryDto (name used by the weekly screen). */
+export type AthleteVdotDto = VdotSummaryDto;
+
+export interface VdotPaceRowDto {
+  code: string;
+  name?: string | null;
+  targetIdentifier?: string | null;
+  zone?: number | null;
+  zoneName?: string | null;
+  paceSecondsPerKm?: number | null;
+  paceLowSecondsPerKm?: number | null;
+  paceHighSecondsPerKm?: number | null;
+  display?: string | null;
+}
+
+export interface AthleteTrainingProfileDto {
+  athleteId?: string;
+  displayName?: string | null;
+  maxHr?: number | null;
+  restingHr?: number | null;
+  lthr?: number | null;
+  age?: number | null;
+  estimatedMaxHr?: number | null;
+  zones?: HrZoneSetDto | null;
+  customZones?: CustomHrZonesDto | null;
+  vdot?: VdotSummaryDto | null;
+  paceTable?: VdotPaceRowDto[] | null;
 }
 
 /** D5: one week of training load (TRIMP), oldest first; the last entry is the current week. */

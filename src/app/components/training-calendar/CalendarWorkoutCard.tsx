@@ -1,61 +1,88 @@
 import { ArrowRight } from 'lucide-react';
-import { Button } from '../ui/button';
-import { Card } from '../ui/card';
-import { formatAppDate, formatDistance, formatDuration, formatPaceText } from '../../utils/formatters';
-import { CalendarMetricRow } from './CalendarMetricRow';
-import { CalendarStatusBadge } from './CalendarStatusBadge';
-import type { CalendarWorkoutItem } from './types';
+import { StatusBadge, StatTile, ToneBadge } from '../glass';
+import { formatDistanceValue, formatDuration, formatPaceText } from '../../utils/formatters';
 import { getRunOriginLabel } from '../../utils/runningActivities';
+import type { CalendarWorkoutItem } from './types';
 
 type CalendarWorkoutCardProps = {
   workout: CalendarWorkoutItem;
   onOpen?: (workout: CalendarWorkoutItem) => void;
+  /** Show the planned step summary as a list (desktop side panel). */
+  showSteps?: boolean;
 };
 
-function metricValue(label: string, value: string) {
-  return `${label}: ${value}`;
-}
-
-export function CalendarWorkoutCard({ workout, onOpen }: CalendarWorkoutCardProps) {
-  const distance = metricValue('Distance', workout.distanceMeters && workout.distanceMeters > 0 ? formatDistance(workout.distanceMeters / 1000) : '—');
-  const time = metricValue('Time', workout.durationSeconds ? formatDuration(workout.durationSeconds) : '—');
-  const pace = workout.avgPace?.trim() ? metricValue('Pace', formatPaceText(workout.avgPace)) : null;
-  const hr = typeof workout.avgHr === 'number' && workout.avgHr > 0 ? metricValue('HR', `${workout.avgHr} bpm`) : null;
-  const canOpen = Boolean(
+export function canOpenCalendarWorkout(workout: CalendarWorkoutItem) {
+  return Boolean(
     (workout.actionType === 'viewDetails' && workout.activityId)
       || (workout.actionType === 'viewSchedule' && workout.assignedWorkoutId),
   );
+}
+
+function splitTargetSummary(summary: string) {
+  return summary
+    .split(' / ')
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
+export function CalendarWorkoutCard({ workout, onOpen, showSteps = true }: CalendarWorkoutCardProps) {
+  const isPlan = Boolean(workout.assignedWorkoutId);
+  const isRun = workout.primaryStatus === 'completed';
+  const hasDistance = Boolean(workout.distanceMeters && workout.distanceMeters > 0);
+  const hasDuration = Boolean(workout.durationSeconds && workout.durationSeconds > 0);
+  const pace = workout.avgPace?.trim() ? formatPaceText(workout.avgPace) : '';
+  const steps = showSteps && !isRun ? splitTargetSummary(workout.targetSummary) : [];
+  const canOpen = canOpenCalendarWorkout(workout);
 
   return (
-    <Card className="w-full min-w-0 border-zinc-800 bg-zinc-900/60 p-4">
-      <div className="flex min-w-0 flex-col gap-3">
-        <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-1">
-            <CalendarStatusBadge status={workout.primaryStatus} />
-            {workout.primaryStatus === 'completed' ? (
-              <span className="rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
-                {getRunOriginLabel(workout.origin)}
-              </span>
-            ) : null}
-            <h3 className="break-words text-base font-semibold leading-6 text-zinc-100">{workout.title}</h3>
-            <p className="text-sm text-zinc-400">{formatAppDate(workout.displayDate) || 'Date unavailable'}</p>
-          </div>
-          {canOpen ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full shrink-0 border-zinc-700 sm:w-auto"
-              onClick={() => onOpen?.(workout)}
-            >
-              {workout.actionType === 'viewDetails' ? 'View Details' : 'View Schedule'}
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </Button>
+    <article className="flex min-w-0 flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-2">
+        <h3 className="g-h2 break-words">{workout.title}</h3>
+        <div className="flex flex-wrap items-center gap-2">
+          {workout.executionStatus ? <StatusBadge status={workout.executionStatus} /> : null}
+          <ToneBadge tone="neutral" plain>{isPlan ? 'Coach plan' : getRunOriginLabel(workout.origin)}</ToneBadge>
+          {workout.compliancePercent !== null ? (
+            <ToneBadge tone="neutral" plain title="How closely the run followed the plan">
+              {workout.compliancePercent}% compliance
+            </ToneBadge>
           ) : null}
         </div>
-
-        <CalendarMetricRow distance={distance} time={time} pace={pace} hr={hr} />
       </div>
-    </Card>
+
+      {hasDistance || hasDuration || pace ? (
+        <div className="flex flex-wrap gap-x-7 gap-y-3">
+          {hasDistance ? (
+            <StatTile
+              variant="none"
+              label={isRun ? 'Distance' : 'Est. distance'}
+              value={formatDistanceValue((workout.distanceMeters ?? 0) / 1000)}
+              unit=" km"
+            />
+          ) : null}
+          {hasDuration ? (
+            <StatTile variant="none" label={isRun ? 'Time' : 'Est. time'} value={formatDuration(workout.durationSeconds)} />
+          ) : null}
+          {pace && isRun ? <StatTile variant="none" label="Avg pace" value={pace} /> : null}
+        </div>
+      ) : null}
+
+      {steps.length > 0 ? (
+        <ul className="g-list m-0 list-none p-0" aria-label="Planned steps">
+          {steps.map((step, index) => (
+            <li key={`${step}-${index}`} className="flex min-w-0 items-center gap-3 border-b border-g-hair-soft py-2.5 last:border-0">
+              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-planned" />
+              <span className="min-w-0 break-words text-[14px] text-g-text">{step}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+
+      {canOpen ? (
+        <button type="button" className="g-btn g-btn-accent g-btn-block" onClick={() => onOpen?.(workout)}>
+          {workout.actionType === 'viewDetails' ? 'Open run' : 'Open workout'}
+          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+        </button>
+      ) : null}
+    </article>
   );
 }
