@@ -1,16 +1,26 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useParams } from 'react-router';
-import { CalendarDays, ChevronDown } from 'lucide-react';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import { CalendarDays, ChevronDown, GitCompareArrows } from 'lucide-react';
 import type { WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 import { fetchWorkoutDetails } from '../api/runcompare';
 import { toApiError } from '../api/client';
-import { Card } from '../components/ui/card';
-import { LoadingState } from '../components/LoadingState';
+import { readExecutionStatus } from '../api/execution-status';
+import { GlassCard, GlassEmptyState, GlassLoadingState, ProgressBar, Ring, StatusBadge, ToneBadge } from '../components/glass';
 import { PageBackNavigation } from '../components/PageBackNavigation';
-import { getIconSemanticClass } from '../design/iconSemantics';
 import { useSession } from '../session-provider';
-import { formatAppDate, formatDistance, formatDuration, formatDurationText, formatPace, formatPaceRange, formatPaceText } from '../utils/formatters';
+import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatDurationText, formatPace, formatPaceRange, formatPaceText } from '../utils/formatters';
 import { getRunOrigin, getRunOriginLabel } from '../utils/runningActivities';
+import {
+  buildComplianceSummaryView,
+  buildPaceChart,
+  buildPaceChartInputs,
+  describeActivityMatchSource,
+  describeComplianceResult,
+  getStatusBadgeDetail,
+  indexComplianceSteps,
+  type ComplianceTone,
+  type PaceChart,
+} from '../utils/workoutCompliance';
 import {
   describePaceTargetDelta,
   evaluatePaceAgainstTarget,
@@ -28,6 +38,14 @@ import {
 const EXTRA_DISTANCE_TOLERANCE_KM = 0.05;
 const EXTRA_DURATION_TOLERANCE_SECONDS = 30;
 const NO_PLANNED_STEPS_MESSAGE = 'This workout does not contain planned steps.';
+
+const TONE_COLOR: Record<ComplianceTone, string> = {
+  actual: 'var(--g-actual)',
+  partial: 'var(--g-partial)',
+  missed: 'var(--g-missed)',
+  planned: 'var(--g-planned)',
+  neutral: 'var(--g-text-2)',
+};
 
 function formatDistanceValue(value: number) {
   return Number.isFinite(value) && value > 0 ? formatDistance(value) : '—';
@@ -67,7 +85,7 @@ const PACE_STATUS_CLASS: Record<PaceTargetStatus, string> = {
 };
 
 function getPaceStatusClass(status: PaceTargetStatus | null) {
-  return status ? PACE_STATUS_CLASS[status] : 'text-zinc-500';
+  return status ? PACE_STATUS_CLASS[status] : 'text-g-muted';
 }
 
 // Status is shown by color plus the sign/check symbol, a word on wider screens and a
@@ -77,7 +95,7 @@ function PaceDeltaValue({ delta }: { delta: PaceTargetDeltaView }) {
 }
 
 function PaceTargetLegend() {
-  return <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-zinc-500" data-testid="pace-target-legend"><span><span aria-hidden="true" className="font-semibold text-status-on-target">✓</span> within target pace</span><span><span aria-hidden="true" className="font-semibold text-status-slow">+</span> slower than target</span><span><span aria-hidden="true" className="font-semibold text-status-fast">−</span> faster than target</span></p>;
+  return <p className="g-small g-muted mt-4 flex flex-wrap gap-x-5 gap-y-1" data-testid="pace-target-legend"><span><span aria-hidden="true" className="font-semibold text-status-on-target">✓</span> within target pace</span><span><span aria-hidden="true" className="font-semibold text-status-slow">+</span> slower than target</span><span><span aria-hidden="true" className="font-semibold text-status-fast">−</span> faster than target</span></p>;
 }
 
 function isMeaningfulWorkoutStepGroup(group: WorkoutStepGroupDto) {
@@ -93,18 +111,78 @@ function isMeaningfulExtraLap(lap: WorkoutLapDto) {
 
 function LapDetails({ group }: { group: WorkoutStepGroupDto }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[32rem] table-fixed text-xs sm:text-sm" aria-label={`Laps for ${normalizeWorkoutStepType(group.intensity)}, step ${group.stepIndex + 1}`}>
-        <thead><tr className="border-b border-white/10 text-[10px] uppercase tracking-[0.1em] text-zinc-600"><th className="w-12 px-2 py-2 text-left font-medium">Lap</th><th className="px-2 py-2 text-left font-medium">Duration</th><th className="px-2 py-2 text-left font-medium">Distance</th><th className="px-2 py-2 text-left font-medium">Pace</th><th className="px-2 py-2 text-right font-medium">HR</th></tr></thead>
-        <tbody>{group.actualLaps.map((lap) => <tr key={`lap-${group.stepIndex}-${lap.lapIndex}`} className="border-b border-white/[0.06] last:border-0"><td className="px-2 py-2.5 tabular-nums text-zinc-300">{lap.lapIndex + 1}</td><td className="px-2 py-2.5 tabular-nums text-zinc-400">{formatWorkoutLapDuration(lap)}</td><td className="px-2 py-2.5 tabular-nums text-zinc-400">{formatDistanceValue(lap.distanceKm)}</td><td className="px-2 py-2.5 tabular-nums text-zinc-300">{formatLapPace(lap)}</td><td className="px-2 py-2.5 text-right tabular-nums text-zinc-400">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody>
+    <div className="g-table-scroll">
+      <table className="g-table w-full min-w-[32rem] table-fixed text-xs sm:text-sm" aria-label={`Laps for ${normalizeWorkoutStepType(group.intensity)}, step ${group.stepIndex + 1}`}>
+        <thead><tr><th className="w-12">Lap</th><th>Duration</th><th>Distance</th><th>Pace</th><th className="text-right">HR</th></tr></thead>
+        <tbody>{group.actualLaps.map((lap) => <tr key={`lap-${group.stepIndex}-${lap.lapIndex}`}><td className="g-num">{lap.lapIndex + 1}</td><td className="g-num g-sub">{formatWorkoutLapDuration(lap)}</td><td className="g-num g-sub">{formatDistanceValue(lap.distanceKm)}</td><td className="g-num">{formatLapPace(lap)}</td><td className="g-num g-sub text-right">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody>
       </table>
     </div>
   );
 }
 
+function formatChartPace(seconds: number) {
+  const total = Math.round(seconds);
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+// Bars for actual pace per step (faster = taller) over the planned range drawn as a dashed band.
+// The step table below carries the same values for screen readers.
+function PaceByStepChart({ chart }: { chart: PaceChart }) {
+  const gridShares = [75, 50, 25];
+  const span = chart.slowestSeconds - chart.fastestSeconds;
+  return (
+    <figure className="m-0 flex min-w-0 flex-col gap-3">
+      <div className="relative h-56 sm:h-64" role="img" aria-label="Pace by step: actual pace bars against the planned pace range. The step table lists the same values.">
+        {gridShares.map((share) => (
+          <div key={share} className="absolute left-0 right-0 flex items-center gap-2" style={{ bottom: `${share}%` }} aria-hidden="true">
+            <span className="g-num w-9 shrink-0 text-right text-[10px] text-g-muted">{formatChartPace(chart.slowestSeconds - (share / 100) * span)}</span>
+            <span className="h-px flex-1 bg-[var(--g-hair)]" />
+          </div>
+        ))}
+        <div className="absolute inset-y-0 left-11 right-0 flex items-end gap-1 sm:gap-2" aria-hidden="true">
+          {chart.bars.map((bar) => {
+            const top = bar.plannedTopPercent;
+            const bottom = bar.plannedBottomPercent;
+            const bandTop = top != null && bottom != null && top - bottom < 3 ? top + 1.5 : top;
+            const bandBottom = top != null && bottom != null && top - bottom < 3 ? Math.max(0, bottom - 1.5) : bottom;
+            return (
+              <div key={bar.key} className="relative flex h-full min-w-0 flex-1 items-end justify-center">
+                {bandTop != null && bandBottom != null ? (
+                  <span className="absolute left-0 right-0 rounded-md border border-dashed" style={{ top: `${100 - bandTop}%`, bottom: `${bandBottom}%`, borderColor: 'var(--g-planned)' }} />
+                ) : null}
+                {bar.actualPercent != null ? (
+                  <span className="relative w-3/5 max-w-7 rounded-t-md" style={{ height: `${bar.actualPercent}%`, background: TONE_COLOR[bar.tone] }} />
+                ) : (
+                  <span className="relative mb-0.5 h-2.5 w-2.5 rounded-sm" style={{ background: TONE_COLOR.missed }} />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+      <div className="flex gap-1 pl-11 sm:gap-2" aria-hidden="true">
+        {chart.bars.map((bar) => <span key={bar.key} className="g-num min-w-0 flex-1 truncate text-center text-[10px] text-g-muted">{bar.label}</span>)}
+      </div>
+      <figcaption className="g-small g-muted flex flex-wrap gap-x-4 gap-y-1">
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-4 rounded-sm border border-dashed" style={{ borderColor: 'var(--g-planned)' }} />Planned range</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-3 rounded-sm" style={{ background: 'var(--g-actual)' }} />Actual</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-3 rounded-sm" style={{ background: 'var(--g-partial)' }} />Off target</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-3 rounded-sm" style={{ background: 'var(--g-missed)' }} />Missed</span>
+      </figcaption>
+    </figure>
+  );
+}
+
+function formatStartTime(startTimeUtc: string | null | undefined) {
+  if (!startTimeUtc) return '';
+  const parsed = new Date(startTimeUtc);
+  return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
 export function WorkoutDetails() {
   const { id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
   const routeState = location.state as { athleteEmail?: string | null; workoutTitle?: string | null; comparisonAvailable?: boolean; plannedWorkoutKey?: string | null; focusPlannedVsActual?: boolean } | null;
   const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
@@ -146,6 +224,10 @@ export function WorkoutDetails() {
   const supportingStepGroups = useMemo(() => meaningfulStepGroups.filter((group) => normalizeWorkoutStepType(group.intensity) !== 'Run'), [meaningfulStepGroups]);
   const mainSetSummary = useMemo(() => summarizeMainSetPaces(allMainSetGroups), [allMainSetGroups]);
   const supportingSummary = useMemo(() => summarizeSupportingActuals(supportingStepGroups, meaningfulExtraLaps), [meaningfulExtraLaps, supportingStepGroups]);
+  const complianceView = useMemo(() => buildComplianceSummaryView(workout?.compliance), [workout]);
+  const complianceSteps = useMemo(() => indexComplianceSteps(workout?.compliance?.steps), [workout]);
+  const hasComplianceSteps = complianceSteps.size > 0;
+  const paceChart = useMemo(() => (isActualOnly ? null : buildPaceChart(buildPaceChartInputs(meaningfulStepGroups, complianceSteps, { includeActual: !isPlannedOnly && !isLegacyFallback }))), [complianceSteps, isActualOnly, isLegacyFallback, isPlannedOnly, meaningfulStepGroups]);
   const mainSetTitle = useMemo(() => {
     if (allMainSetGroups.length === 0) return isActualOnly ? 'Recorded laps' : 'Main set';
     const splits = allMainSetGroups.map(formatWorkoutSplit);
@@ -164,47 +246,102 @@ export function WorkoutDetails() {
   }, [location.hash, location.state, routeState?.focusPlannedVsActual, workout]);
 
   const toggleExpandedStep = (stepIndex: number) => setExpandedStepIndexes((current) => current.includes(stepIndex) ? current.filter((value) => value !== stepIndex) : [...current, stepIndex]);
-  const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[{ to: '/', label: 'Home' }, { to: '/calendar', label: 'Calendar' }, { to: '/planning/athlete-view', label: 'Athlete Workouts' }]} className="mb-5" />;
+  const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[{ to: '/', label: 'Home' }, { to: '/calendar', label: 'Calendar' }, { to: '/planning/athlete-view', label: 'Athlete Workouts' }]} className="self-start" />;
 
-  if (!athleteEmail) return <div className="app-screen bg-zinc-950 text-white"><div className="app-content px-4 pt-safe pt-5 pb-6">{backNavigation}<Card className="mx-auto max-w-md border-zinc-800 bg-zinc-900/50 p-6"><p className="text-sm text-zinc-300">Missing athlete context.</p></Card></div></div>;
-  if (loading) return <LoadingState />;
-  if (error || !workout) return <div className="app-screen bg-zinc-950 text-white"><div className="app-content px-4 pt-safe pt-5 pb-6">{backNavigation}<Card className="mx-auto max-w-md border-zinc-800 bg-zinc-900/50 p-6"><p className="text-zinc-300">{error || 'Workout not found'}</p></Card></div></div>;
+  if (!athleteEmail) return <div className="app-screen flex flex-col gap-4 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] lg:px-0 lg:pt-0">{backNavigation}<GlassEmptyState title="Missing athlete context." className="mx-auto w-full max-w-md" /></div>;
+  if (loading) return <GlassLoadingState label="Loading workout..." />;
+  if (error || !workout) return <div className="app-screen flex flex-col gap-4 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] lg:px-0 lg:pt-0">{backNavigation}<GlassEmptyState title={error || 'Workout not found'} className="mx-auto w-full max-w-md" /></div>;
+
+  const executionStatus = readExecutionStatus(workout);
+  const matchSourceLabel = describeActivityMatchSource(workout.activityMatchSource);
+  const startTime = formatStartTime(workout.startTimeUtc);
+  const progressTone = executionStatus === 'partial' ? 'partial' : 'actual';
+  const canCompare = Boolean(workout.activityId);
+  const statusColumnClass = 'hidden w-[15%] px-0.5 py-3 text-right sm:table-cell sm:px-1 sm:py-4';
 
   return (
-    <main className="app-screen min-h-screen overflow-x-hidden bg-[#080a0d] text-zinc-100" data-testid="workout-details-v2">
-      <div className="app-content mx-auto w-full max-w-[1520px] px-4 pb-20 pt-safe sm:px-7 lg:px-12 xl:px-16">
+    <main className="app-screen min-w-0 overflow-x-hidden px-4 pb-10 pt-[calc(env(safe-area-inset-top)+1rem)] lg:px-0 lg:pb-2 lg:pt-0" data-testid="workout-details-v2">
+      <div className="app-content mx-auto flex w-full max-w-[1520px] flex-col gap-4 lg:gap-5">
         {backNavigation}
-        <header className="border-b border-white/10 pb-8 sm:pb-10">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-cyan-300">Workout Details</p>
-          <h1 className="mt-4 text-3xl font-semibold tracking-[-0.035em] text-white break-words sm:text-5xl">{displayWorkoutTitle}</h1>
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-zinc-500"><span className="inline-flex items-center gap-2"><CalendarDays className={`h-4 w-4 ${getIconSemanticClass('date')}`} />{formatAppDate(workout.activityDate || workout.date)}</span><span aria-hidden="true" className="h-1 w-1 rounded-full bg-zinc-700" /><span>{workout.sport}</span>{workoutOrigin === 'garmin' ? <><span aria-hidden="true" className="h-1 w-1 rounded-full bg-zinc-700" /><span>{getRunOriginLabel(workoutOrigin)}</span></> : null}</div>
-          <dl className="mt-8 grid grid-cols-3 gap-x-2 border-t border-white/10 pt-6 sm:gap-x-8 lg:gap-x-12" data-testid="workout-summary-metrics"><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Distance</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-100 sm:text-xl">{formatDistance(workout.totalDistanceKm)}</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Duration</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-100 sm:text-xl">{formatDuration(workout.totalTimeSeconds)}</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Run Avg Pace</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-100 sm:text-xl">{formatPaceText(workout.avgPace)}</dd></div></dl>
+        <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 flex-col gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <h1 className="g-h1 m-0 break-words">{displayWorkoutTitle}</h1>
+              {executionStatus ? <StatusBadge status={executionStatus} label={getStatusBadgeDetail(executionStatus, workout.compliance)} /> : null}
+            </div>
+            <div className="g-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{formatAppDate(workout.localDate || workout.activityDate || workout.date)}{startTime ? ` · ${startTime}` : ''}</span><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{workout.sport}</span>{workoutOrigin === 'garmin' ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{getRunOriginLabel(workoutOrigin)}</span></> : null}{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</div>
+          </div>
+          {canCompare ? (
+            <button type="button" className="g-btn g-btn-sm" onClick={() => navigate('/compare', { state: { selectedWorkoutIds: [workout.activityId] } })}>
+              <GitCompareArrows aria-hidden="true" />
+              Add to compare
+            </button>
+          ) : null}
         </header>
 
-        <section ref={plannedVsActualRef} id="planned-vs-actual" className="pb-14 pt-10 sm:pb-20 sm:pt-14" aria-labelledby="main-set-heading">
-          <div className="flex flex-col justify-between gap-7 border-b border-white/15 pb-7 lg:flex-row lg:items-end"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">{isActualOnly ? 'Activity detail' : 'Main set'}</p><h2 id="main-set-heading" className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-white sm:text-4xl">{mainSetTitle}</h2></div>{!isActualOnly && allMainSetGroups.length > 0 ? <dl className="grid grid-cols-3 gap-x-5 sm:gap-x-12"><div><dt className="whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-600 sm:text-[11px] sm:tracking-[0.12em]">Planned avg</dt><dd className="mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-zinc-200 sm:text-lg">{mainSetSummary.plannedLabel}</dd></div><div><dt className="whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-600 sm:text-[11px] sm:tracking-[0.12em]">Actual avg</dt><dd className="mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-white sm:text-lg">{isPlannedOnly ? '—' : mainSetSummary.actualLabel}</dd></div><div><dt className="text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-600 sm:text-[11px] sm:tracking-[0.12em]">Δ</dt><dd className={`mt-2 whitespace-nowrap text-sm font-semibold tabular-nums sm:text-lg ${isPlannedOnly || isLegacyFallback ? 'text-zinc-500' : getPaceStatusClass(mainSetSummary.delta.status)}`}>{isPlannedOnly || isLegacyFallback ? '—' : mainSetSummary.deltaLabel}{isPlannedOnly || isLegacyFallback ? null : <span className="sr-only"> {mainSetSummary.delta.description}</span>}</dd></div></dl> : null}</div>
-          {isLegacyFallback ? <p className="mt-5 border-l-2 border-amber-500/50 pl-4 text-sm leading-6 text-amber-100">Reliable step-to-lap linkage is missing for this saved workout. Available planned and recorded data remain separate where a match is uncertain.</p> : null}
-          {isPlannedOnly ? <p className="mt-5 border-l-2 border-zinc-700 pl-4 text-sm leading-6 text-zinc-400">Planned workout structure is available, but no recorded laps were saved for this session.</p> : null}
-          {isActualOnly ? <RecordedLaps workout={workout} /> : allMainSetGroups.length > 0 ? (
-            <><div className="mt-2 w-full overflow-x-hidden sm:overflow-x-auto" data-testid="main-set-table-scroll"><table className="w-full table-fixed border-collapse sm:min-w-[680px]" data-testid="workout-comparison-table" data-layout="v2-main-set"><thead><tr className="border-b border-white/10 text-left text-[9px] font-semibold uppercase tracking-[0.04em] text-zinc-600 sm:text-[11px] sm:tracking-[0.13em]"><th className="w-[18%] px-0.5 py-3 sm:w-[25%] sm:px-1 sm:py-4">Split</th><th className="w-[24%] px-0.5 py-3 sm:w-[21%] sm:px-4 sm:py-4"><span className="sm:hidden">Plan</span><span className="hidden sm:inline">Planned pace</span></th><th className="w-[15%] px-0.5 py-3 sm:w-[17%] sm:px-4 sm:py-4">Rest</th><th className="w-[27%] px-0.5 py-3 sm:w-[25%] sm:px-4 sm:py-4"><span className="sm:hidden">Actual</span><span className="hidden sm:inline">Actual pace</span></th><th className="w-[16%] px-0.5 py-3 text-right sm:w-[12%] sm:px-1 sm:py-4">Δ</th></tr></thead><tbody>{allMainSetGroups.map((group) => {
+        {complianceView?.percent != null ? (
+          <GlassCard variant="solid" className="flex items-center gap-5 lg:hidden" role="group" aria-label="Plan compliance">
+            <Ring value={complianceView.percent} size={128} strokeWidth={11} tone={progressTone} label={`${complianceView.percent}%`} sub="compliance" ariaLabel={`${complianceView.percent} percent plan compliance`} />
+            <dl className="m-0 flex min-w-0 flex-col gap-2">
+              <div><dt className="sr-only">Distance</dt><dd className="m-0 g-num text-lg">{formatKm(workout.totalDistanceKm)}<span className="g-unit">{complianceView.plannedDistanceKm ? ` / ${formatKm(complianceView.plannedDistanceKm)} km` : ' km'}</span></dd></div>
+              {complianceView.stepsHitLabel ? <div><dt className="sr-only">Steps hit</dt><dd className="m-0 g-num text-lg">{complianceView.stepsHitLabel}<span className="g-unit"> steps hit</span></dd></div> : null}
+              {workout.avgHr > 0 ? <div><dt className="sr-only">Avg HR</dt><dd className="m-0 g-num text-lg">{Math.round(workout.avgHr)}<span className="g-unit"> avg bpm</span></dd></div> : null}
+            </dl>
+          </GlassCard>
+        ) : null}
+
+        <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="workout-summary-metrics">
+          <div className="g-glass g-card g-pad-sm flex min-w-0 flex-col gap-1.5"><dt className="g-label">Distance</dt><dd className="m-0 g-mid g-num whitespace-nowrap">{formatKm(workout.totalDistanceKm)}<span className="g-unit"> km</span></dd>{complianceView?.plannedDistanceKm ? <dd className="m-0 g-small g-muted">plan {formatKm(complianceView.plannedDistanceKm)} km</dd> : null}</div>
+          <div className="g-glass g-card g-pad-sm flex min-w-0 flex-col gap-1.5"><dt className="g-label">Duration</dt><dd className="m-0 g-mid g-num whitespace-nowrap">{formatDuration(workout.totalTimeSeconds)}</dd></div>
+          <div className="g-glass g-card g-pad-sm flex min-w-0 flex-col gap-1.5"><dt className="g-label">Run Avg Pace</dt><dd className="m-0 g-mid g-num whitespace-nowrap">{formatPaceText(workout.avgPace)}</dd></div>
+          {workout.avgHr > 0 ? <div className="g-glass g-card g-pad-sm flex min-w-0 flex-col gap-1.5"><dt className="g-label">Avg HR</dt><dd className="m-0 g-mid g-num whitespace-nowrap">{Math.round(workout.avgHr)}<span className="g-unit"> bpm</span></dd></div> : null}
+          {complianceView?.stepsHitLabel ? <div className="g-glass g-card g-pad-sm flex min-w-0 flex-col gap-1.5"><dt className="g-label">Steps hit</dt><dd className="m-0 g-mid g-num whitespace-nowrap">{complianceView.stepsHit}<span className="g-unit">/{complianceView.stepsTotal}</span></dd>{complianceView.missedSteps > 0 ? <dd className="m-0 g-small text-partial">{complianceView.missedSteps} {complianceView.missedSteps === 1 ? 'step' : 'steps'} missed</dd> : complianceView.stepsCompletedLabel ? <dd className="m-0 g-small g-muted">{complianceView.stepsCompletedLabel} steps completed</dd> : null}</div> : null}
+          {complianceView?.percent != null ? <div className="g-glass g-card g-pad-sm hidden min-w-0 flex-col gap-2 lg:flex"><dt className="g-label">Compliance</dt><dd className="m-0 g-mid g-num">{complianceView.percent}%</dd><dd className="m-0"><ProgressBar value={complianceView.percent} tone={progressTone} ariaLabel="Plan compliance" /></dd></div> : null}
+        </dl>
+
+        {complianceView && (complianceView.paceAccuracyPercent != null || complianceView.distanceAccuracyPercent != null || complianceView.tooFastSteps > 0) ? (
+          <div className="flex flex-wrap items-center gap-2" aria-label="Compliance details">
+            {complianceView.paceAccuracyPercent != null ? <ToneBadge tone="planned" plain>Pace accuracy {complianceView.paceAccuracyPercent}%</ToneBadge> : null}
+            {complianceView.distanceAccuracyPercent != null ? <ToneBadge tone="planned" plain>Distance accuracy {complianceView.distanceAccuracyPercent}%</ToneBadge> : null}
+            {complianceView.tooFastSteps > 0 ? <ToneBadge tone="partial">{complianceView.tooFastSteps} easy {complianceView.tooFastSteps === 1 ? 'step' : 'steps'} run too fast</ToneBadge> : null}
+          </div>
+        ) : null}
+
+        <div className={`grid min-w-0 grid-cols-1 gap-4 ${paceChart ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]' : ''}`}>
+          {paceChart ? (
+            <GlassCard as="section" aria-labelledby="pace-chart-heading" className="flex min-w-0 flex-col gap-4">
+              <h2 id="pace-chart-heading" className="g-label m-0">Pace by step · planned target vs actual</h2>
+              <PaceByStepChart chart={paceChart} />
+            </GlassCard>
+          ) : null}
+
+          <section ref={plannedVsActualRef} id="planned-vs-actual" className="g-glass g-card g-pad-md min-w-0" aria-labelledby="main-set-heading">
+            <div className="flex flex-col justify-between gap-5 border-b border-[var(--g-hair)] pb-5 lg:flex-row lg:items-end"><div><p className="g-label m-0">{isActualOnly ? 'Activity detail' : 'Main set'}</p><h2 id="main-set-heading" className="g-h2 mt-2">{mainSetTitle}</h2></div>{!isActualOnly && allMainSetGroups.length > 0 ? <dl className="m-0 grid grid-cols-3 gap-x-5 sm:gap-x-10"><div><dt className="g-label whitespace-nowrap">Planned avg</dt><dd className="m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-g-text-2 sm:text-lg">{mainSetSummary.plannedLabel}</dd></div><div><dt className="g-label whitespace-nowrap">Actual avg</dt><dd className="m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-g-text sm:text-lg">{isPlannedOnly ? '—' : mainSetSummary.actualLabel}</dd></div><div><dt className="g-label">Δ</dt><dd className={`m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums sm:text-lg ${isPlannedOnly || isLegacyFallback ? 'text-g-muted' : getPaceStatusClass(mainSetSummary.delta.status)}`}>{isPlannedOnly || isLegacyFallback ? '—' : mainSetSummary.deltaLabel}{isPlannedOnly || isLegacyFallback ? null : <span className="sr-only"> {mainSetSummary.delta.description}</span>}</dd></div></dl> : null}</div>
+            {isLegacyFallback ? <p className="g-small mt-5 border-l-2 border-[var(--g-partial)] pl-4 leading-6 text-g-text-2">Reliable step-to-lap linkage is missing for this saved workout. Available planned and recorded data remain separate where a match is uncertain.</p> : null}
+            {isPlannedOnly ? <p className="g-small g-muted mt-5 border-l-2 border-[var(--g-hair-strong)] pl-4 leading-6">Planned workout structure is available, but no recorded laps were saved for this session.</p> : null}
+            {isActualOnly ? <RecordedLaps workout={workout} /> : allMainSetGroups.length > 0 ? (
+              <><div className="mt-2 w-full overflow-x-hidden sm:overflow-x-auto" data-testid="main-set-table-scroll"><table className="w-full table-fixed border-collapse sm:min-w-[680px]" data-testid="workout-comparison-table" data-layout="v2-main-set"><thead><tr className="border-b border-[var(--g-hair)] text-left text-[9px] font-semibold uppercase tracking-[0.04em] text-g-muted sm:text-[11px] sm:tracking-[0.13em]"><th className="w-[18%] px-0.5 py-3 sm:w-[25%] sm:px-1 sm:py-4">Split</th><th className="w-[24%] px-0.5 py-3 sm:w-[21%] sm:px-4 sm:py-4"><span className="sm:hidden">Plan</span><span className="hidden sm:inline">Planned pace</span></th><th className="w-[15%] px-0.5 py-3 sm:w-[17%] sm:px-4 sm:py-4">Rest</th><th className="w-[27%] px-0.5 py-3 sm:w-[25%] sm:px-4 sm:py-4"><span className="sm:hidden">Actual</span><span className="hidden sm:inline">Actual pace</span></th><th className="w-[16%] px-0.5 py-3 text-right sm:w-[12%] sm:px-1 sm:py-4">Δ</th>{hasComplianceSteps ? <th className={statusColumnClass}>Status</th> : null}</tr></thead><tbody>{allMainSetGroups.map((group) => {
               const expandable = !isPlannedOnly && group.actualLaps.length > 0;
               const expanded = expandable && expandedStepIndexes.includes(group.stepIndex);
               const delta = getPaceDeltaLabel(group, isPlannedOnly);
-              return <Fragment key={`group-${group.stepIndex}`}><tr className="border-b border-white/[0.07] transition-colors hover:bg-white/[0.025]" data-testid={`workout-step-row-${group.stepIndex}`}><td className="px-0.5 py-3 text-[11px] font-semibold text-zinc-100 sm:px-1 sm:py-4 sm:text-base"><div className="flex items-center gap-1 sm:gap-2">{expandable ? <button type="button" onClick={() => toggleExpandedStep(group.stepIndex)} className="inline-flex h-6 w-4 shrink-0 items-center justify-center text-zinc-600 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:h-8 sm:w-8" aria-expanded={expanded} aria-controls={`workout-step-laps-${group.stepIndex}`} aria-label={`${expanded ? 'Collapse' : 'Expand'} lap details for split ${formatWorkoutSplit(group)}`} data-testid={`workout-step-expand-${group.stepIndex}`}><ChevronDown aria-hidden="true" className={`h-3 w-3 transition-transform sm:h-4 sm:w-4 ${expanded ? 'rotate-180' : ''}`} /></button> : <span className="h-6 w-4 sm:h-8 sm:w-8" />}<span className="whitespace-nowrap" data-testid={`workout-step-label-${group.stepIndex}`}>{formatWorkoutSplit(group)}</span></div></td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] tabular-nums text-zinc-400 sm:px-4 sm:py-4 sm:text-base">{getPlannedPaceLabel(group)}</td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] tabular-nums text-zinc-500 sm:px-4 sm:py-4 sm:text-base">{getPlannedRestLabel(meaningfulStepGroups, group)}</td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] font-semibold tabular-nums text-white sm:px-4 sm:py-4 sm:text-base">{getActualPaceLabel(group)}</td><td className={`whitespace-nowrap px-0.5 py-3 text-right text-[11px] font-semibold tabular-nums sm:px-1 sm:py-4 sm:text-base ${getPaceStatusClass(delta.status)}`}><PaceDeltaValue delta={delta} /></td></tr>{expanded ? <tr className="border-b border-white/[0.07] bg-white/[0.015]" id={`workout-step-laps-${group.stepIndex}`} data-testid={`workout-step-laps-${group.stepIndex}`}><td colSpan={5} className="px-3 py-3 sm:px-5"><LapDetails group={group} /></td></tr> : null}</Fragment>;
+              const complianceStep = complianceSteps.get(group.stepIndex);
+              const result = describeComplianceResult(complianceStep);
+              return <Fragment key={`group-${group.stepIndex}`}><tr className="border-b border-[var(--g-hair-soft)] transition-colors hover:bg-white/[0.025]" data-testid={`workout-step-row-${group.stepIndex}`}><td className="px-0.5 py-3 text-[11px] font-semibold text-g-text sm:px-1 sm:py-4 sm:text-base"><div className="flex items-center gap-1 sm:gap-2">{expandable ? <button type="button" onClick={() => toggleExpandedStep(group.stepIndex)} className="inline-flex h-6 w-4 shrink-0 items-center justify-center rounded-md text-g-muted hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)] sm:h-8 sm:w-8" aria-expanded={expanded} aria-controls={`workout-step-laps-${group.stepIndex}`} aria-label={`${expanded ? 'Collapse' : 'Expand'} lap details for split ${formatWorkoutSplit(group)}`} data-testid={`workout-step-expand-${group.stepIndex}`}><ChevronDown aria-hidden="true" className={`h-3 w-3 transition-transform sm:h-4 sm:w-4 ${expanded ? 'rotate-180' : ''}`} /></button> : <span className="h-6 w-4 sm:h-8 sm:w-8" />}{result ? <span className="g-dot h-1.5 w-1.5 sm:hidden" style={{ background: TONE_COLOR[result.tone] }} title={result.label} aria-hidden="true" /> : null}<span className="whitespace-nowrap" data-testid={`workout-step-label-${group.stepIndex}`}>{formatWorkoutSplit(group)}</span>{result ? <span className="sr-only sm:hidden">, {result.label}</span> : null}</div></td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] tabular-nums text-g-text-2 sm:px-4 sm:py-4 sm:text-base">{getPlannedPaceLabel(group)}</td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] tabular-nums text-g-muted sm:px-4 sm:py-4 sm:text-base">{getPlannedRestLabel(meaningfulStepGroups, group)}</td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] font-semibold tabular-nums text-g-text sm:px-4 sm:py-4 sm:text-base">{getActualPaceLabel(group)}</td><td className={`whitespace-nowrap px-0.5 py-3 text-right text-[11px] font-semibold tabular-nums sm:px-1 sm:py-4 sm:text-base ${getPaceStatusClass(delta.status)}`}><PaceDeltaValue delta={delta} /></td>{hasComplianceSteps ? <td className={statusColumnClass}>{result ? <span className="inline-flex flex-col items-end gap-1"><ToneBadge tone={result.tone} title={result.description}>{result.label}</ToneBadge>{complianceStep?.tooFast ? <span className="g-small text-partial">too fast</span> : null}</span> : null}</td> : null}</tr>{expanded ? <tr className="border-b border-[var(--g-hair-soft)] bg-white/[0.015]" id={`workout-step-laps-${group.stepIndex}`} data-testid={`workout-step-laps-${group.stepIndex}`}><td colSpan={hasComplianceSteps ? 6 : 5} className="px-3 py-3 sm:px-5"><LapDetails group={group} /></td></tr> : null}</Fragment>;
             })}</tbody></table></div>
             {isPlannedOnly ? null : <PaceTargetLegend />}</>
-          ) : <p className="mt-7 text-sm text-zinc-400">{NO_PLANNED_STEPS_MESSAGE}</p>}
-        </section>
+            ) : <p className="g-small g-muted mt-7">{NO_PLANNED_STEPS_MESSAGE}</p>}
+          </section>
+        </div>
 
-        <section className="border-t border-white/10 py-8 sm:py-10" aria-label="Other workout summary" data-testid="other-workout-summary">
-          <dl className="grid grid-cols-3 gap-x-2 sm:gap-x-8 lg:gap-x-12"><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Other distance</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-200 sm:text-xl">{supportingSummary.distanceKm ? formatDistanceValue(supportingSummary.distanceKm) : '—'}</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Other duration</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-200 sm:text-xl">{supportingSummary.timeSeconds ? formatDuration(supportingSummary.timeSeconds) : '—'}</dd></div><div className="min-w-0"><dt className="whitespace-nowrap text-[11px] font-medium text-zinc-500 sm:text-sm">Other avg pace</dt><dd className="mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-zinc-200 sm:text-xl">{formatPace(supportingSummary.avgPaceSeconds)}</dd></div></dl>
-        </section>
+        <GlassCard as="section" aria-label="Other workout summary" data-testid="other-workout-summary">
+          <dl className="m-0 grid grid-cols-3 gap-x-2 sm:gap-x-8 lg:gap-x-12"><div className="min-w-0"><dt className="g-label">Other distance</dt><dd className="m-0 mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-g-text-2 sm:text-xl">{supportingSummary.distanceKm ? formatDistanceValue(supportingSummary.distanceKm) : '—'}</dd></div><div className="min-w-0"><dt className="g-label">Other duration</dt><dd className="m-0 mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-g-text-2 sm:text-xl">{supportingSummary.timeSeconds ? formatDuration(supportingSummary.timeSeconds) : '—'}</dd></div><div className="min-w-0"><dt className="g-label">Other avg pace</dt><dd className="m-0 mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-g-text-2 sm:text-xl">{formatPace(supportingSummary.avgPaceSeconds)}</dd></div></dl>
+        </GlassCard>
       </div>
     </main>
   );
 }
 
 function RecordedLaps({ workout }: { workout: WorkoutDetailsDto }) {
-  if (workout.laps.length === 0) return <p className="mt-7 text-sm text-zinc-400">No recorded laps are available for this Garmin run.</p>;
-  return <div className="mt-7 w-full overflow-x-auto" data-testid="recorded-laps-scroll"><table className="w-full min-w-[42rem] border-collapse text-sm" data-testid="recorded-laps-table"><thead><tr className="border-b border-white/10 text-left text-[11px] uppercase tracking-[0.13em] text-zinc-600"><th className="px-1 py-4">Lap</th><th className="px-4 py-4">Distance</th><th className="px-4 py-4">Duration</th><th className="px-4 py-4">Pace</th><th className="px-1 py-4 text-right">HR</th></tr></thead><tbody>{workout.laps.map((lap) => <tr key={`actual-lap-${lap.lapIndex}`} className="border-b border-white/[0.07]"><td className="px-1 py-4 text-zinc-200">{lap.lapIndex + 1}</td><td className="px-4 py-4 text-zinc-400">{formatDistanceValue(lap.distanceKm)}</td><td className="px-4 py-4 text-zinc-400">{formatWorkoutLapDuration(lap)}</td><td className="px-4 py-4 font-semibold text-zinc-100">{formatLapPace(lap)}</td><td className="px-1 py-4 text-right text-zinc-400">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody></table></div>;
+  if (workout.laps.length === 0) return <p className="g-small g-muted mt-7">No recorded laps are available for this Garmin run.</p>;
+  return <div className="g-table-scroll mt-5" data-testid="recorded-laps-scroll"><table className="g-table min-w-[36rem]" data-testid="recorded-laps-table"><thead><tr><th>Lap</th><th>Distance</th><th>Duration</th><th>Pace</th><th className="text-right">HR</th></tr></thead><tbody>{workout.laps.map((lap) => <tr key={`actual-lap-${lap.lapIndex}`}><td className="g-num">{lap.lapIndex + 1}</td><td className="g-num g-sub">{formatDistanceValue(lap.distanceKm)}</td><td className="g-num g-sub">{formatWorkoutLapDuration(lap)}</td><td className="g-num font-semibold">{formatLapPace(lap)}</td><td className="g-num g-sub text-right">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody></table></div>;
 }

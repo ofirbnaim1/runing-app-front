@@ -58,8 +58,9 @@ test('athlete repeat cards use simple nesting without rails or numeric chips', (
 test('home metrics use consistent non-hero typography', () => {
   const home = read('src/app/screens/Home.tsx');
 
-  assert.equal(home.includes("HOME_METRIC_VALUE_CLASS = 'text-lg font-semibold tabular-nums text-white'"), true);
-  assert.equal(home.includes("HOME_PERSONAL_BEST_VALUE_CLASS = 'text-base font-semibold tabular-nums text-zinc-100'"), true);
+  // Glass: same non-hero sizes, tabular numbers via g-num and Glass text tokens.
+  assert.equal(home.includes("HOME_METRIC_VALUE_CLASS = 'g-num text-lg font-semibold text-g-text'"), true);
+  assert.equal(home.includes("HOME_PERSONAL_BEST_VALUE_CLASS = 'g-num text-base font-semibold text-g-text-2'"), true);
   assert.equal(home.includes('text-2xl font-bold text-white'), false);
   assert.equal(home.includes('font-mono text-sm font-semibold'), false);
 });
