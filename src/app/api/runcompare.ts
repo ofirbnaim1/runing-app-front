@@ -91,14 +91,6 @@ export async function fetchGarminConnectionStatus(athleteEmail: string) {
   return response.data;
 }
 
-export async function loginSession(athleteEmail: string) {
-  const response = await apiClient.post<SessionBootstrapDto>('/api/session/login', {
-    athleteEmail,
-  });
-
-  return response.data;
-}
-
 export async function loginAuth(email: string, password: string) {
   const response = await apiClient.post<AuthLoginDto>('/api/auth/login', {
     email,
