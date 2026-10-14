@@ -9,17 +9,20 @@ import { LoadingState } from '../components/LoadingState';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { useSession } from '../session-provider';
-import { formatAppDate, formatDistance, formatDuration, formatDurationText, formatPace, formatPaceText } from '../utils/formatters';
+import { formatAppDate, formatDistance, formatDuration, formatDurationText, formatPace, formatPaceRange, formatPaceText } from '../utils/formatters';
 import { getRunOrigin, getRunOriginLabel } from '../utils/runningActivities';
 import {
-  formatPaceDelta,
+  describePaceTargetDelta,
+  evaluatePaceAgainstTarget,
   formatWorkoutSplit,
   getActualPaceSecondsForDisplay,
-  getPlannedPaceSeconds,
+  getPlannedPaceRange,
   getPlannedRestLabel,
   normalizeWorkoutStepType,
   summarizeMainSetPaces,
   summarizeSupportingActuals,
+  type PaceTargetDeltaView,
+  type PaceTargetStatus,
 } from '../utils/workoutDetailsPresentation';
 
 const EXTRA_DISTANCE_TOLERANCE_KM = 0.05;
@@ -42,8 +45,8 @@ function formatLapPace(lap: WorkoutLapDto) {
 }
 
 function getPlannedPaceLabel(group: WorkoutStepGroupDto) {
-  const numericPace = getPlannedPaceSeconds(group);
-  if (numericPace) return formatPace(numericPace);
+  const target = getPlannedPaceRange(group);
+  if (target) return formatPaceRange(target.fastestSeconds, target.slowestSeconds);
   const effort = (group.plannedNotes?.trim() || '').match(/\b(walk|fast|medium|easy)\b/i)?.[1];
   return effort ? `${effort[0].toUpperCase()}${effort.slice(1).toLowerCase()}` : '—';
 }
@@ -52,9 +55,29 @@ function getActualPaceLabel(group: WorkoutStepGroupDto) {
   return formatPace(getActualPaceSecondsForDisplay(group));
 }
 
-function getPaceDeltaLabel(group: WorkoutStepGroupDto, isPlannedOnly: boolean) {
-  if (isPlannedOnly || !group.hasActualData || !group.hasReliableMapping) return '—';
-  return formatPaceDelta(getActualPaceSecondsForDisplay(group), getPlannedPaceSeconds(group));
+function getPaceDeltaLabel(group: WorkoutStepGroupDto, isPlannedOnly: boolean): PaceTargetDeltaView {
+  if (isPlannedOnly || !group.hasActualData || !group.hasReliableMapping) return describePaceTargetDelta(null);
+  return describePaceTargetDelta(evaluatePaceAgainstTarget(getActualPaceSecondsForDisplay(group), getPlannedPaceRange(group)));
+}
+
+const PACE_STATUS_CLASS: Record<PaceTargetStatus, string> = {
+  on_target: 'text-status-on-target',
+  slow: 'text-status-slow',
+  fast: 'text-status-fast',
+};
+
+function getPaceStatusClass(status: PaceTargetStatus | null) {
+  return status ? PACE_STATUS_CLASS[status] : 'text-zinc-500';
+}
+
+// Status is shown by color plus the sign/check symbol, a word on wider screens and a
+// screen-reader description, so it never depends on color alone.
+function PaceDeltaValue({ delta }: { delta: PaceTargetDeltaView }) {
+  return <><span aria-hidden="true">{delta.text}</span>{delta.word ? <span aria-hidden="true" className="hidden text-[0.8em] font-medium sm:inline"> {delta.word}</span> : null}<span className="sr-only">{delta.description}</span></>;
+}
+
+function PaceTargetLegend() {
+  return <p className="mt-4 flex flex-wrap gap-x-5 gap-y-1 text-xs text-zinc-500" data-testid="pace-target-legend"><span><span aria-hidden="true" className="font-semibold text-status-on-target">✓</span> within target pace</span><span><span aria-hidden="true" className="font-semibold text-status-slow">+</span> slower than target</span><span><span aria-hidden="true" className="font-semibold text-status-fast">−</span> faster than target</span></p>;
 }
 
 function isMeaningfulWorkoutStepGroup(group: WorkoutStepGroupDto) {
@@ -159,16 +182,17 @@ export function WorkoutDetails() {
         </header>
 
         <section ref={plannedVsActualRef} id="planned-vs-actual" className="pb-14 pt-10 sm:pb-20 sm:pt-14" aria-labelledby="main-set-heading">
-          <div className="flex flex-col justify-between gap-7 border-b border-white/15 pb-7 lg:flex-row lg:items-end"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">{isActualOnly ? 'Activity detail' : 'Main set'}</p><h2 id="main-set-heading" className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-white sm:text-4xl">{mainSetTitle}</h2></div>{!isActualOnly && allMainSetGroups.length > 0 ? <dl className="grid grid-cols-3 gap-x-5 sm:gap-x-12"><div><dt className="whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-600 sm:text-[11px] sm:tracking-[0.12em]">Planned avg</dt><dd className="mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-zinc-200 sm:text-lg">{mainSetSummary.plannedLabel}</dd></div><div><dt className="whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-600 sm:text-[11px] sm:tracking-[0.12em]">Actual avg</dt><dd className="mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-white sm:text-lg">{isPlannedOnly ? '—' : mainSetSummary.actualLabel}</dd></div><div><dt className="text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-600 sm:text-[11px] sm:tracking-[0.12em]">Δ</dt><dd className="mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-cyan-300 sm:text-lg">{isPlannedOnly || isLegacyFallback ? '—' : mainSetSummary.deltaLabel}</dd></div></dl> : null}</div>
+          <div className="flex flex-col justify-between gap-7 border-b border-white/15 pb-7 lg:flex-row lg:items-end"><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">{isActualOnly ? 'Activity detail' : 'Main set'}</p><h2 id="main-set-heading" className="mt-3 text-2xl font-semibold tracking-[-0.025em] text-white sm:text-4xl">{mainSetTitle}</h2></div>{!isActualOnly && allMainSetGroups.length > 0 ? <dl className="grid grid-cols-3 gap-x-5 sm:gap-x-12"><div><dt className="whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-600 sm:text-[11px] sm:tracking-[0.12em]">Planned avg</dt><dd className="mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-zinc-200 sm:text-lg">{mainSetSummary.plannedLabel}</dd></div><div><dt className="whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-600 sm:text-[11px] sm:tracking-[0.12em]">Actual avg</dt><dd className="mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-white sm:text-lg">{isPlannedOnly ? '—' : mainSetSummary.actualLabel}</dd></div><div><dt className="text-[10px] font-medium uppercase tracking-[0.08em] text-zinc-600 sm:text-[11px] sm:tracking-[0.12em]">Δ</dt><dd className={`mt-2 whitespace-nowrap text-sm font-semibold tabular-nums sm:text-lg ${isPlannedOnly || isLegacyFallback ? 'text-zinc-500' : getPaceStatusClass(mainSetSummary.delta.status)}`}>{isPlannedOnly || isLegacyFallback ? '—' : mainSetSummary.deltaLabel}{isPlannedOnly || isLegacyFallback ? null : <span className="sr-only"> {mainSetSummary.delta.description}</span>}</dd></div></dl> : null}</div>
           {isLegacyFallback ? <p className="mt-5 border-l-2 border-amber-500/50 pl-4 text-sm leading-6 text-amber-100">Reliable step-to-lap linkage is missing for this saved workout. Available planned and recorded data remain separate where a match is uncertain.</p> : null}
           {isPlannedOnly ? <p className="mt-5 border-l-2 border-zinc-700 pl-4 text-sm leading-6 text-zinc-400">Planned workout structure is available, but no recorded laps were saved for this session.</p> : null}
           {isActualOnly ? <RecordedLaps workout={workout} /> : allMainSetGroups.length > 0 ? (
-            <div className="mt-2 w-full overflow-x-hidden sm:overflow-x-auto" data-testid="main-set-table-scroll"><table className="w-full table-fixed border-collapse sm:min-w-[680px]" data-testid="workout-comparison-table" data-layout="v2-main-set"><thead><tr className="border-b border-white/10 text-left text-[9px] font-semibold uppercase tracking-[0.04em] text-zinc-600 sm:text-[11px] sm:tracking-[0.13em]"><th className="w-[18%] px-0.5 py-3 sm:w-[25%] sm:px-1 sm:py-4">Split</th><th className="w-[24%] px-0.5 py-3 sm:w-[21%] sm:px-4 sm:py-4"><span className="sm:hidden">Plan</span><span className="hidden sm:inline">Planned pace</span></th><th className="w-[15%] px-0.5 py-3 sm:w-[17%] sm:px-4 sm:py-4">Rest</th><th className="w-[27%] px-0.5 py-3 sm:w-[25%] sm:px-4 sm:py-4"><span className="sm:hidden">Actual</span><span className="hidden sm:inline">Actual pace</span></th><th className="w-[16%] px-0.5 py-3 text-right sm:w-[12%] sm:px-1 sm:py-4">Δ</th></tr></thead><tbody>{allMainSetGroups.map((group) => {
+            <><div className="mt-2 w-full overflow-x-hidden sm:overflow-x-auto" data-testid="main-set-table-scroll"><table className="w-full table-fixed border-collapse sm:min-w-[680px]" data-testid="workout-comparison-table" data-layout="v2-main-set"><thead><tr className="border-b border-white/10 text-left text-[9px] font-semibold uppercase tracking-[0.04em] text-zinc-600 sm:text-[11px] sm:tracking-[0.13em]"><th className="w-[18%] px-0.5 py-3 sm:w-[25%] sm:px-1 sm:py-4">Split</th><th className="w-[24%] px-0.5 py-3 sm:w-[21%] sm:px-4 sm:py-4"><span className="sm:hidden">Plan</span><span className="hidden sm:inline">Planned pace</span></th><th className="w-[15%] px-0.5 py-3 sm:w-[17%] sm:px-4 sm:py-4">Rest</th><th className="w-[27%] px-0.5 py-3 sm:w-[25%] sm:px-4 sm:py-4"><span className="sm:hidden">Actual</span><span className="hidden sm:inline">Actual pace</span></th><th className="w-[16%] px-0.5 py-3 text-right sm:w-[12%] sm:px-1 sm:py-4">Δ</th></tr></thead><tbody>{allMainSetGroups.map((group) => {
               const expandable = !isPlannedOnly && group.actualLaps.length > 0;
               const expanded = expandable && expandedStepIndexes.includes(group.stepIndex);
               const delta = getPaceDeltaLabel(group, isPlannedOnly);
-              return <Fragment key={`group-${group.stepIndex}`}><tr className="border-b border-white/[0.07] transition-colors hover:bg-white/[0.025]" data-testid={`workout-step-row-${group.stepIndex}`}><td className="px-0.5 py-3 text-[11px] font-semibold text-zinc-100 sm:px-1 sm:py-4 sm:text-base"><div className="flex items-center gap-1 sm:gap-2">{expandable ? <button type="button" onClick={() => toggleExpandedStep(group.stepIndex)} className="inline-flex h-6 w-4 shrink-0 items-center justify-center text-zinc-600 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:h-8 sm:w-8" aria-expanded={expanded} aria-controls={`workout-step-laps-${group.stepIndex}`} aria-label={`${expanded ? 'Collapse' : 'Expand'} lap details for split ${formatWorkoutSplit(group)}`} data-testid={`workout-step-expand-${group.stepIndex}`}><ChevronDown aria-hidden="true" className={`h-3 w-3 transition-transform sm:h-4 sm:w-4 ${expanded ? 'rotate-180' : ''}`} /></button> : <span className="h-6 w-4 sm:h-8 sm:w-8" />}<span className="whitespace-nowrap" data-testid={`workout-step-label-${group.stepIndex}`}>{formatWorkoutSplit(group)}</span></div></td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] tabular-nums text-zinc-400 sm:px-4 sm:py-4 sm:text-base">{getPlannedPaceLabel(group)}</td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] tabular-nums text-zinc-500 sm:px-4 sm:py-4 sm:text-base">{getPlannedRestLabel(meaningfulStepGroups, group)}</td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] font-semibold tabular-nums text-white sm:px-4 sm:py-4 sm:text-base">{getActualPaceLabel(group)}</td><td className={`whitespace-nowrap px-0.5 py-3 text-right text-[11px] font-semibold tabular-nums sm:px-1 sm:py-4 sm:text-base ${delta === '—' ? 'text-zinc-500' : 'text-cyan-300'}`}>{delta}</td></tr>{expanded ? <tr className="border-b border-white/[0.07] bg-white/[0.015]" id={`workout-step-laps-${group.stepIndex}`} data-testid={`workout-step-laps-${group.stepIndex}`}><td colSpan={5} className="px-3 py-3 sm:px-5"><LapDetails group={group} /></td></tr> : null}</Fragment>;
+              return <Fragment key={`group-${group.stepIndex}`}><tr className="border-b border-white/[0.07] transition-colors hover:bg-white/[0.025]" data-testid={`workout-step-row-${group.stepIndex}`}><td className="px-0.5 py-3 text-[11px] font-semibold text-zinc-100 sm:px-1 sm:py-4 sm:text-base"><div className="flex items-center gap-1 sm:gap-2">{expandable ? <button type="button" onClick={() => toggleExpandedStep(group.stepIndex)} className="inline-flex h-6 w-4 shrink-0 items-center justify-center text-zinc-600 hover:text-zinc-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 sm:h-8 sm:w-8" aria-expanded={expanded} aria-controls={`workout-step-laps-${group.stepIndex}`} aria-label={`${expanded ? 'Collapse' : 'Expand'} lap details for split ${formatWorkoutSplit(group)}`} data-testid={`workout-step-expand-${group.stepIndex}`}><ChevronDown aria-hidden="true" className={`h-3 w-3 transition-transform sm:h-4 sm:w-4 ${expanded ? 'rotate-180' : ''}`} /></button> : <span className="h-6 w-4 sm:h-8 sm:w-8" />}<span className="whitespace-nowrap" data-testid={`workout-step-label-${group.stepIndex}`}>{formatWorkoutSplit(group)}</span></div></td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] tabular-nums text-zinc-400 sm:px-4 sm:py-4 sm:text-base">{getPlannedPaceLabel(group)}</td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] tabular-nums text-zinc-500 sm:px-4 sm:py-4 sm:text-base">{getPlannedRestLabel(meaningfulStepGroups, group)}</td><td className="whitespace-nowrap px-0.5 py-3 text-[11px] font-semibold tabular-nums text-white sm:px-4 sm:py-4 sm:text-base">{getActualPaceLabel(group)}</td><td className={`whitespace-nowrap px-0.5 py-3 text-right text-[11px] font-semibold tabular-nums sm:px-1 sm:py-4 sm:text-base ${getPaceStatusClass(delta.status)}`}><PaceDeltaValue delta={delta} /></td></tr>{expanded ? <tr className="border-b border-white/[0.07] bg-white/[0.015]" id={`workout-step-laps-${group.stepIndex}`} data-testid={`workout-step-laps-${group.stepIndex}`}><td colSpan={5} className="px-3 py-3 sm:px-5"><LapDetails group={group} /></td></tr> : null}</Fragment>;
             })}</tbody></table></div>
+            {isPlannedOnly ? null : <PaceTargetLegend />}</>
           ) : <p className="mt-7 text-sm text-zinc-400">{NO_PLANNED_STEPS_MESSAGE}</p>}
         </section>
 

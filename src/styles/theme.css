@@ -49,6 +49,11 @@
   --icon-elevation: #facc15;
   --icon-date: #a78bfa;
   --icon-insight: #f472b6;
+  /* Pace target adherence (planned vs actual). Deliberately not green/red, which the distance and
+     heart-rate metrics already use. Always paired with a symbol or word, never color alone. */
+  --status-on-target: #60a5fa;
+  --status-slow: #fbbf24;
+  --status-fast: #c084fc;
 }
 
 .dark {
@@ -100,6 +105,9 @@
   --icon-elevation: #facc15;
   --icon-date: #a78bfa;
   --icon-insight: #f472b6;
+  --status-on-target: #60a5fa;
+  --status-slow: #fbbf24;
+  --status-fast: #c084fc;
 }
 
 @theme inline {
@@ -150,6 +158,9 @@
   --color-icon-elevation: var(--icon-elevation);
   --color-icon-date: var(--icon-date);
   --color-icon-insight: var(--icon-insight);
+  --color-status-on-target: var(--status-on-target);
+  --color-status-slow: var(--status-slow);
+  --color-status-fast: var(--status-fast);
 }
 
 @layer base {

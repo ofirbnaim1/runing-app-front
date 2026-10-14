@@ -1,5 +1,5 @@
 import type { WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
-import { formatPace } from './formatters.ts';
+import { formatPace, formatPaceRange } from './formatters.ts';
 
 export function normalizeWorkoutStepType(intensity: string) {
   switch ((intensity || '').trim().toLowerCase()) {
@@ -52,20 +52,90 @@ export function formatWorkoutSplit(group: WorkoutStepGroupDto) {
   return '—';
 }
 
+function findPlannedPaceCandidate(group: WorkoutStepGroupDto) {
+  const selectedSource = (group.selectedPlannedPaceSource || '').trim().toLowerCase();
+  return group.plannedPaceCandidates.find(
+    (candidate) => candidate.pace > 0 && candidate.source.trim().toLowerCase() === selectedSource,
+  ) ?? group.plannedPaceCandidates.find((candidate) => candidate.pace > 0) ?? null;
+}
+
 export function getPlannedPaceSeconds(group: WorkoutStepGroupDto) {
   if (group.plannedPace > 0) {
     return group.plannedPace;
   }
 
-  const selectedSource = (group.selectedPlannedPaceSource || '').trim().toLowerCase();
-  const selectedCandidate = group.plannedPaceCandidates.find(
-    (candidate) => candidate.pace > 0 && candidate.source.trim().toLowerCase() === selectedSource,
-  );
-  if (selectedCandidate) {
-    return selectedCandidate.pace;
+  return findPlannedPaceCandidate(group)?.pace ?? null;
+}
+
+// Planned pace target in seconds per km; both bounds are equal for a single-value target.
+export type PaceTargetRange = { fastestSeconds: number; slowestSeconds: number };
+
+function toPaceTargetRange(...bounds: Array<number | null | undefined>): PaceTargetRange | null {
+  const valid = bounds.filter((value): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0);
+  if (valid.length === 0) return null;
+  return { fastestSeconds: Math.min(...valid), slowestSeconds: Math.max(...valid) };
+}
+
+// Same source as getPlannedPaceSeconds, but keeps the plannedPaceMin/plannedPaceMax range.
+export function getPlannedPaceRange(group: WorkoutStepGroupDto): PaceTargetRange | null {
+  if (group.plannedPace > 0) {
+    return toPaceTargetRange(group.plannedPaceMin, group.plannedPaceMax) ?? toPaceTargetRange(group.plannedPace);
   }
 
-  return group.plannedPaceCandidates.find((candidate) => candidate.pace > 0)?.pace ?? null;
+  const candidate = findPlannedPaceCandidate(group);
+  if (!candidate) return null;
+  return toPaceTargetRange(candidate.paceMin, candidate.paceMax) ?? toPaceTargetRange(candidate.pace);
+}
+
+export type PaceTargetStatus = 'on_target' | 'slow' | 'fast';
+export type PaceTargetDelta = { status: PaceTargetStatus; deltaSeconds: number };
+
+// A single-value target counts as met within +/-5 s/km, like the backend comparison
+// (WorkoutPlannedVsActualMapper). A range target is met anywhere inside the range; outside it the
+// delta is measured from the nearest bound.
+export const SINGLE_TARGET_TOLERANCE_SECONDS = 5;
+
+export function evaluatePaceAgainstTarget(actualPaceSeconds: number | null, target: PaceTargetRange | null): PaceTargetDelta | null {
+  if (!target || actualPaceSeconds == null || !Number.isFinite(actualPaceSeconds) || actualPaceSeconds <= 0) {
+    return null;
+  }
+
+  const actual = Math.round(actualPaceSeconds);
+  const fastest = Math.round(target.fastestSeconds);
+  const slowest = Math.round(target.slowestSeconds);
+  const tolerance = fastest === slowest ? SINGLE_TARGET_TOLERANCE_SECONDS : 0;
+  if (actual < fastest - tolerance) return { status: 'fast', deltaSeconds: actual - fastest };
+  if (actual > slowest + tolerance) return { status: 'slow', deltaSeconds: actual - slowest };
+  return { status: 'on_target', deltaSeconds: 0 };
+}
+
+export type PaceTargetDeltaView = {
+  status: PaceTargetStatus | null;
+  // Short visible value; always carries a symbol or sign so status never depends on color alone.
+  text: string;
+  word: string;
+  description: string;
+};
+
+function formatDeltaClock(totalSeconds: number) {
+  return `${Math.floor(totalSeconds / 60)}:${(totalSeconds % 60).toString().padStart(2, '0')}`;
+}
+
+export function describePaceTargetDelta(delta: PaceTargetDelta | null): PaceTargetDeltaView {
+  if (!delta) {
+    return { status: null, text: '—', word: '', description: 'No target comparison' };
+  }
+
+  if (delta.status === 'on_target') {
+    return { status: 'on_target', text: '✓', word: 'on target', description: 'Within the target pace' };
+  }
+
+  const clock = formatDeltaClock(Math.abs(delta.deltaSeconds));
+  if (delta.status === 'slow') {
+    return { status: 'slow', text: `+${clock}`, word: 'slow', description: `${clock} per km slower than the target pace` };
+  }
+
+  return { status: 'fast', text: `−${clock}`, word: 'too fast', description: `${clock} per km faster than the target pace` };
 }
 
 export function getActualPaceSecondsForDisplay(group: WorkoutStepGroupDto) {
@@ -82,22 +152,6 @@ export function getActualPaceSecondsForDisplay(group: WorkoutStepGroupDto) {
   }
 
   return null;
-}
-
-export function formatPaceDelta(actualPaceSeconds: number | null, plannedPaceSeconds: number | null) {
-  if (!actualPaceSeconds || !plannedPaceSeconds) {
-    return '—';
-  }
-
-  const difference = Math.round(actualPaceSeconds - plannedPaceSeconds);
-  if (difference === 0) {
-    return '0:00';
-  }
-
-  const absolute = Math.abs(difference);
-  const minutes = Math.floor(absolute / 60);
-  const seconds = absolute % 60;
-  return `${difference > 0 ? '+' : '-'}${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
 export function getPlannedRestLabel(groups: WorkoutStepGroupDto[], runGroup: WorkoutStepGroupDto) {
@@ -137,6 +191,8 @@ export function getPlannedRestLabel(groups: WorkoutStepGroupDto[], runGroup: Wor
 
 export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[]) {
   let plannedWeightedSeconds = 0;
+  let plannedWeightedFastest = 0;
+  let plannedWeightedSlowest = 0;
   let plannedDistanceKm = 0;
   let actualTimeSeconds = 0;
   let actualDistanceKm = 0;
@@ -150,7 +206,10 @@ export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[]) {
           ? group.plannedTimeSeconds / plannedPace
           : 0;
       if (plannedDistance > 0) {
+        const range = getPlannedPaceRange(group) ?? { fastestSeconds: plannedPace, slowestSeconds: plannedPace };
         plannedWeightedSeconds += plannedPace * plannedDistance;
+        plannedWeightedFastest += range.fastestSeconds * plannedDistance;
+        plannedWeightedSlowest += range.slowestSeconds * plannedDistance;
         plannedDistanceKm += plannedDistance;
       }
     }
@@ -162,14 +221,19 @@ export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[]) {
   }
 
   const planned = plannedDistanceKm > 0 ? plannedWeightedSeconds / plannedDistanceKm : null;
+  const plannedRange = plannedDistanceKm > 0
+    ? { fastestSeconds: plannedWeightedFastest / plannedDistanceKm, slowestSeconds: plannedWeightedSlowest / plannedDistanceKm }
+    : null;
   const actual = actualDistanceKm > 0 ? actualTimeSeconds / actualDistanceKm : null;
+  const delta = describePaceTargetDelta(evaluatePaceAgainstTarget(actual, plannedRange));
 
   return {
     plannedSeconds: planned,
     actualSeconds: actual,
-    plannedLabel: formatPace(planned),
+    plannedLabel: plannedRange ? formatPaceRange(plannedRange.fastestSeconds, plannedRange.slowestSeconds) : formatPace(planned),
     actualLabel: formatPace(actual),
-    deltaLabel: formatPaceDelta(actual, planned),
+    deltaLabel: delta.text,
+    delta,
   };
 }
 

@@ -134,3 +134,22 @@ test('one-minute lap durations retain the non-zero duration resolver', () => {
   assert.match(source, /lap\.timeSeconds > 0/);
   assert.match(source, /source !== '00:00'/);
 });
+
+test('planned pace shows the target range and the delta is judged against that range', () => {
+  assert.match(source, /formatPaceRange\(target\.fastestSeconds, target\.slowestSeconds\)/);
+  assert.match(source, /evaluatePaceAgainstTarget\(getActualPaceSecondsForDisplay\(group\), getPlannedPaceRange\(group\)\)/);
+  assert.match(source, /<PaceDeltaValue delta=\{delta\} \/>/);
+});
+
+test('delta status uses its own palette and never relies on color alone', () => {
+  for (const token of ['text-status-on-target', 'text-status-slow', 'text-status-fast']) {
+    assert.match(source, new RegExp(token));
+  }
+  assert.doesNotMatch(mainTableSource, /text-(?:emerald|green|red|rose)-\d+/);
+  assert.match(source, /<span className="sr-only">\{delta\.description\}<\/span>/);
+  assert.match(source, /data-testid="pace-target-legend"/);
+  const theme = readFileSync(resolve(process.cwd(), 'src/styles/theme.css'), 'utf8');
+  for (const token of ['--color-status-on-target', '--color-status-slow', '--color-status-fast']) {
+    assert.match(theme, new RegExp(token));
+  }
+});
