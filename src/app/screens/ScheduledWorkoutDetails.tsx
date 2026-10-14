@@ -1,22 +1,88 @@
-import { useEffect, useState } from 'react';
-import { useLocation, useParams } from 'react-router';
-import { RefreshCw } from 'lucide-react';
-import { Card } from '../components/ui/card';
+import { useEffect, useMemo, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router';
+import { Link2, Link2Off, Repeat, Watch } from 'lucide-react';
 import type { AssignedWorkout } from '../api/planning-contracts';
+import type { WorkoutSummaryListItemDto } from '../api/contracts';
 import type { UnifiedWorkoutPreviewState } from './scheduledWorkoutTypes';
 import { getAthletePlannedWorkoutDetail } from '../api/coach';
+import { fetchWorkouts, linkMyPlannedWorkoutActivity, unlinkMyPlannedWorkoutActivity } from '../api/runcompare';
 import { toApiError } from '../api/client';
-import { AssignedWorkoutPlanView } from '../components/planning/AssignedWorkoutPresentation';
-import { LoadingState } from '../components/LoadingState';
-import { getIconSemanticClass } from '../design/iconSemantics';
+import { readExecutionStatus } from '../api/execution-status';
+import { buildAthleteWorkoutStepItems, type AthleteWorkoutStepItem } from '../components/planning/workout-preview';
+import {
+  buildWorkoutStructureSegments,
+  countExpandedSteps,
+  findMainTargetPace,
+  type StructureSegmentKind,
+} from '../components/planning/workout-structure';
+import { GlassCard, GlassLoadingState, PageHeader, Ring, StatTile, StatusBadge, ToneBadge } from '../components/glass';
+import { cn } from '../components/ui/utils';
 import { useSession } from '../session-provider';
 import { PageBackNavigation } from '../components/PageBackNavigation';
+import { withBackNavigation } from '../navigation/backNavigation';
+import { formatAppDate, formatDistanceValue, formatDuration, formatPace } from '../utils/formatters';
+import { isRunningWorkoutSummary } from '../utils/runningActivities';
+
+const SEGMENT_CLASS: Record<StructureSegmentKind, string> = {
+  easy: 'bg-planned/45',
+  recovery: 'bg-planned/25',
+  work: 'bg-partial',
+};
+
+function normalizeBlockText(value: string | null | undefined) {
+  const normalized = (value || '').replace(/\r\n/g, '\n').trim().replace(/\n{2,}/g, '\n');
+  return normalized.toLowerCase() === 'empty' ? '' : normalized;
+}
+
+function StepRow({ item, index }: { item: AthleteWorkoutStepItem; index: number | null }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3 py-1">
+      {index !== null ? <span className="g-num g-small g-muted w-5 shrink-0 text-center">{index}</span> : null}
+      <div className="min-w-0 flex-1">
+        <p className="g-h3 m-0 break-words">{item.title}</p>
+        {item.details ? <p className="g-small g-sub m-0 mt-0.5 break-words">{item.details}</p> : null}
+      </div>
+    </div>
+  );
+}
+
+function StructureStep({ item, index }: { item: AthleteWorkoutStepItem; index: number }) {
+  if (item.isRepeat) {
+    return (
+      <section aria-label={item.title} className="g-tile flex min-w-0 flex-col gap-2 border-partial/50 p-3.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <ToneBadge tone="partial">
+            <Repeat aria-hidden="true" className="h-3 w-3" />
+            {item.title}
+          </ToneBadge>
+          <span className="g-small g-muted">Main set</span>
+        </div>
+        {item.children.map((child, childIndex) => (
+          <StepRow key={`${child.stepKey}-${childIndex}`} item={child} index={null} />
+        ))}
+      </section>
+    );
+  }
+
+  return (
+    <div className="g-tile min-w-0 p-3.5">
+      <StepRow item={item} index={index} />
+    </div>
+  );
+}
+
+function formatMatchSource(source: string | null | undefined) {
+  if (source === 'fit_workout') return 'Linked from your watch workout';
+  if (source === 'manual') return 'Linked manually';
+  return 'Linked run';
+}
 
 export function ScheduledWorkoutDetails() {
   const { assignedWorkoutId } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
-  const routeState = location.state as (Partial<UnifiedWorkoutPreviewState> & { source?: string }) | null;
+  const routeState = location.state as (Partial<UnifiedWorkoutPreviewState> & { source?: string; backNavigation?: { to: string; label: string } }) | null;
   const clubId = routeState?.clubId?.trim() || authContext?.club?.clubId?.trim() || '';
   const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
@@ -27,6 +93,11 @@ export function ScheduledWorkoutDetails() {
   const [workout, setWorkout] = useState<AssignedWorkout | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [dayRuns, setDayRuns] = useState<WorkoutSummaryListItemDto[] | null>(null);
+  const [runsLoading, setRunsLoading] = useState(false);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState('');
 
   useEffect(() => {
     if (!assignedWorkoutId || !athleteEmail || !clubId) {
@@ -65,62 +136,78 @@ export function ScheduledWorkoutDetails() {
     };
   }, [assignedWorkoutId, athleteEmail, clubId]);
 
-  if (!athleteEmail) {
-    return (
-      <div className="app-screen bg-zinc-950 text-white">
-        <div className="app-content px-4 pt-safe pt-4 pb-6">
-          <PageBackNavigation
-            fallback={backFallback}
-            allowedOrigins={[
-              { to: '/', label: 'Home' },
-              { to: '/calendar', label: 'Calendar' },
-              { to: '/planning/athlete-view', label: 'Athlete Workouts' },
-            ]}
-            className="mb-3"
-          />
-          <Card className="mx-auto max-w-md border-zinc-800 bg-zinc-900/50 p-6">
-            <p className="text-sm text-zinc-300">Missing athlete context.</p>
-          </Card>
-        </div>
-      </div>
-    );
-  }
+  const scheduledDate = workout?.scheduledDate || preview?.date || '';
 
-  if (loading) {
-    return <LoadingState />;
-  }
+  // Link picker: the athlete's runs on the scheduled day (D1 "Link picker").
+  useEffect(() => {
+    if (!pickerOpen || !athleteEmail || !scheduledDate) {
+      return;
+    }
 
-  if (error || !workout) {
-    return (
-      <div className="app-screen bg-zinc-950 text-white">
-        <div className="app-content px-4 pt-safe pt-4 pb-6">
-          <PageBackNavigation
-            fallback={backFallback}
-            allowedOrigins={[
-              { to: '/', label: 'Home' },
-              { to: '/calendar', label: 'Calendar' },
-              { to: '/planning/athlete-view', label: 'Athlete Workouts' },
-            ]}
-            className="mb-3"
-          />
-          <Card className="mx-auto max-w-md border-zinc-800 bg-zinc-900/50 p-6">
-            <p className="text-zinc-300">{error || 'Scheduled workout not found.'}</p>
-          </Card>
-        </div>
-      </div>
-    );
-  }
+    let cancelled = false;
+    setRunsLoading(true);
+    setLinkError('');
+    fetchWorkouts({ athleteEmail, date: scheduledDate })
+      .then((response) => {
+        if (!cancelled) setDayRuns(response.items.filter(isRunningWorkoutSummary));
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setDayRuns([]);
+          setLinkError(toApiError(err).message);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setRunsLoading(false);
+      });
 
-  const mergedWorkout: AssignedWorkout = {
-    ...workout,
-    estimatedDistanceMeters: workout.estimatedDistanceMeters ?? preview?.distanceMeters ?? null,
-    estimatedDurationSeconds: workout.estimatedDurationSeconds ?? preview?.durationSeconds ?? null,
-    scheduledDate: workout.scheduledDate || preview?.date || '',
+    return () => {
+      cancelled = true;
+    };
+  }, [athleteEmail, pickerOpen, scheduledDate]);
+
+  const steps = workout?.resolvedSteps ?? [];
+  const stepItems = useMemo(() => buildAthleteWorkoutStepItems(steps), [steps]);
+  const segments = useMemo(() => buildWorkoutStructureSegments(steps), [steps]);
+  const mainPace = useMemo(() => findMainTargetPace(steps), [steps]);
+  const stepCount = useMemo(() => countExpandedSteps(steps), [steps]);
+
+  const applyLinkResponse = (response: AssignedWorkout) => {
+    setWorkout((current) => (current
+      ? { ...current, ...response, resolvedSteps: response.resolvedSteps?.length ? response.resolvedSteps : current.resolvedSteps }
+      : response));
   };
 
-  return (
-    <div className="app-screen bg-zinc-950 text-white">
-      <div className="app-content px-4 pt-safe pt-4 pb-6">
+  const handleLink = async (activityId: string) => {
+    if (!workout || linkBusy) return;
+    try {
+      setLinkBusy(true);
+      setLinkError('');
+      applyLinkResponse(await linkMyPlannedWorkoutActivity(workout.assignedWorkoutId, activityId));
+      setPickerOpen(false);
+    } catch (err) {
+      setLinkError(toApiError(err).message);
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+
+  const handleUnlink = async () => {
+    if (!workout || linkBusy) return;
+    try {
+      setLinkBusy(true);
+      setLinkError('');
+      applyLinkResponse(await unlinkMyPlannedWorkoutActivity(workout.assignedWorkoutId));
+    } catch (err) {
+      setLinkError(toApiError(err).message);
+    } finally {
+      setLinkBusy(false);
+    }
+  };
+
+  if (!athleteEmail) {
+    return (
+      <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-4 pb-6 lg:p-0">
         <PageBackNavigation
           fallback={backFallback}
           allowedOrigins={[
@@ -128,9 +215,242 @@ export function ScheduledWorkoutDetails() {
             { to: '/calendar', label: 'Calendar' },
             { to: '/planning/athlete-view', label: 'Athlete Workouts' },
           ]}
-          className="mb-3"
         />
-        <AssignedWorkoutPlanView workout={mergedWorkout} />
+        <GlassCard className="mx-auto w-full max-w-md">
+          <p className="g-sub m-0">Missing athlete context.</p>
+        </GlassCard>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return <GlassLoadingState label="Loading workout..." />;
+  }
+
+  if (error || !workout) {
+    return (
+      <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-4 pb-6 lg:p-0">
+        <PageBackNavigation
+          fallback={backFallback}
+          allowedOrigins={[
+            { to: '/', label: 'Home' },
+            { to: '/calendar', label: 'Calendar' },
+            { to: '/planning/athlete-view', label: 'Athlete Workouts' },
+          ]}
+        />
+        <GlassCard className="mx-auto w-full max-w-md">
+          <p className="g-sub m-0">{error || 'Scheduled workout not found.'}</p>
+        </GlassCard>
+      </div>
+    );
+  }
+
+  const distanceMeters = workout.estimatedDistanceMeters ?? preview?.distanceMeters ?? null;
+  const durationSeconds = workout.estimatedDurationSeconds ?? preview?.durationSeconds ?? null;
+  const executionStatus = readExecutionStatus(workout);
+  const notes = normalizeBlockText(workout.notes);
+  const coach = workout.createdByCoachEmail?.trim() || workout.coachEmail?.trim() || '';
+  const linkedActivityId = workout.garminActivityId?.trim() || '';
+  const compliance = workout.compliance ?? null;
+  const canManageLink = isAthlete && executionStatus !== 'cancelled' && (workout.status || '').toLowerCase() !== 'cancelled';
+  const subtitle = [formatAppDate(scheduledDate) || 'Date not set', coach ? `assigned by ${coach}` : ''].filter(Boolean).join(' · ');
+
+  const openLinkedRun = () => {
+    if (!linkedActivityId) return;
+    navigate(`/workout/${linkedActivityId}`, {
+      state: withBackNavigation({
+        workoutTitle: workout.name,
+        comparisonAvailable: Boolean(workout.plannedWorkoutKey),
+        plannedWorkoutKey: workout.plannedWorkoutKey,
+        athleteEmail,
+        clubId,
+        source: 'scheduled',
+      }, routeState?.backNavigation ?? backFallback),
+    });
+  };
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-4 pb-8 lg:gap-5 lg:p-0" data-screen="scheduled-workout">
+      <PageHeader
+        leading={(
+          <PageBackNavigation
+            fallback={backFallback}
+            allowedOrigins={[
+              { to: '/', label: 'Home' },
+              { to: '/calendar', label: 'Calendar' },
+              { to: '/planning/athlete-view', label: 'Athlete Workouts' },
+            ]}
+          />
+        )}
+        title={workout.name}
+        subtitle={subtitle}
+        actions={(
+          <div className="flex flex-wrap items-center gap-2">
+            {executionStatus ? <StatusBadge status={executionStatus} /> : null}
+            {compliance?.scorePercent != null ? (
+              <ToneBadge tone="neutral" plain>{Math.round(compliance.scorePercent)}% compliance</ToneBadge>
+            ) : null}
+          </div>
+        )}
+      />
+
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
+        <div className="flex min-w-0 flex-col gap-4 lg:order-1">
+          <GlassCard as="section" aria-labelledby="workout-structure-title" className="flex min-w-0 flex-col gap-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 className="g-label m-0" id="workout-structure-title">
+                Workout structure{stepCount > 0 ? ` · ${stepCount} step${stepCount === 1 ? '' : 's'}` : ''}
+              </h2>
+              <span className="g-small g-muted">
+                {[distanceMeters && distanceMeters > 0 ? `${formatDistanceValue(distanceMeters / 1000)} km` : '', durationSeconds && durationSeconds > 0 ? `~${formatDuration(durationSeconds)}` : '']
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </div>
+
+            {segments.length > 0 ? (
+              <div className="flex h-9 min-w-0 gap-1" role="img" aria-label={`Structure: ${segments.map((segment) => segment.label).join(', ')}`}>
+                {segments.map((segment) => (
+                  <span
+                    key={segment.key}
+                    className={cn('min-w-[6px] rounded-[8px]', SEGMENT_CLASS[segment.kind])}
+                    style={{ flexGrow: segment.weight, flexBasis: 0 }}
+                  />
+                ))}
+              </div>
+            ) : null}
+
+            {stepItems.length > 0 ? (
+              <div className="flex min-w-0 flex-col gap-2.5" aria-label="Workout step instructions">
+                {stepItems.map((item, index) => (
+                  <StructureStep key={`${item.stepKey}-${index}`} item={item} index={index + 1} />
+                ))}
+              </div>
+            ) : (
+              <p className="g-small g-muted m-0">No planned steps were returned for this scheduled workout.</p>
+            )}
+          </GlassCard>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4 lg:order-2">
+          <GlassCard as="section" aria-labelledby="main-target-title" className="flex min-w-0 flex-col items-center gap-4">
+            <h2 className="g-label m-0 self-start" id="main-target-title">Main target pace</h2>
+            {mainPace ? (
+              <>
+                <Ring
+                  value={mainPace.workSharePercent}
+                  size={176}
+                  strokeWidth={8}
+                  tone="partial"
+                  label={formatPace(mainPace.paceSecondsPerKm).replace(/\s*\/km$/, '')}
+                  sub={[mainPace.label, '/km'].filter(Boolean).join(' · ')}
+                  ariaLabel={`Main target pace ${formatPace(mainPace.paceSecondsPerKm)}${mainPace.label ? `, ${mainPace.label}` : ''}; ${mainPace.workSharePercent} percent of the session at this effort`}
+                />
+                <div className="flex flex-wrap justify-center gap-2">
+                  {mainPace.easyPaceSecondsPerKm ? <ToneBadge tone="planned" plain>Easy {formatPace(mainPace.easyPaceSecondsPerKm)}</ToneBadge> : null}
+                  <ToneBadge tone="partial" plain>Rep {formatPace(mainPace.paceSecondsPerKm)}</ToneBadge>
+                </div>
+                <p className="g-small g-muted m-0 text-center">Ring: {mainPace.workSharePercent}% of the session at work effort.</p>
+              </>
+            ) : (
+              <p className="g-small g-muted m-0 self-start">This workout has no paced main set.</p>
+            )}
+            <div className="grid w-full grid-cols-3 gap-2.5">
+              <StatTile size="sm" label="Distance" value={distanceMeters && distanceMeters > 0 ? formatDistanceValue(distanceMeters / 1000) : '—'} unit={distanceMeters && distanceMeters > 0 ? ' km' : undefined} />
+              <StatTile size="sm" label="Time" value={durationSeconds && durationSeconds > 0 ? `~${formatDuration(durationSeconds)}` : '—'} />
+              <StatTile size="sm" label="Steps" value={stepCount > 0 ? String(stepCount) : '—'} />
+            </div>
+          </GlassCard>
+
+          {notes ? (
+            <GlassCard as="section" aria-labelledby="coach-note-title" className="flex flex-col gap-2">
+              <h2 className="g-label m-0" id="coach-note-title">Coach note</h2>
+              <p className="m-0 whitespace-pre-line text-[15px] leading-6 text-g-text">{notes}</p>
+            </GlassCard>
+          ) : null}
+
+          <GlassCard as="section" aria-labelledby="linked-run-title" className="flex min-w-0 flex-col gap-3">
+            <h2 className="g-label m-0" id="linked-run-title">{linkedActivityId ? 'Linked run' : 'Your run'}</h2>
+            {linkedActivityId ? (
+              <>
+                <p className="g-sub m-0 flex items-center gap-2">
+                  <Link2 aria-hidden="true" className="h-4 w-4 text-g-accent" />
+                  {formatMatchSource(workout.activityMatchSource)}
+                </p>
+                {compliance && (compliance.scorePercent != null || compliance.stepsTotal) ? (
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {compliance.scorePercent != null ? <StatTile size="sm" label="Compliance" value={`${Math.round(compliance.scorePercent)}%`} /> : null}
+                    {compliance.stepsTotal ? <StatTile size="sm" label="Steps hit" value={`${compliance.stepsHit ?? 0}/${compliance.stepsTotal}`} /> : null}
+                  </div>
+                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={openLinkedRun}>View run</button>
+                  {canManageLink ? (
+                    <button type="button" className="g-btn g-btn-sm" onClick={handleUnlink} disabled={linkBusy}>
+                      <Link2Off aria-hidden="true" className="h-4 w-4" />
+                      {linkBusy ? 'Unlinking...' : 'Unlink'}
+                    </button>
+                  ) : null}
+                </div>
+              </>
+            ) : canManageLink ? (
+              <>
+                <p className="g-small g-sub m-0">
+                  Ran this workout without the watch plan? Link the run you recorded on {formatAppDate(scheduledDate) || 'this day'}.
+                </p>
+                {!pickerOpen ? (
+                  <button type="button" className="g-btn g-btn-sm self-start" onClick={() => setPickerOpen(true)}>
+                    <Link2 aria-hidden="true" className="h-4 w-4" />
+                    Link a run
+                  </button>
+                ) : runsLoading ? (
+                  <GlassLoadingState variant="inline" label="Loading your runs..." />
+                ) : dayRuns && dayRuns.length > 0 ? (
+                  <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label="Runs on this day">
+                    {dayRuns.map((run) => {
+                      const runStatus = readExecutionStatus(run);
+                      return (
+                        <li key={run.activityId} className="g-tile flex min-w-0 items-center gap-3 p-3">
+                          <div className="min-w-0 flex-1">
+                            <p className="g-h3 m-0 truncate">{run.workoutName || 'Run'}</p>
+                            <p className="g-small g-muted m-0">
+                              {formatDistanceValue(run.totalDistanceKm)} km · {formatDuration(run.totalTimeSeconds)}
+                            </p>
+                          </div>
+                          {runStatus ? <StatusBadge status={runStatus} /> : null}
+                          <button
+                            type="button"
+                            className="g-btn g-btn-accent g-btn-sm"
+                            onClick={() => handleLink(run.activityId)}
+                            disabled={linkBusy}
+                            aria-label={`Link ${run.workoutName || 'run'}`}
+                          >
+                            Link
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="g-small g-muted m-0">No synced runs on this day yet.</p>
+                )}
+                {pickerOpen && !runsLoading ? (
+                  <button type="button" className="g-link self-start text-[13px]" onClick={() => setPickerOpen(false)}>Cancel</button>
+                ) : null}
+              </>
+            ) : (
+              <p className="g-small g-muted m-0">No run is linked to this workout yet.</p>
+            )}
+            {linkError ? <p role="alert" className="m-0 text-[13px] text-missed">{linkError}</p> : null}
+          </GlassCard>
+
+          <div className="g-tile flex items-start gap-2.5 border-dashed p-3.5">
+            <Watch aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-g-muted" />
+            <p className="g-small g-muted m-0">
+              Run it from your Garmin watch when your coach has sent it there; the activity syncs back and links automatically.
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );

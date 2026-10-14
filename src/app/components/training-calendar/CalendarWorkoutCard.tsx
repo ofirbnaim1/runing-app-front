@@ -42,7 +42,7 @@ export function CalendarWorkoutCard({ workout, onOpen, showSteps = true }: Calen
           {workout.executionStatus ? <StatusBadge status={workout.executionStatus} /> : null}
           <ToneBadge tone="neutral" plain>{isPlan ? 'Coach plan' : getRunOriginLabel(workout.origin)}</ToneBadge>
           {workout.compliancePercent !== null ? (
-            <ToneBadge tone="neutral" plain title="Compliance score from the backend">
+            <ToneBadge tone="neutral" plain title="How closely the run followed the plan">
               {workout.compliancePercent}% compliance
             </ToneBadge>
           ) : null}
