@@ -1,18 +1,17 @@
 @import './fonts.css';
 @import './tailwind.css';
 @import './theme.css';
+@import './glass.css';
 
-/* Mobile Fitness App Styles */
+/* Mobile Fitness App Styles. Page colours and the background scene come from glass.css. */
 body {
   margin: 0;
   padding: 0;
   overflow-x: hidden;
   overscroll-behavior-y: none;
-  background: #09090b;
 }
 
 html {
-  background: #09090b;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -24,11 +23,14 @@ html {
 .app-shell {
   min-height: 100vh;
   min-height: 100dvh;
-  background: #09090b;
+  background: transparent;
 }
 
-.app-shell-with-bottom-nav {
-  padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+/* The floating nav dock only exists below the desktop breakpoint (the rail replaces it at 1024px+). */
+@media (max-width: 1023.98px) {
+  .app-shell-with-bottom-nav {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
 }
 
 input[data-date-input='true'],
@@ -102,17 +104,17 @@ input[data-date-input='true']::-webkit-date-and-time-value,
 }
 
 .loading-pulse-baseline {
-  stroke: rgba(56, 189, 248, 0.18);
+  stroke: rgba(227, 160, 255, 0.18);
   stroke-width: 2.5;
   stroke-linecap: round;
 }
 
 .loading-pulse-line {
-  stroke: rgb(34, 211, 238);
+  stroke: var(--g-accent);
   stroke-width: 3;
   stroke-linecap: round;
   stroke-linejoin: round;
-  filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.22));
+  filter: drop-shadow(0 0 8px rgba(193, 119, 255, 0.45));
   stroke-dasharray: 120;
   stroke-dashoffset: 120;
   animation: loading-pulse-trace 1.4s ease-in-out infinite;
@@ -139,11 +141,5 @@ input[data-date-input='true']::-webkit-date-and-time-value,
   .loading-pulse-line {
     animation: none;
     stroke-dashoffset: 0;
-  }
-}
-
-@media (min-width: 768px) {
-  body {
-    background: #18181b;
   }
 }

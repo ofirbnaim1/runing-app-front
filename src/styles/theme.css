@@ -1,113 +1,129 @@
 @custom-variant dark (&:is(.dark *));
 
-:root {
+/*
+ * Glass theme (dark only). The shadcn tokens below are mapped onto the Glass palette from
+ * glass.css so every Radix/shadcn primitive (dialogs, popovers, selects, tables, tabs) already
+ * renders as dark glass. :root and .dark carry the same values because the app is dark-only.
+ */
+:root,
+.dark {
   --font-size: 16px;
   color-scheme: dark;
-  --background: #ffffff;
-  --foreground: oklch(0.145 0 0);
-  --card: #ffffff;
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: #030213;
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.95 0.0058 264.53);
-  --secondary-foreground: #030213;
-  --muted: #ececf0;
-  --muted-foreground: #717182;
-  --accent: #e9ebef;
-  --accent-foreground: #030213;
-  --destructive: #d4183d;
-  --destructive-foreground: #ffffff;
-  --border: rgba(0, 0, 0, 0.1);
-  --input: transparent;
-  --input-background: #f3f3f5;
-  --switch-background: #cbced4;
+  --background: #17151d;
+  --foreground: #f6f3fa;
+  --card: rgba(31, 29, 39, 0.72);
+  --card-foreground: #f6f3fa;
+  --popover: #1c1a24;
+  --popover-foreground: #f6f3fa;
+  --primary: #e3a0ff;
+  --primary-foreground: #16101c;
+  --secondary: #2a2634;
+  --secondary-foreground: #f6f3fa;
+  --muted: #24212d;
+  --muted-foreground: #9e97ae;
+  --accent: rgba(255, 255, 255, 0.07);
+  --accent-foreground: #f6f3fa;
+  --destructive: #e05a47;
+  --destructive-foreground: #ffd9d0;
+  --border: rgba(255, 255, 255, 0.08);
+  --input: rgba(255, 255, 255, 0.12);
+  --input-background: rgba(0, 0, 0, 0.3);
+  --switch-background: #3a3547;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #030213;
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-  --icon-action: #38bdf8;
-  --icon-distance: #34d399;
-  --icon-pace: #22d3ee;
-  --icon-heart-rate: #f87171;
-  --icon-duration: #fb923c;
-  --icon-calories: #fb7185;
-  --icon-elevation: #facc15;
-  --icon-date: #a78bfa;
-  --icon-insight: #f472b6;
+  --ring: #e3a0ff;
+  /* Recharts series: actual, planned, partial, missed, zone violet */
+  --chart-1: #e58bff;
+  --chart-2: #93a4ff;
+  --chart-3: #f5c76b;
+  --chart-4: #ff7a5c;
+  --chart-5: #a98bff;
+  --radius: 0.875rem;
+  --workout-blue: #93a4ff;
+  --workout-purple: #c177ff;
+  --workout-orange: #f5c76b;
+  --workout-emerald: #e58bff;
+  --sidebar: #17151d;
+  --sidebar-foreground: #f6f3fa;
+  --sidebar-primary: #e3a0ff;
+  --sidebar-primary-foreground: #16101c;
+  --sidebar-accent: #2a2634;
+  --sidebar-accent-foreground: #f6f3fa;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-ring: #e3a0ff;
+  --icon-action: #e3a0ff;
+  --icon-distance: #93a4ff;
+  --icon-pace: #e58bff;
+  --icon-heart-rate: #ff7a5c;
+  --icon-duration: #f5c76b;
+  --icon-calories: #ff9e80;
+  --icon-elevation: #f7d184;
+  --icon-date: #a98bff;
+  --icon-insight: #eba6ff;
   /* Pace target adherence (planned vs actual). Deliberately not green/red, which the distance and
      heart-rate metrics already use. Always paired with a symbol or word, never color alone. */
-  --status-on-target: #60a5fa;
-  --status-slow: #fbbf24;
-  --status-fast: #c084fc;
+  --status-on-target: #93a4ff;
+  --status-slow: #f5c76b;
+  --status-fast: #e58bff;
 }
 
-.dark {
-  color-scheme: dark;
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
-  --font-weight-medium: 500;
-  --font-weight-normal: 400;
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --workout-blue: #3b82f6;
-  --workout-purple: #8b5cf6;
-  --workout-orange: #f97316;
-  --workout-emerald: #10b981;
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
-  --icon-action: #38bdf8;
-  --icon-distance: #34d399;
-  --icon-pace: #22d3ee;
-  --icon-heart-rate: #f87171;
-  --icon-duration: #fb923c;
-  --icon-calories: #fb7185;
-  --icon-elevation: #facc15;
-  --icon-date: #a78bfa;
-  --icon-insight: #f472b6;
-  --status-on-target: #60a5fa;
-  --status-slow: #fbbf24;
-  --status-fast: #c084fc;
+/*
+ * Legacy palette remap. Existing screens hard-code Tailwind zinc / blue / sky / cyan classes;
+ * remapping those scales keeps every screen consistent with the Glass palette until it is
+ * redesigned: zinc -> graphite (Glass surfaces and text), blue + sky -> periwinkle (the "planned"
+ * hue), cyan -> orchid (the accent). New code should use the g-* classes and Glass colours
+ * (text-g-muted, bg-planned, ...) instead of these scales.
+ */
+@theme {
+  --color-zinc-50: #f6f3fa;
+  --color-zinc-100: #ede9f3;
+  --color-zinc-200: #ddd7e6;
+  --color-zinc-300: #cbc4d8;
+  --color-zinc-400: #9e97ae;
+  --color-zinc-500: #7d768c;
+  --color-zinc-600: #5a546a;
+  --color-zinc-700: #3a3547;
+  --color-zinc-800: #2a2634;
+  --color-zinc-900: #1b1922;
+  --color-zinc-950: #0f0e13;
+
+  --color-blue-50: #eef1ff;
+  --color-blue-100: #e0e5ff;
+  --color-blue-200: #c8d0ff;
+  --color-blue-300: #a9b6ff;
+  --color-blue-400: #93a4ff;
+  --color-blue-500: #6878ee;
+  --color-blue-600: #5462dc;
+  --color-blue-700: #4550bc;
+  --color-blue-800: #383f94;
+  --color-blue-900: #2d3373;
+  --color-blue-950: #1b1f45;
+
+  --color-sky-50: #eef1ff;
+  --color-sky-100: #e0e5ff;
+  --color-sky-200: #c8d0ff;
+  --color-sky-300: #a9b6ff;
+  --color-sky-400: #93a4ff;
+  --color-sky-500: #6878ee;
+  --color-sky-600: #5462dc;
+  --color-sky-700: #4550bc;
+  --color-sky-800: #383f94;
+  --color-sky-900: #2d3373;
+  --color-sky-950: #1b1f45;
+
+  --color-cyan-50: #fcf3ff;
+  --color-cyan-100: #f7e4ff;
+  --color-cyan-200: #f2cfff;
+  --color-cyan-300: #ebb3ff;
+  --color-cyan-400: #e3a0ff;
+  --color-cyan-500: #d184f7;
+  --color-cyan-600: #b465e6;
+  --color-cyan-700: #924dc2;
+  --color-cyan-800: #6f3c93;
+  --color-cyan-900: #4e2b68;
+  --color-cyan-950: #2d1a3e;
+
+  --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 @theme inline {
@@ -161,6 +177,29 @@
   --color-status-on-target: var(--status-on-target);
   --color-status-slow: var(--status-slow);
   --color-status-fast: var(--status-fast);
+  /* Glass tokens as Tailwind colours: text-g-muted, bg-planned/10, border-g-hair, text-z3 ... */
+  --color-g-bg: var(--g-bg);
+  --color-g-text: var(--g-text);
+  --color-g-text-2: var(--g-text-2);
+  --color-g-muted: var(--g-muted);
+  --color-g-accent: var(--g-accent);
+  --color-g-on-accent: var(--g-on-accent);
+  --color-g-hair: var(--g-hair);
+  --color-g-hair-soft: var(--g-hair-soft);
+  --color-planned: var(--g-planned);
+  --color-actual: var(--g-actual);
+  --color-missed: var(--g-missed);
+  --color-partial: var(--g-partial);
+  --color-sync: var(--g-sync);
+  --color-z1: var(--g-z1);
+  --color-z2: var(--g-z2);
+  --color-z3: var(--g-z3);
+  --color-z4: var(--g-z4);
+  --color-z5: var(--g-z5);
+  --radius-g-sm: var(--g-r-sm);
+  --radius-g-md: var(--g-r-md);
+  --radius-g-lg: var(--g-r-lg);
+  --radius-g-xl: var(--g-r-xl);
 }
 
 @layer base {
