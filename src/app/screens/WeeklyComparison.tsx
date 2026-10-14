@@ -15,6 +15,7 @@ import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 import { formatDistance, formatDuration, formatWeekRangeCompact } from '../utils/formatters';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
+import { WeeklyOverview } from '../components/weekly/WeeklyOverview';
 
 type WeekOption = WeeklyComparisonPeriodRequestDto & {
   id: string;
@@ -22,6 +23,11 @@ type WeekOption = WeeklyComparisonPeriodRequestDto & {
 
 type WeeklyComparisonPanelProps = {
   embedded?: boolean;
+  /**
+   * Activities already loaded by the parent screen (skips the panel's own /api/workouts call).
+   * Omit it to let the panel fetch; pass null while the parent is still loading.
+   */
+  runs?: WorkoutSummaryListItemDto[] | null;
 };
 
 type VisibleRange = '4' | '8' | '12' | 'all';
@@ -257,7 +263,7 @@ function MetricWithChange({
   );
 }
 
-export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPanelProps) {
+export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparisonPanelProps) {
   const { athleteEmail } = useSession();
   const [workouts, setWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
   const [comparisonResponse, setComparisonResponse] = useState<WeeklyComparisonResponseDto | null>(null);
@@ -276,18 +282,22 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
       return;
     }
 
+    if (runs === null) {
+      return;
+    }
+
     let cancelled = false;
 
     const load = async () => {
       try {
         setLoading(true);
         setError('');
-        const workoutResponse = await fetchWorkouts({ athleteEmail });
+        const sourceWorkouts = runs ?? (await fetchWorkouts({ athleteEmail })).items;
         if (cancelled) {
           return;
         }
 
-        const runningWorkouts = workoutResponse.items.filter(isRunningWorkoutSummary);
+        const runningWorkouts = sourceWorkouts.filter(isRunningWorkoutSummary);
         setWorkouts(runningWorkouts);
         const weekOptions = buildWeekOptions(runningWorkouts);
         if (weekOptions.length >= 2) {
@@ -318,7 +328,7 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
     return () => {
       cancelled = true;
     };
-  }, [athleteEmail]);
+  }, [athleteEmail, runs]);
 
   const weekOptions = useMemo(() => buildWeekOptions(workouts), [workouts]);
   const periods = useMemo(
@@ -394,13 +404,13 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
         </div>
       ) : error ? (
         <div className={embedded ? '' : 'px-4'}>
-          <Card className="border-zinc-800 bg-zinc-900/50 p-8 text-center">
+          <Card className="g-glass g-card p-8 text-center">
             <p className="text-zinc-300">{error}</p>
           </Card>
         </div>
       ) : weekOptions.length < 2 ? (
         <div className={embedded ? '' : 'px-4'}>
-          <Card className="border-zinc-800 bg-zinc-900/50 p-8 text-center">
+          <Card className="g-glass g-card p-8 text-center">
             <p className="text-zinc-400">At least two calendar weeks are needed for weekly comparison.</p>
           </Card>
         </div>
@@ -423,8 +433,8 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
             </div>
           </div>
 
-          <Card className="border-zinc-800 bg-zinc-900/50">
-            <div className="w-full overflow-x-auto" data-weekly-table-wrapper>
+          <Card className="g-glass g-card overflow-hidden p-0">
+            <div className="g-table-scroll w-full overflow-x-auto" data-weekly-table-wrapper>
               <table className="w-full table-fixed text-left text-[10px] min-[380px]:text-[11px] sm:text-sm" data-weekly-table>
                 <colgroup>
                   <col className="w-[40%]" />
@@ -432,7 +442,7 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
                   <col className="w-[25%]" />
                   <col className="w-[10%]" />
                 </colgroup>
-                <thead className="bg-zinc-900/80 text-[9px] tracking-[0.02em] text-zinc-400 min-[380px]:text-[10px] sm:text-xs sm:tracking-[0.04em]">
+                <thead className="bg-white/[0.03] text-[9px] tracking-[0.02em] text-zinc-400 min-[380px]:text-[10px] sm:text-xs sm:tracking-[0.04em]">
                   <tr>
                     <SortableColumnHeader
                       sortKey="week"
@@ -474,7 +484,7 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
                 </thead>
                 <tbody>
                   {sortedVisibleRows.map((row) => (
-                    <tr key={`${row.dateFrom}:${row.dateTo}`} className="border-t border-zinc-800 align-top">
+                    <tr key={`${row.dateFrom}:${row.dateTo}`} className="border-t border-g-hair-soft align-top">
                       <td className="px-1 py-2 font-medium text-white sm:px-2 sm:py-2.5" dir="ltr">
                         <div className="truncate">{row.weekLabel}</div>
                       </td>
@@ -500,7 +510,7 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
                 </tbody>
               </table>
             </div>
-            <div className="border-t border-zinc-800 px-3 py-2 text-xs text-zinc-500">
+            <div className="border-t border-g-hair px-3 py-2 text-xs text-g-muted">
               Showing {visibleRows.length} of {tableRows.length} weeks
             </div>
           </Card>
@@ -521,5 +531,6 @@ export function WeeklyComparisonPanel({ embedded = false }: WeeklyComparisonPane
 }
 
 export function WeeklyComparison() {
-  return <WeeklyComparisonPanel />;
+  // The week-by-week table stays below the Glass overview and reuses the runs the overview loaded.
+  return <WeeklyOverview renderHistory={(runs) => <WeeklyComparisonPanel embedded runs={runs} />} />;
 }
