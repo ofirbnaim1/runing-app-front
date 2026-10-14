@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Loader2, Pencil, Plus, RefreshCw, Trash2, UsersRound } from 'lucide-react';
-import { Card } from '../components/ui/card';
-import { Button } from '../components/ui/button';
-import { LoadingState } from '../components/LoadingState';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
+import { Pencil, Plus, RefreshCw, Trash2, UserMinus, UserPlus, UsersRound } from 'lucide-react';
 import { Checkbox } from '../components/ui/checkbox';
-import { Textarea } from '../components/ui/textarea';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, ProgressBar, ToneBadge } from '../components/glass';
+import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import {
   createPlanningGroup,
   deletePlanningGroup,
@@ -15,9 +11,18 @@ import {
   getPlanningGroups,
   updatePlanningGroup,
 } from '../api/coach';
+import { getGroupsRoster, type GroupsRosterResponse } from '../api/groups-roster';
 import type { Athlete, AthleteGroup, CreatePlanningGroupRequest } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
+import {
+  getComplianceTone,
+  getGarminStatusBadge,
+  pluralize,
+  removeAthleteFromGroup,
+  resolveSelectedGroupId,
+  toCompliancePercent,
+} from '../utils/groupsMembers';
 
 type GroupFormState = {
   name: string;
@@ -46,13 +51,18 @@ function dedupeAthleteIds(ids: string[]) {
   return [...new Set(ids.filter(Boolean))];
 }
 
-export function PlanningGroups() {
+const COMPLIANCE_TEXT_CLASS = { actual: 'text-actual', partial: 'text-partial', missed: 'text-missed' } as const;
+
+/** Planning groups tab of the Groups & Club screen: list, selected group, create / edit / delete, membership. */
+export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
   const { clubId, coachEmail } = getPlanningSession();
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [roster, setRoster] = useState<GroupsRosterResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [selectedGroupId, setSelectedGroupId] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState('');
@@ -60,6 +70,7 @@ export function PlanningGroups() {
   const [form, setForm] = useState<GroupFormState>(emptyForm);
   const [deletingGroupId, setDeletingGroupId] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<AthleteGroup | null>(null);
+  const [removingAthleteId, setRemovingAthleteId] = useState('');
 
   const loadData = useCallback(async () => {
     try {
@@ -80,6 +91,14 @@ export function PlanningGroups() {
     } finally {
       setLoading(false);
     }
+
+    // Group compliance and Garmin status come from the D3 roster. It is optional: when the
+    // endpoint is missing or fails, the metrics are hidden instead of showing made-up numbers.
+    try {
+      setRoster(await getGroupsRoster());
+    } catch {
+      setRoster(null);
+    }
   }, [clubId]);
 
   useEffect(() => {
@@ -91,6 +110,16 @@ export function PlanningGroups() {
     athletes.forEach((athlete) => map.set(athlete.athleteId, athlete));
     return map;
   }, [athletes]);
+
+  const rosterAthletes = useMemo(
+    () => new Map((roster?.athletes ?? []).map((athlete) => [athlete.athleteId, athlete])),
+    [roster],
+  );
+
+  const rosterGroups = useMemo(
+    () => new Map((roster?.groups ?? []).map((group) => [group.groupId, group])),
+    [roster],
+  );
 
   const athleteGroupMembershipMap = useMemo(() => {
     const map = new Map<string, GroupMembershipInfo>();
@@ -115,6 +144,19 @@ export function PlanningGroups() {
   const sortedAthletes = useMemo(
     () => [...athletes].sort((a, b) => athleteDisplay(a).localeCompare(athleteDisplay(b))),
     [athletes],
+  );
+
+  useEffect(() => {
+    setSelectedGroupId((current) => resolveSelectedGroupId(sortedGroups.map((group) => group.groupId), current));
+  }, [sortedGroups]);
+
+  const selectedGroup = sortedGroups.find((group) => group.groupId === selectedGroupId) ?? null;
+  const selectedMembers = useMemo(
+    () => (selectedGroup?.memberAthleteIds ?? [])
+      .map((id) => athleteMap.get(id))
+      .filter((athlete): athlete is Athlete => Boolean(athlete))
+      .sort((a, b) => athleteDisplay(a).localeCompare(athleteDisplay(b))),
+    [athleteMap, selectedGroup],
   );
 
   const openCreate = () => {
@@ -175,7 +217,10 @@ export function PlanningGroups() {
         await updatePlanningGroup(editing.groupId, payload);
         setSuccess('Group updated.');
       } else {
-        await createPlanningGroup(payload);
+        const created = await createPlanningGroup(payload);
+        if (created?.groupId) {
+          setSelectedGroupId(created.groupId);
+        }
         setSuccess('Group created.');
       }
 
@@ -186,6 +231,29 @@ export function PlanningGroups() {
       setFormError(toApiError(err).message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  // "Remove" on a member row: the same group update as the edit dialog, without that athlete.
+  const removeMember = async (group: AthleteGroup, athlete: Athlete) => {
+    try {
+      setRemovingAthleteId(athlete.athleteId);
+      setError('');
+      setSuccess('');
+      const payload: CreatePlanningGroupRequest = {
+        clubId,
+        coachEmail,
+        name: group.name,
+        notes: group.notes,
+        memberAthleteIds: removeAthleteFromGroup(group.memberAthleteIds, athlete.athleteId),
+      };
+      await updatePlanningGroup(group.groupId, payload);
+      setSuccess(`${athleteDisplay(athlete)} removed from ${group.name}.`);
+      await loadData();
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
+      setRemovingAthleteId('');
     }
   };
 
@@ -205,130 +273,234 @@ export function PlanningGroups() {
     }
   };
 
+  const selectedCompliance = selectedGroup ? rosterGroups.get(selectedGroup.groupId)?.compliance : null;
+  const selectedCompliancePercent = toCompliancePercent(selectedCompliance);
+
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
-      <div className="px-4 pb-4 pt-8 pt-safe">
-        <h1 className="text-2xl font-bold">Planning Groups</h1>
-        <p className="mt-2 text-sm text-zinc-400">Create and maintain athlete groups.</p>
+    <div className="flex min-w-0 flex-col gap-4">
+      <ShellTopbarActions>
+        <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={openCreate}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          New group
+        </button>
+      </ShellTopbarActions>
+
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <p className="g-small g-sub m-0">{pluralize(sortedGroups.length, 'group')}</p>
+        <button type="button" className="g-btn g-btn-sm" onClick={() => void loadData()} disabled={loading}>
+          <RefreshCw className="h-4 w-4" aria-hidden="true" />
+          {loading ? 'Refreshing...' : 'Refresh'}
+        </button>
       </div>
 
-      <div className="space-y-3 px-4">
-        {success ? (
-          <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card>
-        ) : null}
-        {error ? (
-          <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card>
-        ) : null}
+      {success ? <p className="g-tile m-0 px-4 py-3 text-sm text-actual" role="status">{success}</p> : null}
+      {error ? <p className="g-tile m-0 px-4 py-3 text-sm text-missed" role="alert">{error}</p> : null}
 
-        <Card className="border-zinc-800 bg-zinc-900/60 p-3">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-zinc-400">{sortedGroups.length} groups</p>
-            <div className="flex gap-2">
-              <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void loadData()}>
-                <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                Refresh
-              </Button>
-              <Button type="button" size="sm" onClick={openCreate}>
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                New group
-              </Button>
-            </div>
-          </div>
-        </Card>
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)_minmax(0,1fr)]">
+        {/* Group list: 2-up cards on mobile, a single column on desktop. */}
+        <section aria-label="Groups" className="min-w-0">
+          {loading && groups.length === 0 ? (
+            <GlassLoadingState />
+          ) : (
+            <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 lg:grid-cols-1">
+              {sortedGroups.map((group) => {
+                const selected = group.groupId === selectedGroupId;
+                const compliance = rosterGroups.get(group.groupId)?.compliance;
+                const percent = toCompliancePercent(compliance);
+                const tone = getComplianceTone(compliance);
+                const avatars = group.memberAthleteIds
+                  .map((id) => athleteMap.get(id))
+                  .filter((athlete): athlete is Athlete => Boolean(athlete));
+                return (
+                  <li key={group.groupId} className="min-w-0">
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setSelectedGroupId(group.groupId)}
+                      className={`g-glass g-card flex h-full w-full min-w-0 flex-col gap-2 p-4 text-left transition lg:p-5 ${selected ? 'ring-1 ring-g-accent/60' : ''}`}
+                    >
+                      <span className="g-small g-muted">{pluralize(group.memberCount, 'athlete')}</span>
+                      <span className="flex min-w-0 items-start justify-between gap-2">
+                        <span className="g-h3 min-w-0 break-words">{group.name}</span>
+                        {group.status === 'archived' ? <ToneBadge tone="neutral" plain>Archived</ToneBadge> : null}
+                      </span>
+                      {group.notes ? <span className="g-small g-muted hidden truncate lg:block">{group.notes}</span> : null}
+                      {percent !== null && tone ? (
+                        <ProgressBar
+                          value={percent}
+                          tone={tone === 'actual' ? 'accent' : tone}
+                          valueLabel={`${percent}%`}
+                          label="Compliance"
+                          className="mt-auto"
+                        />
+                      ) : null}
+                      {avatars.length > 0 ? (
+                        <span className="hidden items-center gap-1.5 lg:flex" aria-hidden="true">
+                          {avatars.slice(0, 4).map((athlete) => (
+                            <GlassAvatar key={athlete.athleteId} name={athleteDisplay(athlete)} email={athlete.email} imageUrl={athlete.profileImageUrl} size="sm" />
+                          ))}
+                          {avatars.length > 4 ? <span className="g-small g-muted">+{avatars.length - 4}</span> : null}
+                        </span>
+                      ) : null}
+                    </button>
+                  </li>
+                );
+              })}
+              <li className="min-w-0">
+                <button
+                  type="button"
+                  onClick={openCreate}
+                  className="g-card flex h-full min-h-[96px] w-full items-center justify-center gap-2 border border-dashed border-white/15 p-4 text-sm font-semibold text-g-text-2"
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  New group
+                </button>
+              </li>
+            </ul>
+          )}
+        </section>
 
-        {loading ? (
-          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60 p-8" />
-        ) : sortedGroups.length === 0 ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
-            <UsersRound className="mx-auto mb-2 h-5 w-5 text-zinc-500" />
-            <p className="text-sm text-zinc-400">No groups yet in this club.</p>
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {sortedGroups.map((group) => (
-              <Card key={group.groupId} className="border-zinc-800 bg-zinc-900/60 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-zinc-100">{group.name}</p>
-                    <p className="mt-1 text-xs text-zinc-400">{group.notes || 'No notes'}</p>
-                    <p className="mt-1 text-xs text-zinc-500">{group.memberCount} members</p>
-                    <p className="mt-1 text-xs text-zinc-500">
-                      {group.memberAthleteIds
-                        .map((id) => athleteMap.get(id))
-                        .filter(Boolean)
-                        .slice(0, 3)
-                        .map((athlete) => athleteDisplay(athlete as Athlete))
-                        .join(' · ') || 'No members selected'}
-                    </p>
-                  </div>
-                  <div className="flex gap-1">
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8 text-zinc-400 hover:text-zinc-200"
-                      onClick={() => openEdit(group)}
-                      title="Edit"
-                      aria-label={`Edit group ${group.name}`}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8 text-zinc-400 hover:text-red-300"
-                      onClick={() => setDeleteTarget(group)}
-                      disabled={deletingGroupId === group.groupId}
-                      title="Delete"
-                      aria-label={`Delete group ${group.name}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+        {/* Selected group: members, Garmin status, weekly compliance, membership actions. */}
+        <GlassCard as="section" variant="solid" aria-labelledby="selected-group-title" className="flex min-w-0 flex-col gap-3">
+          {!selectedGroup ? (
+            loading ? (
+              <GlassLoadingState variant="inline" />
+            ) : (
+              <GlassEmptyState
+                variant="none"
+                icon={<UsersRound />}
+                title="No groups yet in this club."
+                description="Create a group to plan workouts for several athletes at once."
+                action={<button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={openCreate}>New group</button>}
+              />
+            )
+          ) : (
+            <>
+              <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="g-h2 m-0 break-words" id="selected-group-title">{selectedGroup.name}</h2>
+                  <p className="g-small g-muted m-0">
+                    {pluralize(selectedGroup.memberCount, 'member')}
+                    {selectedCompliancePercent !== null ? ` · ${selectedCompliancePercent}% compliance this week` : ''}
+                  </p>
+                  {selectedGroup.notes ? <p className="g-small g-sub m-0 mt-1 break-words">{selectedGroup.notes}</p> : null}
                 </div>
-              </Card>
-            ))}
-          </div>
-        )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" className="g-btn g-btn-sm" onClick={() => openEdit(selectedGroup)} aria-label={`Edit group ${selectedGroup.name}`}>
+                    <Pencil className="h-4 w-4" aria-hidden="true" />
+                    Edit
+                  </button>
+                  <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => openEdit(selectedGroup)}>
+                    <UserPlus className="h-4 w-4" aria-hidden="true" />
+                    Assign athletes
+                  </button>
+                  <button
+                    type="button"
+                    className="g-icon-btn"
+                    onClick={() => setDeleteTarget(selectedGroup)}
+                    disabled={deletingGroupId === selectedGroup.groupId}
+                    title="Delete"
+                    aria-label={`Delete group ${selectedGroup.name}`}
+                  >
+                    <Trash2 />
+                  </button>
+                </div>
+              </div>
+
+              {selectedMembers.length === 0 ? (
+                <p className="g-small g-muted m-0">No members selected. Use Assign athletes to add them.</p>
+              ) : (
+                <ul className="m-0 flex list-none flex-col p-0" aria-label={`Members of ${selectedGroup.name}`}>
+                  {selectedMembers.map((athlete) => {
+                    const rosterAthlete = rosterAthletes.get(athlete.athleteId);
+                    const garmin = getGarminStatusBadge(rosterAthlete?.garminStatus);
+                    const percent = toCompliancePercent(rosterAthlete?.weekCompliance);
+                    const tone = getComplianceTone(rosterAthlete?.weekCompliance);
+                    const name = athleteDisplay(athlete);
+                    return (
+                      <li key={athlete.athleteId} className="flex min-w-0 items-center gap-3 border-t border-g-hair py-2.5 first:border-t-0">
+                        <GlassAvatar name={name} email={athlete.email} imageUrl={athlete.profileImageUrl} size="sm" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm">{name}</span>
+                          {garmin ? (
+                            <span className="mt-1 block lg:hidden"><ToneBadge tone={garmin.tone}>{garmin.label}</ToneBadge></span>
+                          ) : null}
+                        </span>
+                        {garmin ? <span className="hidden lg:inline-flex"><ToneBadge tone={garmin.tone}>{garmin.label}</ToneBadge></span> : null}
+                        {percent !== null && tone ? (
+                          <span className={`g-num g-small w-10 shrink-0 text-right ${COMPLIANCE_TEXT_CLASS[tone]}`} title="Compliance this week">
+                            {percent}%
+                          </span>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="g-btn g-btn-sm shrink-0"
+                          onClick={() => void removeMember(selectedGroup, athlete)}
+                          disabled={Boolean(removingAthleteId)}
+                          aria-label={`Remove ${name} from ${selectedGroup.name}`}
+                        >
+                          <UserMinus className="h-4 w-4 lg:hidden" aria-hidden="true" />
+                          <span className="hidden lg:inline">{removingAthleteId === athlete.athleteId ? 'Removing...' : 'Remove'}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+        </GlassCard>
+
+        {aside ? <div className="hidden min-w-0 lg:block">{aside}</div> : null}
       </div>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit group' : 'Create group'}</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription>
               Athletes can belong to only one active group.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label>Group name</Label>
-              <Input
+          <form
+            id="planning-group-form"
+            className="flex min-w-0 flex-col gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!saving) {
+                void saveGroup();
+              }
+            }}
+          >
+            <div className="g-field">
+              <label htmlFor="planning-group-name">Group name</label>
+              <input
+                id="planning-group-name"
+                type="text"
                 value={form.name}
                 onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))}
-                className="border-zinc-700 bg-zinc-900"
+                required
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Notes</Label>
-              <Textarea
+            <div className="g-field">
+              <label htmlFor="planning-group-notes">Notes</label>
+              <textarea
+                id="planning-group-notes"
                 value={form.notes}
                 onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))}
-                className="border-zinc-700 bg-zinc-900"
               />
             </div>
 
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-zinc-200">Members</p>
+            <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+              <legend className="g-field-label mb-2">Members</legend>
               {sortedAthletes.length === 0 ? (
-                <Card className="border-zinc-800 bg-zinc-900/50 p-3 text-xs text-zinc-500">
+                <p className="g-tile g-small g-muted m-0 p-3">
                   No athletes available yet. Create athletes first.
-                </Card>
+                </p>
               ) : (
-                <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-zinc-800 bg-zinc-900/50 p-2">
+                <div className="g-tile max-h-56 space-y-1 overflow-y-auto p-2">
                   {sortedAthletes.map((athlete) => {
                     const checked = form.memberAthleteIds.includes(athlete.athleteId);
                     const membership = athleteGroupMembershipMap.get(athlete.athleteId);
@@ -338,7 +510,7 @@ export function PlanningGroups() {
                     return (
                       <label
                         key={athlete.athleteId}
-                        className={`flex items-start gap-2 rounded-md px-2 py-1.5 ${isDisabled ? 'opacity-60' : 'cursor-pointer hover:bg-zinc-800/60'}`}
+                        className={`flex items-start gap-2 rounded-md px-2 py-1.5 ${isDisabled ? 'opacity-60' : 'cursor-pointer hover:bg-white/5'}`}
                         title={isDisabled ? `Already in group: ${membership?.groupName}` : undefined}
                       >
                         <Checkbox
@@ -347,10 +519,10 @@ export function PlanningGroups() {
                           onCheckedChange={(value) => toggleAthlete(athlete.athleteId, Boolean(value))}
                         />
                         <span className="min-w-0">
-                          <span className="block truncate text-sm text-zinc-200">{athleteDisplay(athlete)}</span>
-                          <span className="block truncate text-xs text-zinc-500">{athlete.email}</span>
+                          <span className="block truncate text-sm">{athleteDisplay(athlete)}</span>
+                          <span className="g-small g-muted block truncate">{athlete.email}</span>
                           {isDisabled ? (
-                            <span className="block truncate text-xs text-amber-300">
+                            <span className="g-small block truncate text-partial">
                               Already in group: {membership?.groupName}
                             </span>
                           ) : null}
@@ -360,20 +532,18 @@ export function PlanningGroups() {
                   })}
                 </div>
               )}
-            </div>
-          </div>
+            </fieldset>
 
-          {formError ? (
-            <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{formError}</Card>
-          ) : null}
+            {formError ? <p className="g-small m-0 text-missed" role="alert">{formError}</p> : null}
+          </form>
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setFormOpen(false)}>
+            <button type="button" className="g-btn" onClick={() => setFormOpen(false)}>
               Cancel
-            </Button>
-            <Button type="button" onClick={() => void saveGroup()} disabled={saving}>
+            </button>
+            <button type="submit" form="planning-group-form" className="g-btn g-btn-accent" disabled={saving}>
               {saving ? 'Saving...' : editing ? 'Save group' : 'Create group'}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -386,30 +556,29 @@ export function PlanningGroups() {
           }
         }}
       >
-        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Delete group?</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription>
               This will delete this group. Athletes will not be deleted.
             </DialogDescription>
           </DialogHeader>
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setDeleteTarget(null)}>
+            <button type="button" className="g-btn" onClick={() => setDeleteTarget(null)}>
               Cancel
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
-              variant="destructive"
+              className="g-btn border-missed/40 text-missed"
               onClick={() => deleteTarget ? void handleDelete(deleteTarget) : undefined}
               disabled={!deleteTarget || deletingGroupId === deleteTarget.groupId}
             >
               {deleteTarget && deletingGroupId === deleteTarget.groupId ? 'Deleting...' : 'Delete group'}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
     </div>
   );
 }

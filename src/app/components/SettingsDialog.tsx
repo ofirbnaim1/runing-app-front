@@ -29,8 +29,8 @@ export function SettingsDialog() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button className="w-10 h-10 rounded-full bg-zinc-900 hover:bg-zinc-800 flex items-center justify-center transition-colors border border-zinc-800">
-          <Settings className="w-5 h-5 text-zinc-400" />
+        <button type="button" aria-label="Settings" className="g-icon-btn">
+          <Settings aria-hidden="true" />
         </button>
       </DialogTrigger>
       <DialogContent className="bg-zinc-900 border-zinc-800 text-white max-w-sm">

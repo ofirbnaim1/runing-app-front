@@ -1,0 +1,201 @@
+import { normalizeExecutionStatus, type ExecutionStatus } from '../../api/execution-status.ts';
+
+// Pure helpers for the Glass "Scheduled workouts" week board: week maths on yyyy-MM-dd strings,
+// grouping of assignments into one card per batch (or single assignment) and the execution summary
+// shown on each card ("12/14 done", "9 done · 3 partial"). Execution status is read from the
+// backend `executionStatus`; nothing is derived from dates.
+
+export type BoardAssignment = {
+  assignedWorkoutId: string;
+  assignmentBatchId?: string | null;
+  isMultiAthleteBatch?: boolean;
+  athleteId: string;
+  groupId?: string | null;
+  scheduledDate: string;
+  name: string;
+  executionStatus?: unknown;
+  compliance?: { scorePercent?: number | null } | null;
+};
+
+export type ExecutionSummaryTone = 'actual' | 'partial' | 'missed' | 'planned' | 'neutral';
+
+export type ExecutionSummary = {
+  /** Assignments in the card, cancelled ones included. */
+  total: number;
+  /** Assignments that are not cancelled. */
+  active: number;
+  counts: Record<ExecutionStatus, number>;
+  /** Items without a recognised executionStatus (older backend). */
+  unknown: number;
+  label: string;
+  tone: ExecutionSummaryTone;
+  /** Mean compliance.scorePercent over items that have one, rounded; null when none. */
+  averageCompliancePercent: number | null;
+};
+
+export type BoardGroup<T extends BoardAssignment> = {
+  key: string;
+  name: string;
+  scheduledDate: string;
+  groupId: string | null;
+  items: T[];
+};
+
+export type BoardDay<T extends BoardAssignment> = {
+  date: string;
+  groups: Array<BoardGroup<T>>;
+};
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})/;
+
+function parseIsoDate(value: string): Date | null {
+  const match = ISO_DATE.exec((value || '').trim());
+  if (!match) return null;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function toIsoDate(date: Date): string {
+  return date.toISOString().slice(0, 10);
+}
+
+/** Local calendar date of `now` as yyyy-MM-dd. */
+export function todayIsoDate(now: Date = new Date()): string {
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${now.getFullYear()}-${month}-${day}`;
+}
+
+export function addDaysIso(value: string, days: number): string {
+  const date = parseIsoDate(value);
+  if (!date) return value;
+  date.setUTCDate(date.getUTCDate() + days);
+  return toIsoDate(date);
+}
+
+/** Monday of the ISO week that contains `value`. */
+export function startOfIsoWeek(value: string): string {
+  const date = parseIsoDate(value);
+  if (!date) return value;
+  const offset = (date.getUTCDay() + 6) % 7;
+  date.setUTCDate(date.getUTCDate() - offset);
+  return toIsoDate(date);
+}
+
+export function buildWeekDays(weekStart: string): string[] {
+  return Array.from({ length: 7 }, (_, index) => addDaysIso(weekStart, index));
+}
+
+/** One board card per multi-athlete batch, otherwise one per assignment. */
+export function assignmentBoardKey(assignment: Pick<BoardAssignment, 'assignedWorkoutId' | 'assignmentBatchId' | 'isMultiAthleteBatch'>): string {
+  if (assignment.isMultiAthleteBatch && assignment.assignmentBatchId) {
+    return `batch:${assignment.assignmentBatchId}`;
+  }
+  return `single:${assignment.assignedWorkoutId}`;
+}
+
+function emptyCounts(): Record<ExecutionStatus, number> {
+  return { completed: 0, partial: 0, missed: 0, planned: 0, unplanned: 0, cancelled: 0 };
+}
+
+export function summarizeAssignmentExecution(items: ReadonlyArray<Pick<BoardAssignment, 'executionStatus' | 'compliance'>>): ExecutionSummary {
+  const counts = emptyCounts();
+  let unknown = 0;
+  let complianceTotal = 0;
+  let complianceCount = 0;
+
+  items.forEach((item) => {
+    const status = normalizeExecutionStatus(item.executionStatus);
+    if (status) counts[status] += 1;
+    else unknown += 1;
+
+    const score = item.compliance?.scorePercent;
+    if (typeof score === 'number' && Number.isFinite(score)) {
+      complianceTotal += score;
+      complianceCount += 1;
+    }
+  });
+
+  const total = items.length;
+  const active = total - counts.cancelled;
+  const done = counts.completed + counts.partial;
+  let label: string;
+  let tone: ExecutionSummaryTone;
+
+  if (total === 0) {
+    label = 'No athletes';
+    tone = 'neutral';
+  } else if (active === 0) {
+    label = 'Cancelled';
+    tone = 'neutral';
+  } else if (counts.partial > 0) {
+    label = `${counts.completed} done · ${counts.partial} partial`;
+    tone = 'partial';
+  } else if (done > 0) {
+    label = `${done}/${active} done`;
+    tone = 'actual';
+  } else if (counts.missed > 0) {
+    label = active === 1 ? 'Missed' : `${counts.missed}/${active} missed`;
+    tone = 'missed';
+  } else {
+    label = 'Scheduled';
+    tone = 'planned';
+  }
+
+  return {
+    total,
+    active,
+    counts,
+    unknown,
+    label,
+    tone,
+    averageCompliancePercent: complianceCount > 0 ? Math.round(complianceTotal / complianceCount) : null,
+  };
+}
+
+/** Groups assignments of the week starting `weekStart` into 7 days of board cards (input order kept). */
+export function buildAssignmentBoard<T extends BoardAssignment>(assignments: readonly T[], weekStart: string): Array<BoardDay<T>> {
+  const days = buildWeekDays(weekStart);
+  const byDay = new Map<string, Map<string, BoardGroup<T>>>(days.map((day) => [day, new Map()]));
+
+  assignments.forEach((assignment) => {
+    const date = (assignment.scheduledDate || '').slice(0, 10);
+    const groups = byDay.get(date);
+    if (!groups) return;
+    const key = assignmentBoardKey(assignment);
+    const existing = groups.get(key);
+    if (existing) {
+      existing.items.push(assignment);
+      return;
+    }
+    groups.set(key, {
+      key,
+      name: assignment.name,
+      scheduledDate: date,
+      groupId: assignment.groupId ?? null,
+      items: [assignment],
+    });
+  });
+
+  return days.map((date) => ({ date, groups: [...(byDay.get(date)?.values() ?? [])] }));
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** { weekday: 'Mon', day: 12, month: 'Oct' } for a yyyy-MM-dd date; null when unparseable. */
+export function describeBoardDay(value: string): { weekday: string; day: number; month: string } | null {
+  const date = parseIsoDate(value);
+  if (!date) return null;
+  return { weekday: WEEKDAYS[date.getUTCDay()], day: date.getUTCDate(), month: MONTHS[date.getUTCMonth()] };
+}
+
+/** "Oct 12 – 18", or "Sep 28 – Oct 4" when the week spans two months. */
+export function formatWeekRange(weekStart: string): string {
+  const start = describeBoardDay(weekStart);
+  const end = describeBoardDay(addDaysIso(weekStart, 6));
+  if (!start || !end) return weekStart;
+  return start.month === end.month
+    ? `${start.month} ${start.day} – ${end.day}`
+    : `${start.month} ${start.day} – ${end.month} ${end.day}`;
+}

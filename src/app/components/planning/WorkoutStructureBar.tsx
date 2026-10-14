@@ -1,0 +1,138 @@
+import type { ReactNode } from 'react';
+import type { WorkoutStep } from '../../api/planning-contracts';
+import { cn } from '../ui/utils';
+import { formatDistance, formatDuration } from './workout-step-utils';
+import {
+  summarizeWorkoutStructure,
+  type StepIntensity,
+  type StructureSegment,
+} from './builder-structure';
+
+const SEGMENT_BACKGROUND: Record<StepIntensity, string> = {
+  recovery: 'rgba(147, 164, 255, 0.30)',
+  easy: 'var(--g-z2)',
+  hard: 'var(--g-partial)',
+};
+
+const INTENSITY_LABEL: Record<StepIntensity, string> = {
+  recovery: 'Warm-up, recovery and cool-down',
+  easy: 'Easy running',
+  hard: 'Hard running',
+};
+
+type WorkoutStructureBarProps = {
+  segments: StructureSegment[];
+  /** Bar height in px. */
+  height?: number;
+  className?: string;
+  ariaLabel?: string;
+};
+
+/** Coloured blocks, one per executed step (periwinkle = recovery, violet = easy, amber = hard). */
+export function WorkoutStructureBar({ segments, height = 22, className, ariaLabel }: WorkoutStructureBarProps) {
+  if (segments.length === 0) {
+    return (
+      <div
+        className={cn('w-full rounded-lg border border-dashed border-g-hair', className)}
+        style={{ height }}
+        role="img"
+        aria-label={ariaLabel ?? 'No steps yet'}
+      />
+    );
+  }
+
+  const hardCount = segments.filter((segment) => segment.intensity === 'hard').length;
+  const label = ariaLabel ?? `Workout structure: ${segments.length} steps, ${hardCount} hard`;
+  return (
+    <div className={cn('flex w-full min-w-0 gap-[3px] overflow-hidden', className)} style={{ height }} role="img" aria-label={label}>
+      {segments.map((segment) => (
+        <span
+          key={segment.key}
+          title={INTENSITY_LABEL[segment.intensity]}
+          className="block min-w-[4px] rounded-[7px]"
+          style={{ flexGrow: Math.max(segment.weight, 1), flexBasis: 0, background: SEGMENT_BACKGROUND[segment.intensity] }}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Structure bar for a step list (used on library and planned-workout cards). */
+export function StepsStructureBar({ steps, height, className }: { steps: WorkoutStep[]; height?: number; className?: string }) {
+  const summary = summarizeWorkoutStructure(steps);
+  return <WorkoutStructureBar segments={summary.segments} height={height} className={className} />;
+}
+
+/** "11.0 km · 54 min" style meta line for a step list; empty parts are skipped. */
+export function formatWorkoutMeta(steps: WorkoutStep[]): string {
+  const summary = summarizeWorkoutStructure(steps);
+  const parts: string[] = [];
+  if (summary.totalMeters > 0) parts.push(formatDistance(summary.totalMeters));
+  if (summary.totalSeconds > 0) parts.push(`~${formatDuration(summary.totalSeconds)}`);
+  parts.push(`${summary.stepCount} ${summary.stepCount === 1 ? 'step' : 'steps'}`);
+  return parts.join(' · ');
+}
+
+function SummaryStat({ label, value, unit }: { label: string; value: string; unit?: string }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5">
+      <span className="g-label">{label}</span>
+      <span className="g-num text-[22px] font-normal leading-tight text-g-text">
+        {value}
+        {unit ? <span className="g-unit ml-1">{unit}</span> : null}
+      </span>
+    </div>
+  );
+}
+
+type WorkoutSummaryPanelProps = {
+  steps: WorkoutStep[];
+  /** Extra content under the stats, e.g. the notes field. */
+  children?: ReactNode;
+  className?: string;
+};
+
+/** Builder "Summary" card: structure bar, planned distance / time, executed steps and hard share. */
+export function WorkoutSummaryPanel({ steps, children, className }: WorkoutSummaryPanelProps) {
+  const summary = summarizeWorkoutStructure(steps);
+  return (
+    <section className={cn('g-card g-glass flex min-w-0 flex-col gap-4 p-[18px] lg:p-[22px]', className)} aria-label="Workout summary">
+      <span className="g-label">Summary</span>
+      <WorkoutStructureBar segments={summary.segments} height={30} />
+      <div className="grid grid-cols-2 gap-3">
+        <SummaryStat label="Distance" value={summary.totalMeters > 0 ? (summary.totalMeters / 1000).toFixed(1) : '—'} unit={summary.totalMeters > 0 ? 'km' : undefined} />
+        <SummaryStat label="Est. time" value={formatDuration(summary.totalSeconds)} />
+        <SummaryStat label="Steps" value={String(summary.stepCount)} />
+        <SummaryStat label="Hard" value={String(summary.hardSharePercent)} unit="%" />
+      </div>
+      {children}
+      <p className="g-small g-muted m-0">
+        Totals use fixed distances and paces only. VDOT targets resolve to each athlete&apos;s training pace when assigned.
+      </p>
+    </section>
+  );
+}
+
+type PlanningNoticeProps = {
+  tone: 'success' | 'error' | 'info';
+  children: ReactNode;
+  className?: string;
+};
+
+/** Inline status message (success / error / info) in Glass tones. */
+export function PlanningNotice({ tone, children, className }: PlanningNoticeProps) {
+  const toneClass =
+    tone === 'error'
+      ? 'border-missed/40 bg-missed/10 text-[#FFB4A3]'
+      : tone === 'success'
+        ? 'border-actual/35 bg-actual/10 text-g-text'
+        : 'border-g-hair bg-white/[0.03] text-g-text-2';
+  return (
+    <div
+      className={cn('rounded-g-md border px-4 py-3 text-sm break-words', toneClass, className)}
+      role={tone === 'error' ? 'alert' : 'status'}
+    >
+      {children}
+    </div>
+  );
+}

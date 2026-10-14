@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { KeyRound, Plus, RefreshCw } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
-import { Button } from '../components/ui/button';
-import { Card } from '../components/ui/card';
+import { KeyRound, Plus, RefreshCw, UsersRound } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { Input } from '../components/ui/input';
+import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, ToneBadge } from '../components/glass';
+import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { createCoach } from '../api/coach';
 import { toApiError } from '../api/client';
 import { fetchClubMembers, resetClubMemberPassword } from '../api/runcompare';
@@ -15,10 +13,55 @@ import { TemporaryPasswordDialog, type TemporaryPasswordResult } from '../compon
 import { useSession } from '../session-provider';
 import { formatAppDate, formatUserRole } from '../utils/formatters';
 import { canResetMemberPassword } from '../utils/memberPasswordReset';
+import { getMemberRoleTone } from '../utils/groupsMembers';
 
-function initials(fullName: string, email: string) {
-  const source = (fullName || email || 'U').trim();
-  return source.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'U';
+export type ClubMembersState = {
+  data: ClubMembersDto | null;
+  loading: boolean;
+  error: string;
+  reload: () => Promise<void>;
+};
+
+/** Club members (owner / coaches / athletes) for the Groups & Club screen; both tabs share it. */
+export function useClubMembers(): ClubMembersState {
+  const [data, setData] = useState<ClubMembersDto | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const reload = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError('');
+      const next = await fetchClubMembers();
+      setData(next);
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  return { data, loading, error, reload };
+}
+
+export function countClubMembers(data: ClubMembersDto | null) {
+  return (data?.owners.length || 0) + (data?.coaches.length || 0) + (data?.athletes.length || 0);
+}
+
+function memberName(member: ClubMemberItemDto) {
+  return member.fullName || member.email;
+}
+
+function MemberStatusBadge({ status }: { status: string }) {
+  const normalized = (status || '').trim().toLowerCase();
+  if (!normalized || normalized === 'active') {
+    return null;
+  }
+  return <ToneBadge tone={normalized === 'invited' || normalized === 'pending' ? 'partial' : 'neutral'}>{status}</ToneBadge>;
 }
 
 function MemberList({
@@ -32,50 +75,93 @@ function MemberList({
   canReset: (member: ClubMemberItemDto) => boolean;
   onReset: (member: ClubMemberItemDto) => void;
 }) {
+  const headingId = `club-members-${title.toLowerCase()}`;
   return (
-    <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
-      <p className="text-sm font-semibold">{title} ({members.length})</p>
-      {members.length === 0 ? <p className="text-xs text-zinc-500">No members in this section.</p> : null}
-      {members.map((member) => (
-        <div key={`${member.userId}-${member.email}`} className="flex items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-950/50 p-2">
-          <Avatar className="size-10">
-            {member.profileImageUrl ? <AvatarImage src={member.profileImageUrl} alt={member.fullName || member.email} /> : null}
-            <AvatarFallback>{initials(member.fullName, member.email)}</AvatarFallback>
-          </Avatar>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{member.fullName || member.email}</p>
-            <p className="truncate text-xs text-zinc-400">{member.email}</p>
-            <p className="text-[11px] text-zinc-500">
-              {formatUserRole(member.role, '-')}
-              {' · '}
-              {member.status || 'active'}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <div className="text-[11px] text-zinc-500">{member.createdAt ? formatAppDate(member.createdAt) : '-'}</div>
-            {canReset(member) ? (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                title="Reset password"
-                aria-label={`Reset password for ${member.fullName || member.email}`}
-                onClick={() => onReset(member)}
-              >
-                <KeyRound className="h-4 w-4" />
-              </Button>
-            ) : null}
-          </div>
-        </div>
-      ))}
-    </Card>
+    <GlassCard as="section" aria-labelledby={headingId} className="flex min-w-0 flex-col gap-2">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="g-label m-0" id={headingId}>{title}</h2>
+        <span className="g-small g-muted g-num">{members.length}</span>
+      </div>
+      {members.length === 0 ? <p className="g-small g-muted m-0">No members in this section.</p> : null}
+      <ul className="m-0 flex list-none flex-col p-0">
+        {members.map((member) => (
+          <li key={`${member.userId}-${member.email}`} className="flex min-w-0 items-center gap-3 border-t border-g-hair py-2.5 first:border-t-0">
+            <GlassAvatar name={member.fullName} email={member.email} imageUrl={member.profileImageUrl} size="sm" />
+            <div className="min-w-0 flex-1">
+              <p className="g-h3 m-0 truncate">{memberName(member)}</p>
+              <p className="g-small g-muted m-0 truncate">
+                {member.email}
+                {member.createdAt ? ` · Joined ${formatAppDate(member.createdAt)}` : ''}
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+              <MemberStatusBadge status={member.status} />
+              <ToneBadge tone={getMemberRoleTone(member.role)}>{formatUserRole(member.role, '-')}</ToneBadge>
+              {canReset(member) ? (
+                <button
+                  type="button"
+                  className="g-icon-btn"
+                  title="Reset password"
+                  aria-label={`Reset password for ${member.fullName || member.email}`}
+                  onClick={() => onReset(member)}
+                >
+                  <KeyRound />
+                </button>
+              ) : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </GlassCard>
   );
 }
 
-export function ClubMembers() {
+/** Compact read-only club list for the desktop Groups tab (right column of the mock). */
+export function ClubMembersSummaryCard({ state, onManage }: { state: ClubMembersState; onManage: () => void }) {
+  const { data, loading, error } = state;
+  const members = useMemo(
+    () => [...(data?.owners || []), ...(data?.coaches || []), ...(data?.athletes || [])],
+    [data],
+  );
+  const visible = members.slice(0, 8);
+
+  return (
+    <GlassCard as="aside" aria-labelledby="club-members-summary" className="flex min-w-0 flex-col gap-3">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="g-label m-0" id="club-members-summary">Club members</h2>
+        {data ? <span className="g-small g-muted g-num">{members.length}</span> : null}
+      </div>
+      {loading && !data ? (
+        <GlassLoadingState variant="inline" />
+      ) : error && !data ? (
+        <p className="g-small text-missed m-0" role="alert">{error}</p>
+      ) : visible.length === 0 ? (
+        <p className="g-small g-muted m-0">No club members yet.</p>
+      ) : (
+        <ul className="m-0 flex list-none flex-col p-0">
+          {visible.map((member) => (
+            <li key={`${member.userId}-${member.email}`} className="flex min-w-0 items-center gap-3 border-t border-g-hair py-2.5 first:border-t-0">
+              <GlassAvatar name={member.fullName} email={member.email} imageUrl={member.profileImageUrl} size="sm" />
+              <span className="min-w-0 flex-1 truncate text-sm">{memberName(member)}</span>
+              <ToneBadge tone={getMemberRoleTone(member.role)}>{formatUserRole(member.role, '-')}</ToneBadge>
+            </li>
+          ))}
+        </ul>
+      )}
+      {members.length > visible.length ? (
+        <p className="g-small g-muted m-0">+{members.length - visible.length} more</p>
+      ) : null}
+      <button type="button" className="g-btn g-btn-sm self-start" onClick={onManage}>
+        Manage club members
+      </button>
+    </GlassCard>
+  );
+}
+
+/** Club members tab: hierarchy, add coach (owner / admin only) and member password resets. */
+export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
   const { authContext } = useSession();
-  const [data, setData] = useState<ClubMembersDto | null>(null);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, error: loadError, reload } = state;
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [coachEmail, setCoachEmail] = useState('');
@@ -95,23 +181,6 @@ export function ClubMembers() {
     canResetMemberPassword(authContext?.role, member.role, member.userId === authContext?.user?.userId);
   const requestReset = (member: ClubMemberItemDto) =>
     passwordReset.request({ userId: member.userId, name: member.fullName || member.email, email: member.email });
-
-  const reload = async () => {
-    try {
-      setLoading(true);
-      setError('');
-      const next = await fetchClubMembers();
-      setData(next);
-    } catch (err) {
-      setError(toApiError(err).message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    void reload();
-  }, []);
 
   const handleAddCoach = async () => {
     try {
@@ -146,47 +215,51 @@ export function ClubMembers() {
     }
   };
 
+  const addCoachButton = canManageCoaches ? (
+    <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => setFormOpen(true)}>
+      <Plus className="h-4 w-4" aria-hidden="true" />
+      Add coach
+    </button>
+  ) : null;
+
+  const shownError = error || loadError;
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-white pb-24">
-      <div className="px-4 pt-safe pt-8 pb-4">
-        <h1 className="text-2xl font-bold">Club Members</h1>
-        <p className="mt-2 text-sm text-zinc-400">View your single-club hierarchy: owner, coaches, and athletes.</p>
-        <p className="mt-1 text-xs text-zinc-500">Club: {data?.clubName || authContext?.club?.clubName || '-'}</p>
-      </div>
+    <div className="flex min-w-0 flex-col gap-4">
+      {addCoachButton ? <ShellTopbarActions>{addCoachButton}</ShellTopbarActions> : null}
 
-      <div className="px-4 space-y-3">
-        <Card className="border-zinc-800 bg-zinc-900/60 p-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="text-xs text-zinc-400">
-                {(data?.owners.length || 0) + (data?.coaches.length || 0) + (data?.athletes.length || 0)} members
-              </p>
-              <Link to="/planning/athletes" className="mt-1 inline-flex text-xs text-blue-300">
-                Open Athletes Management
-              </Link>
-            </div>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void reload()} disabled={loading}>
-                <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                {loading ? 'Refreshing...' : 'Refresh'}
-              </Button>
-              {canManageCoaches ? (
-                <Button type="button" size="sm" onClick={() => setFormOpen(true)}>
-                  <Plus className="mr-1 h-3.5 w-3.5" />
-                  Add coach
-                </Button>
-              ) : null}
-            </div>
+      <GlassCard padding="sm" className="flex min-w-0 flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="g-small g-sub m-0">{countClubMembers(data)} members</p>
+          <Link to="/planning/athletes" className="g-link g-small">
+            Open Athletes Management
+          </Link>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="g-btn g-btn-sm" onClick={() => void reload()} disabled={loading}>
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </button>
+          {addCoachButton ? <span className="lg:hidden">{addCoachButton}</span> : null}
+        </div>
+      </GlassCard>
+
+      {shownError ? <p className="g-tile m-0 px-4 py-3 text-sm text-missed" role="alert">{shownError}</p> : null}
+      {success ? <p className="g-tile m-0 px-4 py-3 text-sm text-actual" role="status">{success}</p> : null}
+
+      {loading && !data ? (
+        <GlassLoadingState />
+      ) : !data && shownError ? (
+        <GlassEmptyState icon={<UsersRound />} title="Club members could not be loaded" description="Try Refresh." />
+      ) : (
+        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <MemberList title="Owner" members={data?.owners || []} canReset={canReset} onReset={requestReset} />
+            <MemberList title="Coaches" members={data?.coaches || []} canReset={canReset} onReset={requestReset} />
           </div>
-        </Card>
-
-        {error ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">{error}</Card> : null}
-        {success ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-300">{success}</Card> : null}
-
-        <MemberList title="Owner" members={data?.owners || []} canReset={canReset} onReset={requestReset} />
-        <MemberList title="Coaches" members={data?.coaches || []} canReset={canReset} onReset={requestReset} />
-        <MemberList title="Athletes" members={data?.athletes || []} canReset={canReset} onReset={requestReset} />
-      </div>
+          <MemberList title="Athletes" members={data?.athletes || []} canReset={canReset} onReset={requestReset} />
+        </div>
+      )}
 
       {passwordReset.dialogs}
       <TemporaryPasswordDialog result={createdCoach} title="Coach created" onClose={() => setCreatedCoach(null)} />
@@ -202,27 +275,48 @@ export function ClubMembers() {
           }
         }}
       >
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Add coach</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription>
               Create a new coach for this club with the existing single-club membership flow.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid grid-cols-1 gap-3">
-            <Input value={coachEmail} onChange={(e) => setCoachEmail(e.target.value)} placeholder="Coach email" className="border-zinc-700 bg-zinc-900" />
-            <Input value={coachFirstName} onChange={(e) => setCoachFirstName(e.target.value)} placeholder="First name" className="border-zinc-700 bg-zinc-900" />
-            <Input value={coachLastName} onChange={(e) => setCoachLastName(e.target.value)} placeholder="Last name" className="border-zinc-700 bg-zinc-900" />
-          </div>
+          <form
+            id="club-add-coach-form"
+            className="grid grid-cols-1 gap-3"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!creating && coachEmail.trim()) {
+                void handleAddCoach();
+              }
+            }}
+          >
+            <div className="g-field">
+              <label htmlFor="club-coach-email">Coach email</label>
+              <input id="club-coach-email" type="email" autoComplete="off" value={coachEmail} onChange={(e) => setCoachEmail(e.target.value)} placeholder="coach@example.com" required />
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="g-field">
+                <label htmlFor="club-coach-first-name">First name</label>
+                <input id="club-coach-first-name" type="text" value={coachFirstName} onChange={(e) => setCoachFirstName(e.target.value)} />
+              </div>
+              <div className="g-field">
+                <label htmlFor="club-coach-last-name">Last name</label>
+                <input id="club-coach-last-name" type="text" value={coachLastName} onChange={(e) => setCoachLastName(e.target.value)} />
+              </div>
+            </div>
+            {error ? <p className="g-small m-0 text-missed" role="alert">{error}</p> : null}
+          </form>
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setFormOpen(false)} disabled={creating}>
+            <button type="button" className="g-btn" onClick={() => setFormOpen(false)} disabled={creating}>
               Cancel
-            </Button>
-            <Button type="button" disabled={creating || !coachEmail.trim()} onClick={() => void handleAddCoach()}>
+            </button>
+            <button type="submit" form="club-add-coach-form" className="g-btn g-btn-accent" disabled={creating || !coachEmail.trim()}>
               {creating ? 'Creating...' : 'Create coach'}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
