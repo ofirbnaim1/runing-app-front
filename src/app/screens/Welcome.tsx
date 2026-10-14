@@ -1,4 +1,4 @@
-import { Activity, ChevronRight, Zap, TrendingUp, BarChart3 } from 'lucide-react';
+import { Activity, ChevronRight, Target, TrendingUp, BarChart3 } from 'lucide-react';
 import { Link } from 'react-router';
 import { Card } from '../components/ui/card';
 import { useEffect, useState } from 'react';
@@ -34,7 +34,7 @@ export function Welcome() {
 
           {/* Value Proposition */}
           <p className="text-lg text-zinc-300 mb-12 leading-relaxed">
-            Track, compare and improve your running performance with intelligent insights
+            Track, compare and improve your running against your training plan
           </p>
 
           {/* Features */}
@@ -54,11 +54,11 @@ export function Welcome() {
             <Card className="p-3 bg-zinc-900/50 border-zinc-800">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-lg bg-purple-500/10 flex items-center justify-center flex-shrink-0">
-                  <Zap className="w-5 h-5 text-purple-400" />
+                  <Target className="w-5 h-5 text-purple-400" />
                 </div>
                 <div className="text-left">
-                  <h3 className="text-sm font-medium mb-0.5">AI-Powered Insights</h3>
-                  <p className="text-xs text-zinc-400">Get personalized performance analysis</p>
+                  <h3 className="text-sm font-medium mb-0.5">Planned vs Actual</h3>
+                  <p className="text-xs text-zinc-400">See how each run matched the plan, step by step</p>
                 </div>
               </div>
             </Card>

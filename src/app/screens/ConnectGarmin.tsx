@@ -68,7 +68,7 @@ export function ConnectGarmin() {
     console.info('[garmin-connect-debug] selected email source', selectedEmail.source);
 
     if (!selectedEmail.email) {
-      setConnectError('Cannot start Garmin connection: missing authenticated email context. Please sign in again.');
+      setConnectError('Please sign in again to connect Garmin.');
       setTimeout(() => {
         void logout().finally(() => navigate('/login', { replace: true }));
       }, 1200);

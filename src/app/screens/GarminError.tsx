@@ -73,12 +73,12 @@ export function GarminError() {
   };
 
   const content = useMemo(() => {
+    // The callback "message" parameter is not shown: it is technical and could carry arbitrary text.
     const callbackErrorCode = searchParams.get('errorCode')?.trim() || '';
-    const callbackMessage = searchParams.get('message')?.trim() || '';
     if (callbackErrorCode === 'GARMIN_ACCOUNT_ALREADY_CONNECTED') {
       return {
         title: 'Garmin account already connected',
-        description: callbackMessage || 'This Garmin account is already connected to another app user.',
+        description: 'This Garmin account is already linked to another RunCompare account.',
         buttonLabel: 'Try again',
         helpItems: [
           'Sign out of Garmin in this browser before reconnecting',
@@ -90,13 +90,13 @@ export function GarminError() {
 
     if (transportError) {
       return {
-        title: 'Could not verify Garmin state',
-        description: 'The frontend could not reach the backend connection-status endpoint. Try again in a moment.',
+        title: 'Could not check your Garmin connection',
+        description: 'We could not reach RunCompare to check your Garmin connection. Please try again in a moment.',
         buttonLabel: 'Try again',
         helpItems: [
           'Check your internet connection',
-          'Verify the backend API is reachable',
-          'Retry after a few seconds',
+          'Wait a few seconds and try again',
+          'If it keeps happening, try again later',
         ],
       };
     }
@@ -105,46 +105,46 @@ export function GarminError() {
       case 'reconnect_required':
         return {
           title: 'Reconnect Garmin',
-          description: status.errorMessage || 'Your stored Garmin credentials are no longer valid. Reconnect your account to continue using Garmin features.',
+          description: 'Garmin needs you to sign in again before your runs can keep syncing. Runs that already synced are safe.',
           buttonLabel: 'Reconnect Garmin',
           helpItems: [
-            'Your Garmin access token could not be refreshed',
-            'Reconnect the same Garmin account to restore Garmin features',
-            'After reconnecting, the backend will become the source of truth again',
+            'Your Garmin sign-in has expired',
+            'Reconnect the same Garmin account you used before',
+            'New runs start syncing again right after you reconnect',
           ],
         };
       case 'disconnected':
       case 'never_connected':
         return {
           title: 'Garmin is not connected',
-          description: 'We could not find an active Garmin connection for this athlete. Connect Garmin to continue.',
+          description: 'Your account is not connected to Garmin yet. Connect it to start syncing your runs.',
           buttonLabel: 'Connect Garmin',
           helpItems: [
-            'Make sure you completed the Garmin authorization flow',
-            'If you refreshed during onboarding, restart the connection flow',
-            'Your athlete email must stay the same throughout the flow',
+            'Make sure you finished the Garmin sign-in and approved access',
+            'If the page was refreshed during sign-in, start again',
+            'Stay signed in to the same RunCompare account from start to finish',
           ],
         };
       case 'error':
         return {
-          title: 'Garmin connection has an issue',
-          description: status.errorMessage || 'The backend found an invalid Garmin connection state and could not continue.',
+          title: 'Something went wrong with your Garmin connection',
+          description: 'We could not finish setting up your Garmin connection. Connecting again usually fixes this.',
           buttonLabel: 'Try again',
           helpItems: [
-            'The stored Garmin connection record may be incomplete',
-            'Retry the connection flow to restore a clean state',
-            'If the problem persists, inspect the backend connection record',
+            'Start the Garmin connection again',
+            'Approve access on the Garmin page when asked',
+            'If it keeps failing, let your coach know',
           ],
         };
       default:
         return {
           title: 'Connection failed',
-          description: 'We could not confirm a valid Garmin connection from the backend.',
+          description: 'We could not confirm your Garmin connection.',
           buttonLabel: 'Try again',
           helpItems: [
             'Check your internet connection',
-            'Make sure you approved the Garmin authorization request',
-            'Retry the connection flow from the start',
+            'Make sure you approved access on the Garmin page',
+            'Start the connection again from the beginning',
           ],
         };
     }
@@ -167,7 +167,7 @@ export function GarminError() {
           <h1 className="text-3xl font-bold mb-3">{content.title}</h1>
           <p className="text-zinc-400 leading-relaxed">{content.description}</p>
           {status?.errorCode && (
-            <p className="mt-3 text-xs text-zinc-500">Error code: {status.errorCode}</p>
+            <p className="mt-3 text-xs text-zinc-500">Reference code: {status.errorCode}</p>
           )}
         </div>
 
