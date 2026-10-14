@@ -76,47 +76,6 @@ export function hasCoachWorkspace(auth: AuthMeDto | null | undefined) {
   return clubContext && (planningAccess || hasCoachRole);
 }
 
-export function debugDualOwnerState(source: string, auth: AuthMeDto | null | undefined, navItems?: string[]) {
-  const email = (auth?.user?.email || '').trim().toLowerCase();
-  if (email !== 'ofir2880@gmail.com') {
-    return;
-  }
-
-  const permissions = auth?.permissions ?? [];
-  const activeClubPermissions = auth?.activeClub?.permissions ?? [];
-  const role = (auth?.role || '').trim().toLowerCase();
-  const activeRole = (auth?.activeRole || auth?.activeClub?.role || '').trim().toLowerCase();
-  const planningAccess = hasPlanningAccess(auth);
-  const club = auth?.club ?? null;
-  const activeClub = auth?.activeClub ?? null;
-  const activeClubId = auth?.activeClubId?.trim() || '';
-  const clubContext = hasClubContext(auth);
-  const coachLikeRole = isCoachSideRole(role) || isCoachSideRole(activeRole);
-  const coachWorkspace = hasCoachWorkspace(auth);
-  const ownerOnly = isOwnerOnly(auth);
-  const dualOwnerCoach = isDualOwnerCoach(auth);
-
-  console.info('[dual-owner-debug] source', source);
-  console.info('[dual-owner-debug] email', email);
-  console.info('[dual-owner-debug] role', role || 'unknown');
-  console.info('[dual-owner-debug] activeRole', activeRole || 'unknown');
-  console.info('[dual-owner-debug] isGlobalOwner', isGlobalOwner(auth));
-  console.info('[dual-owner-debug] club', club);
-  console.info('[dual-owner-debug] activeClub', activeClub);
-  console.info('[dual-owner-debug] activeClubId', activeClubId || '(empty)');
-  console.info('[dual-owner-debug] permissions', permissions.join(',') || '(none)');
-  console.info('[dual-owner-debug] activeClub.permissions', activeClubPermissions.join(',') || '(none)');
-  console.info('[dual-owner-debug] hasPlanningAccess', planningAccess);
-  console.info('[dual-owner-debug] hasClubContext', clubContext);
-  console.info('[dual-owner-debug] coachLikeRole', coachLikeRole);
-  console.info('[dual-owner-debug] hasCoachWorkspace', coachWorkspace);
-  console.info('[dual-owner-debug] isOwnerOnly', ownerOnly);
-  console.info('[dual-owner-debug] isDualOwnerCoach', dualOwnerCoach);
-  if (navItems) {
-    console.info('[dual-owner-debug] navItems', navItems.join(', ') || '(none)');
-  }
-}
-
 export function isOwnerOnly(auth: AuthMeDto | null | undefined) {
   return isGlobalOwner(auth) && !hasCoachWorkspace(auth);
 }
@@ -229,58 +188,22 @@ async function enrichAuthContext(auth: AuthMeDto) {
   }
 }
 
-export function resolveAuthenticatedRoute(auth: AuthMeDto | null, garmin: GarminConnectionStatusDto | null) {
-  const ownerMode = isOwner(auth);
-  const ownerDashboardDefault = shouldUseOwnerDashboardAsDefault(auth);
-  debugDualOwnerState('resolveAuthenticatedRoute', auth);
-  console.info('[owner-debug] role', (auth?.role || '').trim().toLowerCase() || 'unknown');
-  console.info('[owner-debug] isGlobalOwner', isGlobalOwner(auth));
-  console.info('[owner-debug] isOwner', ownerMode);
-  console.info('[owner-debug] hasCoachWorkspace', hasCoachWorkspace(auth));
-  console.info('[owner-debug] isOwnerOnly', isOwnerOnly(auth));
-  console.info('[owner-debug] isDualOwnerCoach', isDualOwnerCoach(auth));
-  console.info('[owner-debug] ownerDashboardDefault', ownerDashboardDefault);
-
+// The Garmin status parameter is kept for callers; routing currently depends only on auth.
+export function resolveAuthenticatedRoute(auth: AuthMeDto | null, _garmin: GarminConnectionStatusDto | null) {
   if (auth?.mustChangePassword) {
-    console.info('[owner-debug] redirect target', '/change-password');
     return '/change-password';
   }
 
-  if (ownerDashboardDefault) {
-    console.info('[owner-debug] redirect target', '/owner');
+  if (shouldUseOwnerDashboardAsDefault(auth)) {
     return '/owner';
   }
 
   const role = (auth?.role || '').trim().toLowerCase();
-  const permissions = auth?.permissions ?? [];
   if (isCoachSideRole(role)) {
-    const target = '/planning';
-    console.info('[route-debug] role', role);
-    console.info('[route-debug] permissions', permissions.join(','));
-    console.info('[route-debug] garmin status', garmin?.status ?? 'none');
-    console.info('[route-debug] selected route', target);
-    console.info('[owner-debug] redirect target', target);
-    return target;
+    return '/planning';
   }
 
-  if (!isAthleteRole(role)) {
-    const target = '/';
-    console.info('[route-debug] role', role || 'unknown');
-    console.info('[route-debug] permissions', permissions.join(','));
-    console.info('[route-debug] garmin status', garmin?.status ?? 'none');
-    console.info('[route-debug] selected route', target);
-    console.info('[owner-debug] redirect target', target);
-    return target;
-  }
-
-  const target = '/';
-
-  console.info('[route-debug] role', role);
-  console.info('[route-debug] permissions', permissions.join(','));
-  console.info('[route-debug] garmin status', garmin?.status ?? 'none');
-  console.info('[route-debug] selected route', target);
-  console.info('[owner-debug] redirect target', target);
-  return target;
+  return '/';
 }
 
 export function SessionProvider({ children }: { children: React.ReactNode }) {
@@ -303,7 +226,6 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setError('');
       const storedToken = getAccessToken();
       const hasStoredToken = Boolean(storedToken);
-      console.info('[auth-debug] auth/me called', hasStoredToken);
       if (!hasStoredToken) {
         setAuthenticated(false);
         setAuthContext(null);
@@ -314,9 +236,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       }
 
       const auth = await fetchAuthMe();
-      debugDualOwnerState('refresh auth/me raw', auth);
       const enrichedAuth = await enrichAuthContext(auth);
-      debugDualOwnerState('refresh auth/me enriched', enrichedAuth);
       setAuthContext(enrichedAuth);
       setAuthenticated(Boolean(enrichedAuth.isAuthenticated));
       const resolvedEmail = resolveAuthenticatedEmail(enrichedAuth);
@@ -358,17 +278,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     clearFrontendSession();
     const authLogin = await loginAuth(email, password);
     const accessToken = authLogin.accessToken?.trim() ?? '';
-    console.info('[auth-debug] login returned accessToken', Boolean(accessToken));
     if (!accessToken) {
       throw new Error('Login succeeded but accessToken is missing.');
     }
     setAccessToken(accessToken);
-    console.info('[auth-debug] token stored', Boolean(getAccessToken()));
-    console.info('[auth-debug] auth/me called', true);
     const auth = await fetchAuthMe();
-    debugDualOwnerState('login auth/me raw', auth);
     const enrichedAuth = await enrichAuthContext(auth);
-    debugDualOwnerState('login auth/me enriched', enrichedAuth);
     setAuthContext(enrichedAuth);
     setAuthenticated(Boolean(enrichedAuth.isAuthenticated));
     const resolvedEmail = resolveAuthenticatedEmail(enrichedAuth);

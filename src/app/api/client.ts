@@ -39,13 +39,9 @@ export const apiClient = axios.create({
 
 apiClient.interceptors.request.use((config) => {
   const accessToken = getAccessToken();
-  const isAuthMeCall = typeof config.url === 'string' && config.url.includes('/api/auth/me');
   if (accessToken) {
     config.headers = config.headers ?? {};
     config.headers.Authorization = `Bearer ${accessToken}`;
-  }
-  if (isAuthMeCall) {
-    console.info('[auth-debug] Authorization header attached', Boolean(accessToken));
   }
 
   return config;

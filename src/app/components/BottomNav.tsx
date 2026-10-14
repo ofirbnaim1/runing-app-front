@@ -1,14 +1,11 @@
 import { Calendar, Home, PersonStanding, Settings, Shield, TrendingUp, Users } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
-import { debugDualOwnerState, hasCoachWorkspace, isDualOwnerCoach, isGlobalOwner, isOwnerOnly, useSession } from '../session-provider';
+import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 
 export function BottomNav() {
   const location = useLocation();
   const { authContext } = useSession();
-  const email = (authContext?.user?.email || '').trim().toLowerCase();
   const role = (authContext?.role || '').trim().toLowerCase();
-  const ownerOnly = isOwnerOnly(authContext);
-  const dualOwnerCoach = isDualOwnerCoach(authContext);
   const showCoach = hasCoachWorkspace(authContext);
   const showOwner = isGlobalOwner(authContext);
   const isAthlete = role === 'athlete';
@@ -16,22 +13,6 @@ export function BottomNav() {
   const showCalendar = isAthlete;
   const showCompare = isAthlete;
   const showDashboard = isAthlete;
-
-  console.info('[owner-debug] current path', location.pathname);
-  console.info('[owner-debug] role', role || 'unknown');
-  console.info('[owner-debug] isGlobalOwner', isGlobalOwner(authContext));
-  console.info('[owner-debug] hasCoachWorkspace', hasCoachWorkspace(authContext));
-  console.info('[owner-debug] isOwnerOnly', ownerOnly);
-  console.info('[owner-debug] isDualOwnerCoach', dualOwnerCoach);
-  console.info('[owner-debug] nav items', [
-    ...(showDashboard ? ['Home'] : []),
-    ...(showCalendar ? ['Calendar'] : []),
-    ...(showWorkouts ? ['Workouts'] : []),
-    ...(showCompare ? ['Compare'] : []),
-    ...(showCoach ? ['Coach'] : []),
-    ...(showOwner ? ['Owner'] : []),
-    'Settings',
-  ].join(', '));
 
   const navItems = [
     ...(showDashboard ? [{ icon: Home, label: 'Home', path: '/' }] : []),
@@ -43,10 +24,6 @@ export function BottomNav() {
     { icon: Settings, label: 'Settings', path: '/settings' },
   ];
 
-  if (email === 'ofir2880@gmail.com') {
-    debugDualOwnerState('BottomNav', authContext, navItems.map((item) => item.label));
-  }
-  
   return (
     <nav className="fixed inset-x-0 bottom-0 z-40 w-full border-t border-zinc-800 bg-black/95 pb-safe shadow-[0_-8px_24px_rgba(0,0,0,0.35)] backdrop-blur">
       <div className="mx-auto w-full max-w-6xl px-2 py-2 sm:px-4 sm:py-3">

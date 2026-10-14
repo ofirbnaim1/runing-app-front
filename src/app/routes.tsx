@@ -32,7 +32,7 @@ import { LoadingState } from "./components/LoadingState";
 import { Card } from "./components/ui/card";
 import { BottomNav } from "./components/BottomNav";
 import { UserRoleHeader } from "./components/UserRoleHeader";
-import { hasCoachWorkspace, isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
+import { isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
 
 function AppShell({ children, showBottomNav = true }: { children: React.ReactNode; showBottomNav?: boolean }) {
@@ -66,7 +66,6 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { loading, authenticated, garmin, authContext } = useSession();
   const location = useLocation();
-  console.info('[owner-debug] current path', location.pathname);
 
   if (loading) {
     return <LoadingState />;
@@ -125,8 +124,6 @@ function CoachRoute({ children }: { children: React.ReactNode }) {
   const { loading, authenticated, error, canReadPlanning, context } = usePlanningAuth();
   const { authContext } = useSession();
   if (shouldUseOwnerDashboardAsDefault(authContext)) {
-    console.info('[owner-debug] current path', '/coach');
-    console.info('[owner-debug] redirect target', '/owner');
     return <Navigate to="/owner" replace />;
   }
   const role = (authContext?.role || '').trim().toLowerCase();
@@ -162,7 +159,6 @@ function CoachRoute({ children }: { children: React.ReactNode }) {
 function OwnerRoute({ children }: { children: React.ReactNode }) {
   const { loading, authenticated, authContext, garmin } = useSession();
   const location = useLocation();
-  console.info('[owner-debug] current path', location.pathname);
 
   if (loading) {
     return <LoadingState />;
@@ -177,11 +173,9 @@ function OwnerRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!isGlobalOwner(authContext)) {
-    console.info('[owner-debug] redirect target', resolveAuthenticatedRoute(authContext, garmin));
     return <Navigate to={resolveAuthenticatedRoute(authContext, garmin)} replace />;
   }
 
-  console.info('[owner-debug] hasCoachWorkspace', hasCoachWorkspace(authContext));
 
   return <AppShell>{children}</AppShell>;
 }

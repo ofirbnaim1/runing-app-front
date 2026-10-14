@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { debugDualOwnerState, hasCoachWorkspace, useSession } from './session-provider';
+import { hasCoachWorkspace, useSession } from './session-provider';
 
 type PlanningAuthContextValue = {
   loading: boolean;
@@ -34,8 +34,6 @@ export function usePlanningAuth(): PlanningAuthContextValue {
       && coachWorkspace
       && canReadPlanning
     );
-
-    debugDualOwnerState('planning-auth-provider', auth);
 
     return {
       loading: session.loading,

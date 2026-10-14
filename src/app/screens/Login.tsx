@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Input } from '../components/ui/input';
 import { PasswordInput } from '../components/ui/password-input';
-import { hasCoachWorkspace, isDualOwnerCoach, isOwner, isOwnerOnly, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
+import { hasCoachWorkspace, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 import { toApiError } from '../api/client';
 import { forgotPassword } from '../api/runcompare';
 
@@ -40,14 +40,6 @@ export function Login() {
           : hasCoachWorkspace(auth)
             ? '/planning'
             : '/';
-      console.info('[owner-debug] role', (auth.role || '').trim().toLowerCase() || 'unknown');
-      console.info('[owner-debug] isGlobalOwner', Boolean(auth.isGlobalOwner));
-      console.info('[owner-debug] isOwner', isOwner(auth));
-      console.info('[owner-debug] hasCoachWorkspace', hasCoachWorkspace(auth));
-      console.info('[owner-debug] isOwnerOnly', isOwnerOnly(auth));
-      console.info('[owner-debug] isDualOwnerCoach', isDualOwnerCoach(auth));
-      console.info('[owner-debug] ownerDashboardDefault', shouldUseOwnerDashboardAsDefault(auth));
-      console.info('[owner-debug] redirect target', nextTarget);
       navigate(nextTarget, { replace: true });
     } catch (err) {
       setError(toApiError(err).message);
