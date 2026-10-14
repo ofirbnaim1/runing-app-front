@@ -1,54 +1,33 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
+import type { Ref } from 'react';
+import { GlassAvatar } from './glass/GlassAvatar';
+import { getFirstName } from './glass/glass-utils.ts';
 
 type UserRoleHeaderProps = {
   name: string;
   email?: string;
   profileImageUrl?: string | null;
-  role: 'Coach' | 'Owner';
+  role: 'Coach' | 'Owner' | 'Athlete';
+  /** Always shown at 1024px+ (floating top bar); below that only when true (coach / owner header). */
+  showOnMobile?: boolean;
+  /** Desktop action slot, filled through <ShellTopbarActions>. */
+  actionsRef?: Ref<HTMLDivElement>;
 };
 
-export function UserRoleHeader({ name, email = '', profileImageUrl = '', role }: UserRoleHeaderProps) {
-  const [imageFailed, setImageFailed] = useState(false);
-
-  useEffect(() => {
-    setImageFailed(false);
-  }, [profileImageUrl]);
-
-  const initials = useMemo(() => {
-    const source = name.trim() || email.trim() || 'U';
-    return source
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') || 'U';
-  }, [email, name]);
+export function UserRoleHeader({ name, email = '', profileImageUrl = '', role, showOnMobile = true, actionsRef }: UserRoleHeaderProps) {
+  const firstName = getFirstName(name, email);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur">
-      <div className="flex w-full min-w-0 items-center gap-3 px-4 pb-3 pt-3 pt-safe">
-        <Avatar className="h-12 w-12 shrink-0 border border-zinc-700 bg-zinc-900">
-          {profileImageUrl && !imageFailed ? (
-            <AvatarImage
-              src={profileImageUrl}
-              alt={`${name || role} profile`}
-              className="object-cover"
-              onError={() => setImageFailed(true)}
-            />
-          ) : null}
-          <AvatarFallback className="bg-zinc-800 text-sm font-semibold text-zinc-100">
-            {initials}
-          </AvatarFallback>
-        </Avatar>
+    <header className={`g-topbar ${showOnMobile ? 'flex' : 'hidden lg:flex'}`} data-glass="topbar">
+      <GlassAvatar name={name} email={email} imageUrl={profileImageUrl} />
 
-        <div className="min-w-0">
-          <p className="truncate text-base font-semibold text-zinc-100">
-            {name.trim() || email.trim() || role}
-          </p>
-          <p className="truncate text-sm text-zinc-400">{role}</p>
-        </div>
+      <div className="min-w-0">
+        <p className="g-topbar-title truncate">
+          {firstName ? `Welcome, ${firstName}` : role}
+        </p>
+        <p className="g-small g-muted m-0 truncate">{role}</p>
       </div>
+
+      <div ref={actionsRef} className="g-topbar-actions hidden lg:flex" />
     </header>
   );
 }
