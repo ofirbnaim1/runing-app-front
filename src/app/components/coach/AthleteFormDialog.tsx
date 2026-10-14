@@ -5,7 +5,7 @@ import type {
   AthleteProfileUpsertRequestDto,
 } from '../../api/planning-contracts';
 import { requestCoachAthleteProfileImageUploadUrl } from '../../api/coach';
-import { toApiError } from '../../api/client';
+import { NETWORK_ERROR_MESSAGE, toApiError } from '../../api/client';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../profile/AthleteProfileEditorSections';
 import { Button } from '../ui/button';
 import {
@@ -382,7 +382,7 @@ export function AthleteFormDialog({
           setSubmitError(err.message);
         } else if (err.message.startsWith('Could not save athlete. Server returned')) {
           setSubmitError(err.message);
-        } else if (err.message.startsWith('Could not reach the API')) {
+        } else if (err.message === NETWORK_ERROR_MESSAGE) {
           setSubmitError(err.message);
         } else if (err.message.includes('Base 10K pace')) {
           form.setError('base10kPace', { type: 'validate', message: err.message });

@@ -11,7 +11,7 @@ import { useCoachSession } from '../coach-session';
 import { createCoachAthlete, deleteCoachAthlete, fetchCoachAthletes, updateCoachAthlete } from '../api/coach';
 import type { AthleteProfileDto, AthleteProfileUpsertRequestDto } from '../api/planning-contracts';
 import { toApiError } from '../api/client';
-import { formatDurationHms } from '../utils/formatters';
+import { EMPTY_METRIC, formatDuration, formatPace } from '../utils/formatters';
 
 type LoadAthletesOptions = {
   surfaceError?: boolean;
@@ -19,22 +19,8 @@ type LoadAthletesOptions = {
   clearDataOnError?: boolean;
 };
 
-function formatPacePerKm(seconds: number | null | undefined) {
-  if (seconds == null || seconds <= 0) {
-    return '-';
-  }
-
-  const minutes = Math.floor(seconds / 60);
-  const remainder = seconds % 60;
-  return `${minutes}:${String(remainder).padStart(2, '0')}/km`;
-}
-
 function formatPb(seconds: number | null | undefined) {
-  if (seconds == null || seconds <= 0) {
-    return '-';
-  }
-
-  return formatDurationHms(seconds);
+  return seconds != null && seconds > 0 ? formatDuration(seconds) : EMPTY_METRIC;
 }
 
 function getAthleteDisplayName(athlete: AthleteProfileDto) {
@@ -57,7 +43,7 @@ function buildIdentityMeta(athlete: AthleteProfileDto) {
 
 function buildPerformanceMeta(athlete: AthleteProfileDto) {
   return [
-    `Base 10K: ${formatPacePerKm(athlete.base10kPaceSeconds)}`,
+    `Base 10K: ${formatPace(athlete.base10kPaceSeconds)}`,
     `Max HR: ${athlete.maxHr ? `${athlete.maxHr} bpm` : '-'}`,
   ];
 }

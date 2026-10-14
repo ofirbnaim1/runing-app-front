@@ -105,7 +105,7 @@ export function GarminSuccess() {
               </div>
               <div>
                 <h3 className="text-sm font-medium mb-1">Progress Tracking</h3>
-                <p className="text-xs text-zinc-400">Home and Workouts use your live app data.</p>
+                <p className="text-xs text-zinc-400">Your synced runs appear on Home and in Workouts.</p>
               </div>
             </div>
           </Card>
@@ -116,8 +116,8 @@ export function GarminSuccess() {
                 <Sparkles className="w-5 h-5 text-pink-400" />
               </div>
               <div>
-                <h3 className="text-sm font-medium mb-1">Reliable connection state</h3>
-                <p className="text-xs text-zinc-400">Connection confirmed by the backend status endpoint.</p>
+                <h3 className="text-sm font-medium mb-1">Automatic sync</h3>
+                <p className="text-xs text-zinc-400">New runs from your Garmin watch sync automatically.</p>
               </div>
             </div>
           </Card>

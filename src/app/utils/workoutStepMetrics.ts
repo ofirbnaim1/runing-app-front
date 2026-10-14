@@ -1,9 +1,9 @@
 import type { WorkoutStepGroupDto } from '../api/contracts';
-import { formatDistanceKm, formatDurationHms } from './formatters.ts';
+import { EMPTY_METRIC, formatDistance, formatDuration, formatDurationText, formatPace } from './formatters.ts';
 
 export const WORKOUT_COMPARISON_METRICS = [
   { key: 'distance', label: 'Distance', unit: 'km' },
-  { key: 'time', label: 'Duration', unit: 'hh:mm:ss' },
+  { key: 'time', label: 'Duration', unit: 'h:mm:ss' },
   { key: 'pace', label: 'Pace', unit: '/km' },
   { key: 'hr', label: 'HR', unit: 'bpm' },
 ] as const;
@@ -17,35 +17,8 @@ export type WorkoutComparisonMetricCell = {
   avgHr: number | null;
 };
 
-function formatFullDuration(totalSeconds: number | null | undefined) {
-  if (!Number.isFinite(totalSeconds) || (totalSeconds ?? 0) <= 0) {
-    return '—';
-  }
-
-  const safeSeconds = Math.max(0, Math.round(totalSeconds ?? 0));
-  const hours = Math.floor(safeSeconds / 3600);
-  const minutes = Math.floor((safeSeconds % 3600) / 60);
-  const seconds = safeSeconds % 60;
-  return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
-}
-
-function formatSegmentDuration(totalSeconds: number | null | undefined) {
-  if (!Number.isFinite(totalSeconds) || (totalSeconds ?? 0) <= 0) {
-    return '—';
-  }
-
-  return formatDurationHms(totalSeconds ?? 0);
-}
-
-function formatPaceFromSeconds(value: number | null | undefined) {
-  if (!Number.isFinite(value) || (value ?? 0) <= 0) {
-    return '—';
-  }
-
-  const rounded = Math.round(value ?? 0);
-  const minutes = Math.floor(rounded / 60);
-  const seconds = rounded % 60;
-  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}/km`;
+function formatRecordedDuration(totalSeconds: number | null | undefined) {
+  return totalSeconds != null && totalSeconds > 0 ? formatDuration(totalSeconds) : EMPTY_METRIC;
 }
 
 function formatHeartRate(value: number | null | undefined) {
@@ -59,7 +32,7 @@ function formatHeartRate(value: number | null | undefined) {
 export function formatWorkoutComparisonMetric(
   metric: ComparisonMetricKey,
   cell: WorkoutComparisonMetricCell | null | undefined,
-  isSummary: boolean,
+  _isSummary: boolean,
 ) {
   if (!cell) {
     return '—';
@@ -67,11 +40,11 @@ export function formatWorkoutComparisonMetric(
 
   switch (metric) {
     case 'distance':
-      return cell.distanceKm ? formatDistanceKm(cell.distanceKm) : '—';
+      return cell.distanceKm ? formatDistance(cell.distanceKm) : '—';
     case 'time':
-      return isSummary ? formatFullDuration(cell.timeSeconds) : formatSegmentDuration(cell.timeSeconds);
+      return formatRecordedDuration(cell.timeSeconds);
     case 'pace':
-      return formatPaceFromSeconds(cell.paceSeconds);
+      return formatPace(cell.paceSeconds);
     case 'hr':
       return formatHeartRate(cell.avgHr);
     default:
@@ -98,14 +71,14 @@ export function formatWorkoutStepActualMetric(
 
   if (metric === 'duration') {
     if (group.actualSummary.timeSeconds > 0) {
-      return formatDurationHms(group.actualSummary.timeSeconds);
+      return formatDuration(group.actualSummary.timeSeconds);
     }
 
-    return group.actualSummary.time?.trim() || '—';
+    return formatDurationText(group.actualSummary.time);
   }
 
   if (group.actualSummary.distanceKm > 0) {
-    return formatDistanceKm(group.actualSummary.distanceKm);
+    return formatDistance(group.actualSummary.distanceKm);
   }
 
   return '—';

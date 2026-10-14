@@ -1,7 +1,8 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
-import { Activity, CalendarClock, Clock, PersonStanding, Route, Target, Trophy } from 'lucide-react';
+import { Activity, BarChart3, CalendarClock, Clock, PersonStanding, Route, Target, Trophy } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { Card } from '../components/ui/card';
+import { WeeklyMileageChart } from '../components/home/WeeklyMileageChart';
 import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import type {
   AthleteWorkoutListItemDto,
@@ -16,8 +17,9 @@ import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
-import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDistanceMeters, formatUserRole } from '../utils/formatters';
+import { formatAppDate, formatDistance, formatDuration, formatPaceText, formatUserRole } from '../utils/formatters';
 import { navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { buildWeekChangeItems } from '../utils/homeWeek';
 import { withBackNavigation } from '../navigation/backNavigation';
 
 type AthleteGoal = {
@@ -101,25 +103,18 @@ function joinMetricParts(parts: Array<string | null | undefined>) {
     .join(' · ');
 }
 
-function formatDurationHmsFull(totalSeconds: number | null | undefined) {
-  if (!Number.isFinite(totalSeconds ?? NaN) || (totalSeconds ?? 0) <= 0) return '00:00:00';
-  const safeSeconds = Math.max(0, Math.floor(totalSeconds ?? 0));
-  const hours = Math.floor(safeSeconds / 3600);
-  const minutes = Math.floor((safeSeconds % 3600) / 60);
-  const seconds = safeSeconds % 60;
-  return [hours, minutes, seconds].map((value) => String(value).padStart(2, '0')).join(':');
+function formatTotalDuration(totalSeconds: number | null | undefined) {
+  return formatDuration(totalSeconds != null && totalSeconds > 0 ? totalSeconds : 0);
 }
 
 function formatActivityPace(value: string | null | undefined) {
-  const normalized = (value || '').trim();
-  if (!normalized) return '';
-  return normalized.includes('/km') ? normalized : `${normalized}/km`;
+  return (value || '').trim() ? formatPaceText(value) : '';
 }
 
 function formatEstimatedWorkout(workout: AthleteWorkoutListItemDto) {
   const parts = [
-    workout.distanceMeters && workout.distanceMeters > 0 ? formatDistanceMeters(workout.distanceMeters) : '',
-    workout.durationSeconds && workout.durationSeconds > 0 ? formatDurationHmsFull(workout.durationSeconds) : '',
+    workout.distanceMeters && workout.distanceMeters > 0 ? formatDistance(workout.distanceMeters / 1000) : '',
+    workout.durationSeconds && workout.durationSeconds > 0 ? formatDuration(workout.durationSeconds) : '',
   ];
   const body = joinMetricParts(parts);
   return body ? `Estimated ${body}` : 'Estimated details unavailable';
@@ -226,7 +221,7 @@ function formatGoalCountdownText(countdown: GoalCountdown) {
 
 function formatPbValue(value: number | null | undefined) {
   if (!Number.isFinite(value ?? NaN) || (value ?? 0) <= 0) return '—';
-  return formatDurationHmsFull(value);
+  return formatDuration(value);
 }
 
 function getPersonalBestRows(profile: MyProfileDto | null) {
@@ -425,11 +420,13 @@ export function Home() {
   const goalCountdownText = formatGoalCountdownText(goalCountdown);
   const lastActivityMetrics = lastActivity
     ? joinMetricParts([
-        lastActivity.totalTimeSeconds > 0 ? formatDurationHmsFull(lastActivity.totalTimeSeconds) : '',
-        lastActivity.totalDistanceKm > 0 ? formatDistanceKm(lastActivity.totalDistanceKm) : '',
+        lastActivity.totalTimeSeconds > 0 ? formatDuration(lastActivity.totalTimeSeconds) : '',
+        lastActivity.totalDistanceKm > 0 ? formatDistance(lastActivity.totalDistanceKm) : '',
         formatActivityPace(lastActivity.avgPace),
+        lastActivity.avgHr > 0 ? `${Math.round(lastActivity.avgHr)} bpm` : '',
       ])
     : '';
+  const weekChangeItems = buildWeekChangeItems(dashboard.changes, weeklyTotals.totalRuns);
 
   const canOpenLastActivity = Boolean(lastActivity?.activityId);
   const canOpenNextWorkout = Boolean(nextWorkout?.assignedWorkoutId && athleteEmail);
@@ -624,9 +621,9 @@ export function Home() {
             <span className="text-xs font-medium text-zinc-500">Weekly Running Target</span>
           </div>
           <div className="grid grid-cols-3 gap-3">
-            <div><p className="text-xs text-zinc-500">Target</p><p className="mt-1 font-semibold">{weeklyTarget?.hasTarget ? `${formatDistanceKmValue(weeklyTarget.targetKm ?? 0)} km` : 'Not set'}</p></div>
-            <div><p className="text-xs text-zinc-500">Completed</p><p className="mt-1 font-semibold">{formatDistanceKmValue(weeklyTarget?.completedKm ?? weeklyTotals.totalDistanceKm)} km</p></div>
-            <div><p className="text-xs text-zinc-500">Remaining</p><p className="mt-1 font-semibold">{weeklyTarget?.remainingKm == null ? '—' : `${formatDistanceKmValue(weeklyTarget.remainingKm)} km`}</p></div>
+            <div><p className="text-xs text-zinc-500">Target</p><p className="mt-1 font-semibold">{weeklyTarget?.hasTarget ? formatDistance(weeklyTarget.targetKm ?? 0) : 'Not set'}</p></div>
+            <div><p className="text-xs text-zinc-500">Completed</p><p className="mt-1 font-semibold">{formatDistance(weeklyTarget?.completedKm ?? weeklyTotals.totalDistanceKm)}</p></div>
+            <div><p className="text-xs text-zinc-500">Remaining</p><p className="mt-1 font-semibold">{weeklyTarget?.remainingKm == null ? '—' : formatDistance(weeklyTarget.remainingKm)}</p></div>
           </div>
           <p className="mt-3 text-xs text-zinc-500">Sunday-Saturday</p>
         </Card>
@@ -637,7 +634,7 @@ export function Home() {
               <Route className={`h-4 w-4 ${getIconSemanticClass('distance')}`} />
               <span className="text-xs font-medium text-zinc-500">Weekly Distance</span>
             </div>
-            <p className={HOME_METRIC_VALUE_CLASS}>{formatDistanceKmValue(weeklyTotals.totalDistanceKm)} km</p>
+            <p className={HOME_METRIC_VALUE_CLASS}>{formatDistance(weeklyTotals.totalDistanceKm)}</p>
             <p className="mt-1 text-xs text-zinc-500">Sunday-Saturday</p>
           </Card>
 
@@ -646,7 +643,7 @@ export function Home() {
               <Clock className={`h-4 w-4 ${getIconSemanticClass('duration')}`} />
               <span className="text-xs font-medium text-zinc-500">Weekly Time</span>
             </div>
-            <p className={HOME_METRIC_VALUE_CLASS}>{formatDurationHmsFull(weeklyTotals.totalTimeSeconds)}</p>
+            <p className={HOME_METRIC_VALUE_CLASS}>{formatTotalDuration(weeklyTotals.totalTimeSeconds)}</p>
           </Card>
 
           <Card className="min-w-0 gap-0 border-zinc-800 bg-zinc-950 p-4">
@@ -657,6 +654,22 @@ export function Home() {
             <p className={HOME_METRIC_VALUE_CLASS}>{weeklyTotals.totalRuns}</p>
           </Card>
         </div>
+
+        <Card className="gap-0 border-zinc-800 bg-zinc-950 p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <BarChart3 className={`h-4 w-4 ${getIconSemanticClass('distance')}`} />
+            <span className="text-xs font-medium text-zinc-500">This Week by Day</span>
+          </div>
+          <WeeklyMileageChart points={dashboard.weeklyMileage} />
+          {weekChangeItems.length > 0 ? (
+            <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-400" data-testid="week-change-row">
+              <span className="text-zinc-500">vs last week</span>
+              {weekChangeItems.map((item) => (
+                <span key={item.key}>{item.label} <span className="font-medium tabular-nums text-zinc-200">{item.value}</span></span>
+              ))}
+            </p>
+          ) : null}
+        </Card>
 
         <Card className="gap-0 border-zinc-800 bg-zinc-950 p-4">
           <div className="mb-3 flex items-center justify-between gap-3">

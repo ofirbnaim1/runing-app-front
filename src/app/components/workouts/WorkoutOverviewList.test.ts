@@ -8,11 +8,11 @@ const row = (overrides: Partial<ActualRunMetrics & { avgPace: string }> = {}) =>
   actualRunAvgPaceSecondsPerKm: 300, ...overrides,
 });
 
-test('formats the canonical actual Run average pace as mm:ss/km', () => {
+test('formats the canonical actual Run average pace as m:ss /km', () => {
   assert.equal(getWorkoutOverviewRunPaceSeconds(row()), 300);
-  assert.equal(formatWorkoutOverviewRunPace(row()), '05:00/km');
-  assert.equal(formatWorkoutOverviewRunPace(row({ actualRunAvgPaceSecondsPerKm: 209.375 })), '03:29/km');
-  assert.equal(formatWorkoutOverviewRunPace(row({ avgPace: '99:59' })), '05:00/km');
+  assert.equal(formatWorkoutOverviewRunPace(row()), '5:00\u00a0/km');
+  assert.equal(formatWorkoutOverviewRunPace(row({ actualRunAvgPaceSecondsPerKm: 209.375 })), '3:29\u00a0/km');
+  assert.equal(formatWorkoutOverviewRunPace(row({ avgPace: '99:59' })), '5:00\u00a0/km');
 });
 
 test('shows an em dash when the canonical actual Run average pace is absent or invalid', () => {

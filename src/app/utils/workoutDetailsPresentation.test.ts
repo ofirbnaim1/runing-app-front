@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts.ts';
+import { formatPace } from './formatters.ts';
 import {
-  formatPaceDelta,
-  formatPacePerKm,
+  describePaceTargetDelta,
+  evaluatePaceAgainstTarget,
   formatWorkoutSplit,
   getActualPaceSecondsForDisplay,
+  getPlannedPaceRange,
   getPlannedPaceSeconds,
   getPlannedRestLabel,
   normalizeWorkoutStepType,
@@ -66,19 +68,57 @@ test('formats coach-defined distance and time split semantics', () => {
 
 test('formats planned, actual, and display-only delta with graceful gaps', () => {
   const run = group();
-  assert.equal(formatPacePerKm(getPlannedPaceSeconds(run)), '03:20/km');
-  assert.equal(formatPacePerKm(getActualPaceSecondsForDisplay(run)), '03:21/km');
-  assert.equal(formatPaceDelta(201, 200), '+0:01');
-  assert.equal(formatPaceDelta(198, 200), '-0:02');
-  assert.equal(formatPaceDelta(200, 200), '0:00');
-  assert.equal(formatPaceDelta(null, 200), '—');
-  assert.equal(formatPaceDelta(200, null), '—');
+  assert.equal(formatPace(getPlannedPaceSeconds(run)), '3:20\u00a0/km');
+  assert.equal(formatPace(getActualPaceSecondsForDisplay(run)), '3:21\u00a0/km');
+  assert.equal(describePaceTargetDelta(evaluatePaceAgainstTarget(null, getPlannedPaceRange(run))).text, '—');
+  assert.equal(describePaceTargetDelta(evaluatePaceAgainstTarget(200, null)).text, '—');
+});
+
+test('planned pace range comes from plannedPaceMin/plannedPaceMax, faster bound first', () => {
+  assert.deepEqual(getPlannedPaceRange(group({ plannedPace: 255, plannedPaceMin: 260, plannedPaceMax: 250 })), { fastestSeconds: 250, slowestSeconds: 260 });
+  assert.deepEqual(getPlannedPaceRange(group({ plannedPace: 255, plannedPaceMin: 0, plannedPaceMax: 0 })), { fastestSeconds: 255, slowestSeconds: 255 });
+  const candidateRange = group({
+    plannedPace: 0,
+    selectedPlannedPaceSource: 'garmin',
+    plannedPaceCandidates: [{ source: 'garmin', pace: 255, paceMin: 250, paceMax: 260, display: '4:10-4:20' }],
+  });
+  assert.deepEqual(getPlannedPaceRange(candidateRange), { fastestSeconds: 250, slowestSeconds: 260 });
+  assert.equal(getPlannedPaceRange(group({ plannedPace: 0, plannedPaceCandidates: [] })), null);
+});
+
+test('pace inside a target range is on target; outside it the delta is measured from the nearest bound', () => {
+  const range = { fastestSeconds: 250, slowestSeconds: 260 };
+  assert.deepEqual(evaluatePaceAgainstTarget(255, range), { status: 'on_target', deltaSeconds: 0 });
+  assert.deepEqual(evaluatePaceAgainstTarget(260.4, range), { status: 'on_target', deltaSeconds: 0 });
+  assert.deepEqual(evaluatePaceAgainstTarget(267, range), { status: 'slow', deltaSeconds: 7 });
+  assert.deepEqual(evaluatePaceAgainstTarget(244, range), { status: 'fast', deltaSeconds: -6 });
+});
+
+test('a single-value target allows 5 seconds either way, like the backend comparison', () => {
+  const single = { fastestSeconds: 300, slowestSeconds: 300 };
+  assert.equal(evaluatePaceAgainstTarget(305, single)?.status, 'on_target');
+  assert.equal(evaluatePaceAgainstTarget(295, single)?.status, 'on_target');
+  assert.deepEqual(evaluatePaceAgainstTarget(306, single), { status: 'slow', deltaSeconds: 6 });
+  assert.deepEqual(evaluatePaceAgainstTarget(290, single), { status: 'fast', deltaSeconds: -10 });
+});
+
+test('delta view always carries a symbol or sign and a description, not just a status', () => {
+  assert.deepEqual(describePaceTargetDelta({ status: 'on_target', deltaSeconds: 0 }), {
+    status: 'on_target', text: '✓', word: 'on target', description: 'Within the target pace',
+  });
+  assert.deepEqual(describePaceTargetDelta({ status: 'slow', deltaSeconds: 67 }), {
+    status: 'slow', text: '+1:07', word: 'slow', description: '1:07 per km slower than the target pace',
+  });
+  assert.deepEqual(describePaceTargetDelta({ status: 'fast', deltaSeconds: -5 }), {
+    status: 'fast', text: '−0:05', word: 'too fast', description: '0:05 per km faster than the target pace',
+  });
+  assert.equal(describePaceTargetDelta(null).status, null);
 });
 
 test('uses resolved pace candidates without exposing their semantic source', () => {
   const resolved = group({ plannedPace: 0, selectedPlannedPaceSource: 'vdot', plannedPaceCandidates: [{ source: 'vdot', pace: 210, paceMin: 210, paceMax: 210, display: '03:30/km' }] });
   assert.equal(getPlannedPaceSeconds(resolved), 210);
-  assert.equal(formatPacePerKm(getPlannedPaceSeconds(resolved)), '03:30/km');
+  assert.equal(formatPace(getPlannedPaceSeconds(resolved)), '3:30\u00a0/km');
 });
 
 test('pairs repeat and non-repeat runs with their planned recovery', () => {
@@ -96,8 +136,21 @@ test('summarizes repeat occurrences without collapsing rows', () => {
   const rows = Array.from({ length: 10 }, (_, index) => group({ stepIndex: index, actualPace: 200 + (index % 2) }));
   const summary = summarizeMainSetPaces(rows);
   assert.equal(rows.length, 10);
-  assert.equal(summary.plannedLabel, '03:20/km');
+  assert.equal(summary.plannedLabel, '3:20\u00a0/km');
   assert.notEqual(summary.actualLabel, '—');
+});
+
+test('main set summary compares the actual average with the distance-weighted target range', () => {
+  const nbsp = String.fromCharCode(160);
+  const enDash = String.fromCharCode(8211);
+  const reps = [
+    group({ stepIndex: 1, plannedPace: 255, plannedPaceMin: 250, plannedPaceMax: 260, actualSummary: { distanceKm: 1, time: '00:04:30', timeSeconds: 270, avgPace: '04:30', avgHr: 165, lapCount: 1 } }),
+    group({ stepIndex: 2, plannedPace: 255, plannedPaceMin: 250, plannedPaceMax: 260, actualSummary: { distanceKm: 1, time: '00:04:26', timeSeconds: 266, avgPace: '04:26', avgHr: 166, lapCount: 1 } }),
+  ];
+  const summary = summarizeMainSetPaces(reps);
+  assert.equal(summary.plannedLabel, `4:10${enDash}4:20${nbsp}/km`);
+  assert.equal(summary.delta.status, 'slow');
+  assert.equal(summary.deltaLabel, '+0:08');
 });
 
 test('summarizes supporting groups and extra laps into distance, time, and pace', () => {

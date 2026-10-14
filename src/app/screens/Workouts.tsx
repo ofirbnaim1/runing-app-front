@@ -13,7 +13,7 @@ import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../ap
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
-import { formatAppDate, formatDistanceKmValue } from '../utils/formatters';
+import { formatAppDate, formatDistance, formatDuration } from '../utils/formatters';
 import { getIconSemanticClass } from '../design/iconSemantics';
 import type { UnifiedWorkoutCardPreview } from './workoutCardTypes';
 import { withBackNavigation } from '../navigation/backNavigation';
@@ -121,15 +121,6 @@ function compareDatesDescending(left: string, right: string) {
   }
 
   return rightValue - leftValue;
-}
-
-function formatSummaryDuration(totalSeconds: number) {
-  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
-  const hours = Math.floor(safeSeconds / 3600);
-  const minutes = Math.floor((safeSeconds % 3600) / 60);
-  const seconds = safeSeconds % 60;
-
-  return [hours, minutes, seconds].map((value) => value.toString().padStart(2, '0')).join(':');
 }
 
 export function Workouts() {
@@ -245,8 +236,8 @@ export function Workouts() {
     });
 
     return {
-      totalDistanceLabel: `${formatDistanceKmValue(totalDistanceMeters / 1000)} km`,
-      totalTimeLabel: formatSummaryDuration(totalTimeSeconds),
+      totalDistanceLabel: formatDistance(totalDistanceMeters / 1000),
+      totalTimeLabel: formatDuration(totalTimeSeconds),
       runs,
     };
   }, [filteredWorkouts]);
@@ -456,6 +447,7 @@ export function Workouts() {
 
             <WorkoutOverviewList
               showRunAveragePace
+              showAverageHeartRate
               rows={filteredWorkouts.map((workout) => ({
                 ...workout,
                 hasActualMetrics: workout.status === 'completed' && Boolean(workout.activityId),

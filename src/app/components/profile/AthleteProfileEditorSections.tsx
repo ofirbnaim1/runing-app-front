@@ -5,6 +5,7 @@ import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
+import { formatPace } from '../../utils/formatters';
 
 export type AthleteProfileEditorValues = {
   firstName: string;
@@ -65,7 +66,7 @@ type AthleteProfileEditorSectionsProps = {
 };
 
 function formatPaceOption(seconds: number) {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} /km`;
+  return formatPace(seconds);
 }
 
 export function AthleteProfileEditorSections({

@@ -1,4 +1,9 @@
 import type { ResolvedWorkoutStep, WorkoutStep } from '../../api/planning-contracts.ts';
+import {
+  formatDistance as formatSharedDistance,
+  formatDuration as formatSharedDuration,
+  formatPace as formatSharedPace,
+} from '../../utils/formatters.ts';
 import { formatVdotTargetLabel, isVdotTarget } from './vdot-targets.ts';
 
 export function generateStepKey(stepType?: string) {
@@ -416,29 +421,17 @@ export function calculateStepSummaries(
   return (steps || []).map((step) => calculateStepSummary(step, context));
 }
 
+// Planned estimates: zero means "not estimated", so it renders as a dash.
 export function formatDuration(totalSeconds: number) {
-  if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return '—';
-  const seconds = Math.round(totalSeconds);
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const remainingSeconds = seconds % 60;
-  return [hours, minutes, remainingSeconds].map((part) => String(part).padStart(2, '0')).join(':');
+  return Number.isFinite(totalSeconds) && totalSeconds > 0 ? formatSharedDuration(totalSeconds) : '—';
 }
 
 export function formatDistance(totalMeters: number) {
-  if (!Number.isFinite(totalMeters) || totalMeters <= 0) return '—';
-  if (totalMeters < 1000) return `${Math.round(totalMeters)} m`;
-
-  const km = totalMeters / 1000;
-  return `${km.toFixed(2)} km`;
+  return Number.isFinite(totalMeters) && totalMeters > 0 ? formatSharedDistance(totalMeters / 1000) : '—';
 }
 
 export function formatPace(secondsPerKm: number) {
-  if (!Number.isFinite(secondsPerKm) || secondsPerKm <= 0) return '—';
-  const total = Math.round(secondsPerKm);
-  const minutes = Math.floor(total / 60);
-  const seconds = total % 60;
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')} /km`;
+  return formatSharedPace(secondsPerKm);
 }
 
 export function formatCoachTargetDisplay(plannedNotes: string) {
@@ -451,7 +444,7 @@ export function formatCoachTargetDisplay(plannedNotes: string) {
 
   const fixedPaceMatch = value.match(/^(\d{1,2}):([0-5]\d)(?::\d{2})?(?:\s*\/km)?$/i);
   if (fixedPaceMatch) {
-    return `${fixedPaceMatch[1].padStart(2, '0')}:${fixedPaceMatch[2]} /km`;
+    return formatSharedPace(Number(fixedPaceMatch[1]) * 60 + Number(fixedPaceMatch[2]));
   }
 
   const paceOffsetMatch = value.match(/^pace\s*([+-])\s*(\d+)\s*s$/i);

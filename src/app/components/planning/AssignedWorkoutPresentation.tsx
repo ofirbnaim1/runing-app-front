@@ -2,7 +2,7 @@ import { Activity, ArrowRight, Calendar, ChevronDown, Clock, GitCompareArrows, H
 import type { WorkoutDetailsDto, WorkoutStepGroupDto } from '../../api/contracts';
 import type { AssignedWorkout } from '../../api/planning-contracts';
 import { getIconSemanticClass } from '../../design/iconSemantics';
-import { formatAppDate, formatDistanceKm, formatDistanceKmValue, formatDistanceMeters, formatDurationHms } from '../../utils/formatters';
+import { formatAppDate, formatDistance, formatDistanceValue as formatDistanceNumber, formatDuration } from '../../utils/formatters';
 import { MetricCard } from '../MetricCard';
 import { Card } from '../ui/card';
 import { buildAthleteWorkoutStepItems, type AthleteWorkoutStepItem } from './workout-preview';
@@ -31,11 +31,15 @@ function normalizeBlockText(value: string | null | undefined) {
 }
 
 function formatDistanceValue(value: number) {
-  if (!Number.isFinite(value) || value <= 0) {
-    return '—';
-  }
+  return Number.isFinite(value) && value > 0 ? formatDistance(value) : '—';
+}
 
-  return formatDistanceKm(value);
+function formatEstimatedDistance(meters: number | null | undefined) {
+  return meters && meters > 0 ? formatDistance(meters / 1000) : '—';
+}
+
+function formatEstimatedDuration(seconds: number | null | undefined) {
+  return seconds && seconds > 0 ? formatDuration(seconds) : '—';
 }
 
 function normalizeStepTypeLabel(intensity: string) {
@@ -165,7 +169,7 @@ export function ScheduledWorkoutSummaryCard({
                   <div>Distance</div>
                 </div>
                 <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-white sm:text-lg">
-                  {formatDistanceMeters(estimatedDistanceMeters)}
+                  {formatEstimatedDistance(estimatedDistanceMeters)}
                 </div>
               </div>
             ) : null}
@@ -176,7 +180,7 @@ export function ScheduledWorkoutSummaryCard({
                   <div>Time</div>
                 </div>
                 <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-white sm:text-lg">
-                  {formatDurationHms(estimatedDurationSeconds)}
+                  {formatEstimatedDuration(estimatedDurationSeconds)}
                 </div>
               </div>
             ) : null}
@@ -303,7 +307,7 @@ export function AssignedWorkoutPlanView({
                 <div>Distance</div>
               </div>
               <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-white sm:text-lg">
-                {workout.estimatedDistanceMeters ? formatDistanceMeters(workout.estimatedDistanceMeters) : '-'}
+                {formatEstimatedDistance(workout.estimatedDistanceMeters)}
               </div>
             </div>
             <div className="min-w-0">
@@ -312,7 +316,7 @@ export function AssignedWorkoutPlanView({
                 <div>Time</div>
               </div>
               <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-white sm:text-lg">
-                {workout.estimatedDurationSeconds ? formatDurationHms(workout.estimatedDurationSeconds) : '-'}
+                {formatEstimatedDuration(workout.estimatedDurationSeconds)}
               </div>
             </div>
             <div className="min-w-0">
@@ -388,9 +392,9 @@ export function CompletedWorkoutActualView({
         </div>
         <h3 className="mb-3 font-semibold text-white">Overview</h3>
         <div className="grid grid-cols-2 gap-3">
-          <MetricCard icon={Activity} iconSemantic="distance" label="Distance" value={formatDistanceKmValue(workout.totalDistanceKm)} unit="km" compact />
+          <MetricCard icon={Activity} iconSemantic="distance" label="Distance" value={formatDistanceNumber(workout.totalDistanceKm)} unit="km" compact />
           <MetricCard icon={TrendingUp} iconSemantic="pace" label="Avg Pace" value={workout.avgPace} unit="/km" compact />
-          <MetricCard icon={Clock} iconSemantic="duration" label="Duration" value={formatDurationHms(workout.totalTimeSeconds)} compact />
+          <MetricCard icon={Clock} iconSemantic="duration" label="Duration" value={formatDuration(workout.totalTimeSeconds)} compact />
           <MetricCard icon={Heart} iconSemantic="heartRate" label="Avg Heart Rate" value={workout.avgHr > 0 ? workout.avgHr.toString() : '-'} unit="bpm" compact />
         </div>
       </Card>

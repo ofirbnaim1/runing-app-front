@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Copy, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import type { WorkoutStep } from '../../api/planning-contracts';
-import { cloneStepWithNewKeys, generateStepKey } from './workout-step-utils';
+import { cloneStepWithNewKeys, formatPace, generateStepKey } from './workout-step-utils';
 import { commitDraftNumber, parseDraftNumberChange, resolveStepDurationValue } from './editable-number';
 import {
   COACH_EFFORT_OPTIONS,
@@ -243,9 +243,7 @@ function summarizeTarget(plannedNotes: string) {
     case 'none':
       return 'No target';
     case 'custom_pace':
-      return `${target.customPaceMinutes.toString().padStart(2, '0')}:${target.customPaceSeconds
-        .toString()
-        .padStart(2, '0')}/km`;
+      return formatPace(target.customPaceMinutes * 60 + target.customPaceSeconds);
     case 'pace_offset':
       return `pace ${target.paceDirection === 'faster' ? '-' : '+'}${target.paceOffsetSeconds}s`;
     case 'pace_intensity_percent':

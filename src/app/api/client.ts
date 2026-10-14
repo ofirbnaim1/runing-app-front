@@ -48,7 +48,7 @@ apiClient.interceptors.request.use((config) => {
 });
 
 const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.';
-const NETWORK_ERROR_MESSAGE = 'Could not reach the API. Check API URL or network connection.';
+export const NETWORK_ERROR_MESSAGE = 'Could not reach RunCompare. Check your internet connection and try again.';
 const REQUEST_ID_LABEL = 'Request ID';
 
 function looksInternal(message: string) {

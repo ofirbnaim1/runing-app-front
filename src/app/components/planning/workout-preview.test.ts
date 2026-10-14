@@ -32,7 +32,7 @@ test('athlete step rows omit calculated estimate text but keep actionable instru
     },
   ]);
 
-  assert.equal(items[0].details, '800 meters · 04:30 /km');
+  assert.equal(items[0].details, '800 meters · 4:30\u00a0/km');
   assert.equal(items[0].details.includes('est.'), false);
 });
 
@@ -79,9 +79,9 @@ test('coach preview omits derived repeat pace and estimates while preserving chi
   assert.equal(items[0].label, '1. Repeat x4');
   assert.equal(items[0].details, '');
   assert.equal(`${items[0].label} ${items[0].details}`.includes('Repeat x4 Repeat x4'), false);
-  assert.equal(items[0].details.includes('03:30'), false);
+  assert.equal(items[0].details.includes('3:30'), false);
   assert.equal(items[0].details.includes('est.'), false);
-  assert.equal(items[1].details, '1 km · 03:25 /km · est. 00:03:25');
+  assert.equal(items[1].details, '1 km · 3:25\u00a0/km · est. 3:25');
   assert.equal(items[2].details, '75 seconds · Easy');
 });
 
@@ -92,7 +92,7 @@ test('athlete repeat blocks keep children grouped without numeric path labels', 
   assert.equal(items[0].details, '');
   assert.equal(items[0].children.length, 2);
   assert.equal(items[0].children[0].title, 'Active');
-  assert.equal(items[0].children[0].details, '1 km · 03:25 /km');
+  assert.equal(items[0].children[0].details, '1 km · 3:25\u00a0/km');
   assert.equal(items[0].children[1].title, 'Cooldown');
   assert.equal(items[0].children[1].details, '75 seconds · Easy');
   assert.equal('orderLabel' in items[0], false);
@@ -133,7 +133,7 @@ test('athlete steps recover structured pace, heart-rate, and effort instructions
     },
   ]);
 
-  assert.equal(items[0].details, '60 seconds · 03:25 /km');
+  assert.equal(items[0].details, '60 seconds · 3:25\u00a0/km');
   assert.equal(items[1].details, '5 minutes · HR 152 bpm');
   assert.equal(items[2].details, '75 seconds · Easy');
 });
@@ -169,7 +169,7 @@ test('athlete preview keeps effort labels when an estimated pace is available', 
   ]);
 
   assert.equal(items[0].details, '25 minutes · Easy');
-  assert.equal(items[1].details, '10 minutes · 05:30 /km');
+  assert.equal(items[1].details, '10 minutes · 5:30\u00a0/km');
 });
 
 test('repeat parents suppress structured derived pace while children keep structured targets', () => {
@@ -191,7 +191,7 @@ test('repeat parents suppress structured derived pace while children keep struct
   ]);
 
   assert.equal(items[0].details, '');
-  assert.equal(items[0].children[0].details, '1 km · 03:25 /km');
+  assert.equal(items[0].children[0].details, '1 km · 3:25\u00a0/km');
 });
 
 test('coach sees semantic VDOT target and numeric pace while athlete sees only the actionable pace', () => {
@@ -204,8 +204,8 @@ test('coach sees semantic VDOT target and numeric pace while athlete sees only t
   };
   const coachItems = buildWorkoutPreviewItems([vdotStep]);
   const athleteItems = buildAthleteWorkoutStepItems([vdotStep]);
-  assert.match(coachItems[0].details, /VDOT Threshold · 04:12 \/km/);
-  assert.equal(athleteItems[0].details, '5 minutes · 04:12 /km');
+  assert.match(coachItems[0].details, /VDOT Threshold · 4:12\u00a0\/km/);
+  assert.equal(athleteItems[0].details, '5 minutes · 4:12\u00a0/km');
   assert.equal(athleteItems[0].details.includes('VDOT'), false);
 });
 

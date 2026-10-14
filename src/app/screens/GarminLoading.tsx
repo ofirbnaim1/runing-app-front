@@ -90,8 +90,8 @@ export function GarminLoading() {
       >
         <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
           <AlertCircle className="w-8 h-8 text-red-400 mx-auto mb-3" />
-          <h2 className="text-xl font-semibold mb-2">Missing athlete context</h2>
-          <p className="text-sm text-zinc-400 mb-4">Go back to login before starting the Garmin connection flow.</p>
+          <h2 className="text-xl font-semibold mb-2">Please sign in again</h2>
+          <p className="text-sm text-zinc-400 mb-4">Sign in to RunCompare, then connect Garmin again.</p>
           <button
             onClick={() => navigate('/login')}
             className="px-4 py-2 rounded-lg bg-blue-500 hover:bg-blue-600 text-white font-medium transition-colors"
