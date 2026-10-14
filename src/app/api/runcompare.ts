@@ -30,6 +30,7 @@ import type {
   WorkoutSearchParams,
   WorkoutSearchResponseDto,
   WeeklyRunningTargetDto,
+  TrainingLoadResponseDto,
 } from './contracts';
 
 export async function fetchHomeDashboard(athleteEmail: string, range: DashboardRange) {
@@ -53,8 +54,10 @@ export async function fetchWorkouts(params: WorkoutSearchParams) {
   return response.data;
 }
 
-export async function fetchAthleteWorkouts() {
-  const response = await apiClient.get<AthleteWorkoutListResponseDto>('/api/athlete/workouts');
+// `executionStatus` (D1) narrows the list, e.g. "completed,partial"; omit it for every item.
+export async function fetchAthleteWorkouts(query: { executionStatus?: string } = {}) {
+  const params = query.executionStatus ? { executionStatus: query.executionStatus } : undefined;
+  const response = await apiClient.get<AthleteWorkoutListResponseDto>('/api/athlete/workouts', params ? { params } : undefined);
   return response.data;
 }
 
@@ -203,4 +206,10 @@ export async function requestGarminAuthorizationUrl(athleteEmail: string, reques
   });
 
   return response.data.authorizationUrl;
+}
+
+// D5: weekly training load (TRIMP) for the signed-in athlete. `weeks` = full weeks before the current one (1-26).
+export async function fetchMyTrainingLoad(weeks?: number) {
+  const response = await apiClient.get<TrainingLoadResponseDto>('/api/athlete/training-load', weeks ? { params: { weeks } } : undefined);
+  return response.data;
 }
