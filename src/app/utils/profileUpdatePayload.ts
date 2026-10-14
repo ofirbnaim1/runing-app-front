@@ -8,7 +8,7 @@ export type EditableProfilePayload = Pick<
   'firstName' | 'lastName' | 'fullName' | 'email' | 'profileImageUrl' | 'dateOfBirth' | 'phone' | 'address'
 > & Partial<Pick<
   UpdateMyProfileRequestDto,
-  'workplaceName' | 'goalName' | 'goalDate' | 'goalTargetTime' | 'base10kPaceSeconds' | 'maxHr' | 'personalRecords' | 'personalBests'
+  'workplaceName' | 'goalName' | 'goalDate' | 'goalTargetTime' | 'base10kPaceSeconds' | 'maxHr' | 'restingHr' | 'lthr' | 'personalRecords' | 'personalBests'
 >>;
 
 export type ProfileFormValues = {
@@ -31,6 +31,9 @@ export type ProfileParsedValues = {
   pbHalf: number | null;
   pbMarathon: number | null;
   goalTargetTime: string;
+  /** D5. Left undefined, the field is not part of the payload at all (older callers). */
+  restingHr?: number | null;
+  lthr?: number | null;
 };
 
 const EMPTY_RECORD = { date: '', eventLocation: '', notes: '' };
@@ -64,6 +67,8 @@ export function buildEditableProfilePayload(input: {
     goalTargetTime: parsed.goalTargetTime,
     base10kPaceSeconds: parsed.base10kPaceSeconds,
     maxHr: parsed.maxHr,
+    ...(parsed.restingHr !== undefined ? { restingHr: parsed.restingHr } : {}),
+    ...(parsed.lthr !== undefined ? { lthr: parsed.lthr } : {}),
     personalRecords: {
       fiveKm: { ...(personalRecords?.fiveKm ?? EMPTY_RECORD), timeSeconds: parsed.pb5k },
       tenKm: { ...(personalRecords?.tenKm ?? EMPTY_RECORD), timeSeconds: parsed.pb10k },

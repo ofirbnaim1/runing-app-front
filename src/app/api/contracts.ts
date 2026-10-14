@@ -207,6 +207,10 @@ export interface MyProfileDto {
   maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
+  /** D5: resting heart rate (bpm). Absent before the D5 deploy. */
+  restingHr?: number | null;
+  /** D5: lactate-threshold heart rate (bpm). Absent before the D5 deploy. */
+  lthr?: number | null;
   personalRecords: PersonalRecordSetDto;
   personalBests: {
     fiveKm: number | null;
@@ -237,6 +241,10 @@ export interface UpdateMyProfileRequestDto {
   maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
+  /** D5: omitted keeps the stored value, null clears it. Valid range 25-120. */
+  restingHr?: number | null;
+  /** D5: omitted keeps the stored value, null clears it. Valid range 80-230. */
+  lthr?: number | null;
   personalRecords: PersonalRecordSetDto;
   personalBests: {
     fiveKm: number | null;
@@ -694,4 +702,66 @@ export interface WeeklyComparisonResponseDto {
   periods: WeeklyComparisonPeriodSummaryDto[];
   trend: WeeklyComparisonTrendPointDto[];
   insights: ComparisonInsightDto[];
+}
+
+// D5: GET /api/athlete/training-profile (athlete, own data). Every field is optional so a
+// partial or older response never breaks the screen.
+export type HrZoneMethod = 'custom' | 'lthr' | 'hrr' | 'max_hr' | 'estimated' | 'none';
+
+export interface HrZoneDto {
+  zone: number;
+  name?: string | null;
+  label?: string | null;
+  /** Inclusive bpm; null = open end (Z1 lower bound / Z5 upper bound for the LTHR method). */
+  lowBpm: number | null;
+  highBpm: number | null;
+}
+
+export interface HrZoneSetDto {
+  method?: HrZoneMethod | string | null;
+  available?: boolean;
+  maxHrUsed?: number | null;
+  zones?: HrZoneDto[] | null;
+  customUpdatedAt?: string | null;
+  customUpdatedBy?: string | null;
+}
+
+export interface CustomHrZonesDto {
+  zones?: HrZoneDto[] | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+}
+
+export interface VdotSummaryDto {
+  value: number;
+  source?: 'recent_race' | 'base_pace' | string | null;
+  isProvisional?: boolean;
+  sourceDate?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface VdotPaceRowDto {
+  code: string;
+  name?: string | null;
+  targetIdentifier?: string | null;
+  zone?: number | null;
+  zoneName?: string | null;
+  paceSecondsPerKm?: number | null;
+  paceLowSecondsPerKm?: number | null;
+  paceHighSecondsPerKm?: number | null;
+  display?: string | null;
+}
+
+export interface AthleteTrainingProfileDto {
+  athleteId?: string;
+  displayName?: string | null;
+  maxHr?: number | null;
+  restingHr?: number | null;
+  lthr?: number | null;
+  age?: number | null;
+  estimatedMaxHr?: number | null;
+  zones?: HrZoneSetDto | null;
+  customZones?: CustomHrZonesDto | null;
+  vdot?: VdotSummaryDto | null;
+  paceTable?: VdotPaceRowDto[] | null;
 }

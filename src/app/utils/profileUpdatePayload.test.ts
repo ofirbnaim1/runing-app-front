@@ -78,6 +78,20 @@ test('clearing a value is sent explicitly so the server clears it', () => {
   assert.deepEqual(changedProfileFields(build(), build({ address: '  ' })), { address: '' });
 });
 
+test('D5 resting HR and LTHR are sent only when edited, and null clears them', () => {
+  const baseline = build({}, { restingHr: 50, lthr: 170 });
+  assert.deepEqual(changedProfileFields(baseline, build({}, { restingHr: 50, lthr: 170 })), {});
+  assert.deepEqual(changedProfileFields(baseline, build({}, { restingHr: 48, lthr: 170 })), { restingHr: 48 });
+  assert.deepEqual(changedProfileFields(baseline, build({}, { restingHr: 50, lthr: null })), { lthr: null });
+});
+
+test('callers that do not pass the D5 fields never send them', () => {
+  const payload = build();
+  assert.equal('restingHr' in payload, false);
+  assert.equal('lthr' in payload, false);
+  assert.equal('restingHr' in build({}, { restingHr: 50 }, false), false);
+});
+
 test('fields this screen does not edit are never part of the payload', () => {
   const payload = build();
   for (const key of ['bio', 'preferredDistance', 'weeklyMileageKm', 'notes', 'maxPaceSecondsPerKm', 'age']) {
