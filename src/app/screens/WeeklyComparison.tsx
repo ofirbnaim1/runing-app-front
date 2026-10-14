@@ -195,8 +195,9 @@ function buildPercentChange(current: number, previous: number) {
     return { label: '0.0%', state: 'flat' as ChangeState };
   }
 
+  // Signed so the direction never depends on the arrow color alone.
   return {
-    label: `${Math.abs(raw).toFixed(1)}%`,
+    label: `${raw > 0 ? '+' : '−'}${Math.abs(raw).toFixed(1)}%`,
     state: raw > 0 ? 'up' as ChangeState : 'down' as ChangeState,
   };
 }
@@ -206,8 +207,8 @@ function getChangeTone(state: ChangeState) {
     case 'up':
     case 'new':
       return 'text-emerald-400';
+    // A lower-volume week (recovery, taper) is not a bad outcome, so it is not shown in red.
     case 'down':
-      return 'text-red-400';
     case 'flat':
       return 'text-zinc-300';
     default:
@@ -219,7 +220,7 @@ function ChangeCell({ label, state }: { label: string; state: ChangeState }) {
   if (state === 'up') {
     return (
       <span className={`inline-flex min-w-0 items-center gap-0.5 ${getChangeTone(state)}`}>
-        <ArrowUp className="h-3 w-3 shrink-0" />
+        <ArrowUp aria-hidden="true" className="h-3 w-3 shrink-0" />
         <span>{label}</span>
       </span>
     );
@@ -228,7 +229,7 @@ function ChangeCell({ label, state }: { label: string; state: ChangeState }) {
   if (state === 'down') {
     return (
       <span className={`inline-flex min-w-0 items-center gap-0.5 ${getChangeTone(state)}`}>
-        <ArrowDown className="h-3 w-3 shrink-0" />
+        <ArrowDown aria-hidden="true" className="h-3 w-3 shrink-0" />
         <span>{label}</span>
       </span>
     );
