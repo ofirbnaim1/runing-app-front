@@ -379,3 +379,167 @@ export type CreateAthleteProfileRequestDto = CreatePlanningAthleteRequest;
 export type UpdateAthleteProfileRequestDto = UpdatePlanningAthleteRequest;
 export type CreateAthleteProfileImageUploadUrlRequestDto = CreateAthleteProfileImageUploadUrlRequest;
 export type AthleteProfileImageUploadUrlResponseDto = AthleteProfileImageUploadUrlResponse;
+
+// ---------------------------------------------------------------------------------------------
+// Glass redesign, coach side (backend docs/api-contract.md D3/D5). Every field the backend may
+// omit is optional, so an older response (or a 404 / 501 before the deploy) never breaks a screen.
+// Compliance, HR zone, VDOT and training-load shapes are reused from contracts.ts.
+
+/** D3: one planned workout of a weekly-summary day. */
+export interface WeeklySummaryPlannedItem {
+  assignedWorkoutId: string;
+  name: string;
+  scheduledDate: string;
+  executionStatus?: ExecutionStatus | null;
+  activityId?: string | null;
+  plannedDistanceKm?: number | null;
+  plannedDurationSeconds?: number | null;
+  compliance?: WorkoutComplianceSummaryDto | null;
+}
+
+/** D3: one synced run of a weekly-summary day. */
+export interface WeeklySummaryActivityItem {
+  activityId: string;
+  name?: string | null;
+  localDate?: string | null;
+  distanceKm?: number | null;
+  durationSeconds?: number | null;
+  executionStatus?: ExecutionStatus | null;
+  assignedWorkoutId?: string | null;
+  complianceScore?: number | null;
+}
+
+export interface WeeklySummaryDay {
+  date: string;
+  planned: WeeklySummaryPlannedItem[];
+  activities: WeeklySummaryActivityItem[];
+  distanceKm?: number | null;
+}
+
+/** D3: GET /api/coach/athletes/{athleteId}/weekly-summary (same shape as the athlete endpoint). */
+export interface AthleteWeeklySummaryResponse {
+  athleteId?: string;
+  displayName?: string | null;
+  weekStart: string;
+  weekEnd?: string;
+  isCurrentWeek?: boolean;
+  days: WeeklySummaryDay[];
+  plannedCount?: number;
+  doneCount?: number;
+  completedCount?: number;
+  partialCount?: number;
+  missedCount?: number;
+  upcomingCount?: number;
+  unplannedRunCount?: number;
+  runCount?: number;
+  distanceKm?: number;
+  plannedDistanceKm?: number | null;
+  durationSeconds?: number;
+  targetKm?: number | null;
+  targetProgress?: number | null;
+  avgComplianceScore?: number | null;
+}
+
+export type CoachGarminStatus = 'connected' | 'needs_reconnect' | 'not_connected' | string;
+export type CoachAttentionReason = 'missed_workouts' | 'low_compliance' | 'garmin_reconnect' | 'no_recent_run' | string;
+
+export interface CoachDashboardDevices {
+  connected?: number;
+  needsReconnect?: number;
+  notConnected?: number;
+}
+
+export interface CoachNeedsAttentionItem {
+  athleteId: string;
+  displayName?: string | null;
+  reasons: CoachAttentionReason[];
+  missedCount?: number | null;
+  complianceScore?: number | null;
+  lastRunDate?: string | null;
+  garminStatus?: CoachGarminStatus | null;
+}
+
+export interface CoachUpcomingItem {
+  assignedWorkoutId: string;
+  athleteId: string;
+  athleteName?: string | null;
+  name: string;
+  scheduledDate: string;
+  executionStatus?: ExecutionStatus | null;
+  plannedDistanceKm?: number | null;
+}
+
+export interface CoachUpcomingDay {
+  date: string;
+  items: CoachUpcomingItem[];
+}
+
+/** D3: GET /api/coach/dashboard */
+export interface CoachDashboardResponse {
+  weekStart: string;
+  weekEnd?: string;
+  isCurrentWeek?: boolean;
+  athleteCount?: number;
+  plannedCount?: number;
+  doneCount?: number;
+  completedCount?: number;
+  partialCount?: number;
+  missedCount?: number;
+  upcomingCount?: number;
+  distanceKm?: number;
+  teamCompliance?: number | null;
+  devices?: CoachDashboardDevices | null;
+  needsAttention?: CoachNeedsAttentionItem[] | null;
+  upcoming?: CoachUpcomingDay[] | null;
+}
+
+export interface CoachRosterAthlete {
+  athleteId: string;
+  displayName?: string | null;
+  email?: string | null;
+  groupId?: string | null;
+  groupName?: string | null;
+  groupIds?: string[] | null;
+  vdot?: number | null;
+  weekDistanceKm?: number | null;
+  weekTargetKm?: number | null;
+  weekTargetProgress?: number | null;
+  weekCompliance?: number | null;
+  doneCount?: number | null;
+  plannedCount?: number | null;
+  missedCount?: number | null;
+  lastRunDate?: string | null;
+  garminStatus?: CoachGarminStatus | null;
+  flags?: CoachAttentionReason[] | null;
+}
+
+export interface CoachRosterGroup {
+  groupId: string;
+  name: string;
+  athleteCount?: number;
+  plannedCount?: number;
+  doneCount?: number;
+  missedCount?: number;
+  distanceKm?: number;
+  compliance?: number | null;
+  needsAttentionCount?: number;
+}
+
+/** D3: GET /api/coach/roster */
+export interface CoachRosterResponse {
+  weekStart: string;
+  weekEnd?: string;
+  groupId?: string | null;
+  athletes: CoachRosterAthlete[];
+  groups?: CoachRosterGroup[] | null;
+}
+
+export interface CoachRosterQuery {
+  weekStart?: string;
+  groupId?: string;
+}
+
+/** D5: PUT /api/coach/athletes/{athleteId}/hr-zones (exactly 5 contiguous zones, Z1 first). */
+export interface UpdateAthleteHrZonesRequest {
+  zones: Array<{ zone: number; lowBpm: number; highBpm: number }>;
+}

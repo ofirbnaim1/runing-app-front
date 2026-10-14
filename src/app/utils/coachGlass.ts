@@ -1,0 +1,527 @@
+import type { AthleteTrainingProfileDto, TrainingLoadWeekDto, WorkoutComplianceSummaryDto } from '../api/contracts';
+import type { ExecutionStatus } from '../api/execution-status';
+import type {
+  AthleteWeeklySummaryResponse,
+  CoachRosterAthlete,
+  UpdateAthleteHrZonesRequest,
+  WeeklySummaryActivityItem,
+  WeeklySummaryPlannedItem,
+} from '../api/planning-contracts';
+
+// Pure helpers for the Glass coach screens (Hub, Athletes roster, Athlete view): week navigation,
+// roster join / filter / sort, the coach HR zone editor and the training-load bars. No React, so
+// they run under `node --test`. Backend rules: docs/api-contract.md (D3, D5) in the backend repo.
+
+// ---------------------------------------------------------------------------------------------
+// Errors
+
+/** 404 / 501: the endpoint is not deployed yet (or the athlete is out of scope). Render a neutral state. */
+export function isEndpointUnavailable(error: unknown): boolean {
+  const status = (error as { response?: { status?: unknown } } | null)?.response?.status;
+  return status === 404 || status === 501;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Weeks (Sunday first). Dates are ISO yyyy-MM-dd strings; arithmetic runs in UTC so the result
+// never depends on the browser time zone.
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function parseIsoDate(iso: string | null | undefined): Date | null {
+  const match = ISO_DATE.exec((iso ?? '').trim().slice(0, 10));
+  if (!match) return null;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatUtcIso(date: Date): string {
+  return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}-${String(date.getUTCDate()).padStart(2, '0')}`;
+}
+
+/** The device's local calendar day as yyyy-MM-dd. */
+export function toLocalIsoDay(date: Date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+export function shiftIsoDate(iso: string, days: number): string {
+  const date = parseIsoDate(iso);
+  if (!date) return iso;
+  date.setUTCDate(date.getUTCDate() + days);
+  return formatUtcIso(date);
+}
+
+/** Sunday of the week that contains `iso`. */
+export function getWeekStart(iso: string): string {
+  const date = parseIsoDate(iso);
+  if (!date) return iso;
+  date.setUTCDate(date.getUTCDate() - date.getUTCDay());
+  return formatUtcIso(date);
+}
+
+export function shiftWeek(weekStart: string, deltaWeeks: number): string {
+  return shiftIsoDate(getWeekStart(weekStart), deltaWeeks * 7);
+}
+
+/** Next is allowed only up to the current week (future weeks have no data). */
+export function canGoToNextWeek(weekStart: string, currentWeekStart: string): boolean {
+  return getWeekStart(weekStart) < getWeekStart(currentWeekStart);
+}
+
+/** "Oct 11 – Oct 17" (or "Dec 28 – Jan 3, 2027" across a year). */
+export function formatWeekRange(weekStart: string): string {
+  const start = parseIsoDate(getWeekStart(weekStart));
+  if (!start) return '';
+  const end = new Date(start.getTime());
+  end.setUTCDate(end.getUTCDate() + 6);
+  const startLabel = `${MONTHS[start.getUTCMonth()]} ${start.getUTCDate()}`;
+  const endLabel = `${MONTHS[end.getUTCMonth()]} ${end.getUTCDate()}`;
+  return start.getUTCFullYear() === end.getUTCFullYear()
+    ? `${startLabel} – ${endLabel}`
+    : `${startLabel}, ${start.getUTCFullYear()} – ${endLabel}, ${end.getUTCFullYear()}`;
+}
+
+/** "Mon 12" */
+export function formatShortDay(iso: string): string {
+  const date = parseIsoDate(iso);
+  return date ? `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()}` : '';
+}
+
+/** "Oct 6" */
+export function formatMonthDay(iso: string): string {
+  const date = parseIsoDate(iso);
+  return date ? `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}` : '';
+}
+
+export function daysBetween(fromIso: string, toIso: string): number | null {
+  const from = parseIsoDate(fromIso);
+  const to = parseIsoDate(toIso);
+  if (!from || !to) return null;
+  return Math.round((to.getTime() - from.getTime()) / 86_400_000);
+}
+
+/** "Today", "Yesterday", "3 days ago", else "Oct 6". Null when there is no run. */
+export function formatLastRun(lastRunDate: string | null | undefined, todayIso: string): string | null {
+  if (!lastRunDate) return null;
+  const days = daysBetween(lastRunDate, todayIso);
+  if (days === null) return null;
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return `${days} days ago`;
+  return formatMonthDay(lastRunDate);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Numbers
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+/** 0–1 score -> whole percent, or null when there is no score. */
+export function toCompliancePercent(score: number | null | undefined): number | null {
+  return isFiniteNumber(score) ? Math.round(score * 100) : null;
+}
+
+export function formatCompliance(score: number | null | undefined): string | null {
+  const percent = toCompliancePercent(score);
+  return percent === null ? null : `${percent}%`;
+}
+
+/** Percent from a compliance summary: scorePercent, else score × 100. */
+export function readCompliancePercent(compliance: WorkoutComplianceSummaryDto | null | undefined): number | null {
+  if (!compliance) return null;
+  if (isFiniteNumber(compliance.scorePercent)) return Math.round(compliance.scorePercent);
+  return toCompliancePercent(compliance.score);
+}
+
+export type ScoreTone = 'actual' | 'partial' | 'missed';
+
+/** Below 60% (backend low_compliance threshold) coral, below 80% (completed threshold) amber. */
+export function getComplianceTone(score: number | null | undefined): ScoreTone | null {
+  if (!isFiniteNumber(score)) return null;
+  if (score < 0.6) return 'missed';
+  if (score < 0.8) return 'partial';
+  return 'actual';
+}
+
+export function formatKm(value: number | null | undefined, digits = 1): string | null {
+  return isFiniteNumber(value) ? value.toFixed(digits) : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Attention reasons and Garmin status
+
+const REASON_LABELS: Record<string, string> = {
+  missed_workouts: 'Missed workouts',
+  low_compliance: 'Low compliance',
+  garmin_reconnect: 'Reconnect Garmin',
+  no_recent_run: 'No run in 7 days',
+};
+
+const REASON_TONES: Record<string, 'missed' | 'partial' | 'planned' | 'neutral'> = {
+  missed_workouts: 'missed',
+  low_compliance: 'partial',
+  garmin_reconnect: 'partial',
+  no_recent_run: 'neutral',
+};
+
+export function describeAttentionReason(reason: string): string {
+  return REASON_LABELS[reason] ?? reason.replace(/_/g, ' ');
+}
+
+export function getAttentionReasonTone(reason: string): 'missed' | 'partial' | 'planned' | 'neutral' {
+  return REASON_TONES[reason] ?? 'neutral';
+}
+
+export type GarminBadge = { label: string; tone: 'actual' | 'partial' | 'neutral' };
+
+export function describeGarminStatus(status: string | null | undefined): GarminBadge | null {
+  switch ((status ?? '').trim().toLowerCase()) {
+    case 'connected':
+      return { label: 'Connected', tone: 'actual' };
+    case 'needs_reconnect':
+      return { label: 'Reconnect', tone: 'partial' };
+    case 'not_connected':
+      return { label: 'Not linked', tone: 'neutral' };
+    default:
+      return null;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Roster
+
+export type RosterView = 'all' | 'attention' | 'reconnect';
+export type RosterSortKey = 'name' | 'group' | 'vdot' | 'week' | 'compliance' | 'lastRun';
+export type SortDirection = 'asc' | 'desc';
+
+export type RosterSourceAthlete = {
+  athleteId: string;
+  displayName?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  email?: string | null;
+};
+
+export type RosterSourceGroup = {
+  groupId: string;
+  name: string;
+  memberAthleteIds?: string[] | null;
+  status?: string | null;
+};
+
+export type RosterRow = {
+  athleteId: string;
+  name: string;
+  email: string;
+  groupName: string;
+  groupIds: string[];
+  /** True when the D3 roster returned this athlete; otherwise the weekly columns are unknown. */
+  hasStats: boolean;
+  vdot: number | null;
+  weekDistanceKm: number | null;
+  weekTargetKm: number | null;
+  weekTargetProgress: number | null;
+  weekCompliance: number | null;
+  doneCount: number | null;
+  plannedCount: number | null;
+  missedCount: number | null;
+  lastRunDate: string | null;
+  garminStatus: string | null;
+  flags: string[];
+};
+
+export function athleteDisplayName(athlete: RosterSourceAthlete): string {
+  return athlete.displayName?.trim()
+    || `${athlete.firstName ?? ''} ${athlete.lastName ?? ''}`.trim()
+    || athlete.email?.trim()
+    || 'Athlete';
+}
+
+function numberOrNull(value: number | null | undefined): number | null {
+  return isFiniteNumber(value) ? value : null;
+}
+
+/**
+ * Joins the athlete list (the source of truth for who is in the club, and what the edit dialog
+ * needs) with the D3 roster stats. With no roster (endpoint not deployed), group membership comes
+ * from the planning groups and every weekly column stays null, never a made-up 0.
+ */
+export function buildRosterRows(
+  athletes: ReadonlyArray<RosterSourceAthlete>,
+  roster: ReadonlyArray<CoachRosterAthlete> | null | undefined,
+  groups: ReadonlyArray<RosterSourceGroup> = [],
+): RosterRow[] {
+  const statsById = new Map((roster ?? []).map((row) => [row.athleteId, row]));
+  const activeGroups = [...groups]
+    .filter((group) => group.status !== 'archived')
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  return athletes.map((athlete) => {
+    const stats = statsById.get(athlete.athleteId);
+    const fallbackGroups = activeGroups.filter((group) => (group.memberAthleteIds ?? []).includes(athlete.athleteId));
+    const groupIds = stats?.groupIds?.length ? [...stats.groupIds] : fallbackGroups.map((group) => group.groupId);
+    const groupName = stats?.groupName?.trim() || fallbackGroups[0]?.name.trim() || '';
+
+    return {
+      athleteId: athlete.athleteId,
+      name: athleteDisplayName(athlete),
+      email: athlete.email?.trim() || stats?.email?.trim() || '',
+      groupName,
+      groupIds,
+      hasStats: Boolean(stats),
+      vdot: numberOrNull(stats?.vdot),
+      weekDistanceKm: numberOrNull(stats?.weekDistanceKm),
+      weekTargetKm: numberOrNull(stats?.weekTargetKm),
+      weekTargetProgress: numberOrNull(stats?.weekTargetProgress),
+      weekCompliance: numberOrNull(stats?.weekCompliance),
+      doneCount: numberOrNull(stats?.doneCount),
+      plannedCount: numberOrNull(stats?.plannedCount),
+      missedCount: numberOrNull(stats?.missedCount),
+      lastRunDate: stats?.lastRunDate || null,
+      garminStatus: stats?.garminStatus || null,
+      flags: Array.isArray(stats?.flags) ? stats.flags.filter(Boolean) : [],
+    };
+  });
+}
+
+export function filterRosterRows(
+  rows: ReadonlyArray<RosterRow>,
+  { search = '', view = 'all', groupId = '' }: { search?: string; view?: RosterView; groupId?: string },
+): RosterRow[] {
+  const query = search.trim().toLowerCase();
+  return rows.filter((row) => {
+    if (groupId && !row.groupIds.includes(groupId)) return false;
+    if (view === 'attention' && row.flags.length === 0) return false;
+    if (view === 'reconnect' && row.garminStatus !== 'needs_reconnect') return false;
+    if (query && !`${row.name} ${row.email} ${row.groupName}`.toLowerCase().includes(query)) return false;
+    return true;
+  });
+}
+
+function rosterSortValue(row: RosterRow, key: RosterSortKey): string | number | null {
+  switch (key) {
+    case 'name':
+      return row.name.toLowerCase();
+    case 'group':
+      return row.groupName ? row.groupName.toLowerCase() : null;
+    case 'vdot':
+      return row.vdot;
+    case 'week':
+      return row.weekTargetProgress;
+    case 'compliance':
+      return row.weekCompliance;
+    case 'lastRun':
+      return row.lastRunDate;
+    default:
+      return null;
+  }
+}
+
+/** Sorts a copy; rows without a value always go last, ties fall back to the name. */
+export function sortRosterRows(rows: ReadonlyArray<RosterRow>, key: RosterSortKey, direction: SortDirection = 'asc'): RosterRow[] {
+  const factor = direction === 'asc' ? 1 : -1;
+  return [...rows].sort((left, right) => {
+    const a = rosterSortValue(left, key);
+    const b = rosterSortValue(right, key);
+    if (a === null && b !== null) return 1;
+    if (b === null && a !== null) return -1;
+    if (a !== null && b !== null && a !== b) {
+      const compared = typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b));
+      if (compared !== 0) return compared * factor;
+    }
+    return left.name.localeCompare(right.name);
+  });
+}
+
+/** The column's first-click direction: numbers and dates high-first, text A–Z. */
+export function defaultSortDirection(key: RosterSortKey): SortDirection {
+  return key === 'name' || key === 'group' ? 'asc' : 'desc';
+}
+
+// ---------------------------------------------------------------------------------------------
+// Coach HR zone editor (PUT /api/coach/athletes/{id}/hr-zones): exactly 5 zones, Z1 first, each
+// lowBpm <= highBpm, lowBpm = previous highBpm + 1, every value 30-250.
+
+export const ZONE_BPM_RANGE = { min: 30, max: 250 } as const;
+export const ZONE_COUNT = 5;
+
+export type ZoneEditorRow = { zone: number; low: string; high: string };
+export type ZoneEditorValidation = {
+  payload: UpdateAthleteHrZonesRequest | null;
+  /** One message per row (index 0 = Z1), '' when the row is valid. */
+  rowErrors: string[];
+};
+
+function bpmText(value: number | null | undefined): string {
+  return isFiniteNumber(value) ? String(Math.round(value)) : '';
+}
+
+/** Prefill from the stored override, else the computed zones (open ends become empty inputs). */
+export function toZoneEditorRows(profile: AthleteTrainingProfileDto | null | undefined): ZoneEditorRow[] {
+  const custom = profile?.customZones?.zones;
+  const computed = profile?.zones?.zones;
+  const source = Array.isArray(custom) && custom.length > 0 ? custom : Array.isArray(computed) ? computed : [];
+  return Array.from({ length: ZONE_COUNT }, (_, index) => {
+    const zone = source.find((item) => item?.zone === index + 1) ?? source[index];
+    return { zone: index + 1, low: bpmText(zone?.lowBpm), high: bpmText(zone?.highBpm) };
+  });
+}
+
+function parseWholeBpm(raw: string): number | null {
+  const text = raw.trim();
+  return /^\d+$/.test(text) ? Number(text) : null;
+}
+
+/**
+ * Updates one bound and keeps the zones contiguous: a new high moves the next zone's low to
+ * high + 1, a new low moves the previous zone's high to low - 1.
+ */
+export function updateZoneEditorRow(rows: ReadonlyArray<ZoneEditorRow>, index: number, field: 'low' | 'high', value: string): ZoneEditorRow[] {
+  const next = rows.map((row) => ({ ...row }));
+  if (!next[index]) return next;
+  next[index][field] = value;
+  const parsed = parseWholeBpm(value);
+  if (parsed !== null) {
+    if (field === 'high' && next[index + 1]) next[index + 1].low = String(parsed + 1);
+    if (field === 'low' && index > 0 && next[index - 1]) next[index - 1].high = String(parsed - 1);
+  }
+  return next;
+}
+
+export function validateZoneEditor(rows: ReadonlyArray<ZoneEditorRow>): ZoneEditorValidation {
+  const rowErrors = Array.from({ length: ZONE_COUNT }, () => '');
+  if (rows.length !== ZONE_COUNT) {
+    return { payload: null, rowErrors: rowErrors.map(() => 'Exactly 5 zones are required.') };
+  }
+
+  const values = rows.map((row) => ({ low: parseWholeBpm(row.low), high: parseWholeBpm(row.high) }));
+  values.forEach((value, index) => {
+    const label = `Z${index + 1}`;
+    if (value.low === null || value.high === null) {
+      rowErrors[index] = `${label}: enter whole bpm values for both bounds.`;
+      return;
+    }
+    if ([value.low, value.high].some((bpm) => bpm < ZONE_BPM_RANGE.min || bpm > ZONE_BPM_RANGE.max)) {
+      rowErrors[index] = `${label}: values must be between ${ZONE_BPM_RANGE.min} and ${ZONE_BPM_RANGE.max} bpm.`;
+      return;
+    }
+    if (value.low > value.high) {
+      rowErrors[index] = `${label}: the low bound must not be above the high bound.`;
+      return;
+    }
+    const previous = values[index - 1];
+    if (index > 0 && previous?.high !== null && previous?.high !== undefined && value.low !== previous.high + 1) {
+      rowErrors[index] = `${label}: must start at ${previous.high + 1} bpm (Z${index} high + 1).`;
+    }
+  });
+
+  if (rowErrors.some(Boolean)) return { payload: null, rowErrors };
+  return {
+    payload: {
+      zones: values.map((value, index) => ({ zone: index + 1, lowBpm: value.low as number, highBpm: value.high as number })),
+    },
+    rowErrors,
+  };
+}
+
+const COACH_METHOD_LABEL: Record<string, string> = {
+  custom: 'Set by coach',
+  lthr: 'From LTHR',
+  hrr: 'Karvonen (heart-rate reserve)',
+  max_hr: '% of max HR',
+  estimated: 'Estimated from age',
+  none: 'Not available',
+};
+
+export function describeCoachZoneMethod(method: string | null | undefined): string {
+  return COACH_METHOD_LABEL[(method ?? '').trim().toLowerCase()] ?? 'Calculated';
+}
+
+// ---------------------------------------------------------------------------------------------
+// Training load (TRIMP per week)
+
+export type TrainingLoadBar = {
+  weekStart: string;
+  label: string;
+  trimp: number;
+  runCount: number;
+  activitiesWithoutHr: number;
+  isCurrentWeek: boolean;
+  /** Share of the busiest week, 0-100 (a non-zero week is at least 4 so it stays visible). */
+  heightPercent: number;
+};
+
+export function buildTrainingLoadBars(weeks: ReadonlyArray<TrainingLoadWeekDto> | null | undefined): TrainingLoadBar[] {
+  const list = Array.isArray(weeks) ? weeks : [];
+  const values = list.map((week) => (isFiniteNumber(week.trimp) && week.trimp > 0 ? week.trimp : 0));
+  const max = Math.max(0, ...values);
+  return list.map((week, index) => ({
+    weekStart: week.weekStart,
+    label: formatMonthDay(week.weekStart),
+    trimp: values[index],
+    runCount: isFiniteNumber(week.runCount) ? week.runCount : 0,
+    activitiesWithoutHr: isFiniteNumber(week.activitiesWithoutHr) ? week.activitiesWithoutHr : 0,
+    isCurrentWeek: Boolean(week.isCurrentWeek),
+    heightPercent: max > 0 && values[index] > 0 ? Math.max(4, Math.round((values[index] / max) * 100)) : 0,
+  }));
+}
+
+export function hasAnyTrainingLoad(bars: ReadonlyArray<TrainingLoadBar>): boolean {
+  return bars.some((bar) => bar.trimp > 0);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Athlete week (planned vs actual) from the D3 weekly summary
+
+export type WeekWorkoutRow = {
+  assignedWorkoutId: string;
+  date: string;
+  name: string;
+  status: ExecutionStatus | null;
+  plannedDistanceKm: number | null;
+  activityId: string | null;
+  actualDistanceKm: number | null;
+  compliancePercent: number | null;
+  stepsHit: number | null;
+  stepsTotal: number | null;
+};
+
+export function buildWeekWorkoutRows(summary: AthleteWeeklySummaryResponse | null | undefined): WeekWorkoutRow[] {
+  const days = Array.isArray(summary?.days) ? summary.days : [];
+  const activitiesById = new Map<string, WeeklySummaryActivityItem>();
+  days.forEach((day) => (day.activities ?? []).forEach((activity) => activitiesById.set(activity.activityId, activity)));
+
+  return days.flatMap((day) => (day.planned ?? []).map((item: WeeklySummaryPlannedItem) => {
+    const activity = item.activityId ? activitiesById.get(item.activityId) : undefined;
+    return {
+      assignedWorkoutId: item.assignedWorkoutId,
+      date: item.scheduledDate || day.date,
+      name: item.name,
+      status: item.executionStatus ?? null,
+      plannedDistanceKm: numberOrNull(item.plannedDistanceKm),
+      activityId: item.activityId || null,
+      actualDistanceKm: numberOrNull(activity?.distanceKm),
+      compliancePercent: readCompliancePercent(item.compliance),
+      stepsHit: numberOrNull(item.compliance?.stepsHit),
+      stepsTotal: numberOrNull(item.compliance?.stepsTotal),
+    };
+  }));
+}
+
+/** Runs of the week not linked to any plan: the candidates of the manual link picker. */
+export function getUnplannedRuns(summary: AthleteWeeklySummaryResponse | null | undefined): WeeklySummaryActivityItem[] {
+  const days = Array.isArray(summary?.days) ? summary.days : [];
+  return days.flatMap((day) => (day.activities ?? [])
+    .filter((activity) => activity.executionStatus === 'unplanned' || (!activity.assignedWorkoutId && activity.executionStatus == null))
+    .map((activity) => ({ ...activity, localDate: activity.localDate || day.date })));
+}
+
+/** A coach can link a run to a workout that has none, once its day has started. */
+export function canLinkRun(row: WeekWorkoutRow, todayIso: string): boolean {
+  if (row.activityId) return false;
+  if (row.status === 'cancelled') return false;
+  return row.status === 'missed' || row.date <= todayIso;
+}

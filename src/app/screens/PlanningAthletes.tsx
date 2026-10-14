@@ -1,24 +1,54 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
-import { Loader2, Pencil, Plus, RefreshCw, Trash2, Trophy, UserRound } from 'lucide-react';
+import { ArrowDown, ArrowUp, Pencil, Plus, RefreshCw, Search, Trash2, UserRound } from 'lucide-react';
+import { Link } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { LoadingState } from '../components/LoadingState';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { Avatar, AvatarFallback, AvatarImage } from '../components/ui/avatar';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
 import {
   createAthleteProfileImageUploadUrl,
   createPlanningAthlete,
   deletePlanningAthlete,
+  getCoachRoster,
   getPlanningAthletes,
   getPlanningGroups,
   updatePlanningAthlete,
 } from '../api/coach';
-import type { Athlete, AthleteGroup, AthletePersonalBests, CreatePlanningAthleteRequest } from '../api/planning-contracts';
+import type { Athlete, AthleteGroup, AthletePersonalBests, CoachRosterResponse, CreatePlanningAthleteRequest } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { buildApiUrl, toApiError } from '../api/client';
-import { EMPTY_METRIC, formatAppDate, formatDuration, formatPace } from '../utils/formatters';
+import {
+  ChipDock,
+  GlassAvatar,
+  GlassCard,
+  GlassEmptyState,
+  GlassLoadingState,
+  PageHeader,
+  ProgressBar,
+  SegmentedControl,
+  ToneBadge,
+} from '../components/glass';
+import { ShellTopbarActions } from '../components/shell/ShellSlots';
+import { withBackNavigation } from '../navigation/backNavigation';
+import {
+  buildRosterRows,
+  defaultSortDirection,
+  describeAttentionReason,
+  describeGarminStatus,
+  filterRosterRows,
+  formatCompliance,
+  formatLastRun,
+  getAttentionReasonTone,
+  getComplianceTone,
+  isEndpointUnavailable,
+  sortRosterRows,
+  toLocalIsoDay,
+  type RosterRow,
+  type RosterSortKey,
+  type RosterView,
+  type SortDirection,
+} from '../utils/coachGlass';
 
 type AthleteFormState = {
   firstName: string;
@@ -122,11 +152,6 @@ function displayNameOf(athlete: Athlete) {
   return athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
 }
 
-function initialsOf(athlete: Athlete) {
-  const parts = displayNameOf(athlete).split(/\s+/).filter(Boolean).slice(0, 2);
-  return parts.map((part) => part[0]?.toUpperCase() ?? '').join('') || 'A';
-}
-
 function toText(value: number | null | undefined) {
   return value == null ? '' : String(value);
 }
@@ -196,8 +221,61 @@ function toFormState(athlete: Athlete): AthleteFormState {
   };
 }
 
-function formatPb(seconds: number | null | undefined) {
-  return seconds != null && seconds > 0 ? formatDuration(seconds) : EMPTY_METRIC;
+type RosterState =
+  | { status: 'loading' }
+  | { status: 'ready'; data: CoachRosterResponse }
+  | { status: 'unavailable' }
+  | { status: 'error'; message: string };
+
+const ROSTER_VIEWS: { value: RosterView; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'attention', label: 'Needs attention' },
+  { value: 'reconnect', label: 'Reconnect' },
+];
+
+const ROSTER_COLUMNS: { key: RosterSortKey; label: string }[] = [
+  { key: 'name', label: 'Athlete' },
+  { key: 'group', label: 'Group' },
+  { key: 'vdot', label: 'VDOT' },
+  { key: 'week', label: 'This week' },
+  { key: 'compliance', label: 'Compliance' },
+  { key: 'lastRun', label: 'Last run' },
+];
+
+const ROSTER_BACK = { to: '/planning/athletes', label: 'Athletes' };
+
+function athleteViewPath(athleteId: string) {
+  return `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}`;
+}
+
+function RosterWeek({ row }: { row: RosterRow }) {
+  if (!row.hasStats) return <span className="g-small g-muted">—</span>;
+  const distance = row.weekDistanceKm ?? 0;
+  if (row.weekTargetKm !== null && row.weekTargetKm > 0) {
+    const tone = getComplianceTone(row.weekCompliance) === 'missed' ? 'missed' : 'accent';
+    return (
+      <ProgressBar
+        value={distance}
+        max={row.weekTargetKm}
+        tone={tone}
+        label={<span className="g-num text-g-text">{distance.toFixed(1)} / {row.weekTargetKm.toFixed(0)} km</span>}
+        ariaLabel={`${distance.toFixed(1)} of ${row.weekTargetKm.toFixed(0)} kilometres this week`}
+      />
+    );
+  }
+  return <span className="g-small g-num">{distance.toFixed(1)} km <span className="g-muted">· no goal</span></span>;
+}
+
+function RosterCompliance({ row }: { row: RosterRow }) {
+  const label = formatCompliance(row.weekCompliance);
+  if (!label) return <span className="g-muted">—</span>;
+  const tone = getComplianceTone(row.weekCompliance);
+  return <span className={`g-num ${tone === 'missed' ? 'text-missed' : tone === 'partial' ? 'text-partial' : 'text-g-text'}`}>{label}</span>;
+}
+
+function RosterGarmin({ row }: { row: RosterRow }) {
+  const badge = describeGarminStatus(row.garminStatus);
+  return badge ? <ToneBadge tone={badge.tone}>{badge.label}</ToneBadge> : <span className="g-muted">—</span>;
 }
 
 function normalizeAthlete(athlete: Athlete): Athlete {
@@ -241,8 +319,14 @@ export function PlanningAthletes() {
     title: '',
     message: '',
   });
+  const [roster, setRoster] = useState<RosterState>({ status: 'loading' });
+  const [rosterSearch, setRosterSearch] = useState('');
+  const [rosterView, setRosterView] = useState<RosterView>('all');
+  const [groupFilter, setGroupFilter] = useState('');
+  const [sortKey, setSortKey] = useState<RosterSortKey>('name');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
 
-  const openActionErrorDialog = (title: string, message: string) => {
+  const openActionErrorDialog =(title: string, message: string) => {
     setActionErrorDialog({
       open: true,
       title,
@@ -286,27 +370,61 @@ export function PlanningAthletes() {
     }
   }, [clubId]);
 
+  // D3 roster: weekly stats per athlete for the current week. Group tabs filter on the client by
+  // groupIds (one request), as the contract allows. 404 / 501 keep the plain list without stats.
+  const loadRoster = useCallback(async () => {
+    setRoster({ status: 'loading' });
+    try {
+      setRoster({ status: 'ready', data: await getCoachRoster() });
+    } catch (err) {
+      setRoster(isEndpointUnavailable(err)
+        ? { status: 'unavailable' }
+        : { status: 'error', message: toApiError(err).message || 'Could not load weekly stats.' });
+    }
+  }, []);
+
   useEffect(() => {
     void loadAthletes();
   }, [loadAthletes]);
 
-  const sortedAthletes = useMemo(
-    () => [...athletes].sort((a, b) => displayNameOf(a).localeCompare(displayNameOf(b))),
-    [athletes],
+  useEffect(() => {
+    void loadRoster();
+  }, [loadRoster]);
+
+  const todayIso = useMemo(() => toLocalIsoDay(), []);
+  const rosterData = roster.status === 'ready' ? roster.data : null;
+  const athleteById = useMemo(() => new Map(athletes.map((athlete) => [athlete.athleteId, athlete])), [athletes]);
+  const rosterRows = useMemo(
+    () => buildRosterRows(athletes, rosterData?.athletes ?? null, groups),
+    [athletes, groups, rosterData],
   );
-  const groupNameByAthleteId = useMemo(() => {
-    const map = new Map<string, string>();
-    groups
-      .filter((group) => group.status !== 'archived')
-      .forEach((group) => {
-        group.memberAthleteIds.forEach((athleteId) => {
-          if (!map.has(athleteId)) {
-            map.set(athleteId, group.name.trim());
-          }
-        });
-      });
-    return map;
-  }, [groups]);
+  const groupChips = useMemo(() => {
+    const source = rosterData?.groups?.length
+      ? rosterData.groups.map((group) => ({ groupId: group.groupId, name: group.name }))
+      : groups.filter((group) => group.status !== 'archived').map((group) => ({ groupId: group.groupId, name: group.name }));
+    return [...source].sort((a, b) => a.name.localeCompare(b.name));
+  }, [groups, rosterData]);
+  const activeGroupId = groupChips.some((group) => group.groupId === groupFilter) ? groupFilter : '';
+  const selectedRosterGroup = rosterData?.groups?.find((group) => group.groupId === activeGroupId) ?? null;
+  const visibleRows = useMemo(
+    () => sortRosterRows(filterRosterRows(rosterRows, { search: rosterSearch, view: rosterView, groupId: activeGroupId }), sortKey, sortDirection),
+    [activeGroupId, rosterRows, rosterSearch, rosterView, sortDirection, sortKey],
+  );
+  const attentionCount = rosterRows.filter((row) => row.flags.length > 0).length;
+
+  const changeSort = (key: RosterSortKey) => {
+    if (key === sortKey) {
+      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDirection(defaultSortDirection(key));
+    }
+  };
+
+  const refreshAll = () => {
+    void loadAthletes();
+    void loadRoster();
+  };
   const basePaceOptions = useMemo(() => {
     const options = new Set<number>();
     for (let seconds = 180; seconds <= 420; seconds += 5) {
@@ -595,133 +713,235 @@ export function PlanningAthletes() {
     pbMarathonDate: form.marathonDate,
   };
 
+  const renderRowActions = (row: RosterRow) => {
+    const athlete = athleteById.get(row.athleteId);
+    return (
+      <div className="flex shrink-0 items-center justify-end gap-1">
+        <Link
+          className="g-btn g-btn-sm"
+          to={athleteViewPath(row.athleteId)}
+          state={withBackNavigation({}, ROSTER_BACK)}
+          aria-label={`Open ${row.name}`}
+        >
+          Open
+        </Link>
+        {athlete ? (
+          <>
+            <button
+              type="button"
+              className="g-icon-btn"
+              onClick={() => openEdit(athlete)}
+              title="Edit"
+              aria-label={`Edit athlete ${displayNameOf(athlete)}`}
+            >
+              <Pencil className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="g-icon-btn disabled:opacity-40"
+              onClick={() => setDeleteTarget(athlete)}
+              disabled={deletingAthleteId === athlete.athleteId}
+              title="Delete"
+              aria-label={`Delete athlete ${displayNameOf(athlete)}`}
+            >
+              <Trash2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </>
+        ) : null}
+      </div>
+    );
+  };
+
+  const groupDockItems = [
+    { value: '', label: 'All groups' },
+    ...groupChips.map((group) => ({ value: group.groupId, label: group.name })),
+  ];
+
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
-      <div className="px-4 pb-4 pt-8 pt-safe">
-        <h1 className="text-2xl font-bold">Planning Athletes</h1>
-        <p className="mt-2 text-sm text-zinc-400">Manage athlete profiles.</p>
-      </div>
+    <div className={`app-screen flex min-w-0 flex-col gap-4 px-4 pt-4 lg:gap-5 lg:px-0 lg:pt-0 ${groupChips.length > 0 ? 'pb-28' : 'pb-6'}`}>
+      <ShellTopbarActions>
+        <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={openCreate}>New athlete</button>
+      </ShellTopbarActions>
 
-      <div className="space-y-3 px-4">
-        {success ? (
-          <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card>
-        ) : null}
-        {error ? (
-          <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card>
-        ) : null}
-
-        <Card className="border-zinc-800 bg-zinc-900/60 p-3">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-zinc-400">{sortedAthletes.length} athletes</p>
-            <div className="flex gap-2">
-              <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void loadAthletes()}>
-                <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                Refresh
-              </Button>
-              <Button type="button" size="sm" onClick={openCreate}>
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                New athlete
-              </Button>
-            </div>
-          </div>
-        </Card>
-
-        {loading ? (
-          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60 p-8" />
-        ) : sortedAthletes.length === 0 ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
-            <UserRound className="mx-auto mb-2 h-5 w-5 text-zinc-500" />
-            <p className="text-sm text-zinc-400">No athletes yet in this club.</p>
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {sortedAthletes.map((athlete) => (
-              <Card key={athlete.athleteId} className="border-zinc-800 bg-zinc-900/60 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 gap-3">
-                    <Avatar className="size-12 shrink-0 rounded-xl border border-zinc-800 bg-zinc-900">
-                      {athlete.profileImageUrl ? (
-                        <AvatarImage src={athlete.profileImageUrl} alt={`${displayNameOf(athlete)} profile`} className="object-cover" />
-                      ) : null}
-                      <AvatarFallback className="rounded-xl bg-zinc-800 text-sm font-semibold text-zinc-200">
-                        {initialsOf(athlete)}
-                      </AvatarFallback>
-                    </Avatar>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-semibold text-zinc-100">{displayNameOf(athlete)}</p>
-                      <p className="truncate text-xs text-zinc-400">{athlete.email}</p>
-                      <p className="mt-1 truncate text-xs text-zinc-500">
-                        {groupNameByAthleteId.get(athlete.athleteId)
-                          ? `Group: ${groupNameByAthleteId.get(athlete.athleteId)}`
-                          : 'Athlete'}
-                      </p>
-                      <p className="mt-1 truncate text-xs text-zinc-500">
-                        {[athlete.phone || null, athlete.address || null, athlete.workplaceName || null]
-                          .filter(Boolean)
-                          .join(' | ') || '-'}
-                      </p>
-                      <p className="mt-1 truncate text-xs text-zinc-500">
-                        {athlete.age != null ? `Age: ${athlete.age}` : 'Age: -'}
-                        {athlete.dateOfBirth ? ` | DOB: ${formatAppDate(athlete.dateOfBirth)}` : ''}
-                      </p>
-                      <p className="mt-1 truncate text-xs text-zinc-500">
-                        Base 10K: {formatPace(athlete.base10kPaceSeconds)} | Max HR: {athlete.maxHr ? `${athlete.maxHr} bpm` : '-'}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 gap-1">
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8 text-zinc-400 hover:text-zinc-200"
-                      onClick={() => openEdit(athlete)}
-                      title="Edit"
-                      aria-label={`Edit athlete ${displayNameOf(athlete)}`}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8 text-zinc-400 hover:text-red-300"
-                      onClick={() => setDeleteTarget(athlete)}
-                      disabled={deletingAthleteId === athlete.athleteId}
-                      title="Delete"
-                      aria-label={`Delete athlete ${displayNameOf(athlete)}`}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-
-                <div className="mt-3 border-t border-zinc-800/80 pt-3">
-                  <div className="mb-2 flex items-center gap-2 text-xs font-medium text-zinc-300">
-                    <Trophy className="h-4 w-4 text-amber-400" />
-                    <span>Personal Bests</span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {[
-                      ['5K', formatPb(athlete.personalBests.fiveKm)],
-                      ['10K', formatPb(athlete.personalBests.tenKm)],
-                      ['Half', formatPb(athlete.personalBests.halfMarathon)],
-                      ['Marathon', formatPb(athlete.personalBests.marathon)],
-                    ].map(([label, value]) => (
-                      <div key={label} className="rounded-lg border border-zinc-800/80 bg-zinc-950/50 px-2.5 py-2">
-                        <p className="text-[11px] uppercase tracking-wide text-zinc-500">{label}</p>
-                        <p className="mt-1 text-sm font-semibold text-zinc-200">{value}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </Card>
-            ))}
-          </div>
+      <PageHeader
+        title="Planning Athletes"
+        subtitle={`${rosterRows.length} ${rosterRows.length === 1 ? 'athlete' : 'athletes'}${groupChips.length ? ` · ${groupChips.length} ${groupChips.length === 1 ? 'group' : 'groups'}` : ''}${attentionCount ? ` · ${attentionCount} need attention` : ''}`}
+        actions={(
+          <>
+            <button type="button" className="g-btn g-btn-sm" onClick={refreshAll}>
+              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Refresh
+            </button>
+            <button type="button" className="g-btn g-btn-accent g-btn-sm lg:hidden" onClick={openCreate}>
+              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+              New athlete
+            </button>
+          </>
         )}
+      />
+
+      {success ? (
+        <GlassCard padding="sm" role="status" className="g-small text-g-accent-soft">{success}</GlassCard>
+      ) : null}
+      {error ? (
+        <GlassCard padding="sm" role="alert" className="g-small text-missed">{error}</GlassCard>
+      ) : null}
+
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <label className="g-search min-w-0 lg:w-96">
+          <Search className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+          <span className="sr-only">Search athletes</span>
+          <input
+            type="search"
+            value={rosterSearch}
+            onChange={(event) => setRosterSearch(event.target.value)}
+            placeholder="Search athletes"
+          />
+        </label>
+        {roster.status === 'ready' ? (
+          <SegmentedControl ariaLabel="Athlete filter" value={rosterView} onChange={setRosterView} options={ROSTER_VIEWS} className="self-start" />
+        ) : null}
       </div>
+
+      {roster.status === 'unavailable' ? (
+        <p className="g-small g-muted m-0">Weekly stats (distance, compliance, Garmin status) are not available yet. The athlete list still works.</p>
+      ) : roster.status === 'error' ? (
+        <p className="g-small g-warn m-0" role="alert">Weekly stats could not be loaded: {roster.message}</p>
+      ) : null}
+
+      {selectedRosterGroup ? (
+        <GlassCard padding="sm" as="section" aria-label={`${selectedRosterGroup.name} this week`} className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
+          <span className="g-h3">{selectedRosterGroup.name}</span>
+          <span className="g-small g-sub"><span className="g-num text-g-text">{selectedRosterGroup.athleteCount ?? 0}</span> athletes</span>
+          <span className="g-small g-sub"><span className="g-num text-g-text">{selectedRosterGroup.doneCount ?? 0}</span> of {selectedRosterGroup.plannedCount ?? 0} done</span>
+          {selectedRosterGroup.missedCount ? <span className="g-small text-missed"><span className="g-num">{selectedRosterGroup.missedCount}</span> missed</span> : null}
+          {formatCompliance(selectedRosterGroup.compliance) ? (
+            <span className="g-small g-sub">Compliance <span className="g-num text-g-text">{formatCompliance(selectedRosterGroup.compliance)}</span></span>
+          ) : null}
+        </GlassCard>
+      ) : null}
+
+      {loading ? (
+        <GlassLoadingState label="Loading athletes..." />
+      ) : rosterRows.length === 0 ? (
+        <GlassEmptyState
+          icon={<UserRound />}
+          title="No athletes yet in this club."
+          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>New athlete</button>}
+        />
+      ) : visibleRows.length === 0 ? (
+        <GlassEmptyState title="No athletes match these filters." description="Clear the search or pick another group." />
+      ) : (
+        <>
+          <GlassCard padding="none" as="section" aria-label="Athletes" className="hidden min-w-0 lg:block">
+            <div className="g-table-scroll">
+              <table className="g-table">
+                <thead>
+                  <tr>
+                    {ROSTER_COLUMNS.map((column) => {
+                      const active = sortKey === column.key;
+                      return (
+                        <th
+                          key={column.key}
+                          scope="col"
+                          aria-sort={active ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
+                          className={column.key === 'week' ? 'w-[22%]' : undefined}
+                        >
+                          <button type="button" className="inline-flex items-center gap-1 uppercase" onClick={() => changeSort(column.key)}>
+                            {column.label}
+                            {active ? (
+                              sortDirection === 'asc' ? <ArrowUp className="h-3 w-3" aria-hidden="true" /> : <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                            ) : null}
+                          </button>
+                        </th>
+                      );
+                    })}
+                    <th scope="col">Garmin</th>
+                    <th scope="col"><span className="sr-only">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((row) => {
+                    const athlete = athleteById.get(row.athleteId);
+                    return (
+                      <tr key={row.athleteId}>
+                        <td>
+                          <div className="flex min-w-0 items-center gap-3">
+                            <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
+                            <div className="flex min-w-0 flex-col">
+                              <span className="truncate text-g-text">{row.name}</span>
+                              {row.flags.length > 0 ? (
+                                <span className="g-small truncate text-partial">{row.flags.map(describeAttentionReason).join(' · ')}</span>
+                              ) : null}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="g-sub">{row.groupName || '—'}</td>
+                        <td className="g-num">{row.vdot !== null ? row.vdot.toFixed(1) : '—'}</td>
+                        <td><RosterWeek row={row} /></td>
+                        <td><RosterCompliance row={row} /></td>
+                        <td className="g-sub">{formatLastRun(row.lastRunDate, todayIso) ?? '—'}</td>
+                        <td><RosterGarmin row={row} /></td>
+                        <td>{renderRowActions(row)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </GlassCard>
+
+          <ul className="m-0 flex min-w-0 list-none flex-col gap-3 p-0 lg:hidden" aria-label="Athletes">
+            {visibleRows.map((row) => {
+              const athlete = athleteById.get(row.athleteId);
+              const lowCompliance = getComplianceTone(row.weekCompliance) === 'missed';
+              const meta = [
+                row.groupName || null,
+                row.vdot !== null ? `VDOT ${row.vdot.toFixed(1)}` : null,
+                row.lastRunDate ? `last run ${formatLastRun(row.lastRunDate, todayIso)?.toLowerCase()}` : null,
+              ].filter(Boolean).join(' · ');
+              return (
+                <GlassCard key={row.athleteId} as="li" padding="sm" className={`flex min-w-0 flex-col gap-3 ${lowCompliance ? 'ring-1 ring-[var(--g-missed)]/40' : ''}`}>
+                  <div className="flex min-w-0 items-center gap-3">
+                    <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
+                    <div className="flex min-w-0 flex-1 flex-col">
+                      <span className="g-h3 truncate">{row.name}</span>
+                      <span className="g-small g-muted truncate">{meta || row.email}</span>
+                    </div>
+                    <RosterCompliance row={row} />
+                  </div>
+                  {row.hasStats ? (
+                    <div className="flex min-w-0 items-end justify-between gap-3">
+                      <div className="min-w-0 flex-1"><RosterWeek row={row} /></div>
+                      <RosterGarmin row={row} />
+                    </div>
+                  ) : null}
+                  {row.flags.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {row.flags.map((flag) => (
+                        <ToneBadge key={flag} tone={getAttentionReasonTone(flag)}>{describeAttentionReason(flag)}</ToneBadge>
+                      ))}
+                    </div>
+                  ) : null}
+                  {renderRowActions(row)}
+                </GlassCard>
+              );
+            })}
+          </ul>
+        </>
+      )}
+
+      {groupChips.length > 0 ? (
+        <ChipDock
+          ariaLabel="Group"
+          placement="floating"
+          size="sm"
+          value={activeGroupId}
+          onChange={setGroupFilter}
+          items={groupDockItems}
+          className="max-w-[calc(100vw-2rem)] overflow-x-auto"
+        />
+      ) : null}
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
