@@ -121,6 +121,15 @@ test('roster rows keep adherence and execution apart', () => {
   assert.equal(rows[1].dueCount, null);
 });
 
+test('roster sorts by adherence apart from execution', () => {
+  const rows = buildRosterRows(athletes, [
+    { ...roster[0], weekAdherence: 0.5, weekCompliance: 0.95 },
+    { ...roster[1], weekAdherence: 1, weekCompliance: 0.52 },
+  ]);
+  assert.deepEqual(sortRosterRows(rows, 'adherence', 'desc').map((row) => row.athleteId), ['a2', 'a1', 'a3']);
+  assert.deepEqual(sortRosterRows(rows, 'compliance', 'desc').map((row) => row.athleteId), ['a1', 'a2', 'a3']);
+});
+
 test('roster rows without the D3 roster fall back to planning groups', () => {
   const rows = buildRosterRows(athletes, null, [
     { groupId: 'g9', name: 'Old', memberAthleteIds: ['a1'], status: 'archived' },

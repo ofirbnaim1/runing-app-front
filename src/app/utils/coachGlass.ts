@@ -194,7 +194,8 @@ export function describeGarminStatus(status: string | null | undefined): GarminB
 // Roster
 
 export type RosterView = 'all' | 'attention' | 'reconnect';
-export type RosterSortKey = 'name' | 'group' | 'vdot' | 'week' | 'compliance' | 'lastRun';
+/** `adherence` = done of due, `compliance` = execution (on target). */
+export type RosterSortKey = 'name' | 'group' | 'vdot' | 'week' | 'adherence' | 'compliance' | 'lastRun';
 export type SortDirection = 'asc' | 'desc';
 
 export type RosterSourceAthlete = {
@@ -317,6 +318,8 @@ function rosterSortValue(row: RosterRow, key: RosterSortKey): string | number | 
       return row.vdot;
     case 'week':
       return row.weekTargetProgress;
+    case 'adherence':
+      return row.weekAdherence;
     case 'compliance':
       return row.weekCompliance;
     case 'lastRun':

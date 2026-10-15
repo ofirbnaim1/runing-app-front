@@ -9,7 +9,8 @@ import {
   updateCoachAthleteHrZones,
 } from '../../api/coach';
 import { toApiError } from '../../api/client';
-import { GlassCard, ProgressBar, Ring, StatusBadge, ToneBadge } from '../glass';
+import { GlassCard, ProgressBar, Ring, StatTile, StatusBadge, ToneBadge } from '../glass';
+import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores } from '../../utils/planScores';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { formatVdotValue, mapPaceTableForDisplay, mapZonesForDisplay } from '../../utils/trainingProfile';
 import {
@@ -20,7 +21,6 @@ import {
   formatShortDay,
   getUnplannedRuns,
   hasAnyTrainingLoad,
-  toCompliancePercent,
   toZoneEditorRows,
   updateZoneEditorRow,
   validateZoneEditor,
@@ -129,27 +129,49 @@ export function WeekTargetCard({ weekly }: { weekly: Loadable<AthleteWeeklySumma
   );
 }
 
+/** The week's plan as two numbers: adherence (done of due) and execution (on target), never blended. */
 export function WeekComplianceCard({ weekly }: { weekly: Loadable<AthleteWeeklySummaryResponse> }) {
   const data = weekly.status === 'ready' ? weekly.data : null;
-  const percent = toCompliancePercent(data?.avgComplianceScore);
+  const scores = buildPlanScores({
+    doneCount: data?.doneCount,
+    dueCount: data?.dueCount,
+    missedCount: data?.missedCount,
+    adherenceRate: data?.adherenceRate,
+    executionScore: data?.avgComplianceScore,
+  });
+  const scored = typeof data?.scoredCount === 'number' ? data.scoredCount : null;
   return (
-    <CardShell labelId="athlete-week-compliance" title="Compliance">
+    <CardShell labelId="athlete-week-plan" title="This week's plan">
       {data ? (
-        <div className="flex min-w-0 flex-col gap-2">
-          {percent !== null ? (
-            <span className="g-big g-num leading-none">{percent}%<span className="g-unit"> this week</span></span>
+        <div className="flex min-w-0 flex-col gap-3">
+          {scores.adherence || scores.execution ? (
+            <div className="grid min-w-0 grid-cols-2 gap-3">
+              {scores.adherence ? (
+                <StatTile variant="none" label={<span title={ADHERENCE_HINT}>{ADHERENCE_LABEL}</span>} value={scores.adherence.value} tone={scores.adherence.tone} />
+              ) : null}
+              {scores.execution ? (
+                <StatTile
+                  variant="none"
+                  label={<span title={EXECUTION_HINT}>{EXECUTION_LABEL}</span>}
+                  value={scores.execution.value}
+                  tone={scores.execution.tone}
+                  sub={scored ? `across ${scored} ${scored === 1 ? 'run' : 'runs'}` : undefined}
+                />
+              ) : null}
+            </div>
           ) : (
-            <span className="g-small g-muted">No compliance scores this week yet.</span>
+            <span className="g-small g-muted">Nothing due yet this week.</span>
           )}
           <ul className="g-small m-0 flex list-none flex-col gap-1 p-0">
-            <li className="g-sub"><span className="g-num text-g-text">{data.doneCount ?? 0}</span> of {data.plannedCount ?? 0} planned done</li>
+            <li className="g-sub"><span className="g-num text-g-text">{data.plannedCount ?? 0}</span> planned</li>
             {data.partialCount ? <li className="text-partial"><span className="g-num">{data.partialCount}</span> partial</li> : null}
             {data.missedCount ? <li className="text-missed"><span className="g-num">{data.missedCount}</span> missed</li> : null}
+            {data.upcomingCount ? <li className="g-sub"><span className="g-num">{data.upcomingCount}</span> still to come</li> : null}
             {data.unplannedRunCount ? <li className="g-sub"><span className="g-num">{data.unplannedRunCount}</span> extra {data.unplannedRunCount === 1 ? 'run' : 'runs'}</li> : null}
           </ul>
         </div>
       ) : (
-        <LoadableNote state={weekly} unavailable="Compliance is not available yet." />
+        <LoadableNote state={weekly} unavailable="The weekly plan is not available yet." />
       )}
     </CardShell>
   );

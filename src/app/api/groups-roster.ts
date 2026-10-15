@@ -11,6 +11,7 @@ export interface GroupsRosterAthlete {
   /** Weekly adherence (done / due); null while nothing is due. Optional for older backends. */
   weekAdherence?: number | null;
   doneCount?: number | null;
+  missedCount?: number | null;
   dueCount?: number | null;
   garminStatus: 'connected' | 'needs_reconnect' | 'not_connected' | string | null;
 }
@@ -24,6 +25,7 @@ export interface GroupsRosterGroup {
   /** Adherence: summed done / summed due; null while nothing is due. Optional for older backends. */
   adherence?: number | null;
   doneCount?: number | null;
+  missedCount?: number | null;
   dueCount?: number | null;
 }
 

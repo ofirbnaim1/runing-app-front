@@ -34,6 +34,8 @@ import {
   ToneBadge,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
+import { PlanScoresInline } from '../components/PlanScores';
+import { buildPlanScores } from '../utils/planScores';
 import { getPlanningSession } from '../planning-session';
 import { withBackNavigation } from '../navigation/backNavigation';
 import {
@@ -244,7 +246,14 @@ export function PlanningDashboard() {
   );
 
   const data = dashboard.status === 'ready' ? dashboard.data : null;
-  const compliancePercent = toCompliancePercent(data?.teamCompliance);
+  // Team adherence (done of due) and execution (how well the done runs hit their targets), never blended.
+  const teamScores = buildPlanScores({
+    doneCount: data?.doneCount,
+    dueCount: data?.dueCount,
+    missedCount: data?.missedCount,
+    adherenceRate: data?.teamAdherence,
+    executionScore: data?.teamCompliance,
+  });
   const devices = data?.devices;
   const deviceTotal = (devices?.connected ?? 0) + (devices?.needsReconnect ?? 0) + (devices?.notConnected ?? 0);
   const showDevices = Boolean(devices) && deviceTotal > 0;
@@ -284,35 +293,35 @@ export function PlanningDashboard() {
       ) : data ? (
         <>
           <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-            <GlassCard as="section" aria-labelledby="hub-compliance" className="flex min-w-0 flex-col gap-3">
-              <h2 className="g-label m-0" id="hub-compliance">Team compliance</h2>
-              {compliancePercent !== null ? (
+            <GlassCard as="section" aria-labelledby="hub-plan" className="flex min-w-0 flex-col gap-3">
+              <h2 className="g-label m-0" id="hub-plan">Team plan</h2>
+              {teamScores.adherence || teamScores.execution ? (
                 <div className="flex min-w-0 flex-col items-center gap-3 xl:flex-row xl:gap-5">
-                  <Ring
-                    value={compliancePercent}
-                    size={104}
-                    strokeWidth={9}
-                    label={`${compliancePercent}%`}
-                    ariaLabel={`Team compliance ${compliancePercent} percent`}
-                  />
-                  <ul className="g-small m-0 hidden list-none flex-col gap-1 p-0 lg:flex">
-                    <li><span className="g-num">{data.completedCount ?? 0}</span> <span className="g-sub">completed</span></li>
-                    <li><span className="g-num text-partial">{data.partialCount ?? 0}</span> <span className="g-sub">partial</span></li>
-                    <li><span className="g-num text-missed">{data.missedCount ?? 0}</span> <span className="g-sub">missed</span></li>
-                  </ul>
+                  {teamScores.adherence ? (
+                    <Ring
+                      value={teamScores.adherence.percent}
+                      size={104}
+                      strokeWidth={9}
+                      label={`${teamScores.adherence.percent}%`}
+                      sub="done"
+                      ariaLabel={`Team: ${teamScores.adherence.ariaLabel}`}
+                    />
+                  ) : null}
+                  <PlanScoresInline scores={teamScores} className="justify-center xl:flex-col xl:items-start" />
                 </div>
               ) : (
-                <p className="g-small g-muted m-0">No compliance scores this week yet.</p>
+                <p className="g-small g-muted m-0">Nothing due yet this week.</p>
               )}
             </GlassCard>
 
             <GlassCard as="section" aria-labelledby="hub-week" className="flex min-w-0 flex-col gap-2">
               <h2 className="g-label m-0" id="hub-week">{data.isCurrentWeek === false ? 'That week' : 'This week'}</h2>
               <span className="g-mid g-num">
-                {data.doneCount ?? 0}
-                <span className="g-unit"> of {data.plannedCount ?? 0} done</span>
+                {data.plannedCount ?? 0}
+                <span className="g-unit"> planned</span>
               </span>
               <ul className="g-small m-0 flex list-none flex-col gap-1 p-0">
+                <li className="g-sub"><span className="g-num text-g-text">{data.doneCount ?? 0}</span> done</li>
                 <li className="text-partial"><span className="g-num">{data.partialCount ?? 0}</span> partial</li>
                 <li className="text-missed"><span className="g-num">{data.missedCount ?? 0}</span> missed</li>
                 <li className="g-sub"><span className="g-num">{data.upcomingCount ?? 0}</span> still planned</li>

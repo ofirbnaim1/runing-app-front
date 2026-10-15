@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pencil, Plus, RefreshCw, Trash2, UserMinus, UserPlus, UsersRound } from 'lucide-react';
 import { Checkbox } from '../components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
-import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, ProgressBar, ToneBadge } from '../components/glass';
+import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, ToneBadge } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import {
   createPlanningGroup,
@@ -11,17 +11,17 @@ import {
   getPlanningGroups,
   updatePlanningGroup,
 } from '../api/coach';
-import { getGroupsRoster, type GroupsRosterResponse } from '../api/groups-roster';
+import { getGroupsRoster, type GroupsRosterAthlete, type GroupsRosterGroup, type GroupsRosterResponse } from '../api/groups-roster';
+import { PlanScoresInline } from '../components/PlanScores';
+import { buildPlanScores, formatPlanScores, type PlanScores } from '../utils/planScores';
 import type { Athlete, AthleteGroup, CreatePlanningGroupRequest } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
 import {
-  getComplianceTone,
   getGarminStatusBadge,
   pluralize,
   removeAthleteFromGroup,
   resolveSelectedGroupId,
-  toCompliancePercent,
 } from '../utils/groupsMembers';
 
 type GroupFormState = {
@@ -51,7 +51,30 @@ function dedupeAthleteIds(ids: string[]) {
   return [...new Set(ids.filter(Boolean))];
 }
 
-const COMPLIANCE_TEXT_CLASS = { actual: 'text-actual', partial: 'text-partial', missed: 'text-missed' } as const;
+const NO_SCORES: PlanScores = { adherence: null, execution: null };
+
+// Adherence (done of due) and execution (on target) from the D3 roster, never blended.
+function groupScores(group: GroupsRosterGroup | undefined): PlanScores {
+  if (!group) return NO_SCORES;
+  return buildPlanScores({
+    doneCount: group.doneCount,
+    dueCount: group.dueCount,
+    missedCount: group.missedCount,
+    adherenceRate: group.adherence,
+    executionScore: group.compliance,
+  });
+}
+
+function memberScores(athlete: GroupsRosterAthlete | undefined): PlanScores {
+  if (!athlete) return NO_SCORES;
+  return buildPlanScores({
+    doneCount: athlete.doneCount,
+    dueCount: athlete.dueCount,
+    missedCount: athlete.missedCount,
+    adherenceRate: athlete.weekAdherence,
+    executionScore: athlete.weekCompliance,
+  });
+}
 
 /** Planning groups tab of the Groups & Club screen: list, selected group, create / edit / delete, membership. */
 export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
@@ -273,8 +296,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
     }
   };
 
-  const selectedCompliance = selectedGroup ? rosterGroups.get(selectedGroup.groupId)?.compliance : null;
-  const selectedCompliancePercent = toCompliancePercent(selectedCompliance);
+  const selectedScoresText = selectedGroup ? formatPlanScores(groupScores(rosterGroups.get(selectedGroup.groupId))) : '';
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -305,9 +327,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
             <ul className="m-0 grid list-none grid-cols-2 gap-3 p-0 lg:grid-cols-1">
               {sortedGroups.map((group) => {
                 const selected = group.groupId === selectedGroupId;
-                const compliance = rosterGroups.get(group.groupId)?.compliance;
-                const percent = toCompliancePercent(compliance);
-                const tone = getComplianceTone(compliance);
+                const scores = groupScores(rosterGroups.get(group.groupId));
                 const avatars = group.memberAthleteIds
                   .map((id) => athleteMap.get(id))
                   .filter((athlete): athlete is Athlete => Boolean(athlete));
@@ -325,15 +345,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
                         {group.status === 'archived' ? <ToneBadge tone="neutral" plain>Archived</ToneBadge> : null}
                       </span>
                       {group.notes ? <span className="g-small g-muted hidden truncate lg:block">{group.notes}</span> : null}
-                      {percent !== null && tone ? (
-                        <ProgressBar
-                          value={percent}
-                          tone={tone === 'actual' ? 'accent' : tone}
-                          valueLabel={`${percent}%`}
-                          label="Compliance"
-                          className="mt-auto"
-                        />
-                      ) : null}
+                      <PlanScoresInline scores={scores} className="mt-auto" />
                       {avatars.length > 0 ? (
                         <span className="hidden items-center gap-1.5 lg:flex" aria-hidden="true">
                           {avatars.slice(0, 4).map((athlete) => (
@@ -381,7 +393,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
                   <h2 className="g-h2 m-0 break-words" id="selected-group-title">{selectedGroup.name}</h2>
                   <p className="g-small g-muted m-0">
                     {pluralize(selectedGroup.memberCount, 'member')}
-                    {selectedCompliancePercent !== null ? ` · ${selectedCompliancePercent}% compliance this week` : ''}
+                    {selectedScoresText ? ` · ${selectedScoresText} this week` : ''}
                   </p>
                   {selectedGroup.notes ? <p className="g-small g-sub m-0 mt-1 break-words">{selectedGroup.notes}</p> : null}
                 </div>
@@ -414,24 +426,19 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
                   {selectedMembers.map((athlete) => {
                     const rosterAthlete = rosterAthletes.get(athlete.athleteId);
                     const garmin = getGarminStatusBadge(rosterAthlete?.garminStatus);
-                    const percent = toCompliancePercent(rosterAthlete?.weekCompliance);
-                    const tone = getComplianceTone(rosterAthlete?.weekCompliance);
+                    const scores = memberScores(rosterAthlete);
                     const name = athleteDisplay(athlete);
                     return (
                       <li key={athlete.athleteId} className="flex min-w-0 items-center gap-3 border-t border-g-hair py-2.5 first:border-t-0">
                         <GlassAvatar name={name} email={athlete.email} imageUrl={athlete.profileImageUrl} size="sm" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm">{name}</span>
+                          <PlanScoresInline scores={scores} className="mt-0.5" />
                           {garmin ? (
                             <span className="mt-1 block lg:hidden"><ToneBadge tone={garmin.tone}>{garmin.label}</ToneBadge></span>
                           ) : null}
                         </span>
                         {garmin ? <span className="hidden lg:inline-flex"><ToneBadge tone={garmin.tone}>{garmin.label}</ToneBadge></span> : null}
-                        {percent !== null && tone ? (
-                          <span className={`g-num g-small w-10 shrink-0 text-right ${COMPLIANCE_TEXT_CLASS[tone]}`} title="Compliance this week">
-                            {percent}%
-                          </span>
-                        ) : null}
                         <button
                           type="button"
                           className="g-btn g-btn-sm shrink-0"

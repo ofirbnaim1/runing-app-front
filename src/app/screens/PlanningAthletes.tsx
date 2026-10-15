@@ -15,7 +15,7 @@ import {
   getPlanningGroups,
   updatePlanningAthlete,
 } from '../api/coach';
-import type { Athlete, AthleteGroup, AthletePersonalBests, CoachRosterResponse, CreatePlanningAthleteRequest } from '../api/planning-contracts';
+import type { Athlete, AthleteGroup, AthletePersonalBests, CoachRosterGroup, CoachRosterResponse, CreatePlanningAthleteRequest } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { buildApiUrl, toApiError } from '../api/client';
 import {
@@ -30,6 +30,8 @@ import {
   ToneBadge,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
+import { PLAN_SCORE_TEXT_CLASS, PlanScoresInline } from '../components/PlanScores';
+import { buildPlanScores, type PlanScores } from '../utils/planScores';
 import { withBackNavigation } from '../navigation/backNavigation';
 import {
   buildRosterRows,
@@ -37,7 +39,6 @@ import {
   describeAttentionReason,
   describeGarminStatus,
   filterRosterRows,
-  formatCompliance,
   formatLastRun,
   getAttentionReasonTone,
   getComplianceTone,
@@ -238,7 +239,8 @@ const ROSTER_COLUMNS: { key: RosterSortKey; label: string }[] = [
   { key: 'group', label: 'Group' },
   { key: 'vdot', label: 'VDOT' },
   { key: 'week', label: 'This week' },
-  { key: 'compliance', label: 'Compliance' },
+  { key: 'adherence', label: 'Done' },
+  { key: 'compliance', label: 'On target' },
   { key: 'lastRun', label: 'Last run' },
 ];
 
@@ -266,11 +268,38 @@ function RosterWeek({ row }: { row: RosterRow }) {
   return <span className="g-small g-num">{distance.toFixed(1)} km <span className="g-muted">· no goal</span></span>;
 }
 
-function RosterCompliance({ row }: { row: RosterRow }) {
-  const label = formatCompliance(row.weekCompliance);
-  if (!label) return <span className="g-muted">—</span>;
-  const tone = getComplianceTone(row.weekCompliance);
-  return <span className={`g-num ${tone === 'missed' ? 'text-missed' : tone === 'partial' ? 'text-partial' : 'text-g-text'}`}>{label}</span>;
+// Adherence (done of due) and execution (on target) stay two numbers. An older roster without
+// weekAdherence falls back to done + missed; a null rate with nothing due hides adherence.
+function rosterScores(row: RosterRow): PlanScores {
+  return buildPlanScores({
+    doneCount: row.doneCount,
+    dueCount: row.dueCount,
+    missedCount: row.missedCount,
+    adherenceRate: row.weekAdherence ?? undefined,
+    executionScore: row.weekCompliance,
+  });
+}
+
+function groupScores(group: CoachRosterGroup): PlanScores {
+  return buildPlanScores({
+    doneCount: group.doneCount,
+    dueCount: group.dueCount,
+    missedCount: group.missedCount,
+    adherenceRate: group.adherence,
+    executionScore: group.compliance,
+  });
+}
+
+function RosterAdherence({ row }: { row: RosterRow }) {
+  const adherence = rosterScores(row).adherence;
+  if (!adherence) return <span className="g-muted">—</span>;
+  return <span className={`g-num ${PLAN_SCORE_TEXT_CLASS[adherence.tone]}`} aria-label={adherence.ariaLabel}>{adherence.value}</span>;
+}
+
+function RosterExecution({ row }: { row: RosterRow }) {
+  const execution = rosterScores(row).execution;
+  if (!execution) return <span className="g-muted">—</span>;
+  return <span className={`g-num ${PLAN_SCORE_TEXT_CLASS[execution.tone]}`} aria-label={execution.ariaLabel}>{execution.value}</span>;
 }
 
 function RosterGarmin({ row }: { row: RosterRow }) {
@@ -813,11 +842,9 @@ export function PlanningAthletes() {
         <GlassCard padding="sm" as="section" aria-label={`${selectedRosterGroup.name} this week`} className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
           <span className="g-h3">{selectedRosterGroup.name}</span>
           <span className="g-small g-sub"><span className="g-num text-g-text">{selectedRosterGroup.athleteCount ?? 0}</span> athletes</span>
-          <span className="g-small g-sub"><span className="g-num text-g-text">{selectedRosterGroup.doneCount ?? 0}</span> of {selectedRosterGroup.plannedCount ?? 0} done</span>
+          <span className="g-small g-sub"><span className="g-num text-g-text">{selectedRosterGroup.plannedCount ?? 0}</span> planned</span>
+          <PlanScoresInline scores={groupScores(selectedRosterGroup)} />
           {selectedRosterGroup.missedCount ? <span className="g-small text-missed"><span className="g-num">{selectedRosterGroup.missedCount}</span> missed</span> : null}
-          {formatCompliance(selectedRosterGroup.compliance) ? (
-            <span className="g-small g-sub">Compliance <span className="g-num text-g-text">{formatCompliance(selectedRosterGroup.compliance)}</span></span>
-          ) : null}
         </GlassCard>
       ) : null}
 
@@ -879,7 +906,8 @@ export function PlanningAthletes() {
                         <td className="g-sub">{row.groupName || '—'}</td>
                         <td className="g-num">{row.vdot !== null ? row.vdot.toFixed(1) : '—'}</td>
                         <td><RosterWeek row={row} /></td>
-                        <td><RosterCompliance row={row} /></td>
+                        <td><RosterAdherence row={row} /></td>
+                        <td><RosterExecution row={row} /></td>
                         <td className="g-sub">{formatLastRun(row.lastRunDate, todayIso) ?? '—'}</td>
                         <td><RosterGarmin row={row} /></td>
                         <td>{renderRowActions(row)}</td>
@@ -894,22 +922,23 @@ export function PlanningAthletes() {
           <ul className="m-0 flex min-w-0 list-none flex-col gap-3 p-0 lg:hidden" aria-label="Athletes">
             {visibleRows.map((row) => {
               const athlete = athleteById.get(row.athleteId);
-              const lowCompliance = getComplianceTone(row.weekCompliance) === 'missed';
+              const scores = rosterScores(row);
+              const lowScore = scores.adherence?.tone === 'missed' || scores.execution?.tone === 'missed';
               const meta = [
                 row.groupName || null,
                 row.vdot !== null ? `VDOT ${row.vdot.toFixed(1)}` : null,
                 row.lastRunDate ? `last run ${formatLastRun(row.lastRunDate, todayIso)?.toLowerCase()}` : null,
               ].filter(Boolean).join(' · ');
               return (
-                <GlassCard key={row.athleteId} as="li" padding="sm" className={`flex min-w-0 flex-col gap-3 ${lowCompliance ? 'ring-1 ring-[var(--g-missed)]/40' : ''}`}>
+                <GlassCard key={row.athleteId} as="li" padding="sm" className={`flex min-w-0 flex-col gap-3 ${lowScore ? 'ring-1 ring-[var(--g-missed)]/40' : ''}`}>
                   <div className="flex min-w-0 items-center gap-3">
                     <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="g-h3 truncate">{row.name}</span>
                       <span className="g-small g-muted truncate">{meta || row.email}</span>
                     </div>
-                    <RosterCompliance row={row} />
                   </div>
+                  <PlanScoresInline scores={scores} />
                   {row.hasStats ? (
                     <div className="flex min-w-0 items-end justify-between gap-3">
                       <div className="min-w-0 flex-1"><RosterWeek row={row} /></div>
