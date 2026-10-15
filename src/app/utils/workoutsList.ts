@@ -130,6 +130,9 @@ export type WorkoutsRangeSummary = {
   avgPaceSecondsPerKm: number | null;
   /** Done (completed + partial) planned workouts over planned workouts that are done or missed. */
   planDonePercent: number | null;
+  /** The two counts behind planDonePercent, e.g. "3/4 on plan". */
+  planDone: number;
+  planDue: number;
 };
 
 function positive(value: number | null | undefined) {
@@ -173,5 +176,7 @@ export function summarizeWorkoutsRange(rows: readonly WorkoutsSummaryRow[]): Wor
     durationSeconds,
     avgPaceSecondsPerKm: pacedMeters > 0 ? pacedSeconds / (pacedMeters / 1000) : null,
     planDonePercent: planDue > 0 ? Math.round((planDone / planDue) * 100) : null,
+    planDone,
+    planDue,
   };
 }

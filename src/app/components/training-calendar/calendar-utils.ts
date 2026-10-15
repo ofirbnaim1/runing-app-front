@@ -406,3 +406,109 @@ export function pickSelectedDateForRange(
 
   return rangeStartKey;
 }
+
+/** The grid's days in rows of seven (Sunday first). */
+export function chunkCalendarWeeks<T>(cells: readonly T[]): T[][] {
+  const weeks: T[][] = [];
+  for (let index = 0; index < cells.length; index += 7) {
+    weeks.push(cells.slice(index, index + 7));
+  }
+  return weeks;
+}
+
+function isRecordedRun(item: Pick<CalendarWorkoutItem, 'primaryStatus' | 'activityId'>) {
+  return item.primaryStatus === 'completed' && Boolean(item.activityId);
+}
+
+function sumRunKm(items: readonly CalendarWorkoutItem[]) {
+  const seen = new Set<string>();
+  let meters = 0;
+  items.forEach((item) => {
+    if (!isRecordedRun(item) || seen.has(item.activityId!)) return;
+    seen.add(item.activityId!);
+    meters += item.distanceMeters && item.distanceMeters > 0 ? item.distanceMeters : 0;
+  });
+  return meters / 1000;
+}
+
+function formatKm(km: number) {
+  return (Math.round(km * 10) / 10).toFixed(1);
+}
+
+export type CalendarWeekSummary = {
+  weekStart: string;
+  /** Recorded runs, each counted once. */
+  distanceKm: number;
+  /** Planned workouts in the week. */
+  planned: number;
+  /** Planned workouts done (completed or partial). */
+  done: number;
+  /** The whole week is after today. */
+  isFuture: boolean;
+};
+
+export function summarizeCalendarWeek(cells: readonly CalendarDayCellModel[], todayKey: string): CalendarWeekSummary {
+  const items = cells.flatMap((cell) => cell.items);
+  const plans = new Map<string, CalendarWorkoutItem>();
+  items.forEach((item) => {
+    if (item.assignedWorkoutId && item.executionStatus !== 'cancelled') plans.set(item.assignedWorkoutId, item);
+  });
+  const done = Array.from(plans.values()).filter((item) => item.executionStatus === 'completed' || item.executionStatus === 'partial').length;
+  const weekStart = cells[0]?.dayKey ?? '';
+  return {
+    weekStart,
+    distanceKm: sumRunKm(items),
+    planned: plans.size,
+    done,
+    isFuture: Boolean(weekStart) && weekStart > todayKey,
+  };
+}
+
+/** "32.4 km" and "3/4 done" (or "4 planned" for a week ahead), plus a sentence for screen readers. */
+export function formatCalendarWeekSummary(summary: CalendarWeekSummary) {
+  const distance = summary.distanceKm > 0 ? `${formatKm(summary.distanceKm)} km` : summary.isFuture ? '' : '0 km';
+  const plan = summary.planned === 0
+    ? null
+    : summary.isFuture
+      ? `${summary.planned} planned`
+      : `${summary.done}/${summary.planned} done`;
+  const spokenDistance = summary.distanceKm > 0 ? `${formatKm(summary.distanceKm)} km run` : 'no runs yet';
+  const spokenPlan = summary.planned === 0
+    ? 'nothing planned'
+    : summary.isFuture
+      ? `${summary.planned} planned`
+      : `${summary.done} of ${summary.planned} planned ${summary.planned === 1 ? 'workout' : 'workouts'} done`;
+  return { distance, plan, label: `Week total: ${spokenDistance}, ${spokenPlan}` };
+}
+
+/** Km for a day tile: recorded runs, else the plan's estimate with "~"; null on a rest day. */
+export function getDayDistanceLabel(items: readonly CalendarWorkoutItem[]): string | null {
+  const runKm = sumRunKm(items);
+  if (runKm > 0) return formatKm(runKm);
+  const plannedMeters = items
+    .filter((item) => item.assignedWorkoutId && !isRecordedRun(item))
+    .reduce((total, item) => total + (item.distanceMeters && item.distanceMeters > 0 ? item.distanceMeters : 0), 0);
+  return plannedMeters > 0 ? `~${formatKm(plannedMeters / 1000)}` : null;
+}
+
+/** "8.2 km" for a recorded run, "~11.0 km" for a plan's estimate, null without a distance. */
+export function getPillDistanceLabel(item: CalendarWorkoutItem): string | null {
+  if (!item.distanceMeters || item.distanceMeters <= 0) return null;
+  const km = `${formatKm(item.distanceMeters / 1000)} km`;
+  return isRecordedRun(item) ? km : `~${km}`;
+}
+
+/**
+ * The selected-day message. Nothing while the range is loading or failed (the screen shows the
+ * loader or the error), so "No workouts in this range yet" never sits next to the loader.
+ */
+export function getSelectedDayEmptyMessage(state: { loading: boolean; error: boolean; dayCount: number; periodHasWorkouts: boolean }): string | null {
+  if (state.loading || state.error || state.dayCount > 0) return null;
+  return state.periodHasWorkouts ? 'Nothing planned or recorded on this day.' : 'No workouts in this range yet.';
+}
+
+/** The agenda's empty line, again only once loading is done. */
+export function getAgendaEmptyMessage(state: { loading: boolean; error: boolean; count: number; emptyLabel: string }): string | null {
+  if (state.loading || state.error || state.count > 0) return null;
+  return state.emptyLabel;
+}
