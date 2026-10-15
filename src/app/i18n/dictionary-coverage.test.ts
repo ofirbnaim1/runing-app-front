@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { heDictionary } from './he/index.ts';
+import { dictionaryParts, heDictionary } from './he/index.ts';
 
 // Completeness guard: every English literal passed to t()/tk()/tn() in src must have a
 // Hebrew entry. For tn(count, one, other) the dictionary key is `other`.
@@ -49,4 +49,18 @@ test('Hebrew entries keep the placeholders of their English key', () => {
     if (names(form) !== names(key)) bad.push(key);
   }
   assert.deepEqual(bad, []);
+});
+
+test('a key defined in several dictionary files has one translation', () => {
+  const seen = new Map<string, string>();
+  const conflicts: string[] = [];
+  for (const [part, dictionary] of Object.entries(dictionaryParts)) {
+    for (const [key, value] of Object.entries(dictionary)) {
+      const flat = JSON.stringify(value);
+      const previous = seen.get(key);
+      if (previous !== undefined && previous !== flat) conflicts.push(`${part}: ${key}`);
+      seen.set(key, flat);
+    }
+  }
+  assert.deepEqual(conflicts, []);
 });
