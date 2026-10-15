@@ -122,6 +122,27 @@ export function findUniformBatchIds(
   return new Set([...signatures].filter(([, set]) => set.size === 1).map(([batchId]) => batchId));
 }
 
+export type BoardCardMove<T> =
+  | { kind: 'single'; assignment: T }
+  | { kind: 'batch'; assignment: T };
+
+/**
+ * What "Move to…" on a board card moves: the one scheduled workout, or the whole batch when the
+ * card is one workout on one day for several athletes. Null when something in the card is no
+ * longer scheduled (done or cancelled) or the card is part of a copied week's mixed batch.
+ */
+export function resolveBoardCardMove<T extends BoardAssignment & { status?: string | null }>(
+  group: Pick<BoardGroup<T>, 'items'>,
+  uniformBatchIds: ReadonlySet<string>,
+): BoardCardMove<T> | null {
+  const items = group.items;
+  if (items.length === 0 || items.some((item) => item.status !== 'assigned')) return null;
+  if (items.length === 1) return { kind: 'single', assignment: items[0] };
+  const batchId = items[0].assignmentBatchId;
+  const sameBatch = Boolean(batchId) && items.every((item) => item.isMultiAthleteBatch && item.assignmentBatchId === batchId);
+  return sameBatch && uniformBatchIds.has(batchId as string) ? { kind: 'batch', assignment: items[0] } : null;
+}
+
 function emptyCounts(): Record<ExecutionStatus, number> {
   return { completed: 0, partial: 0, missed: 0, planned: 0, unplanned: 0, cancelled: 0 };
 }

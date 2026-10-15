@@ -8,6 +8,7 @@ import {
   describeBoardDay,
   findUniformBatchIds,
   formatWeekRange,
+  resolveBoardCardMove,
   startOfIsoWeek,
   summarizeAssignmentExecution,
   todayIsoDate,
@@ -55,6 +56,24 @@ test('batches share one card key per workout and day, single assignments get the
     assignmentBoardKey({ ...copy, assignedWorkoutId: '1', plannedWorkoutId: 'p1', scheduledDate: '2026-10-19' }),
     assignmentBoardKey({ ...copy, assignedWorkoutId: '2', plannedWorkoutId: 'p1', scheduledDate: '2026-10-19' }),
   );
+});
+
+test('"Move to…" on a board card moves the workout, or the whole batch of one workout on one day', () => {
+  const assigned = (partial: Partial<BoardAssignment & { status: string }>) => ({ ...assignment(partial), status: 'assigned', ...partial });
+  const single = assigned({ assignedWorkoutId: 's1' });
+  assert.deepEqual(resolveBoardCardMove({ items: [single] }, new Set()), { kind: 'single', assignment: single });
+
+  const batch = [
+    assigned({ assignedWorkoutId: 'b1', assignmentBatchId: 'g', isMultiAthleteBatch: true, plannedWorkoutId: 'p1' }),
+    assigned({ assignedWorkoutId: 'b2', assignmentBatchId: 'g', isMultiAthleteBatch: true, plannedWorkoutId: 'p1', athleteId: 'a2' }),
+  ];
+  assert.deepEqual(resolveBoardCardMove({ items: batch }, new Set(['g'])), { kind: 'batch', assignment: batch[0] });
+  // A copied week's mixed batch, a finished item or an empty card: nothing to move from the card.
+  assert.equal(resolveBoardCardMove({ items: batch }, new Set()), null);
+  assert.equal(resolveBoardCardMove({ items: [batch[0], { ...batch[1], status: 'completed' }] }, new Set(['g'])), null);
+  assert.equal(resolveBoardCardMove({ items: [{ ...single, status: 'cancelled' }] }, new Set()), null);
+  assert.equal(resolveBoardCardMove({ items: [] }, new Set()), null);
+  assert.equal(resolveBoardCardMove({ items: [batch[0], { ...batch[1], assignmentBatchId: 'other' }] }, new Set(['g', 'other'])), null);
 });
 
 test('only batches of one workout on one day act "for all athletes"', () => {

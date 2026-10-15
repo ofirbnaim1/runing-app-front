@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CalendarDays, ChevronLeft, ChevronRight, CopyPlus, MoreHorizontal, Plus, RefreshCw, Undo2, X } from 'lucide-react';
-import { DateInputField, DateRangeFields } from '../components/DateRangeFields';
+import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, CopyPlus, MoreHorizontal, Plus, RefreshCw, Undo2, X } from 'lucide-react';
+import { DateRangeFields } from '../components/DateRangeFields';
+import { DayPicker } from '../components/planning/DayPicker';
 import { formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
 import {
   GlassEmptyState,
@@ -23,11 +24,13 @@ import {
   describeBoardDay,
   findUniformBatchIds,
   formatWeekRange,
+  resolveBoardCardMove,
   summarizeAssignmentExecution,
   todayIsoDate,
+  type BoardCardMove,
   type BoardGroup,
 } from '../components/planning/assignment-board';
-import { shiftWeeks, startOfWeek, weeksBetween } from '../components/planning/schedule-weeks';
+import { formatDayLabel, shiftWeeks, startOfWeek, weeksBetween } from '../components/planning/schedule-weeks';
 import {
   buildCopyWeekRequest,
   canUndoCopyWeek,
@@ -391,10 +394,11 @@ export function PlanningAssignments() {
     setFocusKey(null);
   };
 
+  // "Move to…": pick another day from a week of day buttons (replaces drag-and-drop on the board).
   const openRescheduleDialog = (assignment: AssignedWorkout) => {
     setRescheduleTarget(assignment);
     setRescheduleBatchTarget(null);
-    setRescheduleDate(assignment.scheduledDate);
+    setRescheduleDate('');
     setRescheduleError('');
     setRescheduleOpen(true);
   };
@@ -402,9 +406,17 @@ export function PlanningAssignments() {
   const openRescheduleBatchDialog = (assignment: AssignedWorkout) => {
     setRescheduleBatchTarget(assignment);
     setRescheduleTarget(null);
-    setRescheduleDate(assignment.scheduledDate);
+    setRescheduleDate('');
     setRescheduleError('');
     setRescheduleOpen(true);
+  };
+
+  // The day the workout is on now: the picker opens on its week and cannot pick it again.
+  const moveFromDate = ((rescheduleBatchTarget ?? rescheduleTarget)?.scheduledDate ?? '').slice(0, 10);
+
+  const openBoardCardMove = (move: BoardCardMove<AssignedWorkout>) => {
+    if (move.kind === 'batch') openRescheduleBatchDialog(move.assignment);
+    else openRescheduleDialog(move.assignment);
   };
 
   const openCancelSingleDialog = (assignment: AssignedWorkout) => {
@@ -424,7 +436,7 @@ export function PlanningAssignments() {
       setRescheduling(true);
       setError('');
       setSuccess('');
-      if (!rescheduleDate.trim()) throw new Error('Scheduled date is required.');
+      if (!rescheduleDate.trim()) throw new Error('Pick a day to move it to.');
 
       if (rescheduleBatchTarget?.assignmentBatchId && rescheduleBatchTarget.isMultiAthleteBatch) {
         const response = await rescheduleAssignmentBatch(rescheduleBatchTarget.assignmentBatchId, {
@@ -435,10 +447,10 @@ export function PlanningAssignments() {
         if (response.failedCount > 0) {
           setError('Some athletes were updated, but Garmin update failed for others.');
         }
-        setSuccess(`Rescheduled ${response.rescheduledCount} workout${response.rescheduledCount === 1 ? '' : 's'}.`);
+        setSuccess(`Moved ${response.rescheduledCount} workout${response.rescheduledCount === 1 ? '' : 's'} to ${formatDayLabel(rescheduleDate)}.`);
       } else if (rescheduleTarget) {
         await rescheduleAssignment(rescheduleTarget.assignedWorkoutId, { clubId, coachEmail, scheduledDate: rescheduleDate });
-        setSuccess('Scheduled workout updated.');
+        setSuccess(`Moved to ${formatDayLabel(rescheduleDate)}.`);
       }
 
       setRescheduleOpen(false);
@@ -646,30 +658,47 @@ export function PlanningAssignments() {
     setView('list');
   };
 
+  // A card opens its rows in the list; its "Move to…" button sits above that link (z-10).
   const renderBoardCard = (group: BoardGroup<AssignedWorkout>, compact: boolean) => {
     const summary = summarizeAssignmentExecution(group.items);
     const singleStatus = group.items.length === 1 ? readExecutionStatus(group.items[0]) : null;
+    const move = resolveBoardCardMove(group, uniformBatchIds);
     return (
-      <button
+      <div
         key={group.key}
-        type="button"
-        onClick={() => openBoardGroup(group)}
-        className={`g-tile flex w-full min-w-0 flex-col items-start gap-1.5 overflow-hidden text-left transition-colors hover:border-g-hair-strong ${compact ? 'p-2.5' : ''}`}
-        aria-label={`${group.name}, ${recipientLabel(group)}, ${singleStatus ? EXECUTION_STATUS_LABELS[singleStatus] : summary.label}. Show in list`}
+        className={`g-tile relative flex w-full min-w-0 flex-col items-start gap-1.5 overflow-hidden transition-colors hover:border-g-hair-strong ${compact ? 'p-2.5' : ''}`}
       >
-        <span className={`w-full break-words font-semibold leading-tight text-g-text ${compact ? 'text-[13px]' : 'text-sm'}`}>{group.name}</span>
-        <span className="g-small g-muted w-full truncate">{recipientLabel(group)}</span>
-        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {singleStatus ? (
-            <StatusBadge status={singleStatus} />
-          ) : (
-            <ToneBadge tone={summary.tone} className="max-w-full whitespace-normal text-left">{summary.label}</ToneBadge>
-          )}
-          {summary.averageCompliancePercent != null ? (
-            <span className="g-small g-num text-g-text-2" title="Average compliance">{summary.averageCompliancePercent}%</span>
-          ) : null}
-        </span>
-      </button>
+        <button
+          type="button"
+          onClick={() => openBoardGroup(group)}
+          className="flex w-full min-w-0 flex-col items-start gap-1.5 text-left after:absolute after:inset-0 after:rounded-g-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-g-accent"
+          aria-label={`${group.name}, ${recipientLabel(group)}, ${singleStatus ? EXECUTION_STATUS_LABELS[singleStatus] : summary.label}. Show in list`}
+        >
+          <span className={`w-full break-words font-semibold leading-tight text-g-text ${compact ? 'text-[13px]' : 'text-sm'}`}>{group.name}</span>
+          <span className="g-small g-muted w-full truncate">{recipientLabel(group)}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            {singleStatus ? (
+              <StatusBadge status={singleStatus} />
+            ) : (
+              <ToneBadge tone={summary.tone} className="max-w-full whitespace-normal text-left">{summary.label}</ToneBadge>
+            )}
+            {summary.averageCompliancePercent != null ? (
+              <span className="g-small g-num text-g-text-2" title="Average compliance">{summary.averageCompliancePercent}%</span>
+            ) : null}
+          </span>
+        </button>
+        {move ? (
+          <button
+            type="button"
+            className="g-icon-btn relative z-10 self-end"
+            title="Move to…"
+            aria-label={`Move ${group.name} (${recipientLabel(group)}) to another day`}
+            onClick={() => openBoardCardMove(move)}
+          >
+            <CalendarClock aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
     );
   };
 
@@ -865,7 +894,7 @@ export function PlanningAssignments() {
                   );
                 })}
               </div>
-              <p className="g-small g-muted m-0">Select a card to manage it in the list (send to Garmin, reschedule, cancel).</p>
+              <p className="g-small g-muted m-0">Select a card to manage it in the list (send to Garmin, cancel). Its calendar button moves it to another day.</p>
             </>
           )}
         </section>
@@ -1010,17 +1039,17 @@ export function PlanningAssignments() {
                           <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-52">
                             {isAssigned && !isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleDialog(assignment); }}>
-                                Reschedule
+                                Move to…
                               </DropdownMenuItem>
                             ) : null}
                             {canRescheduleBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleDialog(assignment); }}>
-                                Reschedule for this athlete
+                                Move this athlete to…
                               </DropdownMenuItem>
                             ) : null}
                             {canRescheduleBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleBatchDialog(assignment); }}>
-                                Reschedule for all athletes
+                                Move all athletes to…
                               </DropdownMenuItem>
                             ) : null}
                             {canCancelSingle && !isUniformBatch ? (
@@ -1144,21 +1173,31 @@ export function PlanningAssignments() {
       >
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{rescheduleBatchTarget ? 'Reschedule workout for all athletes' : 'Reschedule scheduled workout'}</DialogTitle>
+            <DialogTitle className="break-words">
+              {rescheduleBatchTarget ? `Move ${rescheduleBatchTarget.name} for all athletes` : `Move ${rescheduleTarget?.name ?? 'workout'}`}
+            </DialogTitle>
             <DialogDescription className="text-g-muted">
               {rescheduleBatchTarget
-                ? 'Update the scheduled date for all athletes in this batch.'
-                : 'Update the scheduled date for this workout.'}
+                ? 'Pick the day it moves to, for everyone it was scheduled for together.'
+                : 'Pick the day it moves to.'}
             </DialogDescription>
           </DialogHeader>
 
-          <DateInputField
-            label="Scheduled date"
-            value={rescheduleDate}
-            onChange={setRescheduleDate}
-            clearable={false}
-            className="w-full min-w-0 max-w-full"
-          />
+          {moveFromDate ? (
+            <DayPicker
+              key={moveFromDate}
+              label="Move to"
+              value={rescheduleDate}
+              onChange={(date) => {
+                setRescheduleDate(date);
+                setRescheduleError('');
+              }}
+              today={today}
+              initialWeekStart={moveFromDate}
+              isDisabled={(date) => date === moveFromDate}
+              hint={`Now on ${formatDayLabel(moveFromDate)}`}
+            />
+          ) : null}
 
           {rescheduleError ? <PlanningNotice tone="error">{rescheduleError}</PlanningNotice> : null}
 
@@ -1174,8 +1213,8 @@ export function PlanningAssignments() {
             >
               Cancel
             </button>
-            <button type="button" className="g-btn g-btn-accent" onClick={() => void submitReschedule()} disabled={rescheduling}>
-              {rescheduling ? 'Saving...' : rescheduleBatchTarget ? 'Reschedule all athletes' : 'Save date'}
+            <button type="button" className="g-btn g-btn-accent" onClick={() => void submitReschedule()} disabled={rescheduling || !rescheduleDate}>
+              {rescheduling ? 'Moving...' : rescheduleDate ? `Move to ${formatDayLabel(rescheduleDate)}` : 'Pick a day'}
             </button>
           </DialogFooter>
         </DialogContent>

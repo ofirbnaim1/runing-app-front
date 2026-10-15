@@ -12,6 +12,8 @@ type DayPickerProps = {
   value: string;
   onChange: (date: string) => void;
   today?: string;
+  /** Week shown first when nothing is selected yet (defaults to this week). */
+  initialWeekStart?: string;
   /** Days that cannot be picked, e.g. the day a workout is already on. */
   isDisabled?: (date: string) => boolean;
   /** Short line under the days, e.g. "Now on Tue, Oct 14". */
@@ -23,8 +25,8 @@ type DayPickerProps = {
  * One week of day buttons (Sunday first) with previous / next week arrows. Radio-group
  * semantics: one tab stop, arrow keys move and select. Every button is at least 44px.
  */
-export function DayPicker({ label, value, onChange, today = todayIsoDate(), isDisabled, hint, className }: DayPickerProps) {
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(value || today));
+export function DayPicker({ label, value, onChange, today = todayIsoDate(), initialWeekStart, isDisabled, hint, className }: DayPickerProps) {
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(value || initialWeekStart || today));
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
 
   // Follow a selection made outside the picker (e.g. a reset when the dialog opens).

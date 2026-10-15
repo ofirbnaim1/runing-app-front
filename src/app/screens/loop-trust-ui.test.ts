@@ -68,7 +68,8 @@ test('scheduled workout rows open their detail through a real link, keeping the 
   assert.match(source, /<li key=\{actionMenuId\} className="[^"]*\brelative\b/);
   assert.match(source, /<div className="relative z-10 flex w-full flex-wrap items-center justify-start gap-2/);
   assert.match(source, /<details className="[^"]*relative z-10/);
-  for (const action of ['Send to Garmin', 'Send all to Garmin', 'Reschedule', 'Cancel workout']) {
+  // "Reschedule" is now "Move to…" (a day picker).
+  for (const action of ['Send to Garmin', 'Send all to Garmin', 'Move to…', 'Cancel workout']) {
     assert.ok(source.includes(action), action);
   }
   // No click handlers on non-interactive elements.
