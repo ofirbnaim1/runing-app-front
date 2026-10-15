@@ -439,10 +439,12 @@ export function WorkoutComparison() {
   // Another athlete (coach switching who they view) starts from an empty comparison.
   const athleteRef = useRef(athleteEmail);
   useEffect(() => {
-    if (athleteRef.current === athleteEmail) {
+    const previous = athleteRef.current;
+    athleteRef.current = athleteEmail;
+    // The first email to arrive is not a switch: keep the selection from the URL.
+    if (previous === athleteEmail || !previous) {
       return;
     }
-    athleteRef.current = athleteEmail;
     setSelectedWorkoutIds([]);
     setAvailableWorkouts([]);
     setComparison(null);
