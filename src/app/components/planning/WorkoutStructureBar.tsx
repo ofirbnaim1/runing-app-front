@@ -3,6 +3,7 @@ import type { WorkoutStep } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
 import { formatDistance, formatDuration } from './workout-step-utils';
 import {
+  formatApproxTotal,
   summarizeWorkoutStructure,
   type StepIntensity,
   type StructureSegment,
@@ -63,22 +64,22 @@ export function StepsStructureBar({ steps, height, className }: { steps: Workout
   return <WorkoutStructureBar segments={summary.segments} height={height} className={className} />;
 }
 
-/** "11.0 km · 54 min" style meta line for a step list; empty parts are skipped. */
+/** "11.0 km · 54:00 · 8 steps" meta line for a step list; empty parts are skipped, partial totals get "≈". */
 export function formatWorkoutMeta(steps: WorkoutStep[]): string {
   const summary = summarizeWorkoutStructure(steps);
   const parts: string[] = [];
-  if (summary.totalMeters > 0) parts.push(formatDistance(summary.totalMeters));
-  if (summary.totalSeconds > 0) parts.push(`~${formatDuration(summary.totalSeconds)}`);
+  if (summary.totalMeters > 0) parts.push(formatApproxTotal(formatDistance(summary.totalMeters), summary.distancePartial));
+  if (summary.totalSeconds > 0) parts.push(formatApproxTotal(formatDuration(summary.totalSeconds), summary.timePartial));
   parts.push(`${summary.stepCount} ${summary.stepCount === 1 ? 'step' : 'steps'}`);
   return parts.join(' · ');
 }
 
-function SummaryStat({ label, value, unit }: { label: string; value: string; unit?: string }) {
+function SummaryStat({ label, value, unit, approximate = false }: { label: string; value: string; unit?: string; approximate?: boolean }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="g-label">{label}</span>
-      <span className="g-num text-[22px] font-normal leading-tight text-g-text">
-        {value}
+      <span className="g-num text-[22px] font-normal leading-tight text-g-text" data-approximate={approximate ? 'true' : undefined}>
+        {formatApproxTotal(value, approximate)}
         {unit ? <span className="g-unit ml-1">{unit}</span> : null}
       </span>
     </div>
@@ -100,14 +101,22 @@ export function WorkoutSummaryPanel({ steps, children, className }: WorkoutSumma
       <span className="g-label">Summary</span>
       <WorkoutStructureBar segments={summary.segments} height={30} />
       <div className="grid grid-cols-2 gap-3">
-        <SummaryStat label="Distance" value={summary.totalMeters > 0 ? (summary.totalMeters / 1000).toFixed(1) : '—'} unit={summary.totalMeters > 0 ? 'km' : undefined} />
-        <SummaryStat label="Est. time" value={formatDuration(summary.totalSeconds)} />
+        <SummaryStat
+          label="Distance"
+          value={summary.totalMeters > 0 ? (summary.totalMeters / 1000).toFixed(1) : '—'}
+          unit={summary.totalMeters > 0 ? 'km' : undefined}
+          approximate={summary.distancePartial}
+        />
+        <SummaryStat label="Est. time" value={formatDuration(summary.totalSeconds)} approximate={summary.timePartial} />
         <SummaryStat label="Steps" value={String(summary.stepCount)} />
         <SummaryStat label="Hard" value={String(summary.hardSharePercent)} unit="%" />
       </div>
       {children}
       <p className="g-small g-muted m-0">
-        Totals use fixed distances and paces only. VDOT targets resolve to each athlete&apos;s training pace when assigned.
+        {summary.distancePartial || summary.timePartial
+          ? '≈ means some steps have no pace yet, so they are left out of that total. '
+          : ''}
+        Totals use fixed distances and paces only. VDOT targets resolve to each athlete&apos;s training pace when scheduled.
       </p>
     </section>
   );

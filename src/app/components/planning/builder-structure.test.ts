@@ -5,6 +5,7 @@ import {
   MAX_EXPANDED_REPEATS,
   buildStructureSegments,
   classifyStepIntensity,
+  formatApproxTotal,
   formatVdotZoneChip,
   summarizeWorkoutStructure,
 } from './builder-structure.ts';
@@ -95,6 +96,32 @@ test('summary reports executed steps, hard share and planned totals', () => {
   assert.ok(summary.totalSeconds >= 270);
 });
 
+test('partial totals are flagged per total so they can be marked with ≈', () => {
+  // Distance steps without a pace: the distance is exact, the time is unknown.
+  const intervals = [step({
+    stepType: 'repeat',
+    repeatCount: 6,
+    children: [
+      step({ durationKind: 'distance', durationValue: 800, durationUnit: 'meters' }),
+      step({ stepType: 'recover', durationKind: 'distance', durationValue: 400, durationUnit: 'meters' }),
+    ],
+  })];
+  const exactDistance = summarizeWorkoutStructure(intervals);
+  assert.equal(exactDistance.totalMeters, 7200);
+  assert.equal(exactDistance.totalSeconds, 0);
+  assert.deepEqual([exactDistance.partial, exactDistance.distancePartial, exactDistance.timePartial], [true, false, false]);
+
+  // A 60 s starter step adds time but no distance: both totals now leave something out.
+  const mixed = summarizeWorkoutStructure([step({}), ...intervals]);
+  assert.deepEqual([mixed.partial, mixed.distancePartial, mixed.timePartial], [true, true, true]);
+  assert.equal(formatApproxTotal('7.2 km', mixed.distancePartial), '≈ 7.2 km');
+
+  // Fixed paces resolve everything: nothing is marked.
+  const paced = summarizeWorkoutStructure([step({ durationKind: 'distance', durationValue: 1, durationUnit: 'km', plannedNotes: '4:00' })]);
+  assert.deepEqual([paced.partial, paced.distancePartial, paced.timePartial, paced.totalSeconds], [false, false, false, 240]);
+  assert.equal(formatApproxTotal('04:00', paced.timePartial), '04:00');
+});
+
 test('empty and lap-button workouts are safe', () => {
   assert.deepEqual(summarizeWorkoutStructure([]), {
     segments: [],
@@ -102,6 +129,9 @@ test('empty and lap-button workouts are safe', () => {
     hardSharePercent: 0,
     totalSeconds: 0,
     totalMeters: 0,
+    partial: false,
+    distancePartial: false,
+    timePartial: false,
   });
   const lap = summarizeWorkoutStructure([step({ advancementType: 'lap_button_press', durationValue: null, durationUnit: '' })]);
   assert.equal(lap.segments[0].weight, 60);

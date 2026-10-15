@@ -11,6 +11,16 @@ import {
 import { cn } from '../ui/utils';
 import { formatVdotTargetLabel, isVdotTarget, VDOT_TARGET_OPTIONS, type VdotTarget } from './vdot-targets';
 import { classifyStepIntensity, formatVdotZoneChip, type StepIntensity } from './builder-structure';
+import {
+  MIN_REPEAT_COUNT,
+  createDefaultRepeatBlock,
+  describeRepeatBlock,
+  normalizeRepeatCount,
+  readRepeatQuickFields,
+  setRepeatChildDuration,
+  setRepeatCount,
+  type RepeatQuickField,
+} from './repeat-block';
 
 const STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown', 'repeat'] as const;
 const CHILD_STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown'] as const;
@@ -263,22 +273,6 @@ function summarizeTarget(plannedNotes: string) {
   }
 }
 
-function summarizeRepeatChildren(step: WorkoutStep) {
-  const children = step.children ?? [];
-  if (children.length === 0) return 'No child steps';
-
-  const firstTwo = children.slice(0, 2).map((child) => {
-    const target = summarizeTarget(child.plannedNotes);
-    const duration = child.durationValue == null || Number.isNaN(child.durationValue)
-      ? 'No duration'
-      : `${child.durationValue} ${child.durationUnit}`;
-    return `${formatStepType(child.stepType)} ${duration}${target === 'No target' ? '' : ` @ ${target}`}`;
-  });
-
-  const suffix = children.length > 2 ? ` +${children.length - 2} more` : '';
-  return firstTwo.join(' | ') + suffix;
-}
-
 
 const STEP_TYPE_LABELS: Record<string, string> = {
   warmup: 'Warm-up',
@@ -340,6 +334,8 @@ type EditableNumberInputProps = {
   step?: string;
   placeholder?: string;
   className?: string;
+  /** For inputs without a visible <label>, e.g. the inline repeat fields. */
+  ariaLabel?: string;
 };
 
 function EditableNumberInput({
@@ -351,6 +347,7 @@ function EditableNumberInput({
   step,
   placeholder,
   className,
+  ariaLabel,
 }: EditableNumberInputProps) {
   const [draftValue, setDraftValue] = useState(value == null ? '' : String(value));
 
@@ -388,7 +385,66 @@ function EditableNumberInput({
       onBlur={(e) => commit(e.target.value)}
       className={cn(FIELD_CONTROL_CLASS, 'g-num', className)}
       placeholder={placeholder}
+      aria-label={ariaLabel}
     />
+  );
+}
+
+type RepeatQuickEditorProps = {
+  step: WorkoutStep;
+  label: string;
+  onChange: (next: WorkoutStep) => void;
+};
+
+/** Inline "6 × (800 m run + 400 m recovery)": count, work and recovery edited right on the block. */
+function RepeatQuickEditor({ step, label, onChange }: RepeatQuickEditorProps) {
+  const fields = readRepeatQuickFields(step);
+  const renderChild = (field: RepeatQuickField | null, role: 'Run' | 'Recovery') => {
+    if (!field) return null;
+    if (!field.editable) {
+      return <span className="g-small g-sub">{field.typeWord} to lap press</span>;
+    }
+    return (
+      <span className="inline-flex min-w-0 items-center gap-1.5">
+        <EditableNumberInput
+          min="0"
+          step="any"
+          value={field.value}
+          onChange={(nextValue) => onChange(setRepeatChildDuration(step, field.childIndex, nextValue))}
+          className="w-[5.5rem]"
+          ariaLabel={`${role} ${field.unitLabel === 'm' || field.unitLabel === 'km' ? 'distance' : 'time'} (${field.unitLabel}), ${label}`}
+        />
+        <span className="g-small g-sub whitespace-nowrap">{field.unitLabel} {field.typeWord}</span>
+      </span>
+    );
+  };
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div
+        className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 text-sm text-g-text"
+        role="group"
+        aria-label={`${label}: repeats, run and recovery`}
+        data-testid="repeat-quick-editor"
+      >
+        <EditableNumberInput
+          min={String(MIN_REPEAT_COUNT)}
+          step="1"
+          value={fields.count}
+          onChange={(nextValue) => onChange(setRepeatCount(step, nextValue))}
+          onBlurValue={normalizeRepeatCount}
+          className="w-[4.5rem]"
+          ariaLabel={`Repeats, ${label}`}
+        />
+        <span className="g-sub" aria-hidden="true">× (</span>
+        {renderChild(fields.work, 'Run')}
+        {fields.recovery ? <span className="g-sub" aria-hidden="true">+</span> : null}
+        {renderChild(fields.recovery, 'Recovery')}
+        {fields.extraChildren > 0 ? <span className="g-small g-sub">+ {fields.extraChildren} more</span> : null}
+        <span className="g-sub" aria-hidden="true">)</span>
+      </div>
+      <p className="g-small g-muted m-0">Open a step below to add a pace or change its type.</p>
+    </div>
   );
 }
 
@@ -741,7 +797,7 @@ function formatStepType(stepType: string) {
 
 function summarizeStep(step: WorkoutStep) {
   if (step.stepType === 'repeat') {
-    return `${summarizeDuration(step)} - ${(step.children ?? []).length} steps - ${summarizeRepeatChildren(step)}`;
+    return describeRepeatBlock(step);
   }
 
   if (step.advancementType === 'lap_button_press') {
@@ -916,15 +972,16 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
     setStepCollapsed(created.stepKey, false);
   };
 
-  // Same shape as choosing "repeat" in the step type select on a new step, with one run child ready.
+  // A new block is already a session, 6 × (800 m run + 400 m recovery): the count, distance and
+  // recovery are edited inline, so its two steps start folded.
   const addRepeatBlock = () => {
-    const created = createStep({
-      stepType: 'repeat',
-      repeatCount: 2,
-      children: [createStep({ stepType: 'run' })],
-    });
+    const created = createDefaultRepeatBlock();
     onChange([...safeSteps, created]);
-    setStepCollapsed(created.stepKey, false);
+    setCollapsedStepKeys((current) => ({
+      ...current,
+      [created.stepKey]: false,
+      ...Object.fromEntries(created.children.map((child) => [child.stepKey, true])),
+    }));
   };
 
   const addChildStep = (index: number) => {
@@ -1029,12 +1086,19 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                         <select
                           value={step.stepType}
                           onChange={(e) =>
-                            updateStep(index, (current) => ({
-                              ...current,
-                              stepType: e.target.value,
-                              repeatCount: e.target.value === 'repeat' ? current.repeatCount ?? 2 : null,
-                              children: e.target.value === 'repeat' ? current.children : [],
-                            }))
+                            updateStep(index, (current) => {
+                              if (e.target.value === 'repeat' && (current.children ?? []).length === 0) {
+                                // Same starting block as "Add repeat block".
+                                const block = createDefaultRepeatBlock();
+                                return { ...current, stepType: 'repeat', repeatCount: block.repeatCount, children: block.children };
+                              }
+                              return {
+                                ...current,
+                                stepType: e.target.value,
+                                repeatCount: e.target.value === 'repeat' ? current.repeatCount ?? MIN_REPEAT_COUNT : null,
+                                children: e.target.value === 'repeat' ? current.children : [],
+                              };
+                            })
                           }
                           className={FIELD_CONTROL_CLASS}
                         >
@@ -1127,28 +1191,16 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                             </>
                           )}
                         </>
-                      ) : (
-                        <Field label="Repeat count">
-                          <EditableNumberInput
-                            min="2"
-                            step="1"
-                            value={step.repeatCount}
-                            onChange={(nextValue) =>
-                              updateStep(index, (current) => ({
-                                ...current,
-                                repeatCount: nextValue,
-                              }))
-                            }
-                            onBlurValue={(nextValue) => {
-                              if (nextValue == null || nextValue < 2) {
-                                return 2;
-                              }
-                              return Math.floor(nextValue);
-                            }}
-                          />
-                        </Field>
-                      )}
+                      ) : null}
                     </div>
+
+                    {isRepeat ? (
+                      <RepeatQuickEditor
+                        step={step}
+                        label={stepLabel}
+                        onChange={(next) => updateStep(index, () => next)}
+                      />
+                    ) : null}
 
                     {!isRepeat && !isLapButtonPress ? (
                       <TargetEditor

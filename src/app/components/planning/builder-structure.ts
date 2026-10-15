@@ -26,7 +26,18 @@ export type WorkoutStructureSummary = {
   /** Planned totals without athlete context; 0 means "not estimated". */
   totalSeconds: number;
   totalMeters: number;
+  /** Some step could not be converted without a pace, so a total leaves part of the workout out. */
+  partial: boolean;
+  /** Time-only steps without a pace are missing from totalMeters. */
+  distancePartial: boolean;
+  /** Distance-only steps without a pace are missing from totalSeconds. */
+  timePartial: boolean;
 };
+
+/** Marks a total that leaves part of the workout out: "≈ 7.2 km". */
+export function formatApproxTotal(text: string, partial: boolean): string {
+  return partial ? `≈ ${text}` : text;
+}
 
 /** Repeats are expanded at most this many times in the bar so a 50 × 100 m session stays readable. */
 export const MAX_EXPANDED_REPEATS = 12;
@@ -180,5 +191,8 @@ export function summarizeWorkoutStructure(steps: WorkoutStep[]): WorkoutStructur
     hardSharePercent: hardShare(safeSteps),
     totalSeconds: totals.totalSeconds,
     totalMeters: totals.totalMeters,
+    partial: totals.partial,
+    distancePartial: totals.totalMeters > 0 && totals.unresolvedDistanceContributions > 0,
+    timePartial: totals.totalSeconds > 0 && totals.unresolvedTimeContributions > 0,
   };
 }
