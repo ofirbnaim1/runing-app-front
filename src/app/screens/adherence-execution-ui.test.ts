@@ -37,7 +37,7 @@ test('coach dashboard splits team compliance into done and on target', () => {
 
 test('roster has separate Done and On target columns and group numbers', () => {
   const roster = read('src/app/screens/PlanningAthletes.tsx');
-  assert.match(roster, /\{ key: 'adherence', label: 'Done' \},\s*\{ key: 'compliance', label: 'On target' \},/);
+  assert.match(roster, /\{ key: 'adherence', label: tk\('Done'\) \},\s*\{ key: 'compliance', label: tk\('On target'\) \},/);
   assert.match(roster, /<td><RosterAdherence row=\{row\} \/><\/td>\s*<td><RosterExecution row=\{row\} \/><\/td>/);
   assert.match(roster, /<PlanScoresInline scores=\{groupScores\(selectedRosterGroup\)\} \/>/);
   assert.doesNotMatch(roster, /RosterCompliance|formatCompliance\(selectedRosterGroup/);

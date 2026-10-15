@@ -2,6 +2,8 @@
 // order for the hub inbox and the roster. Backend rules: docs/api-contract.md (D3, B5) in the backend
 // repo. Pure, no React, so it runs under `node --test`.
 
+import { t, tk, tn } from '../i18n/i18n.ts';
+
 /** Most urgent first. The backend sends each athlete's reasons in this order too. */
 export const ATTENTION_REASON_ORDER = [
   'delivery_failed',
@@ -28,17 +30,17 @@ export type AttentionReasonInfo = {
 };
 
 const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
-  delivery_failed: { label: "Workout didn't reach Garmin", action: 'Resend the workout', tone: 'missed' },
+  delivery_failed: { label: tk("Workout didn't reach Garmin"), action: tk('Resend the workout'), tone: 'missed' },
   // Pain is the danger tone: the coral 'missed' colour, always with the words next to it.
-  pain_reported: { label: 'Reported pain', action: 'Check in about the pain', tone: 'missed' },
-  missed_key_session: { label: 'Missed a key session', action: 'Check in', tone: 'missed' },
-  missed_workouts: { label: 'Missed workouts', action: 'Check in about the missed runs', tone: 'missed' },
-  no_upcoming_plan: { label: 'Nothing planned next week', action: 'Schedule workouts', tone: 'planned' },
-  load_spike: { label: 'Big jump in volume', action: 'Review their load', tone: 'partial' },
-  low_adherence: { label: 'Skipping sessions', action: 'Talk about the plan', tone: 'partial' },
-  low_compliance: { label: 'Runs off target', action: 'Review the target paces', tone: 'partial' },
-  garmin_reconnect: { label: 'Garmin disconnected', action: 'Ask them to reconnect Garmin', tone: 'partial' },
-  no_recent_run: { label: 'No run in 7 days', action: 'Check in', tone: 'neutral' },
+  pain_reported: { label: tk('Reported pain'), action: tk('Check in about the pain'), tone: 'missed' },
+  missed_key_session: { label: tk('Missed a key session'), action: tk('Check in'), tone: 'missed' },
+  missed_workouts: { label: tk('Missed workouts'), action: tk('Check in about the missed runs'), tone: 'missed' },
+  no_upcoming_plan: { label: tk('Nothing planned next week'), action: tk('Schedule workouts'), tone: 'planned' },
+  load_spike: { label: tk('Big jump in volume'), action: tk('Review their load'), tone: 'partial' },
+  low_adherence: { label: tk('Skipping sessions'), action: tk('Talk about the plan'), tone: 'partial' },
+  low_compliance: { label: tk('Runs off target'), action: tk('Review the target paces'), tone: 'partial' },
+  garmin_reconnect: { label: tk('Garmin disconnected'), action: tk('Ask them to reconnect Garmin'), tone: 'partial' },
+  no_recent_run: { label: tk('No run in 7 days'), action: tk('Check in'), tone: 'neutral' },
 };
 
 function normalize(reason: string | null | undefined): string {
@@ -49,8 +51,8 @@ function normalize(reason: string | null | undefined): string {
 export function getAttentionReasonInfo(reason: string): AttentionReasonInfo {
   const key = normalize(reason);
   const info = REASON_INFO[key];
-  if (info) return { reason: key, ...info };
-  return { reason: key, label: key.replace(/_/g, ' ') || 'Needs attention', action: 'Open the athlete', tone: 'neutral' };
+  if (info) return { reason: key, label: t(info.label), action: t(info.action), tone: info.tone };
+  return { reason: key, label: key.replace(/_/g, ' ') || t('Needs attention'), action: t('Open the athlete'), tone: 'neutral' };
 }
 
 /** Position in the urgency order; unknown reasons come after every known one. */
@@ -117,12 +119,12 @@ export function formatAttentionReason(reason: string, facts: AttentionFacts = {}
   switch (info.reason) {
     case 'missed_workouts':
       return isFiniteNumber(facts.missedCount) && facts.missedCount > 0
-        ? `${facts.missedCount} missed ${facts.missedCount === 1 ? 'workout' : 'workouts'}`
+        ? tn(facts.missedCount, '{count} missed workout', '{count} missed workouts')
         : info.label;
     case 'low_adherence':
-      return isFiniteNumber(facts.adherenceRate) ? `${info.label} (${Math.round(facts.adherenceRate * 100)}% done)` : info.label;
+      return isFiniteNumber(facts.adherenceRate) ? t('{label} ({percent}% done)', { label: info.label, percent: Math.round(facts.adherenceRate * 100) }) : info.label;
     case 'low_compliance':
-      return isFiniteNumber(facts.complianceScore) ? `${info.label} (${Math.round(facts.complianceScore * 100)}% on target)` : info.label;
+      return isFiniteNumber(facts.complianceScore) ? t('{label} ({percent}% on target)', { label: info.label, percent: Math.round(facts.complianceScore * 100) }) : info.label;
     default:
       return info.label;
   }
@@ -144,10 +146,10 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
   const id = encodeURIComponent(athleteId);
   switch (normalize(reason)) {
     case 'delivery_failed':
-      return { to: `/planning/assignments?athleteId=${id}&view=list`, label: 'Resend' };
+      return { to: `/planning/assignments?athleteId=${id}&view=list`, label: t('Resend') };
     case 'no_upcoming_plan':
-      return { to: `/planning/athlete-view?athleteId=${id}`, label: 'Schedule' };
+      return { to: `/planning/athlete-view?athleteId=${id}`, label: t('Schedule') };
     default:
-      return { to: `/planning/athlete-view?athleteId=${id}`, label: 'Open' };
+      return { to: `/planning/athlete-view?athleteId=${id}`, label: t('Open') };
   }
 }

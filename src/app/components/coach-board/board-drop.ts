@@ -1,4 +1,5 @@
 import { PENDING_ID_PREFIX } from './board-grid.ts';
+import { t, tk } from '../../i18n/i18n.ts';
 import { formatDayLabel } from '../planning/schedule-weeks.ts';
 
 // B15 coach board: what a drop means, and the optimistic change it makes to the loaded list.
@@ -26,8 +27,9 @@ export type BoardDropResult =
   | { kind: 'none' }
   | { kind: 'invalid'; reason: string };
 
-export const OTHER_ATHLETE_REASON = 'A workout stays with its athlete. Drop it on another day in the same row.';
-export const DUPLICATE_DAY_REASON = 'This workout is already on that day.';
+/** English keys: render with t(). */
+export const OTHER_ATHLETE_REASON = tk('A workout stays with its athlete. Drop it on another day in the same row.');
+export const DUPLICATE_DAY_REASON = tk('This workout is already on that day.');
 
 /** Resolves a drop on a cell. `assignments` is the loaded week, used to block duplicates. */
 export function resolveBoardDrop(
@@ -56,11 +58,11 @@ export function resolveBoardDrop(
 export function describeDropPreview(result: BoardDropResult): { valid: boolean; label: string } {
   switch (result.kind) {
     case 'move':
-      return { valid: true, label: `Move to ${formatDayLabel(result.toDate)}` };
+      return { valid: true, label: t('Move to {day}', { day: formatDayLabel(result.toDate) }) };
     case 'schedule':
-      return { valid: true, label: `Schedule on ${formatDayLabel(result.date)}` };
+      return { valid: true, label: t('Schedule on {day}', { day: formatDayLabel(result.date) }) };
     case 'invalid':
-      return { valid: false, label: result.reason };
+      return { valid: false, label: t(result.reason) };
     default:
       return { valid: false, label: '' };
   }
@@ -120,13 +122,13 @@ export type BoardUndo =
 
 /** The toast after a successful drop. */
 export function describeBoardChange(undo: BoardUndo, athleteName: string): string {
-  if (undo.kind === 'move') return `Moved ${undo.name} to ${formatDayLabel(undo.toDate)}.`;
-  return `Scheduled ${undo.name} for ${athleteName}. Send it to Garmin from the list.`;
+  if (undo.kind === 'move') return t('Moved {name} to {day}.', { name: undo.name, day: formatDayLabel(undo.toDate) });
+  return t('Scheduled {name} for {athlete}. Send it to Garmin from the list.', { name: undo.name, athlete: athleteName });
 }
 
 /** The toast after Undo worked. */
 export function describeUndone(undo: BoardUndo): string {
   return undo.kind === 'move'
-    ? `${undo.name} is back on ${formatDayLabel(undo.fromDate)}.`
-    : `${undo.name} was removed.`;
+    ? t('{name} is back on {day}.', { name: undo.name, day: formatDayLabel(undo.fromDate) })
+    : t('{name} was removed.', { name: undo.name });
 }

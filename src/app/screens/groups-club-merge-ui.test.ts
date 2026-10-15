@@ -27,7 +27,7 @@ test('every group action stays reachable', () => {
     assert.ok(groups.includes(call), call);
   }
   assert.match(groups, /Athletes can belong to only one active group\./);
-  assert.match(groups, /aria-label=\{`Delete group \$\{selectedGroup\.name\}`\}/);
+  assert.match(groups, /aria-label=\{t\('Delete group \{name\}', \{ name: selectedGroup\.name \}\)\}/);
 });
 
 test('roster metrics are optional and never faked', () => {

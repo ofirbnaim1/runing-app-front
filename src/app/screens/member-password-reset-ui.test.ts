@@ -23,7 +23,7 @@ test('Club Members resets members below the caller and shows a new coach passwor
   const screen = read('src/app/screens/ClubMembers.tsx');
   assert.match(screen, /useMemberPasswordReset\(\(target\) => resetClubMemberPassword\(target\.userId\)\)/);
   assert.match(screen, /canResetMemberPassword\(authContext\?\.role, member\.role, member\.userId === authContext\?\.user\?\.userId\)/);
-  assert.match(screen, /aria-label=\{`Reset password for \$\{member\.fullName \|\| member\.email\}`\}/);
+  assert.match(screen, /aria-label=\{t\('Reset password for \{name\}', \{ name: member\.fullName \|\| member\.email \}\)\}/);
   assert.match(screen, /<TemporaryPasswordDialog result=\{createdCoach\}/);
   assert.doesNotMatch(screen, /Temporary password: \$\{/);
 });

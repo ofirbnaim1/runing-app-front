@@ -49,9 +49,9 @@ test('the coach hub loads its counts from one summary request', () => {
 test('glossary: the hub is "Today" and the athlete view is titled with the athlete', () => {
   const hub = read('src/app/screens/PlanningDashboard.tsx');
   const view = read('src/app/screens/PlanningAthleteView.tsx');
-  assert.match(hub, /title="Today"/);
+  assert.match(hub, /title=\{t\('Today'\)\}/);
   assert.doesNotMatch(hub, /Coach Planning Hub/);
-  assert.match(view, /eyebrow=\{isAthleteMode && selectedAthlete \? 'Athlete'/);
+  assert.match(view, /eyebrow=\{isAthleteMode && selectedAthlete \? t\('Athlete'\)/);
   assert.match(view, /\? athleteDisplay\(selectedAthlete\)/);
   assert.doesNotMatch(view, /Athlete Workouts Overview/);
 });

@@ -2,6 +2,7 @@
 // within a reason. Handled rows move to a muted "Show handled" list. Pure, no React, so it runs
 // under `node --test`. Backend rules: docs/api-contract.md (B5) in the backend repo.
 
+import { t, tn } from '../i18n/i18n.ts';
 import type { CoachAttentionItem, CoachUpcomingDay, CoachUpcomingItem } from '../api/planning-contracts';
 import { daysBetween, formatMonthDay, toLocalIsoDay } from './coachGlass.ts';
 import {
@@ -135,7 +136,7 @@ export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | un
   const rows: InboxRow[] = [];
   (athletes ?? []).forEach((athlete) => {
     if (!athlete?.athleteId) return;
-    const name = athlete.displayName?.trim() || 'Athlete';
+    const name = athlete.displayName?.trim() || t('Athlete');
     readAttentionEntries(athlete).forEach((entry) => {
       const key = inboxKey(athlete.athleteId, entry.reason);
       rows.push({
@@ -169,7 +170,7 @@ export function countAthletesWithOpenRows(rows: ReadonlyArray<InboxRow>): number
 
 /** "Marked handled: Dana · Reported pain" */
 export function describeHandledToast(row: Pick<InboxRow, 'name' | 'label'>): string {
-  return `Marked handled: ${row.name} · ${row.label}`;
+  return t('Marked handled: {name} · {label}', { name: row.name, label: row.label });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -180,9 +181,9 @@ const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
 function daysAgoLabel(days: number, iso: string): string {
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return `${days} days ago`;
+  if (days <= 0) return t('Today');
+  if (days === 1) return t('Yesterday');
+  if (days < 7) return tn(days, '{count} day ago', '{count} days ago');
   return formatMonthDay(iso);
 }
 
@@ -206,9 +207,9 @@ export function formatRelativeTime(occurredAt: string | null | undefined, now: D
   const eventIso = toLocalIsoDay(new Date(time));
   const elapsed = now.getTime() - time;
   if (elapsed < -5 * MINUTE) return formatMonthDay(eventIso);
-  if (elapsed < MINUTE) return 'Just now';
-  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)} min ago`;
-  if (elapsed < 24 * HOUR) return `${Math.floor(elapsed / HOUR)} h ago`;
+  if (elapsed < MINUTE) return t('Just now');
+  if (elapsed < HOUR) return t('{count} min ago', { count: Math.floor(elapsed / MINUTE) });
+  if (elapsed < 24 * HOUR) return t('{count} h ago', { count: Math.floor(elapsed / HOUR) });
   const days = daysBetween(eventIso, todayIso);
   return days === null ? null : daysAgoLabel(Math.max(1, days), eventIso);
 }

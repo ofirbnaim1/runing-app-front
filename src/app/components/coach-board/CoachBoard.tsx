@@ -9,6 +9,7 @@ import {
 import { describeBoardDay, formatWeekRange } from '../planning/assignment-board';
 import { formatDayLabel, shiftWeeks, startOfWeek } from '../planning/schedule-weeks';
 import { canToggleKeySession, getKeySessionMenuLabel, isKeySession } from '../planning/key-session';
+import { t, tn } from '../../i18n/i18n.ts';
 import { assignWorkoutTemplate, cancelAssignment, rescheduleAssignment } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import type { AssignedWorkout, WorkoutTemplate } from '../../api/planning-contracts';
@@ -108,7 +109,7 @@ export function CoachBoard({
   const [toast, setToast] = useState<BoardToastState | null>(null);
   const board = useMemo(() => buildCoachBoard(athletes, assignments, weekStart), [assignments, athletes, weekStart]);
   const athleteName = useCallback(
-    (athleteId: string) => athletes.find((athlete) => athlete.athleteId === athleteId)?.name ?? 'the athlete',
+    (athleteId: string) => athletes.find((athlete) => athlete.athleteId === athleteId)?.name ?? t('the athlete'),
     [athletes],
   );
   const activeTemplates = useMemo(
@@ -147,7 +148,7 @@ export function CoachBoard({
       }
       showToast({ message: describeUndone(undo), tone: 'success' });
     } catch (err) {
-      showToast({ message: `Could not undo: ${toApiError(err).message}`, tone: 'error' });
+      showToast({ message: t('Could not undo: {message}', { message: toApiError(err).message }), tone: 'error' });
       onReload();
     }
   }, [onAssignmentsChange, onReload, owner, showToast]);
@@ -156,7 +157,7 @@ export function CoachBoard({
     const result = resolveBoardDrop(payload, target, assignments);
     if (result.kind === 'none') return;
     if (result.kind === 'invalid') {
-      showToast({ message: result.reason, tone: 'error' });
+      showToast({ message: t(result.reason), tone: 'error' });
       return;
     }
     if (result.kind === 'move') {
@@ -169,7 +170,7 @@ export function CoachBoard({
         showToast({ message: describeBoardChange(undo, ''), tone: 'success', onUndo: () => void undoChange(undo) });
       } catch (err) {
         onAssignmentsChange((current) => rollbackMove(current, result.assignmentId, result.fromDate));
-        showToast({ message: `Could not move ${name}: ${toApiError(err).message}`, tone: 'error' });
+        showToast({ message: t('Could not move {name}: {message}', { name, message: toApiError(err).message }), tone: 'error' });
       }
       return;
     }
@@ -187,7 +188,7 @@ export function CoachBoard({
       });
     } catch (err) {
       onAssignmentsChange((current) => resolvePending(current, pending.assignedWorkoutId, []));
-      showToast({ message: `Could not schedule ${payload.name}: ${toApiError(err).message}`, tone: 'error' });
+      showToast({ message: t('Could not schedule {name}: {message}', { name: payload.name, message: toApiError(err).message }), tone: 'error' });
     }
   }, [assignments, athleteName, onAssignmentsChange, owner, showToast, undoChange]);
 
@@ -203,22 +204,22 @@ export function CoachBoard({
   const thisWeek = startOfWeek(today);
 
   return (
-    <section className="flex min-w-0 flex-col gap-3" aria-label="Board" data-testid="coach-board">
+    <section className="flex min-w-0 flex-col gap-3" aria-label={t('Board')} data-testid="coach-board">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <button type="button" className="g-icon-btn" aria-label="Previous week" onClick={() => onWeekChange(shiftWeeks(weekStart, -1))}>
+          <button type="button" className="g-icon-btn" aria-label={t('Previous week')} onClick={() => onWeekChange(shiftWeeks(weekStart, -1))}>
             <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
           </button>
-          <button type="button" className="g-icon-btn" aria-label="Next week" onClick={() => onWeekChange(shiftWeeks(weekStart, 1))}>
+          <button type="button" className="g-icon-btn" aria-label={t('Next week')} onClick={() => onWeekChange(shiftWeeks(weekStart, 1))}>
             <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
           </button>
           <span className="g-h3 g-num" aria-live="polite">{formatWeekRange(weekStart)}</span>
-          {loading ? <span className="g-small g-muted">Loading…</span> : null}
+          {loading ? <span className="g-small g-muted">{t('Loading…')}</span> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {actions}
           {weekStart !== thisWeek ? (
-            <button type="button" className="g-btn" onClick={() => onWeekChange(thisWeek)}>This week</button>
+            <button type="button" className="g-btn" onClick={() => onWeekChange(thisWeek)}>{t('This week')}</button>
           ) : null}
           <button
             type="button"
@@ -228,7 +229,7 @@ export function CoachBoard({
             onClick={() => setLibraryOpen((open) => !open)}
           >
             <Library aria-hidden="true" />
-            Library
+            {t('Library')}
           </button>
         </div>
       </div>
@@ -240,14 +241,14 @@ export function CoachBoard({
           data-testid="coach-board-scroll"
         >
           {board.rows.length === 0 ? (
-            <p className="g-small g-muted m-0 p-4">No athletes match these filters.</p>
+            <p className="g-small g-muted m-0 p-4">{t('No athletes match these filters.')}</p>
           ) : (
             <table className="w-full min-w-[46rem] border-separate border-spacing-0 text-start">
-              <caption className="sr-only">Scheduled workouts by athlete and day, {formatWeekRange(weekStart)}</caption>
+              <caption className="sr-only">{t('Scheduled workouts by athlete and day, {range}', { range: formatWeekRange(weekStart) })}</caption>
               <thead>
                 <tr>
                   <th scope="col" className="sticky start-0 z-20 w-36 min-w-36 bg-g-bg px-3 py-2 text-start">
-                    <span className="g-label">Athlete</span>
+                    <span className="g-label">{t('Athlete')}</span>
                   </th>
                   {board.days.map((date) => {
                     const info = describeBoardDay(date);
@@ -266,7 +267,7 @@ export function CoachBoard({
                   <tr key={row.athleteId}>
                     <th scope="row" className="sticky start-0 z-10 w-36 min-w-36 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top">
                       <span className="block truncate text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
-                      <span className="g-small g-muted g-num">{row.count} {row.count === 1 ? 'workout' : 'workouts'}</span>
+                      <span className="g-small g-muted g-num">{tn(row.count, '{count} workout', '{count} workouts')}</span>
                     </th>
                     {row.cells.map((cell) => {
                       const key = boardCellKey(cell.athleteId, cell.date);
@@ -309,8 +310,8 @@ export function CoachBoard({
                             <button
                               type="button"
                               className="mt-auto inline-flex min-h-11 w-full items-center justify-center rounded-g-sm text-g-muted hover:bg-white/5 hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
-                              aria-label={`Schedule a workout for ${row.name} on ${formatDayLabel(cell.date)}`}
-                              title="Schedule workout"
+                              aria-label={t('Schedule a workout for {name} on {day}', { name: row.name, day: formatDayLabel(cell.date) })}
+                              title={t('Schedule workout')}
                               onClick={() => onScheduleCell(cell.athleteId, cell.date)}
                             >
                               <Plus className="h-4 w-4" aria-hidden="true" />
@@ -330,12 +331,12 @@ export function CoachBoard({
           <aside
             id="coach-board-library"
             className="g-glass flex min-w-0 flex-col gap-2 rounded-g-lg border border-g-hair-soft p-3 lg:sticky lg:top-4 lg:w-60 lg:shrink-0"
-            aria-label="Library"
+            aria-label={t('Library')}
           >
-            <span className="g-h3">Library</span>
-            <p className="g-small g-muted m-0">Drag a workout onto a day. On a phone, press and hold first. Or use + in a day.</p>
+            <span className="g-h3">{t('Library')}</span>
+            <p className="g-small g-muted m-0">{t('Drag a workout onto a day. On a phone, press and hold first. Or use + in a day.')}</p>
             {activeTemplates.length === 0 ? (
-              <p className="g-small g-sub m-0">Your Library is empty.</p>
+              <p className="g-small g-sub m-0">{t('Your Library is empty.')}</p>
             ) : (
               <ul className="m-0 flex min-w-0 list-none gap-1.5 overflow-x-auto p-0 lg:max-h-[60vh] lg:flex-col lg:overflow-y-auto lg:overflow-x-hidden">
                 {activeTemplates.map((template) => (
@@ -354,7 +355,7 @@ export function CoachBoard({
       </div>
 
       <p className="g-small g-muted m-0">
-        Drag a workout to another day to move it. Or open it for “Move to…”, and use + to schedule on a day.
+        {t('Drag a workout to another day to move it. Or open it for “Move to…”, and use + to schedule on a day.')}
       </p>
 
       {drag ? (
@@ -422,7 +423,7 @@ function BoardChipButton({
           type="button"
           disabled={chip.pending}
           className={`flex min-h-11 w-full min-w-0 select-none flex-col items-start gap-0.5 rounded-g-sm border border-g-hair bg-white/[0.04] px-2 py-1.5 text-start [-webkit-touch-callout:none] hover:border-g-hair-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${chip.movable ? 'cursor-grab active:cursor-grabbing' : ''} ${dimmed ? 'opacity-40' : ''} ${chip.pending ? 'animate-pulse' : ''}`}
-          aria-label={`${chip.name}, ${chip.statusLabel}${chip.isKey ? ', key session' : ''}. Open actions`}
+          aria-label={chip.isKey ? t('{name}, {status}, key session. Open actions', { name: chip.name, status: chip.statusLabel }) : t('{name}, {status}. Open actions', { name: chip.name, status: chip.statusLabel })}
           onPointerDown={(event) => {
             // Keeps the menu from opening on press, so a press can become a drag; a click opens it.
             event.preventDefault();
@@ -449,7 +450,7 @@ function BoardChipButton({
       <DropdownMenuContent align="start" sideOffset={6} className="z-[60] w-52">
         {chip.movable ? (
           <DropdownMenuItem onClick={() => { onOpenChange(false); onMoveTo(); }}>
-            Move to…
+            {t('Move to…')}
           </DropdownMenuItem>
         ) : null}
         {canToggleKey ? (
@@ -458,7 +459,7 @@ function BoardChipButton({
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuItem onClick={() => { onOpenChange(false); onShowInList(); }}>
-          Show in list
+          {t('Show in list')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
+import { t, tk, tn } from '../i18n/i18n.ts';
 import { ArrowDown, ArrowUp, CalendarPlus, Check, Pencil, Plus, RefreshCw, Search, Trash2, UserRound, Users, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { Card } from '../components/ui/card';
@@ -186,13 +187,18 @@ function formatSecondsToHHMMSS(seconds: number | null | undefined) {
   return `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:${String(remainder).padStart(2, '0')}`;
 }
 
+/** `fieldLabel` is an English key (use tk()): it is translated inside the message. */
+function pbFormatMessage(fieldLabel: string) {
+  return t('{label}: Use HH:MM:SS format.', { label: t(fieldLabel) });
+}
+
 function parseTimeToSeconds(value: string, fieldLabel: string): number | null {
   const normalized = value.trim();
   if (!normalized) return null;
 
   const parts = normalized.split(':');
   if (parts.length !== 3 || !parts.every((part) => /^\d+$/.test(part))) {
-    throw new Error(`${fieldLabel}: Use HH:MM:SS format.`);
+    throw new Error(pbFormatMessage(fieldLabel));
   }
 
   const [hoursText, minutesText, secondsText] = parts;
@@ -200,7 +206,7 @@ function parseTimeToSeconds(value: string, fieldLabel: string): number | null {
   const minutes = Number(minutesText);
   const seconds = Number(secondsText);
   if (minutes > 59 || seconds > 59) {
-    throw new Error(`${fieldLabel}: Use HH:MM:SS format.`);
+    throw new Error(pbFormatMessage(fieldLabel));
   }
 
   return (hours * 3600) + (minutes * 60) + seconds;
@@ -214,7 +220,7 @@ function toNullableInt(value: string, fieldLabel: string) {
 
   const parsed = Number(normalized);
   if (!Number.isInteger(parsed) || parsed < 0) {
-    throw new Error(`${fieldLabel} must be a non-negative whole number.`);
+    throw new Error(t('{label} must be a non-negative whole number.', { label: t(fieldLabel) }));
   }
 
   return parsed;
@@ -248,23 +254,24 @@ type RosterState =
   | { status: 'unavailable' }
   | { status: 'error'; message: string };
 
+// Labels are English keys: render them with t().
 const ROSTER_VIEWS: { value: RosterView; label: string }[] = [
-  { value: 'all', label: 'All' },
-  { value: 'attention', label: 'Needs attention' },
-  { value: 'reconnect', label: 'Reconnect' },
+  { value: 'all', label: tk('All') },
+  { value: 'attention', label: tk('Needs attention') },
+  { value: 'reconnect', label: tk('Reconnect') },
 ];
 
 const ROSTER_COLUMNS: { key: RosterSortKey; label: string }[] = [
-  { key: 'name', label: 'Athlete' },
-  { key: 'group', label: 'Group' },
-  { key: 'vdot', label: 'VDOT' },
-  { key: 'week', label: 'This week' },
-  { key: 'adherence', label: 'Done' },
-  { key: 'compliance', label: 'On target' },
-  { key: 'lastRun', label: 'Last run' },
+  { key: 'name', label: tk('Athlete') },
+  { key: 'group', label: tk('Group') },
+  { key: 'vdot', label: tk('VDOT') },
+  { key: 'week', label: tk('This week') },
+  { key: 'adherence', label: tk('Done') },
+  { key: 'compliance', label: tk('On target') },
+  { key: 'lastRun', label: tk('Last run') },
 ];
 
-const ROSTER_BACK = { to: '/planning/athletes', label: 'Athletes' };
+const rosterBack = () => ({ to: '/planning/athletes', label: t('Athletes') });
 
 function athleteViewPath(athleteId: string) {
   return `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}`;
@@ -279,12 +286,12 @@ function RosterWeek({ row }: { row: RosterRow }) {
         value={distance}
         max={row.weekTargetKm}
         tone="accent"
-        label={<span className="g-num text-g-text">{distance.toFixed(1)} / {row.weekTargetKm.toFixed(0)} km</span>}
-        ariaLabel={`${distance.toFixed(1)} of ${row.weekTargetKm.toFixed(0)} kilometres in the week`}
+        label={<span className="g-num text-g-text">{distance.toFixed(1)} / {row.weekTargetKm.toFixed(0)} {t('km')}</span>}
+        ariaLabel={t('{distance} of {target} kilometres in the week', { distance: distance.toFixed(1), target: row.weekTargetKm.toFixed(0) })}
       />
     );
   }
-  return <span className="g-small g-num">{distance.toFixed(1)} km <span className="g-muted">· no goal</span></span>;
+  return <span className="g-small g-num">{distance.toFixed(1)} {t('km')} <span className="g-muted">· {t('no goal')}</span></span>;
 }
 
 // Adherence (done of due) and execution (on target) stay two numbers. An older roster without
@@ -332,7 +339,7 @@ function RosterHandled({ row }: { row: RosterRow }) {
   return (
     <span className="g-small g-muted inline-flex min-w-0 items-center gap-1" data-handled="">
       <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span className="truncate">Handled: {row.handledReasons.map(describeAttentionReason).join(' · ')}</span>
+      <span className="truncate">{t('Handled: {reasons}', { reasons: row.handledReasons.map(describeAttentionReason).join(' · ') })}</span>
     </span>
   );
 }
@@ -462,7 +469,7 @@ export function PlanningAthletes() {
       if (request !== rosterRequest.current) return;
       setRoster(isEndpointUnavailable(err)
         ? { status: 'unavailable' }
-        : { status: 'error', message: toApiError(err).message || 'Could not load weekly stats.' });
+        : { status: 'error', message: toApiError(err).message || t('Could not load weekly stats.') });
     }
   }, [currentWeekStart, weekStart]);
 
@@ -544,7 +551,7 @@ export function PlanningAthletes() {
     const plan = groupPlan;
     const target = groups.find((group) => group.groupId === groupTargetId);
     if (!plan || !target) {
-      setGroupError('Choose a group.');
+      setGroupError(t('Choose a group.'));
       return;
     }
     let saved = 0;
@@ -566,7 +573,7 @@ export function PlanningAthletes() {
       clearSelection();
     } catch (err) {
       const message = toApiError(err).message;
-      setGroupError(saved > 0 ? `Saved ${saved} of ${plan.updates.length} group changes. ${message}` : message);
+      setGroupError(saved > 0 ? t('Saved {saved} of {total} group changes. {message}', { saved, total: plan.updates.length, message }) : message);
     } finally {
       setGroupSaving(false);
       if (saved > 0) {
@@ -631,19 +638,19 @@ export function PlanningAthletes() {
     if (!file) return;
 
     if (!ALLOWED_PROFILE_IMAGE_TYPES.has(file.type)) {
-      setFormError('Please choose a JPEG, PNG, or WEBP image.');
+      setFormError(t('Please choose a JPEG, PNG, or WEBP image.'));
       return;
     }
 
     if (file.size > MAX_PROFILE_IMAGE_SIZE_BYTES) {
-      setFormError('Profile images must be 2MB or smaller.');
+      setFormError(t('Profile images must be 2MB or smaller.'));
       return;
     }
 
     const reader = new FileReader();
     const preview = await new Promise<string>((resolve, reject) => {
       reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-      reader.onerror = () => reject(new Error('Could not read selected image.'));
+      reader.onerror = () => reject(new Error(t('Could not read selected image.')));
       reader.readAsDataURL(file);
     });
 
@@ -672,21 +679,21 @@ export function PlanningAthletes() {
     });
 
     if (!uploadResponse.ok) {
-      throw new Error(`Could not upload profile image. Upload returned ${uploadResponse.status}.`);
+      throw new Error(t('Could not upload profile image. Upload returned {status}.', { status: uploadResponse.status }));
     }
 
     const objectKey = (uploadTarget.objectKey || '').trim();
     if (!objectKey) {
-      throw new Error('Image upload did not return objectKey.');
+      throw new Error(t('Image upload did not return objectKey.'));
     }
     return objectKey;
   };
 
   const buildPersonalBests = (): AthletePersonalBests => ({
-    fiveKm: parseTimeToSeconds(form.fiveKm, '5K PB'),
-    tenKm: parseTimeToSeconds(form.tenKm, '10K PB'),
-    halfMarathon: parseTimeToSeconds(form.halfMarathon, 'Half Marathon PB'),
-    marathon: parseTimeToSeconds(form.marathon, 'Marathon PB'),
+    fiveKm: parseTimeToSeconds(form.fiveKm, tk('5K PB')),
+    tenKm: parseTimeToSeconds(form.tenKm, tk('10K PB')),
+    halfMarathon: parseTimeToSeconds(form.halfMarathon, tk('Half Marathon PB')),
+    marathon: parseTimeToSeconds(form.marathon, tk('Marathon PB')),
   });
 
   const saveAthlete = async () => {
@@ -703,12 +710,12 @@ export function PlanningAthletes() {
       const email = form.email.trim();
       const displayName = `${firstName} ${lastName}`.trim();
 
-      if (!firstName) throw new Error('First name is required.');
-      if (!lastName) throw new Error('Last name is required.');
-      if (!email) throw new Error('Email is required.');
-      const base10kPaceSeconds = toNullableInt(form.base10kPaceSeconds, 'Base pace');
+      if (!firstName) throw new Error(t('First name is required.'));
+      if (!lastName) throw new Error(t('Last name is required.'));
+      if (!email) throw new Error(t('Email is required.'));
+      const base10kPaceSeconds = toNullableInt(form.base10kPaceSeconds, tk('Base pace'));
       if (base10kPaceSeconds == null || base10kPaceSeconds <= 0) {
-        setBasePaceError('Base pace is required.');
+        setBasePaceError(t('Base pace is required.'));
         return;
       }
 
@@ -741,7 +748,7 @@ export function PlanningAthletes() {
           marathon: { timeSeconds: parseTimeToSeconds(form.marathon, 'Marathon PB'), date: form.marathonDate, eventLocation: editing?.personalRecords?.marathon?.eventLocation ?? '', notes: editing?.personalRecords?.marathon?.notes ?? '' },
         },
         base10kPaceSeconds,
-        maxHr: toNullableInt(form.maxHr, 'Max HR'),
+        maxHr: toNullableInt(form.maxHr, tk('Max HR')),
       };
 
       setSaving(true);
@@ -751,14 +758,14 @@ export function PlanningAthletes() {
       if (editing) {
         const updatedAthlete = await updatePlanningAthlete(editing.athleteId, payload);
         setAthletes((current) => upsertAthlete(current, updatedAthlete));
-        successMessage = 'Athlete updated.';
+        successMessage = t('Athlete updated.');
       } else {
         const createdAthlete = await createPlanningAthlete(payload);
         setAthletes((current) => upsertAthlete(current, createdAthlete));
         if (createdAthlete.temporaryPassword?.trim()) {
-          successMessage = `Athlete created. Temporary password: ${createdAthlete.temporaryPassword}. The athlete must sign in with their email and this password, then change it on first login.`;
+          successMessage = t('Athlete created. Temporary password: {password}. The athlete must sign in with their email and this password, then change it on first login.', { password: createdAthlete.temporaryPassword });
         } else {
-          successMessage = 'Athlete created. This email already has a password, so no new temporary password was issued. If the athlete cannot sign in, reset their password in Club Members.';
+          successMessage = t('Athlete created. This email already has a password, so no new temporary password was issued. If the athlete cannot sign in, reset their password in Club Members.');
         }
       }
 
@@ -773,7 +780,6 @@ export function PlanningAthletes() {
       if (attemptedServerAction) {
         const status = axios.isAxiosError(err) ? err.response?.status : undefined;
         const apiMessage = apiError.message || '';
-        const actionLabel = editing ? 'update' : 'create';
         const isDuplicateAthleteConflict =
           status === 409 && /already exists/i.test(apiMessage);
         const isCrossClubConflict =
@@ -784,38 +790,40 @@ export function PlanningAthletes() {
           status === 403 && /not permitted|forbidden|not allowed/i.test(apiMessage);
         const title = isDuplicateAthleteConflict
           ? editing
-            ? 'Could not update athlete'
-            : 'Could not create athlete'
+            ? t('Could not update athlete')
+            : t('Could not create athlete')
           : isCrossClubConflict
-          ? 'Athlete belongs to another club'
+          ? t('Athlete belongs to another club')
           : isMultipleMembershipsConflict
-          ? 'Invalid athlete membership data'
+          ? t('Invalid athlete membership data')
           : isMissingPermission
-          ? 'Missing planning permission'
+          ? t('Missing planning permission')
           : selectedProfileImageFile && /upload/i.test(apiError.message)
-          ? 'Could not upload image'
+          ? t('Could not upload image')
           : editing
-            ? 'Could not update athlete'
-            : 'Could not create athlete';
+            ? t('Could not update athlete')
+            : t('Could not create athlete');
         const fallback = isDuplicateAthleteConflict
-          ? 'An athlete with this email already exists in this club.'
+          ? t('An athlete with this email already exists in this club.')
           : isCrossClubConflict
-          ? 'This user already belongs to another club and cannot be added here.'
+          ? t('This user already belongs to another club and cannot be added here.')
           : isMultipleMembershipsConflict
-          ? 'This user has multiple active memberships. Please contact an admin to fix memberships first.'
+          ? t('This user has multiple active memberships. Please contact an admin to fix memberships first.')
           : isMissingPermission
-          ? 'Your account does not have permission to add athletes.'
+          ? t('Your account does not have permission to add athletes.')
           : selectedProfileImageFile && /upload/i.test(apiError.message)
-          ? 'We could not upload this image. Please try again.'
-          : `We could not ${actionLabel} this athlete. Please try again.`;
+          ? t('We could not upload this image. Please try again.')
+          : editing
+            ? t('We could not update this athlete. Please try again.')
+            : t('We could not create this athlete. Please try again.');
         openActionErrorDialog(title, apiError.message || fallback);
       } else {
         const message = apiError.message;
         const nextPbErrors: PbFieldErrors = {};
-        if (message.includes('5K PB: Use HH:MM:SS format.')) nextPbErrors.fiveKm = 'Use HH:MM:SS format.';
-        if (message.includes('10K PB: Use HH:MM:SS format.')) nextPbErrors.tenKm = 'Use HH:MM:SS format.';
-        if (message.includes('Half Marathon PB: Use HH:MM:SS format.')) nextPbErrors.halfMarathon = 'Use HH:MM:SS format.';
-        if (message.includes('Marathon PB: Use HH:MM:SS format.')) nextPbErrors.marathon = 'Use HH:MM:SS format.';
+        if (message.includes(pbFormatMessage(tk('5K PB')))) nextPbErrors.fiveKm = t('Use HH:MM:SS format.');
+        if (message.includes(pbFormatMessage(tk('10K PB')))) nextPbErrors.tenKm = t('Use HH:MM:SS format.');
+        if (message.includes(pbFormatMessage(tk('Half Marathon PB')))) nextPbErrors.halfMarathon = t('Use HH:MM:SS format.');
+        if (message.includes(pbFormatMessage(tk('Marathon PB')))) nextPbErrors.marathon = t('Use HH:MM:SS format.');
 
         if (Object.keys(nextPbErrors).length > 0) {
           setPbFieldErrors(nextPbErrors);
@@ -823,8 +831,8 @@ export function PlanningAthletes() {
           return;
         }
 
-        if (message.includes('Base pace is required.')) {
-          setBasePaceError('Base pace is required.');
+        if (message.includes(t('Base pace is required.'))) {
+          setBasePaceError(t('Base pace is required.'));
           setFormError('');
           return;
         }
@@ -844,13 +852,13 @@ export function PlanningAthletes() {
       await deletePlanningAthlete(clubId, coachEmail, athlete.athleteId);
       setAthletes((current) => current.filter((item) => item.athleteId !== athlete.athleteId));
       setDeleteTarget(null);
-      setSuccess('Athlete deleted.');
+      setSuccess(t('Athlete deleted.'));
       void loadAthletes({ surfaceError: false, showLoading: false, clearDataOnError: false });
     } catch (err) {
       const apiError = toApiError(err);
       openActionErrorDialog(
-        'Could not delete athlete',
-        apiError.message || 'We could not delete this athlete. Please try again in a moment.',
+        t('Could not delete athlete'),
+        apiError.message || t('We could not delete this athlete. Please try again in a moment.'),
       );
     } finally {
       setDeletingAthleteId('');
@@ -883,23 +891,23 @@ export function PlanningAthletes() {
     const attentionLink = getAttentionLink(getMostUrgentReason(row.flags), row.athleteId);
     return (
       <div className="flex shrink-0 items-center justify-end gap-1">
-        {attentionLink.label === 'Resend' ? (
+        {attentionLink.label === t('Resend') ? (
           <Link
             className="g-btn g-btn-accent"
             to={attentionLink.to}
-            state={withBackNavigation({}, ROSTER_BACK)}
-            aria-label={`Resend the workout that didn't reach ${row.name}'s Garmin`}
+            state={withBackNavigation({}, rosterBack())}
+            aria-label={t("Resend the workout that didn't reach {name}'s Garmin", { name: row.name })}
           >
-            Resend
+            {t('Resend')}
           </Link>
         ) : null}
         <Link
           className="g-btn g-btn-sm"
           to={athleteViewPath(row.athleteId)}
-          state={withBackNavigation({}, ROSTER_BACK)}
-          aria-label={`Open ${row.name}`}
+          state={withBackNavigation({}, rosterBack())}
+          aria-label={t('Open {name}', { name: row.name })}
         >
-          Open
+          {t('Open')}
         </Link>
         {athlete ? (
           <>
@@ -907,8 +915,8 @@ export function PlanningAthletes() {
               type="button"
               className="g-icon-btn"
               onClick={() => openEdit(athlete)}
-              title="Edit"
-              aria-label={`Edit athlete ${displayNameOf(athlete)}`}
+              title={t('Edit')}
+              aria-label={t('Edit athlete {name}', { name: displayNameOf(athlete) })}
             >
               <Pencil className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -917,8 +925,8 @@ export function PlanningAthletes() {
               className="g-icon-btn disabled:opacity-40"
               onClick={() => setDeleteTarget(athlete)}
               disabled={deletingAthleteId === athlete.athleteId}
-              title="Delete"
-              aria-label={`Delete athlete ${displayNameOf(athlete)}`}
+              title={t('Delete')}
+              aria-label={t('Delete athlete {name}', { name: displayNameOf(athlete) })}
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -929,28 +937,32 @@ export function PlanningAthletes() {
   };
 
   const groupDockItems = [
-    { value: '', label: 'All groups' },
+    { value: '', label: t('All groups') },
     ...groupChips.map((group) => ({ value: group.groupId, label: group.name })),
   ];
 
   return (
     <div className={`app-screen flex min-w-0 flex-col gap-4 px-4 pt-4 lg:gap-5 lg:px-0 lg:pt-0 ${groupChips.length > 0 || selectedIds.size > 0 ? 'pb-28' : 'pb-6'}`}>
       <ShellTopbarActions>
-        <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={openCreate}>New athlete</button>
+        <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={openCreate}>{t('New athlete')}</button>
       </ShellTopbarActions>
 
       <PageHeader
-        title="Athletes"
-        subtitle={`${rosterRows.length} ${rosterRows.length === 1 ? 'athlete' : 'athletes'}${groupChips.length ? ` · ${groupChips.length} ${groupChips.length === 1 ? 'group' : 'groups'}` : ''}${attentionCount ? ` · ${attentionCount} need attention` : ''}`}
+        title={t('Athletes')}
+        subtitle={[
+          tn(rosterRows.length, '{count} athlete', '{count} athletes'),
+          groupChips.length ? tn(groupChips.length, '{count} group', '{count} groups') : '',
+          attentionCount ? t('{count} need attention', { count: attentionCount }) : '',
+        ].filter(Boolean).join(' · ')}
         actions={(
           <>
             <button type="button" className="g-btn g-btn-sm" onClick={refreshAll}>
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Refresh
+              {t('Refresh')}
             </button>
             <button type="button" className="g-btn g-btn-accent g-btn-sm lg:hidden" onClick={openCreate}>
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              New athlete
+              {t('New athlete')}
             </button>
           </>
         )}
@@ -966,23 +978,23 @@ export function PlanningAthletes() {
       <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <label className="g-search min-w-0 lg:w-96">
           <Search className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-          <span className="sr-only">Search athletes</span>
+          <span className="sr-only">{t('Search athletes')}</span>
           <input
             type="search"
             value={rosterSearch}
             onChange={(event) => setRosterSearch(event.target.value)}
-            placeholder="Search athletes"
+            placeholder={t('Search athletes')}
           />
         </label>
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           {roster.status !== 'unavailable' ? (
-            <WeekNavigator label="Roster week" weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} />
+            <WeekNavigator label={t('Roster week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} />
           ) : null}
           {roster.status === 'ready' ? (
-            <SegmentedControl ariaLabel="Athlete filter" value={rosterView} onChange={setRosterView} options={ROSTER_VIEWS} className="self-start" />
+            <SegmentedControl ariaLabel={t('Athlete filter')} value={rosterView} onChange={setRosterView} options={ROSTER_VIEWS.map((view) => ({ ...view, label: t(view.label) }))} className="self-start" />
           ) : null}
           <label className="flex min-w-0 items-center gap-2">
-            <span className="g-small g-sub shrink-0">Sort</span>
+            <span className="g-small g-sub shrink-0">{t('Sort')}</span>
             <select
               className="g-input h-11 min-w-0 text-base md:text-[13.5px]"
               value={sortKey}
@@ -993,7 +1005,7 @@ export function PlanningAthletes() {
               }}
             >
               {ROSTER_SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
+                <option key={option.value} value={option.value}>{t(option.label)}</option>
               ))}
             </select>
           </label>
@@ -1001,34 +1013,34 @@ export function PlanningAthletes() {
       </div>
 
       {roster.status === 'unavailable' ? (
-        <p className="g-small g-muted m-0">Weekly stats (distance, done, on target, Garmin status) are not available yet. The athlete list still works.</p>
+        <p className="g-small g-muted m-0">{t('Weekly stats (distance, done, on target, Garmin status) are not available yet. The athlete list still works.')}</p>
       ) : roster.status === 'error' ? (
-        <p className="g-small g-warn m-0" role="alert">Weekly stats could not be loaded: {roster.message}</p>
+        <p className="g-small g-warn m-0" role="alert">{t('Weekly stats could not be loaded: {message}', { message: roster.message })}</p>
       ) : null}
 
       {selectedRosterGroup ? (
-        <GlassCard padding="sm" as="section" aria-label={`${selectedRosterGroup.name} ${isCurrentWeek ? 'this week' : 'that week'}`} className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
+        <GlassCard padding="sm" as="section" aria-label={isCurrentWeek ? t('{name} this week', { name: selectedRosterGroup.name }) : t('{name} that week', { name: selectedRosterGroup.name })} className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
           <span className="g-h3">{selectedRosterGroup.name}</span>
-          <span className="g-small g-sub"><span className="g-num text-g-text">{selectedRosterGroup.athleteCount ?? 0}</span> athletes</span>
-          <span className="g-small g-sub"><span className="g-num text-g-text">{selectedRosterGroup.plannedCount ?? 0}</span> planned</span>
+          <span className="g-small g-sub"><span className="g-num text-g-text">{selectedRosterGroup.athleteCount ?? 0}</span> {t('athletes')}</span>
+          <span className="g-small g-sub"><span className="g-num text-g-text">{selectedRosterGroup.plannedCount ?? 0}</span> {t('planned')}</span>
           <PlanScoresInline scores={groupScores(selectedRosterGroup)} />
-          {selectedRosterGroup.missedCount ? <span className="g-small text-missed"><span className="g-num">{selectedRosterGroup.missedCount}</span> missed</span> : null}
+          {selectedRosterGroup.missedCount ? <span className="g-small text-missed"><span className="g-num">{selectedRosterGroup.missedCount}</span> {t('missed')}</span> : null}
         </GlassCard>
       ) : null}
 
       {loading ? (
-        <GlassLoadingState label="Loading athletes..." />
+        <GlassLoadingState label={t('Loading athletes...')} />
       ) : rosterRows.length === 0 ? (
         <GlassEmptyState
           icon={<UserRound />}
-          title="No athletes yet in this club."
-          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>New athlete</button>}
+          title={t('No athletes yet in this club.')}
+          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>{t('New athlete')}</button>}
         />
       ) : visibleRows.length === 0 ? (
-        <GlassEmptyState title="No athletes match these filters." description="Clear the search or pick another group." />
+        <GlassEmptyState title={t('No athletes match these filters.')} description={t('Clear the search or pick another group.')} />
       ) : (
         <>
-          <GlassCard padding="none" as="section" aria-label="Athletes" className="hidden min-w-0 lg:block">
+          <GlassCard padding="none" as="section" aria-label={t('Athletes')} className="hidden min-w-0 lg:block">
             <div className="g-table-scroll">
               <table className="g-table">
                 <thead>
@@ -1041,7 +1053,7 @@ export function PlanningAthletes() {
                           checked={headerSelection === 'all'}
                           ref={(input) => { if (input) input.indeterminate = headerSelection === 'some'; }}
                           onChange={(event) => setSelectedIds((current) => setVisibleSelected(current, visibleIds, event.target.checked))}
-                          aria-label="Select all athletes shown"
+                          aria-label={t('Select all athletes shown')}
                         />
                       </label>
                     </th>
@@ -1055,7 +1067,7 @@ export function PlanningAthletes() {
                           className={column.key === 'week' ? 'w-[22%]' : undefined}
                         >
                           <button type="button" className="inline-flex items-center gap-1 uppercase" onClick={() => changeSort(column.key)}>
-                            {column.key === 'week' && !isCurrentWeek ? 'Week' : column.label}
+                            {column.key === 'week' && !isCurrentWeek ? t('Week') : t(column.label)}
                             {active ? (
                               sortDirection === 'asc' ? <ArrowUp className="h-3 w-3" aria-hidden="true" /> : <ArrowDown className="h-3 w-3" aria-hidden="true" />
                             ) : null}
@@ -1064,7 +1076,7 @@ export function PlanningAthletes() {
                       );
                     })}
                     <th scope="col">Garmin</th>
-                    <th scope="col"><span className="sr-only">Actions</span></th>
+                    <th scope="col"><span className="sr-only">{t('Actions')}</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1079,7 +1091,7 @@ export function PlanningAthletes() {
                               className="h-4 w-4 accent-[var(--g-accent-strong)]"
                               checked={selectedIds.has(row.athleteId)}
                               onChange={(event) => setSelectedIds((current) => toggleSelected(current, row.athleteId, event.target.checked))}
-                              aria-label={`Select ${row.name}`}
+                              aria-label={t('Select {name}', { name: row.name })}
                             />
                           </label>
                         </td>
@@ -1119,15 +1131,15 @@ export function PlanningAthletes() {
             </div>
           </GlassCard>
 
-          <ul className="m-0 flex min-w-0 list-none flex-col gap-3 p-0 lg:hidden" aria-label="Athletes">
+          <ul className="m-0 flex min-w-0 list-none flex-col gap-3 p-0 lg:hidden" aria-label={t('Athletes')}>
             {visibleRows.map((row) => {
               const athlete = athleteById.get(row.athleteId);
               const scores = rosterScores(row);
               const lowScore = scores.adherence?.tone === 'missed' || scores.execution?.tone === 'missed';
               const meta = [
                 row.groupName || null,
-                row.vdot !== null ? `VDOT ${row.vdot.toFixed(1)}` : null,
-                row.lastRunDate ? `last run ${formatLastRun(row.lastRunDate, todayIso)?.toLowerCase()}` : null,
+                row.vdot !== null ? t('VDOT {value}', { value: row.vdot.toFixed(1) }) : null,
+                row.lastRunDate ? t('Last run: {when}', { when: formatLastRun(row.lastRunDate, todayIso) ?? '' }) : null,
               ].filter(Boolean).join(' · ');
               return (
                 <GlassCard key={row.athleteId} as="li" padding="sm" className={`flex min-w-0 flex-col gap-3 ${lowScore ? 'ring-1 ring-[var(--g-missed)]/40' : ''}`}>
@@ -1138,7 +1150,7 @@ export function PlanningAthletes() {
                         className="h-5 w-5 accent-[var(--g-accent-strong)]"
                         checked={selectedIds.has(row.athleteId)}
                         onChange={(event) => setSelectedIds((current) => toggleSelected(current, row.athleteId, event.target.checked))}
-                        aria-label={`Select ${row.name}`}
+                        aria-label={t('Select {name}', { name: row.name })}
                       />
                     </label>
                     <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
@@ -1178,26 +1190,26 @@ export function PlanningAthletes() {
         <div
           className="g-glass g-dock-floating flex min-w-0 flex-wrap items-center justify-center gap-2 rounded-g-lg border border-g-hair px-3 py-2"
           role="region"
-          aria-label="Selected athletes"
+          aria-label={t('Selected athletes')}
           data-testid="roster-bulk-bar"
         >
           <span className="g-small g-num px-1 text-g-text" aria-live="polite">{describeSelectedCount(selectedIds.size)}</span>
           <button type="button" className="g-btn g-btn-accent" onClick={() => void openBulkSchedule()} disabled={templatesLoading}>
             <CalendarPlus aria-hidden="true" />
-            {templatesLoading ? 'Loading...' : 'Schedule workout'}
+            {templatesLoading ? t('Loading...') : t('Schedule workout')}
           </button>
-          <button type="button" className="g-btn" onClick={openAddToGroup} disabled={activeGroups.length === 0} title={activeGroups.length === 0 ? 'Create a group first' : undefined}>
+          <button type="button" className="g-btn" onClick={openAddToGroup} disabled={activeGroups.length === 0} title={activeGroups.length === 0 ? t('Create a group first') : undefined}>
             <Users aria-hidden="true" />
-            Add to group
+            {t('Add to group')}
           </button>
           <button type="button" className="g-btn" onClick={clearSelection}>
             <X aria-hidden="true" />
-            Clear
+            {t('Clear')}
           </button>
         </div>
       ) : groupChips.length > 0 ? (
         <ChipDock
-          ariaLabel="Group"
+          ariaLabel={t('Group')}
           placement="floating"
           size="sm"
           value={activeGroupId}
@@ -1216,7 +1228,7 @@ export function PlanningAthletes() {
         groups={groups}
         initialAthleteIds={selectedList}
         onScheduled={(created) => {
-          setSuccess(`Scheduled for ${created.length === 1 ? '1 athlete' : `${created.length} athletes`}.`);
+          setSuccess(t('Scheduled for {athletes}.', { athletes: tn(created.length, '{count} athlete', '{count} athletes') }));
           void loadRoster();
         }}
         onDelivered={() => void loadRoster()}
@@ -1225,13 +1237,13 @@ export function PlanningAthletes() {
       <Dialog open={groupDialogOpen} onOpenChange={(open) => { if (!groupSaving) setGroupDialogOpen(open); }}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add to group</DialogTitle>
+            <DialogTitle>{t('Add to group')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              {describeSelectedCount(selectedIds.size)}. Pick the group they join.
+              {t('{selected}. Pick the group they join.', { selected: describeSelectedCount(selectedIds.size) })}
             </DialogDescription>
           </DialogHeader>
           <label className="g-field">
-            <span className="g-field-label">Group</span>
+            <span className="g-field-label">{t('Group')}</span>
             <select
               className="g-input h-11 text-base md:text-[13.5px]"
               value={groupTargetId}
@@ -1247,14 +1259,14 @@ export function PlanningAthletes() {
           ) : null}
           {groupError ? <p className="g-small m-0 text-missed" role="alert">{groupError}</p> : null}
           <DialogFooter className="gap-2">
-            <button type="button" className="g-btn" onClick={() => setGroupDialogOpen(false)} disabled={groupSaving}>Cancel</button>
+            <button type="button" className="g-btn" onClick={() => setGroupDialogOpen(false)} disabled={groupSaving}>{t('Cancel')}</button>
             <button
               type="button"
               className="g-btn g-btn-accent"
               onClick={() => void submitAddToGroup()}
               disabled={groupSaving || !groupPlan || groupPlan.updates.length === 0}
             >
-              {groupSaving ? 'Saving...' : 'Add to group'}
+              {groupSaving ? t('Saving...') : t('Add to group')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -1263,9 +1275,9 @@ export function PlanningAthletes() {
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair bg-[#17151D] text-white sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{editing ? 'Edit athlete' : 'Create athlete'}</DialogTitle>
+            <DialogTitle>{editing ? t('Edit athlete') : t('Create athlete')}</DialogTitle>
             <DialogDescription className="text-g-text-2">
-              {editing ? "Update the athlete's details and photo." : "Add the athlete's details. They sign in with this email."}
+              {editing ? t("Update the athlete's details and photo.") : t("Add the athlete's details. They sign in with this email.")}
             </DialogDescription>
           </DialogHeader>
 
@@ -1308,9 +1320,9 @@ export function PlanningAthletes() {
               }}
               basePaceOptions={basePaceOptions}
               showAthleteFields
-              emailNote="This email must be the same email connected to Garmin."
-              basePaceNote="Average pace from the athlete's best representative run."
-              imageNote="JPEG, PNG or WEBP, up to 2 MB. The photo is saved when you save the athlete."
+              emailNote={t('This email must be the same email connected to Garmin.')}
+              basePaceNote={t("Average pace from the athlete's best representative run.")}
+              imageNote={t('JPEG, PNG or WEBP, up to 2 MB. The photo is saved when you save the athlete.')}
               basePaceError={basePaceError}
               personalBestErrors={{
                 pb5k: pbFieldErrors.fiveKm,
@@ -1329,10 +1341,10 @@ export function PlanningAthletes() {
 
           <DialogFooter>
             <Button type="button" variant="outline" className="border-g-hair" onClick={() => setFormOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button type="button" onClick={() => void saveAthlete()} disabled={saving}>
-              {saving ? 'Saving...' : editing ? 'Save athlete' : 'Create athlete'}
+              {saving ? t('Saving...') : editing ? t('Save athlete') : t('Create athlete')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1354,7 +1366,7 @@ export function PlanningAthletes() {
               type="button"
               onClick={() => setActionErrorDialog((current) => ({ ...current, open: false }))}
             >
-              Close
+              {t('Close')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -1370,15 +1382,15 @@ export function PlanningAthletes() {
       >
         <DialogContent className="border-g-hair bg-[#17151D] text-white sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete athlete?</DialogTitle>
+            <DialogTitle>{t('Delete athlete?')}</DialogTitle>
             <DialogDescription className="text-g-text-2">
-              This will permanently remove this athlete from the current club.
+              {t('This will permanently remove this athlete from the current club.')}
             </DialogDescription>
           </DialogHeader>
 
           <DialogFooter>
             <Button type="button" variant="outline" className="border-g-hair" onClick={() => setDeleteTarget(null)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button
               type="button"
@@ -1386,7 +1398,7 @@ export function PlanningAthletes() {
               onClick={() => deleteTarget ? void handleDelete(deleteTarget) : undefined}
               disabled={!deleteTarget || deletingAthleteId === deleteTarget.athleteId}
             >
-              {deleteTarget && deletingAthleteId === deleteTarget.athleteId ? 'Deleting...' : 'Delete athlete'}
+              {deleteTarget && deletingAthleteId === deleteTarget.athleteId ? t('Deleting...') : t('Delete athlete')}
             </Button>
           </DialogFooter>
         </DialogContent>

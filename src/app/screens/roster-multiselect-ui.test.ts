@@ -8,12 +8,12 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8'
 test('the roster selects athletes and acts on all of them from a bulk bar', () => {
   const roster = read('src/app/screens/PlanningAthletes.tsx');
   // A checkbox per row (table and cards) and one for everyone shown.
-  assert.equal(roster.match(/aria-label=\{`Select \$\{row\.name\}`\}/g)?.length, 2);
-  assert.match(roster, /aria-label="Select all athletes shown"/);
+  assert.equal(roster.match(/aria-label=\{t\('Select \{name\}', \{ name: row\.name \}\)\}/g)?.length, 2);
+  assert.match(roster, /aria-label=\{t\('Select all athletes shown'\)\}/);
   assert.match(roster, /input\.indeterminate = headerSelection === 'some'/);
   // "n selected · Schedule workout · Add to group · Clear"
   assert.match(roster, /\{describeSelectedCount\(selectedIds\.size\)\}/);
-  for (const label of ["'Schedule workout'", 'Add to group', 'Clear']) assert.ok(roster.includes(label), label);
+  for (const label of ["t('Schedule workout')", "t('Add to group')", "t('Clear')"]) assert.ok(roster.includes(label), label);
   // Schedule: the one dialog, opened on the selected athletes (one request with athleteIds).
   assert.match(roster, /<ScheduleWorkoutDialog\s+open=\{bulkScheduleOpen\}/);
   assert.match(roster, /initialAthleteIds=\{selectedList\}/);
@@ -25,6 +25,6 @@ test('the roster selects athletes and acts on all of them from a bulk bar', () =
 test('the roster speaks plainly: no S3 or backend logs', () => {
   const roster = read('src/app/screens/PlanningAthletes.tsx');
   assert.doesNotMatch(roster, /S3|backend logs|persisted image URL/);
-  assert.match(roster, /title="Athletes"/);
+  assert.match(roster, /title=\{t\('Athletes'\)\}/);
   assert.doesNotMatch(roster, /Planning Athletes/);
 });

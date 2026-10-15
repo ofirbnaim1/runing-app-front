@@ -3,6 +3,8 @@
 // refuses an athlete that is in another active group), so adding first takes the athletes out of
 // their old group, then saves the new group's member list.
 
+import { t, tn } from '../i18n/i18n.ts';
+
 export type SelectionState = 'none' | 'some' | 'all';
 
 export function toggleSelected(selected: ReadonlySet<string>, id: string, checked: boolean): Set<string> {
@@ -34,7 +36,7 @@ export function pruneSelected(selected: ReadonlySet<string>, existingIds: Iterab
 }
 
 export function describeSelectedCount(count: number): string {
-  return `${count} selected`;
+  return t('{count} selected', { count });
 }
 
 export type RosterGroupLike = {
@@ -93,19 +95,21 @@ export function planAddToGroup(groups: readonly RosterGroupLike[], targetGroupId
 }
 
 export function describeAddToGroupResult(plan: AddToGroupPlan, groupName: string): string {
-  if (plan.added === 0) return `They are already in ${groupName}.`;
-  const athletes = plan.added === 1 ? '1 athlete' : `${plan.added} athletes`;
-  const parts = [`Added ${athletes} to ${groupName}.`];
-  if (plan.moved > 0) parts.push(plan.moved === 1 ? '1 left their old group.' : `${plan.moved} left their old group.`);
-  if (plan.alreadyIn > 0) parts.push(plan.alreadyIn === 1 ? '1 was already in it.' : `${plan.alreadyIn} were already in it.`);
+  if (plan.added === 0) return t('They are already in {group}.', { group: groupName });
+  const athletes = tn(plan.added, '{count} athlete', '{count} athletes');
+  const parts = [t('Added {athletes} to {group}.', { athletes, group: groupName })];
+  if (plan.moved > 0) parts.push(tn(plan.moved, '{count} left their old group.', '{count} left their old group.'));
+  if (plan.alreadyIn > 0) parts.push(tn(plan.alreadyIn, '{count} was already in it.', '{count} were already in it.'));
   return parts.join(' ');
 }
 
 /** What the confirm step says about moves before saving. */
 export function describeAddToGroupPreview(plan: AddToGroupPlan): string {
-  if (plan.added === 0) return 'Everyone selected is already in this group.';
+  if (plan.added === 0) return t('Everyone selected is already in this group.');
   if (plan.moved === 0) return '';
-  return plan.moved === 1
-    ? '1 athlete is in another group and moves to this one. An athlete is in one group at a time.'
-    : `${plan.moved} athletes are in another group and move to this one. An athlete is in one group at a time.`;
+  return tn(
+    plan.moved,
+    '{count} athlete is in another group and moves to this one. An athlete is in one group at a time.',
+    '{count} athletes are in another group and move to this one. An athlete is in one group at a time.',
+  );
 }

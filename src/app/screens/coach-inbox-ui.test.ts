@@ -50,7 +50,7 @@ test('mark handled hides the row at once, offers Undo and keeps the row with an 
   // Undo and Reopen send handled: false.
   assert.match(inbox, /const undo = \(row: InboxRow\) => \{\s*closeToast\(\);\s*changeHandled\(row, false,/);
   assert.match(inbox, /const reopen = \(row: InboxRow\) => \{\s*changeHandled\(row, false,/);
-  assert.match(inbox, /onClick=\{\(\) => undo\(toast\.row\)\}>Undo<\/button>/);
+  assert.match(inbox, /onClick=\{\(\) => undo\(toast\.row\)\}>\{t\('Undo'\)\}<\/button>/);
   assert.match(inbox, /describeHandledToast\(row\)/);
   // The toast floats above the page (not inside the blurred card) and is announced.
   assert.match(inbox, /createPortal\(/);
@@ -59,17 +59,17 @@ test('mark handled hides the row at once, offers Undo and keeps the row with an 
 
 test('handled items sit behind a toggle, muted, with Reopen; the empty state says all clear', () => {
   const inbox = read('src/app/components/coach/CoachTodayInbox.tsx');
-  assert.match(inbox, /`Show handled \(\$\{handled\.length\}\)`/);
+  assert.match(inbox, /t\('Show handled \(\{count\}\)', \{ count: handled\.length \}\)/);
   assert.match(inbox, /aria-expanded=\{showHandled\}/);
   assert.match(inbox, /muted=\{row\.handled\}/);
-  assert.match(inbox, />\s*Reopen\s*</);
+  assert.match(inbox, /\{t\('Reopen'\)\}/);
   assert.match(inbox, /All clear\. Nobody needs you right now\./);
   assert.match(inbox, /getNextSessions\(upcoming, 3\)/);
   // Each row: name, reason (tone + icon + words), detail, relative time, action, Mark handled.
   assert.match(inbox, /<AttentionReasonBadge reason=\{row\.reason\} label=\{row\.label\}/);
   assert.match(inbox, /\{row\.detail \? <p/);
   assert.match(inbox, /<time className="g-small g-muted" dateTime=\{row\.occurredAt\}>\{time\}<\/time>/);
-  assert.match(inbox, /Mark handled\s*<\/button>/);
+  assert.match(inbox, /\{t\('Mark handled'\)\}\s*<\/button>/);
 });
 
 test('every reason badge pairs its colour with an icon and words', () => {
@@ -87,8 +87,8 @@ test('the roster shows a week strip per athlete, handled reasons muted, and a we
   // In the table (under the distance) and on the mobile cards.
   assert.equal(roster.match(/<RosterWeekStrip row=\{row\} todayIso=\{todayIso\} \/>/g)?.length, 2);
   assert.equal(roster.match(/<RosterHandled row=\{row\} \/>/g)?.length, 2);
-  assert.match(roster, /Handled: \{row\.handledReasons\.map\(describeAttentionReason\)\.join\(' · '\)\}/);
-  assert.match(roster, /<WeekNavigator label="Roster week" weekStart=\{weekStart\} currentWeekStart=\{currentWeekStart\} onChange=\{setWeekStart\} \/>/);
+  assert.match(roster, /t\('Handled: \{reasons\}', \{ reasons: row\.handledReasons\.map\(describeAttentionReason\)\.join\(' · '\) \}\)/);
+  assert.match(roster, /<WeekNavigator label=\{t\('Roster week'\)\} weekStart=\{weekStart\} currentWeekStart=\{currentWeekStart\} onChange=\{setWeekStart\} \/>/);
   assert.match(roster, /\}, \[currentWeekStart, weekStart\]\);/);
   // Reason badges carry an icon as well as the colour.
   assert.match(roster, /<AttentionReasonBadge key=\{flag\} reason=\{flag\} \/>/);
@@ -102,7 +102,7 @@ test('the week strip draws a different shape per status and labels every day', (
   assert.match(strip, /status === 'missed' \? <path d="M3\.5 3\.5l7 7M10\.5 3\.5l-7 7"/);
   assert.match(strip, /status === 'planned' \? <circle[^>]*stroke="var\(--g-planned\)"/);
   assert.match(strip, /status === 'unplanned_run' \? <circle cx="7" cy="7" r="2\.25"/);
-  assert.match(strip, /<span className="sr-only">\{day\.isToday \? `\$\{day\.label\} \(today\)` : day\.label\}<\/span>/);
+  assert.match(strip, /<span className="sr-only">\{day\.isToday \? t\('\{label\} \(today\)', \{ label: day\.label \}\) : day\.label\}<\/span>/);
 });
 
 test('scheduled workouts: mark or unmark a key session from the row menu, with a Key badge', () => {

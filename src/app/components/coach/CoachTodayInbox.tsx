@@ -5,6 +5,7 @@ import { Link } from 'react-router';
 import { markAttentionHandled } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import type { CoachNeedsAttentionItem, CoachUpcomingDay } from '../../api/planning-contracts';
+import { t } from '../../i18n/i18n.ts';
 import { getPlanningSession } from '../../planning-session';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import { formatShortDay } from '../../utils/coachGlass';
@@ -104,7 +105,7 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
     request.catch((error) => {
       if (versions.current[row.key] !== version) return;
       setOverrides((current) => ({ ...current, [row.key]: !handledNext }));
-      onError(toApiError(error).message || 'Check your connection and try again.');
+      onError(toApiError(error).message || t('Check your connection and try again.'));
     });
   };
 
@@ -112,20 +113,20 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
     setToast({ row, text: describeHandledToast(row) });
     changeHandled(row, true, (message) => {
       setToast((current) => (current?.row.key === row.key ? null : current));
-      setRowError(row.key, `Couldn't mark this handled. ${message}`);
+      setRowError(row.key, t("Couldn't mark this handled. {message}", { message }));
     });
   };
 
   const undo = (row: InboxRow) => {
     closeToast();
     changeHandled(row, false, (message) => {
-      setNotice(`Couldn't undo for ${row.name}, so it's still handled. ${message}`);
+      setNotice(t("Couldn't undo for {name}, so it's still handled. {message}", { name: row.name, message }));
     });
   };
 
   const reopen = (row: InboxRow) => {
     changeHandled(row, false, (message) => {
-      setRowError(row.key, `Couldn't reopen this. ${message}`);
+      setRowError(row.key, t("Couldn't reopen this. {message}", { message }));
     });
   };
 
@@ -147,7 +148,7 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
               </Link>
               {time && row.occurredAt ? <time className="g-small g-muted" dateTime={row.occurredAt}>{time}</time> : null}
               {row.handled ? (
-                <span className="g-small g-muted inline-flex items-center gap-1"><Check className="h-3.5 w-3.5" aria-hidden="true" />Handled</span>
+                <span className="g-small g-muted inline-flex items-center gap-1"><Check className="h-3.5 w-3.5" aria-hidden="true" />{t('Handled')}</span>
               ) : null}
             </div>
             <AttentionReasonBadge reason={row.reason} label={row.label} muted={row.handled} className="self-start" />
@@ -158,9 +159,9 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
         <div className="flex min-w-0 flex-wrap items-center gap-2 ps-11 sm:shrink-0 sm:justify-end sm:ps-0">
           {row.handled ? (
             canMarkHandled ? (
-              <button type="button" className="g-btn" onClick={() => reopen(row)} aria-label={`Reopen ${row.name}: ${row.label}`}>
+              <button type="button" className="g-btn" onClick={() => reopen(row)} aria-label={t('Reopen {name}: {label}', { name: row.name, label: row.label })}>
                 <RotateCcw aria-hidden="true" />
-                Reopen
+                {t('Reopen')}
               </button>
             ) : null
           ) : (
@@ -169,14 +170,14 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
                 className="g-btn h-auto min-h-11 whitespace-normal py-2 text-start"
                 to={row.link.to}
                 state={withBackNavigation({}, back)}
-                aria-label={`${row.info.action} (${row.name})`}
+                aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
               >
                 {row.info.action}
               </Link>
               {canMarkHandled ? (
-                <button type="button" className="g-btn" onClick={() => markHandled(row)} aria-label={`Mark handled: ${row.name}, ${row.label}`}>
+                <button type="button" className="g-btn" onClick={() => markHandled(row)} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
                   <Check aria-hidden="true" />
-                  Mark handled
+                  {t('Mark handled')}
                 </button>
               ) : null}
             </>
@@ -190,10 +191,10 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
     <GlassCard as="section" aria-labelledby="hub-attention" className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <h2 className="g-label m-0 outline-none" id="hub-attention" ref={headingRef} tabIndex={-1}>
-          {canMarkHandled ? 'Today' : 'Needs attention that week'}
+          {canMarkHandled ? t('Today') : t('Needs attention that week')}
         </h2>
-        {open.length > 0 ? <ToneBadge tone="missed">{open.length} to handle</ToneBadge> : null}
-        <Link className="g-link g-small ms-auto" to="/planning/athletes">All athletes</Link>
+        {open.length > 0 ? <ToneBadge tone="missed">{t('{count} to handle', { count: open.length })}</ToneBadge> : null}
+        <Link className="g-link g-small ms-auto" to="/planning/athletes">{t('All athletes')}</Link>
       </div>
 
       {notice ? <p className="g-small m-0 text-missed" role="alert">{notice}</p> : null}
@@ -201,17 +202,17 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
       {open.length === 0 ? (
         <div className="flex min-w-0 flex-col gap-3 py-3">
           <p className="g-body m-0 text-g-text">
-            {canMarkHandled ? 'All clear. Nobody needs you right now.' : 'Nobody needed attention that week.'}
+            {canMarkHandled ? t('All clear. Nobody needs you right now.') : t('Nobody needed attention that week.')}
           </p>
           {canMarkHandled && nextSessions.length > 0 ? (
             <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="g-label">Next up</span>
+              <span className="g-label">{t('Next up')}</span>
               <ul className="m-0 flex list-none flex-col gap-1 p-0">
                 {nextSessions.map((item) => (
                   <li key={item.assignedWorkoutId} className="g-small flex min-w-0 items-baseline gap-2">
                     <span className="g-sub w-14 shrink-0">{formatShortDay(item.scheduledDate)}</span>
                     <span className="min-w-0 truncate text-g-text">{item.name}</span>
-                    <span className="g-muted min-w-0 truncate">{item.athleteName?.trim() || 'Athlete'}</span>
+                    <span className="g-muted min-w-0 truncate">{item.athleteName?.trim() || t('Athlete')}</span>
                   </li>
                 ))}
               </ul>
@@ -219,7 +220,7 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
           ) : null}
         </div>
       ) : (
-        <ul className="g-list m-0 list-none p-0" aria-label="Needs you">
+        <ul className="g-list m-0 list-none p-0" aria-label={t('Needs you')}>
           {open.map(renderRow)}
         </ul>
       )}
@@ -234,10 +235,10 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
             onClick={() => setShowHandled((value) => !value)}
           >
             <ChevronDown className={`h-4 w-4 transition-transform ${showHandled ? 'rotate-180' : ''}`} aria-hidden="true" />
-            {showHandled ? 'Hide handled' : `Show handled (${handled.length})`}
+            {showHandled ? t('Hide handled') : t('Show handled ({count})', { count: handled.length })}
           </button>
           {showHandled ? (
-            <ul className="g-list m-0 list-none p-0" id="hub-attention-handled" aria-label="Handled">
+            <ul className="g-list m-0 list-none p-0" id="hub-attention-handled" aria-label={t('Handled')}>
               {handled.map(renderRow)}
             </ul>
           ) : null}
@@ -253,8 +254,8 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
           aria-live="polite"
         >
           <span className="g-small min-w-0 flex-1 text-g-text">{toast.text}</span>
-          <button type="button" className="g-btn g-btn-sm h-11 shrink-0" onClick={() => undo(toast.row)}>Undo</button>
-          <button type="button" className="g-icon-btn shrink-0" onClick={closeToast} aria-label="Dismiss">
+          <button type="button" className="g-btn g-btn-sm h-11 shrink-0" onClick={() => undo(toast.row)}>{t('Undo')}</button>
+          <button type="button" className="g-icon-btn shrink-0" onClick={closeToast} aria-label={t('Dismiss')}>
             <X aria-hidden="true" />
           </button>
         </div>,

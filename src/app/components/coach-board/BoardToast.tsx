@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { t } from '../../i18n/i18n.ts';
 import { Undo2, X } from 'lucide-react';
 
 export type BoardToastState = {
@@ -31,10 +32,10 @@ export function BoardToast({ toast, onDismiss }: { toast: BoardToastState | null
       {toast.onUndo ? (
         <button type="button" className="g-btn shrink-0" onClick={toast.onUndo} disabled={toast.busy}>
           <Undo2 aria-hidden="true" />
-          {toast.busy ? 'Undoing...' : 'Undo'}
+          {toast.busy ? t('Undoing...') : t('Undo')}
         </button>
       ) : null}
-      <button type="button" className="g-icon-btn shrink-0" aria-label="Dismiss" onClick={onDismiss}>
+      <button type="button" className="g-icon-btn shrink-0" aria-label={t('Dismiss')} onClick={onDismiss}>
         <X aria-hidden="true" />
       </button>
     </div>

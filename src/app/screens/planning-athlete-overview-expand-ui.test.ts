@@ -7,7 +7,7 @@ const source = readFileSync('src/app/screens/PlanningAthleteView.tsx', 'utf8');
 test('Athlete Workouts Overview wires an accessible chevron into the shared expandable list', () => {
   assert.match(source, /<WorkoutOverviewList/);
   assert.match(source, /isRowExpanded=\{\(row\) => expandedWorkoutIds\.has\(row\.id\)\}/);
-  assert.match(source, /aria-label=\{expanded \? 'Collapse workout details' : 'Expand workout details'\}/);
+  assert.match(source, /aria-label=\{expanded \? t\('Collapse workout details'\) : t\('Expand workout details'\)\}/);
   assert.match(source, /aria-expanded=\{expanded\}/);
   assert.match(source, /toggleWorkoutDetails\(row\.id\)/);
   assert.match(source, /ChevronUp/);
@@ -46,9 +46,9 @@ test('coach Athlete Workouts Overview opts into authoritative actual Run pace', 
 
 test('athlete overview defaults source to Coach Workouts and exposes all options', () => {
   assert.match(source, /useState<WorkoutSourceFilter>\('coach'\)/);
-  assert.match(source, /<option value="coach">Coach Workouts<\/option>/);
-  assert.match(source, /<option value="all">All<\/option>/);
-  assert.match(source, /<option value="garmin">Garmin Runs<\/option>/);
+  assert.match(source, /<option value=\"coach\">\{t\('Coach Workouts'\)\}<\/option>/);
+  assert.match(source, /<option value=\"all\">\{t\('All'\)\}<\/option>/);
+  assert.match(source, /<option value=\"garmin\">\{t\('Garmin Runs'\)\}<\/option>/);
 });
 
 test('source and workout-name filters compose without changing Run pace rendering', () => {

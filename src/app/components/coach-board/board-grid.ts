@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n.ts';
 import { normalizeExecutionStatus, EXECUTION_STATUS_LABELS, type ExecutionStatus } from '../../api/execution-status.ts';
 import { addDaysIso, buildWeekDays } from '../planning/assignment-board.ts';
 
@@ -87,10 +88,10 @@ const STATUS_TONES: Record<ExecutionStatus, BoardChipTone> = {
 /** Colour and word for a chip: the backend execution status, else the assignment status. */
 export function describeChipStatus(assignment: Pick<CoachBoardAssignment, 'status' | 'executionStatus'>): { label: string; tone: BoardChipTone } {
   const execution = normalizeExecutionStatus(assignment.executionStatus);
-  if (execution) return { label: EXECUTION_STATUS_LABELS[execution], tone: STATUS_TONES[execution] };
-  if (assignment.status === 'cancelled') return { label: 'Cancelled', tone: 'neutral' };
-  if (assignment.status === 'completed') return { label: 'Completed', tone: 'actual' };
-  return { label: 'Planned', tone: 'planned' };
+  if (execution) return { label: t(EXECUTION_STATUS_LABELS[execution]), tone: STATUS_TONES[execution] };
+  if (assignment.status === 'cancelled') return { label: t('Cancelled'), tone: 'neutral' };
+  if (assignment.status === 'completed') return { label: t('Completed'), tone: 'actual' };
+  return { label: t('Planned'), tone: 'planned' };
 }
 
 export function toBoardChip<T extends CoachBoardAssignment>(assignment: T): BoardChip<T> {
@@ -101,7 +102,7 @@ export function toBoardChip<T extends CoachBoardAssignment>(assignment: T): Boar
     name: assignment.name,
     date: (assignment.scheduledDate || '').slice(0, 10),
     athleteId: assignment.athleteId,
-    statusLabel: pending ? 'Saving' : status.label,
+    statusLabel: pending ? t('Saving') : status.label,
     tone: status.tone,
     isKey: assignment.isKeySession === true,
     movable: !pending && (assignment.status ?? 'assigned') === 'assigned',

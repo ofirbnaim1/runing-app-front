@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
 import { summarizeWeekStrip, type WeekStripDay, type WeekStripStatus } from '../../utils/weekStrip';
 
@@ -36,7 +37,7 @@ export function WeekStrip({ days, name, className }: WeekStripProps) {
   return (
     <ol
       className={cn('m-0 flex list-none items-end gap-1 p-0', className)}
-      aria-label={`${name}'s week${summary ? `: ${summary}` : ''}`}
+      aria-label={summary ? t("{name}'s week: {summary}", { name, summary }) : t("{name}'s week", { name })}
       data-week-strip=""
     >
       {days.map((day) => (
@@ -48,7 +49,7 @@ export function WeekStrip({ days, name, className }: WeekStripProps) {
           >
             {day.initial}
           </span>
-          <span className="sr-only">{day.isToday ? `${day.label} (today)` : day.label}</span>
+          <span className="sr-only">{day.isToday ? t('{label} (today)', { label: day.label }) : day.label}</span>
         </li>
       ))}
     </ol>

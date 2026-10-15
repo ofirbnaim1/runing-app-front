@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { t } from '../i18n/i18n.ts';
 import { Pencil, Plus, RefreshCw, Trash2, UserMinus, UserPlus, UsersRound } from 'lucide-react';
 import { Checkbox } from '../components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
@@ -225,7 +226,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
 
       const name = form.name.trim();
       if (!name) {
-        throw new Error('Group name is required.');
+        throw new Error(t('Group name is required.'));
       }
 
       const payload: CreatePlanningGroupRequest = {
@@ -238,13 +239,13 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
 
       if (editing) {
         await updatePlanningGroup(editing.groupId, payload);
-        setSuccess('Group updated.');
+        setSuccess(t('Group updated.'));
       } else {
         const created = await createPlanningGroup(payload);
         if (created?.groupId) {
           setSelectedGroupId(created.groupId);
         }
-        setSuccess('Group created.');
+        setSuccess(t('Group created.'));
       }
 
       setFormOpen(false);
@@ -271,7 +272,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
         memberAthleteIds: removeAthleteFromGroup(group.memberAthleteIds, athlete.athleteId),
       };
       await updatePlanningGroup(group.groupId, payload);
-      setSuccess(`${athleteDisplay(athlete)} removed from ${group.name}.`);
+      setSuccess(t('{athlete} removed from {group}.', { athlete: athleteDisplay(athlete), group: group.name }));
       await loadData();
     } catch (err) {
       setError(toApiError(err).message);
@@ -287,7 +288,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
       setSuccess('');
       await deletePlanningGroup(clubId, coachEmail, group.groupId);
       setDeleteTarget(null);
-      setSuccess('Group deleted.');
+      setSuccess(t('Group deleted.'));
       await loadData();
     } catch (err) {
       setError(toApiError(err).message);
@@ -303,7 +304,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
       <ShellTopbarActions>
         <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={openCreate}>
           <Plus className="h-4 w-4" aria-hidden="true" />
-          New group
+          {t('New group')}
         </button>
       </ShellTopbarActions>
 
@@ -311,7 +312,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
         <p className="g-small g-sub m-0">{pluralize(sortedGroups.length, 'group')}</p>
         <button type="button" className="g-btn g-btn-sm" onClick={() => void loadData()} disabled={loading}>
           <RefreshCw className="h-4 w-4" aria-hidden="true" />
-          {loading ? 'Refreshing...' : 'Refresh'}
+          {loading ? t('Refreshing...') : t('Refresh')}
         </button>
       </div>
 
@@ -320,7 +321,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)_minmax(0,1fr)]">
         {/* Group list: 2-up cards on mobile, a single column on desktop. */}
-        <section aria-label="Groups" className="min-w-0">
+        <section aria-label={t('Groups')} className="min-w-0">
           {loading && groups.length === 0 ? (
             <GlassLoadingState />
           ) : (
@@ -342,7 +343,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
                       <span className="g-small g-muted">{pluralize(group.memberCount, 'athlete')}</span>
                       <span className="flex min-w-0 items-start justify-between gap-2">
                         <span className="g-h3 min-w-0 break-words">{group.name}</span>
-                        {group.status === 'archived' ? <ToneBadge tone="neutral" plain>Archived</ToneBadge> : null}
+                        {group.status === 'archived' ? <ToneBadge tone="neutral" plain>{t('Archived')}</ToneBadge> : null}
                       </span>
                       {group.notes ? <span className="g-small g-muted hidden truncate lg:block">{group.notes}</span> : null}
                       <PlanScoresInline scores={scores} className="mt-auto" />
@@ -365,7 +366,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
                   className="g-card flex h-full min-h-[96px] w-full items-center justify-center gap-2 border border-dashed border-white/15 p-4 text-sm font-semibold text-g-text-2"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  New group
+                  {t('New group')}
                 </button>
               </li>
             </ul>
@@ -381,9 +382,9 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
               <GlassEmptyState
                 variant="none"
                 icon={<UsersRound />}
-                title="No groups yet in this club."
-                description="Create a group to plan workouts for several athletes at once."
-                action={<button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={openCreate}>New group</button>}
+                title={t('No groups yet in this club.')}
+                description={t('Create a group to plan workouts for several athletes at once.')}
+                action={<button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={openCreate}>{t('New group')}</button>}
               />
             )
           ) : (
@@ -393,26 +394,26 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
                   <h2 className="g-h2 m-0 break-words" id="selected-group-title">{selectedGroup.name}</h2>
                   <p className="g-small g-muted m-0">
                     {pluralize(selectedGroup.memberCount, 'member')}
-                    {selectedScoresText ? ` · ${selectedScoresText} this week` : ''}
+                    {selectedScoresText ? ` · ${t('{scores} this week', { scores: selectedScoresText })}` : ''}
                   </p>
                   {selectedGroup.notes ? <p className="g-small g-sub m-0 mt-1 break-words">{selectedGroup.notes}</p> : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" className="g-btn g-btn-sm" onClick={() => openEdit(selectedGroup)} aria-label={`Edit group ${selectedGroup.name}`}>
+                  <button type="button" className="g-btn g-btn-sm" onClick={() => openEdit(selectedGroup)} aria-label={t('Edit group {name}', { name: selectedGroup.name })}>
                     <Pencil className="h-4 w-4" aria-hidden="true" />
-                    Edit
+                    {t('Edit')}
                   </button>
                   <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => openEdit(selectedGroup)}>
                     <UserPlus className="h-4 w-4" aria-hidden="true" />
-                    Add athletes
+                    {t('Add athletes')}
                   </button>
                   <button
                     type="button"
                     className="g-icon-btn"
                     onClick={() => setDeleteTarget(selectedGroup)}
                     disabled={deletingGroupId === selectedGroup.groupId}
-                    title="Delete"
-                    aria-label={`Delete group ${selectedGroup.name}`}
+                    title={t('Delete')}
+                    aria-label={t('Delete group {name}', { name: selectedGroup.name })}
                   >
                     <Trash2 />
                   </button>
@@ -420,9 +421,9 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
               </div>
 
               {selectedMembers.length === 0 ? (
-                <p className="g-small g-muted m-0">No athletes in this group yet. Use Add athletes to choose them.</p>
+                <p className="g-small g-muted m-0">{t('No athletes in this group yet. Use Add athletes to choose them.')}</p>
               ) : (
-                <ul className="m-0 flex list-none flex-col p-0" aria-label={`Members of ${selectedGroup.name}`}>
+                <ul className="m-0 flex list-none flex-col p-0" aria-label={t('Members of {name}', { name: selectedGroup.name })}>
                   {selectedMembers.map((athlete) => {
                     const rosterAthlete = rosterAthletes.get(athlete.athleteId);
                     const garmin = getGarminStatusBadge(rosterAthlete?.garminStatus);
@@ -444,10 +445,10 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
                           className="g-btn g-btn-sm shrink-0"
                           onClick={() => void removeMember(selectedGroup, athlete)}
                           disabled={Boolean(removingAthleteId)}
-                          aria-label={`Remove ${name} from ${selectedGroup.name}`}
+                          aria-label={t('Remove {name} from {group}', { name, group: selectedGroup.name })}
                         >
                           <UserMinus className="h-4 w-4 lg:hidden" aria-hidden="true" />
-                          <span className="hidden lg:inline">{removingAthleteId === athlete.athleteId ? 'Removing...' : 'Remove'}</span>
+                          <span className="hidden lg:inline">{removingAthleteId === athlete.athleteId ? t('Removing...') : t('Remove')}</span>
                         </button>
                       </li>
                     );
@@ -464,9 +465,9 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle>{editing ? 'Edit group' : 'Create group'}</DialogTitle>
+            <DialogTitle>{editing ? t('Edit group') : t('Create group')}</DialogTitle>
             <DialogDescription>
-              Athletes can belong to only one active group.
+              {t('Athletes can belong to only one active group.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -481,7 +482,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
             }}
           >
             <div className="g-field">
-              <label htmlFor="planning-group-name">Group name</label>
+              <label htmlFor="planning-group-name">{t('Group name')}</label>
               <input
                 id="planning-group-name"
                 type="text"
@@ -492,7 +493,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
             </div>
 
             <div className="g-field">
-              <label htmlFor="planning-group-notes">Notes</label>
+              <label htmlFor="planning-group-notes">{t('Notes')}</label>
               <textarea
                 id="planning-group-notes"
                 value={form.notes}
@@ -501,10 +502,10 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
             </div>
 
             <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-              <legend className="g-field-label mb-2">Members</legend>
+              <legend className="g-field-label mb-2">{t('Members')}</legend>
               {sortedAthletes.length === 0 ? (
                 <p className="g-tile g-small g-muted m-0 p-3">
-                  No athletes available yet. Create athletes first.
+                  {t('No athletes available yet. Create athletes first.')}
                 </p>
               ) : (
                 <div className="g-tile max-h-56 space-y-1 overflow-y-auto p-2">
@@ -518,7 +519,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
                       <label
                         key={athlete.athleteId}
                         className={`flex items-start gap-2 rounded-md px-2 py-1.5 ${isDisabled ? 'opacity-60' : 'cursor-pointer hover:bg-white/5'}`}
-                        title={isDisabled ? `Already in group: ${membership?.groupName}` : undefined}
+                        title={isDisabled ? t('Already in group: {name}', { name: membership?.groupName ?? '' }) : undefined}
                       >
                         <Checkbox
                           checked={checked}
@@ -530,7 +531,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
                           <span className="g-small g-muted block truncate">{athlete.email}</span>
                           {isDisabled ? (
                             <span className="g-small block truncate text-partial">
-                              Already in group: {membership?.groupName}
+                              {t('Already in group: {name}', { name: membership?.groupName ?? '' })}
                             </span>
                           ) : null}
                         </span>
@@ -546,10 +547,10 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
 
           <DialogFooter>
             <button type="button" className="g-btn" onClick={() => setFormOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="submit" form="planning-group-form" className="g-btn g-btn-accent" disabled={saving}>
-              {saving ? 'Saving...' : editing ? 'Save group' : 'Create group'}
+              {saving ? t('Saving...') : editing ? t('Save group') : t('Create group')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -565,15 +566,15 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
       >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete group?</DialogTitle>
+            <DialogTitle>{t('Delete group?')}</DialogTitle>
             <DialogDescription>
-              This will delete this group. Athletes will not be deleted.
+              {t('This will delete this group. Athletes will not be deleted.')}
             </DialogDescription>
           </DialogHeader>
 
           <DialogFooter>
             <button type="button" className="g-btn" onClick={() => setDeleteTarget(null)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="button"
@@ -581,7 +582,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
               onClick={() => deleteTarget ? void handleDelete(deleteTarget) : undefined}
               disabled={!deleteTarget || deletingGroupId === deleteTarget.groupId}
             >
-              {deleteTarget && deletingGroupId === deleteTarget.groupId ? 'Deleting...' : 'Delete group'}
+              {deleteTarget && deletingGroupId === deleteTarget.groupId ? t('Deleting...') : t('Delete group')}
             </button>
           </DialogFooter>
         </DialogContent>
