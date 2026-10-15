@@ -36,6 +36,9 @@ import type {
   WorkoutAssignmentPreviewListResponse,
   CreateCoachRequest,
   CoachMembershipResponse,
+  MarkAttentionHandledRequest,
+  MarkAttentionHandledResponse,
+  SetKeySessionRequest,
 } from './planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import type {
@@ -291,6 +294,21 @@ export async function copyAssignmentWeek(payload: CopyAssignmentWeekRequest) {
 
 export async function sendAssignmentToGarmin(assignedWorkoutId: string) {
   const response = await apiClient.post<AssignmentGarminSendResponse>(`/api/coach/assignments/${assignedWorkoutId}/garmin-send`);
+  return response.data;
+}
+
+/** B5: mark or unmark a scheduled workout as a key session; returns the updated assignment. */
+export async function setKeySession(assignedWorkoutId: string, payload: SetKeySessionRequest) {
+  const response = await apiClient.put<AssignedWorkout>(
+    `/api/coach/assignments/${encodeURIComponent(assignedWorkoutId)}/key-session`,
+    payload,
+  );
+  return response.data;
+}
+
+/** B5: mark one needs-attention reason handled (`handled: false` reopens it). */
+export async function markAttentionHandled(payload: MarkAttentionHandledRequest) {
+  const response = await apiClient.post<MarkAttentionHandledResponse>('/api/coach/attention/handled', payload);
   return response.data;
 }
 

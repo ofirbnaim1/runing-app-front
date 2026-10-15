@@ -190,6 +190,8 @@ export interface AssignedWorkout extends AuditMetadata {
   activityMatchedBy?: string | null;
   /** D2: stored compliance summary, null when not linked or not evaluated. */
   compliance?: WorkoutComplianceSummaryDto | null;
+  /** B5: a session the coach marked as key; missing one raises `missed_key_session`. Absent on older backends. */
+  isKeySession?: boolean;
 }
 
 export interface AssignmentGarminSendResponse {
@@ -385,6 +387,13 @@ export interface CreateWorkoutAssignmentRequest extends PlanningOwnershipInput {
   athleteId?: string | null;
   athleteIds?: string[];
   groupId?: string | null;
+  /** B5: schedule it as a key session (defaults to false). */
+  isKeySession?: boolean;
+}
+
+/** B5: PUT /api/coach/assignments/{assignedWorkoutId}/key-session; returns the updated AssignedWorkout. */
+export interface SetKeySessionRequest extends PlanningOwnershipInput {
+  isKeySession: boolean;
 }
 
 export interface CoachAssignmentsQuery {
@@ -506,12 +515,49 @@ export type CoachGarminStatus = 'connected' | 'needs_reconnect' | 'not_connected
 /** Needs-attention reasons, most urgent first (the backend sends them in this order). */
 export type CoachAttentionReason =
   | 'delivery_failed'
+  | 'pain_reported'
+  | 'missed_key_session'
   | 'missed_workouts'
+  | 'no_upcoming_plan'
+  | 'load_spike'
   | 'low_adherence'
   | 'low_compliance'
   | 'garmin_reconnect'
   | 'no_recent_run'
   | string;
+
+/** B5: one reason of one athlete, with when it happened and whether the coach handled it. */
+export interface CoachAttentionItem {
+  reason: CoachAttentionReason;
+  /** When it happened (ISO date or date-time); null for standing reasons such as `no_upcoming_plan`. */
+  occurredAt: string | null;
+  /** Short human text, e.g. the pain note or the missed workout name. */
+  detail: string | null;
+  handled: boolean;
+}
+
+/** B5: POST /api/coach/attention/handled. `handled: false` reopens it. */
+export interface MarkAttentionHandledRequest extends PlanningOwnershipInput {
+  athleteId: string;
+  reason: CoachAttentionReason;
+  handled: boolean;
+}
+
+export interface MarkAttentionHandledResponse {
+  athleteId: string;
+  reason: CoachAttentionReason;
+  /** Null once reopened. */
+  handledAt: string | null;
+}
+
+/** B6: one day of the roster week strip. */
+export type CoachRosterWeekDayStatus = 'done' | 'partial' | 'missed' | 'planned' | 'unplanned_run' | 'rest' | string;
+
+export interface CoachRosterWeekDay {
+  /** yyyy-MM-dd */
+  date: string;
+  status: CoachRosterWeekDayStatus;
+}
 
 export interface CoachDashboardDevices {
   connected?: number;
@@ -522,7 +568,12 @@ export interface CoachDashboardDevices {
 export interface CoachNeedsAttentionItem {
   athleteId: string;
   displayName?: string | null;
+  /** Unhandled reasons only (B5). */
   reasons: CoachAttentionReason[];
+  /** B5: every reason (handled or not) in urgency order. Absent on older backends. */
+  attentionItems?: CoachAttentionItem[] | null;
+  /** B5: reasons the coach already handled. */
+  handledReasons?: CoachAttentionReason[] | null;
   missedCount?: number | null;
   /** The athlete's weekly execution (avgComplianceScore). */
   complianceScore?: number | null;
@@ -592,7 +643,14 @@ export interface CoachRosterAthlete {
   dueCount?: number | null;
   lastRunDate?: string | null;
   garminStatus?: CoachGarminStatus | null;
+  /** Unhandled reasons only (B5). */
   flags?: CoachAttentionReason[] | null;
+  /** B5: every reason (handled or not) in urgency order. Absent on older backends. */
+  attentionItems?: CoachAttentionItem[] | null;
+  /** B5: reasons the coach already handled. */
+  handledReasons?: CoachAttentionReason[] | null;
+  /** B6: 7 days, Sunday first. Absent on older backends. */
+  weekDays?: CoachRosterWeekDay[] | null;
 }
 
 export interface CoachRosterGroup {
