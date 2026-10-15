@@ -48,20 +48,25 @@ test('missing pace and unreliable mapping degrade to an em dash', () => {
   assert.match(source, /isPlannedOnly \|\| isLegacyFallback \? '—' : mainSetSummary\.deltaLabel/);
 });
 
-test('non-Run parts are summarized below Main Set as one compact row', () => {
-  assert.match(source, /data-testid="other-workout-summary"/);
-  assert.match(source, /summarizeSupportingActuals\(supportingStepGroups, meaningfulExtraLaps\)/);
-  for (const label of ['Other distance', 'Other duration', 'Other avg pace']) {
-    assert.match(source, new RegExp(`>${label}<`));
+test('planned workouts summarize warm-up, rests and cool-down separately', () => {
+  assert.match(source, /data-testid="supporting-phases-summary"/);
+  assert.match(source, /summarizeSupportingPhases\(supportingStepGroups\)/);
+  assert.match(source, /\{!isActualOnly && supportingPhases\.length > 0 \? \(/);
+  for (const label of ['>Part<', '>Distance<', '>Duration<', '>Avg pace<']) {
+    assert.ok(source.includes(label), label);
   }
+  assert.doesNotMatch(source, /Other distance|Other duration|Other avg pace|other-workout-summary/);
   assert.doesNotMatch(source, /<details|<summary/);
-  assert.doesNotMatch(source, /data-testid="supporting-workout-parts"|<SupportingParts/);
 });
 
-test('Main Set and the other-workout summary are directly visible without section disclosures', () => {
+test('an unplanned run shows only the Activity detail table', () => {
+  assert.match(source, /\{isActualOnly \? <RecordedLaps workout=\{workout\} \/>/);
+  assert.match(source, /isActualOnly \? 'Activity detail' : 'Main set'/);
+});
+
+test('Main Set is directly visible without section disclosures', () => {
   assert.match(source, /<section ref=\{plannedVsActualRef\}[\s\S]*?aria-labelledby="main-set-heading"/);
-  assert.match(source, /aria-label="Other workout summary"/);
-  assert.doesNotMatch(source, /Main Set[\s\S]*?<details|other-workout-summary[\s\S]*?<details/);
+  assert.doesNotMatch(source, /Main Set[\s\S]*?<details|supporting-phases-summary[\s\S]*?<details/);
 });
 
 test('Main Set Actual pace cell contains pace only while lap detail metrics remain available', () => {

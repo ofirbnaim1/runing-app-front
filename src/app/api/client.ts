@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { getAccessToken } from '../session';
 import { endsSession } from '../utils/sessionExpiry';
+import { APP_NAME } from '../brand';
 
 // Source of truth for the frontend API base URL:
 // VITE_API_URL from the active Vite environment files.
@@ -68,7 +69,7 @@ apiClient.interceptors.response.use(
 );
 
 const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.';
-export const NETWORK_ERROR_MESSAGE = 'Could not reach RunCompare. Check your internet connection and try again.';
+export const NETWORK_ERROR_MESSAGE = `Could not reach ${APP_NAME}. Check your internet connection and try again.`;
 const REQUEST_ID_LABEL = 'Request ID';
 
 function looksInternal(message: string) {

@@ -1,8 +1,9 @@
 import { TrendingUp } from 'lucide-react';
 import { Link } from 'react-router';
 import { cn } from '../ui/utils';
+import { APP_NAME } from '../../brand';
 
-/** RunCompare logo mark + wordmark used on the signed-out and Garmin screens. */
+/** The app logo mark + wordmark used on the signed-out and Garmin screens. */
 export function AuthBrand({ to, className }: { to?: string; className?: string }) {
   const content = (
     <>
@@ -13,13 +14,13 @@ export function AuthBrand({ to, className }: { to?: string; className?: string }
       >
         <TrendingUp className="h-5 w-5" strokeWidth={2.4} />
       </span>
-      <span className="text-xl font-semibold tracking-tight text-g-text">RunCompare</span>
+      <span className="text-xl font-semibold tracking-tight text-g-text">{APP_NAME}</span>
     </>
   );
 
   if (to) {
     return (
-      <Link to={to} className={cn('inline-flex items-center gap-3 rounded-full no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--g-accent)]', className)} aria-label="RunCompare welcome page">
+      <Link to={to} className={cn('inline-flex items-center gap-3 rounded-full no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--g-accent)]', className)} aria-label={`${APP_NAME} welcome page`}>
         {content}
       </Link>
     );

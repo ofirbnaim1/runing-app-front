@@ -43,6 +43,6 @@ test('Garmin error screen never renders raw backend or URL-supplied messages', (
 test('the shared network error message is written for users', () => {
   const client = read('src/app/api/client.ts');
 
-  assert.match(client, /export const NETWORK_ERROR_MESSAGE = 'Could not reach RunCompare\. Check your internet connection and try again\.'/);
+  assert.match(client, /export const NETWORK_ERROR_MESSAGE = `Could not reach \$\{APP_NAME\}\. Check your internet connection and try again\.`/);
   assert.doesNotMatch(client, /Check API URL/);
 });

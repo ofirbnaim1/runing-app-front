@@ -1,4 +1,4 @@
-import type { WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
+import type { WorkoutStepGroupDto } from '../api/contracts';
 import { formatPace, formatPaceRange } from './formatters.ts';
 
 export function normalizeWorkoutStepType(intensity: string) {
@@ -237,24 +237,43 @@ export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[]) {
   };
 }
 
-export function summarizeSupportingActuals(groups: WorkoutStepGroupDto[], extraLaps: WorkoutLapDto[]) {
-  let distanceKm = 0;
-  let timeSeconds = 0;
+export type SupportingPhaseKey = 'warmup' | 'rest' | 'cooldown';
 
-  for (const group of groups) {
-    if (!group.hasActualData) continue;
-    if (group.actualSummary.distanceKm > 0) distanceKm += group.actualSummary.distanceKm;
-    if (group.actualSummary.timeSeconds > 0) timeSeconds += group.actualSummary.timeSeconds;
-  }
+export type SupportingPhaseSummary = {
+  key: SupportingPhaseKey;
+  label: string;
+  distanceKm: number | null;
+  timeSeconds: number | null;
+  avgPaceSeconds: number | null;
+};
 
-  for (const lap of extraLaps) {
-    if (lap.distanceKm > 0) distanceKm += lap.distanceKm;
-    if (lap.timeSeconds > 0) timeSeconds += lap.timeSeconds;
-  }
+const SUPPORTING_PHASES: { key: SupportingPhaseKey; label: string; types: string[] }[] = [
+  { key: 'warmup', label: 'Warm-up', types: ['Warmup'] },
+  { key: 'rest', label: 'Rests', types: ['Rest', 'Recovery'] },
+  { key: 'cooldown', label: 'Cool-down', types: ['Cooldown'] },
+];
 
-  return {
-    distanceKm: distanceKm > 0 ? distanceKm : null,
-    timeSeconds: timeSeconds > 0 ? timeSeconds : null,
-    avgPaceSeconds: distanceKm > 0 && timeSeconds > 0 ? timeSeconds / distanceKm : null,
-  };
+// Actual totals for the planned warm-up, the rests between reps and the cool-down, each on its own.
+// Only phases the plan contains are returned, in workout order.
+export function summarizeSupportingPhases(groups: WorkoutStepGroupDto[]): SupportingPhaseSummary[] {
+  return SUPPORTING_PHASES.flatMap(({ key, label, types }) => {
+    const phaseGroups = groups.filter((group) => types.includes(normalizeWorkoutStepType(group.intensity)));
+    if (phaseGroups.length === 0) return [];
+
+    let distanceKm = 0;
+    let timeSeconds = 0;
+    for (const group of phaseGroups) {
+      if (!group.hasActualData) continue;
+      if (group.actualSummary.distanceKm > 0) distanceKm += group.actualSummary.distanceKm;
+      if (group.actualSummary.timeSeconds > 0) timeSeconds += group.actualSummary.timeSeconds;
+    }
+
+    return [{
+      key,
+      label,
+      distanceKm: distanceKm > 0 ? distanceKm : null,
+      timeSeconds: timeSeconds > 0 ? timeSeconds : null,
+      avgPaceSeconds: distanceKm > 0 && timeSeconds > 0 ? timeSeconds / distanceKm : null,
+    }];
+  });
 }

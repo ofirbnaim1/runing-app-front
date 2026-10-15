@@ -6,6 +6,7 @@ import { GlassPasswordInput } from '../components/auth/GlassPasswordInput';
 import { hasCoachWorkspace, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 import { toApiError } from '../api/client';
 import { isRejectedLogin, LOGIN_FAILED_MESSAGE, loginThrottledMessage } from '../utils/loginFailure';
+import { APP_NAME } from '../brand';
 
 // Self-service reset is disabled on the server until an emailed reset link exists.
 export const PASSWORD_RESET_HELP_MESSAGE = 'Ask your coach to reset your password. Coaches can ask their club owner.';
@@ -54,11 +55,11 @@ export function Login() {
     <div className="app-screen flex flex-col text-g-text">
       <div className="mx-auto flex w-full max-w-[1250px] flex-1 flex-col gap-8 px-4 pb-6 pt-8 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-16 lg:px-12 lg:py-12">
         {/* Hero */}
-        <section className="flex min-w-0 flex-col gap-6 lg:gap-9" aria-label="About RunCompare">
+        <section className="flex min-w-0 flex-col gap-6 lg:gap-9" aria-label={`About ${APP_NAME}`}>
           <AuthBrand to="/welcome" />
           <AuthHeadline className="text-[36px] sm:text-[44px] lg:text-[64px]" />
           <p className="g-sub m-0 hidden max-w-[520px] text-[17px] leading-relaxed lg:block">
-            Coaches build and assign structured workouts. Athletes run them, Garmin syncs the result, and RunCompare
+            Coaches build and assign structured workouts. Athletes run them, Garmin syncs the result, and {APP_NAME}
             shows planned against actual, step by step.
           </p>
           <ul className="m-0 hidden list-none grid-cols-3 gap-4 p-0 lg:grid">
@@ -70,7 +71,7 @@ export function Login() {
               </li>
             ))}
           </ul>
-          <ul className="g-chips m-0 list-none p-0 lg:hidden" aria-label="What RunCompare does">
+          <ul className="g-chips m-0 list-none p-0 lg:hidden" aria-label={`What ${APP_NAME} does`}>
             {FEATURES.map(({ chip, color }) => (
               <li key={chip} className="g-chip g-chip-sm shrink-0 cursor-default">
                 <span className="g-dot" style={{ background: color }} aria-hidden="true" />

@@ -1,5 +1,5 @@
 /*
- * RunCompare "Glass" design system — orchid / amber on graphite.
+ * RunningApp "Glass" design system — orchid / amber on graphite.
  * Ported from the Glass mocks (glass.css). See docs/glass-design-system.md.
  *
  * Naming: every token is --g-* and every class is g-* so nothing collides with the
@@ -1006,5 +1006,15 @@ body::after {
   .g-shell-main > :is(.min-h-screen, .app-screen) {
     min-height: 0;
     flex: 1 0 auto;
+  }
+}
+
+/* iOS Safari zooms the whole page when it focuses a field whose text is under 16px,
+   and the page stays zoomed afterwards. Touch screens get 16px fields. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }

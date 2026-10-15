@@ -12,7 +12,7 @@ import {
   getPlannedRestLabel,
   normalizeWorkoutStepType,
   summarizeMainSetPaces,
-  summarizeSupportingActuals,
+  summarizeSupportingPhases,
 } from './workoutDetailsPresentation.ts';
 
 function lap(overrides: Partial<WorkoutLapDto> = {}): WorkoutLapDto {
@@ -153,22 +153,28 @@ test('main set summary compares the actual average with the distance-weighted ta
   assert.equal(summary.deltaLabel, '+0:08');
 });
 
-test('summarizes supporting groups and extra laps into distance, time, and pace', () => {
+test('summarizes warm-up, rests and cool-down each on its own, in workout order', () => {
   const warmup = group({ intensity: 'warmup', actualSummary: { distanceKm: 2, time: '00:12:00', timeSeconds: 720, avgPace: '06:00', avgHr: 130, lapCount: 1 } });
-  const cooldown = group({ intensity: 'cooldown', actualSummary: { distanceKm: 1, time: '00:06:00', timeSeconds: 360, avgPace: '06:00', avgHr: 125, lapCount: 1 } });
-  const summary = summarizeSupportingActuals([warmup, cooldown], [lap()]);
-  assert.equal(summary.distanceKm, 3.5);
-  assert.equal(summary.timeSeconds, 1260);
-  assert.equal(summary.avgPaceSeconds, 360);
+  const rest1 = group({ stepIndex: 2, intensity: 'recovery', actualSummary: { distanceKm: 0.2, time: '00:01:30', timeSeconds: 90, avgPace: '07:30', avgHr: 140, lapCount: 1 } });
+  const rest2 = group({ stepIndex: 4, intensity: 'rest', actualSummary: { distanceKm: 0.2, time: '00:01:30', timeSeconds: 90, avgPace: '07:30', avgHr: 140, lapCount: 1 } });
+  const cooldown = group({ stepIndex: 6, intensity: 'cooldown', actualSummary: { distanceKm: 1, time: '00:05:00', timeSeconds: 300, avgPace: '05:00', avgHr: 125, lapCount: 1 } });
+  const phases = summarizeSupportingPhases([cooldown, rest1, warmup, rest2]);
+  assert.deepEqual(phases.map((phase) => phase.label), ['Warm-up', 'Rests', 'Cool-down']);
+  assert.deepEqual(phases[0], { key: 'warmup', label: 'Warm-up', distanceKm: 2, timeSeconds: 720, avgPaceSeconds: 360 });
+  assert.equal(phases[1].distanceKm, 0.4);
+  assert.equal(phases[1].timeSeconds, 180);
+  assert.equal(phases[1].avgPaceSeconds, 450);
+  assert.equal(phases[2].avgPaceSeconds, 300);
 });
 
-test('supporting summary skips groups without actual data and degrades to nulls', () => {
-  const unrecorded = group({ intensity: 'warmup', hasActualData: false });
-  assert.deepEqual(summarizeSupportingActuals([unrecorded], []), { distanceKm: null, timeSeconds: null, avgPaceSeconds: null });
-  const timeOnly = summarizeSupportingActuals([], [lap({ distanceKm: 0, timeSeconds: 60 })]);
-  assert.equal(timeOnly.distanceKm, null);
-  assert.equal(timeOnly.timeSeconds, 60);
-  assert.equal(timeOnly.avgPaceSeconds, null);
+test('phase summary leaves out parts the plan does not have and degrades unrecorded parts to nulls', () => {
+  assert.deepEqual(summarizeSupportingPhases([group({ intensity: 'active' })]), []);
+  const unrecorded = summarizeSupportingPhases([group({ intensity: 'warmup', hasActualData: false })]);
+  assert.deepEqual(unrecorded, [{ key: 'warmup', label: 'Warm-up', distanceKm: null, timeSeconds: null, avgPaceSeconds: null }]);
+  const timeOnly = summarizeSupportingPhases([group({ intensity: 'cooldown', actualSummary: { distanceKm: 0, time: '00:01:00', timeSeconds: 60, avgPace: '', avgHr: 0, lapCount: 1 } })]);
+  assert.equal(timeOnly[0].distanceKm, null);
+  assert.equal(timeOnly[0].timeSeconds, 60);
+  assert.equal(timeOnly[0].avgPaceSeconds, null);
 });
 
 test('normalizes legacy active and main steps as Run', () => {

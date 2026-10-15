@@ -1,6 +1,7 @@
 import { BarChart3, ChevronRight, ClipboardCheck, TrendingUp } from 'lucide-react';
 import { Link } from 'react-router';
 import { AuthBrand, AuthHeadline } from '../components/auth/AuthBrand';
+import { APP_NAME } from '../brand';
 
 const FEATURES = [
   { title: 'Compare Workouts', body: 'Side by side, by distance, time or lap.', icon: BarChart3, color: 'var(--g-actual)' },
@@ -15,11 +16,11 @@ export function Welcome() {
         <AuthBrand />
 
         <div className="flex min-w-0 flex-col gap-5">
-          <h1 className="sr-only">Welcome to RunCompare</h1>
+          <h1 className="sr-only">Welcome to {APP_NAME}</h1>
           <AuthHeadline className="text-[38px] sm:text-[48px] lg:text-[72px]" />
           <p className="g-sub m-0 max-w-[560px] text-base leading-relaxed lg:text-[17px]">
             Track, compare and improve your running against your training plan. Coaches build and assign structured
-            workouts, Garmin syncs the result, and RunCompare shows planned against actual.
+            workouts, Garmin syncs the result, and {APP_NAME} shows planned against actual.
           </p>
         </div>
 
