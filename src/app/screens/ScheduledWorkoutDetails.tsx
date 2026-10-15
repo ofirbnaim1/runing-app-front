@@ -17,6 +17,8 @@ import {
 } from '../components/planning/workout-structure';
 import { GlassCard, GlassLoadingState, PageHeader, Ring, StatTile, StatusBadge, ToneBadge } from '../components/glass';
 import { GarminDeliveryStatus } from '../components/planning/GarminDeliveryStatus';
+import { KeySessionBadge } from '../components/planning/KeySessionBadge';
+import { isKeySession } from '../components/planning/key-session';
 import { cn } from '../components/ui/utils';
 import { useSession } from '../session-provider';
 import { PageBackNavigation } from '../components/PageBackNavigation';
@@ -287,6 +289,7 @@ export function ScheduledWorkoutDetails() {
         actions={(
           <div className="flex flex-wrap items-center gap-2">
             {executionStatus ? <StatusBadge status={executionStatus} /> : null}
+            {isKeySession(workout) ? <KeySessionBadge /> : null}
             {compliance?.scorePercent != null ? (
               <ToneBadge tone="neutral" plain>{Math.round(compliance.scorePercent)}% compliance</ToneBadge>
             ) : null}

@@ -43,6 +43,14 @@ import {
   type CopyWeekScope,
 } from '../components/planning/copy-week';
 import { resolveAssignmentRowLink } from '../components/planning/assignment-row-link';
+import { KeySessionBadge } from '../components/planning/KeySessionBadge';
+import {
+  applyKeySession,
+  canToggleKeySession,
+  describeKeySessionChange,
+  getKeySessionMenuLabel,
+  isKeySession,
+} from '../components/planning/key-session';
 import { EXECUTION_STATUS_LABELS, readExecutionStatus } from '../api/execution-status';
 import {
   DropdownMenu,
@@ -78,6 +86,7 @@ import {
   rescheduleAssignment,
   rescheduleAssignmentBatch,
   sendAssignmentToGarmin,
+  setKeySession,
 } from '../api/coach';
 import type {
   AssignedWorkout,
@@ -498,6 +507,21 @@ export function PlanningAssignments() {
       setError(toApiError(err).message);
     } finally {
       setCancelBatchLoading(false);
+    }
+  };
+
+  // B5: a key session raises "Missed a key session" in Needs attention when it is missed.
+  const handleToggleKeySession = async (assignment: AssignedWorkout) => {
+    const next = !isKeySession(assignment);
+    try {
+      setError('');
+      setSuccess('');
+      const updated = await setKeySession(assignment.assignedWorkoutId, { clubId, coachEmail, isKeySession: next });
+      const saved = typeof updated?.isKeySession === 'boolean' ? updated.isKeySession : next;
+      setAssignments((current) => applyKeySession(current, assignment.assignedWorkoutId, saved));
+      setSuccess(describeKeySessionChange(assignment.name, saved));
+    } catch (err) {
+      setError(toApiError(err).message);
     }
   };
 
@@ -924,7 +948,8 @@ export function PlanningAssignments() {
               const canRescheduleBatch = isAssigned && isUniformBatch;
               const canCancelBatch = canCancelSingle && isUniformBatch;
               const canSendToGarmin = !isMultiAthleteBatch && isAssigned && (assignment.deliveryStatus === 'not_sent' || assignment.deliveryStatus === 'failed');
-              const hasMoreActions = isAssigned || canCancelSingle || canRescheduleBatch || canCancelBatch;
+              const canToggleKey = canToggleKeySession(assignment);
+              const hasMoreActions = isAssigned || canCancelSingle || canRescheduleBatch || canCancelBatch || canToggleKey;
               const batchAssignments = assignment.assignmentBatchId
                 ? assignmentsByBatch.get(assignment.assignmentBatchId) ?? []
                 : [];
@@ -957,6 +982,7 @@ export function PlanningAssignments() {
                             {formatAssignmentStatusLabel(assignment.status)}
                           </ToneBadge>
                         )}
+                        {isKeySession(assignment) ? <KeySessionBadge /> : null}
                         <ToneBadge tone={deliveryBadge.tone} plain className="h-auto min-h-6 max-w-full whitespace-normal py-1 text-left">
                           {deliveryBadge.label}
                         </ToneBadge>
@@ -1037,6 +1063,11 @@ export function PlanningAssignments() {
                             </button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-52">
+                            {canToggleKey ? (
+                              <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); void handleToggleKeySession(assignment); }}>
+                                {getKeySessionMenuLabel(isKeySession(assignment))}
+                              </DropdownMenuItem>
+                            ) : null}
                             {isAssigned && !isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleDialog(assignment); }}>
                                 Move to…

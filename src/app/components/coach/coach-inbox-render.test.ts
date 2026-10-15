@@ -109,3 +109,16 @@ test('the week strip renders seven labelled days and nothing without days', asyn
     await server.close();
   }
 });
+
+test('the key session badge is a star and the word', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { KeySessionBadge } = await server.ssrLoadModule('/src/app/components/planning/KeySessionBadge.tsx');
+    const html = renderToStaticMarkup(createElement(KeySessionBadge, {}));
+    assert.match(html, /g-badge-partial/);
+    assert.match(html, /title="Key session"/);
+    assert.match(html, /<svg[^>]*lucide-star[^>]*aria-hidden="true"[\s\S]*?<\/svg>Key<span class="sr-only"> session<\/span>/);
+  } finally {
+    await server.close();
+  }
+});

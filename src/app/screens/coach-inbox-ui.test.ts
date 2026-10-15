@@ -104,3 +104,19 @@ test('the week strip draws a different shape per status and labels every day', (
   assert.match(strip, /status === 'unplanned_run' \? <circle cx="7" cy="7" r="2\.25"/);
   assert.match(strip, /<span className="sr-only">\{day\.isToday \? `\$\{day\.label\} \(today\)` : day\.label\}<\/span>/);
 });
+
+test('scheduled workouts: mark or unmark a key session from the row menu, with a Key badge', () => {
+  const assignments = read('src/app/screens/PlanningAssignments.tsx');
+  assert.match(assignments, /setKeySession\(assignment\.assignedWorkoutId, \{ clubId, coachEmail, isKeySession: next \}\)/);
+  assert.match(assignments, /setAssignments\(\(current\) => applyKeySession\(current, assignment\.assignedWorkoutId, saved\)\);/);
+  assert.match(assignments, /\{getKeySessionMenuLabel\(isKeySession\(assignment\)\)\}/);
+  assert.match(assignments, /\{isKeySession\(assignment\) \? <KeySessionBadge \/> : null\}/);
+  // The schedule dialog is left alone (another change owns it).
+  assert.doesNotMatch(assignments, /isKeySession: (true|false|createForm)/);
+
+  const details = read('src/app/screens/ScheduledWorkoutDetails.tsx');
+  assert.match(details, /\{isKeySession\(workout\) \? <KeySessionBadge \/> : null\}/);
+
+  const badge = read('src/app/components/planning/KeySessionBadge.tsx');
+  assert.match(badge, /<Star className="h-3 w-3 fill-current" aria-hidden="true" \/>\s*Key<span className="sr-only"> session<\/span>/);
+});
