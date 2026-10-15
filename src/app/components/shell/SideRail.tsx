@@ -1,12 +1,13 @@
 import { Link } from 'react-router';
 import { usePrimaryNav } from './usePrimaryNav';
+import { t } from '../../i18n/i18n.ts';
 
 /** Desktop (1024px+) floating glass icon rail. Below 1024px the BottomNav dock is used instead. */
 export function SideRail() {
   const navItems = usePrimaryNav();
 
   return (
-    <nav aria-label="Primary" className="g-glass g-rail hidden lg:flex" data-glass="side-rail">
+    <nav aria-label={t('Primary')} className="g-glass g-rail hidden lg:flex" data-glass="side-rail">
       {navItems.map(({ icon: Icon, label, title, path, active }) => (
         <Link
           key={path}

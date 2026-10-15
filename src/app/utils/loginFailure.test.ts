@@ -42,5 +42,5 @@ test('a locked sign-in says how long to wait', () => {
 
 test('the Login screen shows the lock message first, then the uniform message for rejected logins', () => {
   const login = readFileSync(resolve(process.cwd(), 'src/app/screens/Login.tsx'), 'utf8');
-  assert.match(login, /setError\(loginThrottledMessage\(err\) \?\? \(isRejectedLogin\(err\) \? LOGIN_FAILED_MESSAGE : toApiError\(err\)\.message\)\);/);
+  assert.match(login, /setError\(loginThrottledMessage\(err\) \?\? \(isRejectedLogin\(err\) \? t\(LOGIN_FAILED_MESSAGE\) : toApiError\(err\)\.message\)\);/);
 });

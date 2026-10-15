@@ -5,17 +5,20 @@
 // Returned on: coach assignments and athlete planned workouts (AssignedWorkout), the athlete
 // workout list, workout search / dashboard recent workouts, and workout details.
 
+import { t } from '../i18n/i18n.ts';
+
 export const EXECUTION_STATUSES = ['completed', 'partial', 'missed', 'planned', 'unplanned', 'cancelled'] as const;
 
 export type ExecutionStatus = (typeof EXECUTION_STATUSES)[number];
 
+// Getters translate on every read, so the labels follow the active language.
 export const EXECUTION_STATUS_LABELS: Readonly<Record<ExecutionStatus, string>> = {
-  completed: 'Completed',
-  partial: 'Partial',
-  missed: 'Missed',
-  planned: 'Planned',
-  unplanned: 'Unplanned',
-  cancelled: 'Cancelled',
+  get completed() { return t('Completed'); },
+  get partial() { return t('Partial'); },
+  get missed() { return t('Missed'); },
+  get planned() { return t('Planned'); },
+  get unplanned() { return t('Unplanned'); },
+  get cancelled() { return t('Cancelled'); },
 };
 
 export function isExecutionStatus(value: unknown): value is ExecutionStatus {

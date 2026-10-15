@@ -1,5 +1,6 @@
 import type { DashboardChangeSetDto, DashboardMileagePointDto } from '../api/contracts';
 import { formatDistance } from './formatters.ts';
+import { t } from '../i18n/i18n.ts';
 
 export type WeeklyMileageBar = {
   label: string;
@@ -55,12 +56,14 @@ export function buildWeeklyMileageBars(points: DashboardMileagePointDto[], today
 
 // Text alternative for the daily distance chart.
 export function describeWeeklyMileage(bars: WeeklyMileageBar[]) {
-  if (bars.length === 0) return 'No daily distance available for this week.';
+  if (bars.length === 0) return t('No daily distance available for this week.');
   const days = bars.map((bar) => {
-    const thisWeek = bar.isFuture ? 'upcoming' : formatDistance(bar.distanceKm);
-    return bar.lastWeekKm === null ? `${bar.label} ${thisWeek}` : `${bar.label} ${thisWeek} (last week ${formatDistance(bar.lastWeekKm)})`;
+    const thisWeek = bar.isFuture ? t('upcoming') : formatDistance(bar.distanceKm);
+    return bar.lastWeekKm === null
+      ? t('{label} {value}', { label: bar.label, value: thisWeek })
+      : t('{label} {value} (last week {last})', { label: bar.label, value: thisWeek, last: formatDistance(bar.lastWeekKm) });
   });
-  return `Distance per day this week: ${days.join(', ')}.`;
+  return t('Distance per day this week: {days}.', { days: days.join(', ') });
 }
 
 export type WeekChangeItem = {
@@ -82,22 +85,24 @@ export function buildWeekChangeItems(changes: DashboardChangeSetDto | null | und
 
   if (changes.distancePct != null && Number.isFinite(changes.distancePct)) {
     const value = changes.distancePct === 0
-      ? 'no change'
+      ? t('no change')
       : `${changes.distancePct > 0 ? '+' : '−'}${formatPercent(changes.distancePct)}`;
-    items.push({ key: 'distance', label: 'Distance', value });
+    items.push({ key: 'distance', label: t('Distance'), value });
   }
 
   if (runsThisWeek > 0 && changes.paceImprovementPct != null && Number.isFinite(changes.paceImprovementPct)) {
     const value = changes.paceImprovementPct === 0
-      ? 'unchanged'
-      : `${formatPercent(changes.paceImprovementPct)} ${changes.paceImprovementPct > 0 ? 'faster' : 'slower'}`;
-    items.push({ key: 'pace', label: 'Pace', value });
+      ? t('unchanged')
+      : changes.paceImprovementPct > 0
+        ? t('{percent} faster', { percent: formatPercent(changes.paceImprovementPct) })
+        : t('{percent} slower', { percent: formatPercent(changes.paceImprovementPct) });
+    items.push({ key: 'pace', label: t('Pace'), value });
   }
 
   if (runsThisWeek > 0 && changes.avgHrDelta != null && Number.isFinite(changes.avgHrDelta)) {
     const delta = Math.round(changes.avgHrDelta);
-    const value = delta === 0 ? 'unchanged' : `${delta > 0 ? '+' : '−'}${Math.abs(delta)} bpm`;
-    items.push({ key: 'avgHr', label: 'Avg HR', value });
+    const value = delta === 0 ? t('unchanged') : `${delta > 0 ? '+' : '−'}${Math.abs(delta)} ${t('bpm')}`;
+    items.push({ key: 'avgHr', label: t('Avg HR'), value });
   }
 
   return items;
@@ -142,9 +147,9 @@ export function buildThisWeekRing({ completedKm, targetKm, plannedKm }: ThisWeek
       value,
       max: target,
       label,
-      sub: `of ${formatKmShort(target)} km target`,
-      progressText: remaining > 0 ? `${formatKmShort(remaining)} km to go` : 'Weekly target reached',
-      ariaLabel: `${label} of ${formatKmShort(target)} kilometres target, ${percent} percent`,
+      sub: t('of {target} km target', { target: formatKmShort(target) }),
+      progressText: remaining > 0 ? t('{remaining} km to go', { remaining: formatKmShort(remaining) }) : t('Weekly target reached'),
+      ariaLabel: t('{label} of {target} kilometres target, {percent} percent', { label, target: formatKmShort(target), percent }),
     };
   }
 
@@ -153,11 +158,11 @@ export function buildThisWeekRing({ completedKm, targetKm, plannedKm }: ThisWeek
       value,
       max: planned,
       label,
-      sub: `of ${formatKmShort(planned)} km planned`,
-      progressText: 'No weekly target set',
-      ariaLabel: `${label} of ${formatKmShort(planned)} kilometres planned`,
+      sub: t('of {planned} km planned', { planned: formatKmShort(planned) }),
+      progressText: t('No weekly target set'),
+      ariaLabel: t('{label} of {planned} kilometres planned', { label, planned: formatKmShort(planned) }),
     };
   }
 
-  return { value, max: null, label, sub: 'km this week', progressText: 'No weekly target set', ariaLabel: `${label} kilometres this week` };
+  return { value, max: null, label, sub: t('km this week'), progressText: t('No weekly target set'), ariaLabel: t('{label} kilometres this week', { label }) };
 }

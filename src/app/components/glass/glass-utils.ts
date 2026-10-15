@@ -1,5 +1,6 @@
 // Pure helpers behind the Glass components. No React imports, so they run under `node --test`.
 import type { ExecutionStatus } from '../../api/execution-status';
+import { tk } from '../../i18n/i18n.ts';
 import { getExecutionStatusMeaning, getStatusTone, type StatusMeaning } from '../../utils/statusTone.ts';
 
 /**
@@ -91,7 +92,7 @@ export function computeRingGeometry({
   };
 }
 
-export const HR_ZONE_NAMES = ['Recovery', 'Easy', 'Steady', 'Threshold', 'VO2max'] as const;
+export const HR_ZONE_NAMES = [tk('Recovery'), tk('Easy'), tk('Steady'), tk('Threshold'), tk('VO2max')] as const;
 
 export type HrZoneShare = {
   zone: 1 | 2 | 3 | 4 | 5;

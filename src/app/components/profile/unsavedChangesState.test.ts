@@ -38,6 +38,6 @@ test('the bar sits above the floating dock and the guard uses an in-page dialog'
   assert.match(source, /blocker\.proceed\(\)/);
   assert.match(source, /blocker\.reset\(\)/);
   assert.match(source, /Unsaved changes/);
-  assert.match(source, />\s*Discard\s*</);
+  assert.match(source, /t\('Discard'\)/);
   assert.doesNotMatch(source, /window\.confirm/);
 });

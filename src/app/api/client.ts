@@ -2,6 +2,7 @@ import axios from 'axios';
 import { getAccessToken } from '../session';
 import { endsSession } from '../utils/sessionExpiry';
 import { APP_NAME } from '../brand';
+import { t } from '../i18n/i18n.ts';
 import { createApiCache, requestKey } from './cache';
 
 // Source of truth for the frontend API base URL:
@@ -69,8 +70,8 @@ apiClient.interceptors.response.use(
   },
 );
 
-const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.';
-export const NETWORK_ERROR_MESSAGE = `Could not reach ${APP_NAME}. Check your internet connection and try again.`;
+const genericErrorMessage = () => t('Something went wrong. Please try again.');
+export const networkErrorMessage = () => t('Could not reach {app}. Check your internet connection and try again.', { app: APP_NAME });
 
 function looksInternal(message: string) {
   return [
@@ -173,11 +174,11 @@ function isSafeStatusForBackendMessage(status: number) {
 }
 
 function getDefaultStatusMessage(status: number) {
-  if (status === 400) return 'Some details are not valid. Check them and try again.';
-  if (status === 403) return 'You do not have permission for this action.';
-  if (status === 404) return 'We could not find that. It may have been removed.';
-  if (status === 409) return 'This changed in the meantime. Refresh and try again.';
-  return GENERIC_ERROR_MESSAGE;
+  if (status === 400) return t('Some details are not valid. Check them and try again.');
+  if (status === 403) return t('You do not have permission for this action.');
+  if (status === 404) return t('We could not find that. It may have been removed.');
+  if (status === 409) return t('This changed in the meantime. Refresh and try again.');
+  return genericErrorMessage();
 }
 
 function getPreferredBusinessMessage(status: number, backendMessage: string) {
@@ -187,10 +188,10 @@ function getPreferredBusinessMessage(status: number, backendMessage: string) {
 
   if (status === 403) {
     if (/belongs to another club/i.test(backendMessage)) {
-      return 'User already belongs to another club.';
+      return t('User already belongs to another club.');
     }
     if (/multiple active memberships|supports exactly one/i.test(backendMessage)) {
-      return 'User has multiple active memberships.';
+      return t('User has multiple active memberships.');
     }
   }
 
@@ -203,7 +204,7 @@ function getPreferredBusinessMessage(status: number, backendMessage: string) {
 
 function buildSafeErrorMessage(status: number, backendMessage: string) {
   if (status >= 500 || !isSafeStatusForBackendMessage(status)) {
-    return GENERIC_ERROR_MESSAGE;
+    return genericErrorMessage();
   }
 
   return getPreferredBusinessMessage(status, backendMessage) || getDefaultStatusMessage(status);
@@ -212,7 +213,7 @@ function buildSafeErrorMessage(status: number, backendMessage: string) {
 export function toApiError(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
     if (!error.response) {
-      return new Error(NETWORK_ERROR_MESSAGE);
+      return new Error(networkErrorMessage());
     }
 
     const { status, data, headers } = error.response;
@@ -221,7 +222,7 @@ export function toApiError(error: unknown): ApiError {
     return createApiError(buildSafeErrorMessage(status, backendMessage), requestId);
   }
 
-  return new Error(GENERIC_ERROR_MESSAGE);
+  return new Error(genericErrorMessage());
 }
 
 // Shared GET cache (see cache.ts). Every non-GET request drops the cached reads it can change, both

@@ -5,6 +5,7 @@ import {
   type BackNavigationTarget,
 } from '../navigation/backNavigation';
 import { previousEntryFor, readTrail, resolveBackAction } from '../navigation/historyTrail';
+import { t } from '../i18n/i18n.ts';
 
 type PageBackNavigationProps = {
   fallback: BackNavigationTarget;
@@ -16,7 +17,7 @@ export function PageBackNavigation({ fallback, allowedOrigins = [], className = 
   const location = useLocation();
   const navigate = useNavigate();
   const target = resolveBackNavigation(location.state, fallback, allowedOrigins);
-  const accessibleLabel = `Back to ${target.label}`;
+  const accessibleLabel = t('Back to {label}', { label: t(target.label) });
 
   // Step back through history when the previous entry is the labelled screen (its query string
   // and scroll position come back); otherwise open the target route.
@@ -38,7 +39,7 @@ export function PageBackNavigation({ fallback, allowedOrigins = [], className = 
       className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-g-text-2 transition-colors hover:bg-white/[0.06] hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)] ${className}`}
     >
       <ArrowLeft aria-hidden="true" className="h-4 w-4 shrink-0 rtl:rotate-180" />
-      <span className="sm:hidden">Back</span>
+      <span className="sm:hidden">{t('Back')}</span>
       <span className="hidden sm:inline">{accessibleLabel}</span>
     </button>
   );

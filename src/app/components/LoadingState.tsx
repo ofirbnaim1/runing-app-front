@@ -1,4 +1,5 @@
 import { cn } from "./ui/utils";
+import { t } from "../i18n/i18n.ts";
 
 type LoadingStateProps = {
   variant?: "screen" | "inline";
@@ -33,8 +34,9 @@ export function LoadingState({
   className,
   cardClassName,
   textClassName,
-  label = "Loading...",
+  label,
 }: LoadingStateProps) {
+  const text = label ?? t("Loading...");
   if (variant === "inline") {
     return (
       <div
@@ -44,7 +46,7 @@ export function LoadingState({
         role="status"
       >
         <LoadingVisual />
-        <span className={cn("g-small g-muted", textClassName)}>{label}</span>
+        <span className={cn("g-small g-muted", textClassName)}>{text}</span>
       </div>
     );
   }
@@ -61,7 +63,7 @@ export function LoadingState({
     >
       <div className={cn("g-glass g-card g-state aspect-square w-full max-w-[9.5rem] p-5", cardClassName)}>
         <LoadingVisual />
-        <p className={cn("g-small g-sub m-0", textClassName)}>{label}</p>
+        <p className={cn("g-small g-sub m-0", textClassName)}>{text}</p>
       </div>
     </div>
   );

@@ -2,6 +2,7 @@
 // `executionStatus`), averaged D2 compliance, and the next workout's step bar.
 import { normalizeExecutionStatus } from '../api/execution-status.ts';
 import type { ComplianceSummaryDto } from '../api/contracts';
+import { t, tk } from '../i18n/i18n.ts';
 
 export type WeekPlanItem = {
   scheduledDate: string;
@@ -159,10 +160,10 @@ function toSeconds(step: StepBarStep) {
 
 function formatStepLabel(stepType: string) {
   const normalized = stepType.trim().toLowerCase();
-  if (normalized === 'warmup') return 'Warm-up';
-  if (normalized === 'cooldown') return 'Cool-down';
-  if (!normalized) return 'Step';
-  return normalized[0].toUpperCase() + normalized.slice(1);
+  if (normalized === 'warmup') return t('Warm-up');
+  if (normalized === 'cooldown') return t('Cool-down');
+  if (!normalized) return t('Step');
+  return t(normalized[0].toUpperCase() + normalized.slice(1));
 }
 
 /**
@@ -200,7 +201,7 @@ export function buildStepBarSegments(steps: ReadonlyArray<StepBarStep> | null | 
 
 /** "1 missed · 2 to come" under the week's done / on-target line; '' when there is nothing to add. */
 export function formatWeekPlanCounts(plan: Pick<WeekPlanSummary, 'missed' | 'upcoming'>): string {
-  return [plan.missed > 0 ? `${plan.missed} missed` : '', plan.upcoming > 0 ? `${plan.upcoming} to come` : ''].filter(Boolean).join(' · ');
+  return [plan.missed > 0 ? t('{count} missed', { count: plan.missed }) : '', plan.upcoming > 0 ? t('{count} to come', { count: plan.upcoming }) : ''].filter(Boolean).join(' · ');
 }
 
 export type GarminSyncChip = {
@@ -209,7 +210,7 @@ export type GarminSyncChip = {
   text: string;
 };
 
-const SYNC_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const SYNC_WEEKDAYS = [tk('Sun'), tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat')];
 
 function padTwo(value: number) {
   return String(value).padStart(2, '0');
@@ -227,9 +228,9 @@ export function formatSyncWhen(lastSyncAt: string | null | undefined, now: Date 
   if (Number.isNaN(parsed.getTime())) return '';
   const time = `${padTwo(parsed.getHours())}:${padTwo(parsed.getMinutes())}`;
   const daysAgo = Math.round((startOfLocalDay(now) - startOfLocalDay(parsed)) / 86_400_000);
-  if (daysAgo <= 0) return `today ${time}`;
-  if (daysAgo === 1) return `yesterday ${time}`;
-  if (daysAgo < 7) return `${SYNC_WEEKDAYS[parsed.getDay()]} ${time}`;
+  if (daysAgo <= 0) return t('today {time}', { time });
+  if (daysAgo === 1) return t('yesterday {time}', { time });
+  if (daysAgo < 7) return t('{day} {time}', { day: t(SYNC_WEEKDAYS[parsed.getDay()]), time });
   return `${padTwo(parsed.getDate())}/${padTwo(parsed.getMonth() + 1)}`;
 }
 
@@ -244,7 +245,7 @@ export function resolveGarminSyncChip(input: {
   now?: Date;
 }): GarminSyncChip | null {
   if (!input.connected) return null;
-  if ((input.syncStatus ?? '').trim().toLowerCase() === 'syncing') return { tone: 'neutral', text: 'Garmin syncing…' };
+  if ((input.syncStatus ?? '').trim().toLowerCase() === 'syncing') return { tone: 'neutral', text: t('Garmin syncing…') };
   const when = formatSyncWhen(input.lastSyncAt, input.now);
-  return { tone: 'planned', text: when ? `Garmin synced ${when}` : 'Garmin connected' };
+  return { tone: 'planned', text: when ? t('Garmin synced {when}', { when }) : t('Garmin connected') };
 }

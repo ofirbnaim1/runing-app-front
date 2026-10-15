@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { Copy } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { copyText } from '../utils/memberPasswordReset';
+import { t, tk } from '../i18n/i18n.ts';
 
+// English source; render with t().
 export const TEMPORARY_PASSWORD_NOTICE =
-  'This password is shown only once and expires in 24 hours. They sign in with their email and this password, then choose a new one.';
+  tk('This password is shown only once and expires in 24 hours. They sign in with their email and this password, then choose a new one.');
 
 export interface TemporaryPasswordResult {
   name: string;
@@ -24,18 +26,18 @@ export function TemporaryPasswordPanel({
   return (
     <div className="space-y-3">
       <div className="g-tile flex items-center justify-between gap-3 px-3 py-2">
-        <span className="select-all break-all font-mono text-lg tracking-widest text-g-text">{temporaryPassword}</span>
+        <span dir="ltr" className="select-all break-all font-mono text-lg tracking-widest text-g-text">{temporaryPassword}</span>
         <button
           type="button"
           onClick={onCopy}
-          aria-label="Copy temporary password"
-          title="Copy temporary password"
+          aria-label={t('Copy temporary password')}
+          title={t('Copy temporary password')}
           className="g-icon-btn"
         >
           <Copy aria-hidden="true" />
         </button>
       </div>
-      <p className="g-tone-partial m-0 text-xs">{TEMPORARY_PASSWORD_NOTICE}</p>
+      <p className="g-tone-partial m-0 text-xs">{t(TEMPORARY_PASSWORD_NOTICE)}</p>
       <p className="min-h-4 text-xs text-g-muted" aria-live="polite">
         {copyStatus}
       </p>
@@ -69,9 +71,9 @@ export function TemporaryPasswordDialog({
     <Dialog open={Boolean(result)} onOpenChange={(open) => (!open ? close() : null)}>
       <DialogContent className="g-solid border-g-hair text-g-text sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle>{t(title)}</DialogTitle>
           <DialogDescription className="text-g-muted">
-            Give this temporary password to {result?.name || result?.email}.
+            {t('Give this temporary password to {name}.', { name: result?.name || result?.email || '' })}
           </DialogDescription>
         </DialogHeader>
         {result ? (
@@ -79,7 +81,7 @@ export function TemporaryPasswordDialog({
         ) : null}
         <DialogFooter>
           <button type="button" className="g-btn g-btn-accent" onClick={close}>
-            Done
+            {t('Done')}
           </button>
         </DialogFooter>
       </DialogContent>

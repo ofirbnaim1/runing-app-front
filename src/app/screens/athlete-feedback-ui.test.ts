@@ -31,9 +31,9 @@ test('athlete Home shows a small prompt for the newest unrated run of the last 4
   assert.match(home, /const feedbackPromptRun = pickFeedbackPromptRun\(dashboard\.recentWorkouts\);/);
   assert.match(home, /\{feedbackPromptRun \? \(\s*<GlassCard as="section" padding="sm"/);
   assert.match(home, /\{getFeedbackPromptTitle\(feedbackPromptRun\)\}/);
-  assert.match(home, /onClick=\{\(\) => openFeedback\(feedbackPromptRun\)\}>Rate it<\/button>/);
+  assert.match(home, /onClick=\{\(\) => openFeedback\(feedbackPromptRun\)\}>\{t\('Rate it'\)\}<\/button>/);
   const openFeedback = home.slice(home.indexOf('const openFeedback'), home.indexOf('const handleOpenTodayResult'));
   assert.match(openFeedback, /navigate\(`\/workout\/\$\{workout\.activityId\}`/);
   assert.match(openFeedback, /focusFeedback: true/);
-  assert.match(openFeedback, /\{ to: '\/', label: 'Home' \}/);
+  assert.match(openFeedback, /\{ to: '\/', label: t\('Home'\) \}/);
 });

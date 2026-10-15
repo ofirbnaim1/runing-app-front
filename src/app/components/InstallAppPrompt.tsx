@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Download, Share, X } from 'lucide-react';
+import { t } from '../i18n/i18n.ts';
 
 const DISMISS_KEY = 'runcompare.installPrompt.dismissed.v1';
 
@@ -91,11 +92,11 @@ export function InstallAppPrompt() {
           {showIosPrompt ? <Share /> : <Download />}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="g-h3 m-0">Install the app</p>
+          <p className="g-h3 m-0">{t('Install the app')}</p>
           <p className="g-small g-sub mt-1 mb-0">
             {showIosPrompt
-              ? 'Open this app in Safari, tap Share, then choose Add to Home Screen.'
-              : 'Install the app for a faster full-screen experience from your home screen.'}
+              ? t('Open this app in Safari, tap Share, then choose Add to Home Screen.')
+              : t('Install the app for a faster full-screen experience from your home screen.')}
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {!showIosPrompt ? (
@@ -104,7 +105,7 @@ export function InstallAppPrompt() {
                 onClick={() => void handleInstall()}
                 className="g-btn g-btn-accent g-btn-sm"
               >
-                Install
+                {t('Install')}
               </button>
             ) : null}
             <button
@@ -112,7 +113,7 @@ export function InstallAppPrompt() {
               onClick={handleDismiss}
               className="g-btn g-btn-sm"
             >
-              Dismiss
+              {t('Dismiss')}
             </button>
           </div>
         </div>
@@ -120,7 +121,7 @@ export function InstallAppPrompt() {
           type="button"
           onClick={handleDismiss}
           className="g-icon-btn h-9 w-9 shrink-0"
-          aria-label="Dismiss install prompt"
+          aria-label={t('Dismiss install prompt')}
         >
           <X aria-hidden="true" />
         </button>

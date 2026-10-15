@@ -52,6 +52,6 @@ test('Details shows the whole-run pace as Avg pace', () => {
 
 test('the shared pace module defines one label per field', () => {
   const module = read('src/app/utils/paceMetrics.ts');
-  assert.match(module, /export const AVG_PACE_LABEL = 'Avg pace';/);
-  assert.match(module, /export const RUN_PACE_LABEL = 'Run pace';/);
+  assert.match(module, /export const AVG_PACE_LABEL = tk\('Avg pace'\);/);
+  assert.match(module, /export const RUN_PACE_LABEL = tk\('Run pace'\);/);
 });

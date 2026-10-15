@@ -1,6 +1,7 @@
 import { forwardRef, useState, type ComponentProps } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { cn } from '../ui/utils';
+import { t } from '../../i18n/i18n.ts';
 
 type GlassPasswordInputProps = Omit<ComponentProps<'input'>, 'type'>;
 
@@ -19,7 +20,7 @@ export const GlassPasswordInput = forwardRef<HTMLInputElement, GlassPasswordInpu
         />
         <button
           type="button"
-          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-label={visible ? t('Hide password') : t('Show password')}
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
           className="absolute end-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-g-sm text-g-muted transition-colors hover:text-g-text focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--g-accent)]"

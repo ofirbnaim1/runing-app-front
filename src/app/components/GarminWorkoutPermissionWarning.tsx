@@ -1,6 +1,7 @@
 import { AlertTriangle } from 'lucide-react';
 import { cn } from './ui/utils';
 import { GARMIN_WORKOUT_PERMISSION_WARNING } from '../utils/garminConnectionUi';
+import { t } from '../i18n/i18n.ts';
 
 /**
  * Compact warning for a connected athlete whose Garmin "Workout import" permission is off.
@@ -18,11 +19,11 @@ export function GarminWorkoutPermissionWarning({ onReconnect, className }: { onR
     >
       <p className="m-0 flex min-w-0 items-start gap-3 text-sm text-g-text">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--g-partial)]" aria-hidden="true" />
-        <span className="min-w-0">{GARMIN_WORKOUT_PERMISSION_WARNING}</span>
+        <span className="min-w-0">{t(GARMIN_WORKOUT_PERMISSION_WARNING)}</span>
       </p>
       {onReconnect ? (
         <button type="button" onClick={onReconnect} className="g-btn shrink-0">
-          Reconnect Garmin
+          {t('Reconnect Garmin')}
         </button>
       ) : null}
     </div>

@@ -1,10 +1,11 @@
 import { Link } from 'react-router';
+import { t, tk } from '../i18n/i18n.ts';
 
 type ProgressTab = 'runs' | 'weekly';
 
 const TABS: Array<{ id: ProgressTab; label: string; to: string }> = [
-  { id: 'runs', label: 'Compare runs', to: '/compare' },
-  { id: 'weekly', label: 'Weekly', to: '/weekly' },
+  { id: 'runs', label: tk('Compare runs'), to: '/compare' },
+  { id: 'weekly', label: tk('Weekly'), to: '/weekly' },
 ];
 
 /**
@@ -13,7 +14,7 @@ const TABS: Array<{ id: ProgressTab; label: string; to: string }> = [
  */
 export function ProgressTabs({ active }: { active: ProgressTab }) {
   return (
-    <nav aria-label="Progress views" className="g-seg g-seg-touch self-start" data-testid="progress-tabs">
+    <nav aria-label={t('Progress views')} className="g-seg g-seg-touch self-start" data-testid="progress-tabs">
       {TABS.map((tab) => (
         <Link
           key={tab.id}
@@ -21,7 +22,7 @@ export function ProgressTabs({ active }: { active: ProgressTab }) {
           aria-current={tab.id === active ? 'page' : undefined}
           className={tab.id === active ? 'g-seg-option is-on' : 'g-seg-option'}
         >
-          {tab.label}
+          {t(tab.label)}
         </Link>
       ))}
     </nav>

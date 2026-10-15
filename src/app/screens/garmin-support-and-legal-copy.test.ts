@@ -18,8 +18,8 @@ test('Garmin error screen has no dead "Contact support" button', () => {
 test('Terms and Privacy link to the in-app legal pages', () => {
   const connectGarmin = read('src/app/screens/ConnectGarmin.tsx');
 
-  assert.match(connectGarmin, /<Link to="\/terms" className="g-link inline-flex min-h-11 items-center">Terms of Service<\/Link>/);
-  assert.match(connectGarmin, /<Link to="\/privacy" className="g-link inline-flex min-h-11 items-center">Privacy Policy<\/Link>/);
+  assert.match(connectGarmin, /<Link to="\/terms" className="g-link inline-flex min-h-11 items-center">\{t\('Terms of Service'\)\}<\/Link>/);
+  assert.match(connectGarmin, /<Link to="\/privacy" className="g-link inline-flex min-h-11 items-center">\{t\('Privacy Policy'\)\}<\/Link>/);
   assert.equal(connectGarmin.includes('VITE_TERMS_URL'), false);
   assert.equal(connectGarmin.includes('href="#"'), false);
 });

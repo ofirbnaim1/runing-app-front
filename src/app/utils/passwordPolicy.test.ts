@@ -36,5 +36,5 @@ test('Change Password screen uses the shared policy instead of a local minimum',
 
   assert.equal(/passwordMinLength\s*=\s*\d/.test(source), false);
   assert.ok(source.includes('validatePasswordChange('));
-  assert.ok(source.includes('{PASSWORD_MIN_LENGTH}'));
+  assert.ok(source.includes('min: PASSWORD_MIN_LENGTH'));
 });

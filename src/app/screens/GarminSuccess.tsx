@@ -7,6 +7,7 @@ import type { GarminConnectionStatusDto } from '../api/contracts';
 import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
+import { t } from '../i18n/i18n.ts';
 
 export function GarminSuccess() {
   const navigate = useNavigate();
@@ -72,9 +73,9 @@ export function GarminSuccess() {
   }
 
   const features = [
-    { title: 'Workout analysis', body: 'New completed workouts will be available for details and comparisons.', icon: Activity, color: 'var(--g-actual)' },
-    { title: 'Progress tracking', body: 'Your synced runs appear on Home and in Workouts.', icon: TrendingUp, color: 'var(--g-planned)' },
-    { title: 'Automatic sync', body: 'New runs from your Garmin watch sync automatically.', icon: Sparkles, color: 'var(--g-partial)' },
+    { title: t('Workout analysis'), body: t('New completed workouts will be available for details and comparisons.'), icon: Activity, color: 'var(--g-actual)' },
+    { title: t('Progress tracking'), body: t('Your synced runs appear on Home and in Workouts.'), icon: TrendingUp, color: 'var(--g-planned)' },
+    { title: t('Automatic sync'), body: t('New runs from your Garmin watch sync automatically.'), icon: Sparkles, color: 'var(--g-partial)' },
   ];
 
   return (
@@ -86,9 +87,9 @@ export function GarminSuccess() {
         <div className="flex min-w-0 flex-col items-center gap-4 text-center">
           <GarminStateIcon tone="accent" size={80}><CheckCircle2 /></GarminStateIcon>
           <div className="flex flex-col gap-2">
-            <h1 id="garmin-success-title" className="g-h1">Garmin connected</h1>
+            <h1 id="garmin-success-title" className="g-h1">{t('Garmin connected')}</h1>
             <p className="g-sub m-0 leading-relaxed">
-              Your Garmin account is linked. New workouts sent to your Garmin and completed activities from now on will appear in the app.
+              {t('Your Garmin account is linked. New workouts sent to your Garmin and completed activities from now on will appear in the app.')}
             </p>
           </div>
         </div>
@@ -106,11 +107,11 @@ export function GarminSuccess() {
         </ul>
 
         <button type="button" onClick={handleStart} className="g-btn g-btn-accent g-btn-block h-[52px] text-[15px]">
-          Continue to dashboard
+          {t('Continue to dashboard')}
           <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
         </button>
 
-        <p className="g-small g-muted m-0 text-center" role="status">Connection confirmed.</p>
+        <p className="g-small g-muted m-0 text-center" role="status">{t('Connection confirmed.')}</p>
       </section>
     </GarminScreenFrame>
   );

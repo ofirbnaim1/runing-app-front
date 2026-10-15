@@ -7,6 +7,7 @@
 //   Owner:   Owner · You
 
 import { GLOSSARY } from '../copy/glossary.ts';
+import { t } from '../i18n/i18n.ts';
 
 export type PrimaryNavKey =
   | 'home'
@@ -44,40 +45,41 @@ export function normalizeNavRole(role: string | null | undefined): string {
   return (role || '').trim().toLowerCase();
 }
 
-const ATHLETE_ITEMS: PrimaryNavItem[] = [
-  { key: 'home', label: 'Home', title: 'Home', path: '/' },
-  { key: 'calendar', label: 'Calendar', title: 'Calendar', path: '/calendar' },
-  { key: 'workouts', label: 'Workouts', title: 'Workouts', path: '/workouts' },
-  { key: 'progress', label: 'Progress', title: 'Progress: compare runs and weeks', path: '/compare' },
+// Functions, not constants: the labels are translated when read, so they follow the language.
+const athleteItems = (): PrimaryNavItem[] => [
+  { key: 'home', label: t('Home'), title: t('Home'), path: '/' },
+  { key: 'calendar', label: t('Calendar'), title: t('Calendar'), path: '/calendar' },
+  { key: 'workouts', label: t('Workouts'), title: t('Workouts'), path: '/workouts' },
+  { key: 'progress', label: t('Progress'), title: t('Progress: compare runs and weeks'), path: '/compare' },
 ];
 
-const COACH_ITEMS: PrimaryNavItem[] = [
-  { key: 'today', label: GLOSSARY.today, title: 'Today: who needs you', path: '/planning' },
-  { key: 'athletes', label: GLOSSARY.athletes, title: 'Athletes and groups', path: '/planning/athletes' },
+const coachItems = (): PrimaryNavItem[] => [
+  { key: 'today', label: GLOSSARY.today, title: t('Today: who needs you'), path: '/planning' },
+  { key: 'athletes', label: GLOSSARY.athletes, title: t('Athletes and groups'), path: '/planning/athletes' },
   { key: 'schedule', label: GLOSSARY.schedule, title: GLOSSARY.scheduledWorkouts, path: '/planning/assignments' },
-  { key: 'library', label: GLOSSARY.library, title: 'Library: your reusable workouts', path: '/planning/templates' },
+  { key: 'library', label: GLOSSARY.library, title: t('Library: your reusable workouts'), path: '/planning/templates' },
 ];
 
-const OWNER_ITEM: PrimaryNavItem = { key: 'owner', label: 'Owner', title: 'Owner dashboard', path: '/owner' };
-const YOU_ITEM: PrimaryNavItem = { key: 'you', label: 'You', title: 'Your profile and settings', path: '/settings' };
+const ownerItem = (): PrimaryNavItem => ({ key: 'owner', label: t('Owner'), title: t('Owner dashboard'), path: '/owner' });
+const youItem = (): PrimaryNavItem => ({ key: 'you', label: t('You'), title: t('Your profile and settings'), path: '/settings' });
 // An athlete who also has a coach workspace keeps one way into it.
-const COACH_ENTRY_ITEM: PrimaryNavItem = { key: 'coach', label: 'Coach', title: 'Coach workspace', path: '/planning' };
+const coachEntryItem = (): PrimaryNavItem => ({ key: 'coach', label: t('Coach'), title: t('Coach workspace'), path: '/planning' });
 
 /** Items in display order. "You" (settings and profile) is always last. */
 export function buildPrimaryNavItems({ isAthlete, showCoach, showOwner }: PrimaryNavAccess): PrimaryNavItem[] {
   const items: PrimaryNavItem[] = [];
   if (isAthlete) {
-    items.push(...ATHLETE_ITEMS);
+    items.push(...athleteItems());
     if (showCoach) {
-      items.push(COACH_ENTRY_ITEM);
+      items.push(coachEntryItem());
     }
   } else if (showCoach) {
-    items.push(...COACH_ITEMS);
+    items.push(...coachItems());
   }
   if (showOwner) {
-    items.push(OWNER_ITEM);
+    items.push(ownerItem());
   }
-  items.push(YOU_ITEM);
+  items.push(youItem());
   return items;
 }
 

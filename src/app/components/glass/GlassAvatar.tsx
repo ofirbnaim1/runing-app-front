@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { cn } from '../ui/utils';
+import { t } from '../../i18n/i18n.ts';
 import { getInitials } from './glass-utils.ts';
 
 export type GlassAvatarProps = {
@@ -26,7 +27,7 @@ export function GlassAvatar({ name, email, imageUrl, size = 'md', className }: G
   return (
     <span className={cn('g-avatar', size === 'sm' && 'g-avatar-sm', size === 'lg' && 'g-avatar-lg', className)} data-glass="avatar">
       {showImage ? (
-        <img src={src} alt={`${name?.trim() || email?.trim() || 'User'} profile`} onError={() => setFailed(true)} />
+        <img src={src} alt={t('{name} profile', { name: name?.trim() || email?.trim() || t('User') })} onError={() => setFailed(true)} />
       ) : (
         <span aria-hidden="true">{initials}</span>
       )}

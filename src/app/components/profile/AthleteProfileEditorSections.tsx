@@ -7,6 +7,7 @@ import { Card } from '../ui/card';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { formatPace } from '../../utils/formatters';
+import { t } from '../../i18n/i18n.ts';
 
 export type AthleteProfileEditorValues = {
   firstName: string;
@@ -101,20 +102,20 @@ export function AthleteProfileEditorSections({
   emailNote,
   addressNote,
   basePaceNote,
-  imageNote = 'JPEG, PNG, or WEBP only. Maximum size: 2MB.',
+  imageNote,
   imageDisabled = false,
   saving = false,
   basePaceError,
   personalBestErrors,
   fieldErrors,
   showDisplayNamePreview = true,
-  displayNameLabel = 'Display name',
-  displayNameFallback = 'First name + Last name',
+  displayNameLabel,
+  displayNameFallback,
   basePaceInputMode = 'select',
   basePacePlaceholder,
   maxHrPlaceholder,
-  personalBestsNote = 'Use the format shown under each race. Leave optional results empty if unknown.',
-  personalBestPlaceholder = 'HH:MM:SS',
+  personalBestsNote,
+  personalBestPlaceholder,
   showGoalFields = false,
   showPersonalRecordDates = false,
   showHeartRateTrainingFields = false,
@@ -145,12 +146,12 @@ export function AthleteProfileEditorSections({
     <>
       {showImageSection ? (
       <Card className="border-g-hair bg-white/[0.04] p-3 space-y-2">
-        <p className="text-sm font-semibold">Profile Image</p>
+        <p className="text-sm font-semibold">{t('Profile Image')}</p>
         <div className="rounded-lg border border-dashed border-g-hair bg-white/[0.04] p-3">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-g-hair bg-white/[0.04]">
               {values.profileImageUrl ? (
-                <img src={values.profileImageUrl} alt="Profile preview" className="h-full w-full object-cover" />
+                <img src={values.profileImageUrl} alt={t('Profile preview')} className="h-full w-full object-cover" />
               ) : (
                 <ImagePlus className="h-6 w-6 text-g-muted" />
               )}
@@ -158,7 +159,7 @@ export function AthleteProfileEditorSections({
             <div className="flex-1 space-y-2">
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-md bg-blue-500 px-3 py-2 text-sm font-medium text-black hover:bg-blue-400">
                 <Upload className="h-4 w-4" />
-                Upload image
+                {t('Upload image')}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
@@ -179,10 +180,10 @@ export function AthleteProfileEditorSections({
                   onClick={onRemoveImage}
                 >
                   <X className="me-1 h-4 w-4" />
-                  Remove image
+                  {t('Remove image')}
                 </Button>
               ) : null}
-              <p className="text-xs text-g-muted">{imageNote}</p>
+              <p className="text-xs text-g-muted">{imageNote ?? t('JPEG, PNG, or WEBP only. Maximum size: 2MB.')}</p>
             </div>
           </div>
         </div>
@@ -191,40 +192,40 @@ export function AthleteProfileEditorSections({
 
       {showDisplayNamePreview ? (
         <Surface className={glass ? 'g-glass g-card g-pad-sm' : 'border-g-hair bg-white/[0.04] px-3 py-2'}>
-          <p className="mb-1 text-xs uppercase tracking-wide text-g-muted">{displayNameLabel}</p>
+          <p className="mb-1 text-xs uppercase tracking-wide text-g-muted">{displayNameLabel ?? t('Display name')}</p>
           <p className="text-sm text-g-text">
-            {displayNamePreview || displayNameFallback}
+            {displayNamePreview || displayNameFallback || t('First name + Last name')}
           </p>
         </Surface>
       ) : null}
 
       <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')}>
-        <p className={titleClass}>Personal Details</p>
+        <p className={titleClass}>{t('Personal Details')}</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId('firstName')}>First name</Label>
+            <Label htmlFor={fieldId('firstName')}>{t('First name')}</Label>
             <Input {...field('firstName', fieldErrors?.firstName)} value={values.firstName} onChange={(e) => onFieldChange('firstName', e.target.value)} className={inputClass} />
             {errorText('firstName', fieldErrors?.firstName)}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId('lastName')}>Last name</Label>
+            <Label htmlFor={fieldId('lastName')}>{t('Last name')}</Label>
             <Input {...field('lastName', fieldErrors?.lastName)} value={values.lastName} onChange={(e) => onFieldChange('lastName', e.target.value)} className={inputClass} />
             {errorText('lastName', fieldErrors?.lastName)}
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor={fieldId('email')}>Email</Label>
+            <Label htmlFor={fieldId('email')}>{t('Email')}</Label>
             <Input type="email" autoComplete="email" {...field('email', fieldErrors?.email)} value={values.email} onChange={(e) => onFieldChange('email', e.target.value)} className={inputClass} />
             {emailNote ? <p className={glass ? 'text-xs text-[var(--g-warning)]' : 'text-xs text-red-300'}>{emailNote}</p> : null}
             {errorText('email', fieldErrors?.email)}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId('phone')}>Phone</Label>
+            <Label htmlFor={fieldId('phone')}>{t('Phone')}</Label>
             <Input {...field('phone', fieldErrors?.phone)} value={values.phone} onChange={(e) => onFieldChange('phone', e.target.value)} className={inputClass} />
             {errorText('phone', fieldErrors?.phone)}
           </div>
           {showAddress ? (
             <div className="space-y-1.5">
-              <Label htmlFor={fieldId('address')}>Address</Label>
+              <Label htmlFor={fieldId('address')}>{t('Address')}</Label>
               <Input {...field('address', fieldErrors?.address)} value={values.address} onChange={(e) => onFieldChange('address', e.target.value)} className={inputClass} />
               {addressNote ? <p className="text-xs text-g-muted">{addressNote}</p> : null}
               {errorText('address', fieldErrors?.address)}
@@ -232,7 +233,7 @@ export function AthleteProfileEditorSections({
           ) : null}
           {showWorkplace ? (
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor={fieldId('workplaceName')}>Workplace</Label>
+              <Label htmlFor={fieldId('workplaceName')}>{t('Workplace')}</Label>
               <Input {...field('workplaceName', fieldErrors?.workplaceName)} value={values.workplaceName} onChange={(e) => onFieldChange('workplaceName', e.target.value)} className={inputClass} />
               {errorText('workplaceName', fieldErrors?.workplaceName)}
             </div>
@@ -240,7 +241,7 @@ export function AthleteProfileEditorSections({
           {showDateOfBirth ? (
             <div className="space-y-1.5 sm:col-span-2">
               <DateInputField
-                label="Date of birth"
+                label={t('Date of birth')}
                 value={values.dateOfBirth ?? ''}
                 onChange={(value) => onFieldChange('dateOfBirth', value)}
                 className="w-full min-w-0 max-w-full"
@@ -253,8 +254,8 @@ export function AthleteProfileEditorSections({
       {showAthleteFields ? (
         <>
           <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-2')} id={glass ? 'running-details' : undefined}>
-            <p className={titleClass}>Running Details</p>
-            <Label htmlFor={fieldId('basePace')}>Base pace</Label>
+            <p className={titleClass}>{t('Running Details')}</p>
+            <Label htmlFor={fieldId('basePace')}>{t('Base pace')}</Label>
             {basePaceInputMode === 'text' ? (
               <Input
                 {...field('basePace', basePaceError)}
@@ -270,7 +271,7 @@ export function AthleteProfileEditorSections({
                 onChange={(e) => onFieldChange('basePace', e.target.value)}
                 className="h-10 w-full rounded-md border border-g-hair bg-white/[0.04] px-3 text-base text-g-text md:text-sm"
               >
-                <option value="">Select base pace</option>
+                <option value="">{t('Select base pace')}</option>
                 {basePaceOptions.map((seconds) => (
                   <option key={seconds} value={String(seconds)}>
                     {formatPaceOption(seconds)}
@@ -283,27 +284,27 @@ export function AthleteProfileEditorSections({
             {showHeartRateTrainingFields ? (
               <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
                 <div className="flex min-w-0 flex-col gap-1.5">
-                  <Label htmlFor={fieldId('maxHr')}>Max HR</Label>
+                  <Label htmlFor={fieldId('maxHr')}>{t('Max HR')}</Label>
                   <Input inputMode="numeric" {...field('maxHr', fieldErrors?.maxHr)} value={values.maxHr} onChange={(e) => onFieldChange('maxHr', e.target.value)} placeholder={maxHrPlaceholder ?? '188'} className={inputClass} />
                   {errorText('maxHr', fieldErrors?.maxHr)}
                 </div>
                 <div className="flex min-w-0 flex-col gap-1.5">
-                  <Label htmlFor={fieldId('restingHr')}>Resting HR</Label>
+                  <Label htmlFor={fieldId('restingHr')}>{t('Resting HR')}</Label>
                   <Input inputMode="numeric" {...field('restingHr', fieldErrors?.restingHr)} value={values.restingHr ?? ''} onChange={(e) => onFieldChange('restingHr', e.target.value)} placeholder="50" className={inputClass} />
                   {errorText('restingHr', fieldErrors?.restingHr)}
                 </div>
                 <div className="flex min-w-0 flex-col gap-1.5">
-                  <Label htmlFor={fieldId('lthr')}>LTHR</Label>
+                  <Label htmlFor={fieldId('lthr')}>{t('LTHR')}</Label>
                   <Input inputMode="numeric" {...field('lthr', fieldErrors?.lthr)} value={values.lthr ?? ''} onChange={(e) => onFieldChange('lthr', e.target.value)} placeholder="170" className={inputClass} />
                   {errorText('lthr', fieldErrors?.lthr)}
                 </div>
                 <p className="text-xs text-g-muted sm:col-span-3">
-                  Beats per minute. Resting HR 25–120, LTHR (lactate-threshold heart rate) 80–230, and resting &lt; LTHR &lt; max. Leave empty if unknown.
+                  {t('Beats per minute. Resting HR 25–120, LTHR (lactate-threshold heart rate) 80–230, and resting < LTHR < max. Leave empty if unknown.')}
                 </p>
               </div>
             ) : (
               <>
-                <Label htmlFor={fieldId('maxHr')}>Max HR</Label>
+                <Label htmlFor={fieldId('maxHr')}>{t('Max HR')}</Label>
                 <Input {...field('maxHr', fieldErrors?.maxHr)} value={values.maxHr} onChange={(e) => onFieldChange('maxHr', e.target.value)} placeholder={maxHrPlaceholder} className={inputClass} />
                 {errorText('maxHr', fieldErrors?.maxHr)}
               </>
@@ -312,44 +313,44 @@ export function AthleteProfileEditorSections({
 
           <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')}>
             <div>
-              <p className={titleClass}>Personal Bests</p>
-              <p className="text-xs text-g-muted">{personalBestsNote}</p>
+              <p className={titleClass}>{t('Personal Bests')}</p>
+              <p className="text-xs text-g-muted">{personalBestsNote ?? t('Use the format shown under each race. Leave optional results empty if unknown.')}</p>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('pb5k')}>5K PB</Label>
+                <Label htmlFor={fieldId('pb5k')}>{t('5K PB')}</Label>
                 <Input {...field('pb5k', personalBestErrors?.pb5k)} value={values.pb5k} onChange={(e) => onFieldChange('pb5k', e.target.value)} placeholder="26:32" className={inputClass} />
                 {showPersonalRecordDates ? (
-                  <DateInputField label="5K result date" value={values.pb5kDate ?? ''} onChange={(value) => onFieldChange('pb5kDate', value)} />
+                  <DateInputField label={t('5K result date')} value={values.pb5kDate ?? ''} onChange={(value) => onFieldChange('pb5kDate', value)} />
                 ) : null}
-                <p className="text-xs text-g-muted">Use mm:ss, for example 26:32. Leave empty if unknown.</p>
+                <p className="text-xs text-g-muted">{t('Use mm:ss, for example 26:32. Leave empty if unknown.')}</p>
                 {errorText('pb5k', personalBestErrors?.pb5k)}
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('pb10k')}>10K PB</Label>
+                <Label htmlFor={fieldId('pb10k')}>{t('10K PB')}</Label>
                 <Input {...field('pb10k', personalBestErrors?.pb10k)} value={values.pb10k} onChange={(e) => onFieldChange('pb10k', e.target.value)} placeholder="54:28" className={inputClass} />
                 {showPersonalRecordDates ? (
-                  <DateInputField label="10K result date" value={values.pb10kDate ?? ''} onChange={(value) => onFieldChange('pb10kDate', value)} />
+                  <DateInputField label={t('10K result date')} value={values.pb10kDate ?? ''} onChange={(value) => onFieldChange('pb10kDate', value)} />
                 ) : null}
-                <p className="text-xs text-g-muted">Use mm:ss, for example 54:28. Leave empty if unknown.</p>
+                <p className="text-xs text-g-muted">{t('Use mm:ss, for example 54:28. Leave empty if unknown.')}</p>
                 {errorText('pb10k', personalBestErrors?.pb10k)}
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('pbHalf')}>Half Marathon PB</Label>
+                <Label htmlFor={fieldId('pbHalf')}>{t('Half Marathon PB')}</Label>
                 <Input {...field('pbHalf', personalBestErrors?.pbHalf)} value={values.pbHalf} onChange={(e) => onFieldChange('pbHalf', e.target.value)} placeholder="2:05:56" className={inputClass} />
                 {showPersonalRecordDates ? (
-                  <DateInputField label="Half Marathon result date" value={values.pbHalfDate ?? ''} onChange={(value) => onFieldChange('pbHalfDate', value)} />
+                  <DateInputField label={t('Half Marathon result date')} value={values.pbHalfDate ?? ''} onChange={(value) => onFieldChange('pbHalfDate', value)} />
                 ) : null}
-                <p className="text-xs text-g-muted">Use h:mm:ss, for example 2:05:56. Leave empty if unknown.</p>
+                <p className="text-xs text-g-muted">{t('Use h:mm:ss, for example 2:05:56. Leave empty if unknown.')}</p>
                 {errorText('pbHalf', personalBestErrors?.pbHalf)}
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('pbMarathon')}>Marathon PB</Label>
+                <Label htmlFor={fieldId('pbMarathon')}>{t('Marathon PB')}</Label>
                 <Input {...field('pbMarathon', personalBestErrors?.pbMarathon)} value={values.pbMarathon} onChange={(e) => onFieldChange('pbMarathon', e.target.value)} placeholder="4:30:00" className={inputClass} />
                 {showPersonalRecordDates ? (
-                  <DateInputField label="Marathon result date" value={values.pbMarathonDate ?? ''} onChange={(value) => onFieldChange('pbMarathonDate', value)} />
+                  <DateInputField label={t('Marathon result date')} value={values.pbMarathonDate ?? ''} onChange={(value) => onFieldChange('pbMarathonDate', value)} />
                 ) : null}
-                <p className="text-xs text-g-muted">Use h:mm:ss, for example 4:30:00. Leave empty if unknown.</p>
+                <p className="text-xs text-g-muted">{t('Use h:mm:ss, for example 4:30:00. Leave empty if unknown.')}</p>
                 {errorText('pbMarathon', personalBestErrors?.pbMarathon)}
               </div>
             </div>
@@ -358,30 +359,30 @@ export function AthleteProfileEditorSections({
           {showGoalFields ? (
             <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')}>
               <div>
-                <p className={titleClass}>Next Goal</p>
-                <p className="text-xs text-g-muted">Set the race or target shown on your Dashboard.</p>
+                <p className={titleClass}>{t('Next Goal')}</p>
+                <p className="text-xs text-g-muted">{t('Set the race or target shown on your Dashboard.')}</p>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor={fieldId('goalName')}>Goal name</Label>
+                  <Label htmlFor={fieldId('goalName')}>{t('Goal name')}</Label>
                   <Input
                     id={fieldId('goalName')}
                     value={values.goalName ?? ''}
                     onChange={(event) => onFieldChange('goalName', event.target.value)}
-                    placeholder="Marathon Sevilla"
+                    placeholder={t('Marathon Sevilla')}
                     className={inputClass}
                   />
                 </div>
                 <div className="space-y-1.5">
                   <DateInputField
-                    label="Goal date"
+                    label={t('Goal date')}
                     value={values.goalDate ?? ''}
                     onChange={(value) => onFieldChange('goalDate', value)}
                     className="w-full min-w-0 max-w-full"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor={fieldId('goalTargetTime')}>Target time</Label>
+                  <Label htmlFor={fieldId('goalTargetTime')}>{t('Target time')}</Label>
                   <Input
                     {...field('goalTargetTime', fieldErrors?.goalTargetTime)}
                     value={values.goalTargetTime ?? ''}
@@ -389,7 +390,7 @@ export function AthleteProfileEditorSections({
                     placeholder="1:55:00"
                     className={inputClass}
                   />
-                  <p className="text-xs text-g-muted">Use h:mm:ss or mm:ss, for example 1:55:00. Leave empty if unknown.</p>
+                  <p className="text-xs text-g-muted">{t('Use h:mm:ss or mm:ss, for example 1:55:00. Leave empty if unknown.')}</p>
                   {errorText('goalTargetTime', fieldErrors?.goalTargetTime)}
                 </div>
               </div>

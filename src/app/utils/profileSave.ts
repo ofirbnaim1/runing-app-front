@@ -1,18 +1,20 @@
+import { t, tk } from '../i18n/i18n.ts';
+
 export type ProfileSaveFailureCategory =
   | 'image_upload_prepare_failed'
   | 'image_upload_put_failed'
   | 'profile_save_failed';
 
 const messages: Record<ProfileSaveFailureCategory, string> = {
-  image_upload_prepare_failed: 'Could not prepare profile image upload. Please try again.',
-  image_upload_put_failed: 'Could not upload profile image. Please try again or save without changing the image.',
-  profile_save_failed: 'Could not save profile. Please try again.',
+  image_upload_prepare_failed: tk('Could not prepare profile image upload. Please try again.'),
+  image_upload_put_failed: tk('Could not upload profile image. Please try again or save without changing the image.'),
+  profile_save_failed: tk('Could not save profile. Please try again.'),
 };
 
 export class ProfileSaveFailure extends Error {
   readonly category: ProfileSaveFailureCategory;
 
-  constructor(category: ProfileSaveFailureCategory, message = messages[category]) {
+  constructor(category: ProfileSaveFailureCategory, message = t(messages[category])) {
     super(message);
     this.name = 'ProfileSaveFailure';
     this.category = category;

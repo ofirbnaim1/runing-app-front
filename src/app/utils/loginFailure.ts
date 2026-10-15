@@ -1,4 +1,7 @@
-export const LOGIN_FAILED_MESSAGE = 'Invalid email or password.';
+import { t, tn, tk } from '../i18n/i18n.ts';
+
+// English source; render with t().
+export const LOGIN_FAILED_MESSAGE = tk('Invalid email or password.');
 
 type HttpErrorLike = {
   isAxiosError?: boolean;
@@ -30,7 +33,7 @@ export function loginThrottledMessage(error: unknown): string | null {
   if (candidate.isAxiosError !== true || candidate.response?.status !== 429 || !isLoginCall(candidate)) return null;
 
   const seconds = Number(candidate.response.headers?.['retry-after']);
-  if (!Number.isFinite(seconds) || seconds <= 0) return 'Too many sign-in attempts. Try again in a few minutes.';
+  if (!Number.isFinite(seconds) || seconds <= 0) return t('Too many sign-in attempts. Try again in a few minutes.');
   const minutes = Math.ceil(seconds / 60);
-  return `Too many sign-in attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.`;
+  return tn(minutes, 'Too many sign-in attempts. Try again in {count} minute.', 'Too many sign-in attempts. Try again in {count} minutes.');
 }

@@ -152,7 +152,7 @@ test('Home leads with the Today card and drops the old next-workout and last-act
   assert.ok(home.indexOf('recent-workouts-heading') < home.indexOf('<GoalRecordsRow'), 'Goal & records sits at the bottom');
   assert.match(home, /RECENT_RUNS_ON_HOME = 3/);
   assert.doesNotMatch(home, /pickNextWorkout|Next planned workout|aria-label="Quick views"/);
-  assert.match(card, />\s*Open workout\s*</);
+  assert.match(card, /t\('Open workout'\)/);
   assert.match(card, /'Rest day'/);
-  assert.match(card, /Done\s*<Check/);
+  assert.match(card, /t\('Done'\)\}\s*<Check/);
 });

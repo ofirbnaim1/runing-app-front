@@ -3,6 +3,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { AuthBrand } from '../../components/auth/AuthBrand';
 import { useSession } from '../../session-provider';
+import { t } from '../../i18n/i18n.ts';
 
 // Shared frame for the public legal pages (/terms, /privacy). They open signed in or signed out,
 // outside the app shell, so the frame brings its own brand row and a way back.
@@ -18,7 +19,7 @@ export type LegalSection = {
 
 /** The contact address as plain text the reader can select and copy. */
 export function LegalContactEmail() {
-  return <span className="select-all break-all font-semibold text-g-text">{LEGAL_CONTACT_EMAIL}</span>;
+  return <span dir="ltr" className="select-all break-all font-semibold text-g-text">{LEGAL_CONTACT_EMAIL}</span>;
 }
 
 type LegalPageProps = {
@@ -48,7 +49,7 @@ export function LegalPage({ title, intro, sections, footer }: LegalPageProps) {
             onClick={() => (canGoBack ? navigate(-1) : navigate(fallback))}
           >
             <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
-            Back
+            {t('Back')}
           </button>
         </div>
 
@@ -57,7 +58,7 @@ export function LegalPage({ title, intro, sections, footer }: LegalPageProps) {
             role="note"
             className="m-0 rounded-g-md border border-[rgba(245,199,107,0.35)] bg-[rgba(245,199,107,0.08)] p-3.5 text-sm font-semibold text-g-text"
           >
-            Draft, last updated {LEGAL_LAST_UPDATED}
+            {t('Draft, last updated {date}', { date: LEGAL_LAST_UPDATED })}
           </p>
 
           <article className="g-solid g-card g-pad-lg flex min-w-0 flex-col gap-6" aria-labelledby="legal-title">
@@ -68,13 +69,13 @@ export function LegalPage({ title, intro, sections, footer }: LegalPageProps) {
 
             {sections.map((section) => (
               <section key={section.title} className="flex min-w-0 flex-col gap-2">
-                <h2 className="g-h3 m-0">{section.title}</h2>
+                <h2 className="g-h3 m-0">{t(section.title)}</h2>
                 {section.paragraphs?.map((paragraph) => (
-                  <p key={paragraph} className="m-0 text-[15px] leading-relaxed text-g-text-2">{paragraph}</p>
+                  <p key={paragraph} className="m-0 text-[15px] leading-relaxed text-g-text-2">{t(paragraph)}</p>
                 ))}
                 {section.bullets?.length ? (
                   <ul className="m-0 flex list-disc flex-col gap-1.5 ps-5 text-[15px] leading-relaxed text-g-text-2">
-                    {section.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}
+                    {section.bullets.map((bullet) => <li key={bullet}>{t(bullet)}</li>)}
                   </ul>
                 ) : null}
               </section>
@@ -83,9 +84,9 @@ export function LegalPage({ title, intro, sections, footer }: LegalPageProps) {
             {footer}
           </article>
 
-          <nav aria-label="Legal" className="flex flex-wrap items-center justify-center gap-x-4 text-sm">
-            <Link to="/terms" className="g-link inline-flex min-h-11 items-center">Terms of Service</Link>
-            <Link to="/privacy" className="g-link inline-flex min-h-11 items-center">Privacy Policy</Link>
+          <nav aria-label={t('Legal')} className="flex flex-wrap items-center justify-center gap-x-4 text-sm">
+            <Link to="/terms" className="g-link inline-flex min-h-11 items-center">{t('Terms of Service')}</Link>
+            <Link to="/privacy" className="g-link inline-flex min-h-11 items-center">{t('Privacy Policy')}</Link>
           </nav>
         </main>
       </div>

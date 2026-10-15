@@ -1,4 +1,5 @@
 import type { AthleteTrainingProfileDto, HrZoneDto, VdotPaceRowDto, VdotSummaryDto } from '../api/contracts';
+import { t, tk } from '../i18n/i18n.ts';
 
 // D5 profile helpers: heart-rate input validation (mirrors the PUT /api/profile/me rules) and
 // display mapping for the HR zones card and the VDOT pace table. Pure, unit-tested.
@@ -6,7 +7,7 @@ import type { AthleteTrainingProfileDto, HrZoneDto, VdotPaceRowDto, VdotSummaryD
 export const RESTING_HR_RANGE = { min: 25, max: 120 } as const;
 export const LTHR_RANGE = { min: 80, max: 230 } as const;
 
-export const HR_ZONE_DISPLAY_NAMES = ['Recovery', 'Easy', 'Steady', 'Threshold', 'VO2max'] as const;
+export const HR_ZONE_DISPLAY_NAMES = [tk('Recovery'), tk('Easy'), tk('Steady'), tk('Threshold'), tk('VO2max')] as const;
 
 export type HeartRateInputs = {
   maxHr: string;
@@ -22,9 +23,9 @@ export type HeartRateValidation = {
 };
 
 const FIELD_LABEL: Record<HeartRateField, string> = {
-  maxHr: 'Max HR',
-  restingHr: 'Resting HR',
-  lthr: 'LTHR',
+  maxHr: tk('Max HR'),
+  restingHr: tk('Resting HR'),
+  lthr: tk('LTHR'),
 };
 
 function parseBpm(raw: string): number | null | 'invalid' {
@@ -46,7 +47,7 @@ export function validateHeartRateInputs(inputs: HeartRateInputs): HeartRateValid
   (Object.keys(FIELD_LABEL) as HeartRateField[]).forEach((field) => {
     const parsed = parseBpm(inputs[field] ?? '');
     if (parsed === 'invalid') {
-      errors[field] = `${FIELD_LABEL[field]} must be a whole number of beats per minute.`;
+      errors[field] = t('{label} must be a whole number of beats per minute.', { label: t(FIELD_LABEL[field]) });
       return;
     }
     values[field] = parsed;
@@ -54,21 +55,21 @@ export function validateHeartRateInputs(inputs: HeartRateInputs): HeartRateValid
 
   if (values.restingHr != null && !errors.restingHr
     && (values.restingHr < RESTING_HR_RANGE.min || values.restingHr > RESTING_HR_RANGE.max)) {
-    errors.restingHr = `Resting HR must be between ${RESTING_HR_RANGE.min} and ${RESTING_HR_RANGE.max} bpm.`;
+    errors.restingHr = t('Resting HR must be between {min} and {max} bpm.', { min: RESTING_HR_RANGE.min, max: RESTING_HR_RANGE.max });
   }
   if (values.lthr != null && !errors.lthr && (values.lthr < LTHR_RANGE.min || values.lthr > LTHR_RANGE.max)) {
-    errors.lthr = `LTHR must be between ${LTHR_RANGE.min} and ${LTHR_RANGE.max} bpm.`;
+    errors.lthr = t('LTHR must be between {min} and {max} bpm.', { min: LTHR_RANGE.min, max: LTHR_RANGE.max });
   }
 
   const { maxHr, restingHr, lthr } = values;
   if (!errors.restingHr && !errors.lthr && restingHr != null && lthr != null && restingHr >= lthr) {
-    errors.lthr = 'LTHR must be higher than resting HR.';
+    errors.lthr = t('LTHR must be higher than resting HR.');
   }
   if (!errors.lthr && !errors.maxHr && lthr != null && maxHr != null && lthr >= maxHr) {
-    errors.lthr = 'LTHR must be lower than max HR.';
+    errors.lthr = t('LTHR must be lower than max HR.');
   }
   if (!errors.restingHr && !errors.maxHr && restingHr != null && maxHr != null && restingHr >= maxHr) {
-    errors.restingHr = 'Resting HR must be lower than max HR.';
+    errors.restingHr = t('Resting HR must be lower than max HR.');
   }
 
   return { values, errors };
@@ -79,25 +80,25 @@ export function hasHeartRateErrors(validation: HeartRateValidation) {
 }
 
 const METHOD_LABEL: Record<string, string> = {
-  custom: 'Set by your coach',
-  lthr: 'From LTHR',
-  hrr: 'Karvonen (heart-rate reserve)',
-  max_hr: '% of max HR',
-  estimated: 'Estimated from age',
-  none: 'Not available',
+  custom: tk('Set by your coach'),
+  lthr: tk('From LTHR'),
+  hrr: tk('Karvonen (heart-rate reserve)'),
+  max_hr: tk('% of max HR'),
+  estimated: tk('Estimated from age'),
+  none: tk('Not available'),
 };
 
 export function describeZoneMethod(method: string | null | undefined) {
   const key = (method || '').trim().toLowerCase();
-  return METHOD_LABEL[key] ?? 'Calculated';
+  return t(METHOD_LABEL[key] ?? tk('Calculated'));
 }
 
 export function formatZoneRange(lowBpm: number | null | undefined, highBpm: number | null | undefined) {
   const low = typeof lowBpm === 'number' && Number.isFinite(lowBpm) ? Math.round(lowBpm) : null;
   const high = typeof highBpm === 'number' && Number.isFinite(highBpm) ? Math.round(highBpm) : null;
-  if (low != null && high != null) return `${low}–${high} bpm`;
-  if (high != null) return `≤ ${high} bpm`;
-  if (low != null) return `≥ ${low} bpm`;
+  if (low != null && high != null) return `${low}–${high} ${t('bpm')}`;
+  if (high != null) return `≤ ${high} ${t('bpm')}`;
+  if (low != null) return `≥ ${low} ${t('bpm')}`;
   return '—';
 }
 
@@ -125,7 +126,7 @@ export function mapZonesForDisplay(profile: AthleteTrainingProfileDto | null | u
     const zone = byZone.get(zoneNumber);
     return {
       zone: zoneNumber,
-      name: zone?.name?.trim() || fallbackName,
+      name: t(zone?.name?.trim() || fallbackName),
       range: zone ? formatZoneRange(zone.lowBpm, zone.highBpm) : '—',
       colorClass: `g-z${zoneNumber}`,
     };
@@ -142,7 +143,7 @@ export type PaceDisplayRow = {
 
 function formatSecondsPerKm(seconds: number) {
   const rounded = Math.round(seconds);
-  return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, '0')}/km`;
+  return `${Math.floor(rounded / 60)}:${String(rounded % 60).padStart(2, '0')}${t('/km')}`;
 }
 
 function formatPaceCell(row: VdotPaceRowDto) {
@@ -151,7 +152,7 @@ function formatPaceCell(row: VdotPaceRowDto) {
   const low = row.paceLowSecondsPerKm;
   const high = row.paceHighSecondsPerKm;
   if (typeof low === 'number' && typeof high === 'number' && low > 0 && high > 0) {
-    return `${formatSecondsPerKm(low).replace('/km', '')}–${formatSecondsPerKm(high)}`;
+    return `${formatSecondsPerKm(low).replace(t('/km'), '')}–${formatSecondsPerKm(high)}`;
   }
   if (typeof row.paceSecondsPerKm === 'number' && row.paceSecondsPerKm > 0) return formatSecondsPerKm(row.paceSecondsPerKm);
   return '—';
@@ -166,9 +167,9 @@ export function mapPaceTableForDisplay(profile: AthleteTrainingProfileDto | null
       const zoneName = row.zoneName?.trim() || (zone ? HR_ZONE_DISPLAY_NAMES[zone - 1] : '');
       return {
         code: row.code.trim(),
-        name: row.name?.trim() || row.code.trim(),
+        name: t(row.name?.trim() || row.code.trim()),
         pace: formatPaceCell(row),
-        zoneLabel: zone ? `Z${zone}${zoneName ? ` ${zoneName}` : ''}` : null,
+        zoneLabel: zone ? `Z${zone}${zoneName ? ` ${t(zoneName)}` : ''}` : null,
         zoneColorClass: zone ? `g-z${zone}` : null,
       };
     });
@@ -181,8 +182,8 @@ export function formatVdotValue(vdot: VdotSummaryDto | null | undefined) {
 
 export function describeVdotSource(vdot: VdotSummaryDto | null | undefined) {
   if (!vdot) return '';
-  if (vdot.isProvisional || vdot.source === 'base_pace') return 'Estimate from your comfortable pace';
-  if (vdot.source === 'recent_race') return vdot.sourceDate ? `From your race on ${vdot.sourceDate}` : 'From a recent race';
+  if (vdot.isProvisional || vdot.source === 'base_pace') return t('Estimate from your comfortable pace');
+  if (vdot.source === 'recent_race') return vdot.sourceDate ? t('From your race on {date}', { date: vdot.sourceDate }) : t('From a recent race');
   return '';
 }
 
