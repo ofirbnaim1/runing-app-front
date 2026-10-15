@@ -1,18 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  LIBRARY_PATH,
+  NEW_LIBRARY_WORKOUT_STATE,
   PLANNED_WORKOUTS_PATH,
   buildAssignWorkoutPath,
   findPreselectedAthlete,
   readAssignAthleteId,
+  wantsNewLibraryWorkout,
 } from './assign-athlete-link.ts';
 
-test('Assign workout links carry the athlete as ?athleteId=', () => {
-  assert.equal(buildAssignWorkoutPath('a1'), '/planning/planned-workouts?athleteId=a1');
-  assert.equal(buildAssignWorkoutPath(' a 1&x '), '/planning/planned-workouts?athleteId=a+1%26x');
-  assert.equal(buildAssignWorkoutPath(''), PLANNED_WORKOUTS_PATH);
-  assert.equal(buildAssignWorkoutPath(null), PLANNED_WORKOUTS_PATH);
-  assert.equal(buildAssignWorkoutPath(undefined), PLANNED_WORKOUTS_PATH);
+test('Schedule workout links go to the Library and carry the athlete as ?athleteId=', () => {
+  assert.equal(LIBRARY_PATH, '/planning/templates');
+  assert.equal(buildAssignWorkoutPath('a1'), '/planning/templates?athleteId=a1');
+  assert.equal(buildAssignWorkoutPath(' a 1&x '), '/planning/templates?athleteId=a+1%26x');
+  assert.equal(buildAssignWorkoutPath(''), LIBRARY_PATH);
+  assert.equal(buildAssignWorkoutPath(null), LIBRARY_PATH);
+  assert.equal(buildAssignWorkoutPath(undefined), LIBRARY_PATH);
+  // Old links keep working on the Planned Workouts route.
+  assert.equal(PLANNED_WORKOUTS_PATH, '/planning/planned-workouts');
+  assert.equal(readAssignAthleteId(new URL(`https://app.local${PLANNED_WORKOUTS_PATH}?athleteId=a9`).search), 'a9');
 });
 
 test('the athlete id reads back from the query string', () => {
@@ -30,4 +37,12 @@ test('only an athlete the dialog can offer is preselected', () => {
   assert.equal(findPreselectedAthlete(athletes, 'missing'), null);
   assert.equal(findPreselectedAthlete(athletes, ''), null);
   assert.equal(findPreselectedAthlete([], 'a1'), null);
+});
+
+test('"New workout" links open the Library builder through router state', () => {
+  assert.equal(wantsNewLibraryWorkout(NEW_LIBRARY_WORKOUT_STATE), true);
+  assert.equal(wantsNewLibraryWorkout({ createWorkout: 'yes' }), false);
+  assert.equal(wantsNewLibraryWorkout(null), false);
+  assert.equal(wantsNewLibraryWorkout(undefined), false);
+  assert.equal(wantsNewLibraryWorkout('createWorkout'), false);
 });

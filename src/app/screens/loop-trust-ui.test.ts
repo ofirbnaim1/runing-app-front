@@ -84,13 +84,23 @@ test('run and planned workout details accept Scheduled Workouts as a Back origin
   assert.equal(scheduled.split('allowedOrigins={BACK_ORIGINS}').length - 1, 3);
 });
 
-test('Assign workout on an athlete page opens Planned Workouts with that athlete preselected', () => {
+test('Schedule workout on an athlete page opens the Library with that athlete preselected', () => {
   const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
+  const library = read('src/app/screens/PlanningTemplates.tsx');
   const planned = read('src/app/screens/PlanningPlannedWorkouts.tsx');
 
   assert.match(athleteView, /const assignWorkoutPath = buildAssignWorkoutPath\(isAthleteMode \? selectedAthleteId : ''\)/);
-  assert.equal(athleteView.split('to={assignWorkoutPath}>Assign workout</Link>').length - 1, 2);
-  assert.equal(athleteView.includes('to="/planning/planned-workouts">Assign workout'), false);
+  assert.equal(athleteView.split('to={assignWorkoutPath}>Schedule workout</Link>').length - 1, 2);
+  assert.equal(athleteView.includes('Assign workout'), false);
+  assert.equal(athleteView.includes('to="/planning/planned-workouts"'), false);
+  // The phone button is a full 44px button.
+  assert.match(athleteView, /<Link className="g-btn g-btn-accent lg:hidden" to=\{assignWorkoutPath\}>/);
+
+  // The Library reads ?athleteId= and hands it to the schedule dialog.
+  assert.match(library, /const requestedAthleteId = readAssignAthleteId\(location\.search\)/);
+  assert.match(library, /findPreselectedAthlete\(athletes, requestedAthleteId\)/);
+  assert.match(library, /initialAthleteId=\{preselectedAthlete\?\.athleteId\}/);
+  assert.match(library, /Choose a workout to schedule for \{scheduleAthleteName\(preselectedAthlete\)\}\./);
 
   // Old ?athleteId= links to Planned Workouts still open the schedule dialog with the athlete chosen.
   assert.match(planned, /const requestedAthleteId = readAssignAthleteId\(location\.search\)/);

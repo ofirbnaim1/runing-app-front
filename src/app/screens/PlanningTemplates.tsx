@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
-import { CalendarPlus, Library, MoreHorizontal, Plus, RefreshCw, Search } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router';
+import { CalendarPlus, Library, MoreHorizontal, Plus, RefreshCw, Search, X } from 'lucide-react';
 import {
   GlassEmptyState,
   GlassLoadingState,
@@ -35,22 +35,30 @@ import {
   cloneStepsWithNewKeys,
   generateStepKey,
 } from '../components/planning/workout-step-utils';
-import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
 import { RunAveragePace } from '../components/planning/RunAveragePace';
+import { ScheduleWorkoutDialog } from '../components/planning/ScheduleWorkoutDialog';
+import { scheduleAthleteName, scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
+import { findPreselectedAthlete, readAssignAthleteId, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
 import { createClientId } from '../utils/clientId';
 import {
   createWorkoutTemplate,
   deleteWorkoutTemplate,
   duplicateWorkoutTemplate,
+  getPlanningAthletes,
+  getPlanningGroups,
   getWorkoutTemplates,
   updateWorkoutTemplate,
 } from '../api/coach';
-import type { WorkoutStep, WorkoutTemplate } from '../api/planning-contracts';
+import type { Athlete, AthleteGroup, WorkoutStep, WorkoutTemplate } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
 import { formatAppDateTime } from '../utils/formatters';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
 import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
+
+// The Library is where coaches build workouts and schedule them: Library → Schedule → done,
+// without changing screens. Saving stays here and offers "Schedule now"; nothing makes a
+// planned-workout copy (the server keeps its own snapshot when a Library workout is scheduled).
 
 type TemplateFormState = {
   name: string;
@@ -96,9 +104,12 @@ function toForm(template: WorkoutTemplate): TemplateFormState {
 }
 
 export function PlanningTemplates() {
+  const location = useLocation();
   const navigate = useNavigate();
   const { clubId, coachEmail } = getPlanningSession();
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
+  const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -107,21 +118,39 @@ export function PlanningTemplates() {
   const [formError, setFormError] = useState('');
   const [editing, setEditing] = useState<WorkoutTemplate | null>(null);
   const [form, setForm] = useState<TemplateFormState>(emptyForm);
-  const [scheduleAfterTemplateSaveId, setScheduleAfterTemplateSaveId] = useState<string | null>(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
+  // Last saved workout: the confirmation with "Schedule now" stays until dismissed or used.
+  const [savedTemplate, setSavedTemplate] = useState<WorkoutTemplate | null>(null);
+  const [scheduleTemplate, setScheduleTemplate] = useState<WorkoutTemplate | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WorkoutTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [openActionMenuKey, setOpenActionMenuKey] = useState<string | null>(null);
   const saveGateRef = useRef(createAsyncActionGate());
   const createRequestIdRef = useRef(createClientId());
+  // ?athleteId=… (from an athlete's page): the schedule dialog opens with that athlete chosen.
+  const requestedAthleteId = readAssignAthleteId(location.search);
+  const preselectedAthlete = useMemo(
+    () => findPreselectedAthlete(athletes, requestedAthleteId),
+    [athletes, requestedAthleteId],
+  );
 
   const loadTemplates = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
-      const response = await getWorkoutTemplates(clubId);
-      setTemplates(response.items);
+      const [templateResponse, athleteResponse, groupResponse] = await Promise.allSettled([
+        getWorkoutTemplates(clubId),
+        getPlanningAthletes(clubId),
+        getPlanningGroups(clubId),
+      ]);
+      if (templateResponse.status === 'rejected') throw templateResponse.reason;
+      setTemplates(templateResponse.value.items);
+      // The list still works without the roster; scheduling then says so.
+      if (athleteResponse.status === 'fulfilled') setAthletes(athleteResponse.value.items);
+      if (groupResponse.status === 'fulfilled') setGroups(groupResponse.value.items);
+      if (athleteResponse.status === 'rejected' || groupResponse.status === 'rejected') {
+        setError('Athletes or groups could not be loaded, so scheduling may not list everyone. Refresh to try again.');
+      }
     } catch (err) {
       setTemplates([]);
       setError(toApiError(err).message);
@@ -148,7 +177,6 @@ export function PlanningTemplates() {
   const openCreate = () => {
     setEditing(null);
     createRequestIdRef.current = createClientId();
-    setScheduleAfterTemplateSaveId(null);
     setForm(emptyForm());
     setFormError('');
     setFormOpen(true);
@@ -156,10 +184,22 @@ export function PlanningTemplates() {
 
   const openEdit = (template: WorkoutTemplate) => {
     setEditing(template);
-    setScheduleAfterTemplateSaveId(null);
     setForm(toForm(template));
     setFormError('');
     setFormOpen(true);
+  };
+
+  // "New workout" from the planning hub lands here with the builder open.
+  useEffect(() => {
+    if (!wantsNewLibraryWorkout(location.state)) return;
+    openCreate();
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state]);
+
+  const openSchedule = (template: WorkoutTemplate) => {
+    setSavedTemplate(null);
+    setScheduleTemplate(template);
   };
 
   const saveTemplate = async () => saveGateRef.current.run(async () => {
@@ -185,35 +225,18 @@ export function PlanningTemplates() {
         steps: cloneStepsWithNewKeys(form.steps),
       };
 
-      let templateToSchedule: WorkoutTemplate | null = null;
-
-      if (editing) {
-        const updated = await updateWorkoutTemplate(editing.templateId, payload);
-        setSuccess('Workout updated.');
-        if (scheduleAfterTemplateSaveId === editing.templateId) {
-          templateToSchedule = updated;
-        }
-      } else {
-        const created = await createWorkoutTemplate({
+      // Saving stays on the Library; the confirmation offers "Schedule now".
+      const saved = editing
+        ? await updateWorkoutTemplate(editing.templateId, payload)
+        : await createWorkoutTemplate({
           ...payload,
           clientRequestId: createRequestIdRef.current,
         });
-        setSuccess('Workout created.');
-        templateToSchedule = created;
-      }
 
       setFormOpen(false);
       setEditing(null);
-      setScheduleAfterTemplateSaveId(null);
       await loadTemplates();
-      if (templateToSchedule) {
-        navigate('/planning/planned-workouts', {
-          state: {
-            scheduleTemplateId: templateToSchedule.templateId,
-            createRequestId: createClientId(),
-          },
-        });
-      }
+      setSavedTemplate(saved);
     } catch (err) {
       setFormError(toApiError(err).message);
     } finally {
@@ -221,25 +244,11 @@ export function PlanningTemplates() {
     }
   });
 
-  const openPreview = () => {
-    setFormError('');
-    const name = form.name.trim();
-    if (!name) {
-      setFormError('Workout name is required.');
-      return;
-    }
-    if (!form.steps || form.steps.length === 0) {
-      setFormError('At least one step is required.');
-      return;
-    }
-    setPreviewOpen(true);
-  };
-
-  const previewItems = useMemo(() => buildWorkoutPreviewItems(form.steps), [form.steps]);
   const handleDuplicate = async (templateId: string) => {
     try {
       setError('');
       setSuccess('');
+      setSavedTemplate(null);
       const duplicated = await duplicateWorkoutTemplate(templateId, { clubId, coachEmail });
 
       // Ensure duplicated library workouts do not reuse source step keys.
@@ -251,10 +260,9 @@ export function PlanningTemplates() {
         steps: cloneStepsWithNewKeys(duplicated.steps),
       });
 
-      setSuccess('Workout duplicated. Review and save to schedule it.');
+      setSuccess('Workout duplicated. Make your changes, then save.');
       await loadTemplates();
       setEditing(duplicatedCopy);
-      setScheduleAfterTemplateSaveId(duplicatedCopy.templateId);
       setForm(toForm(duplicatedCopy));
       setFormError('');
       setFormOpen(true);
@@ -285,16 +293,6 @@ export function PlanningTemplates() {
     }
   };
 
-  // Same hand-off as "save and schedule": Planned Workouts creates a copy and opens its schedule dialog.
-  const assignTemplate = (templateId: string) => {
-    navigate('/planning/planned-workouts', {
-      state: {
-        scheduleTemplateId: templateId,
-        createRequestId: createClientId(),
-      },
-    });
-  };
-
   const headerActions = (
     <>
       <button type="button" className="g-btn" onClick={() => void loadTemplates()}>
@@ -317,6 +315,27 @@ export function PlanningTemplates() {
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 
+      {preselectedAthlete ? (
+        <PlanningNotice tone="info">Choose a workout to schedule for {scheduleAthleteName(preselectedAthlete)}.</PlanningNotice>
+      ) : null}
+      {savedTemplate ? (
+        <div
+          className="flex min-w-0 flex-col gap-3 rounded-g-md border border-actual/35 bg-actual/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          role="status"
+          data-testid="library-saved-notice"
+        >
+          <span className="min-w-0 break-words text-sm text-g-text">Saved “{savedTemplate.name}” to your Library.</span>
+          <div className="flex shrink-0 items-center gap-2">
+            <button type="button" className="g-btn g-btn-accent" onClick={() => openSchedule(savedTemplate)}>
+              <CalendarPlus aria-hidden="true" />
+              Schedule now
+            </button>
+            <button type="button" className="g-icon-btn" aria-label="Dismiss" onClick={() => setSavedTemplate(null)}>
+              <X aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : null}
       {success ? <PlanningNotice tone="success">{success}</PlanningNotice> : null}
       {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
 
@@ -414,10 +433,11 @@ export function PlanningTemplates() {
                     type="button"
                     className="g-btn g-btn-accent"
                     disabled={!hasTemplateId}
-                    onClick={() => { if (hasTemplateId) assignTemplate(template.templateId); }}
+                    aria-label={`Schedule ${template.name}`}
+                    onClick={() => { if (hasTemplateId) openSchedule(template); }}
                   >
                     <CalendarPlus aria-hidden="true" />
-                    Assign
+                    Schedule
                   </button>
                   <button type="button" className="g-btn" onClick={() => openEdit(template)}>
                     Edit
@@ -466,6 +486,7 @@ export function PlanningTemplates() {
             </div>
 
             <WorkoutSummaryPanel steps={form.steps} className="lg:self-start">
+              <RunAveragePace steps={form.steps} />
               <label className="g-field">
                 <span className="g-field-label">Notes</span>
                 <textarea
@@ -484,60 +505,21 @@ export function PlanningTemplates() {
             <button type="button" className="g-btn" onClick={() => setFormOpen(false)}>
               Cancel
             </button>
-            {editing ? (
-              <button type="button" className="g-btn g-btn-accent" onClick={() => void saveTemplate()} disabled={saving}>
-                {saving ? 'Saving...' : 'Save workout'}
-              </button>
-            ) : (
-              <button type="button" className="g-btn g-btn-accent" onClick={openPreview} disabled={saving}>
-                Preview workout
-              </button>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>Workout Summary Preview</DialogTitle>
-            <DialogDescription className="text-g-muted">Review before creating this library workout.</DialogDescription>
-          </DialogHeader>
-
-          <div className="g-tile flex min-w-0 flex-col gap-2">
-            <p className="g-h3 m-0 break-words">{form.name.trim() || 'Untitled workout'}</p>
-            <p className="g-small g-muted m-0 break-words">{form.notes.trim() || 'No notes'}</p>
-            <p className="g-small g-muted m-0">{form.steps.length} steps</p>
-            <StepsStructureBar steps={form.steps} height={18} />
-            <RunAveragePace steps={form.steps} />
-            <div className="flex flex-col gap-1.5 border-t border-g-hair pt-2">
-              {previewItems.map((item, index) => (
-                <div key={`${item.label}-${index}`} className={`min-w-0 ${item.nested ? 'pl-4' : ''}`}>
-                  <p className="m-0 break-words text-xs font-medium text-g-text">{item.label}</p>
-                  {item.details ? <p className="m-0 break-words pl-3 text-xs text-g-muted">{item.details}</p> : null}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <DialogFooter className="gap-2">
-            <button type="button" className="g-btn" onClick={() => setPreviewOpen(false)}>
-              Back to editing
-            </button>
-            <button
-              type="button"
-              className="g-btn g-btn-accent"
-              onClick={async () => {
-                setPreviewOpen(false);
-                await saveTemplate();
-              }}
-              disabled={saving}
-            >
-              {saving ? 'Creating...' : 'Confirm and create'}
+            <button type="button" className="g-btn g-btn-accent" onClick={() => void saveTemplate()} disabled={saving}>
+              {saving ? 'Saving...' : editing ? 'Save workout' : 'Save to Library'}
             </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ScheduleWorkoutDialog
+        open={Boolean(scheduleTemplate)}
+        onOpenChange={(open) => (!open ? setScheduleTemplate(null) : null)}
+        source={scheduleTemplate ? scheduleSourceFromTemplate(scheduleTemplate) : null}
+        athletes={athletes}
+        groups={groups}
+        initialAthleteId={preselectedAthlete?.athleteId}
+      />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">

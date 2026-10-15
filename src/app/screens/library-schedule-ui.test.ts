@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import test from 'node:test';
+
+const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+
+test('saving a Library workout stays on the Library and offers "Schedule now"', () => {
+  const library = read('src/app/screens/PlanningTemplates.tsx');
+
+  // No hand-off to Planned Workouts and no planned copy.
+  assert.equal(library.includes('/planning/planned-workouts'), false);
+  assert.equal(library.includes('scheduleTemplateId'), false);
+  assert.equal(library.includes('createPlannedWorkout'), false);
+  assert.match(library, /await loadTemplates\(\);\s*setSavedTemplate\(saved\);/);
+  // The only navigation left clears the one-shot "New workout" router state.
+  assert.equal(library.split('navigate(').length - 1, 1);
+  assert.match(library, /navigate\(`\$\{location\.pathname\}\$\{location\.search\}`, \{ replace: true, state: null \}\)/);
+
+  // Confirmation with the action that opens the schedule dialog for that workout.
+  assert.match(library, /data-testid="library-saved-notice"/);
+  assert.match(library, /Saved “\{savedTemplate\.name\}” to your Library\./);
+  assert.match(library, /onClick=\{\(\) => openSchedule\(savedTemplate\)\}>\s*<CalendarPlus aria-hidden="true" \/>\s*Schedule now/);
+  assert.match(library, /aria-label="Dismiss" onClick=\{\(\) => setSavedTemplate\(null\)\}/);
+});
+
+test('a new Library workout saves in one step, with the summary as its preview', () => {
+  const library = read('src/app/screens/PlanningTemplates.tsx');
+
+  assert.equal(library.includes('Preview workout'), false);
+  assert.equal(library.includes('Confirm and create'), false);
+  assert.match(library, /\{saving \? 'Saving\.\.\.' : editing \? 'Save workout' : 'Save to Library'\}/);
+  assert.match(library, /<WorkoutSummaryPanel steps=\{form\.steps\} className="lg:self-start">\s*<RunAveragePace steps=\{form\.steps\} \/>/);
+});
+
+test('every Library card schedules in place through the one schedule dialog', () => {
+  const library = read('src/app/screens/PlanningTemplates.tsx');
+
+  assert.match(library, /aria-label=\{`Schedule \$\{template\.name\}`\}\s*onClick=\{\(\) => \{ if \(hasTemplateId\) openSchedule\(template\); \}\}/);
+  assert.equal(/>\s*Assign\s*</.test(library), false);
+  assert.match(library, /<ScheduleWorkoutDialog\s+open=\{Boolean\(scheduleTemplate\)\}/);
+  assert.match(library, /source=\{scheduleTemplate \? scheduleSourceFromTemplate\(scheduleTemplate\) : null\}/);
+  // Athletes and groups load with the Library so the dialog has them; a roster failure does not hide the list.
+  assert.match(library, /Promise\.allSettled\(\[\s*getWorkoutTemplates\(clubId\),\s*getPlanningAthletes\(clubId\),\s*getPlanningGroups\(clubId\),\s*\]\)/);
+  // "New workout" links open the builder.
+  assert.match(library, /if \(!wantsNewLibraryWorkout\(location\.state\)\) return;\s*openCreate\(\);/);
+});
