@@ -766,6 +766,9 @@ export type ActivityMatchSource = 'fit_workout' | 'manual' | string;
 export interface AthleteWorkoutsQuery {
   /** Comma-separated, build it with toExecutionStatusFilter(). */
   executionStatus?: string;
+  /** Inclusive yyyy-MM-dd bounds, so screens can load a date window instead of everything. */
+  dateFrom?: string;
+  dateTo?: string;
 }
 
 /** D1 body for `PUT /api/athlete/planned-workouts/{assignedWorkoutId}/activity`. */

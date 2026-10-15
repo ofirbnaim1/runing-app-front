@@ -61,7 +61,9 @@ export async function fetchWorkouts(params: WorkoutSearchParams) {
 }
 
 export async function fetchAthleteWorkouts(query?: AthleteWorkoutsQuery) {
-  const params = query?.executionStatus ? { executionStatus: query.executionStatus } : undefined;
+  const entries = Object.entries({ executionStatus: query?.executionStatus, dateFrom: query?.dateFrom, dateTo: query?.dateTo })
+    .filter(([, value]) => Boolean(value));
+  const params = entries.length > 0 ? Object.fromEntries(entries) : undefined;
   const response = await apiClient.get<AthleteWorkoutListResponseDto>('/api/athlete/workouts', params ? { params } : undefined);
   return response.data;
 }

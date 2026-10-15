@@ -1,6 +1,6 @@
 import { ArrowRight, Check, ChevronDown, ChevronUp, Plus, Search, X } from 'lucide-react';
-import { useNavigate, useSearchParams } from 'react-router';
-import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { DateRangeFields } from '../components/DateRangeFields';
 import type { AssignedWorkout } from '../api/planning-contracts';
 import { getAthletePlannedWorkoutDetail } from '../api/coach';
@@ -37,24 +37,43 @@ import { getComplianceScorePercent, getStatusBadgeDetail, scoreToPercent } from 
 import { assignCompareColorSlots, getCompareColor } from '../utils/compareColors';
 import {
   WORKOUTS_TABS,
-  getActivitySearchFilter,
   getRangePresetLabel,
   getRangeSummaryTitle,
   getWorkoutDayKey,
-  getWorkoutsTabFilter,
-  isWithinRange,
-  parseWorkoutsTab,
   resolveRangePreset,
   summarizeWorkoutsRange,
   type WorkoutsRangePreset,
   type WorkoutsTab,
 } from '../utils/workoutsList';
-
-const MAX_COMPARE = 8;
+import { toLocalDayKey } from '../utils/weeklySummary';
+import { buildCompareHref, withCurrentSearch } from '../utils/urlState';
+import {
+  MAX_COMPARE_SELECTION,
+  readWorkoutsUrlState,
+  toggleCompareSelection,
+  writeWorkoutsUrlState,
+  type WorkoutsUrlState,
+} from '../utils/workoutsUrlState';
+import {
+  buildHistoryWeeks,
+  filterFeedCards,
+  formatFeedDay,
+  getCoverageGap,
+  getEarlierFeedWindow,
+  getFeedStatusBarClass,
+  getFeedStatusLabel,
+  getLoadedWeeksTitle,
+  getUpcomingEnd,
+  isWindowEmpty,
+  mergeAthleteWorkoutItems,
+  mergeRunSummaries,
+  resolveInitialFeedFrom,
+  splitFeed,
+  toFeedRequestRange,
+  type DayWindow,
+} from '../utils/workoutsFeed';
 
 const RANGE_PRESETS: WorkoutsRangePreset[] = ['all', 'week', 'month', 'last-month', '90d', 'custom'];
-
-const LEGEND_STATUSES: ExecutionStatus[] = ['completed', 'partial', 'planned', 'missed', 'unplanned'];
 
 type UnifiedWorkoutCard = UnifiedWorkoutCardPreview;
 
@@ -135,25 +154,6 @@ export function mergeCompletedMetrics(
   );
 }
 
-function compareDatesDescending(left: string, right: string) {
-  const leftValue = Date.parse(left);
-  const rightValue = Date.parse(right);
-
-  if (Number.isNaN(leftValue) && Number.isNaN(rightValue)) {
-    return 0;
-  }
-
-  if (Number.isNaN(leftValue)) {
-    return 1;
-  }
-
-  if (Number.isNaN(rightValue)) {
-    return -1;
-  }
-
-  return rightValue - leftValue;
-}
-
 function formatListDay(dayKey: string) {
   const match = dayKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return dayKey;
@@ -169,7 +169,8 @@ function formatStartTime(startTimeUtc: string | null | undefined) {
 }
 
 function describeWorkoutContext(workout: UnifiedWorkoutCard, status: ExecutionStatus | null) {
-  if (status === 'unplanned') return 'no plan attached';
+  // A free run says so in its status word; no extra "no plan" note that reads like a problem.
+  if (status === 'unplanned') return '';
   if (status === 'missed') return 'no matching run synced';
   if (workout.assignedWorkoutId) return 'planned by your coach';
   return '';
@@ -179,32 +180,77 @@ function hasActualMetrics(workout: UnifiedWorkoutCard) {
   return workout.status === 'completed' && Boolean(workout.activityId);
 }
 
+type FeedLoad = { items: AthleteWorkoutListItemDto[]; runs: WorkoutSummaryListItemDto[] };
+
+function readRestoredLoadedFrom(state: unknown): unknown {
+  return state && typeof state === 'object' && 'workoutsLoadedFrom' in state
+    ? (state as { workoutsLoadedFrom?: unknown }).workoutsLoadedFrom
+    : undefined;
+}
+
 export function Workouts() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { athleteEmail, authContext } = useSession();
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   const clubId = authContext?.club?.clubId?.trim() || '';
-  const tab: WorkoutsTab = isAthlete ? parseWorkoutsTab(searchParams.get('status')) : 'all';
-  const [searchQuery, setSearchQuery] = useState('');
-  const [rangePreset, setRangePreset] = useState<WorkoutsRangePreset>('all');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<string[]>([]);
-  const [workouts, setWorkouts] = useState<UnifiedWorkoutCard[]>([]);
+  const urlState = readWorkoutsUrlState(searchParams);
+  const tab: WorkoutsTab = isAthlete ? urlState.tab : 'all';
+  const searchQuery = urlState.query;
+  const rangePreset: WorkoutsRangePreset = urlState.range;
+  const selectMode = urlState.selection !== null;
+  const selectedWorkoutIds = urlState.selection ?? [];
+  const today = useMemo(() => new Date(), []);
+  const todayKey = toLocalDayKey(today);
+
+  const activeRange = useMemo(() => {
+    if (rangePreset === 'custom') return { start: urlState.from, end: urlState.to };
+    return resolveRangePreset(rangePreset, today) ?? { start: '', end: '' };
+  }, [rangePreset, today, urlState.from, urlState.to]);
+
+  // History loads in 8-week date windows. Back from a run restores the weeks loaded before.
+  const [loadedFrom, setLoadedFrom] = useState(() => resolveInitialFeedFrom(todayKey, readRestoredLoadedFrom(location.state), activeRange.start));
+  const loadedFromRef = useRef(loadedFrom);
+  loadedFromRef.current = loadedFrom;
+  const [rawItems, setRawItems] = useState<AthleteWorkoutListItemDto[]>([]);
+  const [rawRuns, setRawRuns] = useState<WorkoutSummaryListItemDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const [earlierError, setEarlierError] = useState('');
+  const [emptyWindow, setEmptyWindow] = useState<DayWindow | null>(null);
   const [expandedWorkoutIds, setExpandedWorkoutIds] = useState<Set<string>>(() => new Set());
   const [plannedDetails, setPlannedDetails] = useState<Record<string, AssignedWorkout>>({});
   const [detailLoadingIds, setDetailLoadingIds] = useState<Set<string>>(() => new Set());
   const [detailErrorIds, setDetailErrorIds] = useState<Set<string>>(() => new Set());
-  const today = useMemo(() => new Date(), []);
+
+  // Filters, the tab and Select mode live in the URL (replace, so they never add history entries);
+  // the loaded weeks ride along in the entry's state so Back keeps them.
+  const updateUrl = (patch: Partial<WorkoutsUrlState>, nextLoadedFrom = loadedFromRef.current) => {
+    setSearchParams((current) => writeWorkoutsUrlState(current, patch), { replace: true, state: { workoutsLoadedFrom: nextLoadedFrom } });
+  };
+
+  const fetchWindow = async (window: DayWindow): Promise<FeedLoad> => {
+    const range = toFeedRequestRange(window);
+    if (isAthlete) {
+      const [response, completedResponse] = await Promise.all([
+        fetchAthleteWorkouts(range),
+        fetchWorkouts({ athleteEmail, ...range }),
+      ]);
+      return { items: response.items, runs: completedResponse.items };
+    }
+    const response = await fetchWorkouts({ athleteEmail, ...range });
+    return { items: [], runs: response.items };
+  };
 
   useEffect(() => {
-    setWorkouts([]);
-    setSelectedWorkoutIds([]);
+    setRawItems([]);
+    setRawRuns([]);
     setError('');
+    setEmptyWindow(null);
+    setEarlierError('');
     setExpandedWorkoutIds(new Set());
     setPlannedDetails({});
     setDetailLoadingIds(new Set());
@@ -222,25 +268,11 @@ export function Workouts() {
       try {
         setLoading(true);
         setError('');
-        if (isAthlete) {
-          // Status tabs use the backend executionStatus filter. Activity search can only return
-          // completed / partial / unplanned runs, so Planned and Missed skip it.
-          const activityFilter = getActivitySearchFilter(tab);
-          const [response, completedResponse] = await Promise.all([
-            fetchAthleteWorkouts({ executionStatus: getWorkoutsTabFilter(tab) }),
-            activityFilter.skip
-              ? Promise.resolve({ items: [] as WorkoutSummaryListItemDto[] })
-              : fetchWorkouts({ athleteEmail, executionStatus: activityFilter.executionStatus }),
-          ]);
-          if (!cancelled) {
-            setWorkouts(mergeCompletedMetrics(response.items, completedResponse.items));
-          }
-          return;
-        }
-
-        const response = await fetchWorkouts({ athleteEmail });
+        // One window: the loaded weeks through the next 7 days. Tabs and search filter it on the client.
+        const result = await fetchWindow({ from: loadedFromRef.current, to: getUpcomingEnd(todayKey) });
         if (!cancelled) {
-          setWorkouts(response.items.filter(isRunningWorkoutSummary).map(toCompletedCard));
+          setRawItems(result.items);
+          setRawRuns(result.runs);
         }
       } catch (err) {
         if (!cancelled) {
@@ -258,28 +290,59 @@ export function Workouts() {
     return () => {
       cancelled = true;
     };
-  }, [athleteEmail, isAthlete, tab, reloadToken]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [athleteEmail, isAthlete, reloadToken, todayKey]);
 
-  const activeRange = useMemo(() => {
-    if (rangePreset === 'custom') return { start: startDate, end: endDate };
-    return resolveRangePreset(rangePreset, today) ?? { start: '', end: '' };
-  }, [endDate, rangePreset, startDate, today]);
+  const cards = useMemo(
+    () => (isAthlete
+      ? mergeCompletedMetrics(rawItems, rawRuns)
+      : rawRuns.filter(isRunningWorkoutSummary).map(toCompletedCard)),
+    [isAthlete, rawItems, rawRuns],
+  );
 
-  const filteredWorkouts = useMemo(() => {
-    return workouts.filter((workout) => {
-      const normalizedQuery = searchQuery.trim().toLowerCase();
-      const matchesSearch = !normalizedQuery
-        || workout.title.toLowerCase().includes(normalizedQuery)
-        || workout.targetSummary.toLowerCase().includes(normalizedQuery);
+  const loadEarlierWindow = async (window: DayWindow) => {
+    if (loadingEarlier) return;
+    setLoadingEarlier(true);
+    setEarlierError('');
+    try {
+      const result = await fetchWindow(window);
+      const items = mergeAthleteWorkoutItems(rawItems, result.items);
+      const runs = mergeRunSummaries(rawRuns, result.runs);
+      setRawItems(items);
+      setRawRuns(runs);
+      const nextCards = isAthlete ? mergeCompletedMetrics(items, runs) : runs.filter(isRunningWorkoutSummary).map(toCompletedCard);
+      setEmptyWindow(isWindowEmpty(nextCards, window) ? window : null);
+      setLoadedFrom(window.from);
+      loadedFromRef.current = window.from;
+      updateUrl({}, window.from);
+    } catch (err) {
+      setEarlierError(toApiError(err).message || 'Could not load earlier weeks.');
+    } finally {
+      setLoadingEarlier(false);
+    }
+  };
 
-      const matchesRange = isWithinRange(getWorkoutDayKey(workout), activeRange.start, activeRange.end);
+  // A date range that starts before the loaded weeks loads the missing weeks once.
+  const coverageGap = loading || error ? null : getCoverageGap(loadedFrom, activeRange.start);
+  useEffect(() => {
+    if (coverageGap && !loadingEarlier) void loadEarlierWindow(coverageGap);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [coverageGap?.from, coverageGap?.to, loadingEarlier]);
 
-      return matchesSearch && matchesRange;
-    }).sort((left, right) => compareDatesDescending(left.date, right.date));
-  }, [activeRange, searchQuery, workouts]);
+  const filteredWorkouts = useMemo(
+    () => filterFeedCards(cards, { tab, query: searchQuery, range: activeRange, todayKey, loadedFrom }),
+    [activeRange, cards, loadedFrom, searchQuery, tab, todayKey],
+  );
+  const feed = useMemo(() => splitFeed(filteredWorkouts, todayKey), [filteredWorkouts, todayKey]);
+  const loadedCards = useMemo(
+    () => filterFeedCards(cards, { tab: 'all', query: '', range: { start: '', end: '' }, todayKey, loadedFrom }),
+    [cards, loadedFrom, todayKey],
+  );
+  const historyWeeks = useMemo(() => buildHistoryWeeks(feed.history, loadedCards, todayKey), [feed.history, loadedCards, todayKey]);
+  const shownCount = feed.upcoming.length + feed.history.length;
 
   const selectedWorkouts = selectedWorkoutIds
-    .map((id) => workouts.find((workout) => workout.activityId === id))
+    .map((id) => cards.find((workout) => workout.activityId === id))
     .filter(Boolean) as UnifiedWorkoutCard[];
   // Same colours, in pick order, as the Compare screen gives these runs when it opens.
   const compareColorSlots = assignCompareColorSlots(selectedWorkoutIds);
@@ -293,36 +356,25 @@ export function Workouts() {
     hasActualMetrics: hasActualMetrics(workout),
   }))), [filteredWorkouts]);
 
-  const addToCompare = (workoutId: string) => {
-    if (selectedWorkoutIds.includes(workoutId) || selectedWorkoutIds.length >= MAX_COMPARE) {
-      return;
-    }
-
-    setSelectedWorkoutIds([...selectedWorkoutIds, workoutId]);
+  const toggleCompare = (workoutId: string) => {
+    updateUrl({ selection: toggleCompareSelection(selectedWorkoutIds, workoutId) });
   };
 
-  const removeFromSelection = (workoutId: string) => {
-    setSelectedWorkoutIds(selectedWorkoutIds.filter((id) => id !== workoutId));
-  };
-
-  const setTab = (next: WorkoutsTab) => {
-    const params = new URLSearchParams(searchParams);
-    if (next === 'all') params.delete('status');
-    else params.set('status', next);
-    setSearchParams(params, { replace: true });
-  };
+  const setTab = (next: WorkoutsTab) => updateUrl({ tab: next });
+  const setSearchQuery = (next: string) => updateUrl({ query: next });
+  const setRangePreset = (next: WorkoutsRangePreset) => updateUrl({ range: next, from: '', to: '' });
+  const setCustomRange = (from: string, to: string) => updateUrl({ range: 'custom', from, to });
 
   const clearFilters = () => {
-    setSearchQuery('');
-    setRangePreset('all');
-    setStartDate('');
-    setEndDate('');
+    updateUrl({ query: '', range: 'all', from: '', to: '' });
   };
 
   const handleGoToCompare = () => {
-    navigate('/compare', { state: { selectedWorkoutIds } });
+    // Compare reads ?ids=; the state copy covers the transition until every Compare build reads the URL.
+    navigate(buildCompareHref(selectedWorkoutIds), { state: { selectedWorkoutIds } });
   };
 
+  // Back from a run or a plan returns here with the tab, search, range and selection intact.
   const handleOpenWorkout = (workout: UnifiedWorkoutCard) => {
     if (workout.status === 'completed' && workout.activityId) {
       navigate(`/workout/${workout.activityId}`, {
@@ -330,7 +382,7 @@ export function Workouts() {
           workoutTitle: workout.title,
           comparisonAvailable: workout.comparisonAvailable,
           plannedWorkoutKey: workout.plannedWorkoutKey,
-        }, { to: '/workouts', label: 'Workouts' }),
+        }, withCurrentSearch({ to: '/workouts', label: 'Workouts' }, location.search)),
       });
       return;
     }
@@ -341,7 +393,7 @@ export function Workouts() {
           preview: workout,
           clubId,
           athleteEmail,
-        }, { to: '/workouts', label: 'Workouts' }),
+        }, withCurrentSearch({ to: '/workouts', label: 'Workouts' }, location.search)),
       });
     }
   };
@@ -354,7 +406,7 @@ export function Workouts() {
         comparisonAvailable: workout.comparisonAvailable,
         plannedWorkoutKey: workout.plannedWorkoutKey,
         focusPlannedVsActual: true,
-      }, { to: '/workouts', label: 'Workouts' }),
+      }, withCurrentSearch({ to: '/workouts', label: 'Workouts' }, location.search)),
     });
   };
 
@@ -396,7 +448,7 @@ export function Workouts() {
     }
   };
 
-  const hasActiveFilters = Boolean(searchQuery || rangePreset !== 'all' || startDate || endDate);
+  const hasActiveFilters = Boolean(searchQuery || rangePreset !== 'all' || urlState.from || urlState.to);
 
   if (!athleteEmail) {
     return (
@@ -423,17 +475,130 @@ export function Workouts() {
   const renderStatusBadge = (workout: UnifiedWorkoutCard) => {
     const status = readExecutionStatus(workout);
     if (status) {
-      return <StatusBadge status={status} label={getStatusBadgeDetail(status, workout.compliance)} />;
+      return <StatusBadge status={status} label={getFeedStatusLabel(status, getStatusBadgeDetail(status, workout.compliance))} />;
     }
     // Older responses without executionStatus: keep the previous origin / lifecycle label.
     return <ToneBadge tone="neutral">{workout.origin === 'garmin' ? getRunOriginLabel(workout.origin) : workout.status === 'completed' ? 'Completed' : 'Scheduled'}</ToneBadge>;
   };
 
-  const selectionCard = selectedWorkoutIds.length > 0 ? (
+  const renderRow = (workout: UnifiedWorkoutCard) => {
+    const status = readExecutionStatus(workout);
+    const canCompare = workout.status === 'completed' && Boolean(workout.activityId);
+    const isSelected = Boolean(workout.activityId) && selectedWorkoutIds.includes(workout.activityId!);
+    const expanded = expandedWorkoutIds.has(workout.id);
+    const canOpen = Boolean((workout.status === 'completed' && workout.activityId) || workout.assignedWorkoutId);
+    const showMetrics = hasActualMetrics(workout);
+    // Metric columns show recorded values only; planned estimates stay in the expanded plan.
+    const distance = showMetrics && (workout.distanceMeters ?? 0) > 0 ? formatDistanceValue((workout.distanceMeters ?? 0) / 1000) : EMPTY_METRIC;
+    // The row shows Avg pace, like Home; Run pace (run steps only) joins it in the expanded view.
+    const pace = showMetrics ? formatAvgPace(workout.avgPace) : EMPTY_METRIC;
+    const runPace = formatWorkoutOverviewRunPace({ hasActualMetrics: showMetrics, actualRunAvgPaceSecondsPerKm: workout.actualRunAvgPaceSecondsPerKm });
+    const duration = showMetrics && (workout.durationSeconds ?? 0) > 0 ? formatDuration(workout.durationSeconds) : EMPTY_METRIC;
+    const metaParts = [formatListDay(getWorkoutDayKey(workout)), formatStartTime(workout.startTimeUtc), describeWorkoutContext(workout, status)].filter(Boolean);
+    const detailsId = `workout-details-${workout.id}`;
+    // In Select mode a tap on a run picks it; anything else stays put.
+    const pickInstead = selectMode && canCompare;
+
+    return (
+      <li
+        key={workout.id}
+        className={`g-glass g-card g-pad-sm flex min-w-0 flex-col gap-3 ${isSelected ? 'ring-1 ring-[var(--g-accent)]' : ''}`}
+        data-origin={workout.origin}
+      >
+        <div className="flex min-w-0 items-stretch gap-3 lg:items-center">
+          <span aria-hidden="true" data-status-bar className={`w-1 shrink-0 self-stretch rounded-full ${getFeedStatusBarClass(status)}`} />
+          <button
+            type="button"
+            className="flex min-h-11 min-w-0 flex-1 flex-col gap-1.5 rounded-[var(--g-r-md)] bg-transparent p-1 text-left text-inherit lg:flex-row lg:items-center lg:gap-4"
+            onClick={() => (pickInstead ? toggleCompare(workout.activityId!) : handleOpenWorkout(workout))}
+            disabled={selectMode ? !canCompare : !canOpen}
+            aria-pressed={pickInstead ? isSelected : undefined}
+            aria-label={pickInstead ? `${isSelected ? 'Unselect' : 'Select'} ${workout.title || 'run'}` : `Open ${workout.title || 'workout'}`}
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="flex min-w-0 items-center justify-between gap-2 lg:hidden">
+                <span className="g-small g-muted truncate">{metaParts.join(' · ')}</span>
+                <span className="shrink-0">{renderStatusBadge(workout)}</span>
+              </span>
+              <span className="g-h3 truncate">{workout.title || 'Workout'}</span>
+              <span className="g-small g-muted hidden truncate lg:block">{metaParts.join(' · ')}</span>
+              <span className="g-small g-sub g-num truncate lg:hidden">
+                {status === 'missed' || status === 'planned' ? (workout.targetSummary || (status === 'missed' ? 'No matching activity synced' : 'Planned workout')) : [distance !== EMPTY_METRIC ? `${distance} km` : '', pace !== EMPTY_METRIC ? pace : '', duration !== EMPTY_METRIC ? duration : ''].filter(Boolean).join(' · ') || EMPTY_METRIC}
+              </span>
+            </span>
+            <span className="hidden shrink-0 lg:block">{renderStatusBadge(workout)}</span>
+            <span className="g-num hidden w-20 shrink-0 text-right text-sm lg:block">{distance === EMPTY_METRIC ? distance : `${distance} km`}</span>
+            <span className="g-num hidden w-24 shrink-0 text-right text-sm lg:block">{pace}</span>
+            <span className="g-num g-muted hidden w-16 shrink-0 text-right text-sm lg:block">{duration}</span>
+          </button>
+          <div className="flex items-center justify-center gap-1.5">
+            <button
+              type="button"
+              className="g-icon-btn"
+              aria-label={expanded ? 'Collapse workout details' : 'Expand workout details'}
+              aria-expanded={expanded}
+              aria-controls={detailsId}
+              onClick={(event) => {
+                event.stopPropagation();
+                void toggleWorkoutDetails(workout);
+              }}
+            >
+              {expanded ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
+            </button>
+            {selectMode ? (
+              canCompare && workout.activityId ? (
+                <button
+                  type="button"
+                  className={`g-icon-btn ${isSelected ? 'g-btn-accent' : ''}`}
+                  disabled={!isSelected && selectedWorkoutIds.length >= MAX_COMPARE_SELECTION}
+                  aria-pressed={isSelected}
+                  aria-label={isSelected ? 'Selected for compare' : 'Select for compare'}
+                  title={isSelected ? 'Selected for compare' : 'Select for compare'}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    toggleCompare(workout.activityId!);
+                  }}
+                >
+                  {isSelected ? <Check className="h-4 w-4" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
+                </button>
+              ) : (
+                <span aria-hidden="true" data-workout-action-placeholder className="h-11 w-11 shrink-0" />
+              )
+            ) : null}
+          </div>
+        </div>
+        {expanded ? (
+          <div id={detailsId} className="flex min-w-0 flex-col gap-4 border-t border-[var(--g-hair)] px-1 pt-3">
+            {showMetrics ? (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                <StatTile variant="none" size="sm" label="Avg HR" value={workout.avgHr && workout.avgHr > 0 ? Math.round(workout.avgHr) : EMPTY_METRIC} unit={workout.avgHr && workout.avgHr > 0 ? ' bpm' : undefined} />
+                <StatTile variant="none" size="sm" label={AVG_PACE_LABEL} value={pace} />
+                {runPace !== EMPTY_METRIC ? <StatTile variant="none" size="sm" label={RUN_PACE_LABEL} value={runPace} /> : null}
+                <StatTile variant="none" size="sm" label="Duration" value={duration} />
+                {workout.complianceScorePercent != null ? (
+                  <StatTile variant="none" size="sm" label="Vs plan" value={`${workout.complianceScorePercent}%`} tone="accent" />
+                ) : null}
+              </div>
+            ) : null}
+            {renderExpandedDetails(workout)}
+            {showMetrics && workout.activityId ? (
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => handleOpenPlannedVsActual(workout)}>
+                  {workout.assignedWorkoutId ? 'Planned vs actual' : 'Open run'}
+                </button>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </li>
+    );
+  };
+
+  const selectionCard = selectMode && selectedWorkoutIds.length > 0 ? (
     <GlassCard as="section" aria-labelledby="compare-selection-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
         <h2 id="compare-selection-heading" className="g-label m-0">Selected for comparison</h2>
-        <span className="g-small g-muted g-num">{selectedWorkoutIds.length} of {MAX_COMPARE}</span>
+        <span className="g-small g-muted g-num">{selectedWorkoutIds.length} of {MAX_COMPARE_SELECTION}</span>
       </div>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {selectedWorkouts.map((workout) => {
@@ -444,8 +609,8 @@ export function Workouts() {
               <span className="min-w-0 flex-1 truncate text-sm">{workout.title} · {formatListDay(getWorkoutDayKey(workout))}</span>
               <button
                 type="button"
-                onClick={() => removeFromSelection(workout.activityId!)}
-                className="g-icon-btn h-9 w-9"
+                onClick={() => toggleCompare(workout.activityId!)}
+                className="g-icon-btn"
                 aria-label={`Remove ${workout.title} from comparison`}
               >
                 <X aria-hidden="true" />
@@ -454,16 +619,13 @@ export function Workouts() {
           );
         })}
       </ul>
-      <button type="button" onClick={handleGoToCompare} className="g-btn g-btn-accent g-btn-block" disabled={selectedWorkoutIds.length < 1}>
-        Compare {selectedWorkoutIds.length} {selectedWorkoutIds.length === 1 ? 'workout' : 'workouts'}
-        <ArrowRight aria-hidden="true" />
-      </button>
     </GlassCard>
   ) : null;
 
+  const summaryTitle = rangePreset === 'all' ? getLoadedWeeksTitle(loadedFrom, todayKey) : getRangeSummaryTitle(rangePreset, today);
   const summaryCard = (
     <GlassCard as="section" aria-labelledby="range-summary-heading" className="flex flex-col gap-4">
-      <h2 id="range-summary-heading" className="g-label m-0">{getRangeSummaryTitle(rangePreset, today)}</h2>
+      <h2 id="range-summary-heading" className="g-label m-0">{summaryTitle}</h2>
       <div className="grid grid-cols-2 gap-x-4 gap-y-4">
         <StatTile variant="none" label="Distance" value={formatDistanceValue(rangeSummary.distanceKm)} unit=" km" />
         <StatTile variant="none" label="Runs" value={rangeSummary.runs} />
@@ -476,20 +638,31 @@ export function Workouts() {
     </GlassCard>
   );
 
-  const legendCard = (
-    <GlassCard as="section" aria-labelledby="status-legend-heading" className="flex flex-col gap-3">
-      <h2 id="status-legend-heading" className="g-label m-0">Status legend</h2>
-      <div className="flex flex-wrap gap-2">
-        {LEGEND_STATUSES.map((status) => <StatusBadge key={status} status={status} />)}
-      </div>
-    </GlassCard>
+  const loadEarlierBlock = (
+    <div className="flex flex-col items-stretch gap-2">
+      {emptyWindow ? (
+        <p className="g-small g-muted m-0 text-center" role="status">
+          Nothing between {formatFeedDay(emptyWindow.from, todayKey)} and {formatFeedDay(emptyWindow.to, todayKey)}.
+        </p>
+      ) : null}
+      {earlierError ? <p className="g-small m-0 text-center text-missed" role="alert">Could not load earlier weeks. {earlierError}</p> : null}
+      <button
+        type="button"
+        className="g-btn g-btn-block"
+        onClick={() => void loadEarlierWindow(getEarlierFeedWindow(loadedFrom))}
+        disabled={loadingEarlier}
+        aria-busy={loadingEarlier}
+      >
+        {loadingEarlier ? 'Loading earlier weeks…' : 'Load earlier weeks'}
+      </button>
+    </div>
   );
 
   return (
     <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:gap-5 lg:px-0 lg:pb-2 lg:pt-0">
       <PageHeader
         title="Workouts"
-        subtitle={`${filteredWorkouts.length} ${filteredWorkouts.length === 1 ? 'workout' : 'workouts'}`}
+        subtitle={loading ? 'Loading…' : `${shownCount} ${shownCount === 1 ? 'workout' : 'workouts'}`}
         actions={isAthlete ? (
           <SegmentedControl
             ariaLabel="Workout status"
@@ -500,17 +673,28 @@ export function Workouts() {
         ) : null}
       />
 
-      <div className="flex min-w-0 flex-col gap-3">
-        <label className="g-search w-full lg:max-w-md">
-          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="sr-only">Search workouts by title</span>
-          <input
-            type="search"
-            placeholder="Search workouts by title..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </label>
+      {/* Search and filters stay in reach while the feed scrolls. */}
+      <div
+        className="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-20 -mx-4 flex min-w-0 flex-col gap-3 border-b border-[var(--g-hair)] bg-[rgba(15,14,19,0.86)] px-4 py-3 backdrop-blur-md lg:top-0 lg:mx-0 lg:rounded-[var(--g-r-md)] lg:border lg:px-3"
+        data-workouts-filters
+      >
+        <div className="flex min-w-0 items-center gap-2">
+          <label className="g-search min-w-0 flex-1 lg:max-w-md">
+            <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="sr-only">Search workouts by title</span>
+            <input
+              type="search"
+              placeholder="Search workouts by title..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </label>
+          {selectMode ? (
+            <button type="button" className="g-btn shrink-0" onClick={() => updateUrl({ selection: null })}>Cancel</button>
+          ) : (
+            <button type="button" className="g-btn shrink-0" onClick={() => updateUrl({ selection: [] })} aria-label="Select runs to compare">Select</button>
+          )}
+        </div>
         <ChipDock
           ariaLabel="Date range"
           size="sm"
@@ -521,12 +705,17 @@ export function Workouts() {
         />
         {rangePreset === 'custom' ? (
           <DateRangeFields
-            startDate={startDate}
-            endDate={endDate}
-            onStartDateChange={setStartDate}
-            onEndDateChange={setEndDate}
+            startDate={urlState.from}
+            endDate={urlState.to}
+            onStartDateChange={(value) => setCustomRange(value, urlState.to)}
+            onEndDateChange={(value) => setCustomRange(urlState.from, value)}
             className="w-full min-w-0 max-w-full lg:max-w-xl"
           />
+        ) : null}
+        {selectMode ? (
+          <p className="g-small g-muted m-0" role="status">
+            {selectedWorkoutIds.length === 0 ? `Tap up to ${MAX_COMPARE_SELECTION} runs to compare.` : `${selectedWorkoutIds.length} of ${MAX_COMPARE_SELECTION} runs selected.`}
+          </p>
         ) : null}
         {hasActiveFilters ? (
           <button type="button" onClick={clearFilters} className="g-link self-start text-xs">
@@ -545,132 +734,61 @@ export function Workouts() {
               description={error}
               action={<button type="button" className="g-btn" onClick={() => setReloadToken((value) => value + 1)}>Retry</button>}
             />
-          ) : filteredWorkouts.length === 0 ? (
-            <GlassEmptyState
-              title="No workouts to show yet."
-              description={hasActiveFilters || tab !== 'all'
-                ? 'Try adjusting your search, status or date filters.'
-                : 'Workouts sent by your coach and completed Garmin activities will appear here.'}
-            />
+          ) : shownCount === 0 ? (
+            <>
+              <GlassEmptyState
+                title="No workouts to show yet."
+                description={hasActiveFilters || tab !== 'all'
+                  ? 'Try adjusting your search, status or date filters, or load earlier weeks.'
+                  : 'Workouts sent by your coach and completed Garmin activities will appear here.'}
+              />
+              {loadEarlierBlock}
+            </>
           ) : (
             <>
               <div className="lg:hidden">{summaryCard}</div>
-              <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Workouts">
-                {filteredWorkouts.map((workout) => {
-                  const status = readExecutionStatus(workout);
-                  const canCompare = workout.status === 'completed' && Boolean(workout.activityId);
-                  const isSelected = Boolean(workout.activityId) && selectedWorkoutIds.includes(workout.activityId!);
-                  const expanded = expandedWorkoutIds.has(workout.id);
-                  const canOpen = Boolean((workout.status === 'completed' && workout.activityId) || workout.assignedWorkoutId);
-                  const showMetrics = hasActualMetrics(workout);
-                  // Metric columns show recorded values only; planned estimates stay in the expanded plan.
-                  const distance = showMetrics && (workout.distanceMeters ?? 0) > 0 ? formatDistanceValue((workout.distanceMeters ?? 0) / 1000) : EMPTY_METRIC;
-                  // The row shows Avg pace, like Home; Run pace (run steps only) joins it in the expanded view.
-                  const pace = showMetrics ? formatAvgPace(workout.avgPace) : EMPTY_METRIC;
-                  const runPace = formatWorkoutOverviewRunPace({ hasActualMetrics: showMetrics, actualRunAvgPaceSecondsPerKm: workout.actualRunAvgPaceSecondsPerKm });
-                  const duration = showMetrics && (workout.durationSeconds ?? 0) > 0 ? formatDuration(workout.durationSeconds) : EMPTY_METRIC;
-                  const metaParts = [formatListDay(getWorkoutDayKey(workout)), formatStartTime(workout.startTimeUtc), describeWorkoutContext(workout, status)].filter(Boolean);
-                  const detailsId = `workout-details-${workout.id}`;
-
-                  return (
-                    <li
-                      key={workout.id}
-                      className={`g-glass g-card g-pad-sm flex min-w-0 flex-col gap-3 ${isSelected ? 'ring-1 ring-[var(--g-accent)]' : ''}`}
-                      data-origin={workout.origin}
-                    >
-                      <div className="flex min-w-0 items-start gap-3 lg:items-center">
-                        <button
-                          type="button"
-                          className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-[var(--g-r-md)] bg-transparent p-1 text-left text-inherit lg:flex-row lg:items-center lg:gap-4"
-                          onClick={() => handleOpenWorkout(workout)}
-                          disabled={!canOpen}
-                          aria-label={`Open ${workout.title || 'workout'}`}
-                        >
-                          <span className="flex min-w-0 flex-1 flex-col gap-1">
-                            <span className="flex min-w-0 items-center justify-between gap-2 lg:hidden">
-                              <span className="g-small g-muted truncate">{metaParts.join(' · ')}</span>
-                              <span className="shrink-0">{renderStatusBadge(workout)}</span>
-                            </span>
-                            <span className="g-h3 truncate">{workout.title || 'Workout'}</span>
-                            <span className="g-small g-muted hidden truncate lg:block">{metaParts.join(' · ')}</span>
-                            <span className="g-small g-sub g-num truncate lg:hidden">
-                              {status === 'missed' || status === 'planned' ? (workout.targetSummary || (status === 'missed' ? 'No matching activity synced' : 'Planned workout')) : [distance !== EMPTY_METRIC ? `${distance} km` : '', pace !== EMPTY_METRIC ? pace : '', duration !== EMPTY_METRIC ? duration : ''].filter(Boolean).join(' · ') || EMPTY_METRIC}
-                            </span>
-                          </span>
-                          <span className="hidden shrink-0 lg:block">{renderStatusBadge(workout)}</span>
-                          <span className="g-num hidden w-20 shrink-0 text-right text-sm lg:block">{distance === EMPTY_METRIC ? distance : `${distance} km`}</span>
-                          <span className="g-num hidden w-24 shrink-0 text-right text-sm lg:block">{pace}</span>
-                          <span className="g-num g-muted hidden w-16 shrink-0 text-right text-sm lg:block">{duration}</span>
-                        </button>
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            className="g-icon-btn"
-                            aria-label={expanded ? 'Collapse workout details' : 'Expand workout details'}
-                            aria-expanded={expanded}
-                            aria-controls={detailsId}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              void toggleWorkoutDetails(workout);
-                            }}
-                          >
-                            {expanded ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
-                          </button>
-                          {canCompare && workout.activityId ? (
-                            <button
-                              type="button"
-                              className={`g-icon-btn ${isSelected ? 'g-btn-accent' : ''}`}
-                              disabled={!isSelected && selectedWorkoutIds.length >= MAX_COMPARE}
-                              aria-pressed={isSelected}
-                              aria-label={isSelected ? 'Added to compare' : 'Add to compare'}
-                              title={isSelected ? 'Added to compare' : 'Add to compare'}
-                              onClick={(event) => {
-                                event.stopPropagation();
-                                if (isSelected) removeFromSelection(workout.activityId!);
-                                else addToCompare(workout.activityId!);
-                              }}
-                            >
-                              {isSelected ? <Check className="h-4 w-4" aria-hidden="true" /> : <Plus className="h-4 w-4" aria-hidden="true" />}
-                            </button>
-                          ) : (
-                            <span aria-hidden="true" data-workout-action-placeholder className="h-11 w-11 shrink-0" />
-                          )}
-                        </div>
-                      </div>
-                      {expanded ? (
-                        <div id={detailsId} className="flex min-w-0 flex-col gap-4 border-t border-[var(--g-hair)] px-1 pt-3">
-                          {showMetrics ? (
-                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                              <StatTile variant="none" size="sm" label="Avg HR" value={workout.avgHr && workout.avgHr > 0 ? Math.round(workout.avgHr) : EMPTY_METRIC} unit={workout.avgHr && workout.avgHr > 0 ? ' bpm' : undefined} />
-                              <StatTile variant="none" size="sm" label={AVG_PACE_LABEL} value={pace} />
-                              {runPace !== EMPTY_METRIC ? <StatTile variant="none" size="sm" label={RUN_PACE_LABEL} value={runPace} /> : null}
-                              <StatTile variant="none" size="sm" label="Duration" value={duration} />
-                              {workout.complianceScorePercent != null ? (
-                                <StatTile variant="none" size="sm" label="Vs plan" value={`${workout.complianceScorePercent}%`} tone="accent" />
-                              ) : null}
-                            </div>
-                          ) : null}
-                          {renderExpandedDetails(workout)}
-                          {showMetrics && workout.activityId ? (
-                            <div className="flex flex-wrap gap-2">
-                              <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => handleOpenPlannedVsActual(workout)}>
-                                {workout.assignedWorkoutId ? 'Planned vs actual' : 'Open run'}
-                              </button>
-                            </div>
-                          ) : null}
-                        </div>
-                      ) : null}
-                    </li>
-                  );
-                })}
-              </ul>
+              {feed.upcoming.length > 0 ? (
+                <section aria-labelledby="workouts-upcoming-heading" className="flex min-w-0 flex-col gap-3">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 id="workouts-upcoming-heading" className="g-label m-0">Upcoming · next 7 days</h2>
+                    <Link to="/calendar" className="g-link inline-flex min-h-11 items-center text-xs">Full calendar</Link>
+                  </div>
+                  <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Upcoming workouts">
+                    {feed.upcoming.map(renderRow)}
+                  </ul>
+                </section>
+              ) : null}
+              <section aria-labelledby="workouts-history-heading" className="flex min-w-0 flex-col gap-4">
+                <h2 id="workouts-history-heading" className="g-label m-0">History</h2>
+                {historyWeeks.length === 0 ? (
+                  <p className="g-small g-muted m-0">No past workouts in these weeks.</p>
+                ) : historyWeeks.map((week) => (
+                  <section key={week.weekStart} aria-label={week.header} className="flex min-w-0 flex-col gap-2">
+                    <h3 className="g-small g-sub g-num m-0">{week.header}</h3>
+                    <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Workouts">
+                      {week.rows.map(renderRow)}
+                    </ul>
+                  </section>
+                ))}
+                {loadEarlierBlock}
+              </section>
             </>
           )}
 
-          {selectedWorkoutIds.length > 0 ? (
-            <div className="g-glass sticky bottom-28 z-10 flex items-center justify-between gap-3 rounded-full py-2 pl-5 pr-2 lg:hidden" role="region" aria-label="Comparison selection">
-              <span className="g-small min-w-0 truncate"><strong className="g-num">{selectedWorkoutIds.length} selected</strong> <span className="g-muted">for comparison</span></span>
-              <button type="button" onClick={handleGoToCompare} className="g-btn g-btn-accent g-btn-sm shrink-0">Compare</button>
+          {selectMode ? (
+            <div className="g-glass sticky bottom-28 z-10 flex items-center justify-between gap-3 rounded-full py-2 pl-5 pr-2 lg:bottom-4" role="region" aria-label="Comparison selection">
+              <span className="g-small min-w-0 truncate">
+                <strong className="g-num">{selectedWorkoutIds.length} selected</strong> <span className="g-muted">of {MAX_COMPARE_SELECTION}</span>
+              </span>
+              <button
+                type="button"
+                onClick={handleGoToCompare}
+                className="g-btn g-btn-accent shrink-0"
+                disabled={selectedWorkoutIds.length < 1}
+              >
+                Compare ({selectedWorkoutIds.length})
+                <ArrowRight aria-hidden="true" />
+              </button>
             </div>
           ) : null}
         </div>
@@ -678,7 +796,6 @@ export function Workouts() {
         <aside className="hidden min-w-0 flex-col gap-4 lg:flex" aria-label="Workout summary">
           {selectionCard}
           {summaryCard}
-          {legendCard}
         </aside>
       </div>
     </div>

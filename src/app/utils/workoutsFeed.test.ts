@@ -12,6 +12,8 @@ import {
   getFeedStatusBarClass,
   getFeedStatusLabel,
   getInitialFeedWindow,
+  getLoadedWeekCount,
+  getLoadedWeeksTitle,
   isUpcomingCard,
   isWindowEmpty,
   mergeAthleteWorkoutItems,
@@ -177,4 +179,12 @@ test('an earlier window with nothing in it is reported as empty', () => {
   const cards = [card({ id: 'a', date: '2026-08-30' })];
   assert.equal(isWindowEmpty(cards, { from: '2026-06-28', to: '2026-08-22' }), true);
   assert.equal(isWindowEmpty(cards, { from: '2026-08-23', to: '2026-10-21' }), false);
+});
+
+test('the summary title counts the loaded weeks', () => {
+  assert.equal(getLoadedWeekCount('2026-08-23', TODAY), 8);
+  assert.equal(getLoadedWeekCount('2026-06-28', TODAY), 16);
+  assert.equal(getLoadedWeeksTitle('2026-08-23', TODAY), 'Last 8 weeks');
+  assert.equal(getLoadedWeeksTitle('2026-10-11', TODAY), 'This week');
+  assert.equal(getLoadedWeekCount('', TODAY), 0);
 });

@@ -341,3 +341,20 @@ export function isWindowEmpty(cards: readonly FeedCard[], window: DayWindow): bo
     return day >= window.from && day <= window.to;
   });
 }
+
+/** Whole Sunday weeks loaded, from `loadedFrom` through this week, e.g. 8 for the first load. */
+export function getLoadedWeekCount(loadedFrom: string, todayKey: string): number {
+  if (!ISO_DAY.test(loadedFrom) || !ISO_DAY.test(todayKey)) return 0;
+  const toUtc = (dayKey: string) => {
+    const { year, month, day } = parts(dayKey);
+    return Date.UTC(year, month - 1, day);
+  };
+  const days = Math.round((toUtc(getWeekStartKey(todayKey)) - toUtc(getWeekStartKey(loadedFrom))) / 86_400_000);
+  return Math.max(0, Math.floor(days / 7) + 1);
+}
+
+/** "Last 8 weeks" for the summary card when no date range is picked. */
+export function getLoadedWeeksTitle(loadedFrom: string, todayKey: string): string {
+  const weeks = getLoadedWeekCount(loadedFrom, todayKey);
+  return weeks <= 1 ? 'This week' : `Last ${weeks} weeks`;
+}
