@@ -12,6 +12,7 @@ import { toApiError } from '../../api/client';
 import { GlassCard, ProgressBar, Ring, StatTile, StatusBadge, ToneBadge } from '../glass';
 import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores } from '../../utils/planScores';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
+import { FeedbackChips } from '../workouts/AthleteFeedback';
 import { formatVdotValue, mapPaceTableForDisplay, mapZonesForDisplay } from '../../utils/trainingProfile';
 import {
   buildTrainingLoadBars,
@@ -305,7 +306,10 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
                 {rows.map((row) => (
                   <tr key={row.assignedWorkoutId}>
                     <td className="whitespace-nowrap">{formatShortDay(row.date)}</td>
-                    <td className="text-g-text">{row.name}</td>
+                    <td className="text-g-text">
+                      {row.name}
+                      {row.athleteFeedback ? <FeedbackChips feedback={row.athleteFeedback} className="mt-1 flex" /> : null}
+                    </td>
                     <td className="g-sub g-num whitespace-nowrap">{formatPlanned(row)}</td>
                     <td className="g-num whitespace-nowrap">{formatActual(row)}</td>
                     <td><StepsHit row={row} /></td>
@@ -325,6 +329,7 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
                   {row.status ? <StatusBadge status={row.status} /> : null}
                 </div>
                 <span className="g-h3 break-words">{row.name}</span>
+                {row.athleteFeedback ? <FeedbackChips feedback={row.athleteFeedback} /> : null}
                 <div className="g-small flex min-w-0 items-center justify-between gap-3">
                   <span className="g-sub">Plan {formatPlanned(row)}</span>
                   <span className="g-num">{row.actualDistanceKm !== null ? formatActual(row) : ''}</span>

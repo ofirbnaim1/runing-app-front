@@ -1,4 +1,4 @@
-import type { AthleteTrainingProfileDto, TrainingLoadWeekDto, WorkoutComplianceSummaryDto } from '../api/contracts';
+import type { AthleteFeedbackDto, AthleteTrainingProfileDto, TrainingLoadWeekDto, WorkoutComplianceSummaryDto } from '../api/contracts';
 import type { ExecutionStatus } from '../api/execution-status';
 import type {
   AthleteWeeklySummaryResponse,
@@ -510,6 +510,8 @@ export type WeekWorkoutRow = {
   compliancePercent: number | null;
   stepsHit: number | null;
   stepsTotal: number | null;
+  /** B14-lite: the athlete's feedback on the linked run, null without one. */
+  athleteFeedback: AthleteFeedbackDto | null;
 };
 
 export function buildWeekWorkoutRows(summary: AthleteWeeklySummaryResponse | null | undefined): WeekWorkoutRow[] {
@@ -530,6 +532,7 @@ export function buildWeekWorkoutRows(summary: AthleteWeeklySummaryResponse | nul
       compliancePercent: readCompliancePercent(item.compliance),
       stepsHit: numberOrNull(item.compliance?.stepsHit),
       stepsTotal: numberOrNull(item.compliance?.stepsTotal),
+      athleteFeedback: activity?.athleteFeedback ?? null,
     };
   }));
 }

@@ -10,6 +10,8 @@ import {
   type SortValue,
 } from '../table/sorting';
 import { Card } from '../ui/card';
+import type { AthleteFeedbackDto } from '../../api/contracts';
+import { FeedbackChips } from './AthleteFeedback';
 import { formatAppDateShortYear, formatDistance, formatDuration } from '../../utils/formatters';
 import { AVG_PACE_LABEL, RUN_PACE_LABEL, formatAvgPace } from '../../utils/paceMetrics';
 import { getRunOriginLabel, type RunOrigin } from '../../utils/runningActivities';
@@ -34,6 +36,8 @@ export type WorkoutOverviewRow = {
   showStatus?: boolean;
   showOrigin?: boolean;
   statusLabel?: string;
+  /** B14-lite: the athlete's feedback on the run, shown read-only under the title. */
+  athleteFeedback?: AthleteFeedbackDto | null;
 };
 
 type SortKey = 'workout' | 'date' | 'status' | 'distance' | 'time' | 'pace' | 'runPace' | 'hr';
@@ -211,6 +215,14 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                     {row.status === 'completed' && row.origin && row.showOrigin !== false ? (
                       <span className="mt-1 inline-flex rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
                         {getRunOriginLabel(row.origin)}
+                      </span>
+                    ) : null}
+                    {row.athleteFeedback ? (
+                      <span className="mt-1.5 flex min-w-0 flex-col gap-1" data-testid="overview-feedback">
+                        <FeedbackChips feedback={row.athleteFeedback} />
+                        {row.athleteFeedback.note ? (
+                          <span className="block max-w-[22rem] truncate text-xs font-normal text-zinc-400" title={row.athleteFeedback.note}>{row.athleteFeedback.note}</span>
+                        ) : null}
                       </span>
                     ) : null}
                   </td>

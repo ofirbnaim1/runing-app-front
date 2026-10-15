@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Search } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import type { AthleteTrainingProfileDto, TrainingLoadResponseDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto } from '../api/contracts';
+import type { AthleteFeedbackDto, AthleteTrainingProfileDto, TrainingLoadResponseDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import {
   getAthleteWeeklyRunningTarget,
   getCoachAthleteTrainingLoad,
@@ -24,6 +24,7 @@ import { SortableColumnHeader, parseDateSortValue, useSortableRows, type SortVal
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
+import { AthleteFeedbackDetails } from '../components/workouts/AthleteFeedback';
 import {
   GlassCard,
   GlassEmptyState,
@@ -86,6 +87,8 @@ type AthleteWorkoutOverviewRow = {
   comparisonAvailable: boolean;
   origin?: RunOrigin;
   plannedDetails: AssignedWorkout | null;
+  /** B14-lite: the athlete's feedback on the run (read-only for the coach). */
+  athleteFeedback?: AthleteFeedbackDto | null;
 };
 
 type GroupWorkoutOverviewRow = {
@@ -152,6 +155,7 @@ function toCompletedOverviewRow(
     comparisonAvailable: Boolean(assignment?.plannedWorkoutKey && workout.activityId),
     origin: assignment ? 'planned' : getRunOrigin(workout),
     plannedDetails: assignment,
+    athleteFeedback: workout.athleteFeedback ?? null,
   };
 }
 
@@ -1020,12 +1024,23 @@ export function PlanningAthleteView() {
             onRowClick={openRow}
             isRowExpanded={(row) => expandedWorkoutIds.has(row.id)}
             renderExpandedRow={(row) => {
+              const feedback = row.athleteFeedback ? (
+                <div className="mb-3 flex flex-col gap-1.5 border-b border-zinc-800 pb-3">
+                  <p className="g-label m-0">Athlete feedback</p>
+                  <AthleteFeedbackDetails feedback={row.athleteFeedback} />
+                </div>
+              ) : null;
               if (row.origin === 'garmin') {
-                return <p className="text-sm text-zinc-300">No planned workout details. This run was imported from Garmin.</p>;
+                return <>{feedback}<p className="text-sm text-zinc-300">No planned workout details. This run was imported from Garmin.</p></>;
               }
-              return row.plannedDetails
-                ? <AssignedWorkoutInlineDetails workout={row.plannedDetails} />
-                : <p className="text-sm text-red-300">Could not load workout details. Please try again.</p>;
+              return (
+                <>
+                  {feedback}
+                  {row.plannedDetails
+                    ? <AssignedWorkoutInlineDetails workout={row.plannedDetails} />
+                    : <p className="text-sm text-red-300">Could not load workout details. Please try again.</p>}
+                </>
+              );
             }}
             renderRowActions={(row) => {
               const expanded = expandedWorkoutIds.has(row.id);

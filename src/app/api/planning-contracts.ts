@@ -1,5 +1,5 @@
 import type { ExecutionStatus } from './execution-status';
-import type { WorkoutComplianceSummaryDto } from './contracts';
+import type { AthleteFeedbackDto, WorkoutComplianceSummaryDto } from './contracts';
 
 export interface ListResponse<TItem> {
   items: TItem[];
@@ -420,6 +420,8 @@ export interface WeeklySummaryActivityItem {
   executionStatus?: ExecutionStatus | null;
   assignedWorkoutId?: string | null;
   complianceScore?: number | null;
+  /** B14-lite: the athlete's post-run feedback, null until they give it. */
+  athleteFeedback?: AthleteFeedbackDto | null;
 }
 
 export interface WeeklySummaryDay {
