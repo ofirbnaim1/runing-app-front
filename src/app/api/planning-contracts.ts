@@ -142,6 +142,11 @@ export interface PlannedWorkout extends AuditMetadata {
   notes: string;
   steps: WorkoutStep[];
   status: PlannedWorkoutStatus;
+  /**
+   * The server's own snapshot behind a Library schedule (POST workout-templates/{id}/assignments).
+   * GET /api/coach/planned-workouts leaves these out unless `includeHidden=true`.
+   */
+  hiddenFromLibrary?: boolean;
 }
 
 export interface AssignedWorkout extends AuditMetadata {
@@ -211,6 +216,40 @@ export interface WorkoutAssignmentPreviewItem {
 
 export interface WorkoutAssignmentPreviewListResponse {
   items: WorkoutAssignmentPreviewItem[];
+}
+
+/** POST /api/coach/workout-templates/{templateId}/assignments: the planned-workout response plus the hidden snapshot id. */
+export interface WorkoutTemplateAssignmentResponse extends ListResponse<AssignedWorkout> {
+  plannedWorkoutId: string;
+}
+
+/** POST /api/coach/assignments/copy-week. Weeks start on Sunday; copies are not sent to Garmin. */
+export interface CopyAssignmentWeekRequest extends PlanningOwnershipInput {
+  sourceWeekStart: string;
+  targetWeekStart: string;
+  athleteIds?: string[];
+  groupId?: string;
+}
+
+export interface CopyAssignmentWeekSkippedItem {
+  assignedWorkoutId: string;
+  athleteId: string;
+  scheduledDate: string;
+  reason: 'duplicate' | string;
+}
+
+export interface CopyAssignmentWeekResponse {
+  /** Batch of the new copies (undo with the batch cancel endpoint); null when nothing was created. */
+  assignmentBatchId: string | null;
+  createdCount: number;
+  skippedCount: number;
+  items: AssignedWorkout[];
+  skipped: CopyAssignmentWeekSkippedItem[];
+}
+
+export interface PlannedWorkoutListOptions {
+  /** Also list the hidden snapshots made by Library scheduling. */
+  includeHidden?: boolean;
 }
 
 export interface AssignmentBatchCancelResponse {
@@ -340,6 +379,7 @@ export interface PlannedWorkoutUpdateRequest extends PlanningOwnershipInput {
 
 export interface DuplicatePlannedWorkoutRequest extends PlanningOwnershipInput {}
 
+/** Same body for planned-workout and Library (workout-template) scheduling and their previews. */
 export interface CreateWorkoutAssignmentRequest extends PlanningOwnershipInput {
   scheduledDate: string;
   athleteId?: string | null;

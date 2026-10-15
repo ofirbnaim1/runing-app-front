@@ -11,6 +11,8 @@ import type {
   CancelAssignmentBatchRequest,
   CancelAssignmentRequest,
   CoachAssignmentsQuery,
+  CopyAssignmentWeekRequest,
+  CopyAssignmentWeekResponse,
   CreateAthleteProfileImageUploadUrlRequest,
   CreatePlanningAthleteRequest,
   CreatePlanningGroupRequest,
@@ -21,6 +23,7 @@ import type {
   ListResponse,
   PlannedWorkout,
   PlannedWorkoutCreateRequest,
+  PlannedWorkoutListOptions,
   PlannedWorkoutUpdateRequest,
   RescheduleAssignmentRequest,
   RescheduleAssignmentBatchRequest,
@@ -29,6 +32,7 @@ import type {
   UpdatePlanningGroupRequest,
   UpdateWorkoutTemplateRequest,
   WorkoutTemplate,
+  WorkoutTemplateAssignmentResponse,
   WorkoutAssignmentPreviewListResponse,
   CreateCoachRequest,
   CoachMembershipResponse,
@@ -175,9 +179,29 @@ export async function deleteWorkoutTemplate(clubId: string, coachEmail: string, 
   return response.data;
 }
 
-export async function getPlannedWorkouts(clubId: string) {
+// Library scheduling: the server makes (and reuses) a hidden snapshot, so the UI never handles a
+// planned-workout copy. Same body and response as the planned-workout endpoints below.
+export async function assignWorkoutTemplate(templateId: string, payload: CreateWorkoutAssignmentRequest) {
+  const response = await apiClient.post<WorkoutTemplateAssignmentResponse>(
+    `/api/coach/workout-templates/${templateId}/assignments`,
+    payload,
+  );
+
+  return response.data;
+}
+
+export async function previewWorkoutTemplateAssignments(templateId: string, payload: CreateWorkoutAssignmentRequest) {
+  const response = await apiClient.post<WorkoutAssignmentPreviewListResponse>(
+    `/api/coach/workout-templates/${templateId}/assignment-preview`,
+    payload,
+  );
+  return response.data;
+}
+
+/** Hidden Library-schedule snapshots are left out unless `includeHidden` is set. */
+export async function getPlannedWorkouts(clubId: string, options: PlannedWorkoutListOptions = {}) {
   const response = await apiClient.get<ListResponse<PlannedWorkout>>('/api/coach/planned-workouts', {
-    params: { clubId },
+    params: options.includeHidden ? { clubId, includeHidden: true } : { clubId },
   });
 
   return response.data;
@@ -256,6 +280,12 @@ export async function cancelAssignmentBatch(payload: CancelAssignmentBatchReques
 
 export async function rescheduleAssignmentBatch(assignmentBatchId: string, payload: RescheduleAssignmentBatchRequest) {
   const response = await apiClient.put<RescheduleAssignmentBatchResponse>(`/api/coach/assignments/batches/${assignmentBatchId}/schedule`, payload);
+  return response.data;
+}
+
+/** Copies one Sunday-start week onto another (one new batch; 400 with a message for invalid weeks or > 500 copies). */
+export async function copyAssignmentWeek(payload: CopyAssignmentWeekRequest) {
+  const response = await apiClient.post<CopyAssignmentWeekResponse>('/api/coach/assignments/copy-week', payload);
   return response.data;
 }
 
