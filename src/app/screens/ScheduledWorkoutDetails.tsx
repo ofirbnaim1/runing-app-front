@@ -16,12 +16,14 @@ import {
   type StructureSegmentKind,
 } from '../components/planning/workout-structure';
 import { GlassCard, GlassLoadingState, PageHeader, Ring, StatTile, StatusBadge, ToneBadge } from '../components/glass';
+import { GarminDeliveryStatus } from '../components/planning/GarminDeliveryStatus';
 import { cn } from '../components/ui/utils';
 import { useSession } from '../session-provider';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { formatAppDate, formatDistanceValue, formatDuration, formatPace } from '../utils/formatters';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
+import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 
 const SEGMENT_CLASS: Record<StructureSegmentKind, string> = {
   easy: 'bg-planned/45',
@@ -253,6 +255,8 @@ export function ScheduledWorkoutDetails() {
   const linkedActivityId = workout.garminActivityId?.trim() || '';
   const compliance = workout.compliance ?? null;
   const canManageLink = isAthlete && executionStatus !== 'cancelled' && (workout.status || '').toLowerCase() !== 'cancelled';
+  // Garmin delivery: athletes get their own wording and the Connect / Reconnect action; coaches never do.
+  const delivery = resolveDeliveryStatusUi(workout, { audience: isAthlete ? 'athlete' : 'coach' });
   const subtitle = [formatAppDate(scheduledDate) || 'Date not set', coach ? `assigned by ${coach}` : ''].filter(Boolean).join(' · ');
 
   const openLinkedRun = () => {
@@ -294,8 +298,19 @@ export function ScheduledWorkoutDetails() {
         )}
       />
 
+      {delivery ? (
+        <GarminDeliveryStatus delivery={delivery} onAction={isAthlete ? (path) => navigate(path) : undefined} />
+      ) : null}
+
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4 lg:order-1">
+          {notes ? (
+            <GlassCard as="section" aria-labelledby="coach-note-title" className="flex flex-col gap-2">
+              <h2 className="g-label m-0" id="coach-note-title">Coach note</h2>
+              <p className="m-0 whitespace-pre-line text-[15px] leading-6 text-g-text">{notes}</p>
+            </GlassCard>
+          ) : null}
+
           <GlassCard as="section" aria-labelledby="workout-structure-title" className="flex min-w-0 flex-col gap-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 className="g-label m-0" id="workout-structure-title">
@@ -361,13 +376,6 @@ export function ScheduledWorkoutDetails() {
               <StatTile size="sm" label="Steps" value={stepCount > 0 ? String(stepCount) : '—'} />
             </div>
           </GlassCard>
-
-          {notes ? (
-            <GlassCard as="section" aria-labelledby="coach-note-title" className="flex flex-col gap-2">
-              <h2 className="g-label m-0" id="coach-note-title">Coach note</h2>
-              <p className="m-0 whitespace-pre-line text-[15px] leading-6 text-g-text">{notes}</p>
-            </GlassCard>
-          ) : null}
 
           <GlassCard as="section" aria-labelledby="linked-run-title" className="flex min-w-0 flex-col gap-3">
             <h2 className="g-label m-0" id="linked-run-title">{linkedActivityId ? 'Linked run' : 'Your run'}</h2>
