@@ -29,3 +29,54 @@ test('attention handled and key session wrappers follow the B5 contract', () => 
   assert.equal(contracts.match(/attentionItems\?: CoachAttentionItem\[\] \| null;/g)?.length, 2);
   assert.equal(contracts.match(/handledReasons\?: CoachAttentionReason\[\] \| null;/g)?.length, 2);
 });
+
+test('the hub opens on the Today inbox, next to what is coming up', () => {
+  const hub = read('src/app/screens/PlanningDashboard.tsx');
+  assert.match(hub, /canMarkHandled=\{data\.isCurrentWeek !== false\}/);
+  // Today comes before the team numbers.
+  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('id="hub-plan"'));
+  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('id="hub-upcoming"'));
+  assert.doesNotMatch(hub, /Nobody needs attention this week/);
+});
+
+test('mark handled hides the row at once, offers Undo and keeps the row with an error on failure', () => {
+  const inbox = read('src/app/components/coach/CoachTodayInbox.tsx');
+  assert.match(inbox, /setOverrides\(\(current\) => \(\{ \.\.\.current, \[row\.key\]: handledNext \}\)\);/);
+  assert.match(inbox, /markAttentionHandled\(\{ clubId, coachEmail, athleteId: row\.athleteId, reason: row\.reason, handled: handledNext \}\)/);
+  // Failure: the row comes back (its old state) with an error.
+  assert.match(inbox, /setOverrides\(\(current\) => \(\{ \.\.\.current, \[row\.key\]: !handledNext \}\)\);/);
+  assert.match(inbox, /Couldn't mark this handled\./);
+  assert.match(inbox, /role="alert">\{error\}/);
+  // Undo and Reopen send handled: false.
+  assert.match(inbox, /const undo = \(row: InboxRow\) => \{\s*closeToast\(\);\s*changeHandled\(row, false,/);
+  assert.match(inbox, /const reopen = \(row: InboxRow\) => \{\s*changeHandled\(row, false,/);
+  assert.match(inbox, /onClick=\{\(\) => undo\(toast\.row\)\}>Undo<\/button>/);
+  assert.match(inbox, /describeHandledToast\(row\)/);
+  // The toast floats above the page (not inside the blurred card) and is announced.
+  assert.match(inbox, /createPortal\(/);
+  assert.match(inbox, /role="status"\s+aria-live="polite"/);
+});
+
+test('handled items sit behind a toggle, muted, with Reopen; the empty state says all clear', () => {
+  const inbox = read('src/app/components/coach/CoachTodayInbox.tsx');
+  assert.match(inbox, /`Show handled \(\$\{handled\.length\}\)`/);
+  assert.match(inbox, /aria-expanded=\{showHandled\}/);
+  assert.match(inbox, /muted=\{row\.handled\}/);
+  assert.match(inbox, />\s*Reopen\s*</);
+  assert.match(inbox, /All clear\. Nobody needs you right now\./);
+  assert.match(inbox, /getNextSessions\(upcoming, 3\)/);
+  // Each row: name, reason (tone + icon + words), detail, relative time, action, Mark handled.
+  assert.match(inbox, /<AttentionReasonBadge reason=\{row\.reason\} label=\{row\.label\}/);
+  assert.match(inbox, /\{row\.detail \? <p/);
+  assert.match(inbox, /<time className="g-small g-muted" dateTime=\{row\.occurredAt\}>\{time\}<\/time>/);
+  assert.match(inbox, /Mark handled\s*<\/button>/);
+});
+
+test('every reason badge pairs its colour with an icon and words', () => {
+  const badge = read('src/app/components/coach/AttentionReasonBadge.tsx');
+  for (const reason of ['delivery_failed', 'pain_reported', 'missed_key_session', 'missed_workouts', 'no_upcoming_plan', 'load_spike', 'low_adherence', 'low_compliance', 'garmin_reconnect', 'no_recent_run']) {
+    assert.match(badge, new RegExp(String.raw`\b${reason}: [A-Z]\w+,`), reason);
+  }
+  assert.match(badge, /<AttentionReasonIcon reason=\{reason\} \/>\s*\{label \|\| info\.label\}/);
+  assert.match(badge, /tone=\{muted \? 'neutral' : info\.tone\}/);
+});

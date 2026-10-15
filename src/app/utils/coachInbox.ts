@@ -1,0 +1,229 @@
+// Coach home "Today" inbox (B5): one row per athlete × reason, most urgent first, newest first
+// within a reason. Handled rows move to a muted "Show handled" list. Pure, no React, so it runs
+// under `node --test`. Backend rules: docs/api-contract.md (B5) in the backend repo.
+
+import type { CoachAttentionItem, CoachUpcomingDay, CoachUpcomingItem } from '../api/planning-contracts';
+import { daysBetween, formatMonthDay, toLocalIsoDay } from './coachGlass.ts';
+import {
+  formatAttentionReason,
+  getAttentionLink,
+  getAttentionReasonInfo,
+  getReasonUrgency,
+  type AttentionFacts,
+  type AttentionLink,
+  type AttentionReasonInfo,
+} from './needsAttention.ts';
+
+/** One reason of one athlete, normalised. */
+export type AttentionEntry = {
+  reason: string;
+  occurredAt: string | null;
+  detail: string | null;
+  handled: boolean;
+};
+
+/** What the dashboard (`needsAttention[]`) and the roster (`athletes[]`, with `flags` as reasons) send. */
+export type AttentionSource = {
+  /** Unhandled reasons (the roster calls them `flags`). */
+  reasons?: ReadonlyArray<string> | null;
+  attentionItems?: ReadonlyArray<CoachAttentionItem> | null;
+  handledReasons?: ReadonlyArray<string> | null;
+};
+
+function normalizeKey(reason: unknown): string {
+  return typeof reason === 'string' ? reason.trim().toLowerCase() : '';
+}
+
+function textOrNull(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() ? value.trim() : null;
+}
+
+/**
+ * Every reason of an athlete, most urgent first, one entry per reason. `attentionItems` wins; a
+ * reason only in `reasons` is open and one only in `handledReasons` is handled, so an older
+ * backend (no items) still gives a list.
+ */
+export function readAttentionEntries(source: AttentionSource | null | undefined): AttentionEntry[] {
+  const entries: AttentionEntry[] = [];
+  const seen = new Set<string>();
+  const add = (entry: AttentionEntry) => {
+    if (!entry.reason || seen.has(entry.reason)) return;
+    seen.add(entry.reason);
+    entries.push(entry);
+  };
+
+  (Array.isArray(source?.attentionItems) ? source.attentionItems : []).forEach((item) => {
+    if (!item || typeof item !== 'object') return;
+    add({
+      reason: normalizeKey(item.reason),
+      occurredAt: textOrNull(item.occurredAt),
+      detail: textOrNull(item.detail),
+      handled: item.handled === true,
+    });
+  });
+  (Array.isArray(source?.reasons) ? source.reasons : []).forEach((reason) => {
+    add({ reason: normalizeKey(reason), occurredAt: null, detail: null, handled: false });
+  });
+  (Array.isArray(source?.handledReasons) ? source.handledReasons : []).forEach((reason) => {
+    add({ reason: normalizeKey(reason), occurredAt: null, detail: null, handled: true });
+  });
+
+  return entries
+    .map((entry, index) => ({ entry, index }))
+    .sort((a, b) => getReasonUrgency(a.entry.reason) - getReasonUrgency(b.entry.reason) || a.index - b.index)
+    .map(({ entry }) => entry);
+}
+
+/** Handled reasons of an athlete, most urgent first. */
+export function getHandledReasons(source: AttentionSource | null | undefined): string[] {
+  return readAttentionEntries(source).filter((entry) => entry.handled).map((entry) => entry.reason);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Inbox rows
+
+export type InboxAthlete = AttentionSource & AttentionFacts & {
+  athleteId: string;
+  displayName?: string | null;
+};
+
+export type InboxRow = {
+  /** athleteId + reason: stable across reloads. */
+  key: string;
+  athleteId: string;
+  name: string;
+  reason: string;
+  /** The reason in words, with the number behind it when known: "2 missed workouts". */
+  label: string;
+  info: AttentionReasonInfo;
+  detail: string | null;
+  occurredAt: string | null;
+  handled: boolean;
+  /** Where the primary action goes (the action text is `info.action`). */
+  link: AttentionLink;
+};
+
+/** Local handled state by row key, applied on top of the server's (optimistic updates and undo). */
+export type HandledOverrides = Readonly<Record<string, boolean>>;
+
+export function inboxKey(athleteId: string, reason: string): string {
+  return `${athleteId}::${normalizeKey(reason)}`;
+}
+
+function occurredAtTime(value: string | null): number | null {
+  if (!value) return null;
+  const time = Date.parse(value);
+  return Number.isNaN(time) ? null : time;
+}
+
+/** Most urgent reason first, then the newest event (rows without a time last), then by name. */
+export function compareInboxRows(left: InboxRow, right: InboxRow): number {
+  const urgency = getReasonUrgency(left.reason) - getReasonUrgency(right.reason);
+  if (urgency !== 0) return urgency;
+  const a = occurredAtTime(left.occurredAt);
+  const b = occurredAtTime(right.occurredAt);
+  if (a !== b) {
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return b - a;
+  }
+  return left.name.localeCompare(right.name) || left.athleteId.localeCompare(right.athleteId);
+}
+
+/** Every row (open and handled), sorted. `overrides` replaces the server's handled flag per row. */
+export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | undefined, overrides: HandledOverrides = {}): InboxRow[] {
+  const rows: InboxRow[] = [];
+  (athletes ?? []).forEach((athlete) => {
+    if (!athlete?.athleteId) return;
+    const name = athlete.displayName?.trim() || 'Athlete';
+    readAttentionEntries(athlete).forEach((entry) => {
+      const key = inboxKey(athlete.athleteId, entry.reason);
+      rows.push({
+        key,
+        athleteId: athlete.athleteId,
+        name,
+        reason: entry.reason,
+        label: formatAttentionReason(entry.reason, athlete),
+        info: getAttentionReasonInfo(entry.reason),
+        detail: entry.detail,
+        occurredAt: entry.occurredAt,
+        handled: typeof overrides[key] === 'boolean' ? overrides[key] : entry.handled,
+        link: getAttentionLink(entry.reason, athlete.athleteId),
+      });
+    });
+  });
+  return rows.sort(compareInboxRows);
+}
+
+export function splitInbox(rows: ReadonlyArray<InboxRow>): { open: InboxRow[]; handled: InboxRow[] } {
+  return {
+    open: rows.filter((row) => !row.handled),
+    handled: rows.filter((row) => row.handled),
+  };
+}
+
+/** Athletes with at least one open row. */
+export function countAthletesWithOpenRows(rows: ReadonlyArray<InboxRow>): number {
+  return new Set(rows.filter((row) => !row.handled).map((row) => row.athleteId)).size;
+}
+
+/** "Marked handled: Dana · Reported pain" */
+export function describeHandledToast(row: Pick<InboxRow, 'name' | 'label'>): string {
+  return `Marked handled: ${row.name} · ${row.label}`;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Relative time
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+function daysAgoLabel(days: number, iso: string): string {
+  if (days <= 0) return 'Today';
+  if (days === 1) return 'Yesterday';
+  if (days < 7) return `${days} days ago`;
+  return formatMonthDay(iso);
+}
+
+/**
+ * "Just now", "12 min ago", "3 h ago", "Yesterday", "3 days ago", else "Oct 6". A date without
+ * a time counts in local days ("Today"). Null when there is no usable time.
+ */
+export function formatRelativeTime(occurredAt: string | null | undefined, now: Date = new Date()): string | null {
+  const value = (occurredAt ?? '').trim();
+  if (!value) return null;
+  const todayIso = toLocalIsoDay(now);
+
+  if (DATE_ONLY.test(value)) {
+    const days = daysBetween(value, todayIso);
+    if (days === null) return null;
+    return days < 0 ? formatMonthDay(value) : daysAgoLabel(days, value);
+  }
+
+  const time = Date.parse(value);
+  if (Number.isNaN(time)) return null;
+  const eventIso = toLocalIsoDay(new Date(time));
+  const elapsed = now.getTime() - time;
+  if (elapsed < -5 * MINUTE) return formatMonthDay(eventIso);
+  if (elapsed < MINUTE) return 'Just now';
+  if (elapsed < HOUR) return `${Math.floor(elapsed / MINUTE)} min ago`;
+  if (elapsed < 24 * HOUR) return `${Math.floor(elapsed / HOUR)} h ago`;
+  const days = daysBetween(eventIso, todayIso);
+  return days === null ? null : daysAgoLabel(Math.max(1, days), eventIso);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Empty state: what is coming up next
+
+const NOT_UPCOMING = new Set(['completed', 'partial', 'missed', 'cancelled', 'unplanned']);
+
+/** The next sessions still to run (today's done ones left out), at most `limit`. */
+export function getNextSessions(days: ReadonlyArray<CoachUpcomingDay> | null | undefined, limit = 3): CoachUpcomingItem[] {
+  const items = (days ?? []).flatMap((day) => (Array.isArray(day?.items) ? day.items : [])
+    .map((item) => ({ ...item, scheduledDate: item.scheduledDate || day.date })));
+  return items
+    .filter((item) => !NOT_UPCOMING.has(normalizeKey(item.executionStatus)))
+    .sort((a, b) => a.scheduledDate.localeCompare(b.scheduledDate))
+    .slice(0, Math.max(0, limit));
+}

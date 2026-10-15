@@ -7,13 +7,14 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
-test('the hub sorts needs attention by urgency and shows each reason with an action', () => {
+test('the hub inbox lists every reason by urgency, each with its action and link', () => {
   const hub = read('src/app/screens/PlanningDashboard.tsx');
-  assert.match(hub, /sortByAttention\(data\?\.needsAttention \?\? \[\], \(item\) => item\.reasons/);
-  assert.match(hub, /const \[primary, \.\.\.others\] = sortReasonsByUrgency\(item\.reasons\);/);
-  assert.match(hub, /formatAttentionReason\(primary, item\)/);
-  assert.match(hub, /\{info\.action\}/);
-  assert.match(hub, /const link = getAttentionLink\(primary, item\.athleteId\);/);
+  const inbox = read('src/app/components/coach/CoachTodayInbox.tsx');
+  assert.match(hub, /<CoachTodayInbox\s+needsAttention=\{data\.needsAttention\}/);
+  // Rows (athlete × reason) are built and sorted by utils/coachInbox, on top of utils/needsAttention.
+  assert.match(inbox, /buildInboxRows\(needsAttention \?\? \[\], overrides\)/);
+  assert.match(inbox, /\{row\.info\.action\}/);
+  assert.match(inbox, /to=\{row\.link\.to\}/);
   // The old ad-hoc labels ("% compliance") are gone.
   assert.doesNotMatch(hub, /% compliance|attentionSummary/);
 });

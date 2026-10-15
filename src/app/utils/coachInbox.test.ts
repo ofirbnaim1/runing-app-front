@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  buildInboxRows,
+  compareInboxRows,
+  countAthletesWithOpenRows,
+  describeHandledToast,
+  formatRelativeTime,
+  getHandledReasons,
+  getNextSessions,
+  inboxKey,
+  readAttentionEntries,
+  splitInbox,
+  type InboxAthlete,
+} from './coachInbox.ts';
+
+const dana: InboxAthlete = {
+  athleteId: 'a-dana',
+  displayName: 'Dana',
+  reasons: ['missed_workouts', 'pain_reported'],
+  handledReasons: ['no_recent_run'],
+  missedCount: 2,
+  attentionItems: [
+    { reason: 'pain_reported', occurredAt: '2026-10-14T06:30:00Z', detail: 'Left knee sore after the tempo', handled: false },
+    { reason: 'missed_workouts', occurredAt: '2026-10-13', detail: 'Tempo 6 km', handled: false },
+    { reason: 'no_recent_run', occurredAt: null, detail: null, handled: true },
+  ],
+};
+
+const ben: InboxAthlete = {
+  athleteId: 'a-ben',
+  displayName: 'Ben',
+  reasons: ['pain_reported', 'no_upcoming_plan'],
+  attentionItems: [
+    { reason: 'pain_reported', occurredAt: '2026-10-15T05:00:00Z', detail: 'Shin pain', handled: false },
+    { reason: 'no_upcoming_plan', occurredAt: null, detail: null, handled: false },
+  ],
+};
+
+test('attention entries come from attentionItems, one per reason, most urgent first', () => {
+  const entries = readAttentionEntries({
+    reasons: ['low_compliance'],
+    attentionItems: [
+      { reason: 'no_recent_run', occurredAt: null, detail: null, handled: true },
+      { reason: ' Pain_Reported ', occurredAt: ' 2026-10-14 ', detail: '  Calf  ', handled: false },
+      { reason: 'pain_reported', occurredAt: '2026-10-01', detail: 'older duplicate', handled: true },
+      { reason: '', occurredAt: null, detail: null, handled: false },
+    ],
+    handledReasons: ['no_recent_run'],
+  });
+  assert.deepEqual(entries, [
+    { reason: 'pain_reported', occurredAt: '2026-10-14', detail: 'Calf', handled: false },
+    // Listed only in `reasons` (an item the backend left out): still an open row.
+    { reason: 'low_compliance', occurredAt: null, detail: null, handled: false },
+    { reason: 'no_recent_run', occurredAt: null, detail: null, handled: true },
+  ]);
+});
+
+test('an older backend without attentionItems still gives open and handled entries', () => {
+  assert.deepEqual(readAttentionEntries({ reasons: ['no_recent_run', 'delivery_failed'], handledReasons: ['missed_workouts'] }), [
+    { reason: 'delivery_failed', occurredAt: null, detail: null, handled: false },
+    { reason: 'missed_workouts', occurredAt: null, detail: null, handled: true },
+    { reason: 'no_recent_run', occurredAt: null, detail: null, handled: false },
+  ]);
+  assert.deepEqual(readAttentionEntries(null), []);
+  assert.deepEqual(readAttentionEntries({ reasons: null, attentionItems: null }), []);
+  assert.deepEqual(getHandledReasons(dana), ['no_recent_run']);
+});
+
+test('one row per athlete and reason: urgency first, then the newest event, then the name', () => {
+  const rows = buildInboxRows([dana, ben]);
+  assert.deepEqual(rows.map((row) => `${row.name}:${row.reason}`), [
+    'Ben:pain_reported', // pain on Oct 15 is newer than Dana's on Oct 14
+    'Dana:pain_reported',
+    'Dana:missed_workouts',
+    'Ben:no_upcoming_plan',
+    'Dana:no_recent_run',
+  ]);
+  const pain = rows[1];
+  assert.equal(pain.key, 'a-dana::pain_reported');
+  assert.equal(pain.label, 'Reported pain');
+  assert.equal(pain.detail, 'Left knee sore after the tempo');
+  assert.equal(pain.info.action, 'Check in about the pain');
+  assert.equal(pain.info.tone, 'missed');
+  assert.deepEqual(pain.link, { to: '/planning/athlete-view?athleteId=a-dana', label: 'Open' });
+  // The number behind the reason when the dashboard has it.
+  assert.equal(rows[2].label, '2 missed workouts');
+  assert.equal(rows[3].info.action, 'Schedule workouts');
+  assert.equal(rows[3].link.label, 'Schedule');
+});
+
+test('rows without a time sort after the dated ones of the same reason', () => {
+  const rows = buildInboxRows([
+    { athleteId: 'a1', displayName: 'Avi', reasons: ['missed_workouts'] },
+    { athleteId: 'a2', displayName: 'Zoe', attentionItems: [{ reason: 'missed_workouts', occurredAt: '2026-10-10', detail: null, handled: false }] },
+  ]);
+  assert.deepEqual(rows.map((row) => row.name), ['Zoe', 'Avi']);
+  assert.ok(compareInboxRows(rows[0], rows[1]) < 0);
+});
+
+test('handled rows split off, and local overrides hide or reopen a row', () => {
+  const { open, handled } = splitInbox(buildInboxRows([dana, ben]));
+  assert.equal(open.length, 4);
+  assert.deepEqual(handled.map((row) => row.key), ['a-dana::no_recent_run']);
+  assert.equal(countAthletesWithOpenRows(open), 2);
+
+  const overridden = splitInbox(buildInboxRows([dana, ben], {
+    [inboxKey('a-ben', 'pain_reported')]: true,
+    [inboxKey('a-ben', 'no_upcoming_plan')]: true,
+    [inboxKey('a-dana', 'no_recent_run')]: false,
+  }));
+  assert.deepEqual(overridden.open.map((row) => row.key), ['a-dana::pain_reported', 'a-dana::missed_workouts', 'a-dana::no_recent_run']);
+  assert.deepEqual(overridden.handled.map((row) => row.key), ['a-ben::pain_reported', 'a-ben::no_upcoming_plan']);
+  assert.equal(countAthletesWithOpenRows(overridden.open), 1);
+});
+
+test('an athlete with no name and no reasons', () => {
+  assert.deepEqual(buildInboxRows([{ athleteId: 'a1', reasons: [] }]), []);
+  assert.equal(buildInboxRows([{ athleteId: 'a1', displayName: '  ', reasons: ['load_spike'] }])[0].name, 'Athlete');
+  assert.deepEqual(buildInboxRows(null), []);
+});
+
+test('the undo toast names the athlete and the reason', () => {
+  assert.equal(describeHandledToast({ name: 'Dana', label: 'Reported pain' }), 'Marked handled: Dana · Reported pain');
+});
+
+test('relative time: minutes and hours for events, local days for dates', () => {
+  const now = new Date(2026, 9, 15, 12, 0, 0); // Oct 15, 12:00 local
+  const at = (day: number, hour: number, minute = 0, second = 0) => new Date(2026, 9, day, hour, minute, second).toISOString();
+  assert.equal(formatRelativeTime(at(15, 11, 59, 30), now), 'Just now');
+  assert.equal(formatRelativeTime(at(15, 11, 48), now), '12 min ago');
+  assert.equal(formatRelativeTime(at(15, 9, 0), now), '3 h ago');
+  assert.equal(formatRelativeTime(at(14, 13, 0), now), '23 h ago');
+  assert.equal(formatRelativeTime(at(14, 8, 0), now), 'Yesterday');
+  assert.equal(formatRelativeTime(at(12, 8, 0), now), '3 days ago');
+  assert.equal(formatRelativeTime(at(1, 8, 0), now), 'Oct 1');
+  // A clock a little ahead still reads "Just now"; a real future time shows its date.
+  assert.equal(formatRelativeTime(at(15, 12, 2), now), 'Just now');
+  assert.equal(formatRelativeTime(at(18, 8, 0), now), 'Oct 18');
+
+  assert.equal(formatRelativeTime('2026-10-15', now), 'Today');
+  assert.equal(formatRelativeTime('2026-10-14', now), 'Yesterday');
+  assert.equal(formatRelativeTime('2026-10-10', now), '5 days ago');
+  assert.equal(formatRelativeTime('2026-10-01', now), 'Oct 1');
+  assert.equal(formatRelativeTime('2026-10-20', now), 'Oct 20');
+
+  assert.equal(formatRelativeTime(null, now), null);
+  assert.equal(formatRelativeTime('', now), null);
+  assert.equal(formatRelativeTime('not a date', now), null);
+});
+
+test('the empty state lists the next sessions still to run', () => {
+  const next = getNextSessions([
+    {
+      date: '2026-10-15',
+      items: [
+        { assignedWorkoutId: 'w1', athleteId: 'a1', athleteName: 'Dana', name: 'Easy 5 km', scheduledDate: '2026-10-15', executionStatus: 'completed' },
+        { assignedWorkoutId: 'w2', athleteId: 'a2', athleteName: 'Ben', name: 'Intervals', scheduledDate: '2026-10-15', executionStatus: 'planned' },
+      ],
+    },
+    {
+      date: '2026-10-16',
+      items: [
+        { assignedWorkoutId: 'w3', athleteId: 'a1', athleteName: 'Dana', name: 'Tempo', scheduledDate: '', executionStatus: null },
+        { assignedWorkoutId: 'w4', athleteId: 'a3', athleteName: 'Avi', name: 'Long run', scheduledDate: '2026-10-16' },
+      ],
+    },
+    { date: '2026-10-17', items: [{ assignedWorkoutId: 'w5', athleteId: 'a2', name: 'Recovery', scheduledDate: '2026-10-17' }] },
+  ], 3);
+  assert.deepEqual(next.map((item) => `${item.assignedWorkoutId}@${item.scheduledDate}`), ['w2@2026-10-15', 'w3@2026-10-16', 'w4@2026-10-16']);
+  assert.deepEqual(getNextSessions(null), []);
+  assert.deepEqual(getNextSessions([{ date: '2026-10-15', items: [] }]), []);
+});

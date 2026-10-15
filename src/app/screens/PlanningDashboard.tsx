@@ -21,16 +21,15 @@ import { NEW_LIBRARY_WORKOUT_STATE } from '../components/planning/assign-athlete
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
 import type { CoachDashboardResponse } from '../api/planning-contracts';
+import { CoachTodayInbox } from '../components/coach/CoachTodayInbox';
 import { WeekNavigator } from '../components/coach/WeekNavigator';
 import {
-  GlassAvatar,
   GlassCard,
   GlassEmptyState,
   GlassLoadingState,
   PageHeader,
   Ring,
   StatusBadge,
-  ToneBadge,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { PlanScoresInline } from '../components/PlanScores';
@@ -44,13 +43,6 @@ import {
   isEndpointUnavailable,
   toLocalIsoDay,
 } from '../utils/coachGlass';
-import {
-  formatAttentionReason,
-  getAttentionLink,
-  getAttentionReasonInfo,
-  sortByAttention,
-  sortReasonsByUrgency,
-} from '../utils/needsAttention';
 
 type PlanningMetric = {
   key: string;
@@ -240,8 +232,6 @@ export function PlanningDashboard() {
   const devices = data?.devices;
   const deviceTotal = (devices?.connected ?? 0) + (devices?.needsReconnect ?? 0) + (devices?.notConnected ?? 0);
   const showDevices = Boolean(devices) && deviceTotal > 0;
-  // Most urgent reason first (a workout that never reached Garmin before everything else), then most reasons.
-  const needsAttention = sortByAttention(data?.needsAttention ?? [], (item) => item.reasons, (item) => item.displayName?.trim() || '');
   const upcomingDays = (data?.upcoming ?? []).filter((day) => Array.isArray(day.items));
   const upcomingCount = upcomingDays.reduce((sum, day) => sum + day.items.length, 0);
   const subtitle = [
@@ -276,6 +266,49 @@ export function PlanningDashboard() {
         />
       ) : data ? (
         <>
+          {/* "Who needs me today" first: the inbox, with what is coming up next to it. */}
+          <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-4">
+            <CoachTodayInbox
+              needsAttention={data.needsAttention}
+              upcoming={data.upcoming}
+              canMarkHandled={data.isCurrentWeek !== false}
+              back={HUB_BACK}
+            />
+
+            <GlassCard as="section" aria-labelledby="hub-upcoming" className="flex min-w-0 flex-col gap-2">
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <h2 className="g-label m-0" id="hub-upcoming">Upcoming · next 3 days</h2>
+                <Link className="g-link g-small" to="/planning/assignments">Scheduled</Link>
+              </div>
+              {upcomingCount === 0 ? (
+                <p className="g-small g-muted m-0 py-3">No workouts scheduled for the next 3 days.</p>
+              ) : (
+                <ul className="g-list m-0 list-none p-0">
+                  {upcomingDays.flatMap((day) => day.items.map((item) => {
+                    const status = readExecutionStatus(item);
+                    return (
+                      <li key={item.assignedWorkoutId} className="flex min-w-0 items-center gap-3">
+                        <span className="g-small g-sub w-14 shrink-0">{formatShortDay(item.scheduledDate || day.date)}</span>
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-sm text-g-text">{item.name}</span>
+                          <Link
+                            className="g-small g-muted truncate no-underline hover:underline"
+                            to={athleteViewLink(item.athleteId)}
+                            state={withBackNavigation({}, HUB_BACK)}
+                          >
+                            {item.athleteName?.trim() || 'Athlete'}
+                            {typeof item.plannedDistanceKm === 'number' ? ` · ${item.plannedDistanceKm.toFixed(1)} km` : ''}
+                          </Link>
+                        </div>
+                        {status ? <StatusBadge status={status} className="shrink-0" /> : null}
+                      </li>
+                    );
+                  }))}
+                </ul>
+              )}
+            </GlassCard>
+          </div>
+
           <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <GlassCard as="section" aria-labelledby="hub-plan" className="flex min-w-0 flex-col gap-3">
               <h2 className="g-label m-0" id="hub-plan">Team plan</h2>
@@ -341,86 +374,6 @@ export function PlanningDashboard() {
                   );
                 })}
               </div>
-            </GlassCard>
-          </div>
-
-          <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
-            <GlassCard as="section" aria-labelledby="hub-attention" className="flex min-w-0 flex-col gap-2">
-              <div className="flex min-w-0 items-center gap-3">
-                <h2 className="g-label m-0" id="hub-attention">Needs attention</h2>
-                {needsAttention.length > 0 ? <ToneBadge tone="missed">{needsAttention.length}</ToneBadge> : null}
-                <Link className="g-link g-small ml-auto" to="/planning/athletes">All athletes</Link>
-              </div>
-              {needsAttention.length === 0 ? (
-                <p className="g-small g-muted m-0 py-3">Nobody needs attention this week.</p>
-              ) : (
-                <ul className="g-list m-0 list-none p-0">
-                  {needsAttention.map((item) => {
-                    const name = item.displayName?.trim() || 'Athlete';
-                    const [primary, ...others] = sortReasonsByUrgency(item.reasons);
-                    const info = primary ? getAttentionReasonInfo(primary) : null;
-                    const link = getAttentionLink(primary, item.athleteId);
-                    return (
-                      <li key={item.athleteId} className="flex min-w-0 items-center gap-3">
-                        <GlassAvatar name={name} size="sm" />
-                        <div className="flex min-w-0 flex-1 flex-col gap-1">
-                          <span className="truncate text-sm text-g-text">{name}</span>
-                          {info ? (
-                            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                              <ToneBadge tone={info.tone} className="max-w-full whitespace-normal text-left">{formatAttentionReason(primary, item)}</ToneBadge>
-                              {others.length > 0 ? (
-                                <span className="g-small g-muted">{others.map((reason) => formatAttentionReason(reason, item)).join(' · ')}</span>
-                              ) : null}
-                            </span>
-                          ) : null}
-                          {info ? <span className="g-small text-g-accent">{info.action}</span> : null}
-                        </div>
-                        <Link
-                          className="g-btn shrink-0"
-                          to={link.to}
-                          state={withBackNavigation({}, HUB_BACK)}
-                          aria-label={`${link.label} ${name}${info ? `: ${info.action.toLowerCase()}` : ''}`}
-                        >
-                          {link.label}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </GlassCard>
-
-            <GlassCard as="section" aria-labelledby="hub-upcoming" className="flex min-w-0 flex-col gap-2">
-              <div className="flex min-w-0 items-center justify-between gap-3">
-                <h2 className="g-label m-0" id="hub-upcoming">Upcoming · next 3 days</h2>
-                <Link className="g-link g-small" to="/planning/assignments">Scheduled</Link>
-              </div>
-              {upcomingCount === 0 ? (
-                <p className="g-small g-muted m-0 py-3">No workouts scheduled for the next 3 days.</p>
-              ) : (
-                <ul className="g-list m-0 list-none p-0">
-                  {upcomingDays.flatMap((day) => day.items.map((item) => {
-                    const status = readExecutionStatus(item);
-                    return (
-                      <li key={item.assignedWorkoutId} className="flex min-w-0 items-center gap-3">
-                        <span className="g-small g-sub w-14 shrink-0">{formatShortDay(item.scheduledDate || day.date)}</span>
-                        <div className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-sm text-g-text">{item.name}</span>
-                          <Link
-                            className="g-small g-muted truncate no-underline hover:underline"
-                            to={athleteViewLink(item.athleteId)}
-                            state={withBackNavigation({}, HUB_BACK)}
-                          >
-                            {item.athleteName?.trim() || 'Athlete'}
-                            {typeof item.plannedDistanceKm === 'number' ? ` · ${item.plannedDistanceKm.toFixed(1)} km` : ''}
-                          </Link>
-                        </div>
-                        {status ? <StatusBadge status={status} className="shrink-0" /> : null}
-                      </li>
-                    );
-                  }))}
-                </ul>
-              )}
             </GlassCard>
           </div>
         </>
