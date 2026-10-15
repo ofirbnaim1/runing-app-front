@@ -9,7 +9,7 @@ import {
   resolveCoachDeliveryBadge,
   resolveDeliveryStatusUi,
 } from './garminDelivery.ts';
-import { GARMIN_CONNECT_PATH } from './garminConnectionUi.ts';
+import { GARMIN_CONNECT_PATH, GARMIN_RECONNECT_PATH } from './garminConnectionUi.ts';
 
 // Thu 15 Oct 2026, 18:00 local time.
 const NOW = new Date(2026, 9, 15, 18, 0);
@@ -80,7 +80,8 @@ test('athlete: failed sends map each code to a reason and the right action', () 
     assert.equal(ui.title, "Couldn't send to Garmin");
     assert.match(ui.hint, reason, `reason for ${code}`);
     assert.equal(ui.action?.label ?? null, actionLabel, `action for ${code}`);
-    if (ui.action) assert.equal(ui.action.path, GARMIN_CONNECT_PATH);
+    // Reconnect must force Connect Garmin to stay open even while the status still reads "connected".
+    if (ui.action) assert.equal(ui.action.path, actionLabel === 'Reconnect Garmin' ? GARMIN_RECONNECT_PATH : GARMIN_CONNECT_PATH);
   }
 });
 

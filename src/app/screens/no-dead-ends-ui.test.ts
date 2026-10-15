@@ -131,7 +131,7 @@ test('Home, Settings and Connect Garmin show the workout-permission warning when
   const home = read('src/app/screens/Home.tsx');
   const settings = read('src/app/screens/Settings.tsx');
   const connect = read('src/app/screens/ConnectGarmin.tsx');
-  const withReconnect = /\{isGarminWorkoutImportBlocked\(garmin\) \? \(\s*<GarminWorkoutPermissionWarning onReconnect=\{\(\) => navigateToGarminConnection\(navigate\)\} \/>\s*\) : null\}/;
+  const withReconnect = /\{isGarminWorkoutImportBlocked\(garmin\) \? \(\s*<GarminWorkoutPermissionWarning onReconnect=\{\(\) => navigateToGarminReconnect\(navigate\)\} \/>\s*\) : null\}/;
 
   assert.match(home, withReconnect);
   // Home: right under the Garmin connect prompt, above the dashboard content.
@@ -141,13 +141,15 @@ test('Home, Settings and Connect Garmin show the workout-permission warning when
   // Connect Garmin: the warning, and the primary button reads "Reconnect Garmin".
   assert.match(connect, /const workoutImportBlocked = isGarminWorkoutImportBlocked\(garmin\);/);
   assert.match(connect, /\{workoutImportBlocked \? \(\s*<GarminWorkoutPermissionWarning \/>/);
-  assert.match(connect, /const reconnecting = resolveGarminConnectionUi\(garmin\)\.kind === 'reconnect' \|\| workoutImportBlocked;/);
+  assert.match(connect, /const stayWhileConnected = workoutImportBlocked \|\| explicitReconnect;/);
+  assert.match(connect, /const reconnecting = resolveGarminConnectionUi\(garmin\)\.kind === 'reconnect' \|\| stayWhileConnected;/);
 });
 
-test('Connect Garmin keeps a connected athlete with Workout import off on the screen to reconnect', () => {
+test('Connect Garmin keeps a connected athlete on the screen to reconnect when Workout import is off or reconnect is explicit', () => {
   const connect = read('src/app/screens/ConnectGarmin.tsx');
 
-  assert.match(connect, /if \(\(garmin\?\.status === 'connected' \|\| garmin\?\.status === 'syncing'\) && !workoutImportBlocked\) \{/);
+  assert.match(connect, /const explicitReconnect = isExplicitGarminReconnect\(location\.search\);/);
+  assert.match(connect, /if \(\(garmin\?\.status === 'connected' \|\| garmin\?\.status === 'syncing'\) && !stayWhileConnected\) \{/);
 });
 
 test('Connect Garmin lists sending the coach\'s workouts to the watch as a permission to keep on', () => {

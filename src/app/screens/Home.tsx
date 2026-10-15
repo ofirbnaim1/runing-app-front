@@ -31,7 +31,7 @@ import {
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 import { EMPTY_METRIC, formatAppDate, formatDistance, formatDistanceValue, formatDuration, formatPace } from '../utils/formatters';
 import { AVG_PACE_LABEL, formatAvgPace } from '../utils/paceMetrics';
-import { isGarminWorkoutImportBlocked, navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildWeekChangeItems } from '../utils/homeWeek';
 import { averageCompliance, buildStepBarSegments, isInWeek, summarizeWeekPlan } from '../utils/homeGlass';
@@ -564,7 +564,7 @@ export function Home() {
       ) : null}
 
       {isGarminWorkoutImportBlocked(garmin) ? (
-        <GarminWorkoutPermissionWarning onReconnect={() => navigateToGarminConnection(navigate)} />
+        <GarminWorkoutPermissionWarning onReconnect={() => navigateToGarminReconnect(navigate)} />
       ) : null}
 
       {error && dashboard ? (

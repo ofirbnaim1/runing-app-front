@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Check, RefreshCw, Shield, Watch } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { requestGarminAuthorizationUrl } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScreenFrame';
 import { resolveAuthenticatedRoute, useSession } from '../session-provider';
-import { isGarminWorkoutImportBlocked, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { isExplicitGarminReconnect, isGarminWorkoutImportBlocked, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 
 // TODO(legal): the Terms of Service and Privacy Policy pages are not published yet. Set
@@ -23,13 +23,17 @@ const ACCESS_ITEMS: { label: string; hint?: string }[] = [
 
 export function ConnectGarmin() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { athleteEmail, authenticated, authContext, garmin, loading: sessionLoading, logout } = useSession();
   const [connectError, setConnectError] = useState('');
   const [isConnecting, setIsConnecting] = useState(false);
   const normalizedRole = (authContext?.role || '').trim().toLowerCase();
-  // A connected athlete who turned off "Workout import" comes here to reconnect, so stays here.
+  // A connected athlete who turned off "Workout import", or who was sent here by an explicit
+  // "Reconnect Garmin" (?reconnect=1, e.g. after Garmin rejected a push with 401/403), stays here.
   const workoutImportBlocked = isGarminWorkoutImportBlocked(garmin);
-  const reconnecting = resolveGarminConnectionUi(garmin).kind === 'reconnect' || workoutImportBlocked;
+  const explicitReconnect = isExplicitGarminReconnect(location.search);
+  const stayWhileConnected = workoutImportBlocked || explicitReconnect;
+  const reconnecting = resolveGarminConnectionUi(garmin).kind === 'reconnect' || stayWhileConnected;
 
   useEffect(() => {
     if (sessionLoading) {
@@ -46,10 +50,10 @@ export function ConnectGarmin() {
       return;
     }
 
-    if ((garmin?.status === 'connected' || garmin?.status === 'syncing') && !workoutImportBlocked) {
+    if ((garmin?.status === 'connected' || garmin?.status === 'syncing') && !stayWhileConnected) {
       navigate(resolveAuthenticatedRoute(authContext, garmin), { replace: true });
     }
-  }, [authenticated, authContext, garmin, navigate, normalizedRole, sessionLoading, workoutImportBlocked]);
+  }, [authenticated, authContext, garmin, navigate, normalizedRole, sessionLoading, stayWhileConnected]);
 
   const selectedEmail = useMemo(() => {
     const authAthleteEmail = authContext?.athleteEmail?.trim() ?? '';

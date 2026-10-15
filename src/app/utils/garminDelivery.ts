@@ -1,7 +1,7 @@
 import type { AssignmentDeliveryErrorCode, AssignmentDeliveryStatus } from '../api/planning-contracts';
 import { normalizeExecutionStatus } from '../api/execution-status.ts';
 import { formatAppDate } from './formatters.ts';
-import { GARMIN_CONNECT_PATH } from './garminConnectionUi.ts';
+import { GARMIN_CONNECT_PATH, GARMIN_RECONNECT_PATH } from './garminConnectionUi.ts';
 
 // Garmin delivery of a scheduled workout, in words people can act on. The backend sends
 // `deliveryStatus` plus a machine-readable `lastDeliveryErrorCode` when a send failed; the raw
@@ -92,7 +92,7 @@ export type DeliveryStatusUi = {
 
 export type DeliveryAudience = 'athlete' | 'coach';
 
-const RECONNECT_ACTION: GarminDeliveryAction = { label: 'Reconnect Garmin', path: GARMIN_CONNECT_PATH };
+const RECONNECT_ACTION: GarminDeliveryAction = { label: 'Reconnect Garmin', path: GARMIN_RECONNECT_PATH };
 const CONNECT_ACTION: GarminDeliveryAction = { label: 'Connect Garmin', path: GARMIN_CONNECT_PATH };
 
 /** Athlete-facing reason and fix for a failed send. Never includes backend error text. */

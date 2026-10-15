@@ -2,6 +2,13 @@ import type { GarminConnectionStatusDto } from '../api/contracts';
 import { APP_NAME } from '../brand.ts';
 
 export const GARMIN_CONNECT_PATH = '/connect-garmin';
+// An explicit reconnect: Connect Garmin stays open even when the stored status still reads "connected"
+// (e.g. Garmin answered 401/403 to a workout push, or "Workout import" was turned off).
+export const GARMIN_RECONNECT_PATH = `${GARMIN_CONNECT_PATH}?reconnect=1`;
+
+export function isExplicitGarminReconnect(search: string | null | undefined): boolean {
+  return new URLSearchParams(search ?? '').get('reconnect') === '1';
+}
 
 export type GarminConnectionUi = {
   kind: 'connect' | 'reconnect' | 'connected';
@@ -79,4 +86,8 @@ export function isGarminWorkoutImportBlocked(garmin: WorkoutPermissionSource | n
 
 export function navigateToGarminConnection(navigate: (path: string) => void) {
   navigate(GARMIN_CONNECT_PATH);
+}
+
+export function navigateToGarminReconnect(navigate: (path: string) => void) {
+  navigate(GARMIN_RECONNECT_PATH);
 }
