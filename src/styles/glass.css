@@ -480,6 +480,9 @@ body::after {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.45);
   }
 
+  /* Opt-in 44px options for touch-first controls, e.g. the schedule dialog. */
+  .g-seg-touch .g-seg-option { height: 44px; padding: 0 16px; }
+
   .g-dock {
     border-radius: 999px;
     padding: 6px;

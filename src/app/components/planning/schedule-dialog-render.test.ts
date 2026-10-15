@@ -43,8 +43,10 @@ test('the schedule panel: day, who, preview — with the athlete from the link a
     assert.match(markup, /role="radio" aria-checked="true" aria-label="Fri, Oct 16"/);
     assert.match(markup, /aria-label="Thu, Oct 15 \(today\)"/);
     assert.equal((markup.match(/class="flex min-h-14 /g) || []).length, 7);
+    // Touch sizes: day buttons borrow the dialog padding on phones; "Schedule for" uses 44px options.
+    assert.match(markup, /class="-mx-2 grid min-w-0 grid-cols-7 gap-0\.5 sm:mx-0 sm:gap-1" role="radiogroup" aria-label="Day"/);
+    assert.match(markup, /role="radiogroup" aria-label="Schedule for" class="g-seg g-seg-touch self-start"/);
     // Who: one athlete mode with the preselected athlete.
-    assert.match(markup, /role="radiogroup" aria-label="Schedule for"/);
     assert.match(markup, /<option value="a2" selected="">Noa Cohen<\/option>/);
     // Preview tile.
     assert.match(markup, /data-testid="schedule-preview"/);

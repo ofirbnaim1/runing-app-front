@@ -148,6 +148,7 @@ export function ScheduleWorkoutPanel({
           value={form.mode}
           onChange={(mode) => onFormChange(changeScheduleMode(form, mode))}
           options={SCHEDULE_MODE_OPTIONS}
+          className="g-seg-touch self-start"
         />
       </div>
 

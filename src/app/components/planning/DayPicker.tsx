@@ -59,7 +59,8 @@ export function DayPicker({ label, value, onChange, today = todayIsoDate(), init
           <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
         </button>
       </div>
-      <div className="grid min-w-0 grid-cols-7 gap-1" role="radiogroup" aria-label={label}>
+      {/* On a phone the row borrows the dialog's side padding so each day stays about 44px wide. */}
+      <div className="-mx-2 grid min-w-0 grid-cols-7 gap-0.5 sm:mx-0 sm:gap-1" role="radiogroup" aria-label={label}>
         {days.map((day, index) => {
           const disabled = Boolean(isDisabled?.(day.date));
           return (

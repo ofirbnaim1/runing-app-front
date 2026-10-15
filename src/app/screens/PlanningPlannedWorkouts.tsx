@@ -396,7 +396,7 @@ export function PlanningPlannedWorkouts() {
 
       <PlanningNotice tone="info">
         New workouts are scheduled straight from the Library. This page keeps your older planned workouts.{' '}
-        <Link to="/planning/templates" className="g-link">Open Library</Link>
+        <Link to="/planning/templates" className="g-link inline-flex min-h-11 items-center">Open Library</Link>
       </PlanningNotice>
       {preselectedAthlete ? (
         <PlanningNotice tone="info">Choose a workout to schedule for {athleteDisplay(preselectedAthlete)}.</PlanningNotice>

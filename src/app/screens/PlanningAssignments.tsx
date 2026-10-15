@@ -1130,22 +1130,35 @@ export function PlanningAssignments() {
               </div>
             </div>
 
-            <div className="flex min-w-0 flex-col gap-2">
-              <span className="g-field-label">Whose workouts</span>
-              {copyFilterScope ? (
-                <SegmentedControl
-                  ariaLabel="Whose workouts"
-                  value={copyScope}
-                  onChange={setCopyScope}
-                  options={[
-                    { value: 'filter', label: copyFilterLabel },
-                    { value: 'club', label: 'Whole club' },
-                  ]}
-                />
-              ) : (
+            {copyFilterScope ? (
+              <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+                <legend className="g-field-label mb-2">Whose workouts</legend>
+                {([
+                  { value: 'filter', label: copyFilterLabel },
+                  { value: 'club', label: 'Whole club' },
+                ] as const).map((option) => (
+                  <label
+                    key={option.value}
+                    className={`flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border px-3.5 py-2 ${copyScope === option.value ? 'border-g-accent/50 bg-actual/10' : 'border-g-hair bg-white/[0.03] hover:bg-white/5'}`}
+                  >
+                    <input
+                      type="radio"
+                      name="copy-week-scope"
+                      value={option.value}
+                      checked={copyScope === option.value}
+                      onChange={() => setCopyScope(option.value)}
+                      className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
+                    />
+                    <span className="min-w-0 flex-1 break-words text-sm text-g-text">{option.label}</span>
+                  </label>
+                ))}
+              </fieldset>
+            ) : (
+              <div className="flex min-w-0 flex-col gap-2">
+                <span className="g-field-label">Whose workouts</span>
                 <p className="g-small g-sub m-0">Everyone in the club. Filter by an athlete or a group to copy only theirs.</p>
-              )}
-            </div>
+              </div>
+            )}
           </div>
 
           {copyError ? <PlanningNotice tone="error">{copyError}</PlanningNotice> : null}

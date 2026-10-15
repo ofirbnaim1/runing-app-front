@@ -22,6 +22,9 @@ test('"Copy this week to…" copies the visible week, next week by default, with
   assert.match(scheduled, /copyAssignmentWeek\(buildCopyWeekRequest\(\{\s*owner: \{ clubId, coachEmail \},\s*sourceWeekStart: weekStart,\s*targetWeekStart: copyTargetWeek,\s*scope: copyScope,\s*filter: \{ athleteId: filters\.athleteId, groupId: filters\.groupId \},/);
   assert.match(scheduled, /Copies are not sent to Garmin\./);
   assert.match(scheduled, /\{ value: 'club', label: 'Whole club' \}/);
+  // Scope choices are 48px radio rows that wrap long names.
+  assert.match(scheduled, /name="copy-week-scope"/);
+  assert.match(scheduled, /className=\{`flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border/);
   // Week stepper buttons are 44px icon buttons.
   assert.match(scheduled, /className="g-icon-btn"\s+aria-label="Earlier week"/);
   assert.match(scheduled, /className="g-icon-btn"\s+aria-label="Later week"/);
