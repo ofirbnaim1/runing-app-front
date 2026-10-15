@@ -2,6 +2,7 @@ import axios from 'axios';
 import { getAccessToken } from '../session';
 import { endsSession } from '../utils/sessionExpiry';
 import { APP_NAME } from '../brand';
+import { createApiCache, requestKey } from './cache';
 
 // Source of truth for the frontend API base URL:
 // VITE_API_URL from the active Vite environment files.
@@ -224,4 +225,44 @@ export function toApiError(error: unknown): Error {
   }
 
   return new Error(GENERIC_ERROR_MESSAGE);
+}
+
+// Shared GET cache (see cache.ts). Every non-GET request drops the cached reads it can change, both
+// when it is sent and when it completes.
+export const apiCache = createApiCache();
+
+apiClient.interceptors.request.use((config) => {
+  apiCache.noteMutation(config.method ?? 'get', config.url ?? '');
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => {
+    apiCache.noteMutation(response.config?.method ?? 'get', response.config?.url ?? '');
+    return response;
+  },
+  (error) => {
+    if (endsSession(error)) apiCache.clear();
+    const config = (error as { config?: { method?: string; url?: string } } | null)?.config;
+    if (config) apiCache.noteMutation(config.method ?? 'get', config.url ?? '');
+    return Promise.reject(error);
+  },
+);
+
+/** Drops every cached read (sign-out, account switch). */
+export function clearApiCache() {
+  apiCache.clear();
+}
+
+/**
+ * GET through the shared cache, keyed by the signed-in user plus the URL and params. Same result shape
+ * as apiClient.get (only `data` is kept), so wrappers keep their signatures.
+ */
+export async function cachedGet<T>(url: string, config?: { params?: unknown }): Promise<{ data: T }> {
+  const data = await apiCache.get<T>(getAccessToken(), requestKey(url, config?.params), async () => {
+    const response = await apiClient.get<T>(url, config as Parameters<typeof apiClient.get>[1]);
+    return response.data;
+  });
+  // A copy per caller, so a screen that sorts or edits its data cannot change what the next screen gets.
+  return { data: typeof structuredClone === 'function' ? structuredClone(data) : data };
 }
