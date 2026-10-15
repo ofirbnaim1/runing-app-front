@@ -13,12 +13,12 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-test('raw HTML is only injected by the chart theme styles', () => {
+test('no source file injects raw HTML', () => {
   assert.equal(existsSync(resolve(root, 'src/app/components/InsightCard.tsx')), false);
   const users = sourceFiles(resolve(root, 'src'))
     .filter((file) => !/\.test\.ts$/.test(file) && /dangerouslySetInnerHTML/.test(readFileSync(file, 'utf8')))
     .map((file) => relative(root, file).replace(/\\/g, '/'));
-  assert.deepEqual(users, ['src/app/components/ui/chart.tsx']);
+  assert.deepEqual(users, []);
 });
 
 test('the Garmin connect screen does not log to the console', () => {
@@ -39,4 +39,17 @@ test('Garmin success waits for the session before deciding the user is signed ou
   const redirect = screen.indexOf("navigate('/login', { replace: true });");
   assert.ok(waits > 0 && redirect > waits, 'the session check comes before the /login redirect');
   assert.match(screen, /\}, \[athleteEmail, navigate, sessionLoading, updateGarminStatus\]\);/);
+});
+
+test('orphan legacy components stay deleted', () => {
+  for (const file of [
+    'src/app/components/DateRangeSelector.tsx',
+    'src/app/components/PeriodSelector.tsx',
+    'src/app/components/EmptyState.tsx',
+    'src/app/components/ui/chart.tsx',
+    'src/app/components/ui/sidebar.tsx',
+    'src/app/components/ui/password-input.tsx',
+  ]) {
+    assert.equal(existsSync(resolve(root, file)), false, `${file} has no importer and should not come back`);
+  }
 });
