@@ -7,16 +7,16 @@ export function SideRail() {
 
   return (
     <nav aria-label="Primary" className="g-glass g-rail hidden lg:flex" data-glass="side-rail">
-      {navItems.map(({ icon: Icon, label, path, active }) => (
+      {navItems.map(({ icon: Icon, label, title, path, active }) => (
         <Link
           key={path}
           to={path}
-          title={label}
+          title={title}
           aria-current={active ? 'page' : undefined}
           className={`g-nav-link${active ? ' is-on' : ''}`}
         >
-          <Icon aria-hidden="true" className={label === 'Workouts' ? 'h-[22px] w-[22px]' : undefined} />
-          <span className="sr-only">{label}</span>
+          <Icon aria-hidden="true" />
+          <span className="g-nav-label">{label}</span>
         </Link>
       ))}
     </nav>

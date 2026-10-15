@@ -129,3 +129,18 @@ test('the coach athlete overview writes the athlete, group and view back to the 
   assert.match(view, /athleteViewSearch\(\s*\{ view: overviewMode, athleteId: selectedAthleteId, groupId: selectedGroupId \}/);
   assert.match(view, /setSearchParams\(new URLSearchParams\(nextSearch\), \{ replace: true \}\)/);
 });
+
+test('the dock and the rail show a visible label under each icon', () => {
+  const css = read('src/styles/glass.css');
+  for (const file of ['src/app/components/BottomNav.tsx', 'src/app/components/shell/SideRail.tsx']) {
+    const nav = read(file);
+    assert.match(nav, /<span className="g-nav-label">\{label\}<\/span>/, file);
+    assert.doesNotMatch(nav, /sr-only/, file);
+  }
+  assert.match(read('src/app/components/BottomNav.tsx'), /'--g-dock-count': navItems\.length/);
+  assert.match(css, /\.g-nav-label \{[\s\S]*?font: 600 11px/);
+  assert.match(css, /var\(--g-dock-count, 5\)/);
+  // The floating filter dock and the content padding follow the dock height.
+  assert.match(css, /bottom: calc\(var\(--g-dock-bottom\) \+ var\(--g-dock-item\) \+ 2 \* var\(--g-dock-pad\) \+ 12px\)/);
+  assert.match(css, /\.g-shell\.app-shell-with-bottom-nav \{\s*padding-bottom: calc\(var\(--g-dock-bottom\) \+ var\(--g-dock-item\)/);
+});
