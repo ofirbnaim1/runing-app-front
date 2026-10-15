@@ -4,6 +4,7 @@
 // form (fitness − fatigue) as bars around zero. Geometry is in a 1000 × CHART_HEIGHT viewBox; labels are
 // placed by percent outside the SVG so they never stretch.
 
+import { getLang, getLocale, t, tk } from '../../i18n/i18n.ts';
 import type { FitnessDayDto, FitnessResponseDto } from '../../api/contracts';
 
 export const CHART_WIDTH = 1000;
@@ -25,10 +26,10 @@ export type FormLabelInfo = {
 };
 
 const FORM_LABELS: Record<FormLabelKey, FormLabelInfo> = {
-  fresh: { key: 'fresh', word: 'Fresh', meaning: 'Rested and ready for a hard session or a race.', color: '#4cc38a' },
-  neutral: { key: 'neutral', word: 'Neutral', meaning: 'Normal training balance.', color: '#cbc4d8' },
-  tired: { key: 'tired', word: 'Tired', meaning: 'Carrying fatigue from recent training. Fine in a build, watch recovery.', color: 'var(--g-partial)' },
-  overreaching: { key: 'overreaching', word: 'Overreaching', meaning: 'Much more fatigue than fitness. Plan easy days soon.', color: 'var(--g-missed)' },
+  fresh: { key: 'fresh', word: tk('Fresh'), meaning: tk('Rested and ready for a hard session or a race.'), color: '#4cc38a' },
+  neutral: { key: 'neutral', word: tk('Neutral'), meaning: tk('Normal training balance.'), color: '#cbc4d8' },
+  tired: { key: 'tired', word: tk('Tired'), meaning: tk('Carrying fatigue from recent training. Fine in a build, watch recovery.'), color: 'var(--g-partial)' },
+  overreaching: { key: 'overreaching', word: tk('Overreaching'), meaning: tk('Much more fatigue than fitness. Plan easy days soon.'), color: 'var(--g-missed)' },
 };
 
 /** Thresholds match the backend (FitnessCalculator): fresh > 5, neutral −10..5, tired −30..−10, below −30 overreaching. */
@@ -41,12 +42,15 @@ export function formLabelFromValue(form: number): FormLabelKey {
 
 export function formLabelInfo(label: string | null | undefined, form?: number): FormLabelInfo {
   const key = (label || '').trim().toLowerCase();
-  if (key in FORM_LABELS) return FORM_LABELS[key as FormLabelKey];
-  return FORM_LABELS[formLabelFromValue(typeof form === 'number' && Number.isFinite(form) ? form : 0)];
+  const info = key in FORM_LABELS
+    ? FORM_LABELS[key as FormLabelKey]
+    : FORM_LABELS[formLabelFromValue(typeof form === 'number' && Number.isFinite(form) ? form : 0)];
+  return { ...info, word: t(info.word), meaning: t(info.meaning) };
 }
 
-export const FITNESS_EXPLANATION =
-  'Fitness is your training load averaged over 6 weeks, fatigue over the last week. Form is fitness minus fatigue: above zero you are fresh, well below zero you are tired.';
+export const FITNESS_EXPLANATION = tk(
+  'Fitness is your training load averaged over 6 weeks, fatigue over the last week. Form is fitness minus fatigue: above zero you are fresh, well below zero you are tired.',
+);
 
 function finite(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -96,14 +100,14 @@ export function buildYScale(days: FitnessDayDto[]): YScale {
   return { min: min + 0, max, ticks };
 }
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
 /** "14 Oct" from "2026-10-14"; the input unchanged when it is not an ISO day. */
 export function formatChartDay(iso: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!match) return iso;
-  const month = MONTHS[Number(match[2]) - 1];
-  return month ? `${Number(match[3])} ${month}` : iso;
+  const monthIndex = Number(match[2]) - 1;
+  if (monthIndex < 0 || monthIndex > 11) return iso;
+  const month = new Date(2000, monthIndex, 1).toLocaleDateString(getLocale(), { month: 'short' });
+  return `${Number(match[3])} ${month}`;
 }
 
 export type FitnessChartPoint = FitnessDayDto & { x: number; fitnessY: number; fatigueY: number; label: string };
@@ -167,7 +171,7 @@ export function buildFitnessChart(days: FitnessDayDto[], xTickCount = 4): Fitnes
       if (seen.has(index)) continue;
       seen.add(index);
       const x = points[index].x;
-      xTicks.push({ label: index === count - 1 ? 'Today' : points[index].label, x, percent: round((x / CHART_WIDTH) * 100) });
+      xTicks.push({ label: index === count - 1 ? t('Today') : points[index].label, x, percent: round((x / CHART_WIDTH) * 100) });
     }
   }
 
@@ -195,13 +199,14 @@ export function nearestDayIndex(fraction: number, count: number): number {
 
 function signed(value: number): string {
   const rounded = Math.round(value);
-  if (rounded > 0) return `+${rounded}`;
-  if (rounded < 0) return `−${Math.abs(rounded)}`;
+  const mark = getLang() === 'he' ? '‎' : '';
+  if (rounded > 0) return `${mark}+${rounded}`;
+  if (rounded < 0) return `${mark}−${Math.abs(rounded)}`;
   return '0';
 }
 
 export function describeDay(day: FitnessDayDto): string {
-  return `${formatChartDay(day.date)}: fitness ${Math.round(day.fitness)}, fatigue ${Math.round(day.fatigue)}, form ${signed(day.form)}, load ${Math.round(day.load)}`;
+  return t('{date}: fitness {fitness}, fatigue {fatigue}, form {form}, load {load}', { date: formatChartDay(day.date), fitness: Math.round(day.fitness), fatigue: Math.round(day.fatigue), form: signed(day.form), load: Math.round(day.load) });
 }
 
 export type FitnessSummary = {
@@ -227,12 +232,12 @@ export function buildFitnessSummary(response: FitnessResponseDto | null | undefi
     form: Math.round(form),
     formText: signed(form),
     label: formLabelInfo(response?.current?.formLabel, form),
-    rampText: rampRounded === 0 ? null : `Fitness ${signed(ramp)} in the last 7 days`,
+    rampText: rampRounded === 0 ? null : t('Fitness {change} in the last 7 days', { change: signed(ramp) }),
   };
 }
 
 /** Accessible description of the whole chart. */
 export function describeFitnessChart(days: FitnessDayDto[], summary: FitnessSummary): string {
-  if (days.length === 0) return 'No fitness data.';
-  return `Fitness, fatigue and form over the last ${days.length} days, in TRIMP points. Today: fitness ${summary.fitness}, fatigue ${summary.fatigue}, form ${summary.formText} (${summary.label.word}).`;
+  if (days.length === 0) return t('No fitness data.');
+  return t('Fitness, fatigue and form over the last {days} days, in TRIMP points. Today: fitness {fitness}, fatigue {fatigue}, form {form} ({word}).', { days: days.length, fitness: summary.fitness, fatigue: summary.fatigue, form: summary.formText, word: summary.label.word });
 }

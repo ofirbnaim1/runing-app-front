@@ -5,7 +5,7 @@ import { cn } from '../ui/utils';
 import { getAgendaEmptyMessage } from './calendar-utils.ts';
 import { canOpenCalendarWorkout } from './CalendarWorkoutCard';
 import type { CalendarWorkoutItem } from './types';
-import { getLocale } from '../../i18n/i18n.ts';
+import { getLocale, t } from '../../i18n/i18n.ts';
 
 type CalendarAgendaListProps = {
   title: string;
@@ -30,7 +30,7 @@ function formatAgendaDay(dayKey: string) {
 // A completed run reads best as its distance ("6.1 km"); the colour still follows executionStatus.
 function getBadgeLabel(item: CalendarWorkoutItem) {
   if (item.executionStatus === 'completed' && item.primaryStatus === 'completed' && item.distanceMeters && item.distanceMeters > 0) {
-    return `${formatDistanceValue(item.distanceMeters / 1000)} km`;
+    return `${formatDistanceValue(item.distanceMeters / 1000)} ${t('km')}`;
   }
   return null;
 }
@@ -72,7 +72,7 @@ export function CalendarAgendaList({ title, items, selectedDate, emptyLabel, loa
                   {item.executionStatus ? (
                     <StatusBadge status={item.executionStatus} label={label} />
                   ) : (
-                    <ToneBadge tone="neutral">{label ?? 'Run'}</ToneBadge>
+                    <ToneBadge tone="neutral">{label ?? t('Run')}</ToneBadge>
                   )}
                   {canOpen ? <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" /> : null}
                 </button>

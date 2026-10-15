@@ -9,7 +9,7 @@ test('Calendar keeps the view and the selected day in the URL and Back links car
   assert.match(calendar, /readCalendarUrlState\(searchParams, todayKey\)/);
   assert.match(calendar, /writeCalendarUrlState\(current, \{ \.\.\.readCalendarUrlState\(current, todayKey\), \.\.\.patch \}, todayKey\),\s*\{ replace: true \}/);
   assert.doesNotMatch(calendar, /useState<CalendarViewMode>|setAnchorDate|setSelectedDate/);
-  assert.equal(calendar.split("withCurrentSearch({ to: '/calendar', label: 'Calendar' }, location.search)").length - 1, 2);
+  assert.equal(calendar.split("withCurrentSearch({ to: '/calendar', label: t('Calendar') }, location.search)").length - 1, 2);
 });
 
 test('Calendar loads only the visible range, with dateFrom / dateTo, and caches it', () => {

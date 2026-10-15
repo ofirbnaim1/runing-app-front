@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
 import { pickLabelIndexes, toBarPercent, toPlotPercent, zeroBasedTicks } from '../../utils/chartScale';
 
@@ -31,8 +32,8 @@ export function WeeklyBarsChart({
   formatValue,
   ariaLabel,
   showPlanned = true,
-  actualLabel = 'Actual',
-  plannedLabel = 'Planned',
+  actualLabel = t('Actual'),
+  plannedLabel = t('Planned'),
   height = 220,
 }: WeeklyBarsChartProps) {
   const axis = zeroBasedTicks(points.flatMap((point) => [showPlanned ? point.planned : null, point.actual]), 3);
@@ -70,8 +71,8 @@ export function WeeklyBarsChart({
             const description = [
               point.label,
               showPlanned && point.planned !== null ? `${plannedLabel.toLowerCase()} ${formatValue(point.planned)}` : '',
-              `${actualLabel.toLowerCase()} ${point.actual !== null ? formatValue(point.actual) : 'none'}`,
-              point.isCurrent ? 'week in progress' : '',
+              `${actualLabel.toLowerCase()} ${point.actual !== null ? formatValue(point.actual) : t('none')}`,
+              point.isCurrent ? t('week in progress') : '',
             ].filter(Boolean).join(', ');
             return (
               <li

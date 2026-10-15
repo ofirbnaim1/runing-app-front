@@ -19,7 +19,7 @@ test('the week-by-week table retries a failed load and shows skeletons while loa
 });
 
 test('change labels carry a sign so direction does not depend on color', () => {
-  assert.match(source, /label: `\$\{raw > 0 \? '\+' : '−'\}\$\{Math\.abs\(raw\)\.toFixed\(1\)\}%`/);
+  assert.match(source, /\$\{raw > 0 \? '\+' : '−'\}\$\{Math\.abs\(raw\)\.toFixed\(1\)\}%`/);
   assert.match(source, /<ArrowDown aria-hidden="true"/);
   assert.match(source, /<ArrowUp aria-hidden="true"/);
 });

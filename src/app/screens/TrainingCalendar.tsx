@@ -30,12 +30,13 @@ import { TrainingCalendarGrid } from '../components/training-calendar/TrainingCa
 import type { CalendarViewMode, CalendarWorkoutItem } from '../components/training-calendar/types';
 import { useSession } from '../session-provider';
 import { withBackNavigation } from '../navigation/backNavigation';
+import { t, tk } from '../i18n/i18n.ts';
 import { withCurrentSearch } from '../utils/urlState';
 
 const VIEW_OPTIONS = [
-  { value: 'week', label: 'Week' },
-  { value: 'month', label: 'Month' },
-  { value: 'list', label: 'List' },
+  { value: 'week', label: tk('Week') },
+  { value: 'month', label: tk('Month') },
+  { value: 'list', label: tk('List') },
 ] as const;
 
 const LEGEND_STATUSES: ExecutionStatus[] = ['completed', 'partial', 'planned', 'missed', 'unplanned'];
@@ -185,7 +186,7 @@ export function TrainingCalendar() {
           athleteEmail,
           clubId,
           source: 'calendar',
-        }, withCurrentSearch({ to: '/calendar', label: 'Calendar' }, location.search)),
+        }, withCurrentSearch({ to: '/calendar', label: t('Calendar') }, location.search)),
       });
       return;
     }
@@ -213,7 +214,7 @@ export function TrainingCalendar() {
           clubId,
           athleteEmail,
           source: 'calendar',
-        }, withCurrentSearch({ to: '/calendar', label: 'Calendar' }, location.search)),
+        }, withCurrentSearch({ to: '/calendar', label: t('Calendar') }, location.search)),
       });
     }
   };
@@ -222,8 +223,8 @@ export function TrainingCalendar() {
     return (
       <div className="flex min-w-0 flex-col px-4 pt-safe pt-8 pb-8 lg:p-0">
         <GlassEmptyState
-          title="Calendar is available for athlete accounts"
-          description="Open this tab from an athlete session to view the training calendar."
+          title={t('Calendar is available for athlete accounts')}
+          description={t('Open this tab from an athlete session to view the training calendar.')}
         />
       </div>
     );
@@ -231,25 +232,24 @@ export function TrainingCalendar() {
 
   const monthLabel = getMonthLabel(gridMode === 'month' ? anchorDate : addDays(rangeGrid.rangeStart, 3));
   const rangeLabel = gridMode === 'week' ? getRangeLabel(rangeGrid.rangeStart, rangeGrid.rangeEnd, 'week') : monthLabel;
-  const stepLabel = gridMode === 'month' ? 'month' : 'week';
 
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:gap-5 lg:p-0" data-screen="training-calendar">
       <PageHeader
-        title="Training Calendar"
+        title={t('Training Calendar')}
         subtitle={rangeLabel}
         actions={(
           <>
             <div className="flex items-center gap-2">
-              <button type="button" className="g-icon-btn" onClick={handlePreviousRange} aria-label={`Previous ${stepLabel}`}>
+              <button type="button" className="g-icon-btn" onClick={handlePreviousRange} aria-label={gridMode === 'month' ? t('Previous month') : t('Previous week')}>
                 <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
               </button>
-              <button type="button" className="g-btn g-btn-sm" onClick={handleToday}>Today</button>
-              <button type="button" className="g-icon-btn" onClick={handleNextRange} aria-label={`Next ${stepLabel}`}>
+              <button type="button" className="g-btn g-btn-sm" onClick={handleToday}>{t('Today')}</button>
+              <button type="button" className="g-icon-btn" onClick={handleNextRange} aria-label={gridMode === 'month' ? t('Next month') : t('Next week')}>
                 <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
-            <SegmentedControl ariaLabel="Calendar view" options={VIEW_OPTIONS} value={viewMode} onChange={handleViewModeChange} />
+            <SegmentedControl ariaLabel={t('Calendar view')} options={VIEW_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))} value={viewMode} onChange={handleViewModeChange} />
           </>
         )}
       />
@@ -257,11 +257,11 @@ export function TrainingCalendar() {
       {error ? (
         <div role="alert" className="g-glass g-card flex flex-wrap items-center justify-between gap-3 border-missed/40 p-4 text-[13.5px] text-missed">
           <span className="min-w-0">{error}</span>
-          <button type="button" className="g-btn g-btn-sm" onClick={handleRetry}>Retry</button>
+          <button type="button" className="g-btn g-btn-sm" onClick={handleRetry}>{t('Retry')}</button>
         </div>
       ) : null}
 
-      {loading ? <GlassLoadingState variant="inline" label="Loading your calendar..." /> : null}
+      {loading ? <GlassLoadingState variant="inline" label={t('Loading your calendar...')} /> : null}
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
@@ -270,7 +270,7 @@ export function TrainingCalendar() {
               title={monthLabel}
               items={rangeItems}
               selectedDate={selectedDate}
-              emptyLabel="No planned workouts or runs this month."
+              emptyLabel={t('No planned workouts or runs this month.')}
               loading={loading}
               error={Boolean(error)}
               onSelectDay={handleSelectDay}
@@ -306,10 +306,10 @@ export function TrainingCalendar() {
       {viewMode === 'week' ? (
         <CalendarAgendaList
           className="lg:hidden"
-          title={rangeGrid.cells.some((cell) => cell.isToday) ? 'This week' : 'Week'}
+          title={rangeGrid.cells.some((cell) => cell.isToday) ? t('This week') : t('Week')}
           items={rangeItems}
           selectedDate={selectedDate}
-          emptyLabel="Nothing planned or recorded this week."
+          emptyLabel={t('Nothing planned or recorded this week.')}
           loading={loading}
           error={Boolean(error)}
           onSelectDay={handleSelectDay}
@@ -317,7 +317,7 @@ export function TrainingCalendar() {
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-center gap-2" aria-label="Status legend" role="group">
+      <div className="flex flex-wrap items-center justify-center gap-2" aria-label={t('Status legend')} role="group">
         {LEGEND_STATUSES.map((status) => (
           <StatusBadge key={status} status={status} />
         ))}

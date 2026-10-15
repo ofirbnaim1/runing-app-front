@@ -10,6 +10,7 @@ import type {
 import { compareWeekly, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
+import { getLang, t } from '../i18n/i18n.ts';
 import { formatDistance, formatDuration } from '../utils/formatters';
 import { getChangeMeaning, getStatusTone } from '../utils/statusTone';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
@@ -104,7 +105,7 @@ function buildPercentChange(current: number, previous: number) {
       return { label: '0.0%', state: 'flat' as ChangeState };
     }
 
-    return { label: 'New', state: 'new' as ChangeState };
+    return { label: t('New'), state: 'new' as ChangeState };
   }
 
   const raw = ((current - previous) / previous) * 100;
@@ -114,7 +115,7 @@ function buildPercentChange(current: number, previous: number) {
 
   // Signed so the direction never depends on the arrow color alone.
   return {
-    label: `${raw > 0 ? '+' : '−'}${Math.abs(raw).toFixed(1)}%`,
+    label: `${getLang() === 'he' ? '\u200E' : ''}${raw > 0 ? '+' : '−'}${Math.abs(raw).toFixed(1)}%`,
     state: raw > 0 ? 'up' as ChangeState : 'down' as ChangeState,
   };
 }
@@ -280,7 +281,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
   if (!athleteEmail) {
     return (
       <div className={embedded ? '' : 'flex min-w-0 flex-col px-4 pt-safe pt-8 pb-8 lg:p-0'}>
-        <GlassEmptyState title="Missing athlete context" description="Log in again before loading weekly analysis." />
+        <GlassEmptyState title={t('Missing athlete context')} description={t('Sign in again before loading weekly analysis.')} />
       </div>
     );
   }
@@ -288,30 +289,30 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
   const content = (
     <>
       {!embedded ? (
-        <PageHeader title="Weekly Comparison" subtitle="Compare your weekly distance, time, and run count over time." />
+        <PageHeader title={t('Weekly Comparison')} subtitle={t('Compare your weekly distance, time, and run count over time.')} />
       ) : null}
 
       {loading || runs === null ? (
         <div className="g-glass g-card flex min-w-0 flex-col gap-3" aria-busy="true" data-testid="weekly-table-skeleton">
-          <span className="sr-only" role="status">Loading weekly comparison...</span>
+          <span className="sr-only" role="status">{t('Loading weekly comparison...')}</span>
           {[0, 1, 2, 3, 4].map((index) => <GlassSkeleton key={index} height={28} />)}
         </div>
       ) : error ? (
         <GlassErrorState
-          title="Could not load the week-by-week table"
+          title={t('Could not load the week-by-week table')}
           description={error}
           onRetry={() => setReloadKey((key) => key + 1)}
         />
       ) : weekOptions.length < 2 ? (
-        <GlassEmptyState title="Not enough weeks yet" description="At least two calendar weeks are needed for weekly comparison." />
+        <GlassEmptyState title={t('Not enough weeks yet')} description={t('At least two calendar weeks are needed for weekly comparison.')} />
       ) : (
         <div className="flex min-w-0 flex-col gap-3">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="g-field w-full min-w-0 sm:w-52">
-              <label htmlFor="weekly-range">Show</label>
+              <label htmlFor="weekly-range">{t('Show')}</label>
               <select id="weekly-range" value={visibleRange} onChange={(event) => setVisibleRange(event.target.value as WeeklyVisibleRange)}>
                 {WEEKLY_RANGE_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>{option.label}</option>
+                  <option key={option.value} value={option.value}>{t(option.label)}</option>
                 ))}
               </select>
             </div>
@@ -335,7 +336,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
                       buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
                     >
-                      Week
+                      {t('Week')}
                     </SortableColumnHeader>
                     <SortableColumnHeader
                       sortKey="distance"
@@ -344,7 +345,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       className="px-1 py-2 text-[9px] font-medium min-[380px]:text-[10px] sm:px-2 sm:py-2.5 sm:text-xs"
                       buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
                     >
-                      Distance
+                      {t('Distance')}
                     </SortableColumnHeader>
                     <SortableColumnHeader
                       sortKey="time"
@@ -353,7 +354,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
                       buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
                     >
-                      Time
+                      {t('Duration')}
                     </SortableColumnHeader>
                     <SortableColumnHeader
                       sortKey="runs"
@@ -362,7 +363,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       className="px-0.5 py-2 text-center font-medium sm:px-1 sm:py-2.5"
                       buttonClassName="inline-flex max-w-full items-center justify-center gap-1 text-center transition-colors hover:text-g-text"
                     >
-                      Runs
+                      {t('Runs')}
                     </SortableColumnHeader>
                   </tr>
                 </thead>

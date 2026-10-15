@@ -198,7 +198,7 @@ function RepeatBlockTable({ rows }: { rows: SampleRow[] }) {
   return (
     <div className="max-h-[560px] overflow-auto rounded-lg border border-g-hair">
       <table className="w-full min-w-[720px] border-collapse bg-[var(--g-well)]" data-testid="poc-option-c-table">
-        <thead className="sticky top-0 z-10 bg-[var(--g-well)] shadow-[0_1px_0_#27272a]"><tr><th className={th}>#</th><th className={th}>Segment</th><th className={th}>Target</th><th className={th}>Actual</th><th className={th}>Pace</th><th className={th}>Δ</th><th className={th}>More</th></tr></thead>
+        <thead className="sticky top-0 z-10 bg-[var(--g-well)] shadow-[0_1px_0_#27272a]"><tr><th className={th}>#</th><th className={th}>Step</th><th className={th}>Target</th><th className={th}>Actual</th><th className={th}>Pace</th><th className={th}>Δ</th><th className={th}>More</th></tr></thead>
         <tbody>{rows.map((row, index) => {
           const showRepeatHeader = Boolean(row.repeat && row.repeat !== lastRepeat);
           lastRepeat = row.repeat;
@@ -216,7 +216,7 @@ function ResponsiveTable({ rows, compact = false }: { rows: SampleRow[]; compact
   if (compact) return (
     <div className="overflow-hidden rounded-lg border border-g-hair bg-[var(--g-well)]">
       <table className="w-full table-fixed border-collapse" data-testid="poc-option-d-mobile-table">
-        <thead className="bg-[var(--g-well)]"><tr><th className="w-[32%] px-3 py-3 text-start text-xs font-semibold text-g-muted">Segment</th><th className="w-[21%] px-2 py-3 text-start text-xs font-semibold text-g-muted">Target</th><th className="w-[28%] px-2 py-3 text-start text-xs font-semibold text-g-muted">Actual</th><th className="w-[19%] px-2 py-3 text-end text-xs font-semibold text-g-muted">Δ</th></tr></thead>
+        <thead className="bg-[var(--g-well)]"><tr><th className="w-[32%] px-3 py-3 text-start text-xs font-semibold text-g-muted">Step</th><th className="w-[21%] px-2 py-3 text-start text-xs font-semibold text-g-muted">Target</th><th className="w-[28%] px-2 py-3 text-start text-xs font-semibold text-g-muted">Actual</th><th className="w-[19%] px-2 py-3 text-end text-xs font-semibold text-g-muted">Δ</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id} className={`border-t border-g-hair ${rowTone[row.kind]}`}>
           <td className="px-3 py-3 align-top text-sm font-semibold leading-5 text-g-text">{row.step}<span className="block text-xs font-normal text-g-muted">HR {row.hr}</span></td>
           <td className="px-2 py-3 align-top text-sm leading-5 text-g-text">{row.target}<span className="block text-xs text-g-muted">{row.plannedPace}</span></td>

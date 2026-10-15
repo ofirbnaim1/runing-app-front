@@ -7,12 +7,12 @@ const read = (path: string) => readFileSync(path, 'utf8');
 test('Workouts keeps the Select-mode pick button separate from the chevron expansion control', () => {
   const source = read('src/app/screens/Workouts.tsx');
   // B8: Compare is a Select mode (?select=); the pick button only shows while it is on.
-  assert.match(source, /aria-label=\{isSelected \? 'Selected for compare' : 'Select for compare'\}/);
+  assert.match(source, /aria-label=\{isSelected \? t\('Selected for compare'\) : t\('Select for compare'\)\}/);
   assert.match(source, /toggleCompare\(workout\.activityId!\)/);
   assert.match(source, /\{selectMode \? \(\s*canCompare && workout\.activityId \?/);
-  assert.match(source, /Compare \(\{selectedWorkoutIds\.length\}\)/);
+  assert.match(source, /t\('Compare \(\{count\}\)', \{ count: selectedWorkoutIds\.length \}\)/);
   assert.match(source, /navigate\(buildCompareHref\(selectedWorkoutIds\), \{ state: \{ selectedWorkoutIds \} \}\)/);
-  assert.match(source, /aria-label=\{expanded \? 'Collapse workout details' : 'Expand workout details'\}/);
+  assert.match(source, /aria-label=\{expanded \? t\('Collapse workout details'\) : t\('Expand workout details'\)\}/);
   assert.match(source, /aria-expanded=\{expanded\}/);
   assert.match(source, /toggleWorkoutDetails\(workout\)/);
   assert.match(source, /ChevronUp/);
@@ -22,8 +22,8 @@ test('Workouts keeps the Select-mode pick button separate from the chevron expan
 test('row actions keep chevron left and reserve the right-side plus position', () => {
   const source = read('src/app/screens/Workouts.tsx');
   const actions = source.match(/<div className="flex items-center justify-center gap-1\.5">[\s\S]*?<\/div>/)?.[0] ?? '';
-  const chevronIndex = actions.indexOf("aria-label={expanded ? 'Collapse workout details' : 'Expand workout details'}");
-  const plusIndex = actions.indexOf("aria-label={isSelected ? 'Selected for compare' : 'Select for compare'}");
+  const chevronIndex = actions.indexOf("aria-label={expanded ? t('Collapse workout details') : t('Expand workout details')}");
+  const plusIndex = actions.indexOf("aria-label={isSelected ? t('Selected for compare') : t('Select for compare')}");
 
   assert.ok(chevronIndex >= 0 && plusIndex > chevronIndex);
   assert.match(actions, /data-workout-action-placeholder/);
@@ -70,8 +70,8 @@ test('athlete workouts list shows Avg pace in the row and Run pace only in the e
   // Glass card list: the row shows Avg pace like Home; Run pace (run steps only) goes through the shared helper.
   assert.match(source, /const pace = showMetrics \? formatAvgPace\(workout\.avgPace\) : EMPTY_METRIC;/);
   assert.match(source, /const runPace = formatWorkoutOverviewRunPace\(\{ hasActualMetrics: showMetrics, actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm \}\)/);
-  assert.match(source, /label=\{AVG_PACE_LABEL\} value=\{pace\}/);
-  assert.match(source, /\{runPace !== EMPTY_METRIC \? <StatTile variant="none" size="sm" label=\{RUN_PACE_LABEL\} value=\{runPace\} \/> : null\}/);
+  assert.match(source, /label=\{t\(AVG_PACE_LABEL\)\} value=\{pace\}/);
+  assert.match(source, /\{runPace !== EMPTY_METRIC \? <StatTile variant="none" size="sm" label=\{t\(RUN_PACE_LABEL\)\} value=\{runPace\} \/> : null\}/);
   assert.match(source, /actualRunAvgPaceSecondsPerKm: completed\.actualRunAvgPaceSecondsPerKm \?\? null/);
   assert.match(source, /actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm \?\? null/);
   assert.match(contracts, /actualRunAvgPaceSecondsPerKm\?: number \| null/);
@@ -79,15 +79,15 @@ test('athlete workouts list shows Avg pace in the row and Run pace only in the e
   assert.match(metrics, /const paceSeconds = row\.actualRunAvgPaceSecondsPerKm/);
   assert.doesNotMatch(metrics, /row\.avgPace|actualRunDurationSeconds\s*\/|durationSeconds\s*\/\s*distanceKm/);
   assert.match(source, /navigate\(`\/workout\/\$\{workout\.activityId\}`/);
-  for (const header of ['Date', 'Workout', 'Status', 'Distance', 'Time', 'Avg HR']) {
-    assert.match(overview, new RegExp(`>${header}<`));
+  for (const header of ['Date', 'Workout', 'Status', 'Distance', 'Duration', 'Avg HR']) {
+    assert.match(overview, new RegExp(`>\\{t\\('${header}'\\)\\}<`));
   }
-  assert.match(overview, /<SortHeader sort="pace">\{AVG_PACE_LABEL\}<\/SortHeader>/);
-  assert.match(overview, /<SortHeader sort="runPace">\{RUN_PACE_LABEL\}<\/SortHeader>/);
+  assert.match(overview, /<SortHeader sort="pace">\{t\(AVG_PACE_LABEL\)\}<\/SortHeader>/);
+  assert.match(overview, /<SortHeader sort="runPace">\{t\(RUN_PACE_LABEL\)\}<\/SortHeader>/);
   assert.match(overview, /overflow-x-auto/);
   assert.match(overview, /showRunAveragePace \? 'min-w-\[800px\]'/);
   // The Glass list shows avg HR in the expanded row instead of the shared table component.
-  assert.match(source, /label="Avg HR" value=\{workout\.avgHr && workout\.avgHr > 0/);
+  assert.match(source, /label=\{t\('Avg HR'\)\} value=\{workout\.avgHr && workout\.avgHr > 0/);
   assert.match(overview, /formatWorkoutOverviewHeartRate\(row\)/);
 });
 
@@ -96,7 +96,7 @@ test('Workouts keeps its tab, search, range and selection in the URL and Back li
   assert.match(source, /const urlState = readWorkoutsUrlState\(searchParams\)/);
   assert.match(source, /setSearchParams\(\(current\) => writeWorkoutsUrlState\(current, patch\), \{ replace: true/);
   assert.doesNotMatch(source, /useState\(''\);\s*const \[rangePreset/);
-  assert.equal(source.split("withCurrentSearch({ to: '/workouts', label: 'Workouts' }, location.search)").length - 1, 3);
+  assert.equal(source.split("withCurrentSearch({ to: '/workouts', label: t('Workouts') }, location.search)").length - 1, 3);
   // Expanded rows stay out of the URL.
   assert.match(source, /const \[expandedWorkoutIds, setExpandedWorkoutIds\] = useState/);
 });

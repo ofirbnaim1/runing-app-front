@@ -39,13 +39,13 @@ import { buildWeeklyInsight, buildWeeklyMetricItems, readZoneMinutes, resolveWee
 import { withBackNavigation } from '../../navigation/backNavigation';
 import { cn } from '../ui/utils';
 import { WeeklyBarsChart, type WeeklyBarPoint } from './WeeklyBarsChart';
-import { getLocale } from '../../i18n/i18n.ts';
+import { getLocale, t, tk, tn } from '../../i18n/i18n.ts';
 
 const HISTORY_WEEKS = 8;
 
 const BASELINE_OPTIONS = [
-  { value: 'last-week', label: 'vs last week' },
-  { value: 'four-week-avg', label: 'vs 4-week avg' },
+  { value: 'last-week', label: tk('vs last week') },
+  { value: 'four-week-avg', label: tk('vs 4-week avg') },
 ] as const;
 
 function formatKm(value: number) {
@@ -53,7 +53,7 @@ function formatKm(value: number) {
 }
 
 function formatWeekTick(weekStart: string, currentWeekStart: string) {
-  if (weekStart === currentWeekStart) return 'This wk';
+  if (weekStart === currentWeekStart) return t('This wk');
   const [year, month, day] = weekStart.split('-').map(Number);
   return new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric' }).format(new Date(year, month - 1, day));
 }
@@ -63,25 +63,25 @@ function DayRow({ day, onOpen }: { day: WeekDaySummary; onOpen: (link: WeekDayLi
   const title = day.planned.length > 0
     ? day.planned.map((entry) => entry.title).join(' + ')
     : day.runCount > 0
-      ? `Run${day.runCount > 1 ? ` × ${day.runCount}` : ''}`
-      : 'Rest';
+      ? (day.runCount > 1 ? t('Run × {count}', { count: day.runCount }) : t('Run'))
+      : t('Rest');
   const kmLabel = day.actualKm > 0 ? formatKm(day.actualKm) : null;
 
-  let badge: ReactNode = <ToneBadge tone="neutral" title="No workout">—</ToneBadge>;
+  let badge: ReactNode = <ToneBadge tone="neutral" title={t('No workout')}>—</ToneBadge>;
   if (plan?.executionStatus) {
     // A done plan reads as the km run that day; the colour still follows executionStatus.
     const label = (plan.executionStatus === 'completed' || plan.executionStatus === 'partial') && kmLabel ? kmLabel : null;
     badge = <StatusBadge status={plan.executionStatus} label={label} />;
   } else if (day.runCount > 0) {
-    badge = <StatusBadge status="unplanned" label={kmLabel ? `${kmLabel} km` : null} />;
+    badge = <StatusBadge status="unplanned" label={kmLabel ? `${kmLabel} ${t('km')}` : null} />;
   } else if (plan) {
-    badge = <ToneBadge tone="planned">Planned</ToneBadge>;
+    badge = <ToneBadge tone="planned">{t('Planned')}</ToneBadge>;
   }
 
   const link = resolveWeekDayLink(day);
   const content = (
     <>
-      <span className="g-small g-muted w-9 shrink-0">{day.weekday}</span>
+      <span className="g-small g-muted w-9 shrink-0">{t(day.weekday)}</span>
       <span className={cn('min-w-0 flex-1 truncate text-[14.5px]', day.planned.length || day.runCount ? 'text-g-text' : 'text-g-muted')}>{title}</span>
       {badge}
       {link ? <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" /> : <span aria-hidden="true" className="w-4 shrink-0" />}
@@ -95,7 +95,7 @@ function DayRow({ day, onOpen }: { day: WeekDaySummary; onOpen: (link: WeekDayLi
           type="button"
           onClick={() => onOpen(link)}
           className="flex min-h-[48px] w-full min-w-0 items-center gap-3 bg-transparent py-2 text-start text-inherit"
-          aria-label={`${day.weekday}: ${title}. ${link.kind === 'run' ? 'Open the run' : 'Open the planned workout'}`}
+          aria-label={`${t(day.weekday)}: ${title}. ${link.kind === 'run' ? t('Open the run') : t('Open the planned workout')}`}
         >
           {content}
         </button>
@@ -220,16 +220,17 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
   // Adherence (done of due) and execution (how well the done runs hit their targets), never blended.
   const weekScores = buildPlanScores({ doneCount: summary.doneCount, dueCount: summary.dueCount, executionScore: summary.avgComplianceScore });
   const upcomingCount = summary.days.reduce((sum, day) => sum + day.planned.filter((entry) => entry.executionStatus === 'planned').length, 0);
-  const baselineLabel = baselineMode === 'last-week' ? 'vs last week' : 'vs 4-week avg';
+  const baselineLabel = baselineMode === 'last-week' ? t('vs last week') : t('vs 4-week avg');
+  const baselineOptions = BASELINE_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }));
   // Time in each heart-rate zone for the shown week; the Zones chip stays hidden without data.
   const zoneMinutes = weekZoneMinutes;
-  const metricItems = buildWeeklyMetricItems(zoneMinutes);
+  const metricItems = buildWeeklyMetricItems(zoneMinutes).map((item) => ({ ...item, label: t(item.label) }));
   const activeMetric: WeeklyMetric = metric === 'zones' && !zoneMinutes ? 'distance' : metric;
 
   if (!athleteEmail) {
     return (
       <div className="flex min-w-0 flex-col px-4 pt-safe pt-8 pb-8 lg:p-0">
-        <GlassEmptyState title="Missing athlete context" description="Log in again before loading weekly analysis." />
+        <GlassEmptyState title={t('Missing athlete context')} description={t('Sign in again before loading weekly analysis.')} />
       </div>
     );
   }
@@ -241,7 +242,7 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
   const distanceDeltaText = formatKmDelta(deltas.distanceKm);
 
   const openDay = (link: WeekDayLink) => {
-    const back = { to: '/weekly', label: 'Weekly' };
+    const back = { to: '/weekly', label: t('Weekly') };
     if (link.kind === 'day') {
       navigate(`/calendar?date=${link.dayKey}`, { state: withBackNavigation({ source: 'weekly' }, back) });
       return;
@@ -256,7 +257,7 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
   };
   const rangeLabel = formatWeekRangeCompact(summary.weekStart, summary.weekEnd) || `${summary.weekStart} – ${summary.weekEnd}`;
   const ringMax = summary.targetKm ?? (summary.plannedKm > 0 ? summary.plannedKm : null);
-  const ringSub = summary.targetKm ? `of ${formatKm(summary.targetKm)} km target` : summary.plannedKm > 0 ? `of ${formatKm(summary.plannedKm)} km planned` : 'km this week';
+  const ringSub = summary.targetKm ? t('of {km} km target', { km: formatKm(summary.targetKm) }) : summary.plannedKm > 0 ? t('of {km} km planned', { km: formatKm(summary.plannedKm) }) : t('km this week');
 
   const distancePoints: WeeklyBarPoint[] = history.map((point) => ({
     key: point.weekStart,
@@ -274,7 +275,7 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
   }));
   const loadPoints: WeeklyBarPoint[] = (load?.weeks ?? []).map((week) => ({
     key: week.weekStart,
-    label: week.isCurrentWeek ? 'This wk' : formatWeekTick(week.weekStart, currentWeekStart),
+    label: week.isCurrentWeek ? t('This wk') : formatWeekTick(week.weekStart, currentWeekStart),
     planned: null,
     actual: week.trimp,
     isCurrent: week.isCurrentWeek,
@@ -284,34 +285,34 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:gap-5 lg:p-0" data-screen="weekly">
       <PageHeader
-        title="Weekly Comparison"
-        subtitle={`${rangeLabel} · planned vs actual volume`}
+        title={t('Weekly Comparison')}
+        subtitle={t('{range} · planned vs actual volume', { range: rangeLabel })}
         actions={(
           <>
             <div className="flex items-center gap-2">
-              <button type="button" className="g-icon-btn" aria-label="Previous week" onClick={() => setWeekStart((current) => addDaysToKey(current, -7))}>
+              <button type="button" className="g-icon-btn" aria-label={t('Previous week')} onClick={() => setWeekStart((current) => addDaysToKey(current, -7))}>
                 <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
               </button>
               <button type="button" className="g-btn g-btn-sm" onClick={() => setWeekStart(currentWeekStart)} disabled={isCurrentWeek}>
-                This week
+                {t('This week')}
               </button>
               <button
                 type="button"
                 className="g-icon-btn disabled:opacity-40"
-                aria-label="Next week"
+                aria-label={t('Next week')}
                 disabled={isCurrentWeek}
                 onClick={() => setWeekStart((current) => addDaysToKey(current, 7))}
               >
                 <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
-            <SegmentedControl ariaLabel="Compare with" options={BASELINE_OPTIONS} value={baselineMode} onChange={setBaselineMode} />
+            <SegmentedControl ariaLabel={t('Compare with')} options={baselineOptions} value={baselineMode} onChange={setBaselineMode} />
           </>
         )}
       />
 
       {error ? <div role="alert" className="g-glass g-card p-4 text-[13.5px] text-missed">{error}</div> : null}
-      {loading ? <GlassLoadingState variant="inline" label="Loading your weeks..." /> : null}
+      {loading ? <GlassLoadingState variant="inline" label={t('Loading your weeks...')} /> : null}
 
       {!ready ? <WeeklySkeleton /> : (
       <>
@@ -327,10 +328,10 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
             tone="actual"
             label={formatKm(summary.actualKm)}
             sub={ringSub}
-            ariaLabel={`${formatKm(summary.actualKm)} km ${ringSub}`}
+            ariaLabel={`${formatKm(summary.actualKm)} ${t('km')} ${ringSub}`}
           />
         ) : (
-          <StatTile variant="none" size="lg" label="Distance" value={formatKm(summary.actualKm)} unit=" km" />
+          <StatTile variant="none" size="lg" label={t('Distance')} value={formatKm(summary.actualKm)} unit={` ${t('km')}`} />
         )}
         {distanceDeltaText ? <p className="g-small g-sub m-0" data-testid="weekly-distance-change">{distanceDeltaText} {baselineLabel}</p> : null}
       </GlassCard>
@@ -339,83 +340,83 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
         <StatTile
           variant="glass"
           className="hidden lg:flex"
-          label="Distance"
+          label={t('Distance')}
           value={formatKm(summary.actualKm)}
-          unit=" km"
+          unit={` ${t('km')}`}
           sub={formatKmDelta(deltas.distanceKm) ? `${formatKmDelta(deltas.distanceKm)} ${baselineLabel}` : undefined}
-          hint={summary.targetKm ? `${summary.targetPercent}% of ${formatKm(summary.targetKm)} km target` : undefined}
+          hint={summary.targetKm ? t('{percent}% of {km} km target', { percent: summary.targetPercent, km: formatKm(summary.targetKm) }) : undefined}
         />
         <StatTile
           variant="glass"
-          label="Time"
+          label={t('Duration')}
           value={formatDuration(summary.actualSeconds)}
           sub={formatMinutesDelta(deltas.seconds) ? `${formatMinutesDelta(deltas.seconds)} ${baselineLabel}` : undefined}
         />
         <StatTile
           variant="glass"
-          label="Runs"
+          label={t('Runs')}
           value={String(summary.runCount)}
-          sub={summary.plannedCount > 0 ? weekScores.adherence?.label ?? 'Nothing due yet' : 'No planned workouts'}
+          sub={summary.plannedCount > 0 ? weekScores.adherence?.label ?? t('Nothing due yet') : t('No planned workouts')}
           hint={formatRunsDelta(deltas.runs) ? `${formatRunsDelta(deltas.runs)} ${baselineLabel}` : undefined}
         />
         <StatTile
           variant="glass"
           className="col-span-2 lg:col-span-1"
-          label="Avg pace"
+          label={t('Avg pace')}
           value={summary.avgPaceSecondsPerKm ? formatPace(summary.avgPaceSecondsPerKm) : '—'}
           sub={formatPaceDelta(deltas.paceSeconds) ? `${formatPaceDelta(deltas.paceSeconds)} ${baselineLabel}` : undefined}
         />
       </div>
 
-      <ChipDock ariaLabel="Weekly metric" items={metricItems} value={activeMetric} onChange={setMetric} size="sm" className="max-w-full overflow-x-auto" />
+      <ChipDock ariaLabel={t('Weekly metric')} items={metricItems} value={activeMetric} onChange={setMetric} size="sm" className="max-w-full overflow-x-auto" />
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
         <GlassCard as="section" aria-labelledby="weekly-chart-title" className="flex min-w-0 flex-col gap-4">
           {activeMetric === 'distance' || activeMetric === 'time' ? (
             <>
-              <h2 className="g-label m-0" id="weekly-chart-title">Last {HISTORY_WEEKS} weeks · {activeMetric === 'distance' ? 'km' : 'hours'}</h2>
+              <h2 className="g-label m-0" id="weekly-chart-title">{activeMetric === 'distance' ? t('Last {count} weeks · km', { count: HISTORY_WEEKS }) : t('Last {count} weeks · hours', { count: HISTORY_WEEKS })}</h2>
               <WeeklyBarsChart
                 points={activeMetric === 'distance' ? distancePoints : timePoints}
-                formatValue={activeMetric === 'distance' ? (value) => `${formatKm(value)} km` : (value) => formatDuration(value * 3600)}
-                ariaLabel={`Planned and actual ${activeMetric === 'distance' ? 'kilometres' : 'time'} per week, last ${HISTORY_WEEKS} weeks`}
-                plannedLabel={activeMetric === 'distance' ? 'Planned' : 'Planned (est.)'}
+                formatValue={activeMetric === 'distance' ? (value) => `${formatKm(value)} ${t('km')}` : (value) => formatDuration(value * 3600)}
+                ariaLabel={activeMetric === 'distance' ? t('Planned and actual kilometres per week, last {count} weeks', { count: HISTORY_WEEKS }) : t('Planned and actual time per week, last {count} weeks', { count: HISTORY_WEEKS })}
+                plannedLabel={activeMetric === 'distance' ? t('Planned') : t('Planned (est.)')}
               />
-              <p className="g-small g-muted m-0">Planned uses your coach's estimated distance and time; weeks start on Sunday.</p>
+              <p className="g-small g-muted m-0">{t("Planned uses your coach's estimated distance and time; weeks start on Sunday.")}</p>
             </>
           ) : activeMetric === 'load' ? (
             <>
-              <h2 className="g-label m-0" id="weekly-chart-title">Training load · TRIMP per week</h2>
+              <h2 className="g-label m-0" id="weekly-chart-title">{t('Training load · TRIMP per week')}</h2>
               {loadState === 'loading' || loadState === 'idle' ? (
-                <GlassLoadingState variant="inline" label="Loading training load..." />
+                <GlassLoadingState variant="inline" label={t('Loading training load...')} />
               ) : loadState === 'unavailable' || !load ? (
-                <p className="g-small g-muted m-0">Training load is not available yet.</p>
+                <p className="g-small g-muted m-0">{t('Training load is not available yet.')}</p>
               ) : !load.hrInputsAvailable ? (
-                <p className="g-small g-sub m-0">Add resting HR and max HR to your profile to see training load.</p>
+                <p className="g-small g-sub m-0">{t('Add resting HR and max HR to your profile to see training load.')}</p>
               ) : (
                 <>
                   <WeeklyBarsChart
                     points={loadPoints}
                     showPlanned={false}
-                    actualLabel="Load"
+                    actualLabel={t('Load')}
                     formatValue={(value) => `${Math.round(value)}`}
-                    ariaLabel="Training load (TRIMP) per week; the current week is still in progress"
+                    ariaLabel={t('Training load (TRIMP) per week; the current week is still in progress')}
                   />
                   {withoutHr > 0 ? (
-                    <p className="g-small g-muted m-0">{withoutHr} run{withoutHr === 1 ? '' : 's'} without heart-rate data could not be scored.</p>
+                    <p className="g-small g-muted m-0">{tn(withoutHr, '{count} run without heart-rate data could not be scored.', '{count} runs without heart-rate data could not be scored.')}</p>
                   ) : null}
                 </>
               )}
             </>
           ) : (
             <>
-              <h2 className="g-label m-0" id="weekly-chart-title">Time in heart-rate zones</h2>
+              <h2 className="g-label m-0" id="weekly-chart-title">{t('Time in heart-rate zones')}</h2>
               {zoneMinutes ? <HrZoneBar minutes={zoneMinutes} /> : null}
             </>
           )}
         </GlassCard>
 
         <GlassCard as="section" aria-labelledby="weekly-days-title" className="flex min-w-0 flex-col gap-2">
-          <h2 className="g-label m-0" id="weekly-days-title">Day by day</h2>
+          <h2 className="g-label m-0" id="weekly-days-title">{t('Day by day')}</h2>
           <ul className="m-0 flex list-none flex-col p-0">
             {summary.days.map((day) => (
               <DayRow key={day.dayKey} day={day} onOpen={openDay} />
@@ -426,9 +427,9 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
               <PlanScoresInline scores={weekScores} />
               <p className="g-small g-muted m-0">
                 {[
-                  `${summary.plannedCount} planned`,
-                  summary.missedCount > 0 ? `${summary.missedCount} missed` : '',
-                  upcomingCount > 0 ? `${upcomingCount} to come` : '',
+                  t('{count} planned', { count: summary.plannedCount }),
+                  summary.missedCount > 0 ? t('{count} missed', { count: summary.missedCount }) : '',
+                  upcomingCount > 0 ? t('{count} to come', { count: upcomingCount }) : '',
                 ].filter(Boolean).join(' · ')}
               </p>
             </div>
@@ -440,7 +441,7 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
 
       {renderHistory ? (
         <section className="flex min-w-0 flex-col gap-3" aria-labelledby="weekly-history-title">
-          <h2 className="g-label m-0 px-1" id="weekly-history-title">Week by week</h2>
+          <h2 className="g-label m-0 px-1" id="weekly-history-title">{t('Week by week')}</h2>
           {renderHistory(loading ? null : runs)}
         </section>
       ) : null}

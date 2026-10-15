@@ -1,14 +1,15 @@
 // Calendar weeks (Sunday start) for the week-by-week table on the Weekly screen. The table shows at most the
 // last MAX_COMPARED_WEEKS weeks, so that is also the most periods sent to POST /api/comparisons/weekly.
+import { tk } from '../i18n/i18n.ts';
 import type { WeeklyComparisonPeriodRequestDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import { formatWeekRangeCompact } from './formatters.ts';
 
 export const MAX_COMPARED_WEEKS = 12;
 
 export const WEEKLY_RANGE_OPTIONS = [
-  { value: '4', label: 'Last 4 weeks' },
-  { value: '8', label: 'Last 8 weeks' },
-  { value: '12', label: 'Last 12 weeks' },
+  { value: '4', label: tk('Last 4 weeks') },
+  { value: '8', label: tk('Last 8 weeks') },
+  { value: '12', label: tk('Last 12 weeks') },
 ] as const;
 
 export type WeeklyVisibleRange = (typeof WEEKLY_RANGE_OPTIONS)[number]['value'];

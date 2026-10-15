@@ -1,3 +1,4 @@
+import { t, tn } from '../../i18n/i18n.ts';
 import { useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { FitnessResponseDto } from '../../api/contracts';
 import { GlassCard } from '../glass';
@@ -74,7 +75,7 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
     <>
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="g-small g-sub">Form today</span>
+          <span className="g-small g-sub">{t('Form today')}</span>
           <span className="inline-flex items-center gap-2" data-form-label={summary.label.key}>
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: summary.label.color }} aria-hidden="true" />
             <span className="g-mid g-num" style={{ color: summary.label.color }}>{summary.label.word}</span>
@@ -84,11 +85,11 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
         </div>
         <dl className="m-0 flex gap-4 text-end">
           <div className="flex flex-col">
-            <dt className="g-small g-sub">Fitness</dt>
+            <dt className="g-small g-sub">{t('Fitness')}</dt>
             <dd className="g-num m-0 text-g-text">{summary.fitness}</dd>
           </div>
           <div className="flex flex-col">
-            <dt className="g-small g-sub">Fatigue</dt>
+            <dt className="g-small g-sub">{t('Fatigue')}</dt>
             <dd className="g-num m-0 text-g-text">{summary.fatigue}</dd>
           </div>
         </dl>
@@ -96,10 +97,10 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
 
       <figure className="m-0 flex min-w-0 flex-col gap-2">
         <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-g-text-2">
-          <span className="inline-flex items-center gap-1.5"><LegendSwatch color={FITNESS_COLOR} />Fitness</span>
-          <span className="inline-flex items-center gap-1.5"><LegendSwatch color={FATIGUE_COLOR} dashed />Fatigue</span>
+          <span className="inline-flex items-center gap-1.5"><LegendSwatch color={FITNESS_COLOR} />{t('Fitness')}</span>
+          <span className="inline-flex items-center gap-1.5"><LegendSwatch color={FATIGUE_COLOR} dashed />{t('Fatigue')}</span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-3 w-1.5 rounded-[2px]" style={{ background: 'rgba(203,196,216,0.42)' }} aria-hidden="true" />Form (bars)
+            <span className="h-3 w-1.5 rounded-[2px]" style={{ background: 'rgba(203,196,216,0.42)' }} aria-hidden="true" />{t('Form (bars)')}
           </span>
         </figcaption>
 
@@ -145,9 +146,9 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
                 style={{ left: `${Math.min(82, Math.max(18, (activePoint.x / CHART_WIDTH) * 100))}%` }}
               >
                 <span className="g-sub">{activePoint.label}</span>
-                <span className="inline-flex items-center gap-1.5"><LegendSwatch color={FITNESS_COLOR} />Fitness <span className="g-num">{Math.round(activePoint.fitness)}</span></span>
-                <span className="inline-flex items-center gap-1.5"><LegendSwatch color={FATIGUE_COLOR} dashed />Fatigue <span className="g-num">{Math.round(activePoint.fatigue)}</span></span>
-                <span>Form <span className="g-num">{activePoint.form > 0 ? '+' : ''}{Math.round(activePoint.form)}</span> · Load <span className="g-num">{Math.round(activePoint.load)}</span></span>
+                <span className="inline-flex items-center gap-1.5"><LegendSwatch color={FITNESS_COLOR} />{t('Fitness')} <span className="g-num">{Math.round(activePoint.fitness)}</span></span>
+                <span className="inline-flex items-center gap-1.5"><LegendSwatch color={FATIGUE_COLOR} dashed />{t('Fatigue')} <span className="g-num">{Math.round(activePoint.fatigue)}</span></span>
+                <span>{t('Form')} <span className="g-num" dir="ltr">{activePoint.form > 0 ? '+' : ''}{Math.round(activePoint.form)}</span> · {t('Load')} <span className="g-num">{Math.round(activePoint.load)}</span></span>
               </div>
             ) : null}
           </div>
@@ -167,14 +168,14 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
             ))}
           </div>
         </div>
-        <p className="g-small g-muted m-0">Values in TRIMP points (heart-rate training load) per day.</p>
+        <p className="g-small g-muted m-0">{t('Values in TRIMP points (heart-rate training load) per day.')}</p>
       </figure>
 
-      <p className="g-small g-sub m-0" data-testid="fitness-explanation">{FITNESS_EXPLANATION}</p>
+      <p className="g-small g-sub m-0" data-testid="fitness-explanation">{t(FITNESS_EXPLANATION)}</p>
       {summary.rampText ? <p className="g-small g-muted m-0">{summary.rampText}.</p> : null}
       {(data.runsWithoutHr ?? 0) > 0 ? (
         <p className="g-small g-muted m-0">
-          {data.runsWithoutHr === 1 ? '1 run has no heart-rate data and is not counted.' : `${data.runsWithoutHr} runs have no heart-rate data and are not counted.`}
+          {tn(data.runsWithoutHr ?? 0, '{count} run has no heart-rate data and is not counted.', '{count} runs have no heart-rate data and are not counted.')}
         </p>
       ) : null}
     </>
@@ -189,29 +190,29 @@ export function FitnessCard({ load, audience, labelId, onRetry }: FitnessCardPro
 
   let body;
   if (load.status === 'idle' || load.status === 'loading') {
-    body = <p className="g-small g-muted m-0" role="status">Loading fitness...</p>;
+    body = <p className="g-small g-muted m-0" role="status">{t('Loading fitness...')}</p>;
   } else if (load.status === 'unavailable') {
-    body = <p className="g-small g-muted m-0">Fitness and form are not available yet.</p>;
+    body = <p className="g-small g-muted m-0">{t('Fitness and form are not available yet.')}</p>;
   } else if (load.status === 'error') {
     body = (
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <p className="g-small g-warn m-0" role="alert">{load.message}</p>
-        {onRetry ? <button type="button" className="g-btn g-btn-sm min-h-11" onClick={onRetry}>Try again</button> : null}
+        {onRetry ? <button type="button" className="g-btn g-btn-sm min-h-11" onClick={onRetry}>{t('Try again')}</button> : null}
       </div>
     );
   } else if (data?.garminConnected === false) {
-    body = <p className="g-small g-muted m-0">{isYou ? 'Connect Garmin to see your fitness and form.' : 'No Garmin connection, so there is no fitness to show.'}</p>;
+    body = <p className="g-small g-muted m-0">{isYou ? t('Connect Garmin to see your fitness and form.') : t('No Garmin connection, so there is no fitness to show.')}</p>;
   } else if (data?.hrInputsAvailable === false) {
-    body = <p className="g-small g-muted m-0">{isYou ? 'Add your resting HR and max HR in your profile to see fitness and form.' : 'Add resting HR and max HR to the athlete profile to see fitness and form.'}</p>;
+    body = <p className="g-small g-muted m-0">{isYou ? t('Add your resting HR and max HR in your profile to see fitness and form.') : t('Add resting HR and max HR to the athlete profile to see fitness and form.')}</p>;
   } else if (!data || !hasFitnessData(days)) {
-    body = <p className="g-small g-muted m-0">No runs with heart-rate data in this period yet.</p>;
+    body = <p className="g-small g-muted m-0">{t('No runs with heart-rate data in this period yet.')}</p>;
   } else {
     body = <FitnessChart data={data} />;
   }
 
   return (
     <GlassCard as="section" aria-labelledby={labelId} className="flex min-w-0 flex-col gap-3">
-      <h2 className="g-label m-0" id={labelId}>Fitness &amp; form</h2>
+      <h2 className="g-label m-0" id={labelId}>{t('Fitness & form')}</h2>
       {body}
     </GlassCard>
   );

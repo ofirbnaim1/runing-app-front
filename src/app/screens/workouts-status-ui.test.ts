@@ -29,8 +29,8 @@ test('Workouts keeps coach lifecycle statuses, removes Planned tags, and retains
   const overview = read('src/app/components/workouts/WorkoutOverviewList.tsx');
 
   assert.match(workouts, /mergeRunningActivities/);
-  assert.match(overview, /return 'Completed'/);
-  assert.match(overview, /return 'Scheduled'/);
+  assert.match(overview, /return t\('Completed'\)/);
+  assert.match(overview, /return t\('Scheduled'\)/);
   assert.doesNotMatch(workouts, /showStatus: workout\.origin !== 'garmin'/);
   assert.doesNotMatch(workouts, /showOrigin: workout\.origin === 'garmin'/);
 });

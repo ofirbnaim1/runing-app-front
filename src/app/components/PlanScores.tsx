@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n.ts';
 import { cn } from './ui/utils';
 import { getStatusTone } from '../utils/statusTone';
 import {
@@ -32,13 +33,13 @@ export function PlanScoresInline({ scores, className }: PlanScoresInlineProps) {
   return (
     <span className={cn('g-small inline-flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1', className)} data-plan-scores="">
       {adherence ? (
-        <span className="g-sub whitespace-nowrap" title={ADHERENCE_HINT}>
-          {ADHERENCE_LABEL} <span className={cn('g-num', PLAN_SCORE_TEXT_CLASS[adherence.tone])}>{adherence.value}</span>
+        <span className="g-sub whitespace-nowrap" title={t(ADHERENCE_HINT)}>
+          {t(ADHERENCE_LABEL)} <span className={cn('g-num', PLAN_SCORE_TEXT_CLASS[adherence.tone])}>{adherence.value}</span>
         </span>
       ) : null}
       {execution ? (
-        <span className="g-sub whitespace-nowrap" title={EXECUTION_HINT}>
-          {EXECUTION_LABEL} <span className={cn('g-num', PLAN_SCORE_TEXT_CLASS[execution.tone])}>{execution.value}</span>
+        <span className="g-sub whitespace-nowrap" title={t(EXECUTION_HINT)}>
+          {t(EXECUTION_LABEL)} <span className={cn('g-num', PLAN_SCORE_TEXT_CLASS[execution.tone])}>{execution.value}</span>
         </span>
       ) : null}
     </span>

@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n.ts';
 import { formatPaceTick, formatTickNumber, paceTicks, pickLabelIndexes, rangeTicks, toPlotPercent } from '../../utils/chartScale';
 import type { LapSeriesPoint } from '../../utils/workoutComparisonSummary';
 
@@ -29,11 +30,11 @@ export function CompareLineChart({ points, series, metric, height = 220 }: Compa
   const values = points.flatMap((point) => series.map((entry) => read(point, entry.activityId))).filter((value): value is number => value !== null);
 
   if (points.length < 2 || values.length < 2) {
-    return <p className="g-small g-muted m-0">Not enough {metric === 'pace' ? 'pace' : 'heart-rate'} data per segment to draw this chart.</p>;
+    return <p className="g-small g-muted m-0">{metric === 'pace' ? t('Not enough pace data per step or lap to draw this chart.') : t('Not enough heart-rate data per step or lap to draw this chart.')}</p>;
   }
 
   const axis = metric === 'pace' ? paceTicks(values, 3) : rangeTicks(values, 3, 2);
-  const format = (value: number) => (metric === 'pace' ? `${formatPaceTick(value)} min/km` : `${Math.round(value)} bpm`);
+  const format = (value: number) => (metric === 'pace' ? `${formatPaceTick(value)} ${t('min/km')}` : `${Math.round(value)} ${t('bpm')}`);
   // y in percent from the top; faster pace (lower seconds) and higher heart rate are both drawn higher.
   const toY = (value: number) => 100 - toPlotPercent(value, axis, metric === 'pace');
   const toX = (index: number) => (points.length === 1 ? 50 : (index / (points.length - 1)) * 100);
@@ -41,8 +42,8 @@ export function CompareLineChart({ points, series, metric, height = 220 }: Compa
   const labelled = new Set(pickLabelIndexes(points.length, 5));
 
   return (
-    <figure className="m-0 flex min-w-0 flex-col gap-2" aria-label={`${metric === 'pace' ? 'Pace' : 'Average heart rate'} per segment for ${series.length} runs`}>
-      <p className="g-small g-muted m-0" aria-hidden="true">{metric === 'pace' ? 'Pace, min/km (faster is higher)' : 'Average heart rate, bpm'}</p>
+    <figure className="m-0 flex min-w-0 flex-col gap-2" aria-label={metric === 'pace' ? t('Pace per step or lap for {count} runs', { count: series.length }) : t('Average heart rate per step or lap for {count} runs', { count: series.length })}>
+      <p className="g-small g-muted m-0" aria-hidden="true">{metric === 'pace' ? t('Pace, min/km (faster is higher)') : t('Average heart rate, bpm')}</p>
       <div dir="ltr" className="flex min-w-0 gap-2 overflow-x-clip">
         <div className="relative w-12 shrink-0" style={{ height }} aria-hidden="true">
           {ticks.map((tick) => (
@@ -84,7 +85,7 @@ export function CompareLineChart({ points, series, metric, height = 220 }: Compa
               point.label,
               ...series.map((entry) => {
                 const value = read(point, entry.activityId);
-                return `${entry.label}: ${value === null ? 'no data' : format(value)}`;
+                return `${entry.label}: ${value === null ? t('no data') : format(value)}`;
               }),
             ].join(', ');
             const left = toX(index);

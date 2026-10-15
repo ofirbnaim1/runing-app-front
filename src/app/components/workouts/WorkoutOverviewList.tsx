@@ -1,3 +1,4 @@
+import { getLocale, t } from '../../i18n/i18n.ts';
 import { Fragment, type ReactNode } from 'react';
 import {
   SortableColumnHeader,
@@ -49,9 +50,9 @@ const STATUS_SORT_ORDER: Record<WorkoutOverviewStatus, number> = {
 };
 
 export function getWorkoutOverviewStatusLabel(status: WorkoutOverviewStatus) {
-  if (status === 'completed') return 'Completed';
-  if (status === 'cancelled') return 'Cancelled';
-  return 'Scheduled';
+  if (status === 'completed') return t('Completed');
+  if (status === 'cancelled') return t('Cancelled');
+  return t('Scheduled');
 }
 
 /** Badge tone class by meaning (utils/statusTone): completed good, scheduled planned, cancelled neutral. */
@@ -78,7 +79,7 @@ export function formatWorkoutOverviewTime(row: WorkoutOverviewRow) {
 }
 
 export function formatWorkoutOverviewHeartRate(row: WorkoutOverviewRow) {
-  return row.hasActualMetrics && row.avgHr && row.avgHr > 0 ? `${Math.round(row.avgHr)} bpm` : EMPTY_WORKOUT_METRIC;
+  return row.hasActualMetrics && row.avgHr && row.avgHr > 0 ? `${Math.round(row.avgHr)} ${t('bpm')}` : EMPTY_WORKOUT_METRIC;
 }
 
 export function formatWorkoutOverviewPace(row: WorkoutOverviewRow) {
@@ -153,7 +154,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
     initialSort: { key: 'date', direction: 'desc' },
     getValue: getWorkoutOverviewSortValue,
     compareValues: compareWorkoutOverviewValues,
-    tieBreaker: (left, right) => left.title.localeCompare(right.title, undefined, { sensitivity: 'base' }),
+    tieBreaker: (left, right) => left.title.localeCompare(right.title, getLocale(), { sensitivity: 'base' }),
   });
 
   const handleRowKeyDown = (event: React.KeyboardEvent<HTMLTableRowElement>, row: T) => {
@@ -174,29 +175,29 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
   return (
       <div className="g-glass w-full min-w-0 max-w-full overflow-hidden rounded-g-lg">
         <p className="border-b border-g-hair-soft px-3 py-2 text-[11px] text-g-muted sm:hidden">
-          Swipe horizontally to view all workout metrics.
+          {t('Swipe horizontally to view all workout metrics.')}
         </p>
         <div className="relative w-full min-w-0 max-w-full overflow-hidden">
           <div
             className="w-full max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain [touch-action:pan-x]"
             role="region"
-            aria-label="Workout table"
+            aria-label={t('Workout table')}
             tabIndex={0}
           >
           <table className={`w-full text-sm md:min-w-full ${showAverageHeartRate ? (showRunAveragePace ? 'min-w-[900px]' : 'min-w-[780px]') : showRunAveragePace ? 'min-w-[800px]' : 'min-w-[680px]'}`}>
             <thead className="bg-[var(--g-well)] text-start text-g-muted shadow-[0_1px_0_rgba(255,255,255,0.08)]">
               <tr>
-                <SortHeader sort="date">Date</SortHeader>
-                <SortHeader sort="workout">Workout</SortHeader>
-                <SortHeader sort="status">Status</SortHeader>
-                <SortHeader sort="distance">Distance</SortHeader>
-                <SortHeader sort="time">Time</SortHeader>
-                <SortHeader sort="pace">{AVG_PACE_LABEL}</SortHeader>
-                {showRunAveragePace ? <SortHeader sort="runPace">{RUN_PACE_LABEL}</SortHeader> : null}
-                {showAverageHeartRate ? <SortHeader sort="hr">Avg HR</SortHeader> : null}
+                <SortHeader sort="date">{t('Date')}</SortHeader>
+                <SortHeader sort="workout">{t('Workout')}</SortHeader>
+                <SortHeader sort="status">{t('Status')}</SortHeader>
+                <SortHeader sort="distance">{t('Distance')}</SortHeader>
+                <SortHeader sort="time">{t('Duration')}</SortHeader>
+                <SortHeader sort="pace">{t(AVG_PACE_LABEL)}</SortHeader>
+                {showRunAveragePace ? <SortHeader sort="runPace">{t(RUN_PACE_LABEL)}</SortHeader> : null}
+                {showAverageHeartRate ? <SortHeader sort="hr">{t('Avg HR')}</SortHeader> : null}
                 {renderRowActions ? (
                   <th scope="col" className="w-20 px-2.5 py-2.5 text-center sm:px-4 sm:py-3">
-                    <span className="sr-only">Row actions</span>
+                    <span className="sr-only">{t('Row actions')}</span>
                   </th>
                 ) : null}
               </tr>

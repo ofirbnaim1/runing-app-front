@@ -1,5 +1,6 @@
 // B14-lite: pure helpers for athlete post-run feedback (RPE 1–10, note, pain flag).
 // No React imports, so they run under `node --test`.
+import { t, tk } from '../i18n/i18n.ts';
 import type { AthleteFeedbackDto, SaveAthleteFeedbackRequestDto } from '../api/contracts';
 
 export const RPE_MIN = 1;
@@ -14,11 +15,11 @@ export const FEEDBACK_PROMPT_WINDOW_HOURS = 48;
 export type RpeAnchor = { min: number; max: number; label: string };
 
 export const RPE_ANCHORS: readonly RpeAnchor[] = [
-  { min: 1, max: 2, label: 'Very easy' },
-  { min: 3, max: 4, label: 'Easy' },
-  { min: 5, max: 6, label: 'Moderate' },
-  { min: 7, max: 8, label: 'Hard' },
-  { min: 9, max: 10, label: 'Max' },
+  { min: 1, max: 2, label: tk('Very easy') },
+  { min: 3, max: 4, label: tk('Easy') },
+  { min: 5, max: 6, label: tk('Moderate') },
+  { min: 7, max: 8, label: tk('Hard') },
+  { min: 9, max: 10, label: tk('Max') },
 ];
 
 export function isValidRpe(value: unknown): value is number {
@@ -28,24 +29,25 @@ export function isValidRpe(value: unknown): value is number {
 /** "Hard" for 7. Empty for anything outside 1–10. */
 export function getRpeAnchor(rpe: number | null | undefined): string {
   if (!isValidRpe(rpe)) return '';
-  return RPE_ANCHORS.find((anchor) => rpe >= anchor.min && rpe <= anchor.max)?.label ?? '';
+  const label = RPE_ANCHORS.find((anchor) => rpe >= anchor.min && rpe <= anchor.max)?.label;
+  return label ? t(label) : '';
 }
 
 /** Chip text, e.g. "RPE 7 · Hard". */
 export function formatRpeLabel(rpe: number | null | undefined): string {
   if (!isValidRpe(rpe)) return '';
-  return `RPE ${rpe} · ${getRpeAnchor(rpe)}`;
+  return t('RPE {rpe} · {anchor}', { rpe, anchor: getRpeAnchor(rpe) });
 }
 
 /** Spoken form, e.g. "Effort 7 out of 10, hard". */
 export function describeRpe(rpe: number | null | undefined): string {
   if (!isValidRpe(rpe)) return '';
-  return `Effort ${rpe} out of 10, ${getRpeAnchor(rpe).toLowerCase()}`;
+  return t('Effort {rpe} out of 10, {anchor}', { rpe, anchor: getRpeAnchor(rpe).toLowerCase() });
 }
 
 /** "1–2 very easy · 3–4 easy · …" for the legend under the selector. */
 export function formatRpeScale(): string {
-  return RPE_ANCHORS.map((anchor) => `${anchor.min}–${anchor.max} ${anchor.label.toLowerCase()}`).join(' · ');
+  return RPE_ANCHORS.map((anchor) => `${anchor.min}–${anchor.max} ${t(anchor.label).toLowerCase()}`).join(' · ');
 }
 
 export type FeedbackDraft = {
@@ -70,11 +72,11 @@ export type FeedbackPayloadResult =
 
 /** Trims the text, drops the pain note without pain and checks the limits the backend enforces. */
 export function buildFeedbackPayload(draft: FeedbackDraft): FeedbackPayloadResult {
-  if (!isValidRpe(draft.rpe)) return { ok: false, error: 'Pick how hard it felt, from 1 to 10.' };
+  if (!isValidRpe(draft.rpe)) return { ok: false, error: t('Pick how hard it felt, from 1 to 10.') };
   const note = draft.note.trim();
-  if (note.length > FEEDBACK_NOTE_MAX) return { ok: false, error: `Keep the note to ${FEEDBACK_NOTE_MAX} characters.` };
+  if (note.length > FEEDBACK_NOTE_MAX) return { ok: false, error: t('Keep the note to {max} characters.', { max: FEEDBACK_NOTE_MAX }) };
   const painNote = draft.pain ? draft.painNote.trim() : '';
-  if (painNote.length > FEEDBACK_PAIN_NOTE_MAX) return { ok: false, error: `Keep the pain note to ${FEEDBACK_PAIN_NOTE_MAX} characters.` };
+  if (painNote.length > FEEDBACK_PAIN_NOTE_MAX) return { ok: false, error: t('Keep the pain note to {max} characters.', { max: FEEDBACK_PAIN_NOTE_MAX }) };
   return {
     ok: true,
     payload: { rpe: draft.rpe, note: note || null, pain: draft.pain, painNote: painNote || null },
@@ -156,9 +158,9 @@ export function getFeedbackPromptTitle(run: FeedbackPromptRun, now: Date = new D
   const todayKey = toDayKey(now);
   const yesterday = new Date(now);
   yesterday.setDate(now.getDate() - 1);
-  if (runKey === todayKey) return "How did today's run feel?";
-  if (runKey === toDayKey(yesterday)) return "How did yesterday's run feel?";
-  return 'How did your run feel?';
+  if (runKey === todayKey) return t("How did today's run feel?");
+  if (runKey === toDayKey(yesterday)) return t("How did yesterday's run feel?");
+  return t('How did your run feel?');
 }
 
 /** Only the athlete who ran can give feedback; coaches read it. */

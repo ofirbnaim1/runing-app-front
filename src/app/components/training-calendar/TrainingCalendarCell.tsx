@@ -4,7 +4,7 @@ import { cn } from '../ui/utils';
 import { getDayDistanceLabel, getPillDistanceLabel } from './calendar-utils.ts';
 import { canOpenCalendarWorkout } from './CalendarWorkoutCard';
 import type { CalendarDayCellModel, CalendarViewMode, CalendarWorkoutItem } from './types';
-import { getLocale } from '../../i18n/i18n.ts';
+import { getLocale, t } from '../../i18n/i18n.ts';
 
 /** Glass tone of a calendar item, from the backend executionStatus only (neutral when absent). */
 export function getCalendarItemTone(item: Pick<CalendarWorkoutItem, 'executionStatus'>): GlassTone {
@@ -17,21 +17,21 @@ export function CalendarStatusDot({ tone, className }: { tone: GlassTone; classN
 }
 
 function spokenKm(label: string, suffix: string) {
-  return label.startsWith('~') ? `about ${label.slice(1)}${suffix} planned` : `${label}${suffix}`;
+  return label.startsWith('~') ? t('about {km} planned', { km: `${label.slice(1)}${suffix}` }) : `${label}${suffix}`;
 }
 
 function describeCell(cell: CalendarDayCellModel) {
   const [year, month, day] = cell.dayKey.split('-').map(Number);
   const date = new Date(year, month - 1, day);
   const parts = [new Intl.DateTimeFormat(getLocale(), { weekday: 'long', month: 'long', day: 'numeric' }).format(date)];
-  if (cell.isToday) parts.push('today');
+  if (cell.isToday) parts.push(t('today'));
   const km = getDayDistanceLabel(cell.items);
-  if (km) parts.push(spokenKm(km, ' km'));
+  if (km) parts.push(spokenKm(km, ` ${t('km')}`));
   parts.push(
     cell.items.length === 0
-      ? 'no workouts'
+      ? t('no workouts')
       : cell.items
-        .map((item) => (item.executionStatus ? `${item.title}, ${EXECUTION_STATUS_LABELS[item.executionStatus]}` : item.title))
+        .map((item) => (item.executionStatus ? `${item.title}, ${t(EXECUTION_STATUS_LABELS[item.executionStatus])}` : item.title))
         .join('; '),
   );
   return parts.join(', ');
@@ -40,9 +40,9 @@ function describeCell(cell: CalendarDayCellModel) {
 function describePill(item: CalendarWorkoutItem) {
   const km = getPillDistanceLabel(item);
   return [
-    `Open ${item.title || 'workout'}`,
+    t('Open {title}', { title: item.title || t('workout') }),
     km ? spokenKm(km, '') : '',
-    item.executionStatus ? EXECUTION_STATUS_LABELS[item.executionStatus] : '',
+    item.executionStatus ? t(EXECUTION_STATUS_LABELS[item.executionStatus]) : '',
   ].filter(Boolean).join(', ');
 }
 
@@ -94,7 +94,7 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
 
       <span className="pointer-events-none relative flex min-w-0 items-baseline gap-1" aria-hidden="true">
         <span className={cn('g-num text-[13px] font-semibold', cell.isToday ? 'text-g-accent' : 'text-g-text')}>{cell.dayNumber}</span>
-        {cell.isToday ? <span className="hidden text-[12px] font-semibold text-g-accent lg:inline">· Today</span> : null}
+        {cell.isToday ? <span className="hidden text-[12px] font-semibold text-g-accent lg:inline">· {t('Today')}</span> : null}
         {cell.monthLabel && !cell.isToday ? (
           <span className="hidden text-[10.5px] font-semibold uppercase tracking-[0.12em] text-g-muted lg:inline">{cell.monthLabel}</span>
         ) : null}
@@ -143,7 +143,7 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
             <span key={item.id} className={pillClass} aria-hidden="true">{content}</span>
           );
         })}
-        {hiddenCount > 0 ? <span className="g-small g-muted ps-1" aria-hidden="true">+{hiddenCount} more</span> : null}
+        {hiddenCount > 0 ? <span className="g-small g-muted ps-1" aria-hidden="true">{t('+{count} more', { count: hiddenCount })}</span> : null}
       </span>
     </div>
   );
