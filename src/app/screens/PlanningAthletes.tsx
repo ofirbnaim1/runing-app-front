@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { ArrowDown, ArrowUp, Pencil, Plus, RefreshCw, Search, Trash2, UserRound } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Pencil, Plus, RefreshCw, Search, Trash2, UserRound } from 'lucide-react';
 import { Link } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
+import { AttentionReasonBadge } from '../components/coach/AttentionReasonBadge';
+import { WeekNavigator } from '../components/coach/WeekNavigator';
+import { WeekStrip } from '../components/coach/WeekStrip';
 import {
   createAthleteProfileImageUploadUrl,
   createPlanningAthlete,
@@ -33,6 +36,7 @@ import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { PLAN_SCORE_TEXT_CLASS, PlanScoresInline } from '../components/PlanScores';
 import { buildPlanScores, type PlanScores } from '../utils/planScores';
 import { getAttentionLink, getAttentionReasonInfo, getMostUrgentReason, sortReasonsByUrgency } from '../utils/needsAttention';
+import { buildWeekStrip } from '../utils/weekStrip';
 import { withBackNavigation } from '../navigation/backNavigation';
 import {
   DEFAULT_ROSTER_SORT,
@@ -43,7 +47,7 @@ import {
   describeGarminStatus,
   filterRosterRows,
   formatLastRun,
-  getAttentionReasonTone,
+  getWeekStart,
   isEndpointUnavailable,
   sortRosterRows,
   toLocalIsoDay,
@@ -262,7 +266,7 @@ function RosterWeek({ row }: { row: RosterRow }) {
         max={row.weekTargetKm}
         tone="accent"
         label={<span className="g-num text-g-text">{distance.toFixed(1)} / {row.weekTargetKm.toFixed(0)} km</span>}
-        ariaLabel={`${distance.toFixed(1)} of ${row.weekTargetKm.toFixed(0)} kilometres this week`}
+        ariaLabel={`${distance.toFixed(1)} of ${row.weekTargetKm.toFixed(0)} kilometres in the week`}
       />
     );
   }
@@ -308,6 +312,22 @@ function RosterGarmin({ row }: { row: RosterRow }) {
   return badge ? <ToneBadge tone={badge.tone}>{badge.label}</ToneBadge> : <span className="g-muted">—</span>;
 }
 
+// B5: what the coach already handled stays visible, muted, with a check and the word.
+function RosterHandled({ row }: { row: RosterRow }) {
+  if (row.handledReasons.length === 0) return null;
+  return (
+    <span className="g-small g-muted inline-flex min-w-0 items-center gap-1" data-handled="">
+      <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span className="truncate">Handled: {row.handledReasons.map(describeAttentionReason).join(' · ')}</span>
+    </span>
+  );
+}
+
+// B6: the week's days as shapes (done, partial, missed, planned, unplanned run, rest).
+function RosterWeekStrip({ row, todayIso }: { row: RosterRow; todayIso: string }) {
+  return <WeekStrip days={buildWeekStrip(row.weekDays, todayIso)} name={row.name} />;
+}
+
 function normalizeAthlete(athlete: Athlete): Athlete {
   return {
     ...athlete,
@@ -350,6 +370,10 @@ export function PlanningAthletes() {
     message: '',
   });
   const [roster, setRoster] = useState<RosterState>({ status: 'loading' });
+  const currentWeekStart = useMemo(() => getWeekStart(toLocalIsoDay()), []);
+  const [weekStart, setWeekStart] = useState(currentWeekStart);
+  const isCurrentWeek = weekStart === currentWeekStart;
+  const rosterRequest = useRef(0);
   const [rosterSearch, setRosterSearch] = useState('');
   const [rosterView, setRosterView] = useState<RosterView>('all');
   const [groupFilter, setGroupFilter] = useState('');
@@ -401,18 +425,23 @@ export function PlanningAthletes() {
     }
   }, [clubId]);
 
-  // D3 roster: weekly stats per athlete for the current week. Group tabs filter on the client by
+  // D3 roster: weekly stats per athlete for the chosen week; the current week is requested without
+  // weekStart so the backend uses the athlete-local week. Group tabs filter on the client by
   // groupIds (one request), as the contract allows. 404 / 501 keep the plain list without stats.
+  // Only the latest request lands, so quick week clicks never show an older week.
   const loadRoster = useCallback(async () => {
+    const request = ++rosterRequest.current;
     setRoster({ status: 'loading' });
     try {
-      setRoster({ status: 'ready', data: await getCoachRoster() });
+      const data = await getCoachRoster(weekStart === currentWeekStart ? {} : { weekStart });
+      if (request === rosterRequest.current) setRoster({ status: 'ready', data });
     } catch (err) {
+      if (request !== rosterRequest.current) return;
       setRoster(isEndpointUnavailable(err)
         ? { status: 'unavailable' }
         : { status: 'error', message: toApiError(err).message || 'Could not load weekly stats.' });
     }
-  }, []);
+  }, [currentWeekStart, weekStart]);
 
   useEffect(() => {
     void loadAthletes();
@@ -842,6 +871,9 @@ export function PlanningAthletes() {
           />
         </label>
         <div className="flex min-w-0 flex-wrap items-center gap-3">
+          {roster.status !== 'unavailable' ? (
+            <WeekNavigator label="Roster week" weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} />
+          ) : null}
           {roster.status === 'ready' ? (
             <SegmentedControl ariaLabel="Athlete filter" value={rosterView} onChange={setRosterView} options={ROSTER_VIEWS} className="self-start" />
           ) : null}
@@ -871,7 +903,7 @@ export function PlanningAthletes() {
       ) : null}
 
       {selectedRosterGroup ? (
-        <GlassCard padding="sm" as="section" aria-label={`${selectedRosterGroup.name} this week`} className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
+        <GlassCard padding="sm" as="section" aria-label={`${selectedRosterGroup.name} ${isCurrentWeek ? 'this week' : 'that week'}`} className="flex min-w-0 flex-wrap items-center gap-x-6 gap-y-2">
           <span className="g-h3">{selectedRosterGroup.name}</span>
           <span className="g-small g-sub"><span className="g-num text-g-text">{selectedRosterGroup.athleteCount ?? 0}</span> athletes</span>
           <span className="g-small g-sub"><span className="g-num text-g-text">{selectedRosterGroup.plannedCount ?? 0}</span> planned</span>
@@ -907,7 +939,7 @@ export function PlanningAthletes() {
                           className={column.key === 'week' ? 'w-[22%]' : undefined}
                         >
                           <button type="button" className="inline-flex items-center gap-1 uppercase" onClick={() => changeSort(column.key)}>
-                            {column.label}
+                            {column.key === 'week' && !isCurrentWeek ? 'Week' : column.label}
                             {active ? (
                               sortDirection === 'asc' ? <ArrowUp className="h-3 w-3" aria-hidden="true" /> : <ArrowDown className="h-3 w-3" aria-hidden="true" />
                             ) : null}
@@ -935,12 +967,18 @@ export function PlanningAthletes() {
                                   <span className="g-small truncate text-g-accent">{getAttentionReasonInfo(sortReasonsByUrgency(row.flags)[0]).action}</span>
                                 </>
                               ) : null}
+                              <RosterHandled row={row} />
                             </div>
                           </div>
                         </td>
                         <td className="g-sub">{row.groupName || '—'}</td>
                         <td className="g-num">{row.vdot !== null ? row.vdot.toFixed(1) : '—'}</td>
-                        <td><RosterWeek row={row} /></td>
+                        <td>
+                          <div className="flex min-w-0 flex-col gap-2">
+                            <RosterWeek row={row} />
+                            <RosterWeekStrip row={row} todayIso={todayIso} />
+                          </div>
+                        </td>
                         <td><RosterAdherence row={row} /></td>
                         <td><RosterExecution row={row} /></td>
                         <td className="g-sub">{formatLastRun(row.lastRunDate, todayIso) ?? '—'}</td>
@@ -980,16 +1018,18 @@ export function PlanningAthletes() {
                       <RosterGarmin row={row} />
                     </div>
                   ) : null}
+                  <RosterWeekStrip row={row} todayIso={todayIso} />
                   {row.flags.length > 0 ? (
                     <div className="flex min-w-0 flex-col gap-1.5">
                       <div className="flex flex-wrap gap-1.5">
                         {sortReasonsByUrgency(row.flags).map((flag) => (
-                          <ToneBadge key={flag} tone={getAttentionReasonTone(flag)}>{describeAttentionReason(flag)}</ToneBadge>
+                          <AttentionReasonBadge key={flag} reason={flag} />
                         ))}
                       </div>
                       <span className="g-small text-g-accent">{getAttentionReasonInfo(sortReasonsByUrgency(row.flags)[0]).action}</span>
                     </div>
                   ) : null}
+                  <RosterHandled row={row} />
                   {renderRowActions(row)}
                 </GlassCard>
               );

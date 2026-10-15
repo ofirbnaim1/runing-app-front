@@ -80,3 +80,27 @@ test('every reason badge pairs its colour with an icon and words', () => {
   assert.match(badge, /<AttentionReasonIcon reason=\{reason\} \/>\s*\{label \|\| info\.label\}/);
   assert.match(badge, /tone=\{muted \? 'neutral' : info\.tone\}/);
 });
+
+test('the roster shows a week strip per athlete, handled reasons muted, and a week selector', () => {
+  const roster = read('src/app/screens/PlanningAthletes.tsx');
+  assert.match(roster, /<WeekStrip days=\{buildWeekStrip\(row\.weekDays, todayIso\)\} name=\{row\.name\} \/>/);
+  // In the table (under the distance) and on the mobile cards.
+  assert.equal(roster.match(/<RosterWeekStrip row=\{row\} todayIso=\{todayIso\} \/>/g)?.length, 2);
+  assert.equal(roster.match(/<RosterHandled row=\{row\} \/>/g)?.length, 2);
+  assert.match(roster, /Handled: \{row\.handledReasons\.map\(describeAttentionReason\)\.join\(' · '\)\}/);
+  assert.match(roster, /<WeekNavigator label="Roster week" weekStart=\{weekStart\} currentWeekStart=\{currentWeekStart\} onChange=\{setWeekStart\} \/>/);
+  assert.match(roster, /\}, \[currentWeekStart, weekStart\]\);/);
+  // Reason badges carry an icon as well as the colour.
+  assert.match(roster, /<AttentionReasonBadge key=\{flag\} reason=\{flag\} \/>/);
+  assert.doesNotMatch(roster, /getAttentionReasonTone/);
+});
+
+test('the week strip draws a different shape per status and labels every day', () => {
+  const strip = read('src/app/components/coach/WeekStrip.tsx');
+  assert.match(strip, /status === 'done' \? <circle[^>]*fill="var\(--g-actual\)"/);
+  assert.match(strip, /status === 'partial' \?[\s\S]*?<path d="M7 2a5 5 0 0 0 0 10Z" fill="var\(--g-partial\)"/);
+  assert.match(strip, /status === 'missed' \? <path d="M3\.5 3\.5l7 7M10\.5 3\.5l-7 7"/);
+  assert.match(strip, /status === 'planned' \? <circle[^>]*stroke="var\(--g-planned\)"/);
+  assert.match(strip, /status === 'unplanned_run' \? <circle cx="7" cy="7" r="2\.25"/);
+  assert.match(strip, /<span className="sr-only">\{day\.isToday \? `\$\{day\.label\} \(today\)` : day\.label\}<\/span>/);
+});

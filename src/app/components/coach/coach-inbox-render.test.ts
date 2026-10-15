@@ -81,3 +81,31 @@ test('the Today inbox renders one row per reason with its action and Mark handle
     await server.close();
   }
 });
+
+test('the week strip renders seven labelled days and nothing without days', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { WeekStrip } = await server.ssrLoadModule('/src/app/components/coach/WeekStrip.tsx');
+    const { buildWeekStrip } = await server.ssrLoadModule('/src/app/utils/weekStrip.ts');
+    const days = buildWeekStrip([
+      { date: '2026-10-11', status: 'done' },
+      { date: '2026-10-12', status: 'rest' },
+      { date: '2026-10-13', status: 'missed' },
+      { date: '2026-10-14', status: 'partial' },
+      { date: '2026-10-15', status: 'unplanned_run' },
+      { date: '2026-10-16', status: 'planned' },
+      { date: '2026-10-17', status: 'planned' },
+    ], '2026-10-15');
+    const html = renderToStaticMarkup(createElement(WeekStrip, { days, name: 'Dana' }));
+    assert.match(html, /<ol[^>]*aria-label="Dana&#x27;s week: 1 done · 1 partly done · 1 missed · 2 planned · 1 unplanned run"/);
+    assert.equal(html.match(/<li /g)?.length, 7);
+    assert.match(html, /title="Tue: missed"/);
+    assert.match(html, /<span class="sr-only">Thu: unplanned run \(today\)<\/span>/);
+    for (const status of ['done', 'rest', 'missed', 'partial', 'unplanned_run', 'planned']) {
+      assert.match(html, new RegExp(`data-status="${status}"`), status);
+    }
+    assert.equal(renderToStaticMarkup(createElement(WeekStrip, { days: [], name: 'Dana' })), '');
+  } finally {
+    await server.close();
+  }
+});

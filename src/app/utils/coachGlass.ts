@@ -3,11 +3,12 @@ import type { ExecutionStatus } from '../api/execution-status';
 import type {
   AthleteWeeklySummaryResponse,
   CoachRosterAthlete,
+  CoachRosterWeekDay,
   UpdateAthleteHrZonesRequest,
   WeeklySummaryActivityItem,
   WeeklySummaryPlannedItem,
 } from '../api/planning-contracts';
-import { compareAttention, getAttentionReasonInfo } from './needsAttention.ts';
+import { compareAttention, getAttentionReasonInfo, sortReasonsByUrgency } from './needsAttention.ts';
 
 // Pure helpers for the Glass coach screens (Hub, Athletes roster, Athlete view): week navigation,
 // roster join / filter / sort, the coach HR zone editor and the training-load bars. No React, so
@@ -240,7 +241,12 @@ export type RosterRow = {
   dueCount: number | null;
   lastRunDate: string | null;
   garminStatus: string | null;
+  /** Open (unhandled) reasons. */
   flags: string[];
+  /** B5: reasons the coach marked handled, most urgent first; never also in `flags`. */
+  handledReasons: string[];
+  /** B6: the week strip days, Sunday first; empty on an older backend. */
+  weekDays: CoachRosterWeekDay[];
 };
 
 export function athleteDisplayName(athlete: RosterSourceAthlete): string {
@@ -252,6 +258,16 @@ export function athleteDisplayName(athlete: RosterSourceAthlete): string {
 
 function numberOrNull(value: number | null | undefined): number | null {
   return isFiniteNumber(value) ? value : null;
+}
+
+/** Handled reasons from `handledReasons` and handled `attentionItems`; a reason still open wins. */
+function readHandledReasons(stats: CoachRosterAthlete | undefined, flags: ReadonlyArray<string>): string[] {
+  const open = new Set(sortReasonsByUrgency(flags));
+  const fromItems = (Array.isArray(stats?.attentionItems) ? stats.attentionItems : [])
+    .filter((item) => item?.handled === true)
+    .map((item) => item.reason);
+  const listed = Array.isArray(stats?.handledReasons) ? stats.handledReasons : [];
+  return sortReasonsByUrgency([...listed, ...fromItems]).filter((reason) => !open.has(reason));
 }
 
 /**
@@ -274,6 +290,7 @@ export function buildRosterRows(
     const fallbackGroups = activeGroups.filter((group) => (group.memberAthleteIds ?? []).includes(athlete.athleteId));
     const groupIds = stats?.groupIds?.length ? [...stats.groupIds] : fallbackGroups.map((group) => group.groupId);
     const groupName = stats?.groupName?.trim() || fallbackGroups[0]?.name.trim() || '';
+    const flags = Array.isArray(stats?.flags) ? stats.flags.filter(Boolean) : [];
 
     return {
       athleteId: athlete.athleteId,
@@ -294,7 +311,9 @@ export function buildRosterRows(
       dueCount: numberOrNull(stats?.dueCount),
       lastRunDate: stats?.lastRunDate || null,
       garminStatus: stats?.garminStatus || null,
-      flags: Array.isArray(stats?.flags) ? stats.flags.filter(Boolean) : [],
+      flags,
+      handledReasons: readHandledReasons(stats, flags),
+      weekDays: Array.isArray(stats?.weekDays) ? stats.weekDays.filter((day) => day && typeof day.date === 'string') : [],
     };
   });
 }

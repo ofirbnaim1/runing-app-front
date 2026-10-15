@@ -32,7 +32,8 @@ test('hub, roster and athlete view render a neutral state when an endpoint is no
 
 test('roster keeps athlete create, edit and delete and filters groups on the client', () => {
   const roster = read('src/app/screens/PlanningAthletes.tsx');
-  assert.match(roster, /getCoachRoster\(\)/);
+  // One request for the chosen week (none for the current week, so the backend picks the local week).
+  assert.match(roster, /getCoachRoster\(weekStart === currentWeekStart \? \{\} : \{ weekStart \}\)/);
   assert.match(roster, /filterRosterRows\(rosterRows, \{ search: rosterSearch, view: rosterView, groupId: activeGroupId \}\)/);
   assert.match(roster, /aria-label=\{`Edit athlete \$\{displayNameOf\(athlete\)\}`\}/);
   assert.match(roster, /aria-label=\{`Delete athlete \$\{displayNameOf\(athlete\)\}`\}/);
