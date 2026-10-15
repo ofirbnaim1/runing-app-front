@@ -9,6 +9,7 @@ export type BoardAssignment = {
   assignedWorkoutId: string;
   assignmentBatchId?: string | null;
   isMultiAthleteBatch?: boolean;
+  plannedWorkoutId?: string | null;
   athleteId: string;
   groupId?: string | null;
   scheduledDate: string;
@@ -86,12 +87,39 @@ export function buildWeekDays(weekStart: string): string[] {
   return Array.from({ length: 7 }, (_, index) => addDaysIso(weekStart, index));
 }
 
-/** One board card per multi-athlete batch, otherwise one per assignment. */
-export function assignmentBoardKey(assignment: Pick<BoardAssignment, 'assignedWorkoutId' | 'assignmentBatchId' | 'isMultiAthleteBatch'>): string {
+/**
+ * One board card per multi-athlete batch, workout and day, otherwise one per assignment. A copied
+ * week is a single batch of many workouts and days, so the workout and the day split it into cards.
+ */
+export function assignmentBoardKey(
+  assignment: Pick<BoardAssignment, 'assignedWorkoutId' | 'assignmentBatchId' | 'isMultiAthleteBatch' | 'plannedWorkoutId' | 'scheduledDate'>,
+): string {
   if (assignment.isMultiAthleteBatch && assignment.assignmentBatchId) {
-    return `batch:${assignment.assignmentBatchId}`;
+    const parts = [`batch:${assignment.assignmentBatchId}`];
+    if (assignment.plannedWorkoutId) parts.push(assignment.plannedWorkoutId);
+    const day = (assignment.scheduledDate || '').slice(0, 10);
+    if (day) parts.push(day);
+    return parts.join(':');
   }
   return `single:${assignment.assignedWorkoutId}`;
+}
+
+/**
+ * Batches whose loaded items share one workout and one day: the only ones where "for all athletes"
+ * actions (move, cancel) mean one session. A copied week's batch spans workouts and days.
+ */
+export function findUniformBatchIds(
+  assignments: ReadonlyArray<Pick<BoardAssignment, 'assignmentBatchId' | 'isMultiAthleteBatch' | 'plannedWorkoutId' | 'scheduledDate'>>,
+): Set<string> {
+  const signatures = new Map<string, Set<string>>();
+  assignments.forEach((assignment) => {
+    if (!assignment.isMultiAthleteBatch || !assignment.assignmentBatchId) return;
+    const signature = `${assignment.plannedWorkoutId ?? ''}|${(assignment.scheduledDate || '').slice(0, 10)}`;
+    const current = signatures.get(assignment.assignmentBatchId) ?? new Set<string>();
+    current.add(signature);
+    signatures.set(assignment.assignmentBatchId, current);
+  });
+  return new Set([...signatures].filter(([, set]) => set.size === 1).map(([batchId]) => batchId));
 }
 
 function emptyCounts(): Record<ExecutionStatus, number> {

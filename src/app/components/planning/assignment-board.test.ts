@@ -6,6 +6,7 @@ import {
   buildAssignmentBoard,
   buildWeekDays,
   describeBoardDay,
+  findUniformBatchIds,
   formatWeekRange,
   startOfIsoWeek,
   summarizeAssignmentExecution,
@@ -36,10 +37,37 @@ test('week maths works on yyyy-MM-dd strings', () => {
   assert.equal(todayIsoDate(new Date(2026, 0, 5, 23, 30)), '2026-01-05');
 });
 
-test('batches share one card key, single assignments get their own', () => {
+test('batches share one card key per workout and day, single assignments get their own', () => {
   assert.equal(assignmentBoardKey({ assignedWorkoutId: 'x', assignmentBatchId: 'b', isMultiAthleteBatch: true }), 'batch:b');
   assert.equal(assignmentBoardKey({ assignedWorkoutId: 'x', assignmentBatchId: 'b', isMultiAthleteBatch: false }), 'single:x');
   assert.equal(assignmentBoardKey({ assignedWorkoutId: 'x', assignmentBatchId: '', isMultiAthleteBatch: true }), 'single:x');
+  // A copied week is one batch: its workouts and days stay separate cards.
+  const copy = { assignmentBatchId: 'c', isMultiAthleteBatch: true };
+  assert.equal(
+    assignmentBoardKey({ ...copy, assignedWorkoutId: '1', plannedWorkoutId: 'p1', scheduledDate: '2026-10-19T00:00:00Z' }),
+    'batch:c:p1:2026-10-19',
+  );
+  assert.notEqual(
+    assignmentBoardKey({ ...copy, assignedWorkoutId: '1', plannedWorkoutId: 'p1', scheduledDate: '2026-10-19' }),
+    assignmentBoardKey({ ...copy, assignedWorkoutId: '2', plannedWorkoutId: 'p2', scheduledDate: '2026-10-19' }),
+  );
+  assert.equal(
+    assignmentBoardKey({ ...copy, assignedWorkoutId: '1', plannedWorkoutId: 'p1', scheduledDate: '2026-10-19' }),
+    assignmentBoardKey({ ...copy, assignedWorkoutId: '2', plannedWorkoutId: 'p1', scheduledDate: '2026-10-19' }),
+  );
+});
+
+test('only batches of one workout on one day act "for all athletes"', () => {
+  const uniform = findUniformBatchIds([
+    { assignmentBatchId: 'group', isMultiAthleteBatch: true, plannedWorkoutId: 'p1', scheduledDate: '2026-10-15' },
+    { assignmentBatchId: 'group', isMultiAthleteBatch: true, plannedWorkoutId: 'p1', scheduledDate: '2026-10-15' },
+    { assignmentBatchId: 'copy', isMultiAthleteBatch: true, plannedWorkoutId: 'p1', scheduledDate: '2026-10-19' },
+    { assignmentBatchId: 'copy', isMultiAthleteBatch: true, plannedWorkoutId: 'p2', scheduledDate: '2026-10-21' },
+    { assignmentBatchId: 'moved', isMultiAthleteBatch: true, plannedWorkoutId: 'p3', scheduledDate: '2026-10-15' },
+    { assignmentBatchId: 'moved', isMultiAthleteBatch: true, plannedWorkoutId: 'p3', scheduledDate: '2026-10-16' },
+    { assignmentBatchId: 'solo', isMultiAthleteBatch: false, plannedWorkoutId: 'p4', scheduledDate: '2026-10-15' },
+  ]);
+  assert.deepEqual([...uniform], ['group']);
 });
 
 test('execution summary labels follow backend executionStatus', () => {
@@ -83,7 +111,7 @@ test('board groups the week by day and batch, ignoring other weeks', () => {
   assert.equal(board.length, 7);
   assert.equal(board[3].date, '2026-10-15');
   assert.deepEqual(board[3].groups.map((group) => [group.key, group.items.length, group.groupId]), [
-    ['batch:b1', 2, 'g1'],
+    ['batch:b1:2026-10-15', 2, 'g1'],
     ['single:3', 1, null],
   ]);
   assert.deepEqual(board[6].groups.map((group) => group.name), ['Long']);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CalendarDays, ChevronLeft, ChevronRight, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
+import { CalendarDays, ChevronLeft, ChevronRight, CopyPlus, MoreHorizontal, Plus, RefreshCw, Undo2, X } from 'lucide-react';
 import { DateInputField, DateRangeFields } from '../components/DateRangeFields';
 import { formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
 import {
@@ -21,12 +21,24 @@ import {
   assignmentBoardKey,
   buildAssignmentBoard,
   describeBoardDay,
+  findUniformBatchIds,
   formatWeekRange,
-  startOfIsoWeek,
   summarizeAssignmentExecution,
   todayIsoDate,
   type BoardGroup,
 } from '../components/planning/assignment-board';
+import { shiftWeeks, startOfWeek, weeksBetween } from '../components/planning/schedule-weeks';
+import {
+  buildCopyWeekRequest,
+  canUndoCopyWeek,
+  defaultCopyTarget,
+  describeCopyTarget,
+  describeCopyUndo,
+  describeCopyWeekResult,
+  resolveCopyWeekFilterScope,
+  validateCopyWeek,
+  type CopyWeekScope,
+} from '../components/planning/copy-week';
 import { resolveAssignmentRowLink } from '../components/planning/assignment-row-link';
 import { EXECUTION_STATUS_LABELS, readExecutionStatus } from '../api/execution-status';
 import {
@@ -54,6 +66,7 @@ import { describeCoachDeliveryFailure, formatCoachDeliveryFailure, resolveCoachD
 import {
   cancelAssignment,
   cancelAssignmentBatch,
+  copyAssignmentWeek,
   getPlannedWorkouts,
   getPlanningAthletes,
   getPlanningGroups,
@@ -77,8 +90,18 @@ import { toApiError } from '../api/client';
 type FilterState = {
   status: string;
   athleteId: string;
+  /** Workouts scheduled to this group. */
+  groupId: string;
   dateFrom: string;
   dateTo: string;
+};
+
+type CopyWeekResultState = {
+  message: string;
+  assignmentBatchId: string | null;
+  canUndo: boolean;
+  targetWeekStart: string;
+  undone: boolean;
 };
 
 const ASSIGNMENT_STATUS_OPTIONS = [
@@ -92,6 +115,7 @@ function emptyFilters(): FilterState {
   return {
     status: '',
     athleteId: '',
+    groupId: '',
     dateFrom: '',
     dateTo: '',
   };
@@ -154,8 +178,18 @@ export function PlanningAssignments() {
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [view, setView] = useState<AssignmentView>(() => (searchParams.get('view') === 'list' ? 'list' : 'board'));
   const [focusKey, setFocusKey] = useState<string | null>(null);
-  const [weekStart, setWeekStart] = useState(() => startOfIsoWeek(todayIsoDate()));
+  // Sunday-first weeks, like the coach hub and the copy-week endpoint.
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(todayIsoDate()));
   const [selectedDate, setSelectedDate] = useState(() => todayIsoDate());
+
+  // "Copy this week to…"
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copyTargetWeek, setCopyTargetWeek] = useState('');
+  const [copyScope, setCopyScope] = useState<CopyWeekScope>('club');
+  const [copyError, setCopyError] = useState('');
+  const [copying, setCopying] = useState(false);
+  const [copyResult, setCopyResult] = useState<CopyWeekResultState | null>(null);
+  const [undoingCopy, setUndoingCopy] = useState(false);
 
   const loadBaseData = useCallback(async () => {
     const [athleteResponse, groupResponse, templateResponse, plannedResponse] = await Promise.all([
@@ -179,6 +213,7 @@ export function PlanningAssignments() {
 
       const query: CoachAssignmentsQuery = { clubId };
       if (nextFilters.athleteId) query.athleteId = nextFilters.athleteId;
+      if (nextFilters.groupId) query.groupId = nextFilters.groupId;
       if (nextFilters.dateFrom) query.dateFrom = nextFilters.dateFrom;
       if (nextFilters.dateTo) query.dateTo = nextFilters.dateTo;
       if (nextFilters.status) query.status = nextFilters.status;
@@ -232,6 +267,8 @@ export function PlanningAssignments() {
     });
     return map;
   }, [sortedAssignments]);
+  // "For all athletes" moves and cancels only where the batch is one workout on one day.
+  const uniformBatchIds = useMemo(() => findUniformBatchIds(sortedAssignments), [sortedAssignments]);
   const firstAssignmentIdByBatch = useMemo(() => {
     const map = new Map<string, string>();
     sortedAssignments.forEach((assignment) => {
@@ -279,6 +316,79 @@ export function PlanningAssignments() {
     setError('');
     setSuccess('');
     setCreateOpen(true);
+  };
+
+  // Copy week: the scope follows the board's filter (one athlete or a group) unless the coach picks the whole club.
+  const copyFilterScope = resolveCopyWeekFilterScope({ athleteId: filters.athleteId, groupId: filters.groupId });
+  const copyFilterLabel = copyFilterScope?.kind === 'athlete'
+    ? `Only ${athleteMap.get(copyFilterScope.id) ? athleteDisplay(athleteMap.get(copyFilterScope.id)!) : 'this athlete'}`
+    : copyFilterScope?.kind === 'group'
+      ? `Only ${groupMap.get(copyFilterScope.id)?.name ?? 'this group'}`
+      : '';
+
+  const openCopyDialog = () => {
+    setCopyTargetWeek(defaultCopyTarget(weekStart));
+    setCopyScope(copyFilterScope ? 'filter' : 'club');
+    setCopyError('');
+    setCopyOpen(true);
+  };
+
+  const submitCopyWeek = async () => {
+    const problem = validateCopyWeek(weekStart, copyTargetWeek);
+    if (problem) {
+      setCopyError(problem);
+      return;
+    }
+    try {
+      setCopying(true);
+      setCopyError('');
+      setError('');
+      setSuccess('');
+      const response = await copyAssignmentWeek(buildCopyWeekRequest({
+        owner: { clubId, coachEmail },
+        sourceWeekStart: weekStart,
+        targetWeekStart: copyTargetWeek,
+        scope: copyScope,
+        filter: { athleteId: filters.athleteId, groupId: filters.groupId },
+      }));
+      setCopyOpen(false);
+      setCopyResult({
+        message: describeCopyWeekResult(response),
+        assignmentBatchId: response.assignmentBatchId,
+        canUndo: canUndoCopyWeek(response),
+        targetWeekStart: copyTargetWeek,
+        undone: false,
+      });
+      await loadAssignments(filters);
+    } catch (err) {
+      // 400s carry the reason (not a Sunday, same week, more than 500 copies).
+      setCopyError(toApiError(err).message);
+    } finally {
+      setCopying(false);
+    }
+  };
+
+  const undoCopyWeek = async () => {
+    if (!copyResult?.assignmentBatchId || !copyResult.canUndo) return;
+    try {
+      setUndoingCopy(true);
+      setError('');
+      const response = await cancelAssignmentBatch({ clubId, coachEmail, assignmentBatchId: copyResult.assignmentBatchId });
+      setCopyResult({ ...copyResult, message: describeCopyUndo(response), canUndo: false, undone: true });
+      await loadAssignments(filters);
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
+      setUndoingCopy(false);
+    }
+  };
+
+  const showWeek = (nextWeekStart: string) => {
+    const days = (weeksBetween(weekStart, nextWeekStart) ?? 0) * 7;
+    setWeekStart(shiftWeeks(weekStart, days / 7));
+    setSelectedDate((current) => addDaysIso(current, days));
+    setView('board');
+    setFocusKey(null);
   };
 
   const openRescheduleDialog = (assignment: AssignedWorkout) => {
@@ -588,11 +698,36 @@ export function PlanningAssignments() {
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 
+      {copyResult ? (
+        <div
+          className="flex min-w-0 flex-col gap-3 rounded-g-md border border-actual/35 bg-actual/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          role="status"
+          data-testid="copy-week-result"
+        >
+          <span className="min-w-0 break-words text-sm text-g-text">{copyResult.message}</span>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {copyResult.canUndo ? (
+              <button type="button" className="g-btn" onClick={() => void undoCopyWeek()} disabled={undoingCopy}>
+                <Undo2 aria-hidden="true" />
+                {undoingCopy ? 'Undoing...' : 'Undo'}
+              </button>
+            ) : null}
+            {!copyResult.undone && copyResult.targetWeekStart !== weekStart ? (
+              <button type="button" className="g-btn" onClick={() => showWeek(copyResult.targetWeekStart)}>
+                Show that week
+              </button>
+            ) : null}
+            <button type="button" className="g-icon-btn" aria-label="Dismiss" onClick={() => setCopyResult(null)}>
+              <X aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : null}
       {success ? <PlanningNotice tone="success">{success}</PlanningNotice> : null}
       {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
 
       <section className="g-card g-glass flex w-full min-w-0 max-w-full flex-col gap-3 p-[18px] lg:p-5" aria-label="Filters">
-        <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="g-field">
             <span className="g-field-label">Status</span>
             <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className={SELECT_CLASS}>
@@ -614,7 +749,18 @@ export function PlanningAssignments() {
               ))}
             </select>
           </label>
-          <div className="w-full min-w-0 max-w-full sm:col-span-2">
+          <label className="g-field">
+            <span className="g-field-label">Group</span>
+            <select value={filters.groupId} onChange={(e) => setFilter('groupId', e.target.value)} className={SELECT_CLASS}>
+              <option value="">All groups</option>
+              {sortedGroups.map((group) => (
+                <option key={group.groupId} value={group.groupId}>
+                  {group.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="w-full min-w-0 max-w-full sm:col-span-2 lg:col-span-2">
             <DateRangeFields
               startDate={filters.dateFrom}
               endDate={filters.dateTo}
@@ -649,9 +795,15 @@ export function PlanningAssignments() {
               </button>
               <span className="g-h3 g-num">{formatWeekRange(weekStart)}</span>
             </div>
-            <button type="button" className="g-btn" onClick={() => { setWeekStart(startOfIsoWeek(today)); setSelectedDate(today); }}>
-              This week
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="g-btn" onClick={openCopyDialog}>
+                <CopyPlus aria-hidden="true" />
+                Copy this week to…
+              </button>
+              <button type="button" className="g-btn" onClick={() => { setWeekStart(startOfWeek(today)); setSelectedDate(today); }}>
+                This week
+              </button>
+            </div>
           </div>
 
           {sortedAssignments.length === 0 ? (
@@ -738,8 +890,10 @@ export function PlanningAssignments() {
               const isAssigned = assignment.status === 'assigned';
               const canCancelSingle = assignment.status === 'assigned' || assignment.status === 'completed';
               const isMultiAthleteBatch = assignment.isMultiAthleteBatch === true;
-              const canRescheduleBatch = isAssigned && isMultiAthleteBatch;
-              const canCancelBatch = canCancelSingle && isMultiAthleteBatch;
+              // A copied week is one batch of many workouts and days: no "for all athletes" move or cancel there.
+              const isUniformBatch = isMultiAthleteBatch && uniformBatchIds.has(assignment.assignmentBatchId);
+              const canRescheduleBatch = isAssigned && isUniformBatch;
+              const canCancelBatch = canCancelSingle && isUniformBatch;
               const canSendToGarmin = !isMultiAthleteBatch && isAssigned && (assignment.deliveryStatus === 'not_sent' || assignment.deliveryStatus === 'failed');
               const hasMoreActions = isAssigned || canCancelSingle || canRescheduleBatch || canCancelBatch;
               const batchAssignments = assignment.assignmentBatchId
@@ -854,7 +1008,7 @@ export function PlanningAssignments() {
                             </button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-52">
-                            {isAssigned && !isMultiAthleteBatch ? (
+                            {isAssigned && !isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleDialog(assignment); }}>
                                 Reschedule
                               </DropdownMenuItem>
@@ -869,12 +1023,12 @@ export function PlanningAssignments() {
                                 Reschedule for all athletes
                               </DropdownMenuItem>
                             ) : null}
-                            {canCancelSingle && !isMultiAthleteBatch ? (
+                            {canCancelSingle && !isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openCancelSingleDialog(assignment); }}>
                                 Cancel workout
                               </DropdownMenuItem>
                             ) : null}
-                            {canCancelSingle && isMultiAthleteBatch ? (
+                            {canCancelSingle && isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openCancelSingleDialog(assignment); }}>
                                 Cancel for this athlete
                               </DropdownMenuItem>
@@ -911,6 +1065,72 @@ export function PlanningAssignments() {
         }}
         onDelivered={() => void loadAssignments(filters)}
       />
+
+      <Dialog open={copyOpen} onOpenChange={setCopyOpen}>
+        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Copy this week</DialogTitle>
+            <DialogDescription className="text-g-muted">
+              Copies {formatWeekRange(weekStart)} to another week. Copies are not sent to Garmin.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex min-w-0 flex-col gap-4" data-testid="copy-week-dialog">
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className="g-field-label">Copy to</span>
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <button
+                  type="button"
+                  className="g-icon-btn"
+                  aria-label="Earlier week"
+                  onClick={() => setCopyTargetWeek((current) => shiftWeeks(current, -1))}
+                >
+                  <ChevronLeft aria-hidden="true" />
+                </button>
+                <span className="g-h3 g-num min-w-0 truncate text-center" aria-live="polite">
+                  {describeCopyTarget(weekStart, copyTargetWeek)}
+                </span>
+                <button
+                  type="button"
+                  className="g-icon-btn"
+                  aria-label="Later week"
+                  onClick={() => setCopyTargetWeek((current) => shiftWeeks(current, 1))}
+                >
+                  <ChevronRight aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className="g-field-label">Whose workouts</span>
+              {copyFilterScope ? (
+                <SegmentedControl
+                  ariaLabel="Whose workouts"
+                  value={copyScope}
+                  onChange={setCopyScope}
+                  options={[
+                    { value: 'filter', label: copyFilterLabel },
+                    { value: 'club', label: 'Whole club' },
+                  ]}
+                />
+              ) : (
+                <p className="g-small g-sub m-0">Everyone in the club. Filter by an athlete or a group to copy only theirs.</p>
+              )}
+            </div>
+          </div>
+
+          {copyError ? <PlanningNotice tone="error">{copyError}</PlanningNotice> : null}
+
+          <DialogFooter className="gap-2">
+            <button type="button" className="g-btn" onClick={() => setCopyOpen(false)}>
+              Cancel
+            </button>
+            <button type="button" className="g-btn g-btn-accent" onClick={() => void submitCopyWeek()} disabled={copying}>
+              {copying ? 'Copying...' : 'Copy week'}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={rescheduleOpen}
