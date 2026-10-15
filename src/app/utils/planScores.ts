@@ -1,3 +1,4 @@
+import { tk } from '../i18n/i18n.ts';
 // Two numbers for a week of planned workouts (one athlete, a group or the whole team), never
 // blended into one "compliance" percentage:
 //   - adherence: were the planned workouts done? done / due, e.g. "3 of 4 done";
@@ -53,10 +54,10 @@ export type PlanScoresInput = {
   executionScore?: number | null;
 };
 
-export const ADHERENCE_LABEL = 'Done';
-export const EXECUTION_LABEL = 'On target';
-export const ADHERENCE_HINT = 'Planned workouts done out of those due so far.';
-export const EXECUTION_HINT = 'How well the runs that were done hit their targets.';
+export const ADHERENCE_LABEL = tk('Done');
+export const EXECUTION_LABEL = tk('On target');
+export const ADHERENCE_HINT = tk('Planned workouts done out of those due so far.');
+export const EXECUTION_HINT = tk('How well the runs that were done hit their targets.');
 
 // Same thresholds as the backend: below 0.6 flags the athlete, 0.8 is a completed workout.
 const LOW_BELOW = 0.6;

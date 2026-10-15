@@ -463,4 +463,6 @@ export const workoutsHe: Dictionary = {
 
   // Back labels
   'Scheduled workouts': 'אימונים מתוזמנים',
+  'Planned workouts done out of those due so far.': 'אימונים מתוכננים שבוצעו מתוך אלה שהגיע זמנם עד כה.',
+  'How well the runs that were done hit their targets.': 'עד כמה הריצות שבוצעו עמדו ביעדים שלהן.',
 };
