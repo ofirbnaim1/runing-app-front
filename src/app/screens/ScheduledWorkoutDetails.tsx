@@ -26,6 +26,7 @@ import { withBackNavigation } from '../navigation/backNavigation';
 import { formatAppDate, formatDistanceValue, formatDuration, formatPace } from '../utils/formatters';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
+import { GLOSSARY } from '../copy/glossary';
 
 const SEGMENT_CLASS: Record<StructureSegmentKind, string> = {
   easy: 'bg-planned/45',
@@ -37,8 +38,8 @@ const SEGMENT_CLASS: Record<StructureSegmentKind, string> = {
 const BACK_ORIGINS = [
   { to: '/', label: 'Home' },
   { to: '/calendar', label: 'Calendar' },
-  { to: '/planning/athlete-view', label: 'Athlete Workouts' },
-  { to: '/planning/assignments', label: 'Scheduled Workouts' },
+  { to: '/planning/athlete-view', label: GLOSSARY.athlete },
+  { to: '/planning/assignments', label: GLOSSARY.scheduledWorkouts },
 ];
 
 function normalizeBlockText(value: string | null | undefined) {
@@ -100,7 +101,7 @@ export function ScheduledWorkoutDetails() {
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   const backFallback = isAthlete
     ? { to: '/workouts', label: 'Workouts' }
-    : { to: '/planning/athlete-view', label: 'Athlete Workouts' };
+    : { to: '/planning/athlete-view', label: GLOSSARY.athlete };
   const preview = routeState?.preview ?? null;
   const [workout, setWorkout] = useState<AssignedWorkout | null>(null);
   const [loading, setLoading] = useState(true);
@@ -371,8 +372,8 @@ export function ScheduledWorkoutDetails() {
             )}
             <div className="grid w-full grid-cols-3 gap-2.5">
               <StatTile size="sm" label="Distance" value={distanceMeters && distanceMeters > 0 ? formatDistanceValue(distanceMeters / 1000) : '—'} unit={distanceMeters && distanceMeters > 0 ? ' km' : undefined} />
-              <StatTile size="sm" label="Time" value={durationSeconds && durationSeconds > 0 ? `~${formatDuration(durationSeconds)}` : '—'} />
-              <StatTile size="sm" label="Steps" value={stepCount > 0 ? String(stepCount) : '—'} />
+              <StatTile size="sm" label={GLOSSARY.duration} value={durationSeconds && durationSeconds > 0 ? `~${formatDuration(durationSeconds)}` : '—'} />
+              <StatTile size="sm" label={GLOSSARY.steps} value={stepCount > 0 ? String(stepCount) : '—'} />
             </div>
           </GlassCard>
 

@@ -232,7 +232,7 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
         <div className="min-w-0">
           <p className="g-small g-sub m-0">{countClubMembers(data)} members</p>
           <Link to="/planning/athletes" className="g-link g-small">
-            Open Athletes Management
+            See all athletes
           </Link>
         </div>
         <div className="flex flex-wrap items-center gap-2">

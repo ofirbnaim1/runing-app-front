@@ -111,7 +111,7 @@ export function GarminLoading() {
     );
   }
 
-  const steps = ['Establishing secure connection', 'Verifying Garmin authorization', 'Saving your connection'];
+  const steps = ['Opening a secure connection', 'Checking your Garmin permissions', 'Saving your connection'];
 
   return (
     <GarminScreenFrame>

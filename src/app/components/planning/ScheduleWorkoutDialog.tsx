@@ -278,7 +278,7 @@ export function ScheduleDonePanel({ workoutName, summary, sendableCount, notice 
       {notice?.success ? <PlanningNotice tone="success">{notice.success}</PlanningNotice> : null}
       {notice?.error ? <PlanningNotice tone="error">{notice.error}</PlanningNotice> : null}
       {!notice && sendableCount > 0 ? (
-        <p className="g-small g-muted m-0">It&apos;s saved. Send it to Garmin now, or later from Scheduled Workouts.</p>
+        <p className="g-small g-muted m-0">It&apos;s saved. Send it to Garmin now, or later from Scheduled workouts.</p>
       ) : null}
     </div>
   );

@@ -1,10 +1,11 @@
 import { withBackNavigation, type BackNavigationTarget } from '../../navigation/backNavigation.ts';
+import { GLOSSARY } from '../../copy/glossary.ts';
 
 // Where a row on the coach's Scheduled Workouts list opens. A workout with a linked run opens the
 // run's detail (planned vs actual); anything else opens the planned workout itself. The route state
 // carries the athlete and club because a coach has no athlete context of their own.
 
-export const SCHEDULED_WORKOUTS_ORIGIN: BackNavigationTarget = { to: '/planning/assignments', label: 'Scheduled Workouts' };
+export const SCHEDULED_WORKOUTS_ORIGIN: BackNavigationTarget = { to: '/planning/assignments', label: GLOSSARY.scheduledWorkouts };
 
 export type AssignmentRowSource = {
   assignedWorkoutId?: string | null;

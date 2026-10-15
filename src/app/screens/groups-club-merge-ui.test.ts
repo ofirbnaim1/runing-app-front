@@ -41,7 +41,8 @@ test('club members keep the owner/admin-only Add coach action', () => {
   const members = read('src/app/screens/ClubMembers.tsx');
   assert.match(members, /return role === 'owner' \|\| role === 'admin';/);
   assert.match(members, /const addCoachButton = canManageCoaches \?/);
-  assert.match(members, /Open Athletes Management/);
+  assert.match(members, /See all athletes/);
+  assert.doesNotMatch(members, /Athletes Management/);
 });
 
 test('the owner dashboard keeps clubs, coaches and the settings dialog', () => {

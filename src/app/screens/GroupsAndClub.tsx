@@ -4,9 +4,10 @@ import { useSession } from '../session-provider';
 import { groupsMembersTabPath, pluralize, resolveGroupsMembersTab, type GroupsMembersTab } from '../utils/groupsMembers';
 import { ClubMembersPanel, ClubMembersSummaryCard, countClubMembers, useClubMembers } from './ClubMembers';
 import { PlanningGroupsPanel } from './PlanningGroups';
+import { GLOSSARY } from '../copy/glossary';
 
 const TAB_OPTIONS = [
-  { value: 'groups' as const, label: 'Planning groups' },
+  { value: 'groups' as const, label: GLOSSARY.groups },
   { value: 'members' as const, label: 'Club members' },
 ];
 

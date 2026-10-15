@@ -55,6 +55,7 @@ import { toApiError } from '../api/client';
 import { formatAppDateTime } from '../utils/formatters';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
 import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
+import { GLOSSARY } from '../copy/glossary';
 
 // The Library is where coaches build workouts and schedule them: Library → Schedule → done,
 // without changing screens. Saving stays here and offers "Schedule now"; nothing makes a
@@ -310,7 +311,7 @@ export function PlanningTemplates() {
     <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4 text-g-text lg:p-0">
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
-        title="Workout Library"
+        title={GLOSSARY.library}
         subtitle={`${sortedTemplates.length} library workouts · reusable; editing affects future uses only`}
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />

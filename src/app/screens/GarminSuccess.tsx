@@ -72,8 +72,8 @@ export function GarminSuccess() {
   }
 
   const features = [
-    { title: 'Workout Analysis', body: 'New completed workouts will be available for details and comparisons.', icon: Activity, color: 'var(--g-actual)' },
-    { title: 'Progress Tracking', body: 'Your synced runs appear on Home and in Workouts.', icon: TrendingUp, color: 'var(--g-planned)' },
+    { title: 'Workout analysis', body: 'New completed workouts will be available for details and comparisons.', icon: Activity, color: 'var(--g-actual)' },
+    { title: 'Progress tracking', body: 'Your synced runs appear on Home and in Workouts.', icon: TrendingUp, color: 'var(--g-planned)' },
     { title: 'Automatic sync', body: 'New runs from your Garmin watch sync automatically.', icon: Sparkles, color: 'var(--g-partial)' },
   ];
 

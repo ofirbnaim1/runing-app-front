@@ -152,7 +152,7 @@ function formatPreviewDetails(
 
   if (isLapButtonPress(step)) {
     const target = formatTargetLabel(step, 'coach');
-    return ['Lap Button Press', target].filter(Boolean).join(' · ');
+    return ['Lap button press', target].filter(Boolean).join(' · ');
   }
 
   const parts = [formatDurationLabel(step), formatTargetLabel(step, 'coach'), ...formatEstimateParts(step, calc)].filter(Boolean);
@@ -210,7 +210,7 @@ export function buildAthleteWorkoutStepItems(steps: PreviewStep[]): AthleteWorko
     const details = isRepeat
       ? ''
       : isLapButtonPress(step)
-        ? ['Lap Button Press', target].filter(Boolean).join(' · ')
+        ? ['Lap button press', target].filter(Boolean).join(' · ')
         : [formatDurationLabel(step), target].filter(Boolean).join(' · ');
 
     return {

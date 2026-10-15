@@ -227,7 +227,7 @@ export function PlanningPlannedWorkouts() {
       let createdPlannedWorkout: PlannedWorkout | null = null;
 
       if (!editing && form.mode === 'library') {
-        if (!form.sourceTemplateId.trim()) throw new Error('Select a workout from Workout Library.');
+        if (!form.sourceTemplateId.trim()) throw new Error('Choose a workout from the Library.');
         const basePayload: PlannedWorkoutCreateRequest = {
           clientRequestId: createRequestIdRef.current,
           clubId,
@@ -273,7 +273,7 @@ export function PlanningPlannedWorkouts() {
         createdPlannedWorkout = await createPlannedWorkout(payload);
         setSuccess('Planned workout created successfully.');
       } else if (!editing && form.mode === 'save_to_library') {
-        if (!form.steps || form.steps.length === 0) throw new Error('At least one step is required to save to Workout Library.');
+        if (!form.steps || form.steps.length === 0) throw new Error('Add at least one step to save it to the Library.');
         const createdTemplate = await createWorkoutTemplate({
           clientRequestId: `${createRequestIdRef.current}:template`,
           clubId,
@@ -328,7 +328,7 @@ export function PlanningPlannedWorkouts() {
       return;
     }
     if (!editing && form.mode === 'library' && !form.sourceTemplateId.trim()) {
-      setFormError('Select a workout from Workout Library.');
+      setFormError('Choose a workout from the Library.');
       return;
     }
     if ((editing || form.mode !== 'library' || libraryBehavior === 'customize_copy') && (!form.steps || form.steps.length === 0)) {
@@ -389,7 +389,7 @@ export function PlanningPlannedWorkouts() {
     <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4 text-g-text lg:p-0">
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
-        title="Planned Workouts"
+        title="Planned workouts"
         subtitle={`Older workouts made for scheduling · ${sortedPlannedWorkouts.length} planned`}
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
@@ -410,7 +410,7 @@ export function PlanningPlannedWorkouts() {
         <GlassEmptyState
           icon={<ClipboardList />}
           title="No planned workouts yet."
-          description="Create one from the Workout Library or build a quick one-time workout."
+          description="Create one from the Library or build a quick one-time workout."
           action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>New planned workout</button>}
         />
       ) : (
@@ -530,7 +530,7 @@ export function PlanningPlannedWorkouts() {
                   >
                     <option value="library">Use existing workout from library</option>
                     <option value="quick">Create quick one-time workout</option>
-                    <option value="save_to_library">Create and save to Workout Library</option>
+                    <option value="save_to_library">Create and save to the Library</option>
                   </select>
                 </label>
               ) : null}
@@ -592,7 +592,7 @@ export function PlanningPlannedWorkouts() {
                 <BasicWorkoutStepEditor steps={form.steps} onChange={(steps) => setForm((current) => ({ ...current, steps }))} />
               ) : (
                 <div className="g-hint text-sm">
-                  Workout library mode creates a snapshot copy from the selected workout. Steps are copied by the backend.
+                  This makes a copy of the Library workout you chose, with all its steps. Later edits to the Library workout won’t change it.
                 </div>
               )}
             </div>
@@ -632,7 +632,7 @@ export function PlanningPlannedWorkouts() {
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Planned Workout Preview</DialogTitle>
+            <DialogTitle>Planned workout preview</DialogTitle>
             <DialogDescription className="text-g-muted">Confirm before creating this planned workout.</DialogDescription>
           </DialogHeader>
 
@@ -646,7 +646,7 @@ export function PlanningPlannedWorkouts() {
                   ? 'Use existing workout from library'
                   : form.mode === 'quick'
                     ? 'Quick one-time workout'
-                    : 'Create and save to Workout Library'}
+                    : 'Create and save to the Library'}
               </p>
               {form.mode === 'library' ? (
                 <p className="g-small g-muted m-0">

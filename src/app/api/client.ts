@@ -70,7 +70,6 @@ apiClient.interceptors.response.use(
 
 const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.';
 export const NETWORK_ERROR_MESSAGE = `Could not reach ${APP_NAME}. Check your internet connection and try again.`;
-const REQUEST_ID_LABEL = 'Request ID';
 
 function looksInternal(message: string) {
   return [
@@ -153,14 +152,19 @@ function extractRequestId(data: unknown, headers?: Record<string, unknown>) {
   );
 }
 
-function withRequestId(message: string, requestId: string) {
-  const trimmedMessage = message.trim();
-  const trimmedRequestId = requestId.trim();
-  if (!trimmedRequestId) {
-    return trimmedMessage;
-  }
+/** An API error whose message is for people; the server request ID stays out of it. */
+export type ApiError = Error & { requestId?: string };
 
-  return `${trimmedMessage} ${REQUEST_ID_LABEL}: ${trimmedRequestId}`;
+// The request ID helps support find the server log, so it goes to the console, never into
+// the message people read. Screens that want it can read `error.requestId`.
+function createApiError(message: string, requestId: string): ApiError {
+  const error: ApiError = new Error(message.trim());
+  const trimmedRequestId = requestId.trim();
+  if (trimmedRequestId) {
+    error.requestId = trimmedRequestId;
+    console.warn(`[api] ${error.message} (request ID: ${trimmedRequestId})`);
+  }
+  return error;
 }
 
 function isSafeStatusForBackendMessage(status: number) {
@@ -168,10 +172,10 @@ function isSafeStatusForBackendMessage(status: number) {
 }
 
 function getDefaultStatusMessage(status: number) {
-  if (status === 400) return 'Validation failed.';
+  if (status === 400) return 'Some details are not valid. Check them and try again.';
   if (status === 403) return 'You do not have permission for this action.';
-  if (status === 404) return 'Requested resource was not found.';
-  if (status === 409) return 'Request conflict.';
+  if (status === 404) return 'We could not find that. It may have been removed.';
+  if (status === 409) return 'This changed in the meantime. Refresh and try again.';
   return GENERIC_ERROR_MESSAGE;
 }
 
@@ -196,22 +200,15 @@ function getPreferredBusinessMessage(status: number, backendMessage: string) {
   return backendMessage;
 }
 
-function buildSafeErrorMessage(status: number, backendMessage: string, requestId: string) {
-  if (status >= 500) {
-    return withRequestId(GENERIC_ERROR_MESSAGE, requestId);
+function buildSafeErrorMessage(status: number, backendMessage: string) {
+  if (status >= 500 || !isSafeStatusForBackendMessage(status)) {
+    return GENERIC_ERROR_MESSAGE;
   }
 
-  if (!isSafeStatusForBackendMessage(status)) {
-    return withRequestId(GENERIC_ERROR_MESSAGE, requestId);
-  }
-
-  return withRequestId(
-    getPreferredBusinessMessage(status, backendMessage) || getDefaultStatusMessage(status),
-    requestId,
-  );
+  return getPreferredBusinessMessage(status, backendMessage) || getDefaultStatusMessage(status);
 }
 
-export function toApiError(error: unknown): Error {
+export function toApiError(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
     if (!error.response) {
       return new Error(NETWORK_ERROR_MESSAGE);
@@ -220,7 +217,7 @@ export function toApiError(error: unknown): Error {
     const { status, data, headers } = error.response;
     const backendMessage = extractBackendMessage(data);
     const requestId = extractRequestId(data, headers as Record<string, unknown> | undefined);
-    return new Error(buildSafeErrorMessage(status, backendMessage, requestId));
+    return createApiError(buildSafeErrorMessage(status, backendMessage), requestId);
   }
 
   return new Error(GENERIC_ERROR_MESSAGE);

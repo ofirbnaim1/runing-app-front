@@ -213,11 +213,11 @@ export function OwnerDashboard() {
     <div className="flex w-full min-w-0 flex-col gap-4 px-4 pb-24 pt-6 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader
         eyebrow="Global owner"
-        title="Owner Dashboard"
+        title="Owner dashboard"
         subtitle={[authContext?.user?.email || 'Owner account', clubsLoaded ? pluralize(clubs.length, 'club') : null].filter(Boolean).join(' · ')}
         actions={(
           <>
-            <ToneBadge tone="partial" className="hidden lg:inline-flex">Owner-only workflow</ToneBadge>
+            <ToneBadge tone="partial" className="hidden lg:inline-flex">Only you can see this</ToneBadge>
             {showCoachWorkspace ? <Link to="/coach" className="g-btn g-btn-sm hidden lg:inline-flex">Open coach workspace</Link> : null}
             <SettingsDialog />
           </>

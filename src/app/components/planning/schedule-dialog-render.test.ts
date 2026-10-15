@@ -64,7 +64,7 @@ test('the schedule panel: day, who, preview — with the athlete from the link a
     }));
     assert.match(done, /data-testid="schedule-done"/);
     assert.match(done, /Noa Cohen · Fri, Oct 16/);
-    assert.match(done, /Send it to Garmin now, or later from Scheduled Workouts\./);
+    assert.match(done, /Send it to Garmin now, or later from Scheduled workouts\./);
   } finally {
     await server.close();
   }

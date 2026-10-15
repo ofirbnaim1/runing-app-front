@@ -3,8 +3,10 @@
 //
 // Labels are shown under the icons, so each one is a short word (8 characters at most).
 //   Athlete: Home · Calendar · Workouts · Progress · You
-//   Coach:   Today · Athletes · Calendar · Library · You   (+ Owner for a global owner)
+//   Coach:   Today · Athletes · Schedule · Library · You   (+ Owner for a global owner)
 //   Owner:   Owner · You
+
+import { GLOSSARY } from '../copy/glossary.ts';
 
 export type PrimaryNavKey =
   | 'home'
@@ -50,10 +52,10 @@ const ATHLETE_ITEMS: PrimaryNavItem[] = [
 ];
 
 const COACH_ITEMS: PrimaryNavItem[] = [
-  { key: 'today', label: 'Today', title: 'Today: who needs you', path: '/planning' },
-  { key: 'athletes', label: 'Athletes', title: 'Athletes and groups', path: '/planning/athletes' },
-  { key: 'schedule', label: 'Calendar', title: 'Scheduled workouts', path: '/planning/assignments' },
-  { key: 'library', label: 'Library', title: 'Workout library', path: '/planning/templates' },
+  { key: 'today', label: GLOSSARY.today, title: 'Today: who needs you', path: '/planning' },
+  { key: 'athletes', label: GLOSSARY.athletes, title: 'Athletes and groups', path: '/planning/athletes' },
+  { key: 'schedule', label: GLOSSARY.schedule, title: GLOSSARY.scheduledWorkouts, path: '/planning/assignments' },
+  { key: 'library', label: GLOSSARY.library, title: 'Library: your reusable workouts', path: '/planning/templates' },
 ];
 
 const OWNER_ITEM: PrimaryNavItem = { key: 'owner', label: 'Owner', title: 'Owner dashboard', path: '/owner' };

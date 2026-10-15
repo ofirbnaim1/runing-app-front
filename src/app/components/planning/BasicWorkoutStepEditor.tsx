@@ -21,6 +21,7 @@ import {
   setRepeatCount,
   type RepeatQuickField,
 } from './repeat-block';
+import { GLOSSARY } from '../../copy/glossary';
 
 const STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown', 'repeat'] as const;
 const CHILD_STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown'] as const;
@@ -237,7 +238,7 @@ function summarizeDuration(step: WorkoutStep) {
     return `Repeat x${step.repeatCount ?? 2}`;
   }
   if (step.advancementType === 'lap_button_press') {
-    return 'Lap Button Press';
+    return 'Lap button press';
   }
   if (step.durationValue == null || Number.isNaN(step.durationValue)) {
     return 'No duration';
@@ -289,7 +290,7 @@ const ADVANCEMENT_LABELS: Record<string, string> = {
 };
 
 const DURATION_KIND_LABELS: Record<string, string> = {
-  time: 'Time',
+  time: GLOSSARY.duration,
   distance: 'Distance',
 };
 
@@ -660,7 +661,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
               onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
             />
           </Field>
-          <p className="g-small g-muted m-0">Stored as a relative pace instruction for backend compatibility.</p>
+          <p className="g-small g-muted m-0">Saved relative to the athlete’s base pace: 90% means 10% easier, 110% means 10% faster.</p>
         </div>
       ) : null}
 
@@ -801,7 +802,7 @@ function summarizeStep(step: WorkoutStep) {
   }
 
   if (step.advancementType === 'lap_button_press') {
-    return `${formatStepType(step.stepType)} - Lap Button Press`;
+    return `${formatStepType(step.stepType)} - Lap button press`;
   }
 
   return `${formatStepType(step.stepType)} - ${summarizeDuration(step)} - ${summarizeTarget(step.plannedNotes)}`;

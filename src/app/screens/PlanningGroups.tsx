@@ -404,7 +404,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
                   </button>
                   <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => openEdit(selectedGroup)}>
                     <UserPlus className="h-4 w-4" aria-hidden="true" />
-                    Assign athletes
+                    Add athletes
                   </button>
                   <button
                     type="button"
@@ -420,7 +420,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
               </div>
 
               {selectedMembers.length === 0 ? (
-                <p className="g-small g-muted m-0">No members selected. Use Assign athletes to add them.</p>
+                <p className="g-small g-muted m-0">No athletes in this group yet. Use Add athletes to choose them.</p>
               ) : (
                 <ul className="m-0 flex list-none flex-col p-0" aria-label={`Members of ${selectedGroup.name}`}>
                   {selectedMembers.map((athlete) => {
