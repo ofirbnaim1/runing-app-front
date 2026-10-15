@@ -294,6 +294,8 @@ export type ScheduleWorkoutDialogProps = {
   groups: ReadonlyArray<AthleteGroup>;
   /** Athlete chosen when the dialog opens, e.g. from ?athleteId= (only pass one the list contains). */
   initialAthleteId?: string;
+  /** B6: several athletes chosen when the dialog opens (roster multi-select); wins over initialAthleteId. */
+  initialAthleteIds?: ReadonlyArray<string>;
   /** Day chosen when the dialog opens; today by default. */
   initialDate?: string;
   /** After the workout is scheduled (reload lists here). */
@@ -316,6 +318,7 @@ export function ScheduleWorkoutDialog({
   athletes,
   groups,
   initialAthleteId,
+  initialAthleteIds,
   initialDate,
   onScheduled,
   onDelivered,
@@ -340,6 +343,7 @@ export function ScheduleWorkoutDialog({
       workoutId: source?.id ?? '',
       scheduledDate: initialDate || today,
       athleteId: initialAthleteId ?? '',
+      athleteIds: initialAthleteIds,
     }));
     setPreviewItems([]);
     setPreviewError('');

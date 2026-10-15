@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
+
+test('Scheduled workouts has a Board view (athletes by day) next to the week and the list', () => {
+  const scheduled = read('src/app/screens/PlanningAssignments.tsx');
+  assert.match(scheduled, /\{ value: 'athletes', label: 'Board' \}/);
+  assert.match(scheduled, /searchParams\.get\('view'\) === 'athletes' \? 'athletes'/);
+  assert.match(scheduled, /<CoachBoard\s/);
+  // Rows follow the group filter by membership; the cell "+" opens the one schedule dialog on that athlete and day.
+  assert.match(scheduled, /filterBoardAthletes\(/);
+  assert.match(scheduled, /onScheduleCell=\{openCellSchedule\}/);
+  assert.match(scheduled, /initialAthleteId=\{cellPreset\?\.athleteId \?\?/);
+  assert.match(scheduled, /initialDate=\{cellPreset\?\.date \?\?/);
+  // Chips keep "Move to…" through the existing day-picker dialog.
+  assert.match(scheduled, /onMoveTo=\{openRescheduleDialog\}/);
+  assert.match(scheduled, /title="Scheduled workouts"/);
+});
+
+test('the board drags with pointer events, no drag-and-drop library', () => {
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+  const drag = read('src/app/components/coach-board/useBoardDrag.ts');
+  // react-dnd sits unused in package.json and its HTML5 backend has no touch support: the board does not use it.
+  for (const source of [board, drag]) assert.doesNotMatch(source, /from 'react-dnd|@dnd-kit|sortablejs/);
+  assert.match(drag, /addEventListener\('pointermove'/);
+  assert.match(drag, /addEventListener\('pointerup'/);
+  assert.match(drag, /document\.elementFromPoint/);
+  assert.match(drag, /addEventListener\('touchmove', onTouchMove, \{ passive: false \}\)/);
+  assert.match(board, /data-board-cell=\{key\}/);
+  // Move: the reschedule endpoint; schedule: the Library template endpoint; Undo cancels or moves back.
+  assert.match(board, /rescheduleAssignment\(result\.assignmentId, \{ \.\.\.owner, scheduledDate: result\.toDate \}\)/);
+  assert.match(board, /assignWorkoutTemplate\(result\.templateId, \{ \.\.\.owner, scheduledDate: result\.date, athleteId: result\.athleteId \}\)/);
+  assert.match(board, /rollbackMove\(current, result\.assignmentId, result\.fromDate\)/);
+  assert.match(board, /resolvePending\(current, pending\.assignedWorkoutId, \[\]\)/);
+  assert.match(board, /await cancelAssignment\(id, owner\)/);
+});
+
+test('the board is keyboard reachable, scrolls inside itself and keeps the athlete column in view', () => {
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+  assert.match(board, /<DropdownMenuItem onClick=\{\(\) => \{ onOpenChange\(false\); onMoveTo\(\); \}\}>\s*Move to…/);
+  assert.match(board, /aria-label=\{`Schedule a workout for \$\{row\.name\} on \$\{formatDayLabel\(cell\.date\)\}`\}/);
+  assert.match(board, /overflow-x-auto/);
+  assert.match(board, /scope="row" className="sticky left-0/);
+  assert.match(board, /min-w-\[5\.5rem\]/);
+  assert.match(board, /min-h-11/);
+  // Status is a colour dot plus the word.
+  assert.match(board, /TONE_DOT\[chip\.tone\]/);
+  assert.match(board, /\{chip\.statusLabel\}/);
+});
