@@ -27,6 +27,7 @@ import type {
   WeeklyComparisonResponseDto,
   WorkoutComparisonResponseDto,
   WorkoutDetailsDto,
+  WorkoutStreamDto,
   WorkoutSearchParams,
   WorkoutSearchResponseDto,
   WeeklyRunningTargetDto,
@@ -37,7 +38,7 @@ import type {
   AthleteFeedbackDto,
   SaveAthleteFeedbackRequestDto,
 } from './contracts';
-import type { AssignedWorkout } from './planning-contracts';
+import type { AssignedWorkout, AthleteWeeklySummaryResponse } from './planning-contracts';
 
 export async function fetchHomeDashboard(athleteEmail: string, range: DashboardRange) {
   const response = await apiClient.get<HomeDashboardDto>('/api/dashboard/home', {
@@ -65,6 +66,20 @@ export async function fetchAthleteWorkouts(query?: AthleteWorkoutsQuery) {
     .filter(([, value]) => Boolean(value));
   const params = entries.length > 0 ? Object.fromEntries(entries) : undefined;
   const response = await apiClient.get<AthleteWorkoutListResponseDto>('/api/athlete/workouts', params ? { params } : undefined);
+  return response.data;
+}
+
+// B11: GPS/HR/pace/elevation samples, km splits and time in zones for one run.
+export async function fetchWorkoutStreams(athleteEmail: string, activityId: string) {
+  const response = await apiClient.get<WorkoutStreamDto>(`/api/workouts/${encodeURIComponent(activityId)}/streams`, {
+    params: { athleteEmail },
+  });
+  return response.data;
+}
+
+// B11: the signed-in athlete's week (zoneMinutes feeds the Weekly Zones chip).
+export async function fetchMyWeeklySummary(weekStart?: string) {
+  const response = await apiClient.get<AthleteWeeklySummaryResponse>('/api/athlete/weekly-summary', weekStart ? { params: { weekStart } } : undefined);
   return response.data;
 }
 

@@ -312,6 +312,8 @@ export interface PaginationDto {
 
 export interface WorkoutSummaryListItemDto {
   activityId: string;
+  /** B11: seconds in Z1..Z5, or null/absent without HR or zones. */
+  hrZoneSeconds?: number[] | null;
   workoutName: string;
   sport: string;
   date: string;
@@ -933,4 +935,51 @@ export interface TrainingLoadResponseDto {
   hrInputsAvailable?: boolean;
   garminConnected?: boolean;
   weeks?: TrainingLoadWeekDto[];
+}
+
+/** B11: one sample of GET /api/workouts/{activityId}/streams. A field without data is absent. */
+export interface WorkoutStreamPointDto {
+  /** Elapsed seconds. */
+  t: number;
+  /** Distance in meters. */
+  d?: number | null;
+  hr?: number | null;
+  /** Seconds per km (absent when standing). */
+  pace?: number | null;
+  /** Altitude in meters. */
+  alt?: number | null;
+  /** Steps per minute. */
+  cad?: number | null;
+  lat?: number | null;
+  lon?: number | null;
+}
+
+/** B11: one kilometre of moving time; the last split is the remainder (distanceMeters below 1000). */
+export interface WorkoutKmSplitDto {
+  km: number;
+  distanceMeters: number;
+  timeSeconds: number;
+  paceSecondsPerKm?: number | null;
+  avgHr?: number | null;
+  elevationGainMeters?: number | null;
+}
+
+export interface WorkoutStreamZoneBoundDto {
+  zone: number;
+  lowBpm?: number | null;
+  highBpm?: number | null;
+}
+
+/** B11: GET /api/workouts/{activityId}/streams?athleteEmail=... (hasStream false = empty lists). */
+export interface WorkoutStreamDto {
+  activityId: string;
+  hasStream: boolean;
+  hasGps: boolean;
+  sampleIntervalSeconds: number;
+  points: WorkoutStreamPointDto[];
+  splits: WorkoutKmSplitDto[];
+  /** Seconds in Z1..Z5, or null without HR or zones. */
+  zoneSeconds?: number[] | null;
+  zoneMethod?: string | null;
+  zones?: WorkoutStreamZoneBoundDto[] | null;
 }

@@ -8,6 +8,7 @@ import { readExecutionStatus } from '../api/execution-status';
 import { GlassCard, GlassEmptyState, GlassLoadingState, ProgressBar, Ring, StatusBadge, ToneBadge } from '../components/glass';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { compareHref } from '../navigation/compareSelection.ts';
+import { WorkoutStreamsSection } from '../components/workouts/WorkoutStreamsSection';
 import { AthleteFeedbackCard, AthleteFeedbackReadOnlyCard, FEEDBACK_CARD_ID } from '../components/workouts/AthleteFeedback';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatDurationText, formatPace, formatPaceRange, formatPaceText } from '../utils/formatters';
@@ -364,6 +365,8 @@ export function WorkoutDetails() {
             ) : <p className="g-small g-muted mt-7">{NO_PLANNED_STEPS_MESSAGE}</p>}
           </section>
         </div>
+
+        {id ? <WorkoutStreamsSection athleteEmail={athleteEmail} activityId={id} /> : null}
 
         {!isActualOnly && supportingPhases.length > 0 ? (
           <GlassCard as="section" aria-labelledby="supporting-phases-heading" data-testid="supporting-phases-summary">
