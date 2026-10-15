@@ -3,7 +3,8 @@ import { ChevronRight, Gauge, KeyRound, LogOut, Satellite } from 'lucide-react';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { ToneBadge } from '../components/glass';
 import { useSession } from '../session-provider';
-import { navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { isGarminWorkoutImportBlocked, navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 
 // Profile and Settings are one screen. /settings keeps working (bottom nav, older links, the
 // Change Password back link) and lands on the settings section of /profile.
@@ -62,6 +63,10 @@ export const SettingsPanel = forwardRef<HTMLHeadingElement, SettingsPanelProps>(
                 {lastSync ? <p className="g-small g-muted m-0 mt-1">Last sync {lastSync}</p> : null}
               </div>
             </div>
+
+            {isGarminWorkoutImportBlocked(garmin) ? (
+              <GarminWorkoutPermissionWarning onReconnect={() => navigateToGarminConnection(navigate)} />
+            ) : null}
 
             {garminConnectionUi.actionLabel ? (
               <button

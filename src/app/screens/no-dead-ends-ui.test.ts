@@ -117,3 +117,41 @@ test('Garmin error screen shows per-code content with a copyable reference code'
   assert.match(screen, /if \(sessionLoading \|\| \(loading && !callbackErrorCode\)\) \{/);
   assert.doesNotMatch(screen, /'\/welcome'/);
 });
+
+test('the Garmin status contract carries the optional workout-import permission', () => {
+  const contracts = read('src/app/api/contracts.ts');
+  const dto = contracts.slice(contracts.indexOf('export interface GarminConnectionStatusDto'), contracts.indexOf('export interface GarminAuthorizationStartResponseDto'));
+
+  assert.match(dto, /workoutImportAllowed\?: boolean \| null;/);
+  assert.match(contracts, /garmin: GarminConnectionStatusDto \| null;/);
+});
+
+test('Home, Settings and Connect Garmin show the workout-permission warning when it applies', () => {
+  const home = read('src/app/screens/Home.tsx');
+  const settings = read('src/app/screens/Settings.tsx');
+  const connect = read('src/app/screens/ConnectGarmin.tsx');
+  const withReconnect = /\{isGarminWorkoutImportBlocked\(garmin\) \? \(\s*<GarminWorkoutPermissionWarning onReconnect=\{\(\) => navigateToGarminConnection\(navigate\)\} \/>\s*\) : null\}/;
+
+  assert.match(home, withReconnect);
+  // Home: right under the Garmin connect prompt, above the dashboard content.
+  assert.ok(home.indexOf('<GarminWorkoutPermissionWarning') < home.indexOf('Showing cached dashboard data'));
+  assert.match(settings, withReconnect);
+  assert.ok(settings.indexOf('<GarminWorkoutPermissionWarning') > settings.indexOf('{isAthlete ? ('), 'athlete-only Garmin section');
+  // Connect Garmin: the warning, and the primary button reads "Reconnect Garmin".
+  assert.match(connect, /const workoutImportBlocked = isGarminWorkoutImportBlocked\(garmin\);/);
+  assert.match(connect, /\{workoutImportBlocked \? \(\s*<GarminWorkoutPermissionWarning \/>/);
+  assert.match(connect, /const reconnecting = resolveGarminConnectionUi\(garmin\)\.kind === 'reconnect' \|\| workoutImportBlocked;/);
+});
+
+test('Connect Garmin keeps a connected athlete with Workout import off on the screen to reconnect', () => {
+  const connect = read('src/app/screens/ConnectGarmin.tsx');
+
+  assert.match(connect, /if \(\(garmin\?\.status === 'connected' \|\| garmin\?\.status === 'syncing'\) && !workoutImportBlocked\) \{/);
+});
+
+test('Connect Garmin lists sending the coach\'s workouts to the watch as a permission to keep on', () => {
+  const connect = read('src/app/screens/ConnectGarmin.tsx');
+
+  assert.match(connect, /\{ label: "Your coach's workouts, sent to your watch", hint: "Keep 'Workout import' turned on so they arrive\." \}/);
+  assert.match(connect, /\{hint \? <span className="g-small g-muted">\{hint\}<\/span> : null\}/);
+});

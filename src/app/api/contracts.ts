@@ -26,6 +26,9 @@ export interface GarminConnectionStatusDto {
   status: GarminConnectionStatus;
   errorCode: string | null;
   errorMessage: string | null;
+  // Whether the athlete kept Garmin's "Workout import" permission on. Without it, workouts from the
+  // coach can't be sent to the watch. null/absent = unknown (not connected, or an older server).
+  workoutImportAllowed?: boolean | null;
 }
 
 export interface GarminAuthorizationStartResponseDto {

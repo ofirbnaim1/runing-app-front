@@ -30,7 +30,8 @@ import {
 } from '../components/glass';
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 import { EMPTY_METRIC, formatAppDate, formatDistance, formatDistanceValue, formatDuration, formatPace, formatPaceText } from '../utils/formatters';
-import { navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { isGarminWorkoutImportBlocked, navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildWeekChangeItems } from '../utils/homeWeek';
 import { averageCompliance, buildStepBarSegments, isInWeek, summarizeWeekPlan } from '../utils/homeGlass';
 import { withBackNavigation } from '../navigation/backNavigation';
@@ -559,6 +560,10 @@ export function Home() {
             {garminConnectionUi.actionLabel}
           </button>
         </GlassCard>
+      ) : null}
+
+      {isGarminWorkoutImportBlocked(garmin) ? (
+        <GarminWorkoutPermissionWarning onReconnect={() => navigateToGarminConnection(navigate)} />
       ) : null}
 
       {error && dashboard ? (

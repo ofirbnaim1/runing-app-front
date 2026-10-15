@@ -62,6 +62,21 @@ export function resolveGarminConnectionUi(
   };
 }
 
+export const GARMIN_WORKOUT_PERMISSION_WARNING =
+  "Your coach's workouts can't reach your watch. Reconnect Garmin and keep 'Workout import' turned on.";
+
+type WorkoutPermissionSource = Pick<GarminConnectionStatusDto, 'connected' | 'status' | 'workoutImportAllowed'>;
+
+/** Connected, but Garmin's "Workout import" permission is off. null/undefined means unknown: no warning. */
+export function isGarminWorkoutImportBlocked(garmin: WorkoutPermissionSource | null | undefined): boolean {
+  if (!garmin || garmin.workoutImportAllowed !== false) {
+    return false;
+  }
+
+  const status = garmin.status?.trim().toLowerCase() || '';
+  return Boolean(garmin.connected || status === 'connected' || status === 'syncing');
+}
+
 export function navigateToGarminConnection(navigate: (path: string) => void) {
   navigate(GARMIN_CONNECT_PATH);
 }

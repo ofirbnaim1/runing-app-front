@@ -6,17 +6,19 @@ import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScreenFrame';
 import { resolveAuthenticatedRoute, useSession } from '../session-provider';
-import { resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { isGarminWorkoutImportBlocked, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 
 // TODO(legal): the Terms of Service and Privacy Policy pages are not published yet. Set
 // VITE_TERMS_URL / VITE_PRIVACY_URL once they exist; until then the names render as plain text.
 const termsOfServiceUrl = (import.meta.env.VITE_TERMS_URL || '').trim();
 const privacyPolicyUrl = (import.meta.env.VITE_PRIVACY_URL || '').trim();
 
-const ACCESS_ITEMS = [
-  'Workout activities and splits',
-  'Heart rate and performance data',
-  'Training metrics',
+const ACCESS_ITEMS: { label: string; hint?: string }[] = [
+  { label: 'Workout activities and splits' },
+  { label: 'Heart rate and performance data' },
+  { label: 'Training metrics' },
+  { label: "Your coach's workouts, sent to your watch", hint: "Keep 'Workout import' turned on so they arrive." },
 ];
 
 export function ConnectGarmin() {
@@ -25,7 +27,9 @@ export function ConnectGarmin() {
   const [connectError, setConnectError] = useState('');
   const [isConnecting, setIsConnecting] = useState(false);
   const normalizedRole = (authContext?.role || '').trim().toLowerCase();
-  const reconnecting = resolveGarminConnectionUi(garmin).kind === 'reconnect';
+  // A connected athlete who turned off "Workout import" comes here to reconnect, so stays here.
+  const workoutImportBlocked = isGarminWorkoutImportBlocked(garmin);
+  const reconnecting = resolveGarminConnectionUi(garmin).kind === 'reconnect' || workoutImportBlocked;
 
   useEffect(() => {
     if (sessionLoading) {
@@ -42,10 +46,10 @@ export function ConnectGarmin() {
       return;
     }
 
-    if (garmin?.status === 'connected' || garmin?.status === 'syncing') {
+    if ((garmin?.status === 'connected' || garmin?.status === 'syncing') && !workoutImportBlocked) {
       navigate(resolveAuthenticatedRoute(authContext, garmin), { replace: true });
     }
-  }, [authenticated, authContext, garmin, navigate, normalizedRole, sessionLoading]);
+  }, [authenticated, authContext, garmin, navigate, normalizedRole, sessionLoading, workoutImportBlocked]);
 
   const selectedEmail = useMemo(() => {
     const authAthleteEmail = authContext?.athleteEmail?.trim() ?? '';
@@ -105,7 +109,9 @@ export function ConnectGarmin() {
         </button>
       )}
     >
-      {reconnecting ? (
+      {workoutImportBlocked ? (
+        <GarminWorkoutPermissionWarning />
+      ) : reconnecting ? (
         <p className="m-0 flex items-start gap-3 rounded-g-md border border-[rgba(245,199,107,0.35)] bg-[rgba(245,199,107,0.08)] p-3.5 text-sm text-g-text" role="status">
           <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-[var(--g-partial)]" aria-hidden="true" />
           Your Garmin access expired. Runs that already synced are still here.
@@ -126,10 +132,13 @@ export function ConnectGarmin() {
         <div className="flex flex-col gap-3">
           <h2 className="g-label m-0">What we&apos;ll access</h2>
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-            {ACCESS_ITEMS.map((item) => (
-              <li key={item} className="g-tile flex min-w-0 items-center gap-3 px-4 py-3 text-sm text-g-text">
-                <Check className="h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-                {item}
+            {ACCESS_ITEMS.map(({ label, hint }) => (
+              <li key={label} className="g-tile flex min-w-0 items-start gap-3 px-4 py-3 text-sm text-g-text">
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  {label}
+                  {hint ? <span className="g-small g-muted">{hint}</span> : null}
+                </span>
               </li>
             ))}
           </ul>
