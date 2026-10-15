@@ -7,7 +7,7 @@ const provider = readFileSync(resolve(process.cwd(), 'src/app/session-provider.t
 
 test('a session that must change its password makes no data calls besides auth/me', () => {
   const garminCalls = provider.match(/fetchGarminConnectionStatus\(/g) ?? [];
-  const guardedGarminCalls = provider.match(/if \(resolvedEmail && !enrichedAuth\.mustChangePassword\) \{\s*const status = await fetchGarminConnectionStatus\(resolvedEmail\);/g) ?? [];
+  const guardedGarminCalls = provider.match(/if \(resolvedEmail && !enrichedAuth\.mustChangePassword\) \{\s*const status = await fetchGarminConnectionStatus\(resolvedEmail\)(\.catch\(\(\) => null\))?;/g) ?? [];
 
   assert.equal(garminCalls.length, 2);
   assert.equal(guardedGarminCalls.length, 2);

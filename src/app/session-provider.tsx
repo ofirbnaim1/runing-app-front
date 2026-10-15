@@ -1,10 +1,18 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { AuthMeDto, GarminConnectionStatusDto, MyProfileDto, SessionBootstrapDto } from './api/contracts';
 import { fetchAuthMe, fetchGarminConnectionStatus, fetchMyProfile, fetchSessionBootstrap, loginAuth, logoutSession } from './api/runcompare';
-import { toApiError } from './api/client';
+import { setSessionEndedHandler, toApiError } from './api/client';
 import { buildApiUrl } from './api/client';
 import { clearAccessToken, clearCoachEmail, clearFrontendSession, getAccessToken, setAccessToken, syncFrontendAthleteEmail } from './session';
 import { clearPlanningSession, setPlanningSession } from './planning-session';
+import { isUnauthorizedResponse, SESSION_ENDED_MESSAGE } from './utils/sessionExpiry';
+
+function clearStoredSession() {
+  clearAccessToken();
+  clearCoachEmail();
+  clearPlanningSession();
+  clearFrontendSession();
+}
 
 type SessionContextValue = {
   loading: boolean;
@@ -248,8 +256,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
       // While a password change is required the server rejects everything except change-password,
       // me and logout, so skip the Garmin status until the password is changed.
+      // The Garmin status is extra information; failing to load it must not sign the person out.
       if (resolvedEmail && !enrichedAuth.mustChangePassword) {
-        const status = await fetchGarminConnectionStatus(resolvedEmail);
+        const status = await fetchGarminConnectionStatus(resolvedEmail).catch(() => null);
         setGarmin(status);
       } else {
         setGarmin(null);
@@ -260,10 +269,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setAuthContext(null);
       setAthleteEmail('');
       setGarmin(null);
-      clearAccessToken();
-      clearCoachEmail();
-      clearPlanningSession();
-      clearFrontendSession();
+      // Only a rejected token ends the session. A network error or a request cut off when the
+      // app goes to the background keeps the token, so the next refresh can sign straight back in.
+      if (isUnauthorizedResponse(err)) {
+        clearStoredSession();
+      }
     } finally {
       setLoading(false);
     }
@@ -272,6 +282,18 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  useEffect(() => {
+    setSessionEndedHandler(() => {
+      clearStoredSession();
+      setAuthenticated(false);
+      setAuthContext(null);
+      setAthleteEmail('');
+      setGarmin(null);
+      setError(SESSION_ENDED_MESSAGE);
+    });
+    return () => setSessionEndedHandler(null);
+  }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     clearAccessToken();
