@@ -35,7 +35,7 @@ export function PageBackNavigation({ fallback, allowedOrigins = [], className = 
       aria-label={accessibleLabel}
       title={accessibleLabel}
       onClick={goBack}
-      className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium text-zinc-300 transition-colors hover:bg-zinc-900 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${className}`}
+      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-g-text-2 transition-colors hover:bg-white/[0.06] hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)] ${className}`}
     >
       <ArrowLeft aria-hidden="true" className="h-4 w-4 shrink-0 rtl:rotate-180" />
       <span className="sm:hidden">Back</span>

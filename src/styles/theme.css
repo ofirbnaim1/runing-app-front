@@ -60,11 +60,12 @@
   --icon-elevation: #f7d184;
   --icon-date: #a98bff;
   --icon-insight: #eba6ff;
-  /* Pace target adherence (planned vs actual). Deliberately not green/red, which the distance and
-     heart-rate metrics already use. Always paired with a symbol or word, never color alone. */
-  --status-on-target: #93a4ff;
-  --status-slow: #f5c76b;
-  --status-fast: #e58bff;
+  /* Pace target adherence (planned vs actual), by meaning (utils/statusTone.ts): on target is good
+     (green), off target either way is partial (amber). Always paired with a symbol (✓ + −) or a word,
+     never color alone; purple is kept for the brand. */
+  --status-on-target: var(--g-good);
+  --status-slow: var(--g-partial);
+  --status-fast: var(--g-partial);
 }
 
 /*

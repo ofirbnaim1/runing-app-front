@@ -53,3 +53,30 @@ test('orphan legacy components stay deleted', () => {
     assert.equal(existsSync(resolve(root, file)), false, `${file} has no importer and should not come back`);
   }
 });
+
+test('converted screens and components use Glass tokens, not the legacy zinc / shadcn styling', () => {
+  for (const file of [
+    'src/app/components/DateRangeFields.tsx',
+    'src/app/components/InstallAppPrompt.tsx',
+    'src/app/components/LoadingState.tsx',
+    'src/app/components/MemberPasswordReset.tsx',
+    'src/app/components/MetricCard.tsx',
+    'src/app/components/PageBackNavigation.tsx',
+    'src/app/components/planning/AssignedWorkoutPresentation.tsx',
+    'src/app/components/planning/AthleteEstimateBreakdown.tsx',
+    'src/app/components/planning/RunAveragePace.tsx',
+    'src/app/components/table/sorting.tsx',
+    'src/app/components/TemporaryPasswordDialog.tsx',
+    'src/app/components/workouts/WorkoutOverviewList.tsx',
+    'src/app/components/WorkoutSelector.tsx',
+    'src/app/screens/WeeklyComparison.tsx',
+    'src/app/screens/WorkoutComparison.tsx',
+    'src/app/screens/WorkoutComparisonTablePoc.tsx',
+    'src/app/screens/DevTools.tsx',
+  ]) {
+    const source = read(file);
+    assert.doesNotMatch(source, /zinc-\d/, `${file} has no zinc classes`);
+    assert.doesNotMatch(source, /from '[^']*ui\/(card|button|input|select)'/, `${file} uses Glass, not shadcn card/button/input/select`);
+    assert.doesNotMatch(source, /text-emerald-\d|bg-emerald-\d|text-sky-\d|text-purple-\d/, `${file} takes status colours from utils/statusTone`);
+  }
+});

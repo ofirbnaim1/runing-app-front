@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Copy } from 'lucide-react';
-import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { copyText } from '../utils/memberPasswordReset';
 
@@ -24,22 +23,20 @@ export function TemporaryPasswordPanel({
 }) {
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
-        <span className="select-all break-all font-mono text-lg tracking-widest text-emerald-100">{temporaryPassword}</span>
-        <Button
+      <div className="g-tile flex items-center justify-between gap-3 px-3 py-2">
+        <span className="select-all break-all font-mono text-lg tracking-widest text-g-text">{temporaryPassword}</span>
+        <button
           type="button"
-          variant="ghost"
-          size="icon"
           onClick={onCopy}
           aria-label="Copy temporary password"
           title="Copy temporary password"
-          className="shrink-0 text-emerald-200 hover:text-emerald-100"
+          className="g-icon-btn"
         >
-          <Copy className="h-4 w-4" />
-        </Button>
+          <Copy aria-hidden="true" />
+        </button>
       </div>
-      <p className="text-xs text-amber-200">{TEMPORARY_PASSWORD_NOTICE}</p>
-      <p className="min-h-4 text-xs text-zinc-400" aria-live="polite">
+      <p className="g-tone-partial m-0 text-xs">{TEMPORARY_PASSWORD_NOTICE}</p>
+      <p className="min-h-4 text-xs text-g-muted" aria-live="polite">
         {copyStatus}
       </p>
     </div>
@@ -70,10 +67,10 @@ export function TemporaryPasswordDialog({
 
   return (
     <Dialog open={Boolean(result)} onOpenChange={(open) => (!open ? close() : null)}>
-      <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+      <DialogContent className="g-solid border-g-hair text-g-text sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="text-zinc-400">
+          <DialogDescription className="text-g-muted">
             Give this temporary password to {result?.name || result?.email}.
           </DialogDescription>
         </DialogHeader>
@@ -81,9 +78,9 @@ export function TemporaryPasswordDialog({
           <TemporaryPasswordPanel temporaryPassword={result.temporaryPassword} copyStatus={copyStatus} onCopy={() => void handleCopy()} />
         ) : null}
         <DialogFooter>
-          <Button type="button" onClick={close}>
+          <button type="button" className="g-btn g-btn-accent" onClick={close}>
             Done
-          </Button>
+          </button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

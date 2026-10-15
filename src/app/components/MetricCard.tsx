@@ -1,8 +1,8 @@
-import { LucideIcon } from 'lucide-react';
-import { Card } from './ui/card';
+import { ArrowDown, ArrowUp, LucideIcon } from 'lucide-react';
 import { cn } from './ui/utils';
 import type { IconSemantic } from '../design/iconSemantics';
 import { getIconSemanticClass } from '../design/iconSemantics';
+import { getChangeMeaning, getStatusTone } from '../utils/statusTone';
 
 interface MetricCardProps {
   icon: LucideIcon;
@@ -15,34 +15,31 @@ interface MetricCardProps {
 }
 
 export function MetricCard({ icon: Icon, label, value, iconSemantic = 'action', unit, change, compact = false }: MetricCardProps) {
-  const hasImprovement = change !== undefined;
-  const isPositive = change && change > 0;
-  
+  const hasChange = change !== undefined && Number.isFinite(change);
+  const direction = !hasChange || change === 0 ? 'flat' : change > 0 ? 'up' : 'down';
+  // Colour by meaning plus an arrow and a sign, so the direction never depends on colour.
+  const tone = getStatusTone(getChangeMeaning(direction, { decreaseIsBad: true }));
+
   return (
-    <Card className={`${compact ? 'p-3' : 'p-4'} bg-zinc-900/50 border-zinc-800`}>
-      <div className="flex items-start justify-between">
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-1">
-            <Icon className={cn('w-4 h-4', getIconSemanticClass(iconSemantic))} />
-            <span className="text-xs text-zinc-400">{label}</span>
+    <div className={cn('g-tile', compact ? 'p-3' : 'p-4')}>
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <div className="mb-1 flex items-center gap-2">
+            <Icon aria-hidden="true" className={cn('h-4 w-4 shrink-0', getIconSemanticClass(iconSemantic))} />
+            <span className="g-small g-muted truncate">{label}</span>
           </div>
           <div className="flex items-baseline gap-1">
-            <span className={`${compact ? 'text-xl' : 'text-2xl'} font-semibold text-white`}>
-              {value}
-            </span>
-            {unit && <span className="text-sm text-zinc-400">{unit}</span>}
+            <span className={cn('g-num text-g-text', compact ? 'text-xl' : 'text-2xl')}>{value}</span>
+            {unit && <span className="g-unit">{unit}</span>}
           </div>
         </div>
-        {hasImprovement && (
-          <div className={`text-xs font-medium px-2 py-1 rounded ${
-            isPositive 
-              ? 'bg-emerald-500/10 text-emerald-400' 
-              : 'bg-red-500/10 text-red-400'
-          }`}>
-            {isPositive ? '+' : ''}{change.toFixed(1)}%
-          </div>
+        {hasChange && (
+          <span className={cn('g-badge', tone.badgeClass, 'g-badge-plain gap-1')}>
+            {direction === 'up' ? <ArrowUp aria-hidden="true" className="h-3 w-3" /> : direction === 'down' ? <ArrowDown aria-hidden="true" className="h-3 w-3" /> : null}
+            {change > 0 ? '+' : change < 0 ? '−' : ''}{Math.abs(change).toFixed(1)}%
+          </span>
         )}
       </div>
-    </Card>
+    </div>
   );
 }

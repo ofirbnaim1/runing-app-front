@@ -411,6 +411,15 @@ body::after {
     filter: brightness(1.06);
   }
 
+  /* Destructive confirm (reset password, delete): red by meaning, never the brand purple. */
+  .g-btn-danger {
+    color: var(--g-bad-soft);
+    border-color: rgba(255, 122, 92, 0.4);
+    background: linear-gradient(180deg, rgba(255, 122, 92, 0.16), rgba(255, 122, 92, 0.06));
+  }
+
+  .g-btn-danger:hover { background: linear-gradient(180deg, rgba(255, 122, 92, 0.24), rgba(255, 122, 92, 0.1)); }
+
   .g-btn-sm {
     height: 34px;
     padding: 0 14px;

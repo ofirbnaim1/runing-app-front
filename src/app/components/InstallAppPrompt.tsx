@@ -86,13 +86,13 @@ export function InstallAppPrompt() {
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-20 z-50 px-4 sm:bottom-24">
-      <div className="pointer-events-auto mx-auto flex max-w-md items-start gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/95 p-4 text-white shadow-2xl backdrop-blur">
-        <div className="mt-0.5 rounded-full bg-blue-500/15 p-2 text-blue-400">
-          {showIosPrompt ? <Share className="h-4 w-4" /> : <Download className="h-4 w-4" />}
+      <div className="g-glass pointer-events-auto mx-auto flex max-w-md items-start gap-3 rounded-g-lg p-4 text-g-text">
+        <div className="g-state-icon mt-0.5 h-9 w-9 shrink-0 [&_svg]:h-4 [&_svg]:w-4" aria-hidden="true">
+          {showIosPrompt ? <Share /> : <Download />}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">Install the app</p>
-          <p className="mt-1 text-xs leading-5 text-zinc-300">
+          <p className="g-h3 m-0">Install the app</p>
+          <p className="g-small g-sub mt-1 mb-0">
             {showIosPrompt
               ? 'Open this app in Safari, tap Share, then choose Add to Home Screen.'
               : 'Install the app for a faster full-screen experience from your home screen.'}
@@ -102,7 +102,7 @@ export function InstallAppPrompt() {
               <button
                 type="button"
                 onClick={() => void handleInstall()}
-                className="rounded-lg bg-blue-500 px-3 py-2 text-xs font-semibold text-black transition hover:bg-blue-400"
+                className="g-btn g-btn-accent g-btn-sm"
               >
                 Install
               </button>
@@ -110,7 +110,7 @@ export function InstallAppPrompt() {
             <button
               type="button"
               onClick={handleDismiss}
-              className="rounded-lg border border-zinc-700 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:border-zinc-500 hover:text-white"
+              className="g-btn g-btn-sm"
             >
               Dismiss
             </button>
@@ -119,10 +119,10 @@ export function InstallAppPrompt() {
         <button
           type="button"
           onClick={handleDismiss}
-          className="rounded-md p-1 text-zinc-500 transition hover:bg-zinc-800 hover:text-white"
+          className="g-icon-btn h-9 w-9 shrink-0"
           aria-label="Dismiss install prompt"
         >
-          <X className="h-4 w-4" />
+          <X aria-hidden="true" />
         </button>
       </div>
     </div>

@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { toApiError } from '../api/client';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
-import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { TemporaryPasswordDialog, type TemporaryPasswordResult } from './TemporaryPasswordDialog';
 
@@ -31,19 +30,19 @@ export function ConfirmPasswordResetDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => (!next && !resetting ? onCancel() : null)}>
-      <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+      <DialogContent className="g-solid border-g-hair text-g-text sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Reset password for {name}?</DialogTitle>
-          <DialogDescription className="text-zinc-400">{RESET_PASSWORD_CONSEQUENCES}</DialogDescription>
+          <DialogDescription className="text-g-muted">{RESET_PASSWORD_CONSEQUENCES}</DialogDescription>
         </DialogHeader>
-        {error ? <p className="rounded-md border border-red-500/30 bg-red-500/10 p-2 text-xs text-red-300">{error}</p> : null}
+        {error ? <p role="alert" className="g-tile g-tone-bad m-0 p-3 text-xs">{error}</p> : null}
         <DialogFooter>
-          <Button type="button" variant="outline" className="border-zinc-700" onClick={onCancel} disabled={resetting}>
+          <button type="button" className="g-btn" onClick={onCancel} disabled={resetting}>
             Cancel
-          </Button>
-          <Button type="button" variant="destructive" onClick={onConfirm} disabled={resetting}>
+          </button>
+          <button type="button" className="g-btn g-btn-danger" onClick={onConfirm} disabled={resetting}>
             {resetting ? 'Resetting...' : 'Reset password'}
-          </Button>
+          </button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
