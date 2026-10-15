@@ -68,8 +68,6 @@ export const planningHe: Dictionary = {
   'Copy week': 'העתקת שבוע',
   'Loading scheduled workouts...': 'טוען אימונים מתוזמנים…',
   'Week board': 'לוח שבועי',
-  'Previous week': 'השבוע הקודם',
-  'Next week': 'השבוע הבא',
   'Copy this week to…': 'העתקת השבוע הזה ל…',
   'This week': 'השבוע',
   'No scheduled workouts found for current filters.': 'לא נמצאו אימונים מתוזמנים לפי המסננים הנוכחיים.',
