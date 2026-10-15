@@ -599,6 +599,17 @@ export interface CoachUpcomingDay {
 }
 
 /** D3: GET /api/coach/dashboard */
+/** GET /api/coach/planning-summary: counts for the coach hub cards. */
+export interface CoachPlanningSummaryResponse {
+  athletes: number;
+  groups: number;
+  templates: number;
+  /** Workouts scheduled this local week (Sunday–Saturday), cancelled ones excluded. */
+  scheduledThisWeek: number;
+  weekStart?: string;
+  weekEnd?: string;
+}
+
 export interface CoachDashboardResponse {
   weekStart: string;
   weekEnd?: string;

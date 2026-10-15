@@ -10,13 +10,7 @@ import {
   Workflow,
 } from 'lucide-react';
 import { Link } from 'react-router';
-import {
-  getCoachDashboard,
-  getPlanningAthletes,
-  getPlanningGroups,
-  getWorkoutTemplates,
-  listCoachAssignments,
-} from '../api/coach';
+import { getCoachDashboard, getCoachPlanningSummary } from '../api/coach';
 import { NEW_LIBRARY_WORKOUT_STATE } from '../components/planning/assign-athlete-link';
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
@@ -85,7 +79,7 @@ const baseCards: Omit<PlanningMetric, 'count'>[] = [
   {
     key: 'assignments',
     title: 'Scheduled Workouts',
-    description: 'See the week, move workouts and copy weeks.',
+    description: 'The count is this week. Move workouts and copy weeks.',
     path: '/planning/assignments',
     icon: Workflow,
   },
@@ -157,54 +151,31 @@ export function PlanningDashboard() {
     };
   }, [currentWeekStart, weekStart, reloadKey]);
 
+  // One small request for the card counts (it used to download four full lists just to count them).
   useEffect(() => {
     let cancelled = false;
-
-    const loadCounts = async () => {
-      setLoadingCounts(true);
-      setCountsError('');
-
-      const [athletes, groups, templates, assignments] = await Promise.allSettled([
-        getPlanningAthletes(clubId),
-        getPlanningGroups(clubId),
-        getWorkoutTemplates(clubId),
-        listCoachAssignments({ clubId }),
-      ]);
-
-      if (cancelled) {
-        return;
-      }
-
-      const nextCounts: Record<string, number> = {};
-      let hasError = false;
-
-      if (athletes.status === 'fulfilled') nextCounts.athletes = athletes.value.items.length;
-      else hasError = true;
-
-      if (groups.status === 'fulfilled') nextCounts.groups = groups.value.items.length;
-      else hasError = true;
-
-      if (templates.status === 'fulfilled') nextCounts.templates = templates.value.items.length;
-      else hasError = true;
-
-      if (assignments.status === 'fulfilled') nextCounts.assignments = assignments.value.items.length;
-      else hasError = true;
-
-      setCounts(nextCounts);
-      if (hasError) {
-        setCountsError('Some dashboard counts are temporarily unavailable.');
-      }
-      setLoadingCounts(false);
-    };
-
-    void loadCounts().catch((error) => {
-      if (cancelled) {
-        return;
-      }
-
-      setCountsError(toApiError(error).message || 'Could not load planning counts.');
-      setLoadingCounts(false);
-    });
+    setLoadingCounts(true);
+    setCountsError('');
+    getCoachPlanningSummary()
+      .then((summary) => {
+        if (cancelled) return;
+        setCounts({
+          athletes: summary.athletes,
+          groups: summary.groups,
+          templates: summary.templates,
+          assignments: summary.scheduledThisWeek,
+        });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setCounts({});
+        setCountsError(isEndpointUnavailable(error)
+          ? 'Counts are not available yet.'
+          : toApiError(error).message || 'Some dashboard counts are temporarily unavailable.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCounts(false);
+      });
 
     return () => {
       cancelled = true;
@@ -246,7 +217,7 @@ export function PlanningDashboard() {
       </ShellTopbarActions>
 
       <PageHeader
-        title="Coach Planning Hub"
+        title="Today"
         subtitle={subtitle}
         actions={<WeekNavigator label="Team week" weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} />}
       />

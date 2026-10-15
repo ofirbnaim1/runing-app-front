@@ -934,3 +934,33 @@ export interface TrainingLoadResponseDto {
   garminConnected?: boolean;
   weeks?: TrainingLoadWeekDto[];
 }
+
+/** B16: one local day of the fitness series. All numbers are TRIMP points, one decimal. */
+export interface FitnessDayDto {
+  date: string;
+  load: number;
+  fitness: number;
+  fatigue: number;
+  /** fitness − fatigue. */
+  form: number;
+}
+
+/** B16: fresh (form > 5) | neutral (−10 to 5) | tired (−30 to below −10) | overreaching (below −30). */
+export type FormLabel = 'fresh' | 'neutral' | 'tired' | 'overreaching';
+
+/** B16: GET /api/athlete/fitness and GET /api/coach/athletes/{athleteId}/fitness. */
+export interface FitnessResponseDto {
+  athleteId?: string;
+  method?: string;
+  fitnessDays?: number;
+  fatigueDays?: number;
+  hrInputsAvailable?: boolean;
+  garminConnected?: boolean;
+  runCount?: number;
+  runsWithoutHr?: number;
+  /** Oldest first; the last entry is today. */
+  days?: FitnessDayDto[];
+  current?: { fitness: number; fatigue: number; form: number; formLabel: FormLabel | string } | null;
+  /** Fitness today minus fitness 7 days ago. */
+  rampRate7d?: number;
+}

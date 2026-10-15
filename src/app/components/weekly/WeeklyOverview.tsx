@@ -120,9 +120,11 @@ function WeeklySkeleton() {
 type WeeklyOverviewProps = {
   /** Week-by-week table rendered under the overview, given the loaded runs (null while loading). */
   renderHistory?: (runs: WorkoutSummaryListItemDto[] | null) => ReactNode;
+  /** Extra section at the very bottom of the screen (e.g. the "Fitness & form" card). */
+  footer?: ReactNode;
 };
 
-export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
+export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
   const navigate = useNavigate();
   const { athleteEmail, authContext } = useSession();
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
@@ -422,6 +424,8 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
           {renderHistory(loading ? null : runs)}
         </section>
       ) : null}
+
+      {footer}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { apiClient, cachedGet } from './client';
 import type {
   AssignedWorkout,
   AssignmentBatchCancelResponse,
@@ -44,11 +44,13 @@ import type {
   AthleteTrainingProfileDto,
   LinkPlannedWorkoutActivityRequestDto,
   TrainingLoadResponseDto,
+  FitnessResponseDto,
   WeeklyRunningTargetDto,
 } from './contracts';
 import type {
   AthleteWeeklySummaryResponse,
   CoachDashboardResponse,
+  CoachPlanningSummaryResponse,
   CoachRosterQuery,
   CoachRosterResponse,
   UpdateAthleteHrZonesRequest,
@@ -143,7 +145,7 @@ export async function deletePlanningGroup(clubId: string, coachEmail: string, gr
 }
 
 export async function getWorkoutTemplates(clubId: string) {
-  const response = await apiClient.get<ListResponse<WorkoutTemplate>>('/api/coach/workout-templates', {
+  const response = await cachedGet<ListResponse<WorkoutTemplate>>('/api/coach/workout-templates', {
     params: { clubId },
   });
 
@@ -351,12 +353,12 @@ export async function getCoachRoster(query: CoachRosterQuery = {}) {
   const params: CoachRosterQuery = {};
   if (query.weekStart) params.weekStart = query.weekStart;
   if (query.groupId) params.groupId = query.groupId;
-  const response = await apiClient.get<CoachRosterResponse>('/api/coach/roster', { params });
+  const response = await cachedGet<CoachRosterResponse>('/api/coach/roster', { params });
   return response.data;
 }
 
 export async function getCoachAthleteWeeklySummary(athleteId: string, weekStart?: string) {
-  const response = await apiClient.get<AthleteWeeklySummaryResponse>(
+  const response = await cachedGet<AthleteWeeklySummaryResponse>(
     `/api/coach/athletes/${encodeURIComponent(athleteId)}/weekly-summary`,
     { params: weekStart ? { weekStart } : undefined },
   );
@@ -406,5 +408,20 @@ export async function unlinkAssignmentActivity(assignedWorkoutId: string) {
   const response = await apiClient.delete<AssignedWorkout>(
     `/api/coach/assignments/${encodeURIComponent(assignedWorkoutId)}/activity`,
   );
+  return response.data;
+}
+
+// B16: daily fitness, fatigue and form of an athlete of the coach's club; `days` 7–120 (90 on the server).
+export async function getCoachAthleteFitness(athleteId: string, days?: number) {
+  const response = await cachedGet<FitnessResponseDto>(
+    `/api/coach/athletes/${encodeURIComponent(athleteId)}/fitness`,
+    days ? { params: { days } } : undefined,
+  );
+  return response.data;
+}
+
+// Counts for the coach hub cards in one small request (instead of four full lists).
+export async function getCoachPlanningSummary() {
+  const response = await cachedGet<CoachPlanningSummaryResponse>('/api/coach/planning-summary');
   return response.data;
 }

@@ -1,4 +1,4 @@
-import { apiClient, buildApiUrl } from './client';
+import { apiClient, buildApiUrl, cachedGet } from './client';
 import type {
   DashboardRange,
   AuthMeDto,
@@ -34,13 +34,14 @@ import type {
   AthleteTrainingProfileDto,
   LinkPlannedWorkoutActivityRequestDto,
   TrainingLoadResponseDto,
+  FitnessResponseDto,
   AthleteFeedbackDto,
   SaveAthleteFeedbackRequestDto,
 } from './contracts';
 import type { AssignedWorkout } from './planning-contracts';
 
 export async function fetchHomeDashboard(athleteEmail: string, range: DashboardRange) {
-  const response = await apiClient.get<HomeDashboardDto>('/api/dashboard/home', {
+  const response = await cachedGet<HomeDashboardDto>('/api/dashboard/home', {
     params: { athleteEmail, range },
   });
 
@@ -48,12 +49,12 @@ export async function fetchHomeDashboard(athleteEmail: string, range: DashboardR
 }
 
 export async function fetchMyWeeklyRunningTarget() {
-  const response = await apiClient.get<WeeklyRunningTargetDto>('/api/weekly-running-target');
+  const response = await cachedGet<WeeklyRunningTargetDto>('/api/weekly-running-target');
   return response.data;
 }
 
 export async function fetchWorkouts(params: WorkoutSearchParams) {
-  const response = await apiClient.get<WorkoutSearchResponseDto>('/api/workouts', {
+  const response = await cachedGet<WorkoutSearchResponseDto>('/api/workouts', {
     params,
   });
 
@@ -64,7 +65,7 @@ export async function fetchAthleteWorkouts(query?: AthleteWorkoutsQuery) {
   const entries = Object.entries({ executionStatus: query?.executionStatus, dateFrom: query?.dateFrom, dateTo: query?.dateTo })
     .filter(([, value]) => Boolean(value));
   const params = entries.length > 0 ? Object.fromEntries(entries) : undefined;
-  const response = await apiClient.get<AthleteWorkoutListResponseDto>('/api/athlete/workouts', params ? { params } : undefined);
+  const response = await cachedGet<AthleteWorkoutListResponseDto>('/api/athlete/workouts', params ? { params } : undefined);
   return response.data;
 }
 
@@ -253,5 +254,11 @@ export async function fetchMyTrainingLoad(weeks?: number) {
 // D5: HR zones, VDOT and pace table for the signed-in athlete.
 export async function fetchMyTrainingProfile() {
   const response = await apiClient.get<AthleteTrainingProfileDto>('/api/athlete/training-profile');
+  return response.data;
+}
+
+// B16: daily fitness, fatigue and form of the signed-in athlete; `days` 7–120 (90 on the server).
+export async function fetchMyFitness(days?: number) {
+  const response = await cachedGet<FitnessResponseDto>('/api/athlete/fitness', days ? { params: { days } } : undefined);
   return response.data;
 }
