@@ -15,7 +15,7 @@ import { toApiError } from '../api/client';
 import { compareWorkouts, fetchWorkouts } from '../api/runcompare';
 import { WorkoutSelector } from '../components/WorkoutSelector';
 import { CompareLineChart, type CompareSeries } from '../components/compare/CompareLineChart';
-import { GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, SegmentedControl, StatTile, ToneBadge } from '../components/glass';
+import { GlassCard, GlassErrorState, GlassLoadingState, GlassSkeleton, PageHeader, SegmentedControl, StatTile, ToneBadge } from '../components/glass';
 import { cn } from '../components/ui/utils';
 import type { Workout } from '../data/workouts';
 import { useSession } from '../session-provider';
@@ -358,13 +358,13 @@ function ComparisonMatrix({
                     key={`${sectionTitle}-${item.activityId}-header`}
                     className="min-w-36 px-3 py-2.5 font-medium sm:min-w-40 sm:px-4 sm:py-3"
                   >
-                    <div className="line-clamp-2 text-xs font-semibold leading-4 text-zinc-100 sm:text-sm">
+                    <div className="line-clamp-2 text-xs font-semibold leading-4 text-g-text sm:text-sm">
                       {item.workoutName || 'Workout'}
                     </div>
-                    <div className="mt-1 text-xs font-normal text-zinc-500" dir="ltr">
+                    <div className="mt-1 text-xs font-normal text-g-muted" dir="ltr">
                       {buildHeaderDate(item)}
                     </div>
-                    <div className="mt-1 text-xs font-normal text-zinc-500">{getRunOriginLabel(getRunOrigin(item))}</div>
+                    <div className="mt-1 text-xs font-normal text-g-muted">{getRunOriginLabel(getRunOrigin(item))}</div>
                   </th>
                 ))}
               </tr>
@@ -375,30 +375,30 @@ function ComparisonMatrix({
                   {WORKOUT_COMPARISON_METRICS.map((metric, metricIndex) => (
                     <tr
                       key={`${row.key}-${metric.key}`}
-                      className={`border-t border-zinc-800/70 ${
-                        metricIndex === 0 ? 'bg-zinc-950/20' : 'bg-transparent'
+                      className={`border-t border-g-hair-soft ${
+                        metricIndex === 0 ? 'bg-black/20' : 'bg-transparent'
                       }`}
                     >
                       {metricIndex === 0 ? (
                         <th
                           rowSpan={WORKOUT_COMPARISON_METRICS.length}
                           scope="rowgroup"
-                          className="align-top px-3 py-3 text-left font-semibold text-white sm:px-4"
+                          className="align-top px-3 py-3 text-left font-semibold text-g-text sm:px-4"
                         >
                           {row.label}
                         </th>
                       ) : null}
                       <th
                         scope="row"
-                        className="px-3 py-2 text-left font-medium text-zinc-300 sm:px-4 sm:py-2.5"
+                        className="px-3 py-2 text-left font-medium text-g-text-2 sm:px-4 sm:py-2.5"
                       >
                         <div>{metric.label}</div>
-                        <div className="mt-0.5 text-xs font-normal text-zinc-500">{metric.unit}</div>
+                        <div className="mt-0.5 text-xs font-normal text-g-muted">{metric.unit}</div>
                       </th>
                       {items.map((item) => (
                         <td
                           key={`${row.key}-${item.activityId}-${metric.key}`}
-                          className="whitespace-nowrap px-3 py-2 text-zinc-100 sm:px-4 sm:py-2.5"
+                          className="whitespace-nowrap px-3 py-2 text-g-text sm:px-4 sm:py-2.5"
                           dir="ltr"
                         >
                           {formatWorkoutComparisonMetric(metric.key, row.cells[item.activityId] ?? null, isSummary)}
@@ -408,7 +408,7 @@ function ComparisonMatrix({
                   ))}
                   {rowIndex === rows.length - 1 ? null : (
                     <tr aria-hidden="true">
-                      <td colSpan={items.length + 2} className="h-2 bg-zinc-950/30 p-0" />
+                      <td colSpan={items.length + 2} className="h-2 bg-black/30 p-0" />
                     </tr>
                   )}
                 </Fragment>
@@ -431,10 +431,13 @@ export function WorkoutComparison() {
   const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<string[]>(() => resolveCompareIds(location.search, location.state));
   const [availableWorkouts, setAvailableWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
   const [comparison, setComparison] = useState<WorkoutComparisonResponseDto | null>(null);
-  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryLoading, setLibraryLoading] = useState(() => Boolean(athleteEmail));
   const [comparisonLoading, setComparisonLoading] = useState(false);
   const [libraryError, setLibraryError] = useState('');
   const [comparisonError, setComparisonError] = useState('');
+  // Bumped by "Try again" to refetch the run list / the comparison.
+  const [libraryReload, setLibraryReload] = useState(0);
+  const [comparisonReload, setComparisonReload] = useState(0);
 
   // Another athlete (coach switching who they view) starts from an empty comparison.
   const athleteRef = useRef(athleteEmail);
@@ -499,7 +502,7 @@ export function WorkoutComparison() {
     return () => {
       cancelled = true;
     };
-  }, [athleteEmail]);
+  }, [athleteEmail, libraryReload]);
 
   useEffect(() => {
     if (!athleteEmail || selectedWorkoutIds.length < 2) {
@@ -536,7 +539,7 @@ export function WorkoutComparison() {
     return () => {
       cancelled = true;
     };
-  }, [athleteEmail, selectedWorkoutIds]);
+  }, [athleteEmail, selectedWorkoutIds, comparisonReload]);
 
   const selectorWorkouts = useMemo(() => availableWorkouts.map(toSelectorWorkout), [availableWorkouts]);
 
@@ -703,7 +706,9 @@ export function WorkoutComparison() {
             colorFor={(id) => getCompareColor(colorSlots, id)}
           />
           {libraryLoading ? <GlassLoadingState variant="inline" label="Loading your runs..." /> : null}
-          {libraryError ? <p role="alert" className="m-0 text-[13px] text-missed">{libraryError}</p> : null}
+          {libraryError && !libraryLoading ? (
+            <GlassErrorState variant="inline" title="Could not load your runs" description={libraryError} onRetry={() => setLibraryReload((key) => key + 1)} />
+          ) : null}
           {!libraryLoading && !libraryError && selectorWorkouts.length === 0 ? (
             <p className="g-small g-muted m-0">No running workouts are available yet for comparison.</p>
           ) : null}
@@ -715,10 +720,16 @@ export function WorkoutComparison() {
 
       {selectedWorkoutIds.length >= 2 ? (
         <>
-          {comparisonLoading && !comparison ? <GlassLoadingState label="Comparing workouts..." /> : null}
+          {comparisonLoading && !comparison ? (
+            <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" aria-busy="true" data-testid="compare-skeleton">
+              <span className="sr-only" role="status">Comparing workouts...</span>
+              <div className="g-glass g-card flex flex-col gap-3"><GlassSkeleton height={14} width="40%" /><GlassSkeleton height={220} /></div>
+              <div className="g-glass g-card flex flex-col gap-3"><GlassSkeleton height={14} width="50%" /><GlassSkeleton height={28} /><GlassSkeleton height={92} /></div>
+            </div>
+          ) : null}
 
           {comparisonError && !comparisonLoading ? (
-            <GlassEmptyState title="Could not load workout comparison" description={comparisonError} />
+            <GlassErrorState title="Could not load workout comparison" description={comparisonError} onRetry={() => setComparisonReload((key) => key + 1)} />
           ) : null}
 
           {comparison ? (
@@ -764,7 +775,6 @@ export function WorkoutComparison() {
                           label="Pace"
                           value={`${verdict.paceDeltaSeconds < 0 ? '−' : '+'}${Math.abs(verdict.paceDeltaSeconds)} s`}
                           sub="per km, fastest vs slowest"
-                          tone="accent"
                         />
                         {verdict.hrDelta !== null ? (
                           <StatTile
@@ -772,7 +782,6 @@ export function WorkoutComparison() {
                             value={`${verdict.hrDelta < 0 ? '−' : verdict.hrDelta > 0 ? '+' : ''}${Math.abs(verdict.hrDelta)}`}
                             unit=" bpm"
                             sub="same two runs"
-                            tone="accent"
                           />
                         ) : null}
                       </div>
@@ -813,11 +822,11 @@ export function WorkoutComparison() {
                         <tr key={row.key}>
                           <td className="text-g-text">{row.label}</td>
                           {row.cells.map((cell) => (
-                            <td key={cell.activityId} className={cn('g-num whitespace-nowrap', row.best?.activityId === cell.activityId ? 'text-g-accent' : 'text-g-text')}>
+                            <td key={cell.activityId} className={cn('g-num whitespace-nowrap', row.best?.activityId === cell.activityId ? 'g-tone-good font-semibold' : 'text-g-text')}>
                               {cell.display}
                             </td>
                           ))}
-                          <td>{row.best ? <ToneBadge tone="actual">{row.best.label}</ToneBadge> : <span className="g-muted">—</span>}</td>
+                          <td>{row.best ? <ToneBadge tone="good">{row.best.label}</ToneBadge> : <span className="g-muted">—</span>}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -828,7 +837,7 @@ export function WorkoutComparison() {
                     <div key={row.key} className="g-tile flex min-w-0 flex-col gap-2.5 p-3.5">
                       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                         <h3 className="g-h3 m-0">{row.label}</h3>
-                        {row.best ? <ToneBadge tone="actual">Best {row.best.label}</ToneBadge> : null}
+                        {row.best ? <ToneBadge tone="good">Best {row.best.label}</ToneBadge> : null}
                       </div>
                       <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
                         {row.cells.map((cell, index) => (

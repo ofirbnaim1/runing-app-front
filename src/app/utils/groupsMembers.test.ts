@@ -50,10 +50,10 @@ test('Garmin badge follows the roster garminStatus and hides unknown values', ()
   assert.equal(getGarminStatusBadge('other'), null);
 });
 
-test('role tones', () => {
-  assert.equal(getMemberRoleTone('Owner'), 'actual');
-  assert.equal(getMemberRoleTone('admin'), 'actual');
-  assert.equal(getMemberRoleTone('coach'), 'planned');
+test('role tones are neutral: a role is not a status colour', () => {
+  assert.equal(getMemberRoleTone('Owner'), 'neutral');
+  assert.equal(getMemberRoleTone('admin'), 'neutral');
+  assert.equal(getMemberRoleTone('coach'), 'neutral');
   assert.equal(getMemberRoleTone('athlete'), 'neutral');
   assert.equal(getMemberRoleTone(undefined), 'neutral');
 });

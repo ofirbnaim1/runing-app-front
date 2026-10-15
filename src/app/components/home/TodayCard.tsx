@@ -118,7 +118,7 @@ export function TodayCard({ state, stepSegments, delivery, onOpenWorkout, onOpen
           {state.status === 'partial' || !state.workout ? <StatusBadge status={state.status === 'partial' ? 'partial' : 'unplanned'} /> : null}
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="g-h2 m-0 inline-flex items-center gap-2 text-actual">
+          <p className="g-h2 m-0 inline-flex items-center gap-2 g-tone-good">
             Done
             <Check aria-hidden="true" className="h-5 w-5" />
           </p>

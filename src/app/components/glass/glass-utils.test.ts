@@ -16,14 +16,14 @@ import {
 } from './glass-utils.ts';
 
 test('execution statuses map to the Glass badge tones from the mocks', () => {
-  assert.equal(getExecutionStatusTone('completed'), 'actual');
+  assert.equal(getExecutionStatusTone('completed'), 'good');
   assert.equal(getExecutionStatusTone('partial'), 'partial');
-  assert.equal(getExecutionStatusTone('missed'), 'missed');
+  assert.equal(getExecutionStatusTone('missed'), 'bad');
   assert.equal(getExecutionStatusTone('planned'), 'planned');
   assert.equal(getExecutionStatusTone('unplanned'), 'neutral');
   assert.equal(getExecutionStatusTone('cancelled'), 'neutral');
   for (const status of EXECUTION_STATUSES) {
-    assert.match(getBadgeToneClass(getExecutionStatusTone(status)), /^g-badge-(actual|partial|missed|planned|neutral)$/);
+    assert.match(getBadgeToneClass(getExecutionStatusTone(status)), /^g-badge-(good|partial|bad|planned|neutral)$/);
   }
 });
 

@@ -48,8 +48,17 @@
   --g-missed: #ff7a5c;
   --g-partial: #f5c76b;
   --g-sync: #93a4ff;
-  --g-positive: #eba6ff;
-  --g-negative: #ff8e74;
+
+  /* Status by meaning (single source: src/app/utils/statusTone.ts). Purple is the brand only.
+     good = green, partial = amber, bad = red, planned = blue-grey, neutral = grey. */
+  --g-good: #5fd49a;
+  --g-good-soft: #8be5b6;
+  --g-bad: #ff7a5c;
+  --g-bad-soft: #ff8e74;
+  --g-status-planned: #9aaac6;
+  --g-status-neutral: #9e97ae;
+  --g-positive: var(--g-good);
+  --g-negative: var(--g-bad-soft);
   --g-warning: #f7d184;
 
   /* Heart-rate zones */
@@ -268,6 +277,29 @@ body::after {
   .g-pos { color: var(--g-positive); }
   .g-neg { color: var(--g-negative); }
   .g-warn { color: var(--g-warning); }
+
+  /* Status text and fills by meaning (statusTone.ts). */
+  .g-tone-good { color: var(--g-good-soft); }
+  .g-tone-partial { color: var(--g-warning); }
+  .g-tone-bad { color: var(--g-bad-soft); }
+  .g-tone-planned { color: var(--g-status-planned); }
+  .g-tone-neutral { color: var(--g-text-2); }
+  .g-tone-brand { color: var(--g-accent); }
+  .g-fill-good { background: var(--g-good); }
+  .g-fill-partial { background: var(--g-partial); }
+  .g-fill-bad { background: var(--g-bad); }
+  .g-fill-planned { background: var(--g-status-planned); }
+  .g-fill-neutral { background: var(--g-status-neutral); }
+  .g-fill-brand { background: var(--g-accent); }
+
+  /* Status glyph (✓ ◐ ✕ ○ –): the shape that goes with the colour. */
+  .g-glyph {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    flex: none;
+    vertical-align: middle;
+  }
 
   .g-link {
     color: var(--g-accent);
@@ -686,29 +718,55 @@ body::after {
 
   .g-badge-plain::before { display: none; }
 
+  /* `actual` is the legacy name of the "done" badge: it reads as good (green), not orchid. */
+  .g-badge-good,
   .g-badge-actual {
-    color: #eba6ff;
-    background: rgba(229, 139, 255, 0.1);
-    box-shadow: inset 0 0 0 1px rgba(229, 139, 255, 0.28);
+    color: var(--g-good-soft);
+    background: rgba(95, 212, 154, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(95, 212, 154, 0.3);
   }
 
   .g-badge-planned,
   .g-badge-sync {
-    color: #a9b6ff;
-    background: rgba(147, 164, 255, 0.1);
-    box-shadow: inset 0 0 0 1px rgba(147, 164, 255, 0.28);
+    color: #b4c1da;
+    background: rgba(154, 170, 198, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(154, 170, 198, 0.28);
   }
 
+  /* Planned is a hollow ring, not a filled dot, so it differs by shape too. */
+  .g-badge-planned::before,
+  .g-badge-sync::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+
+  .g-badge-bad,
   .g-badge-missed {
-    color: #ff8e74;
+    color: var(--g-bad-soft);
     background: rgba(255, 122, 92, 0.1);
     box-shadow: inset 0 0 0 1px rgba(255, 122, 92, 0.3);
+  }
+
+  /* Missed is a square, not a dot. */
+  .g-badge-bad::before,
+  .g-badge-missed::before { border-radius: 1px; }
+
+  .g-badge-brand {
+    color: var(--g-accent-soft);
+    background: rgba(227, 160, 255, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(227, 160, 255, 0.28);
   }
 
   .g-badge-partial {
     color: #f7d184;
     background: rgba(245, 199, 107, 0.1);
     box-shadow: inset 0 0 0 1px rgba(245, 199, 107, 0.28);
+  }
+
+  /* Partial is a half-filled dot. */
+  .g-badge-partial::before {
+    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+    box-shadow: inset 0 0 0 1.5px currentColor;
   }
 
   .g-badge-neutral {
@@ -752,6 +810,8 @@ body::after {
   .g-progress-actual > span { background: var(--g-actual); }
   .g-progress-partial > span { background: var(--g-partial); box-shadow: 0 0 12px rgba(245, 199, 107, 0.45); }
   .g-progress-missed > span { background: var(--g-missed); box-shadow: 0 0 12px rgba(255, 122, 92, 0.45); }
+  .g-progress-good > span { background: var(--g-good); box-shadow: 0 0 12px rgba(95, 212, 154, 0.45); }
+  .g-progress-bad > span { background: var(--g-bad); box-shadow: 0 0 12px rgba(255, 122, 92, 0.45); }
 
   .g-zones {
     display: flex;
@@ -1017,10 +1077,34 @@ body::after {
 
   .g-state-icon svg { width: 24px; height: 24px; }
 
+  .g-state-icon-bad {
+    color: var(--g-bad-soft);
+    background: rgba(255, 122, 92, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(255, 122, 92, 0.28);
+  }
+
+  /* Skeleton placeholder: a soft shimmer, still under reduced motion. */
+  .g-skeleton {
+    display: block;
+    width: 100%;
+    border-radius: var(--g-r-sm);
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.04) 100%);
+    background-size: 200% 100%;
+    animation: g-skeleton-shimmer 1.4s ease-in-out infinite;
+  }
+
+  .g-skeleton-pill { border-radius: 999px; }
+
+  @keyframes g-skeleton-shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .g-btn,
     .g-nav-link,
     .g-toggle::after { transition: none; }
+    .g-skeleton { animation: none; }
   }
 }
 

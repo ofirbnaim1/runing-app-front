@@ -1,4 +1,5 @@
 import { cn } from './ui/utils';
+import { getStatusTone } from '../utils/statusTone';
 import {
   ADHERENCE_HINT,
   ADHERENCE_LABEL,
@@ -8,10 +9,11 @@ import {
   type PlanScoreTone,
 } from '../utils/planScores';
 
+// Colour by meaning (utils/statusTone.ts): on target = green, part = amber, low = red.
 export const PLAN_SCORE_TEXT_CLASS: Record<PlanScoreTone, string> = {
-  actual: 'text-actual',
-  partial: 'text-partial',
-  missed: 'text-missed',
+  actual: getStatusTone('actual').textClass,
+  partial: getStatusTone('partial').textClass,
+  missed: getStatusTone('missed').textClass,
 };
 
 type PlanScoresInlineProps = {

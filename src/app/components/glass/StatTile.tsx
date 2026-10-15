@@ -2,7 +2,9 @@ import type { ReactNode } from 'react';
 import { cn } from '../ui/utils';
 import type { GlassSurface } from './GlassCard';
 
-export type StatTone = 'default' | 'accent' | 'planned' | 'actual' | 'missed' | 'partial' | 'positive' | 'negative';
+/** Value colour. Status tones go by meaning (utils/statusTone.ts): `actual` / `positive` read as good,
+ * `missed` / `negative` as bad. `accent` is the brand purple. */
+export type StatTone = 'default' | 'accent' | 'planned' | 'actual' | 'missed' | 'partial' | 'positive' | 'negative' | 'good' | 'bad';
 
 export type StatTileProps = {
   label: ReactNode;
@@ -25,11 +27,13 @@ const TONE_CLASS: Record<StatTone, string> = {
   default: '',
   accent: 'text-g-accent',
   planned: 'text-planned',
-  actual: 'text-actual',
-  missed: 'text-missed',
-  partial: 'text-partial',
-  positive: 'g-pos',
-  negative: 'g-neg',
+  actual: 'g-tone-good',
+  missed: 'g-tone-bad',
+  partial: 'g-tone-partial',
+  positive: 'g-tone-good',
+  negative: 'g-tone-bad',
+  good: 'g-tone-good',
+  bad: 'g-tone-bad',
 };
 
 const SIZE_CLASS = {

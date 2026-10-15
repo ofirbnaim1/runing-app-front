@@ -26,7 +26,7 @@ test('athlete feedback renders chips, a read-only coach card and a two-tap form'
     const chips = render(ui.FeedbackChips, { feedback });
     assert.match(chips, /RPE 7 · Hard/);
     assert.match(chips, /class="sr-only">Effort 7 out of 10, hard</);
-    assert.match(chips, /g-badge-missed[^"]*"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>Pain<\/span>/);
+    assert.match(chips, /g-badge-bad[^"]*"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>Pain<\/span>/);
     assert.doesNotMatch(render(ui.FeedbackChips, { feedback: { ...feedback, pain: false } }), /Pain/);
     assert.equal(render(ui.FeedbackChips, { feedback: null }), '');
 

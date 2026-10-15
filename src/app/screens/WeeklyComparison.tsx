@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Calendar } from 'lucide-react';
-import { Card } from '../components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { GlassEmptyState, GlassErrorState, GlassSkeleton, PageHeader } from '../components/glass';
 import { SortableColumnHeader, parseDateSortValue, useSortableRows, type SortValue } from '../components/table/sorting';
 import type {
   WeeklyComparisonResponseDto,
@@ -10,9 +9,9 @@ import type {
 } from '../api/contracts';
 import { compareWeekly, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
-import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 import { formatDistance, formatDuration } from '../utils/formatters';
+import { getChangeMeaning, getStatusTone } from '../utils/statusTone';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
 import {
   WEEKLY_RANGE_OPTIONS,
@@ -120,17 +119,9 @@ function buildPercentChange(current: number, previous: number) {
 }
 
 function getChangeTone(state: ChangeState) {
-  switch (state) {
-    case 'up':
-    case 'new':
-      return 'text-emerald-400';
-    // A lower-volume week (recovery, taper) is not a bad outcome, so it is not shown in red.
-    case 'down':
-    case 'flat':
-      return 'text-zinc-300';
-    default:
-      return 'text-zinc-500';
-  }
+  // By meaning (utils/statusTone): more volume is good (green). A lower-volume week (recovery, taper)
+  // is not a bad outcome, so a decrease stays neutral, never red; the arrow and sign carry the direction.
+  return getStatusTone(getChangeMeaning(state)).textClass;
 }
 
 function ChangeCell({ label, state }: { label: string; state: ChangeState }) {
@@ -166,7 +157,7 @@ function MetricWithChange({
 }) {
   return (
     <div className="min-w-0 leading-tight">
-      <div className="truncate text-zinc-200">{value}</div>
+      <div className="truncate text-g-text">{value}</div>
       <div className="mt-0.5 text-[10px] leading-tight sm:text-[11px]">
         <ChangeCell label={changeLabel} state={changeState} />
       </div>
@@ -178,9 +169,11 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
   const { athleteEmail } = useSession();
   const [workouts, setWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
   const [comparisonResponse, setComparisonResponse] = useState<WeeklyComparisonResponseDto | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [visibleRange, setVisibleRange] = useState<WeeklyVisibleRange>('8');
+  // Bumped by "Try again" to refetch.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     setWorkouts([]);
@@ -240,7 +233,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
     return () => {
       cancelled = true;
     };
-  }, [athleteEmail, runs]);
+  }, [athleteEmail, runs, reloadKey]);
 
   const weekOptions = useMemo(() => buildWeekOptions(workouts), [workouts]);
   const periods = useMemo(
@@ -285,11 +278,8 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
 
   if (!athleteEmail) {
     return (
-      <div className={`${embedded ? 'px-0' : 'min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6'}`}>
-        <Card className="max-w-md w-full border-zinc-800 bg-zinc-900/50 p-6">
-          <h1 className="mb-2 text-xl font-semibold">Missing athlete context</h1>
-          <p className="text-sm text-zinc-400">Log in again before loading weekly analysis.</p>
-        </Card>
+      <div className={embedded ? '' : 'flex min-w-0 flex-col px-4 pt-safe pt-8 pb-8 lg:p-0'}>
+        <GlassEmptyState title="Missing athlete context" description="Log in again before loading weekly analysis." />
       </div>
     );
   }
@@ -297,50 +287,36 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
   const content = (
     <>
       {!embedded ? (
-        <div className="px-4 pt-safe pt-8 pb-4">
-          <div className="mb-2 flex items-center gap-3">
-            <Calendar className="h-6 w-6 text-blue-400" />
-            <h1 className="text-2xl font-bold">Weekly Comparison</h1>
-          </div>
-          <p className="text-sm text-zinc-400">Compare your weekly distance, time, and run count over time.</p>
-        </div>
+        <PageHeader title="Weekly Comparison" subtitle="Compare your weekly distance, time, and run count over time." />
       ) : null}
 
-      {loading ? (
-        <div className={embedded ? '' : 'px-4'}>
-          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/50 p-8" />
+      {loading || runs === null ? (
+        <div className="g-glass g-card flex min-w-0 flex-col gap-3" aria-busy="true" data-testid="weekly-table-skeleton">
+          <span className="sr-only" role="status">Loading weekly comparison...</span>
+          {[0, 1, 2, 3, 4].map((index) => <GlassSkeleton key={index} height={28} />)}
         </div>
       ) : error ? (
-        <div className={embedded ? '' : 'px-4'}>
-          <Card className="g-glass g-card p-8 text-center">
-            <p className="text-zinc-300">{error}</p>
-          </Card>
-        </div>
+        <GlassErrorState
+          title="Could not load the week-by-week table"
+          description={error}
+          onRetry={() => setReloadKey((key) => key + 1)}
+        />
       ) : weekOptions.length < 2 ? (
-        <div className={embedded ? '' : 'px-4'}>
-          <Card className="g-glass g-card p-8 text-center">
-            <p className="text-zinc-400">At least two calendar weeks are needed for weekly comparison.</p>
-          </Card>
-        </div>
+        <GlassEmptyState title="Not enough weeks yet" description="At least two calendar weeks are needed for weekly comparison." />
       ) : (
-        <div className={embedded ? '' : 'px-4'}>
-          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="w-full min-w-0 sm:w-52">
-              <label className="mb-2 block text-xs font-medium text-zinc-400">Show</label>
-              <Select value={visibleRange} onValueChange={(value) => setVisibleRange(value as WeeklyVisibleRange)}>
-                <SelectTrigger className="w-full min-w-0 bg-zinc-900 text-base text-white sm:text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="border-zinc-800 bg-zinc-900">
-                  {WEEKLY_RANGE_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value} className="text-white">{option.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="g-field w-full min-w-0 sm:w-52">
+              <label htmlFor="weekly-range">Show</label>
+              <select id="weekly-range" value={visibleRange} onChange={(event) => setVisibleRange(event.target.value as WeeklyVisibleRange)}>
+                {WEEKLY_RANGE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{option.label}</option>
+                ))}
+              </select>
             </div>
           </div>
 
-          <Card className="g-glass g-card overflow-hidden p-0">
+          <div className="g-glass g-card overflow-hidden p-0">
             <div className="g-table-scroll w-full overflow-x-auto" data-weekly-table-wrapper>
               <table className="w-full table-fixed text-left text-[10px] min-[380px]:text-[11px] sm:text-sm" data-weekly-table>
                 <colgroup>
@@ -349,14 +325,14 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                   <col className="w-[25%]" />
                   <col className="w-[10%]" />
                 </colgroup>
-                <thead className="bg-white/[0.03] text-[9px] tracking-[0.02em] text-zinc-400 min-[380px]:text-[10px] sm:text-xs sm:tracking-[0.04em]">
+                <thead className="bg-white/[0.03] text-[9px] tracking-[0.02em] text-g-muted min-[380px]:text-[10px] sm:text-xs sm:tracking-[0.04em]">
                   <tr>
                     <SortableColumnHeader
                       sortKey="week"
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
                       className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
-                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-zinc-100"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-g-text"
                     >
                       Week
                     </SortableColumnHeader>
@@ -365,7 +341,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
                       className="px-1 py-2 text-[9px] font-medium min-[380px]:text-[10px] sm:px-2 sm:py-2.5 sm:text-xs"
-                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-zinc-100"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-g-text"
                     >
                       Distance
                     </SortableColumnHeader>
@@ -374,7 +350,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
                       className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
-                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-zinc-100"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-g-text"
                     >
                       Time
                     </SortableColumnHeader>
@@ -383,7 +359,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
                       className="px-0.5 py-2 text-center font-medium sm:px-1 sm:py-2.5"
-                      buttonClassName="inline-flex max-w-full items-center justify-center gap-1 text-center transition-colors hover:text-zinc-100"
+                      buttonClassName="inline-flex max-w-full items-center justify-center gap-1 text-center transition-colors hover:text-g-text"
                     >
                       Runs
                     </SortableColumnHeader>
@@ -392,7 +368,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                 <tbody>
                   {sortedVisibleRows.map((row) => (
                     <tr key={`${row.dateFrom}:${row.dateTo}`} className="border-t border-g-hair-soft align-top">
-                      <td className="px-1 py-2 font-medium text-white sm:px-2 sm:py-2.5" dir="ltr">
+                      <td className="px-1 py-2 font-medium text-g-text sm:px-2 sm:py-2.5" dir="ltr">
                         <div className="truncate">{row.weekLabel}</div>
                       </td>
                       <td className="px-1 py-2 sm:px-2 sm:py-2.5">
@@ -409,7 +385,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                           changeState={row.totalTimeChangeState}
                         />
                       </td>
-                      <td className="px-0.5 py-2 text-center text-zinc-200 sm:px-1 sm:py-2.5">
+                      <td className="px-0.5 py-2 text-center text-g-text sm:px-1 sm:py-2.5">
                         <div>{row.workoutCount}</div>
                       </td>
                     </tr>
@@ -420,18 +396,18 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
             <div className="border-t border-g-hair px-3 py-2 text-xs text-g-muted">
               Showing {visibleRows.length} of {tableRows.length} weeks
             </div>
-          </Card>
+          </div>
         </div>
       )}
     </>
   );
 
   if (embedded) {
-    return <div className="space-y-6">{content}</div>;
+    return <div className="flex min-w-0 flex-col gap-4">{content}</div>;
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
+    <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:p-0">
       {content}
     </div>
   );
