@@ -16,3 +16,13 @@ test('change labels carry a sign so direction does not depend on color', () => {
   assert.match(source, /<ArrowDown aria-hidden="true"/);
   assert.match(source, /<ArrowUp aria-hidden="true"/);
 });
+
+test('the week-by-week table has no "All weeks" option and asks the API for at most 12 weeks', () => {
+  const overview = readFileSync(resolve(process.cwd(), 'src/app/components/weekly/WeeklyOverview.tsx'), 'utf8');
+  assert.doesNotMatch(source, /All weeks|value="all"|visibleRange === 'all'/);
+  assert.match(source, /WEEKLY_RANGE_OPTIONS\.map\(\(option\) => \(/);
+  // The request and the table share the capped week list from utils/weeklyComparisonWeeks.
+  assert.match(source, /const weekOptions = buildWeekOptions\(runningWorkouts\);\s*if \(weekOptions\.length >= 2\) \{\s*const response = await compareWeekly\(/);
+  assert.doesNotMatch(source, /function buildWeekOptions/);
+  assert.doesNotMatch(overview, />All weeks</);
+});

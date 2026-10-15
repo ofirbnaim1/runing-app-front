@@ -427,7 +427,7 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
 
       {renderHistory ? (
         <section className="flex min-w-0 flex-col gap-3" aria-labelledby="weekly-history-title">
-          <h2 className="g-label m-0 px-1" id="weekly-history-title">All weeks</h2>
+          <h2 className="g-label m-0 px-1" id="weekly-history-title">Week by week</h2>
           {renderHistory(loading ? null : runs)}
         </section>
       ) : null}

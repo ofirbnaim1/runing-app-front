@@ -4,7 +4,6 @@ import { Card } from '../components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { SortableColumnHeader, parseDateSortValue, useSortableRows, type SortValue } from '../components/table/sorting';
 import type {
-  WeeklyComparisonPeriodRequestDto,
   WeeklyComparisonResponseDto,
   WeeklyComparisonPeriodSummaryDto,
   WorkoutSummaryListItemDto,
@@ -13,13 +12,16 @@ import { compareWeekly, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
-import { formatDistance, formatDuration, formatWeekRangeCompact } from '../utils/formatters';
+import { formatDistance, formatDuration } from '../utils/formatters';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
+import {
+  WEEKLY_RANGE_OPTIONS,
+  buildWeekLabel,
+  buildWeekOptions,
+  type WeekOption,
+  type WeeklyVisibleRange,
+} from '../utils/weeklyComparisonWeeks';
 import { WeeklyOverview } from '../components/weekly/WeeklyOverview';
-
-type WeekOption = WeeklyComparisonPeriodRequestDto & {
-  id: string;
-};
 
 type WeeklyComparisonPanelProps = {
   embedded?: boolean;
@@ -30,7 +32,6 @@ type WeeklyComparisonPanelProps = {
   runs?: WorkoutSummaryListItemDto[] | null;
 };
 
-type VisibleRange = '4' | '8' | '12' | 'all';
 type ChangeState = 'up' | 'down' | 'flat' | 'new' | 'none';
 type WeeklySortKey = 'week' | 'distance' | 'time' | 'runs';
 
@@ -41,96 +42,6 @@ type TableRow = WeeklyComparisonPeriodSummaryDto & {
   totalTimeChangeLabel: string;
   totalTimeChangeState: ChangeState;
 };
-
-function parseWorkoutDate(dateValue: string) {
-  if (!dateValue) {
-    return null;
-  }
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
-    const [year, month, day] = dateValue.split('-').map((part) => Number.parseInt(part, 10));
-    return new Date(year, (month ?? 1) - 1, day ?? 1);
-  }
-
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateValue)) {
-    const [day, month, year] = dateValue.split('/').map((part) => Number.parseInt(part, 10));
-    return new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
-  }
-
-  const fallback = new Date(dateValue);
-  return Number.isNaN(fallback.getTime()) ? null : fallback;
-}
-
-function normalizeDate(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function startOfWeek(dateValue: string | Date) {
-  const baseDate = typeof dateValue === 'string' ? parseWorkoutDate(dateValue) : normalizeDate(dateValue);
-  if (!baseDate) {
-    return null;
-  }
-
-  const date = normalizeDate(baseDate);
-  date.setDate(date.getDate() - date.getDay());
-  return date;
-}
-
-function endOfWeek(dateValue: string | Date) {
-  const start = startOfWeek(dateValue);
-  if (!start) {
-    return null;
-  }
-
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
-  return end;
-}
-
-function toIsoDate(date: Date) {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  const day = `${date.getDate()}`.padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function buildWeekLabel(dateFrom: string, dateTo: string) {
-  return formatWeekRangeCompact(dateFrom, dateTo) || `${dateFrom}-${dateTo}`;
-}
-
-function buildWeekOptions(workouts: WorkoutSummaryListItemDto[]) {
-  const workoutWeekStarts = workouts
-    .map((workout) => startOfWeek(workout.activityDate || workout.date))
-    .filter((value): value is Date => value !== null)
-    .sort((left, right) => left.getTime() - right.getTime());
-
-  const currentWeekStart = startOfWeek(new Date());
-  if (!currentWeekStart) {
-    return [];
-  }
-
-  const firstWeekStart = workoutWeekStarts[0] ?? currentWeekStart;
-  const weeks: WeekOption[] = [];
-
-  for (let cursor = normalizeDate(firstWeekStart); cursor.getTime() <= currentWeekStart.getTime(); cursor.setDate(cursor.getDate() + 7)) {
-    const start = normalizeDate(cursor);
-    const end = endOfWeek(start);
-    if (!end) {
-      continue;
-    }
-
-    const dateFrom = toIsoDate(start);
-    const dateTo = toIsoDate(end);
-    weeks.push({
-      id: dateFrom,
-      label: buildWeekLabel(dateFrom, dateTo),
-      dateFrom,
-      dateTo,
-    });
-  }
-
-  return weeks.sort((left, right) => right.dateFrom.localeCompare(left.dateFrom));
-}
 
 function formatDistanceValue(distanceKm: number) {
   return formatDistance(Number.isFinite(distanceKm) && distanceKm > 0 ? distanceKm : 0);
@@ -269,7 +180,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
   const [comparisonResponse, setComparisonResponse] = useState<WeeklyComparisonResponseDto | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [visibleRange, setVisibleRange] = useState<VisibleRange>('8');
+  const [visibleRange, setVisibleRange] = useState<WeeklyVisibleRange>('8');
 
   useEffect(() => {
     setWorkouts([]);
@@ -299,6 +210,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
 
         const runningWorkouts = sourceWorkouts.filter(isRunningWorkoutSummary);
         setWorkouts(runningWorkouts);
+        // At most the last 12 weeks: the most the table can show.
         const weekOptions = buildWeekOptions(runningWorkouts);
         if (weekOptions.length >= 2) {
           const response = await compareWeekly(
@@ -357,14 +269,10 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
     });
   }, [periods]);
 
-  const visibleRows = useMemo(() => {
-    if (visibleRange === 'all') {
-      return tableRows;
-    }
-
-    const limit = Number.parseInt(visibleRange, 10);
-    return tableRows.slice(0, limit);
-  }, [tableRows, visibleRange]);
+  const visibleRows = useMemo(
+    () => tableRows.slice(0, Number.parseInt(visibleRange, 10)),
+    [tableRows, visibleRange],
+  );
   const {
     sortedRows: sortedVisibleRows,
     sortState: weeklySortState,
@@ -419,15 +327,14 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
           <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div className="w-full min-w-0 sm:w-52">
               <label className="mb-2 block text-xs font-medium text-zinc-400">Show</label>
-              <Select value={visibleRange} onValueChange={(value) => setVisibleRange(value as VisibleRange)}>
+              <Select value={visibleRange} onValueChange={(value) => setVisibleRange(value as WeeklyVisibleRange)}>
                 <SelectTrigger className="w-full min-w-0 bg-zinc-900 text-base text-white sm:text-sm">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="border-zinc-800 bg-zinc-900">
-                  <SelectItem value="4" className="text-white">Last 4 weeks</SelectItem>
-                  <SelectItem value="8" className="text-white">Last 8 weeks</SelectItem>
-                  <SelectItem value="12" className="text-white">Last 12 weeks</SelectItem>
-                  <SelectItem value="all" className="text-white">All weeks</SelectItem>
+                  {WEEKLY_RANGE_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value} className="text-white">{option.label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
