@@ -40,7 +40,6 @@ import type {
   MarkAttentionHandledResponse,
   SetKeySessionRequest,
 } from './planning-contracts';
-import { getPlanningSession } from '../planning-session';
 import type {
   AthleteTrainingProfileDto,
   LinkPlannedWorkoutActivityRequestDto,
@@ -334,46 +333,6 @@ export async function getAthletePlannedWorkoutDetail(
   });
 
   return response.data;
-}
-
-// Compatibility wrappers for existing Coach Athletes UI.
-export async function fetchCoachAthletes(_coachEmail: string) {
-  const { clubId } = getPlanningSession();
-  return getPlanningAthletes(clubId);
-}
-
-export async function fetchCoachAthlete(_coachEmail: string, athleteId: string) {
-  const { clubId } = getPlanningSession();
-  return getPlanningAthlete(clubId, athleteId);
-}
-
-export async function createCoachAthlete(payload: CreatePlanningAthleteRequest) {
-  return createPlanningAthlete(payload);
-}
-
-export async function requestCoachAthleteProfileImageUploadUrl(
-  payload: CreateAthleteProfileImageUploadUrlRequest,
-) {
-  const context = getPlanningSession();
-  return createAthleteProfileImageUploadUrl({
-    ...payload,
-    clubId: payload.clubId || context.clubId,
-    coachEmail: payload.coachEmail || context.coachEmail,
-  });
-}
-
-export async function updateCoachAthlete(athleteId: string, payload: UpdatePlanningAthleteRequest) {
-  const context = getPlanningSession();
-  return updatePlanningAthlete(athleteId, {
-    ...payload,
-    clubId: payload.clubId || context.clubId,
-    coachEmail: payload.coachEmail || context.coachEmail,
-  });
-}
-
-export async function deleteCoachAthlete(coachEmail: string, athleteId: string) {
-  const context = getPlanningSession();
-  return deletePlanningAthlete(context.clubId, coachEmail || context.coachEmail, athleteId);
 }
 
 // ---------------------------------------------------------------------------------------------

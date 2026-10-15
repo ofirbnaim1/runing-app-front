@@ -6,7 +6,6 @@ import { WorkoutComparison } from "./screens/WorkoutComparison";
 import { WorkoutDetails } from "./screens/WorkoutDetails";
 import { ScheduledWorkoutDetails } from "./screens/ScheduledWorkoutDetails";
 import { Coach } from "./screens/Coach";
-import { CoachAthletes } from "./screens/CoachAthletes";
 import { PlanningDashboard } from "./screens/PlanningDashboard";
 import { PlanningAthletes } from "./screens/PlanningAthletes";
 import { GroupsAndClub } from "./screens/GroupsAndClub";
@@ -321,7 +320,8 @@ export const router = createBrowserRouter([
       },
       {
         path: "/coach/athletes",
-        element: <CoachRoute><CoachAthletes /></CoachRoute>,
+        // The old athletes list moved into Planning; keep old links working.
+        element: <Navigate to="/planning/athletes" replace />,
       },
       {
         path: "/planning",

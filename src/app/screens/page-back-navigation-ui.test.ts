@@ -144,3 +144,13 @@ test('the dock and the rail show a visible label under each icon', () => {
   assert.match(css, /bottom: calc\(var\(--g-dock-bottom\) \+ var\(--g-dock-item\) \+ 2 \* var\(--g-dock-pad\) \+ 12px\)/);
   assert.match(css, /\.g-shell\.app-shell-with-bottom-nav \{\s*padding-bottom: calc\(var\(--g-dock-bottom\) \+ var\(--g-dock-item\)/);
 });
+
+test('the old coach athletes list redirects into Planning and its session provider is gone', () => {
+  const routes = read('src/app/routes.tsx');
+  const app = read('src/app/App.tsx');
+
+  assert.match(routes, /path: "\/coach\/athletes",[\s\S]*?element: <Navigate to="\/planning\/athletes" replace \/>/);
+  assert.doesNotMatch(routes, /CoachAthletes|PlanningPlaceholder/);
+  assert.doesNotMatch(app, /CoachSessionProvider|coach-session/);
+  assert.doesNotMatch(read('src/app/api/coach.ts'), /\b(fetchCoachAthletes?|createCoachAthlete|updateCoachAthlete|deleteCoachAthlete|requestCoachAthleteProfileImageUploadUrl)\(/);
+});
