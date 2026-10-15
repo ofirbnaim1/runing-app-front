@@ -33,6 +33,8 @@ import {
   type WeeklyBaselineMode,
 } from '../../utils/weeklySummary';
 import { ChipDock, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, Ring, SegmentedControl, StatTile, StatusBadge, ToneBadge } from '../glass';
+import { PlanScoresInline } from '../PlanScores';
+import { buildPlanScores } from '../../utils/planScores';
 import { cn } from '../ui/utils';
 import { WeeklyBarsChart, type WeeklyBarPoint } from './WeeklyBarsChart';
 
@@ -195,6 +197,9 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
   const history = useMemo(() => buildWeeklyHistory(weekStart, HISTORY_WEEKS, plans, runningRuns), [plans, runningRuns, weekStart]);
   const baseline = useMemo(() => buildBaseline(history, weekStart, baselineMode), [baselineMode, history, weekStart]);
   const deltas = compareWeekToBaseline(summary, baseline);
+  // Adherence (done of due) and execution (how well the done runs hit their targets), never blended.
+  const weekScores = buildPlanScores({ doneCount: summary.doneCount, dueCount: summary.dueCount, executionScore: summary.avgComplianceScore });
+  const upcomingCount = summary.days.reduce((sum, day) => sum + day.planned.filter((entry) => entry.executionStatus === 'planned').length, 0);
   const baselineLabel = baselineMode === 'last-week' ? 'vs last week' : 'vs 4-week avg';
 
   if (!athleteEmail) {
@@ -302,7 +307,7 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
           variant="glass"
           label="Runs"
           value={String(summary.runCount)}
-          sub={summary.plannedCount > 0 ? `${summary.doneCount} of ${summary.plannedCount} planned done` : 'No planned workouts'}
+          sub={summary.plannedCount > 0 ? weekScores.adherence?.label ?? 'Nothing due yet' : 'No planned workouts'}
           hint={formatRunsDelta(deltas.runs) ? `${formatRunsDelta(deltas.runs)} ${baselineLabel}` : undefined}
         />
         <StatTile
@@ -417,10 +422,16 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
             ))}
           </ul>
           {summary.plannedCount > 0 ? (
-            <p className="g-small g-muted m-0 pt-1">
-              {summary.doneCount} of {summary.plannedCount} planned workouts done
-              {summary.missedCount > 0 ? ` · ${summary.missedCount} missed` : ''}
-            </p>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+              <PlanScoresInline scores={weekScores} />
+              <p className="g-small g-muted m-0">
+                {[
+                  `${summary.plannedCount} planned`,
+                  summary.missedCount > 0 ? `${summary.missedCount} missed` : '',
+                  upcomingCount > 0 ? `${upcomingCount} to come` : '',
+                ].filter(Boolean).join(' · ')}
+              </p>
+            </div>
           ) : null}
         </GlassCard>
       </div>

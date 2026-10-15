@@ -50,6 +50,8 @@ type RunLike = Pick<WorkoutSummaryListItemDto, 'activityId' | 'activityDate' | '
 
 type PlanLike = Pick<AthleteWorkoutListItemDto, 'id' | 'type' | 'title' | 'scheduledDate' | 'assignedWorkoutId' | 'distanceMeters' | 'durationSeconds'> & {
   executionStatus?: ExecutionStatus | string | null;
+  /** D2 stored compliance summary; its score is the plan's execution. */
+  compliance?: { score?: number | null; scorePercent?: number | null } | null;
 };
 
 /** The athlete's local day of a run: D1 `localDate` first, then the legacy activity / UTC date. */
@@ -70,6 +72,8 @@ export type WeekPlannedEntry = {
   title: string;
   executionStatus: ExecutionStatus | null;
   plannedKm: number;
+  /** Compliance score 0-1, null when not evaluated. */
+  score: number | null;
 };
 
 export type WeekDaySummary = {
@@ -89,6 +93,12 @@ export type WeekSummary = {
   doneCount: number;
   partialCount: number;
   missedCount: number;
+  /** Due workouts: done + missed (upcoming ones are not due yet). Adherence = done / due. */
+  dueCount: number;
+  /** Execution: mean compliance score (0-1) of the week's scored workouts, null when none has one. */
+  avgComplianceScore: number | null;
+  /** Workouts with a compliance score: the base of avgComplianceScore. */
+  scoredCount: number;
   /** Sum of the planned (estimated) distances; 0 when nothing planned has a distance. */
   plannedKm: number;
   actualKm: number;
@@ -113,6 +123,13 @@ function round1(value: number) {
   return Math.round(value * 10) / 10;
 }
 
+function readScore(compliance: PlanLike['compliance']): number | null {
+  if (!compliance) return null;
+  if (typeof compliance.score === 'number' && Number.isFinite(compliance.score)) return compliance.score;
+  if (typeof compliance.scorePercent === 'number' && Number.isFinite(compliance.scorePercent)) return compliance.scorePercent / 100;
+  return null;
+}
+
 export function buildWeekSummary({ weekStart, plans, runs, targetKm = null }: WeeklySummaryInput): WeekSummary {
   const start = getWeekStartKey(weekStart);
   const dayKeys = Array.from({ length: 7 }, (_, index) => addDaysToKey(start, index));
@@ -134,6 +151,7 @@ export function buildWeekSummary({ weekStart, plans, runs, targetKm = null }: We
       title: plan.title,
       executionStatus: readExecutionStatus(plan),
       plannedKm: finitePositive(plan.distanceMeters) / 1000,
+      score: readScore(plan.compliance),
     });
   });
 
@@ -152,14 +170,20 @@ export function buildWeekSummary({ weekStart, plans, runs, targetKm = null }: We
   const actualKm = days.reduce((sum, day) => sum + day.actualKm, 0);
   const actualSeconds = days.reduce((sum, day) => sum + day.actualSeconds, 0);
   const validTarget = targetKm !== null && Number.isFinite(targetKm) && targetKm > 0 ? targetKm : null;
+  const doneCount = planned.filter((entry) => entry.executionStatus === 'completed' || entry.executionStatus === 'partial').length;
+  const missedCount = planned.filter((entry) => entry.executionStatus === 'missed').length;
+  const scores = planned.map((entry) => entry.score).filter((score): score is number => score !== null);
 
   return {
     weekStart: start,
     weekEnd: dayKeys[6],
     plannedCount: planned.length,
-    doneCount: planned.filter((entry) => entry.executionStatus === 'completed' || entry.executionStatus === 'partial').length,
+    doneCount,
     partialCount: planned.filter((entry) => entry.executionStatus === 'partial').length,
-    missedCount: planned.filter((entry) => entry.executionStatus === 'missed').length,
+    missedCount,
+    dueCount: doneCount + missedCount,
+    avgComplianceScore: scores.length > 0 ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null,
+    scoredCount: scores.length,
     plannedKm: round1(planned.reduce((sum, entry) => sum + entry.plannedKm, 0)),
     actualKm: round1(actualKm),
     actualSeconds: Math.round(actualSeconds),

@@ -24,6 +24,7 @@ import {
   KeyValueRow,
   ProgressBar,
   Ring,
+  StatTile,
   StatusBadge,
   ToneBadge,
   getFirstName,
@@ -35,6 +36,7 @@ import { isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGar
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildWeekChangeItems } from '../utils/homeWeek';
 import { averageCompliance, buildStepBarSegments, isInWeek, summarizeWeekPlan } from '../utils/homeGlass';
+import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores, percentToScore } from '../utils/planScores';
 import { withBackNavigation } from '../navigation/backNavigation';
 
 type AthleteGoal = {
@@ -456,6 +458,9 @@ export function Home() {
   const weekChangeItems = buildWeekChangeItems(dashboard.changes, weeklyTotals.totalRuns);
   const weekPlan = summarizeWeekPlan(athleteWorkouts, weeklyTotals.startDate, weeklyTotals.endDate);
   const weekCompliance = averageCompliance(athleteWorkouts.filter((item) => isInWeek(item.scheduledDate, weeklyTotals.startDate, weeklyTotals.endDate)));
+  // Adherence (done of due) and execution (how well the done runs hit their targets) stay two numbers.
+  const weekScores = buildPlanScores({ doneCount: weekPlan.done, missedCount: weekPlan.missed, executionScore: percentToScore(weekCompliance.scorePercent) });
+  const weekDoneSub = [weekPlan.missed > 0 ? `${weekPlan.missed} missed` : '', weekPlan.upcoming > 0 ? `${weekPlan.upcoming} to come` : ''].filter(Boolean).join(' · ');
   const stepSegments = buildStepBarSegments(nextWorkoutDetail?.resolvedSteps);
   const nextPace = nextWorkoutDetail?.estimatedAvgPaceSecondsPerKm ?? null;
   const weekRangeLabel = [formatShortDay(weeklyTotals.startDate), formatShortDay(weeklyTotals.endDate)].filter(Boolean).join(' – ');
@@ -665,12 +670,22 @@ export function Home() {
           )}
         </GlassCard>
 
-        <GlassCard as="section" aria-labelledby="plan-compliance-heading" className={`${hasTrainingLoad ? 'col-span-1' : 'col-span-2 lg:col-span-1'} flex min-w-0 flex-col gap-3`}>
-          <h2 id="plan-compliance-heading" className="g-label m-0">Plan compliance</h2>
+        <GlassCard as="section" aria-labelledby="plan-week-heading" className={`${hasTrainingLoad ? 'col-span-1' : 'col-span-2 lg:col-span-1'} flex min-w-0 flex-col gap-3`}>
+          <h2 id="plan-week-heading" className="g-label m-0">This week's plan</h2>
           {weekPlan.total > 0 ? (
             <>
-              <p className="m-0"><span className="g-big g-num">{weekPlan.done}</span><span className="g-unit text-base">/{weekPlan.total}</span></p>
-              <p className="g-small g-sub m-0">workouts done{weekPlan.missed > 0 ? ` · ${weekPlan.missed} missed` : ''}</p>
+              {weekScores.adherence || weekScores.execution ? (
+                <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                  {weekScores.adherence ? (
+                    <StatTile variant="none" label={<span title={ADHERENCE_HINT}>{ADHERENCE_LABEL}</span>} value={weekScores.adherence.value} tone={weekScores.adherence.tone} sub={weekDoneSub || undefined} />
+                  ) : null}
+                  {weekScores.execution ? (
+                    <StatTile variant="none" label={<span title={EXECUTION_HINT}>{EXECUTION_LABEL}</span>} value={weekScores.execution.value} tone={weekScores.execution.tone} sub={`across ${weekCompliance.evaluated} ${weekCompliance.evaluated === 1 ? 'run' : 'runs'}`} />
+                  ) : null}
+                </div>
+              ) : (
+                <p className="g-small g-sub m-0">Nothing due yet · {weekPlan.total} planned</p>
+              )}
               {weekCompliance.paceAccuracyPercent != null ? <ProgressBar value={weekCompliance.paceAccuracyPercent} label="Pace accuracy" valueLabel={`${weekCompliance.paceAccuracyPercent}%`} /> : null}
               {weekCompliance.distanceAccuracyPercent != null ? <ProgressBar value={weekCompliance.distanceAccuracyPercent} label="Distance accuracy" valueLabel={`${weekCompliance.distanceAccuracyPercent}%`} /> : null}
               {weekCompliance.stepsTotal ? <ProgressBar value={weekCompliance.stepsHit ?? 0} max={weekCompliance.stepsTotal} tone="partial" label="Steps hit" valueLabel={`${weekCompliance.stepsHit}/${weekCompliance.stepsTotal}`} /> : null}
