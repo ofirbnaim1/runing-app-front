@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyRound, Loader2 } from 'lucide-react';
+import { CheckCircle2, KeyRound, Loader2 } from 'lucide-react';
 import { GlassPasswordInput } from '../components/auth/GlassPasswordInput';
 import { PageHeader } from '../components/glass';
 import { changePassword } from '../api/runcompare';
@@ -20,11 +20,18 @@ export function ChangePassword() {
   const { authContext, refresh, logout } = useSession();
   const mustChangePassword = Boolean(authContext?.mustChangePassword);
 
+  // Only offered during a forced password change, where there is no app to go back to.
   const handleBackToLogin = async () => {
     setError('');
     setSuccess('');
     await logout();
     navigate('/login', { replace: true });
+  };
+
+  // Refreshing the session clears mustChangePassword; this screen unmounts while it loads.
+  const handleContinue = async () => {
+    await refresh();
+    navigate('/', { replace: true });
   };
 
   const submit = async () => {
@@ -39,9 +46,8 @@ export function ChangePassword() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setSuccess('Password updated successfully.');
-      await refresh();
-      navigate('/', { replace: true });
+      // Stay on this screen so the confirmation can be read; the next step is the person's choice.
+      setSuccess('Your password is updated.');
     } catch (err) {
       setError(toApiError(err).message);
     } finally {
@@ -63,79 +69,96 @@ export function ChangePassword() {
       />
 
       <section className="g-solid g-card g-pad-lg flex w-full max-w-[520px] min-w-0 flex-col gap-4" aria-label="New password">
-        {mustChangePassword ? (
+        {mustChangePassword && !success ? (
           <p className="m-0 flex items-start gap-2.5 rounded-g-md border border-[rgba(245,199,107,0.35)] bg-[rgba(245,199,107,0.08)] p-3.5 text-sm text-[var(--g-warning)]" role="note">
             <KeyRound className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             You are using a temporary password. Please choose a new password to continue.
           </p>
         ) : null}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submit();
-          }}
-          className="flex flex-col gap-4"
-        >
-          <div className="g-field">
-            <label htmlFor="current-password">Current password</label>
-            <GlassPasswordInput
-              id="current-password"
-              name="currentPassword"
-              placeholder="Current password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              autoComplete="current-password"
-              autoCapitalize="none"
-              autoCorrect="off"
-              aria-describedby={error ? describedBy : undefined}
-            />
-          </div>
-          <div className="g-field">
-            <label htmlFor="new-password">New password</label>
-            <GlassPasswordInput
-              id="new-password"
-              name="newPassword"
-              placeholder="New password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              autoComplete="new-password"
-              autoCapitalize="none"
-              autoCorrect="off"
-              aria-describedby={describedBy}
-            />
-          </div>
-          <div className="g-field">
-            <label htmlFor="confirm-password">Confirm new password</label>
-            <GlassPasswordInput
-              id="confirm-password"
-              name="confirmPassword"
-              placeholder="Confirm new password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              autoComplete="new-password"
-              autoCapitalize="none"
-              autoCorrect="off"
-              aria-describedby={error ? describedBy : undefined}
-            />
-          </div>
-          {error ? <p id="change-password-error" role="alert" className="m-0 text-sm text-[var(--g-negative)]">{error}</p> : null}
-          {success ? <p role="status" className="m-0 text-sm text-g-accent">{success}</p> : null}
-          <div className="flex flex-col gap-2.5">
-            <button type="submit" disabled={saving} className="g-btn g-btn-accent g-btn-block h-12">
-              {saving ? (
-                <>
-                  <Loader2 className="animate-spin" aria-hidden="true" />
-                  Updating password...
-                </>
-              ) : 'Update Password'}
-            </button>
-            {(mustChangePassword || error) ? (
-              <button type="button" onClick={() => void handleBackToLogin()} className="g-btn g-btn-block h-12">
-                Back to login
+        {success ? (
+          <div className="flex flex-col gap-4">
+            <p role="status" className="m-0 flex items-start gap-2.5 text-sm text-g-accent">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              {success}
+            </p>
+            {mustChangePassword ? (
+              <button type="button" onClick={() => void handleContinue()} className="g-btn g-btn-accent g-btn-block h-12">
+                Continue
               </button>
-            ) : null}
+            ) : (
+              <button type="button" onClick={() => navigate('/settings')} className="g-btn g-btn-accent g-btn-block h-12">
+                Back to Settings
+              </button>
+            )}
           </div>
-        </form>
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
+            }}
+            className="flex flex-col gap-4"
+          >
+            <div className="g-field">
+              <label htmlFor="current-password">Current password</label>
+              <GlassPasswordInput
+                id="current-password"
+                name="currentPassword"
+                placeholder="Current password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                autoComplete="current-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                aria-describedby={error ? describedBy : undefined}
+              />
+            </div>
+            <div className="g-field">
+              <label htmlFor="new-password">New password</label>
+              <GlassPasswordInput
+                id="new-password"
+                name="newPassword"
+                placeholder="New password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                autoComplete="new-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                aria-describedby={describedBy}
+              />
+            </div>
+            <div className="g-field">
+              <label htmlFor="confirm-password">Confirm new password</label>
+              <GlassPasswordInput
+                id="confirm-password"
+                name="confirmPassword"
+                placeholder="Confirm new password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                autoComplete="new-password"
+                autoCapitalize="none"
+                autoCorrect="off"
+                aria-describedby={error ? describedBy : undefined}
+              />
+            </div>
+            {error ? <p id="change-password-error" role="alert" className="m-0 text-sm text-[var(--g-negative)]">{error}</p> : null}
+            <div className="flex flex-col gap-2.5">
+              <button type="submit" disabled={saving} className="g-btn g-btn-accent g-btn-block h-12">
+                {saving ? (
+                  <>
+                    <Loader2 className="animate-spin" aria-hidden="true" />
+                    Updating password...
+                  </>
+                ) : 'Update Password'}
+              </button>
+              {mustChangePassword ? (
+                <button type="button" onClick={() => void handleBackToLogin()} className="g-btn g-btn-block h-12">
+                  Back to login
+                </button>
+              ) : null}
+            </div>
+          </form>
+        )}
       </section>
     </div>
   );

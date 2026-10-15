@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, ArrowLeft, Check, RefreshCw, Shield, Watch } from 'lucide-react';
+import { AlertCircle, Check, RefreshCw, Shield, Watch } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { requestGarminAuthorizationUrl } from '../api/runcompare';
 import { toApiError } from '../api/client';
@@ -92,11 +92,6 @@ export function ConnectGarmin() {
     }
   };
 
-  const handleBackToLogin = async () => {
-    await logout();
-    navigate('/login', { replace: true });
-  };
-
   if (sessionLoading) {
     return <LoadingState />;
   }
@@ -104,9 +99,9 @@ export function ConnectGarmin() {
   return (
     <GarminScreenFrame
       topAction={(
-        <button type="button" onClick={() => void handleBackToLogin()} className="g-btn g-btn-sm shrink-0">
-          <ArrowLeft aria-hidden="true" />
-          Back to login
+        // This screen has no app shell, so this is the way out. It must never sign the athlete out.
+        <button type="button" onClick={() => navigate('/')} className="g-btn shrink-0">
+          Not now
         </button>
       )}
     >
@@ -163,17 +158,7 @@ export function ConnectGarmin() {
           {connectError && (
             <div className="flex items-start gap-3 rounded-g-md border border-[rgba(255,122,92,0.35)] bg-[rgba(255,122,92,0.08)] p-3.5" role="alert">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--g-missed)]" aria-hidden="true" />
-              <div className="min-w-0">
-                <p className="m-0 text-sm text-[var(--g-negative)]">{connectError}</p>
-                <button
-                  type="button"
-                  onClick={() => void handleConnect()}
-                  disabled={isConnecting || !selectedEmail.email}
-                  className="g-link mt-2 min-h-11 cursor-pointer border-0 bg-transparent p-0 disabled:opacity-60"
-                >
-                  Try Garmin connection again
-                </button>
-              </div>
+              <p className="m-0 min-w-0 text-sm text-[var(--g-negative)]">{connectError}</p>
             </div>
           )}
         </div>
