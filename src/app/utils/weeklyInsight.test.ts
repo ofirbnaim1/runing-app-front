@@ -64,9 +64,13 @@ test('a day opens its run, else its planned workout; a rest day opens nothing', 
   const [sun, , tue, wed, , , sat] = summary.days;
   assert.deepEqual(wed.activityIds, ['r2', 'r3']);
   assert.deepEqual(resolveWeekDayLink(tue), { kind: 'run', activityId: 'r1', title: 'Tempo' });
-  assert.deepEqual(resolveWeekDayLink(wed), { kind: 'run', activityId: 'r2', title: 'Run' });
+  assert.deepEqual(resolveWeekDayLink(wed), { kind: 'day', dayKey: '2026-10-14' });
   assert.deepEqual(resolveWeekDayLink(sat), { kind: 'planned', assignedWorkoutId: 'a2', title: 'Long run' });
   assert.equal(resolveWeekDayLink(sun), null);
+  assert.deepEqual(
+    resolveWeekDayLink({ dayKey: '2026-10-13', planned: [], activityIds: ['r1', 'r2'] }),
+    { kind: 'day', dayKey: '2026-10-13' },
+  );
 });
 
 test('the Zones chip appears only with time-in-zone data', () => {

@@ -220,6 +220,10 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
 
   const openDay = (link: WeekDayLink) => {
     const back = { to: '/weekly', label: 'Weekly' };
+    if (link.kind === 'day') {
+      navigate(`/calendar?date=${link.dayKey}`, { state: withBackNavigation({ source: 'weekly' }, back) });
+      return;
+    }
     if (link.kind === 'run') {
       navigate(`/workout/${link.activityId}`, {
         state: withBackNavigation({ workoutTitle: link.title, source: 'weekly', focusPlannedVsActual: true }, back),
