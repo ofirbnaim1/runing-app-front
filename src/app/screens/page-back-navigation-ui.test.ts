@@ -30,13 +30,8 @@ test('coach detail origins retain the selected athlete and overview restores it'
 
   assert.match(athleteView, /readAthleteViewParams\(searchParams\.toString\(\)\)/);
   assert.match(athleteView, /athleteOverviewRoute = `\/planning\/athlete-view\?athleteId=\$\{encodeURIComponent\(selectedAthleteId\)\}`/);
-<<<<<<< HEAD
-  assert.match(athleteView, /label: 'Athlete Workouts'/);
-  assert.match(details, /to: '\/planning\/athlete-view', label: t\('Athlete'\)/);
-=======
   assert.match(athleteView, /label: t\('Athlete'\)/);
-  assert.match(details, /to: '\/planning\/athlete-view', label: 'Athlete Workouts'/);
->>>>>>> feat/i18n-c
+  assert.match(details, /to: '\/planning\/athlete-view', label: t\('Athlete'\)/);
 });
 
 test('planning hub origin is retained for the coach athlete overview', () => {

@@ -4,7 +4,6 @@ import type { Dictionary } from '../i18n.ts';
 export const builderHe: Dictionary = {
   // Units and short words
   '/km': '/ק"מ',
-  s: 'שנ׳',
   seconds: 'שניות',
   Seconds: 'שניות',
   minutes: 'דקות',
@@ -52,7 +51,6 @@ export const builderHe: Dictionary = {
   'Duration unit': 'יחידת משך',
   'Duration value': 'ערך משך',
   'No duration': 'ללא משך',
-  Open: 'פתוח',
 
   // Targets (display only; the stored target text stays English)
   Target: 'יעד',
@@ -130,7 +128,6 @@ export const builderHe: Dictionary = {
   'No steps yet': 'עדיין אין שלבים',
   'Workout structure: {steps} steps, {hard} hard': 'מבנה האימון: {steps} שלבים, {hard} קשים',
   '{count} steps': { one: 'שלב אחד', two: 'שני שלבים', other: '{count} שלבים' },
-  'Workout summary': 'סיכום האימון',
   Summary: 'סיכום',
   'Est. time': 'זמן משוער',
   Hard: 'קשה',
@@ -138,8 +135,6 @@ export const builderHe: Dictionary = {
   "Totals use fixed distances and paces only. VDOT targets resolve to each athlete's training pace when scheduled.": 'הסכומים מבוססים על מרחקים וקצבים קבועים בלבד. יעדי VDOT מתורגמים לקצב האימון של כל ספורטאי/ת בעת התזמון.',
 
   // Day picker and dates
-  'Previous week': 'שבוע קודם',
-  'Next week': 'שבוע הבא',
   'Pick a day': 'בחירת יום',
   Day: 'יום',
   '{weekday}, {month} {day}': '{weekday}, {day} {month}',
@@ -184,8 +179,6 @@ export const builderHe: Dictionary = {
   'Subtotal · {duration} · {distance}': 'סיכום ביניים · {duration} · {distance}',
   'est. {value}': 'הערכה: {value}',
   'Open steps do not have estimated distance or time.': 'לשלבים פתוחים אין מרחק או זמן משוערים.',
-  '{count} athletes': { one: 'ספורטאי אחד', two: 'שני ספורטאים', other: '{count} ספורטאים' },
-  '{count} members': { one: 'משתתף אחד', two: 'שני משתתפים', other: '{count} משתתפים' },
   '{group} · {athletes}': '{group} · {athletes}',
   'Sent {count} workouts to Garmin.': { one: 'אימון אחד נשלח ל-Garmin.', two: 'שני אימונים נשלחו ל-Garmin.', other: '{count} אימונים נשלחו ל-Garmin.' },
   '{sent} sent, {failed} failed. {who}: {message}': '{sent} נשלחו, {failed} נכשלו. {who}: {message}',
@@ -194,7 +187,6 @@ export const builderHe: Dictionary = {
   '{completed} done · {partial} partial': '{completed} הושלמו · {partial} חלקיים',
   '{done}/{active} done': '{done}/{active} הושלמו',
   '{missed}/{active} missed': '{missed}/{active} הוחמצו',
-  Missed: 'הוחמץ',
   Scheduled: 'מתוזמן',
   Completed: 'הושלם',
   Cancelled: 'בוטל',
@@ -258,7 +250,6 @@ export const builderHe: Dictionary = {
   'Planned vs Actual': 'מתוכנן מול בפועל',
   Type: 'סוג',
   Delta: 'פער',
-  'On target': 'ביעד',
   Unavailable: 'לא זמין',
   'Extra laps': 'הקפות נוספות',
   '{count} recorded laps were saved outside the planned step mapping.': {
@@ -272,6 +263,5 @@ export const builderHe: Dictionary = {
   'Planned workout steps matched to the recorded laps from this run.': 'שלבי האימון המתוכנן הותאמו להקפות שהוקלטו בריצה הזו.',
   'Planned steps were found, but some recorded laps could not be matched confidently.': 'נמצאו שלבים מתוכננים, אבל לא ניתן היה להתאים בביטחון חלק מההקפות שהוקלטו.',
   'Planned steps are available, but the saved lap data does not contain reliable step linkage.': 'יש שלבים מתוכננים, אבל נתוני ההקפות שנשמרו לא כוללים קישור אמין לשלבים.',
-  'Planned workout structure is available, but no recorded laps were saved for this session.': 'מבנה האימון המתוכנן זמין, אבל לא נשמרו הקפות מוקלטות לאימון הזה.',
   'Recorded lap data from the completed workout.': 'נתוני הקפות מוקלטים מהאימון שהושלם.',
 };

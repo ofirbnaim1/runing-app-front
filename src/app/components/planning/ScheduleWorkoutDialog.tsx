@@ -489,7 +489,7 @@ export function ScheduleWorkoutDialog({
           {done ? (
             <>
               <button type="button" className="g-btn" onClick={() => onOpenChange(false)} disabled={sending}>
-                {sendNotice || sendableCount === 0 ? t('Done') : t('Later')}
+                {sendNotice || sendableCount === 0 ? t('Finish') : t('Later')}
               </button>
               {!sendNotice && sendableCount > 0 ? (
                 <button type="button" className="g-btn g-btn-accent" onClick={() => void sendToGarmin()} disabled={sending}>

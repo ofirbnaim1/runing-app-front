@@ -81,7 +81,7 @@ export function TemporaryPasswordDialog({
         ) : null}
         <DialogFooter>
           <button type="button" className="g-btn g-btn-accent" onClick={close}>
-            {t('Done')}
+            {t('Finish')}
           </button>
         </DialogFooter>
       </DialogContent>
