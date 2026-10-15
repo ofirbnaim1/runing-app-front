@@ -77,6 +77,7 @@ import { formatAppDate, formatAppDateTime } from '../utils/formatters';
 import { describeCoachDeliveryFailure } from '../utils/garminDelivery';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
 import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
+import { findPreselectedAthlete, readAssignAthleteId } from '../components/planning/assign-athlete-link';
 
 type PlannedWorkoutCreateMode = 'library' | 'quick' | 'save_to_library';
 
@@ -132,12 +133,12 @@ const SCHEDULE_MODE_OPTIONS: ReadonlyArray<SegmentOption<ScheduleMode>> = [
   { value: 'group', label: 'Group' },
 ];
 
-function emptyScheduleForm(plannedWorkoutId = ''): ScheduleFormState {
+function emptyScheduleForm(plannedWorkoutId = '', athleteId = ''): ScheduleFormState {
   return {
     plannedWorkoutId,
     scheduledDate: '',
     mode: 'single',
-    athleteId: '',
+    athleteId,
     athleteIds: [],
     groupId: '',
   };
@@ -233,6 +234,12 @@ export function PlanningPlannedWorkouts() {
   const autoScheduleGateRef = useRef(createAsyncActionGate());
   const handledAutoScheduleRequestIdsRef = useRef(new Set<string>());
   const createRequestIdRef = useRef(createClientId());
+  // ?athleteId=… (from an athlete's page): the schedule dialog opens with that athlete chosen.
+  const requestedAthleteId = readAssignAthleteId(location.search);
+  const preselectedAthlete = useMemo(
+    () => findPreselectedAthlete(athletes, requestedAthleteId),
+    [athletes, requestedAthleteId],
+  );
 
   const loadData = useCallback(async () => {
     try {
@@ -272,7 +279,7 @@ export function PlanningPlannedWorkouts() {
     const template = templates.find((item) => item.templateId === templateId);
     if (!template) {
       setError('The newly created library workout was not found.');
-      navigate(location.pathname, { replace: true, state: null });
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
       return;
     }
 
@@ -305,12 +312,12 @@ export function PlanningPlannedWorkouts() {
         setError(toApiError(err).message);
       } finally {
         setAutoSchedulingTemplateId(null);
-        navigate(location.pathname, { replace: true, state: null });
+        navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
       }
     });
 
     void prepareSchedule();
-  }, [autoSchedulingTemplateId, clubId, coachEmail, loadData, location.pathname, location.state, navigate, templates]);
+  }, [autoSchedulingTemplateId, clubId, coachEmail, loadData, location.pathname, location.search, location.state, navigate, templates]);
 
   const sortedPlannedWorkouts = useMemo(
     () => [...plannedWorkouts].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
@@ -446,7 +453,7 @@ export function PlanningPlannedWorkouts() {
 
   const openScheduleDialog = (plannedWorkoutId: string) => {
     setScheduleError('');
-    setScheduleForm(emptyScheduleForm(plannedWorkoutId));
+    setScheduleForm(emptyScheduleForm(plannedWorkoutId, preselectedAthlete?.athleteId));
     setScheduleOpen(true);
   };
 
@@ -725,6 +732,9 @@ export function PlanningPlannedWorkouts() {
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 
+      {preselectedAthlete ? (
+        <PlanningNotice tone="info">Choose a workout to schedule for {athleteDisplay(preselectedAthlete)}.</PlanningNotice>
+      ) : null}
       {success ? <PlanningNotice tone="success">{success}</PlanningNotice> : null}
       {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
 

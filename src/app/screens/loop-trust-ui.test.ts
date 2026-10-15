@@ -83,3 +83,21 @@ test('run and planned workout details accept Scheduled Workouts as a Back origin
   assert.match(scheduled, /const BACK_ORIGINS = \[[\s\S]*?\{ to: '\/planning\/assignments', label: 'Scheduled Workouts' \},[\s\S]*?\];/);
   assert.equal(scheduled.split('allowedOrigins={BACK_ORIGINS}').length - 1, 3);
 });
+
+test('Assign workout on an athlete page opens Planned Workouts with that athlete preselected', () => {
+  const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
+  const planned = read('src/app/screens/PlanningPlannedWorkouts.tsx');
+
+  assert.match(athleteView, /const assignWorkoutPath = buildAssignWorkoutPath\(isAthleteMode \? selectedAthleteId : ''\)/);
+  assert.equal(athleteView.split('to={assignWorkoutPath}>Assign workout</Link>').length - 1, 2);
+  assert.equal(athleteView.includes('to="/planning/planned-workouts">Assign workout'), false);
+
+  assert.match(planned, /const requestedAthleteId = readAssignAthleteId\(location\.search\)/);
+  assert.match(planned, /findPreselectedAthlete\(athletes, requestedAthleteId\)/);
+  assert.match(planned, /function emptyScheduleForm\(plannedWorkoutId = '', athleteId = ''\): ScheduleFormState \{[\s\S]*?mode: 'single',\s*athleteId,/);
+  assert.match(planned, /setScheduleForm\(emptyScheduleForm\(plannedWorkoutId, preselectedAthlete\?\.athleteId\)\)/);
+  assert.match(planned, /Choose a workout to schedule for \{athleteDisplay\(preselectedAthlete\)\}\./);
+  // Clearing the one-shot template state keeps the athlete in the URL.
+  assert.equal(planned.includes('navigate(location.pathname, {'), false);
+  assert.equal(planned.split('navigate(`${location.pathname}${location.search}`, { replace: true, state: null })').length - 1, 2);
+});

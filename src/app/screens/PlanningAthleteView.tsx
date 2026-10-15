@@ -58,6 +58,7 @@ import {
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
+import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -741,11 +742,13 @@ export function PlanningAthleteView() {
   const headerSubtitle = isAthleteMode && selectedAthlete
     ? [selectedAthleteGroup ? groupDisplay(selectedAthleteGroup) : null, selectedAthlete.email].filter(Boolean).join(' · ')
     : 'Completed and scheduled workouts by athlete or group.';
+  // "Assign workout" carries the athlete so the schedule dialog opens with them chosen.
+  const assignWorkoutPath = buildAssignWorkoutPath(isAthleteMode ? selectedAthleteId : '');
 
   return (
       <div className="app-screen flex min-w-0 flex-col gap-4 overflow-x-hidden px-4 pb-24 pt-4 lg:gap-5 lg:px-0 lg:pb-4 lg:pt-0">
         <ShellTopbarActions>
-          <Link className="g-btn g-btn-accent g-btn-sm" to="/planning/planned-workouts">Assign workout</Link>
+          <Link className="g-btn g-btn-accent g-btn-sm" to={assignWorkoutPath}>Assign workout</Link>
         </ShellTopbarActions>
 
         <PageHeader
@@ -763,7 +766,7 @@ export function PlanningAthleteView() {
               {isAthleteMode && typeof garminConnected === 'boolean' ? (
                 <ToneBadge tone={garminConnected ? 'actual' : 'neutral'}>{garminConnected ? 'Garmin connected' : 'No Garmin'}</ToneBadge>
               ) : null}
-              <Link className="g-btn g-btn-accent g-btn-sm lg:hidden" to="/planning/planned-workouts">Assign workout</Link>
+              <Link className="g-btn g-btn-accent g-btn-sm lg:hidden" to={assignWorkoutPath}>Assign workout</Link>
             </>
           )}
         />
