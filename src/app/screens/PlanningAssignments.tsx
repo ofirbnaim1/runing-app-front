@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, CopyPlus, MoreHorizontal, Plus, RefreshCw, Undo2, X } from 'lucide-react';
 import { DateRangeFields } from '../components/DateRangeFields';
@@ -43,6 +43,8 @@ import {
   type CopyWeekScope,
 } from '../components/planning/copy-week';
 import { resolveAssignmentRowLink } from '../components/planning/assignment-row-link';
+import { CoachBoard } from '../components/coach-board/CoachBoard';
+import { buildAssignmentsQuery, filterBoardAthletes, type AssignmentsView } from '../components/coach-board/board-grid';
 import { KeySessionBadge } from '../components/planning/KeySessionBadge';
 import {
   applyKeySession,
@@ -92,7 +94,6 @@ import type {
   AssignedWorkout,
   Athlete,
   AthleteGroup,
-  CoachAssignmentsQuery,
   PlannedWorkout,
   WorkoutTemplate,
 } from '../api/planning-contracts';
@@ -133,12 +134,13 @@ function emptyFilters(): FilterState {
   };
 }
 
-type AssignmentView = 'board' | 'list';
+type AssignmentView = AssignmentsView;
 
 const SELECT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
 
 const VIEW_OPTIONS: ReadonlyArray<SegmentOption<AssignmentView>> = [
-  { value: 'board', label: 'Week board' },
+  { value: 'board', label: 'Week' },
+  { value: 'athletes', label: 'Board' },
   { value: 'list', label: 'List' },
 ];
 
@@ -188,7 +190,11 @@ export function PlanningAssignments() {
   const [cancelBatchLoading, setCancelBatchLoading] = useState(false);
   const [sendingBatchId, setSendingBatchId] = useState<string | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
-  const [view, setView] = useState<AssignmentView>(() => (searchParams.get('view') === 'list' ? 'list' : 'board'));
+  // `?view=athletes` opens the coach board (athletes by day); `?view=list` the list.
+  const [view, setView] = useState<AssignmentView>(() => (searchParams.get('view') === 'athletes' ? 'athletes' : searchParams.get('view') === 'list' ? 'list' : 'board'));
+  // The cell "+" on the board opens the schedule dialog on that athlete and day.
+  const [cellPreset, setCellPreset] = useState<{ athleteId: string; date: string } | null>(null);
+  const assignmentsRequest = useRef(0);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   // Sunday-first weeks, like the coach hub and the copy-week endpoint.
   const [weekStart, setWeekStart] = useState(() => startOfWeek(todayIsoDate()));
@@ -218,40 +224,44 @@ export function PlanningAssignments() {
     setPlannedWorkouts(plannedResponse.items);
   }, [clubId]);
 
+  // The week views load only the visible week (dateFrom/dateTo); the list keeps its filters.
+  // Only the latest request lands, so quick week clicks never show an older week.
   const loadAssignments = useCallback(async (nextFilters: FilterState) => {
+    const request = ++assignmentsRequest.current;
     try {
       setLoading(true);
       setError('');
-
-      const query: CoachAssignmentsQuery = { clubId };
-      if (nextFilters.athleteId) query.athleteId = nextFilters.athleteId;
-      if (nextFilters.groupId) query.groupId = nextFilters.groupId;
-      if (nextFilters.dateFrom) query.dateFrom = nextFilters.dateFrom;
-      if (nextFilters.dateTo) query.dateTo = nextFilters.dateTo;
-      if (nextFilters.status) query.status = nextFilters.status;
-
-      const response = await listCoachAssignments(query);
-      setAssignments(response.items);
+      const response = await listCoachAssignments(buildAssignmentsQuery(clubId, view, nextFilters, weekStart));
+      if (request === assignmentsRequest.current) setAssignments(response.items);
     } catch (err) {
+      if (request !== assignmentsRequest.current) return;
       setAssignments([]);
       setError(toApiError(err).message);
     } finally {
-      setLoading(false);
+      if (request === assignmentsRequest.current) setLoading(false);
     }
-  }, [clubId]);
+  }, [clubId, view, weekStart]);
 
-  const reloadAll = useCallback(async () => {
+  const loadBase = useCallback(async () => {
     try {
       await loadBaseData();
-      await loadAssignments(filters);
     } catch (err) {
       setError(toApiError(err).message);
     }
-  }, [filters, loadAssignments, loadBaseData]);
+  }, [loadBaseData]);
+
+  const reloadAll = useCallback(async () => {
+    await loadBase();
+    await loadAssignments(filters);
+  }, [filters, loadAssignments, loadBase]);
 
   useEffect(() => {
-    void reloadAll();
-  }, [reloadAll]);
+    void loadBase();
+  }, [loadBase]);
+
+  useEffect(() => {
+    void loadAssignments(filters);
+  }, [filters, loadAssignments]);
 
   const athleteMap = useMemo(() => {
     const map = new Map<string, Athlete>();
@@ -327,6 +337,14 @@ export function PlanningAssignments() {
   const openCreateDialog = () => {
     setError('');
     setSuccess('');
+    setCellPreset(null);
+    setCreateOpen(true);
+  };
+
+  const openCellSchedule = (athleteId: string, date: string) => {
+    setError('');
+    setSuccess('');
+    setCellPreset({ athleteId, date });
     setCreateOpen(true);
   };
 
@@ -740,14 +758,26 @@ export function PlanningAssignments() {
   );
 
   const today = todayIsoDate();
+  const boardAthletes = useMemo(
+    () => filterBoardAthletes(
+      athletes.filter((athlete) => athlete.status !== 'archived').map((athlete) => ({ athleteId: athlete.athleteId, name: athleteDisplay(athlete) })),
+      { groupId: filters.groupId, athleteId: filters.athleteId },
+      groups,
+    ),
+    [athletes, filters.athleteId, filters.groupId, groups],
+  );
+  const showAssignmentInList = (assignment: AssignedWorkout) => {
+    setFocusKey(assignmentBoardKey(assignment));
+    setView('list');
+  };
   const selectedDay = board.find((day) => day.date === selectedDate) ?? board[0];
 
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4 text-g-text lg:p-0">
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
-        title="Scheduled Workouts"
-        subtitle={activeView === 'board' ? `Week of ${formatWeekRange(weekStart)}` : 'Scheduled workouts, latest changes first.'}
+        title="Scheduled workouts"
+        subtitle={activeView !== 'list' ? `Week of ${formatWeekRange(weekStart)}` : 'Latest changes first.'}
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 
@@ -813,6 +843,7 @@ export function PlanningAssignments() {
               ))}
             </select>
           </label>
+          {activeView === 'list' ? (
           <div className="w-full min-w-0 max-w-full sm:col-span-2 lg:col-span-2">
             <DateRangeFields
               startDate={filters.dateFrom}
@@ -824,6 +855,7 @@ export function PlanningAssignments() {
               className="w-full min-w-0 max-w-full"
             />
           </div>
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -834,7 +866,31 @@ export function PlanningAssignments() {
         </div>
       </section>
 
-      {loading ? (
+      {activeView === 'athletes' ? (
+        <CoachBoard
+          clubId={clubId}
+          coachEmail={coachEmail}
+          weekStart={weekStart}
+          today={today}
+          onWeekChange={(next) => { setWeekStart(next); setSelectedDate(next); }}
+          athletes={boardAthletes}
+          assignments={assignments}
+          onAssignmentsChange={setAssignments}
+          templates={templates}
+          loading={loading}
+          onMoveTo={openRescheduleDialog}
+          onShowInList={showAssignmentInList}
+          onToggleKey={(assignment) => void handleToggleKeySession(assignment)}
+          onScheduleCell={openCellSchedule}
+          onReload={() => void loadAssignments(filters)}
+          actions={(
+            <button type="button" className="g-btn" onClick={openCopyDialog} aria-label="Copy this week to another week">
+              <CopyPlus aria-hidden="true" />
+              Copy week
+            </button>
+          )}
+        />
+      ) : loading ? (
         <GlassLoadingState label="Loading scheduled workouts..." />
       ) : activeView === 'board' ? (
         <section className="flex min-w-0 flex-col gap-3" aria-label="Week board">
@@ -1117,8 +1173,8 @@ export function PlanningAssignments() {
         workoutOptions={libraryOptions}
         athletes={athletes}
         groups={groups}
-        initialAthleteId={filters.athleteId && athleteMap.has(filters.athleteId) ? filters.athleteId : undefined}
-        initialDate={activeView === 'board' ? selectedDate : undefined}
+        initialAthleteId={cellPreset?.athleteId ?? (filters.athleteId && athleteMap.has(filters.athleteId) ? filters.athleteId : undefined)}
+        initialDate={cellPreset?.date ?? (activeView === 'board' ? selectedDate : undefined)}
         onScheduled={() => {
           setSuccess('Workout scheduled.');
           void loadAssignments(filters);

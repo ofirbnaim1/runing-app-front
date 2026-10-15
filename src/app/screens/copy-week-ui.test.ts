@@ -31,7 +31,8 @@ test('"Copy this week to…" copies the visible week, next week by default, with
   // Server validation (not a Sunday, same week, over 500) shows in the dialog.
   assert.match(scheduled, /setCopyError\(toApiError\(err\)\.message\)/);
   // A group filter exists so "the current filter" can be a group.
-  assert.match(scheduled, /if \(nextFilters\.groupId\) query\.groupId = nextFilters\.groupId;/);
+  // The query (group filter included) is built by buildAssignmentsQuery, tested in coach-board.test.ts.
+  assert.match(scheduled, /listCoachAssignments\(buildAssignmentsQuery\(clubId, view, nextFilters, weekStart\)\)/);
   assert.match(scheduled, /<option value="">All groups<\/option>/);
 });
 
