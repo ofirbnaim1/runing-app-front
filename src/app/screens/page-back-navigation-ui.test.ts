@@ -86,15 +86,17 @@ test('root screens do not render a page Back control', () => {
   });
 });
 
-test('shared Back control is mobile-safe and navigates to a route rather than browser history', () => {
+test('shared Back control is mobile-safe and steps back through history only when it knows the way', () => {
   const component = read('src/app/components/PageBackNavigation.tsx');
 
   assert.match(component, /min-h-11/);
   assert.match(component, /sm:hidden/);
   assert.match(component, /hidden sm:inline/);
   assert.match(component, /rtl:rotate-180/);
-  assert.match(component, /navigate\(target\.to\)/);
-  assert.doesNotMatch(component, /navigate\(-1\)|history\.back|window\.history/);
+  assert.match(component, /resolveBackAction\(target, previousEntryFor\(readTrail\(\), location\.key\)\)/);
+  assert.match(component, /navigate\(-1\)/);
+  assert.match(component, /navigate\(action\.to\)/);
+  assert.doesNotMatch(component, /history\.back|window\.history/);
 });
 
 test('existing primary navigation remains route-based', () => {
@@ -109,4 +111,13 @@ test('template editing remains a dialog flow instead of page Back navigation', (
 
   assert.match(templates, /<DialogTitle>\{editing \? 'Edit library workout' : 'Create library workout'\}<\/DialogTitle>/);
   assert.doesNotMatch(templates, /PageBackNavigation/);
+});
+
+test('a root layout route restores scroll per history entry and records the Back trail', () => {
+  const routes = read('src/app/routes.tsx');
+
+  assert.match(routes, /<ScrollRestoration getKey=\{scrollKeyByEntry\} \/>/);
+  assert.match(routes, /\(location\) => location\.key/);
+  assert.match(routes, /<NavigationMemory \/>/);
+  assert.match(routes, /element: <RootLayout \/>,\s*children: \[/);
 });

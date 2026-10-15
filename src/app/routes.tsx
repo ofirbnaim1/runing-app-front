@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { createBrowserRouter, Navigate, useLocation } from "react-router";
+import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, useLocation, type ScrollRestorationProps } from "react-router";
 import { Home } from "./screens/Home";
 import { Workouts } from "./screens/Workouts";
 import { WorkoutComparison } from "./screens/WorkoutComparison";
@@ -34,6 +34,7 @@ import { SideRail } from "./components/shell/SideRail";
 import { ShellTopbarSlotProvider } from "./components/shell/ShellSlots";
 import { normalizeNavRole } from "./navigation/primaryNavigation.ts";
 import { loginRedirectState } from "./navigation/postLoginRedirect.ts";
+import { NavigationMemory } from "./navigation/NavigationMemory";
 import { isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
 
@@ -211,129 +212,149 @@ function OwnerRoute({ children }: { children: React.ReactNode }) {
   return <AppShell>{children}</AppShell>;
 }
 
+// Scroll positions are kept per history entry, so Back returns to where the list was.
+const scrollKeyByEntry: NonNullable<ScrollRestorationProps["getKey"]> = (location) => location.key;
+
+// Root layout route: every screen renders in the Outlet. NavigationMemory comes after
+// ScrollRestoration on purpose (see navigation/NavigationMemory.tsx).
+function RootLayout() {
+  return (
+    <>
+      <Outlet />
+      <ScrollRestoration getKey={scrollKeyByEntry} />
+      <NavigationMemory />
+    </>
+  );
+}
+
 export const router = createBrowserRouter([
-  // Dev tools (local development only)
   {
-    path: "/dev",
-    element: DevTools ? <Suspense fallback={<LoadingState />}><DevTools /></Suspense> : <Navigate to="/" replace />,
-  },
-  {
-    path: "/dev/workout-comparison-table-poc",
-    element: import.meta.env.DEV ? <WorkoutComparisonTablePoc /> : <Navigate to="/" replace />,
-  },
-  // Auth flow routes
-  // The app is invite-only, so there is no welcome page; old /welcome links land on sign-in.
-  {
-    path: "/welcome",
-    element: <Navigate to="/login" replace />,
-  },
-  {
-    path: "/login",
-    element: <PublicEntryRoute><Login /></PublicEntryRoute>,
-  },
-  {
-    path: "/connect-garmin",
-    Component: ConnectGarmin,
-  },
-  {
-    path: "/garmin-loading",
-    Component: GarminLoading,
-  },
-  {
-    path: "/garmin-success",
-    Component: GarminSuccess,
-  },
-  {
-    path: "/garmin-error",
-    Component: GarminError,
-  },
-  // Protected app routes
-  {
-    path: "/",
-    element: <ProtectedRoute><Home /></ProtectedRoute>,
-  },
-  {
-    path: "/dashboard",
-    element: <ProtectedRoute><Home /></ProtectedRoute>,
-  },
-  {
-    path: "/workouts",
-    element: <ProtectedRoute><Workouts /></ProtectedRoute>,
-  },
-  {
-    path: "/calendar",
-    element: <ProtectedRoute><TrainingCalendar /></ProtectedRoute>,
-  },
-  {
-    path: "/compare",
-    element: <ProtectedRoute><WorkoutComparison /></ProtectedRoute>,
-  },
-  {
-    path: "/weekly",
-    element: <ProtectedRoute><WeeklyComparison /></ProtectedRoute>,
-  },
-  {
-    path: "/workout/:id",
-    element: <ProtectedRoute><WorkoutDetails /></ProtectedRoute>,
-  },
-  {
-    path: "/workouts/scheduled/:assignedWorkoutId",
-    element: <ProtectedRoute><ScheduledWorkoutDetails /></ProtectedRoute>,
-  },
-  {
-    path: "/profile",
-    element: <ProtectedRoute><Profile /></ProtectedRoute>,
-  },
-  {
-    path: "/settings",
-    element: <ProtectedRoute><Settings /></ProtectedRoute>,
-  },
-  {
-    path: "/change-password",
-    element: <ProtectedRoute><ChangePassword /></ProtectedRoute>,
-  },
-  {
-    path: "/owner",
-    element: <OwnerRoute><OwnerDashboard /></OwnerRoute>,
-  },
-  {
-    path: "/coach",
-    element: <CoachRoute><Coach /></CoachRoute>,
-  },
-  {
-    path: "/coach/athletes",
-    element: <CoachRoute><CoachAthletes /></CoachRoute>,
-  },
-  {
-    path: "/planning",
-    element: <CoachRoute><PlanningDashboard /></CoachRoute>,
-  },
-  {
-    path: "/planning/athletes",
-    element: <CoachRoute><PlanningAthletes /></CoachRoute>,
-  },
-  {
-    path: "/planning/members",
-    element: <CoachRoute><GroupsAndClub /></CoachRoute>,
-  },
-  {
-    path: "/planning/groups",
-    element: <CoachRoute><GroupsAndClub /></CoachRoute>,
-  },
-  {
-    path: "/planning/templates",
-    element: <CoachRoute><PlanningTemplates /></CoachRoute>,
-  },
-  {
-    path: "/planning/planned-workouts",
-    element: <CoachRoute><PlanningPlannedWorkouts /></CoachRoute>,
-  },
-  {
-    path: "/planning/assignments",
-    element: <CoachRoute><PlanningAssignments /></CoachRoute>,
-  },
-  {
-    path: "/planning/athlete-view",
-    element: <CoachRoute><PlanningAthleteView /></CoachRoute>,
+    element: <RootLayout />,
+    children: [
+      // Dev tools (local development only)
+      {
+        path: "/dev",
+        element: DevTools ? <Suspense fallback={<LoadingState />}><DevTools /></Suspense> : <Navigate to="/" replace />,
+      },
+      {
+        path: "/dev/workout-comparison-table-poc",
+        element: import.meta.env.DEV ? <WorkoutComparisonTablePoc /> : <Navigate to="/" replace />,
+      },
+      // Auth flow routes
+      // The app is invite-only, so there is no welcome page; old /welcome links land on sign-in.
+      {
+        path: "/welcome",
+        element: <Navigate to="/login" replace />,
+      },
+      {
+        path: "/login",
+        element: <PublicEntryRoute><Login /></PublicEntryRoute>,
+      },
+      {
+        path: "/connect-garmin",
+        Component: ConnectGarmin,
+      },
+      {
+        path: "/garmin-loading",
+        Component: GarminLoading,
+      },
+      {
+        path: "/garmin-success",
+        Component: GarminSuccess,
+      },
+      {
+        path: "/garmin-error",
+        Component: GarminError,
+      },
+      // Protected app routes
+      {
+        path: "/",
+        element: <ProtectedRoute><Home /></ProtectedRoute>,
+      },
+      {
+        path: "/dashboard",
+        element: <ProtectedRoute><Home /></ProtectedRoute>,
+      },
+      {
+        path: "/workouts",
+        element: <ProtectedRoute><Workouts /></ProtectedRoute>,
+      },
+      {
+        path: "/calendar",
+        element: <ProtectedRoute><TrainingCalendar /></ProtectedRoute>,
+      },
+      {
+        path: "/compare",
+        element: <ProtectedRoute><WorkoutComparison /></ProtectedRoute>,
+      },
+      {
+        path: "/weekly",
+        element: <ProtectedRoute><WeeklyComparison /></ProtectedRoute>,
+      },
+      {
+        path: "/workout/:id",
+        element: <ProtectedRoute><WorkoutDetails /></ProtectedRoute>,
+      },
+      {
+        path: "/workouts/scheduled/:assignedWorkoutId",
+        element: <ProtectedRoute><ScheduledWorkoutDetails /></ProtectedRoute>,
+      },
+      {
+        path: "/profile",
+        element: <ProtectedRoute><Profile /></ProtectedRoute>,
+      },
+      {
+        path: "/settings",
+        element: <ProtectedRoute><Settings /></ProtectedRoute>,
+      },
+      {
+        path: "/change-password",
+        element: <ProtectedRoute><ChangePassword /></ProtectedRoute>,
+      },
+      {
+        path: "/owner",
+        element: <OwnerRoute><OwnerDashboard /></OwnerRoute>,
+      },
+      {
+        path: "/coach",
+        element: <CoachRoute><Coach /></CoachRoute>,
+      },
+      {
+        path: "/coach/athletes",
+        element: <CoachRoute><CoachAthletes /></CoachRoute>,
+      },
+      {
+        path: "/planning",
+        element: <CoachRoute><PlanningDashboard /></CoachRoute>,
+      },
+      {
+        path: "/planning/athletes",
+        element: <CoachRoute><PlanningAthletes /></CoachRoute>,
+      },
+      {
+        path: "/planning/members",
+        element: <CoachRoute><GroupsAndClub /></CoachRoute>,
+      },
+      {
+        path: "/planning/groups",
+        element: <CoachRoute><GroupsAndClub /></CoachRoute>,
+      },
+      {
+        path: "/planning/templates",
+        element: <CoachRoute><PlanningTemplates /></CoachRoute>,
+      },
+      {
+        path: "/planning/planned-workouts",
+        element: <CoachRoute><PlanningPlannedWorkouts /></CoachRoute>,
+      },
+      {
+        path: "/planning/assignments",
+        element: <CoachRoute><PlanningAssignments /></CoachRoute>,
+      },
+      {
+        path: "/planning/athlete-view",
+        element: <CoachRoute><PlanningAthleteView /></CoachRoute>,
+      },
+    ],
   },
 ]);
