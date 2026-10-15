@@ -11,6 +11,15 @@ export type WorkoutTemplateStatus = 'active' | 'archived' | string;
 export type PlannedWorkoutStatus = 'draft' | 'active' | 'archived' | string;
 export type AssignedWorkoutStatus = 'assigned' | 'completed' | 'cancelled' | string;
 export type AssignmentDeliveryStatus = 'not_sent' | 'sending' | 'sent' | 'failed' | 'completed' | string;
+/** Why the last Garmin delivery failed; null without an error and for failures recorded before codes existed. */
+export type AssignmentDeliveryErrorCode =
+  | 'GARMIN_NOT_CONNECTED'
+  | 'GARMIN_PERMISSION_MISSING'
+  | 'GARMIN_RECONNECT_REQUIRED'
+  | 'GARMIN_REJECTED'
+  | 'GARMIN_UNAVAILABLE'
+  | 'UNKNOWN'
+  | string;
 
 export interface AthletePersonalBests {
   fiveKm: number | null;
@@ -164,7 +173,10 @@ export interface AssignedWorkout extends AuditMetadata {
   garminActivityId?: string | null;
   sentAt?: string | null;
   completedAt?: string | null;
+  /** Developer text from the delivery attempt: coach-only secondary detail, never shown to athletes. */
   lastDeliveryError?: string;
+  /** Machine-readable reason for a failed delivery; map it to copy with utils/garminDelivery. */
+  lastDeliveryErrorCode?: AssignmentDeliveryErrorCode | null;
   /** Backend-computed; read with readExecutionStatus(). */
   executionStatus?: ExecutionStatus | null;
   /** D1: how `garminActivityId` was linked (`fit_workout` | `manual`), null when nothing is linked. */
@@ -180,6 +192,7 @@ export interface AssignmentGarminSendResponse {
   deliveryStatus: AssignmentDeliveryStatus;
   message: string;
   error: string;
+  lastDeliveryErrorCode?: AssignmentDeliveryErrorCode | null;
   garminWorkoutId?: string | null;
   garminScheduleId?: string | null;
   garminActivityId?: string | null;
