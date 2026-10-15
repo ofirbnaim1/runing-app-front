@@ -11,6 +11,7 @@ import { toApiError } from '../../api/client';
 import {
   fetchAthleteWorkouts,
   fetchMyTrainingLoad,
+  fetchMyWeeklySummary,
   fetchMyWeeklyRunningTarget,
   fetchWorkouts,
 } from '../../api/runcompare';
@@ -139,6 +140,8 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
   const [error, setError] = useState('');
   const [load, setLoad] = useState<TrainingLoadResponseDto | null>(null);
   const [loadState, setLoadState] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
+  // B11: minutes in Z1..Z5 for the shown week, from the backend weekly summary (athletes only).
+  const [weekZoneMinutes, setWeekZoneMinutes] = useState<number[] | null>(null);
 
   useEffect(() => {
     if (!athleteEmail) return;
@@ -172,6 +175,22 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
     };
   }, [athleteEmail, isAthlete]);
 
+  useEffect(() => {
+    setWeekZoneMinutes(null);
+    if (!isAthlete) return;
+    let cancelled = false;
+    fetchMyWeeklySummary(weekStart === currentWeekStart ? undefined : weekStart)
+      .then((summary) => {
+        if (!cancelled) setWeekZoneMinutes(readZoneMinutes(summary.zoneMinutes));
+      })
+      .catch(() => {
+        if (!cancelled) setWeekZoneMinutes(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAthlete, weekStart, currentWeekStart]);
+
   // D5 data is loaded only when its chip is opened.
   useEffect(() => {
     if (metric !== 'load' || loadState !== 'idle') return;
@@ -201,8 +220,8 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
   const weekScores = buildPlanScores({ doneCount: summary.doneCount, dueCount: summary.dueCount, executionScore: summary.avgComplianceScore });
   const upcomingCount = summary.days.reduce((sum, day) => sum + day.planned.filter((entry) => entry.executionStatus === 'planned').length, 0);
   const baselineLabel = baselineMode === 'last-week' ? 'vs last week' : 'vs 4-week avg';
-  // Time in each heart-rate zone per week: no API reports it yet, so the Zones chip stays hidden.
-  const zoneMinutes = readZoneMinutes(null);
+  // Time in each heart-rate zone for the shown week; the Zones chip stays hidden without data.
+  const zoneMinutes = weekZoneMinutes;
   const metricItems = buildWeeklyMetricItems(zoneMinutes);
   const activeMetric: WeeklyMetric = metric === 'zones' && !zoneMinutes ? 'distance' : metric;
 

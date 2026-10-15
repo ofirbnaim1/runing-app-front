@@ -487,6 +487,8 @@ export interface AthleteWeeklySummaryResponse {
   weekStart: string;
   weekEnd?: string;
   isCurrentWeek?: boolean;
+  /** B11: minutes in Z1..Z5 over the week's runs (one decimal), or null. */
+  zoneMinutes?: number[] | null;
   days: WeeklySummaryDay[];
   plannedCount?: number;
   doneCount?: number;
