@@ -79,3 +79,23 @@ test('Login returns to the saved page, falling back to the role default', () => 
   assert.match(login, /const location = useLocation\(\);/);
   assert.match(login, /navigate\(resolvePostLoginTarget\(location\.state, nextTarget\), \{ replace: true \}\);/);
 });
+
+test('Garmin loading slows down, then gives up, instead of spinning forever', () => {
+  const screen = read('src/app/screens/GarminLoading.tsx');
+
+  assert.match(screen, /const nextPhase = resolveGarminWaitPhase\(Date\.now\(\) - startedAt\);/);
+  assert.match(screen, /if \(nextPhase === 'timed_out'\) \{\s*stop\(\);\s*navigate\(garminErrorPath\(GARMIN_CONNECT_TIMEOUT_CODE\), \{ replace: true \}\);/);
+  assert.match(screen, /window\.setInterval\(tick, GARMIN_POLL_INTERVAL_MS\)/);
+  // Unmount and Try again both stop the current polling.
+  assert.match(screen, /return stop;\s*\}, \[athleteEmail, attempt, navigate, sessionLoading, updateGarminStatus\]\);/);
+  assert.match(screen, /phase === 'slow' && <p className="g-sub m-0">Still waiting for Garmin…<\/p>/);
+  assert.match(screen, /onClick=\{\(\) => setAttempt\(\(count\) => count \+ 1\)\}[\s\S]*?Try again/);
+  assert.match(screen, /onClick=\{\(\) => navigate\('\/'\)\}[\s\S]*?Back to Home/);
+});
+
+test('Garmin loading treats any status other than connected or syncing as an error', () => {
+  const screen = read('src/app/screens/GarminLoading.tsx');
+
+  assert.match(screen, /navigate\(classifyGarminConnectionStatus\(next\.status\) === 'connected' \? '\/garmin-success' : '\/garmin-error', \{ replace: true \}\);/);
+  assert.doesNotMatch(screen, /next\.status === 'never_connected'/);
+});

@@ -8,14 +8,22 @@ import type { GarminConnectionStatusDto } from '../api/contracts';
 import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 import { APP_NAME } from '../brand';
-
-const POLL_INTERVAL_MS = 2500;
+import {
+  GARMIN_CONNECT_TIMEOUT_CODE,
+  GARMIN_POLL_INTERVAL_MS,
+  classifyGarminConnectionStatus,
+  garminErrorPath,
+  resolveGarminWaitPhase,
+  type GarminWaitPhase,
+} from '../utils/garminConnectWait';
 
 export function GarminLoading() {
   const navigate = useNavigate();
   const { athleteEmail, updateGarminStatus, loading: sessionLoading } = useSession();
   const [status, setStatus] = useState<GarminConnectionStatusDto | null>(null);
   const [error, setError] = useState('');
+  const [phase, setPhase] = useState<GarminWaitPhase>('waiting');
+  const [attempt, setAttempt] = useState(0);
 
   const progress = useMemo(() => {
     if (!status) {
@@ -34,48 +42,55 @@ export function GarminLoading() {
       return;
     }
 
-    let cancelled = false;
+    // Polling stops on the first answer, on unmount, on Try again (a new attempt) and after the timeout.
+    let stopped = false;
+    let interval = 0;
+    const startedAt = Date.now();
+    setPhase('waiting');
+
+    const stop = () => {
+      stopped = true;
+      window.clearInterval(interval);
+    };
 
     const poll = async () => {
       try {
         const next = await fetchGarminConnectionStatus(athleteEmail);
-        if (cancelled) {
+        if (stopped) {
           return;
         }
 
+        stop();
         setStatus(next);
         updateGarminStatus(next);
         setError('');
-
-        if (next.status === 'connected' || next.status === 'syncing') {
-          navigate('/garmin-success', { replace: true });
-          return;
-        }
-
-        if (
-          next.status === 'never_connected' ||
-          next.status === 'disconnected' ||
-          next.status === 'reconnect_required' ||
-          next.status === 'error'
-        ) {
-          navigate('/garmin-error', { replace: true });
-        }
+        navigate(classifyGarminConnectionStatus(next.status) === 'connected' ? '/garmin-success' : '/garmin-error', { replace: true });
       } catch (err) {
-        if (!cancelled) {
+        if (!stopped) {
+          stop();
           setError(toApiError(err).message);
           navigate('/garmin-error', { replace: true });
         }
       }
     };
 
-    poll();
-    const interval = window.setInterval(poll, POLL_INTERVAL_MS);
+    const tick = () => {
+      const nextPhase = resolveGarminWaitPhase(Date.now() - startedAt);
+      if (nextPhase === 'timed_out') {
+        stop();
+        navigate(garminErrorPath(GARMIN_CONNECT_TIMEOUT_CODE), { replace: true });
+        return;
+      }
 
-    return () => {
-      cancelled = true;
-      window.clearInterval(interval);
+      setPhase(nextPhase);
+      void poll();
     };
-  }, [athleteEmail, navigate, sessionLoading, updateGarminStatus]);
+
+    void poll();
+    interval = window.setInterval(tick, GARMIN_POLL_INTERVAL_MS);
+
+    return stop;
+  }, [athleteEmail, attempt, navigate, sessionLoading, updateGarminStatus]);
 
   if (sessionLoading) {
     return <LoadingState />;
@@ -131,7 +146,19 @@ export function GarminLoading() {
           {error && (
             <p className="m-0 text-xs text-[var(--g-negative)]">{error}</p>
           )}
+          {phase === 'slow' && <p className="g-sub m-0">Still waiting for Garmin…</p>}
         </div>
+
+        {phase === 'slow' ? (
+          <div className="flex w-full max-w-sm flex-col gap-2.5 sm:flex-row">
+            <button type="button" onClick={() => setAttempt((count) => count + 1)} className="g-btn g-btn-accent flex-1">
+              Try again
+            </button>
+            <button type="button" onClick={() => navigate('/')} className="g-btn flex-1">
+              Back to Home
+            </button>
+          </div>
+        ) : null}
 
         <span className="g-badge g-badge-neutral g-badge-plain">
           <Shield className="h-3 w-3 text-planned" aria-hidden="true" />
