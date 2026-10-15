@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useNavigate } from 'react-router';
 import type {
-  AthleteTrainingProfileDto,
   AthleteWorkoutListItemDto,
   TrainingLoadResponseDto,
   WeeklyRunningTargetDto,
@@ -11,7 +11,6 @@ import { toApiError } from '../../api/client';
 import {
   fetchAthleteWorkouts,
   fetchMyTrainingLoad,
-  fetchMyTrainingProfile,
   fetchMyWeeklyRunningTarget,
   fetchWorkouts,
 } from '../../api/runcompare';
@@ -32,13 +31,13 @@ import {
   type WeekDaySummary,
   type WeeklyBaselineMode,
 } from '../../utils/weeklySummary';
-import { ChipDock, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, Ring, SegmentedControl, StatTile, StatusBadge, ToneBadge } from '../glass';
+import { ChipDock, GlassCard, GlassEmptyState, GlassLoadingState, HrZoneBar, PageHeader, Ring, SegmentedControl, StatTile, StatusBadge, ToneBadge } from '../glass';
 import { PlanScoresInline } from '../PlanScores';
 import { buildPlanScores } from '../../utils/planScores';
+import { buildWeeklyInsight, buildWeeklyMetricItems, readZoneMinutes, resolveWeekDayLink, type WeekDayLink, type WeeklyMetric } from '../../utils/weeklyInsight';
+import { withBackNavigation } from '../../navigation/backNavigation';
 import { cn } from '../ui/utils';
 import { WeeklyBarsChart, type WeeklyBarPoint } from './WeeklyBarsChart';
-
-type WeeklyMetric = 'distance' | 'time' | 'load' | 'zones';
 
 const HISTORY_WEEKS = 8;
 
@@ -46,23 +45,6 @@ const BASELINE_OPTIONS = [
   { value: 'last-week', label: 'vs last week' },
   { value: 'four-week-avg', label: 'vs 4-week avg' },
 ] as const;
-
-const METRIC_ITEMS = [
-  { value: 'distance', label: 'Distance' },
-  { value: 'time', label: 'Time' },
-  { value: 'load', label: 'Load' },
-  { value: 'zones', label: 'Zones' },
-] as const;
-
-const ZONE_DOT = ['bg-z1', 'bg-z2', 'bg-z3', 'bg-z4', 'bg-z5'];
-
-const ZONE_METHOD_LABELS: Record<string, string> = {
-  custom: 'Set by coach',
-  lthr: 'From LTHR',
-  hrr: 'Karvonen (heart-rate reserve)',
-  max_hr: '% of max HR',
-  estimated: 'Estimated from age',
-};
 
 function formatKm(value: number) {
   return (Math.round(value * 10) / 10).toFixed(1);
@@ -74,7 +56,7 @@ function formatWeekTick(weekStart: string, currentWeekStart: string) {
   return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(year, month - 1, day));
 }
 
-function DayRow({ day }: { day: WeekDaySummary }) {
+function DayRow({ day, onOpen }: { day: WeekDaySummary; onOpen: (link: WeekDayLink) => void }) {
   const plan = day.planned[0] ?? null;
   const title = day.planned.length > 0
     ? day.planned.map((entry) => entry.title).join(' + ')
@@ -94,12 +76,44 @@ function DayRow({ day }: { day: WeekDaySummary }) {
     badge = <ToneBadge tone="planned">Planned</ToneBadge>;
   }
 
-  return (
-    <li className="flex min-h-[48px] min-w-0 items-center gap-3 border-b border-g-hair-soft py-2 last:border-0">
+  const link = resolveWeekDayLink(day);
+  const content = (
+    <>
       <span className="g-small g-muted w-9 shrink-0">{day.weekday}</span>
       <span className={cn('min-w-0 flex-1 truncate text-[14.5px]', day.planned.length || day.runCount ? 'text-g-text' : 'text-g-muted')}>{title}</span>
       {badge}
+      {link ? <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted" /> : <span aria-hidden="true" className="w-4 shrink-0" />}
+    </>
+  );
+
+  return (
+    <li className="min-w-0 border-b border-g-hair-soft last:border-0">
+      {link ? (
+        <button
+          type="button"
+          onClick={() => onOpen(link)}
+          className="flex min-h-[48px] w-full min-w-0 items-center gap-3 bg-transparent py-2 text-left text-inherit"
+          aria-label={`${day.weekday}: ${title}. ${link.kind === 'run' ? 'Open the run' : 'Open the planned workout'}`}
+        >
+          {content}
+        </button>
+      ) : (
+        <div className="flex min-h-[48px] min-w-0 items-center gap-3 py-2">{content}</div>
+      )}
     </li>
+  );
+}
+
+// Shown while the week loads, so no 0.0 km figure appears before the data does.
+function WeeklySkeleton() {
+  return (
+    <div className="flex min-w-0 flex-col gap-4" aria-hidden="true" data-testid="weekly-skeleton">
+      <div className="g-glass g-card h-[232px] animate-pulse lg:hidden" />
+      <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        {[0, 1, 2, 3].map((index) => <div key={index} className={cn('g-glass g-card h-[92px] animate-pulse', index === 0 && 'hidden lg:block')} />)}
+      </div>
+      <div className="g-glass g-card h-[280px] animate-pulse" />
+    </div>
   );
 }
 
@@ -109,6 +123,7 @@ type WeeklyOverviewProps = {
 };
 
 export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
+  const navigate = useNavigate();
   const { athleteEmail, authContext } = useSession();
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   const currentWeekStart = getWeekStartKey(new Date());
@@ -122,8 +137,6 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
   const [error, setError] = useState('');
   const [load, setLoad] = useState<TrainingLoadResponseDto | null>(null);
   const [loadState, setLoadState] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
-  const [profile, setProfile] = useState<AthleteTrainingProfileDto | null>(null);
-  const [profileState, setProfileState] = useState<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
 
   useEffect(() => {
     if (!athleteEmail) return;
@@ -173,21 +186,6 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
       .catch(() => setLoadState('unavailable'));
   }, [isAthlete, loadState, metric]);
 
-  useEffect(() => {
-    if (metric !== 'zones' || profileState !== 'idle') return;
-    if (!isAthlete) {
-      setProfileState('unavailable');
-      return;
-    }
-    setProfileState('loading');
-    fetchMyTrainingProfile()
-      .then((response) => {
-        setProfile(response);
-        setProfileState('ready');
-      })
-      .catch(() => setProfileState('unavailable'));
-  }, [isAthlete, metric, profileState]);
-
   const runningRuns = useMemo(() => (runs ?? []).filter(isRunningWorkoutSummary), [runs]);
   const targetKm = target?.hasTarget && target.targetKm ? target.targetKm : null;
   const summary = useMemo(
@@ -201,6 +199,10 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
   const weekScores = buildPlanScores({ doneCount: summary.doneCount, dueCount: summary.dueCount, executionScore: summary.avgComplianceScore });
   const upcomingCount = summary.days.reduce((sum, day) => sum + day.planned.filter((entry) => entry.executionStatus === 'planned').length, 0);
   const baselineLabel = baselineMode === 'last-week' ? 'vs last week' : 'vs 4-week avg';
+  // Time in each heart-rate zone per week: no API reports it yet, so the Zones chip stays hidden.
+  const zoneMinutes = readZoneMinutes(null);
+  const metricItems = buildWeeklyMetricItems(zoneMinutes);
+  const activeMetric: WeeklyMetric = metric === 'zones' && !zoneMinutes ? 'distance' : metric;
 
   if (!athleteEmail) {
     return (
@@ -211,6 +213,21 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
   }
 
   const isCurrentWeek = weekStart === currentWeekStart;
+  // Skeletons until the runs are in: never 0.0 km tiles under a loader.
+  const ready = !loading && runs !== null;
+  const insight = buildWeeklyInsight({ summary, distanceDeltaKm: deltas.distanceKm, baselineMode, isCurrentWeek, scores: weekScores, upcomingCount });
+  const distanceDeltaText = formatKmDelta(deltas.distanceKm);
+
+  const openDay = (link: WeekDayLink) => {
+    const back = { to: '/weekly', label: 'Weekly' };
+    if (link.kind === 'run') {
+      navigate(`/workout/${link.activityId}`, {
+        state: withBackNavigation({ workoutTitle: link.title, source: 'weekly', focusPlannedVsActual: true }, back),
+      });
+      return;
+    }
+    navigate(`/workouts/scheduled/${link.assignedWorkoutId}`, { state: withBackNavigation({ source: 'weekly' }, back) });
+  };
   const rangeLabel = formatWeekRangeCompact(summary.weekStart, summary.weekEnd) || `${summary.weekStart} – ${summary.weekEnd}`;
   const ringMax = summary.targetKm ?? (summary.plannedKm > 0 ? summary.plannedKm : null);
   const ringSub = summary.targetKm ? `of ${formatKm(summary.targetKm)} km target` : summary.plannedKm > 0 ? `of ${formatKm(summary.plannedKm)} km planned` : 'km this week';
@@ -270,6 +287,10 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
       {error ? <div role="alert" className="g-glass g-card p-4 text-[13.5px] text-missed">{error}</div> : null}
       {loading ? <GlassLoadingState variant="inline" label="Loading your weeks..." /> : null}
 
+      {!ready ? <WeeklySkeleton /> : (
+      <>
+      <p className="g-body g-sub m-0 px-1" data-testid="weekly-insight">{insight}</p>
+
       <GlassCard variant="solid" className="flex flex-col items-center gap-2 lg:hidden">
         {ringMax ? (
           <Ring
@@ -285,6 +306,7 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
         ) : (
           <StatTile variant="none" size="lg" label="Distance" value={formatKm(summary.actualKm)} unit=" km" />
         )}
+        {distanceDeltaText ? <p className="g-small g-sub m-0" data-testid="weekly-distance-change">{distanceDeltaText} {baselineLabel}</p> : null}
       </GlassCard>
 
       <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
@@ -319,22 +341,22 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
         />
       </div>
 
-      <ChipDock ariaLabel="Weekly metric" items={METRIC_ITEMS} value={metric} onChange={setMetric} size="sm" className="max-w-full overflow-x-auto" />
+      <ChipDock ariaLabel="Weekly metric" items={metricItems} value={activeMetric} onChange={setMetric} size="sm" className="max-w-full overflow-x-auto" />
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] lg:items-start">
         <GlassCard as="section" aria-labelledby="weekly-chart-title" className="flex min-w-0 flex-col gap-4">
-          {metric === 'distance' || metric === 'time' ? (
+          {activeMetric === 'distance' || activeMetric === 'time' ? (
             <>
-              <h2 className="g-label m-0" id="weekly-chart-title">Last {HISTORY_WEEKS} weeks · {metric === 'distance' ? 'km' : 'hours'}</h2>
+              <h2 className="g-label m-0" id="weekly-chart-title">Last {HISTORY_WEEKS} weeks · {activeMetric === 'distance' ? 'km' : 'hours'}</h2>
               <WeeklyBarsChart
-                points={metric === 'distance' ? distancePoints : timePoints}
-                formatValue={metric === 'distance' ? (value) => `${formatKm(value)} km` : (value) => formatDuration(value * 3600)}
-                ariaLabel={`Planned and actual ${metric === 'distance' ? 'kilometres' : 'time'} per week, last ${HISTORY_WEEKS} weeks`}
-                plannedLabel={metric === 'distance' ? 'Planned' : 'Planned (est.)'}
+                points={activeMetric === 'distance' ? distancePoints : timePoints}
+                formatValue={activeMetric === 'distance' ? (value) => `${formatKm(value)} km` : (value) => formatDuration(value * 3600)}
+                ariaLabel={`Planned and actual ${activeMetric === 'distance' ? 'kilometres' : 'time'} per week, last ${HISTORY_WEEKS} weeks`}
+                plannedLabel={activeMetric === 'distance' ? 'Planned' : 'Planned (est.)'}
               />
               <p className="g-small g-muted m-0">Planned uses your coach's estimated distance and time; weeks start on Sunday.</p>
             </>
-          ) : metric === 'load' ? (
+          ) : activeMetric === 'load' ? (
             <>
               <h2 className="g-label m-0" id="weekly-chart-title">Training load · TRIMP per week</h2>
               {loadState === 'loading' || loadState === 'idle' ? (
@@ -360,56 +382,8 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
             </>
           ) : (
             <>
-              <h2 className="g-label m-0" id="weekly-chart-title">Heart-rate zones</h2>
-              {profileState === 'loading' || profileState === 'idle' ? (
-                <GlassLoadingState variant="inline" label="Loading zones..." />
-              ) : profileState === 'unavailable' || !profile ? (
-                <p className="g-small g-muted m-0">Heart-rate zones are not available yet.</p>
-              ) : !profile.zones.available ? (
-                <p className="g-small g-sub m-0">Add max HR, resting HR or LTHR to your profile to see your zones.</p>
-              ) : (
-                <div className="flex min-w-0 flex-col gap-4">
-                  <ul className="m-0 flex list-none flex-col p-0" aria-label="Heart-rate zones">
-                    {profile.zones.zones.map((zone, index) => (
-                      <li key={zone.zone} className="flex min-h-[44px] items-center gap-3 border-b border-g-hair-soft last:border-0">
-                        <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-full', ZONE_DOT[index] ?? 'bg-g-muted')} />
-                        <span className="min-w-0 flex-1 truncate text-[14px] text-g-text">{zone.label || `Z${zone.zone}`}</span>
-                        <span className="g-num g-small g-sub">
-                          {zone.lowBpm === null ? `≤ ${zone.highBpm}` : zone.highBpm === null ? `≥ ${zone.lowBpm}` : `${zone.lowBpm}–${zone.highBpm}`} bpm
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  <p className="g-small g-muted m-0">
-                    {ZONE_METHOD_LABELS[profile.zones.method] ?? 'Calculated zones'}. Time in each zone per week is not available yet.
-                  </p>
-                  {profile.paceTable.length > 0 ? (
-                    <div className="g-table-scroll">
-                      <table className="g-table">
-                        <caption className="g-label pb-2 text-left">
-                          Training paces{profile.vdot ? ` · VDOT ${profile.vdot.value}${profile.vdot.isProvisional ? ' (estimate)' : ''}` : ''}
-                        </caption>
-                        <thead>
-                          <tr>
-                            <th scope="col">Pace</th>
-                            <th scope="col">Zone</th>
-                            <th scope="col">Target</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {profile.paceTable.map((row) => (
-                            <tr key={row.code}>
-                              <td>{row.name}</td>
-                              <td>{row.zone ? `Z${row.zone}${row.zoneName ? ` ${row.zoneName}` : ''}` : '—'}</td>
-                              <td className="g-num">{row.display || '—'}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  ) : null}
-                </div>
-              )}
+              <h2 className="g-label m-0" id="weekly-chart-title">Time in heart-rate zones</h2>
+              {zoneMinutes ? <HrZoneBar minutes={zoneMinutes} /> : null}
             </>
           )}
         </GlassCard>
@@ -418,7 +392,7 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
           <h2 className="g-label m-0" id="weekly-days-title">Day by day</h2>
           <ul className="m-0 flex list-none flex-col p-0">
             {summary.days.map((day) => (
-              <DayRow key={day.dayKey} day={day} />
+              <DayRow key={day.dayKey} day={day} onOpen={openDay} />
             ))}
           </ul>
           {summary.plannedCount > 0 ? (
@@ -435,6 +409,8 @@ export function WeeklyOverview({ renderHistory }: WeeklyOverviewProps) {
           ) : null}
         </GlassCard>
       </div>
+      </>
+      )}
 
       {renderHistory ? (
         <section className="flex min-w-0 flex-col gap-3" aria-labelledby="weekly-history-title">

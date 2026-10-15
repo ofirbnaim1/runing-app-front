@@ -74,6 +74,7 @@ export type WeekPlannedEntry = {
   plannedKm: number;
   /** Compliance score 0-1, null when not evaluated. */
   score: number | null;
+  assignedWorkoutId: string | null;
 };
 
 export type WeekDaySummary = {
@@ -83,6 +84,8 @@ export type WeekDaySummary = {
   actualKm: number;
   actualSeconds: number;
   runCount: number;
+  /** The day's run ids, in the order the runs were listed. */
+  activityIds: string[];
 };
 
 export type WeekSummary = {
@@ -140,6 +143,7 @@ export function buildWeekSummary({ weekStart, plans, runs, targetKm = null }: We
     actualKm: 0,
     actualSeconds: 0,
     runCount: 0,
+    activityIds: [],
   }));
   const byDay = new Map(days.map((day) => [day.dayKey, day] as const));
 
@@ -152,6 +156,7 @@ export function buildWeekSummary({ weekStart, plans, runs, targetKm = null }: We
       executionStatus: readExecutionStatus(plan),
       plannedKm: finitePositive(plan.distanceMeters) / 1000,
       score: readScore(plan.compliance),
+      assignedWorkoutId: plan.assignedWorkoutId ?? null,
     });
   });
 
@@ -164,6 +169,7 @@ export function buildWeekSummary({ weekStart, plans, runs, targetKm = null }: We
     day.actualKm += finitePositive(run.totalDistanceKm);
     day.actualSeconds += finitePositive(run.totalTimeSeconds);
     day.runCount += 1;
+    if (run.activityId) day.activityIds.push(run.activityId);
   });
 
   const planned = days.flatMap((day) => day.planned);
