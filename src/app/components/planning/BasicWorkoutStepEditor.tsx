@@ -9,8 +9,21 @@ import {
   type CoachEffortLevel,
 } from './effort-options';
 import { cn } from '../ui/utils';
+import { ltr, t, tk } from '../../i18n/i18n.ts';
+import { formatStepTypeTitle, formatValueWithUnit } from './step-labels';
 import { formatVdotTargetLabel, isVdotTarget, VDOT_TARGET_OPTIONS, type VdotTarget } from './vdot-targets';
 import { classifyStepIntensity, formatVdotZoneChip, type StepIntensity } from './builder-structure';
+import {
+  MIN_REPEAT_COUNT,
+  createDefaultRepeatBlock,
+  describeRepeatBlock,
+  normalizeRepeatCount,
+  readRepeatQuickFields,
+  setRepeatChildDuration,
+  setRepeatCount,
+  type RepeatQuickField,
+} from './repeat-block';
+import { GLOSSARY } from '../../copy/glossary';
 
 const STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown', 'repeat'] as const;
 const CHILD_STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown'] as const;
@@ -224,92 +237,86 @@ function formatTarget(target: TargetState): string {
 
 function summarizeDuration(step: WorkoutStep) {
   if (step.stepType === 'repeat') {
-    return `Repeat x${step.repeatCount ?? 2}`;
+    return t('Repeat x{count}', { count: step.repeatCount ?? 2 });
   }
   if (step.advancementType === 'lap_button_press') {
-    return 'Lap Button Press';
+    return t('Lap button press');
   }
   if (step.durationValue == null || Number.isNaN(step.durationValue)) {
-    return 'No duration';
+    return t('No duration');
   }
-  return `${step.durationValue} ${step.durationUnit}`;
+  return formatValueWithUnit(step.durationValue, step.durationUnit);
 }
 
 function summarizeTarget(plannedNotes: string) {
   const target = parseTarget(plannedNotes);
   switch (target.mode) {
     case 'none':
-      return 'No target';
+      return t('No target');
     case 'custom_pace':
       return formatPace(target.customPaceMinutes * 60 + target.customPaceSeconds);
     case 'pace_offset':
-      return `pace ${target.paceDirection === 'faster' ? '-' : '+'}${target.paceOffsetSeconds}s`;
+      return t('pace {offset}', { offset: ltr(`${target.paceDirection === 'faster' ? '-' : '+'}${target.paceOffsetSeconds}s`) });
     case 'pace_intensity_percent':
-      return `Pace intensity ${target.paceIntensityPercent}%`;
+      return t('Pace intensity {percent}%', { percent: target.paceIntensityPercent });
     case 'hr_intensity_percent':
-      return `HR intensity ${target.hrIntensityPercent}%`;
+      return t('HR intensity {percent}%', { percent: target.hrIntensityPercent });
     case 'heart_rate_bpm':
       return target.useHeartRateRange
-        ? `HR ${target.heartRateMin}-${target.heartRateMax} bpm`
-        : `HR ${target.heartRateBpm} bpm`;
+        ? t('HR {low}-{high} bpm', { low: target.heartRateMin, high: target.heartRateMax })
+        : t('HR {value} bpm', { value: target.heartRateBpm });
     case 'vdot':
-      return `VDOT ${formatVdotTargetLabel(target.vdotTarget)}`;
+      return t('VDOT {label}', { label: formatVdotTargetLabel(target.vdotTarget) });
     case 'effort':
-      return target.effortLevel === 'medium'
-        ? 'Medium'
-        : target.effortLevel[0].toUpperCase() + target.effortLevel.slice(1);
+      return t(COACH_EFFORT_OPTIONS.find((option) => option.value === target.effortLevel)?.label ?? 'Easy');
     default:
-      return target.legacyText || 'Legacy target';
+      return target.legacyText || t('Legacy target');
   }
-}
-
-function summarizeRepeatChildren(step: WorkoutStep) {
-  const children = step.children ?? [];
-  if (children.length === 0) return 'No child steps';
-
-  const firstTwo = children.slice(0, 2).map((child) => {
-    const target = summarizeTarget(child.plannedNotes);
-    const duration = child.durationValue == null || Number.isNaN(child.durationValue)
-      ? 'No duration'
-      : `${child.durationValue} ${child.durationUnit}`;
-    return `${formatStepType(child.stepType)} ${duration}${target === 'No target' ? '' : ` @ ${target}`}`;
-  });
-
-  const suffix = children.length > 2 ? ` +${children.length - 2} more` : '';
-  return firstTwo.join(' | ') + suffix;
 }
 
 
 const STEP_TYPE_LABELS: Record<string, string> = {
-  warmup: 'Warm-up',
-  run: 'Run',
-  recover: 'Recover',
-  rest: 'Rest',
-  cooldown: 'Cool-down',
-  repeat: 'Repeat block',
+  warmup: tk('Warm-up'),
+  run: tk('Run'),
+  recover: tk('Recover'),
+  rest: tk('Rest'),
+  cooldown: tk('Cool-down'),
+  repeat: tk('Repeat block'),
 };
 
 const ADVANCEMENT_LABELS: Record<string, string> = {
-  automatic: 'Automatic',
-  lap_button_press: 'Lap button press',
+  automatic: tk('Automatic'),
+  lap_button_press: tk('Lap button press'),
 };
 
 const DURATION_KIND_LABELS: Record<string, string> = {
-  time: 'Time',
-  distance: 'Distance',
+  time: GLOSSARY.duration,
+  distance: tk('Distance'),
 };
 
 const DURATION_UNIT_LABELS: Record<string, string> = {
-  seconds: 'Seconds',
-  minutes: 'Minutes',
-  meters: 'Meters',
-  km: 'km',
+  seconds: tk('Seconds'),
+  minutes: tk('Minutes'),
+  meters: tk('Meters'),
+  km: tk('km'),
 };
 
 const FIELD_CONTROL_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
 
 function optionLabel(labels: Record<string, string>, value: string) {
-  return labels[value] ?? value;
+  return labels[value] ? t(labels[value]) : value;
+}
+
+function quickFieldAriaLabel(role: 'Run' | 'Recovery', field: RepeatQuickField, label: string) {
+  const isDistance = field.unitLabel === t('m') || field.unitLabel === t('km');
+  if (role === 'Run') {
+    return isDistance
+      ? t('Run distance ({unit}), {label}', { unit: field.unitLabel, label })
+      : t('Run time ({unit}), {label}', { unit: field.unitLabel, label });
+  }
+  return isDistance
+    ? t('Recovery distance ({unit}), {label}', { unit: field.unitLabel, label })
+    : t('Recovery time ({unit}), {label}', { unit: field.unitLabel, label });
 }
 
 function Field({ label, children, className }: { label: string; children: ReactNode; className?: string }) {
@@ -340,6 +347,8 @@ type EditableNumberInputProps = {
   step?: string;
   placeholder?: string;
   className?: string;
+  /** For inputs without a visible <label>, e.g. the inline repeat fields. */
+  ariaLabel?: string;
 };
 
 function EditableNumberInput({
@@ -351,6 +360,7 @@ function EditableNumberInput({
   step,
   placeholder,
   className,
+  ariaLabel,
 }: EditableNumberInputProps) {
   const [draftValue, setDraftValue] = useState(value == null ? '' : String(value));
 
@@ -388,7 +398,66 @@ function EditableNumberInput({
       onBlur={(e) => commit(e.target.value)}
       className={cn(FIELD_CONTROL_CLASS, 'g-num', className)}
       placeholder={placeholder}
+      aria-label={ariaLabel}
     />
+  );
+}
+
+type RepeatQuickEditorProps = {
+  step: WorkoutStep;
+  label: string;
+  onChange: (next: WorkoutStep) => void;
+};
+
+/** Inline "6 × (800 m run + 400 m recovery)": count, work and recovery edited right on the block. */
+function RepeatQuickEditor({ step, label, onChange }: RepeatQuickEditorProps) {
+  const fields = readRepeatQuickFields(step);
+  const renderChild = (field: RepeatQuickField | null, role: 'Run' | 'Recovery') => {
+    if (!field) return null;
+    if (!field.editable) {
+      return <span className="g-small g-sub">{t('{type} to lap press', { type: field.typeWord })}</span>;
+    }
+    return (
+      <span className="inline-flex min-w-0 items-center gap-1.5">
+        <EditableNumberInput
+          min="0"
+          step="any"
+          value={field.value}
+          onChange={(nextValue) => onChange(setRepeatChildDuration(step, field.childIndex, nextValue))}
+          className="w-[5.5rem]"
+          ariaLabel={quickFieldAriaLabel(role, field, label)}
+        />
+        <span className="g-small g-sub whitespace-nowrap">{field.unitLabel} {field.typeWord}</span>
+      </span>
+    );
+  };
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <div
+        className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 text-sm text-g-text"
+        role="group"
+        aria-label={t('{label}: repeats, run and recovery', { label })}
+        data-testid="repeat-quick-editor"
+      >
+        <EditableNumberInput
+          min={String(MIN_REPEAT_COUNT)}
+          step="1"
+          value={fields.count}
+          onChange={(nextValue) => onChange(setRepeatCount(step, nextValue))}
+          onBlurValue={normalizeRepeatCount}
+          className="w-[4.5rem]"
+          ariaLabel={t('Repeats, {label}', { label })}
+        />
+        <span className="g-sub" aria-hidden="true">× (</span>
+        {renderChild(fields.work, 'Run')}
+        {fields.recovery ? <span className="g-sub" aria-hidden="true">+</span> : null}
+        {renderChild(fields.recovery, 'Recovery')}
+        {fields.extraChildren > 0 ? <span className="g-small g-sub">+ {t('{count} more', { count: fields.extraChildren })}</span> : null}
+        <span className="g-sub" aria-hidden="true">)</span>
+      </div>
+      <p className="g-small g-muted m-0">{t('Open a step below to add a pace or change its type.')}</p>
+    </div>
   );
 }
 
@@ -478,25 +547,25 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
 
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-g-md border border-g-hair-soft bg-black/20 p-3">
-      <Field label="Target">
+      <Field label={t('Target')}>
         <select
           value={selectableMode}
           onChange={(e) => updateMode(e.target.value)}
           className={FIELD_CONTROL_CLASS}
         >
-          <option value="none">No target</option>
-          <option value="custom_pace">Custom pace</option>
-          <option value="pace_offset">Pace offset</option>
+          <option value="none">{t('No target')}</option>
+          <option value="custom_pace">{t('Custom pace')}</option>
+          <option value="pace_offset">{t('Pace offset')}</option>
           {target.mode === 'pace_intensity_percent' ? (
-            <option value="pace_intensity_percent">Pace intensity % (legacy)</option>
+            <option value="pace_intensity_percent">{t('Pace intensity % (legacy)')}</option>
           ) : null}
-          <option value="hr_intensity_percent">HR intensity %</option>
-          <option value="heart_rate_bpm">Heart rate BPM</option>
-          <option value="effort">Effort</option>
-          <optgroup label="VDOT training pace">
+          <option value="hr_intensity_percent">{t('HR intensity %')}</option>
+          <option value="heart_rate_bpm">{t('Heart rate BPM')}</option>
+          <option value="effort">{t('Effort')}</option>
+          <optgroup label={t('VDOT training pace')}>
             {VDOT_TARGET_OPTIONS.map((option) => (
               <option key={option.value} value={`vdot:${option.value}`}>
-                {option.label}
+                {t(option.label)}
               </option>
             ))}
           </optgroup>
@@ -506,13 +575,13 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
       {target.mode === 'vdot' ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="g-badge g-badge-planned">VDOT{vdotZone ? ` · ${vdotZone}` : ''}</span>
-          <span className="g-small g-muted">Resolved to the athlete&apos;s current training pace when assigned.</span>
+          <span className="g-small g-muted">{t("Resolved to the athlete's current training pace when assigned.")}</span>
         </div>
       ) : null}
 
       {target.mode === 'custom_pace' ? (
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Minutes">
+          <Field label={t('Minutes')}>
             <BufferedNumberInput
               min="0"
               step="1"
@@ -528,7 +597,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
               onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
             />
           </Field>
-          <Field label="Seconds">
+          <Field label={t('Seconds')}>
             <BufferedNumberInput
               min="0"
               max="59"
@@ -550,7 +619,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
 
       {target.mode === 'pace_offset' ? (
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Direction">
+          <Field label={t('Direction')}>
             <select
               value={target.paceDirection}
               onChange={(e) =>
@@ -563,11 +632,11 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
               }
               className={FIELD_CONTROL_CLASS}
             >
-              <option value="faster">Faster</option>
-              <option value="slower">Slower</option>
+              <option value="faster">{t('Faster')}</option>
+              <option value="slower">{t('Slower')}</option>
             </select>
           </Field>
-          <Field label="Seconds">
+          <Field label={t('Seconds')}>
             <BufferedNumberInput
               min="0"
               step="1"
@@ -588,7 +657,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
 
       {target.mode === 'pace_intensity_percent' ? (
         <div className="flex flex-col gap-1.5">
-          <Field label="Pace intensity %">
+          <Field label={t('Pace intensity %')}>
             <BufferedNumberInput
               min="0"
               step="1"
@@ -604,12 +673,12 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
               onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
             />
           </Field>
-          <p className="g-small g-muted m-0">Stored as a relative pace instruction for backend compatibility.</p>
+          <p className="g-small g-muted m-0">{t('Saved relative to the athlete’s base pace: 90% means 10% easier, 110% means 10% faster.')}</p>
         </div>
       ) : null}
 
       {target.mode === 'hr_intensity_percent' ? (
-        <Field label="HR intensity %">
+        <Field label={t('HR intensity %')}>
           <BufferedNumberInput
             min="0"
             step="1"
@@ -629,7 +698,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
 
       {target.mode === 'heart_rate_bpm' ? (
         <div className="flex flex-col gap-3">
-          <Field label="Target style">
+          <Field label={t('Target style')}>
             <select
               value={target.useHeartRateRange ? 'range' : 'single'}
               onChange={(e) =>
@@ -642,14 +711,14 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
               }
               className={FIELD_CONTROL_CLASS}
             >
-              <option value="single">Single BPM</option>
-              <option value="range">BPM range</option>
+              <option value="single">{t('Single BPM')}</option>
+              <option value="range">{t('BPM range')}</option>
             </select>
           </Field>
 
           {target.useHeartRateRange ? (
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Min BPM">
+              <Field label={t('Min BPM')}>
                 <BufferedNumberInput
                   min="1"
                   step="1"
@@ -665,7 +734,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
                   onBlurValue={(nextValue) => Math.max(1, Math.floor(nextValue ?? 1))}
                 />
               </Field>
-              <Field label="Max BPM">
+              <Field label={t('Max BPM')}>
                 <BufferedNumberInput
                   min="1"
                   step="1"
@@ -683,7 +752,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
               </Field>
             </div>
           ) : (
-            <Field label="BPM">
+            <Field label={t('BPM')}>
               <BufferedNumberInput
                 min="1"
                 step="1"
@@ -704,7 +773,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
       ) : null}
 
       {target.mode === 'effort' ? (
-        <Field label="Effort level">
+        <Field label={t('Effort level')}>
           <select
             value={target.effortLevel}
             onChange={(e) =>
@@ -719,7 +788,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
           >
             {COACH_EFFORT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(option.label)}
               </option>
             ))}
           </select>
@@ -728,7 +797,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
 
       {target.mode === 'legacy_text' ? (
         <div className="rounded-g-sm border border-partial/35 bg-partial/10 px-3 py-2 text-xs text-g-text">
-          Existing target text: {target.legacyText}
+          {t('Existing target text: {text}', { text: target.legacyText })}
         </div>
       ) : null}
     </div>
@@ -736,19 +805,19 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
 }
 
 function formatStepType(stepType: string) {
-  return stepType[0].toUpperCase() + stepType.slice(1);
+  return formatStepTypeTitle(stepType);
 }
 
 function summarizeStep(step: WorkoutStep) {
   if (step.stepType === 'repeat') {
-    return `${summarizeDuration(step)} - ${(step.children ?? []).length} steps - ${summarizeRepeatChildren(step)}`;
+    return describeRepeatBlock(step);
   }
 
   if (step.advancementType === 'lap_button_press') {
-    return `${formatStepType(step.stepType)} - Lap Button Press`;
+    return t('{type} - Lap button press', { type: formatStepType(step.stepType) });
   }
 
-  return `${formatStepType(step.stepType)} - ${summarizeDuration(step)} - ${summarizeTarget(step.plannedNotes)}`;
+  return t('{type} - {duration} - {target}', { type: formatStepType(step.stepType), duration: summarizeDuration(step), target: summarizeTarget(step.plannedNotes) });
 }
 
 function toLapButtonPressStep(step: WorkoutStep): WorkoutStep {
@@ -784,12 +853,12 @@ type StepActionsProps = {
 function StepActions({ label, isFirst, isLast, isCollapsed, compact = false, onMove, onToggle, onDuplicate, onDelete }: StepActionsProps) {
   const buttonClass = cn('g-icon-btn', compact ? '[&_svg]:h-4 [&_svg]:w-4' : '[&_svg]:h-[18px] [&_svg]:w-[18px]');
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label={`${label} actions`}>
+    <div className="flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label={t('{label} actions', { label })}>
       <button
         type="button"
         className={buttonClass}
-        title="Move up"
-        aria-label={`Move ${label} up`}
+        title={t('Move up')}
+        aria-label={t('Move {label} up', { label })}
         onClick={() => onMove('up')}
         disabled={isFirst}
       >
@@ -798,8 +867,8 @@ function StepActions({ label, isFirst, isLast, isCollapsed, compact = false, onM
       <button
         type="button"
         className={buttonClass}
-        title="Move down"
-        aria-label={`Move ${label} down`}
+        title={t('Move down')}
+        aria-label={t('Move {label} down', { label })}
         onClick={() => onMove('down')}
         disabled={isLast}
       >
@@ -808,8 +877,8 @@ function StepActions({ label, isFirst, isLast, isCollapsed, compact = false, onM
       <button
         type="button"
         className={buttonClass}
-        title={isCollapsed ? 'Expand' : 'Collapse'}
-        aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${label}`}
+        title={isCollapsed ? t('Expand') : t('Collapse')}
+        aria-label={isCollapsed ? t('Expand {label}', { label }) : t('Collapse {label}', { label })}
         aria-expanded={!isCollapsed}
         onClick={onToggle}
       >
@@ -818,8 +887,8 @@ function StepActions({ label, isFirst, isLast, isCollapsed, compact = false, onM
       <button
         type="button"
         className={buttonClass}
-        title="Duplicate"
-        aria-label={`Duplicate ${label}`}
+        title={t('Duplicate')}
+        aria-label={t('Duplicate {label}', { label })}
         onClick={onDuplicate}
       >
         <Copy aria-hidden="true" />
@@ -827,8 +896,8 @@ function StepActions({ label, isFirst, isLast, isCollapsed, compact = false, onM
       <button
         type="button"
         className={cn(buttonClass, 'hover:text-missed')}
-        title="Delete"
-        aria-label={`Delete ${label}`}
+        title={t('Delete')}
+        aria-label={t('Delete {label}', { label })}
         onClick={onDelete}
       >
         <Trash2 aria-hidden="true" />
@@ -852,7 +921,7 @@ function StepHeader({ number, step, summary, actions }: { number: string; step: 
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             {isRepeat ? (
-              <span className="g-badge g-badge-partial">Repeat block</span>
+              <span className="g-badge g-badge-partial">{t('Repeat block')}</span>
             ) : (
               <span className="inline-flex items-center gap-2 text-sm font-semibold text-g-text">
                 <span
@@ -916,15 +985,16 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
     setStepCollapsed(created.stepKey, false);
   };
 
-  // Same shape as choosing "repeat" in the step type select on a new step, with one run child ready.
+  // A new block is already a session, 6 × (800 m run + 400 m recovery): the count, distance and
+  // recovery are edited inline, so its two steps start folded.
   const addRepeatBlock = () => {
-    const created = createStep({
-      stepType: 'repeat',
-      repeatCount: 2,
-      children: [createStep({ stepType: 'run' })],
-    });
+    const created = createDefaultRepeatBlock();
     onChange([...safeSteps, created]);
-    setStepCollapsed(created.stepKey, false);
+    setCollapsedStepKeys((current) => ({
+      ...current,
+      [created.stepKey]: false,
+      ...Object.fromEntries(created.children.map((child) => [child.stepKey, true])),
+    }));
   };
 
   const addChildStep = (index: number) => {
@@ -979,12 +1049,12 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
   return (
     <div className="flex w-full min-w-0 max-w-full flex-col gap-3">
       <div className="flex min-w-0 items-center justify-between gap-3">
-        <span className="g-label">Steps</span>
-        <span className="g-small g-muted">Reorder with the arrow buttons</span>
+        <span className="g-label">{t('Steps')}</span>
+        <span className="g-small g-muted">{t('Reorder with the arrow buttons')}</span>
       </div>
 
       {safeSteps.length === 0 ? (
-        <div className="g-hint text-sm">No steps yet. Add a step to begin.</div>
+        <div className="g-hint text-sm">{t('No steps yet. Add a step to begin.')}</div>
       ) : (
         <ol className="m-0 flex min-w-0 list-none flex-col gap-3 p-0">
           {safeSteps.map((step, index) => {
@@ -993,7 +1063,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
             const stepDurationUnits = durationUnitOptions(step.durationKind);
             const isCollapsed = collapsedStepKeys[step.stepKey] ?? false;
             const summary = summarizeStep(step);
-            const stepLabel = `step ${index + 1}`;
+            const stepLabel = t('step {number}', { number: index + 1 });
 
             return (
               <li
@@ -1002,7 +1072,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                   'g-tile flex min-w-0 max-w-full flex-col gap-3 overflow-hidden',
                   isRepeat && 'border-partial/45',
                 )}
-                aria-label={`Step ${index + 1}`}
+                aria-label={t('Step {number}', { number: index + 1 })}
               >
                 <StepHeader
                   number={String(index + 1)}
@@ -1025,16 +1095,23 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                 {isCollapsed ? null : (
                   <>
                     <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-                      <Field label="Step type">
+                      <Field label={t('Step type')}>
                         <select
                           value={step.stepType}
                           onChange={(e) =>
-                            updateStep(index, (current) => ({
-                              ...current,
-                              stepType: e.target.value,
-                              repeatCount: e.target.value === 'repeat' ? current.repeatCount ?? 2 : null,
-                              children: e.target.value === 'repeat' ? current.children : [],
-                            }))
+                            updateStep(index, (current) => {
+                              if (e.target.value === 'repeat' && (current.children ?? []).length === 0) {
+                                // Same starting block as "Add repeat block".
+                                const block = createDefaultRepeatBlock();
+                                return { ...current, stepType: 'repeat', repeatCount: block.repeatCount, children: block.children };
+                              }
+                              return {
+                                ...current,
+                                stepType: e.target.value,
+                                repeatCount: e.target.value === 'repeat' ? current.repeatCount ?? MIN_REPEAT_COUNT : null,
+                                children: e.target.value === 'repeat' ? current.children : [],
+                              };
+                            })
                           }
                           className={FIELD_CONTROL_CLASS}
                         >
@@ -1048,7 +1125,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
 
                       {!isRepeat ? (
                         <>
-                          <Field label="Advancement">
+                          <Field label={t('Advancement')}>
                             <select
                               value={step.advancementType}
                               onChange={(e) =>
@@ -1069,7 +1146,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                           </Field>
                           {isLapButtonPress ? null : (
                             <>
-                              <Field label="Duration kind">
+                              <Field label={t('Duration kind')}>
                                 <select
                                   value={step.durationKind}
                                   onChange={(e) =>
@@ -1089,7 +1166,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                 </select>
                               </Field>
                               <div className="grid min-w-0 grid-cols-2 gap-3">
-                                <Field label="Duration value">
+                                <Field label={t('Duration value')}>
                                   <EditableNumberInput
                                     min="0"
                                     step="any"
@@ -1102,7 +1179,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                     }
                                   />
                                 </Field>
-                                <Field label="Duration unit">
+                                <Field label={t('Duration unit')}>
                                   {stepDurationUnits.length > 0 ? (
                                     <select
                                       value={normalizeDurationUnit(step.durationKind, step.durationUnit)}
@@ -1127,28 +1204,16 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                             </>
                           )}
                         </>
-                      ) : (
-                        <Field label="Repeat count">
-                          <EditableNumberInput
-                            min="2"
-                            step="1"
-                            value={step.repeatCount}
-                            onChange={(nextValue) =>
-                              updateStep(index, (current) => ({
-                                ...current,
-                                repeatCount: nextValue,
-                              }))
-                            }
-                            onBlurValue={(nextValue) => {
-                              if (nextValue == null || nextValue < 2) {
-                                return 2;
-                              }
-                              return Math.floor(nextValue);
-                            }}
-                          />
-                        </Field>
-                      )}
+                      ) : null}
                     </div>
+
+                    {isRepeat ? (
+                      <RepeatQuickEditor
+                        step={step}
+                        label={stepLabel}
+                        onChange={(next) => updateStep(index, () => next)}
+                      />
+                    ) : null}
 
                     {!isRepeat && !isLapButtonPress ? (
                       <TargetEditor
@@ -1160,32 +1225,32 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                     {isRepeat ? (
                       <div className="flex min-w-0 max-w-full flex-col gap-3 overflow-x-hidden">
                         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-                          <span className="g-label">Repeated steps</span>
+                          <span className="g-label">{t('Repeated steps')}</span>
                           <button
                             type="button"
                             className="g-btn"
                             onClick={() => addChildStep(index)}
                           >
                             <Plus aria-hidden="true" />
-                            Add child
+                            {t('Add child')}
                           </button>
                         </div>
 
                         {(step.children ?? []).length === 0 ? (
-                          <p className="g-small g-muted m-0">Add at least one child step.</p>
+                          <p className="g-small g-muted m-0">{t('Add at least one child step.')}</p>
                         ) : (
                           <ol className="m-0 flex min-w-0 max-w-full list-none flex-col gap-2 p-0">
                             {step.children.map((child, childIndex) => {
                               const childDurationUnits = durationUnitOptions(child.durationKind);
                               const isChildCollapsed = collapsedStepKeys[child.stepKey] ?? false;
                               const isChildLapButtonPress = child.advancementType === 'lap_button_press';
-                              const childLabel = `step ${index + 1}.${childIndex + 1}`;
+                              const childLabel = t('step {number}', { number: `${index + 1}.${childIndex + 1}` });
 
                               return (
                                 <li
                                   key={`${child.stepKey}-${childIndex}`}
                                   className="flex min-w-0 max-w-full flex-col gap-3 overflow-hidden rounded-g-md border border-g-hair-soft bg-black/20 p-3"
-                                  aria-label={`Step ${index + 1}.${childIndex + 1}`}
+                                  aria-label={t('Step {number}', { number: `${index + 1}.${childIndex + 1}` })}
                                 >
                                   <StepHeader
                                     number={`${index + 1}.${childIndex + 1}`}
@@ -1208,7 +1273,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                   {isChildCollapsed ? null : (
                                     <>
                                       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-                                        <Field label="Step type">
+                                        <Field label={t('Step type')}>
                                           <select
                                             value={child.stepType}
                                             onChange={(e) =>
@@ -1226,7 +1291,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                             ))}
                                           </select>
                                         </Field>
-                                        <Field label="Advancement">
+                                        <Field label={t('Advancement')}>
                                           <select
                                             value={child.advancementType}
                                             onChange={(e) =>
@@ -1247,7 +1312,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                         </Field>
                                         {isChildLapButtonPress ? null : (
                                           <>
-                                            <Field label="Duration kind">
+                                            <Field label={t('Duration kind')}>
                                               <select
                                                 value={child.durationKind}
                                                 onChange={(e) =>
@@ -1267,7 +1332,7 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                               </select>
                                             </Field>
                                             <div className="grid min-w-0 grid-cols-2 gap-3">
-                                              <Field label="Duration value">
+                                              <Field label={t('Duration value')}>
                                                 <EditableNumberInput
                                                   min="0"
                                                   step="any"
@@ -1278,10 +1343,10 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                                       durationValue: nextValue,
                                                     }))
                                                   }
-                                                  placeholder="Duration value"
+                                                  placeholder={t('Duration value')}
                                                 />
                                               </Field>
-                                              <Field label="Duration unit">
+                                              <Field label={t('Duration unit')}>
                                                 {childDurationUnits.length > 0 ? (
                                                   <select
                                                     value={normalizeDurationUnit(child.durationKind, child.durationUnit)}
@@ -1338,11 +1403,11 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
       <div className="flex min-w-0 flex-wrap gap-2">
         <button type="button" className="g-btn" onClick={addStep}>
           <Plus aria-hidden="true" />
-          Add step
+          {t('Add step')}
         </button>
         <button type="button" className="g-btn" onClick={addRepeatBlock}>
           <Plus aria-hidden="true" />
-          Add repeat block
+          {t('Add repeat block')}
         </button>
       </div>
     </div>

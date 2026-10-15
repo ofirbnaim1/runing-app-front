@@ -1,5 +1,5 @@
 import type { ExecutionStatus } from './execution-status';
-import type { WorkoutComplianceSummaryDto } from './contracts';
+import type { AthleteFeedbackDto, WorkoutComplianceSummaryDto } from './contracts';
 
 export interface ListResponse<TItem> {
   items: TItem[];
@@ -11,6 +11,15 @@ export type WorkoutTemplateStatus = 'active' | 'archived' | string;
 export type PlannedWorkoutStatus = 'draft' | 'active' | 'archived' | string;
 export type AssignedWorkoutStatus = 'assigned' | 'completed' | 'cancelled' | string;
 export type AssignmentDeliveryStatus = 'not_sent' | 'sending' | 'sent' | 'failed' | 'completed' | string;
+/** Why the last Garmin delivery failed; null without an error and for failures recorded before codes existed. */
+export type AssignmentDeliveryErrorCode =
+  | 'GARMIN_NOT_CONNECTED'
+  | 'GARMIN_PERMISSION_MISSING'
+  | 'GARMIN_RECONNECT_REQUIRED'
+  | 'GARMIN_REJECTED'
+  | 'GARMIN_UNAVAILABLE'
+  | 'UNKNOWN'
+  | string;
 
 export interface AthletePersonalBests {
   fiveKm: number | null;
@@ -133,6 +142,11 @@ export interface PlannedWorkout extends AuditMetadata {
   notes: string;
   steps: WorkoutStep[];
   status: PlannedWorkoutStatus;
+  /**
+   * The server's own snapshot behind a Library schedule (POST workout-templates/{id}/assignments).
+   * GET /api/coach/planned-workouts leaves these out unless `includeHidden=true`.
+   */
+  hiddenFromLibrary?: boolean;
 }
 
 export interface AssignedWorkout extends AuditMetadata {
@@ -164,7 +178,10 @@ export interface AssignedWorkout extends AuditMetadata {
   garminActivityId?: string | null;
   sentAt?: string | null;
   completedAt?: string | null;
+  /** Developer text from the delivery attempt: coach-only secondary detail, never shown to athletes. */
   lastDeliveryError?: string;
+  /** Machine-readable reason for a failed delivery; map it to copy with utils/garminDelivery. */
+  lastDeliveryErrorCode?: AssignmentDeliveryErrorCode | null;
   /** Backend-computed; read with readExecutionStatus(). */
   executionStatus?: ExecutionStatus | null;
   /** D1: how `garminActivityId` was linked (`fit_workout` | `manual`), null when nothing is linked. */
@@ -173,6 +190,8 @@ export interface AssignedWorkout extends AuditMetadata {
   activityMatchedBy?: string | null;
   /** D2: stored compliance summary, null when not linked or not evaluated. */
   compliance?: WorkoutComplianceSummaryDto | null;
+  /** B5: a session the coach marked as key; missing one raises `missed_key_session`. Absent on older backends. */
+  isKeySession?: boolean;
 }
 
 export interface AssignmentGarminSendResponse {
@@ -180,6 +199,7 @@ export interface AssignmentGarminSendResponse {
   deliveryStatus: AssignmentDeliveryStatus;
   message: string;
   error: string;
+  lastDeliveryErrorCode?: AssignmentDeliveryErrorCode | null;
   garminWorkoutId?: string | null;
   garminScheduleId?: string | null;
   garminActivityId?: string | null;
@@ -198,6 +218,40 @@ export interface WorkoutAssignmentPreviewItem {
 
 export interface WorkoutAssignmentPreviewListResponse {
   items: WorkoutAssignmentPreviewItem[];
+}
+
+/** POST /api/coach/workout-templates/{templateId}/assignments: the planned-workout response plus the hidden snapshot id. */
+export interface WorkoutTemplateAssignmentResponse extends ListResponse<AssignedWorkout> {
+  plannedWorkoutId: string;
+}
+
+/** POST /api/coach/assignments/copy-week. Weeks start on Sunday; copies are not sent to Garmin. */
+export interface CopyAssignmentWeekRequest extends PlanningOwnershipInput {
+  sourceWeekStart: string;
+  targetWeekStart: string;
+  athleteIds?: string[];
+  groupId?: string;
+}
+
+export interface CopyAssignmentWeekSkippedItem {
+  assignedWorkoutId: string;
+  athleteId: string;
+  scheduledDate: string;
+  reason: 'duplicate' | string;
+}
+
+export interface CopyAssignmentWeekResponse {
+  /** Batch of the new copies (undo with the batch cancel endpoint); null when nothing was created. */
+  assignmentBatchId: string | null;
+  createdCount: number;
+  skippedCount: number;
+  items: AssignedWorkout[];
+  skipped: CopyAssignmentWeekSkippedItem[];
+}
+
+export interface PlannedWorkoutListOptions {
+  /** Also list the hidden snapshots made by Library scheduling. */
+  includeHidden?: boolean;
 }
 
 export interface AssignmentBatchCancelResponse {
@@ -327,11 +381,19 @@ export interface PlannedWorkoutUpdateRequest extends PlanningOwnershipInput {
 
 export interface DuplicatePlannedWorkoutRequest extends PlanningOwnershipInput {}
 
+/** Same body for planned-workout and Library (workout-template) scheduling and their previews. */
 export interface CreateWorkoutAssignmentRequest extends PlanningOwnershipInput {
   scheduledDate: string;
   athleteId?: string | null;
   athleteIds?: string[];
   groupId?: string | null;
+  /** B5: schedule it as a key session (defaults to false). */
+  isKeySession?: boolean;
+}
+
+/** B5: PUT /api/coach/assignments/{assignedWorkoutId}/key-session; returns the updated AssignedWorkout. */
+export interface SetKeySessionRequest extends PlanningOwnershipInput {
+  isKeySession: boolean;
 }
 
 export interface CoachAssignmentsQuery {
@@ -407,6 +469,8 @@ export interface WeeklySummaryActivityItem {
   executionStatus?: ExecutionStatus | null;
   assignedWorkoutId?: string | null;
   complianceScore?: number | null;
+  /** B14-lite: the athlete's post-run feedback, null until they give it. */
+  athleteFeedback?: AthleteFeedbackDto | null;
 }
 
 export interface WeeklySummaryDay {
@@ -423,6 +487,8 @@ export interface AthleteWeeklySummaryResponse {
   weekStart: string;
   weekEnd?: string;
   isCurrentWeek?: boolean;
+  /** B11: minutes in Z1..Z5 over the week's runs (one decimal), or null. */
+  zoneMinutes?: number[] | null;
   days: WeeklySummaryDay[];
   plannedCount?: number;
   doneCount?: number;
@@ -437,11 +503,63 @@ export interface AthleteWeeklySummaryResponse {
   durationSeconds?: number;
   targetKm?: number | null;
   targetProgress?: number | null;
+  /** Due workouts: doneCount + missedCount (upcoming ones are not due). */
+  dueCount?: number;
+  /** Adherence: doneCount / dueCount (0-1), null while nothing is due. */
+  adherenceRate?: number | null;
+  /** Workouts with a compliance score: the base of avgComplianceScore. */
+  scoredCount?: number;
+  /** Execution: mean score of the executed workouts (0-1), null when none has one. Name kept for compatibility. */
   avgComplianceScore?: number | null;
 }
 
 export type CoachGarminStatus = 'connected' | 'needs_reconnect' | 'not_connected' | string;
-export type CoachAttentionReason = 'missed_workouts' | 'low_compliance' | 'garmin_reconnect' | 'no_recent_run' | string;
+/** Needs-attention reasons, most urgent first (the backend sends them in this order). */
+export type CoachAttentionReason =
+  | 'delivery_failed'
+  | 'pain_reported'
+  | 'missed_key_session'
+  | 'missed_workouts'
+  | 'no_upcoming_plan'
+  | 'load_spike'
+  | 'low_adherence'
+  | 'low_compliance'
+  | 'garmin_reconnect'
+  | 'no_recent_run'
+  | string;
+
+/** B5: one reason of one athlete, with when it happened and whether the coach handled it. */
+export interface CoachAttentionItem {
+  reason: CoachAttentionReason;
+  /** When it happened (ISO date or date-time); null for standing reasons such as `no_upcoming_plan`. */
+  occurredAt: string | null;
+  /** Short human text, e.g. the pain note or the missed workout name. */
+  detail: string | null;
+  handled: boolean;
+}
+
+/** B5: POST /api/coach/attention/handled. `handled: false` reopens it. */
+export interface MarkAttentionHandledRequest extends PlanningOwnershipInput {
+  athleteId: string;
+  reason: CoachAttentionReason;
+  handled: boolean;
+}
+
+export interface MarkAttentionHandledResponse {
+  athleteId: string;
+  reason: CoachAttentionReason;
+  /** Null once reopened. */
+  handledAt: string | null;
+}
+
+/** B6: one day of the roster week strip. */
+export type CoachRosterWeekDayStatus = 'done' | 'partial' | 'missed' | 'planned' | 'unplanned_run' | 'rest' | string;
+
+export interface CoachRosterWeekDay {
+  /** yyyy-MM-dd */
+  date: string;
+  status: CoachRosterWeekDayStatus;
+}
 
 export interface CoachDashboardDevices {
   connected?: number;
@@ -452,9 +570,17 @@ export interface CoachDashboardDevices {
 export interface CoachNeedsAttentionItem {
   athleteId: string;
   displayName?: string | null;
+  /** Unhandled reasons only (B5). */
   reasons: CoachAttentionReason[];
+  /** B5: every reason (handled or not) in urgency order. Absent on older backends. */
+  attentionItems?: CoachAttentionItem[] | null;
+  /** B5: reasons the coach already handled. */
+  handledReasons?: CoachAttentionReason[] | null;
   missedCount?: number | null;
+  /** The athlete's weekly execution (avgComplianceScore). */
   complianceScore?: number | null;
+  /** The athlete's weekly adherence (done / due), null while nothing is due. */
+  adherenceRate?: number | null;
   lastRunDate?: string | null;
   garminStatus?: CoachGarminStatus | null;
 }
@@ -475,6 +601,17 @@ export interface CoachUpcomingDay {
 }
 
 /** D3: GET /api/coach/dashboard */
+/** GET /api/coach/planning-summary: counts for the coach hub cards. */
+export interface CoachPlanningSummaryResponse {
+  athletes: number;
+  groups: number;
+  templates: number;
+  /** Workouts scheduled this local week (Sunday–Saturday), cancelled ones excluded. */
+  scheduledThisWeek: number;
+  weekStart?: string;
+  weekEnd?: string;
+}
+
 export interface CoachDashboardResponse {
   weekStart: string;
   weekEnd?: string;
@@ -486,8 +623,13 @@ export interface CoachDashboardResponse {
   partialCount?: number;
   missedCount?: number;
   upcomingCount?: number;
+  /** Team due workouts: doneCount + missedCount. */
+  dueCount?: number;
   distanceKm?: number;
+  /** Team execution: mean of every stored compliance score of the week (0-1). */
   teamCompliance?: number | null;
+  /** Team adherence: doneCount / dueCount (0-1), null while nothing is due. */
+  teamAdherence?: number | null;
   devices?: CoachDashboardDevices | null;
   needsAttention?: CoachNeedsAttentionItem[] | null;
   upcoming?: CoachUpcomingDay[] | null;
@@ -504,13 +646,24 @@ export interface CoachRosterAthlete {
   weekDistanceKm?: number | null;
   weekTargetKm?: number | null;
   weekTargetProgress?: number | null;
+  /** Weekly execution (avgComplianceScore). */
   weekCompliance?: number | null;
+  /** Weekly adherence (adherenceRate), null while nothing is due. */
+  weekAdherence?: number | null;
   doneCount?: number | null;
   plannedCount?: number | null;
   missedCount?: number | null;
+  dueCount?: number | null;
   lastRunDate?: string | null;
   garminStatus?: CoachGarminStatus | null;
+  /** Unhandled reasons only (B5). */
   flags?: CoachAttentionReason[] | null;
+  /** B5: every reason (handled or not) in urgency order. Absent on older backends. */
+  attentionItems?: CoachAttentionItem[] | null;
+  /** B5: reasons the coach already handled. */
+  handledReasons?: CoachAttentionReason[] | null;
+  /** B6: 7 days, Sunday first. Absent on older backends. */
+  weekDays?: CoachRosterWeekDay[] | null;
 }
 
 export interface CoachRosterGroup {
@@ -520,8 +673,12 @@ export interface CoachRosterGroup {
   plannedCount?: number;
   doneCount?: number;
   missedCount?: number;
+  dueCount?: number;
   distanceKm?: number;
+  /** Execution: plain mean of the members' weekCompliance. */
   compliance?: number | null;
+  /** Adherence: summed doneCount / summed dueCount, null while nothing is due. */
+  adherence?: number | null;
   needsAttentionCount?: number;
 }
 

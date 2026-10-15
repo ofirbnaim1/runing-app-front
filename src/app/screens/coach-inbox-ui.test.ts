@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+// Coach inbox (B5/B6): "who needs me today". Wrappers, the Today inbox on the hub, the roster
+// week strip and key sessions. Pure logic is tested in utils/coachInbox and utils/weekStrip.
+
+const read = (path: string) => readFileSync(path, 'utf8');
+
+test('attention handled and key session wrappers follow the B5 contract', () => {
+  const coach = read('src/app/api/coach.ts');
+  assert.match(coach, /export async function markAttentionHandled\(payload: MarkAttentionHandledRequest\)/);
+  assert.match(coach, /apiClient\.post<MarkAttentionHandledResponse>\('\/api\/coach\/attention\/handled', payload\)/);
+  assert.match(coach, /export async function setKeySession\(assignedWorkoutId: string, payload: SetKeySessionRequest\)/);
+  assert.match(coach, /apiClient\.put<AssignedWorkout>\(\s*`\/api\/coach\/assignments\/\$\{encodeURIComponent\(assignedWorkoutId\)\}\/key-session`,\s*payload,/);
+  // They carry clubId / coachEmail in the body, so they sit before the session-scoped D3 section.
+  assert.ok(coach.indexOf('export async function markAttentionHandled') < coach.indexOf('export async function getCoachDashboard'));
+  assert.ok(coach.indexOf('export async function setKeySession') < coach.indexOf('export async function getCoachDashboard'));
+
+  const contracts = read('src/app/api/planning-contracts.ts');
+  assert.match(contracts, /export interface MarkAttentionHandledRequest extends PlanningOwnershipInput \{\s*athleteId: string;\s*reason: CoachAttentionReason;\s*handled: boolean;/);
+  assert.match(contracts, /export interface MarkAttentionHandledResponse \{\s*athleteId: string;\s*reason: CoachAttentionReason;[\s\S]*?handledAt: string \| null;/);
+  assert.match(contracts, /export interface SetKeySessionRequest extends PlanningOwnershipInput \{\s*isKeySession: boolean;/);
+  assert.match(contracts, /isKeySession\?: boolean;\s*\}\s*export interface AssignmentGarminSendResponse/);
+  assert.match(contracts, /export interface CoachAttentionItem \{\s*reason: CoachAttentionReason;[\s\S]*?occurredAt: string \| null;[\s\S]*?detail: string \| null;\s*handled: boolean;/);
+  assert.match(contracts, /CoachRosterWeekDayStatus = 'done' \| 'partial' \| 'missed' \| 'planned' \| 'unplanned_run' \| 'rest'/);
+  assert.match(contracts, /weekDays\?: CoachRosterWeekDay\[\] \| null;/);
+  // Both the hub list and the roster carry the items and the handled reasons.
+  assert.equal(contracts.match(/attentionItems\?: CoachAttentionItem\[\] \| null;/g)?.length, 2);
+  assert.equal(contracts.match(/handledReasons\?: CoachAttentionReason\[\] \| null;/g)?.length, 2);
+});
+
+test('the hub opens on the Today inbox, next to what is coming up', () => {
+  const hub = read('src/app/screens/PlanningDashboard.tsx');
+  assert.match(hub, /canMarkHandled=\{data\.isCurrentWeek !== false\}/);
+  // Today comes before the team numbers.
+  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('id="hub-plan"'));
+  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('id="hub-upcoming"'));
+  assert.doesNotMatch(hub, /Nobody needs attention this week/);
+});
+
+test('mark handled hides the row at once, offers Undo and keeps the row with an error on failure', () => {
+  const inbox = read('src/app/components/coach/CoachTodayInbox.tsx');
+  assert.match(inbox, /setOverrides\(\(current\) => \(\{ \.\.\.current, \[row\.key\]: handledNext \}\)\);/);
+  assert.match(inbox, /markAttentionHandled\(\{ clubId, coachEmail, athleteId: row\.athleteId, reason: row\.reason, handled: handledNext \}\)/);
+  // Failure: the row comes back (its old state) with an error.
+  assert.match(inbox, /setOverrides\(\(current\) => \(\{ \.\.\.current, \[row\.key\]: !handledNext \}\)\);/);
+  assert.match(inbox, /Couldn't mark this handled\./);
+  assert.match(inbox, /role="alert">\{error\}/);
+  // Undo and Reopen send handled: false.
+  assert.match(inbox, /const undo = \(row: InboxRow\) => \{\s*closeToast\(\);\s*changeHandled\(row, false,/);
+  assert.match(inbox, /const reopen = \(row: InboxRow\) => \{\s*changeHandled\(row, false,/);
+  assert.match(inbox, /onClick=\{\(\) => undo\(toast\.row\)\}>\{t\('Undo'\)\}<\/button>/);
+  assert.match(inbox, /describeHandledToast\(row\)/);
+  // The toast floats above the page (not inside the blurred card) and is announced.
+  assert.match(inbox, /createPortal\(/);
+  assert.match(inbox, /role="status"\s+aria-live="polite"/);
+});
+
+test('handled items sit behind a toggle, muted, with Reopen; the empty state says all clear', () => {
+  const inbox = read('src/app/components/coach/CoachTodayInbox.tsx');
+  assert.match(inbox, /t\('Show handled \(\{count\}\)', \{ count: handled\.length \}\)/);
+  assert.match(inbox, /aria-expanded=\{showHandled\}/);
+  assert.match(inbox, /muted=\{row\.handled\}/);
+  assert.match(inbox, /\{t\('Reopen'\)\}/);
+  assert.match(inbox, /All clear\. Nobody needs you right now\./);
+  assert.match(inbox, /getNextSessions\(upcoming, 3\)/);
+  // Each row: name, reason (tone + icon + words), detail, relative time, action, Mark handled.
+  assert.match(inbox, /<AttentionReasonBadge reason=\{row\.reason\} label=\{row\.label\}/);
+  assert.match(inbox, /\{row\.detail \? <p/);
+  assert.match(inbox, /<time className="g-small g-muted" dateTime=\{row\.occurredAt\}>\{time\}<\/time>/);
+  assert.match(inbox, /\{t\('Mark handled'\)\}\s*<\/button>/);
+});
+
+test('every reason badge pairs its colour with an icon and words', () => {
+  const badge = read('src/app/components/coach/AttentionReasonBadge.tsx');
+  for (const reason of ['delivery_failed', 'pain_reported', 'missed_key_session', 'missed_workouts', 'no_upcoming_plan', 'load_spike', 'low_adherence', 'low_compliance', 'garmin_reconnect', 'no_recent_run']) {
+    assert.match(badge, new RegExp(String.raw`\b${reason}: [A-Z]\w+,`), reason);
+  }
+  assert.match(badge, /<AttentionReasonIcon reason=\{reason\} \/>\s*\{label \|\| info\.label\}/);
+  assert.match(badge, /tone=\{muted \? 'neutral' : info\.tone\}/);
+});
+
+test('the roster shows a week strip per athlete, handled reasons muted, and a week selector', () => {
+  const roster = read('src/app/screens/PlanningAthletes.tsx');
+  assert.match(roster, /<WeekStrip days=\{buildWeekStrip\(row\.weekDays, todayIso\)\} name=\{row\.name\} \/>/);
+  // In the table (under the distance) and on the mobile cards.
+  assert.equal(roster.match(/<RosterWeekStrip row=\{row\} todayIso=\{todayIso\} \/>/g)?.length, 2);
+  assert.equal(roster.match(/<RosterHandled row=\{row\} \/>/g)?.length, 2);
+  assert.match(roster, /t\('Handled: \{reasons\}', \{ reasons: row\.handledReasons\.map\(describeAttentionReason\)\.join\(' · '\) \}\)/);
+  assert.match(roster, /<WeekNavigator label=\{t\('Roster week'\)\} weekStart=\{weekStart\} currentWeekStart=\{currentWeekStart\} onChange=\{setWeekStart\} \/>/);
+  assert.match(roster, /\}, \[currentWeekStart, weekStart\]\);/);
+  // Reason badges carry an icon as well as the colour.
+  assert.match(roster, /<AttentionReasonBadge key=\{flag\} reason=\{flag\} \/>/);
+  assert.doesNotMatch(roster, /getAttentionReasonTone/);
+});
+
+test('the week strip draws a different shape per status and labels every day', () => {
+  const strip = read('src/app/components/coach/WeekStrip.tsx');
+  assert.match(strip, /status === 'done' \? <circle[^>]*fill="var\(--g-actual\)"/);
+  assert.match(strip, /status === 'partial' \?[\s\S]*?<path d="M7 2a5 5 0 0 0 0 10Z" fill="var\(--g-partial\)"/);
+  assert.match(strip, /status === 'missed' \? <path d="M3\.5 3\.5l7 7M10\.5 3\.5l-7 7"/);
+  assert.match(strip, /status === 'planned' \? <circle[^>]*stroke="var\(--g-planned\)"/);
+  assert.match(strip, /status === 'unplanned_run' \? <circle cx="7" cy="7" r="2\.25"/);
+  assert.match(strip, /<span className="sr-only">\{day\.isToday \? t\('\{label\} \(today\)', \{ label: day\.label \}\) : day\.label\}<\/span>/);
+});
+
+test('scheduled workouts: mark or unmark a key session from the row menu, with a Key badge', () => {
+  const assignments = read('src/app/screens/PlanningAssignments.tsx');
+  assert.match(assignments, /setKeySession\(assignment\.assignedWorkoutId, \{ clubId, coachEmail, isKeySession: next \}\)/);
+  assert.match(assignments, /setAssignments\(\(current\) => applyKeySession\(current, assignment\.assignedWorkoutId, saved\)\);/);
+  assert.match(assignments, /\{getKeySessionMenuLabel\(isKeySession\(assignment\)\)\}/);
+  assert.match(assignments, /\{isKeySession\(assignment\) \? <KeySessionBadge \/> : null\}/);
+  // The schedule dialog is left alone (another change owns it).
+  assert.doesNotMatch(assignments, /isKeySession: (true|false|createForm)/);
+
+  const details = read('src/app/screens/ScheduledWorkoutDetails.tsx');
+  assert.match(details, /\{isKeySession\(workout\) \? <KeySessionBadge \/> : null\}/);
+
+  const badge = read('src/app/components/planning/KeySessionBadge.tsx');
+  assert.match(badge, /<Star className="h-3 w-3 fill-current" aria-hidden="true" \/>\s*\{t\('Key'\)\}<span className="sr-only">\{` \$\{t\('session'\)\}`\}<\/span>/);
+});

@@ -1,11 +1,19 @@
 import type { GarminConnectionStatusDto } from '../api/contracts';
 import { APP_NAME } from '../brand.ts';
+import { t, tk } from '../i18n/i18n.ts';
 
 export const GARMIN_CONNECT_PATH = '/connect-garmin';
+// An explicit reconnect: Connect Garmin stays open even when the stored status still reads "connected"
+// (e.g. Garmin answered 401/403 to a workout push, or "Workout import" was turned off).
+export const GARMIN_RECONNECT_PATH = `${GARMIN_CONNECT_PATH}?reconnect=1`;
+
+export function isExplicitGarminReconnect(search: string | null | undefined): boolean {
+  return new URLSearchParams(search ?? '').get('reconnect') === '1';
+}
 
 export type GarminConnectionUi = {
   kind: 'connect' | 'reconnect' | 'connected';
-  actionLabel: 'Connect Garmin' | 'Reconnect Garmin' | null;
+  actionLabel: string | null;
   homeTitle: string;
   settingsStatus: string;
   description: string;
@@ -29,11 +37,11 @@ export function resolveGarminConnectionUi(
     return {
       kind: 'connected',
       actionLabel: null,
-      homeTitle: 'Garmin connected',
-      settingsStatus: 'Garmin connected',
+      homeTitle: t('Garmin connected'),
+      settingsStatus: t('Garmin connected'),
       description: status === 'syncing'
-        ? 'Garmin is connected and workout sync is getting ready.'
-        : `Garmin is connected and completed workouts can sync to ${APP_NAME}.`,
+        ? t('Garmin is connected and workout sync is getting ready.')
+        : t('Garmin is connected and completed workouts can sync to {app}.', { app: APP_NAME }),
     };
   }
 
@@ -46,22 +54,42 @@ export function resolveGarminConnectionUi(
   if (reconnectRequired) {
     return {
       kind: 'reconnect',
-      actionLabel: 'Reconnect Garmin',
-      homeTitle: 'Garmin needs to be reconnected',
-      settingsStatus: 'Garmin connection needs attention',
-      description: 'Reconnect Garmin to resume syncing completed workouts.',
+      actionLabel: t('Reconnect Garmin'),
+      homeTitle: t('Garmin needs to be reconnected'),
+      settingsStatus: t('Garmin connection needs attention'),
+      description: t('Reconnect Garmin to resume syncing completed workouts.'),
     };
   }
 
   return {
     kind: 'connect',
-    actionLabel: 'Connect Garmin',
-    homeTitle: 'Connect Garmin',
-    settingsStatus: 'Garmin is not connected',
-    description: `Connect Garmin to sync completed workouts with ${APP_NAME}.`,
+    actionLabel: t('Connect Garmin'),
+    homeTitle: t('Connect Garmin'),
+    settingsStatus: t('Garmin is not connected'),
+    description: t('Connect Garmin to sync completed workouts with {app}.', { app: APP_NAME }),
   };
+}
+
+// English source; render with t().
+export const GARMIN_WORKOUT_PERMISSION_WARNING =
+  tk("Your coach's workouts can't reach your watch. Reconnect Garmin and keep 'Workout import' turned on.");
+
+type WorkoutPermissionSource = Pick<GarminConnectionStatusDto, 'connected' | 'status' | 'workoutImportAllowed'>;
+
+/** Connected, but Garmin's "Workout import" permission is off. null/undefined means unknown: no warning. */
+export function isGarminWorkoutImportBlocked(garmin: WorkoutPermissionSource | null | undefined): boolean {
+  if (!garmin || garmin.workoutImportAllowed !== false) {
+    return false;
+  }
+
+  const status = garmin.status?.trim().toLowerCase() || '';
+  return Boolean(garmin.connected || status === 'connected' || status === 'syncing');
 }
 
 export function navigateToGarminConnection(navigate: (path: string) => void) {
   navigate(GARMIN_CONNECT_PATH);
+}
+
+export function navigateToGarminReconnect(navigate: (path: string) => void) {
+  navigate(GARMIN_RECONNECT_PATH);
 }

@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Camera, Loader2, X } from 'lucide-react';
-import { useLocation } from 'react-router';
 import { LoadingState } from '../components/LoadingState';
+import { PageBackNavigation } from '../components/PageBackNavigation';
 import { GlassAvatar, PageHeader, StatTile, ToneBadge } from '../components/glass';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
 import { TrainingProfileSection, type TrainingProfileState } from '../components/profile/TrainingProfileSection';
+import { UnsavedChangesBar, useUnsavedChangesGuard } from '../components/profile/UnsavedChanges';
+import { isFormDirty } from '../components/profile/unsavedChangesState';
 import { createMyProfileImageUploadUrl, fetchMyProfile, fetchMyTrainingProfile, removeMyProfileImage, updateMyGoal, updateMyProfile } from '../api/runcompare';
 import { buildApiUrl } from '../api/client';
 import { toApiError } from '../api/client';
@@ -20,8 +22,8 @@ import {
   type EditableProfilePayload,
   type ProfileParsedValues,
 } from '../utils/profileUpdatePayload';
+import { t, tk } from '../i18n/i18n.ts';
 import { formatVdotValue, hasHeartRateErrors, isTrainingProfileUnavailable, validateHeartRateInputs, type HeartRateField } from '../utils/trainingProfile';
-import { SettingsPanel } from './Settings';
 
 const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -41,7 +43,7 @@ function parseOptionalInteger(value: string, label: string) {
   if (!normalized) return null;
   const parsed = Number(normalized);
   if (!Number.isInteger(parsed) || parsed < 0) {
-    throw new Error(`${label} must be a non-negative whole number.`);
+    throw new Error(t('{label} must be a non-negative whole number.', { label: t(label) }));
   }
   return parsed;
 }
@@ -68,10 +70,10 @@ function parseLoadedTimes(
 ): ProfileParsedValues {
   return {
     base10kPaceSeconds: parseOrDefault(() => parseOptionalProfileTime(form.basePace, 'mm:ss'), null),
-    maxHr: parseOrDefault(() => parseOptionalInteger(form.maxHr, 'Max HR'), null),
+    maxHr: parseOrDefault(() => parseOptionalInteger(form.maxHr, tk('Max HR')), null),
     ...(heartRateTraining ? {
-      restingHr: parseOrDefault(() => parseOptionalInteger(form.restingHr, 'Resting HR'), null),
-      lthr: parseOrDefault(() => parseOptionalInteger(form.lthr, 'LTHR'), null),
+      restingHr: parseOrDefault(() => parseOptionalInteger(form.restingHr, tk('Resting HR')), null),
+      lthr: parseOrDefault(() => parseOptionalInteger(form.lthr, tk('LTHR')), null),
     } : {}),
     pb5k: parseOrDefault(() => parseOptionalProfileTime(form.pb5k, 'mm:ss'), null),
     pb10k: parseOrDefault(() => parseOptionalProfileTime(form.pb10k, 'mm:ss'), null),
@@ -81,10 +83,30 @@ function parseLoadedTimes(
   };
 }
 
+type ProfileFormValues = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  address: string;
+  workplaceName: string;
+  profileImageUrl: string;
+  dateOfBirth: string;
+  basePace: string;
+  maxHr: string;
+  restingHr: string;
+  lthr: string;
+  pb5k: string;
+  pb10k: string;
+  pbHalf: string;
+  pbMarathon: string;
+  goalName: string;
+  goalDate: string;
+  goalTargetTime: string;
+};
+
 export function Profile() {
   const { refresh, authContext } = useSession();
-  const location = useLocation();
-  const settingsHeadingRef = useRef<HTMLHeadingElement>(null);
   const [profile, setProfile] = useState<MyProfileDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -98,7 +120,7 @@ export function Profile() {
   const [baselinePayload, setBaselinePayload] = useState<EditableProfilePayload | null>(null);
   // null = hidden (not an athlete, or the endpoint is not available yet).
   const [training, setTraining] = useState<TrainingProfileState | null>(null);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<ProfileFormValues>({
     firstName: '',
     lastName: '',
     email: '',
@@ -119,11 +141,13 @@ export function Profile() {
     goalDate: '',
     goalTargetTime: '',
   });
+  // The form as last loaded or saved; the unsaved-changes bar compares against it.
+  const [baselineForm, setBaselineForm] = useState<ProfileFormValues | null>(null);
 
   const hydrateFromProfile = (current: MyProfileDto) => {
     setProfile(current);
     const heartRateTraining = supportsHeartRateTraining(current);
-    const loadedForm = {
+    const loadedForm: ProfileFormValues = {
       firstName: current.firstName || '',
       lastName: current.lastName || '',
       email: current.email || '',
@@ -145,6 +169,7 @@ export function Profile() {
       goalTargetTime: current.goalTargetTime || '',
     };
     setForm(loadedForm);
+    setBaselineForm(loadedForm);
     setBaselinePayload(buildEditableProfilePayload({
       values: loadedForm,
       parsed: parseLoadedTimes(loadedForm, heartRateTraining),
@@ -165,7 +190,7 @@ export function Profile() {
     } catch (err) {
       setTraining(isTrainingProfileUnavailable(err)
         ? null
-        : { status: 'error', message: 'Training zones could not be loaded right now. Try again later.' });
+        : { status: 'error', message: t('Training zones could not be loaded right now. Try again later.') });
     }
   };
 
@@ -187,17 +212,22 @@ export function Profile() {
     void load();
   }, []);
 
-  // /settings redirects here with #settings; move focus to that section once the page is rendered.
-  useEffect(() => {
-    if (loading || location.hash !== '#settings') return;
-    const heading = settingsHeadingRef.current;
-    if (!heading) return;
-    heading.scrollIntoView({ block: 'start' });
-    heading.focus({ preventScroll: true });
-  }, [loading, location.hash]);
-
-  const setField = (key: keyof typeof form, value: string) => {
+  const setField = (key: keyof ProfileFormValues, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const dirty = isFormDirty(baselineForm, form, selectedImageFile != null);
+  const leaveGuard = useUnsavedChangesGuard(dirty && !saving);
+
+  const discardChanges = () => {
+    if (baselineForm) setForm(baselineForm);
+    setSelectedImageFile(null);
+    setError('');
+    setSuccess('');
+    setBasePaceError('');
+    setPersonalBestErrors({});
+    setTargetTimeError('');
+    setHeartRateErrors({});
   };
 
   const basePaceOptions = useMemo(() => {
@@ -237,18 +267,18 @@ export function Profile() {
   const handleImageSelect = async (file?: File) => {
     if (!file) return;
     if (!ALLOWED_PROFILE_IMAGE_TYPES.has(file.type)) {
-      setError('Please choose a JPEG, PNG, or WEBP image.');
+      setError(t('Please choose a JPEG, PNG, or WEBP image.'));
       return;
     }
     if (file.size > MAX_PROFILE_IMAGE_SIZE_BYTES) {
-      setError('Profile images must be 2MB or smaller.');
+      setError(t('Profile images must be 2MB or smaller.'));
       return;
     }
 
     const preview = await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-      reader.onerror = () => reject(new Error('Could not read selected image.'));
+      reader.onerror = () => reject(new Error(t('Could not read selected image.')));
       reader.readAsDataURL(file);
     });
 
@@ -278,7 +308,7 @@ export function Profile() {
 
       const normalizedEmail = form.email.trim().toLowerCase();
       if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-        throw new Error('Please enter a valid email address.');
+        throw new Error(t('Please enter a valid email address.'));
       }
 
       setBasePaceError('');
@@ -294,12 +324,12 @@ export function Profile() {
       let goalTargetTime = form.goalTargetTime.trim();
       let targetTimeInvalid = false;
 
-      try { base10kPaceSeconds = parseOptionalProfileTime(form.basePace, 'mm:ss'); } catch { setBasePaceError('Use mm:ss per km, for example 05:30.'); }
-      try { pb5k = parseOptionalProfileTime(form.pb5k, 'mm:ss'); } catch (err) { nextPbErrors.pb5k = err instanceof Error && err.message === 'zero_time' ? '0 is not a valid race time.' : 'Use mm:ss, for example 26:32.'; }
-      try { pb10k = parseOptionalProfileTime(form.pb10k, 'mm:ss'); } catch (err) { nextPbErrors.pb10k = err instanceof Error && err.message === 'zero_time' ? '0 is not a valid race time.' : 'Use mm:ss, for example 54:28.'; }
-      try { pbHalf = parseOptionalProfileTime(form.pbHalf, 'h:mm:ss'); } catch (err) { nextPbErrors.pbHalf = err instanceof Error && err.message === 'zero_time' ? '0 is not a valid race time.' : 'Use h:mm:ss, for example 2:05:56.'; }
-      try { pbMarathon = parseOptionalProfileTime(form.pbMarathon, 'h:mm:ss'); } catch (err) { nextPbErrors.pbMarathon = err instanceof Error && err.message === 'zero_time' ? '0 is not a valid race time.' : 'Use h:mm:ss, for example 4:30:00.'; }
-      try { goalTargetTime = validateOptionalTargetTime(form.goalTargetTime); } catch { targetTimeInvalid = true; setTargetTimeError('Use h:mm:ss or mm:ss, for example 1:55:00.'); }
+      try { base10kPaceSeconds = parseOptionalProfileTime(form.basePace, 'mm:ss'); } catch { setBasePaceError(t('Use mm:ss per km, for example 05:30.')); }
+      try { pb5k = parseOptionalProfileTime(form.pb5k, 'mm:ss'); } catch (err) { nextPbErrors.pb5k = err instanceof Error && err.message === 'zero_time' ? t('0 is not a valid race time.') : t('Use mm:ss, for example 26:32.'); }
+      try { pb10k = parseOptionalProfileTime(form.pb10k, 'mm:ss'); } catch (err) { nextPbErrors.pb10k = err instanceof Error && err.message === 'zero_time' ? t('0 is not a valid race time.') : t('Use mm:ss, for example 54:28.'); }
+      try { pbHalf = parseOptionalProfileTime(form.pbHalf, 'h:mm:ss'); } catch (err) { nextPbErrors.pbHalf = err instanceof Error && err.message === 'zero_time' ? t('0 is not a valid race time.') : t('Use h:mm:ss, for example 2:05:56.'); }
+      try { pbMarathon = parseOptionalProfileTime(form.pbMarathon, 'h:mm:ss'); } catch (err) { nextPbErrors.pbMarathon = err instanceof Error && err.message === 'zero_time' ? t('0 is not a valid race time.') : t('Use h:mm:ss, for example 4:30:00.'); }
+      try { goalTargetTime = validateOptionalTargetTime(form.goalTargetTime); } catch { targetTimeInvalid = true; setTargetTimeError(t('Use h:mm:ss or mm:ss, for example 1:55:00.')); }
 
       if (Object.keys(nextPbErrors).length > 0) setPersonalBestErrors(nextPbErrors);
       const hasTimeErrors = Boolean(
@@ -324,7 +354,7 @@ export function Profile() {
         values: form,
         parsed: {
           base10kPaceSeconds,
-          maxHr: athleteMode ? parseOptionalInteger(form.maxHr, 'Max HR') : null,
+          maxHr: athleteMode ? parseOptionalInteger(form.maxHr, tk('Max HR')) : null,
           ...(heartRate ? { restingHr: heartRate.values.restingHr, lthr: heartRate.values.lthr } : {}),
           pb5k,
           pb10k,
@@ -360,7 +390,7 @@ export function Profile() {
       setSelectedImageFile(null);
       await refresh();
       if (athleteMode && training) void loadTraining();
-      setSuccess('Profile updated.');
+      setSuccess(t('Profile updated.'));
     } catch (err) {
       setError(err instanceof ProfileSaveFailure ? err.message : toApiError(err).message);
     } finally {
@@ -377,7 +407,7 @@ export function Profile() {
       hydrateFromProfile(updated);
       setSelectedImageFile(null);
       await refresh();
-      setSuccess('Profile image removed.');
+      setSuccess(t('Profile image removed.'));
     } catch (err) {
       setError(toApiError(err).message);
     } finally {
@@ -392,7 +422,7 @@ export function Profile() {
   const sessionName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || '';
   const displayName = profile
     ? `${form.firstName} ${form.lastName}`.trim() || form.email
-    : sessionName || authContext?.user?.email || 'User';
+    : sessionName || authContext?.user?.email || t('User');
   const displayEmail = profile ? form.email : authContext?.user?.email || '';
   const roleLabel = profile
     ? formatUserRole(profile.role, '-')
@@ -405,16 +435,17 @@ export function Profile() {
   };
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-5 px-4 pb-24 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0">
+    <div className={`flex w-full min-w-0 flex-col gap-5 px-4 pt-safe pt-6 lg:px-0 lg:pt-0 ${dirty ? 'pb-40 lg:pb-28' : 'pb-24 lg:pb-0'}`}>
       <PageHeader
-        title="Profile & Settings"
+        leading={<PageBackNavigation fallback={{ to: '/settings', label: t('Settings') }} />}
+        title={t('Profile')}
         subtitle={[roleLabel, displayEmail].filter(Boolean).join(' · ')}
       />
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start">
-        {/* Identity, quick stats and account settings */}
+        {/* Identity and quick stats. Account settings live on /settings. */}
         <div className="flex min-w-0 flex-col gap-4">
-          <section className="g-solid g-card g-pad-md flex min-w-0 flex-col items-center gap-3 text-center" aria-label="Account">
+          <section className="g-solid g-card g-pad-md flex min-w-0 flex-col items-center gap-3 text-center" aria-label={t('Account')}>
             <GlassAvatar
               name={displayName}
               email={displayEmail}
@@ -429,7 +460,7 @@ export function Profile() {
             <div className="flex flex-wrap items-center justify-center gap-2">
               <ToneBadge tone="neutral">{roleLabel}</ToneBadge>
               {athleteMode && form.goalName.trim() ? <ToneBadge tone="planned">{form.goalName.trim()}</ToneBadge> : null}
-              {athleteMode && profile?.age != null ? <ToneBadge tone="neutral" plain>Age {profile.age}</ToneBadge> : null}
+              {athleteMode && profile?.age != null ? <ToneBadge tone="neutral" plain>{t('Age {age}', { age: profile.age })}</ToneBadge> : null}
             </div>
 
             {profile ? (
@@ -437,7 +468,7 @@ export function Profile() {
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <label className="g-btn g-btn-sm cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--g-accent)]">
                     <Camera aria-hidden="true" />
-                    Change photo
+                    {t('Change photo')}
                     <input
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
@@ -452,24 +483,22 @@ export function Profile() {
                   {form.profileImageUrl ? (
                     <button type="button" className="g-btn g-btn-sm" disabled={saving} onClick={() => void removeImage()}>
                       <X aria-hidden="true" />
-                      Remove photo
+                      {t('Remove photo')}
                     </button>
                   ) : null}
                 </div>
-                <p className="g-small g-muted m-0">JPEG, PNG, or WEBP only. Maximum size: 2MB.</p>
+                <p className="g-small g-muted m-0">{t('JPEG, PNG, or WEBP only. Maximum size: 2MB.')}</p>
               </div>
             ) : null}
           </section>
 
           {athleteMode ? (
-            <div className="grid grid-cols-3 gap-3" aria-label="Training summary">
-              <StatTile label="VDOT" value={vdotValue ?? '—'} size="sm" className="items-center text-center" />
-              <StatTile label="Goal" value={form.goalTargetTime.trim() || '—'} size="sm" className="items-center text-center" />
-              <StatTile label="Max HR" value={form.maxHr.trim() || '—'} size="sm" className="items-center text-center" />
+            <div className="grid grid-cols-3 gap-3" aria-label={t('Training summary')}>
+              <StatTile label={t('VDOT')} value={vdotValue ?? '—'} size="sm" className="items-center text-center" />
+              <StatTile label={t('Goal')} value={form.goalTargetTime.trim() || '—'} size="sm" className="items-center text-center" />
+              <StatTile label={t('Max HR')} value={form.maxHr.trim() || '—'} size="sm" className="items-center text-center" />
             </div>
           ) : null}
-
-          <SettingsPanel ref={settingsHeadingRef} showTrainingLink={athleteMode && training != null} />
         </div>
 
         {/* Training zones and the profile form */}
@@ -478,6 +507,7 @@ export function Profile() {
 
           {profile ? (
             <form
+              id="profile-form"
               className="flex min-w-0 flex-col gap-4"
               aria-labelledby="profile-details-title"
               onSubmit={(event) => {
@@ -485,7 +515,7 @@ export function Profile() {
                 void submit();
               }}
             >
-              <h2 id="profile-details-title" className="g-label m-0">Profile details</h2>
+              <h2 id="profile-details-title" className="g-label m-0">{t('Profile details')}</h2>
               <AthleteProfileEditorSections
                 values={editorValues}
                 onFieldChange={setField}
@@ -503,12 +533,12 @@ export function Profile() {
                 showImageSection={false}
                 showDisplayNamePreview={false}
                 surface="glass"
-                emailNote={athleteMode ? 'This email must be the same email connected to Garmin.' : undefined}
-                basePaceNote={athleteMode ? 'Use mm:ss per km, for example 05:30.' : undefined}
+                emailNote={athleteMode ? t('This email must be the same email connected to Garmin.') : undefined}
+                basePaceNote={athleteMode ? t('Use mm:ss per km, for example 05:30.') : undefined}
                 basePaceError={basePaceError}
                 personalBestErrors={personalBestErrors}
                 fieldErrors={Object.keys(fieldErrors).length ? fieldErrors : undefined}
-                imageNote="JPEG, PNG, or WEBP only. Maximum size: 2MB."
+                imageNote={t('JPEG, PNG, or WEBP only. Maximum size: 2MB.')}
                 saving={saving}
               />
 
@@ -525,9 +555,9 @@ export function Profile() {
                 {saving ? (
                   <>
                     <Loader2 className="animate-spin" aria-hidden="true" />
-                    Saving...
+                    {t('Saving...')}
                   </>
-                ) : 'Save profile'}
+                ) : t('Save profile')}
               </button>
             </form>
           ) : error ? (
@@ -535,6 +565,9 @@ export function Profile() {
           ) : null}
         </div>
       </div>
+
+      <UnsavedChangesBar dirty={dirty} saving={saving} formId="profile-form" onDiscard={discardChanges} />
+      {leaveGuard}
     </div>
   );
 }

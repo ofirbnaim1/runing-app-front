@@ -2,6 +2,8 @@ import axios from 'axios';
 import { getAccessToken } from '../session';
 import { endsSession } from '../utils/sessionExpiry';
 import { APP_NAME } from '../brand';
+import { t } from '../i18n/i18n.ts';
+import { createApiCache, requestKey } from './cache';
 
 // Source of truth for the frontend API base URL:
 // VITE_API_URL from the active Vite environment files.
@@ -68,9 +70,8 @@ apiClient.interceptors.response.use(
   },
 );
 
-const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.';
-export const NETWORK_ERROR_MESSAGE = `Could not reach ${APP_NAME}. Check your internet connection and try again.`;
-const REQUEST_ID_LABEL = 'Request ID';
+const genericErrorMessage = () => t('Something went wrong. Please try again.');
+export const networkErrorMessage = () => t('Could not reach {app}. Check your internet connection and try again.', { app: APP_NAME });
 
 function looksInternal(message: string) {
   return [
@@ -153,14 +154,19 @@ function extractRequestId(data: unknown, headers?: Record<string, unknown>) {
   );
 }
 
-function withRequestId(message: string, requestId: string) {
-  const trimmedMessage = message.trim();
-  const trimmedRequestId = requestId.trim();
-  if (!trimmedRequestId) {
-    return trimmedMessage;
-  }
+/** An API error whose message is for people; the server request ID stays out of it. */
+export type ApiError = Error & { requestId?: string };
 
-  return `${trimmedMessage} ${REQUEST_ID_LABEL}: ${trimmedRequestId}`;
+// The request ID helps support find the server log, so it goes to the console, never into
+// the message people read. Screens that want it can read `error.requestId`.
+function createApiError(message: string, requestId: string): ApiError {
+  const error: ApiError = new Error(message.trim());
+  const trimmedRequestId = requestId.trim();
+  if (trimmedRequestId) {
+    error.requestId = trimmedRequestId;
+    console.warn(`[api] ${error.message} (request ID: ${trimmedRequestId})`);
+  }
+  return error;
 }
 
 function isSafeStatusForBackendMessage(status: number) {
@@ -168,11 +174,11 @@ function isSafeStatusForBackendMessage(status: number) {
 }
 
 function getDefaultStatusMessage(status: number) {
-  if (status === 400) return 'Validation failed.';
-  if (status === 403) return 'You do not have permission for this action.';
-  if (status === 404) return 'Requested resource was not found.';
-  if (status === 409) return 'Request conflict.';
-  return GENERIC_ERROR_MESSAGE;
+  if (status === 400) return t('Some details are not valid. Check them and try again.');
+  if (status === 403) return t('You do not have permission for this action.');
+  if (status === 404) return t('We could not find that. It may have been removed.');
+  if (status === 409) return t('This changed in the meantime. Refresh and try again.');
+  return genericErrorMessage();
 }
 
 function getPreferredBusinessMessage(status: number, backendMessage: string) {
@@ -182,10 +188,10 @@ function getPreferredBusinessMessage(status: number, backendMessage: string) {
 
   if (status === 403) {
     if (/belongs to another club/i.test(backendMessage)) {
-      return 'User already belongs to another club.';
+      return t('User already belongs to another club.');
     }
     if (/multiple active memberships|supports exactly one/i.test(backendMessage)) {
-      return 'User has multiple active memberships.';
+      return t('User has multiple active memberships.');
     }
   }
 
@@ -196,32 +202,65 @@ function getPreferredBusinessMessage(status: number, backendMessage: string) {
   return backendMessage;
 }
 
-function buildSafeErrorMessage(status: number, backendMessage: string, requestId: string) {
-  if (status >= 500) {
-    return withRequestId(GENERIC_ERROR_MESSAGE, requestId);
+function buildSafeErrorMessage(status: number, backendMessage: string) {
+  if (status >= 500 || !isSafeStatusForBackendMessage(status)) {
+    return genericErrorMessage();
   }
 
-  if (!isSafeStatusForBackendMessage(status)) {
-    return withRequestId(GENERIC_ERROR_MESSAGE, requestId);
-  }
-
-  return withRequestId(
-    getPreferredBusinessMessage(status, backendMessage) || getDefaultStatusMessage(status),
-    requestId,
-  );
+  return getPreferredBusinessMessage(status, backendMessage) || getDefaultStatusMessage(status);
 }
 
-export function toApiError(error: unknown): Error {
+export function toApiError(error: unknown): ApiError {
   if (axios.isAxiosError(error)) {
     if (!error.response) {
-      return new Error(NETWORK_ERROR_MESSAGE);
+      return new Error(networkErrorMessage());
     }
 
     const { status, data, headers } = error.response;
     const backendMessage = extractBackendMessage(data);
     const requestId = extractRequestId(data, headers as Record<string, unknown> | undefined);
-    return new Error(buildSafeErrorMessage(status, backendMessage, requestId));
+    return createApiError(buildSafeErrorMessage(status, backendMessage), requestId);
   }
 
-  return new Error(GENERIC_ERROR_MESSAGE);
+  return new Error(genericErrorMessage());
+}
+
+// Shared GET cache (see cache.ts). Every non-GET request drops the cached reads it can change, both
+// when it is sent and when it completes.
+export const apiCache = createApiCache();
+
+apiClient.interceptors.request.use((config) => {
+  apiCache.noteMutation(config.method ?? 'get', config.url ?? '');
+  return config;
+});
+
+apiClient.interceptors.response.use(
+  (response) => {
+    apiCache.noteMutation(response.config?.method ?? 'get', response.config?.url ?? '');
+    return response;
+  },
+  (error) => {
+    if (endsSession(error)) apiCache.clear();
+    const config = (error as { config?: { method?: string; url?: string } } | null)?.config;
+    if (config) apiCache.noteMutation(config.method ?? 'get', config.url ?? '');
+    return Promise.reject(error);
+  },
+);
+
+/** Drops every cached read (sign-out, account switch). */
+export function clearApiCache() {
+  apiCache.clear();
+}
+
+/**
+ * GET through the shared cache, keyed by the signed-in user plus the URL and params. Same result shape
+ * as apiClient.get (only `data` is kept), so wrappers keep their signatures.
+ */
+export async function cachedGet<T>(url: string, config?: { params?: unknown }): Promise<{ data: T }> {
+  const data = await apiCache.get<T>(getAccessToken(), requestKey(url, config?.params), async () => {
+    const response = await apiClient.get<T>(url, config as Parameters<typeof apiClient.get>[1]);
+    return response.data;
+  });
+  // A copy per caller, so a screen that sorts or edits its data cannot change what the next screen gets.
+  return { data: typeof structuredClone === 'function' ? structuredClone(data) : data };
 }

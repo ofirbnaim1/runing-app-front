@@ -1,13 +1,15 @@
+import { t } from '../i18n/i18n.ts';
 import { useLocation, useNavigate } from 'react-router';
 import { PageHeader, SegmentedControl } from '../components/glass';
 import { useSession } from '../session-provider';
 import { groupsMembersTabPath, pluralize, resolveGroupsMembersTab, type GroupsMembersTab } from '../utils/groupsMembers';
 import { ClubMembersPanel, ClubMembersSummaryCard, countClubMembers, useClubMembers } from './ClubMembers';
 import { PlanningGroupsPanel } from './PlanningGroups';
+import { GLOSSARY } from '../copy/glossary';
 
-const TAB_OPTIONS = [
-  { value: 'groups' as const, label: 'Planning groups' },
-  { value: 'members' as const, label: 'Club members' },
+const tabOptions = () => [
+  { value: 'groups' as const, label: t(GLOSSARY.groups) },
+  { value: 'members' as const, label: t('Club members') },
 ];
 
 /**
@@ -36,9 +38,9 @@ export function GroupsAndClub() {
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pb-24 pt-6 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader
-        title={<><span className="lg:hidden">{tab === 'members' ? 'Club' : 'Groups'}</span><span className="hidden lg:inline">Groups &amp; Club</span></>}
+        title={<><span className="lg:hidden">{tab === 'members' ? t('Club') : t('Groups')}</span><span className="hidden lg:inline">{t('Groups & Club')}</span></>}
         subtitle={subtitle || undefined}
-        actions={<SegmentedControl ariaLabel="Groups and club sections" options={TAB_OPTIONS} value={tab} onChange={selectTab} />}
+        actions={<SegmentedControl ariaLabel={t('Groups and club sections')} options={tabOptions()} value={tab} onChange={selectTab} />}
       />
 
       {tab === 'groups' ? (

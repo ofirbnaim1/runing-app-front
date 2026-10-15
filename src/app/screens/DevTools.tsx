@@ -1,6 +1,6 @@
 import { Trash2, CheckCircle2, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { Card } from '../components/ui/card';
+import { GlassCard, PageHeader, ToneBadge } from '../components/glass';
 import { useSession } from '../session-provider';
 
 export function DevTools() {
@@ -10,7 +10,7 @@ export function DevTools() {
 
   const handleClearAuth = async () => {
     await logout();
-    navigate('/welcome');
+    navigate('/login');
   };
 
   // Never hardcode credentials here. Put them in .env.development.local (git-ignored).
@@ -25,81 +25,47 @@ export function DevTools() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white px-6 py-12">
-      <div className="max-w-md mx-auto">
-        <h1 className="text-2xl font-bold mb-2">Dev Tools</h1>
-        <p className="text-zinc-400 mb-8 text-sm">Testing utilities for authentication flow</p>
+    <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-8 pb-8 lg:p-0">
+      <div className="mx-auto flex w-full max-w-md flex-col gap-4">
+        <PageHeader title="Dev Tools" subtitle="Testing utilities for authentication flow" />
 
-        <div className="space-y-4">
-          <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-medium">Auth Status</span>
-              <span className={`text-xs px-2 py-1 rounded ${isConnected ? 'bg-emerald-500/10 text-emerald-400' : 'bg-red-500/10 text-red-400'}`}>
-                {authenticated ? (isConnected ? 'Connected' : garmin?.status || 'Authenticated') : 'Not Connected'}
-              </span>
-            </div>
-            <div className="text-xs text-zinc-500">{athleteEmail || 'No athlete email stored'}</div>
-          </Card>
-
-          <div className="space-y-3">
-            <button
-              onClick={refresh}
-              className="w-full py-3 px-4 bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 rounded-lg text-blue-400 font-medium transition-all flex items-center justify-center gap-2"
-            >
-              <RefreshCw className="w-4 h-4" />
-              Refresh Bootstrap State
-            </button>
-
-            <button
-              onClick={handleSetAuth}
-              disabled={!canSetAuth}
-              className="w-full py-3 px-4 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 rounded-lg text-emerald-400 font-medium transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              Set as Authenticated
-            </button>
-            {!canSetAuth ? (
-              <p className="text-xs text-zinc-500">
-                Set VITE_DEV_LOGIN_EMAIL and VITE_DEV_LOGIN_PASSWORD in .env.development.local to enable.
-              </p>
-            ) : null}
-
-            <button
-              onClick={handleClearAuth}
-              className="w-full py-3 px-4 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 rounded-lg text-red-400 font-medium transition-all flex items-center justify-center gap-2"
-            >
-              <Trash2 className="w-4 h-4" />
-              Clear Auth & Reset
-            </button>
+        <GlassCard className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-3">
+            <span className="g-h3">Auth Status</span>
+            <ToneBadge tone={authenticated ? (isConnected ? 'good' : 'partial') : 'bad'}>
+              {authenticated ? (isConnected ? 'Connected' : garmin?.status || 'Authenticated') : 'Not Connected'}
+            </ToneBadge>
           </div>
+          <div className="g-small g-muted">{athleteEmail || 'No athlete email stored'}</div>
+        </GlassCard>
 
-          <div className="pt-6 space-y-2">
-            <h3 className="text-sm font-semibold mb-3">Quick Navigation</h3>
-            <button
-              onClick={() => navigate('/welcome')}
-              className="w-full py-2 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-sm text-zinc-300 transition-all"
-            >
-              Welcome Screen
-            </button>
-            <button
-              onClick={() => navigate('/login')}
-              className="w-full py-2 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-sm text-zinc-300 transition-all"
-            >
-              Login Screen
-            </button>
-            <button
-              onClick={() => navigate('/connect-garmin')}
-              className="w-full py-2 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-sm text-zinc-300 transition-all"
-            >
-              Connect Garmin
-            </button>
-            <button
-              onClick={() => navigate('/')}
-              className="w-full py-2 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-sm text-zinc-300 transition-all"
-            >
-              Dashboard
-            </button>
-          </div>
+        <div className="flex flex-col gap-3">
+          <button type="button" onClick={refresh} className="g-btn g-btn-block">
+            <RefreshCw aria-hidden="true" />
+            Refresh Bootstrap State
+          </button>
+
+          <button type="button" onClick={handleSetAuth} disabled={!canSetAuth} className="g-btn g-btn-accent g-btn-block">
+            <CheckCircle2 aria-hidden="true" />
+            Set as Authenticated
+          </button>
+          {!canSetAuth ? (
+            <p className="g-small g-muted m-0">
+              Set VITE_DEV_LOGIN_EMAIL and VITE_DEV_LOGIN_PASSWORD in .env.development.local to enable.
+            </p>
+          ) : null}
+
+          <button type="button" onClick={handleClearAuth} className="g-btn g-btn-danger g-btn-block">
+            <Trash2 aria-hidden="true" />
+            Clear Auth & Reset
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-2 pt-4">
+          <h2 className="g-label m-0">Quick Navigation</h2>
+          <button type="button" onClick={() => navigate('/login')} className="g-btn g-btn-block">Login Screen</button>
+          <button type="button" onClick={() => navigate('/connect-garmin')} className="g-btn g-btn-block">Connect Garmin</button>
+          <button type="button" onClick={() => navigate('/')} className="g-btn g-btn-block">Dashboard</button>
         </div>
       </div>
     </div>

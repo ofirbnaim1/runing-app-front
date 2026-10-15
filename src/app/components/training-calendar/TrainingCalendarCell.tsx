@@ -1,69 +1,78 @@
 import { EXECUTION_STATUS_LABELS } from '../../api/execution-status';
-import { getBadgeToneClass, getExecutionStatusTone, type GlassTone } from '../glass';
+import { getBadgeToneClass, getExecutionStatusTone, StatusGlyph, type GlassTone } from '../glass';
 import { cn } from '../ui/utils';
+import { getDayDistanceLabel, getPillDistanceLabel } from './calendar-utils.ts';
+import { canOpenCalendarWorkout } from './CalendarWorkoutCard';
 import type { CalendarDayCellModel, CalendarViewMode, CalendarWorkoutItem } from './types';
-
-const DOT_CLASS: Record<GlassTone, string> = {
-  actual: 'bg-actual',
-  partial: 'bg-partial',
-  missed: 'bg-missed',
-  planned: 'bg-planned',
-  neutral: 'bg-g-muted',
-};
+import { getLocale, t } from '../../i18n/i18n.ts';
 
 /** Glass tone of a calendar item, from the backend executionStatus only (neutral when absent). */
 export function getCalendarItemTone(item: Pick<CalendarWorkoutItem, 'executionStatus'>): GlassTone {
   return item.executionStatus ? getExecutionStatusTone(item.executionStatus) : 'neutral';
 }
 
+/** Status mark on a day cell: colour by meaning plus a shape (✓ ◐ ✕ ○ –), never colour alone. */
 export function CalendarStatusDot({ tone, className }: { tone: GlassTone; className?: string }) {
-  return <span aria-hidden="true" className={cn('inline-block h-1.5 w-1.5 shrink-0 rounded-full', DOT_CLASS[tone], className)} />;
+  return <StatusGlyph tone={tone} size={8} className={className} />;
+}
+
+function spokenKm(label: string, suffix: string) {
+  return label.startsWith('~') ? t('about {km} planned', { km: `${label.slice(1)}${suffix}` }) : `${label}${suffix}`;
 }
 
 function describeCell(cell: CalendarDayCellModel) {
   const [year, month, day] = cell.dayKey.split('-').map(Number);
   const date = new Date(year, month - 1, day);
-  const parts = [new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(date)];
-  if (cell.isToday) parts.push('today');
+  const parts = [new Intl.DateTimeFormat(getLocale(), { weekday: 'long', month: 'long', day: 'numeric' }).format(date)];
+  if (cell.isToday) parts.push(t('today'));
+  const km = getDayDistanceLabel(cell.items);
+  if (km) parts.push(spokenKm(km, ` ${t('km')}`));
   parts.push(
     cell.items.length === 0
-      ? 'no workouts'
+      ? t('no workouts')
       : cell.items
-        .map((item) => (item.executionStatus ? `${item.title}, ${EXECUTION_STATUS_LABELS[item.executionStatus]}` : item.title))
+        .map((item) => (item.executionStatus ? `${item.title}, ${t(EXECUTION_STATUS_LABELS[item.executionStatus])}` : item.title))
         .join('; '),
   );
   return parts.join(', ');
+}
+
+function describePill(item: CalendarWorkoutItem) {
+  const km = getPillDistanceLabel(item);
+  return [
+    t('Open {title}', { title: item.title || t('workout') }),
+    km ? spokenKm(km, '') : '',
+    item.executionStatus ? t(EXECUTION_STATUS_LABELS[item.executionStatus]) : '',
+  ].filter(Boolean).join(', ');
 }
 
 type TrainingCalendarCellProps = {
   cell: CalendarDayCellModel;
   viewMode: CalendarViewMode;
   onSelectDay: (dayKey: string) => void;
+  /** Opens a workout from its pill (desktop). Without it the pills only show. */
+  onOpenWorkout?: (workout: CalendarWorkoutItem) => void;
 };
 
 /**
- * One day of the calendar grid. Below `lg` it is a compact tile (number + status dots, like the mobile
- * day strip); from `lg` it lists the day's workouts as pills coloured by the backend executionStatus.
+ * One day of the calendar grid. The whole tile selects the day. Below `lg` it is a compact tile
+ * (number, km and status dots, like the mobile day strip); from `lg` it lists the day's workouts as
+ * pills coloured by the backend executionStatus, each with its km, and a pill opens its workout.
  */
-export function TrainingCalendarCell({ cell, viewMode, onSelectDay }: TrainingCalendarCellProps) {
+export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkout }: TrainingCalendarCellProps) {
   const isWeek = viewMode === 'week';
   const pills = cell.items.slice(0, isWeek ? 5 : 2);
   const hiddenCount = Math.max(cell.items.length - pills.length, 0);
   const outsideMonth = !isWeek && !cell.inCurrentMonth;
+  const dayKm = getDayDistanceLabel(cell.items);
 
   return (
-    <button
-      type="button"
-      onClick={() => onSelectDay(cell.dayKey)}
-      aria-pressed={cell.isSelected}
-      aria-label={describeCell(cell)}
-      aria-current={cell.isToday ? 'date' : undefined}
+    <div
       className={cn(
-        'flex w-full min-w-0 flex-col overflow-hidden rounded-g-md border text-left transition-colors',
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g-accent',
+        'relative flex w-full min-w-0 flex-col overflow-hidden rounded-g-md border text-start transition-colors',
         isWeek
-          ? 'min-h-[60px] items-center gap-1.5 px-1 py-2 lg:min-h-[240px] lg:items-stretch lg:p-2.5'
-          : 'min-h-[48px] items-center gap-1 px-1 py-1.5 lg:min-h-[104px] lg:items-stretch lg:gap-1.5 lg:p-2',
+          ? 'min-h-[60px] items-center gap-1 px-1 py-2 lg:min-h-[240px] lg:items-stretch lg:gap-1.5 lg:p-2.5'
+          : 'min-h-[52px] items-center gap-0.5 px-1 py-1.5 lg:min-h-[104px] lg:items-stretch lg:gap-1.5 lg:p-2',
         cell.isSelected
           ? 'border-g-accent/70 bg-g-accent/15'
           : cell.isToday
@@ -71,33 +80,71 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay }: TrainingCa
             : 'border-g-hair bg-white/[0.025] hover:border-white/15 hover:bg-white/[0.05]',
         outsideMonth && 'opacity-45',
       )}
+      data-day={cell.dayKey}
     >
-      <span className="flex min-w-0 items-baseline gap-1">
+      {/* The tile selects the day; the pills sit above it and open their workout. */}
+      <button
+        type="button"
+        onClick={() => onSelectDay(cell.dayKey)}
+        aria-pressed={cell.isSelected}
+        aria-label={describeCell(cell)}
+        aria-current={cell.isToday ? 'date' : undefined}
+        className="absolute inset-0 h-full w-full cursor-pointer rounded-g-md bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-g-accent"
+      />
+
+      <span className="pointer-events-none relative flex min-w-0 items-baseline gap-1" aria-hidden="true">
         <span className={cn('g-num text-[13px] font-semibold', cell.isToday ? 'text-g-accent' : 'text-g-text')}>{cell.dayNumber}</span>
-        {cell.isToday ? <span className="hidden text-[12px] font-semibold text-g-accent lg:inline">· Today</span> : null}
+        {cell.isToday ? <span className="hidden text-[12px] font-semibold text-g-accent lg:inline">· {t('Today')}</span> : null}
         {cell.monthLabel && !cell.isToday ? (
           <span className="hidden text-[10.5px] font-semibold uppercase tracking-[0.12em] text-g-muted lg:inline">{cell.monthLabel}</span>
         ) : null}
       </span>
 
-      <span className="flex h-1.5 items-center justify-center gap-0.5 lg:hidden" aria-hidden="true">
+      {dayKm ? (
+        <span className="g-num pointer-events-none relative text-[10.5px] leading-none text-g-sub lg:hidden" aria-hidden="true" data-day-km>{dayKm}</span>
+      ) : null}
+
+      <span className="pointer-events-none relative flex h-2 items-center justify-center gap-0.5 lg:hidden" aria-hidden="true">
         {cell.statuses.slice(0, 3).map((status) => (
           <CalendarStatusDot key={status} tone={getExecutionStatusTone(status)} />
         ))}
         {cell.statuses.length === 0 && cell.items.length > 0 ? <CalendarStatusDot tone="neutral" /> : null}
       </span>
 
-      <span className="hidden min-w-0 flex-col gap-1 lg:flex" aria-hidden="true">
-        {pills.map((item) => (
-          <span
-            key={item.id}
-            className={cn('g-badge h-[22px] min-w-0 max-w-full shrink justify-start px-2 text-[11px]', getBadgeToneClass(getCalendarItemTone(item)))}
-          >
-            <span className="min-w-0 truncate">{item.title}</span>
-          </span>
-        ))}
-        {hiddenCount > 0 ? <span className="g-small g-muted pl-1">+{hiddenCount} more</span> : null}
+      <span className="pointer-events-none relative hidden min-w-0 flex-col gap-1 lg:flex">
+        {pills.map((item) => {
+          const km = getPillDistanceLabel(item);
+          const pillClass = cn(
+            'g-badge g-badge-plain h-auto min-h-7 min-w-0 max-w-full shrink justify-start gap-1.5 px-2 py-1 text-[11px]',
+            getBadgeToneClass(getCalendarItemTone(item)),
+          );
+          const content = (
+            <>
+              <StatusGlyph tone={getCalendarItemTone(item)} size={9} />
+              <span className="min-w-0 flex-1 truncate text-start">{item.title}</span>
+              {km ? <span className="g-num shrink-0 opacity-80">{km}</span> : null}
+            </>
+          );
+          return onOpenWorkout && canOpenCalendarWorkout(item) ? (
+            <button
+              key={item.id}
+              type="button"
+              className={cn(pillClass, 'pointer-events-auto cursor-pointer hover:brightness-125 focus-visible:outline-2 focus-visible:outline-g-accent')}
+              aria-label={describePill(item)}
+              data-calendar-pill
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpenWorkout(item);
+              }}
+            >
+              {content}
+            </button>
+          ) : (
+            <span key={item.id} className={pillClass} aria-hidden="true">{content}</span>
+          );
+        })}
+        {hiddenCount > 0 ? <span className="g-small g-muted ps-1" aria-hidden="true">{t('+{count} more', { count: hiddenCount })}</span> : null}
       </span>
-    </button>
+    </div>
   );
 }

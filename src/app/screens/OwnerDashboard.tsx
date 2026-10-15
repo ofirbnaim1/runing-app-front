@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
+import { t } from '../i18n/i18n.ts';
 import { Building2, ChevronRight, KeyRound, Loader2, Plus } from 'lucide-react';
 import type { OwnerClubDetailDto, OwnerClubListItemDto } from '../api/contracts';
 import { addOwnerClubCoach, createOwnerClub, fetchOwnerClubDetails, fetchOwnerClubs, resetOwnerClubCoachPassword } from '../api/runcompare';
@@ -113,7 +114,7 @@ export function OwnerDashboard() {
 
     const normalizedClubName = clubName.trim();
     if (!normalizedClubName) {
-      setCreateError('Club name is required.');
+      setCreateError(t('Club name is required.'));
       return;
     }
 
@@ -122,7 +123,7 @@ export function OwnerDashboard() {
       setCreateError('');
       setCreateSuccess('');
       const created = await createOwnerClub({ clubName: normalizedClubName });
-      setCreateSuccess(`Club created: ${created.clubName}`);
+      setCreateSuccess(t('Club created: {name}', { name: created.clubName }));
       setClubName('');
       setCreateClubOpen(false);
       await loadClubs();
@@ -138,13 +139,13 @@ export function OwnerDashboard() {
     event.preventDefault();
 
     if (!selectedClubId) {
-      setCoachError('Select a club first.');
+      setCoachError(t('Select a club first.'));
       return;
     }
 
     const normalizedEmail = coachEmail.trim();
     if (!normalizedEmail) {
-      setCoachError('Coach email is required.');
+      setCoachError(t('Coach email is required.'));
       return;
     }
 
@@ -168,8 +169,8 @@ export function OwnerDashboard() {
       // Set after the reload, which clears the message.
       setCoachSuccess(
         created.temporaryPassword
-          ? `Coach added: ${created.fullName || created.email}`
-          : `Coach added: ${created.fullName || created.email}. This email already has a password. If the coach cannot sign in, reset their password.`,
+          ? t('Coach added: {name}', { name: created.fullName || created.email })
+          : t('Coach added: {name}. This email already has a password. If the coach cannot sign in, reset their password.', { name: created.fullName || created.email }),
       );
     } catch (err) {
       setCoachError(toApiError(err).message);
@@ -181,13 +182,13 @@ export function OwnerDashboard() {
   const createClubForm = (
     <form className="flex flex-col gap-3" onSubmit={handleCreateClub}>
       <div className="g-field">
-        <label htmlFor="owner-club-name">Club name</label>
+        <label htmlFor="owner-club-name">{t('Club name')}</label>
         <input
           id="owner-club-name"
           type="text"
           value={clubName}
           onChange={(event) => setClubName(event.target.value)}
-          placeholder="Enter club name"
+          placeholder={t('Enter club name')}
           disabled={submittingClub}
         />
       </div>
@@ -198,10 +199,10 @@ export function OwnerDashboard() {
         {submittingClub ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            Creating club...
+            {t('Creating club...')}
           </>
         ) : (
-          'Create club'
+          t('Create club')
         )}
       </button>
     </form>
@@ -212,34 +213,34 @@ export function OwnerDashboard() {
   return (
     <div className="flex w-full min-w-0 flex-col gap-4 px-4 pb-24 pt-6 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader
-        eyebrow="Global owner"
-        title="Owner Dashboard"
-        subtitle={[authContext?.user?.email || 'Owner account', clubsLoaded ? pluralize(clubs.length, 'club') : null].filter(Boolean).join(' · ')}
+        eyebrow={t('Global owner')}
+        title={t('Owner dashboard')}
+        subtitle={[authContext?.user?.email || t('Owner account'), clubsLoaded ? pluralize(clubs.length, 'club') : null].filter(Boolean).join(' · ')}
         actions={(
           <>
-            <ToneBadge tone="partial" className="hidden lg:inline-flex">Owner-only workflow</ToneBadge>
-            {showCoachWorkspace ? <Link to="/coach" className="g-btn g-btn-sm hidden lg:inline-flex">Open coach workspace</Link> : null}
+            <ToneBadge tone="partial" className="hidden lg:inline-flex">{t('Only you can see this')}</ToneBadge>
+            {showCoachWorkspace ? <Link to="/coach" className="g-btn g-btn-sm hidden lg:inline-flex">{t('Open coach workspace')}</Link> : null}
             <SettingsDialog />
           </>
         )}
       />
 
       {clubsLoaded ? (
-        <section aria-label="Totals" className="grid min-w-0 grid-cols-3 gap-3 lg:gap-4">
-          <StatTile label="Clubs" value={<span className="g-num">{totals.clubs}</span>} />
-          <StatTile label="Coaches" value={<span className="g-num">{totals.coaches}</span>} />
-          <StatTile label="Athletes" value={<span className="g-num">{totals.athletes}</span>} />
+        <section aria-label={t('Totals')} className="grid min-w-0 grid-cols-3 gap-3 lg:gap-4">
+          <StatTile label={t('Clubs')} value={<span className="g-num">{totals.clubs}</span>} />
+          <StatTile label={t('Coaches')} value={<span className="g-num">{totals.coaches}</span>} />
+          <StatTile label={t('Athletes')} value={<span className="g-num">{totals.athletes}</span>} />
         </section>
       ) : null}
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3">
         <GlassCard as="section" aria-labelledby="owner-clubs-title" className="flex min-w-0 flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="g-label m-0" id="owner-clubs-title">Clubs</h2>
-            <span className="g-small g-muted hidden lg:inline">select to manage</span>
+            <h2 className="g-label m-0" id="owner-clubs-title">{t('Clubs')}</h2>
+            <span className="g-small g-muted hidden lg:inline">{t('select to manage')}</span>
             <button type="button" className="g-btn g-btn-accent g-btn-sm lg:hidden" onClick={() => setCreateClubOpen(true)}>
               <Plus className="h-4 w-4" aria-hidden="true" />
-              Club
+              {t('Club')}
             </button>
           </div>
 
@@ -249,7 +250,7 @@ export function OwnerDashboard() {
           {clubsLoading && clubs.length === 0 ? (
             <GlassLoadingState variant="inline" />
           ) : clubs.length === 0 ? (
-            <p className="g-small g-muted m-0">No clubs yet.</p>
+            <p className="g-small g-muted m-0">{t('No clubs yet.')}</p>
           ) : (
             <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {clubs.map((club) => {
@@ -260,17 +261,17 @@ export function OwnerDashboard() {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => selectClub(club.clubId)}
-                      className={`g-tile flex w-full min-w-0 items-center gap-3 p-3.5 text-left transition ${selected ? 'ring-1 ring-g-accent/60' : 'hover:bg-white/5'}`}
+                      className={`g-tile flex w-full min-w-0 items-center gap-3 p-3.5 text-start transition ${selected ? 'ring-1 ring-g-accent/60' : 'hover:bg-white/5'}`}
                     >
                       <span className="min-w-0 flex-1">
                         <span className="g-h3 block truncate">{club.clubName}</span>
                         <span className="g-small g-muted block truncate">
                           {pluralize(club.coachCount, 'coach', 'coaches')} · {pluralize(club.athleteCount, 'athlete')}
                         </span>
-                        <span className="g-small g-muted block truncate">Created {formatCreatedAt(club.createdAt)}</span>
+                        <span className="g-small g-muted block truncate">{t('Created {date}', { date: formatCreatedAt(club.createdAt) })}</span>
                       </span>
-                      {club.coachCount === 0 ? <ToneBadge tone="partial">No coach</ToneBadge> : null}
-                      <ChevronRight className="h-4 w-4 shrink-0 text-g-muted lg:hidden" aria-hidden="true" />
+                      {club.coachCount === 0 ? <ToneBadge tone="partial">{t('No coach')}</ToneBadge> : null}
+                      <ChevronRight className="h-4 w-4 shrink-0 text-g-muted lg:hidden rtl:rotate-180" aria-hidden="true" />
                     </button>
                   </li>
                 );
@@ -286,11 +287,11 @@ export function OwnerDashboard() {
           className="flex h-full min-w-0 flex-col gap-4"
         >
           <h2 className="g-label m-0" id="owner-club-management-title">
-            Club management{selectedClub ? ` · ${selectedClub.clubName}` : ''}
+            {selectedClub ? t('Club management · {name}', { name: selectedClub.clubName }) : t('Club management')}
           </h2>
 
           {!selectedClubId ? (
-            <p className="g-small g-muted m-0">Select a club to manage it.</p>
+            <p className="g-small g-muted m-0">{t('Select a club to manage it.')}</p>
           ) : selectedClubLoading ? (
             <GlassLoadingState variant="inline" />
           ) : selectedClub ? (
@@ -304,9 +305,9 @@ export function OwnerDashboard() {
               </div>
 
               <div className="flex min-w-0 flex-col gap-1">
-                <h3 className="g-h3 m-0">Current coaches</h3>
+                <h3 className="g-h3 m-0">{t('Current coaches')}</h3>
                 {selectedClub.coaches.length === 0 ? (
-                  <p className="g-small g-muted m-0">No coaches assigned yet.</p>
+                  <p className="g-small g-muted m-0">{t('No coaches assigned yet.')}</p>
                 ) : (
                   <ul className="m-0 flex list-none flex-col p-0">
                     {selectedClub.coaches.map((coach) => (
@@ -316,13 +317,13 @@ export function OwnerDashboard() {
                           <span className="block truncate text-sm">{coach.fullName || coach.email}</span>
                           <span className="g-small g-muted block truncate">{coach.email}</span>
                         </span>
-                        <ToneBadge tone={getMemberRoleTone(coach.role || 'coach')}>{formatUserRole(coach.role, 'Coach')}</ToneBadge>
+                        <ToneBadge tone={getMemberRoleTone(coach.role || 'coach')}>{formatUserRole(coach.role, t('Coach'))}</ToneBadge>
                         {coach.userId !== authContext?.user?.userId ? (
                           <button
                             type="button"
                             className="g-icon-btn"
-                            title="Reset password"
-                            aria-label={`Reset password for ${coach.fullName || coach.email}`}
+                            title={t('Reset password')}
+                            aria-label={t('Reset password for {name}', { name: coach.fullName || coach.email })}
                             onClick={() => passwordReset.request({ userId: coach.userId, name: coach.fullName || coach.email, email: coach.email })}
                           >
                             <KeyRound />
@@ -335,38 +336,39 @@ export function OwnerDashboard() {
               </div>
 
               <form className="flex flex-col gap-3 border-t border-g-hair pt-4" onSubmit={handleAddCoach}>
-                <h3 className="g-h3 m-0">Add coach</h3>
+                <h3 className="g-h3 m-0">{t('Add coach')}</h3>
                 <div className="g-field">
-                  <label htmlFor="owner-coach-email">Coach email</label>
+                  <label htmlFor="owner-coach-email">{t('Coach email')}</label>
                   <input
                     id="owner-coach-email"
                     type="email"
                     value={coachEmail}
                     onChange={(event) => setCoachEmail(event.target.value)}
                     placeholder="coach@example.com"
+                    dir="ltr"
                     disabled={submittingCoach}
                   />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="g-field">
-                    <label htmlFor="owner-coach-first-name">First name</label>
+                    <label htmlFor="owner-coach-first-name">{t('First name')}</label>
                     <input
                       id="owner-coach-first-name"
                       type="text"
                       value={coachFirstName}
                       onChange={(event) => setCoachFirstName(event.target.value)}
-                      placeholder="First"
+                      placeholder={t('First')}
                       disabled={submittingCoach}
                     />
                   </div>
                   <div className="g-field">
-                    <label htmlFor="owner-coach-last-name">Last name</label>
+                    <label htmlFor="owner-coach-last-name">{t('Last name')}</label>
                     <input
                       id="owner-coach-last-name"
                       type="text"
                       value={coachLastName}
                       onChange={(event) => setCoachLastName(event.target.value)}
-                      placeholder="Last"
+                      placeholder={t('Last')}
                       disabled={submittingCoach}
                     />
                   </div>
@@ -379,10 +381,10 @@ export function OwnerDashboard() {
                   {submittingCoach ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      Adding coach...
+                      {t('Adding coach...')}
                     </>
                   ) : (
-                    <span className="truncate">Add coach to {selectedClub.clubName}</span>
+                    <span className="truncate">{t('Add coach to {name}', { name: selectedClub.clubName })}</span>
                   )}
                 </button>
               </form>
@@ -390,7 +392,7 @@ export function OwnerDashboard() {
           ) : (
             <>
               {coachError ? <p className="g-small m-0 text-missed" role="alert">{coachError}</p> : null}
-              <p className="g-small g-muted m-0">Could not load club details.</p>
+              <p className="g-small g-muted m-0">{t('Could not load club details.')}</p>
             </>
           )}
         </GlassCard>
@@ -400,24 +402,24 @@ export function OwnerDashboard() {
           <GlassCard as="section" aria-labelledby="owner-create-club-title" className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-2">
               <Building2 className="h-4 w-4 text-g-accent" aria-hidden="true" />
-              <h2 className="g-label m-0" id="owner-create-club-title">Create club</h2>
+              <h2 className="g-label m-0" id="owner-create-club-title">{t('Create club')}</h2>
             </div>
-            <p className="g-small g-muted m-0">Create a new club without switching the owner into club-scoped coach flows.</p>
+            <p className="g-small g-muted m-0">{t('Create a new club without switching the owner into club-scoped coach flows.')}</p>
             {createClubForm}
           </GlassCard>
         ) : null}
       </div>
 
       {showCoachWorkspace ? (
-        <Link to="/coach" className="g-btn g-btn-block lg:hidden">Open coach workspace</Link>
+        <Link to="/coach" className="g-btn g-btn-block lg:hidden">{t('Open coach workspace')}</Link>
       ) : null}
 
       {!isDesktop ? (
         <Dialog open={createClubOpen} onOpenChange={setCreateClubOpen}>
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
-              <DialogTitle>Create club</DialogTitle>
-              <DialogDescription>Create a new club without switching the owner into club-scoped coach flows.</DialogDescription>
+              <DialogTitle>{t('Create club')}</DialogTitle>
+              <DialogDescription>{t('Create a new club without switching the owner into club-scoped coach flows.')}</DialogDescription>
             </DialogHeader>
             {createClubForm}
           </DialogContent>
@@ -425,7 +427,7 @@ export function OwnerDashboard() {
       ) : null}
 
       {passwordReset.dialogs}
-      <TemporaryPasswordDialog result={addedCoach} title="Coach added" onClose={() => setAddedCoach(null)} />
+      <TemporaryPasswordDialog result={addedCoach} title={t('Coach added')} onClose={() => setAddedCoach(null)} />
     </div>
   );
 }

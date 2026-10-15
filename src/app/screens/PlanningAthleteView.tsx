@@ -1,10 +1,12 @@
 ﻿import { RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { t, tn } from '../i18n/i18n.ts';
 import { ChevronDown, ChevronUp, Search } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import type { AthleteTrainingProfileDto, TrainingLoadResponseDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto } from '../api/contracts';
+import type { AthleteFeedbackDto, AthleteTrainingProfileDto, TrainingLoadResponseDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import {
   getAthleteWeeklyRunningTarget,
+  getCoachAthleteFitness,
   getCoachAthleteTrainingLoad,
   getCoachAthleteTrainingProfile,
   getCoachAthleteWeeklySummary,
@@ -24,6 +26,7 @@ import { SortableColumnHeader, parseDateSortValue, useSortableRows, type SortVal
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
+import { AthleteFeedbackDetails } from '../components/workouts/AthleteFeedback';
 import {
   GlassCard,
   GlassEmptyState,
@@ -57,7 +60,10 @@ import {
 } from '../utils/runningActivities';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { withBackNavigation } from '../navigation/backNavigation';
+import { athleteViewSearch, readAthleteViewParams } from '../navigation/athleteViewUrl.ts';
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
+import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
+import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -85,6 +91,8 @@ type AthleteWorkoutOverviewRow = {
   comparisonAvailable: boolean;
   origin?: RunOrigin;
   plannedDetails: AssignedWorkout | null;
+  /** B14-lite: the athlete's feedback on the run (read-only for the coach). */
+  athleteFeedback?: AthleteFeedbackDto | null;
 };
 
 type GroupWorkoutOverviewRow = {
@@ -108,7 +116,7 @@ function athleteDisplay(athlete: Athlete) {
 }
 
 function groupDisplay(group: AthleteGroup) {
-  return group.name || 'Unnamed group';
+  return group.name || t('Unnamed group');
 }
 
 function compareDatesDescending(left: string, right: string) {
@@ -151,6 +159,7 @@ function toCompletedOverviewRow(
     comparisonAvailable: Boolean(assignment?.plannedWorkoutKey && workout.activityId),
     origin: assignment ? 'planned' : getRunOrigin(workout),
     plannedDetails: assignment,
+    athleteFeedback: workout.athleteFeedback ?? null,
   };
 }
 
@@ -311,13 +320,15 @@ function buildGroupOverviewRows(assignments: AssignedWorkout[]) {
 
 export function PlanningAthleteView() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { clubId } = getPlanningSession();
-  const [overviewMode, setOverviewMode] = useState<OverviewMode>('athlete');
+  // Who and how the coach is viewing lives in the URL (athleteId, view, groupId).
+  const [initialView] = useState(() => readAthleteViewParams(searchParams.toString()));
+  const [overviewMode, setOverviewMode] = useState<OverviewMode>(initialView.view);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
-  const [selectedAthleteId, setSelectedAthleteId] = useState(() => searchParams.get('athleteId')?.trim() || '');
-  const [selectedGroupId, setSelectedGroupId] = useState('');
+  const [selectedAthleteId, setSelectedAthleteId] = useState(initialView.athleteId);
+  const [selectedGroupId, setSelectedGroupId] = useState(initialView.groupId);
   const [searchQuery, setSearchQuery] = useState('');
   const [workoutSource, setWorkoutSource] = useState<WorkoutSourceFilter>('coach');
   const [filters, setFilters] = useState<AthleteViewFilters>(emptyFilters);
@@ -339,6 +350,22 @@ export function PlanningAthleteView() {
   const [weeklySummary, setWeeklySummary] = useState<Loadable<AthleteWeeklySummaryResponse>>({ status: 'idle' });
   const [trainingProfile, setTrainingProfile] = useState<Loadable<AthleteTrainingProfileDto>>({ status: 'idle' });
   const [trainingLoad, setTrainingLoad] = useState<Loadable<TrainingLoadResponseDto>>({ status: 'idle' });
+  const [fitness, setFitness] = useState<FitnessLoad>({ status: 'idle' });
+  const [fitnessReloadKey, setFitnessReloadKey] = useState(0);
+
+  // Write the view back without adding history entries, so Back from a workout returns to it.
+  useEffect(() => {
+    const currentSearch = searchParams.toString() ? `?${searchParams.toString()}` : '';
+    const nextSearch = athleteViewSearch(
+      { view: overviewMode, athleteId: selectedAthleteId, groupId: selectedGroupId },
+      currentSearch,
+    );
+    if (nextSearch !== currentSearch) {
+      setSearchParams(new URLSearchParams(nextSearch), { replace: true });
+    }
+    // Only a selection change writes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overviewMode, selectedAthleteId, selectedGroupId]);
 
   const selectedAthlete = useMemo(
     () => athletes.find((athlete) => athlete.athleteId === selectedAthleteId) ?? null,
@@ -621,10 +648,31 @@ export function PlanningAthleteView() {
     };
   }, [athleteInsightsId]);
 
+  // B16: fitness, fatigue and form of the selected athlete, last 90 days.
+  useEffect(() => {
+    if (!athleteInsightsId) {
+      setFitness({ status: 'idle' });
+      return;
+    }
+    let cancelled = false;
+    setFitness({ status: 'loading' });
+    getCoachAthleteFitness(athleteInsightsId, 90)
+      .then((data) => {
+        if (!cancelled) setFitness({ status: 'ready', data });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setFitness(isEndpointUnavailable(err) ? { status: 'unavailable' } : { status: 'error', message: toApiError(err).message });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [athleteInsightsId, fitnessReloadKey]);
+
   const saveWeeklyTarget = async () => {
     const value = Number(targetInput);
     if (!Number.isFinite(value) || value <= 0 || value > 300) {
-      setTargetError('Enter a target greater than 0 and no more than 300 km.');
+      setTargetError(t('Enter a target greater than 0 and no more than 300 km.'));
       return;
     }
     try {
@@ -658,7 +706,7 @@ export function PlanningAthleteView() {
   const openRow = (row: AthleteWorkoutOverviewRow) => {
     const athleteEmail = selectedAthlete?.email?.trim() || '';
     if (!athleteEmail) {
-      setError('Select an athlete before opening workout details.');
+      setError(t('Select an athlete before opening workout details.'));
       return;
     }
 
@@ -673,7 +721,7 @@ export function PlanningAthleteView() {
           athleteEmail,
           clubId,
           source: 'coach-athlete-overview',
-        }, { to: athleteOverviewRoute, label: 'Athlete Workouts' }),
+        }, { to: athleteOverviewRoute, label: t('Athlete') }),
       });
       return;
     }
@@ -701,12 +749,12 @@ export function PlanningAthleteView() {
           clubId,
           athleteEmail,
           source: 'coach-athlete-overview',
-        }, { to: athleteOverviewRoute, label: 'Athlete Workouts' }),
+        }, { to: athleteOverviewRoute, label: t('Athlete') }),
       });
       return;
     }
 
-    setError('This workout cannot be opened yet because its details are not available.');
+    setError(t('This workout cannot be opened yet because its details are not available.'));
   };
 
   // Glass week view: the D3 weekly summary rows open through the same routes as the list rows.
@@ -740,30 +788,34 @@ export function PlanningAthleteView() {
     : undefined;
   const headerSubtitle = isAthleteMode && selectedAthlete
     ? [selectedAthleteGroup ? groupDisplay(selectedAthleteGroup) : null, selectedAthlete.email].filter(Boolean).join(' · ')
-    : 'Completed and scheduled workouts by athlete or group.';
+    : t('Completed and scheduled workouts by athlete or group.');
+  // "Schedule workout" opens the Library with this athlete, so the schedule dialog starts with them chosen.
+  const assignWorkoutPath = buildAssignWorkoutPath(isAthleteMode ? selectedAthleteId : '');
 
   return (
       <div className="app-screen flex min-w-0 flex-col gap-4 overflow-x-hidden px-4 pb-24 pt-4 lg:gap-5 lg:px-0 lg:pb-4 lg:pt-0">
         <ShellTopbarActions>
-          <Link className="g-btn g-btn-accent g-btn-sm" to="/planning/planned-workouts">Assign workout</Link>
+          <Link className="g-btn g-btn-accent g-btn-sm" to={assignWorkoutPath}>{t('Schedule workout')}</Link>
         </ShellTopbarActions>
 
         <PageHeader
           leading={(
             <PageBackNavigation
-              fallback={{ to: '/planning/athletes', label: 'Athletes' }}
-              allowedOrigins={[{ to: '/planning', label: 'Planning' }]}
+              fallback={{ to: '/planning/athletes', label: t('Athletes') }}
+              allowedOrigins={[{ to: '/planning', label: t('Planning') }]}
             />
           )}
-          eyebrow={isAthleteMode ? 'Athlete Workouts Overview' : undefined}
-          title={isAthleteMode && selectedAthlete ? athleteDisplay(selectedAthlete) : 'Athlete Workouts Overview'}
+          eyebrow={isAthleteMode && selectedAthlete ? t('Athlete') : overviewMode === 'group' && selectedGroup ? t('Group') : undefined}
+          title={isAthleteMode && selectedAthlete
+            ? athleteDisplay(selectedAthlete)
+            : overviewMode === 'group' && selectedGroup ? groupDisplay(selectedGroup) : t('Athlete workouts')}
           subtitle={headerSubtitle}
           actions={(
             <>
               {isAthleteMode && typeof garminConnected === 'boolean' ? (
-                <ToneBadge tone={garminConnected ? 'actual' : 'neutral'}>{garminConnected ? 'Garmin connected' : 'No Garmin'}</ToneBadge>
+                <ToneBadge tone={garminConnected ? 'actual' : 'neutral'}>{garminConnected ? t('Garmin connected') : t('No Garmin')}</ToneBadge>
               ) : null}
-              <Link className="g-btn g-btn-accent g-btn-sm lg:hidden" to="/planning/planned-workouts">Assign workout</Link>
+              <Link className="g-btn g-btn-accent lg:hidden" to={assignWorkoutPath}>{t('Schedule workout')}</Link>
             </>
           )}
         />
@@ -774,17 +826,17 @@ export function PlanningAthleteView() {
 
         <GlassCard padding="sm" className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end">
           <div className="flex min-w-0 flex-col gap-1.5">
-            <span className="g-field-label" id="athlete-view-mode">View by</span>
+            <span className="g-field-label" id="athlete-view-mode">{t('View by')}</span>
             <SegmentedControl
-              ariaLabel="View by"
+              ariaLabel={t('View by')}
               value={overviewMode}
               onChange={setOverviewMode}
-              options={[{ value: 'athlete', label: 'Athlete' }, { value: 'group', label: 'Group' }]}
+              options={[{ value: 'athlete', label: t('Athlete') }, { value: 'group', label: t('Group') }]}
             />
           </div>
 
           <div className="g-field min-w-0 lg:w-96">
-            <label htmlFor="athlete-view-target">{overviewMode === 'athlete' ? 'Athlete' : 'Group'}</label>
+            <label htmlFor="athlete-view-target">{overviewMode === 'athlete' ? t('Athlete') : t('Group')}</label>
             {overviewMode === 'athlete' ? (
               <select
                 id="athlete-view-target"
@@ -792,7 +844,7 @@ export function PlanningAthleteView() {
                 onChange={(event) => setSelectedAthleteId(event.target.value)}
                 disabled={loadingTargets || sortedAthletes.length === 0}
               >
-                <option value="">Select athlete</option>
+                <option value="">{t('Select athlete')}</option>
                 {sortedAthletes.map((athlete) => (
                   <option key={athlete.athleteId} value={athlete.athleteId}>
                     {athleteDisplay(athlete)} ({athlete.email})
@@ -806,10 +858,10 @@ export function PlanningAthleteView() {
                 onChange={(event) => setSelectedGroupId(event.target.value)}
                 disabled={loadingTargets || sortedGroups.length === 0}
               >
-                <option value="">Select group</option>
+                <option value="">{t('Select group')}</option>
                 {sortedGroups.map((group) => (
                   <option key={group.groupId} value={group.groupId}>
-                    {groupDisplay(group)} ({group.memberCount} athletes)
+                    {groupDisplay(group)} ({tn(group.memberCount, '{count} athlete', '{count} athletes')})
                   </option>
                 ))}
               </select>
@@ -836,7 +888,7 @@ export function PlanningAthleteView() {
               }}
               navigator={(
                 <WeekNavigator
-                  label="Athlete week"
+                  label={t('Athlete week')}
                   weekStart={summaryWeekStart}
                   currentWeekStart={currentWeekStart}
                   onChange={setSummaryWeekStart}
@@ -852,39 +904,46 @@ export function PlanningAthleteView() {
               />
               <TrainingLoadCard load={trainingLoad} />
             </div>
+
+            <FitnessCard
+              load={fitness}
+              audience="athlete"
+              labelId="athlete-fitness"
+              onRetry={() => setFitnessReloadKey((value) => value + 1)}
+            />
           </>
         ) : null}
 
         <section aria-labelledby="athlete-all-workouts" className="flex min-w-0 flex-col gap-3">
-          <h2 className="g-label m-0" id="athlete-all-workouts">{overviewMode === 'athlete' ? 'All workouts' : 'Group workouts'}</h2>
+          <h2 className="g-label m-0" id="athlete-all-workouts">{overviewMode === 'athlete' ? t('All workouts') : t('Group workouts')}</h2>
 
         {showAthleteSummary ? (
           <>
           <GlassCard padding="sm" className="flex min-w-0 flex-col gap-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="g-h3 m-0">Weekly Running Target</p>
-                <p className="g-small g-muted m-0">Current week · Sunday-Saturday</p>
+                <p className="g-h3 m-0">{t('Weekly Running Target')}</p>
+                <p className="g-small g-muted m-0">{t('Current week · Sunday-Saturday')}</p>
               </div>
               <div className="flex items-end gap-2">
                 <div className="g-field">
-                  <label htmlFor="weekly-running-target">Target (km)</label>
+                  <label htmlFor="weekly-running-target">{t('Target (km)')}</label>
                   <input id="weekly-running-target" type="number" min="0.01" max="300" step="0.1" value={targetInput} onChange={(event) => setTargetInput(event.target.value)} className="w-32" />
                 </div>
-                <button type="button" className="g-btn g-btn-accent" onClick={() => void saveWeeklyTarget()} disabled={savingTarget}>{savingTarget ? 'Saving…' : 'Save target'}</button>
+                <button type="button" className="g-btn g-btn-accent" onClick={() => void saveWeeklyTarget()} disabled={savingTarget}>{savingTarget ? t('Saving…') : t('Save target')}</button>
               </div>
             </div>
             {targetError ? <p className="g-small text-missed m-0">{targetError}</p> : null}
             <div className="grid grid-cols-3 gap-2">
-              <StatTile size="sm" label="Target" value={weeklyTarget?.hasTarget ? formatDistance(weeklyTarget.targetKm ?? 0) : 'Not set'} />
-              <StatTile size="sm" label="Completed" value={formatDistance(weeklyTarget?.completedKm ?? 0)} />
-              <StatTile size="sm" label="Remaining" value={weeklyTarget?.remainingKm == null ? '—' : formatDistance(weeklyTarget.remainingKm)} />
+              <StatTile size="sm" label={t('Target')} value={weeklyTarget?.hasTarget ? formatDistance(weeklyTarget.targetKm ?? 0) : t('Not set')} />
+              <StatTile size="sm" label={t('Completed')} value={formatDistance(weeklyTarget?.completedKm ?? 0)} />
+              <StatTile size="sm" label={t('Remaining')} value={weeklyTarget?.remainingKm == null ? '—' : formatDistance(weeklyTarget.remainingKm)} />
             </div>
           </GlassCard>
           <div className="grid grid-cols-3 gap-2 md:gap-3">
-            <StatTile size="sm" variant="glass" label="Distance" value={<span dir="ltr">{completedSummary.totalDistanceLabel}</span>} />
-            <StatTile size="sm" variant="glass" label="Time" value={<span dir="ltr">{completedSummary.totalTimeLabel}</span>} />
-            <StatTile size="sm" variant="glass" label="Runs" value={<span dir="ltr">{completedSummary.runs}</span>} />
+            <StatTile size="sm" variant="glass" label={t('Distance')} value={<span dir="ltr">{completedSummary.totalDistanceLabel}</span>} />
+            <StatTile size="sm" variant="glass" label={t('Duration')} value={<span dir="ltr">{completedSummary.totalTimeLabel}</span>} />
+            <StatTile size="sm" variant="glass" label={t('Runs')} value={<span dir="ltr">{completedSummary.runs}</span>} />
           </div>
           </>
         ) : null}
@@ -893,29 +952,29 @@ export function PlanningAthleteView() {
           <div className={`grid min-w-0 gap-3 ${overviewMode === 'athlete' ? 'sm:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]' : ''}`}>
             {overviewMode === 'athlete' ? (
               <div className="g-field min-w-0">
-                <label htmlFor="athlete-workout-source">Source</label>
+                <label htmlFor="athlete-workout-source">{t('Source')}</label>
                 <select
                   id="athlete-workout-source"
                   value={workoutSource}
                   onChange={(event) => setWorkoutSource(event.target.value as WorkoutSourceFilter)}
                 >
-                  <option value="coach">Coach Workouts</option>
-                  <option value="all">All</option>
-                  <option value="garmin">Garmin Runs</option>
+                  <option value="coach">{t('Coach Workouts')}</option>
+                  <option value="all">{t('All')}</option>
+                  <option value="garmin">{t('Garmin Runs')}</option>
                 </select>
               </div>
             ) : null}
             <div className="g-field min-w-0">
-              <label htmlFor="athlete-workout-search">Filter workouts</label>
+              <label htmlFor="athlete-workout-search">{t('Filter workouts')}</label>
               <div className="relative min-w-0">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-muted" aria-hidden="true" />
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-muted" aria-hidden="true" />
                 <input
                   id="athlete-workout-search"
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
-                  placeholder="Search by workout name..."
-                  className="pl-10"
+                  placeholder={t('Search by workout name...')}
+                  className="ps-10"
                 />
               </div>
             </div>
@@ -927,8 +986,8 @@ export function PlanningAthleteView() {
               endDate={filters.dateTo}
               onStartDateChange={(value) => setFilter('dateFrom', value)}
               onEndDateChange={(value) => setFilter('dateTo', value)}
-              startLabel="Date from"
-              endLabel="Date to"
+              startLabel={t('Date from')}
+              endLabel={t('Date to')}
               className="w-full min-w-0 max-w-full"
             />
           </div>
@@ -936,10 +995,10 @@ export function PlanningAthleteView() {
           <div className="flex flex-wrap gap-2">
             <button type="button" className="g-btn g-btn-sm" onClick={() => void loadWorkouts()}>
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Refresh
+              {t('Refresh')}
             </button>
             <button type="button" className="g-btn g-btn-sm" onClick={resetFilters}>
-              Reset filters
+              {t('Reset filters')}
             </button>
           </div>
         </GlassCard>
@@ -948,37 +1007,37 @@ export function PlanningAthleteView() {
           <GlassLoadingState />
         ) : overviewMode === 'athlete' && sortedAthletes.length === 0 ? (
           <GlassEmptyState
-            title="No athletes found for this club."
-            action={<Link to="/planning/athletes" className="g-link g-small">Go to Athletes</Link>}
+            title={t('No athletes found for this club.')}
+            action={<Link to="/planning/athletes" className="g-link g-small">{t('Go to Athletes')}</Link>}
           />
         ) : overviewMode === 'group' && sortedGroups.length === 0 ? (
           <GlassEmptyState
-            title="No groups found for this club."
-            action={<Link to="/planning/groups" className="g-link g-small">Go to Groups</Link>}
+            title={t('No groups found for this club.')}
+            action={<Link to="/planning/groups" className="g-link g-small">{t('Go to Groups')}</Link>}
           />
         ) : !hasSelectableTarget ? (
-          <GlassEmptyState title={`Select an ${overviewMode} to view workouts.`} />
+          <GlassEmptyState title={overviewMode === 'athlete' ? t('Select an athlete to view workouts.') : t('Select a group to view workouts.')} />
         ) : loadingWorkouts ? (
           <GlassLoadingState />
         ) : activeRowsCount === 0 ? (
-          <GlassEmptyState title={searchQuery.trim() ? 'No workouts match the current filters.' : 'No workouts yet.'} />
+          <GlassEmptyState title={searchQuery.trim() ? t('No workouts match the current filters.') : t('No workouts yet.')} />
         ) : overviewMode === 'group' ? (
           <GlassCard padding="none" className="w-full min-w-0 max-w-full overflow-hidden">
             <p className="g-small g-muted m-0 border-b border-g-hair px-3 py-2 sm:hidden">
-              Swipe horizontally to view the full table.
+              {t('Swipe horizontally to view the full table.')}
             </p>
             <div className="relative w-full min-w-0 max-w-full overflow-hidden">
               <div
                 className="w-full max-w-full overflow-x-auto overflow-y-hidden overscroll-x-contain [touch-action:pan-x]"
                 role="region"
-                aria-label="Group workout table"
+                aria-label={t('Group workout table')}
                 tabIndex={0}
               >
               <table className="g-table min-w-[360px]">
                 <thead>
                   <tr>
-                    <SortableColumnHeader sortKey="workout" sortState={groupSortState} onSort={setGroupSort}>Workout</SortableColumnHeader>
-                    <SortableColumnHeader sortKey="date" sortState={groupSortState} onSort={setGroupSort}>Date</SortableColumnHeader>
+                    <SortableColumnHeader sortKey="workout" sortState={groupSortState} onSort={setGroupSort}>{t('Workout')}</SortableColumnHeader>
+                    <SortableColumnHeader sortKey="date" sortState={groupSortState} onSort={setGroupSort}>{t('Date')}</SortableColumnHeader>
                   </tr>
                 </thead>
                 <tbody>
@@ -1017,12 +1076,23 @@ export function PlanningAthleteView() {
             onRowClick={openRow}
             isRowExpanded={(row) => expandedWorkoutIds.has(row.id)}
             renderExpandedRow={(row) => {
+              const feedback = row.athleteFeedback ? (
+                <div className="mb-3 flex flex-col gap-1.5 border-b border-g-hair pb-3">
+                  <p className="g-label m-0">{t('Athlete feedback')}</p>
+                  <AthleteFeedbackDetails feedback={row.athleteFeedback} />
+                </div>
+              ) : null;
               if (row.origin === 'garmin') {
-                return <p className="text-sm text-zinc-300">No planned workout details. This run was imported from Garmin.</p>;
+                return <>{feedback}<p className="text-sm text-g-text-2">{t('No planned workout details. This run was imported from Garmin.')}</p></>;
               }
-              return row.plannedDetails
-                ? <AssignedWorkoutInlineDetails workout={row.plannedDetails} />
-                : <p className="text-sm text-red-300">Could not load workout details. Please try again.</p>;
+              return (
+                <>
+                  {feedback}
+                  {row.plannedDetails
+                    ? <AssignedWorkoutInlineDetails workout={row.plannedDetails} />
+                    : <p className="text-sm text-red-300">{t('Could not load workout details. Please try again.')}</p>}
+                </>
+              );
             }}
             renderRowActions={(row) => {
               const expanded = expandedWorkoutIds.has(row.id);
@@ -1031,13 +1101,13 @@ export function PlanningAthleteView() {
                   type="button"
                   size="icon"
                   variant="outline"
-                  aria-label={expanded ? 'Collapse workout details' : 'Expand workout details'}
+                  aria-label={expanded ? t('Collapse workout details') : t('Expand workout details')}
                   aria-expanded={expanded}
                   onClick={(event) => {
                     event.stopPropagation();
                     toggleWorkoutDetails(row.id);
                   }}
-                  className="h-7 w-7 shrink-0 border-zinc-700 bg-zinc-900/80 text-zinc-200 hover:bg-zinc-800"
+                  className="h-7 w-7 shrink-0 border-g-hair bg-white/[0.04] text-g-text hover:bg-white/[0.08]"
                 >
                   {expanded ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
                 </Button>
@@ -1050,15 +1120,15 @@ export function PlanningAthleteView() {
       <Dialog open={Boolean(groupPreviewRow)} onOpenChange={(open) => (!open ? setGroupPreviewRow(null) : null)}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Workout Preview</DialogTitle>
-            <DialogDescription className="sr-only">Steps and notes of the selected group workout.</DialogDescription>
+            <DialogTitle>{t('Workout Preview')}</DialogTitle>
+            <DialogDescription className="sr-only">{t('Steps and notes of the selected group workout.')}</DialogDescription>
           </DialogHeader>
 
           {groupPreviewRow ? (
             <div className="g-tile flex flex-col gap-3 p-3.5">
               <div>
                 <p className="g-h3 m-0">{groupPreviewRow.title}</p>
-                <p className="g-small g-muted m-0 mt-1">Date: {formatAppDate(groupPreviewRow.date) || EMPTY_METRIC}</p>
+                <p className="g-small g-muted m-0 mt-1">{t('Date: {date}', { date: formatAppDate(groupPreviewRow.date) || EMPTY_METRIC })}</p>
                 {groupPreviewRow.notes.trim() ? (
                   <p className="g-small g-sub m-0 mt-2 whitespace-pre-wrap">{groupPreviewRow.notes.trim()}</p>
                 ) : null}
@@ -1066,12 +1136,12 @@ export function PlanningAthleteView() {
 
               <div className="flex flex-col gap-1.5 border-t border-g-hair pt-2">
                 {groupPreviewItems.length === 0 ? (
-                  <p className="g-small g-muted m-0">No workout steps available.</p>
+                  <p className="g-small g-muted m-0">{t('No workout steps available.')}</p>
                 ) : (
                   groupPreviewItems.map((item, index) => (
-                    <div key={`${item.label}-${index}`} className={item.nested ? 'pl-4' : ''}>
+                    <div key={`${item.label}-${index}`} className={item.nested ? 'ps-4' : ''}>
                       <p className="m-0 text-sm font-medium leading-5 text-g-text">{item.label}</p>
-                      {item.details ? <p className="m-0 pl-3 text-sm leading-5 g-sub">{item.details}</p> : null}
+                      {item.details ? <p className="m-0 ps-3 text-sm leading-5 g-sub">{item.details}</p> : null}
                     </div>
                   ))
                 )}

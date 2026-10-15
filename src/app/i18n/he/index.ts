@@ -1,0 +1,20 @@
+import type { Dictionary } from '../i18n.ts';
+import { commonHe } from './common.ts';
+import { shellHe } from './shell.ts';
+import { workoutsHe } from './workouts.ts';
+import { coachHe } from './coach.ts';
+import { planningHe } from './planning.ts';
+import { builderHe } from './builder.ts';
+
+// One file per area so parallel work never collides. A key may appear in several files
+// only with the identical translation (dictionary-coverage.test.ts enforces that).
+export const dictionaryParts: Record<string, Dictionary> = {
+  common: commonHe,
+  shell: shellHe,
+  workouts: workoutsHe,
+  coach: coachHe,
+  planning: planningHe,
+  builder: builderHe,
+};
+
+export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));

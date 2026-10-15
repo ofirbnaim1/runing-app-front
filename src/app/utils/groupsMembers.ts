@@ -1,6 +1,8 @@
 // Pure helpers for the merged Glass "Groups & Club" screen (/planning/groups + /planning/members)
 // and the Owner dashboard. No React here so the rules are unit-tested with node --test.
 
+import { t, tn } from '../i18n/i18n.ts';
+
 export type GroupsMembersTab = 'groups' | 'members';
 
 export const GROUPS_TAB_PATH = '/planning/groups';
@@ -47,11 +49,11 @@ export type BadgeDescriptor = {
 export function getGarminStatusBadge(status: string | null | undefined): BadgeDescriptor | null {
   switch ((status || '').trim().toLowerCase()) {
     case 'connected':
-      return { tone: 'actual', label: 'Connected' };
+      return { tone: 'actual', label: t('Connected') };
     case 'needs_reconnect':
-      return { tone: 'partial', label: 'Reconnect' };
+      return { tone: 'partial', label: t('Reconnect') };
     case 'not_connected':
-      return { tone: 'neutral', label: 'Not connected' };
+      return { tone: 'neutral', label: t('Not connected') };
     default:
       return null;
   }
@@ -59,15 +61,9 @@ export function getGarminStatusBadge(status: string | null | undefined): BadgeDe
 
 /** Badge tone for a club role (owner / admin / coach / athlete). */
 export function getMemberRoleTone(role: string | null | undefined): BadgeDescriptor['tone'] {
-  switch ((role || '').trim().toLowerCase()) {
-    case 'owner':
-    case 'admin':
-      return 'actual';
-    case 'coach':
-      return 'planned';
-    default:
-      return 'neutral';
-  }
+  // A role is not a status: no green / amber / red and no brand purple. The badge text names the role.
+  void role;
+  return 'neutral';
 }
 
 /** Member ids of a group without one athlete (used by "Remove" on a group member). */
@@ -105,5 +101,12 @@ export function summarizeOwnerClubs(
 
 /** "1 coach", "3 coaches". */
 export function pluralize(count: number, singular: string, plural = `${singular}s`): string {
-  return `${count} ${count === 1 ? singular : plural}`;
+  switch (singular) {
+    case 'member': return tn(count, '{count} member', '{count} members');
+    case 'club': return tn(count, '{count} club', '{count} clubs');
+    case 'coach': return tn(count, '{count} coach', '{count} coaches');
+    case 'athlete': return tn(count, '{count} athlete', '{count} athletes');
+    case 'group': return tn(count, '{count} group', '{count} groups');
+    default: return `${count} ${count === 1 ? singular : plural}`;
+  }
 }

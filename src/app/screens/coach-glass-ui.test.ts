@@ -26,16 +26,17 @@ test('hub, roster and athlete view render a neutral state when an endpoint is no
   assert.match(hub, /isEndpointUnavailable\(error\)/);
   assert.match(hub, /Team overview is not available yet/);
   assert.match(roster, /isEndpointUnavailable\(err\)/);
-  assert.match(roster, /Weekly stats \(distance, compliance, Garmin status\) are not available yet/);
+  assert.match(roster, /Weekly stats \(distance, done, on target, Garmin status\) are not available yet/);
   assert.match(view, /isEndpointUnavailable\(err\) \? \{ status: 'unavailable' \}/);
 });
 
 test('roster keeps athlete create, edit and delete and filters groups on the client', () => {
   const roster = read('src/app/screens/PlanningAthletes.tsx');
-  assert.match(roster, /getCoachRoster\(\)/);
+  // One request for the chosen week (none for the current week, so the backend picks the local week).
+  assert.match(roster, /getCoachRoster\(weekStart === currentWeekStart \? \{\} : \{ weekStart \}\)/);
   assert.match(roster, /filterRosterRows\(rosterRows, \{ search: rosterSearch, view: rosterView, groupId: activeGroupId \}\)/);
-  assert.match(roster, /aria-label=\{`Edit athlete \$\{displayNameOf\(athlete\)\}`\}/);
-  assert.match(roster, /aria-label=\{`Delete athlete \$\{displayNameOf\(athlete\)\}`\}/);
+  assert.match(roster, /aria-label=\{t\('Edit athlete \{name\}', \{ name: displayNameOf\(athlete\) \}\)\}/);
+  assert.match(roster, /aria-label=\{t\('Delete athlete \{name\}', \{ name: displayNameOf\(athlete\) \}\)\}/);
   assert.match(roster, /g-table-scroll/);
   assert.match(roster, /aria-sort=/);
 });

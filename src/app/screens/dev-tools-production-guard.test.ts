@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
@@ -18,10 +18,13 @@ test('DevTools is only reachable through a DEV-gated dynamic import', () => {
   assert.equal(routes.includes(': <Navigate to="/" replace />'), true);
 });
 
-test('Welcome only renders the hidden Dev Tools link in development', () => {
-  const welcome = read('src/app/screens/Welcome.tsx');
+test('no screen links to Dev Tools; /dev is typed by hand in development only', () => {
+  const screens = readdirSync(resolve(repoRoot, 'src/app/screens')).filter((name) => name.endsWith('.tsx') && name !== 'DevTools.tsx');
 
-  assert.match(welcome, /\{import\.meta\.env\.DEV \? \(\s*<Link to="\/dev"/);
+  assert.ok(screens.length > 10);
+  for (const screen of screens) {
+    assert.doesNotMatch(read(`src/app/screens/${screen}`), /to="\/dev"|navigate\('\/dev'\)/, screen);
+  }
 });
 
 test('DevTools does not hardcode login credentials', () => {

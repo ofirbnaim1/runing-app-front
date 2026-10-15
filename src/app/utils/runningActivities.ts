@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n.ts';
 import type { AthleteWorkoutListItemDto, WorkoutDetailsDto, WorkoutSummaryListItemDto } from '../api/contracts';
 
 export type RunOrigin = 'planned' | 'garmin';
@@ -47,7 +48,7 @@ export function getAthleteWorkoutOrigin(workout: AthleteWorkoutListItemDto): Run
 }
 
 export function getRunOriginLabel(origin: RunOrigin) {
-  return origin === 'planned' ? 'Planned' : 'Garmin run';
+  return origin === 'planned' ? t('Planned') : t('Garmin run');
 }
 
 export function matchesWorkoutSource(origin: RunOrigin | undefined, source: WorkoutSourceFilter) {

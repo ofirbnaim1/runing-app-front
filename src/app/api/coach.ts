@@ -1,4 +1,4 @@
-import { apiClient } from './client';
+import { apiClient, cachedGet } from './client';
 import type {
   AssignedWorkout,
   AssignmentBatchCancelResponse,
@@ -11,6 +11,8 @@ import type {
   CancelAssignmentBatchRequest,
   CancelAssignmentRequest,
   CoachAssignmentsQuery,
+  CopyAssignmentWeekRequest,
+  CopyAssignmentWeekResponse,
   CreateAthleteProfileImageUploadUrlRequest,
   CreatePlanningAthleteRequest,
   CreatePlanningGroupRequest,
@@ -21,6 +23,7 @@ import type {
   ListResponse,
   PlannedWorkout,
   PlannedWorkoutCreateRequest,
+  PlannedWorkoutListOptions,
   PlannedWorkoutUpdateRequest,
   RescheduleAssignmentRequest,
   RescheduleAssignmentBatchRequest,
@@ -29,20 +32,25 @@ import type {
   UpdatePlanningGroupRequest,
   UpdateWorkoutTemplateRequest,
   WorkoutTemplate,
+  WorkoutTemplateAssignmentResponse,
   WorkoutAssignmentPreviewListResponse,
   CreateCoachRequest,
   CoachMembershipResponse,
+  MarkAttentionHandledRequest,
+  MarkAttentionHandledResponse,
+  SetKeySessionRequest,
 } from './planning-contracts';
-import { getPlanningSession } from '../planning-session';
 import type {
   AthleteTrainingProfileDto,
   LinkPlannedWorkoutActivityRequestDto,
   TrainingLoadResponseDto,
+  FitnessResponseDto,
   WeeklyRunningTargetDto,
 } from './contracts';
 import type {
   AthleteWeeklySummaryResponse,
   CoachDashboardResponse,
+  CoachPlanningSummaryResponse,
   CoachRosterQuery,
   CoachRosterResponse,
   UpdateAthleteHrZonesRequest,
@@ -137,7 +145,7 @@ export async function deletePlanningGroup(clubId: string, coachEmail: string, gr
 }
 
 export async function getWorkoutTemplates(clubId: string) {
-  const response = await apiClient.get<ListResponse<WorkoutTemplate>>('/api/coach/workout-templates', {
+  const response = await cachedGet<ListResponse<WorkoutTemplate>>('/api/coach/workout-templates', {
     params: { clubId },
   });
 
@@ -175,9 +183,29 @@ export async function deleteWorkoutTemplate(clubId: string, coachEmail: string, 
   return response.data;
 }
 
-export async function getPlannedWorkouts(clubId: string) {
+// Library scheduling: the server makes (and reuses) a hidden snapshot, so the UI never handles a
+// planned-workout copy. Same body and response as the planned-workout endpoints below.
+export async function assignWorkoutTemplate(templateId: string, payload: CreateWorkoutAssignmentRequest) {
+  const response = await apiClient.post<WorkoutTemplateAssignmentResponse>(
+    `/api/coach/workout-templates/${templateId}/assignments`,
+    payload,
+  );
+
+  return response.data;
+}
+
+export async function previewWorkoutTemplateAssignments(templateId: string, payload: CreateWorkoutAssignmentRequest) {
+  const response = await apiClient.post<WorkoutAssignmentPreviewListResponse>(
+    `/api/coach/workout-templates/${templateId}/assignment-preview`,
+    payload,
+  );
+  return response.data;
+}
+
+/** Hidden Library-schedule snapshots are left out unless `includeHidden` is set. */
+export async function getPlannedWorkouts(clubId: string, options: PlannedWorkoutListOptions = {}) {
   const response = await apiClient.get<ListResponse<PlannedWorkout>>('/api/coach/planned-workouts', {
-    params: { clubId },
+    params: options.includeHidden ? { clubId, includeHidden: true } : { clubId },
   });
 
   return response.data;
@@ -259,8 +287,29 @@ export async function rescheduleAssignmentBatch(assignmentBatchId: string, paylo
   return response.data;
 }
 
+/** Copies one Sunday-start week onto another (one new batch; 400 with a message for invalid weeks or > 500 copies). */
+export async function copyAssignmentWeek(payload: CopyAssignmentWeekRequest) {
+  const response = await apiClient.post<CopyAssignmentWeekResponse>('/api/coach/assignments/copy-week', payload);
+  return response.data;
+}
+
 export async function sendAssignmentToGarmin(assignedWorkoutId: string) {
   const response = await apiClient.post<AssignmentGarminSendResponse>(`/api/coach/assignments/${assignedWorkoutId}/garmin-send`);
+  return response.data;
+}
+
+/** B5: mark or unmark a scheduled workout as a key session; returns the updated assignment. */
+export async function setKeySession(assignedWorkoutId: string, payload: SetKeySessionRequest) {
+  const response = await apiClient.put<AssignedWorkout>(
+    `/api/coach/assignments/${encodeURIComponent(assignedWorkoutId)}/key-session`,
+    payload,
+  );
+  return response.data;
+}
+
+/** B5: mark one needs-attention reason handled (`handled: false` reopens it). */
+export async function markAttentionHandled(payload: MarkAttentionHandledRequest) {
+  const response = await apiClient.post<MarkAttentionHandledResponse>('/api/coach/attention/handled', payload);
   return response.data;
 }
 
@@ -288,46 +337,6 @@ export async function getAthletePlannedWorkoutDetail(
   return response.data;
 }
 
-// Compatibility wrappers for existing Coach Athletes UI.
-export async function fetchCoachAthletes(_coachEmail: string) {
-  const { clubId } = getPlanningSession();
-  return getPlanningAthletes(clubId);
-}
-
-export async function fetchCoachAthlete(_coachEmail: string, athleteId: string) {
-  const { clubId } = getPlanningSession();
-  return getPlanningAthlete(clubId, athleteId);
-}
-
-export async function createCoachAthlete(payload: CreatePlanningAthleteRequest) {
-  return createPlanningAthlete(payload);
-}
-
-export async function requestCoachAthleteProfileImageUploadUrl(
-  payload: CreateAthleteProfileImageUploadUrlRequest,
-) {
-  const context = getPlanningSession();
-  return createAthleteProfileImageUploadUrl({
-    ...payload,
-    clubId: payload.clubId || context.clubId,
-    coachEmail: payload.coachEmail || context.coachEmail,
-  });
-}
-
-export async function updateCoachAthlete(athleteId: string, payload: UpdatePlanningAthleteRequest) {
-  const context = getPlanningSession();
-  return updatePlanningAthlete(athleteId, {
-    ...payload,
-    clubId: payload.clubId || context.clubId,
-    coachEmail: payload.coachEmail || context.coachEmail,
-  });
-}
-
-export async function deleteCoachAthlete(coachEmail: string, athleteId: string) {
-  const context = getPlanningSession();
-  return deletePlanningAthlete(context.clubId, coachEmail || context.coachEmail, athleteId);
-}
-
 // ---------------------------------------------------------------------------------------------
 // Glass redesign, coach side (backend docs/api-contract.md D1/D3/D5). These routes are scoped to
 // the coach's active club by the session, so no clubId is sent. Callers treat 404 / 501 as
@@ -344,12 +353,12 @@ export async function getCoachRoster(query: CoachRosterQuery = {}) {
   const params: CoachRosterQuery = {};
   if (query.weekStart) params.weekStart = query.weekStart;
   if (query.groupId) params.groupId = query.groupId;
-  const response = await apiClient.get<CoachRosterResponse>('/api/coach/roster', { params });
+  const response = await cachedGet<CoachRosterResponse>('/api/coach/roster', { params });
   return response.data;
 }
 
 export async function getCoachAthleteWeeklySummary(athleteId: string, weekStart?: string) {
-  const response = await apiClient.get<AthleteWeeklySummaryResponse>(
+  const response = await cachedGet<AthleteWeeklySummaryResponse>(
     `/api/coach/athletes/${encodeURIComponent(athleteId)}/weekly-summary`,
     { params: weekStart ? { weekStart } : undefined },
   );
@@ -399,5 +408,20 @@ export async function unlinkAssignmentActivity(assignedWorkoutId: string) {
   const response = await apiClient.delete<AssignedWorkout>(
     `/api/coach/assignments/${encodeURIComponent(assignedWorkoutId)}/activity`,
   );
+  return response.data;
+}
+
+// B16: daily fitness, fatigue and form of an athlete of the coach's club; `days` 7–120 (90 on the server).
+export async function getCoachAthleteFitness(athleteId: string, days?: number) {
+  const response = await cachedGet<FitnessResponseDto>(
+    `/api/coach/athletes/${encodeURIComponent(athleteId)}/fitness`,
+    days ? { params: { days } } : undefined,
+  );
+  return response.data;
+}
+
+// Counts for the coach hub cards in one small request (instead of four full lists).
+export async function getCoachPlanningSummary() {
+  const response = await cachedGet<CoachPlanningSummaryResponse>('/api/coach/planning-summary');
   return response.data;
 }

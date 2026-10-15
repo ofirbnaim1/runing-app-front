@@ -1,4 +1,7 @@
-export const SESSION_ENDED_MESSAGE = 'Your session ended. Please sign in again.';
+import { tk } from '../i18n/i18n.ts';
+
+// English source; render with t().
+export const SESSION_ENDED_MESSAGE = tk('Your session ended. Please sign in again.');
 
 type HttpErrorLike = {
   isAxiosError?: boolean;

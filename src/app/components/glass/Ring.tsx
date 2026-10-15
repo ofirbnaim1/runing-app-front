@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { cn } from '../ui/utils';
 import { computeRingGeometry } from './glass-utils.ts';
 
-export type RingTone = 'actual' | 'planned' | 'partial' | 'missed' | 'accent';
+/** `actual` is the orchid data series (km run); use good / partial / bad for a status. */
+export type RingTone = 'actual' | 'planned' | 'partial' | 'missed' | 'accent' | 'good' | 'bad';
 
 export type RingProps = {
   value: number | null | undefined;
@@ -27,6 +28,8 @@ const TONE_STROKE: Record<RingTone, string> = {
   partial: 'var(--g-partial)',
   missed: 'var(--g-missed)',
   accent: 'var(--g-accent)',
+  good: 'var(--g-good)',
+  bad: 'var(--g-bad)',
 };
 
 export function Ring({ value, max = 100, size = 120, strokeWidth = 10, tone = 'actual', label, sub, ariaLabel, className }: RingProps) {

@@ -6,11 +6,12 @@ const read = (path: string) => readFileSync(path, 'utf8');
 
 test('athlete Home shows target, completed, and remaining without inventing a target', () => {
   const source = read('src/app/screens/Home.tsx');
-  assert.match(source, /Weekly Running Target/);
-  assert.match(source, /weeklyTarget\?\.hasTarget/);
-  assert.match(source, /Not set/);
-  assert.match(source, /Completed/);
-  assert.match(source, /Remaining/);
+  const helpers = read('src/app/utils/homeWeek.ts');
+  // The This week ring: completed km against the target only when the athlete has one.
+  assert.match(source, /targetKm: weeklyTarget\?\.hasTarget \? weeklyTarget\.targetKm : null/);
+  assert.match(source, /completedKm: weeklyTarget\?\.completedKm \?\? weeklyTotals\.totalDistanceKm/);
+  assert.match(helpers, /km to go/);
+  assert.match(helpers, /No weekly target set/);
 });
 
 test('coach athlete overview edits only the current weekly target with bounded validation', () => {

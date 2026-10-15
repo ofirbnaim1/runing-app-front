@@ -87,6 +87,29 @@ test('no target and no runs give nulls, not zeros pretending to be data', () => 
   assert.equal(summary.targetPercent, null);
   assert.equal(summary.avgPaceSecondsPerKm, null);
   assert.equal(summary.plannedCount, 0);
+  assert.equal(summary.dueCount, 0);
+  assert.equal(summary.avgComplianceScore, null);
+  assert.equal(summary.scoredCount, 0);
+});
+
+test('week summary keeps adherence (done of due) apart from execution (scores of done runs)', () => {
+  const summary = buildWeekSummary({
+    weekStart: '2026-10-11',
+    plans: [
+      { ...plan('p1', '2026-10-12', 'completed'), compliance: { score: 1 } },
+      { ...plan('p2', '2026-10-13', 'partial'), compliance: { scorePercent: 70 } },
+      plan('p3', '2026-10-14', 'missed'),
+      plan('p4', '2026-10-15', 'missed'),
+      plan('p5', '2026-10-16', 'planned'),
+    ],
+    runs: [],
+  });
+  assert.equal(summary.doneCount, 2);
+  // The upcoming workout is not due yet.
+  assert.equal(summary.dueCount, 4);
+  // Missed workouts lower adherence only: execution is the mean of the two scored runs.
+  assert.equal(summary.scoredCount, 2);
+  assert.equal(summary.avgComplianceScore, 0.85);
 });
 
 test('history is oldest first and baselines compare against earlier weeks only', () => {

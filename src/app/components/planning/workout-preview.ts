@@ -1,6 +1,8 @@
 import type { PlannedStepEstimate, WorkoutStep } from '../../api/planning-contracts.ts';
 import { formatPaceText } from '../../utils/formatters.ts';
 import { calculateStepSummaries, formatCoachTargetDisplay, formatDistance, formatDuration, formatPace } from './workout-step-utils.ts';
+import { t, tn } from '../../i18n/i18n.ts';
+import { formatStepTypeTitle, formatValueWithUnit } from './step-labels.ts';
 import { formatVdotTargetLabel, isVdotTarget } from './vdot-targets.ts';
 
 export type WorkoutPreviewItem = {
@@ -28,8 +30,7 @@ type PreviewStep = WorkoutStep & {
 };
 
 function formatStepType(stepType: string) {
-  if (!stepType) return 'Step';
-  return stepType[0].toUpperCase() + stepType.slice(1);
+  return formatStepTypeTitle(stepType);
 }
 
 function isLapButtonPress(step: PreviewStep) {
@@ -52,7 +53,7 @@ function formatDurationLabel(step: PreviewStep) {
     return '';
   }
 
-  return `${step.durationValue} ${step.durationUnit}`;
+  return formatValueWithUnit(step.durationValue, step.durationUnit);
 }
 
 function resolveVdotTarget(step: PreviewStep) {
@@ -68,7 +69,7 @@ function formatTargetLabel(step: PreviewStep, audience: 'coach' | 'athlete') {
       ? formatPace(step.resolvedPaceSecondsPerKm)
       : '';
     if (audience === 'athlete') return pace;
-    return [`VDOT ${formatVdotTargetLabel(vdotTarget)}`, pace].filter(Boolean).join(' · ');
+    return [t('VDOT {label}', { label: formatVdotTargetLabel(vdotTarget) }), pace].filter(Boolean).join(' · ');
   }
 
   const resolved = normalizeText(step.resolvedDisplayText);
@@ -93,11 +94,11 @@ function formatTargetLabel(step: PreviewStep, audience: 'coach' | 'athlete') {
   }
 
   if (step.resolvedHeartRateBpm && step.resolvedHeartRateBpm > 0) {
-    return `HR ${step.resolvedHeartRateBpm} bpm`;
+    return t('HR {value} bpm', { value: step.resolvedHeartRateBpm });
   }
 
   const coachDisplay = formatCoachTargetDisplay(step.plannedNotes || '');
-  return coachDisplay === 'No target' ? '' : coachDisplay;
+  return coachDisplay === t('No target') ? '' : coachDisplay;
 }
 
 function formatEstimateParts(
@@ -114,24 +115,24 @@ function formatEstimateParts(
 
   if (step.stepType === 'repeat') {
     if (estimatedDistanceMeters > 0) {
-      parts.push(`est. ${formatDistance(estimatedDistanceMeters)}`);
+      parts.push(t('est. {value}', { value: formatDistance(estimatedDistanceMeters) }));
     }
     if (estimatedDurationSeconds > 0) {
-      parts.push(`est. ${formatDuration(estimatedDurationSeconds)}`);
+      parts.push(t('est. {value}', { value: formatDuration(estimatedDurationSeconds) }));
     }
     return parts;
   }
 
   if (step.durationKind === 'time') {
     if (estimatedDistanceMeters > 0) {
-      parts.push(`est. ${formatDistance(estimatedDistanceMeters)}`);
+      parts.push(t('est. {value}', { value: formatDistance(estimatedDistanceMeters) }));
     }
     return parts;
   }
 
   if (step.durationKind === 'distance') {
     if (estimatedDurationSeconds > 0) {
-      parts.push(`est. ${formatDuration(estimatedDurationSeconds)}`);
+      parts.push(t('est. {value}', { value: formatDuration(estimatedDurationSeconds) }));
     }
     return parts;
   }
@@ -152,7 +153,7 @@ function formatPreviewDetails(
 
   if (isLapButtonPress(step)) {
     const target = formatTargetLabel(step, 'coach');
-    return ['Lap Button Press', target].filter(Boolean).join(' · ');
+    return [t('Lap button press'), target].filter(Boolean).join(' · ');
   }
 
   const parts = [formatDurationLabel(step), formatTargetLabel(step, 'coach'), ...formatEstimateParts(step, calc)].filter(Boolean);
@@ -162,10 +163,10 @@ function formatPreviewDetails(
 function buildStepLabel(indexPath: number[], step: PreviewStep) {
   const prefix = indexPath.join('.');
   if (step.stepType === 'repeat') {
-    return `${prefix}. Repeat x${step.repeatCount ?? 1}`;
+    return t('{prefix}. Repeat x{count}', { prefix, count: step.repeatCount ?? 1 });
   }
 
-  return `${prefix}. ${formatStepType(step.stepType)}`;
+  return t('{prefix}. {type}', { prefix, type: formatStepType(step.stepType) });
 }
 
 export function buildWorkoutPreviewItems(
@@ -210,13 +211,13 @@ export function buildAthleteWorkoutStepItems(steps: PreviewStep[]): AthleteWorko
     const details = isRepeat
       ? ''
       : isLapButtonPress(step)
-        ? ['Lap Button Press', target].filter(Boolean).join(' · ')
+        ? [t('Lap button press'), target].filter(Boolean).join(' · ')
         : [formatDurationLabel(step), target].filter(Boolean).join(' · ');
 
     return {
       stepKey: step.stepKey,
       title: isRepeat
-        ? `Repeat ${repeatCount} ${repeatCount === 1 ? 'time' : 'times'}`
+        ? tn(repeatCount, 'Repeat {count} time', 'Repeat {count} times')
         : formatStepType(step.stepType),
       details,
       isRepeat,

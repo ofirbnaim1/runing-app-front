@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { averageCompliance, buildStepBarSegments, isInWeek, summarizeWeekPlan } from './homeGlass.ts';
+import { averageCompliance, buildStepBarSegments, formatSyncWhen, formatWeekPlanCounts, isInWeek, sumWeekPlannedKm, resolveGarminSyncChip, summarizeWeekPlan } from './homeGlass.ts';
 
 test('week plan counts planned workouts by backend status only', () => {
   const summary = summarizeWeekPlan([
@@ -64,4 +64,40 @@ test('step bar expands repeats and sizes segments by duration', () => {
   assert.ok(segments[0].percent > segments[1].percent);
   assert.deepEqual(buildStepBarSegments([]), []);
   assert.deepEqual(buildStepBarSegments(null), []);
+});
+
+test('the week counts line names missed and upcoming workouts only when there are some', () => {
+  assert.equal(formatWeekPlanCounts({ missed: 1, upcoming: 2 }), '1 missed · 2 to come');
+  assert.equal(formatWeekPlanCounts({ missed: 0, upcoming: 3 }), '3 to come');
+  assert.equal(formatWeekPlanCounts({ missed: 0, upcoming: 0 }), '');
+});
+
+test('the Garmin chip says when it last synced, in words', () => {
+  const now = new Date(2026, 9, 15, 9, 0);
+  assert.equal(formatSyncWhen(new Date(2026, 9, 15, 7, 12).toISOString(), now), 'today 07:12');
+  assert.equal(formatSyncWhen(new Date(2026, 9, 14, 22, 5).toISOString(), now), 'yesterday 22:05');
+  assert.equal(formatSyncWhen(new Date(2026, 9, 12, 6, 30).toISOString(), now), 'Mon 06:30');
+  assert.equal(formatSyncWhen(new Date(2026, 9, 3, 6, 30).toISOString(), now), '03/10');
+  assert.equal(formatSyncWhen('', now), '');
+  assert.equal(formatSyncWhen('not a date', now), '');
+
+  assert.deepEqual(
+    resolveGarminSyncChip({ connected: true, syncStatus: 'ready', lastSyncAt: new Date(2026, 9, 15, 7, 12).toISOString(), now }),
+    { tone: 'planned', text: 'Garmin synced today 07:12' },
+  );
+  assert.deepEqual(resolveGarminSyncChip({ connected: true, syncStatus: 'syncing', lastSyncAt: null, now }), { tone: 'neutral', text: 'Garmin syncing…' });
+  assert.deepEqual(resolveGarminSyncChip({ connected: true, lastSyncAt: null, now }), { tone: 'planned', text: 'Garmin connected' });
+  assert.equal(resolveGarminSyncChip({ connected: false, lastSyncAt: now.toISOString(), now }), null);
+});
+
+test("the week's planned km leave out cancelled workouts, runs without a plan and other weeks", () => {
+  assert.equal(sumWeekPlannedKm([
+    { scheduledDate: '2026-10-11', assignedWorkoutId: 'a', executionStatus: 'completed', distanceMeters: 8000 },
+    { scheduledDate: '2026-10-13', assignedWorkoutId: 'b', executionStatus: 'planned', distanceMeters: 12345 },
+    { scheduledDate: '2026-10-14', assignedWorkoutId: 'c', executionStatus: 'cancelled', distanceMeters: 5000 },
+    { scheduledDate: '2026-10-14', assignedWorkoutId: null, executionStatus: 'unplanned', distanceMeters: 7000 },
+    { scheduledDate: '2026-10-18', assignedWorkoutId: 'd', executionStatus: 'planned', distanceMeters: 9000 },
+    { scheduledDate: '2026-10-15', assignedWorkoutId: 'e', executionStatus: 'planned', distanceMeters: null },
+  ], '2026-10-11', '2026-10-17'), 20.3);
+  assert.equal(sumWeekPlannedKm([], '2026-10-11', '2026-10-17'), 0);
 });

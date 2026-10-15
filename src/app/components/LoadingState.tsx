@@ -1,11 +1,12 @@
-import { Card } from "./ui/card";
 import { cn } from "./ui/utils";
+import { t } from "../i18n/i18n.ts";
 
 type LoadingStateProps = {
   variant?: "screen" | "inline";
   className?: string;
   cardClassName?: string;
   textClassName?: string;
+  label?: string;
 };
 
 function LoadingVisual() {
@@ -27,22 +28,25 @@ function LoadingVisual() {
   );
 }
 
+/** Full-screen (route / session) loader on the Glass surface. In-page loaders use GlassLoadingState. */
 export function LoadingState({
   variant = "screen",
   className,
   cardClassName,
   textClassName,
+  label,
 }: LoadingStateProps) {
+  const text = label ?? t("Loading...");
   if (variant === "inline") {
     return (
       <div
-        className={cn("inline-flex items-center gap-2 text-sm text-zinc-400", className)}
+        className={cn("inline-flex items-center gap-2", className)}
         aria-live="polite"
         aria-busy="true"
         role="status"
       >
         <LoadingVisual />
-        <span className={cn("text-sm text-zinc-400", textClassName)}>Loading...</span>
+        <span className={cn("g-small g-muted", textClassName)}>{text}</span>
       </div>
     );
   }
@@ -57,15 +61,10 @@ export function LoadingState({
       aria-busy="true"
       role="status"
     >
-      <Card
-        className={cn(
-          "flex aspect-square w-full max-w-[9.5rem] flex-col items-center justify-center rounded-2xl border-zinc-800 bg-zinc-900/60 p-5 text-center shadow-[0_16px_40px_rgba(0,0,0,0.24)]",
-          cardClassName,
-        )}
-      >
+      <div className={cn("g-glass g-card g-state aspect-square w-full max-w-[9.5rem] p-5", cardClassName)}>
         <LoadingVisual />
-        <p className={cn("mt-3 text-sm text-zinc-300", textClassName)}>Loading...</p>
-      </Card>
+        <p className={cn("g-small g-sub m-0", textClassName)}>{text}</p>
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
-import { Plus, X } from 'lucide-react';
-import { Link, useLocation } from 'react-router';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Info, Plus, X } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router';
 import type {
   WorkoutComparisonItemDto,
   WorkoutComparisonLapPointDto,
@@ -15,11 +15,14 @@ import { toApiError } from '../api/client';
 import { compareWorkouts, fetchWorkouts } from '../api/runcompare';
 import { WorkoutSelector } from '../components/WorkoutSelector';
 import { CompareLineChart, type CompareSeries } from '../components/compare/CompareLineChart';
-import { GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, SegmentedControl, StatTile, ToneBadge } from '../components/glass';
+import { GlassCard, GlassErrorState, GlassLoadingState, GlassSkeleton, PageHeader, SegmentedControl, StatTile, ToneBadge } from '../components/glass';
 import { cn } from '../components/ui/utils';
 import type { Workout } from '../data/workouts';
 import { useSession } from '../session-provider';
+import { compareSearchFor, resolveCompareIds, sameIds, suggestComparison, withoutLegacySelection } from '../navigation/compareSelection.ts';
+import { ProgressTabs } from '../navigation/ProgressTabs';
 import { formatAppDateShortYear } from '../utils/formatters';
+import { toPlainText } from '../utils/plainText';
 import {
   formatWorkoutComparisonMetric,
   WORKOUT_COMPARISON_METRICS,
@@ -31,8 +34,10 @@ import {
   buildCompareVerdict,
   buildLapSeries,
   buildSeriesLabels,
-  getCompareSeriesStyle,
+  describeComparisonStructure,
 } from '../utils/workoutComparisonSummary';
+import { ltr, t, tk, tn } from '../i18n/i18n.ts';
+import { assignCompareColorSlots, getCompareColor, type CompareColorSlots } from '../utils/compareColors';
 
 type CompareCell = WorkoutComparisonMetricCell;
 
@@ -42,23 +47,11 @@ type CompareRow = {
   cells: Record<string, CompareCell | null>;
 };
 
-// Selector borders in the same fixed order as the chart series (utils/workoutComparisonSummary).
-const WORKOUT_COLORS = [
-  'border-[#E58BFF]',
-  'border-[#F5C76B]',
-  'border-[#7C83FF]',
-  'border-[#FF7A5C]',
-  'border-[#5FD4C4]',
-  'border-dashed border-[#E58BFF]',
-  'border-dashed border-[#F5C76B]',
-  'border-dashed border-[#7C83FF]',
-];
-
 type ChartMetric = 'pace' | 'hr';
 
 const CHART_METRIC_OPTIONS = [
-  { value: 'pace', label: 'Pace' },
-  { value: 'hr', label: 'Heart rate' },
+  { value: 'pace', label: tk('Pace') },
+  { value: 'hr', label: tk('Heart rate') },
 ] as const;
 
 function toSelectorWorkout(workout: WorkoutSummaryListItemDto): Workout {
@@ -70,6 +63,7 @@ function toSelectorWorkout(workout: WorkoutSummaryListItemDto): Workout {
     id: workout.activityId,
     title: workout.workoutName,
     date: workout.activityDate || workout.date,
+    localDate: workout.localDate ?? null,
     type: 'easy',
     distance: workout.totalDistanceKm,
     duration: Math.round(workout.totalTimeSeconds / 60),
@@ -151,16 +145,16 @@ function parseDurationSeconds(value: string | null | undefined) {
 function normalizeStepType(value: string | null | undefined) {
   switch ((value ?? '').trim().toLowerCase()) {
     case 'warmup':
-      return 'Warmup';
+      return tk('Warmup');
     case 'cooldown':
-      return 'Cooldown';
+      return tk('Cooldown');
     case 'recovery':
-      return 'Recovery';
+      return tk('Recovery');
     case 'rest':
-      return 'Rest';
+      return tk('Rest');
     case 'extra km':
     case 'extrakm':
-      return 'Extra KM';
+      return tk('Extra KM');
     case 'active':
     case 'main':
     case 'run':
@@ -229,7 +223,7 @@ function buildTotalRow(items: WorkoutComparisonItemDto[], weightedHrMap: Map<str
 
   return {
     key: 'total',
-    label: 'Total',
+    label: t('Total'),
     cells,
   } satisfies CompareRow;
 }
@@ -292,7 +286,7 @@ function buildStepRows(
     const count = (runCounters.get(stepType) ?? 0) + 1;
     runCounters.set(stepType, count);
 
-    const label = stepType === 'Run' ? `Lap ${count}` : stepType;
+    const label = stepType === 'Run' ? t('Step {number}', { number: count }) : t(stepType);
     const splitPoint = splitSeries[index];
     const cells: Record<string, CompareCell | null> = {};
 
@@ -321,7 +315,7 @@ function buildLapRows(items: WorkoutComparisonItemDto[], lapSeries: WorkoutCompa
 
     return {
       key: `lap-${point.lapIndex}`,
-      label: `Lap ${point.lapIndex + 1}`,
+      label: t('Lap {number}', { number: point.lapIndex + 1 }),
       cells,
     } satisfies CompareRow;
   });
@@ -336,11 +330,14 @@ function ComparisonMatrix({
   rows,
   sectionTitle,
   isSummary = false,
+  partKind = 'step',
 }: {
   items: WorkoutComparisonItemDto[];
   rows: CompareRow[];
   sectionTitle: string;
   isSummary?: boolean;
+  /** What the rows are: planned steps or device laps. */
+  partKind?: 'step' | 'lap';
 }) {
   const minWidth = getComparisonMinWidth(items.length);
 
@@ -351,28 +348,28 @@ function ComparisonMatrix({
         <div
           className="w-full overflow-x-auto overscroll-x-contain pb-1 [touch-action:pan-x]"
           role="region"
-          aria-label={`${sectionTitle} workout comparison table`}
+          aria-label={t('{section} workout comparison table', { section: sectionTitle })}
           tabIndex={0}
         >
-          <table className="w-full text-left text-xs sm:text-sm" style={{ minWidth }}>
+          <table className="w-full text-start text-xs sm:text-sm" style={{ minWidth }}>
             <thead className="bg-white/[0.04] text-g-muted shadow-[0_1px_0_rgba(255,255,255,0.08)]">
               <tr>
                 <th className="w-28 px-3 py-2.5 font-medium sm:w-32 sm:px-4 sm:py-3">
-                  {isSummary ? 'Section' : 'Segment'}
+                  {isSummary ? t('Overall') : partKind === 'step' ? t('Step') : t('Lap')}
                 </th>
-                <th className="w-24 px-3 py-2.5 font-medium sm:w-28 sm:px-4 sm:py-3">Metric</th>
+                <th className="w-24 px-3 py-2.5 font-medium sm:w-28 sm:px-4 sm:py-3">{t('Metric')}</th>
                 {items.map((item) => (
                   <th
                     key={`${sectionTitle}-${item.activityId}-header`}
                     className="min-w-36 px-3 py-2.5 font-medium sm:min-w-40 sm:px-4 sm:py-3"
                   >
-                    <div className="line-clamp-2 text-xs font-semibold leading-4 text-zinc-100 sm:text-sm">
-                      {item.workoutName || 'Workout'}
+                    <div className="line-clamp-2 text-xs font-semibold leading-4 text-g-text sm:text-sm">
+                      {item.workoutName || t('Workout')}
                     </div>
-                    <div className="mt-1 text-[11px] font-normal text-zinc-500" dir="ltr">
+                    <div className="mt-1 text-xs font-normal text-g-muted" dir="ltr">
                       {buildHeaderDate(item)}
                     </div>
-                    <div className="mt-1 text-[10px] font-normal text-zinc-500">{getRunOriginLabel(getRunOrigin(item))}</div>
+                    <div className="mt-1 text-xs font-normal text-g-muted">{getRunOriginLabel(getRunOrigin(item))}</div>
                   </th>
                 ))}
               </tr>
@@ -383,30 +380,30 @@ function ComparisonMatrix({
                   {WORKOUT_COMPARISON_METRICS.map((metric, metricIndex) => (
                     <tr
                       key={`${row.key}-${metric.key}`}
-                      className={`border-t border-zinc-800/70 ${
-                        metricIndex === 0 ? 'bg-zinc-950/20' : 'bg-transparent'
+                      className={`border-t border-g-hair-soft ${
+                        metricIndex === 0 ? 'bg-black/20' : 'bg-transparent'
                       }`}
                     >
                       {metricIndex === 0 ? (
                         <th
                           rowSpan={WORKOUT_COMPARISON_METRICS.length}
                           scope="rowgroup"
-                          className="align-top px-3 py-3 text-left font-semibold text-white sm:px-4"
+                          className="align-top px-3 py-3 text-start font-semibold text-g-text sm:px-4"
                         >
                           {row.label}
                         </th>
                       ) : null}
                       <th
                         scope="row"
-                        className="px-3 py-2 text-left font-medium text-zinc-300 sm:px-4 sm:py-2.5"
+                        className="px-3 py-2 text-start font-medium text-g-text-2 sm:px-4 sm:py-2.5"
                       >
-                        <div>{metric.label}</div>
-                        <div className="mt-0.5 text-[11px] font-normal text-zinc-500">{metric.unit}</div>
+                        <div>{t(metric.label)}</div>
+                        <div className="mt-0.5 text-xs font-normal text-g-muted">{t(metric.unit)}</div>
                       </th>
                       {items.map((item) => (
                         <td
                           key={`${row.key}-${item.activityId}-${metric.key}`}
-                          className="whitespace-nowrap px-3 py-2 text-zinc-100 sm:px-4 sm:py-2.5"
+                          className="whitespace-nowrap px-3 py-2 text-g-text sm:px-4 sm:py-2.5"
                           dir="ltr"
                         >
                           {formatWorkoutComparisonMetric(metric.key, row.cells[item.activityId] ?? null, isSummary)}
@@ -416,7 +413,7 @@ function ComparisonMatrix({
                   ))}
                   {rowIndex === rows.length - 1 ? null : (
                     <tr aria-hidden="true">
-                      <td colSpan={items.length + 2} className="h-2 bg-zinc-950/30 p-0" />
+                      <td colSpan={items.length + 2} className="h-2 bg-black/30 p-0" />
                     </tr>
                   )}
                 </Fragment>
@@ -432,17 +429,30 @@ function ComparisonMatrix({
 export function WorkoutComparison() {
   const { athleteEmail } = useSession();
   const location = useLocation();
+  const navigate = useNavigate();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [chartMetric, setChartMetric] = useState<ChartMetric>('pace');
-  const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<string[]>([]);
+  // The selection lives in ?ids=a,b,c; the legacy { selectedWorkoutIds } state is a fallback.
+  const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<string[]>(() => resolveCompareIds(location.search, location.state));
   const [availableWorkouts, setAvailableWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
   const [comparison, setComparison] = useState<WorkoutComparisonResponseDto | null>(null);
-  const [libraryLoading, setLibraryLoading] = useState(false);
+  const [libraryLoading, setLibraryLoading] = useState(() => Boolean(athleteEmail));
   const [comparisonLoading, setComparisonLoading] = useState(false);
   const [libraryError, setLibraryError] = useState('');
   const [comparisonError, setComparisonError] = useState('');
+  // Bumped by "Try again" to refetch the run list / the comparison.
+  const [libraryReload, setLibraryReload] = useState(0);
+  const [comparisonReload, setComparisonReload] = useState(0);
 
+  // Another athlete (coach switching who they view) starts from an empty comparison.
+  const athleteRef = useRef(athleteEmail);
   useEffect(() => {
+    const previous = athleteRef.current;
+    athleteRef.current = athleteEmail;
+    // The first email to arrive is not a switch: keep the selection from the URL.
+    if (previous === athleteEmail || !previous) {
+      return;
+    }
     setSelectedWorkoutIds([]);
     setAvailableWorkouts([]);
     setComparison(null);
@@ -450,12 +460,21 @@ export function WorkoutComparison() {
     setComparisonError('');
   }, [athleteEmail]);
 
+  // A new URL or handoff (nav link, Back, a link with ?ids=) replaces the selection.
   useEffect(() => {
-    const ids = (location.state as { selectedWorkoutIds?: string[] } | null)?.selectedWorkoutIds ?? [];
-    if (ids.length > 0) {
-      setSelectedWorkoutIds(ids);
+    const ids = resolveCompareIds(location.search, location.state);
+    setSelectedWorkoutIds((current) => (sameIds(current, ids) ? current : ids));
+  }, [location.search, location.state]);
+
+  // Write the selection back to the URL without adding history entries.
+  useEffect(() => {
+    const nextSearch = compareSearchFor(selectedWorkoutIds, location.search);
+    if (nextSearch !== location.search) {
+      navigate({ pathname: location.pathname, search: nextSearch, hash: location.hash }, { replace: true, state: withoutLegacySelection(location.state) });
     }
-  }, [location.state]);
+    // Only a selection change writes; URL changes are read by the effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedWorkoutIds]);
 
   useEffect(() => {
     if (!athleteEmail) {
@@ -488,7 +507,7 @@ export function WorkoutComparison() {
     return () => {
       cancelled = true;
     };
-  }, [athleteEmail]);
+  }, [athleteEmail, libraryReload]);
 
   useEffect(() => {
     if (!athleteEmail || selectedWorkoutIds.length < 2) {
@@ -525,7 +544,7 @@ export function WorkoutComparison() {
     return () => {
       cancelled = true;
     };
-  }, [athleteEmail, selectedWorkoutIds]);
+  }, [athleteEmail, selectedWorkoutIds, comparisonReload]);
 
   const selectorWorkouts = useMemo(() => availableWorkouts.map(toSelectorWorkout), [availableWorkouts]);
 
@@ -542,6 +561,18 @@ export function WorkoutComparison() {
       originalIndex: index,
     }));
   }, [comparison?.items, selectedWorkoutIds]);
+
+  // One colour per run, keyed by activityId, for the chips, picker, chart and metric table. A run keeps
+  // its colour when other runs are added, removed or reordered.
+  const colorSlotsRef = useRef<CompareColorSlots>({});
+  const colorSlots = useMemo(() => {
+    const next = assignCompareColorSlots(
+      [...selectedWorkoutIds, ...comparedItems.map((item) => item.activityId)],
+      colorSlotsRef.current,
+    );
+    colorSlotsRef.current = next;
+    return next;
+  }, [comparedItems, selectedWorkoutIds]);
 
   const comparisonRows = useMemo(() => {
     if (!comparison || comparedItems.length === 0) {
@@ -564,7 +595,7 @@ export function WorkoutComparison() {
   }, [comparedItems, comparison]);
 
   const totalRow = comparisonRows.find((row) => row.key === 'total') ?? null;
-  const segmentRows = comparisonRows.filter((row) => row.key !== 'total');
+  const partRows = comparisonRows.filter((row) => row.key !== 'total');
 
   const handleSelectWorkout = (id: string) => {
     if (selectedWorkoutIds.length < 8 && !selectedWorkoutIds.includes(id)) {
@@ -583,37 +614,72 @@ export function WorkoutComparison() {
   const seriesLabels = useMemo(() => buildSeriesLabels(comparedItems), [comparedItems]);
   const series: CompareSeries[] = comparedItems.map((item, index) => ({
     activityId: item.activityId,
-    label: seriesLabels[index] || item.workoutName || 'Run',
-    ...getCompareSeriesStyle(index),
+    label: seriesLabels[index] || item.workoutName || t('Run'),
+    ...getCompareColor(colorSlots, item.activityId),
   }));
   const metricRows = useMemo(() => buildCompareMetricRows(comparedItems), [comparedItems]);
   const verdict = useMemo(() => buildCompareVerdict(comparedItems), [comparedItems]);
   const lapSeries = useMemo(() => (comparison ? buildLapSeries(comparison) : []), [comparison]);
   const chartUnit = (comparison?.splitSeries ?? []).length > 0 ? 'step' : 'lap';
+  // Runs with different structures are compared on totals only: no per-step or per-lap chart or table.
+  const structure = useMemo(
+    () => (comparison ? describeComparisonStructure(comparison) : { comparable: true, message: null }),
+    [comparison],
+  );
   const showPicker = pickerOpen || selectedWorkoutIds.length < 2;
+  // Opening Compare empty suggests a pair instead of a bare picker.
+  const suggestion = useMemo(
+    () => (selectedWorkoutIds.length === 0 ? suggestComparison(availableWorkouts) : null),
+    [availableWorkouts, selectedWorkoutIds.length],
+  );
+  const suggestedRuns = suggestion
+    ? suggestion.ids.map((id) => selectorWorkouts.find((workout) => workout.id === id)).filter(Boolean) as Workout[]
+    : [];
+  // Insights arrive with inline HTML from the server; they are shown as plain text only.
+  const insights = useMemo(
+    () => (comparison?.insights ?? []).map((insight) => toPlainText(insight.text)).filter(Boolean),
+    [comparison?.insights],
+  );
 
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:gap-5 lg:p-0" data-screen="workout-comparison">
       <PageHeader
-        title="Workout Comparison"
+        title={t('Workout Comparison')}
         subtitle={selectedWorkoutIds.length > 0
-          ? `${selectedWorkoutIds.length} workout${selectedWorkoutIds.length === 1 ? '' : 's'} selected`
-          : 'Pick two or more runs to compare them side by side'}
-        actions={<Link className="g-btn g-btn-sm" to="/weekly">Weekly comparison</Link>}
+          ? tn(selectedWorkoutIds.length, '{count} workout selected', '{count} workouts selected')
+          : t('Pick two or more runs to compare them side by side')}
       />
 
-      <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="Selected workouts">
+      <ProgressTabs active="runs" />
+
+      {suggestion && suggestedRuns.length === 2 ? (
+        <GlassCard as="section" aria-labelledby="compare-suggestion-title" className="flex min-w-0 flex-col gap-3" data-testid="compare-suggestion">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 id="compare-suggestion-title" className="g-h3 m-0">
+              {suggestion.sameSession ? t('See how a repeated workout went') : t('Start with your last two runs')}
+            </h2>
+            <p className="g-small g-muted m-0">
+              {suggestedRuns.map((workout) => `${workout.title} · ${formatAppDateShortYear(workout.date)}`).join('  vs  ')}
+            </p>
+          </div>
+          <button type="button" className="g-btn g-btn-accent self-start" onClick={() => setSelectedWorkoutIds(suggestion.ids)}>
+            {t('Compare these two')}
+          </button>
+        </GlassCard>
+      ) : null}
+
+      <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={t('Selected workouts')}>
         {selectedWorkouts.map((workout) => {
-          const style = getCompareSeriesStyle(selectedWorkoutIds.indexOf(workout.id));
+          const style = getCompareColor(colorSlots, workout.id);
           return (
-            <span key={workout.id} className="g-glass inline-flex h-10 min-w-0 max-w-full items-center gap-2 rounded-full pl-3.5 pr-1 text-[13px] font-semibold text-g-text">
+            <span key={workout.id} className="g-glass inline-flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full ps-3.5 pe-0 text-[13px] font-semibold text-g-text">
               <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-full', style.dashed && 'ring-1 ring-white/60')} style={{ background: style.color }} />
               <span className="min-w-0 truncate">{workout.title} · {formatAppDateShortYear(workout.date)}</span>
               <button
                 type="button"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-g-muted hover:bg-white/10 hover:text-g-text"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-g-muted hover:bg-white/10 hover:text-g-text"
                 onClick={() => handleRemoveWorkout(workout.id)}
-                aria-label={`Remove ${workout.title} from the comparison`}
+                aria-label={t('Remove {title} from the comparison', { title: workout.title })}
               >
                 <X aria-hidden="true" className="h-4 w-4" />
               </button>
@@ -626,7 +692,7 @@ export function WorkoutComparison() {
             className="g-icon-btn"
             onClick={() => setPickerOpen((open) => !open)}
             aria-expanded={pickerOpen}
-            aria-label={pickerOpen ? 'Close the workout picker' : 'Add or reorder workouts'}
+            aria-label={pickerOpen ? t('Close the workout picker') : t('Add or reorder workouts')}
           >
             <Plus aria-hidden="true" className={cn('transition-transform', pickerOpen && 'rotate-45')} />
           </button>
@@ -634,7 +700,7 @@ export function WorkoutComparison() {
       </div>
 
       {showPicker ? (
-        <GlassCard as="section" aria-label="Choose workouts" className="flex min-w-0 flex-col gap-3">
+        <GlassCard as="section" aria-label={t('Choose workouts')} className="flex min-w-0 flex-col gap-3">
           <WorkoutSelector
             workouts={selectorWorkouts}
             selectedIds={selectedWorkoutIds}
@@ -642,81 +708,98 @@ export function WorkoutComparison() {
             onRemove={handleRemoveWorkout}
             onReorder={handleReorderWorkouts}
             maxSelections={8}
-            colors={WORKOUT_COLORS}
+            colorFor={(id) => getCompareColor(colorSlots, id)}
           />
-          {libraryLoading ? <GlassLoadingState variant="inline" label="Loading your runs..." /> : null}
-          {libraryError ? <p role="alert" className="m-0 text-[13px] text-missed">{libraryError}</p> : null}
+          {libraryLoading ? <GlassLoadingState variant="inline" label={t('Loading your runs...')} /> : null}
+          {libraryError && !libraryLoading ? (
+            <GlassErrorState variant="inline" title={t('Could not load your runs')} description={libraryError} onRetry={() => setLibraryReload((key) => key + 1)} />
+          ) : null}
           {!libraryLoading && !libraryError && selectorWorkouts.length === 0 ? (
-            <p className="g-small g-muted m-0">No running workouts are available yet for comparison.</p>
+            <p className="g-small g-muted m-0">{t('No running workouts are available yet for comparison.')}</p>
           ) : null}
           {!libraryLoading && !libraryError && selectedWorkouts.length < 2 && selectorWorkouts.length > 0 ? (
-            <p className="g-small g-muted m-0">Select up to 8 workouts to compare their performance side-by-side.</p>
+            <p className="g-small g-muted m-0">{t('Select up to 8 workouts to compare their performance side-by-side.')}</p>
           ) : null}
         </GlassCard>
       ) : null}
 
       {selectedWorkoutIds.length >= 2 ? (
         <>
-          {comparisonLoading && !comparison ? <GlassLoadingState label="Comparing workouts..." /> : null}
+          {comparisonLoading && !comparison ? (
+            <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" aria-busy="true" data-testid="compare-skeleton">
+              <span className="sr-only" role="status">{t('Comparing workouts...')}</span>
+              <div className="g-glass g-card flex flex-col gap-3"><GlassSkeleton height={14} width="40%" /><GlassSkeleton height={220} /></div>
+              <div className="g-glass g-card flex flex-col gap-3"><GlassSkeleton height={14} width="50%" /><GlassSkeleton height={28} /><GlassSkeleton height={92} /></div>
+            </div>
+          ) : null}
 
           {comparisonError && !comparisonLoading ? (
-            <GlassEmptyState title="Could not load workout comparison" description={comparisonError} />
+            <GlassErrorState title={t('Could not load workout comparison')} description={comparisonError} onRetry={() => setComparisonReload((key) => key + 1)} />
           ) : null}
 
           {comparison ? (
             <>
-              <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-                <GlassCard as="section" aria-labelledby="compare-chart-title" className="flex min-w-0 flex-col gap-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="g-label m-0" id="compare-chart-title">
-                      {chartMetric === 'pace' ? 'Pace' : 'Heart rate'} per {chartUnit}
-                    </h2>
-                    <SegmentedControl ariaLabel="Chart metric" options={CHART_METRIC_OPTIONS} value={chartMetric} onChange={setChartMetric} />
-                  </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1.5" aria-hidden="true">
-                    {series.map((entry) => (
-                      <span key={entry.activityId} className="inline-flex min-w-0 items-center gap-2 text-[12.5px] text-g-text-2">
-                        <span
-                          className="h-0.5 w-4 shrink-0"
-                          style={{ background: entry.dashed ? `repeating-linear-gradient(90deg, ${entry.color} 0 4px, transparent 4px 7px)` : entry.color }}
-                        />
-                        <span className="truncate">{entry.label}</span>
-                      </span>
-                    ))}
-                  </div>
-                  <CompareLineChart points={lapSeries} series={series} metric={chartMetric} />
-                </GlassCard>
+              {!structure.comparable && structure.message ? (
+                <p className="g-tile m-0 flex items-start gap-2.5 px-4 py-3 text-sm text-g-text-2" role="note" data-testid="comparison-structure-note">
+                  <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" />
+                  <span>{structure.message}</span>
+                </p>
+              ) : null}
+
+              <div className={cn('grid min-w-0 grid-cols-1 gap-4', structure.comparable && 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]')}>
+                {structure.comparable ? (
+                  <GlassCard as="section" aria-labelledby="compare-chart-title" className="flex min-w-0 flex-col gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h2 className="g-label m-0" id="compare-chart-title">
+                        {chartMetric === 'pace'
+                          ? (chartUnit === 'step' ? t('Pace per step') : t('Pace per lap'))
+                          : (chartUnit === 'step' ? t('Heart rate per step') : t('Heart rate per lap'))}
+                      </h2>
+                      <SegmentedControl ariaLabel={t('Chart metric')} options={CHART_METRIC_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))} value={chartMetric} onChange={setChartMetric} />
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1.5" aria-hidden="true">
+                      {series.map((entry) => (
+                        <span key={entry.activityId} className="inline-flex min-w-0 items-center gap-2 text-[12.5px] text-g-text-2">
+                          <span
+                            className="h-0.5 w-4 shrink-0"
+                            style={{ background: entry.dashed ? `repeating-linear-gradient(90deg, ${entry.color} 0 4px, transparent 4px 7px)` : entry.color }}
+                          />
+                          <span className="truncate">{entry.label}</span>
+                        </span>
+                      ))}
+                    </div>
+                    <CompareLineChart points={lapSeries} series={series} metric={chartMetric} />
+                  </GlassCard>
+                ) : null}
 
                 <GlassCard as="section" aria-labelledby="compare-verdict-title" className="flex min-w-0 flex-col gap-4">
-                  <h2 className="g-label m-0" id="compare-verdict-title">Quick verdict</h2>
+                  <h2 className="g-label m-0" id="compare-verdict-title">{t('Quick verdict')}</h2>
                   {verdict ? (
                     <>
                       <p className="g-h2 m-0">{verdict.headline}</p>
                       <div className="mt-auto grid grid-cols-2 gap-3">
                         <StatTile
-                          label="Pace"
-                          value={`${verdict.paceDeltaSeconds < 0 ? '−' : '+'}${Math.abs(verdict.paceDeltaSeconds)} s`}
-                          sub="per km, fastest vs slowest"
-                          tone="accent"
+                          label={t('Pace')}
+                          value={`${ltr(`${verdict.paceDeltaSeconds < 0 ? '−' : '+'}${Math.abs(verdict.paceDeltaSeconds)}`)} ${t('s')}`}
+                          sub={t('per km, fastest vs slowest')}
                         />
                         {verdict.hrDelta !== null ? (
                           <StatTile
-                            label="Avg HR"
-                            value={`${verdict.hrDelta < 0 ? '−' : verdict.hrDelta > 0 ? '+' : ''}${Math.abs(verdict.hrDelta)}`}
-                            unit=" bpm"
-                            sub="same two runs"
-                            tone="accent"
+                            label={t('Avg HR')}
+                            value={ltr(`${verdict.hrDelta < 0 ? '−' : verdict.hrDelta > 0 ? '+' : ''}${Math.abs(verdict.hrDelta)}`)}
+                            unit={` ${t('bpm')}`}
+                            sub={t('same two runs')}
                           />
                         ) : null}
                       </div>
                     </>
                   ) : (
-                    <p className="g-small g-muted m-0">These runs share the same average pace, or there is not enough pace data to compare.</p>
+                    <p className="g-small g-muted m-0">{t('These runs share the same average pace, or there is not enough pace data to compare.')}</p>
                   )}
-                  {(comparison.insights ?? []).length > 0 ? (
+                  {insights.length > 0 ? (
                     <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                      {comparison.insights.map((insight, index) => (
-                        <li key={index} className="g-small g-sub">{insight.text}</li>
+                      {insights.map((insight, index) => (
+                        <li key={index} className="g-small g-sub">{insight}</li>
                       ))}
                     </ul>
                   ) : null}
@@ -724,12 +807,12 @@ export function WorkoutComparison() {
               </div>
 
               <GlassCard as="section" aria-labelledby="compare-metrics-title" className="flex min-w-0 flex-col gap-3">
-                <h2 className="g-label m-0" id="compare-metrics-title">Metrics</h2>
+                <h2 className="g-label m-0" id="compare-metrics-title">{t('Metrics')}</h2>
                 <div className="g-table-scroll hidden lg:block">
                   <table className="g-table">
                     <thead>
                       <tr>
-                        <th scope="col">Metric</th>
+                        <th scope="col">{t('Metric')}</th>
                         {series.map((entry) => (
                           <th scope="col" key={entry.activityId}>
                             <span className="inline-flex items-center gap-2">
@@ -738,7 +821,7 @@ export function WorkoutComparison() {
                             </span>
                           </th>
                         ))}
-                        <th scope="col">Best</th>
+                        <th scope="col">{t('Best')}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -746,11 +829,11 @@ export function WorkoutComparison() {
                         <tr key={row.key}>
                           <td className="text-g-text">{row.label}</td>
                           {row.cells.map((cell) => (
-                            <td key={cell.activityId} className={cn('g-num whitespace-nowrap', row.best?.activityId === cell.activityId ? 'text-g-accent' : 'text-g-text')}>
+                            <td key={cell.activityId} className={cn('g-num whitespace-nowrap', row.best?.activityId === cell.activityId ? 'g-tone-good font-semibold' : 'text-g-text')}>
                               {cell.display}
                             </td>
                           ))}
-                          <td>{row.best ? <ToneBadge tone="actual">{row.best.label}</ToneBadge> : <span className="g-muted">—</span>}</td>
+                          <td>{row.best ? <ToneBadge tone="good">{row.best.label}</ToneBadge> : <span className="g-muted">—</span>}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -761,12 +844,12 @@ export function WorkoutComparison() {
                     <div key={row.key} className="g-tile flex min-w-0 flex-col gap-2.5 p-3.5">
                       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                         <h3 className="g-h3 m-0">{row.label}</h3>
-                        {row.best ? <ToneBadge tone="actual">Best {row.best.label}</ToneBadge> : null}
+                        {row.best ? <ToneBadge tone="good">{t('Best {label}', { label: row.best.label })}</ToneBadge> : null}
                       </div>
                       <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
                         {row.cells.map((cell, index) => (
                           <div key={cell.activityId} className="flex min-w-0 flex-col gap-1 rounded-g-sm border border-g-hair bg-white/[0.02] px-2.5 py-2">
-                            <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-g-muted">
+                            <span className="flex min-w-0 items-center gap-1.5 text-xs text-g-muted">
                               <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: series[index]?.color }} />
                               <span className="truncate">{series[index]?.label}</span>
                             </span>
@@ -779,25 +862,26 @@ export function WorkoutComparison() {
                 </div>
               </GlassCard>
 
-              <GlassCard as="section" aria-label="Summary and segments" className="flex min-w-0 flex-col gap-6">
+              <GlassCard as="section" aria-label={structure.comparable ? (chartUnit === 'step' ? t('Summary and steps') : t('Summary and laps')) : t('Summary')} className="flex min-w-0 flex-col gap-6">
                 {comparisonRows.length === 0 ? (
-                  <p className="g-small g-muted m-0">No comparison data is available for this selection yet.</p>
+                  <p className="g-small g-muted m-0">{t('No comparison data is available for this selection yet.')}</p>
                 ) : (
                   <>
                     {totalRow && (
                       <ComparisonMatrix
                         items={comparedItems}
-                        rows={[{ ...totalRow, label: 'Summary' }]}
-                        sectionTitle="Summary"
+                        rows={[{ ...totalRow, label: t('Summary') }]}
+                        sectionTitle={t('Summary')}
                         isSummary
                       />
                     )}
 
-                    {segmentRows.length > 0 && (
+                    {structure.comparable && partRows.length > 0 && (
                       <ComparisonMatrix
                         items={comparedItems}
-                        rows={segmentRows}
-                        sectionTitle="Segments"
+                        rows={partRows}
+                        sectionTitle={chartUnit === 'step' ? t('Steps') : t('Laps')}
+                        partKind={chartUnit}
                       />
                     )}
                   </>

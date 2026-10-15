@@ -1,19 +1,19 @@
 import { RouterProvider } from 'react-router';
 import { router } from './routes';
 import { SessionProvider } from './session-provider';
-import { CoachSessionProvider } from './coach-session';
 import { PlanningAuthProvider } from './planning-auth-provider';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
+import { I18nProvider } from './i18n/I18nProvider';
 
 export default function App() {
   return (
-    <SessionProvider>
-      <CoachSessionProvider>
+    <I18nProvider>
+      <SessionProvider>
         <PlanningAuthProvider>
           <RouterProvider router={router} />
           <InstallAppPrompt />
         </PlanningAuthProvider>
-      </CoachSessionProvider>
-    </SessionProvider>
+      </SessionProvider>
+    </I18nProvider>
   );
 }

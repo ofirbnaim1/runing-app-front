@@ -1,12 +1,15 @@
-import type { AthleteTrainingProfileDto, TrainingLoadWeekDto, WorkoutComplianceSummaryDto } from '../api/contracts';
+import type { AthleteFeedbackDto, AthleteTrainingProfileDto, TrainingLoadWeekDto, WorkoutComplianceSummaryDto } from '../api/contracts';
 import type { ExecutionStatus } from '../api/execution-status';
 import type {
   AthleteWeeklySummaryResponse,
   CoachRosterAthlete,
+  CoachRosterWeekDay,
   UpdateAthleteHrZonesRequest,
   WeeklySummaryActivityItem,
   WeeklySummaryPlannedItem,
 } from '../api/planning-contracts';
+import { getLocale, t, tk, tn } from '../i18n/i18n.ts';
+import { compareAttention, getAttentionReasonInfo, sortReasonsByUrgency } from './needsAttention.ts';
 
 // Pure helpers for the Glass coach screens (Hub, Athletes roster, Athlete view): week navigation,
 // roster join / filter / sort, the coach HR zone editor and the training-load bars. No React, so
@@ -25,8 +28,7 @@ export function isEndpointUnavailable(error: unknown): boolean {
 // Weeks (Sunday first). Dates are ISO yyyy-MM-dd strings; arithmetic runs in UTC so the result
 // never depends on the browser time zone.
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const WEEKDAYS = [tk('Sun'), tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat')] as const;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function parseIsoDate(iso: string | null | undefined): Date | null {
@@ -75,23 +77,26 @@ export function formatWeekRange(weekStart: string): string {
   if (!start) return '';
   const end = new Date(start.getTime());
   end.setUTCDate(end.getUTCDate() + 6);
-  const startLabel = `${MONTHS[start.getUTCMonth()]} ${start.getUTCDate()}`;
-  const endLabel = `${MONTHS[end.getUTCMonth()]} ${end.getUTCDate()}`;
-  return start.getUTCFullYear() === end.getUTCFullYear()
-    ? `${startLabel} – ${endLabel}`
-    : `${startLabel}, ${start.getUTCFullYear()} – ${endLabel}, ${end.getUTCFullYear()}`;
+  const sameYear = start.getUTCFullYear() === end.getUTCFullYear();
+  const options: Intl.DateTimeFormatOptions = sameYear
+    ? { month: 'short', day: 'numeric', timeZone: 'UTC' }
+    : { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' };
+  const formatter = new Intl.DateTimeFormat(getLocale(), options);
+  return `${formatter.format(start)} – ${formatter.format(end)}`;
 }
 
 /** "Mon 12" */
 export function formatShortDay(iso: string): string {
   const date = parseIsoDate(iso);
-  return date ? `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()}` : '';
+  return date ? `${t(WEEKDAYS[date.getUTCDay()])} ${date.getUTCDate()}` : '';
 }
 
 /** "Oct 6" */
 export function formatMonthDay(iso: string): string {
   const date = parseIsoDate(iso);
-  return date ? `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}` : '';
+  return date
+    ? new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date)
+    : '';
 }
 
 export function daysBetween(fromIso: string, toIso: string): number | null {
@@ -106,9 +111,9 @@ export function formatLastRun(lastRunDate: string | null | undefined, todayIso: 
   if (!lastRunDate) return null;
   const days = daysBetween(lastRunDate, todayIso);
   if (days === null) return null;
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return `${days} days ago`;
+  if (days <= 0) return t('Today');
+  if (days === 1) return t('Yesterday');
+  if (days < 7) return tn(days, '{count} day ago', '{count} days ago');
   return formatMonthDay(lastRunDate);
 }
 
@@ -153,26 +158,14 @@ export function formatKm(value: number | null | undefined, digits = 1): string |
 // ---------------------------------------------------------------------------------------------
 // Attention reasons and Garmin status
 
-const REASON_LABELS: Record<string, string> = {
-  missed_workouts: 'Missed workouts',
-  low_compliance: 'Low compliance',
-  garmin_reconnect: 'Reconnect Garmin',
-  no_recent_run: 'No run in 7 days',
-};
-
-const REASON_TONES: Record<string, 'missed' | 'partial' | 'planned' | 'neutral'> = {
-  missed_workouts: 'missed',
-  low_compliance: 'partial',
-  garmin_reconnect: 'partial',
-  no_recent_run: 'neutral',
-};
+// Labels, actions and the urgency order live in utils/needsAttention.
 
 export function describeAttentionReason(reason: string): string {
-  return REASON_LABELS[reason] ?? reason.replace(/_/g, ' ');
+  return getAttentionReasonInfo(reason).label;
 }
 
 export function getAttentionReasonTone(reason: string): 'missed' | 'partial' | 'planned' | 'neutral' {
-  return REASON_TONES[reason] ?? 'neutral';
+  return getAttentionReasonInfo(reason).tone;
 }
 
 export type GarminBadge = { label: string; tone: 'actual' | 'partial' | 'neutral' };
@@ -180,11 +173,11 @@ export type GarminBadge = { label: string; tone: 'actual' | 'partial' | 'neutral
 export function describeGarminStatus(status: string | null | undefined): GarminBadge | null {
   switch ((status ?? '').trim().toLowerCase()) {
     case 'connected':
-      return { label: 'Connected', tone: 'actual' };
+      return { label: t('Connected'), tone: 'actual' };
     case 'needs_reconnect':
-      return { label: 'Reconnect', tone: 'partial' };
+      return { label: t('Reconnect'), tone: 'partial' };
     case 'not_connected':
-      return { label: 'Not linked', tone: 'neutral' };
+      return { label: t('Not linked'), tone: 'neutral' };
     default:
       return null;
   }
@@ -194,7 +187,25 @@ export function describeGarminStatus(status: string | null | undefined): GarminB
 // Roster
 
 export type RosterView = 'all' | 'attention' | 'reconnect';
-export type RosterSortKey = 'name' | 'group' | 'vdot' | 'week' | 'compliance' | 'lastRun';
+/**
+ * `attention` = needs attention first (most urgent reason, then most reasons), the default order.
+ * `adherence` = done of due, `compliance` = execution (on target).
+ */
+export type RosterSortKey = 'attention' | 'name' | 'group' | 'vdot' | 'week' | 'adherence' | 'compliance' | 'lastRun';
+
+export const DEFAULT_ROSTER_SORT: RosterSortKey = 'attention';
+
+/** `label` is an English key: render it with t(label). */
+export const ROSTER_SORT_OPTIONS: ReadonlyArray<{ value: RosterSortKey; label: string }> = [
+  { value: 'attention', label: tk('Needs attention first') },
+  { value: 'name', label: tk('Name') },
+  { value: 'group', label: tk('Group') },
+  { value: 'vdot', label: tk('VDOT') },
+  { value: 'week', label: tk('This week') },
+  { value: 'adherence', label: tk('Done') },
+  { value: 'compliance', label: tk('On target') },
+  { value: 'lastRun', label: tk('Last run') },
+];
 export type SortDirection = 'asc' | 'desc';
 
 export type RosterSourceAthlete = {
@@ -224,24 +235,43 @@ export type RosterRow = {
   weekDistanceKm: number | null;
   weekTargetKm: number | null;
   weekTargetProgress: number | null;
+  /** Execution: how well the done runs hit their targets (0-1). */
   weekCompliance: number | null;
+  /** Adherence: done / due (0-1), null while nothing is due. */
+  weekAdherence: number | null;
   doneCount: number | null;
   plannedCount: number | null;
   missedCount: number | null;
+  dueCount: number | null;
   lastRunDate: string | null;
   garminStatus: string | null;
+  /** Open (unhandled) reasons. */
   flags: string[];
+  /** B5: reasons the coach marked handled, most urgent first; never also in `flags`. */
+  handledReasons: string[];
+  /** B6: the week strip days, Sunday first; empty on an older backend. */
+  weekDays: CoachRosterWeekDay[];
 };
 
 export function athleteDisplayName(athlete: RosterSourceAthlete): string {
   return athlete.displayName?.trim()
     || `${athlete.firstName ?? ''} ${athlete.lastName ?? ''}`.trim()
     || athlete.email?.trim()
-    || 'Athlete';
+    || t('Athlete');
 }
 
 function numberOrNull(value: number | null | undefined): number | null {
   return isFiniteNumber(value) ? value : null;
+}
+
+/** Handled reasons from `handledReasons` and handled `attentionItems`; a reason still open wins. */
+function readHandledReasons(stats: CoachRosterAthlete | undefined, flags: ReadonlyArray<string>): string[] {
+  const open = new Set(sortReasonsByUrgency(flags));
+  const fromItems = (Array.isArray(stats?.attentionItems) ? stats.attentionItems : [])
+    .filter((item) => item?.handled === true)
+    .map((item) => item.reason);
+  const listed = Array.isArray(stats?.handledReasons) ? stats.handledReasons : [];
+  return sortReasonsByUrgency([...listed, ...fromItems]).filter((reason) => !open.has(reason));
 }
 
 /**
@@ -264,6 +294,7 @@ export function buildRosterRows(
     const fallbackGroups = activeGroups.filter((group) => (group.memberAthleteIds ?? []).includes(athlete.athleteId));
     const groupIds = stats?.groupIds?.length ? [...stats.groupIds] : fallbackGroups.map((group) => group.groupId);
     const groupName = stats?.groupName?.trim() || fallbackGroups[0]?.name.trim() || '';
+    const flags = Array.isArray(stats?.flags) ? stats.flags.filter(Boolean) : [];
 
     return {
       athleteId: athlete.athleteId,
@@ -277,12 +308,16 @@ export function buildRosterRows(
       weekTargetKm: numberOrNull(stats?.weekTargetKm),
       weekTargetProgress: numberOrNull(stats?.weekTargetProgress),
       weekCompliance: numberOrNull(stats?.weekCompliance),
+      weekAdherence: numberOrNull(stats?.weekAdherence),
       doneCount: numberOrNull(stats?.doneCount),
       plannedCount: numberOrNull(stats?.plannedCount),
       missedCount: numberOrNull(stats?.missedCount),
+      dueCount: numberOrNull(stats?.dueCount),
       lastRunDate: stats?.lastRunDate || null,
       garminStatus: stats?.garminStatus || null,
-      flags: Array.isArray(stats?.flags) ? stats.flags.filter(Boolean) : [],
+      flags,
+      handledReasons: readHandledReasons(stats, flags),
+      weekDays: Array.isArray(stats?.weekDays) ? stats.weekDays.filter((day) => day && typeof day.date === 'string') : [],
     };
   });
 }
@@ -311,6 +346,8 @@ function rosterSortValue(row: RosterRow, key: RosterSortKey): string | number | 
       return row.vdot;
     case 'week':
       return row.weekTargetProgress;
+    case 'adherence':
+      return row.weekAdherence;
     case 'compliance':
       return row.weekCompliance;
     case 'lastRun':
@@ -320,9 +357,18 @@ function rosterSortValue(row: RosterRow, key: RosterSortKey): string | number | 
   }
 }
 
-/** Sorts a copy; rows without a value always go last, ties fall back to the name. */
+/**
+ * Sorts a copy; rows without a value always go last, ties fall back to the name. `attention`
+ * puts the most urgent reason first ('asc'); athletes without a reason stay last either way.
+ */
 export function sortRosterRows(rows: ReadonlyArray<RosterRow>, key: RosterSortKey, direction: SortDirection = 'asc'): RosterRow[] {
   const factor = direction === 'asc' ? 1 : -1;
+  if (key === 'attention') {
+    return [...rows].sort((left, right) => {
+      if ((left.flags.length === 0) !== (right.flags.length === 0)) return left.flags.length === 0 ? 1 : -1;
+      return compareAttention(left.flags, right.flags) * factor || left.name.localeCompare(right.name);
+    });
+  }
   return [...rows].sort((left, right) => {
     const a = rosterSortValue(left, key);
     const b = rosterSortValue(right, key);
@@ -336,9 +382,9 @@ export function sortRosterRows(rows: ReadonlyArray<RosterRow>, key: RosterSortKe
   });
 }
 
-/** The column's first-click direction: numbers and dates high-first, text A–Z. */
+/** The column's first-click direction: numbers and dates high-first, text A–Z, most urgent first. */
 export function defaultSortDirection(key: RosterSortKey): SortDirection {
-  return key === 'name' || key === 'group' ? 'asc' : 'desc';
+  return key === 'name' || key === 'group' || key === 'attention' ? 'asc' : 'desc';
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -394,27 +440,27 @@ export function updateZoneEditorRow(rows: ReadonlyArray<ZoneEditorRow>, index: n
 export function validateZoneEditor(rows: ReadonlyArray<ZoneEditorRow>): ZoneEditorValidation {
   const rowErrors = Array.from({ length: ZONE_COUNT }, () => '');
   if (rows.length !== ZONE_COUNT) {
-    return { payload: null, rowErrors: rowErrors.map(() => 'Exactly 5 zones are required.') };
+    return { payload: null, rowErrors: rowErrors.map(() => t('Exactly 5 zones are required.')) };
   }
 
   const values = rows.map((row) => ({ low: parseWholeBpm(row.low), high: parseWholeBpm(row.high) }));
   values.forEach((value, index) => {
     const label = `Z${index + 1}`;
     if (value.low === null || value.high === null) {
-      rowErrors[index] = `${label}: enter whole bpm values for both bounds.`;
+      rowErrors[index] = t('{label}: enter whole bpm values for both bounds.', { label });
       return;
     }
     if ([value.low, value.high].some((bpm) => bpm < ZONE_BPM_RANGE.min || bpm > ZONE_BPM_RANGE.max)) {
-      rowErrors[index] = `${label}: values must be between ${ZONE_BPM_RANGE.min} and ${ZONE_BPM_RANGE.max} bpm.`;
+      rowErrors[index] = t('{label}: values must be between {min} and {max} bpm.', { label, min: ZONE_BPM_RANGE.min, max: ZONE_BPM_RANGE.max });
       return;
     }
     if (value.low > value.high) {
-      rowErrors[index] = `${label}: the low bound must not be above the high bound.`;
+      rowErrors[index] = t('{label}: the low bound must not be above the high bound.', { label });
       return;
     }
     const previous = values[index - 1];
     if (index > 0 && previous?.high !== null && previous?.high !== undefined && value.low !== previous.high + 1) {
-      rowErrors[index] = `${label}: must start at ${previous.high + 1} bpm (Z${index} high + 1).`;
+      rowErrors[index] = t('{label}: must start at {start} bpm (Z{prev} high + 1).', { label, start: previous.high + 1, prev: index });
     }
   });
 
@@ -428,16 +474,16 @@ export function validateZoneEditor(rows: ReadonlyArray<ZoneEditorRow>): ZoneEdit
 }
 
 const COACH_METHOD_LABEL: Record<string, string> = {
-  custom: 'Set by coach',
-  lthr: 'From LTHR',
-  hrr: 'Karvonen (heart-rate reserve)',
-  max_hr: '% of max HR',
-  estimated: 'Estimated from age',
-  none: 'Not available',
+  custom: tk('Set by coach'),
+  lthr: tk('From LTHR'),
+  hrr: tk('Karvonen (heart-rate reserve)'),
+  max_hr: tk('% of max HR'),
+  estimated: tk('Estimated from age'),
+  none: tk('Not available'),
 };
 
 export function describeCoachZoneMethod(method: string | null | undefined): string {
-  return COACH_METHOD_LABEL[(method ?? '').trim().toLowerCase()] ?? 'Calculated';
+  return t(COACH_METHOD_LABEL[(method ?? '').trim().toLowerCase()] ?? tk('Calculated'));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -487,6 +533,8 @@ export type WeekWorkoutRow = {
   compliancePercent: number | null;
   stepsHit: number | null;
   stepsTotal: number | null;
+  /** B14-lite: the athlete's feedback on the linked run, null without one. */
+  athleteFeedback: AthleteFeedbackDto | null;
 };
 
 export function buildWeekWorkoutRows(summary: AthleteWeeklySummaryResponse | null | undefined): WeekWorkoutRow[] {
@@ -507,6 +555,7 @@ export function buildWeekWorkoutRows(summary: AthleteWeeklySummaryResponse | nul
       compliancePercent: readCompliancePercent(item.compliance),
       stepsHit: numberOrNull(item.compliance?.stepsHit),
       stepsTotal: numberOrNull(item.compliance?.stepsTotal),
+      athleteFeedback: activity?.athleteFeedback ?? null,
     };
   }));
 }

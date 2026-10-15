@@ -2,6 +2,7 @@
 // target km per week (weeks start on Sunday). It is computed from the athlete workout list
 // (GET /api/athlete/workouts), the run search (GET /api/workouts) and the weekly running target until a
 // backend weekly-summary endpoint (D3) exists; keep the output shape so it can be swapped for that endpoint.
+import { ltr, t, tn } from '../i18n/i18n.ts';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import { readExecutionStatus, type ExecutionStatus } from '../api/execution-status.ts';
 
@@ -50,6 +51,8 @@ type RunLike = Pick<WorkoutSummaryListItemDto, 'activityId' | 'activityDate' | '
 
 type PlanLike = Pick<AthleteWorkoutListItemDto, 'id' | 'type' | 'title' | 'scheduledDate' | 'assignedWorkoutId' | 'distanceMeters' | 'durationSeconds'> & {
   executionStatus?: ExecutionStatus | string | null;
+  /** D2 stored compliance summary; its score is the plan's execution. */
+  compliance?: { score?: number | null; scorePercent?: number | null } | null;
 };
 
 /** The athlete's local day of a run: D1 `localDate` first, then the legacy activity / UTC date. */
@@ -70,6 +73,9 @@ export type WeekPlannedEntry = {
   title: string;
   executionStatus: ExecutionStatus | null;
   plannedKm: number;
+  /** Compliance score 0-1, null when not evaluated. */
+  score: number | null;
+  assignedWorkoutId: string | null;
 };
 
 export type WeekDaySummary = {
@@ -79,6 +85,8 @@ export type WeekDaySummary = {
   actualKm: number;
   actualSeconds: number;
   runCount: number;
+  /** The day's run ids, in the order the runs were listed. */
+  activityIds: string[];
 };
 
 export type WeekSummary = {
@@ -89,6 +97,12 @@ export type WeekSummary = {
   doneCount: number;
   partialCount: number;
   missedCount: number;
+  /** Due workouts: done + missed (upcoming ones are not due yet). Adherence = done / due. */
+  dueCount: number;
+  /** Execution: mean compliance score (0-1) of the week's scored workouts, null when none has one. */
+  avgComplianceScore: number | null;
+  /** Workouts with a compliance score: the base of avgComplianceScore. */
+  scoredCount: number;
   /** Sum of the planned (estimated) distances; 0 when nothing planned has a distance. */
   plannedKm: number;
   actualKm: number;
@@ -113,6 +127,13 @@ function round1(value: number) {
   return Math.round(value * 10) / 10;
 }
 
+function readScore(compliance: PlanLike['compliance']): number | null {
+  if (!compliance) return null;
+  if (typeof compliance.score === 'number' && Number.isFinite(compliance.score)) return compliance.score;
+  if (typeof compliance.scorePercent === 'number' && Number.isFinite(compliance.scorePercent)) return compliance.scorePercent / 100;
+  return null;
+}
+
 export function buildWeekSummary({ weekStart, plans, runs, targetKm = null }: WeeklySummaryInput): WeekSummary {
   const start = getWeekStartKey(weekStart);
   const dayKeys = Array.from({ length: 7 }, (_, index) => addDaysToKey(start, index));
@@ -123,6 +144,7 @@ export function buildWeekSummary({ weekStart, plans, runs, targetKm = null }: We
     actualKm: 0,
     actualSeconds: 0,
     runCount: 0,
+    activityIds: [],
   }));
   const byDay = new Map(days.map((day) => [day.dayKey, day] as const));
 
@@ -134,6 +156,8 @@ export function buildWeekSummary({ weekStart, plans, runs, targetKm = null }: We
       title: plan.title,
       executionStatus: readExecutionStatus(plan),
       plannedKm: finitePositive(plan.distanceMeters) / 1000,
+      score: readScore(plan.compliance),
+      assignedWorkoutId: plan.assignedWorkoutId ?? null,
     });
   });
 
@@ -146,20 +170,27 @@ export function buildWeekSummary({ weekStart, plans, runs, targetKm = null }: We
     day.actualKm += finitePositive(run.totalDistanceKm);
     day.actualSeconds += finitePositive(run.totalTimeSeconds);
     day.runCount += 1;
+    if (run.activityId) day.activityIds.push(run.activityId);
   });
 
   const planned = days.flatMap((day) => day.planned);
   const actualKm = days.reduce((sum, day) => sum + day.actualKm, 0);
   const actualSeconds = days.reduce((sum, day) => sum + day.actualSeconds, 0);
   const validTarget = targetKm !== null && Number.isFinite(targetKm) && targetKm > 0 ? targetKm : null;
+  const doneCount = planned.filter((entry) => entry.executionStatus === 'completed' || entry.executionStatus === 'partial').length;
+  const missedCount = planned.filter((entry) => entry.executionStatus === 'missed').length;
+  const scores = planned.map((entry) => entry.score).filter((score): score is number => score !== null);
 
   return {
     weekStart: start,
     weekEnd: dayKeys[6],
     plannedCount: planned.length,
-    doneCount: planned.filter((entry) => entry.executionStatus === 'completed' || entry.executionStatus === 'partial').length,
+    doneCount,
     partialCount: planned.filter((entry) => entry.executionStatus === 'partial').length,
-    missedCount: planned.filter((entry) => entry.executionStatus === 'missed').length,
+    missedCount,
+    dueCount: doneCount + missedCount,
+    avgComplianceScore: scores.length > 0 ? scores.reduce((sum, score) => sum + score, 0) / scores.length : null,
+    scoredCount: scores.length,
     plannedKm: round1(planned.reduce((sum, entry) => sum + entry.plannedKm, 0)),
     actualKm: round1(actualKm),
     actualSeconds: Math.round(actualSeconds),
@@ -259,36 +290,36 @@ const MINUS = '−';
 function signed(value: number, digits: number) {
   const rounded = Number(Math.abs(value).toFixed(digits));
   if (rounded === 0) return null;
-  return `${value > 0 ? '+' : MINUS}${rounded.toFixed(digits)}`;
+  return ltr(`${value > 0 ? '+' : MINUS}${rounded.toFixed(digits)}`);
 }
 
 /** "+3.6 km" / "−3.6 km" / "same distance"; null without a baseline. Signed so direction never relies on colour. */
 export function formatKmDelta(delta: number | null) {
   if (delta === null) return null;
   const text = signed(delta, 1);
-  return text ? `${text} km` : 'same distance';
+  return text ? `${text} ${t('km')}` : t('same distance');
 }
 
 /** "+19 min" / "−5 min" / "same time"; null without a baseline. */
 export function formatMinutesDelta(deltaSeconds: number | null) {
   if (deltaSeconds === null) return null;
   const text = signed(deltaSeconds / 60, 0);
-  return text ? `${text} min` : 'same time';
+  return text ? `${text} ${t('min')}` : t('same time');
 }
 
 /** "6 s faster" / "4 s slower" / "same pace"; null without both paces. */
 export function formatPaceDelta(deltaSeconds: number | null) {
   if (deltaSeconds === null) return null;
   const rounded = Math.round(deltaSeconds);
-  if (rounded === 0) return 'same pace';
-  return `${Math.abs(rounded)} s ${rounded < 0 ? 'faster' : 'slower'}`;
+  if (rounded === 0) return t('same pace');
+  return rounded < 0 ? t('{seconds} s faster', { seconds: Math.abs(rounded) }) : t('{seconds} s slower', { seconds: Math.abs(rounded) });
 }
 
 /** "+1 run" / "−2 runs" / "same runs"; null without a baseline. */
 export function formatRunsDelta(delta: number | null) {
   if (delta === null) return null;
   const rounded = Math.round(delta * 10) / 10;
-  if (rounded === 0) return 'same runs';
+  if (rounded === 0) return t('same runs');
   const abs = Math.abs(rounded);
-  return `${rounded > 0 ? '+' : MINUS}${abs} run${abs === 1 ? '' : 's'}`;
+  return ltr(`${rounded > 0 ? '+' : MINUS}${tn(abs, '{count} run', '{count} runs')}`);
 }

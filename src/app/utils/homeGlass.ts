@@ -2,12 +2,15 @@
 // `executionStatus`), averaged D2 compliance, and the next workout's step bar.
 import { normalizeExecutionStatus } from '../api/execution-status.ts';
 import type { ComplianceSummaryDto } from '../api/contracts';
+import { t, tk } from '../i18n/i18n.ts';
 
 export type WeekPlanItem = {
   scheduledDate: string;
   assignedWorkoutId: string | null;
   executionStatus?: string | null;
   compliance?: ComplianceSummaryDto | null;
+  /** Planned (estimated) distance. */
+  distanceMeters?: number | null;
 };
 
 export type WeekPlanSummary = {
@@ -48,6 +51,18 @@ export function summarizeWeekPlan(items: ReadonlyArray<WeekPlanItem>, weekStart:
   });
   summary.done = summary.completed + summary.partial;
   return summary;
+}
+
+/** Sum of the week's planned (estimated) km, cancelled workouts left out; 0 when nothing has a distance. */
+export function sumWeekPlannedKm(items: ReadonlyArray<WeekPlanItem>, weekStart: string, weekEnd: string): number {
+  const meters = items.reduce((sum, item) => {
+    if (!item.assignedWorkoutId || !isInWeek(item.scheduledDate, weekStart, weekEnd)) return sum;
+    const status = normalizeExecutionStatus(item.executionStatus);
+    if (status === 'cancelled' || status === 'unplanned') return sum;
+    const distance = item.distanceMeters;
+    return typeof distance === 'number' && Number.isFinite(distance) && distance > 0 ? sum + distance : sum;
+  }, 0);
+  return Math.round(meters / 100) / 10;
 }
 
 export type ComplianceAverages = {
@@ -145,10 +160,10 @@ function toSeconds(step: StepBarStep) {
 
 function formatStepLabel(stepType: string) {
   const normalized = stepType.trim().toLowerCase();
-  if (normalized === 'warmup') return 'Warm-up';
-  if (normalized === 'cooldown') return 'Cool-down';
-  if (!normalized) return 'Step';
-  return normalized[0].toUpperCase() + normalized.slice(1);
+  if (normalized === 'warmup') return t('Warm-up');
+  if (normalized === 'cooldown') return t('Cool-down');
+  if (!normalized) return t('Step');
+  return t(normalized[0].toUpperCase() + normalized.slice(1));
 }
 
 /**
@@ -182,4 +197,55 @@ export function buildStepBarSegments(steps: ReadonlyArray<StepBarStep> | null | 
     label: segment.label,
     percent: Math.round((segment.seconds / total) * 1000) / 10,
   }));
+}
+
+/** "1 missed · 2 to come" under the week's done / on-target line; '' when there is nothing to add. */
+export function formatWeekPlanCounts(plan: Pick<WeekPlanSummary, 'missed' | 'upcoming'>): string {
+  return [plan.missed > 0 ? t('{count} missed', { count: plan.missed }) : '', plan.upcoming > 0 ? t('{count} to come', { count: plan.upcoming }) : ''].filter(Boolean).join(' · ');
+}
+
+export type GarminSyncChip = {
+  /** planned = the Glass "sync" look; neutral while the first import is still running. */
+  tone: 'planned' | 'neutral';
+  text: string;
+};
+
+const SYNC_WEEKDAYS = [tk('Sun'), tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat')];
+
+function padTwo(value: number) {
+  return String(value).padStart(2, '0');
+}
+
+function startOfLocalDay(value: Date) {
+  return new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime();
+}
+
+/** "today 07:12", "yesterday 07:12", "Tue 07:12" within a week, else "03/10"; '' when unknown. */
+export function formatSyncWhen(lastSyncAt: string | null | undefined, now: Date = new Date()): string {
+  const raw = (lastSyncAt ?? '').trim();
+  if (!raw) return '';
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const time = `${padTwo(parsed.getHours())}:${padTwo(parsed.getMinutes())}`;
+  const daysAgo = Math.round((startOfLocalDay(now) - startOfLocalDay(parsed)) / 86_400_000);
+  if (daysAgo <= 0) return t('today {time}', { time });
+  if (daysAgo === 1) return t('yesterday {time}', { time });
+  if (daysAgo < 7) return t('{day} {time}', { day: t(SYNC_WEEKDAYS[parsed.getDay()]), time });
+  return `${padTwo(parsed.getDate())}/${padTwo(parsed.getMonth() + 1)}`;
+}
+
+/**
+ * The small Garmin chip next to the greeting, or null when Garmin is not connected (Home then shows
+ * the connect card instead). The word carries the state; the tone is a second cue.
+ */
+export function resolveGarminSyncChip(input: {
+  connected: boolean;
+  syncStatus?: string | null;
+  lastSyncAt?: string | null;
+  now?: Date;
+}): GarminSyncChip | null {
+  if (!input.connected) return null;
+  if ((input.syncStatus ?? '').trim().toLowerCase() === 'syncing') return { tone: 'neutral', text: t('Garmin syncing…') };
+  const when = formatSyncWhen(input.lastSyncAt, input.now);
+  return { tone: 'planned', text: when ? t('Garmin synced {when}', { when }) : t('Garmin connected') };
 }

@@ -44,21 +44,7 @@ export function syncFrontendAthleteEmail(email: string | null | undefined) {
   localStorage.setItem(ATHLETE_EMAIL_KEY, normalized);
 }
 
-export function getCoachEmail() {
-  return localStorage.getItem(COACH_EMAIL_KEY)?.trim() ?? '';
-}
-
-export function setCoachEmail(email: string) {
-  const normalized = email.trim();
-
-  if (!normalized) {
-    localStorage.removeItem(COACH_EMAIL_KEY);
-    return;
-  }
-
-  localStorage.setItem(COACH_EMAIL_KEY, normalized);
-}
-
+// The coach email is no longer kept in the browser; this only clears what older builds stored.
 export function clearCoachEmail() {
   localStorage.removeItem(COACH_EMAIL_KEY);
 }

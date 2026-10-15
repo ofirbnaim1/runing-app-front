@@ -6,6 +6,9 @@ import {
   buildWeekWorkoutRows,
   canGoToNextWeek,
   canLinkRun,
+  DEFAULT_ROSTER_SORT,
+  defaultSortDirection,
+  ROSTER_SORT_OPTIONS,
   describeAttentionReason,
   describeCoachZoneMethod,
   describeGarminStatus,
@@ -106,6 +109,96 @@ test('roster rows join stats by athlete and keep unknown stats null', () => {
   assert.equal(avi.weekCompliance, null);
   assert.deepEqual(avi.groupIds, ['g1']);
   assert.equal(avi.groupName, 'Advanced');
+});
+
+test('roster rows keep adherence and execution apart', () => {
+  const rows = buildRosterRows(athletes, [
+    { ...roster[0], weekAdherence: 0.75, doneCount: 3, missedCount: 1, dueCount: 4, plannedCount: 5 },
+    { ...roster[1] },
+  ]);
+  assert.equal(rows[0].weekAdherence, 0.75);
+  assert.equal(rows[0].weekCompliance, 0.88);
+  assert.equal(rows[0].dueCount, 4);
+  // An older roster without the new fields leaves them null, never a made-up 0.
+  assert.equal(rows[1].weekAdherence, null);
+  assert.equal(rows[1].dueCount, null);
+});
+
+test('roster defaults to needs attention first: most urgent reason, then most reasons, then name', () => {
+  const rows = buildRosterRows(
+    [...athletes, { athleteId: 'a4', displayName: 'Ben' }, { athleteId: 'a5', displayName: 'Carl' }],
+    [
+      ...roster,
+      { athleteId: 'a4', flags: ['delivery_failed'] },
+      { athleteId: 'a5', flags: ['garmin_reconnect', 'no_recent_run'] },
+    ],
+  );
+  assert.equal(DEFAULT_ROSTER_SORT, 'attention');
+  assert.equal(defaultSortDirection('attention'), 'asc');
+  assert.equal(ROSTER_SORT_OPTIONS[0].label, 'Needs attention first');
+  // Ben (failed delivery) > Yoni (low_compliance + reconnect) > Carl (reconnect + no run); no flags last by name.
+  assert.deepEqual(sortRosterRows(rows, 'attention', 'asc').map((row) => row.name), ['Ben', 'Yoni Levi', 'Carl', 'Avi', 'Dana Runner']);
+  // Reversed, athletes without a reason still stay last.
+  assert.deepEqual(sortRosterRows(rows, 'attention', 'desc').map((row) => row.name), ['Carl', 'Yoni Levi', 'Ben', 'Avi', 'Dana Runner']);
+});
+
+test('roster needs attention first uses the full B5 order: pain and a missed key session come early', () => {
+  const rows = buildRosterRows(
+    [
+      { athleteId: 'b1', displayName: 'Ben' },
+      { athleteId: 'b2', displayName: 'Carl' },
+      { athleteId: 'b3', displayName: 'Dana' },
+      { athleteId: 'b4', displayName: 'Eli' },
+      { athleteId: 'b5', displayName: 'Fay' },
+      { athleteId: 'b6', displayName: 'Gil' },
+    ],
+    [
+      { athleteId: 'b1', flags: ['missed_workouts', 'low_adherence'] },
+      { athleteId: 'b2', flags: ['load_spike'] },
+      { athleteId: 'b3', flags: ['pain_reported'] },
+      { athleteId: 'b4', flags: ['no_upcoming_plan'] },
+      { athleteId: 'b5', flags: ['missed_key_session'] },
+      // Only handled reasons: nothing open, so with the athletes who need nothing.
+      { athleteId: 'b6', flags: [], handledReasons: ['delivery_failed'] },
+    ],
+  );
+  assert.deepEqual(sortRosterRows(rows, 'attention', 'asc').map((row) => row.name), ['Dana', 'Fay', 'Ben', 'Eli', 'Carl', 'Gil']);
+  assert.deepEqual(filterRosterRows(rows, { view: 'attention' }).map((row) => row.name).sort(), ['Ben', 'Carl', 'Dana', 'Eli', 'Fay']);
+});
+
+test('roster rows carry handled reasons apart from open ones, and the week strip days', () => {
+  const weekDays = [
+    { date: '2026-10-11', status: 'done' },
+    { date: '2026-10-12', status: 'missed' },
+  ];
+  const [row] = buildRosterRows([athletes[0]], [{
+    athleteId: 'a1',
+    flags: ['pain_reported'],
+    handledReasons: ['no_recent_run'],
+    attentionItems: [
+      { reason: 'pain_reported', occurredAt: '2026-10-14', detail: 'Knee', handled: false },
+      { reason: 'missed_workouts', occurredAt: '2026-10-13', detail: 'Tempo', handled: true },
+      // Reopened since: open wins over a stale handled flag.
+      { reason: 'pain_reported', occurredAt: '2026-10-01', detail: null, handled: true },
+    ],
+    weekDays,
+  }]);
+  assert.deepEqual(row.flags, ['pain_reported']);
+  assert.deepEqual(row.handledReasons, ['missed_workouts', 'no_recent_run']);
+  assert.deepEqual(row.weekDays, weekDays);
+  // An older roster: no handled reasons, no days.
+  const [old] = buildRosterRows([athletes[1]], [roster[1]]);
+  assert.deepEqual(old.handledReasons, []);
+  assert.deepEqual(old.weekDays, []);
+});
+
+test('roster sorts by adherence apart from execution', () => {
+  const rows = buildRosterRows(athletes, [
+    { ...roster[0], weekAdherence: 0.5, weekCompliance: 0.95 },
+    { ...roster[1], weekAdherence: 1, weekCompliance: 0.52 },
+  ]);
+  assert.deepEqual(sortRosterRows(rows, 'adherence', 'desc').map((row) => row.athleteId), ['a2', 'a1', 'a3']);
+  assert.deepEqual(sortRosterRows(rows, 'compliance', 'desc').map((row) => row.athleteId), ['a1', 'a2', 'a3']);
 });
 
 test('roster rows without the D3 roster fall back to planning groups', () => {

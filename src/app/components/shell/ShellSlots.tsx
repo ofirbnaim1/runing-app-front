@@ -9,7 +9,7 @@ const ShellTopbarSlotContext = createContext<HTMLElement | null>(null);
 export const ShellTopbarSlotProvider = ShellTopbarSlotContext.Provider;
 
 /**
- * Renders its children into the right-hand action slot of the desktop top bar
+ * Renders its children into the trailing action slot of the desktop top bar
  * (e.g. <ShellTopbarActions><Link className="g-btn g-btn-accent" ...>New workout</Link></ShellTopbarActions>).
  * The slot is desktop-only: on mobile put the same action in <PageHeader actions> (use
  * useIsDesktopShell() or `lg:hidden` to avoid showing it twice).

@@ -1,14 +1,15 @@
 // Pure helpers for the Glass Workouts list: status tabs (backed by the D1 `executionStatus`
 // filter), date-range presets and the range summary card. No React, no fetching.
+import { getLocale, t, tk } from '../i18n/i18n.ts';
 import { toExecutionStatusFilter, type ExecutionStatus } from '../api/execution-status.ts';
 
 export type WorkoutsTab = 'all' | 'done' | 'planned' | 'missed';
 
 export const WORKOUTS_TABS: ReadonlyArray<{ value: WorkoutsTab; label: string; statuses: readonly ExecutionStatus[] }> = [
-  { value: 'all', label: 'All', statuses: [] },
-  { value: 'done', label: 'Done', statuses: ['completed', 'partial'] },
-  { value: 'planned', label: 'Planned', statuses: ['planned'] },
-  { value: 'missed', label: 'Missed', statuses: ['missed'] },
+  { value: 'all', label: tk('All'), statuses: [] },
+  { value: 'done', label: tk('Done'), statuses: ['completed', 'partial'] },
+  { value: 'planned', label: tk('Planned'), statuses: ['planned'] },
+  { value: 'missed', label: tk('Missed'), statuses: ['missed'] },
 ];
 
 /** Reads the `?status=` query value; anything unknown is "all". */
@@ -43,7 +44,10 @@ function toIsoDay(date: Date) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** Full month name (0-11) in the active language. */
+function monthName(index: number): string {
+  return new Date(2000, index, 1).toLocaleDateString(getLocale(), { month: 'long' });
+}
 
 /** Inclusive yyyy-MM-dd bounds for a preset; weeks start on Sunday (backend convention). */
 export function resolveRangePreset(preset: WorkoutsRangePreset, today: Date): DateRange | null {
@@ -79,25 +83,25 @@ export function resolveRangePreset(preset: WorkoutsRangePreset, today: Date): Da
 export function getRangePresetLabel(preset: WorkoutsRangePreset, today: Date): string {
   switch (preset) {
     case 'week':
-      return 'This week';
+      return t('This week');
     case 'month':
-      return MONTH_NAMES[today.getMonth()];
+      return monthName(today.getMonth());
     case 'last-month':
-      return MONTH_NAMES[(today.getMonth() + 11) % 12];
+      return monthName((today.getMonth() + 11) % 12);
     case '90d':
-      return 'Last 90 days';
+      return t('Last 90 days');
     case 'custom':
-      return 'Custom';
+      return t('Custom');
     default:
-      return 'All time';
+      return t('All time');
   }
 }
 
 /** Title of the summary card, e.g. "October so far" or "Last 90 days". */
 export function getRangeSummaryTitle(preset: WorkoutsRangePreset, today: Date): string {
-  if (preset === 'month') return `${MONTH_NAMES[today.getMonth()]} so far`;
-  if (preset === 'week') return 'This week so far';
-  if (preset === 'custom') return 'Selected range';
+  if (preset === 'month') return t('{month} so far', { month: monthName(today.getMonth()) });
+  if (preset === 'week') return t('This week so far');
+  if (preset === 'custom') return t('Selected range');
   return getRangePresetLabel(preset, today);
 }
 
@@ -130,6 +134,9 @@ export type WorkoutsRangeSummary = {
   avgPaceSecondsPerKm: number | null;
   /** Done (completed + partial) planned workouts over planned workouts that are done or missed. */
   planDonePercent: number | null;
+  /** The two counts behind planDonePercent, e.g. "3/4 on plan". */
+  planDone: number;
+  planDue: number;
 };
 
 function positive(value: number | null | undefined) {
@@ -173,5 +180,7 @@ export function summarizeWorkoutsRange(rows: readonly WorkoutsSummaryRow[]): Wor
     durationSeconds,
     avgPaceSecondsPerKm: pacedMeters > 0 ? pacedSeconds / (pacedMeters / 1000) : null,
     planDonePercent: planDue > 0 ? Math.round((planDone / planDue) * 100) : null,
+    planDone,
+    planDue,
   };
 }

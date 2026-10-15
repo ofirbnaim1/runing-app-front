@@ -1,5 +1,6 @@
 // Pure helpers for D2 compliance on the Glass workout screens: score formatting, per-step result
 // badges (joined to plannedVsActual.groups[] on stepIndex) and the pace-by-step chart geometry.
+import { t } from '../i18n/i18n.ts';
 import type {
   ActivityMatchSource,
   ComplianceSummaryDto,
@@ -9,11 +10,15 @@ import type {
 } from '../api/contracts';
 import type { ExecutionStatus } from '../api/execution-status';
 import {
+  EASY_SLOWER_IS_FINE,
+  evaluateOneSidedPace,
   evaluatePaceAgainstTarget,
   getActualPaceSecondsForDisplay,
   getPlannedPaceRange,
   normalizeWorkoutStepType,
+  type OneSidedPaceTarget,
 } from './workoutDetailsPresentation.ts';
+import { formatPaceRange } from './formatters.ts';
 
 export type ComplianceTone = 'actual' | 'partial' | 'missed' | 'planned' | 'neutral';
 
@@ -53,8 +58,9 @@ export function getStatusBadgeDetail(status: ExecutionStatus, compliance: Compli
   const hit = compliance?.stepsHit;
   const total = compliance?.stepsTotal;
   if (!isFiniteNumber(hit) || !isFiniteNumber(total) || total <= 0) return null;
-  const label = status === 'partial' ? 'Partial' : 'Completed';
-  return `${label} · ${hit} of ${total} steps`;
+  return status === 'partial'
+    ? t('Partial · {hit} of {total} steps', { hit, total })
+    : t('Completed · {hit} of {total} steps', { hit, total });
 }
 
 export type ComplianceResultView = {
@@ -72,27 +78,32 @@ export function describeComplianceResult(step: WorkoutComplianceStepDto | null |
   if (!step?.result) return null;
   const offTargetTone: ComplianceTone = isFiniteNumber(step.paceScore) && step.paceScore <= 0 ? 'missed' : 'partial';
 
+  // Easy steps are one-sided: slower than the easy range is never a problem.
+  if (step.oneSided === true && (step.result === 'in_range' || step.result === 'slow')) {
+    return { label: t('Hit'), tone: 'actual', description: `${t('Within the easy range or slower.')} ${t(EASY_SLOWER_IS_FINE)}` };
+  }
+
   switch (step.result) {
     case 'in_range':
-      return { label: 'Hit', tone: 'actual', description: 'Within the target range' };
+      return { label: t('Hit'), tone: 'actual', description: t('Within the target range') };
     case 'fast':
-      return { label: 'Fast', tone: offTargetTone, description: 'Faster than the target range' };
+      return { label: t('Fast'), tone: offTargetTone, description: t('Faster than the target range') };
     case 'slow':
-      return { label: 'Slow', tone: offTargetTone, description: 'Slower than the target range' };
+      return { label: t('Slow'), tone: offTargetTone, description: t('Slower than the target range') };
     case 'above_range':
-      return { label: 'Above', tone: offTargetTone, description: 'Above the target heart-rate range' };
+      return { label: t('Above'), tone: offTargetTone, description: t('Above the target heart-rate range') };
     case 'below_range':
-      return { label: 'Below', tone: offTargetTone, description: 'Below the target heart-rate range' };
+      return { label: t('Below'), tone: offTargetTone, description: t('Below the target heart-rate range') };
     case 'missed':
-      return { label: 'Missed', tone: 'missed', description: 'Step not run' };
+      return { label: t('Missed'), tone: 'missed', description: t('Step not run') };
     case 'completion_only':
       return step.hit === false
-        ? { label: 'Short', tone: 'partial', description: 'Step not fully completed' }
-        : { label: 'Done', tone: 'actual', description: 'Step completed' };
+        ? { label: t('Short'), tone: 'partial', description: t('Step not fully completed') }
+        : { label: t('Done'), tone: 'actual', description: t('Step completed') };
     case 'no_target':
-      return { label: 'No target', tone: 'neutral', description: 'Step has no target' };
+      return { label: t('No target'), tone: 'neutral', description: t('Step has no target') };
     case 'no_data':
-      return { label: 'No data', tone: 'neutral', description: 'No recorded data for this step' };
+      return { label: t('No data'), tone: 'neutral', description: t('No recorded data for this step') };
     default:
       return null;
   }
@@ -107,11 +118,49 @@ export function indexComplianceSteps(steps: ReadonlyArray<WorkoutComplianceStepD
   return index;
 }
 
+function positivePace(value: number | null | undefined): number | null {
+  return isFiniteNumber(value) && value > 0 ? value : null;
+}
+
+/**
+ * An easy step's one-sided pace target (`oneSided` with a pace target): the easy range
+ * targetLow..targetHigh (fast end .. planned pace) and its tolerance. Null for any other step.
+ */
+export function getOneSidedPaceTarget(step: WorkoutComplianceStepDto | null | undefined): OneSidedPaceTarget | null {
+  if (!step || step.oneSided !== true) return null;
+  if (step.targetType && step.targetType !== 'pace') return null;
+  const low = positivePace(step.targetLow);
+  const high = positivePace(step.targetHigh);
+  const first = low ?? high;
+  const second = high ?? low;
+  if (first === null || second === null) return null;
+  return {
+    range: { fastestSeconds: Math.min(first, second), slowestSeconds: Math.max(first, second) },
+    tolerance: isFiniteNumber(step.tolerance) && step.tolerance > 0 ? step.tolerance : null,
+  };
+}
+
+/** One-sided targets by stepIndex (first entry wins), for the step table, the chart and the summary. */
+export function indexOneSidedPaceTargets(steps: ReadonlyArray<WorkoutComplianceStepDto> | null | undefined): Map<number, OneSidedPaceTarget> {
+  const index = new Map<number, OneSidedPaceTarget>();
+  (steps ?? []).forEach((step) => {
+    if (!isFiniteNumber(step?.stepIndex) || index.has(step.stepIndex)) return;
+    const target = getOneSidedPaceTarget(step);
+    if (target) index.set(step.stepIndex, target);
+  });
+  return index;
+}
+
+/** "Easy · 5:20–5:45 /km": an easy step's target always reads as a range. */
+export function formatEasyTargetLabel(target: OneSidedPaceTarget): string {
+  return t('Easy · {range}', { range: formatPaceRange(target.range.fastestSeconds, target.range.slowestSeconds) });
+}
+
 /** "Linked from your watch workout" / "Linked manually", or null when not linked. */
 export function describeActivityMatchSource(source: ActivityMatchSource | null | undefined): string | null {
   const normalized = (source || '').trim().toLowerCase();
-  if (normalized === 'fit_workout') return 'Linked from watch workout';
-  if (normalized === 'manual') return 'Linked manually';
+  if (normalized === 'fit_workout') return t('Linked from watch workout');
+  if (normalized === 'manual') return t('Linked manually');
   return null;
 }
 
@@ -222,9 +271,9 @@ export function buildComplianceSummaryView(compliance: WorkoutComplianceDto | nu
 
 function getChartLabel(group: WorkoutStepGroupDto, runNumber: number) {
   const type = normalizeWorkoutStepType(group.intensity);
-  if (type === 'Warmup') return 'WU';
-  if (type === 'Cooldown') return 'CD';
-  return `R${runNumber}`;
+  if (type === 'Warmup') return t('WU');
+  if (type === 'Cooldown') return t('CD');
+  return t('R{number}', { number: runNumber });
 }
 
 /**
@@ -245,14 +294,17 @@ export function buildPaceChartInputs(
     })
     .map((group) => {
       if (normalizeWorkoutStepType(group.intensity) === 'Run') runNumber += 1;
-      const range = getPlannedPaceRange(group);
+      const complianceStep = complianceSteps.get(group.stepIndex);
+      // An easy step draws its easy range, so a slower bar still sits on target.
+      const easy = getOneSidedPaceTarget(complianceStep);
+      const range = easy?.range ?? getPlannedPaceRange(group);
       const actual = options.includeActual && group.hasReliableMapping !== false ? getActualPaceSecondsForDisplay(group) : null;
-      const result = describeComplianceResult(complianceSteps.get(group.stepIndex));
+      const result = describeComplianceResult(complianceStep);
       let tone: ComplianceTone = 'neutral';
       if (result) tone = result.tone;
       else if (actual == null) tone = range ? 'missed' : 'neutral';
       else {
-        const delta = evaluatePaceAgainstTarget(actual, range);
+        const delta = easy ? evaluateOneSidedPace(actual, easy.range, easy.tolerance) : evaluatePaceAgainstTarget(actual, range);
         tone = !delta ? 'actual' : delta.status === 'on_target' ? 'actual' : 'partial';
       }
       return {

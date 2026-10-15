@@ -1,31 +1,58 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarDays, ChevronLeft, ChevronRight, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
-import { DateInputField, DateRangeFields } from '../components/DateRangeFields';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router';
+import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, CopyPlus, MoreHorizontal, Plus, RefreshCw, Undo2, X } from 'lucide-react';
+import { DateRangeFields } from '../components/DateRangeFields';
+import { DayPicker } from '../components/planning/DayPicker';
 import { formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
 import {
   GlassEmptyState,
   GlassLoadingState,
-  KeyValueRow,
   PageHeader,
   SegmentedControl,
   StatusBadge,
   ToneBadge,
-  type GlassTone,
   type SegmentOption,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
-import { PlanningNotice, StepsStructureBar, formatWorkoutMeta } from '../components/planning/WorkoutStructureBar';
+import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
+import { ScheduleWorkoutDialog } from '../components/planning/ScheduleWorkoutDialog';
+import { scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
 import {
   addDaysIso,
   assignmentBoardKey,
   buildAssignmentBoard,
   describeBoardDay,
+  findUniformBatchIds,
   formatWeekRange,
-  startOfIsoWeek,
+  resolveBoardCardMove,
   summarizeAssignmentExecution,
   todayIsoDate,
+  type BoardCardMove,
   type BoardGroup,
 } from '../components/planning/assignment-board';
+import { formatDayLabel, shiftWeeks, startOfWeek, weeksBetween } from '../components/planning/schedule-weeks';
+import {
+  buildCopyWeekRequest,
+  canUndoCopyWeek,
+  defaultCopyTarget,
+  describeCopyTarget,
+  describeCopyUndo,
+  describeCopyWeekResult,
+  resolveCopyWeekFilterScope,
+  validateCopyWeek,
+  type CopyWeekScope,
+} from '../components/planning/copy-week';
+import { resolveAssignmentRowLink } from '../components/planning/assignment-row-link';
+import { CoachBoard } from '../components/coach-board/CoachBoard';
+import { buildAssignmentsQuery, filterBoardAthletes, type AssignmentsView } from '../components/coach-board/board-grid';
+import { KeySessionBadge } from '../components/planning/KeySessionBadge';
+import {
+  applyKeySession,
+  canToggleKeySession,
+  describeKeySessionChange,
+  getKeySessionMenuLabel,
+  isKeySession,
+} from '../components/planning/key-session';
 import { EXECUTION_STATUS_LABELS, readExecutionStatus } from '../api/execution-status';
 import {
   DropdownMenu,
@@ -47,146 +74,80 @@ import {
   formatDuration,
   formatPace,
 } from '../components/planning/workout-step-utils';
-import { AthleteEstimateBreakdown } from '../components/planning/AthleteEstimateBreakdown';
 import { formatAppDate } from '../utils/formatters';
+import { describeCoachDeliveryFailure, formatCoachDeliveryFailure, resolveCoachDeliveryBadge } from '../utils/garminDelivery';
 import {
-  assignPlannedWorkout,
   cancelAssignment,
   cancelAssignmentBatch,
+  copyAssignmentWeek,
   getPlannedWorkouts,
   getPlanningAthletes,
   getPlanningGroups,
+  getWorkoutTemplates,
   listCoachAssignments,
-  previewPlannedWorkoutAssignments,
   rescheduleAssignment,
   rescheduleAssignmentBatch,
   sendAssignmentToGarmin,
+  setKeySession,
 } from '../api/coach';
 import type {
   AssignedWorkout,
-  AssignmentDeliveryStatus,
   Athlete,
   AthleteGroup,
-  CoachAssignmentsQuery,
   PlannedWorkout,
-  WorkoutAssignmentPreviewItem,
-  WorkoutStep,
+  WorkoutTemplate,
 } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
+import { t, tn, tk } from '../i18n/i18n.ts';
 import { toApiError } from '../api/client';
-
-type AssignmentTargetMode = 'single' | 'multiple' | 'group';
-
-type CreateAssignmentFormState = {
-  plannedWorkoutId: string;
-  scheduledDate: string;
-  mode: AssignmentTargetMode;
-  athleteId: string;
-  athleteIds: string[];
-  groupId: string;
-};
+import { GLOSSARY } from '../copy/glossary';
 
 type FilterState = {
   status: string;
   athleteId: string;
+  /** Workouts scheduled to this group. */
+  groupId: string;
   dateFrom: string;
   dateTo: string;
 };
 
-type AthleteEstimateRow = {
-  athleteId: string;
-  name: string;
-  base10kPaceSeconds: number | null;
-  totalSeconds: number;
-  totalMeters: number;
-  averagePace: string;
-  hasEstimate: boolean;
-  missingBasePace: boolean;
-  unavailableReason: 'missing_base_pace' | 'open_steps' | null;
-  steps: WorkoutStep[];
+type CopyWeekResultState = {
+  message: string;
+  assignmentBatchId: string | null;
+  canUndo: boolean;
+  targetWeekStart: string;
+  undone: boolean;
 };
 
 const ASSIGNMENT_STATUS_OPTIONS = [
-  { value: '', label: 'All visible' },
-  { value: 'assigned', label: 'Scheduled' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'cancelled', label: 'Cancelled' },
+  { value: '', label: tk('All visible') },
+  { value: 'assigned', label: tk('Scheduled') },
+  { value: 'completed', label: tk('Completed') },
+  { value: 'cancelled', label: tk('Cancelled') },
 ] as const;
-
-function emptyCreateForm(): CreateAssignmentFormState {
-  return {
-    plannedWorkoutId: '',
-    scheduledDate: '',
-    mode: 'single',
-    athleteId: '',
-    athleteIds: [],
-    groupId: '',
-  };
-}
 
 function emptyFilters(): FilterState {
   return {
     status: '',
     athleteId: '',
+    groupId: '',
     dateFrom: '',
     dateTo: '',
   };
 }
 
-type AssignmentView = 'board' | 'list';
+type AssignmentView = AssignmentsView;
 
 const SELECT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
 
 const VIEW_OPTIONS: ReadonlyArray<SegmentOption<AssignmentView>> = [
-  { value: 'board', label: 'Week board' },
-  { value: 'list', label: 'List' },
+  { value: 'board', label: tk('Week') },
+  { value: 'athletes', label: tk('Board') },
+  { value: 'list', label: tk('List') },
 ];
-
-const TARGET_MODE_OPTIONS: ReadonlyArray<SegmentOption<AssignmentTargetMode>> = [
-  { value: 'single', label: 'Athlete' },
-  { value: 'multiple', label: 'Athletes' },
-  { value: 'group', label: 'Group' },
-];
-
-function deliveryStatusTone(status: string): GlassTone {
-  if (status === 'sent' || status === 'sending') return 'planned';
-  if (status === 'completed') return 'actual';
-  if (status === 'failed') return 'missed';
-  return 'neutral';
-}
-
-function deliveryStatusLabel(status: AssignmentDeliveryStatus) {
-  switch (status) {
-    case 'not_sent':
-      return 'Not sent';
-    case 'sending':
-      return 'Sending';
-    case 'sent':
-      return 'Sent';
-    case 'failed':
-      return 'Failed';
-    case 'completed':
-      return 'Completed';
-    default:
-      return status;
-  }
-}
 
 function athleteDisplay(athlete: Athlete) {
   return athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
-}
-
-function formatEstimateParts(totalSeconds: number, totalMeters: number, averagePace: string) {
-  const parts = [];
-  if (totalSeconds > 0) parts.push(formatDuration(totalSeconds));
-  if (totalMeters > 0) parts.push(formatDistance(totalMeters));
-  if (averagePace && averagePace !== '\u2014') parts.push(averagePace);
-  return parts.join(' · ');
-}
-
-function estimateUnavailableText(reason: AthleteEstimateRow['unavailableReason']) {
-  if (reason === 'open_steps') return 'Open steps do not have estimated distance or time.';
-  return 'Missing base pace — estimate unavailable';
 }
 
 function getAssignmentActionKey(assignment: AssignedWorkout, index: number) {
@@ -206,18 +167,16 @@ export function PlanningAssignments() {
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [plannedWorkouts, setPlannedWorkouts] = useState<PlannedWorkout[]>([]);
+  const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [filters, setFilters] = useState<FilterState>(emptyFilters);
+  // `?athleteId=…&view=list` (Needs attention "Resend") opens one athlete's workouts as a list.
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState<FilterState>(() => ({ ...emptyFilters(), athleteId: searchParams.get('athleteId')?.trim() || '' }));
 
+  // "Schedule workout": the one schedule dialog, picking from the Library.
   const [createOpen, setCreateOpen] = useState(false);
-  const [createForm, setCreateForm] = useState<CreateAssignmentFormState>(emptyCreateForm);
-  const [createError, setCreateError] = useState('');
-  const [creating, setCreating] = useState(false);
-  const [expandedEstimateAthletes, setExpandedEstimateAthletes] = useState<Set<string>>(new Set());
-  const [createPreviewItems, setCreatePreviewItems] = useState<WorkoutAssignmentPreviewItem[]>([]);
-  const [createPreviewError, setCreatePreviewError] = useState('');
 
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [rescheduleTarget, setRescheduleTarget] = useState<AssignedWorkout | null>(null);
@@ -233,56 +192,78 @@ export function PlanningAssignments() {
   const [cancelBatchLoading, setCancelBatchLoading] = useState(false);
   const [sendingBatchId, setSendingBatchId] = useState<string | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
-  const [view, setView] = useState<AssignmentView>('board');
+  // `?view=athletes` opens the coach board (athletes by day); `?view=list` the list.
+  const [view, setView] = useState<AssignmentView>(() => (searchParams.get('view') === 'athletes' ? 'athletes' : searchParams.get('view') === 'list' ? 'list' : 'board'));
+  // The cell "+" on the board opens the schedule dialog on that athlete and day.
+  const [cellPreset, setCellPreset] = useState<{ athleteId: string; date: string } | null>(null);
+  const assignmentsRequest = useRef(0);
   const [focusKey, setFocusKey] = useState<string | null>(null);
-  const [weekStart, setWeekStart] = useState(() => startOfIsoWeek(todayIsoDate()));
+  // Sunday-first weeks, like the coach hub and the copy-week endpoint.
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(todayIsoDate()));
   const [selectedDate, setSelectedDate] = useState(() => todayIsoDate());
 
+  // "Copy this week to…"
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copyTargetWeek, setCopyTargetWeek] = useState('');
+  const [copyScope, setCopyScope] = useState<CopyWeekScope>('club');
+  const [copyError, setCopyError] = useState('');
+  const [copying, setCopying] = useState(false);
+  const [copyResult, setCopyResult] = useState<CopyWeekResultState | null>(null);
+  const [undoingCopy, setUndoingCopy] = useState(false);
+
   const loadBaseData = useCallback(async () => {
-    const [athleteResponse, groupResponse, plannedResponse] = await Promise.all([
+    const [athleteResponse, groupResponse, templateResponse, plannedResponse] = await Promise.all([
       getPlanningAthletes(clubId),
       getPlanningGroups(clubId),
-      getPlannedWorkouts(clubId),
+      getWorkoutTemplates(clubId),
+      // Hidden Library snapshots too: older rows fall back to their steps for an estimate.
+      getPlannedWorkouts(clubId, { includeHidden: true }),
     ]);
 
     setAthletes(athleteResponse.items);
     setGroups(groupResponse.items);
+    setTemplates(templateResponse.items);
     setPlannedWorkouts(plannedResponse.items);
   }, [clubId]);
 
+  // The week views load only the visible week (dateFrom/dateTo); the list keeps its filters.
+  // Only the latest request lands, so quick week clicks never show an older week.
   const loadAssignments = useCallback(async (nextFilters: FilterState) => {
+    const request = ++assignmentsRequest.current;
     try {
       setLoading(true);
       setError('');
-
-      const query: CoachAssignmentsQuery = { clubId };
-      if (nextFilters.athleteId) query.athleteId = nextFilters.athleteId;
-      if (nextFilters.dateFrom) query.dateFrom = nextFilters.dateFrom;
-      if (nextFilters.dateTo) query.dateTo = nextFilters.dateTo;
-      if (nextFilters.status) query.status = nextFilters.status;
-
-      const response = await listCoachAssignments(query);
-      setAssignments(response.items);
+      const response = await listCoachAssignments(buildAssignmentsQuery(clubId, view, nextFilters, weekStart));
+      if (request === assignmentsRequest.current) setAssignments(response.items);
     } catch (err) {
+      if (request !== assignmentsRequest.current) return;
       setAssignments([]);
       setError(toApiError(err).message);
     } finally {
-      setLoading(false);
+      if (request === assignmentsRequest.current) setLoading(false);
     }
-  }, [clubId]);
+  }, [clubId, view, weekStart]);
 
-  const reloadAll = useCallback(async () => {
+  const loadBase = useCallback(async () => {
     try {
       await loadBaseData();
-      await loadAssignments(filters);
     } catch (err) {
       setError(toApiError(err).message);
     }
-  }, [filters, loadAssignments, loadBaseData]);
+  }, [loadBaseData]);
+
+  const reloadAll = useCallback(async () => {
+    await loadBase();
+    await loadAssignments(filters);
+  }, [filters, loadAssignments, loadBase]);
 
   useEffect(() => {
-    void reloadAll();
-  }, [reloadAll]);
+    void loadBase();
+  }, [loadBase]);
+
+  useEffect(() => {
+    void loadAssignments(filters);
+  }, [filters, loadAssignments]);
 
   const athleteMap = useMemo(() => {
     const map = new Map<string, Athlete>();
@@ -310,6 +291,8 @@ export function PlanningAssignments() {
     });
     return map;
   }, [sortedAssignments]);
+  // "For all athletes" moves and cancels only where the batch is one workout on one day.
+  const uniformBatchIds = useMemo(() => findUniformBatchIds(sortedAssignments), [sortedAssignments]);
   const firstAssignmentIdByBatch = useMemo(() => {
     const map = new Map<string, string>();
     sortedAssignments.forEach((assignment) => {
@@ -330,109 +313,18 @@ export function PlanningAssignments() {
     [groups],
   );
 
-  const activePlannedWorkouts = useMemo(
-    () => plannedWorkouts.filter((plannedWorkout) => plannedWorkout.status !== 'archived'),
-    [plannedWorkouts],
+  const libraryOptions = useMemo(
+    () => templates
+      .filter((template) => template.status !== 'archived')
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map(scheduleSourceFromTemplate),
+    [templates],
   );
   const plannedWorkoutMap = useMemo(() => {
     const map = new Map<string, PlannedWorkout>();
     plannedWorkouts.forEach((plannedWorkout) => map.set(plannedWorkout.plannedWorkoutId, plannedWorkout));
     return map;
   }, [plannedWorkouts]);
-  const selectedCreatePlannedWorkout = useMemo(
-    () => (createForm.plannedWorkoutId ? plannedWorkoutMap.get(createForm.plannedWorkoutId) ?? null : null),
-    [createForm.plannedWorkoutId, plannedWorkoutMap],
-  );
-  const selectedCreateGroup = useMemo(
-    () => (createForm.groupId ? groupMap.get(createForm.groupId) ?? null : null),
-    [createForm.groupId, groupMap],
-  );
-  const createRecipients = useMemo(() => {
-    if (createForm.mode === 'single') {
-      const single = athleteMap.get(createForm.athleteId);
-      return single ? [single] : [];
-    }
-    if (createForm.mode === 'multiple') {
-      return createForm.athleteIds.map((id) => athleteMap.get(id)).filter((athlete): athlete is Athlete => Boolean(athlete));
-    }
-    if (createForm.mode === 'group' && selectedCreateGroup) {
-      return selectedCreateGroup.memberAthleteIds
-        .map((id) => athleteMap.get(id))
-        .filter((athlete): athlete is Athlete => Boolean(athlete));
-    }
-    return [];
-  }, [athleteMap, createForm.athleteId, createForm.athleteIds, createForm.mode, selectedCreateGroup]);
-  const createRecipientSummary = useMemo(() => {
-    if (createForm.mode === 'single') return createRecipients.length === 1 ? `${athleteDisplay(createRecipients[0])} — 1 athlete` : 'Single athlete';
-    if (createForm.mode === 'multiple') return `${createRecipients.length} athletes selected`;
-    if (createForm.mode === 'group') return `${selectedCreateGroup?.name || 'Selected group'} — ${createRecipients.length} athletes`;
-    return 'Recipients not selected';
-  }, [createForm.mode, createRecipients, selectedCreateGroup?.name]);
-
-  useEffect(() => {
-    if (!createOpen || !createForm.plannedWorkoutId || !createForm.scheduledDate || createRecipients.length === 0) {
-      setCreatePreviewItems([]);
-      setCreatePreviewError('');
-      return;
-    }
-
-    let cancelled = false;
-    setCreatePreviewError('');
-    setCreatePreviewItems([]);
-    void previewPlannedWorkoutAssignments(createForm.plannedWorkoutId, {
-      clubId,
-      coachEmail,
-      scheduledDate: createForm.scheduledDate,
-      athleteId: createForm.mode === 'single' ? createForm.athleteId : undefined,
-      athleteIds: createForm.mode === 'multiple' ? createForm.athleteIds : undefined,
-      groupId: createForm.mode === 'group' ? createForm.groupId : undefined,
-    }).then((response) => {
-      if (!cancelled) setCreatePreviewItems(response.items);
-    }).catch((err) => {
-      if (!cancelled) {
-        setCreatePreviewItems([]);
-        setCreatePreviewError(toApiError(err).message);
-      }
-    });
-
-    return () => { cancelled = true; };
-  }, [clubId, coachEmail, createForm, createOpen, createRecipients.length]);
-
-  const createEstimateRows = useMemo<AthleteEstimateRow[]>(() => {
-    if (!selectedCreatePlannedWorkout) return [];
-    return createRecipients.map((athlete) => {
-      const base10kPaceSeconds = athlete.base10kPaceSeconds ?? null;
-      const preview = createPreviewItems.find((item) => item.athleteId === athlete.athleteId);
-      if (!preview) {
-        return {
-          athleteId: athlete.athleteId,
-          name: athleteDisplay(athlete),
-          base10kPaceSeconds: null,
-          totalSeconds: 0,
-          totalMeters: 0,
-          averagePace: '\u2014',
-          hasEstimate: false,
-          missingBasePace: false,
-          unavailableReason: 'open_steps',
-          steps: selectedCreatePlannedWorkout.steps,
-        };
-      }
-      const totals = calculateSmartWorkoutTotals(preview.resolvedSteps, { base10kPaceSeconds });
-      const hasEstimate = totals.totalSeconds > 0 || totals.totalMeters > 0;
-      return {
-        athleteId: athlete.athleteId,
-        name: athleteDisplay(athlete),
-        base10kPaceSeconds,
-        totalSeconds: totals.totalSeconds,
-        totalMeters: totals.totalMeters,
-        averagePace: totals.canComputeReliableAveragePace ? formatPace((totals.totalSeconds / totals.totalMeters) * 1000) : '\u2014',
-        hasEstimate,
-        missingBasePace: false,
-        unavailableReason: null,
-        steps: preview.resolvedSteps,
-      };
-    });
-  }, [createPreviewItems, createRecipients, selectedCreatePlannedWorkout]);
 
   const setFilter = (key: keyof FilterState, value: string) => {
     setFilters((current) => ({ ...current, [key]: value }));
@@ -445,63 +337,97 @@ export function PlanningAssignments() {
   };
 
   const openCreateDialog = () => {
-    setCreateForm(emptyCreateForm());
-    setCreateError('');
+    setError('');
+    setSuccess('');
+    setCellPreset(null);
     setCreateOpen(true);
   };
 
-  const setCreateField = <TKey extends keyof CreateAssignmentFormState>(
-    key: TKey,
-    value: CreateAssignmentFormState[TKey],
-  ) => {
-    setCreateForm((current) => ({ ...current, [key]: value }));
+  const openCellSchedule = (athleteId: string, date: string) => {
+    setError('');
+    setSuccess('');
+    setCellPreset({ athleteId, date });
+    setCreateOpen(true);
   };
 
-  const toggleMultiAthlete = (athleteId: string, checked: boolean) => {
-    setCreateForm((current) => {
-      const set = new Set(current.athleteIds);
-      if (checked) set.add(athleteId);
-      else set.delete(athleteId);
-      return { ...current, athleteIds: [...set] };
-    });
+  // Copy week: the scope follows the board's filter (one athlete or a group) unless the coach picks the whole club.
+  const copyFilterScope = resolveCopyWeekFilterScope({ athleteId: filters.athleteId, groupId: filters.groupId });
+  const copyFilterLabel = copyFilterScope?.kind === 'athlete'
+    ? t('Only {name}', { name: athleteMap.get(copyFilterScope.id) ? athleteDisplay(athleteMap.get(copyFilterScope.id)!) : t('this athlete') })
+    : copyFilterScope?.kind === 'group'
+      ? t('Only {name}', { name: groupMap.get(copyFilterScope.id)?.name ?? t('this group') })
+      : '';
+
+  const openCopyDialog = () => {
+    setCopyTargetWeek(defaultCopyTarget(weekStart));
+    setCopyScope(copyFilterScope ? 'filter' : 'club');
+    setCopyError('');
+    setCopyOpen(true);
   };
 
-  const submitCreate = async () => {
+  const submitCopyWeek = async () => {
+    const problem = validateCopyWeek(weekStart, copyTargetWeek);
+    if (problem) {
+      setCopyError(problem);
+      return;
+    }
     try {
-      setCreateError('');
+      setCopying(true);
+      setCopyError('');
       setError('');
       setSuccess('');
-      setCreating(true);
-
-      if (!createForm.plannedWorkoutId.trim()) throw new Error('Planned workout is required.');
-      if (!createForm.scheduledDate.trim()) throw new Error('Scheduled date is required.');
-      if (createForm.mode === 'single' && !createForm.athleteId.trim()) throw new Error('Select an athlete.');
-      if (createForm.mode === 'multiple' && createForm.athleteIds.length === 0) throw new Error('Select at least one athlete.');
-      if (createForm.mode === 'group' && !createForm.groupId.trim()) throw new Error('Select a group.');
-
-      await assignPlannedWorkout(createForm.plannedWorkoutId, {
-        clubId,
-        coachEmail,
-        scheduledDate: createForm.scheduledDate,
-        athleteId: createForm.mode === 'single' ? createForm.athleteId : undefined,
-        athleteIds: createForm.mode === 'multiple' ? createForm.athleteIds : undefined,
-        groupId: createForm.mode === 'group' ? createForm.groupId : undefined,
+      const response = await copyAssignmentWeek(buildCopyWeekRequest({
+        owner: { clubId, coachEmail },
+        sourceWeekStart: weekStart,
+        targetWeekStart: copyTargetWeek,
+        scope: copyScope,
+        filter: { athleteId: filters.athleteId, groupId: filters.groupId },
+      }));
+      setCopyOpen(false);
+      setCopyResult({
+        message: describeCopyWeekResult(response),
+        assignmentBatchId: response.assignmentBatchId,
+        canUndo: canUndoCopyWeek(response),
+        targetWeekStart: copyTargetWeek,
+        undone: false,
       });
-
-      setCreateOpen(false);
-      setSuccess('Workout scheduled.');
       await loadAssignments(filters);
     } catch (err) {
-      setCreateError(toApiError(err).message);
+      // 400s carry the reason (not a Sunday, same week, more than 500 copies).
+      setCopyError(toApiError(err).message);
     } finally {
-      setCreating(false);
+      setCopying(false);
     }
   };
 
+  const undoCopyWeek = async () => {
+    if (!copyResult?.assignmentBatchId || !copyResult.canUndo) return;
+    try {
+      setUndoingCopy(true);
+      setError('');
+      const response = await cancelAssignmentBatch({ clubId, coachEmail, assignmentBatchId: copyResult.assignmentBatchId });
+      setCopyResult({ ...copyResult, message: describeCopyUndo(response), canUndo: false, undone: true });
+      await loadAssignments(filters);
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
+      setUndoingCopy(false);
+    }
+  };
+
+  const showWeek = (nextWeekStart: string) => {
+    const days = (weeksBetween(weekStart, nextWeekStart) ?? 0) * 7;
+    setWeekStart(shiftWeeks(weekStart, days / 7));
+    setSelectedDate((current) => addDaysIso(current, days));
+    setView('board');
+    setFocusKey(null);
+  };
+
+  // "Move to…": pick another day from a week of day buttons (replaces drag-and-drop on the board).
   const openRescheduleDialog = (assignment: AssignedWorkout) => {
     setRescheduleTarget(assignment);
     setRescheduleBatchTarget(null);
-    setRescheduleDate(assignment.scheduledDate);
+    setRescheduleDate('');
     setRescheduleError('');
     setRescheduleOpen(true);
   };
@@ -509,9 +435,17 @@ export function PlanningAssignments() {
   const openRescheduleBatchDialog = (assignment: AssignedWorkout) => {
     setRescheduleBatchTarget(assignment);
     setRescheduleTarget(null);
-    setRescheduleDate(assignment.scheduledDate);
+    setRescheduleDate('');
     setRescheduleError('');
     setRescheduleOpen(true);
+  };
+
+  // The day the workout is on now: the picker opens on its week and cannot pick it again.
+  const moveFromDate = ((rescheduleBatchTarget ?? rescheduleTarget)?.scheduledDate ?? '').slice(0, 10);
+
+  const openBoardCardMove = (move: BoardCardMove<AssignedWorkout>) => {
+    if (move.kind === 'batch') openRescheduleBatchDialog(move.assignment);
+    else openRescheduleDialog(move.assignment);
   };
 
   const openCancelSingleDialog = (assignment: AssignedWorkout) => {
@@ -531,7 +465,7 @@ export function PlanningAssignments() {
       setRescheduling(true);
       setError('');
       setSuccess('');
-      if (!rescheduleDate.trim()) throw new Error('Scheduled date is required.');
+      if (!rescheduleDate.trim()) throw new Error(t('Pick a day to move it to.'));
 
       if (rescheduleBatchTarget?.assignmentBatchId && rescheduleBatchTarget.isMultiAthleteBatch) {
         const response = await rescheduleAssignmentBatch(rescheduleBatchTarget.assignmentBatchId, {
@@ -540,12 +474,12 @@ export function PlanningAssignments() {
           scheduledDate: rescheduleDate,
         });
         if (response.failedCount > 0) {
-          setError('Some athletes were updated, but Garmin update failed for others.');
+          setError(t('Some athletes were updated, but Garmin update failed for others.'));
         }
-        setSuccess(`Rescheduled ${response.rescheduledCount} workout${response.rescheduledCount === 1 ? '' : 's'}.`);
+        setSuccess(tn(response.rescheduledCount, 'Moved {count} workout to {day}.', 'Moved {count} workouts to {day}.', { day: formatDayLabel(rescheduleDate) }));
       } else if (rescheduleTarget) {
         await rescheduleAssignment(rescheduleTarget.assignedWorkoutId, { clubId, coachEmail, scheduledDate: rescheduleDate });
-        setSuccess('Scheduled workout updated.');
+        setSuccess(t('Moved to {day}.', { day: formatDayLabel(rescheduleDate) }));
       }
 
       setRescheduleOpen(false);
@@ -567,7 +501,7 @@ export function PlanningAssignments() {
       await cancelAssignment(assignment.assignedWorkoutId, { clubId, coachEmail });
       setCancelSingleOpen(false);
       setCancelSingleTarget(null);
-      setSuccess('Scheduled workout cancelled.');
+      setSuccess(t('Scheduled workout cancelled.'));
       await loadAssignments(filters);
     } catch (err) {
       setError(toApiError(err).message);
@@ -583,16 +517,31 @@ export function PlanningAssignments() {
       setSuccess('');
       const response = await cancelAssignmentBatch({ clubId, coachEmail, assignmentBatchId });
       if (response.failedCount > 0) {
-        setError('Some athletes were updated, but Garmin update failed for others.');
+        setError(t('Some athletes were updated, but Garmin update failed for others.'));
       }
       setCancelBatchOpen(false);
       setCancelBatchTarget(null);
-      setSuccess(`Cancelled for all athletes (${response.cancelledCount} workouts).`);
+      setSuccess(tn(response.cancelledCount, 'Cancelled for all athletes ({count} workout).', 'Cancelled for all athletes ({count} workouts).'));
       await loadAssignments(filters);
     } catch (err) {
       setError(toApiError(err).message);
     } finally {
       setCancelBatchLoading(false);
+    }
+  };
+
+  // B5: a key session raises "Missed a key session" in Needs attention when it is missed.
+  const handleToggleKeySession = async (assignment: AssignedWorkout) => {
+    const next = !isKeySession(assignment);
+    try {
+      setError('');
+      setSuccess('');
+      const updated = await setKeySession(assignment.assignedWorkoutId, { clubId, coachEmail, isKeySession: next });
+      const saved = typeof updated?.isKeySession === 'boolean' ? updated.isKeySession : next;
+      setAssignments((current) => applyKeySession(current, assignment.assignedWorkoutId, saved));
+      setSuccess(describeKeySessionChange(assignment.name, saved));
+    } catch (err) {
+      setError(toApiError(err).message);
     }
   };
 
@@ -602,9 +551,10 @@ export function PlanningAssignments() {
       setSuccess('');
       const response = await sendAssignmentToGarmin(assignment.assignedWorkoutId);
       if (response.deliveryStatus === 'failed') {
-        setError(response.error || response.message || 'Garmin delivery failed.');
+        // Coach wording from the error code; the raw text stays in the row's technical detail.
+        setError(formatCoachDeliveryFailure(response.lastDeliveryErrorCode));
       } else {
-        setSuccess(response.message || 'Garmin delivery updated.');
+        setSuccess(response.message || t('Garmin delivery updated.'));
       }
       await loadAssignments(filters);
     } catch (err) {
@@ -620,7 +570,7 @@ export function PlanningAssignments() {
     );
 
     if (sendable.length === 0) {
-      setSuccess('No workouts in this group need Garmin delivery.');
+      setSuccess(t('No workouts in this group need Garmin delivery.'));
       return;
     }
 
@@ -634,7 +584,7 @@ export function PlanningAssignments() {
           return {
             assignment: item,
             ok: response.deliveryStatus !== 'failed',
-            message: response.error || response.message || '',
+            message: describeCoachDeliveryFailure(response.lastDeliveryErrorCode).label,
           };
         } catch (err) {
           return {
@@ -653,12 +603,17 @@ export function PlanningAssignments() {
       if (failed.length > 0) {
         const firstFailure = failed[0];
         setError(
-          `${sentCount} sent, ${alreadySentCount} already sent, ${failed.length} failed. `
-          + `${firstFailure.assignment.athleteEmail}: ${firstFailure.message}`,
+          t('{sent} sent, {already} already sent, {failed} failed. {email}: {message}', {
+            sent: sentCount,
+            already: alreadySentCount,
+            failed: failed.length,
+            email: firstFailure.assignment.athleteEmail,
+            message: firstFailure.message,
+          }),
         );
       }
       if (sentCount > 0) {
-        setSuccess(`Sent ${sentCount} workout${sentCount === 1 ? '' : 's'} to Garmin for this group.`);
+        setSuccess(tn(sentCount, 'Sent {count} workout to Garmin for this group.', 'Sent {count} workouts to Garmin for this group.'));
       }
       await loadAssignments(filters);
     } finally {
@@ -670,7 +625,7 @@ export function PlanningAssignments() {
     if (assignment.estimatedDurationSeconds != null || assignment.estimatedDistanceMeters != null || assignment.estimateStatus) {
       if (assignment.estimateStatus === 'unavailable') {
         return {
-          text: 'Estimate unavailable',
+          text: t('Estimate unavailable'),
           warning: assignment.estimateWarnings?.[0] || '',
         };
       }
@@ -678,11 +633,11 @@ export function PlanningAssignments() {
       if (assignment.estimateStatus === 'partial') {
         const distanceText =
           assignment.estimatedDistanceMeters && assignment.estimatedDistanceMeters > 0
-            ? `at least ${formatDistance(assignment.estimatedDistanceMeters)}`
-            : 'distance —';
+            ? t('at least {distance}', { distance: formatDistance(assignment.estimatedDistanceMeters) })
+            : t('distance —');
         return {
-          text: `${formatDuration(assignment.estimatedDurationSeconds ?? 0)} · ${distanceText} · avg pace —`,
-          warning: assignment.estimateWarnings?.[0] || 'Partial estimate: some HR/Easy targets cannot infer distance.',
+          text: `${formatDuration(assignment.estimatedDurationSeconds ?? 0)} · ${distanceText} · ${t('avg pace —')}`,
+          warning: assignment.estimateWarnings?.[0] || t('Partial estimate: some HR/Easy targets cannot infer distance.'),
         };
       }
 
@@ -703,7 +658,7 @@ export function PlanningAssignments() {
     const base10kPaceSeconds = athlete.base10kPaceSeconds ?? null;
     if (!base10kPaceSeconds || base10kPaceSeconds <= 0) {
       return {
-        text: 'Missing base pace — estimate unavailable',
+        text: t('Missing base pace — estimate unavailable'),
         warning: '',
       };
     }
@@ -711,7 +666,7 @@ export function PlanningAssignments() {
     const totals = calculateSmartWorkoutTotals(plannedWorkout.steps, { base10kPaceSeconds });
     if (totals.totalSeconds <= 0 && totals.totalMeters <= 0) {
       return {
-        text: 'Estimate unavailable',
+        text: t('Estimate unavailable'),
         warning: '',
       };
     }
@@ -741,10 +696,10 @@ export function PlanningAssignments() {
   const recipientLabel = (group: BoardGroup<AssignedWorkout>) => {
     if (group.items.length === 1) {
       const athlete = athleteMap.get(group.items[0].athleteId);
-      return athlete ? athleteDisplay(athlete) : group.items[0].athleteEmail || 'Athlete';
+      return athlete ? athleteDisplay(athlete) : group.items[0].athleteEmail || t('Athlete');
     }
     const groupName = group.groupId ? groupMap.get(group.groupId)?.name : '';
-    return `${groupName || 'Athletes'} · ${group.items.length}`;
+    return `${groupName || t('Athletes')} · ${group.items.length}`;
   };
 
   const openBoardGroup = (group: BoardGroup<AssignedWorkout>) => {
@@ -752,30 +707,47 @@ export function PlanningAssignments() {
     setView('list');
   };
 
+  // A card opens its rows in the list; its "Move to…" button sits above that link (z-10).
   const renderBoardCard = (group: BoardGroup<AssignedWorkout>, compact: boolean) => {
     const summary = summarizeAssignmentExecution(group.items);
     const singleStatus = group.items.length === 1 ? readExecutionStatus(group.items[0]) : null;
+    const move = resolveBoardCardMove(group, uniformBatchIds);
     return (
-      <button
+      <div
         key={group.key}
-        type="button"
-        onClick={() => openBoardGroup(group)}
-        className={`g-tile flex w-full min-w-0 flex-col items-start gap-1.5 overflow-hidden text-left transition-colors hover:border-g-hair-strong ${compact ? 'p-2.5' : ''}`}
-        aria-label={`${group.name}, ${recipientLabel(group)}, ${singleStatus ? EXECUTION_STATUS_LABELS[singleStatus] : summary.label}. Show in list`}
+        className={`g-tile relative flex w-full min-w-0 flex-col items-start gap-1.5 overflow-hidden transition-colors hover:border-g-hair-strong ${compact ? 'p-2.5' : ''}`}
       >
-        <span className={`w-full break-words font-semibold leading-tight text-g-text ${compact ? 'text-[13px]' : 'text-sm'}`}>{group.name}</span>
-        <span className="g-small g-muted w-full truncate">{recipientLabel(group)}</span>
-        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {singleStatus ? (
-            <StatusBadge status={singleStatus} />
-          ) : (
-            <ToneBadge tone={summary.tone} className="max-w-full whitespace-normal text-left">{summary.label}</ToneBadge>
-          )}
-          {summary.averageCompliancePercent != null ? (
-            <span className="g-small g-num text-g-text-2" title="Average compliance">{summary.averageCompliancePercent}%</span>
-          ) : null}
-        </span>
-      </button>
+        <button
+          type="button"
+          onClick={() => openBoardGroup(group)}
+          className="flex w-full min-w-0 flex-col items-start gap-1.5 text-start after:absolute after:inset-0 after:rounded-g-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-g-accent"
+          aria-label={t('{name}, {recipient}, {status}. Show in list', { name: group.name, recipient: recipientLabel(group), status: singleStatus ? t(EXECUTION_STATUS_LABELS[singleStatus]) : summary.label })}
+        >
+          <span className={`w-full break-words font-semibold leading-tight text-g-text ${compact ? 'text-[13px]' : 'text-sm'}`}>{group.name}</span>
+          <span className="g-small g-muted w-full truncate">{recipientLabel(group)}</span>
+          <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+            {singleStatus ? (
+              <StatusBadge status={singleStatus} />
+            ) : (
+              <ToneBadge tone={summary.tone} className="max-w-full whitespace-normal text-start">{summary.label}</ToneBadge>
+            )}
+            {summary.averageCompliancePercent != null ? (
+              <span className="g-small g-num text-g-text-2" title={t('Average compliance')}>{summary.averageCompliancePercent}%</span>
+            ) : null}
+          </span>
+        </button>
+        {move ? (
+          <button
+            type="button"
+            className="g-icon-btn relative z-10 self-end"
+            title={t('Move to…')}
+            aria-label={t('Move {name} ({recipient}) to another day', { name: group.name, recipient: recipientLabel(group) })}
+            onClick={() => openBoardCardMove(move)}
+          >
+            <CalendarClock aria-hidden="true" />
+          </button>
+        ) : null}
+      </div>
     );
   };
 
@@ -783,46 +755,83 @@ export function PlanningAssignments() {
     <>
       <button type="button" className="g-btn" onClick={() => void reloadAll()}>
         <RefreshCw aria-hidden="true" />
-        Refresh
+        {t('Refresh')}
       </button>
       <button type="button" className="g-btn g-btn-accent" onClick={openCreateDialog}>
         <Plus aria-hidden="true" />
-        Schedule workout
+        {t('Schedule workout')}
       </button>
     </>
   );
 
   const today = todayIsoDate();
+  const boardAthletes = useMemo(
+    () => filterBoardAthletes(
+      athletes.filter((athlete) => athlete.status !== 'archived').map((athlete) => ({ athleteId: athlete.athleteId, name: athleteDisplay(athlete) })),
+      { groupId: filters.groupId, athleteId: filters.athleteId },
+      groups,
+    ),
+    [athletes, filters.athleteId, filters.groupId, groups],
+  );
+  const showAssignmentInList = (assignment: AssignedWorkout) => {
+    setFocusKey(assignmentBoardKey(assignment));
+    setView('list');
+  };
   const selectedDay = board.find((day) => day.date === selectedDate) ?? board[0];
 
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4 text-g-text lg:p-0">
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
-        title="Scheduled Workouts"
-        subtitle={activeView === 'board' ? `Week of ${formatWeekRange(weekStart)}` : 'Schedule planned workouts and manage status changes.'}
+        title={t(GLOSSARY.scheduledWorkouts)}
+        subtitle={activeView !== 'list' ? t('Week of {range}', { range: formatWeekRange(weekStart) }) : t('Latest changes first.')}
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 
+      {copyResult ? (
+        <div
+          className="flex min-w-0 flex-col gap-3 rounded-g-md border border-actual/35 bg-actual/10 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+          role="status"
+          data-testid="copy-week-result"
+        >
+          <span className="min-w-0 break-words text-sm text-g-text">{copyResult.message}</span>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {copyResult.canUndo ? (
+              <button type="button" className="g-btn" onClick={() => void undoCopyWeek()} disabled={undoingCopy}>
+                <Undo2 aria-hidden="true" />
+                {undoingCopy ? t('Undoing...') : t('Undo')}
+              </button>
+            ) : null}
+            {!copyResult.undone && copyResult.targetWeekStart !== weekStart ? (
+              <button type="button" className="g-btn" onClick={() => showWeek(copyResult.targetWeekStart)}>
+                {t('Show that week')}
+              </button>
+            ) : null}
+            <button type="button" className="g-icon-btn" aria-label={t('Dismiss')} onClick={() => setCopyResult(null)}>
+              <X aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+      ) : null}
       {success ? <PlanningNotice tone="success">{success}</PlanningNotice> : null}
       {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
 
-      <section className="g-card g-glass flex w-full min-w-0 max-w-full flex-col gap-3 p-[18px] lg:p-5" aria-label="Filters">
-        <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="g-card g-glass flex w-full min-w-0 max-w-full flex-col gap-3 p-[18px] lg:p-5" aria-label={t('Filters')}>
+        <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="g-field">
-            <span className="g-field-label">Status</span>
+            <span className="g-field-label">{t('Status')}</span>
             <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className={SELECT_CLASS}>
               {ASSIGNMENT_STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
           </label>
           <label className="g-field">
-            <span className="g-field-label">Athlete</span>
+            <span className="g-field-label">{t('Athlete')}</span>
             <select value={filters.athleteId} onChange={(e) => setFilter('athleteId', e.target.value)} className={SELECT_CLASS}>
-              <option value="">All athletes</option>
+              <option value="">{t('All athletes')}</option>
               {sortedAthletes.map((athlete) => (
                 <option key={athlete.athleteId} value={athlete.athleteId}>
                   {athleteDisplay(athlete)}
@@ -830,57 +839,100 @@ export function PlanningAssignments() {
               ))}
             </select>
           </label>
-          <div className="w-full min-w-0 max-w-full sm:col-span-2">
+          <label className="g-field">
+            <span className="g-field-label">{t('Group')}</span>
+            <select value={filters.groupId} onChange={(e) => setFilter('groupId', e.target.value)} className={SELECT_CLASS}>
+              <option value="">{t('All groups')}</option>
+              {sortedGroups.map((group) => (
+                <option key={group.groupId} value={group.groupId}>
+                  {group.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {activeView === 'list' ? (
+          <div className="w-full min-w-0 max-w-full sm:col-span-2 lg:col-span-2">
             <DateRangeFields
               startDate={filters.dateFrom}
               endDate={filters.dateTo}
               onStartDateChange={(value) => setFilter('dateFrom', value)}
               onEndDateChange={(value) => setFilter('dateTo', value)}
-              startLabel="Date from"
-              endLabel="Date to"
+              startLabel={t('Date from')}
+              endLabel={t('Date to')}
               className="w-full min-w-0 max-w-full"
             />
           </div>
+          ) : null}
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <SegmentedControl ariaLabel="View" value={activeView} onChange={(next) => { setView(next); if (next === 'board') setFocusKey(null); }} options={VIEW_OPTIONS} />
+          <SegmentedControl ariaLabel={t('View')} value={activeView} onChange={(next) => { setView(next); if (next === 'board') setFocusKey(null); }} options={VIEW_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))} />
           <button type="button" className="g-btn" onClick={() => void resetFilters()}>
-            Reset filters
+            {t('Reset filters')}
           </button>
         </div>
       </section>
 
-      {loading ? (
-        <GlassLoadingState label="Loading scheduled workouts..." />
+      {activeView === 'athletes' ? (
+        <CoachBoard
+          clubId={clubId}
+          coachEmail={coachEmail}
+          weekStart={weekStart}
+          today={today}
+          onWeekChange={(next) => { setWeekStart(next); setSelectedDate(next); }}
+          athletes={boardAthletes}
+          assignments={assignments}
+          onAssignmentsChange={setAssignments}
+          templates={templates}
+          loading={loading}
+          onMoveTo={openRescheduleDialog}
+          onShowInList={showAssignmentInList}
+          onToggleKey={(assignment) => void handleToggleKeySession(assignment)}
+          onScheduleCell={openCellSchedule}
+          onReload={() => void loadAssignments(filters)}
+          actions={(
+            <button type="button" className="g-btn" onClick={openCopyDialog} aria-label={t('Copy this week to another week')}>
+              <CopyPlus aria-hidden="true" />
+              {t('Copy week')}
+            </button>
+          )}
+        />
+      ) : loading ? (
+        <GlassLoadingState label={t('Loading scheduled workouts...')} />
       ) : activeView === 'board' ? (
-        <section className="flex min-w-0 flex-col gap-3" aria-label="Week board">
+        <section className="flex min-w-0 flex-col gap-3" aria-label={t('Week board')}>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <button type="button" className="g-icon-btn" aria-label="Previous week" onClick={() => shiftWeek(-7)}>
-                <ChevronLeft aria-hidden="true" />
+              <button type="button" className="g-icon-btn" aria-label={t('Previous week')} onClick={() => shiftWeek(-7)}>
+                <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
               </button>
-              <button type="button" className="g-icon-btn" aria-label="Next week" onClick={() => shiftWeek(7)}>
-                <ChevronRight aria-hidden="true" />
+              <button type="button" className="g-icon-btn" aria-label={t('Next week')} onClick={() => shiftWeek(7)}>
+                <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
               </button>
               <span className="g-h3 g-num">{formatWeekRange(weekStart)}</span>
             </div>
-            <button type="button" className="g-btn" onClick={() => { setWeekStart(startOfIsoWeek(today)); setSelectedDate(today); }}>
-              This week
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className="g-btn" onClick={openCopyDialog}>
+                <CopyPlus aria-hidden="true" />
+                {t('Copy this week to…')}
+              </button>
+              <button type="button" className="g-btn" onClick={() => { setWeekStart(startOfWeek(today)); setSelectedDate(today); }}>
+                {t('This week')}
+              </button>
+            </div>
           </div>
 
           {sortedAssignments.length === 0 ? (
             <GlassEmptyState
               icon={<CalendarDays />}
-              title="No scheduled workouts found for current filters."
-              action={<button type="button" className="g-btn g-btn-accent" onClick={openCreateDialog}>Schedule workout</button>}
+              title={t('No scheduled workouts found for current filters.')}
+              action={<button type="button" className="g-btn g-btn-accent" onClick={openCreateDialog}>{t('Schedule workout')}</button>}
             />
           ) : (
             <>
               {/* Mobile / tablet: day strip + the selected day's cards */}
               <div className="flex min-w-0 flex-col gap-3 lg:hidden">
-                <div className="g-glass grid grid-cols-7 gap-1 rounded-g-lg p-1.5" role="radiogroup" aria-label="Day">
+                <div className="g-glass grid grid-cols-7 gap-1 rounded-g-lg p-1.5" role="radiogroup" aria-label={t('Day')}>
                   {board.map((day) => {
                     const info = describeBoardDay(day.date);
                     const checked = day.date === selectedDay?.date;
@@ -890,7 +942,7 @@ export function PlanningAssignments() {
                         type="button"
                         role="radio"
                         aria-checked={checked}
-                        aria-label={`${info?.weekday ?? ''} ${info?.day ?? ''}, ${day.groups.length} workouts`}
+                        aria-label={tn(day.groups.length, '{weekday} {day}, {count} workout', '{weekday} {day}, {count} workouts', { weekday: info?.weekday ?? '', day: info?.day ?? '' })}
                         onClick={() => setSelectedDate(day.date)}
                         className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-g-md text-center ${checked ? 'bg-[image:var(--g-grad)] text-g-on-accent' : 'text-g-text-2 hover:bg-white/5'}`}
                       >
@@ -906,7 +958,7 @@ export function PlanningAssignments() {
                     {selectedDay.groups.map((group) => renderBoardCard(group, false))}
                   </div>
                 ) : (
-                  <p className="g-hint m-0 text-sm">Nothing scheduled on this day.</p>
+                  <p className="g-hint m-0 text-sm">{t('Nothing scheduled on this day.')}</p>
                 )}
               </div>
 
@@ -929,22 +981,22 @@ export function PlanningAssignments() {
                   );
                 })}
               </div>
-              <p className="g-small g-muted m-0">Select a card to manage it in the list (send to Garmin, reschedule, cancel).</p>
+              <p className="g-small g-muted m-0">{t('Select a card to manage it in the list (send to Garmin, cancel). Its calendar button moves it to another day.')}</p>
             </>
           )}
         </section>
       ) : listAssignments.length === 0 ? (
         <GlassEmptyState
           icon={<CalendarDays />}
-          title="No scheduled workouts found for current filters."
-          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreateDialog}>Schedule workout</button>}
+          title={t('No scheduled workouts found for current filters.')}
+          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreateDialog}>{t('Schedule workout')}</button>}
         />
       ) : (
         <div className="flex min-w-0 flex-col gap-3">
           {focusKey ? (
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-              <span className="g-small g-sub">Showing one board card ({listAssignments.length} {listAssignments.length === 1 ? 'athlete' : 'athletes'})</span>
-              <button type="button" className="g-btn" onClick={() => setFocusKey(null)}>Show all</button>
+              <span className="g-small g-sub">{tn(listAssignments.length, 'Showing one board card ({count} athlete)', 'Showing one board card ({count} athletes)')}</span>
+              <button type="button" className="g-btn" onClick={() => setFocusKey(null)}>{t('Show all')}</button>
             </div>
           ) : null}
           <ul className="m-0 flex min-w-0 list-none flex-col gap-2.5 p-0">
@@ -954,10 +1006,13 @@ export function PlanningAssignments() {
               const isAssigned = assignment.status === 'assigned';
               const canCancelSingle = assignment.status === 'assigned' || assignment.status === 'completed';
               const isMultiAthleteBatch = assignment.isMultiAthleteBatch === true;
-              const canRescheduleBatch = isAssigned && isMultiAthleteBatch;
-              const canCancelBatch = canCancelSingle && isMultiAthleteBatch;
+              // A copied week is one batch of many workouts and days: no "for all athletes" move or cancel there.
+              const isUniformBatch = isMultiAthleteBatch && uniformBatchIds.has(assignment.assignmentBatchId);
+              const canRescheduleBatch = isAssigned && isUniformBatch;
+              const canCancelBatch = canCancelSingle && isUniformBatch;
               const canSendToGarmin = !isMultiAthleteBatch && isAssigned && (assignment.deliveryStatus === 'not_sent' || assignment.deliveryStatus === 'failed');
-              const hasMoreActions = isAssigned || canCancelSingle || canRescheduleBatch || canCancelBatch;
+              const canToggleKey = canToggleKeySession(assignment);
+              const hasMoreActions = isAssigned || canCancelSingle || canRescheduleBatch || canCancelBatch || canToggleKey;
               const batchAssignments = assignment.assignmentBatchId
                 ? assignmentsByBatch.get(assignment.assignmentBatchId) ?? []
                 : [];
@@ -974,9 +1029,12 @@ export function PlanningAssignments() {
               const canSendBatchToGarmin = isMultiAthleteBatch && isFirstBatchAssignment && batchReadyCount > 0;
               const executionStatus = readExecutionStatus(assignment);
               const compliancePercent = assignment.compliance?.scorePercent;
+              const deliveryBadge = resolveCoachDeliveryBadge(assignment);
+              // The whole card opens the run (planned vs actual) or the planned workout; buttons sit above it.
+              const rowLink = resolveAssignmentRowLink(assignment, clubId);
 
               return (
-                <li key={actionMenuId} className="g-card g-glass min-w-0 p-[18px] lg:p-5">
+                <li key={actionMenuId} className="g-card g-glass relative min-w-0 p-[18px] transition-colors hover:border-g-hair-strong lg:p-5">
                   <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -987,26 +1045,51 @@ export function PlanningAssignments() {
                             {formatAssignmentStatusLabel(assignment.status)}
                           </ToneBadge>
                         )}
-                        <ToneBadge tone={deliveryStatusTone(assignment.deliveryStatus)} plain>
-                          Garmin: {deliveryStatusLabel(assignment.deliveryStatus)}
+                        {isKeySession(assignment) ? <KeySessionBadge /> : null}
+                        <ToneBadge tone={deliveryBadge.tone} plain className="h-auto min-h-6 max-w-full whitespace-normal py-1 text-start">
+                          {deliveryBadge.label}
                         </ToneBadge>
                         {typeof compliancePercent === 'number' ? (
-                          <span className="g-small g-num text-g-text-2" title="Compliance score">{compliancePercent}% compliance</span>
+                          <span className="g-small g-num text-g-text-2" title={t('Compliance score')}>{t('{percent}% compliance', { percent: compliancePercent })}</span>
                         ) : null}
                       </div>
-                      <p className="g-h3 m-0 break-words">{assignment.name}</p>
+                      {rowLink ? (
+                        <Link
+                          to={rowLink.to}
+                          state={rowLink.state}
+                          data-row-link={rowLink.kind}
+                          className="g-h3 m-0 inline-flex min-w-0 items-center gap-1 break-words text-g-text after:absolute after:inset-0 after:rounded-g-lg hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-g-accent"
+                        >
+                          <span className="min-w-0 break-words">{assignment.name}</span>
+                          <span className="sr-only">, {t(rowLink.label).toLowerCase()}</span>
+                          <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" />
+                        </Link>
+                      ) : (
+                        <p className="g-h3 m-0 break-words">{assignment.name}</p>
+                      )}
                       <p className="g-small g-sub m-0 break-words">
                         {athlete ? `${athleteDisplay(athlete)} (${assignment.athleteEmail})` : assignment.athleteEmail || assignment.athleteId}
                       </p>
-                      <p className="g-small g-muted m-0">Scheduled date: {formatAppDate(assignment.scheduledDate)}</p>
+                      <p className="g-small g-muted m-0">{t('Scheduled date: {date}', { date: formatAppDate(assignment.scheduledDate) })}</p>
+                      {deliveryBadge.detail ? (
+                        <div className="flex min-w-0 flex-col" data-testid="garmin-delivery-failure">
+                          <p className="g-small g-sub m-0 break-words">{deliveryBadge.detail}</p>
+                          {deliveryBadge.technicalDetail ? (
+                            <details className="g-small g-muted relative z-10 min-w-0">
+                              <summary className="inline-flex min-h-11 cursor-pointer items-center">{t('Technical detail')}</summary>
+                              <p className="m-0 break-words">{deliveryBadge.technicalDetail}</p>
+                            </details>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {isMultiAthleteBatch && isFirstBatchAssignment ? (
                         <p className="g-small g-muted m-0">
-                          Group Garmin: {batchReadyCount} ready · {batchAlreadySentCount} already sent · {batchFailedCount} failed
+                          {t('Group Garmin: {ready} ready · {sent} already sent · {failed} failed', { ready: batchReadyCount, sent: batchAlreadySentCount, failed: batchFailedCount })}
                         </p>
                       ) : null}
                     </div>
 
-                    <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end">
+                    <div className="relative z-10 flex w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end">
                       {canSendBatchToGarmin ? (
                         <button
                           type="button"
@@ -1014,7 +1097,7 @@ export function PlanningAssignments() {
                           onClick={() => void handleSendBatchToGarmin(assignment)}
                           disabled={sendingBatchId === assignment.assignmentBatchId}
                         >
-                          {sendingBatchId === assignment.assignmentBatchId ? 'Sending...' : 'Send all to Garmin'}
+                          {sendingBatchId === assignment.assignmentBatchId ? t('Sending...') : t('Send all to Garmin')}
                         </button>
                       ) : null}
                       {canSendToGarmin ? (
@@ -1023,7 +1106,7 @@ export function PlanningAssignments() {
                           className="g-btn"
                           onClick={() => void handleSendToGarmin(assignment)}
                         >
-                          Send to Garmin
+                          {t('Send to Garmin')}
                         </button>
                       ) : null}
                       {hasMoreActions ? (
@@ -1036,41 +1119,46 @@ export function PlanningAssignments() {
                               id={`assignment-actions-${actionMenuId}`}
                               type="button"
                               className="g-icon-btn shrink-0"
-                              title="More actions"
-                              aria-label={`More actions for ${assignment.name}`}
+                              title={t('More actions')}
+                              aria-label={t('More actions for {name}', { name: assignment.name })}
                             >
                               <MoreHorizontal aria-hidden="true" />
                             </button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-52">
-                            {isAssigned && !isMultiAthleteBatch ? (
+                            {canToggleKey ? (
+                              <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); void handleToggleKeySession(assignment); }}>
+                                {getKeySessionMenuLabel(isKeySession(assignment))}
+                              </DropdownMenuItem>
+                            ) : null}
+                            {isAssigned && !isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleDialog(assignment); }}>
-                                Reschedule
+                                {t('Move to…')}
                               </DropdownMenuItem>
                             ) : null}
                             {canRescheduleBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleDialog(assignment); }}>
-                                Reschedule for this athlete
+                                {t('Move this athlete to…')}
                               </DropdownMenuItem>
                             ) : null}
                             {canRescheduleBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleBatchDialog(assignment); }}>
-                                Reschedule for all athletes
+                                {t('Move all athletes to…')}
                               </DropdownMenuItem>
                             ) : null}
-                            {canCancelSingle && !isMultiAthleteBatch ? (
+                            {canCancelSingle && !isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openCancelSingleDialog(assignment); }}>
-                                Cancel workout
+                                {t('Cancel workout')}
                               </DropdownMenuItem>
                             ) : null}
-                            {canCancelSingle && isMultiAthleteBatch ? (
+                            {canCancelSingle && isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openCancelSingleDialog(assignment); }}>
-                                Cancel for this athlete
+                                {t('Cancel for this athlete')}
                               </DropdownMenuItem>
                             ) : null}
                             {canCancelBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openCancelBatchDialog(assignment); }}>
-                                Cancel for all athletes
+                                {t('Cancel for all athletes')}
                               </DropdownMenuItem>
                             ) : null}
                           </DropdownMenuContent>
@@ -1085,158 +1173,96 @@ export function PlanningAssignments() {
         </div>
       )}
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-2xl">
+      <ScheduleWorkoutDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        source={null}
+        workoutOptions={libraryOptions}
+        athletes={athletes}
+        groups={groups}
+        initialAthleteId={cellPreset?.athleteId ?? (filters.athleteId && athleteMap.has(filters.athleteId) ? filters.athleteId : undefined)}
+        initialDate={cellPreset?.date ?? (activeView === 'board' ? selectedDate : undefined)}
+        onScheduled={() => {
+          setSuccess(t('Workout scheduled.'));
+          void loadAssignments(filters);
+        }}
+        onDelivered={() => void loadAssignments(filters)}
+      />
+
+      <Dialog open={copyOpen} onOpenChange={setCopyOpen}>
+        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Schedule workout</DialogTitle>
-            <DialogDescription className="text-g-muted">Schedule a planned workout for athlete(s) or a group.</DialogDescription>
+            <DialogTitle>{t('Copy this week')}</DialogTitle>
+            <DialogDescription className="text-g-muted">
+              {t('Copies {range} to another week. Copies are not sent to Garmin.', { range: formatWeekRange(weekStart) })}
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="flex min-w-0 flex-col gap-4">
-            <label className="g-field">
-              <span className="g-field-label">Planned workout</span>
-              <select value={createForm.plannedWorkoutId} onChange={(e) => setCreateField('plannedWorkoutId', e.target.value)} className={SELECT_CLASS}>
-                <option value="">Select planned workout</option>
-                {activePlannedWorkouts.map((plannedWorkout) => (
-                  <option key={plannedWorkout.plannedWorkoutId} value={plannedWorkout.plannedWorkoutId}>
-                    {plannedWorkout.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {selectedCreatePlannedWorkout ? (
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <StepsStructureBar steps={selectedCreatePlannedWorkout.steps} height={16} />
-                <span className="g-small g-muted g-num">{formatWorkoutMeta(selectedCreatePlannedWorkout.steps)}</span>
-              </div>
-            ) : null}
-
+          <div className="flex min-w-0 flex-col gap-4" data-testid="copy-week-dialog">
             <div className="flex min-w-0 flex-col gap-2">
-              <span className="g-field-label">Assign to</span>
-              <SegmentedControl
-                ariaLabel="Assign to"
-                value={createForm.mode}
-                onChange={(mode) => setCreateField('mode', mode)}
-                options={TARGET_MODE_OPTIONS}
-              />
+              <span className="g-field-label">{t('Copy to')}</span>
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <button
+                  type="button"
+                  className="g-icon-btn"
+                  aria-label={t('Earlier week')}
+                  onClick={() => setCopyTargetWeek((current) => shiftWeeks(current, -1))}
+                >
+                  <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
+                </button>
+                <span className="g-h3 g-num min-w-0 truncate text-center" aria-live="polite">
+                  {describeCopyTarget(weekStart, copyTargetWeek)}
+                </span>
+                <button
+                  type="button"
+                  className="g-icon-btn"
+                  aria-label={t('Later week')}
+                  onClick={() => setCopyTargetWeek((current) => shiftWeeks(current, 1))}
+                >
+                  <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
-            {createForm.mode === 'single' ? (
-              <label className="g-field">
-                <span className="g-field-label">Athlete</span>
-                <select value={createForm.athleteId} onChange={(e) => setCreateField('athleteId', e.target.value)} className={SELECT_CLASS}>
-                  <option value="">Select athlete</option>
-                  {sortedAthletes.map((athlete) => (
-                    <option key={athlete.athleteId} value={athlete.athleteId}>
-                      {athleteDisplay(athlete)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-
-            {createForm.mode === 'multiple' ? (
-              <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-                <legend className="g-field-label mb-2">Athletes</legend>
-                <div className="flex max-h-56 min-w-0 flex-col gap-1 overflow-y-auto rounded-g-md border border-g-hair bg-black/20 p-1.5">
-                  {sortedAthletes.map((athlete) => {
-                    const checked = createForm.athleteIds.includes(athlete.athleteId);
-                    return (
-                      <label key={athlete.athleteId} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-g-sm px-2.5 py-1.5 hover:bg-white/5">
-                        <input type="checkbox" checked={checked} onChange={(e) => toggleMultiAthlete(athlete.athleteId, e.target.checked)} className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]" />
-                        <span className="min-w-0 truncate text-sm text-g-text">{athleteDisplay(athlete)}</span>
-                        <span className="g-small g-muted min-w-0 truncate">{athlete.email}</span>
-                      </label>
-                    );
-                  })}
-                </div>
+            {copyFilterScope ? (
+              <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
+                <legend className="g-field-label mb-2">{t('Whose workouts')}</legend>
+                {([
+                  { value: 'filter', label: copyFilterLabel },
+                  { value: 'club', label: t('Whole club') },
+                ] as const).map((option) => (
+                  <label
+                    key={option.value}
+                    className={`flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border px-3.5 py-2 ${copyScope === option.value ? 'border-g-accent/50 bg-actual/10' : 'border-g-hair bg-white/[0.03] hover:bg-white/5'}`}
+                  >
+                    <input
+                      type="radio"
+                      name="copy-week-scope"
+                      value={option.value}
+                      checked={copyScope === option.value}
+                      onChange={() => setCopyScope(option.value)}
+                      className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
+                    />
+                    <span className="min-w-0 flex-1 break-words text-sm text-g-text">{option.label}</span>
+                  </label>
+                ))}
               </fieldset>
-            ) : null}
-
-            {createForm.mode === 'group' ? (
-              <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-                <legend className="g-field-label mb-2">Group</legend>
-                {sortedGroups.length === 0 ? (
-                  <p className="g-small g-muted m-0">No groups yet.</p>
-                ) : (
-                  <div className="flex max-h-64 min-w-0 flex-col gap-1.5 overflow-y-auto">
-                    {sortedGroups.map((group) => (
-                      <label
-                        key={group.groupId}
-                        className={`flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border px-3.5 py-2 ${createForm.groupId === group.groupId ? 'border-g-accent/50 bg-actual/10' : 'border-g-hair bg-white/[0.03] hover:bg-white/5'}`}
-                      >
-                        <input
-                          type="radio"
-                          name="assignment-group"
-                          value={group.groupId}
-                          checked={createForm.groupId === group.groupId}
-                          onChange={(e) => setCreateField('groupId', e.target.value)}
-                          className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
-                        />
-                        <span className="min-w-0 flex-1 truncate text-sm text-g-text">{group.name}</span>
-                        <span className="g-small g-muted g-num shrink-0">{group.memberCount} members</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </fieldset>
-            ) : null}
-
-            <DateInputField
-              label="Scheduled date"
-              value={createForm.scheduledDate}
-              onChange={(value) => setCreateField('scheduledDate', value)}
-              clearable={false}
-              className="w-full min-w-0 max-w-full"
-            />
-
-            {selectedCreatePlannedWorkout ? (
-              <div className="g-tile flex min-w-0 flex-col gap-3">
-                <span className="g-label">Scheduled Preview</span>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <KeyValueRow label="Workout" value={selectedCreatePlannedWorkout.name} />
-                  <KeyValueRow label="Date" value={createForm.scheduledDate ? formatAppDate(createForm.scheduledDate) : 'Not selected'} />
-                  <KeyValueRow label="Recipients" value={createRecipientSummary} />
-                </div>
-
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <p className="g-small m-0 font-medium text-g-text-2">Estimated workout by athlete</p>
-                  {createEstimateRows.length === 0 ? (
-                    <p className="g-small g-muted m-0">Select recipient athletes to view estimates.</p>
-                  ) : (
-                    <div className="flex flex-col gap-1.5 text-xs">
-                      {createEstimateRows.map((row) => (
-                        <AthleteEstimateBreakdown
-                          key={row.athleteId}
-                          steps={row.steps}
-                          base10kPaceSeconds={row.base10kPaceSeconds}
-                          expanded={expandedEstimateAthletes.has(row.athleteId)}
-                          onToggle={() => setExpandedEstimateAthletes((current) => { const next = new Set(current); next.has(row.athleteId) ? next.delete(row.athleteId) : next.add(row.athleteId); return next; })}
-                          name={row.name}
-                          summary={row.hasEstimate ? formatEstimateParts(row.totalSeconds, row.totalMeters, row.averagePace) : estimateUnavailableText(row.unavailableReason)}
-                          unavailable={row.steps === selectedCreatePlannedWorkout.steps ? (createPreviewError || estimateUnavailableText(row.unavailableReason)) : null}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
+            ) : (
+              <div className="flex min-w-0 flex-col gap-2">
+                <span className="g-field-label">{t('Whose workouts')}</span>
+                <p className="g-small g-sub m-0">{t('Everyone in the club. Filter by an athlete or a group to copy only theirs.')}</p>
               </div>
-            ) : null}
+            )}
           </div>
 
-          {createError ? <PlanningNotice tone="error">{createError}</PlanningNotice> : null}
+          {copyError ? <PlanningNotice tone="error">{copyError}</PlanningNotice> : null}
 
           <DialogFooter className="gap-2">
-            <button type="button" className="g-btn" onClick={() => setCreateOpen(false)}>
-              Cancel
+            <button type="button" className="g-btn" onClick={() => setCopyOpen(false)}>
+              {t('Cancel')}
             </button>
-            <button type="button" className="g-btn g-btn-accent" onClick={() => void submitCreate()} disabled={creating}>
-              {creating
-                ? 'Scheduling...'
-                : createRecipients.length > 1
-                  ? `Schedule for ${createRecipients.length} athletes`
-                  : 'Schedule workout'}
+            <button type="button" className="g-btn g-btn-accent" onClick={() => void submitCopyWeek()} disabled={copying}>
+              {copying ? t('Copying...') : t('Copy week')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -1254,21 +1280,31 @@ export function PlanningAssignments() {
       >
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>{rescheduleBatchTarget ? 'Reschedule workout for all athletes' : 'Reschedule scheduled workout'}</DialogTitle>
+            <DialogTitle className="break-words">
+              {rescheduleBatchTarget ? t('Move {name} for all athletes', { name: rescheduleBatchTarget.name }) : t('Move {name}', { name: rescheduleTarget?.name ?? t('workout') })}
+            </DialogTitle>
             <DialogDescription className="text-g-muted">
               {rescheduleBatchTarget
-                ? 'Update the scheduled date for all athletes in this batch.'
-                : 'Update the scheduled date for this workout.'}
+                ? t('Pick the day it moves to, for everyone it was scheduled for together.')
+                : t('Pick the day it moves to.')}
             </DialogDescription>
           </DialogHeader>
 
-          <DateInputField
-            label="Scheduled date"
-            value={rescheduleDate}
-            onChange={setRescheduleDate}
-            clearable={false}
-            className="w-full min-w-0 max-w-full"
-          />
+          {moveFromDate ? (
+            <DayPicker
+              key={moveFromDate}
+              label={t('Move to')}
+              value={rescheduleDate}
+              onChange={(date) => {
+                setRescheduleDate(date);
+                setRescheduleError('');
+              }}
+              today={today}
+              initialWeekStart={moveFromDate}
+              isDisabled={(date) => date === moveFromDate}
+              hint={t('Now on {day}', { day: formatDayLabel(moveFromDate) })}
+            />
+          ) : null}
 
           {rescheduleError ? <PlanningNotice tone="error">{rescheduleError}</PlanningNotice> : null}
 
@@ -1282,10 +1318,10 @@ export function PlanningAssignments() {
                 setRescheduleBatchTarget(null);
               }}
             >
-              Cancel
+              {t('Cancel')}
             </button>
-            <button type="button" className="g-btn g-btn-accent" onClick={() => void submitReschedule()} disabled={rescheduling}>
-              {rescheduling ? 'Saving...' : rescheduleBatchTarget ? 'Reschedule all athletes' : 'Save date'}
+            <button type="button" className="g-btn g-btn-accent" onClick={() => void submitReschedule()} disabled={rescheduling || !rescheduleDate}>
+              {rescheduling ? t('Moving...') : rescheduleDate ? t('Move to {day}', { day: formatDayLabel(rescheduleDate) }) : t('Pick a day')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -1294,9 +1330,9 @@ export function PlanningAssignments() {
       <Dialog open={cancelSingleOpen} onOpenChange={setCancelSingleOpen}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Cancel workout for this athlete?</DialogTitle>
+            <DialogTitle>{t('Cancel workout for this athlete?')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              This will cancel the scheduled workout for this athlete.
+              {t('This will cancel the scheduled workout for this athlete.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -1309,7 +1345,7 @@ export function PlanningAssignments() {
                 setCancelSingleTarget(null);
               }}
             >
-              Keep workout
+              {t('Keep workout')}
             </button>
             <button
               type="button"
@@ -1317,7 +1353,7 @@ export function PlanningAssignments() {
               onClick={() => cancelSingleTarget ? void handleCancelSingle(cancelSingleTarget) : undefined}
               disabled={cancelSingleLoading || !cancelSingleTarget}
             >
-              {cancelSingleLoading ? 'Cancelling...' : 'Cancel workout'}
+              {cancelSingleLoading ? t('Cancelling...') : t('Cancel workout')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -1326,9 +1362,9 @@ export function PlanningAssignments() {
       <Dialog open={cancelBatchOpen} onOpenChange={setCancelBatchOpen}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Cancel workout for all athletes?</DialogTitle>
+            <DialogTitle>{t('Cancel workout for all athletes?')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              This will cancel the scheduled workout for all athletes in the group.
+              {t('This will cancel the scheduled workout for all athletes in the group.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -1341,7 +1377,7 @@ export function PlanningAssignments() {
                 setCancelBatchTarget(null);
               }}
             >
-              Keep workouts
+              {t('Keep workouts')}
             </button>
             <button
               type="button"
@@ -1349,7 +1385,7 @@ export function PlanningAssignments() {
               onClick={() => cancelBatchTarget?.assignmentBatchId ? void handleCancelBatch(cancelBatchTarget.assignmentBatchId) : undefined}
               disabled={cancelBatchLoading || !cancelBatchTarget?.assignmentBatchId}
             >
-              {cancelBatchLoading ? 'Cancelling...' : 'Cancel for all athletes'}
+              {cancelBatchLoading ? t('Cancelling...') : t('Cancel for all athletes')}
             </button>
           </DialogFooter>
         </DialogContent>

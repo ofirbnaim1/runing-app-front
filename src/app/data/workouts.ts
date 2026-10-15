@@ -17,6 +17,8 @@ export interface Split {
 export interface Workout {
   id: string;
   date: string;
+  /** The athlete's local day (YYYY-MM-DD) when the API sends it; used for day filters. */
+  localDate?: string | null;
   title: string;
   type: 'easy' | 'tempo' | 'interval' | 'long';
   distance: number; // km

@@ -18,7 +18,8 @@ test('Workouts puts the Garmin-only label in Status and not Workout', () => {
   const statusCell = overview.match(/<td className="px-2\.5 py-2\.5 sm:px-4 sm:py-3">[\s\S]*?<\/td>/)?.[0] ?? '';
 
   assert.doesNotMatch(workoutCell, /row\.statusLabel/);
-  assert.match(statusCell, /row\.statusLabel \? 'border-zinc-700 bg-zinc-900 text-zinc-300'/);
+  // A custom label is a neutral Glass badge; otherwise the tone follows the status meaning.
+  assert.match(statusCell, /row\.statusLabel \? 'g-badge-neutral' : getWorkoutOverviewStatusClass\(row\.status\)/);
   assert.match(statusCell, /row\.statusLabel \?\? getWorkoutOverviewStatusLabel\(row\.status\)/);
   assert.match(statusCell, /whitespace-nowrap/);
 });
@@ -28,8 +29,8 @@ test('Workouts keeps coach lifecycle statuses, removes Planned tags, and retains
   const overview = read('src/app/components/workouts/WorkoutOverviewList.tsx');
 
   assert.match(workouts, /mergeRunningActivities/);
-  assert.match(overview, /return 'Completed'/);
-  assert.match(overview, /return 'Scheduled'/);
+  assert.match(overview, /return t\('Completed'\)/);
+  assert.match(overview, /return t\('Scheduled'\)/);
   assert.doesNotMatch(workouts, /showStatus: workout\.origin !== 'garmin'/);
   assert.doesNotMatch(workouts, /showOrigin: workout\.origin === 'garmin'/);
 });

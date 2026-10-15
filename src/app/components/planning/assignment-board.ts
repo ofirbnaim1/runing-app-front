@@ -1,3 +1,4 @@
+import { getLocale, t, tk } from '../../i18n/i18n.ts';
 import { normalizeExecutionStatus, type ExecutionStatus } from '../../api/execution-status.ts';
 
 // Pure helpers for the Glass "Scheduled workouts" week board: week maths on yyyy-MM-dd strings,
@@ -9,6 +10,7 @@ export type BoardAssignment = {
   assignedWorkoutId: string;
   assignmentBatchId?: string | null;
   isMultiAthleteBatch?: boolean;
+  plannedWorkoutId?: string | null;
   athleteId: string;
   groupId?: string | null;
   scheduledDate: string;
@@ -55,8 +57,14 @@ function parseIsoDate(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/**
+ * yyyy-MM-dd of a UTC-midnight date made by parseIsoDate. Board maths keeps day keys in UTC so the
+ * browser time zone never shifts a day; read the UTC fields, never toISOString() on a local date.
+ */
 export function toIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${month}-${day}`;
 }
 
 /** Local calendar date of `now` as yyyy-MM-dd. */
@@ -86,12 +94,60 @@ export function buildWeekDays(weekStart: string): string[] {
   return Array.from({ length: 7 }, (_, index) => addDaysIso(weekStart, index));
 }
 
-/** One board card per multi-athlete batch, otherwise one per assignment. */
-export function assignmentBoardKey(assignment: Pick<BoardAssignment, 'assignedWorkoutId' | 'assignmentBatchId' | 'isMultiAthleteBatch'>): string {
+/**
+ * One board card per multi-athlete batch, workout and day, otherwise one per assignment. A copied
+ * week is a single batch of many workouts and days, so the workout and the day split it into cards.
+ */
+export function assignmentBoardKey(
+  assignment: Pick<BoardAssignment, 'assignedWorkoutId' | 'assignmentBatchId' | 'isMultiAthleteBatch' | 'plannedWorkoutId' | 'scheduledDate'>,
+): string {
   if (assignment.isMultiAthleteBatch && assignment.assignmentBatchId) {
-    return `batch:${assignment.assignmentBatchId}`;
+    const parts = [`batch:${assignment.assignmentBatchId}`];
+    if (assignment.plannedWorkoutId) parts.push(assignment.plannedWorkoutId);
+    const day = (assignment.scheduledDate || '').slice(0, 10);
+    if (day) parts.push(day);
+    return parts.join(':');
   }
   return `single:${assignment.assignedWorkoutId}`;
+}
+
+/**
+ * Batches whose loaded items share one workout and one day: the only ones where "for all athletes"
+ * actions (move, cancel) mean one session. A copied week's batch spans workouts and days.
+ */
+export function findUniformBatchIds(
+  assignments: ReadonlyArray<Pick<BoardAssignment, 'assignmentBatchId' | 'isMultiAthleteBatch' | 'plannedWorkoutId' | 'scheduledDate'>>,
+): Set<string> {
+  const signatures = new Map<string, Set<string>>();
+  assignments.forEach((assignment) => {
+    if (!assignment.isMultiAthleteBatch || !assignment.assignmentBatchId) return;
+    const signature = `${assignment.plannedWorkoutId ?? ''}|${(assignment.scheduledDate || '').slice(0, 10)}`;
+    const current = signatures.get(assignment.assignmentBatchId) ?? new Set<string>();
+    current.add(signature);
+    signatures.set(assignment.assignmentBatchId, current);
+  });
+  return new Set([...signatures].filter(([, set]) => set.size === 1).map(([batchId]) => batchId));
+}
+
+export type BoardCardMove<T> =
+  | { kind: 'single'; assignment: T }
+  | { kind: 'batch'; assignment: T };
+
+/**
+ * What "Move to…" on a board card moves: the one scheduled workout, or the whole batch when the
+ * card is one workout on one day for several athletes. Null when something in the card is no
+ * longer scheduled (done or cancelled) or the card is part of a copied week's mixed batch.
+ */
+export function resolveBoardCardMove<T extends BoardAssignment & { status?: string | null }>(
+  group: Pick<BoardGroup<T>, 'items'>,
+  uniformBatchIds: ReadonlySet<string>,
+): BoardCardMove<T> | null {
+  const items = group.items;
+  if (items.length === 0 || items.some((item) => item.status !== 'assigned')) return null;
+  if (items.length === 1) return { kind: 'single', assignment: items[0] };
+  const batchId = items[0].assignmentBatchId;
+  const sameBatch = Boolean(batchId) && items.every((item) => item.isMultiAthleteBatch && item.assignmentBatchId === batchId);
+  return sameBatch && uniformBatchIds.has(batchId as string) ? { kind: 'batch', assignment: items[0] } : null;
 }
 
 function emptyCounts(): Record<ExecutionStatus, number> {
@@ -123,22 +179,22 @@ export function summarizeAssignmentExecution(items: ReadonlyArray<Pick<BoardAssi
   let tone: ExecutionSummaryTone;
 
   if (total === 0) {
-    label = 'No athletes';
+    label = t('No athletes');
     tone = 'neutral';
   } else if (active === 0) {
-    label = 'Cancelled';
+    label = t('Cancelled');
     tone = 'neutral';
   } else if (counts.partial > 0) {
-    label = `${counts.completed} done · ${counts.partial} partial`;
+    label = t('{completed} done · {partial} partial', { completed: counts.completed, partial: counts.partial });
     tone = 'partial';
   } else if (done > 0) {
-    label = `${done}/${active} done`;
+    label = t('{done}/{active} done', { done, active });
     tone = 'actual';
   } else if (counts.missed > 0) {
-    label = active === 1 ? 'Missed' : `${counts.missed}/${active} missed`;
+    label = active === 1 ? t('Missed') : t('{missed}/{active} missed', { missed: counts.missed, active });
     tone = 'missed';
   } else {
-    label = 'Scheduled';
+    label = t('Scheduled');
     tone = 'planned';
   }
 
@@ -180,14 +236,19 @@ export function buildAssignmentBoard<T extends BoardAssignment>(assignments: rea
   return days.map((date) => ({ date, groups: [...(byDay.get(date)?.values() ?? [])] }));
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS = [tk('Sun'), tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat')];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function monthName(date: Date): string {
+  if (getLocale() === 'en-US') return MONTHS[date.getUTCMonth()];
+  return new Intl.DateTimeFormat(getLocale(), { month: 'short', timeZone: 'UTC' }).format(date);
+}
 
 /** { weekday: 'Mon', day: 12, month: 'Oct' } for a yyyy-MM-dd date; null when unparseable. */
 export function describeBoardDay(value: string): { weekday: string; day: number; month: string } | null {
   const date = parseIsoDate(value);
   if (!date) return null;
-  return { weekday: WEEKDAYS[date.getUTCDay()], day: date.getUTCDate(), month: MONTHS[date.getUTCMonth()] };
+  return { weekday: t(WEEKDAYS[date.getUTCDay()]), day: date.getUTCDate(), month: monthName(date) };
 }
 
 /** "Oct 12 – 18", or "Sep 28 – Oct 4" when the week spans two months. */
@@ -196,6 +257,6 @@ export function formatWeekRange(weekStart: string): string {
   const end = describeBoardDay(addDaysIso(weekStart, 6));
   if (!start || !end) return weekStart;
   return start.month === end.month
-    ? `${start.month} ${start.day} – ${end.day}`
-    : `${start.month} ${start.day} – ${end.month} ${end.day}`;
+    ? t('{month} {start} – {end}', { month: start.month, start: start.day, end: end.day })
+    : t('{startMonth} {startDay} – {endMonth} {endDay}', { startMonth: start.month, startDay: start.day, endMonth: end.month, endDay: end.day });
 }

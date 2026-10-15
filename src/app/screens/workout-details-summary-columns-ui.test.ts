@@ -17,7 +17,7 @@ test('production Workout Details owns the approved V2 analysis surface', () => {
 });
 
 test('Main Set uses the exact approved five-column comparison', () => {
-  const orderedLabels = ['>Split<', '>Planned pace<', '>Rest<', '>Actual pace<', '>Δ<'];
+  const orderedLabels = ["{t('Step')}<", "{t('Planned pace')}<", "{t('Rest')}<", "{t('Actual pace')}<", '>Δ<'];
   let previousIndex = -1;
   for (const label of orderedLabels) {
     const nextIndex = mainTableSource.indexOf(label);
@@ -44,7 +44,7 @@ test('real production groups drive repeat, non-repeat, pace, and actual mapping'
 test('missing pace and unreliable mapping degrade to an em dash', () => {
   assert.match(helper, /return '—'/);
   assert.match(source, /!group\.hasActualData \|\| !group\.hasReliableMapping/);
-  assert.match(source, /isPlannedOnly \? '—' : mainSetSummary\.actualLabel/);
+  assert.match(source, /isPlannedOnly \? '—' : <CompactPace label=\{mainSetSummary\.actualLabel\} \/>/);
   assert.match(source, /isPlannedOnly \|\| isLegacyFallback \? '—' : mainSetSummary\.deltaLabel/);
 });
 
@@ -52,7 +52,7 @@ test('planned workouts summarize warm-up, rests and cool-down separately', () =>
   assert.match(source, /data-testid="supporting-phases-summary"/);
   assert.match(source, /summarizeSupportingPhases\(supportingStepGroups\)/);
   assert.match(source, /\{!isActualOnly && supportingPhases\.length > 0 \? \(/);
-  for (const label of ['>Part<', '>Distance<', '>Duration<', '>Avg pace<']) {
+  for (const label of ["{t('Part')}<", "{t('Distance')}<", "{t('Duration')}<", "{t('Avg pace')}<"]) {
     assert.ok(source.includes(label), label);
   }
   assert.doesNotMatch(source, /Other distance|Other duration|Other avg pace|other-workout-summary/);
@@ -61,7 +61,7 @@ test('planned workouts summarize warm-up, rests and cool-down separately', () =>
 
 test('an unplanned run shows only the Activity detail table', () => {
   assert.match(source, /\{isActualOnly \? <RecordedLaps workout=\{workout\} \/>/);
-  assert.match(source, /isActualOnly \? 'Activity detail' : 'Main set'/);
+  assert.match(source, /isActualOnly \? t\('Activity detail'\) : t\('Main set'\)/);
 });
 
 test('Main Set is directly visible without section disclosures', () => {
@@ -81,17 +81,20 @@ test('Main Set Actual pace cell contains pace only while lap detail metrics rema
 test('header summary remains one row and omits the planned origin subtitle', () => {
   assert.match(source, /data-testid="workout-summary-metrics"/);
   assert.match(source, /grid grid-cols-3/);
-  for (const label of ['Distance', 'Duration', 'Run Avg Pace']) {
-    assert.match(source, new RegExp(`>${label}<`));
+  for (const label of ['Distance', 'Duration']) {
+    assert.match(source, new RegExp(`\\{t\\('${label}'\\)\\}<`));
   }
+  // The header pace is the whole-run Avg pace, under the shared label (utils/paceMetrics).
+  assert.match(source, /<dt className="g-label">\{t\(AVG_PACE_LABEL\)\}<\/dt><dd className="m-0 g-mid g-num whitespace-nowrap">\{formatAvgPace\(workout\.avgPace\)\}<\/dd>/);
+  assert.doesNotMatch(source, /Run Avg Pace/);
   assert.match(source, /workoutOrigin === 'garmin' \? <>[\s\S]*?getRunOriginLabel\(workoutOrigin\)[\s\S]*?<\/\> : null/);
   assert.doesNotMatch(source, /workoutOrigin === 'planned' \?[\s\S]*?getRunOriginLabel/);
 });
 
 test('Main Set summary explicitly labels distance-weighted planned and actual averages', () => {
-  assert.match(source, />Planned avg<\/dt>/);
-  assert.match(source, />Actual avg<\/dt>/);
-  assert.match(source, /summarizeMainSetPaces\(allMainSetGroups\)/);
+  assert.match(source, /\{t\('Planned avg'\)\}<\/dt>/);
+  assert.match(source, /\{t\('Actual avg'\)\}<\/dt>/);
+  assert.match(source, /summarizeMainSetPaces\(allMainSetGroups, \{ oneSided: oneSidedTargets \}\)/);
   assert.match(helper, /plannedWeightedSeconds \+= plannedPace \* plannedDistance/);
   assert.match(helper, /actualTimeSeconds \+= group\.actualSummary\.timeSeconds/);
   assert.match(helper, /actualTimeSeconds \/ actualDistanceKm/);
@@ -129,9 +132,9 @@ test('mobile overflow is contained and the obsolete POC route is removed', () =>
   assert.match(source, /overflow-x-hidden sm:overflow-x-auto/);
   assert.match(source, /w-full table-fixed border-collapse sm:min-w-\[680px\]/);
   assert.doesNotMatch(source, /className="w-full min-w-\[680px\]/);
-  assert.match(source, /sm:hidden">Plan<\/span>/);
-  assert.match(source, /sm:hidden">Actual<\/span>/);
-  assert.match(source, /text-\[11px\][^\n]+sm:text-base/);
+  assert.match(source, /sm:hidden">\{t\('Plan'\)\}<\/span>/);
+  assert.match(source, /sm:hidden">\{t\('Actual'\)\}<\/span>/);
+  assert.match(source, /py-3 text-xs [^\n]+sm:text-base/);
   assert.doesNotMatch(routes, /\/dev\/workout-details-v2|WorkoutDetailsV2Poc/);
 });
 
@@ -158,4 +161,13 @@ test('delta status uses its own palette and never relies on color alone', () => 
   for (const token of ['--color-status-on-target', '--color-status-slow', '--color-status-fast']) {
     assert.match(theme, new RegExp(token));
   }
+});
+
+test('easy (one-sided) steps show their target as a range and never call slower a problem', () => {
+  assert.match(source, /const oneSidedTargets = useMemo\(\(\) => indexOneSidedPaceTargets\(workout\?\.compliance\?\.steps\), \[workout\]\);/);
+  assert.match(source, /const delta = easy \? getEasyPaceDeltaLabel\(group, isPlannedOnly, easy\) : getPaceDeltaLabel\(group, isPlannedOnly\);/);
+  assert.match(source, /describeOneSidedPaceDelta\(evaluateOneSidedPace\(getActualPaceSecondsForDisplay\(group\), easy\.range, easy\.tolerance\)\)/);
+  assert.match(source, /\{easy \? <EasyTargetLabel easy=\{easy\} \/> : getPlannedPaceLabel\(group\)\}/);
+  assert.match(source, /<PaceTargetLegend hasEasySteps=\{hasEasyMainSetSteps\} \/>/);
+  assert.match(source, /t\('Easy steps: \{text\}', \{ text: t\(EASY_SLOWER_IS_FINE\)\.toLowerCase\(\) \}\)/);
 });

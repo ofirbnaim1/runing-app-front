@@ -1,22 +1,8 @@
-// Pure helpers for the Glass workout comparison: series colours, the metric table with a "best" column,
-// the quick verdict and the per-lap pace / HR series. Everything is derived from the comparison response;
-// a metric without data gives null, never a made-up number.
+// Pure helpers for the Glass workout comparison: the metric table with a "best" column, the quick verdict
+// and the per-lap pace / HR series. Everything is derived from the comparison response; a metric without
+// data gives null, never a made-up number. Series colours live in compareColors.ts.
 import type { WorkoutComparisonItemDto, WorkoutComparisonResponseDto } from '../api/contracts';
-
-/**
- * Series colours in fixed order (validated for CVD separation on the Glass graphite surface:
- * orchid, amber, indigo, coral, teal). Series 6–8 reuse the order with a dashed line so they stay
- * distinguishable without inventing new hues.
- */
-export const COMPARE_SERIES_COLORS = ['#E58BFF', '#F5C76B', '#7C83FF', '#FF7A5C', '#5FD4C4'] as const;
-
-export function getCompareSeriesStyle(index: number) {
-  const safeIndex = Math.max(0, index);
-  return {
-    color: COMPARE_SERIES_COLORS[safeIndex % COMPARE_SERIES_COLORS.length],
-    dashed: safeIndex >= COMPARE_SERIES_COLORS.length,
-  };
-}
+import { getLocale, t, tk } from '../i18n/i18n.ts';
 
 type ItemLike = Pick<WorkoutComparisonItemDto, 'activityId' | 'workoutName' | 'activityDate' | 'date' | 'totalDistanceKm' | 'totalTimeSeconds' | 'avgHr' | 'avgPace'> & {
   localDate?: string | null;
@@ -44,7 +30,7 @@ export function getItemPaceSeconds(item: ItemLike) {
 export function getItemShortDate(item: ItemLike) {
   const match = (item.localDate || item.activityDate || item.date || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!match) return '';
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric' }).format(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
 }
 
 /** Series label: the date, or "name · date" when two selected runs share a date. */
@@ -53,7 +39,7 @@ export function buildSeriesLabels(items: ReadonlyArray<ItemLike>) {
   return items.map((item, index) => {
     const date = dates[index];
     const duplicate = !date || dates.filter((candidate) => candidate === date).length > 1;
-    const name = (item.workoutName || 'Run').trim();
+    const name = (item.workoutName || t('Run')).trim();
     return duplicate ? [name, date].filter(Boolean).join(' · ') : date;
   });
 }
@@ -100,16 +86,16 @@ export function buildCompareMetricRows(items: ReadonlyArray<ItemLike>): CompareM
   const rows: CompareMetricRow[] = [
     withBest({
       key: 'distance',
-      label: 'Distance',
+      label: t('Distance'),
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.totalDistanceKm) ? item.totalDistanceKm : null,
-        display: positive(item.totalDistanceKm) ? `${item.totalDistanceKm.toFixed(2)} km` : '—',
+        display: positive(item.totalDistanceKm) ? `${item.totalDistanceKm.toFixed(2)} ${t('km')}` : '—',
       })),
     }, null),
     withBest({
       key: 'duration',
-      label: 'Time',
+      label: t('Duration'),
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.totalTimeSeconds) ? item.totalTimeSeconds : null,
@@ -118,19 +104,19 @@ export function buildCompareMetricRows(items: ReadonlyArray<ItemLike>): CompareM
     }, null),
     withBest({
       key: 'pace',
-      label: 'Avg pace',
+      label: t('Avg pace'),
       cells: items.map((item) => {
         const pace = getItemPaceSeconds(item);
-        return { activityId: item.activityId, value: pace, display: pace ? `${formatClock(pace)} /km` : '—' };
+        return { activityId: item.activityId, value: pace, display: pace ? `${formatClock(pace)} ${t('/km')}` : '—' };
       }),
     }, 'min'),
     withBest({
       key: 'hr',
-      label: 'Avg heart rate',
+      label: t('Avg heart rate'),
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.avgHr) ? item.avgHr : null,
-        display: positive(item.avgHr) ? `${Math.round(item.avgHr)} bpm` : '—',
+        display: positive(item.avgHr) ? `${Math.round(item.avgHr)} ${t('bpm')}` : '—',
       })),
     }, 'min'),
   ];
@@ -138,7 +124,7 @@ export function buildCompareMetricRows(items: ReadonlyArray<ItemLike>): CompareM
   if (items.some((item) => typeof item.complianceScore === 'number')) {
     rows.push(withBest({
       key: 'compliance',
-      label: 'Compliance',
+      label: t('Compliance'),
       cells: items.map((item) => {
         const value = typeof item.complianceScore === 'number' && Number.isFinite(item.complianceScore) ? Math.round(item.complianceScore * 100) : null;
         return { activityId: item.activityId, value, display: value !== null ? `${value}%` : '—' };
@@ -173,13 +159,15 @@ export function buildCompareVerdict(items: ReadonlyArray<ItemLike>): CompareVerd
   if (paceDelta === 0) return null;
 
   const hrDelta = positive(fastest.item.avgHr) && positive(slowest.item.avgHr) ? Math.round(fastest.item.avgHr - slowest.item.avgHr) : null;
-  let hrText = '';
-  if (hrDelta !== null) {
-    hrText = hrDelta === 0 ? ' at the same average HR' : ` at ${Math.abs(hrDelta)} bpm ${hrDelta < 0 ? 'lower' : 'higher'} average HR`;
-  }
+  const names = { fast: fastest.label, slow: slowest.label, pace: Math.abs(paceDelta), bpm: hrDelta === null ? 0 : Math.abs(hrDelta) };
+  let headline: string;
+  if (hrDelta === null) headline = t('{fast} was {pace} s/km faster than {slow}.', names);
+  else if (hrDelta === 0) headline = t('{fast} was {pace} s/km faster than {slow} at the same average HR.', names);
+  else if (hrDelta < 0) headline = t('{fast} was {pace} s/km faster than {slow} at {bpm} bpm lower average HR.', names);
+  else headline = t('{fast} was {pace} s/km faster than {slow} at {bpm} bpm higher average HR.', names);
 
   return {
-    headline: `${fastest.label} was ${Math.abs(paceDelta)} s/km faster than ${slowest.label}${hrText}.`,
+    headline,
     paceDeltaSeconds: paceDelta,
     hrDelta,
     fastestId: fastest.item.activityId,
@@ -208,10 +196,50 @@ export function buildLapSeries(comparison: Pick<WorkoutComparisonResponseDto, 's
   }
 
   return (comparison.lapSeries ?? []).map((point) => ({
-    label: `Lap ${point.lapIndex + 1}`,
+    label: t('Lap {number}', { number: point.lapIndex + 1 }),
     values: Object.fromEntries(point.values.map((value) => [value.activityId, {
       paceSeconds: positive(value.distanceKm) && positive(value.timeSeconds) ? Math.round(value.timeSeconds / value.distanceKm) : null,
       hr: positive(value.avgHr) ? value.avgHr : null,
     }])),
   }));
+}
+
+export type ComparisonStructure = {
+  /** True when the runs line up step by step (planned runs) or lap by lap (runs without a plan). */
+  comparable: boolean;
+  /** Short note for the user when they don't; null when they do. */
+  message: string | null;
+};
+
+export const MIXED_STRUCTURE_MESSAGE = tk('Only some of these runs follow a planned workout, so only totals are compared.');
+export const DIFFERENT_STRUCTURE_MESSAGE = tk('These runs have different structures, so only totals are compared.');
+
+function normalizeStepIntensity(value: string | null | undefined) {
+  const intensity = (value || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+  return intensity === 'active' || intensity === 'interval' || intensity === 'main' || intensity === 'run' ? 'run' : intensity;
+}
+
+/**
+ * Whether the selected runs can be compared segment by segment. The backend's comparisonMode says
+ * `mixed` when only some runs have planned steps; it does not check that planned runs share a
+ * structure, so the step series is checked too: every run needs a step at every position, with the
+ * same kind of step (warm-up, run, recovery…). Runs without any plan (`actual_only`) compare lap by lap.
+ */
+export function describeComparisonStructure(
+  comparison: Pick<WorkoutComparisonResponseDto, 'comparisonMode' | 'items' | 'stepSeries'>,
+): ComparisonStructure {
+  const itemCount = comparison.items?.length ?? 0;
+  if (itemCount < 2) return { comparable: true, message: null };
+
+  if ((comparison.comparisonMode || '').trim().toLowerCase() === 'mixed') {
+    return { comparable: false, message: t(MIXED_STRUCTURE_MESSAGE) };
+  }
+
+  const sameStructure = (comparison.stepSeries ?? []).every((point) => {
+    const values = point.values ?? [];
+    if (values.length < itemCount || values.some((value) => !value.hasStep)) return false;
+    return new Set(values.map((value) => normalizeStepIntensity(value.intensity))).size <= 1;
+  });
+
+  return sameStructure ? { comparable: true, message: null } : { comparable: false, message: t(DIFFERENT_STRUCTURE_MESSAGE) };
 }

@@ -48,8 +48,17 @@
   --g-missed: #ff7a5c;
   --g-partial: #f5c76b;
   --g-sync: #93a4ff;
-  --g-positive: #eba6ff;
-  --g-negative: #ff8e74;
+
+  /* Status by meaning (single source: src/app/utils/statusTone.ts). Purple is the brand only.
+     good = green, partial = amber, bad = red, planned = blue-grey, neutral = grey. */
+  --g-good: #5fd49a;
+  --g-good-soft: #8be5b6;
+  --g-bad: #ff7a5c;
+  --g-bad-soft: #ff8e74;
+  --g-status-planned: #9aaac6;
+  --g-status-neutral: #9e97ae;
+  --g-positive: var(--g-good);
+  --g-negative: var(--g-bad-soft);
   --g-warning: #f7d184;
 
   /* Heart-rate zones */
@@ -66,16 +75,21 @@
   --g-r-sm: 10px;
 
   /* Type */
-  --g-font: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --g-font: 'Geist', 'Heebo', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Shell geometry (desktop values match the 1440 boards: rail at 40px, content at 136px) */
   --g-rail-left: clamp(16px, 2.8vw, 40px);
-  --g-rail-width: 64px;
+  --g-rail-width: 80px;
   --g-shell-gutter: clamp(16px, 3.3vw, 48px);
   --g-content-left: calc(var(--g-rail-left) + var(--g-rail-width) + 32px);
   --g-shell-top: 28px;
   --g-topbar-height: 72px;
-  --g-dock-item: clamp(44px, 12.5vw, 52px);
+  /* Nav dock items: icon + visible label. --g-dock-item is the item (and dock content) height; the
+     width comes from the item count (BottomNav sets --g-dock-count) so 5-6 items fit 360px. */
+  --g-dock-item: 54px;
+  --g-dock-item-max: 72px;
+  --g-dock-pad: 6px;
+  --g-dock-gap: 2px;
   --g-dock-bottom: calc(12px + env(safe-area-inset-bottom));
 }
 
@@ -256,13 +270,36 @@ body::after {
     font-size: 12px;
     color: var(--g-muted);
     font-weight: 500;
-    margin-left: 4px;
+    margin-inline-start: 4px;
     letter-spacing: 0;
   }
 
   .g-pos { color: var(--g-positive); }
   .g-neg { color: var(--g-negative); }
   .g-warn { color: var(--g-warning); }
+
+  /* Status text and fills by meaning (statusTone.ts). */
+  .g-tone-good { color: var(--g-good-soft); }
+  .g-tone-partial { color: var(--g-warning); }
+  .g-tone-bad { color: var(--g-bad-soft); }
+  .g-tone-planned { color: var(--g-status-planned); }
+  .g-tone-neutral { color: var(--g-text-2); }
+  .g-tone-brand { color: var(--g-accent); }
+  .g-fill-good { background: var(--g-good); }
+  .g-fill-partial { background: var(--g-partial); }
+  .g-fill-bad { background: var(--g-bad); }
+  .g-fill-planned { background: var(--g-status-planned); }
+  .g-fill-neutral { background: var(--g-status-neutral); }
+  .g-fill-brand { background: var(--g-accent); }
+
+  /* Status glyph (✓ ◐ ✕ ○ –): the shape that goes with the colour. */
+  .g-glyph {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    flex: none;
+    vertical-align: middle;
+  }
 
   .g-link {
     color: var(--g-accent);
@@ -374,6 +411,15 @@ body::after {
     filter: brightness(1.06);
   }
 
+  /* Destructive confirm (reset password, delete): red by meaning, never the brand purple. */
+  .g-btn-danger {
+    color: var(--g-bad-soft);
+    border-color: rgba(255, 122, 92, 0.4);
+    background: linear-gradient(180deg, rgba(255, 122, 92, 0.16), rgba(255, 122, 92, 0.06));
+  }
+
+  .g-btn-danger:hover { background: linear-gradient(180deg, rgba(255, 122, 92, 0.24), rgba(255, 122, 92, 0.1)); }
+
   .g-btn-sm {
     height: 34px;
     padding: 0 14px;
@@ -471,6 +517,9 @@ body::after {
     flex: none;
   }
 
+  /* Link options (route tabs such as Progress) look like the buttons. */
+  a.g-seg-option { text-decoration: none; }
+
   .g-seg-option:hover { color: var(--g-text-2); }
 
   .g-seg-option.is-on,
@@ -480,6 +529,9 @@ body::after {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.45);
   }
 
+  /* Opt-in 44px options for touch-first controls, e.g. the schedule dialog. */
+  .g-seg-touch .g-seg-option { height: 44px; padding: 0 16px; }
+
   .g-dock {
     border-radius: 999px;
     padding: 6px;
@@ -488,17 +540,19 @@ body::after {
   /* Floating filter dock: above the mobile nav dock, near the bottom edge on desktop. */
   .g-dock-floating {
     position: fixed;
-    left: 50%;
+    inset-inline-start: 50%;
     transform: translateX(-50%);
-    bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 14px + 12px);
+    bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad) + 12px);
     z-index: 35;
     max-width: calc(100vw - 32px);
   }
 
+  [dir='rtl'] .g-dock-floating { transform: translateX(50%); }
+
   @media (min-width: 1024px) {
     .g-dock-floating {
       bottom: 28px;
-      left: calc(var(--g-content-left) + (100vw - var(--g-content-left) - var(--g-shell-gutter)) / 2);
+      inset-inline-start: calc(var(--g-content-left) + (100vw - var(--g-content-left) - var(--g-shell-gutter)) / 2);
       max-width: calc(100vw - var(--g-content-left) - var(--g-shell-gutter));
     }
   }
@@ -547,13 +601,13 @@ body::after {
     content: '';
     position: absolute;
     top: 2px;
-    left: 2px;
+    inset-inline-start: 2px;
     width: 22px;
     height: 22px;
     border-radius: 50%;
     background: linear-gradient(180deg, #ffffff, #dcd6e6);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-    transition: left 0.15s ease;
+    transition: inset-inline-start 0.15s ease;
   }
 
   .g-toggle.is-on,
@@ -564,7 +618,7 @@ body::after {
   }
 
   .g-toggle.is-on::after,
-  .g-toggle[aria-checked='true']::after { left: 20px; }
+  .g-toggle[aria-checked='true']::after { inset-inline-start: 20px; }
 
   .g-field {
     display: flex;
@@ -675,29 +729,55 @@ body::after {
 
   .g-badge-plain::before { display: none; }
 
+  /* `actual` is the legacy name of the "done" badge: it reads as good (green), not orchid. */
+  .g-badge-good,
   .g-badge-actual {
-    color: #eba6ff;
-    background: rgba(229, 139, 255, 0.1);
-    box-shadow: inset 0 0 0 1px rgba(229, 139, 255, 0.28);
+    color: var(--g-good-soft);
+    background: rgba(95, 212, 154, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(95, 212, 154, 0.3);
   }
 
   .g-badge-planned,
   .g-badge-sync {
-    color: #a9b6ff;
-    background: rgba(147, 164, 255, 0.1);
-    box-shadow: inset 0 0 0 1px rgba(147, 164, 255, 0.28);
+    color: #b4c1da;
+    background: rgba(154, 170, 198, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(154, 170, 198, 0.28);
   }
 
+  /* Planned is a hollow ring, not a filled dot, so it differs by shape too. */
+  .g-badge-planned::before,
+  .g-badge-sync::before {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px currentColor;
+  }
+
+  .g-badge-bad,
   .g-badge-missed {
-    color: #ff8e74;
+    color: var(--g-bad-soft);
     background: rgba(255, 122, 92, 0.1);
     box-shadow: inset 0 0 0 1px rgba(255, 122, 92, 0.3);
+  }
+
+  /* Missed is a square, not a dot. */
+  .g-badge-bad::before,
+  .g-badge-missed::before { border-radius: 1px; }
+
+  .g-badge-brand {
+    color: var(--g-accent-soft);
+    background: rgba(227, 160, 255, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(227, 160, 255, 0.28);
   }
 
   .g-badge-partial {
     color: #f7d184;
     background: rgba(245, 199, 107, 0.1);
     box-shadow: inset 0 0 0 1px rgba(245, 199, 107, 0.28);
+  }
+
+  /* Partial is a half-filled dot. */
+  .g-badge-partial::before {
+    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+    box-shadow: inset 0 0 0 1.5px currentColor;
   }
 
   .g-badge-neutral {
@@ -741,6 +821,8 @@ body::after {
   .g-progress-actual > span { background: var(--g-actual); }
   .g-progress-partial > span { background: var(--g-partial); box-shadow: 0 0 12px rgba(245, 199, 107, 0.45); }
   .g-progress-missed > span { background: var(--g-missed); box-shadow: 0 0 12px rgba(255, 122, 92, 0.45); }
+  .g-progress-good > span { background: var(--g-good); box-shadow: 0 0 12px rgba(95, 212, 154, 0.45); }
+  .g-progress-bad > span { background: var(--g-bad); box-shadow: 0 0 12px rgba(255, 122, 92, 0.45); }
 
   .g-zones {
     display: flex;
@@ -769,12 +851,12 @@ body::after {
   }
 
   .g-table th {
-    text-align: left;
-    font-size: 10.5px;
+    text-align: start;
+    font-size: 12px;
     font-weight: 600;
     color: var(--g-muted);
     text-transform: uppercase;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.1em;
     padding: 12px;
     border-bottom: 1px solid var(--g-hair);
   }
@@ -850,7 +932,7 @@ body::after {
   }
 
   .g-topbar-actions {
-    margin-left: auto;
+    margin-inline-start: auto;
     align-items: center;
     gap: 10px;
     min-width: 0;
@@ -860,7 +942,7 @@ body::after {
   .g-rail {
     position: fixed;
     z-index: 40;
-    left: var(--g-rail-left);
+    inset-inline-start: var(--g-rail-left);
     top: calc(var(--g-shell-top) + var(--g-topbar-height) + 24px);
     width: var(--g-rail-width);
     max-height: calc(100dvh - var(--g-shell-top) - var(--g-topbar-height) - 48px);
@@ -877,18 +959,34 @@ body::after {
 
   .g-nav-link {
     position: relative;
-    display: grid;
-    place-items: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
     flex: none;
-    border-radius: 50%;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 16px;
     color: var(--g-muted);
     text-decoration: none;
     transition: color 0.15s ease, background-color 0.15s ease;
   }
 
+  /* Visible label under the icon: short words (8 characters at most), never below 11px. */
+  .g-nav-label {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    font: 600 11px/1.1 var(--g-font);
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+    text-overflow: clip;
+  }
+
   .g-nav-link:hover { color: var(--g-text); }
 
-  .g-nav-link svg { width: 19px; height: 19px; }
+  .g-nav-link svg { width: 20px; height: 20px; flex: none; }
 
   .g-nav-link.is-on,
   .g-nav-link[aria-current='page'] {
@@ -898,32 +996,38 @@ body::after {
   }
 
   .g-rail .g-nav-link {
-    width: 46px;
-    height: 46px;
+    width: 64px;
+    height: 56px;
   }
 
   /* Bottom nav dock (mobile / tablet) */
   .g-nav-dock {
     pointer-events: auto;
     display: flex;
-    gap: 4px;
-    padding: 7px;
-    border-radius: 999px;
+    gap: var(--g-dock-gap);
+    padding: var(--g-dock-pad);
+    border-radius: 24px;
     max-width: calc(100vw - 24px);
   }
 
+  /* Share the width the phone leaves (24px page inset, dock padding, gaps) between the items. */
   .g-nav-dock .g-nav-link {
-    width: var(--g-dock-item);
+    width: min(
+      var(--g-dock-item-max),
+      calc((100vw - 24px - 2 * var(--g-dock-pad) - (var(--g-dock-count, 5) - 1) * var(--g-dock-gap)) / var(--g-dock-count, 5))
+    );
     height: var(--g-dock-item);
+    border-radius: 18px;
   }
 
   @media (min-width: 1024px) {
     .g-shell {
       padding: var(--g-shell-top) var(--g-shell-gutter) 32px var(--g-content-left);
+      padding-inline: var(--g-content-left) var(--g-shell-gutter);
     }
 
     .g-shell.g-shell-no-rail {
-      padding-left: var(--g-shell-gutter);
+      padding-inline-start: var(--g-shell-gutter);
     }
 
     .g-topbar {
@@ -985,16 +1089,47 @@ body::after {
 
   .g-state-icon svg { width: 24px; height: 24px; }
 
+  .g-state-icon-bad {
+    color: var(--g-bad-soft);
+    background: rgba(255, 122, 92, 0.1);
+    box-shadow: inset 0 0 0 1px rgba(255, 122, 92, 0.28);
+  }
+
+  /* Skeleton placeholder: a soft shimmer, still under reduced motion. */
+  .g-skeleton {
+    display: block;
+    width: 100%;
+    border-radius: var(--g-r-sm);
+    background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.04) 100%);
+    background-size: 200% 100%;
+    animation: g-skeleton-shimmer 1.4s ease-in-out infinite;
+  }
+
+  .g-skeleton-pill { border-radius: 999px; }
+
+  @keyframes g-skeleton-shimmer {
+    0% { background-position: 100% 0; }
+    100% { background-position: -100% 0; }
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .g-btn,
     .g-nav-link,
     .g-toggle::after { transition: none; }
+    .g-skeleton { animation: none; }
   }
 }
 
 /* ------------------------------------------------------------------ */
 /* Legacy-screen compatibility (unlayered on purpose)                  */
 /* ------------------------------------------------------------------ */
+
+/* Room under the content for the labelled nav dock (beats the 5rem default in index.css). */
+@media (max-width: 1023.98px) {
+  .g-shell.app-shell-with-bottom-nav {
+    padding-bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad) + 16px);
+  }
+}
 
 /* Full-page screen roots that still paint an opaque page colour let the glass scene show through. */
 :is(.app-screen, .min-h-screen):is(.bg-zinc-950, .bg-black, .bg-\[\#080a0d\]) {
@@ -1017,4 +1152,42 @@ body::after {
   textarea {
     font-size: 16px !important;
   }
+
+  /* Touch targets: small buttons and icon buttons are at least 44px to the finger, even when a
+     screen sizes them smaller with utilities (unlayered, so this wins over them). */
+  .g-btn-sm {
+    min-height: 44px;
+  }
+
+  .g-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* B11: workout route map (Leaflet). Tiles are dimmed to sit on the dark glass. */
+.g-route-map {
+  width: 100%;
+  height: 320px;
+  min-height: 240px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--g-hair);
+  background: #1a1722;
+}
+.g-route-map .leaflet-tile-pane { filter: brightness(0.82) contrast(0.95) saturate(0.85); }
+.g-route-map .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; font-size: 20px; }
+.g-route-map .leaflet-control-attribution { font-size: 11px; }
+
+/* RTL: values that must keep their left-to-right shape (numbers, emails, secrets). */
+.g-num { unicode-bidi: isolate; }
+input[type='email'],
+input[type='url'],
+input[type='password'],
+input[type='number'],
+input[type='tel'],
+input[type='time'],
+input[type='date'] {
+  direction: ltr;
+  text-align: end;
 }

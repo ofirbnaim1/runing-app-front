@@ -1,25 +1,28 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Calendar } from 'lucide-react';
-import { Card } from '../components/ui/card';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { GlassEmptyState, GlassErrorState, GlassSkeleton, PageHeader } from '../components/glass';
 import { SortableColumnHeader, parseDateSortValue, useSortableRows, type SortValue } from '../components/table/sorting';
 import type {
-  WeeklyComparisonPeriodRequestDto,
   WeeklyComparisonResponseDto,
   WeeklyComparisonPeriodSummaryDto,
   WorkoutSummaryListItemDto,
 } from '../api/contracts';
 import { compareWeekly, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
-import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
-import { formatDistance, formatDuration, formatWeekRangeCompact } from '../utils/formatters';
+import { ltr, t } from '../i18n/i18n.ts';
+import { formatDistance, formatDuration } from '../utils/formatters';
+import { getChangeMeaning, getStatusTone } from '../utils/statusTone';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
+import {
+  WEEKLY_RANGE_OPTIONS,
+  buildWeekLabel,
+  buildWeekOptions,
+  type WeekOption,
+  type WeeklyVisibleRange,
+} from '../utils/weeklyComparisonWeeks';
 import { WeeklyOverview } from '../components/weekly/WeeklyOverview';
-
-type WeekOption = WeeklyComparisonPeriodRequestDto & {
-  id: string;
-};
+import { AthleteFitnessSection } from '../components/fitness/AthleteFitnessSection';
 
 type WeeklyComparisonPanelProps = {
   embedded?: boolean;
@@ -30,7 +33,6 @@ type WeeklyComparisonPanelProps = {
   runs?: WorkoutSummaryListItemDto[] | null;
 };
 
-type VisibleRange = '4' | '8' | '12' | 'all';
 type ChangeState = 'up' | 'down' | 'flat' | 'new' | 'none';
 type WeeklySortKey = 'week' | 'distance' | 'time' | 'runs';
 
@@ -41,96 +43,6 @@ type TableRow = WeeklyComparisonPeriodSummaryDto & {
   totalTimeChangeLabel: string;
   totalTimeChangeState: ChangeState;
 };
-
-function parseWorkoutDate(dateValue: string) {
-  if (!dateValue) {
-    return null;
-  }
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
-    const [year, month, day] = dateValue.split('-').map((part) => Number.parseInt(part, 10));
-    return new Date(year, (month ?? 1) - 1, day ?? 1);
-  }
-
-  if (/^\d{2}\/\d{2}\/\d{4}$/.test(dateValue)) {
-    const [day, month, year] = dateValue.split('/').map((part) => Number.parseInt(part, 10));
-    return new Date(year ?? 1970, (month ?? 1) - 1, day ?? 1);
-  }
-
-  const fallback = new Date(dateValue);
-  return Number.isNaN(fallback.getTime()) ? null : fallback;
-}
-
-function normalizeDate(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function startOfWeek(dateValue: string | Date) {
-  const baseDate = typeof dateValue === 'string' ? parseWorkoutDate(dateValue) : normalizeDate(dateValue);
-  if (!baseDate) {
-    return null;
-  }
-
-  const date = normalizeDate(baseDate);
-  date.setDate(date.getDate() - date.getDay());
-  return date;
-}
-
-function endOfWeek(dateValue: string | Date) {
-  const start = startOfWeek(dateValue);
-  if (!start) {
-    return null;
-  }
-
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
-  return end;
-}
-
-function toIsoDate(date: Date) {
-  const year = date.getFullYear();
-  const month = `${date.getMonth() + 1}`.padStart(2, '0');
-  const day = `${date.getDate()}`.padStart(2, '0');
-  return `${year}-${month}-${day}`;
-}
-
-function buildWeekLabel(dateFrom: string, dateTo: string) {
-  return formatWeekRangeCompact(dateFrom, dateTo) || `${dateFrom}-${dateTo}`;
-}
-
-function buildWeekOptions(workouts: WorkoutSummaryListItemDto[]) {
-  const workoutWeekStarts = workouts
-    .map((workout) => startOfWeek(workout.activityDate || workout.date))
-    .filter((value): value is Date => value !== null)
-    .sort((left, right) => left.getTime() - right.getTime());
-
-  const currentWeekStart = startOfWeek(new Date());
-  if (!currentWeekStart) {
-    return [];
-  }
-
-  const firstWeekStart = workoutWeekStarts[0] ?? currentWeekStart;
-  const weeks: WeekOption[] = [];
-
-  for (let cursor = normalizeDate(firstWeekStart); cursor.getTime() <= currentWeekStart.getTime(); cursor.setDate(cursor.getDate() + 7)) {
-    const start = normalizeDate(cursor);
-    const end = endOfWeek(start);
-    if (!end) {
-      continue;
-    }
-
-    const dateFrom = toIsoDate(start);
-    const dateTo = toIsoDate(end);
-    weeks.push({
-      id: dateFrom,
-      label: buildWeekLabel(dateFrom, dateTo),
-      dateFrom,
-      dateTo,
-    });
-  }
-
-  return weeks.sort((left, right) => right.dateFrom.localeCompare(left.dateFrom));
-}
 
 function formatDistanceValue(distanceKm: number) {
   return formatDistance(Number.isFinite(distanceKm) && distanceKm > 0 ? distanceKm : 0);
@@ -193,7 +105,7 @@ function buildPercentChange(current: number, previous: number) {
       return { label: '0.0%', state: 'flat' as ChangeState };
     }
 
-    return { label: 'New', state: 'new' as ChangeState };
+    return { label: t('New'), state: 'new' as ChangeState };
   }
 
   const raw = ((current - previous) / previous) * 100;
@@ -203,23 +115,15 @@ function buildPercentChange(current: number, previous: number) {
 
   // Signed so the direction never depends on the arrow color alone.
   return {
-    label: `${raw > 0 ? '+' : '−'}${Math.abs(raw).toFixed(1)}%`,
+    label: ltr(`${raw > 0 ? '+' : '−'}${Math.abs(raw).toFixed(1)}%`),
     state: raw > 0 ? 'up' as ChangeState : 'down' as ChangeState,
   };
 }
 
 function getChangeTone(state: ChangeState) {
-  switch (state) {
-    case 'up':
-    case 'new':
-      return 'text-emerald-400';
-    // A lower-volume week (recovery, taper) is not a bad outcome, so it is not shown in red.
-    case 'down':
-    case 'flat':
-      return 'text-zinc-300';
-    default:
-      return 'text-zinc-500';
-  }
+  // By meaning (utils/statusTone): more volume is good (green). A lower-volume week (recovery, taper)
+  // is not a bad outcome, so a decrease stays neutral, never red; the arrow and sign carry the direction.
+  return getStatusTone(getChangeMeaning(state)).textClass;
 }
 
 function ChangeCell({ label, state }: { label: string; state: ChangeState }) {
@@ -255,7 +159,7 @@ function MetricWithChange({
 }) {
   return (
     <div className="min-w-0 leading-tight">
-      <div className="truncate text-zinc-200">{value}</div>
+      <div className="truncate text-g-text">{value}</div>
       <div className="mt-0.5 text-[10px] leading-tight sm:text-[11px]">
         <ChangeCell label={changeLabel} state={changeState} />
       </div>
@@ -267,9 +171,11 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
   const { athleteEmail } = useSession();
   const [workouts, setWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
   const [comparisonResponse, setComparisonResponse] = useState<WeeklyComparisonResponseDto | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [visibleRange, setVisibleRange] = useState<VisibleRange>('8');
+  const [visibleRange, setVisibleRange] = useState<WeeklyVisibleRange>('8');
+  // Bumped by "Try again" to refetch.
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     setWorkouts([]);
@@ -299,6 +205,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
 
         const runningWorkouts = sourceWorkouts.filter(isRunningWorkoutSummary);
         setWorkouts(runningWorkouts);
+        // At most the last 12 weeks: the most the table can show.
         const weekOptions = buildWeekOptions(runningWorkouts);
         if (weekOptions.length >= 2) {
           const response = await compareWeekly(
@@ -328,7 +235,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
     return () => {
       cancelled = true;
     };
-  }, [athleteEmail, runs]);
+  }, [athleteEmail, runs, reloadKey]);
 
   const weekOptions = useMemo(() => buildWeekOptions(workouts), [workouts]);
   const periods = useMemo(
@@ -357,14 +264,10 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
     });
   }, [periods]);
 
-  const visibleRows = useMemo(() => {
-    if (visibleRange === 'all') {
-      return tableRows;
-    }
-
-    const limit = Number.parseInt(visibleRange, 10);
-    return tableRows.slice(0, limit);
-  }, [tableRows, visibleRange]);
+  const visibleRows = useMemo(
+    () => tableRows.slice(0, Number.parseInt(visibleRange, 10)),
+    [tableRows, visibleRange],
+  );
   const {
     sortedRows: sortedVisibleRows,
     sortState: weeklySortState,
@@ -377,11 +280,8 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
 
   if (!athleteEmail) {
     return (
-      <div className={`${embedded ? 'px-0' : 'min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6'}`}>
-        <Card className="max-w-md w-full border-zinc-800 bg-zinc-900/50 p-6">
-          <h1 className="mb-2 text-xl font-semibold">Missing athlete context</h1>
-          <p className="text-sm text-zinc-400">Log in again before loading weekly analysis.</p>
-        </Card>
+      <div className={embedded ? '' : 'flex min-w-0 flex-col px-4 pt-safe pt-8 pb-8 lg:p-0'}>
+        <GlassEmptyState title={t('Missing athlete context')} description={t('Sign in again before loading weekly analysis.')} />
       </div>
     );
   }
@@ -389,103 +289,88 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
   const content = (
     <>
       {!embedded ? (
-        <div className="px-4 pt-safe pt-8 pb-4">
-          <div className="mb-2 flex items-center gap-3">
-            <Calendar className="h-6 w-6 text-blue-400" />
-            <h1 className="text-2xl font-bold">Weekly Comparison</h1>
-          </div>
-          <p className="text-sm text-zinc-400">Compare your weekly distance, time, and run count over time.</p>
-        </div>
+        <PageHeader title={t('Weekly Comparison')} subtitle={t('Compare your weekly distance, time, and run count over time.')} />
       ) : null}
 
-      {loading ? (
-        <div className={embedded ? '' : 'px-4'}>
-          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/50 p-8" />
+      {loading || runs === null ? (
+        <div className="g-glass g-card flex min-w-0 flex-col gap-3" aria-busy="true" data-testid="weekly-table-skeleton">
+          <span className="sr-only" role="status">{t('Loading weekly comparison...')}</span>
+          {[0, 1, 2, 3, 4].map((index) => <GlassSkeleton key={index} height={28} />)}
         </div>
       ) : error ? (
-        <div className={embedded ? '' : 'px-4'}>
-          <Card className="g-glass g-card p-8 text-center">
-            <p className="text-zinc-300">{error}</p>
-          </Card>
-        </div>
+        <GlassErrorState
+          title={t('Could not load the week-by-week table')}
+          description={error}
+          onRetry={() => setReloadKey((key) => key + 1)}
+        />
       ) : weekOptions.length < 2 ? (
-        <div className={embedded ? '' : 'px-4'}>
-          <Card className="g-glass g-card p-8 text-center">
-            <p className="text-zinc-400">At least two calendar weeks are needed for weekly comparison.</p>
-          </Card>
-        </div>
+        <GlassEmptyState title={t('Not enough weeks yet')} description={t('At least two calendar weeks are needed for weekly comparison.')} />
       ) : (
-        <div className={embedded ? '' : 'px-4'}>
-          <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="w-full min-w-0 sm:w-52">
-              <label className="mb-2 block text-xs font-medium text-zinc-400">Show</label>
-              <Select value={visibleRange} onValueChange={(value) => setVisibleRange(value as VisibleRange)}>
-                <SelectTrigger className="w-full min-w-0 bg-zinc-900 text-base text-white sm:text-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="border-zinc-800 bg-zinc-900">
-                  <SelectItem value="4" className="text-white">Last 4 weeks</SelectItem>
-                  <SelectItem value="8" className="text-white">Last 8 weeks</SelectItem>
-                  <SelectItem value="12" className="text-white">Last 12 weeks</SelectItem>
-                  <SelectItem value="all" className="text-white">All weeks</SelectItem>
-                </SelectContent>
-              </Select>
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="g-field w-full min-w-0 sm:w-52">
+              <label htmlFor="weekly-range">{t('Show')}</label>
+              <select id="weekly-range" value={visibleRange} onChange={(event) => setVisibleRange(event.target.value as WeeklyVisibleRange)}>
+                {WEEKLY_RANGE_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>{t(option.label)}</option>
+                ))}
+              </select>
             </div>
           </div>
 
-          <Card className="g-glass g-card overflow-hidden p-0">
+          <div className="g-glass g-card overflow-hidden p-0">
             <div className="g-table-scroll w-full overflow-x-auto" data-weekly-table-wrapper>
-              <table className="w-full table-fixed text-left text-[10px] min-[380px]:text-[11px] sm:text-sm" data-weekly-table>
+              <table className="w-full table-fixed text-start text-[10px] min-[380px]:text-[11px] sm:text-sm" data-weekly-table>
                 <colgroup>
                   <col className="w-[40%]" />
                   <col className="w-[25%]" />
                   <col className="w-[25%]" />
                   <col className="w-[10%]" />
                 </colgroup>
-                <thead className="bg-white/[0.03] text-[9px] tracking-[0.02em] text-zinc-400 min-[380px]:text-[10px] sm:text-xs sm:tracking-[0.04em]">
+                <thead className="bg-white/[0.03] text-[9px] tracking-[0.02em] text-g-muted min-[380px]:text-[10px] sm:text-xs sm:tracking-[0.04em]">
                   <tr>
                     <SortableColumnHeader
                       sortKey="week"
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
                       className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
-                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-zinc-100"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
                     >
-                      Week
+                      {t('Week')}
                     </SortableColumnHeader>
                     <SortableColumnHeader
                       sortKey="distance"
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
                       className="px-1 py-2 text-[9px] font-medium min-[380px]:text-[10px] sm:px-2 sm:py-2.5 sm:text-xs"
-                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-zinc-100"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
                     >
-                      Distance
+                      {t('Distance')}
                     </SortableColumnHeader>
                     <SortableColumnHeader
                       sortKey="time"
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
                       className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
-                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-zinc-100"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
                     >
-                      Time
+                      {t('Duration')}
                     </SortableColumnHeader>
                     <SortableColumnHeader
                       sortKey="runs"
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
                       className="px-0.5 py-2 text-center font-medium sm:px-1 sm:py-2.5"
-                      buttonClassName="inline-flex max-w-full items-center justify-center gap-1 text-center transition-colors hover:text-zinc-100"
+                      buttonClassName="inline-flex max-w-full items-center justify-center gap-1 text-center transition-colors hover:text-g-text"
                     >
-                      Runs
+                      {t('Runs')}
                     </SortableColumnHeader>
                   </tr>
                 </thead>
                 <tbody>
                   {sortedVisibleRows.map((row) => (
                     <tr key={`${row.dateFrom}:${row.dateTo}`} className="border-t border-g-hair-soft align-top">
-                      <td className="px-1 py-2 font-medium text-white sm:px-2 sm:py-2.5" dir="ltr">
+                      <td className="px-1 py-2 font-medium text-g-text sm:px-2 sm:py-2.5" dir="ltr">
                         <div className="truncate">{row.weekLabel}</div>
                       </td>
                       <td className="px-1 py-2 sm:px-2 sm:py-2.5">
@@ -502,7 +387,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                           changeState={row.totalTimeChangeState}
                         />
                       </td>
-                      <td className="px-0.5 py-2 text-center text-zinc-200 sm:px-1 sm:py-2.5">
+                      <td className="px-0.5 py-2 text-center text-g-text sm:px-1 sm:py-2.5">
                         <div>{row.workoutCount}</div>
                       </td>
                     </tr>
@@ -513,24 +398,32 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
             <div className="border-t border-g-hair px-3 py-2 text-xs text-g-muted">
               Showing {visibleRows.length} of {tableRows.length} weeks
             </div>
-          </Card>
+          </div>
         </div>
       )}
     </>
   );
 
   if (embedded) {
-    return <div className="space-y-6">{content}</div>;
+    return <div className="flex min-w-0 flex-col gap-4">{content}</div>;
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
+    <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:p-0">
       {content}
     </div>
   );
 }
 
 export function WeeklyComparison() {
+  const { authContext } = useSession();
+  // Fitness & form is the athlete's own data (B16), so only athletes get the card.
+  const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   // The week-by-week table stays below the Glass overview and reuses the runs the overview loaded.
-  return <WeeklyOverview renderHistory={(runs) => <WeeklyComparisonPanel embedded runs={runs} />} />;
+  return (
+    <WeeklyOverview
+      renderHistory={(runs) => <WeeklyComparisonPanel embedded runs={runs} />}
+      footer={isAthlete ? <AthleteFitnessSection /> : null}
+    />
+  );
 }

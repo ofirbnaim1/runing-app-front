@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
 import { GlassAvatar } from './glass/GlassAvatar';
 import { getFirstName } from './glass/glass-utils.ts';
+import { t } from '../i18n/i18n.ts';
 
 type UserRoleHeaderProps = {
   name: string;
@@ -22,9 +23,9 @@ export function UserRoleHeader({ name, email = '', profileImageUrl = '', role, s
 
       <div className="min-w-0">
         <p className="g-topbar-title truncate">
-          {firstName ? `Welcome, ${firstName}` : role}
+          {firstName ? t('Welcome, {name}', { name: firstName }) : t(role)}
         </p>
-        <p className="g-small g-muted m-0 truncate">{role}</p>
+        <p className="g-small g-muted m-0 truncate">{t(role)}</p>
       </div>
 
       <div ref={actionsRef} className="g-topbar-actions hidden lg:flex" />

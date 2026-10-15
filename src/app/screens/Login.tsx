@@ -1,20 +1,24 @@
 import { useState } from 'react';
 import { BarChart3, ClipboardCheck, Loader2, TrendingUp } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { resolvePostLoginTarget } from '../navigation/postLoginRedirect';
 import { AuthBrand, AuthHeadline } from '../components/auth/AuthBrand';
 import { GlassPasswordInput } from '../components/auth/GlassPasswordInput';
 import { hasCoachWorkspace, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 import { toApiError } from '../api/client';
 import { isRejectedLogin, LOGIN_FAILED_MESSAGE, loginThrottledMessage } from '../utils/loginFailure';
 import { APP_NAME } from '../brand';
+import { findLoginProblem, readLoginCredentials } from '../utils/loginForm';
+import { t, tk } from '../i18n/i18n.ts';
+import { LanguageToggle } from '../i18n/LanguageToggle';
 
 // Self-service reset is disabled on the server until an emailed reset link exists.
-export const PASSWORD_RESET_HELP_MESSAGE = 'Ask your coach to reset your password. Coaches can ask their club owner.';
+export const PASSWORD_RESET_HELP_MESSAGE = tk('Ask your coach to reset your password. Coaches can ask their club owner.');
 
 const FEATURES = [
-  { title: 'Compare workouts', body: 'Side by side, by distance, time or lap.', icon: BarChart3, color: 'var(--g-actual)', chip: 'Compare' },
-  { title: 'Planned vs actual', body: 'Every step checked against its target.', icon: ClipboardCheck, color: 'var(--g-planned)', chip: 'Planned vs actual' },
-  { title: 'Track progress', body: 'Weekly volume, zones and compliance.', icon: TrendingUp, color: 'var(--g-partial)', chip: 'Progress' },
+  { title: tk('Compare workouts'), body: tk('Side by side, by distance, duration or lap.'), icon: BarChart3, color: 'var(--g-actual)' },
+  { title: tk('Planned vs actual'), body: tk('Every step checked against its target.'), icon: ClipboardCheck, color: 'var(--g-planned)' },
+  { title: tk('Track progress'), body: tk('Weekly volume, zones and compliance.'), icon: TrendingUp, color: 'var(--g-partial)' },
 ] as const;
 
 export function Login() {
@@ -25,16 +29,30 @@ export function Login() {
   const [showResetHelp, setShowResetHelp] = useState(false);
   const navigate = useNavigate();
   const { login } = useSession();
+  const location = useLocation();
 
-  const handleContinue = async (e: React.FormEvent) => {
+  const handleContinue = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!email || !password) return;
+    if (isLoading) return;
+    // Autofill may fill the fields without a change event, so read what the form holds.
+    const form = e.currentTarget;
+    const credentials = readLoginCredentials(new FormData(form), { email, password });
+    setEmail(credentials.email);
+    setPassword(credentials.password);
+
+    const problem = findLoginProblem(credentials);
+    if (problem) {
+      setError(problem.message);
+      const field = form.elements.namedItem(problem.field);
+      if (field instanceof HTMLElement) field.focus();
+      return;
+    }
 
     setIsLoading(true);
     setError('');
 
     try {
-      const auth = await login(email, password);
+      const auth = await login(credentials.email, credentials.password);
       const role = (auth.role || '').trim().toLowerCase();
       const nextTarget = shouldUseOwnerDashboardAsDefault(auth)
         ? '/owner'
@@ -43,9 +61,9 @@ export function Login() {
           : hasCoachWorkspace(auth)
             ? '/planning'
             : '/';
-      navigate(nextTarget, { replace: true });
+      navigate(resolvePostLoginTarget(location.state, nextTarget), { replace: true });
     } catch (err) {
-      setError(loginThrottledMessage(err) ?? (isRejectedLogin(err) ? LOGIN_FAILED_MESSAGE : toApiError(err).message));
+      setError(loginThrottledMessage(err) ?? (isRejectedLogin(err) ? t(LOGIN_FAILED_MESSAGE) : toApiError(err).message));
     } finally {
       setIsLoading(false);
     }
@@ -53,29 +71,29 @@ export function Login() {
 
   return (
     <div className="app-screen flex flex-col text-g-text">
-      <div className="mx-auto flex w-full max-w-[1250px] flex-1 flex-col gap-8 px-4 pb-6 pt-8 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-16 lg:px-12 lg:py-12">
-        {/* Hero */}
-        <section className="flex min-w-0 flex-col gap-6 lg:gap-9" aria-label={`About ${APP_NAME}`}>
+      <div className="mx-auto flex w-full max-w-[1250px] flex-1 flex-col gap-5 px-4 pb-6 pt-6 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-16 lg:px-12 lg:py-12">
+        {/* Phones: a small brand row, then the form, so the form is above the fold at 360px. */}
+        <div className="flex items-center justify-between gap-3 lg:hidden">
           <AuthBrand to="/welcome" />
-          <AuthHeadline className="text-[36px] sm:text-[44px] lg:text-[64px]" />
-          <p className="g-sub m-0 hidden max-w-[520px] text-[17px] leading-relaxed lg:block">
-            Coaches build and assign structured workouts. Athletes run them, Garmin syncs the result, and {APP_NAME}
-            shows planned against actual, step by step.
+          <LanguageToggle />
+        </div>
+        <div className="hidden justify-end lg:col-span-2 lg:flex">
+          <LanguageToggle />
+        </div>
+
+        {/* Hero: desktop only */}
+        <section className="hidden min-w-0 flex-col gap-9 lg:flex" aria-label={t('About {app}', { app: APP_NAME })}>
+          <AuthBrand to="/welcome" className="self-start" />
+          <AuthHeadline className="text-[64px]" />
+          <p className="g-sub m-0 max-w-[520px] text-[17px] leading-relaxed">
+            {t('Coaches build and assign structured workouts. Athletes run them, Garmin syncs the result, and {app} shows planned against actual, step by step.', { app: APP_NAME })}
           </p>
-          <ul className="m-0 hidden list-none grid-cols-3 gap-4 p-0 lg:grid">
+          <ul className="m-0 grid list-none grid-cols-3 gap-4 p-0">
             {FEATURES.map(({ title, body, icon: Icon, color }) => (
               <li key={title} className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-2.5">
                 <Icon className="h-4 w-4" style={{ color }} aria-hidden="true" />
-                <span className="g-h3">{title}</span>
-                <span className="g-small g-muted">{body}</span>
-              </li>
-            ))}
-          </ul>
-          <ul className="g-chips m-0 list-none p-0 lg:hidden" aria-label={`What ${APP_NAME} does`}>
-            {FEATURES.map(({ chip, color }) => (
-              <li key={chip} className="g-chip g-chip-sm shrink-0 cursor-default">
-                <span className="g-dot" style={{ background: color }} aria-hidden="true" />
-                {chip}
+                <span className="g-h3">{t(title)}</span>
+                <span className="g-small g-muted">{t(body)}</span>
               </li>
             ))}
           </ul>
@@ -83,17 +101,17 @@ export function Login() {
 
         {/* Sign-in card */}
         <section
-          className="g-solid g-card g-pad-lg mt-auto flex w-full min-w-0 flex-col gap-5 lg:mt-0"
+          className="g-solid g-card g-pad-lg flex w-full min-w-0 flex-col gap-5"
           aria-labelledby="login-title"
         >
           <div className="flex flex-col gap-1">
-            <h1 id="login-title" className="g-h1">Welcome back</h1>
-            <p className="g-sub m-0 text-sm">Sign in to your club account</p>
+            <h1 id="login-title" className="g-h1">{t('Welcome back')}</h1>
+            <p className="g-sub m-0 text-sm">{t('Sign in to your club account')}</p>
           </div>
 
-          <form onSubmit={handleContinue} className="flex flex-col gap-4">
+          <form onSubmit={handleContinue} className="flex flex-col gap-4" noValidate>
             <div className="g-field">
-              <label htmlFor="login-email">Email</label>
+              <label htmlFor="login-email">{t('Email')}</label>
               <input
                 id="login-email"
                 name="email"
@@ -112,12 +130,12 @@ export function Login() {
             </div>
 
             <div className="g-field">
-              <label htmlFor="login-password">Password</label>
+              <label htmlFor="login-password">{t('Password')}</label>
               <GlassPasswordInput
                 id="login-password"
                 name="password"
                 autoComplete="current-password"
-                placeholder="Enter your password"
+                placeholder={t('Enter your password')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 aria-invalid={error ? true : undefined}
@@ -134,13 +152,13 @@ export function Login() {
                 aria-controls="login-reset-help"
                 className="g-link min-h-11 cursor-pointer border-0 bg-transparent px-1"
               >
-                Forgot password?
+                {t('Forgot password?')}
               </button>
             </div>
 
             {showResetHelp ? (
               <p id="login-reset-help" className="g-hint m-0 text-g-text-2" role="status">
-                {PASSWORD_RESET_HELP_MESSAGE}
+                {t(PASSWORD_RESET_HELP_MESSAGE)}
               </p>
             ) : null}
 
@@ -156,21 +174,23 @@ export function Login() {
 
             <button
               type="submit"
-              disabled={isLoading || !email || !password}
+              disabled={isLoading}
+              aria-busy={isLoading || undefined}
               className="g-btn g-btn-accent g-btn-block h-[52px] text-[15px]"
             >
               {isLoading ? (
                 <>
                   <Loader2 className="animate-spin" aria-hidden="true" />
-                  Signing in...
+                  {t('Signing in...')}
                 </>
               ) : (
-                'Sign in'
+                t('Sign in')
               )}
             </button>
           </form>
 
-          <p className="g-hint m-0">Accounts are created by your club&apos;s coach or owner. Ask them for an invite.</p>
+          <p className="g-hint m-0">{t("Accounts are created by your club's coach or owner. Ask them for an invite.")}</p>
+          <p className="g-hint m-0 flex flex-wrap gap-x-4"><Link to="/terms" className="g-link inline-flex min-h-11 items-center">{t('Terms of Service')}</Link><Link to="/privacy" className="g-link inline-flex min-h-11 items-center">{t('Privacy Policy')}</Link></p>
         </section>
       </div>
     </div>

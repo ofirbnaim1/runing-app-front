@@ -17,3 +17,54 @@ test('athlete workout comparison normalizes optional series before rendering row
   assert.match(source, /comparison\.stepSeries \?\? \[\]/);
   assert.match(source, /comparison\.splitSeries \?\? \[\]/);
 });
+
+test('comparison insights are shown as plain text, never as raw server HTML', () => {
+  assert.match(source, /import \{ toPlainText \} from '\.\.\/utils\/plainText'/);
+  assert.match(source, /\.map\(\(insight\) => toPlainText\(insight\.text\)\)/);
+  assert.doesNotMatch(source, /\{insight\.text\}/);
+  assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
+});
+
+test('chips, chart, picker and the Workouts selection share one colour per activityId', () => {
+  const selector = readFileSync(resolve(process.cwd(), 'src/app/components/WorkoutSelector.tsx'), 'utf8');
+  const workouts = readFileSync(resolve(process.cwd(), 'src/app/screens/Workouts.tsx'), 'utf8');
+
+  assert.match(source, /assignCompareColorSlots\(\s*\[\.\.\.selectedWorkoutIds, \.\.\.comparedItems\.map\(\(item\) => item\.activityId\)\],\s*colorSlotsRef\.current,?\s*\)/);
+  assert.match(source, /\.\.\.getCompareColor\(colorSlots, item\.activityId\)/);
+  assert.match(source, /const style = getCompareColor\(colorSlots, workout\.id\)/);
+  assert.match(source, /colorFor=\{\(id\) => getCompareColor\(colorSlots, id\)\}/);
+  assert.doesNotMatch(source, /getCompareSeriesStyle\(|WORKOUT_COLORS|indexOf\(workout\.id\)/);
+
+  assert.match(selector, /colorFor: \(id: string\) => CompareColorStyle/);
+  assert.match(selector, /borderColor: color\.color/);
+  assert.doesNotMatch(selector, /colors\[/);
+
+  assert.match(workouts, /assignCompareColorSlots\(selectedWorkoutIds\)/);
+  assert.doesNotMatch(workouts, /COMPARE_DOT_COLORS/);
+});
+
+test('runs with different structures get a note and lose the per-segment chart and Segments table', () => {
+  assert.match(source, /describeComparisonStructure\(comparison\)/);
+  assert.match(source, /role="note" data-testid="comparison-structure-note"/);
+  assert.match(source, /\{structure\.message\}/);
+  assert.match(source, /\{structure\.comparable \? \(\s*<GlassCard as="section" aria-labelledby="compare-chart-title"/);
+  assert.match(source, /\{structure\.comparable && partRows\.length > 0 && \(/);
+  // Totals stay: the Summary matrix is not gated on the structure.
+  assert.match(source, /\{totalRow && \(\s*<ComparisonMatrix/);
+});
+
+test('the comparison selection lives in ?ids= with the legacy state as a fallback', () => {
+  const details = readFileSync(resolve(process.cwd(), 'src/app/screens/WorkoutDetails.tsx'), 'utf8');
+
+  assert.match(source, /useState<string\[\]>\(\(\) => resolveCompareIds\(location\.search, location\.state\)\)/);
+  assert.match(source, /compareSearchFor\(selectedWorkoutIds, location\.search\)/);
+  assert.match(source, /\{ replace: true, state: withoutLegacySelection\(location\.state\) \}/);
+  assert.match(details, /navigate\(compareHref\(\[workout\.activityId\]\)\)/);
+  assert.doesNotMatch(details, /state: \{ selectedWorkoutIds/);
+});
+
+test('Compare is the Progress screen: tabs to Weekly and a suggested pair when empty', () => {
+  assert.match(source, /<ProgressTabs active="runs" \/>/);
+  assert.match(source, /suggestComparison\(availableWorkouts\)/);
+  assert.match(source, /Compare these two/);
+});

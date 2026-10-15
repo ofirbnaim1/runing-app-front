@@ -6,6 +6,7 @@ import { buildApiUrl } from './api/client';
 import { clearAccessToken, clearCoachEmail, clearFrontendSession, getAccessToken, setAccessToken, syncFrontendAthleteEmail } from './session';
 import { clearPlanningSession, setPlanningSession } from './planning-session';
 import { isUnauthorizedResponse, SESSION_ENDED_MESSAGE } from './utils/sessionExpiry';
+import { t } from './i18n/i18n.ts';
 
 function clearStoredSession() {
   clearAccessToken();
@@ -290,7 +291,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setAuthContext(null);
       setAthleteEmail('');
       setGarmin(null);
-      setError(SESSION_ENDED_MESSAGE);
+      setError(t(SESSION_ENDED_MESSAGE));
     });
     return () => setSessionEndedHandler(null);
   }, []);

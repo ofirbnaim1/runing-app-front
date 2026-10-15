@@ -1,71 +1,91 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import type { ExecutionStatus } from '../api/execution-status';
 import { GlassEmptyState, GlassLoadingState, PageHeader, SegmentedControl, StatusBadge } from '../components/glass';
 import {
   addDays,
-  addMonths,
   buildCalendarRangeGrid,
   buildCalendarWorkoutItems,
-  getMonthKey,
   getMonthLabel,
   getRangeLabel,
-  getRangeStepDays,
   groupWorkoutsByDay,
-  pickSelectedDateForRange,
   sortDayItems,
-  startOfMonth,
-  startOfWeek,
   toDayKey,
 } from '../components/training-calendar/calendar-utils';
+import {
+  getCalendarAnchor,
+  getCalendarFetchKey,
+  getCalendarFetchWindow,
+  readCalendarUrlState,
+  stepCalendarDate,
+  writeCalendarUrlState,
+  type CalendarUrlState,
+} from '../components/training-calendar/calendar-url-state';
 import { CalendarAgendaList } from '../components/training-calendar/CalendarAgendaList';
 import { SelectedCalendarDay } from '../components/training-calendar/SelectedCalendarDay';
 import { TrainingCalendarGrid } from '../components/training-calendar/TrainingCalendarGrid';
 import type { CalendarViewMode, CalendarWorkoutItem } from '../components/training-calendar/types';
 import { useSession } from '../session-provider';
 import { withBackNavigation } from '../navigation/backNavigation';
+import { t, tk } from '../i18n/i18n.ts';
+import { withCurrentSearch } from '../utils/urlState';
 
 const VIEW_OPTIONS = [
-  { value: 'week', label: 'Week' },
-  { value: 'month', label: 'Month' },
-  { value: 'list', label: 'List' },
+  { value: 'week', label: tk('Week') },
+  { value: 'month', label: tk('Month') },
+  { value: 'list', label: tk('List') },
 ] as const;
 
 const LEGEND_STATUSES: ExecutionStatus[] = ['completed', 'partial', 'planned', 'missed', 'unplanned'];
 
-function getLocalToday() {
-  return new Date();
-}
-
 function getLocalTodayKey() {
-  return toDayKey(getLocalToday());
-}
-
-function dateFromDayKey(dayKey: string) {
-  const [year, month, day] = dayKey.split('-').map(Number);
-  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
-    return null;
-  }
-
-  return new Date(year, month - 1, day);
+  return toDayKey(new Date());
 }
 
 export function TrainingCalendar() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { athleteEmail, authContext } = useSession();
   const clubId = authContext?.club?.clubId?.trim() || '';
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   const todayKey = getLocalTodayKey();
-  const [items, setItems] = useState<CalendarWorkoutItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [viewMode, setViewMode] = useState<CalendarViewMode>('week');
-  const [anchorDate, setAnchorDate] = useState(() => startOfWeek(getLocalToday()));
-  const [selectedDate, setSelectedDate] = useState(() => getLocalTodayKey());
+  // View and selected day live in the URL (/calendar?date=2026-10-20&view=month), so Back and deep
+  // links land on the same week or month. The selected day decides the visible range.
+  const { view: viewMode, date: selectedDate } = readCalendarUrlState(searchParams, todayKey);
   const gridMode = viewMode === 'week' ? 'week' : 'month';
+  const anchorDate = useMemo(() => getCalendarAnchor(gridMode, selectedDate), [gridMode, selectedDate]);
+
+  // Loaded ranges by fetch key, so stepping back and forth does not refetch.
+  const cacheRef = useRef(new Map<string, CalendarWorkoutItem[]>());
+  const [items, setItems] = useState<CalendarWorkoutItem[]>([]);
+  const [loadedKey, setLoadedKey] = useState('');
+  const [error, setError] = useState('');
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const updateUrl = (patch: Partial<CalendarUrlState>) => {
+    setSearchParams(
+      (current) => writeCalendarUrlState(current, { ...readCalendarUrlState(current, todayKey), ...patch }, todayKey),
+      { replace: true },
+    );
+  };
+
+  const emptyGrid = useMemo(
+    () => buildCalendarRangeGrid(anchorDate, gridMode, {}, todayKey, selectedDate),
+    [anchorDate, gridMode, selectedDate, todayKey],
+  );
+  const fetchWindow = getCalendarFetchWindow(emptyGrid.rangeStart, emptyGrid.rangeEnd);
+  const fetchKey = getCalendarFetchKey(fetchWindow);
+  const loading = Boolean(athleteEmail && isAthlete && !error && loadedKey !== fetchKey);
+
+  useEffect(() => {
+    cacheRef.current.clear();
+    setItems([]);
+    setLoadedKey('');
+  }, [athleteEmail]);
 
   useEffect(() => {
     if (!athleteEmail || !isAthlete) {
@@ -73,15 +93,23 @@ export function TrainingCalendar() {
       return;
     }
 
+    const cached = cacheRef.current.get(fetchKey);
+    if (cached) {
+      setItems(cached);
+      setLoadedKey(fetchKey);
+      setError('');
+      return;
+    }
+
     let cancelled = false;
 
     const load = async () => {
       try {
-        setLoading(true);
         setError('');
+        // Only the visible grid (plus a spare day each side), not the whole history.
         const [athleteWorkoutsResponse, completedWorkoutsResponse] = await Promise.all([
-          fetchAthleteWorkouts(),
-          fetchWorkouts({ athleteEmail }),
+          fetchAthleteWorkouts(fetchWindow),
+          fetchWorkouts({ athleteEmail, ...fetchWindow }),
         ]);
 
         if (!cancelled) {
@@ -90,16 +118,14 @@ export function TrainingCalendar() {
             completedWorkoutsResponse.items,
             todayKey,
           );
+          cacheRef.current.set(fetchKey, normalized);
           setItems(normalized);
+          setLoadedKey(fetchKey);
         }
       } catch (err) {
         if (!cancelled) {
           setItems([]);
           setError(toApiError(err).message);
-        }
-      } finally {
-        if (!cancelled) {
-          setLoading(false);
         }
       }
     };
@@ -109,28 +135,17 @@ export function TrainingCalendar() {
     return () => {
       cancelled = true;
     };
-  }, [athleteEmail, isAthlete, todayKey]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [athleteEmail, isAthlete, todayKey, fetchKey, reloadToken]);
 
-  const workoutsByDay = useMemo(() => groupWorkoutsByDay(items), [items]);
+  // Items of a previous range stay out of the grid while the new one loads.
+  const visibleItems = loadedKey === fetchKey ? items : [];
+  const workoutsByDay = useMemo(() => groupWorkoutsByDay(visibleItems), [visibleItems]);
 
   const rangeGrid = useMemo(
     () => buildCalendarRangeGrid(anchorDate, gridMode, workoutsByDay, todayKey, selectedDate),
     [anchorDate, gridMode, selectedDate, todayKey, workoutsByDay],
   );
-
-  useEffect(() => {
-    const nextSelectedDate = pickSelectedDateForRange(
-      selectedDate,
-      rangeGrid.rangeStart,
-      rangeGrid.rangeEnd,
-      workoutsByDay,
-      todayKey,
-    );
-
-    if (nextSelectedDate !== selectedDate) {
-      setSelectedDate(nextSelectedDate);
-    }
-  }, [rangeGrid.rangeEnd, rangeGrid.rangeStart, selectedDate, todayKey, workoutsByDay]);
 
   const selectedDayWorkouts = useMemo(
     () => (selectedDate ? sortDayItems(workoutsByDay[selectedDate] ?? []) : []),
@@ -145,52 +160,20 @@ export function TrainingCalendar() {
 
   const periodHasWorkouts = rangeGrid.cells.some((cell) => cell.items.length > 0);
 
-  const handleSelectDay = (dayKey: string) => {
-    setSelectedDate(dayKey);
+  // In the month grid a day of the next or previous month moves the month with it.
+  const handleSelectDay = (dayKey: string) => updateUrl({ date: dayKey });
 
-    if (gridMode !== 'month') {
-      return;
-    }
+  const handleViewModeChange = (nextViewMode: CalendarViewMode) => updateUrl({ view: nextViewMode });
 
-    const [year, month] = dayKey.split('-').map(Number);
-    if (!Number.isFinite(year) || !Number.isFinite(month)) {
-      return;
-    }
+  const handlePreviousRange = () => updateUrl({ date: stepCalendarDate(gridMode, selectedDate, -1, todayKey) });
 
-    const targetMonth = new Date(year, month - 1, 1);
-    if (getMonthKey(targetMonth) !== getMonthKey(anchorDate)) {
-      setAnchorDate(targetMonth);
-    }
-  };
+  const handleNextRange = () => updateUrl({ date: stepCalendarDate(gridMode, selectedDate, 1, todayKey) });
 
-  const handleViewModeChange = (nextViewMode: CalendarViewMode) => {
-    const baseDate = dateFromDayKey(selectedDate) ?? getLocalToday();
-    setViewMode(nextViewMode);
-    setAnchorDate(nextViewMode === 'week' ? startOfWeek(baseDate) : startOfMonth(baseDate));
-  };
+  const handleToday = () => updateUrl({ date: todayKey });
 
-  const handlePreviousRange = () => {
-    if (gridMode === 'month') {
-      setAnchorDate((current) => addMonths(startOfMonth(current), -1));
-      return;
-    }
-
-    setAnchorDate((current) => addDays(startOfWeek(current), -getRangeStepDays('week')));
-  };
-
-  const handleNextRange = () => {
-    if (gridMode === 'month') {
-      setAnchorDate((current) => addMonths(startOfMonth(current), 1));
-      return;
-    }
-
-    setAnchorDate((current) => addDays(startOfWeek(current), getRangeStepDays('week')));
-  };
-
-  const handleToday = () => {
-    const today = getLocalToday();
-    setAnchorDate(gridMode === 'month' ? startOfMonth(today) : startOfWeek(today));
-    setSelectedDate(toDayKey(today));
+  const handleRetry = () => {
+    setError('');
+    setReloadToken((value) => value + 1);
   };
 
   const handleOpenWorkout = (workout: CalendarWorkoutItem) => {
@@ -203,7 +186,7 @@ export function TrainingCalendar() {
           athleteEmail,
           clubId,
           source: 'calendar',
-        }, { to: '/calendar', label: 'Calendar' }),
+        }, withCurrentSearch({ to: '/calendar', label: t('Calendar') }, location.search)),
       });
       return;
     }
@@ -231,7 +214,7 @@ export function TrainingCalendar() {
           clubId,
           athleteEmail,
           source: 'calendar',
-        }, { to: '/calendar', label: 'Calendar' }),
+        }, withCurrentSearch({ to: '/calendar', label: t('Calendar') }, location.search)),
       });
     }
   };
@@ -240,8 +223,8 @@ export function TrainingCalendar() {
     return (
       <div className="flex min-w-0 flex-col px-4 pt-safe pt-8 pb-8 lg:p-0">
         <GlassEmptyState
-          title="Calendar is available for athlete accounts"
-          description="Open this tab from an athlete session to view the training calendar."
+          title={t('Calendar is available for athlete accounts')}
+          description={t('Open this tab from an athlete session to view the training calendar.')}
         />
       </div>
     );
@@ -249,34 +232,36 @@ export function TrainingCalendar() {
 
   const monthLabel = getMonthLabel(gridMode === 'month' ? anchorDate : addDays(rangeGrid.rangeStart, 3));
   const rangeLabel = gridMode === 'week' ? getRangeLabel(rangeGrid.rangeStart, rangeGrid.rangeEnd, 'week') : monthLabel;
-  const stepLabel = gridMode === 'month' ? 'month' : 'week';
 
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:gap-5 lg:p-0" data-screen="training-calendar">
       <PageHeader
-        title="Training Calendar"
+        title={t('Training Calendar')}
         subtitle={rangeLabel}
         actions={(
           <>
             <div className="flex items-center gap-2">
-              <button type="button" className="g-icon-btn" onClick={handlePreviousRange} aria-label={`Previous ${stepLabel}`}>
-                <ChevronLeft aria-hidden="true" />
+              <button type="button" className="g-icon-btn" onClick={handlePreviousRange} aria-label={gridMode === 'month' ? t('Previous month') : t('Previous week')}>
+                <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
               </button>
-              <button type="button" className="g-btn g-btn-sm" onClick={handleToday}>Today</button>
-              <button type="button" className="g-icon-btn" onClick={handleNextRange} aria-label={`Next ${stepLabel}`}>
-                <ChevronRight aria-hidden="true" />
+              <button type="button" className="g-btn g-btn-sm" onClick={handleToday}>{t('Today')}</button>
+              <button type="button" className="g-icon-btn" onClick={handleNextRange} aria-label={gridMode === 'month' ? t('Next month') : t('Next week')}>
+                <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
-            <SegmentedControl ariaLabel="Calendar view" options={VIEW_OPTIONS} value={viewMode} onChange={handleViewModeChange} />
+            <SegmentedControl ariaLabel={t('Calendar view')} options={VIEW_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))} value={viewMode} onChange={handleViewModeChange} />
           </>
         )}
       />
 
       {error ? (
-        <div role="alert" className="g-glass g-card border-missed/40 p-4 text-[13.5px] text-missed">{error}</div>
+        <div role="alert" className="g-glass g-card flex flex-wrap items-center justify-between gap-3 border-missed/40 p-4 text-[13.5px] text-missed">
+          <span className="min-w-0">{error}</span>
+          <button type="button" className="g-btn g-btn-sm" onClick={handleRetry}>{t('Retry')}</button>
+        </div>
       ) : null}
 
-      {loading ? <GlassLoadingState variant="inline" label="Loading your calendar..." /> : null}
+      {loading ? <GlassLoadingState variant="inline" label={t('Loading your calendar...')} /> : null}
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
@@ -285,13 +270,22 @@ export function TrainingCalendar() {
               title={monthLabel}
               items={rangeItems}
               selectedDate={selectedDate}
-              emptyLabel="No planned workouts or runs this month."
-              onSelectDay={setSelectedDate}
+              emptyLabel={t('No planned workouts or runs this month.')}
+              loading={loading}
+              error={Boolean(error)}
+              onSelectDay={handleSelectDay}
               onOpenWorkout={handleOpenWorkout}
             />
           ) : (
             <div className="g-glass g-card min-w-0 p-2.5 lg:p-[18px]">
-              <TrainingCalendarGrid viewMode={gridMode} cells={rangeGrid.cells} onSelectDay={handleSelectDay} />
+              <TrainingCalendarGrid
+                viewMode={gridMode}
+                cells={rangeGrid.cells}
+                todayKey={todayKey}
+                showWeekSummaries={!loading && !error}
+                onSelectDay={handleSelectDay}
+                onOpenWorkout={handleOpenWorkout}
+              />
             </div>
           )}
         </div>
@@ -302,6 +296,8 @@ export function TrainingCalendar() {
             todayKey={todayKey}
             workouts={selectedDayWorkouts}
             periodHasWorkouts={periodHasWorkouts}
+            loading={loading}
+            error={Boolean(error)}
             onOpenWorkout={handleOpenWorkout}
           />
         </div>
@@ -310,16 +306,18 @@ export function TrainingCalendar() {
       {viewMode === 'week' ? (
         <CalendarAgendaList
           className="lg:hidden"
-          title="This week"
+          title={rangeGrid.cells.some((cell) => cell.isToday) ? t('This week') : t('Week')}
           items={rangeItems}
           selectedDate={selectedDate}
-          emptyLabel="Nothing planned or recorded this week."
-          onSelectDay={setSelectedDate}
+          emptyLabel={t('Nothing planned or recorded this week.')}
+          loading={loading}
+          error={Boolean(error)}
+          onSelectDay={handleSelectDay}
           onOpenWorkout={handleOpenWorkout}
         />
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-center gap-2" aria-label="Status legend" role="group">
+      <div className="flex flex-wrap items-center justify-center gap-2" aria-label={t('Status legend')} role="group">
         {LEGEND_STATUSES.map((status) => (
           <StatusBadge key={status} status={status} />
         ))}

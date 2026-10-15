@@ -9,16 +9,19 @@ export type KeyValueRowProps = {
   /** Leading coloured dot, e.g. "var(--g-planned)" or a zone colour. */
   dotColor?: string;
   /** Value colour role. */
-  tone?: 'default' | 'positive' | 'negative' | 'warning' | 'muted';
+  tone?: 'default' | 'positive' | 'negative' | 'warning' | 'muted' | 'good' | 'partial' | 'bad';
   className?: string;
 };
 
 const TONE_CLASS = {
   default: '',
-  positive: 'g-pos',
-  negative: 'g-neg',
-  warning: 'g-warn',
+  positive: 'g-tone-good',
+  negative: 'g-tone-bad',
+  warning: 'g-tone-partial',
   muted: 'g-muted',
+  good: 'g-tone-good',
+  partial: 'g-tone-partial',
+  bad: 'g-tone-bad',
 } as const;
 
 /** One "label ........ value" row for legends, summaries and detail lists. */

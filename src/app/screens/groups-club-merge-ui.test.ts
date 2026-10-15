@@ -27,7 +27,7 @@ test('every group action stays reachable', () => {
     assert.ok(groups.includes(call), call);
   }
   assert.match(groups, /Athletes can belong to only one active group\./);
-  assert.match(groups, /aria-label=\{`Delete group \$\{selectedGroup\.name\}`\}/);
+  assert.match(groups, /aria-label=\{t\('Delete group \{name\}', \{ name: selectedGroup\.name \}\)\}/);
 });
 
 test('roster metrics are optional and never faked', () => {
@@ -41,7 +41,8 @@ test('club members keep the owner/admin-only Add coach action', () => {
   const members = read('src/app/screens/ClubMembers.tsx');
   assert.match(members, /return role === 'owner' \|\| role === 'admin';/);
   assert.match(members, /const addCoachButton = canManageCoaches \?/);
-  assert.match(members, /Open Athletes Management/);
+  assert.match(members, /See all athletes/);
+  assert.doesNotMatch(members, /Athletes Management/);
 });
 
 test('the owner dashboard keeps clubs, coaches and the settings dialog', () => {

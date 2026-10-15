@@ -2,6 +2,7 @@ import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../..
 import { readExecutionStatus, type ExecutionStatus } from '../../api/execution-status.ts';
 import type { CalendarDayCellModel, CalendarRangeMode, CalendarWorkoutItem, CalendarWorkoutStatus } from './types';
 import { getAthleteWorkoutOrigin, getRunOrigin, isRunningWorkoutSummary } from '../../utils/runningActivities.ts';
+import { getLocale, t, tn } from '../../i18n/i18n.ts';
 
 function pad(value: number) {
   return String(value).padStart(2, '0');
@@ -66,15 +67,16 @@ export function getMonthKey(date: Date) {
 }
 
 export function getMonthLabel(date: Date) {
-  return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' }).format(date);
 }
 
 export function getWeekdayLabels() {
-  return ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  // Narrow weekday letters, Sunday first (2023-01-01 is a Sunday).
+  return Array.from({ length: 7 }, (_, index) => new Intl.DateTimeFormat(getLocale(), { weekday: 'narrow' }).format(new Date(2023, 0, 1 + index)));
 }
 
 function formatRangeDate(date: Date) {
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(getLocale(), {
     day: 'numeric',
     month: 'short',
   }).format(date);
@@ -85,7 +87,7 @@ export function getRangeLabel(rangeStart: Date, rangeEnd: Date, rangeMode: Calen
     return getMonthLabel(addDays(rangeStart, 7));
   }
 
-  return `${formatRangeDate(rangeStart)} to ${formatRangeDate(rangeEnd)} ${rangeEnd.getFullYear()}`;
+  return t('{start} to {end} {year}', { start: formatRangeDate(rangeStart), end: formatRangeDate(rangeEnd), year: rangeEnd.getFullYear() });
 }
 
 export function getRangeStepDays(rangeMode: CalendarRangeMode) {
@@ -95,10 +97,10 @@ export function getRangeStepDays(rangeMode: CalendarRangeMode) {
 }
 
 export function getRangeModeLabel(rangeMode: CalendarRangeMode) {
-  if (rangeMode === 'twoWeeks') return '2 weeks';
-  if (rangeMode === 'fourWeeks') return '4 weeks';
-  if (rangeMode === 'month') return 'Month';
-  return '1 week';
+  if (rangeMode === 'twoWeeks') return t('2 weeks');
+  if (rangeMode === 'fourWeeks') return t('4 weeks');
+  if (rangeMode === 'month') return t('Month');
+  return t('1 week');
 }
 
 export function getRangeCellHeight(rangeMode: CalendarRangeMode) {
@@ -277,11 +279,11 @@ export function groupWorkoutsByDay(items: CalendarWorkoutItem[]) {
 
 function monthTransitionLabel(current: Date, rangeStart: Date) {
   if (current.getDate() === 1) {
-    return current.toLocaleString('en-US', { month: 'short' });
+    return current.toLocaleString(getLocale(), { month: 'short' });
   }
 
   if (current.getDate() === rangeStart.getDate() && current.getMonth() === rangeStart.getMonth()) {
-    return current.toLocaleString('en-US', { month: 'short' });
+    return current.toLocaleString(getLocale(), { month: 'short' });
   }
 
   return undefined;
@@ -405,4 +407,110 @@ export function pickSelectedDateForRange(
   }
 
   return rangeStartKey;
+}
+
+/** The grid's days in rows of seven (Sunday first). */
+export function chunkCalendarWeeks<T>(cells: readonly T[]): T[][] {
+  const weeks: T[][] = [];
+  for (let index = 0; index < cells.length; index += 7) {
+    weeks.push(cells.slice(index, index + 7));
+  }
+  return weeks;
+}
+
+function isRecordedRun(item: Pick<CalendarWorkoutItem, 'primaryStatus' | 'activityId'>) {
+  return item.primaryStatus === 'completed' && Boolean(item.activityId);
+}
+
+function sumRunKm(items: readonly CalendarWorkoutItem[]) {
+  const seen = new Set<string>();
+  let meters = 0;
+  items.forEach((item) => {
+    if (!isRecordedRun(item) || seen.has(item.activityId!)) return;
+    seen.add(item.activityId!);
+    meters += item.distanceMeters && item.distanceMeters > 0 ? item.distanceMeters : 0;
+  });
+  return meters / 1000;
+}
+
+function formatKm(km: number) {
+  return (Math.round(km * 10) / 10).toFixed(1);
+}
+
+export type CalendarWeekSummary = {
+  weekStart: string;
+  /** Recorded runs, each counted once. */
+  distanceKm: number;
+  /** Planned workouts in the week. */
+  planned: number;
+  /** Planned workouts done (completed or partial). */
+  done: number;
+  /** The whole week is after today. */
+  isFuture: boolean;
+};
+
+export function summarizeCalendarWeek(cells: readonly CalendarDayCellModel[], todayKey: string): CalendarWeekSummary {
+  const items = cells.flatMap((cell) => cell.items);
+  const plans = new Map<string, CalendarWorkoutItem>();
+  items.forEach((item) => {
+    if (item.assignedWorkoutId && item.executionStatus !== 'cancelled') plans.set(item.assignedWorkoutId, item);
+  });
+  const done = Array.from(plans.values()).filter((item) => item.executionStatus === 'completed' || item.executionStatus === 'partial').length;
+  const weekStart = cells[0]?.dayKey ?? '';
+  return {
+    weekStart,
+    distanceKm: sumRunKm(items),
+    planned: plans.size,
+    done,
+    isFuture: Boolean(weekStart) && weekStart > todayKey,
+  };
+}
+
+/** "32.4 km" and "3/4 done" (or "4 planned" for a week ahead), plus a sentence for screen readers. */
+export function formatCalendarWeekSummary(summary: CalendarWeekSummary) {
+  const distance = summary.distanceKm > 0 ? `${formatKm(summary.distanceKm)} ${t('km')}` : summary.isFuture ? '' : `0 ${t('km')}`;
+  const plan = summary.planned === 0
+    ? null
+    : summary.isFuture
+      ? t('{count} planned', { count: summary.planned })
+      : t('{done}/{planned} done', { done: summary.done, planned: summary.planned });
+  const spokenDistance = summary.distanceKm > 0 ? t('{km} km run', { km: formatKm(summary.distanceKm) }) : t('no runs yet');
+  const spokenPlan = summary.planned === 0
+    ? t('nothing planned')
+    : summary.isFuture
+      ? t('{count} planned', { count: summary.planned })
+      : tn(summary.planned, '{done} of {count} planned workout done', '{done} of {count} planned workouts done', { done: summary.done });
+  return { distance, plan, label: t('Week total: {distance}, {plan}', { distance: spokenDistance, plan: spokenPlan }) };
+}
+
+/** Km for a day tile: recorded runs, else the plan's estimate with "~"; null on a rest day. */
+export function getDayDistanceLabel(items: readonly CalendarWorkoutItem[]): string | null {
+  const runKm = sumRunKm(items);
+  if (runKm > 0) return formatKm(runKm);
+  const plannedMeters = items
+    .filter((item) => item.assignedWorkoutId && !isRecordedRun(item))
+    .reduce((total, item) => total + (item.distanceMeters && item.distanceMeters > 0 ? item.distanceMeters : 0), 0);
+  return plannedMeters > 0 ? `~${formatKm(plannedMeters / 1000)}` : null;
+}
+
+/** "8.2 km" for a recorded run, "~11.0 km" for a plan's estimate, null without a distance. */
+export function getPillDistanceLabel(item: CalendarWorkoutItem): string | null {
+  if (!item.distanceMeters || item.distanceMeters <= 0) return null;
+  const km = `${formatKm(item.distanceMeters / 1000)} ${t('km')}`;
+  return isRecordedRun(item) ? km : `~${km}`;
+}
+
+/**
+ * The selected-day message. Nothing while the range is loading or failed (the screen shows the
+ * loader or the error), so "No workouts in this range yet" never sits next to the loader.
+ */
+export function getSelectedDayEmptyMessage(state: { loading: boolean; error: boolean; dayCount: number; periodHasWorkouts: boolean }): string | null {
+  if (state.loading || state.error || state.dayCount > 0) return null;
+  return state.periodHasWorkouts ? t('Nothing planned or recorded on this day.') : t('No workouts in this range yet.');
+}
+
+/** The agenda's empty line, again only once loading is done. */
+export function getAgendaEmptyMessage(state: { loading: boolean; error: boolean; count: number; emptyLabel: string }): string | null {
+  if (state.loading || state.error || state.count > 0) return null;
+  return state.emptyLabel;
 }

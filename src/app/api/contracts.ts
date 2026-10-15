@@ -26,6 +26,9 @@ export interface GarminConnectionStatusDto {
   status: GarminConnectionStatus;
   errorCode: string | null;
   errorMessage: string | null;
+  // Whether the athlete kept Garmin's "Workout import" permission on. Without it, workouts from the
+  // coach can't be sent to the watch. null/absent = unknown (not connected, or an older server).
+  workoutImportAllowed?: boolean | null;
 }
 
 export interface GarminAuthorizationStartResponseDto {
@@ -309,6 +312,8 @@ export interface PaginationDto {
 
 export interface WorkoutSummaryListItemDto {
   activityId: string;
+  /** B11: seconds in Z1..Z5, or null/absent without HR or zones. */
+  hrZoneSeconds?: number[] | null;
   workoutName: string;
   sport: string;
   date: string;
@@ -333,6 +338,30 @@ export interface WorkoutSummaryListItemDto {
   startTimeUtc?: string | null;
   /** D2: stored compliance score 0–1, null when not linked or not evaluated. */
   complianceScore?: number | null;
+  /** B14-lite: the athlete's post-run feedback, null until they give it. */
+  athleteFeedback?: AthleteFeedbackDto | null;
+}
+
+/** B14-lite: post-run feedback stored on the run (planned or not). */
+export interface AthleteFeedbackDto {
+  /** Session RPE 1 (very easy) – 10 (max). */
+  rpe: number;
+  note: string | null;
+  pain: boolean;
+  /** Only set when `pain` is true. */
+  painNote: string | null;
+  /** ISO 8601 UTC of the first save. */
+  submittedAt: string;
+  /** ISO 8601 UTC of the latest save. */
+  updatedAt: string;
+}
+
+/** Body of PUT /api/workouts/{activityId}/feedback (athlete, own run). Replaces the whole feedback. */
+export interface SaveAthleteFeedbackRequestDto {
+  rpe: number;
+  note: string | null;
+  pain: boolean;
+  painNote: string | null;
 }
 
 export interface WorkoutSearchResponseDto {
@@ -362,6 +391,8 @@ export interface AthleteWorkoutListItemDto {
   executionStatus?: ExecutionStatus | null;
   /** D2: stored compliance summary, null when not linked or not evaluated. */
   compliance?: ComplianceSummaryDto | null;
+  /** B14-lite: feedback on the run of a completed item, null otherwise. */
+  athleteFeedback?: AthleteFeedbackDto | null;
 }
 
 export interface AthleteWorkoutListResponseDto {
@@ -505,6 +536,10 @@ export interface WorkoutDetailsDto {
   startTimeUtc?: string | null;
   /** D2: computed compliance, null when not linked to a plan or not comparable. */
   compliance?: WorkoutComplianceDto | null;
+  /** B14-lite: the athlete's post-run feedback, null until they give it. */
+  athleteFeedback?: AthleteFeedbackDto | null;
+  /** B14-lite: session-RPE load (RPE × moving minutes), null without feedback. Not shown yet. */
+  sessionLoad?: number | null;
 }
 
 export interface DashboardSyncStateDto {
@@ -733,6 +768,9 @@ export type ActivityMatchSource = 'fit_workout' | 'manual' | string;
 export interface AthleteWorkoutsQuery {
   /** Comma-separated, build it with toExecutionStatusFilter(). */
   executionStatus?: string;
+  /** Inclusive yyyy-MM-dd bounds, so screens can load a date window instead of everything. */
+  dateFrom?: string;
+  dateTo?: string;
 }
 
 /** D1 body for `PUT /api/athlete/planned-workouts/{assignedWorkoutId}/activity`. */
@@ -778,6 +816,11 @@ export interface WorkoutComplianceStepDto {
   targetType?: 'pace' | 'heart_rate' | 'none' | string | null;
   targetLow?: number | null;
   targetHigh?: number | null;
+  /**
+   * Easy steps (rules v2): targetLow..targetHigh is the easy range and only running faster than
+   * targetLow - tolerance counts against the step. Slower is never a problem.
+   */
+  oneSided?: boolean | null;
   tolerance?: number | null;
   actualValue?: number | null;
   result?: ComplianceStepResult | null;
@@ -892,4 +935,81 @@ export interface TrainingLoadResponseDto {
   hrInputsAvailable?: boolean;
   garminConnected?: boolean;
   weeks?: TrainingLoadWeekDto[];
+}
+
+/** B16: one local day of the fitness series. All numbers are TRIMP points, one decimal. */
+export interface FitnessDayDto {
+  date: string;
+  load: number;
+  fitness: number;
+  fatigue: number;
+  /** fitness − fatigue. */
+  form: number;
+}
+
+/** B16: fresh (form > 5) | neutral (−10 to 5) | tired (−30 to below −10) | overreaching (below −30). */
+export type FormLabel = 'fresh' | 'neutral' | 'tired' | 'overreaching';
+
+/** B16: GET /api/athlete/fitness and GET /api/coach/athletes/{athleteId}/fitness. */
+export interface FitnessResponseDto {
+  athleteId?: string;
+  method?: string;
+  fitnessDays?: number;
+  fatigueDays?: number;
+  hrInputsAvailable?: boolean;
+  garminConnected?: boolean;
+  runCount?: number;
+  runsWithoutHr?: number;
+  /** Oldest first; the last entry is today. */
+  days?: FitnessDayDto[];
+  current?: { fitness: number; fatigue: number; form: number; formLabel: FormLabel | string } | null;
+  /** Fitness today minus fitness 7 days ago. */
+  rampRate7d?: number;
+}
+
+/** B11: one sample of GET /api/workouts/{activityId}/streams. A field without data is absent. */
+export interface WorkoutStreamPointDto {
+  /** Elapsed seconds. */
+  t: number;
+  /** Distance in meters. */
+  d?: number | null;
+  hr?: number | null;
+  /** Seconds per km (absent when standing). */
+  pace?: number | null;
+  /** Altitude in meters. */
+  alt?: number | null;
+  /** Steps per minute. */
+  cad?: number | null;
+  lat?: number | null;
+  lon?: number | null;
+}
+
+/** B11: one kilometre of moving time; the last split is the remainder (distanceMeters below 1000). */
+export interface WorkoutKmSplitDto {
+  km: number;
+  distanceMeters: number;
+  timeSeconds: number;
+  paceSecondsPerKm?: number | null;
+  avgHr?: number | null;
+  elevationGainMeters?: number | null;
+}
+
+export interface WorkoutStreamZoneBoundDto {
+  zone: number;
+  lowBpm?: number | null;
+  highBpm?: number | null;
+}
+
+/** B11: GET /api/workouts/{activityId}/streams?athleteEmail=... (hasStream false = empty lists). */
+export interface WorkoutStreamDto {
+  activityId: string;
+  hasStream: boolean;
+  hasGps: boolean;
+  sampleIntervalSeconds: number;
+  points: WorkoutStreamPointDto[];
+  splits: WorkoutKmSplitDto[];
+  /** Seconds in Z1..Z5, or null without HR or zones. */
+  zoneSeconds?: number[] | null;
+  zoneMethod?: string | null;
+  zones?: WorkoutStreamZoneBoundDto[] | null;
 }

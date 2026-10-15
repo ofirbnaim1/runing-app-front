@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { t, tk, tn } from '../i18n/i18n.ts';
 import { KeyRound, Plus, RefreshCw, UsersRound } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, ToneBadge } from '../components/glass';
@@ -61,7 +62,7 @@ function MemberStatusBadge({ status }: { status: string }) {
   if (!normalized || normalized === 'active') {
     return null;
   }
-  return <ToneBadge tone={normalized === 'invited' || normalized === 'pending' ? 'partial' : 'neutral'}>{status}</ToneBadge>;
+  return <ToneBadge tone={normalized === 'invited' || normalized === 'pending' ? 'partial' : 'neutral'}>{normalized === 'invited' ? t('Invited') : normalized === 'pending' ? t('Pending') : status}</ToneBadge>;
 }
 
 function MemberList({
@@ -70,6 +71,7 @@ function MemberList({
   canReset,
   onReset,
 }: {
+  /** English key of the section title: rendered with t(). */
   title: string;
   members: ClubMemberItemDto[];
   canReset: (member: ClubMemberItemDto) => boolean;
@@ -79,10 +81,10 @@ function MemberList({
   return (
     <GlassCard as="section" aria-labelledby={headingId} className="flex min-w-0 flex-col gap-2">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="g-label m-0" id={headingId}>{title}</h2>
+        <h2 className="g-label m-0" id={headingId}>{t(title)}</h2>
         <span className="g-small g-muted g-num">{members.length}</span>
       </div>
-      {members.length === 0 ? <p className="g-small g-muted m-0">No members in this section.</p> : null}
+      {members.length === 0 ? <p className="g-small g-muted m-0">{t('No members in this section.')}</p> : null}
       <ul className="m-0 flex list-none flex-col p-0">
         {members.map((member) => (
           <li key={`${member.userId}-${member.email}`} className="flex min-w-0 items-center gap-3 border-t border-g-hair py-2.5 first:border-t-0">
@@ -91,7 +93,7 @@ function MemberList({
               <p className="g-h3 m-0 truncate">{memberName(member)}</p>
               <p className="g-small g-muted m-0 truncate">
                 {member.email}
-                {member.createdAt ? ` · Joined ${formatAppDate(member.createdAt)}` : ''}
+                {member.createdAt ? ` · ${t('Joined {date}', { date: formatAppDate(member.createdAt) })}` : ''}
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
@@ -101,8 +103,8 @@ function MemberList({
                 <button
                   type="button"
                   className="g-icon-btn"
-                  title="Reset password"
-                  aria-label={`Reset password for ${member.fullName || member.email}`}
+                  title={t('Reset password')}
+                  aria-label={t('Reset password for {name}', { name: member.fullName || member.email })}
                   onClick={() => onReset(member)}
                 >
                   <KeyRound />
@@ -128,7 +130,7 @@ export function ClubMembersSummaryCard({ state, onManage }: { state: ClubMembers
   return (
     <GlassCard as="aside" aria-labelledby="club-members-summary" className="flex min-w-0 flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="g-label m-0" id="club-members-summary">Club members</h2>
+        <h2 className="g-label m-0" id="club-members-summary">{t('Club members')}</h2>
         {data ? <span className="g-small g-muted g-num">{members.length}</span> : null}
       </div>
       {loading && !data ? (
@@ -136,7 +138,7 @@ export function ClubMembersSummaryCard({ state, onManage }: { state: ClubMembers
       ) : error && !data ? (
         <p className="g-small text-missed m-0" role="alert">{error}</p>
       ) : visible.length === 0 ? (
-        <p className="g-small g-muted m-0">No club members yet.</p>
+        <p className="g-small g-muted m-0">{t('No club members yet.')}</p>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {visible.map((member) => (
@@ -149,10 +151,10 @@ export function ClubMembersSummaryCard({ state, onManage }: { state: ClubMembers
         </ul>
       )}
       {members.length > visible.length ? (
-        <p className="g-small g-muted m-0">+{members.length - visible.length} more</p>
+        <p className="g-small g-muted m-0">{t('+{count} more', { count: members.length - visible.length })}</p>
       ) : null}
       <button type="button" className="g-btn g-btn-sm self-start" onClick={onManage}>
-        Manage club members
+        {t('Manage club members')}
       </button>
     </GlassCard>
   );
@@ -199,9 +201,9 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
       });
       if (response.temporaryPassword) {
         setCreatedCoach({ name: fullName || response.email, email: response.email, temporaryPassword: response.temporaryPassword });
-        setSuccess(`Coach created: ${fullName || response.email}.`);
+        setSuccess(t('Coach created: {name}.', { name: fullName || response.email }));
       } else {
-        setSuccess('Coach created. This email already has a password. If the coach cannot sign in, reset their password from this list.');
+        setSuccess(t('Coach created. This email already has a password. If the coach cannot sign in, reset their password from this list.'));
       }
       setCoachEmail('');
       setCoachFirstName('');
@@ -218,7 +220,7 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
   const addCoachButton = canManageCoaches ? (
     <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => setFormOpen(true)}>
       <Plus className="h-4 w-4" aria-hidden="true" />
-      Add coach
+      {t('Add coach')}
     </button>
   ) : null;
 
@@ -230,15 +232,15 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
 
       <GlassCard padding="sm" className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="g-small g-sub m-0">{countClubMembers(data)} members</p>
+          <p className="g-small g-sub m-0">{tn(countClubMembers(data), '{count} member', '{count} members')}</p>
           <Link to="/planning/athletes" className="g-link g-small">
-            Open Athletes Management
+            {t('See all athletes')}
           </Link>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" className="g-btn g-btn-sm" onClick={() => void reload()} disabled={loading}>
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            {loading ? 'Refreshing...' : 'Refresh'}
+            {loading ? t('Refreshing...') : t('Refresh')}
           </button>
           {addCoachButton ? <span className="lg:hidden">{addCoachButton}</span> : null}
         </div>
@@ -250,19 +252,19 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
       {loading && !data ? (
         <GlassLoadingState />
       ) : !data && shownError ? (
-        <GlassEmptyState icon={<UsersRound />} title="Club members could not be loaded" description="Try Refresh." />
+        <GlassEmptyState icon={<UsersRound />} title={t('Club members could not be loaded')} description={t('Try Refresh.')} />
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
           <div className="flex min-w-0 flex-col gap-4">
-            <MemberList title="Owner" members={data?.owners || []} canReset={canReset} onReset={requestReset} />
-            <MemberList title="Coaches" members={data?.coaches || []} canReset={canReset} onReset={requestReset} />
+            <MemberList title={tk('Owner')} members={data?.owners || []} canReset={canReset} onReset={requestReset} />
+            <MemberList title={tk('Coaches')} members={data?.coaches || []} canReset={canReset} onReset={requestReset} />
           </div>
-          <MemberList title="Athletes" members={data?.athletes || []} canReset={canReset} onReset={requestReset} />
+          <MemberList title={tk('Athletes')} members={data?.athletes || []} canReset={canReset} onReset={requestReset} />
         </div>
       )}
 
       {passwordReset.dialogs}
-      <TemporaryPasswordDialog result={createdCoach} title="Coach created" onClose={() => setCreatedCoach(null)} />
+      <TemporaryPasswordDialog result={createdCoach} title={t('Coach created')} onClose={() => setCreatedCoach(null)} />
 
       <Dialog
         open={formOpen}
@@ -277,9 +279,9 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
       >
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Add coach</DialogTitle>
+            <DialogTitle>{t('Add coach')}</DialogTitle>
             <DialogDescription>
-              Create a new coach for this club with the existing single-club membership flow.
+              {t('Create a new coach for this club with the existing single-club membership flow.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -294,16 +296,16 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
             }}
           >
             <div className="g-field">
-              <label htmlFor="club-coach-email">Coach email</label>
-              <input id="club-coach-email" type="email" autoComplete="off" value={coachEmail} onChange={(e) => setCoachEmail(e.target.value)} placeholder="coach@example.com" required />
+              <label htmlFor="club-coach-email">{t('Coach email')}</label>
+              <input id="club-coach-email" type="email" autoComplete="off" value={coachEmail} onChange={(e) => setCoachEmail(e.target.value)} placeholder="coach@example.com" dir="ltr" required />
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="g-field">
-                <label htmlFor="club-coach-first-name">First name</label>
+                <label htmlFor="club-coach-first-name">{t('First name')}</label>
                 <input id="club-coach-first-name" type="text" value={coachFirstName} onChange={(e) => setCoachFirstName(e.target.value)} />
               </div>
               <div className="g-field">
-                <label htmlFor="club-coach-last-name">Last name</label>
+                <label htmlFor="club-coach-last-name">{t('Last name')}</label>
                 <input id="club-coach-last-name" type="text" value={coachLastName} onChange={(e) => setCoachLastName(e.target.value)} />
               </div>
             </div>
@@ -312,10 +314,10 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
 
           <DialogFooter>
             <button type="button" className="g-btn" onClick={() => setFormOpen(false)} disabled={creating}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="submit" form="club-add-coach-form" className="g-btn g-btn-accent" disabled={creating || !coachEmail.trim()}>
-              {creating ? 'Creating...' : 'Create coach'}
+              {creating ? t('Creating...') : t('Create coach')}
             </button>
           </DialogFooter>
         </DialogContent>

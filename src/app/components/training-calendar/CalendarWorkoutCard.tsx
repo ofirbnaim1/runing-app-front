@@ -1,6 +1,8 @@
+import { t } from '../../i18n/i18n.ts';
 import { ArrowRight } from 'lucide-react';
 import { StatusBadge, StatTile, ToneBadge } from '../glass';
-import { formatDistanceValue, formatDuration, formatPaceText } from '../../utils/formatters';
+import { formatDistanceValue, formatDuration } from '../../utils/formatters';
+import { AVG_PACE_LABEL, formatAvgPace } from '../../utils/paceMetrics';
 import { getRunOriginLabel } from '../../utils/runningActivities';
 import type { CalendarWorkoutItem } from './types';
 
@@ -30,7 +32,7 @@ export function CalendarWorkoutCard({ workout, onOpen, showSteps = true }: Calen
   const isRun = workout.primaryStatus === 'completed';
   const hasDistance = Boolean(workout.distanceMeters && workout.distanceMeters > 0);
   const hasDuration = Boolean(workout.durationSeconds && workout.durationSeconds > 0);
-  const pace = workout.avgPace?.trim() ? formatPaceText(workout.avgPace) : '';
+  const pace = workout.avgPace?.trim() ? formatAvgPace(workout.avgPace) : '';
   const steps = showSteps && !isRun ? splitTargetSummary(workout.targetSummary) : [];
   const canOpen = canOpenCalendarWorkout(workout);
 
@@ -40,10 +42,10 @@ export function CalendarWorkoutCard({ workout, onOpen, showSteps = true }: Calen
         <h3 className="g-h2 break-words">{workout.title}</h3>
         <div className="flex flex-wrap items-center gap-2">
           {workout.executionStatus ? <StatusBadge status={workout.executionStatus} /> : null}
-          <ToneBadge tone="neutral" plain>{isPlan ? 'Coach plan' : getRunOriginLabel(workout.origin)}</ToneBadge>
+          <ToneBadge tone="neutral" plain>{isPlan ? t('Coach plan') : getRunOriginLabel(workout.origin)}</ToneBadge>
           {workout.compliancePercent !== null ? (
-            <ToneBadge tone="neutral" plain title="How closely the run followed the plan">
-              {workout.compliancePercent}% compliance
+            <ToneBadge tone="neutral" plain title={t('How closely the run followed the plan')}>
+              {t('{percent}% compliance', { percent: workout.compliancePercent })}
             </ToneBadge>
           ) : null}
         </div>
@@ -54,20 +56,20 @@ export function CalendarWorkoutCard({ workout, onOpen, showSteps = true }: Calen
           {hasDistance ? (
             <StatTile
               variant="none"
-              label={isRun ? 'Distance' : 'Est. distance'}
+              label={isRun ? t('Distance') : t('Est. distance')}
               value={formatDistanceValue((workout.distanceMeters ?? 0) / 1000)}
-              unit=" km"
+              unit={` ${t('km')}`}
             />
           ) : null}
           {hasDuration ? (
-            <StatTile variant="none" label={isRun ? 'Time' : 'Est. time'} value={formatDuration(workout.durationSeconds)} />
+            <StatTile variant="none" label={isRun ? t('Duration') : t('Est. duration')} value={formatDuration(workout.durationSeconds)} />
           ) : null}
-          {pace && isRun ? <StatTile variant="none" label="Avg pace" value={pace} /> : null}
+          {pace && isRun ? <StatTile variant="none" label={t(AVG_PACE_LABEL)} value={pace} /> : null}
         </div>
       ) : null}
 
       {steps.length > 0 ? (
-        <ul className="g-list m-0 list-none p-0" aria-label="Planned steps">
+        <ul className="g-list m-0 list-none p-0" aria-label={t('Planned steps')}>
           {steps.map((step, index) => (
             <li key={`${step}-${index}`} className="flex min-w-0 items-center gap-3 border-b border-g-hair-soft py-2.5 last:border-0">
               <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-planned" />
@@ -79,8 +81,8 @@ export function CalendarWorkoutCard({ workout, onOpen, showSteps = true }: Calen
 
       {canOpen ? (
         <button type="button" className="g-btn g-btn-accent g-btn-block" onClick={() => onOpen?.(workout)}>
-          {workout.actionType === 'viewDetails' ? 'Open run' : 'Open workout'}
-          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          {workout.actionType === 'viewDetails' ? t('Open run') : t('Open workout')}
+          <ArrowRight aria-hidden="true" className="h-4 w-4 rtl:rotate-180" />
         </button>
       ) : null}
     </article>

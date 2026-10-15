@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { t } from '../../i18n/i18n.ts';
 import { canGoToNextWeek, formatWeekRange, shiftWeek } from '../../utils/coachGlass';
 
 type WeekNavigatorProps = {
@@ -11,16 +12,16 @@ type WeekNavigatorProps = {
 };
 
 /** Previous / next week arrows (Sunday-first weeks) with a "This week" shortcut; next stops at the current week. */
-export function WeekNavigator({ weekStart, currentWeekStart, onChange, label = 'Week', className }: WeekNavigatorProps) {
+export function WeekNavigator({ weekStart, currentWeekStart, onChange, label, className }: WeekNavigatorProps) {
   const isCurrent = weekStart === currentWeekStart;
   const range = formatWeekRange(weekStart);
 
   return (
-    <div className={`flex min-w-0 flex-wrap items-center gap-2 ${className ?? ''}`} role="group" aria-label={`${label}: ${range}`}>
+    <div className={`flex min-w-0 flex-wrap items-center gap-2 ${className ?? ''}`} role="group" aria-label={`${label ?? t('Week')}: ${range}`}>
       <button
         type="button"
         className="g-icon-btn disabled:cursor-not-allowed disabled:opacity-40"
-        aria-label="Previous week"
+        aria-label={t('Previous week')}
         onClick={() => onChange(shiftWeek(weekStart, -1))}
       >
         <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
@@ -29,7 +30,7 @@ export function WeekNavigator({ weekStart, currentWeekStart, onChange, label = '
       <button
         type="button"
         className="g-icon-btn disabled:cursor-not-allowed disabled:opacity-40"
-        aria-label="Next week"
+        aria-label={t('Next week')}
         disabled={!canGoToNextWeek(weekStart, currentWeekStart)}
         onClick={() => onChange(shiftWeek(weekStart, 1))}
       >
@@ -37,7 +38,7 @@ export function WeekNavigator({ weekStart, currentWeekStart, onChange, label = '
       </button>
       {!isCurrent ? (
         <button type="button" className="g-btn g-btn-sm" onClick={() => onChange(currentWeekStart)}>
-          This week
+          {t('This week')}
         </button>
       ) : null}
     </div>

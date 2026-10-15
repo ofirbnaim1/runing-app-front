@@ -13,17 +13,19 @@ function withoutImports(source: string) {
   return source.split(/\r?\n/).filter((line) => !/^\s*import\s/.test(line)).join('\n');
 }
 
-test('Welcome makes no AI claims', () => {
-  const welcome = read('src/app/screens/Welcome.tsx');
+test('the sign-in page makes no AI claims', () => {
+  const login = read('src/app/screens/Login.tsx');
 
-  assert.doesNotMatch(welcome, /AI-Powered|intelligent insights|\bAI\b/i);
-  assert.match(welcome, /Planned vs Actual/);
+  assert.doesNotMatch(withoutImports(login), /AI-Powered|intelligent insights|\bAI\b/i);
+  assert.match(login, /Planned vs actual/);
 });
 
-test('Home does not show the rule-based dashboard insight text', () => {
+test('Home shows the dashboard insight only through the plain one-sentence filter', () => {
   const home = read('src/app/screens/Home.tsx');
 
-  assert.doesNotMatch(home, /dashboard\.insight|insight\.headline|insight\.body/);
+  // utils/homeInsight keeps the first factual sentence and drops filler and the pre-run placeholder.
+  assert.match(home, /const insightText = buildHomeInsight\(dashboard\.insight\);/);
+  assert.doesNotMatch(home, /insight\.headline|insight\.body/);
 });
 
 test('Garmin connection screens use plain user language', () => {
@@ -43,6 +45,6 @@ test('Garmin error screen never renders raw backend or URL-supplied messages', (
 test('the shared network error message is written for users', () => {
   const client = read('src/app/api/client.ts');
 
-  assert.match(client, /export const NETWORK_ERROR_MESSAGE = `Could not reach \$\{APP_NAME\}\. Check your internet connection and try again\.`/);
+  assert.match(client, /t\('Could not reach \{app\}\. Check your internet connection and try again\.', \{ app: APP_NAME \}\)/);
   assert.doesNotMatch(client, /Check API URL/);
 });

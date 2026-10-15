@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n.ts';
 import { Athlete, AthleteStats } from '../data/athletes';
 
 export interface AthleteMatch {
@@ -102,27 +103,27 @@ function generateMatchReasons(athlete1: Athlete, athlete2: Athlete, workoutType?
   // Pace similarity
   const paceDiff = Math.abs(stats1.avgPace - stats2.avgPace);
   if (paceDiff < 0.3) {
-    reasons.push('Very similar pace');
+    reasons.push(t('Very similar pace'));
   } else if (paceDiff < 0.6) {
-    reasons.push('Similar pace');
+    reasons.push(t('Similar pace'));
   }
 
   // Consistency
   const consistencyDiff = Math.abs(stats1.paceConsistency - stats2.paceConsistency);
   if (consistencyDiff < 5) {
-    reasons.push('Similar consistency');
+    reasons.push(t('Similar consistency'));
   }
 
   // Heart rate
   const hrDiff = Math.abs(stats1.avgHeartRate - stats2.avgHeartRate);
   if (hrDiff < 10) {
-    reasons.push('Similar HR zones');
+    reasons.push(t('Similar HR zones'));
   }
 
   // Volume
   const volumeDiff = Math.abs(stats1.weeklyVolume - stats2.weeklyVolume);
   if (volumeDiff < 10) {
-    reasons.push('Similar weekly volume');
+    reasons.push(t('Similar weekly volume'));
   }
 
   // Workout type preference
@@ -130,7 +131,7 @@ function generateMatchReasons(athlete1: Athlete, athlete2: Athlete, workoutType?
     const bothPrefer = stats1.preferredTypes.includes(workoutType as any) &&
                        stats2.preferredTypes.includes(workoutType as any);
     if (bothPrefer) {
-      reasons.push(`Both prefer ${workoutType}`);
+      reasons.push(t('Both prefer {type}', { type: t(workoutType) }));
     }
   }
 
@@ -190,22 +191,22 @@ export function suggestGroups(
 
       // Determine pace level
       if (avgPace < 4.5) {
-        characteristics.push('Elite pace');
+        characteristics.push(t('Elite pace'));
       } else if (avgPace < 5.0) {
-        characteristics.push('Advanced pace');
+        characteristics.push(t('Advanced pace'));
       } else if (avgPace < 5.5) {
-        characteristics.push('Intermediate pace');
+        characteristics.push(t('Intermediate pace'));
       } else {
-        characteristics.push('Developing pace');
+        characteristics.push(t('Developing pace'));
       }
 
       // Volume level
       if (avgVolume > 55) {
-        characteristics.push('High volume');
+        characteristics.push(t('High volume'));
       } else if (avgVolume > 45) {
-        characteristics.push('Moderate volume');
+        characteristics.push(t('Moderate volume'));
       } else {
-        characteristics.push('Lower volume');
+        characteristics.push(t('Lower volume'));
       }
 
       // Calculate average match score within group
@@ -221,7 +222,7 @@ export function suggestGroups(
 
       groups.push({
         id: `group-${groupIndex}`,
-        name: `Group ${String.fromCharCode(64 + groupIndex)}`, // A, B, C...
+        name: t('Group {letter}', { letter: String.fromCharCode(64 + groupIndex) }), // A, B, C...
         athletes: groupMembers,
         avgMatchScore,
         characteristics,
