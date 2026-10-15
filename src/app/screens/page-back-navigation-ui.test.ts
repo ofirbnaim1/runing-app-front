@@ -13,15 +13,15 @@ test('athlete workout entry points retain Workouts and Calendar origins', () => 
   const workouts = read('src/app/screens/Workouts.tsx');
   const calendar = read('src/app/screens/TrainingCalendar.tsx');
 
-  assert.match(workouts, /withBackNavigation\([\s\S]*?to: '\/workouts', label: 'Workouts'/);
-  assert.match(calendar, /withBackNavigation\([\s\S]*?to: '\/calendar', label: 'Calendar'/);
+  assert.match(workouts, /withBackNavigation\([\s\S]*?to: '\/workouts', label: t\('Workouts'\)/);
+  assert.match(calendar, /withBackNavigation\([\s\S]*?to: '\/calendar', label: t\('Calendar'\)/);
 });
 
 test('workout details use a Workouts direct-entry fallback and allow Calendar origin', () => {
   const details = read('src/app/screens/WorkoutDetails.tsx');
 
-  assert.match(details, /isAthlete[\s\S]*?to: '\/workouts', label: 'Workouts'/);
-  assert.match(details, /allowedOrigins=[\s\S]*?to: '\/calendar', label: 'Calendar'/);
+  assert.match(details, /isAthlete[\s\S]*?to: '\/workouts', label: t\('Workouts'\)/);
+  assert.match(details, /allowedOrigins=[\s\S]*?to: '\/calendar', label: t\('Calendar'\)/);
 });
 
 test('coach detail origins retain the selected athlete and overview restores it', () => {
@@ -31,7 +31,7 @@ test('coach detail origins retain the selected athlete and overview restores it'
   assert.match(athleteView, /readAthleteViewParams\(searchParams\.toString\(\)\)/);
   assert.match(athleteView, /athleteOverviewRoute = `\/planning\/athlete-view\?athleteId=\$\{encodeURIComponent\(selectedAthleteId\)\}`/);
   assert.match(athleteView, /label: 'Athlete Workouts'/);
-  assert.match(details, /to: '\/planning\/athlete-view', label: 'Athlete Workouts'/);
+  assert.match(details, /to: '\/planning\/athlete-view', label: t\('Athlete'\)/);
 });
 
 test('planning hub origin is retained for the coach athlete overview', () => {

@@ -1,3 +1,4 @@
+import { t } from '../i18n/i18n.ts';
 import { useState } from 'react';
 import { Search, X, ChevronUp, ChevronDown } from 'lucide-react';
 import { Workout } from '../data/workouts';
@@ -86,10 +87,10 @@ export function WorkoutSelector({
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-3">
           <div className="text-sm font-medium text-g-text-2">
-            Selected Workouts ({selectedWorkouts.length}/{maxSelections})
+            {t('Selected Workouts ({count}/{max})', { count: selectedWorkouts.length, max: maxSelections })}
           </div>
           {onReorder && selectedWorkouts.length > 1 ? (
-            <div className="shrink-0 text-xs text-g-muted">Use arrows to reorder</div>
+            <div className="shrink-0 text-xs text-g-muted">{t('Use arrows to reorder')}</div>
           ) : null}
         </div>
 
@@ -110,7 +111,7 @@ export function WorkoutSelector({
                         type="button"
                         onClick={() => moveUp(idx)}
                         disabled={idx === 0}
-                        aria-label={`Move ${workout.title} up`}
+                        aria-label={t('Move {title} up', { title: workout.title })}
                         className={`grid h-6 w-11 place-items-center rounded-g-sm ${idx === 0 ? 'cursor-not-allowed text-g-muted/70' : 'text-g-muted hover:bg-white/[0.06] hover:text-g-text'}`}
                       >
                         <ChevronUp aria-hidden="true" className="h-3.5 w-3.5" />
@@ -119,7 +120,7 @@ export function WorkoutSelector({
                         type="button"
                         onClick={() => moveDown(idx)}
                         disabled={idx === selectedWorkouts.length - 1}
-                        aria-label={`Move ${workout.title} down`}
+                        aria-label={t('Move {title} down', { title: workout.title })}
                         className={`grid h-6 w-11 place-items-center rounded-g-sm ${idx === selectedWorkouts.length - 1 ? 'cursor-not-allowed text-g-muted/70' : 'text-g-muted hover:bg-white/[0.06] hover:text-g-text'}`}
                       >
                         <ChevronDown aria-hidden="true" className="h-3.5 w-3.5" />
@@ -140,7 +141,7 @@ export function WorkoutSelector({
                   <button
                     type="button"
                     onClick={() => onRemove(workout.id)}
-                    aria-label={`Remove ${workout.title}`}
+                    aria-label={t('Remove {title}', { title: workout.title })}
                     className="grid h-11 w-11 flex-shrink-0 place-items-center rounded-full text-g-muted transition-colors hover:bg-white/[0.06] hover:text-g-text"
                   >
                     <X aria-hidden="true" className="h-4 w-4" />
@@ -151,21 +152,21 @@ export function WorkoutSelector({
           </div>
         ) : (
           <div className="g-hint">
-            No workouts selected yet.
+            {t('No workouts selected yet.')}
           </div>
         )}
       </div>
 
       {canAddMore ? (
         <div className="space-y-3">
-          <h3 className="g-label m-0">Available Workouts</h3>
+          <h3 className="g-label m-0">{t('Available Workouts')}</h3>
 
           <label className="g-search min-w-0">
             <Search aria-hidden="true" className="h-4 w-4 shrink-0" />
-            <span className="sr-only">Search workouts</span>
+            <span className="sr-only">{t('Search workouts')}</span>
             <input
               type="search"
-              placeholder="Search workouts by name..."
+              placeholder={t('Search workouts by name...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
@@ -185,17 +186,17 @@ export function WorkoutSelector({
               onClick={clearFilters}
               className="g-link self-start"
             >
-              Clear all filters
+              {t('Clear all filters')}
             </button>
           ) : null}
 
           <div className="space-y-2">
             <div className="text-xs text-g-muted">
               {searchQuery
-                ? `Filtered workouts (${filteredWorkouts.length})`
+                ? t('Filtered workouts ({count})', { count: filteredWorkouts.length })
                 : startDate || endDate
-                  ? `Workouts in date range (${filteredWorkouts.length})`
-                  : `Available Workouts (${filteredWorkouts.length})`}
+                  ? t('Workouts in date range ({count})', { count: filteredWorkouts.length })
+                  : t('Available Workouts ({count})', { count: filteredWorkouts.length })}
             </div>
             <div className="g-tile p-0">
               <div className="max-h-[min(20rem,45dvh)] overflow-x-hidden overflow-y-auto p-2 pb-3 sm:max-h-72">
@@ -220,7 +221,7 @@ export function WorkoutSelector({
                   </div>
                 ) : (
                   <div className="g-hint">
-                    No workouts match the current filters.
+                    {t('No workouts match the current filters.')}
                   </div>
                 )}
               </div>
@@ -231,7 +232,7 @@ export function WorkoutSelector({
 
       {!canAddMore ? (
         <div className="g-tile g-tone-partial py-2 text-center text-xs" role="status">
-          Maximum {maxSelections} workouts selected
+          {t('Maximum {count} workouts selected', { count: maxSelections })}
         </div>
       ) : null}
     </div>

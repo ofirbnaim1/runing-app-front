@@ -3,7 +3,7 @@ import { formatAppDate } from '../../utils/formatters';
 import { getSelectedDayEmptyMessage } from './calendar-utils.ts';
 import { CalendarWorkoutCard } from './CalendarWorkoutCard';
 import type { CalendarWorkoutItem } from './types';
-import { getLocale } from '../../i18n/i18n.ts';
+import { getLocale, t } from '../../i18n/i18n.ts';
 
 type SelectedCalendarDayProps = {
   selectedDate: string;
@@ -19,11 +19,11 @@ type SelectedCalendarDayProps = {
 function formatEyebrow(dayKey: string, todayKey: string) {
   const [year, month, day] = dayKey.split('-').map(Number);
   if (!year || !month || !day) {
-    return formatAppDate(dayKey) || 'Selected day';
+    return formatAppDate(dayKey) || t('Selected day');
   }
 
   const label = new Intl.DateTimeFormat(getLocale(), { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(year, month - 1, day));
-  return dayKey === todayKey ? `${label} · Today` : label;
+  return dayKey === todayKey ? t('{date} · Today', { date: label }) : label;
 }
 
 export function SelectedCalendarDay({
@@ -40,7 +40,7 @@ export function SelectedCalendarDay({
     <section className="g-glass g-card flex min-w-0 flex-col gap-5 p-[18px] lg:p-[22px]" aria-labelledby="calendar-selected-day">
       <div className="flex items-center justify-between gap-3">
         <h2 className="g-label m-0" id="calendar-selected-day">{formatEyebrow(selectedDate, todayKey)}</h2>
-        {workouts.length > 1 ? <span className="g-small g-muted">{workouts.length} workouts</span> : null}
+        {workouts.length > 1 ? <span className="g-small g-muted">{t('{count} workouts', { count: workouts.length })}</span> : null}
       </div>
 
       {workouts.length === 0 ? (

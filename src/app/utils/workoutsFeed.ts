@@ -2,6 +2,7 @@
 // in 8-week date windows (the server has no real pagination, so the screen pages by date with
 // dateFrom / dateTo). Merging, filtering, grouping and the week headers live here. Pure, no React.
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
+import { getLocale, t, tn } from '../i18n/i18n.ts';
 import { EXECUTION_STATUS_LABELS, type ExecutionStatus } from '../api/execution-status.ts';
 import { addDaysToKey, getWeekStartKey } from './weeklySummary.ts';
 import { WORKOUTS_TABS, getWorkoutDayKey, isWithinRange, summarizeWorkoutsRange, type DateRange, type WorkoutsTab } from './workoutsList.ts';
@@ -9,7 +10,6 @@ import { WORKOUTS_TABS, getWorkoutDayKey, isWithinRange, summarizeWorkoutsRange,
 export const HISTORY_WINDOW_WEEKS = 8;
 export const UPCOMING_DAYS = 7;
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Inclusive yyyy-MM-dd bounds of a load. */
@@ -224,6 +224,11 @@ export function summarizeFeedWeek(cards: readonly FeedCard[]): FeedWeekSummary {
   return { distanceKm: summary.distanceKm, runs: summary.runs, planDone: summary.planDone, planDue: summary.planDue };
 }
 
+/** Short month name (1-12) in the active language. */
+function monthName(month: number): string {
+  return new Date(2000, month - 1, 1).toLocaleDateString(getLocale(), { month: 'short' });
+}
+
 function parts(dayKey: string) {
   const [year, month, day] = dayKey.split('-').map(Number);
   return { year, month, day };
@@ -233,7 +238,7 @@ function parts(dayKey: string) {
 export function formatFeedDay(dayKey: string, todayKey: string): string {
   if (!ISO_DAY.test(dayKey)) return dayKey;
   const { year, month, day } = parts(dayKey);
-  const label = `${day} ${MONTHS[month - 1]}`;
+  const label = `${day} ${monthName(month)}`;
   return ISO_DAY.test(todayKey) && parts(todayKey).year !== year ? `${label} ${year}` : label;
 }
 
@@ -245,24 +250,24 @@ export function formatWeekRange(weekStart: string, todayKey: string): string {
   const end = parts(weekEnd);
   const thisYear = ISO_DAY.test(todayKey) ? parts(todayKey).year : end.year;
   if (start.year !== end.year) {
-    return `${start.day} ${MONTHS[start.month - 1]} ${start.year}–${end.day} ${MONTHS[end.month - 1]} ${end.year}`;
+    return `${start.day} ${monthName(start.month)} ${start.year}–${end.day} ${monthName(end.month)} ${end.year}`;
   }
   const yearSuffix = end.year !== thisYear ? ` ${end.year}` : '';
-  if (start.month === end.month) return `${start.day}–${end.day} ${MONTHS[end.month - 1]}${yearSuffix}`;
-  return `${start.day} ${MONTHS[start.month - 1]}–${end.day} ${MONTHS[end.month - 1]}${yearSuffix}`;
+  if (start.month === end.month) return `${start.day}–${end.day} ${monthName(end.month)}${yearSuffix}`;
+  return `${start.day} ${monthName(start.month)}–${end.day} ${monthName(end.month)}${yearSuffix}`;
 }
 
 /** "12–18 Oct · 32.4 km · 4 runs · 3/4 on plan"; this week reads "This week · 11–17 Oct · …". */
 export function formatHistoryWeekHeader(weekStart: string, summary: FeedWeekSummary, todayKey: string): string {
   const items = [formatWeekRange(weekStart, todayKey)];
-  if (getWeekStartKey(todayKey) === weekStart) items.unshift('This week');
+  if (getWeekStartKey(todayKey) === weekStart) items.unshift(t('This week'));
   if (summary.runs > 0) {
-    items.push(`${(Math.round(summary.distanceKm * 10) / 10).toFixed(1)} km`);
-    items.push(`${summary.runs} ${summary.runs === 1 ? 'run' : 'runs'}`);
+    items.push(`${(Math.round(summary.distanceKm * 10) / 10).toFixed(1)} ${t('km')}`);
+    items.push(tn(summary.runs, '{count} run', '{count} runs'));
   } else {
-    items.push('No runs');
+    items.push(t('No runs'));
   }
-  if (summary.planDue > 0) items.push(`${summary.planDone}/${summary.planDue} on plan`);
+  if (summary.planDue > 0) items.push(t('{done}/{due} on plan', { done: summary.planDone, due: summary.planDue }));
   return items.join(' · ');
 }
 
@@ -315,9 +320,9 @@ export function buildHistoryWeeks<T extends FeedCard>(
 
 /** Row status word. A run without a plan is a neutral "Free run", not a problem. */
 export function getFeedStatusLabel(status: ExecutionStatus, detail?: string | null): string {
-  if (status === 'unplanned') return 'Free run';
+  if (status === 'unplanned') return t('Free run');
   const trimmed = detail?.trim();
-  return trimmed || EXECUTION_STATUS_LABELS[status];
+  return trimmed || t(EXECUTION_STATUS_LABELS[status]);
 }
 
 /** Colour of the row's status bar; the word next to it carries the meaning. */
@@ -356,5 +361,5 @@ export function getLoadedWeekCount(loadedFrom: string, todayKey: string): number
 /** "Last 8 weeks" for the summary card when no date range is picked. */
 export function getLoadedWeeksTitle(loadedFrom: string, todayKey: string): string {
   const weeks = getLoadedWeekCount(loadedFrom, todayKey);
-  return weeks <= 1 ? 'This week' : `Last ${weeks} weeks`;
+  return weeks <= 1 ? t('This week') : t('Last {count} weeks', { count: weeks });
 }

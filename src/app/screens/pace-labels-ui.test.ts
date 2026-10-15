@@ -47,7 +47,7 @@ test('Home and the Workouts list show the same pace field: the whole-run Avg pac
 
 test('Details shows the whole-run pace as Avg pace', () => {
   const details = read('src/app/screens/WorkoutDetails.tsx');
-  assert.match(details, /\{AVG_PACE_LABEL\}<\/dt><dd[^>]*>\{formatAvgPace\(workout\.avgPace\)\}/);
+  assert.match(details, /\{t\(AVG_PACE_LABEL\)\}<\/dt><dd[^>]*>\{formatAvgPace\(workout\.avgPace\)\}/);
 });
 
 test('the shared pace module defines one label per field', () => {

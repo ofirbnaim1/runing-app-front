@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
 import { pickLabelIndexes, toBarPercent, toPlotPercent, zeroBasedTicks } from '../../utils/chartScale';
 
@@ -31,8 +32,8 @@ export function WeeklyBarsChart({
   formatValue,
   ariaLabel,
   showPlanned = true,
-  actualLabel = 'Actual',
-  plannedLabel = 'Planned',
+  actualLabel = t('Actual'),
+  plannedLabel = t('Planned'),
   height = 220,
 }: WeeklyBarsChartProps) {
   const axis = zeroBasedTicks(points.flatMap((point) => [showPlanned ? point.planned : null, point.actual]), 3);
@@ -54,7 +55,7 @@ export function WeeklyBarsChart({
           {actualLabel}
         </span>
       </div>
-      <div className="relative min-w-0" style={{ height }}>
+      <div dir="ltr" className="relative min-w-0" style={{ height }}>
         {gridValues.map((value) => (
           <div
             key={value}
@@ -70,8 +71,8 @@ export function WeeklyBarsChart({
             const description = [
               point.label,
               showPlanned && point.planned !== null ? `${plannedLabel.toLowerCase()} ${formatValue(point.planned)}` : '',
-              `${actualLabel.toLowerCase()} ${point.actual !== null ? formatValue(point.actual) : 'none'}`,
-              point.isCurrent ? 'week in progress' : '',
+              `${actualLabel.toLowerCase()} ${point.actual !== null ? formatValue(point.actual) : t('none')}`,
+              point.isCurrent ? t('week in progress') : '',
             ].filter(Boolean).join(', ');
             return (
               <li
@@ -98,7 +99,7 @@ export function WeeklyBarsChart({
           })}
         </ul>
       </div>
-      <div className="flex gap-1.5 ps-8 sm:gap-3" aria-hidden="true">
+      <div dir="ltr" className="flex gap-1.5 ps-8 sm:gap-3" aria-hidden="true">
         {points.map((point, index) => (
           <span key={point.key} className={cn('min-w-0 flex-1 truncate text-center text-[10.5px]', point.isCurrent ? 'text-g-text' : 'text-g-text-2')}>
             {labelled.has(index) ? point.label : ''}

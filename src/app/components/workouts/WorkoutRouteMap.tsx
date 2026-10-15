@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n.ts';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useEffect, useRef } from 'react';
@@ -18,13 +19,13 @@ export default function WorkoutRouteMap({ route }: { route: LatLon[] }) {
     L.tileLayer(TILE_URL, { maxZoom: 19, attribution: ATTRIBUTION }).addTo(map);
     const latLngs = route.map((point) => L.latLng(point.lat, point.lon));
     const line = L.polyline(latLngs, { color: '#a98bff', weight: 4, opacity: 0.95 }).addTo(map);
-    L.circleMarker(latLngs[0], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#4ade80', fillOpacity: 1 }).bindTooltip('Start').addTo(map);
-    L.circleMarker(latLngs[latLngs.length - 1], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#f87171', fillOpacity: 1 }).bindTooltip('Finish').addTo(map);
+    L.circleMarker(latLngs[0], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#4ade80', fillOpacity: 1 }).bindTooltip(t('Start')).addTo(map);
+    L.circleMarker(latLngs[latLngs.length - 1], { radius: 7, color: '#ffffff', weight: 2, fillColor: '#f87171', fillOpacity: 1 }).bindTooltip(t('Finish')).addTo(map);
     map.fitBounds(line.getBounds(), { padding: [24, 24] });
     return () => {
       map.remove();
     };
   }, [route]);
 
-  return <div ref={containerRef} dir="ltr" className="g-route-map" role="region" aria-label="Route map" data-testid="workout-route-map" />;
+  return <div ref={containerRef} dir="ltr" className="g-route-map" role="region" aria-label={t('Route map')} data-testid="workout-route-map" />;
 }

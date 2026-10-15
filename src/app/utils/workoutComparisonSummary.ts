@@ -2,7 +2,7 @@
 // and the per-lap pace / HR series. Everything is derived from the comparison response; a metric without
 // data gives null, never a made-up number. Series colours live in compareColors.ts.
 import type { WorkoutComparisonItemDto, WorkoutComparisonResponseDto } from '../api/contracts';
-import { getLocale } from '../i18n/i18n.ts';
+import { getLocale, t, tk } from '../i18n/i18n.ts';
 
 type ItemLike = Pick<WorkoutComparisonItemDto, 'activityId' | 'workoutName' | 'activityDate' | 'date' | 'totalDistanceKm' | 'totalTimeSeconds' | 'avgHr' | 'avgPace'> & {
   localDate?: string | null;
@@ -39,7 +39,7 @@ export function buildSeriesLabels(items: ReadonlyArray<ItemLike>) {
   return items.map((item, index) => {
     const date = dates[index];
     const duplicate = !date || dates.filter((candidate) => candidate === date).length > 1;
-    const name = (item.workoutName || 'Run').trim();
+    const name = (item.workoutName || t('Run')).trim();
     return duplicate ? [name, date].filter(Boolean).join(' · ') : date;
   });
 }
@@ -86,16 +86,16 @@ export function buildCompareMetricRows(items: ReadonlyArray<ItemLike>): CompareM
   const rows: CompareMetricRow[] = [
     withBest({
       key: 'distance',
-      label: 'Distance',
+      label: t('Distance'),
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.totalDistanceKm) ? item.totalDistanceKm : null,
-        display: positive(item.totalDistanceKm) ? `${item.totalDistanceKm.toFixed(2)} km` : '—',
+        display: positive(item.totalDistanceKm) ? `${item.totalDistanceKm.toFixed(2)} ${t('km')}` : '—',
       })),
     }, null),
     withBest({
       key: 'duration',
-      label: 'Time',
+      label: t('Duration'),
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.totalTimeSeconds) ? item.totalTimeSeconds : null,
@@ -104,19 +104,19 @@ export function buildCompareMetricRows(items: ReadonlyArray<ItemLike>): CompareM
     }, null),
     withBest({
       key: 'pace',
-      label: 'Avg pace',
+      label: t('Avg pace'),
       cells: items.map((item) => {
         const pace = getItemPaceSeconds(item);
-        return { activityId: item.activityId, value: pace, display: pace ? `${formatClock(pace)} /km` : '—' };
+        return { activityId: item.activityId, value: pace, display: pace ? `${formatClock(pace)} ${t('/km')}` : '—' };
       }),
     }, 'min'),
     withBest({
       key: 'hr',
-      label: 'Avg heart rate',
+      label: t('Avg heart rate'),
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.avgHr) ? item.avgHr : null,
-        display: positive(item.avgHr) ? `${Math.round(item.avgHr)} bpm` : '—',
+        display: positive(item.avgHr) ? `${Math.round(item.avgHr)} ${t('bpm')}` : '—',
       })),
     }, 'min'),
   ];
@@ -124,7 +124,7 @@ export function buildCompareMetricRows(items: ReadonlyArray<ItemLike>): CompareM
   if (items.some((item) => typeof item.complianceScore === 'number')) {
     rows.push(withBest({
       key: 'compliance',
-      label: 'Compliance',
+      label: t('Compliance'),
       cells: items.map((item) => {
         const value = typeof item.complianceScore === 'number' && Number.isFinite(item.complianceScore) ? Math.round(item.complianceScore * 100) : null;
         return { activityId: item.activityId, value, display: value !== null ? `${value}%` : '—' };
@@ -159,13 +159,15 @@ export function buildCompareVerdict(items: ReadonlyArray<ItemLike>): CompareVerd
   if (paceDelta === 0) return null;
 
   const hrDelta = positive(fastest.item.avgHr) && positive(slowest.item.avgHr) ? Math.round(fastest.item.avgHr - slowest.item.avgHr) : null;
-  let hrText = '';
-  if (hrDelta !== null) {
-    hrText = hrDelta === 0 ? ' at the same average HR' : ` at ${Math.abs(hrDelta)} bpm ${hrDelta < 0 ? 'lower' : 'higher'} average HR`;
-  }
+  const names = { fast: fastest.label, slow: slowest.label, pace: Math.abs(paceDelta), bpm: hrDelta === null ? 0 : Math.abs(hrDelta) };
+  let headline: string;
+  if (hrDelta === null) headline = t('{fast} was {pace} s/km faster than {slow}.', names);
+  else if (hrDelta === 0) headline = t('{fast} was {pace} s/km faster than {slow} at the same average HR.', names);
+  else if (hrDelta < 0) headline = t('{fast} was {pace} s/km faster than {slow} at {bpm} bpm lower average HR.', names);
+  else headline = t('{fast} was {pace} s/km faster than {slow} at {bpm} bpm higher average HR.', names);
 
   return {
-    headline: `${fastest.label} was ${Math.abs(paceDelta)} s/km faster than ${slowest.label}${hrText}.`,
+    headline,
     paceDeltaSeconds: paceDelta,
     hrDelta,
     fastestId: fastest.item.activityId,
@@ -194,7 +196,7 @@ export function buildLapSeries(comparison: Pick<WorkoutComparisonResponseDto, 's
   }
 
   return (comparison.lapSeries ?? []).map((point) => ({
-    label: `Lap ${point.lapIndex + 1}`,
+    label: t('Lap {number}', { number: point.lapIndex + 1 }),
     values: Object.fromEntries(point.values.map((value) => [value.activityId, {
       paceSeconds: positive(value.distanceKm) && positive(value.timeSeconds) ? Math.round(value.timeSeconds / value.distanceKm) : null,
       hr: positive(value.avgHr) ? value.avgHr : null,
@@ -209,8 +211,8 @@ export type ComparisonStructure = {
   message: string | null;
 };
 
-export const MIXED_STRUCTURE_MESSAGE = 'Only some of these runs follow a planned workout, so only totals are compared.';
-export const DIFFERENT_STRUCTURE_MESSAGE = 'These runs have different structures, so only totals are compared.';
+export const MIXED_STRUCTURE_MESSAGE = tk('Only some of these runs follow a planned workout, so only totals are compared.');
+export const DIFFERENT_STRUCTURE_MESSAGE = tk('These runs have different structures, so only totals are compared.');
 
 function normalizeStepIntensity(value: string | null | undefined) {
   const intensity = (value || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
@@ -230,7 +232,7 @@ export function describeComparisonStructure(
   if (itemCount < 2) return { comparable: true, message: null };
 
   if ((comparison.comparisonMode || '').trim().toLowerCase() === 'mixed') {
-    return { comparable: false, message: MIXED_STRUCTURE_MESSAGE };
+    return { comparable: false, message: t(MIXED_STRUCTURE_MESSAGE) };
   }
 
   const sameStructure = (comparison.stepSeries ?? []).every((point) => {
@@ -239,5 +241,5 @@ export function describeComparisonStructure(
     return new Set(values.map((value) => normalizeStepIntensity(value.intensity))).size <= 1;
   });
 
-  return sameStructure ? { comparable: true, message: null } : { comparable: false, message: DIFFERENT_STRUCTURE_MESSAGE };
+  return sameStructure ? { comparable: true, message: null } : { comparable: false, message: t(DIFFERENT_STRUCTURE_MESSAGE) };
 }

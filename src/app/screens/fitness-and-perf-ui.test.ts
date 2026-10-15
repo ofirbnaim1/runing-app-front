@@ -23,11 +23,11 @@ test('the coach athlete view shows the same card for the selected athlete', () =
 
 test('the card has a legend, axes with units, a one-line explanation and the form as a word', () => {
   const card = read('src/app/components/fitness/FitnessCard.tsx');
-  assert.match(card, />Fitness</);
-  assert.match(card, />Fatigue</);
+  assert.match(card, /\{t\('Fitness'\)\}/);
+  assert.match(card, /\{t\('Fatigue'\)\}/);
   assert.match(card, /Form \(bars\)/);
   assert.match(card, /Values in TRIMP points/);
-  assert.match(card, /\{FITNESS_EXPLANATION\}/);
+  assert.match(card, /\{t\(FITNESS_EXPLANATION\)\}/);
   assert.match(card, /\{summary\.label\.word\}/);
   assert.match(card, /role="img"/);
   assert.match(card, /aria-live="polite"/);

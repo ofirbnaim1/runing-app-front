@@ -1,3 +1,4 @@
+import { t, tk } from '../i18n/i18n.ts';
 import type { WorkoutStepGroupDto } from '../api/contracts';
 import { formatPace, formatPaceRange } from './formatters.ts';
 
@@ -29,10 +30,10 @@ export function formatWorkoutSplit(group: WorkoutStepGroupDto) {
     }
 
     if (totalSeconds % 60 === 0) {
-      return `${totalSeconds / 60} min`;
+      return `${totalSeconds / 60} ${t('min')}`;
     }
 
-    return `${totalSeconds} sec`;
+    return t('{seconds} sec', { seconds: totalSeconds });
   }
 
   if (durationType === 'distance') {
@@ -42,11 +43,11 @@ export function formatWorkoutSplit(group: WorkoutStepGroupDto) {
     }
 
     if (distanceKm < 1) {
-      return `${Math.round(distanceKm * 1000)} m`;
+      return `${Math.round(distanceKm * 1000)} ${t('m')}`;
     }
 
     const rounded = Math.round(distanceKm * 100) / 100;
-    return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(2).replace(/0+$/, '')} km`;
+    return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(2).replace(/0+$/, '')} ${t('km')}`;
   }
 
   return '—';
@@ -123,25 +124,25 @@ function formatDeltaClock(totalSeconds: number) {
 
 export function describePaceTargetDelta(delta: PaceTargetDelta | null): PaceTargetDeltaView {
   if (!delta) {
-    return { status: null, text: '—', word: '', description: 'No target comparison' };
+    return { status: null, text: '—', word: '', description: t('No target comparison') };
   }
 
   if (delta.status === 'on_target') {
-    return { status: 'on_target', text: '✓', word: 'on target', description: 'Within the target pace' };
+    return { status: 'on_target', text: '✓', word: t('on target'), description: t('Within the target pace') };
   }
 
   const clock = formatDeltaClock(Math.abs(delta.deltaSeconds));
   if (delta.status === 'slow') {
-    return { status: 'slow', text: `+${clock}`, word: 'slow', description: `${clock} per km slower than the target pace` };
+    return { status: 'slow', text: `+${clock}`, word: t('slow'), description: t('{clock} per km slower than the target pace', { clock }) };
   }
 
-  return { status: 'fast', text: `−${clock}`, word: 'too fast', description: `${clock} per km faster than the target pace` };
+  return { status: 'fast', text: `−${clock}`, word: t('too fast'), description: t('{clock} per km faster than the target pace', { clock }) };
 }
 
 // Easy steps (compliance `oneSided`, rules v2): the target is the easy range and is judged on one
 // side only. Running faster than the fast end by more than the tolerance is "too fast"; anything
 // slower is fine and never shown as a problem.
-export const EASY_SLOWER_IS_FINE = 'Slower is fine on easy running';
+export const EASY_SLOWER_IS_FINE = tk('Slower is fine on easy running');
 
 /** An easy step's target: the easy range (fast end .. planned pace) and the backend tolerance in s/km. */
 export type OneSidedPaceTarget = { range: PaceTargetRange; tolerance: number | null };
@@ -169,8 +170,8 @@ export function describeOneSidedPaceDelta(delta: PaceTargetDelta | null): PaceTa
     return {
       status: 'on_target',
       text: '✓',
-      word: 'easy',
-      description: `${formatDeltaClock(delta.deltaSeconds)} per km slower than the easy range. ${EASY_SLOWER_IS_FINE}`,
+      word: t('easy'),
+      description: `${t('{clock} per km slower than the easy range.', { clock: formatDeltaClock(delta.deltaSeconds) })} ${t(EASY_SLOWER_IS_FINE)}`,
     };
   }
   return describePaceTargetDelta(delta);
@@ -303,9 +304,9 @@ export type SupportingPhaseSummary = {
 };
 
 const SUPPORTING_PHASES: { key: SupportingPhaseKey; label: string; types: string[] }[] = [
-  { key: 'warmup', label: 'Warm-up', types: ['Warmup'] },
-  { key: 'rest', label: 'Rests', types: ['Rest', 'Recovery'] },
-  { key: 'cooldown', label: 'Cool-down', types: ['Cooldown'] },
+  { key: 'warmup', label: tk('Warm-up'), types: ['Warmup'] },
+  { key: 'rest', label: tk('Rests'), types: ['Rest', 'Recovery'] },
+  { key: 'cooldown', label: tk('Cool-down'), types: ['Cooldown'] },
 ];
 
 // Actual totals for the planned warm-up, the rests between reps and the cool-down, each on its own.
@@ -325,7 +326,7 @@ export function summarizeSupportingPhases(groups: WorkoutStepGroupDto[]): Suppor
 
     return [{
       key,
-      label,
+      label: t(label),
       distanceKm: distanceKm > 0 ? distanceKm : null,
       timeSeconds: timeSeconds > 0 ? timeSeconds : null,
       avgPaceSeconds: distanceKm > 0 && timeSeconds > 0 ? timeSeconds / distanceKm : null,

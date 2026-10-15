@@ -1,3 +1,4 @@
+import { getLocale } from '../../i18n/i18n.ts';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 
@@ -30,7 +31,7 @@ export function compareSortValues(left: SortValue, right: SortValue, direction: 
     return direction === 'asc' ? left - right : right - left;
   }
 
-  const result = String(left).localeCompare(String(right), undefined, { sensitivity: 'base' });
+  const result = String(left).localeCompare(String(right), getLocale(), { sensitivity: 'base' });
   return direction === 'asc' ? result : -result;
 }
 

@@ -48,7 +48,7 @@ test('runs with different structures get a note and lose the per-segment chart a
   assert.match(source, /role="note" data-testid="comparison-structure-note"/);
   assert.match(source, /\{structure\.message\}/);
   assert.match(source, /\{structure\.comparable \? \(\s*<GlassCard as="section" aria-labelledby="compare-chart-title"/);
-  assert.match(source, /\{structure\.comparable && segmentRows\.length > 0 && \(/);
+  assert.match(source, /\{structure\.comparable && partRows\.length > 0 && \(/);
   // Totals stay: the Summary matrix is not gated on the structure.
   assert.match(source, /\{totalRow && \(\s*<ComparisonMatrix/);
 });

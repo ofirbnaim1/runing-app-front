@@ -2,6 +2,7 @@
 // target km per week (weeks start on Sunday). It is computed from the athlete workout list
 // (GET /api/athlete/workouts), the run search (GET /api/workouts) and the weekly running target until a
 // backend weekly-summary endpoint (D3) exists; keep the output shape so it can be swapped for that endpoint.
+import { getLang, t, tn } from '../i18n/i18n.ts';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import { readExecutionStatus, type ExecutionStatus } from '../api/execution-status.ts';
 
@@ -286,39 +287,42 @@ export function compareWeekToBaseline(week: Pick<WeekSummary, 'actualKm' | 'actu
 
 const MINUS = '−';
 
+/** Keeps a leading +/− on the left of its number inside right-to-left text. */
+const signMark = () => (getLang() === 'he' ? '‎' : '');
+
 function signed(value: number, digits: number) {
   const rounded = Number(Math.abs(value).toFixed(digits));
   if (rounded === 0) return null;
-  return `${value > 0 ? '+' : MINUS}${rounded.toFixed(digits)}`;
+  return `${signMark()}${value > 0 ? '+' : MINUS}${rounded.toFixed(digits)}`;
 }
 
 /** "+3.6 km" / "−3.6 km" / "same distance"; null without a baseline. Signed so direction never relies on colour. */
 export function formatKmDelta(delta: number | null) {
   if (delta === null) return null;
   const text = signed(delta, 1);
-  return text ? `${text} km` : 'same distance';
+  return text ? `${text} ${t('km')}` : t('same distance');
 }
 
 /** "+19 min" / "−5 min" / "same time"; null without a baseline. */
 export function formatMinutesDelta(deltaSeconds: number | null) {
   if (deltaSeconds === null) return null;
   const text = signed(deltaSeconds / 60, 0);
-  return text ? `${text} min` : 'same time';
+  return text ? `${text} ${t('min')}` : t('same time');
 }
 
 /** "6 s faster" / "4 s slower" / "same pace"; null without both paces. */
 export function formatPaceDelta(deltaSeconds: number | null) {
   if (deltaSeconds === null) return null;
   const rounded = Math.round(deltaSeconds);
-  if (rounded === 0) return 'same pace';
-  return `${Math.abs(rounded)} s ${rounded < 0 ? 'faster' : 'slower'}`;
+  if (rounded === 0) return t('same pace');
+  return rounded < 0 ? t('{seconds} s faster', { seconds: Math.abs(rounded) }) : t('{seconds} s slower', { seconds: Math.abs(rounded) });
 }
 
 /** "+1 run" / "−2 runs" / "same runs"; null without a baseline. */
 export function formatRunsDelta(delta: number | null) {
   if (delta === null) return null;
   const rounded = Math.round(delta * 10) / 10;
-  if (rounded === 0) return 'same runs';
+  if (rounded === 0) return t('same runs');
   const abs = Math.abs(rounded);
-  return `${rounded > 0 ? '+' : MINUS}${abs} run${abs === 1 ? '' : 's'}`;
+  return `${signMark()}${rounded > 0 ? '+' : MINUS}${tn(abs, '{count} run', '{count} runs')}`;
 }

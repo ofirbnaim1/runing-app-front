@@ -1,11 +1,12 @@
+import { t, tk } from '../i18n/i18n.ts';
 import type { WorkoutStepGroupDto } from '../api/contracts';
 import { EMPTY_METRIC, formatDistance, formatDuration, formatDurationText, formatPace } from './formatters.ts';
 
 export const WORKOUT_COMPARISON_METRICS = [
-  { key: 'distance', label: 'Distance', unit: 'km' },
-  { key: 'time', label: 'Duration', unit: 'h:mm:ss' },
-  { key: 'pace', label: 'Pace', unit: '/km' },
-  { key: 'hr', label: 'HR', unit: 'bpm' },
+  { key: 'distance', label: tk('Distance'), unit: tk('km') },
+  { key: 'time', label: tk('Duration'), unit: 'h:mm:ss' },
+  { key: 'pace', label: tk('Pace'), unit: tk('/km') },
+  { key: 'hr', label: tk('HR'), unit: tk('bpm') },
 ] as const;
 
 export type ComparisonMetricKey = (typeof WORKOUT_COMPARISON_METRICS)[number]['key'];
@@ -26,7 +27,7 @@ function formatHeartRate(value: number | null | undefined) {
     return '—';
   }
 
-  return `${Math.round(value ?? 0)} bpm`;
+  return `${Math.round(value ?? 0)} ${t('bpm')}`;
 }
 
 export function formatWorkoutComparisonMetric(
@@ -53,8 +54,8 @@ export function formatWorkoutComparisonMetric(
 }
 
 export const ACTUAL_STEP_METRICS = [
-  { key: 'duration', label: 'Duration' },
-  { key: 'distance', label: 'Distance' },
+  { key: 'duration', label: tk('Duration') },
+  { key: 'distance', label: tk('Distance') },
 ] as const;
 
 export type ActualStepMetricKey = (typeof ACTUAL_STEP_METRICS)[number]['key'];

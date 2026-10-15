@@ -1,5 +1,6 @@
 // B11: pure helpers for the workout streams (route map, charts, splits, time in zones).
 // No React and no DOM, so they run under `node --test`.
+import { t } from '../i18n/i18n.ts';
 import type { WorkoutKmSplitDto, WorkoutStreamDto, WorkoutStreamPointDto } from '../api/contracts.ts';
 
 export type StreamMetric = 'pace' | 'hr' | 'elevation';
@@ -167,7 +168,7 @@ export function zoneSecondsToMinutes(zoneSeconds: ReadonlyArray<number | null | 
 export function formatZoneRange(stream: Pick<WorkoutStreamDto, 'zones'>, zone: number): string {
   const bound = stream.zones?.find((entry) => entry.zone === zone);
   if (!bound || !finite(bound.lowBpm) || !finite(bound.highBpm)) return '';
-  return `${bound.lowBpm}-${bound.highBpm} bpm`;
+  return `${bound.lowBpm}-${bound.highBpm} ${t('bpm')}`;
 }
 
 /** A stream is worth showing when it has samples or splits. */

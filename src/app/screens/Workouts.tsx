@@ -72,7 +72,7 @@ import {
   toFeedRequestRange,
   type DayWindow,
 } from '../utils/workoutsFeed';
-import { getLocale, getTimeLocale } from '../i18n/i18n.ts';
+import { getLocale, getTimeLocale, t, tn } from '../i18n/i18n.ts';
 
 const RANGE_PRESETS: WorkoutsRangePreset[] = ['all', 'week', 'month', 'last-month', '90d', 'custom'];
 
@@ -172,8 +172,8 @@ function formatStartTime(startTimeUtc: string | null | undefined) {
 function describeWorkoutContext(workout: UnifiedWorkoutCard, status: ExecutionStatus | null) {
   // A free run says so in its status word; no extra "no plan" note that reads like a problem.
   if (status === 'unplanned') return '';
-  if (status === 'missed') return 'no matching run synced';
-  if (workout.assignedWorkoutId) return 'planned by your coach';
+  if (status === 'missed') return t('no matching run synced');
+  if (workout.assignedWorkoutId) return t('planned by your coach');
   return '';
 }
 
@@ -317,7 +317,7 @@ export function Workouts() {
       loadedFromRef.current = window.from;
       updateUrl({}, window.from);
     } catch (err) {
-      setEarlierError(toApiError(err).message || 'Could not load earlier weeks.');
+      setEarlierError(toApiError(err).message || t('Could not load earlier weeks.'));
     } finally {
       setLoadingEarlier(false);
     }
@@ -383,7 +383,7 @@ export function Workouts() {
           workoutTitle: workout.title,
           comparisonAvailable: workout.comparisonAvailable,
           plannedWorkoutKey: workout.plannedWorkoutKey,
-        }, withCurrentSearch({ to: '/workouts', label: 'Workouts' }, location.search)),
+        }, withCurrentSearch({ to: '/workouts', label: t('Workouts') }, location.search)),
       });
       return;
     }
@@ -394,7 +394,7 @@ export function Workouts() {
           preview: workout,
           clubId,
           athleteEmail,
-        }, withCurrentSearch({ to: '/workouts', label: 'Workouts' }, location.search)),
+        }, withCurrentSearch({ to: '/workouts', label: t('Workouts') }, location.search)),
       });
     }
   };
@@ -407,7 +407,7 @@ export function Workouts() {
         comparisonAvailable: workout.comparisonAvailable,
         plannedWorkoutKey: workout.plannedWorkoutKey,
         focusPlannedVsActual: true,
-      }, withCurrentSearch({ to: '/workouts', label: 'Workouts' }, location.search)),
+      }, withCurrentSearch({ to: '/workouts', label: t('Workouts') }, location.search)),
     });
   };
 
@@ -454,20 +454,20 @@ export function Workouts() {
   if (!athleteEmail) {
     return (
       <div className="app-screen px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:px-0 lg:pt-0">
-        <GlassEmptyState title="Missing athlete context" description="Log in again before loading your workout library." className="mx-auto max-w-md" />
+        <GlassEmptyState title={t('Missing athlete context')} description={t('Sign in again before loading your workout library.')} className="mx-auto max-w-md" />
       </div>
     );
   }
 
   const renderExpandedDetails = (workout: UnifiedWorkoutCard) => {
     if (workout.origin === 'garmin') {
-      return <p className="g-small g-sub m-0">No planned workout details. This run was imported from Garmin.</p>;
+      return <p className="g-small g-sub m-0">{t('No planned workout details. This run was imported from Garmin.')}</p>;
     }
     if (detailLoadingIds.has(workout.id)) {
-      return <p className="g-small g-muted m-0" role="status">Loading workout details…</p>;
+      return <p className="g-small g-muted m-0" role="status">{t('Loading workout details…')}</p>;
     }
     if (detailErrorIds.has(workout.id)) {
-      return <p className="g-small m-0 text-missed">Could not load workout details. Please try again.</p>;
+      return <p className="g-small m-0 text-missed">{t('Could not load workout details. Please try again.')}</p>;
     }
     const details = plannedDetails[workout.id];
     return details ? <AssignedWorkoutInlineDetails workout={details} /> : null;
@@ -479,7 +479,7 @@ export function Workouts() {
       return <StatusBadge status={status} label={getFeedStatusLabel(status, getStatusBadgeDetail(status, workout.compliance))} />;
     }
     // Older responses without executionStatus: keep the previous origin / lifecycle label.
-    return <ToneBadge tone="neutral">{workout.origin === 'garmin' ? getRunOriginLabel(workout.origin) : workout.status === 'completed' ? 'Completed' : 'Scheduled'}</ToneBadge>;
+    return <ToneBadge tone="neutral">{workout.origin === 'garmin' ? getRunOriginLabel(workout.origin) : workout.status === 'completed' ? t('Completed') : t('Scheduled')}</ToneBadge>;
   };
 
   const renderRow = (workout: UnifiedWorkoutCard) => {
@@ -514,21 +514,21 @@ export function Workouts() {
             onClick={() => (pickInstead ? toggleCompare(workout.activityId!) : handleOpenWorkout(workout))}
             disabled={selectMode ? !canCompare : !canOpen}
             aria-pressed={pickInstead ? isSelected : undefined}
-            aria-label={pickInstead ? `${isSelected ? 'Unselect' : 'Select'} ${workout.title || 'run'}` : `Open ${workout.title || 'workout'}`}
+            aria-label={pickInstead ? (isSelected ? t('Unselect {title}', { title: workout.title || t('run') }) : t('Select {title}', { title: workout.title || t('run') })) : t('Open {title}', { title: workout.title || t('workout') })}
           >
             <span className="flex min-w-0 flex-1 flex-col gap-1">
               <span className="flex min-w-0 items-center justify-between gap-2 lg:hidden">
                 <span className="g-small g-muted truncate">{metaParts.join(' · ')}</span>
                 <span className="shrink-0">{renderStatusBadge(workout)}</span>
               </span>
-              <span className="g-h3 truncate">{workout.title || 'Workout'}</span>
+              <span className="g-h3 truncate">{workout.title || t('Workout')}</span>
               <span className="g-small g-muted hidden truncate lg:block">{metaParts.join(' · ')}</span>
               <span className="g-small g-sub g-num truncate lg:hidden">
-                {status === 'missed' || status === 'planned' ? (workout.targetSummary || (status === 'missed' ? 'No matching activity synced' : 'Planned workout')) : [distance !== EMPTY_METRIC ? `${distance} km` : '', pace !== EMPTY_METRIC ? pace : '', duration !== EMPTY_METRIC ? duration : ''].filter(Boolean).join(' · ') || EMPTY_METRIC}
+                {status === 'missed' || status === 'planned' ? (workout.targetSummary || (status === 'missed' ? t('No matching activity synced') : t('Planned workout'))) : [distance !== EMPTY_METRIC ? `${distance} ${t('km')}` : '', pace !== EMPTY_METRIC ? pace : '', duration !== EMPTY_METRIC ? duration : ''].filter(Boolean).join(' · ') || EMPTY_METRIC}
               </span>
             </span>
             <span className="hidden shrink-0 lg:block">{renderStatusBadge(workout)}</span>
-            <span className="g-num hidden w-20 shrink-0 text-end text-sm lg:block">{distance === EMPTY_METRIC ? distance : `${distance} km`}</span>
+            <span className="g-num hidden w-20 shrink-0 text-end text-sm lg:block">{distance === EMPTY_METRIC ? distance : `${distance} ${t('km')}`}</span>
             <span className="g-num hidden w-24 shrink-0 text-end text-sm lg:block">{pace}</span>
             <span className="g-num g-muted hidden w-16 shrink-0 text-end text-sm lg:block">{duration}</span>
           </button>
@@ -536,7 +536,7 @@ export function Workouts() {
             <button
               type="button"
               className="g-icon-btn"
-              aria-label={expanded ? 'Collapse workout details' : 'Expand workout details'}
+              aria-label={expanded ? t('Collapse workout details') : t('Expand workout details')}
               aria-expanded={expanded}
               aria-controls={detailsId}
               onClick={(event) => {
@@ -553,8 +553,8 @@ export function Workouts() {
                   className={`g-icon-btn ${isSelected ? 'g-btn-accent' : ''}`}
                   disabled={!isSelected && selectedWorkoutIds.length >= MAX_COMPARE_SELECTION}
                   aria-pressed={isSelected}
-                  aria-label={isSelected ? 'Selected for compare' : 'Select for compare'}
-                  title={isSelected ? 'Selected for compare' : 'Select for compare'}
+                  aria-label={isSelected ? t('Selected for compare') : t('Select for compare')}
+                  title={isSelected ? t('Selected for compare') : t('Select for compare')}
                   onClick={(event) => {
                     event.stopPropagation();
                     toggleCompare(workout.activityId!);
@@ -572,12 +572,12 @@ export function Workouts() {
           <div id={detailsId} className="flex min-w-0 flex-col gap-4 border-t border-[var(--g-hair)] px-1 pt-3">
             {showMetrics ? (
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                <StatTile variant="none" size="sm" label="Avg HR" value={workout.avgHr && workout.avgHr > 0 ? Math.round(workout.avgHr) : EMPTY_METRIC} unit={workout.avgHr && workout.avgHr > 0 ? ' bpm' : undefined} />
-                <StatTile variant="none" size="sm" label={AVG_PACE_LABEL} value={pace} />
-                {runPace !== EMPTY_METRIC ? <StatTile variant="none" size="sm" label={RUN_PACE_LABEL} value={runPace} /> : null}
-                <StatTile variant="none" size="sm" label="Duration" value={duration} />
+                <StatTile variant="none" size="sm" label={t('Avg HR')} value={workout.avgHr && workout.avgHr > 0 ? Math.round(workout.avgHr) : EMPTY_METRIC} unit={workout.avgHr && workout.avgHr > 0 ? ` ${t('bpm')}` : undefined} />
+                <StatTile variant="none" size="sm" label={t(AVG_PACE_LABEL)} value={pace} />
+                {runPace !== EMPTY_METRIC ? <StatTile variant="none" size="sm" label={t(RUN_PACE_LABEL)} value={runPace} /> : null}
+                <StatTile variant="none" size="sm" label={t('Duration')} value={duration} />
                 {workout.complianceScorePercent != null ? (
-                  <StatTile variant="none" size="sm" label="Vs plan" value={`${workout.complianceScorePercent}%`} tone="accent" />
+                  <StatTile variant="none" size="sm" label={t('Vs plan')} value={`${workout.complianceScorePercent}%`} tone="accent" />
                 ) : null}
               </div>
             ) : null}
@@ -585,7 +585,7 @@ export function Workouts() {
             {showMetrics && workout.activityId ? (
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => handleOpenPlannedVsActual(workout)}>
-                  {workout.assignedWorkoutId ? 'Planned vs actual' : 'Open run'}
+                  {workout.assignedWorkoutId ? t('Planned vs actual') : t('Open run')}
                 </button>
               </div>
             ) : null}
@@ -598,8 +598,8 @@ export function Workouts() {
   const selectionCard = selectMode && selectedWorkoutIds.length > 0 ? (
     <GlassCard as="section" aria-labelledby="compare-selection-heading" className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="compare-selection-heading" className="g-label m-0">Selected for comparison</h2>
-        <span className="g-small g-muted g-num">{selectedWorkoutIds.length} of {MAX_COMPARE_SELECTION}</span>
+        <h2 id="compare-selection-heading" className="g-label m-0">{t('Selected for comparison')}</h2>
+        <span className="g-small g-muted g-num">{t('{count} of {max}', { count: selectedWorkoutIds.length, max: MAX_COMPARE_SELECTION })}</span>
       </div>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
         {selectedWorkouts.map((workout) => {
@@ -612,7 +612,7 @@ export function Workouts() {
                 type="button"
                 onClick={() => toggleCompare(workout.activityId!)}
                 className="g-icon-btn"
-                aria-label={`Remove ${workout.title} from comparison`}
+                aria-label={t('Remove {title} from comparison', { title: workout.title })}
               >
                 <X aria-hidden="true" />
               </button>
@@ -628,12 +628,12 @@ export function Workouts() {
     <GlassCard as="section" aria-labelledby="range-summary-heading" className="flex flex-col gap-4">
       <h2 id="range-summary-heading" className="g-label m-0">{summaryTitle}</h2>
       <div className="grid grid-cols-2 gap-x-4 gap-y-4">
-        <StatTile variant="none" label="Distance" value={formatDistanceValue(rangeSummary.distanceKm)} unit=" km" />
-        <StatTile variant="none" label="Runs" value={rangeSummary.runs} />
-        <StatTile variant="none" label="Time" value={formatDuration(rangeSummary.durationSeconds)} />
-        <StatTile variant="none" label={AVG_PACE_LABEL} value={formatPace(rangeSummary.avgPaceSecondsPerKm)} />
+        <StatTile variant="none" label={t('Distance')} value={formatDistanceValue(rangeSummary.distanceKm)} unit={` ${t('km')}`} />
+        <StatTile variant="none" label={t('Runs')} value={rangeSummary.runs} />
+        <StatTile variant="none" label={t('Duration')} value={formatDuration(rangeSummary.durationSeconds)} />
+        <StatTile variant="none" label={t(AVG_PACE_LABEL)} value={formatPace(rangeSummary.avgPaceSecondsPerKm)} />
         {rangeSummary.planDonePercent != null ? (
-          <StatTile variant="none" label="Plan done" value={`${rangeSummary.planDonePercent}%`} tone="accent" />
+          <StatTile variant="none" label={t('Plan done')} value={`${rangeSummary.planDonePercent}%`} tone="accent" />
         ) : null}
       </div>
     </GlassCard>
@@ -643,10 +643,10 @@ export function Workouts() {
     <div className="flex flex-col items-stretch gap-2">
       {emptyWindow ? (
         <p className="g-small g-muted m-0 text-center" role="status">
-          Nothing between {formatFeedDay(emptyWindow.from, todayKey)} and {formatFeedDay(emptyWindow.to, todayKey)}.
+          {t('Nothing between {from} and {to}.', { from: formatFeedDay(emptyWindow.from, todayKey), to: formatFeedDay(emptyWindow.to, todayKey) })}
         </p>
       ) : null}
-      {earlierError ? <p className="g-small m-0 text-center text-missed" role="alert">Could not load earlier weeks. {earlierError}</p> : null}
+      {earlierError ? <p className="g-small m-0 text-center text-missed" role="alert">{t('Could not load earlier weeks.')} {earlierError}</p> : null}
       <button
         type="button"
         className="g-btn g-btn-block"
@@ -654,7 +654,7 @@ export function Workouts() {
         disabled={loadingEarlier}
         aria-busy={loadingEarlier}
       >
-        {loadingEarlier ? 'Loading earlier weeks…' : 'Load earlier weeks'}
+        {loadingEarlier ? t('Loading earlier weeks…') : t('Load earlier weeks')}
       </button>
     </div>
   );
@@ -662,14 +662,14 @@ export function Workouts() {
   return (
     <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:gap-5 lg:px-0 lg:pb-2 lg:pt-0">
       <PageHeader
-        title="Workouts"
-        subtitle={loading ? 'Loading…' : `${shownCount} ${shownCount === 1 ? 'workout' : 'workouts'}`}
+        title={t('Workouts')}
+        subtitle={loading ? t('Loading…') : tn(shownCount, '{count} workout', '{count} workouts')}
         actions={isAthlete ? (
           <SegmentedControl
-            ariaLabel="Workout status"
+            ariaLabel={t('Workout status')}
             value={tab}
             onChange={setTab}
-            options={WORKOUTS_TABS.map((item) => ({ value: item.value, label: item.label }))}
+            options={WORKOUTS_TABS.map((item) => ({ value: item.value, label: t(item.label) }))}
           />
         ) : null}
       />
@@ -682,22 +682,22 @@ export function Workouts() {
         <div className="flex min-w-0 items-center gap-2">
           <label className="g-search min-w-0 flex-1 lg:max-w-md">
             <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="sr-only">Search workouts by title</span>
+            <span className="sr-only">{t('Search workouts by title')}</span>
             <input
               type="search"
-              placeholder="Search workouts by title..."
+              placeholder={t('Search workouts by title...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </label>
           {selectMode ? (
-            <button type="button" className="g-btn shrink-0" onClick={() => updateUrl({ selection: null })}>Cancel</button>
+            <button type="button" className="g-btn shrink-0" onClick={() => updateUrl({ selection: null })}>{t('Cancel')}</button>
           ) : (
-            <button type="button" className="g-btn shrink-0" onClick={() => updateUrl({ selection: [] })} aria-label="Select runs to compare">Select</button>
+            <button type="button" className="g-btn shrink-0" onClick={() => updateUrl({ selection: [] })} aria-label={t('Select runs to compare')}>{t('Select')}</button>
           )}
         </div>
         <ChipDock
-          ariaLabel="Date range"
+          ariaLabel={t('Date range')}
           size="sm"
           value={rangePreset}
           onChange={setRangePreset}
@@ -715,12 +715,12 @@ export function Workouts() {
         ) : null}
         {selectMode ? (
           <p className="g-small g-muted m-0" role="status">
-            {selectedWorkoutIds.length === 0 ? `Tap up to ${MAX_COMPARE_SELECTION} runs to compare.` : `${selectedWorkoutIds.length} of ${MAX_COMPARE_SELECTION} runs selected.`}
+            {selectedWorkoutIds.length === 0 ? t('Tap up to {max} runs to compare.', { max: MAX_COMPARE_SELECTION }) : t('{count} of {max} runs selected.', { count: selectedWorkoutIds.length, max: MAX_COMPARE_SELECTION })}
           </p>
         ) : null}
         {hasActiveFilters ? (
           <button type="button" onClick={clearFilters} className="g-link self-start text-xs">
-            Clear all filters
+            {t('Clear all filters')}
           </button>
         ) : null}
       </div>
@@ -728,20 +728,20 @@ export function Workouts() {
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-3">
           {loading ? (
-            <GlassLoadingState label="Loading workouts..." />
+            <GlassLoadingState label={t('Loading workouts...')} />
           ) : error ? (
             <GlassEmptyState
-              title="Could not load workouts"
+              title={t('Could not load workouts')}
               description={error}
-              action={<button type="button" className="g-btn" onClick={() => setReloadToken((value) => value + 1)}>Retry</button>}
+              action={<button type="button" className="g-btn" onClick={() => setReloadToken((value) => value + 1)}>{t('Retry')}</button>}
             />
           ) : shownCount === 0 ? (
             <>
               <GlassEmptyState
-                title="No workouts to show yet."
+                title={t('No workouts to show yet.')}
                 description={hasActiveFilters || tab !== 'all'
-                  ? 'Try adjusting your search, status or date filters, or load earlier weeks.'
-                  : 'Workouts sent by your coach and completed Garmin activities will appear here.'}
+                  ? t('Try adjusting your search, status or date filters, or load earlier weeks.')
+                  : t('Workouts sent by your coach and completed Garmin activities will appear here.')}
               />
               {loadEarlierBlock}
             </>
@@ -751,22 +751,22 @@ export function Workouts() {
               {feed.upcoming.length > 0 ? (
                 <section aria-labelledby="workouts-upcoming-heading" className="flex min-w-0 flex-col gap-3">
                   <div className="flex items-baseline justify-between gap-3">
-                    <h2 id="workouts-upcoming-heading" className="g-label m-0">Upcoming · next 7 days</h2>
-                    <Link to="/calendar" className="g-link inline-flex min-h-11 items-center text-xs">Full calendar</Link>
+                    <h2 id="workouts-upcoming-heading" className="g-label m-0">{t('Upcoming · next 7 days')}</h2>
+                    <Link to="/calendar" className="g-link inline-flex min-h-11 items-center text-xs">{t('Full calendar')}</Link>
                   </div>
-                  <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Upcoming workouts">
+                  <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label={t('Upcoming workouts')}>
                     {feed.upcoming.map(renderRow)}
                   </ul>
                 </section>
               ) : null}
               <section aria-labelledby="workouts-history-heading" className="flex min-w-0 flex-col gap-4">
-                <h2 id="workouts-history-heading" className="g-label m-0">History</h2>
+                <h2 id="workouts-history-heading" className="g-label m-0">{t('History')}</h2>
                 {historyWeeks.length === 0 ? (
-                  <p className="g-small g-muted m-0">No past workouts in these weeks.</p>
+                  <p className="g-small g-muted m-0">{t('No past workouts in these weeks.')}</p>
                 ) : historyWeeks.map((week) => (
                   <section key={week.weekStart} aria-label={week.header} className="flex min-w-0 flex-col gap-2">
                     <h3 className="g-small g-sub g-num m-0">{week.header}</h3>
-                    <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label="Workouts">
+                    <ul className="m-0 flex list-none flex-col gap-3 p-0" aria-label={t('Workouts')}>
                       {week.rows.map(renderRow)}
                     </ul>
                   </section>
@@ -777,9 +777,9 @@ export function Workouts() {
           )}
 
           {selectMode ? (
-            <div className="g-glass sticky bottom-28 z-10 flex items-center justify-between gap-3 rounded-full py-2 ps-5 pe-2 lg:bottom-4" role="region" aria-label="Comparison selection">
+            <div className="g-glass sticky bottom-28 z-10 flex items-center justify-between gap-3 rounded-full py-2 ps-5 pe-2 lg:bottom-4" role="region" aria-label={t('Comparison selection')}>
               <span className="g-small min-w-0 truncate">
-                <strong className="g-num">{selectedWorkoutIds.length} selected</strong> <span className="g-muted">of {MAX_COMPARE_SELECTION}</span>
+                <strong className="g-num">{t('{count} selected', { count: selectedWorkoutIds.length })}</strong> <span className="g-muted">{t('of {max}', { max: MAX_COMPARE_SELECTION })}</span>
               </span>
               <button
                 type="button"
@@ -787,14 +787,14 @@ export function Workouts() {
                 className="g-btn g-btn-accent shrink-0"
                 disabled={selectedWorkoutIds.length < 1}
               >
-                Compare ({selectedWorkoutIds.length})
+                {t('Compare ({count})', { count: selectedWorkoutIds.length })}
                 <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
           ) : null}
         </div>
 
-        <aside className="hidden min-w-0 flex-col gap-4 lg:flex" aria-label="Workout summary">
+        <aside className="hidden min-w-0 flex-col gap-4 lg:flex" aria-label={t('Workout summary')}>
           {selectionCard}
           {summaryCard}
         </aside>

@@ -1,5 +1,6 @@
 // B14-lite: athlete post-run feedback. The athlete rates their own run on workout details (two taps:
 // pick an RPE, Save); coaches see the same feedback read-only wherever they see the run.
+import { t } from '../../i18n/i18n.ts';
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { AlertTriangle, Check, Pencil } from 'lucide-react';
 import type { AthleteFeedbackDto } from '../../api/contracts';
@@ -31,7 +32,7 @@ export function PainFlag({ className }: { className?: string }) {
   return (
     <ToneBadge tone="missed" plain className={cn('gap-1', className)}>
       <AlertTriangle aria-hidden="true" className="h-3.5 w-3.5" />
-      Pain
+      {t('Pain')}
     </ToneBadge>
   );
 }
@@ -57,7 +58,7 @@ export function AthleteFeedbackDetails({ feedback }: { feedback: AthleteFeedback
       <FeedbackChips feedback={feedback} />
       {feedback.note ? <p className="g-body m-0 whitespace-pre-wrap break-words text-g-text-2">{feedback.note}</p> : null}
       {feedback.pain && feedback.painNote ? (
-        <p className="g-small m-0 whitespace-pre-wrap break-words text-missed"><span className="font-semibold">Pain:</span> {feedback.painNote}</p>
+        <p className="g-small m-0 whitespace-pre-wrap break-words text-missed"><span className="font-semibold">{t('Pain:')}</span> {feedback.painNote}</p>
       ) : null}
     </div>
   );
@@ -67,10 +68,10 @@ export function AthleteFeedbackDetails({ feedback }: { feedback: AthleteFeedback
 export function AthleteFeedbackReadOnlyCard({ feedback }: { feedback: AthleteFeedbackDto | null | undefined }) {
   return (
     <GlassCard as="section" aria-labelledby="athlete-feedback-heading" className="flex min-w-0 flex-col gap-3" data-testid="athlete-feedback-readonly">
-      <h2 id="athlete-feedback-heading" className="g-label m-0">Athlete feedback</h2>
+      <h2 id="athlete-feedback-heading" className="g-label m-0">{t('Athlete feedback')}</h2>
       {feedback && isValidRpe(feedback.rpe)
         ? <AthleteFeedbackDetails feedback={feedback} />
-        : <p className="g-small g-muted m-0">No feedback from the athlete yet.</p>}
+        : <p className="g-small g-muted m-0">{t('No feedback from the athlete yet.')}</p>}
     </GlassCard>
   );
 }
@@ -92,7 +93,7 @@ export function RpeSelector({ value, onChange, disabled = false }: { value: numb
   return (
     <div
       role="radiogroup"
-      aria-label="How hard it felt, from 1 to 10"
+      aria-label={t('How hard it felt, from 1 to 10')}
       className="grid grid-cols-5 gap-1 rounded-[18px] border border-[var(--g-hair)] bg-black/25 p-1 shadow-[var(--g-inset)] sm:grid-cols-10"
       data-testid="rpe-selector"
     >
@@ -131,7 +132,7 @@ export type AthleteFeedbackFormProps = {
   saveLabel?: string;
 };
 
-export function AthleteFeedbackForm({ draft, onChange, onSave, onCancel, saving = false, error = '', canSave = true, saveLabel = 'Save' }: AthleteFeedbackFormProps) {
+export function AthleteFeedbackForm({ draft, onChange, onSave, onCancel, saving = false, error = '', canSave = true, saveLabel }: AthleteFeedbackFormProps) {
   const idPrefix = useId();
   const anchor = getRpeAnchor(draft.rpe);
   const noteNearLimit = draft.note.length >= FEEDBACK_NOTE_MAX - 50;
@@ -147,22 +148,22 @@ export function AthleteFeedbackForm({ draft, onChange, onSave, onCancel, saving 
     >
       <div className="flex min-w-0 flex-col gap-2">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="g-field-label">How hard was it?</span>
-          <span className="g-small font-semibold text-g-text" aria-live="polite">{anchor ? `${draft.rpe} · ${anchor}` : 'Pick 1–10'}</span>
+          <span className="g-field-label">{t('How hard was it?')}</span>
+          <span className="g-small font-semibold text-g-text" aria-live="polite">{anchor ? `${draft.rpe} · ${anchor}` : t('Pick 1–10')}</span>
         </div>
         <RpeSelector value={draft.rpe} onChange={(rpe) => onChange({ ...draft, rpe })} disabled={saving} />
         <p className="g-small g-muted m-0">{formatRpeScale()}</p>
       </div>
 
       <div className="g-field">
-        <label htmlFor={`${idPrefix}-note`}>Note for your coach (optional)</label>
+        <label htmlFor={`${idPrefix}-note`}>{t('Note for your coach (optional)')}</label>
         <textarea
           id={`${idPrefix}-note`}
           rows={2}
           maxLength={FEEDBACK_NOTE_MAX}
           value={draft.note}
           onChange={(event) => onChange({ ...draft, note: event.target.value })}
-          placeholder="Anything worth knowing about this run"
+          placeholder={t('Anything worth knowing about this run')}
           className="min-h-[72px] resize-y"
           disabled={saving}
         />
@@ -180,21 +181,21 @@ export function AthleteFeedbackForm({ draft, onChange, onSave, onCancel, saving 
       >
         <span className="inline-flex items-center gap-2">
           <AlertTriangle aria-hidden="true" className={cn('h-4 w-4', draft.pain ? 'text-missed' : 'text-g-muted')} />
-          Something hurts
+          {t('Something hurts')}
         </span>
         <span aria-hidden="true" className={cn('g-toggle', draft.pain && 'is-on')} />
       </button>
 
       {draft.pain ? (
         <div className="g-field">
-          <label htmlFor={`${idPrefix}-pain`}>Where does it hurt? (optional)</label>
+          <label htmlFor={`${idPrefix}-pain`}>{t('Where does it hurt? (optional)')}</label>
           <input
             id={`${idPrefix}-pain`}
             type="text"
             maxLength={FEEDBACK_PAIN_NOTE_MAX}
             value={draft.painNote}
             onChange={(event) => onChange({ ...draft, painNote: event.target.value })}
-            placeholder="For example: left knee, after 8 km"
+            placeholder={t('For example: left knee, after 8 km')}
             disabled={saving}
           />
         </div>
@@ -204,9 +205,9 @@ export function AthleteFeedbackForm({ draft, onChange, onSave, onCancel, saving 
 
       <div className="flex flex-wrap items-center gap-2.5">
         <button type="submit" className="g-btn g-btn-accent" disabled={saving || !canSave || !isValidRpe(draft.rpe)}>
-          {saving ? 'Saving…' : saveLabel}
+          {saving ? t('Saving…') : (saveLabel ?? t('Save'))}
         </button>
-        {onCancel ? <button type="button" className="g-btn" onClick={onCancel} disabled={saving}>Cancel</button> : null}
+        {onCancel ? <button type="button" className="g-btn" onClick={onCancel} disabled={saving}>{t('Cancel')}</button> : null}
       </div>
     </form>
   );
@@ -248,7 +249,7 @@ export function AthleteFeedbackCard({ activityId, feedback, onSaved }: AthleteFe
       setDraft(draftFromFeedback(saved));
       setEditing(false);
     } catch (err) {
-      setError(toApiError(err).message || 'Could not save your feedback. Try again.');
+      setError(toApiError(err).message || t('Could not save your feedback. Try again.'));
     } finally {
       setSaving(false);
     }
@@ -263,13 +264,13 @@ export function AthleteFeedbackCard({ activityId, feedback, onSaved }: AthleteFe
   return (
     <GlassCard as="section" id={FEEDBACK_CARD_ID} aria-labelledby={`${FEEDBACK_CARD_ID}-heading`} className="flex min-w-0 scroll-mt-4 flex-col gap-3" data-testid="athlete-feedback-card">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id={`${FEEDBACK_CARD_ID}-heading`} className="g-h3 m-0">How did it feel?</h2>
+        <h2 id={`${FEEDBACK_CARD_ID}-heading`} className="g-h3 m-0">{t('How did it feel?')}</h2>
         {/* Always mounted so the "Saved" confirmation is announced when it appears. */}
         <span role="status" className="g-small inline-flex items-center gap-1 text-g-text-2">
           {!editing && hasFeedback ? (
             <>
               <Check aria-hidden="true" className="h-4 w-4 text-actual" />
-              Saved
+              {t('Saved')}
             </>
           ) : null}
         </span>
@@ -290,14 +291,14 @@ export function AthleteFeedbackCard({ activityId, feedback, onSaved }: AthleteFe
           saving={saving}
           error={error}
           canSave={hasFeedbackChanged(draft, hasFeedback ? feedback : null)}
-          saveLabel={hasFeedback ? 'Save changes' : 'Save'}
+          saveLabel={hasFeedback ? t('Save changes') : t('Save')}
         />
       ) : (
         <>
           <AthleteFeedbackDetails feedback={feedback} />
           <button type="button" className="g-btn self-start" onClick={startEditing}>
             <Pencil aria-hidden="true" />
-            Edit
+            {t('Edit')}
           </button>
         </>
       )}
