@@ -1,9 +1,11 @@
+import { t, tk } from '../../i18n/i18n.ts';
+
 export const VDOT_TARGET_OPTIONS = [
-  { value: 'vdot_easy', label: 'Easy' },
-  { value: 'vdot_marathon', label: 'Marathon' },
-  { value: 'vdot_threshold', label: 'Threshold' },
-  { value: 'vdot_interval', label: 'Interval' },
-  { value: 'vdot_repetition', label: 'Repetition' },
+  { value: 'vdot_easy', label: tk('Easy') },
+  { value: 'vdot_marathon', label: tk('Marathon') },
+  { value: 'vdot_threshold', label: tk('Threshold') },
+  { value: 'vdot_interval', label: tk('Interval') },
+  { value: 'vdot_repetition', label: tk('Repetition') },
 ] as const;
 
 export type VdotTarget = (typeof VDOT_TARGET_OPTIONS)[number]['value'];
@@ -13,5 +15,6 @@ export function isVdotTarget(value: string | null | undefined): value is VdotTar
 }
 
 export function formatVdotTargetLabel(value: string) {
-  return VDOT_TARGET_OPTIONS.find((option) => option.value === value.trim().toLowerCase())?.label ?? '';
+  const label = VDOT_TARGET_OPTIONS.find((option) => option.value === value.trim().toLowerCase())?.label;
+  return label ? t(label) : '';
 }

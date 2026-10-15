@@ -1,4 +1,5 @@
 import { withBackNavigation, type BackNavigationTarget } from '../../navigation/backNavigation.ts';
+import { t } from '../../i18n/i18n.ts';
 import { GLOSSARY } from '../../copy/glossary.ts';
 
 // Where a row on the coach's Scheduled Workouts list opens. A workout with a linked run opens the
@@ -19,7 +20,7 @@ export type AssignmentRowLink = {
   kind: 'result' | 'planned';
   to: string;
   /** Screen-reader suffix for the row link, e.g. "Tempo, view result". */
-  label: 'View result' | 'View workout';
+  label: string;
   state: Record<string, unknown>;
 };
 
@@ -38,7 +39,7 @@ export function resolveAssignmentRowLink(
     return {
       kind: 'result',
       to: `/workout/${encodeURIComponent(activityId)}`,
-      label: 'View result',
+      label: t('View result'),
       state: withBackNavigation({
         workoutTitle: assignment.name?.trim() || null,
         comparisonAvailable: Boolean(plannedWorkoutKey),
@@ -56,7 +57,7 @@ export function resolveAssignmentRowLink(
   return {
     kind: 'planned',
     to: `/workouts/scheduled/${encodeURIComponent(assignedWorkoutId)}`,
-    label: 'View workout',
+    label: t('View workout'),
     state: withBackNavigation({
       athleteEmail,
       clubId,

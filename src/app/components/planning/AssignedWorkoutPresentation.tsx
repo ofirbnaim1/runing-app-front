@@ -1,3 +1,4 @@
+import { t, tn } from '../../i18n/i18n.ts';
 import { Activity, ArrowRight, Calendar, ChevronDown, Clock, GitCompareArrows, Heart, ListOrdered, Repeat, StickyNote, TrendingUp } from 'lucide-react';
 import type { WorkoutDetailsDto, WorkoutStepGroupDto } from '../../api/contracts';
 import type { AssignedWorkout } from '../../api/planning-contracts';
@@ -45,18 +46,18 @@ function formatEstimatedDuration(seconds: number | null | undefined) {
 function normalizeStepTypeLabel(intensity: string) {
   switch ((intensity || '').trim().toLowerCase()) {
     case 'warmup':
-      return 'Warmup';
+      return t('Warmup');
     case 'active':
     case 'main':
-      return 'Main';
+      return t('Main');
     case 'recovery':
-      return 'Recovery';
+      return t('Recovery');
     case 'cooldown':
-      return 'Cooldown';
+      return t('Cooldown');
     case 'rest':
-      return 'Rest';
+      return t('Rest');
     default:
-      return 'Step';
+      return t('Step');
   }
 }
 
@@ -68,37 +69,37 @@ function getPlannedVsActualMessage(workout: WorkoutDetailsDto) {
   switch (workout.plannedVsActual.mode) {
     case 'planned_vs_actual':
       return workout.plannedVsActual.hasReliableMapping
-        ? 'Planned workout steps matched to the recorded laps from this run.'
-        : 'Planned steps were found, but some recorded laps could not be matched confidently.';
+        ? t('Planned workout steps matched to the recorded laps from this run.')
+        : t('Planned steps were found, but some recorded laps could not be matched confidently.');
     case 'legacy_fallback':
-      return 'Planned steps are available, but the saved lap data does not contain reliable step linkage.';
+      return t('Planned steps are available, but the saved lap data does not contain reliable step linkage.');
     case 'planned_only':
-      return 'Planned workout structure is available, but no recorded laps were saved for this session.';
+      return t('Planned workout structure is available, but no recorded laps were saved for this session.');
     default:
-      return 'Recorded lap data from the completed workout.';
+      return t('Recorded lap data from the completed workout.');
   }
 }
 
 export function formatAssignmentStatusLabel(status: string) {
   switch ((status || '').trim().toLowerCase()) {
     case 'assigned':
-      return 'Scheduled';
+      return t('Scheduled');
     case 'completed':
-      return 'Completed';
+      return t('Completed');
     case 'cancelled':
-      return 'Cancelled';
+      return t('Cancelled');
     default:
-      return status ? `${status[0].toUpperCase()}${status.slice(1)}` : 'Workout';
+      return status ? `${status[0].toUpperCase()}${status.slice(1)}` : t('Workout');
   }
 }
 
 // Badge tone by meaning (utils/statusTone): completed good, cancelled neutral, otherwise planned.
 function statusBadgeClass(statusLabel: string) {
-  if (statusLabel === 'Completed') {
+  if (statusLabel === 'Completed' || statusLabel === t('Completed')) {
     return getStatusTone('good').badgeClass;
   }
 
-  if (statusLabel === 'Cancelled') {
+  if (statusLabel === 'Cancelled' || statusLabel === t('Cancelled')) {
     return getStatusTone('neutral').badgeClass;
   }
 
@@ -119,7 +120,7 @@ type ScheduledWorkoutSummaryCardProps = {
 export function ScheduledWorkoutSummaryCard({
   title,
   scheduledDate,
-  statusLabel = 'Scheduled',
+  statusLabel = t('Scheduled'),
   estimatedDistanceMeters = null,
   estimatedDurationSeconds = null,
   targetSummary = '',
@@ -144,7 +145,7 @@ export function ScheduledWorkoutSummaryCard({
               </span>
             </div>
             <h3 className="mb-1 break-words text-lg font-semibold leading-tight text-g-text sm:text-xl">{title}</h3>
-            <p className="text-sm text-g-muted">{formatAppDate(scheduledDate) || 'Date not set'}</p>
+            <p className="text-sm text-g-muted">{formatAppDate(scheduledDate) || t('Date not set')}</p>
           </div>
           {actionLabel && onAction ? (
             <button
@@ -160,14 +161,14 @@ export function ScheduledWorkoutSummaryCard({
 
         <div className="rounded-xl border border-g-hair bg-black/50 p-3">
           <p className="mb-2 text-[11px] font-semibold tracking-[0.12em] text-g-muted">
-            Estimated workout
+            {t('Estimated workout')}
           </p>
           <div className={`grid grid-cols-1 gap-3 ${estimatedFields >= 3 ? 'min-[460px]:grid-cols-3' : 'min-[460px]:grid-cols-2'}`}>
             {estimatedDistanceMeters && estimatedDistanceMeters > 0 ? (
               <div className="min-w-0">
                 <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-g-muted">
                   <Activity className={`h-4 w-4 shrink-0 ${getIconSemanticClass('distance')}`} />
-                  <div>Distance</div>
+                  <div>{t('Distance')}</div>
                 </div>
                 <div className="mt-1.5 whitespace-nowrap pe-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
                   {formatEstimatedDistance(estimatedDistanceMeters)}
@@ -178,7 +179,7 @@ export function ScheduledWorkoutSummaryCard({
               <div className="min-w-0">
                 <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-g-muted">
                   <Clock className={`h-4 w-4 shrink-0 ${getIconSemanticClass('duration')}`} />
-                  <div>Time</div>
+                  <div>{t('Duration')}</div>
                 </div>
                 <div className="mt-1.5 whitespace-nowrap pe-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
                   {formatEstimatedDuration(estimatedDurationSeconds)}
@@ -188,7 +189,7 @@ export function ScheduledWorkoutSummaryCard({
             <div className="min-w-0">
               <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-g-muted">
                 <Calendar className={`h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
-                <div>Date</div>
+                <div>{t('Date')}</div>
               </div>
               <div className="mt-1.5 whitespace-nowrap pe-3 text-base font-semibold leading-tight text-g-text sm:text-lg">
                 {formatAppDate(scheduledDate) || '-'}
@@ -200,7 +201,7 @@ export function ScheduledWorkoutSummaryCard({
         {normalizedSummary ? (
           <div className="rounded-2xl border border-g-hair bg-black/50 px-4 py-3">
             <p className="mb-1 text-[11px] font-semibold tracking-[0.12em] text-g-muted">
-              Workout preview
+              {t('Workout preview')}
             </p>
             <p className="break-words text-sm leading-6 text-g-text-2">{normalizedSummary}</p>
           </div>
@@ -257,18 +258,18 @@ export function AssignedWorkoutInlineDetails({ workout }: { workout: AssignedWor
     <div className="space-y-3">
       {notes ? (
         <div className="rounded-xl border border-g-hair bg-black/50 p-3">
-          <p className="mb-1 text-xs font-medium text-g-muted">Coach notes</p>
+          <p className="mb-1 text-xs font-medium text-g-muted">{t('Coach notes')}</p>
           <p className="whitespace-pre-line text-sm leading-6 text-g-text-2">{notes}</p>
         </div>
       ) : null}
       {stepItems.length > 0 ? (
-        <div className="space-y-2" aria-label="Planned workout details">
+        <div className="space-y-2" aria-label={t('Planned workout details')}>
           {stepItems.map((item, index) => (
             <AthleteWorkoutStepCard key={`${item.stepKey}-${index}`} item={item} />
           ))}
         </div>
       ) : (
-        <p className="text-sm text-g-muted">No planned workout steps are available.</p>
+        <p className="text-sm text-g-muted">{t('No planned workout steps are available.')}</p>
       )}
     </div>
   );
@@ -295,17 +296,17 @@ export function AssignedWorkoutPlanView({
             </span>
           </div>
           <h2 className="mb-1 text-lg font-semibold leading-tight text-g-text sm:text-xl">{workout.name}</h2>
-          <p className="text-sm text-g-muted">{formatAppDate(workout.scheduledDate) || 'Date not set'}</p>
+          <p className="text-sm text-g-muted">{formatAppDate(workout.scheduledDate) || t('Date not set')}</p>
         </div>
         <div className="rounded-xl border border-g-hair bg-black/50 p-3">
           <p className="mb-2 text-[11px] font-semibold tracking-[0.12em] text-g-muted">
-            Estimated workout
+            {t('Estimated workout')}
           </p>
           <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-3">
             <div className="min-w-0">
               <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-g-muted">
                 <Activity className={`h-4 w-4 shrink-0 ${getIconSemanticClass('distance')}`} />
-                <div>Distance</div>
+                <div>{t('Distance')}</div>
               </div>
               <div className="mt-1.5 whitespace-nowrap pe-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
                 {formatEstimatedDistance(workout.estimatedDistanceMeters)}
@@ -314,7 +315,7 @@ export function AssignedWorkoutPlanView({
             <div className="min-w-0">
               <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-g-muted">
                 <Clock className={`h-4 w-4 shrink-0 ${getIconSemanticClass('duration')}`} />
-                <div>Time</div>
+                <div>{t('Duration')}</div>
               </div>
               <div className="mt-1.5 whitespace-nowrap pe-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
                 {formatEstimatedDuration(workout.estimatedDurationSeconds)}
@@ -323,7 +324,7 @@ export function AssignedWorkoutPlanView({
             <div className="min-w-0">
               <div className="flex items-center gap-2 whitespace-nowrap text-[11px] font-medium tracking-[0.12em] text-g-muted">
                 <Calendar className={`h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
-                <div>Date</div>
+                <div>{t('Date')}</div>
               </div>
               <div className="mt-1.5 whitespace-nowrap pe-3 text-sm font-semibold leading-tight text-g-text sm:text-lg">
                 {formatAppDate(workout.scheduledDate) || '-'}
@@ -337,7 +338,7 @@ export function AssignedWorkoutPlanView({
         <div className="g-tile flex flex-col p-3.5">
           <div className="mb-1.5 flex items-center gap-1 text-xs tracking-[0.12em] text-g-muted">
             <StickyNote className={`h-3.5 w-3.5 ${getIconSemanticClass('action')}`} />
-            Coach notes
+            {t('Coach notes')}
           </div>
           <p className="whitespace-pre-line text-sm leading-6 text-g-text-2">{notes}</p>
         </div>
@@ -346,17 +347,17 @@ export function AssignedWorkoutPlanView({
       <div className="g-tile flex flex-col p-3.5">
         <div className="mb-2 flex items-center gap-1 text-xs tracking-[0.12em] text-g-muted">
           <ListOrdered className={`h-3.5 w-3.5 ${getIconSemanticClass('action')}`} />
-          Workout steps
+          {t('Workout steps')}
         </div>
         {sections.length > 0 ? (
-          <div className="space-y-3" aria-label="Workout step instructions">
+          <div className="space-y-3" aria-label={t('Workout step instructions')}>
             {stepItems.map((item, index) => (
               <AthleteWorkoutStepCard key={`${item.stepKey}-${index}`} item={item} />
             ))}
           </div>
         ) : (
           <div className="rounded-xl border border-g-hair bg-black/50 px-3 py-4 text-sm text-g-muted">
-            No planned steps were returned for this scheduled workout.
+            {t('No planned steps were returned for this scheduled workout.')}
           </div>
         )}
       </div>
@@ -385,18 +386,18 @@ export function CompletedWorkoutActualView({
         <div className="mb-3">
           <div className="mb-1.5 flex flex-wrap items-center gap-2">
             <span className={`g-badge ${getStatusTone('good').badgeClass}`}>
-              Completed
+              {t('Completed')}
             </span>
           </div>
           <h2 className="mb-1 text-xl font-semibold leading-tight text-g-text">{workout.workoutName}</h2>
-          <p className="text-sm text-g-muted">{dateLabel || 'Completed workout'}</p>
+          <p className="text-sm text-g-muted">{dateLabel || t('Completed workout')}</p>
         </div>
-        <h3 className="mb-3 font-semibold text-g-text">Overview</h3>
+        <h3 className="mb-3 font-semibold text-g-text">{t('Overview')}</h3>
         <div className="grid grid-cols-2 gap-3">
-          <MetricCard icon={Activity} iconSemantic="distance" label="Distance" value={formatDistanceNumber(workout.totalDistanceKm)} unit="km" compact />
-          <MetricCard icon={TrendingUp} iconSemantic="pace" label="Avg Pace" value={workout.avgPace} unit="/km" compact />
-          <MetricCard icon={Clock} iconSemantic="duration" label="Duration" value={formatDuration(workout.totalTimeSeconds)} compact />
-          <MetricCard icon={Heart} iconSemantic="heartRate" label="Avg Heart Rate" value={workout.avgHr > 0 ? workout.avgHr.toString() : '-'} unit="bpm" compact />
+          <MetricCard icon={Activity} iconSemantic="distance" label={t('Distance')} value={formatDistanceNumber(workout.totalDistanceKm)} unit={t('km')} compact />
+          <MetricCard icon={TrendingUp} iconSemantic="pace" label={t('Avg Pace')} value={workout.avgPace} unit={t('/km')} compact />
+          <MetricCard icon={Clock} iconSemantic="duration" label={t('Duration')} value={formatDuration(workout.totalTimeSeconds)} compact />
+          <MetricCard icon={Heart} iconSemantic="heartRate" label={t('Avg Heart Rate')} value={workout.avgHr > 0 ? workout.avgHr.toString() : '-'} unit={t('bpm')} compact />
         </div>
       </div>
 
@@ -405,14 +406,14 @@ export function CompletedWorkoutActualView({
           <div>
             <div className="mb-1 flex items-center gap-2 text-xs tracking-[0.12em] text-g-muted">
               <GitCompareArrows className={`h-3.5 w-3.5 ${getIconSemanticClass('action')}`} />
-              Planned vs Actual
+              {t('Planned vs Actual')}
             </div>
-            <h3 className="font-semibold text-g-text">Workout Steps</h3>
+            <h3 className="font-semibold text-g-text">{t('Workout Steps')}</h3>
           </div>
           {hasGroupedComparison ? (
             <div className="g-badge g-badge-neutral g-badge-plain gap-2">
               <GitCompareArrows className="h-3.5 w-3.5" />
-              Planned vs Actual
+              {t('Planned vs Actual')}
             </div>
           ) : null}
         </div>
@@ -424,11 +425,11 @@ export function CompletedWorkoutActualView({
               <thead>
                 <tr className="border-b border-g-hair bg-white/[0.03] text-[11px] uppercase tracking-[0.14em] text-g-muted">
                   <th className="w-8 px-2 py-2 text-start font-medium">#</th>
-                  <th className="w-[18%] px-2 py-2 text-start font-medium">Type</th>
-                  <th className="w-[22%] px-2.5 py-2 text-start font-medium">Planned</th>
-                  <th className="w-[16%] px-2.5 py-2 text-start font-medium">Actual</th>
-                  <th className="w-[14%] px-2 py-2 text-center font-medium">Delta</th>
-                  <th className="w-[12%] px-1.5 py-2 text-start font-medium">Avg Pace</th>
+                  <th className="w-[18%] px-2 py-2 text-start font-medium">{t('Type')}</th>
+                  <th className="w-[22%] px-2.5 py-2 text-start font-medium">{t('Planned')}</th>
+                  <th className="w-[16%] px-2.5 py-2 text-start font-medium">{t('Actual')}</th>
+                  <th className="w-[14%] px-2 py-2 text-center font-medium">{t('Delta')}</th>
+                  <th className="w-[12%] px-1.5 py-2 text-start font-medium">{t('Avg Pace')}</th>
                   <th className="w-7 px-0.5 py-2 text-end font-medium">
                     <ChevronDown className="ms-auto h-3.5 w-3.5 text-g-muted/70" />
                   </th>
@@ -457,7 +458,7 @@ export function CompletedWorkoutActualView({
                     </td>
                     <td className="px-2 py-2.5 text-center">
                       <div className={`whitespace-nowrap text-sm font-semibold ${group.primaryDeltaIsReliable ? 'text-g-text' : 'text-g-muted'}`}>
-                        {group.primaryDeltaIsReliable ? group.primaryDeltaDisplay || 'On target' : 'Unavailable'}
+                        {group.primaryDeltaIsReliable ? group.primaryDeltaDisplay || t('On target') : t('Unavailable')}
                       </div>
                     </td>
                     <td className="px-1.5 py-2.5">
@@ -476,19 +477,19 @@ export function CompletedWorkoutActualView({
         ) : (
           <div className="rounded-xl border border-g-hair bg-black/50 px-3 py-4 text-sm text-g-muted">
             {isPlannedOnly
-              ? 'No recorded laps were saved for this workout yet.'
+              ? t('No recorded laps were saved for this workout yet.')
               : isLegacyFallback
-                ? 'Planned steps are available, but reliable step-to-lap linkage is missing for this completed workout.'
-                : 'No planned step groups were returned for this completed workout.'}
+                ? t('Planned steps are available, but reliable step-to-lap linkage is missing for this completed workout.')
+                : t('No planned step groups were returned for this completed workout.')}
           </div>
         )}
       </div>
 
       {unassignedLapCount > 0 ? (
         <div className="g-tile flex flex-col p-4">
-          <div className="text-[11px] font-medium tracking-[0.12em] text-g-muted">Extra laps</div>
+          <div className="text-[11px] font-medium tracking-[0.12em] text-g-muted">{t('Extra laps')}</div>
           <p className="mt-1 text-sm text-g-text-2">
-            {unassignedLapCount} recorded lap{unassignedLapCount === 1 ? '' : 's'} were saved outside the planned step mapping.
+            {tn(unassignedLapCount, '{count} recorded lap was saved outside the planned step mapping.', '{count} recorded laps were saved outside the planned step mapping.')}
           </p>
         </div>
       ) : null}

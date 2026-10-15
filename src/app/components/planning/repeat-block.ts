@@ -1,3 +1,4 @@
+import { t, tk } from '../../i18n/i18n.ts';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { generateStepKey } from './workout-step-utils.ts';
 
@@ -47,18 +48,18 @@ export function createDefaultRepeatBlock(makeKey: KeyFactory = generateStepKey):
 }
 
 const UNIT_LABELS: Record<string, string> = {
-  meters: 'm',
-  km: 'km',
-  seconds: 's',
-  minutes: 'min',
+  meters: tk('m'),
+  km: tk('km'),
+  seconds: tk('s'),
+  minutes: tk('min'),
 };
 
 const CHILD_TYPE_WORDS: Record<string, string> = {
-  run: 'run',
-  recover: 'recovery',
-  rest: 'rest',
-  warmup: 'warm-up',
-  cooldown: 'cool-down',
+  run: tk('run'),
+  recover: tk('recovery'),
+  rest: tk('rest'),
+  warmup: tk('warm-up'),
+  cooldown: tk('cool-down'),
 };
 
 export type RepeatQuickField = {
@@ -89,8 +90,8 @@ function quickField(step: WorkoutStep | undefined, childIndex: number): RepeatQu
   return {
     childIndex,
     value: editable && typeof step.durationValue === 'number' && Number.isFinite(step.durationValue) ? step.durationValue : null,
-    unitLabel: editable ? UNIT_LABELS[step.durationUnit] ?? step.durationUnit : '',
-    typeWord: CHILD_TYPE_WORDS[step.stepType] ?? step.stepType,
+    unitLabel: editable ? (UNIT_LABELS[step.durationUnit] ? t(UNIT_LABELS[step.durationUnit]) : step.durationUnit) : '',
+    typeWord: CHILD_TYPE_WORDS[step.stepType] ? t(CHILD_TYPE_WORDS[step.stepType]) : step.stepType,
     editable,
   };
 }
@@ -128,9 +129,9 @@ export function setRepeatChildDuration(step: WorkoutStep, childIndex: number, va
 
 function describeChild(field: RepeatQuickField | null): string {
   if (!field) return '';
-  if (!field.editable) return `${field.typeWord} to lap press`;
+  if (!field.editable) return t('{type} to lap press', { type: field.typeWord });
   if (field.value == null) return field.typeWord;
-  return `${field.value} ${field.unitLabel} ${field.typeWord}`.trim();
+  return t('{value} {unit} {type}', { value: field.value, unit: field.unitLabel, type: field.typeWord }).trim();
 }
 
 /** "6 × (800 m run + 400 m recovery)", "+ 1 more" for longer blocks, "6 × (no steps)" when empty. */
@@ -138,6 +139,6 @@ export function describeRepeatBlock(step: WorkoutStep): string {
   const fields = readRepeatQuickFields(step);
   const count = fields.count ?? MIN_REPEAT_COUNT;
   const parts = [describeChild(fields.work), describeChild(fields.recovery)].filter(Boolean);
-  if (fields.extraChildren > 0) parts.push(`${fields.extraChildren} more`);
-  return `${count} × (${parts.length > 0 ? parts.join(' + ') : 'no steps'})`;
+  if (fields.extraChildren > 0) parts.push(t('{count} more', { count: fields.extraChildren }));
+  return t('{count} × ({parts})', { count, parts: parts.length > 0 ? parts.join(' + ') : t('no steps') });
 }

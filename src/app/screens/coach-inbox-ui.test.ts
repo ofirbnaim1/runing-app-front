@@ -118,5 +118,5 @@ test('scheduled workouts: mark or unmark a key session from the row menu, with a
   assert.match(details, /\{isKeySession\(workout\) \? <KeySessionBadge \/> : null\}/);
 
   const badge = read('src/app/components/planning/KeySessionBadge.tsx');
-  assert.match(badge, /<Star className="h-3 w-3 fill-current" aria-hidden="true" \/>\s*Key<span className="sr-only"> session<\/span>/);
+  assert.match(badge, /<Star className="h-3 w-3 fill-current" aria-hidden="true" \/>\s*\{t\('Key'\)\}<span className="sr-only">\{` \$\{t\('session'\)\}`\}<\/span>/);
 });

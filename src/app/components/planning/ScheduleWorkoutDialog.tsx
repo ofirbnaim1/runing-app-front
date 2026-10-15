@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarCheck2 } from 'lucide-react';
+import { t, tn } from '../../i18n/i18n.ts';
 import {
   Dialog,
   DialogContent,
@@ -113,13 +114,13 @@ export function ScheduleWorkoutPanel({
     <div className="flex min-w-0 flex-col gap-4" data-testid="schedule-workout-panel">
       {workoutOptions ? (
         <label className="g-field">
-          <span className="g-field-label">Workout</span>
+          <span className="g-field-label">{t('Workout')}</span>
           <select
             value={form.workoutId}
             onChange={(event) => onFormChange({ ...form, workoutId: event.target.value })}
             className={SELECT_CLASS}
           >
-            <option value="">{workoutOptions.length === 0 ? 'Your Library is empty' : 'Choose from your Library'}</option>
+            <option value="">{workoutOptions.length === 0 ? t('Your Library is empty') : t('Choose from your Library')}</option>
             {workoutOptions.map((option) => (
               <option key={option.id} value={option.id}>{option.name}</option>
             ))}
@@ -135,36 +136,36 @@ export function ScheduleWorkoutPanel({
       ) : null}
 
       <DayPicker
-        label="Day"
+        label={t('Day')}
         value={form.scheduledDate}
         onChange={(date) => onFormChange({ ...form, scheduledDate: date })}
         today={today}
       />
 
       <div className="flex min-w-0 flex-col gap-2">
-        <span className="g-field-label">Schedule for</span>
+        <span className="g-field-label">{t('Schedule for')}</span>
         <SegmentedControl
-          ariaLabel="Schedule for"
+          ariaLabel={t('Schedule for')}
           value={form.mode}
           onChange={(mode) => onFormChange(changeScheduleMode(form, mode))}
-          options={SCHEDULE_MODE_OPTIONS}
+          options={SCHEDULE_MODE_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))}
           className="g-seg-touch self-start"
         />
       </div>
 
       {athletes.length === 0 ? (
-        <p className="g-small g-muted m-0">No athletes yet. Add athletes on the Athletes page, then schedule.</p>
+        <p className="g-small g-muted m-0">{t('No athletes yet. Add athletes on the Athletes page, then schedule.')}</p>
       ) : null}
 
       {form.mode === 'single' && athletes.length > 0 ? (
         <label className="g-field">
-          <span className="g-field-label">Athlete</span>
+          <span className="g-field-label">{t('Athlete')}</span>
           <select
             value={form.athleteId}
             onChange={(event) => onFormChange({ ...form, athleteId: event.target.value })}
             className={SELECT_CLASS}
           >
-            <option value="">Choose an athlete</option>
+            <option value="">{t('Choose an athlete')}</option>
             {sortedAthletes.map((athlete) => (
               <option key={athlete.athleteId} value={athlete.athleteId}>{scheduleAthleteName(athlete)}</option>
             ))}
@@ -174,7 +175,7 @@ export function ScheduleWorkoutPanel({
 
       {form.mode === 'multiple' && athletes.length > 0 ? (
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-          <legend className="g-field-label mb-2">Athletes</legend>
+          <legend className="g-field-label mb-2">{t('Athletes')}</legend>
           <div className="flex max-h-56 min-w-0 flex-col gap-1 overflow-y-auto rounded-g-md border border-g-hair bg-black/20 p-1.5">
             {sortedAthletes.map((athlete) => (
               <label key={athlete.athleteId} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-g-sm px-2.5 py-1.5 hover:bg-white/5">
@@ -194,9 +195,9 @@ export function ScheduleWorkoutPanel({
 
       {form.mode === 'group' ? (
         <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-          <legend className="g-field-label mb-2">Group</legend>
+          <legend className="g-field-label mb-2">{t('Group')}</legend>
           {sortedGroups.length === 0 ? (
-            <p className="g-small g-muted m-0">No groups yet.</p>
+            <p className="g-small g-muted m-0">{t('No groups yet.')}</p>
           ) : (
             <div className="flex max-h-64 min-w-0 flex-col gap-1.5 overflow-y-auto">
               {sortedGroups.map((group) => (
@@ -213,7 +214,7 @@ export function ScheduleWorkoutPanel({
                     className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
                   />
                   <span className="min-w-0 flex-1 truncate text-sm text-g-text">{group.name}</span>
-                  <span className="g-small g-muted g-num shrink-0">{group.memberCount} members</span>
+                  <span className="g-small g-muted g-num shrink-0">{tn(group.memberCount, '{count} member', '{count} members')}</span>
                 </label>
               ))}
             </div>
@@ -222,16 +223,16 @@ export function ScheduleWorkoutPanel({
       ) : null}
 
       <div className="g-tile flex min-w-0 flex-col gap-3" data-testid="schedule-preview">
-        <span className="g-label">Preview</span>
+        <span className="g-label">{t('Preview')}</span>
         <div className="flex min-w-0 flex-col gap-1">
-          <KeyValueRow label="Workout" value={source?.name ?? 'Not chosen'} />
-          <KeyValueRow label="Day" value={form.scheduledDate ? formatDayLabel(form.scheduledDate) : 'Not chosen'} />
-          <KeyValueRow label="For" value={recipientSummary} />
+          <KeyValueRow label={t('Workout')} value={source?.name ?? t('Not chosen')} />
+          <KeyValueRow label={t('Day')} value={form.scheduledDate ? formatDayLabel(form.scheduledDate) : t('Not chosen')} />
+          <KeyValueRow label={t('For')} value={recipientSummary} />
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="g-small m-0 font-medium text-g-text-2">Estimate per athlete</p>
+          <p className="g-small m-0 font-medium text-g-text-2">{t('Estimate per athlete')}</p>
           {estimateRows.length === 0 ? (
-            <p className="g-small g-muted m-0">Choose who it is for to see each athlete&apos;s estimate.</p>
+            <p className="g-small g-muted m-0">{t("Choose who it is for to see each athlete's estimate.")}</p>
           ) : (
             <div className="flex flex-col gap-1.5 text-xs">
               {estimateRows.map((row) => (
@@ -278,7 +279,7 @@ export function ScheduleDonePanel({ workoutName, summary, sendableCount, notice 
       {notice?.success ? <PlanningNotice tone="success">{notice.success}</PlanningNotice> : null}
       {notice?.error ? <PlanningNotice tone="error">{notice.error}</PlanningNotice> : null}
       {!notice && sendableCount > 0 ? (
-        <p className="g-small g-muted m-0">It&apos;s saved. Send it to Garmin now, or later from Scheduled workouts.</p>
+        <p className="g-small g-muted m-0">{t("It's saved. Send it to Garmin now, or later from Scheduled workouts.")}</p>
       ) : null}
     </div>
   );
@@ -392,9 +393,9 @@ export function ScheduleWorkoutDialog({
   );
 
   const submit = () => submitGateRef.current.run(async () => {
-    const problem = validateScheduleForm(form) || (recipients.length === 0 ? 'Choose who it is for.' : '');
+    const problem = validateScheduleForm(form) || (recipients.length === 0 ? t('Choose who it is for.') : '');
     if (problem || !selectedSource) {
-      setError(problem || 'Choose a workout.');
+      setError(problem || t('Choose a workout.'));
       return;
     }
     try {
@@ -442,7 +443,9 @@ export function ScheduleWorkoutDialog({
   };
 
   const sendableCount = done ? sendableAssignments(done.assignments).length : 0;
-  const title = done ? 'Workout scheduled.' : selectedSource && !workoutOptions ? `Schedule ${selectedSource.name}` : 'Schedule workout';
+  const title = done
+    ? t('Workout scheduled.')
+    : selectedSource && !workoutOptions ? t('Schedule {name}', { name: selectedSource.name }) : t('Schedule workout');
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -450,7 +453,7 @@ export function ScheduleWorkoutDialog({
         <DialogHeader>
           <DialogTitle className="break-words">{title}</DialogTitle>
           <DialogDescription className="text-g-muted">
-            {done ? 'It is on their schedule.' : 'Pick a day and who it is for.'}
+            {done ? t('It is on their schedule.') : t('Pick a day and who it is for.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -486,18 +489,18 @@ export function ScheduleWorkoutDialog({
           {done ? (
             <>
               <button type="button" className="g-btn" onClick={() => onOpenChange(false)} disabled={sending}>
-                {sendNotice || sendableCount === 0 ? 'Done' : 'Later'}
+                {sendNotice || sendableCount === 0 ? t('Done') : t('Later')}
               </button>
               {!sendNotice && sendableCount > 0 ? (
                 <button type="button" className="g-btn g-btn-accent" onClick={() => void sendToGarmin()} disabled={sending}>
-                  {sending ? 'Sending...' : sendableCount === 1 ? 'Send to Garmin now' : 'Send all to Garmin'}
+                  {sending ? t('Sending...') : sendableCount === 1 ? t('Send to Garmin now') : t('Send all to Garmin')}
                 </button>
               ) : null}
             </>
           ) : (
             <>
               <button type="button" className="g-btn" onClick={() => onOpenChange(false)}>
-                Cancel
+                {t('Cancel')}
               </button>
               <button type="button" className="g-btn g-btn-accent" onClick={() => void submit()} disabled={scheduling}>
                 {scheduleConfirmLabel(recipients.length, scheduling)}

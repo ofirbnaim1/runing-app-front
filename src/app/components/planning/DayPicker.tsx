@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn } from '../ui/utils';
+import { t } from '../../i18n/i18n.ts';
 import { getRovingIndex } from '../glass/glass-utils';
 import { todayIsoDate } from './assignment-board';
 import { buildPickerDays, formatDayLabel, formatWeekLabel, shiftWeeks, startOfWeek } from './schedule-weeks';
@@ -51,11 +52,11 @@ export function DayPicker({ label, value, onChange, today = todayIsoDate(), init
     <fieldset className={cn('m-0 flex min-w-0 flex-col gap-2 border-0 p-0', className)} data-testid="day-picker">
       <legend className="g-field-label mb-2">{label}</legend>
       <div className="flex min-w-0 items-center justify-between gap-2">
-        <button type="button" className="g-icon-btn" aria-label="Previous week" onClick={() => setWeekStart((current) => shiftWeeks(current, -1))}>
+        <button type="button" className="g-icon-btn" aria-label={t('Previous week')} onClick={() => setWeekStart((current) => shiftWeeks(current, -1))}>
           <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
         </button>
         <span className="g-h3 g-num min-w-0 truncate text-center" aria-live="polite">{formatWeekLabel(weekStart)}</span>
-        <button type="button" className="g-icon-btn" aria-label="Next week" onClick={() => setWeekStart((current) => shiftWeeks(current, 1))}>
+        <button type="button" className="g-icon-btn" aria-label={t('Next week')} onClick={() => setWeekStart((current) => shiftWeeks(current, 1))}>
           <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
         </button>
       </div>
@@ -93,7 +94,7 @@ export function DayPicker({ label, value, onChange, today = todayIsoDate(), init
         })}
       </div>
       <p className="g-small g-sub m-0" aria-live="polite">
-        {value ? formatDayLabel(value) : 'Pick a day'}
+        {value ? formatDayLabel(value) : t('Pick a day')}
         {hint ? <span className="g-muted"> · {hint}</span> : null}
       </p>
     </fieldset>

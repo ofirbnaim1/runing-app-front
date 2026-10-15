@@ -1,5 +1,6 @@
 // Pure helpers for the Glass scheduled-workout screen: the proportional structure bar and the main
 // target pace, built from the backend's resolved steps (no fake numbers: missing data gives null).
+import { formatStepTypeTitle } from './step-labels.ts';
 import type { ResolvedWorkoutStep } from '../../api/planning-contracts.ts';
 
 export type StructureSegmentKind = 'easy' | 'work' | 'recovery';
@@ -102,7 +103,7 @@ export function buildWorkoutStructureSegments(steps: ReadonlyArray<StepLike>): S
     kind: getStructureSegmentKind(step.stepType),
     weight: weights[index],
     percent: Math.round((weights[index] / total) * 1000) / 10,
-    label: step.stepType ? step.stepType[0].toUpperCase() + step.stepType.slice(1) : 'Step',
+    label: formatStepTypeTitle(step.stepType),
   }));
 }
 

@@ -1,3 +1,4 @@
+import { t, tn } from '../../i18n/i18n.ts';
 import type { CopyAssignmentWeekRequest, PlanningOwnershipInput } from '../../api/planning-contracts.ts';
 import { formatWeekLabel, isWeekStart, shiftWeeks, startOfWeek, weeksBetween } from './schedule-weeks.ts';
 
@@ -32,8 +33,8 @@ export function defaultCopyTarget(sourceWeekStart: string): string {
 
 /** '' when the copy can be sent. */
 export function validateCopyWeek(sourceWeekStart: string, targetWeekStart: string): string {
-  if (!isWeekStart(sourceWeekStart) || !isWeekStart(targetWeekStart)) return 'Weeks start on Sunday. Pick the week again.';
-  if (sourceWeekStart === targetWeekStart) return 'Pick a different week to copy to.';
+  if (!isWeekStart(sourceWeekStart) || !isWeekStart(targetWeekStart)) return t('Weeks start on Sunday. Pick the week again.');
+  if (sourceWeekStart === targetWeekStart) return t('Pick a different week to copy to.');
   return '';
 }
 
@@ -61,11 +62,11 @@ export function describeCopyTarget(sourceWeekStart: string, targetWeekStart: str
   const weeks = weeksBetween(sourceWeekStart, targetWeekStart);
   const range = formatWeekLabel(targetWeekStart);
   let relative = '';
-  if (weeks === 1) relative = 'Next week';
-  else if (weeks === -1) relative = 'Last week';
-  else if (weeks !== null && weeks > 1) relative = `In ${weeks} weeks`;
-  else if (weeks !== null && weeks < -1) relative = `${-weeks} weeks earlier`;
-  else if (weeks === 0) relative = 'Same week';
+  if (weeks === 1) relative = t('Next week');
+  else if (weeks === -1) relative = t('Last week');
+  else if (weeks !== null && weeks > 1) relative = t('In {count} weeks', { count: weeks });
+  else if (weeks !== null && weeks < -1) relative = t('{count} weeks earlier', { count: -weeks });
+  else if (weeks === 0) relative = t('Same week');
   return [relative, range].filter(Boolean).join(' · ');
 }
 
@@ -79,9 +80,11 @@ export type CopyWeekOutcome = {
 export function describeCopyWeekResult(result: CopyWeekOutcome): string {
   const created = Math.max(0, result.createdCount);
   const skipped = Math.max(0, result.skippedCount);
-  const already = skipped > 0 ? ` · ${skipped} already there` : '';
-  if (created === 0) return skipped > 0 ? `Nothing new to copy${already}` : 'Nothing to copy from this week';
-  return `Copied ${created} ${created === 1 ? 'workout' : 'workouts'}${already}`;
+  if (created === 0) {
+    return skipped > 0 ? t('Nothing new to copy · {skipped} already there', { skipped }) : t('Nothing to copy from this week');
+  }
+  const copied = tn(created, 'Copied {count} workout', 'Copied {count} workouts');
+  return skipped > 0 ? t('{copied} · {skipped} already there', { copied, skipped }) : copied;
 }
 
 /** Undo cancels the new copies' batch, so it needs a batch with something in it. */
@@ -92,7 +95,11 @@ export function canUndoCopyWeek(result: CopyWeekOutcome): boolean {
 /** After Undo (batch cancel): "Removed the 12 copies." */
 export function describeCopyUndo(response: { cancelledCount: number; failedCount: number }): string {
   const removed = Math.max(0, response.cancelledCount);
-  const noun = removed === 1 ? 'copy' : 'copies';
-  if (response.failedCount > 0) return `Removed ${removed} ${noun}; ${response.failedCount} could not be removed.`;
-  return removed === 1 ? 'Removed the copy.' : `Removed the ${removed} copies.`;
+  if (response.failedCount > 0) {
+    return t('{removed}; {failed} could not be removed.', {
+      removed: tn(removed, 'Removed {count} copy', 'Removed {count} copies'),
+      failed: response.failedCount,
+    });
+  }
+  return removed === 1 ? t('Removed the copy.') : t('Removed the {count} copies.', { count: removed });
 }

@@ -5,6 +5,7 @@ import type {
   WorkoutAssignmentPreviewItem,
   WorkoutStep,
 } from '../../api/planning-contracts.ts';
+import { t, tk, tn } from '../../i18n/i18n.ts';
 import { calculateSmartWorkoutTotals, formatDistance, formatDuration, formatPace } from './workout-step-utils.ts';
 import { formatDayLabel } from './schedule-weeks.ts';
 
@@ -35,9 +36,9 @@ export type ScheduleForm = {
 };
 
 export const SCHEDULE_MODE_OPTIONS: ReadonlyArray<{ value: ScheduleTargetMode; label: string }> = [
-  { value: 'single', label: 'Athlete' },
-  { value: 'multiple', label: 'Athletes' },
-  { value: 'group', label: 'Group' },
+  { value: 'single', label: tk('Athlete') },
+  { value: 'multiple', label: tk('Athletes') },
+  { value: 'group', label: tk('Group') },
 ];
 
 type AthleteLike = {
@@ -65,7 +66,7 @@ export function scheduleSourceFromPlanned(planned: { plannedWorkoutId: string; n
 
 export function scheduleAthleteName(athlete: AthleteLike): string {
   const full = `${athlete.firstName ?? ''} ${athlete.lastName ?? ''}`.trim();
-  return athlete.displayName?.trim() || full || athlete.email?.trim() || 'Athlete';
+  return athlete.displayName?.trim() || full || athlete.email?.trim() || t('Athlete');
 }
 
 /** A fresh form: one athlete mode, with the workout, day and athlete the caller already knows. */
@@ -132,20 +133,20 @@ export function resolveScheduleRecipients<T extends AthleteLike>(
 /** "Dana Levi", "3 athletes", "Track group · 5 athletes". */
 export function describeScheduleRecipients(form: ScheduleForm, recipients: readonly AthleteLike[], groups: readonly GroupLike[]): string {
   const count = recipients.length;
-  const athletes = `${count} ${count === 1 ? 'athlete' : 'athletes'}`;
-  if (form.mode === 'single') return count === 1 ? scheduleAthleteName(recipients[0]) : 'No athlete chosen';
-  if (form.mode === 'multiple') return count > 0 ? athletes : 'No athletes chosen';
+  const athletes = tn(count, '{count} athlete', '{count} athletes');
+  if (form.mode === 'single') return count === 1 ? scheduleAthleteName(recipients[0]) : t('No athlete chosen');
+  if (form.mode === 'multiple') return count > 0 ? athletes : t('No athletes chosen');
   const group = groups.find((item) => item.groupId === form.groupId);
-  return group ? `${group.name} · ${athletes}` : 'No group chosen';
+  return group ? t('{group} · {athletes}', { group: group.name, athletes }) : t('No group chosen');
 }
 
 /** '' when the form can be sent; otherwise the first thing still missing, in reading order. */
 export function validateScheduleForm(form: ScheduleForm): string {
-  if (!form.workoutId.trim()) return 'Choose a workout.';
-  if (!form.scheduledDate.trim()) return 'Choose a day.';
-  if (form.mode === 'single' && !form.athleteId.trim()) return 'Choose an athlete.';
-  if (form.mode === 'multiple' && form.athleteIds.length === 0) return 'Choose at least one athlete.';
-  if (form.mode === 'group' && !form.groupId.trim()) return 'Choose a group.';
+  if (!form.workoutId.trim()) return t('Choose a workout.');
+  if (!form.scheduledDate.trim()) return t('Choose a day.');
+  if (form.mode === 'single' && !form.athleteId.trim()) return t('Choose an athlete.');
+  if (form.mode === 'multiple' && form.athleteIds.length === 0) return t('Choose at least one athlete.');
+  if (form.mode === 'group' && !form.groupId.trim()) return t('Choose a group.');
   return '';
 }
 
@@ -168,8 +169,8 @@ export function schedulePreviewKey(form: ScheduleForm, recipientCount: number): 
 }
 
 export function scheduleConfirmLabel(recipientCount: number, busy: boolean): string {
-  if (busy) return 'Scheduling...';
-  return recipientCount > 1 ? `Schedule for ${recipientCount} athletes` : 'Schedule workout';
+  if (busy) return t('Scheduling...');
+  return recipientCount > 1 ? t('Schedule for {count} athletes', { count: recipientCount }) : t('Schedule workout');
 }
 
 export type ScheduleEstimateRow = {
@@ -192,7 +193,7 @@ export function formatEstimateParts(totalSeconds: number, totalMeters: number, a
   return parts.join(' · ');
 }
 
-const NO_ESTIMATE = 'Open steps do not have estimated distance or time.';
+const noEstimate = () => t('Open steps do not have estimated distance or time.');
 
 /** One preview row per recipient from the server preview (resolved steps for that athlete). */
 export function buildScheduleEstimateRows(
@@ -208,9 +209,9 @@ export function buildScheduleEstimateRows(
         athleteId: athlete.athleteId,
         name: scheduleAthleteName(athlete),
         base10kPaceSeconds: null,
-        summary: NO_ESTIMATE,
+        summary: noEstimate(),
         hasEstimate: false,
-        unavailable: previewError || NO_ESTIMATE,
+        unavailable: previewError || noEstimate(),
         steps: fallbackSteps,
       };
     }
@@ -224,7 +225,7 @@ export function buildScheduleEstimateRows(
       athleteId: athlete.athleteId,
       name: scheduleAthleteName(athlete),
       base10kPaceSeconds,
-      summary: hasEstimate ? formatEstimateParts(totals.totalSeconds, totals.totalMeters, averagePace) : NO_ESTIMATE,
+      summary: hasEstimate ? formatEstimateParts(totals.totalSeconds, totals.totalMeters, averagePace) : noEstimate(),
       hasEstimate,
       unavailable: null,
       steps: preview.resolvedSteps,
@@ -251,7 +252,9 @@ export function describeGarminSendOutcome(outcomes: readonly GarminSendOutcome[]
   const sent = outcomes.filter((outcome) => outcome.ok).length;
   const failed = outcomes.filter((outcome) => !outcome.ok);
   return {
-    success: sent > 0 ? `Sent ${sent} workout${sent === 1 ? '' : 's'} to Garmin.` : '',
-    error: failed.length > 0 ? `${sent} sent, ${failed.length} failed. ${failed[0].who}: ${failed[0].message}` : '',
+    success: sent > 0 ? tn(sent, 'Sent {count} workout to Garmin.', 'Sent {count} workouts to Garmin.') : '',
+    error: failed.length > 0
+      ? t('{sent} sent, {failed} failed. {who}: {message}', { sent, failed: failed.length, who: failed[0].who, message: failed[0].message })
+      : '',
   };
 }

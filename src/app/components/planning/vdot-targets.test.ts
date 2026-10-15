@@ -18,9 +18,9 @@ test('VDOT targets use distinct persisted identifiers and keep legacy Easy separ
 test('new target choices omit pace intensity while retaining its legacy edit path', () => {
   const source = readFileSync(resolve(process.cwd(), 'src/app/components/planning/BasicWorkoutStepEditor.tsx'), 'utf8');
   assert.match(source, /target\.mode === 'pace_intensity_percent'/);
-  assert.match(source, /Pace intensity % \(legacy\)/);
+  assert.match(source, /t\('Pace intensity % \(legacy\)'\)/);
   assert.doesNotMatch(source, /<option value="pace_intensity_percent">Pace intensity %<\/option>/);
-  assert.match(source, /optgroup label="VDOT training pace"/);
+  assert.match(source, /optgroup label=\{t\('VDOT training pace'\)\}/);
 });
 
 test('coach athlete editor provides all four race-result dates', () => {

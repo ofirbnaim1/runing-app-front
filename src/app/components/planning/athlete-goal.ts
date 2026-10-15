@@ -1,3 +1,5 @@
+import { t, tn } from '../../i18n/i18n.ts';
+
 export type CalendarDuration = {
   months: number;
   days: number;
@@ -59,27 +61,27 @@ export function calendarMonthsAndDays(startValue: string, endValue: string): Cal
 }
 
 function durationText(duration: CalendarDuration) {
-  const parts: string[] = [];
-  if (duration.months > 0) parts.push(`${duration.months} ${duration.months === 1 ? 'month' : 'months'}`);
-  if (duration.days > 0) parts.push(`${duration.days} ${duration.days === 1 ? 'day' : 'days'}`);
-  return parts.join(' ');
+  const months = duration.months > 0 ? tn(duration.months, '{count} month', '{count} months') : '';
+  const days = duration.days > 0 ? tn(duration.days, '{count} day', '{count} days') : '';
+  if (months && days) return t('{months} {days}', { months, days });
+  return months || days;
 }
 
 export function formatGoalCountdown(targetDate: string, today: string) {
   const target = parseDateOnly(targetDate);
   const current = parseDateOnly(today);
-  if (!target || !current) return 'Target date not set';
+  if (!target || !current) return t('Target date not set');
 
   const comparison = ordinal(target) - ordinal(current);
-  if (comparison === 0) return 'Goal is today';
+  if (comparison === 0) return t('Goal is today');
 
   const duration = comparison > 0
     ? calendarMonthsAndDays(today, targetDate)
     : calendarMonthsAndDays(targetDate, today);
-  if (!duration) return 'Target date not set';
+  if (!duration) return t('Target date not set');
 
   const label = durationText(duration);
-  return comparison > 0 ? `${label} remaining` : `Goal passed ${label} ago`;
+  return comparison > 0 ? t('{label} remaining', { label }) : t('Goal passed {label} ago', { label });
 }
 
 export function localTodayDateOnly(now = new Date()) {
@@ -101,7 +103,7 @@ export function buildAthleteGoalSummary(
 ): AthleteGoalSummaryModel {
   const name = goal.goalName?.trim() ?? '';
   if (!name) {
-    return { configured: false, name: '', targetTime: '', dateLabel: '', countdownLabel: 'No goal configured' };
+    return { configured: false, name: '', targetTime: '', dateLabel: '', countdownLabel: t('No goal configured') };
   }
 
   const goalDate = goal.goalDate?.trim() ?? '';
@@ -111,6 +113,6 @@ export function buildAthleteGoalSummary(
     name,
     targetTime: goal.goalTargetTime?.trim() ?? '',
     dateLabel,
-    countdownLabel: dateLabel ? formatGoalCountdown(goalDate, today) : 'Target date not set',
+    countdownLabel: dateLabel ? formatGoalCountdown(goalDate, today) : t('Target date not set'),
   };
 }
