@@ -26,5 +26,5 @@ export default function WorkoutRouteMap({ route }: { route: LatLon[] }) {
     };
   }, [route]);
 
-  return <div ref={containerRef} className="g-route-map" role="region" aria-label="Route map" data-testid="workout-route-map" />;
+  return <div ref={containerRef} dir="ltr" className="g-route-map" role="region" aria-label="Route map" data-testid="workout-route-map" />;
 }

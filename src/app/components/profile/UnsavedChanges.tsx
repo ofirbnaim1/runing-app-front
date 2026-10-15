@@ -32,7 +32,7 @@ export function UnsavedChangesBar({ dirty, saving = false, onDiscard, onSave, fo
     <div
       role="region"
       aria-label="Unsaved changes"
-      className="g-glass g-dock-floating flex w-[min(560px,calc(100vw-32px))] min-w-0 items-center gap-2 rounded-full py-1.5 pl-5 pr-1.5"
+      className="g-glass g-dock-floating flex w-[min(560px,calc(100vw-32px))] min-w-0 items-center gap-2 rounded-full py-1.5 ps-5 pe-1.5"
     >
       <p className="m-0 min-w-0 flex-1 truncate text-sm font-semibold text-g-text" role="status">Unsaved changes</p>
       <button type="button" className="g-btn shrink-0" disabled={saving} onClick={onDiscard}>

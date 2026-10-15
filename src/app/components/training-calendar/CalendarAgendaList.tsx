@@ -5,6 +5,7 @@ import { cn } from '../ui/utils';
 import { getAgendaEmptyMessage } from './calendar-utils.ts';
 import { canOpenCalendarWorkout } from './CalendarWorkoutCard';
 import type { CalendarWorkoutItem } from './types';
+import { getLocale } from '../../i18n/i18n.ts';
 
 type CalendarAgendaListProps = {
   title: string;
@@ -23,7 +24,7 @@ type CalendarAgendaListProps = {
 function formatAgendaDay(dayKey: string) {
   const [year, month, day] = dayKey.split('-').map(Number);
   if (!year || !month || !day) return dayKey;
-  return new Intl.DateTimeFormat('en-US', { weekday: 'short', day: 'numeric' }).format(new Date(year, month - 1, day));
+  return new Intl.DateTimeFormat(getLocale(), { weekday: 'short', day: 'numeric' }).format(new Date(year, month - 1, day));
 }
 
 // A completed run reads best as its distance ("6.1 km"); the colour still follows executionStatus.
@@ -56,7 +57,7 @@ export function CalendarAgendaList({ title, items, selectedDate, emptyLabel, loa
                 <button
                   type="button"
                   className={cn(
-                    'flex min-h-[52px] w-full min-w-0 items-center gap-3 py-2.5 text-left',
+                    'flex min-h-[52px] w-full min-w-0 items-center gap-3 py-2.5 text-start',
                     'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g-accent',
                     selectedDate === dayKey && 'text-g-accent',
                   )}
@@ -73,7 +74,7 @@ export function CalendarAgendaList({ title, items, selectedDate, emptyLabel, loa
                   ) : (
                     <ToneBadge tone="neutral">{label ?? 'Run'}</ToneBadge>
                   )}
-                  {canOpen ? <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted" /> : null}
+                  {canOpen ? <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" /> : null}
                 </button>
               </li>
             );

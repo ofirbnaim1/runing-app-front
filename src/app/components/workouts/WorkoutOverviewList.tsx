@@ -184,7 +184,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
             tabIndex={0}
           >
           <table className={`w-full text-sm md:min-w-full ${showAverageHeartRate ? (showRunAveragePace ? 'min-w-[900px]' : 'min-w-[780px]') : showRunAveragePace ? 'min-w-[800px]' : 'min-w-[680px]'}`}>
-            <thead className="bg-[var(--g-well)] text-left text-g-muted shadow-[0_1px_0_rgba(255,255,255,0.08)]">
+            <thead className="bg-[var(--g-well)] text-start text-g-muted shadow-[0_1px_0_rgba(255,255,255,0.08)]">
               <tr>
                 <SortHeader sort="date">Date</SortHeader>
                 <SortHeader sort="workout">Workout</SortHeader>

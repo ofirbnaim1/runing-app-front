@@ -270,7 +270,7 @@ body::after {
     font-size: 12px;
     color: var(--g-muted);
     font-weight: 500;
-    margin-left: 4px;
+    margin-inline-start: 4px;
     letter-spacing: 0;
   }
 
@@ -540,17 +540,19 @@ body::after {
   /* Floating filter dock: above the mobile nav dock, near the bottom edge on desktop. */
   .g-dock-floating {
     position: fixed;
-    left: 50%;
+    inset-inline-start: 50%;
     transform: translateX(-50%);
     bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad) + 12px);
     z-index: 35;
     max-width: calc(100vw - 32px);
   }
 
+  [dir='rtl'] .g-dock-floating { transform: translateX(50%); }
+
   @media (min-width: 1024px) {
     .g-dock-floating {
       bottom: 28px;
-      left: calc(var(--g-content-left) + (100vw - var(--g-content-left) - var(--g-shell-gutter)) / 2);
+      inset-inline-start: calc(var(--g-content-left) + (100vw - var(--g-content-left) - var(--g-shell-gutter)) / 2);
       max-width: calc(100vw - var(--g-content-left) - var(--g-shell-gutter));
     }
   }
@@ -599,13 +601,13 @@ body::after {
     content: '';
     position: absolute;
     top: 2px;
-    left: 2px;
+    inset-inline-start: 2px;
     width: 22px;
     height: 22px;
     border-radius: 50%;
     background: linear-gradient(180deg, #ffffff, #dcd6e6);
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
-    transition: left 0.15s ease;
+    transition: inset-inline-start 0.15s ease;
   }
 
   .g-toggle.is-on,
@@ -616,7 +618,7 @@ body::after {
   }
 
   .g-toggle.is-on::after,
-  .g-toggle[aria-checked='true']::after { left: 20px; }
+  .g-toggle[aria-checked='true']::after { inset-inline-start: 20px; }
 
   .g-field {
     display: flex;
@@ -849,7 +851,7 @@ body::after {
   }
 
   .g-table th {
-    text-align: left;
+    text-align: start;
     font-size: 12px;
     font-weight: 600;
     color: var(--g-muted);
@@ -930,7 +932,7 @@ body::after {
   }
 
   .g-topbar-actions {
-    margin-left: auto;
+    margin-inline-start: auto;
     align-items: center;
     gap: 10px;
     min-width: 0;
@@ -940,7 +942,7 @@ body::after {
   .g-rail {
     position: fixed;
     z-index: 40;
-    left: var(--g-rail-left);
+    inset-inline-start: var(--g-rail-left);
     top: calc(var(--g-shell-top) + var(--g-topbar-height) + 24px);
     width: var(--g-rail-width);
     max-height: calc(100dvh - var(--g-shell-top) - var(--g-topbar-height) - 48px);
@@ -1021,10 +1023,11 @@ body::after {
   @media (min-width: 1024px) {
     .g-shell {
       padding: var(--g-shell-top) var(--g-shell-gutter) 32px var(--g-content-left);
+      padding-inline: var(--g-content-left) var(--g-shell-gutter);
     }
 
     .g-shell.g-shell-no-rail {
-      padding-left: var(--g-shell-gutter);
+      padding-inline-start: var(--g-shell-gutter);
     }
 
     .g-topbar {
@@ -1175,3 +1178,16 @@ body::after {
 .g-route-map .leaflet-tile-pane { filter: brightness(0.82) contrast(0.95) saturate(0.85); }
 .g-route-map .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; font-size: 20px; }
 .g-route-map .leaflet-control-attribution { font-size: 11px; }
+
+/* RTL: values that must keep their left-to-right shape (numbers, emails, secrets). */
+.g-num { unicode-bidi: isolate; }
+input[type='email'],
+input[type='url'],
+input[type='password'],
+input[type='number'],
+input[type='tel'],
+input[type='time'],
+input[type='date'] {
+  direction: ltr;
+  text-align: end;
+}

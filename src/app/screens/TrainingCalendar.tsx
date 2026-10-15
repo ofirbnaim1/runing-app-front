@@ -242,11 +242,11 @@ export function TrainingCalendar() {
           <>
             <div className="flex items-center gap-2">
               <button type="button" className="g-icon-btn" onClick={handlePreviousRange} aria-label={`Previous ${stepLabel}`}>
-                <ChevronLeft aria-hidden="true" />
+                <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
               </button>
               <button type="button" className="g-btn g-btn-sm" onClick={handleToday}>Today</button>
               <button type="button" className="g-icon-btn" onClick={handleNextRange} aria-label={`Next ${stepLabel}`}>
-                <ChevronRight aria-hidden="true" />
+                <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
             <SegmentedControl ariaLabel="Calendar view" options={VIEW_OPTIONS} value={viewMode} onChange={handleViewModeChange} />

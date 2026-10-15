@@ -107,7 +107,7 @@ export function GarminSuccess() {
 
         <button type="button" onClick={handleStart} className="g-btn g-btn-accent g-btn-block h-[52px] text-[15px]">
           Continue to dashboard
-          <ChevronRight aria-hidden="true" />
+          <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
         </button>
 
         <p className="g-small g-muted m-0 text-center" role="status">Connection confirmed.</p>

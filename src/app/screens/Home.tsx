@@ -40,6 +40,7 @@ import { buildHomeInsight } from '../utils/homeInsight';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { getFeedbackPromptTitle, pickFeedbackPromptRun } from '../utils/athleteFeedback';
+import { getLocale } from '../i18n/i18n.ts';
 
 type AthleteGoal = {
   name: string;
@@ -90,7 +91,7 @@ function formatRelativeWorkoutDate(value: string) {
 
 function formatShortDay(value: string | null | undefined) {
   const day = parseLocalDay(value);
-  return day ? day.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '';
+  return day ? day.toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' }) : '';
 }
 
 function normalizeGoal(profile: MyProfileDto | null | undefined): AthleteGoal {
@@ -504,13 +505,13 @@ export function Home() {
                 const status = readExecutionStatus(workout);
                 return (
                   <li key={workout.activityId}>
-                    <button type="button" onClick={() => openActivity(workout)} className="flex min-h-[44px] w-full min-w-0 items-center gap-3 bg-transparent py-2 text-left text-inherit">
+                    <button type="button" onClick={() => openActivity(workout)} className="flex min-h-[44px] w-full min-w-0 items-center gap-3 bg-transparent py-2 text-start text-inherit">
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-sm">{workout.workoutName || 'Activity'}</span>
                         <span className="g-small g-muted">{formatRelativeWorkoutDate(workout.localDate || workout.activityDate || workout.date)}</span>
                       </span>
-                      <span className="g-num w-16 shrink-0 text-right text-sm">{workout.totalDistanceKm > 0 ? `${formatDistanceValue(workout.totalDistanceKm)} km` : EMPTY_METRIC}</span>
-                      <span className="g-num hidden w-20 shrink-0 text-right text-sm sm:block" title={AVG_PACE_LABEL}>{formatAvgPace(workout.avgPace)}</span>
+                      <span className="g-num w-16 shrink-0 text-end text-sm">{workout.totalDistanceKm > 0 ? `${formatDistanceValue(workout.totalDistanceKm)} km` : EMPTY_METRIC}</span>
+                      <span className="g-num hidden w-20 shrink-0 text-end text-sm sm:block" title={AVG_PACE_LABEL}>{formatAvgPace(workout.avgPace)}</span>
                       <span className="shrink-0">{status ? <StatusBadge status={status} /> : null}</span>
                     </button>
                   </li>

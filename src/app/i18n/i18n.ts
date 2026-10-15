@@ -119,3 +119,8 @@ export function tn(count: number, one: string, other: string, params?: TParams):
 export function tk<T extends string>(key: T): T {
   return key;
 }
+
+/** 24-hour clock locale for time-of-day text. */
+export function getTimeLocale(): string {
+  return currentLang === 'he' ? 'he-IL' : 'en-GB';
+}

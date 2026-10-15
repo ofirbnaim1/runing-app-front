@@ -178,7 +178,7 @@ export function AthleteProfileEditorSections({
                   disabled={saving}
                   onClick={onRemoveImage}
                 >
-                  <X className="mr-1 h-4 w-4" />
+                  <X className="me-1 h-4 w-4" />
                   Remove image
                 </Button>
               ) : null}

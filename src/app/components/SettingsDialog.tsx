@@ -76,12 +76,12 @@ export function SettingsDialog() {
 
           {!globalOwner ? (
             <Button type="button" variant="outline" className="w-full border-g-hair justify-start" onClick={() => navigate('/profile')}>
-              <User className="w-4 h-4 mr-2" />
+              <User className="w-4 h-4 me-2" />
               Profile
             </Button>
           ) : null}
           <Button type="button" variant="outline" className="w-full border-g-hair justify-start" onClick={() => navigate('/change-password')}>
-            <KeyRound className="w-4 h-4 mr-2" />
+            <KeyRound className="w-4 h-4 me-2" />
             Change Password
           </Button>
 

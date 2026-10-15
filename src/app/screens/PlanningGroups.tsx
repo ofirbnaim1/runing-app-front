@@ -337,7 +337,7 @@ export function PlanningGroupsPanel({ aside }: { aside?: React.ReactNode }) {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => setSelectedGroupId(group.groupId)}
-                      className={`g-glass g-card flex h-full w-full min-w-0 flex-col gap-2 p-4 text-left transition lg:p-5 ${selected ? 'ring-1 ring-g-accent/60' : ''}`}
+                      className={`g-glass g-card flex h-full w-full min-w-0 flex-col gap-2 p-4 text-start transition lg:p-5 ${selected ? 'ring-1 ring-g-accent/60' : ''}`}
                     >
                       <span className="g-small g-muted">{pluralize(group.memberCount, 'athlete')}</span>
                       <span className="flex min-w-0 items-start justify-between gap-2">

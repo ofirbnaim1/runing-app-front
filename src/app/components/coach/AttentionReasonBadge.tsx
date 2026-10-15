@@ -52,7 +52,7 @@ export function AttentionReasonBadge({ reason, label, muted = false, className }
     <ToneBadge
       tone={muted ? 'neutral' : info.tone}
       plain
-      className={cn('h-auto min-h-6 max-w-full whitespace-normal py-1 text-left', className)}
+      className={cn('h-auto min-h-6 max-w-full whitespace-normal py-1 text-start', className)}
     >
       <AttentionReasonIcon reason={reason} />
       {label || info.label}

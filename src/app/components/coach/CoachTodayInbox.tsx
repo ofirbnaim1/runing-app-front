@@ -155,7 +155,7 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
             {error ? <p className="g-small m-0 break-words text-missed" role="alert">{error}</p> : null}
           </div>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 pl-11 sm:shrink-0 sm:justify-end sm:pl-0">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 ps-11 sm:shrink-0 sm:justify-end sm:ps-0">
           {row.handled ? (
             canMarkHandled ? (
               <button type="button" className="g-btn" onClick={() => reopen(row)} aria-label={`Reopen ${row.name}: ${row.label}`}>
@@ -166,7 +166,7 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
           ) : (
             <>
               <Link
-                className="g-btn h-auto min-h-11 whitespace-normal py-2 text-left"
+                className="g-btn h-auto min-h-11 whitespace-normal py-2 text-start"
                 to={row.link.to}
                 state={withBackNavigation({}, back)}
                 aria-label={`${row.info.action} (${row.name})`}
@@ -193,7 +193,7 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
           {canMarkHandled ? 'Today' : 'Needs attention that week'}
         </h2>
         {open.length > 0 ? <ToneBadge tone="missed">{open.length} to handle</ToneBadge> : null}
-        <Link className="g-link g-small ml-auto" to="/planning/athletes">All athletes</Link>
+        <Link className="g-link g-small ms-auto" to="/planning/athletes">All athletes</Link>
       </div>
 
       {notice ? <p className="g-small m-0 text-missed" role="alert">{notice}</p> : null}
@@ -248,7 +248,7 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
       {toast ? createPortal(
         <div
           ref={toastRef}
-          className="g-solid g-dock-floating flex w-[min(28rem,calc(100vw-32px))] items-center gap-2 rounded-g-lg py-1.5 pl-4 pr-1.5"
+          className="g-solid g-dock-floating flex w-[min(28rem,calc(100vw-32px))] items-center gap-2 rounded-g-lg py-1.5 ps-4 pe-1.5"
           role="status"
           aria-live="polite"
         >

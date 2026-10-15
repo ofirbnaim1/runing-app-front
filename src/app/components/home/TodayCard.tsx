@@ -62,10 +62,10 @@ function NextUpLink({ next, onOpen }: { next: NextUp<AthleteWorkoutListItemDto>;
     <button
       type="button"
       onClick={() => onOpen(next.workout)}
-      className="g-link inline-flex min-h-[44px] min-w-0 items-center gap-1 self-start bg-transparent p-0 text-left text-sm"
+      className="g-link inline-flex min-h-[44px] min-w-0 items-center gap-1 self-start bg-transparent p-0 text-start text-sm"
     >
       <span className="truncate">{next.text}</span>
-      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0" />
+      <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 rtl:rotate-180" />
     </button>
   );
 }
@@ -140,7 +140,7 @@ export function TodayCard({ state, stepSegments, delivery, onOpenWorkout, onOpen
               className="g-link inline-flex min-h-[44px] items-center gap-1 bg-transparent p-0 text-sm"
             >
               {state.workout ? 'See result' : 'See run'}
-              <ChevronRight aria-hidden="true" className="h-4 w-4" />
+              <ChevronRight aria-hidden="true" className="h-4 w-4 rtl:rotate-180" />
             </button>
           ) : null}
           {next ? <NextUpLink next={next} onOpen={onOpenWorkout} /> : null}

@@ -72,6 +72,7 @@ import {
   toFeedRequestRange,
   type DayWindow,
 } from '../utils/workoutsFeed';
+import { getLocale, getTimeLocale } from '../i18n/i18n.ts';
 
 const RANGE_PRESETS: WorkoutsRangePreset[] = ['all', 'week', 'month', 'last-month', '90d', 'custom'];
 
@@ -158,14 +159,14 @@ function formatListDay(dayKey: string) {
   const match = dayKey.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!match) return dayKey;
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-  return date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
+  return date.toLocaleDateString(getLocale(), { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '');
 }
 
 function formatStartTime(startTimeUtc: string | null | undefined) {
   if (!startTimeUtc) return '';
   const parsed = new Date(startTimeUtc);
   if (Number.isNaN(parsed.getTime())) return '';
-  return parsed.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return parsed.toLocaleTimeString(getTimeLocale(), { hour: '2-digit', minute: '2-digit' });
 }
 
 function describeWorkoutContext(workout: UnifiedWorkoutCard, status: ExecutionStatus | null) {
@@ -509,7 +510,7 @@ export function Workouts() {
           <span aria-hidden="true" data-status-bar className={`w-1 shrink-0 self-stretch rounded-full ${getFeedStatusBarClass(status)}`} />
           <button
             type="button"
-            className="flex min-h-11 min-w-0 flex-1 flex-col gap-1.5 rounded-[var(--g-r-md)] bg-transparent p-1 text-left text-inherit lg:flex-row lg:items-center lg:gap-4"
+            className="flex min-h-11 min-w-0 flex-1 flex-col gap-1.5 rounded-[var(--g-r-md)] bg-transparent p-1 text-start text-inherit lg:flex-row lg:items-center lg:gap-4"
             onClick={() => (pickInstead ? toggleCompare(workout.activityId!) : handleOpenWorkout(workout))}
             disabled={selectMode ? !canCompare : !canOpen}
             aria-pressed={pickInstead ? isSelected : undefined}
@@ -527,9 +528,9 @@ export function Workouts() {
               </span>
             </span>
             <span className="hidden shrink-0 lg:block">{renderStatusBadge(workout)}</span>
-            <span className="g-num hidden w-20 shrink-0 text-right text-sm lg:block">{distance === EMPTY_METRIC ? distance : `${distance} km`}</span>
-            <span className="g-num hidden w-24 shrink-0 text-right text-sm lg:block">{pace}</span>
-            <span className="g-num g-muted hidden w-16 shrink-0 text-right text-sm lg:block">{duration}</span>
+            <span className="g-num hidden w-20 shrink-0 text-end text-sm lg:block">{distance === EMPTY_METRIC ? distance : `${distance} km`}</span>
+            <span className="g-num hidden w-24 shrink-0 text-end text-sm lg:block">{pace}</span>
+            <span className="g-num g-muted hidden w-16 shrink-0 text-end text-sm lg:block">{duration}</span>
           </button>
           <div className="flex items-center justify-center gap-1.5">
             <button
@@ -776,7 +777,7 @@ export function Workouts() {
           )}
 
           {selectMode ? (
-            <div className="g-glass sticky bottom-28 z-10 flex items-center justify-between gap-3 rounded-full py-2 pl-5 pr-2 lg:bottom-4" role="region" aria-label="Comparison selection">
+            <div className="g-glass sticky bottom-28 z-10 flex items-center justify-between gap-3 rounded-full py-2 ps-5 pe-2 lg:bottom-4" role="region" aria-label="Comparison selection">
               <span className="g-small min-w-0 truncate">
                 <strong className="g-num">{selectedWorkoutIds.length} selected</strong> <span className="g-muted">of {MAX_COMPARE_SELECTION}</span>
               </span>
@@ -787,7 +788,7 @@ export function Workouts() {
                 disabled={selectedWorkoutIds.length < 1}
               >
                 Compare ({selectedWorkoutIds.length})
-                <ArrowRight aria-hidden="true" />
+                <ArrowRight className="rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
           ) : null}

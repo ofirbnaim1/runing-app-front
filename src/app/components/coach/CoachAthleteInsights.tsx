@@ -554,7 +554,7 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
           {saveError ? <p className="g-small text-missed m-0" role="alert">{saveError}</p> : null}
           <DialogFooter className="flex-wrap gap-2">
             {hasCustom ? (
-              <button type="button" className="g-btn sm:mr-auto" onClick={() => void reset()} disabled={saving}>Reset to calculated</button>
+              <button type="button" className="g-btn sm:me-auto" onClick={() => void reset()} disabled={saving}>Reset to calculated</button>
             ) : null}
             <button type="button" className="g-btn" onClick={() => setEditorOpen(false)} disabled={saving}>Cancel</button>
             <button type="button" className="g-btn g-btn-accent" onClick={() => void save()} disabled={saving}>

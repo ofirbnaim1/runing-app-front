@@ -44,7 +44,7 @@ export function DateInputField({
       </label>
 
       <div className={`relative w-full min-w-0 max-w-full overflow-hidden ${wrapperClassName}`.trim()}>
-        <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+        <div className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3">
           <Calendar aria-hidden="true" className={`h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
         </div>
         <input
@@ -54,13 +54,13 @@ export function DateInputField({
           value={value}
           onChange={handleValueChange}
           onInput={handleValueChange}
-          className={`g-input date-input-field h-11 w-full min-w-0 max-w-full box-border pl-10 ${clearable ? 'pr-16' : 'pr-4'} text-base [color-scheme:dark] md:text-sm ${inputClassName}`.trim()}
+          className={`g-input date-input-field h-11 w-full min-w-0 max-w-full box-border ps-10 ${clearable ? 'pe-16' : 'pe-4'} text-base [color-scheme:dark] md:text-sm ${inputClassName}`.trim()}
         />
         {clearable && value ? (
           <button
             type="button"
             onClick={() => onChange('')}
-            className="absolute right-1 top-1/2 z-10 inline-flex h-9 -translate-y-1/2 items-center gap-1 rounded-g-sm px-2 text-xs text-g-muted transition-colors hover:bg-white/[0.08] hover:text-g-text"
+            className="absolute end-1 top-1/2 z-10 inline-flex h-9 -translate-y-1/2 items-center gap-1 rounded-g-sm px-2 text-xs text-g-muted transition-colors hover:bg-white/[0.08] hover:text-g-text"
             aria-label={`Clear ${label.toLowerCase()} date`}
           >
             <X aria-hidden="true" className="h-3 w-3" />

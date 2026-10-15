@@ -29,7 +29,7 @@ export function TrainingCalendarGrid({ viewMode, cells, todayKey, showWeekSummar
     <div className="flex min-w-0 flex-col gap-2" data-calendar-grid={viewMode}>
       <div className="grid grid-cols-7 gap-1 lg:gap-2" aria-hidden="true">
         {WEEKDAYS.map((day, index) => (
-          <span key={index} className="g-label min-w-0 text-center lg:pl-1 lg:text-left">
+          <span key={index} className="g-label min-w-0 text-center lg:ps-1 lg:text-start">
             <span className="lg:hidden">{day.short}</span>
             <span className="hidden lg:inline">{day.long}</span>
           </span>

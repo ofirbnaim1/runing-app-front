@@ -134,7 +134,7 @@ export function GarminError() {
 
           {/* Home's route guard sends a signed-out visitor to sign in first. */}
           <button type="button" onClick={() => navigate('/')} className="g-btn h-[52px] flex-1">
-            <ArrowLeft aria-hidden="true" />
+            <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
             Back to Home
           </button>
         </div>

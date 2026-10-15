@@ -319,7 +319,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
 
           <div className="g-glass g-card overflow-hidden p-0">
             <div className="g-table-scroll w-full overflow-x-auto" data-weekly-table-wrapper>
-              <table className="w-full table-fixed text-left text-[10px] min-[380px]:text-[11px] sm:text-sm" data-weekly-table>
+              <table className="w-full table-fixed text-start text-[10px] min-[380px]:text-[11px] sm:text-sm" data-weekly-table>
                 <colgroup>
                   <col className="w-[40%]" />
                   <col className="w-[25%]" />
@@ -333,7 +333,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
                       className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
-                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-g-text"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
                     >
                       Week
                     </SortableColumnHeader>
@@ -342,7 +342,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
                       className="px-1 py-2 text-[9px] font-medium min-[380px]:text-[10px] sm:px-2 sm:py-2.5 sm:text-xs"
-                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-g-text"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
                     >
                       Distance
                     </SortableColumnHeader>
@@ -351,7 +351,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
                       className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
-                      buttonClassName="inline-flex max-w-full items-center gap-1 text-left transition-colors hover:text-g-text"
+                      buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
                     >
                       Time
                     </SortableColumnHeader>

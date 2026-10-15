@@ -80,7 +80,7 @@ function SummaryStat({ label, value, unit, approximate = false }: { label: strin
       <span className="g-label">{label}</span>
       <span className="g-num text-[22px] font-normal leading-tight text-g-text" data-approximate={approximate ? 'true' : undefined}>
         {formatApproxTotal(value, approximate)}
-        {unit ? <span className="g-unit ml-1">{unit}</span> : null}
+        {unit ? <span className="g-unit ms-1">{unit}</span> : null}
       </span>
     </div>
   );

@@ -8,6 +8,7 @@ import type { GarminConnectionStatusDto } from '../api/contracts';
 import { useSession } from '../session-provider';
 import { isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
+import { getLocale } from '../i18n/i18n.ts';
 
 // Settings answers "how does the app behave": units, Garmin, password, language, sign out.
 // Who the person is (name, photo, running profile, goals) lives on /profile, linked at the top.
@@ -22,7 +23,7 @@ function formatLastSync(value: string | null | undefined) {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 /** Used when the server confirmed the disconnect but the fresh status could not be read. */
@@ -39,7 +40,7 @@ function disconnectedStatus(previous: GarminConnectionStatusDto | null, athleteE
   };
 }
 
-const rowClass = 'flex min-h-12 w-full min-w-0 items-center gap-3 rounded-g-sm text-left text-[14.5px] no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--g-accent)]';
+const rowClass = 'flex min-h-12 w-full min-w-0 items-center gap-3 rounded-g-sm text-start text-[14.5px] no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--g-accent)]';
 
 export function Settings() {
   const navigate = useNavigate();
@@ -168,7 +169,7 @@ export function Settings() {
                   <h3 id="disconnect-garmin-title" ref={confirmHeadingRef} tabIndex={-1} className="m-0 text-sm font-semibold text-g-text outline-none">
                     Disconnect Garmin?
                   </h3>
-                  <ul className="m-0 flex list-disc flex-col gap-1 pl-5 text-sm text-g-text">
+                  <ul className="m-0 flex list-disc flex-col gap-1 ps-5 text-sm text-g-text">
                     <li>Workouts from your coach won&apos;t reach your watch.</li>
                     <li>New runs won&apos;t sync to the app.</li>
                     <li>Runs that already synced stay here.</li>

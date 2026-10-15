@@ -163,7 +163,7 @@ test('touch screens get 44px small and icon buttons, and table text is at least 
   const coarse = css.slice(css.lastIndexOf('@media (pointer: coarse)'));
   assert.match(coarse, /\.g-btn-sm \{\s*min-height: 44px;/);
   assert.match(coarse, /\.g-icon-btn \{\s*min-width: 44px;\s*min-height: 44px;/);
-  assert.match(css, /\.g-table th \{\s*text-align: left;\s*font-size: 12px;/);
+  assert.match(css, /\.g-table th \{\s*text-align: start;\s*font-size: 12px;/);
 
   // The split row is the expand control; the chevron button is 44px tall for keyboard and touch.
   assert.match(details, /onClick=\{expandable \? \(\) => toggleExpandedStep\(group\.stepIndex\) : undefined\}/);

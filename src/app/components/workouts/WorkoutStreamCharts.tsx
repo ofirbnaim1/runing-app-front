@@ -32,7 +32,7 @@ export function WorkoutStreamCharts({ points }: { points: WorkoutStreamPointDto[
   const last = series.points[series.points.length - 1];
 
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="workout-stream-chart">
+    <div dir="ltr" className="flex min-w-0 flex-col gap-3" data-testid="workout-stream-chart">
       {metrics.length > 1 ? (
         <SegmentedControl
           ariaLabel="Chart metric"

@@ -50,11 +50,11 @@ test('the builder summary marks totals that leave steps out with ≈', async () 
     const block = createDefaultRepeatBlock();
 
     const exact = renderToStaticMarkup(createElement(WorkoutSummaryPanel, { steps: [block] }));
-    assert.match(exact, />7\.2<span class="g-unit ml-1">km<\/span>/);
+    assert.match(exact, />7\.2<span class="g-unit ms-1">km<\/span>/);
     assert.doesNotMatch(exact, /≈/);
 
     const partial = renderToStaticMarkup(createElement(WorkoutSummaryPanel, { steps: [starter, block] }));
-    assert.match(partial, /data-approximate="true">≈ 7\.2<span class="g-unit ml-1">km<\/span>/);
+    assert.match(partial, /data-approximate="true">≈ 7\.2<span class="g-unit ms-1">km<\/span>/);
     assert.match(partial, /≈ means some steps have no pace yet, so they are left out of that total\./);
 
     assert.match(formatWorkoutMeta([block]), /^7\.2\d?\s+km · 12 steps$/);

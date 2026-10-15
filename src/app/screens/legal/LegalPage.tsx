@@ -73,7 +73,7 @@ export function LegalPage({ title, intro, sections, footer }: LegalPageProps) {
                   <p key={paragraph} className="m-0 text-[15px] leading-relaxed text-g-text-2">{paragraph}</p>
                 ))}
                 {section.bullets?.length ? (
-                  <ul className="m-0 flex list-disc flex-col gap-1.5 pl-5 text-[15px] leading-relaxed text-g-text-2">
+                  <ul className="m-0 flex list-disc flex-col gap-1.5 ps-5 text-[15px] leading-relaxed text-g-text-2">
                     {section.bullets.map((bullet) => <li key={bullet}>{bullet}</li>)}
                   </ul>
                 ) : null}

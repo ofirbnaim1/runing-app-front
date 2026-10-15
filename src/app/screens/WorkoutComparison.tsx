@@ -347,7 +347,7 @@ function ComparisonMatrix({
           aria-label={`${sectionTitle} workout comparison table`}
           tabIndex={0}
         >
-          <table className="w-full text-left text-xs sm:text-sm" style={{ minWidth }}>
+          <table className="w-full text-start text-xs sm:text-sm" style={{ minWidth }}>
             <thead className="bg-white/[0.04] text-g-muted shadow-[0_1px_0_rgba(255,255,255,0.08)]">
               <tr>
                 <th className="w-28 px-3 py-2.5 font-medium sm:w-32 sm:px-4 sm:py-3">
@@ -384,14 +384,14 @@ function ComparisonMatrix({
                         <th
                           rowSpan={WORKOUT_COMPARISON_METRICS.length}
                           scope="rowgroup"
-                          className="align-top px-3 py-3 text-left font-semibold text-g-text sm:px-4"
+                          className="align-top px-3 py-3 text-start font-semibold text-g-text sm:px-4"
                         >
                           {row.label}
                         </th>
                       ) : null}
                       <th
                         scope="row"
-                        className="px-3 py-2 text-left font-medium text-g-text-2 sm:px-4 sm:py-2.5"
+                        className="px-3 py-2 text-start font-medium text-g-text-2 sm:px-4 sm:py-2.5"
                       >
                         <div>{metric.label}</div>
                         <div className="mt-0.5 text-xs font-normal text-g-muted">{metric.unit}</div>
@@ -668,7 +668,7 @@ export function WorkoutComparison() {
         {selectedWorkouts.map((workout) => {
           const style = getCompareColor(colorSlots, workout.id);
           return (
-            <span key={workout.id} className="g-glass inline-flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full pl-3.5 pr-0 text-[13px] font-semibold text-g-text">
+            <span key={workout.id} className="g-glass inline-flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full ps-3.5 pe-0 text-[13px] font-semibold text-g-text">
               <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-full', style.dashed && 'ring-1 ring-white/60')} style={{ background: style.color }} />
               <span className="min-w-0 truncate">{workout.title} · {formatAppDateShortYear(workout.date)}</span>
               <button

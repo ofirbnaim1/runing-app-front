@@ -87,14 +87,14 @@ const optionBSummaries: Record<string, OptionBSummary> = {
 };
 
 const rowTone: Record<SampleRow['kind'], string> = {
-  warmup: 'border-l-2 border-l-amber-400',
-  run: 'border-l-2 border-l-[var(--g-accent)]',
-  recovery: 'border-l-2 border-l-violet-400',
-  cooldown: 'border-l-2 border-l-[var(--g-good)]',
-  extra: 'border-l-2 border-l-orange-400 bg-orange-500/[0.04]',
+  warmup: 'border-s-2 border-s-amber-400',
+  run: 'border-s-2 border-s-[var(--g-accent)]',
+  recovery: 'border-s-2 border-s-violet-400',
+  cooldown: 'border-s-2 border-s-[var(--g-good)]',
+  extra: 'border-s-2 border-s-orange-400 bg-orange-500/[0.04]',
 };
 
-const th = 'px-4 py-3 text-left text-xs font-semibold uppercase tracking-[0.12em] text-g-muted';
+const th = 'px-4 py-3 text-start text-xs font-semibold uppercase tracking-[0.12em] text-g-muted';
 const td = 'px-4 py-3.5 align-top text-sm text-g-text';
 
 function OptionFrame({ title, description, pros, cons, useCase, children }: { title: string; description: string; pros: string; cons: string; useCase: string; children: React.ReactNode }) {
@@ -109,8 +109,8 @@ function OptionFrame({ title, description, pros, cons, useCase, children }: { ti
       </div>
       {children}
       <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-        <p className="border-l-2 border-[var(--g-good)] pl-3 text-g-text-2"><span className="font-semibold text-actual">Pro:</span> {pros}</p>
-        <p className="border-l-2 border-amber-500 pl-3 text-g-text-2"><span className="font-semibold text-amber-400">Con:</span> {cons}</p>
+        <p className="border-s-2 border-[var(--g-good)] ps-3 text-g-text-2"><span className="font-semibold text-actual">Pro:</span> {pros}</p>
+        <p className="border-s-2 border-amber-500 ps-3 text-g-text-2"><span className="font-semibold text-amber-400">Con:</span> {cons}</p>
       </div>
     </section>
   );
@@ -155,7 +155,7 @@ function TwoLineTable({ rows, summary }: { rows: SampleRow[]; summary: OptionBSu
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-1.5" aria-label="Filter Option B by type" data-testid="option-b-type-filter">
-        <span className="mr-1 text-xs font-semibold uppercase tracking-[0.12em] text-g-muted">Type</span>
+        <span className="me-1 text-xs font-semibold uppercase tracking-[0.12em] text-g-muted">Type</span>
         {optionBFilterOptions.map((filter) => <button key={filter} type="button" onClick={() => setTypeFilter(filter)} aria-pressed={typeFilter === filter} className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${typeFilter === filter ? 'bg-[var(--g-accent)] text-g-on-accent' : 'bg-[var(--g-well)] text-g-muted hover:text-g-text'}`}>{filter}</button>)}
       </div>
       <div className="overflow-hidden rounded-lg border border-g-hair">
@@ -176,17 +176,17 @@ function TwoLineTable({ rows, summary }: { rows: SampleRow[]; summary: OptionBSu
               </td>
               <td className="w-[23%] px-2 py-3 align-top text-sm text-g-text sm:w-[25%] sm:px-4 sm:py-3.5"><span className="font-semibold text-g-text">{row.target}</span><span className="mt-1 block text-xs text-g-muted">Planned pace · {row.plannedPace}</span></td>
               <td className="w-[31%] px-2 py-3 align-top text-sm text-g-text sm:w-[34%] sm:px-4 sm:py-3.5"><span className="font-semibold text-g-text">{row.actual}</span><span className="mt-1 block text-xs text-actual">Actual pace · {row.actualPace} · HR {row.hr}</span></td>
-              <td className="w-[16%] px-2 py-3 text-right align-top text-xs font-semibold tabular-nums text-g-accent sm:px-4 sm:py-3.5 sm:text-left sm:text-sm">{row.delta}</td>
+              <td className="w-[16%] px-2 py-3 text-end align-top text-xs font-semibold tabular-nums text-g-accent sm:px-4 sm:py-3.5 sm:text-start sm:text-sm">{row.delta}</td>
             </tr>
             {isExpanded && row.laps ? <tr className="border-t border-g-hair bg-white/[0.03]" id={`option-b-laps-${row.id}`} data-testid={`option-b-laps-${row.id}`}><td colSpan={4} className="px-3 py-3 sm:px-5">
               <table className="w-full table-fixed border-collapse text-xs sm:text-sm" aria-label={`Laps for ${visibleStep}${lapReference ? `, starting at lap ${lapReference}` : ''}`}>
-                <thead><tr className="text-g-muted"><th className="w-[14%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Lap</th><th className="w-[22%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Duration</th><th className="w-[24%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Distance</th><th className="w-[26%] px-1 py-2 text-left font-medium sm:w-auto sm:px-2">Pace</th><th className="w-[14%] px-1 py-2 text-right font-medium sm:w-auto sm:px-2">HR</th></tr></thead>
-                <tbody>{row.laps.map((lap) => <tr key={`${row.id}-lap-${lap.lap}`} className="border-t border-g-hair-soft text-g-text"><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.lap}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.duration}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.distance}</td><td className="px-1 py-2.5 tabular-nums text-actual sm:px-2">{lap.pace}</td><td className="px-1 py-2.5 text-right tabular-nums sm:px-2">{lap.hr}</td></tr>)}</tbody>
+                <thead><tr className="text-g-muted"><th className="w-[14%] px-1 py-2 text-start font-medium sm:w-auto sm:px-2">Lap</th><th className="w-[22%] px-1 py-2 text-start font-medium sm:w-auto sm:px-2">Duration</th><th className="w-[24%] px-1 py-2 text-start font-medium sm:w-auto sm:px-2">Distance</th><th className="w-[26%] px-1 py-2 text-start font-medium sm:w-auto sm:px-2">Pace</th><th className="w-[14%] px-1 py-2 text-end font-medium sm:w-auto sm:px-2">HR</th></tr></thead>
+                <tbody>{row.laps.map((lap) => <tr key={`${row.id}-lap-${lap.lap}`} className="border-t border-g-hair-soft text-g-text"><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.lap}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.duration}</td><td className="px-1 py-2.5 tabular-nums sm:px-2">{lap.distance}</td><td className="px-1 py-2.5 tabular-nums text-actual sm:px-2">{lap.pace}</td><td className="px-1 py-2.5 text-end tabular-nums sm:px-2">{lap.hr}</td></tr>)}</tbody>
               </table>
             </td></tr> : null}
           </Fragment>;
         })}</tbody>
-        <tfoot data-testid="option-b-summary"><tr className="border-t-2 border-white/[0.16] bg-white/[0.03]"><th scope="row" className="px-2 py-4 text-left text-sm font-semibold text-g-text sm:px-4">Summary</th><td className="px-2 py-4 text-xs text-g-muted sm:px-4">Sample workout totals</td><td className="px-2 py-4 text-sm font-semibold text-g-text sm:px-4"><span className="block">{summary.distance} · {summary.duration}</span><span className="mt-1 block text-xs font-normal text-actual">Avg pace · {summary.pace} · Avg HR {summary.hr}</span></td><td className="px-2 py-4 text-right text-xs font-medium text-g-muted sm:px-4 sm:text-left">Actual</td></tr></tfoot>
+        <tfoot data-testid="option-b-summary"><tr className="border-t-2 border-white/[0.16] bg-white/[0.03]"><th scope="row" className="px-2 py-4 text-start text-sm font-semibold text-g-text sm:px-4">Summary</th><td className="px-2 py-4 text-xs text-g-muted sm:px-4">Sample workout totals</td><td className="px-2 py-4 text-sm font-semibold text-g-text sm:px-4"><span className="block">{summary.distance} · {summary.duration}</span><span className="mt-1 block text-xs font-normal text-actual">Avg pace · {summary.pace} · Avg HR {summary.hr}</span></td><td className="px-2 py-4 text-end text-xs font-medium text-g-muted sm:px-4 sm:text-start">Actual</td></tr></tfoot>
       </table>
       </div>
     </div>
@@ -203,7 +203,7 @@ function RepeatBlockTable({ rows }: { rows: SampleRow[] }) {
           const showRepeatHeader = Boolean(row.repeat && row.repeat !== lastRepeat);
           lastRepeat = row.repeat;
           return <Fragment key={row.id}>
-            {showRepeatHeader && row.repeat === 1 ? <tr className="sticky top-[41px] z-[5] border-y border-g-hair bg-[var(--g-surface-popover)]"><td colSpan={7} className="px-4 py-2.5 text-sm font-semibold text-g-accent">Repeat {row.repeatCount} times <span className="ml-2 font-normal text-g-accent">Run + recovery</span></td></tr> : null}
+            {showRepeatHeader && row.repeat === 1 ? <tr className="sticky top-[41px] z-[5] border-y border-g-hair bg-[var(--g-surface-popover)]"><td colSpan={7} className="px-4 py-2.5 text-sm font-semibold text-g-accent">Repeat {row.repeatCount} times <span className="ms-2 font-normal text-g-accent">Run + recovery</span></td></tr> : null}
             <tr className={`border-t border-g-hair ${rowTone[row.kind]}`}><td className={`${td} text-g-muted`}>{index + 1}</td><td className={`${td} font-semibold text-g-text`}>{row.step}</td><td className={td}>{row.target}</td><td className={td}>{row.actual}</td><td className={`${td} text-actual`}>{row.actualPace}</td><td className={`${td} font-semibold text-g-accent`}>{row.delta}</td><td className={`${td} text-g-muted`}>HR {row.hr}</td></tr>
           </Fragment>;
         })}</tbody>
@@ -216,12 +216,12 @@ function ResponsiveTable({ rows, compact = false }: { rows: SampleRow[]; compact
   if (compact) return (
     <div className="overflow-hidden rounded-lg border border-g-hair bg-[var(--g-well)]">
       <table className="w-full table-fixed border-collapse" data-testid="poc-option-d-mobile-table">
-        <thead className="bg-[var(--g-well)]"><tr><th className="w-[32%] px-3 py-3 text-left text-xs font-semibold text-g-muted">Segment</th><th className="w-[21%] px-2 py-3 text-left text-xs font-semibold text-g-muted">Target</th><th className="w-[28%] px-2 py-3 text-left text-xs font-semibold text-g-muted">Actual</th><th className="w-[19%] px-2 py-3 text-right text-xs font-semibold text-g-muted">Δ</th></tr></thead>
+        <thead className="bg-[var(--g-well)]"><tr><th className="w-[32%] px-3 py-3 text-start text-xs font-semibold text-g-muted">Segment</th><th className="w-[21%] px-2 py-3 text-start text-xs font-semibold text-g-muted">Target</th><th className="w-[28%] px-2 py-3 text-start text-xs font-semibold text-g-muted">Actual</th><th className="w-[19%] px-2 py-3 text-end text-xs font-semibold text-g-muted">Δ</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id} className={`border-t border-g-hair ${rowTone[row.kind]}`}>
           <td className="px-3 py-3 align-top text-sm font-semibold leading-5 text-g-text">{row.step}<span className="block text-xs font-normal text-g-muted">HR {row.hr}</span></td>
           <td className="px-2 py-3 align-top text-sm leading-5 text-g-text">{row.target}<span className="block text-xs text-g-muted">{row.plannedPace}</span></td>
           <td className="px-2 py-3 align-top text-sm leading-5 text-g-text">{row.actual.split(' · ')[0]}<span className="block text-xs text-actual">{row.actualPace}</span><span className="block text-xs text-g-muted">{row.actual.split(' · ')[1]}</span></td>
-          <td className="px-2 py-3 text-right align-top text-xs font-semibold text-g-accent">{row.delta}</td>
+          <td className="px-2 py-3 text-end align-top text-xs font-semibold text-g-accent">{row.delta}</td>
         </tr>)}</tbody>
       </table>
     </div>

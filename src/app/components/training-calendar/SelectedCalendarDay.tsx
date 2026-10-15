@@ -3,6 +3,7 @@ import { formatAppDate } from '../../utils/formatters';
 import { getSelectedDayEmptyMessage } from './calendar-utils.ts';
 import { CalendarWorkoutCard } from './CalendarWorkoutCard';
 import type { CalendarWorkoutItem } from './types';
+import { getLocale } from '../../i18n/i18n.ts';
 
 type SelectedCalendarDayProps = {
   selectedDate: string;
@@ -21,7 +22,7 @@ function formatEyebrow(dayKey: string, todayKey: string) {
     return formatAppDate(dayKey) || 'Selected day';
   }
 
-  const label = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(year, month - 1, day));
+  const label = new Intl.DateTimeFormat(getLocale(), { weekday: 'short', month: 'short', day: 'numeric' }).format(new Date(year, month - 1, day));
   return dayKey === todayKey ? `${label} · Today` : label;
 }
 

@@ -15,14 +15,14 @@ export const GlassPasswordInput = forwardRef<HTMLInputElement, GlassPasswordInpu
           {...props}
           ref={ref}
           type={visible ? 'text' : 'password'}
-          className={cn('g-input pr-12', className)}
+          className={cn('g-input pe-12', className)}
         />
         <button
           type="button"
           aria-label={visible ? 'Hide password' : 'Show password'}
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
-          className="absolute right-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-g-sm text-g-muted transition-colors hover:text-g-text focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--g-accent)]"
+          className="absolute end-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-g-sm text-g-muted transition-colors hover:text-g-text focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--g-accent)]"
         >
           {visible ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
         </button>

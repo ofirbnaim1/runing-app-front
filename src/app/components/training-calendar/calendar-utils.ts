@@ -2,6 +2,7 @@ import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../..
 import { readExecutionStatus, type ExecutionStatus } from '../../api/execution-status.ts';
 import type { CalendarDayCellModel, CalendarRangeMode, CalendarWorkoutItem, CalendarWorkoutStatus } from './types';
 import { getAthleteWorkoutOrigin, getRunOrigin, isRunningWorkoutSummary } from '../../utils/runningActivities.ts';
+import { getLocale } from '../../i18n/i18n.ts';
 
 function pad(value: number) {
   return String(value).padStart(2, '0');
@@ -66,7 +67,7 @@ export function getMonthKey(date: Date) {
 }
 
 export function getMonthLabel(date: Date) {
-  return new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' }).format(date);
+  return new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' }).format(date);
 }
 
 export function getWeekdayLabels() {
@@ -74,7 +75,7 @@ export function getWeekdayLabels() {
 }
 
 function formatRangeDate(date: Date) {
-  return new Intl.DateTimeFormat('en-US', {
+  return new Intl.DateTimeFormat(getLocale(), {
     day: 'numeric',
     month: 'short',
   }).format(date);
@@ -277,11 +278,11 @@ export function groupWorkoutsByDay(items: CalendarWorkoutItem[]) {
 
 function monthTransitionLabel(current: Date, rangeStart: Date) {
   if (current.getDate() === 1) {
-    return current.toLocaleString('en-US', { month: 'short' });
+    return current.toLocaleString(getLocale(), { month: 'short' });
   }
 
   if (current.getDate() === rangeStart.getDate() && current.getMonth() === rangeStart.getMonth()) {
-    return current.toLocaleString('en-US', { month: 'short' });
+    return current.toLocaleString(getLocale(), { month: 'short' });
   }
 
   return undefined;

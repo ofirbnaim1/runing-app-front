@@ -122,7 +122,7 @@ export function GarminLoading() {
           <p className="g-sub m-0">We&apos;re confirming your Garmin connection with the app.</p>
         </div>
 
-        <ol className="m-0 flex w-full max-w-sm list-none flex-col gap-3 p-0 text-left" aria-label="Connection progress">
+        <ol className="m-0 flex w-full max-w-sm list-none flex-col gap-3 p-0 text-start" aria-label="Connection progress">
           {steps.map((label, index) => {
             const reached = progress >= index;
             const current = progress === index;

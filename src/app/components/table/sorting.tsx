@@ -94,7 +94,7 @@ export function SortableColumnHeader<TKey extends string>({
   onSort,
   children,
   className = 'px-4 py-3 font-medium',
-  buttonClassName = 'inline-flex items-center gap-1.5 text-left text-g-muted transition-colors hover:text-g-text',
+  buttonClassName = 'inline-flex items-center gap-1.5 text-start text-g-muted transition-colors hover:text-g-text',
 }: {
   sortKey: TKey;
   sortState: SortState<TKey>;

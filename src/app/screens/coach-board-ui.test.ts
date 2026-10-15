@@ -42,7 +42,7 @@ test('the board is keyboard reachable, scrolls inside itself and keeps the athle
   assert.match(board, /<DropdownMenuItem onClick=\{\(\) => \{ onOpenChange\(false\); onMoveTo\(\); \}\}>\s*Move to…/);
   assert.match(board, /aria-label=\{`Schedule a workout for \$\{row\.name\} on \$\{formatDayLabel\(cell\.date\)\}`\}/);
   assert.match(board, /overflow-x-auto/);
-  assert.match(board, /scope="row" className="sticky left-0/);
+  assert.match(board, /scope="row" className="sticky start-0/);
   assert.match(board, /min-w-\[5\.5rem\]/);
   assert.match(board, /min-h-11/);
   // Status is a colour dot plus the word.

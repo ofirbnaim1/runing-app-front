@@ -62,10 +62,10 @@ export function WeeklyBarsChart({
             style={{ bottom: `${toPlotPercent(value, axis)}%` }}
             aria-hidden="true"
           >
-            <span className="absolute -top-2.5 left-0 bg-transparent g-num text-[10px] text-g-text-2">{formatValue(value)}</span>
+            <span className="absolute -top-2.5 start-0 bg-transparent g-num text-[10px] text-g-text-2">{formatValue(value)}</span>
           </div>
         ))}
-        <ul className="relative m-0 flex h-full list-none items-end gap-1.5 border-b border-g-hair p-0 pl-8 sm:gap-3">
+        <ul className="relative m-0 flex h-full list-none items-end gap-1.5 border-b border-g-hair p-0 ps-8 sm:gap-3">
           {points.map((point) => {
             const description = [
               point.label,
@@ -98,7 +98,7 @@ export function WeeklyBarsChart({
           })}
         </ul>
       </div>
-      <div className="flex gap-1.5 pl-8 sm:gap-3" aria-hidden="true">
+      <div className="flex gap-1.5 ps-8 sm:gap-3" aria-hidden="true">
         {points.map((point, index) => (
           <span key={point.key} className={cn('min-w-0 flex-1 truncate text-center text-[10.5px]', point.isCurrent ? 'text-g-text' : 'text-g-text-2')}>
             {labelled.has(index) ? point.label : ''}

@@ -1132,7 +1132,7 @@ export function PlanningAthletes() {
               return (
                 <GlassCard key={row.athleteId} as="li" padding="sm" className={`flex min-w-0 flex-col gap-3 ${lowScore ? 'ring-1 ring-[var(--g-missed)]/40' : ''}`}>
                   <div className="flex min-w-0 items-center gap-3">
-                    <label className="-ml-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                    <label className="-ms-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
                       <input
                         type="checkbox"
                         className="h-5 w-5 accent-[var(--g-accent-strong)]"

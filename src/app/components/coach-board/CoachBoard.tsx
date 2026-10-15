@@ -207,10 +207,10 @@ export function CoachBoard({
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <button type="button" className="g-icon-btn" aria-label="Previous week" onClick={() => onWeekChange(shiftWeeks(weekStart, -1))}>
-            <ChevronLeft aria-hidden="true" />
+            <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
           </button>
           <button type="button" className="g-icon-btn" aria-label="Next week" onClick={() => onWeekChange(shiftWeeks(weekStart, 1))}>
-            <ChevronRight aria-hidden="true" />
+            <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
           </button>
           <span className="g-h3 g-num" aria-live="polite">{formatWeekRange(weekStart)}</span>
           {loading ? <span className="g-small g-muted">Loading…</span> : null}
@@ -242,17 +242,17 @@ export function CoachBoard({
           {board.rows.length === 0 ? (
             <p className="g-small g-muted m-0 p-4">No athletes match these filters.</p>
           ) : (
-            <table className="w-full min-w-[46rem] border-separate border-spacing-0 text-left">
+            <table className="w-full min-w-[46rem] border-separate border-spacing-0 text-start">
               <caption className="sr-only">Scheduled workouts by athlete and day, {formatWeekRange(weekStart)}</caption>
               <thead>
                 <tr>
-                  <th scope="col" className="sticky left-0 z-20 w-36 min-w-36 bg-g-bg px-3 py-2 text-left">
+                  <th scope="col" className="sticky start-0 z-20 w-36 min-w-36 bg-g-bg px-3 py-2 text-start">
                     <span className="g-label">Athlete</span>
                   </th>
                   {board.days.map((date) => {
                     const info = describeBoardDay(date);
                     return (
-                      <th key={date} scope="col" className="min-w-[5.5rem] px-1.5 py-2 text-left">
+                      <th key={date} scope="col" className="min-w-[5.5rem] px-1.5 py-2 text-start">
                         <span className={`g-label ${date === today ? 'text-g-accent' : ''}`}>
                           {info?.weekday} {info?.day}
                         </span>
@@ -264,7 +264,7 @@ export function CoachBoard({
               <tbody>
                 {board.rows.map((row) => (
                   <tr key={row.athleteId}>
-                    <th scope="row" className="sticky left-0 z-10 w-36 min-w-36 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top">
+                    <th scope="row" className="sticky start-0 z-10 w-36 min-w-36 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top">
                       <span className="block truncate text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
                       <span className="g-small g-muted g-num">{row.count} {row.count === 1 ? 'workout' : 'workouts'}</span>
                     </th>
@@ -278,7 +278,7 @@ export function CoachBoard({
                         <td
                           key={key}
                           data-board-cell={key}
-                          className={`min-w-[5.5rem] border-t border-l border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${cellTone}`}
+                          className={`min-w-[5.5rem] border-t border-s border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${cellTone}`}
                         >
                           <div className="flex min-h-24 min-w-0 flex-col gap-1">
                             {cell.chips.map((chip) => (
@@ -421,7 +421,7 @@ function BoardChipButton({
           ref={ref}
           type="button"
           disabled={chip.pending}
-          className={`flex min-h-11 w-full min-w-0 select-none flex-col items-start gap-0.5 rounded-g-sm border border-g-hair bg-white/[0.04] px-2 py-1.5 text-left [-webkit-touch-callout:none] hover:border-g-hair-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${chip.movable ? 'cursor-grab active:cursor-grabbing' : ''} ${dimmed ? 'opacity-40' : ''} ${chip.pending ? 'animate-pulse' : ''}`}
+          className={`flex min-h-11 w-full min-w-0 select-none flex-col items-start gap-0.5 rounded-g-sm border border-g-hair bg-white/[0.04] px-2 py-1.5 text-start [-webkit-touch-callout:none] hover:border-g-hair-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${chip.movable ? 'cursor-grab active:cursor-grabbing' : ''} ${dimmed ? 'opacity-40' : ''} ${chip.pending ? 'animate-pulse' : ''}`}
           aria-label={`${chip.name}, ${chip.statusLabel}${chip.isKey ? ', key session' : ''}. Open actions`}
           onPointerDown={(event) => {
             // Keeps the menu from opening on press, so a press can become a drag; a click opens it.

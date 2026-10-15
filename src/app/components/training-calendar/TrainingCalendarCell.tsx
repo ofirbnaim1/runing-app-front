@@ -4,6 +4,7 @@ import { cn } from '../ui/utils';
 import { getDayDistanceLabel, getPillDistanceLabel } from './calendar-utils.ts';
 import { canOpenCalendarWorkout } from './CalendarWorkoutCard';
 import type { CalendarDayCellModel, CalendarViewMode, CalendarWorkoutItem } from './types';
+import { getLocale } from '../../i18n/i18n.ts';
 
 /** Glass tone of a calendar item, from the backend executionStatus only (neutral when absent). */
 export function getCalendarItemTone(item: Pick<CalendarWorkoutItem, 'executionStatus'>): GlassTone {
@@ -22,7 +23,7 @@ function spokenKm(label: string, suffix: string) {
 function describeCell(cell: CalendarDayCellModel) {
   const [year, month, day] = cell.dayKey.split('-').map(Number);
   const date = new Date(year, month - 1, day);
-  const parts = [new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric' }).format(date)];
+  const parts = [new Intl.DateTimeFormat(getLocale(), { weekday: 'long', month: 'long', day: 'numeric' }).format(date)];
   if (cell.isToday) parts.push('today');
   const km = getDayDistanceLabel(cell.items);
   if (km) parts.push(spokenKm(km, ' km'));
@@ -68,7 +69,7 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
   return (
     <div
       className={cn(
-        'relative flex w-full min-w-0 flex-col overflow-hidden rounded-g-md border text-left transition-colors',
+        'relative flex w-full min-w-0 flex-col overflow-hidden rounded-g-md border text-start transition-colors',
         isWeek
           ? 'min-h-[60px] items-center gap-1 px-1 py-2 lg:min-h-[240px] lg:items-stretch lg:gap-1.5 lg:p-2.5'
           : 'min-h-[52px] items-center gap-0.5 px-1 py-1.5 lg:min-h-[104px] lg:items-stretch lg:gap-1.5 lg:p-2',
@@ -120,7 +121,7 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
           const content = (
             <>
               <StatusGlyph tone={getCalendarItemTone(item)} size={9} />
-              <span className="min-w-0 flex-1 truncate text-left">{item.title}</span>
+              <span className="min-w-0 flex-1 truncate text-start">{item.title}</span>
               {km ? <span className="g-num shrink-0 opacity-80">{km}</span> : null}
             </>
           );
@@ -142,7 +143,7 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
             <span key={item.id} className={pillClass} aria-hidden="true">{content}</span>
           );
         })}
-        {hiddenCount > 0 ? <span className="g-small g-muted pl-1" aria-hidden="true">+{hiddenCount} more</span> : null}
+        {hiddenCount > 0 ? <span className="g-small g-muted ps-1" aria-hidden="true">+{hiddenCount} more</span> : null}
       </span>
     </div>
   );

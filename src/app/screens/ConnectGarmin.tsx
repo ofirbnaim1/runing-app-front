@@ -118,7 +118,7 @@ export function ConnectGarmin() {
       ) : null}
 
       <section className="g-solid g-card g-pad-lg flex min-w-0 flex-col gap-6" aria-labelledby="connect-garmin-title">
-        <div className="flex min-w-0 flex-col items-center gap-4 text-center sm:flex-row sm:items-start sm:text-left">
+        <div className="flex min-w-0 flex-col items-center gap-4 text-center sm:flex-row sm:items-start sm:text-start">
           <GarminStateIcon tone="accent" size={64}><Watch /></GarminStateIcon>
           <div className="flex min-w-0 flex-col gap-2">
             <h1 id="connect-garmin-title" className="g-h1">Connect your Garmin account</h1>

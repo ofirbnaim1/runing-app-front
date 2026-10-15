@@ -713,7 +713,7 @@ export function PlanningAssignments() {
         <button
           type="button"
           onClick={() => openBoardGroup(group)}
-          className="flex w-full min-w-0 flex-col items-start gap-1.5 text-left after:absolute after:inset-0 after:rounded-g-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-g-accent"
+          className="flex w-full min-w-0 flex-col items-start gap-1.5 text-start after:absolute after:inset-0 after:rounded-g-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-g-accent"
           aria-label={`${group.name}, ${recipientLabel(group)}, ${singleStatus ? EXECUTION_STATUS_LABELS[singleStatus] : summary.label}. Show in list`}
         >
           <span className={`w-full break-words font-semibold leading-tight text-g-text ${compact ? 'text-[13px]' : 'text-sm'}`}>{group.name}</span>
@@ -722,7 +722,7 @@ export function PlanningAssignments() {
             {singleStatus ? (
               <StatusBadge status={singleStatus} />
             ) : (
-              <ToneBadge tone={summary.tone} className="max-w-full whitespace-normal text-left">{summary.label}</ToneBadge>
+              <ToneBadge tone={summary.tone} className="max-w-full whitespace-normal text-start">{summary.label}</ToneBadge>
             )}
             {summary.averageCompliancePercent != null ? (
               <span className="g-small g-num text-g-text-2" title="Average compliance">{summary.averageCompliancePercent}%</span>
@@ -897,10 +897,10 @@ export function PlanningAssignments() {
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button type="button" className="g-icon-btn" aria-label="Previous week" onClick={() => shiftWeek(-7)}>
-                <ChevronLeft aria-hidden="true" />
+                <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
               </button>
               <button type="button" className="g-icon-btn" aria-label="Next week" onClick={() => shiftWeek(7)}>
-                <ChevronRight aria-hidden="true" />
+                <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
               </button>
               <span className="g-h3 g-num">{formatWeekRange(weekStart)}</span>
             </div>
@@ -1039,7 +1039,7 @@ export function PlanningAssignments() {
                           </ToneBadge>
                         )}
                         {isKeySession(assignment) ? <KeySessionBadge /> : null}
-                        <ToneBadge tone={deliveryBadge.tone} plain className="h-auto min-h-6 max-w-full whitespace-normal py-1 text-left">
+                        <ToneBadge tone={deliveryBadge.tone} plain className="h-auto min-h-6 max-w-full whitespace-normal py-1 text-start">
                           {deliveryBadge.label}
                         </ToneBadge>
                         {typeof compliancePercent === 'number' ? (
@@ -1055,7 +1055,7 @@ export function PlanningAssignments() {
                         >
                           <span className="min-w-0 break-words">{assignment.name}</span>
                           <span className="sr-only">, {rowLink.label.toLowerCase()}</span>
-                          <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted" />
+                          <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" />
                         </Link>
                       ) : (
                         <p className="g-h3 m-0 break-words">{assignment.name}</p>
@@ -1201,7 +1201,7 @@ export function PlanningAssignments() {
                   aria-label="Earlier week"
                   onClick={() => setCopyTargetWeek((current) => shiftWeeks(current, -1))}
                 >
-                  <ChevronLeft aria-hidden="true" />
+                  <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
                 </button>
                 <span className="g-h3 g-num min-w-0 truncate text-center" aria-live="polite">
                   {describeCopyTarget(weekStart, copyTargetWeek)}
@@ -1212,7 +1212,7 @@ export function PlanningAssignments() {
                   aria-label="Later week"
                   onClick={() => setCopyTargetWeek((current) => shiftWeeks(current, 1))}
                 >
-                  <ChevronRight aria-hidden="true" />
+                  <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
                 </button>
               </div>
             </div>

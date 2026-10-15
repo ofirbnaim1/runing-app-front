@@ -78,25 +78,25 @@ function StreamContent({ stream }: { stream: WorkoutStreamDto }) {
           <div className="w-full overflow-x-auto">
             <table className="w-full border-collapse" data-testid="km-splits-table">
               <thead>
-                <tr className="border-b border-[var(--g-hair)] text-left text-xs font-semibold uppercase tracking-[0.08em] text-g-muted">
-                  <th className="py-2 pr-2">Km</th>
-                  <th className="py-2 pr-2">Time (min:sec)</th>
-                  <th className="py-2 pr-2">Pace (min/km)</th>
-                  <th className="py-2 pr-2">HR (bpm)</th>
-                  <th className="py-2 text-right">Climb (m)</th>
+                <tr className="border-b border-[var(--g-hair)] text-start text-xs font-semibold uppercase tracking-[0.08em] text-g-muted">
+                  <th className="py-2 pe-2">Km</th>
+                  <th className="py-2 pe-2">Time (min:sec)</th>
+                  <th className="py-2 pe-2">Pace (min/km)</th>
+                  <th className="py-2 pe-2">HR (bpm)</th>
+                  <th className="py-2 text-end">Climb (m)</th>
                 </tr>
               </thead>
               <tbody>
                 {splitRows.map((row) => (
                   <tr key={row.key} className="border-b border-[var(--g-hair-soft)] last:border-b-0">
-                    <th scope="row" className="py-3 pr-2 text-left text-sm font-semibold text-g-text">{row.label}</th>
-                    <td className="whitespace-nowrap py-3 pr-2 text-sm tabular-nums text-g-text-2">{row.time}</td>
-                    <td className="whitespace-nowrap py-3 pr-2 text-sm font-semibold tabular-nums text-g-text">
+                    <th scope="row" className="py-3 pe-2 text-start text-sm font-semibold text-g-text">{row.label}</th>
+                    <td className="whitespace-nowrap py-3 pe-2 text-sm tabular-nums text-g-text-2">{row.time}</td>
+                    <td className="whitespace-nowrap py-3 pe-2 text-sm font-semibold tabular-nums text-g-text">
                       {row.pace}
-                      {row.fastest ? <span className="g-small ml-2 text-g-accent-soft">fastest</span> : null}
+                      {row.fastest ? <span className="g-small ms-2 text-g-accent-soft">fastest</span> : null}
                     </td>
-                    <td className="whitespace-nowrap py-3 pr-2 text-sm tabular-nums text-g-text-2">{row.hr}</td>
-                    <td className="whitespace-nowrap py-3 text-right text-sm tabular-nums text-g-text-2">{row.elevation}</td>
+                    <td className="whitespace-nowrap py-3 pe-2 text-sm tabular-nums text-g-text-2">{row.hr}</td>
+                    <td className="whitespace-nowrap py-3 text-end text-sm tabular-nums text-g-text-2">{row.elevation}</td>
                   </tr>
                 ))}
               </tbody>

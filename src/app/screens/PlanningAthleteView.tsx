@@ -966,14 +966,14 @@ export function PlanningAthleteView() {
             <div className="g-field min-w-0">
               <label htmlFor="athlete-workout-search">Filter workouts</label>
               <div className="relative min-w-0">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-muted" aria-hidden="true" />
+                <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-g-muted" aria-hidden="true" />
                 <input
                   id="athlete-workout-search"
                   type="search"
                   value={searchQuery}
                   onChange={(event) => setSearchQuery(event.target.value)}
                   placeholder="Search by workout name..."
-                  className="pl-10"
+                  className="ps-10"
                 />
               </div>
             </div>
@@ -1138,9 +1138,9 @@ export function PlanningAthleteView() {
                   <p className="g-small g-muted m-0">No workout steps available.</p>
                 ) : (
                   groupPreviewItems.map((item, index) => (
-                    <div key={`${item.label}-${index}`} className={item.nested ? 'pl-4' : ''}>
+                    <div key={`${item.label}-${index}`} className={item.nested ? 'ps-4' : ''}>
                       <p className="m-0 text-sm font-medium leading-5 text-g-text">{item.label}</p>
-                      {item.details ? <p className="m-0 pl-3 text-sm leading-5 g-sub">{item.details}</p> : null}
+                      {item.details ? <p className="m-0 ps-3 text-sm leading-5 g-sub">{item.details}</p> : null}
                     </div>
                   ))
                 )}

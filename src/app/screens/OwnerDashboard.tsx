@@ -260,7 +260,7 @@ export function OwnerDashboard() {
                       type="button"
                       aria-pressed={selected}
                       onClick={() => selectClub(club.clubId)}
-                      className={`g-tile flex w-full min-w-0 items-center gap-3 p-3.5 text-left transition ${selected ? 'ring-1 ring-g-accent/60' : 'hover:bg-white/5'}`}
+                      className={`g-tile flex w-full min-w-0 items-center gap-3 p-3.5 text-start transition ${selected ? 'ring-1 ring-g-accent/60' : 'hover:bg-white/5'}`}
                     >
                       <span className="min-w-0 flex-1">
                         <span className="g-h3 block truncate">{club.clubName}</span>
@@ -270,7 +270,7 @@ export function OwnerDashboard() {
                         <span className="g-small g-muted block truncate">Created {formatCreatedAt(club.createdAt)}</span>
                       </span>
                       {club.coachCount === 0 ? <ToneBadge tone="partial">No coach</ToneBadge> : null}
-                      <ChevronRight className="h-4 w-4 shrink-0 text-g-muted lg:hidden" aria-hidden="true" />
+                      <ChevronRight className="h-4 w-4 shrink-0 text-g-muted lg:hidden rtl:rotate-180" aria-hidden="true" />
                     </button>
                   </li>
                 );

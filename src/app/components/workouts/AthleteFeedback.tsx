@@ -175,7 +175,7 @@ export function AthleteFeedbackForm({ draft, onChange, onSave, onCancel, saving 
         aria-checked={draft.pain}
         onClick={() => onChange({ ...draft, pain: !draft.pain })}
         disabled={saving}
-        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border-0 bg-transparent p-0 text-left text-sm font-medium text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border-0 bg-transparent p-0 text-start text-sm font-medium text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
         data-testid="pain-switch"
       >
         <span className="inline-flex items-center gap-2">

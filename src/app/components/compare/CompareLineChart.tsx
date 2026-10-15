@@ -43,10 +43,10 @@ export function CompareLineChart({ points, series, metric, height = 220 }: Compa
   return (
     <figure className="m-0 flex min-w-0 flex-col gap-2" aria-label={`${metric === 'pace' ? 'Pace' : 'Average heart rate'} per segment for ${series.length} runs`}>
       <p className="g-small g-muted m-0" aria-hidden="true">{metric === 'pace' ? 'Pace, min/km (faster is higher)' : 'Average heart rate, bpm'}</p>
-      <div className="flex min-w-0 gap-2 overflow-x-clip">
+      <div dir="ltr" className="flex min-w-0 gap-2 overflow-x-clip">
         <div className="relative w-12 shrink-0" style={{ height }} aria-hidden="true">
           {ticks.map((tick) => (
-            <span key={tick} className="absolute right-0 -translate-y-1/2 g-num text-[10px] text-g-text-2" style={{ top: `${toY(tick)}%` }}>
+            <span key={tick} className="absolute end-0 -translate-y-1/2 g-num text-[10px] text-g-text-2" style={{ top: `${toY(tick)}%` }}>
               {metric === 'pace' ? formatPaceTick(tick) : formatTickNumber(tick)}
             </span>
           ))}
@@ -116,7 +116,7 @@ export function CompareLineChart({ points, series, metric, height = 220 }: Compa
           })}
         </div>
       </div>
-      <div className="flex pl-14 text-[10px] text-g-text-2" aria-hidden="true">
+      <div className="flex ps-14 text-[10px] text-g-text-2" aria-hidden="true">
         {points.map((point, index) => (
           <span key={`${point.label}-${index}`} className="min-w-0 flex-1 truncate text-center">{labelled.has(index) ? point.label : ''}</span>
         ))}

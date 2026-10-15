@@ -39,6 +39,7 @@ import { buildWeeklyInsight, buildWeeklyMetricItems, readZoneMinutes, resolveWee
 import { withBackNavigation } from '../../navigation/backNavigation';
 import { cn } from '../ui/utils';
 import { WeeklyBarsChart, type WeeklyBarPoint } from './WeeklyBarsChart';
+import { getLocale } from '../../i18n/i18n.ts';
 
 const HISTORY_WEEKS = 8;
 
@@ -54,7 +55,7 @@ function formatKm(value: number) {
 function formatWeekTick(weekStart: string, currentWeekStart: string) {
   if (weekStart === currentWeekStart) return 'This wk';
   const [year, month, day] = weekStart.split('-').map(Number);
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(year, month - 1, day));
+  return new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric' }).format(new Date(year, month - 1, day));
 }
 
 function DayRow({ day, onOpen }: { day: WeekDaySummary; onOpen: (link: WeekDayLink) => void }) {
@@ -83,7 +84,7 @@ function DayRow({ day, onOpen }: { day: WeekDaySummary; onOpen: (link: WeekDayLi
       <span className="g-small g-muted w-9 shrink-0">{day.weekday}</span>
       <span className={cn('min-w-0 flex-1 truncate text-[14.5px]', day.planned.length || day.runCount ? 'text-g-text' : 'text-g-muted')}>{title}</span>
       {badge}
-      {link ? <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted" /> : <span aria-hidden="true" className="w-4 shrink-0" />}
+      {link ? <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" /> : <span aria-hidden="true" className="w-4 shrink-0" />}
     </>
   );
 
@@ -93,7 +94,7 @@ function DayRow({ day, onOpen }: { day: WeekDaySummary; onOpen: (link: WeekDayLi
         <button
           type="button"
           onClick={() => onOpen(link)}
-          className="flex min-h-[48px] w-full min-w-0 items-center gap-3 bg-transparent py-2 text-left text-inherit"
+          className="flex min-h-[48px] w-full min-w-0 items-center gap-3 bg-transparent py-2 text-start text-inherit"
           aria-label={`${day.weekday}: ${title}. ${link.kind === 'run' ? 'Open the run' : 'Open the planned workout'}`}
         >
           {content}
@@ -289,7 +290,7 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
           <>
             <div className="flex items-center gap-2">
               <button type="button" className="g-icon-btn" aria-label="Previous week" onClick={() => setWeekStart((current) => addDaysToKey(current, -7))}>
-                <ChevronLeft aria-hidden="true" />
+                <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
               </button>
               <button type="button" className="g-btn g-btn-sm" onClick={() => setWeekStart(currentWeekStart)} disabled={isCurrentWeek}>
                 This week
@@ -301,7 +302,7 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
                 disabled={isCurrentWeek}
                 onClick={() => setWeekStart((current) => addDaysToKey(current, 7))}
               >
-                <ChevronRight aria-hidden="true" />
+                <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
               </button>
             </div>
             <SegmentedControl ariaLabel="Compare with" options={BASELINE_OPTIONS} value={baselineMode} onChange={setBaselineMode} />

@@ -153,7 +153,7 @@ export function ScheduledWorkoutSummaryCard({
               className="inline-flex w-full shrink-0 items-center justify-center rounded-lg border border-white/[0.16] bg-[var(--g-well)] px-3 py-2 text-sm font-medium text-g-text transition-colors hover:bg-white/[0.08] sm:w-auto"
             >
               {actionLabel}
-              <ArrowRight className="ml-2 h-4 w-4" />
+              <ArrowRight className="ms-2 h-4 w-4 rtl:rotate-180" />
             </button>
           ) : null}
         </div>
@@ -169,7 +169,7 @@ export function ScheduledWorkoutSummaryCard({
                   <Activity className={`h-4 w-4 shrink-0 ${getIconSemanticClass('distance')}`} />
                   <div>Distance</div>
                 </div>
-                <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
+                <div className="mt-1.5 whitespace-nowrap pe-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
                   {formatEstimatedDistance(estimatedDistanceMeters)}
                 </div>
               </div>
@@ -180,7 +180,7 @@ export function ScheduledWorkoutSummaryCard({
                   <Clock className={`h-4 w-4 shrink-0 ${getIconSemanticClass('duration')}`} />
                   <div>Time</div>
                 </div>
-                <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
+                <div className="mt-1.5 whitespace-nowrap pe-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
                   {formatEstimatedDuration(estimatedDurationSeconds)}
                 </div>
               </div>
@@ -190,7 +190,7 @@ export function ScheduledWorkoutSummaryCard({
                 <Calendar className={`h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
                 <div>Date</div>
               </div>
-              <div className="mt-1.5 whitespace-nowrap pr-3 text-base font-semibold leading-tight text-g-text sm:text-lg">
+              <div className="mt-1.5 whitespace-nowrap pe-3 text-base font-semibold leading-tight text-g-text sm:text-lg">
                 {formatAppDate(scheduledDate) || '-'}
               </div>
             </div>
@@ -224,7 +224,7 @@ function AthleteWorkoutStepCard({ item, nested = false }: { item: AthleteWorkout
 
         {item.children.length > 0 ? (
           <div className="border-t border-g-hair-soft bg-black/30 px-3 py-3">
-            <div className="space-y-2 pl-2 sm:pl-3">
+            <div className="space-y-2 ps-2 sm:ps-3">
               {item.children.map((child, index) => (
                 <div key={`${child.stepKey}-${index}`}>
                   <AthleteWorkoutStepCard item={child} nested />
@@ -307,7 +307,7 @@ export function AssignedWorkoutPlanView({
                 <Activity className={`h-4 w-4 shrink-0 ${getIconSemanticClass('distance')}`} />
                 <div>Distance</div>
               </div>
-              <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
+              <div className="mt-1.5 whitespace-nowrap pe-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
                 {formatEstimatedDistance(workout.estimatedDistanceMeters)}
               </div>
             </div>
@@ -316,7 +316,7 @@ export function AssignedWorkoutPlanView({
                 <Clock className={`h-4 w-4 shrink-0 ${getIconSemanticClass('duration')}`} />
                 <div>Time</div>
               </div>
-              <div className="mt-1.5 whitespace-nowrap pr-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
+              <div className="mt-1.5 whitespace-nowrap pe-2 text-base font-semibold leading-tight text-g-text sm:text-lg">
                 {formatEstimatedDuration(workout.estimatedDurationSeconds)}
               </div>
             </div>
@@ -325,7 +325,7 @@ export function AssignedWorkoutPlanView({
                 <Calendar className={`h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
                 <div>Date</div>
               </div>
-              <div className="mt-1.5 whitespace-nowrap pr-3 text-sm font-semibold leading-tight text-g-text sm:text-lg">
+              <div className="mt-1.5 whitespace-nowrap pe-3 text-sm font-semibold leading-tight text-g-text sm:text-lg">
                 {formatAppDate(workout.scheduledDate) || '-'}
               </div>
             </div>
@@ -423,14 +423,14 @@ export function CompletedWorkoutActualView({
             <table className="w-full table-fixed text-sm">
               <thead>
                 <tr className="border-b border-g-hair bg-white/[0.03] text-[11px] uppercase tracking-[0.14em] text-g-muted">
-                  <th className="w-8 px-2 py-2 text-left font-medium">#</th>
-                  <th className="w-[18%] px-2 py-2 text-left font-medium">Type</th>
-                  <th className="w-[22%] px-2.5 py-2 text-left font-medium">Planned</th>
-                  <th className="w-[16%] px-2.5 py-2 text-left font-medium">Actual</th>
+                  <th className="w-8 px-2 py-2 text-start font-medium">#</th>
+                  <th className="w-[18%] px-2 py-2 text-start font-medium">Type</th>
+                  <th className="w-[22%] px-2.5 py-2 text-start font-medium">Planned</th>
+                  <th className="w-[16%] px-2.5 py-2 text-start font-medium">Actual</th>
                   <th className="w-[14%] px-2 py-2 text-center font-medium">Delta</th>
-                  <th className="w-[12%] px-1.5 py-2 text-left font-medium">Avg Pace</th>
-                  <th className="w-7 px-0.5 py-2 text-right font-medium">
-                    <ChevronDown className="ml-auto h-3.5 w-3.5 text-g-muted/70" />
+                  <th className="w-[12%] px-1.5 py-2 text-start font-medium">Avg Pace</th>
+                  <th className="w-7 px-0.5 py-2 text-end font-medium">
+                    <ChevronDown className="ms-auto h-3.5 w-3.5 text-g-muted/70" />
                   </th>
                 </tr>
               </thead>
@@ -465,7 +465,7 @@ export function CompletedWorkoutActualView({
                         {group.actualPaceDisplay || group.actualSummary.avgPace || '—'}
                       </div>
                     </td>
-                    <td className="px-0.5 py-2.5 text-right text-xs text-g-muted">
+                    <td className="px-0.5 py-2.5 text-end text-xs text-g-muted">
                       {group.actualSummary.lapCount}
                     </td>
                   </tr>

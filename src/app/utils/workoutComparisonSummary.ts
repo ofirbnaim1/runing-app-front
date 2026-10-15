@@ -2,6 +2,7 @@
 // and the per-lap pace / HR series. Everything is derived from the comparison response; a metric without
 // data gives null, never a made-up number. Series colours live in compareColors.ts.
 import type { WorkoutComparisonItemDto, WorkoutComparisonResponseDto } from '../api/contracts';
+import { getLocale } from '../i18n/i18n.ts';
 
 type ItemLike = Pick<WorkoutComparisonItemDto, 'activityId' | 'workoutName' | 'activityDate' | 'date' | 'totalDistanceKm' | 'totalTimeSeconds' | 'avgHr' | 'avgPace'> & {
   localDate?: string | null;
@@ -29,7 +30,7 @@ export function getItemPaceSeconds(item: ItemLike) {
 export function getItemShortDate(item: ItemLike) {
   const match = (item.localDate || item.activityDate || item.date || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   if (!match) return '';
-  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  return new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric' }).format(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
 }
 
 /** Series label: the date, or "name · date" when two selected runs share a date. */

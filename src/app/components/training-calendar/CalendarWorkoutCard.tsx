@@ -81,7 +81,7 @@ export function CalendarWorkoutCard({ workout, onOpen, showSteps = true }: Calen
       {canOpen ? (
         <button type="button" className="g-btn g-btn-accent g-btn-block" onClick={() => onOpen?.(workout)}>
           {workout.actionType === 'viewDetails' ? 'Open run' : 'Open workout'}
-          <ArrowRight aria-hidden="true" className="h-4 w-4" />
+          <ArrowRight aria-hidden="true" className="h-4 w-4 rtl:rotate-180" />
         </button>
       ) : null}
     </article>

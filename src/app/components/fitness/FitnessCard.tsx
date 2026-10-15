@@ -82,7 +82,7 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
           </span>
           <span className="g-small g-muted">{summary.label.meaning}</span>
         </div>
-        <dl className="m-0 flex gap-4 text-right">
+        <dl className="m-0 flex gap-4 text-end">
           <div className="flex flex-col">
             <dt className="g-small g-sub">Fitness</dt>
             <dd className="g-num m-0 text-g-text">{summary.fitness}</dd>
@@ -103,11 +103,11 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
           </span>
         </figcaption>
 
-        <div className="relative min-w-0 pl-9">
+        <div dir="ltr" className="relative min-w-0 ps-9">
           {/* Y axis, TRIMP points */}
-          <div className="pointer-events-none absolute inset-y-0 left-0 w-8" aria-hidden="true" style={{ height: CHART_HEIGHT }}>
+          <div className="pointer-events-none absolute inset-y-0 start-0 w-8" aria-hidden="true" style={{ height: CHART_HEIGHT }}>
             {chart.yTicks.map((tick) => (
-              <span key={tick.value} className="absolute right-1 -translate-y-1/2 text-[10px] text-g-muted g-num" style={{ top: `${tick.percent}%` }}>
+              <span key={tick.value} className="absolute end-1 -translate-y-1/2 text-[10px] text-g-muted g-num" style={{ top: `${tick.percent}%` }}>
                 {tick.value}
               </span>
             ))}
