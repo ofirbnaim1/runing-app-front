@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import { heDictionary } from './he/index.ts';
+
+// Completeness guard: every English literal passed to t()/tk()/tn() in src must have a
+// Hebrew entry. For tn(count, one, other) the dictionary key is `other`.
+function sourceFiles(dir: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) {
+      if (name === 'i18n') continue;
+      sourceFiles(full, out);
+    } else if (/\.(ts|tsx)$/.test(name) && !/\.test\.(ts|tsx)$/.test(name)) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+// A single-, double- or back-quoted literal without ${} interpolation (3 capture groups).
+const STRING = String.raw`(?:'((?:[^'\\\n]|\\.)*)'|"((?:[^"\\\n]|\\.)*)"|` + '`' + String.raw`([^` + '`' + String.raw`$\\\n]*)` + '`)';
+const unescape = (s: string) => s.replace(/\\(['"`\\])/g, '$1').replace(/\\n/g, '\n');
+
+test('every t()/tk()/tn() literal in src has a Hebrew translation', () => {
+  const simple = new RegExp(String.raw`(?<![\w.])(?:t|tk)\(\s*` + STRING, 'g');
+  const plural = new RegExp(String.raw`(?<![\w.])tn\(\s*[^,]+,\s*` + STRING + String.raw`\s*,\s*` + STRING, 'g');
+  const missing: string[] = [];
+  for (const file of sourceFiles('src')) {
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(simple)) {
+      const key = unescape(m[1] ?? m[2] ?? m[3] ?? '');
+      if (key && !(key in heDictionary)) missing.push(`${file}: ${key}`);
+    }
+    for (const m of text.matchAll(plural)) {
+      const key = unescape(m[4] ?? m[5] ?? m[6] ?? '');
+      if (key && !(key in heDictionary)) missing.push(`${file}: ${key}`);
+    }
+  }
+  assert.deepEqual(missing, []);
+});
+
+test('Hebrew entries keep the placeholders of their English key', () => {
+  const bad: string[] = [];
+  const names = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
+  for (const [key, value] of Object.entries(heDictionary)) {
+    const form = typeof value === 'string' ? value : value.other;
+    if (names(form) !== names(key)) bad.push(key);
+  }
+  assert.deepEqual(bad, []);
+});

@@ -75,7 +75,7 @@
   --g-r-sm: 10px;
 
   /* Type */
-  --g-font: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --g-font: 'Geist', 'Heebo', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* Shell geometry (desktop values match the 1440 boards: rail at 40px, content at 136px) */
   --g-rail-left: clamp(16px, 2.8vw, 40px);

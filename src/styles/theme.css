@@ -124,7 +124,7 @@
   --color-cyan-900: #4e2b68;
   --color-cyan-950: #2d1a3e;
 
-  --font-sans: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: 'Geist', 'Heebo', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 @theme inline {

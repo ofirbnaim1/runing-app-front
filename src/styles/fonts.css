@@ -2,7 +2,7 @@
 @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,100..800;1,100..800&display=swap');
 
 body {
-  font-family: 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: 'Geist', 'Heebo', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 code, pre, .mono {

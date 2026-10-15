@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { DEFAULT_LANG, LANG_STORAGE_KEY, dirFor, getLang, getLocale, interpolate, setLang, t, tk, tn } from './i18n.ts';
+import { heDictionary } from './he/index.ts';
+
+const g = globalThis as unknown as { localStorage?: unknown };
+
+test('the default language is Hebrew', () => {
+  assert.equal(DEFAULT_LANG, 'he');
+  assert.equal(dirFor('he'), 'rtl');
+  assert.equal(dirFor('en'), 'ltr');
+});
+
+test('English mode returns the key; Hebrew mode returns the translation; missing keys fall back to English', () => {
+  heDictionary['__test greeting'] = 'שלום';
+  setLang('en');
+  assert.equal(t('__test greeting'), '__test greeting');
+  assert.equal(getLocale(), 'en-US');
+  setLang('he');
+  assert.equal(t('__test greeting'), 'שלום');
+  assert.equal(getLocale(), 'he-IL');
+  assert.equal(t('__test never translated'), '__test never translated');
+  delete heDictionary['__test greeting'];
+  setLang('en');
+});
+
+test('interpolation replaces {name} and leaves unknown placeholders alone', () => {
+  assert.equal(interpolate('Hi {name}, {n} runs', { name: 'Dana', n: 3 }), 'Hi Dana, 3 runs');
+  assert.equal(interpolate('Hi {who}', { name: 'x' }), 'Hi {who}');
+  assert.equal(t('Hello {name}', { name: 'Noa' }), 'Hello Noa');
+  assert.equal(tk('x'), 'x');
+});
+
+test('plural forms: English uses one/other, Hebrew uses its dictionary forms', () => {
+  setLang('en');
+  assert.equal(tn(1, '{count} run', '{count} runs'), '1 run');
+  assert.equal(tn(4, '{count} run', '{count} runs'), '4 runs');
+  heDictionary['{count} runs'] = { one: 'ריצה אחת', two: 'שתי ריצות', other: '{count} ריצות' };
+  setLang('he');
+  assert.equal(tn(1, '{count} run', '{count} runs'), 'ריצה אחת');
+  assert.equal(tn(2, '{count} run', '{count} runs'), 'שתי ריצות');
+  assert.equal(tn(5, '{count} run', '{count} runs'), '5 ריצות');
+  delete heDictionary['{count} runs'];
+  setLang('en');
+});
+
+test('setLang persists, notifies, and survives a storage that throws', () => {
+  const store = new Map<string, string>();
+  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  setLang('he');
+  assert.equal(store.get(LANG_STORAGE_KEY), 'he');
+  g.localStorage = {
+    getItem: () => { throw new Error('blocked'); },
+    setItem: () => { throw new Error('blocked'); },
+  };
+  assert.doesNotThrow(() => setLang('en'));
+  assert.equal(getLang(), 'en');
+  delete g.localStorage;
+});
