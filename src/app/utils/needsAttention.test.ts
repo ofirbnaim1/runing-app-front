@@ -14,7 +14,18 @@ import {
 } from './needsAttention.ts';
 
 test('every backend reason has a human label and a short action', () => {
-  assert.deepEqual([...ATTENTION_REASON_ORDER], ['delivery_failed', 'missed_workouts', 'low_adherence', 'low_compliance', 'garmin_reconnect', 'no_recent_run']);
+  assert.deepEqual([...ATTENTION_REASON_ORDER], [
+    'delivery_failed',
+    'pain_reported',
+    'missed_key_session',
+    'missed_workouts',
+    'no_upcoming_plan',
+    'load_spike',
+    'low_adherence',
+    'low_compliance',
+    'garmin_reconnect',
+    'no_recent_run',
+  ]);
   assert.deepEqual(getAttentionReasonInfo('delivery_failed'), { reason: 'delivery_failed', label: "Workout didn't reach Garmin", action: 'Resend the workout', tone: 'missed' });
   assert.equal(getAttentionReasonInfo('low_adherence').label, 'Skipping sessions');
   assert.equal(getAttentionReasonInfo('low_compliance').label, 'Runs off target');
@@ -24,6 +35,25 @@ test('every backend reason has a human label and a short action', () => {
     const info = getAttentionReasonInfo(reason);
     assert.ok(info.label && info.action, reason);
   }
+});
+
+test('B5 reasons read as plain words with an action', () => {
+  assert.deepEqual(getAttentionReasonInfo('pain_reported'), { reason: 'pain_reported', label: 'Reported pain', action: 'Check in about the pain', tone: 'missed' });
+  assert.deepEqual(getAttentionReasonInfo('missed_key_session'), { reason: 'missed_key_session', label: 'Missed a key session', action: 'Check in', tone: 'missed' });
+  assert.deepEqual(getAttentionReasonInfo('no_upcoming_plan'), { reason: 'no_upcoming_plan', label: 'Nothing planned next week', action: 'Schedule workouts', tone: 'planned' });
+  assert.deepEqual(getAttentionReasonInfo('load_spike'), { reason: 'load_spike', label: 'Big jump in volume', action: 'Review their load', tone: 'partial' });
+  // The labels of the older reasons do not change.
+  assert.equal(getAttentionReasonInfo('no_recent_run').label, 'No run in 7 days');
+  assert.equal(formatAttentionReason('pain_reported', { missedCount: 3 }), 'Reported pain');
+});
+
+test('pain and a missed key session outrank missed workouts; nothing planned and a load spike outrank low scores', () => {
+  assert.deepEqual(
+    sortReasonsByUrgency(['no_recent_run', 'low_adherence', 'load_spike', 'missed_workouts', 'no_upcoming_plan', 'missed_key_session', 'pain_reported', 'delivery_failed']),
+    ['delivery_failed', 'pain_reported', 'missed_key_session', 'missed_workouts', 'no_upcoming_plan', 'load_spike', 'low_adherence', 'no_recent_run'],
+  );
+  assert.ok(compareAttention(['pain_reported'], ['missed_workouts', 'low_adherence', 'low_compliance']) < 0);
+  assert.ok(compareAttention(['load_spike'], ['low_adherence']) < 0);
 });
 
 test('an unknown reason keeps its words and sorts after the known ones', () => {
@@ -76,4 +106,8 @@ test('a failed delivery links to the athlete scheduled workouts so the coach can
   assert.deepEqual(getAttentionLink('delivery_failed', 'a 1'), { to: '/planning/assignments?athleteId=a%201&view=list', label: 'Resend' });
   assert.deepEqual(getAttentionLink('missed_workouts', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
   assert.deepEqual(getAttentionLink(null, 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
+  // Nothing planned: the athlete page, where "Assign workout" schedules for them.
+  assert.deepEqual(getAttentionLink('no_upcoming_plan', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Schedule' });
+  assert.deepEqual(getAttentionLink('pain_reported', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
+  assert.deepEqual(getAttentionLink('load_spike', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
 });

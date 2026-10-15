@@ -1,11 +1,15 @@
 // Coach "Needs attention": a human label and a short action per backend reason, and one urgency
-// order for the hub list and the roster. Backend rules: docs/api-contract.md (D3) in the backend
+// order for the hub inbox and the roster. Backend rules: docs/api-contract.md (D3, B5) in the backend
 // repo. Pure, no React, so it runs under `node --test`.
 
 /** Most urgent first. The backend sends each athlete's reasons in this order too. */
 export const ATTENTION_REASON_ORDER = [
   'delivery_failed',
+  'pain_reported',
+  'missed_key_session',
   'missed_workouts',
+  'no_upcoming_plan',
+  'load_spike',
   'low_adherence',
   'low_compliance',
   'garmin_reconnect',
@@ -25,7 +29,12 @@ export type AttentionReasonInfo = {
 
 const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   delivery_failed: { label: "Workout didn't reach Garmin", action: 'Resend the workout', tone: 'missed' },
+  // Pain is the danger tone: the coral 'missed' colour, always with the words next to it.
+  pain_reported: { label: 'Reported pain', action: 'Check in about the pain', tone: 'missed' },
+  missed_key_session: { label: 'Missed a key session', action: 'Check in', tone: 'missed' },
   missed_workouts: { label: 'Missed workouts', action: 'Check in about the missed runs', tone: 'missed' },
+  no_upcoming_plan: { label: 'Nothing planned next week', action: 'Schedule workouts', tone: 'planned' },
+  load_spike: { label: 'Big jump in volume', action: 'Review their load', tone: 'partial' },
   low_adherence: { label: 'Skipping sessions', action: 'Talk about the plan', tone: 'partial' },
   low_compliance: { label: 'Runs off target', action: 'Review the target paces', tone: 'partial' },
   garmin_reconnect: { label: 'Garmin disconnected', action: 'Ask them to reconnect Garmin', tone: 'partial' },
@@ -128,12 +137,17 @@ export type AttentionLink = { to: string; label: string };
 
 /**
  * Where the coach acts on an athlete's most urgent reason: a failed delivery opens the athlete's
- * scheduled workouts (list view) to resend it; anything else opens the athlete.
+ * scheduled workouts (list view) to resend it; nothing planned opens the athlete, where "Assign
+ * workout" schedules for them; anything else opens the athlete (their runs, feedback and load).
  */
 export function getAttentionLink(reason: string | null | undefined, athleteId: string): AttentionLink {
   const id = encodeURIComponent(athleteId);
-  if (normalize(reason) === 'delivery_failed') {
-    return { to: `/planning/assignments?athleteId=${id}&view=list`, label: 'Resend' };
+  switch (normalize(reason)) {
+    case 'delivery_failed':
+      return { to: `/planning/assignments?athleteId=${id}&view=list`, label: 'Resend' };
+    case 'no_upcoming_plan':
+      return { to: `/planning/athlete-view?athleteId=${id}`, label: 'Schedule' };
+    default:
+      return { to: `/planning/athlete-view?athleteId=${id}`, label: 'Open' };
   }
-  return { to: `/planning/athlete-view?athleteId=${id}`, label: 'Open' };
 }
