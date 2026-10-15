@@ -8,14 +8,15 @@ import { hasCoachWorkspace, shouldUseOwnerDashboardAsDefault, useSession } from 
 import { toApiError } from '../api/client';
 import { isRejectedLogin, LOGIN_FAILED_MESSAGE, loginThrottledMessage } from '../utils/loginFailure';
 import { APP_NAME } from '../brand';
+import { findLoginProblem, readLoginCredentials } from '../utils/loginForm';
 
 // Self-service reset is disabled on the server until an emailed reset link exists.
 export const PASSWORD_RESET_HELP_MESSAGE = 'Ask your coach to reset your password. Coaches can ask their club owner.';
 
 const FEATURES = [
-  { title: 'Compare workouts', body: 'Side by side, by distance, time or lap.', icon: BarChart3, color: 'var(--g-actual)', chip: 'Compare' },
-  { title: 'Planned vs actual', body: 'Every step checked against its target.', icon: ClipboardCheck, color: 'var(--g-planned)', chip: 'Planned vs actual' },
-  { title: 'Track progress', body: 'Weekly volume, zones and compliance.', icon: TrendingUp, color: 'var(--g-partial)', chip: 'Progress' },
+  { title: 'Compare workouts', body: 'Side by side, by distance, duration or lap.', icon: BarChart3, color: 'var(--g-actual)' },
+  { title: 'Planned vs actual', body: 'Every step checked against its target.', icon: ClipboardCheck, color: 'var(--g-planned)' },
+  { title: 'Track progress', body: 'Weekly volume, zones and compliance.', icon: TrendingUp, color: 'var(--g-partial)' },
 ] as const;
 
 export function Login() {
@@ -28,15 +29,28 @@ export function Login() {
   const { login } = useSession();
   const location = useLocation();
 
-  const handleContinue = async (e: React.FormEvent) => {
+  const handleContinue = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!email || !password) return;
+    if (isLoading) return;
+    // Autofill may fill the fields without a change event, so read what the form holds.
+    const form = e.currentTarget;
+    const credentials = readLoginCredentials(new FormData(form), { email, password });
+    setEmail(credentials.email);
+    setPassword(credentials.password);
+
+    const problem = findLoginProblem(credentials);
+    if (problem) {
+      setError(problem.message);
+      const field = form.elements.namedItem(problem.field);
+      if (field instanceof HTMLElement) field.focus();
+      return;
+    }
 
     setIsLoading(true);
     setError('');
 
     try {
-      const auth = await login(email, password);
+      const auth = await login(credentials.email, credentials.password);
       const role = (auth.role || '').trim().toLowerCase();
       const nextTarget = shouldUseOwnerDashboardAsDefault(auth)
         ? '/owner'
@@ -55,16 +69,19 @@ export function Login() {
 
   return (
     <div className="app-screen flex flex-col text-g-text">
-      <div className="mx-auto flex w-full max-w-[1250px] flex-1 flex-col gap-8 px-4 pb-6 pt-8 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-16 lg:px-12 lg:py-12">
-        {/* Hero */}
-        <section className="flex min-w-0 flex-col gap-6 lg:gap-9" aria-label={`About ${APP_NAME}`}>
-          <AuthBrand />
-          <AuthHeadline className="text-[36px] sm:text-[44px] lg:text-[64px]" />
-          <p className="g-sub m-0 hidden max-w-[520px] text-[17px] leading-relaxed lg:block">
+      <div className="mx-auto flex w-full max-w-[1250px] flex-1 flex-col gap-5 px-4 pb-6 pt-6 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-16 lg:px-12 lg:py-12">
+        {/* Phones: a small brand row, then the form, so the form is above the fold at 360px. */}
+        <AuthBrand className="self-start lg:hidden" />
+
+        {/* Hero: desktop only */}
+        <section className="hidden min-w-0 flex-col gap-9 lg:flex" aria-label={`About ${APP_NAME}`}>
+          <AuthBrand className="self-start" />
+          <AuthHeadline className="text-[64px]" />
+          <p className="g-sub m-0 max-w-[520px] text-[17px] leading-relaxed">
             Coaches build and assign structured workouts. Athletes run them, Garmin syncs the result, and {APP_NAME}
             shows planned against actual, step by step.
           </p>
-          <ul className="m-0 hidden list-none grid-cols-3 gap-4 p-0 lg:grid">
+          <ul className="m-0 grid list-none grid-cols-3 gap-4 p-0">
             {FEATURES.map(({ title, body, icon: Icon, color }) => (
               <li key={title} className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-2.5">
                 <Icon className="h-4 w-4" style={{ color }} aria-hidden="true" />
@@ -73,19 +90,11 @@ export function Login() {
               </li>
             ))}
           </ul>
-          <ul className="g-chips m-0 list-none p-0 lg:hidden" aria-label={`What ${APP_NAME} does`}>
-            {FEATURES.map(({ chip, color }) => (
-              <li key={chip} className="g-chip g-chip-sm shrink-0 cursor-default">
-                <span className="g-dot" style={{ background: color }} aria-hidden="true" />
-                {chip}
-              </li>
-            ))}
-          </ul>
         </section>
 
         {/* Sign-in card */}
         <section
-          className="g-solid g-card g-pad-lg mt-auto flex w-full min-w-0 flex-col gap-5 lg:mt-0"
+          className="g-solid g-card g-pad-lg flex w-full min-w-0 flex-col gap-5"
           aria-labelledby="login-title"
         >
           <div className="flex flex-col gap-1">
@@ -93,7 +102,7 @@ export function Login() {
             <p className="g-sub m-0 text-sm">Sign in to your club account</p>
           </div>
 
-          <form onSubmit={handleContinue} className="flex flex-col gap-4">
+          <form onSubmit={handleContinue} className="flex flex-col gap-4" noValidate>
             <div className="g-field">
               <label htmlFor="login-email">Email</label>
               <input
@@ -158,7 +167,8 @@ export function Login() {
 
             <button
               type="submit"
-              disabled={isLoading || !email || !password}
+              disabled={isLoading}
+              aria-busy={isLoading || undefined}
               className="g-btn g-btn-accent g-btn-block h-[52px] text-[15px]"
             >
               {isLoading ? (
