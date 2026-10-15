@@ -30,13 +30,11 @@ import {
   getPlannedRestLabel,
   normalizeWorkoutStepType,
   summarizeMainSetPaces,
-  summarizeSupportingActuals,
+  summarizeSupportingPhases,
   type PaceTargetDeltaView,
   type PaceTargetStatus,
 } from '../utils/workoutDetailsPresentation';
 
-const EXTRA_DISTANCE_TOLERANCE_KM = 0.05;
-const EXTRA_DURATION_TOLERANCE_SECONDS = 30;
 const NO_PLANNED_STEPS_MESSAGE = 'This workout does not contain planned steps.';
 
 const TONE_COLOR: Record<ComplianceTone, string> = {
@@ -100,13 +98,6 @@ function PaceTargetLegend() {
 
 function isMeaningfulWorkoutStepGroup(group: WorkoutStepGroupDto) {
   return Boolean(group.hasActualData || group.plannedDistanceKm > 0 || group.plannedTimeSeconds > 0 || group.plannedNotes?.trim() || group.plannedPrimaryDisplay?.trim() || group.plannedPaceDisplay?.trim());
-}
-
-function isMeaningfulExtraLap(lap: WorkoutLapDto) {
-  const distanceKm = Number(lap.distanceKm);
-  const timeSeconds = Number(lap.timeSeconds);
-  return (Number.isFinite(distanceKm) && distanceKm > EXTRA_DISTANCE_TOLERANCE_KM)
-    || (Number.isFinite(timeSeconds) && timeSeconds > EXTRA_DURATION_TOLERANCE_SECONDS);
 }
 
 function LapDetails({ group }: { group: WorkoutStepGroupDto }) {
@@ -219,11 +210,10 @@ export function WorkoutDetails() {
   const isPlannedOnly = comparisonMode === 'planned_only';
   const isActualOnly = comparisonMode === 'actual_only';
   const meaningfulStepGroups = useMemo(() => (workout?.plannedVsActual.groups ?? []).filter(isMeaningfulWorkoutStepGroup), [workout]);
-  const meaningfulExtraLaps = useMemo(() => (workout?.plannedVsActual.unassignedActualLaps ?? []).filter(isMeaningfulExtraLap), [workout]);
   const allMainSetGroups = useMemo(() => meaningfulStepGroups.filter((group) => normalizeWorkoutStepType(group.intensity) === 'Run'), [meaningfulStepGroups]);
   const supportingStepGroups = useMemo(() => meaningfulStepGroups.filter((group) => normalizeWorkoutStepType(group.intensity) !== 'Run'), [meaningfulStepGroups]);
   const mainSetSummary = useMemo(() => summarizeMainSetPaces(allMainSetGroups), [allMainSetGroups]);
-  const supportingSummary = useMemo(() => summarizeSupportingActuals(supportingStepGroups, meaningfulExtraLaps), [meaningfulExtraLaps, supportingStepGroups]);
+  const supportingPhases = useMemo(() => summarizeSupportingPhases(supportingStepGroups), [supportingStepGroups]);
   const complianceView = useMemo(() => buildComplianceSummaryView(workout?.compliance), [workout]);
   const complianceSteps = useMemo(() => indexComplianceSteps(workout?.compliance?.steps), [workout]);
   const hasComplianceSteps = complianceSteps.size > 0;
@@ -333,9 +323,15 @@ export function WorkoutDetails() {
           </section>
         </div>
 
-        <GlassCard as="section" aria-label="Other workout summary" data-testid="other-workout-summary">
-          <dl className="m-0 grid grid-cols-3 gap-x-2 sm:gap-x-8 lg:gap-x-12"><div className="min-w-0"><dt className="g-label">Other distance</dt><dd className="m-0 mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-g-text-2 sm:text-xl">{supportingSummary.distanceKm ? formatDistanceValue(supportingSummary.distanceKm) : '—'}</dd></div><div className="min-w-0"><dt className="g-label">Other duration</dt><dd className="m-0 mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-g-text-2 sm:text-xl">{supportingSummary.timeSeconds ? formatDuration(supportingSummary.timeSeconds) : '—'}</dd></div><div className="min-w-0"><dt className="g-label">Other avg pace</dt><dd className="m-0 mt-1.5 whitespace-nowrap text-base font-semibold tabular-nums text-g-text-2 sm:text-xl">{formatPace(supportingSummary.avgPaceSeconds)}</dd></div></dl>
-        </GlassCard>
+        {!isActualOnly && supportingPhases.length > 0 ? (
+          <GlassCard as="section" aria-labelledby="supporting-phases-heading" data-testid="supporting-phases-summary">
+            <h2 id="supporting-phases-heading" className="g-label m-0">Warm-up, rests and cool-down</h2>
+            <table className="mt-3 w-full table-fixed border-collapse" data-testid="supporting-phases-table">
+              <thead><tr className="border-b border-[var(--g-hair)] text-left text-[10px] font-semibold uppercase tracking-[0.08em] text-g-muted sm:text-[11px]"><th className="w-[28%] py-2 pr-2">Part</th><th className="py-2 pr-2">Distance</th><th className="py-2 pr-2">Duration</th><th className="py-2 text-right">Avg pace</th></tr></thead>
+              <tbody>{supportingPhases.map((phase) => <tr key={phase.key} className="border-b border-[var(--g-hair-soft)] last:border-b-0" data-testid={`supporting-phase-${phase.key}`}><th scope="row" className="py-3 pr-2 text-left text-sm font-semibold text-g-text sm:text-base">{phase.label}</th><td className="whitespace-nowrap py-3 pr-2 text-sm tabular-nums text-g-text-2 sm:text-base">{phase.distanceKm ? formatDistanceValue(phase.distanceKm) : '—'}</td><td className="whitespace-nowrap py-3 pr-2 text-sm tabular-nums text-g-text-2 sm:text-base">{phase.timeSeconds ? formatDuration(phase.timeSeconds) : '—'}</td><td className="whitespace-nowrap py-3 text-right text-sm font-semibold tabular-nums text-g-text sm:text-base">{formatPace(phase.avgPaceSeconds)}</td></tr>)}</tbody>
+            </table>
+          </GlassCard>
+        ) : null}
       </div>
     </main>
   );
