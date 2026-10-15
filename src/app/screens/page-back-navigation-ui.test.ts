@@ -172,3 +172,11 @@ test('touch screens get 44px small and icon buttons, and table text is at least 
   assert.doesNotMatch(details, /text-\[(9|10|11)px\][^"]*"[^>]*>\{?(formatWorkoutSplit|getActualPaceLabel|getPlannedRestLabel)/);
   assert.doesNotMatch(details, /py-3 text-\[11px\]|text-\[9px\]/);
 });
+
+test('the coach access fallback is a Glass state with human copy and a way out', () => {
+  const routes = read('src/app/routes.tsx');
+
+  assert.match(routes, /describeCoachAccessProblem\(\{ canReadPlanning, clubId: context\.clubId \|\| '' \}\)/);
+  assert.match(routes, /<GlassEmptyState/);
+  assert.doesNotMatch(routes, /club context|Contact support|bg-zinc-900\/50/);
+});

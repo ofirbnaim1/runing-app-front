@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from "react";
-import { createBrowserRouter, Navigate, Outlet, ScrollRestoration, useLocation, type ScrollRestorationProps } from "react-router";
+import { createBrowserRouter, Link, Navigate, Outlet, ScrollRestoration, useLocation, type ScrollRestorationProps } from "react-router";
 import { Home } from "./screens/Home";
 import { Workouts } from "./screens/Workouts";
 import { WorkoutComparison } from "./screens/WorkoutComparison";
@@ -26,7 +26,8 @@ import { OwnerDashboard } from "./screens/OwnerDashboard";
 import { TrainingCalendar } from "./screens/TrainingCalendar";
 import { WorkoutComparisonTablePoc } from "./screens/WorkoutComparisonTablePoc";
 import { LoadingState } from "./components/LoadingState";
-import { Card } from "./components/ui/card";
+import { GlassEmptyState } from "./components/glass";
+import { describeCoachAccessProblem } from "./navigation/coachAccessCopy.ts";
 import { BottomNav } from "./components/BottomNav";
 import { UserRoleHeader } from "./components/UserRoleHeader";
 import { SideRail } from "./components/shell/SideRail";
@@ -168,18 +169,22 @@ function CoachRoute({ children }: { children: React.ReactNode }) {
     if (!isCoachRole) {
       return <Navigate to="/" replace />;
     }
+    const problem = describeCoachAccessProblem({ canReadPlanning, clubId: context.clubId || '' });
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center px-6">
-        <Card className="max-w-md w-full p-6 bg-zinc-900/50 border-zinc-800 text-center">
-          <p className="text-sm text-zinc-300">
-            {!canReadPlanning
-              ? 'Your account does not have Planning access for this club.'
-              : !context.clubId
-                ? 'Your account is not assigned to a club. Contact support.'
-                : 'Please sign in to load your club context.'}
-          </p>
-          {error ? <p className="text-xs text-red-300 mt-2">{error}</p> : null}
-        </Card>
+      <div className="flex min-h-screen items-center justify-center px-4 py-10">
+        <GlassEmptyState
+          className="w-full max-w-md"
+          title={problem.title}
+          description={problem.description}
+          action={(
+            <>
+              {problem.action.to
+                ? <Link className="g-btn g-btn-accent" to={problem.action.to}>{problem.action.label}</Link>
+                : <button type="button" className="g-btn g-btn-accent" onClick={() => window.location.reload()}>{problem.action.label}</button>}
+              {error ? <p className="g-small g-muted m-0 w-full">{error}</p> : null}
+            </>
+          )}
+        />
       </div>
     );
   }
