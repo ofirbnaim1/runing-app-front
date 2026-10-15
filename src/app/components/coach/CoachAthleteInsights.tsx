@@ -9,6 +9,7 @@ import {
   updateCoachAthleteHrZones,
 } from '../../api/coach';
 import { toApiError } from '../../api/client';
+import { t, tn } from '../../i18n/i18n.ts';
 import { GlassCard, ProgressBar, Ring, StatTile, StatusBadge, ToneBadge } from '../glass';
 import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores } from '../../utils/planScores';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
@@ -54,7 +55,7 @@ function CardShell({ title, labelId, children, className = '', action }: { title
 }
 
 function LoadableNote({ state, unavailable }: { state: Loadable<unknown>; unavailable: string }) {
-  if (state.status === 'loading' || state.status === 'idle') return <p className="g-small g-muted m-0" role="status">Loading...</p>;
+  if (state.status === 'loading' || state.status === 'idle') return <p className="g-small g-muted m-0" role="status">{t('Loading...')}</p>;
   if (state.status === 'unavailable') return <p className="g-small g-muted m-0">{unavailable}</p>;
   if (state.status === 'error') return <p className="g-small g-warn m-0" role="alert">{state.message}</p>;
   return null;
@@ -70,11 +71,11 @@ export function VdotPacesCard({ profile }: { profile: Loadable<AthleteTrainingPr
   return (
     <CardShell
       labelId="athlete-vdot"
-      title={vdot ? `VDOT paces · ${vdot}${data?.vdot?.isProvisional ? ' (estimate)' : ''}` : 'VDOT paces'}
+      title={vdot ? (data?.vdot?.isProvisional ? t('VDOT paces · {vdot} (estimate)', { vdot }) : t('VDOT paces · {vdot}', { vdot })) : t('VDOT paces')}
     >
       {data ? (
         rows.length === 0 ? (
-          <p className="g-small g-muted m-0">No VDOT yet. Add a recent race or a base pace to the athlete profile.</p>
+          <p className="g-small g-muted m-0">{t('No VDOT yet. Add a recent race or a base pace to the athlete profile.')}</p>
         ) : (
           <ul className="g-small m-0 flex list-none flex-col gap-2 p-0">
             {rows.map((row) => (
@@ -89,7 +90,7 @@ export function VdotPacesCard({ profile }: { profile: Loadable<AthleteTrainingPr
           </ul>
         )
       ) : (
-        <LoadableNote state={profile} unavailable="VDOT paces are not available yet." />
+        <LoadableNote state={profile} unavailable={t('VDOT paces are not available yet.')} />
       )}
     </CardShell>
   );
@@ -103,7 +104,7 @@ export function WeekTargetCard({ weekly }: { weekly: Loadable<AthleteWeeklySumma
   const distance = typeof data?.distanceKm === 'number' ? data.distanceKm : null;
   const target = typeof data?.targetKm === 'number' && data.targetKm > 0 ? data.targetKm : null;
   return (
-    <CardShell labelId="athlete-week-target" title="Week target" className="items-stretch">
+    <CardShell labelId="athlete-week-target" title={t('Week target')} className="items-stretch">
       {data ? (
         target !== null ? (
           <div className="flex justify-center">
@@ -113,18 +114,18 @@ export function WeekTargetCard({ weekly }: { weekly: Loadable<AthleteWeeklySumma
               size={132}
               strokeWidth={10}
               label={(distance ?? 0).toFixed(1)}
-              sub={`of ${target.toFixed(0)} km`}
-              ariaLabel={`${(distance ?? 0).toFixed(1)} of ${target.toFixed(0)} kilometres, ${Math.round(((distance ?? 0) / target) * 100)} percent`}
+              sub={t('of {target} km', { target: target.toFixed(0) })}
+              ariaLabel={t('{distance} of {target} kilometres, {percent} percent', { distance: (distance ?? 0).toFixed(1), target: target.toFixed(0), percent: Math.round(((distance ?? 0) / target) * 100) })}
             />
           </div>
         ) : (
           <div className="flex flex-col gap-1">
-            <span className="g-mid g-num">{(distance ?? 0).toFixed(1)}<span className="g-unit"> km</span></span>
-            <span className="g-small g-muted">No weekly goal for this week.</span>
+            <span className="g-mid g-num">{(distance ?? 0).toFixed(1)}<span className="g-unit"> {t('km')}</span></span>
+            <span className="g-small g-muted">{t('No weekly goal for this week.')}</span>
           </div>
         )
       ) : (
-        <LoadableNote state={weekly} unavailable="Weekly totals are not available yet." />
+        <LoadableNote state={weekly} unavailable={t('Weekly totals are not available yet.')} />
       )}
     </CardShell>
   );
@@ -142,37 +143,37 @@ export function WeekComplianceCard({ weekly }: { weekly: Loadable<AthleteWeeklyS
   });
   const scored = typeof data?.scoredCount === 'number' ? data.scoredCount : null;
   return (
-    <CardShell labelId="athlete-week-plan" title="This week's plan">
+    <CardShell labelId="athlete-week-plan" title={t("This week's plan")}>
       {data ? (
         <div className="flex min-w-0 flex-col gap-3">
           {scores.adherence || scores.execution ? (
             <div className="grid min-w-0 grid-cols-2 gap-3">
               {scores.adherence ? (
-                <StatTile variant="none" label={<span title={ADHERENCE_HINT}>{ADHERENCE_LABEL}</span>} value={scores.adherence.value} tone={scores.adherence.tone} />
+                <StatTile variant="none" label={<span title={t(ADHERENCE_HINT)}>{t(ADHERENCE_LABEL)}</span>} value={scores.adherence.value} tone={scores.adherence.tone} />
               ) : null}
               {scores.execution ? (
                 <StatTile
                   variant="none"
-                  label={<span title={EXECUTION_HINT}>{EXECUTION_LABEL}</span>}
+                  label={<span title={t(EXECUTION_HINT)}>{t(EXECUTION_LABEL)}</span>}
                   value={scores.execution.value}
                   tone={scores.execution.tone}
-                  sub={scored ? `across ${scored} ${scored === 1 ? 'run' : 'runs'}` : undefined}
+                  sub={scored ? tn(scored, 'across {count} run', 'across {count} runs') : undefined}
                 />
               ) : null}
             </div>
           ) : (
-            <span className="g-small g-muted">Nothing due yet this week.</span>
+            <span className="g-small g-muted">{t('Nothing due yet this week.')}</span>
           )}
           <ul className="g-small m-0 flex list-none flex-col gap-1 p-0">
-            <li className="g-sub"><span className="g-num text-g-text">{data.plannedCount ?? 0}</span> planned</li>
-            {data.partialCount ? <li className="text-partial"><span className="g-num">{data.partialCount}</span> partial</li> : null}
-            {data.missedCount ? <li className="text-missed"><span className="g-num">{data.missedCount}</span> missed</li> : null}
-            {data.upcomingCount ? <li className="g-sub"><span className="g-num">{data.upcomingCount}</span> still to come</li> : null}
-            {data.unplannedRunCount ? <li className="g-sub"><span className="g-num">{data.unplannedRunCount}</span> extra {data.unplannedRunCount === 1 ? 'run' : 'runs'}</li> : null}
+            <li className="g-sub"><span className="g-num text-g-text">{data.plannedCount ?? 0}</span> {t('planned')}</li>
+            {data.partialCount ? <li className="text-partial"><span className="g-num">{data.partialCount}</span> {t('partial')}</li> : null}
+            {data.missedCount ? <li className="text-missed"><span className="g-num">{data.missedCount}</span> {t('missed')}</li> : null}
+            {data.upcomingCount ? <li className="g-sub"><span className="g-num">{data.upcomingCount}</span> {t('still to come')}</li> : null}
+            {data.unplannedRunCount ? <li className="g-sub"><span className="g-num">{data.unplannedRunCount}</span> {tn(data.unplannedRunCount, 'extra run', 'extra runs')}</li> : null}
           </ul>
         </div>
       ) : (
-        <LoadableNote state={weekly} unavailable="The weekly plan is not available yet." />
+        <LoadableNote state={weekly} unavailable={t('The weekly plan is not available yet.')} />
       )}
     </CardShell>
   );
@@ -191,11 +192,11 @@ type WeekWorkoutsCardProps = {
 };
 
 function formatPlanned(row: WeekWorkoutRow) {
-  return row.plannedDistanceKm !== null ? `${row.plannedDistanceKm.toFixed(1)} km` : '—';
+  return row.plannedDistanceKm !== null ? `${row.plannedDistanceKm.toFixed(1)} ${t('km')}` : '—';
 }
 
 function formatActual(row: WeekWorkoutRow) {
-  return row.actualDistanceKm !== null ? `${row.actualDistanceKm.toFixed(1)} km` : '—';
+  return row.actualDistanceKm !== null ? `${row.actualDistanceKm.toFixed(1)} ${t('km')}` : '—';
 }
 
 function StepsHit({ row }: { row: WeekWorkoutRow }) {
@@ -206,7 +207,7 @@ function StepsHit({ row }: { row: WeekWorkoutRow }) {
         max={row.stepsTotal}
         tone={row.status === 'partial' ? 'partial' : 'actual'}
         valueLabel={`${row.stepsHit}/${row.stepsTotal}`}
-        ariaLabel={`${row.stepsHit} of ${row.stepsTotal} steps hit`}
+        ariaLabel={t('{hit} of {total} steps hit', { hit: row.stepsHit, total: row.stepsTotal })}
       />
     );
   }
@@ -238,7 +239,7 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
       setLinkTarget(null);
       onChanged();
     } catch (error) {
-      setActionError(toApiError(error).message || 'Could not link the run.');
+      setActionError(toApiError(error).message || t('Could not link the run.'));
     } finally {
       setBusy(false);
     }
@@ -253,7 +254,7 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
       setUnlinkTarget(null);
       onChanged();
     } catch (error) {
-      setActionError(toApiError(error).message || 'Could not unlink the run.');
+      setActionError(toApiError(error).message || t('Could not unlink the run.'));
     } finally {
       setBusy(false);
     }
@@ -261,15 +262,15 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
 
   const rowActions = (row: WeekWorkoutRow) => (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
-      <button type="button" className="g-btn g-btn-sm" onClick={() => onOpen(row)} aria-label={`Open ${row.name}`}>
-        {row.activityId ? 'Details' : 'Open'}
+      <button type="button" className="g-btn g-btn-sm" onClick={() => onOpen(row)} aria-label={t('Open {name}', { name: row.name })}>
+        {row.activityId ? t('Details') : t('Open')}
       </button>
       {row.activityId ? (
-        <button type="button" className="g-icon-btn" onClick={() => setUnlinkTarget(row)} aria-label={`Unlink run from ${row.name}`} title="Unlink run">
+        <button type="button" className="g-icon-btn" onClick={() => setUnlinkTarget(row)} aria-label={t('Unlink run from {name}', { name: row.name })} title={t('Unlink run')}>
           <Unlink className="h-4 w-4" aria-hidden="true" />
         </button>
       ) : canLinkRun(row, todayIso) ? (
-        <button type="button" className="g-icon-btn" onClick={() => setLinkTarget(row)} aria-label={`Link a run to ${row.name}`} title="Link a run">
+        <button type="button" className="g-icon-btn" onClick={() => setLinkTarget(row)} aria-label={t('Link a run to {name}', { name: row.name })} title={t('Link a run')}>
           <Link2 className="h-4 w-4" aria-hidden="true" />
         </button>
       ) : null}
@@ -279,27 +280,27 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
   return (
     <GlassCard as="section" aria-labelledby="athlete-week-workouts" className="flex min-w-0 flex-col gap-3">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <h2 className="g-label m-0" id="athlete-week-workouts">Workouts · planned vs actual</h2>
+        <h2 className="g-label m-0" id="athlete-week-workouts">{t('Workouts · planned vs actual')}</h2>
         {navigator}
       </div>
 
       {!data ? (
-        <LoadableNote state={weekly} unavailable="The weekly planned-vs-actual view is not available yet. The full workout list below still works." />
+        <LoadableNote state={weekly} unavailable={t('The weekly planned-vs-actual view is not available yet. The full workout list below still works.')} />
       ) : rows.length === 0 ? (
-        <p className="g-small g-muted m-0 py-2">No planned workouts this week.</p>
+        <p className="g-small g-muted m-0 py-2">{t('No planned workouts this week.')}</p>
       ) : (
         <>
           <div className="g-table-scroll hidden lg:block">
             <table className="g-table">
               <thead>
                 <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Workout</th>
-                  <th scope="col">Planned</th>
-                  <th scope="col">Actual</th>
-                  <th scope="col" className="w-[18%]">Steps hit</th>
-                  <th scope="col">Status</th>
-                  <th scope="col"><span className="sr-only">Actions</span></th>
+                  <th scope="col">{t('Date')}</th>
+                  <th scope="col">{t('Workout')}</th>
+                  <th scope="col">{t('Planned')}</th>
+                  <th scope="col">{t('Actual')}</th>
+                  <th scope="col" className="w-[18%]">{t('Steps hit')}</th>
+                  <th scope="col">{t('Status')}</th>
+                  <th scope="col"><span className="sr-only">{t('Actions')}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -331,7 +332,7 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
                 <span className="g-h3 break-words">{row.name}</span>
                 {row.athleteFeedback ? <FeedbackChips feedback={row.athleteFeedback} /> : null}
                 <div className="g-small flex min-w-0 items-center justify-between gap-3">
-                  <span className="g-sub">Plan {formatPlanned(row)}</span>
+                  <span className="g-sub">{t('Plan {distance}', { distance: formatPlanned(row) })}</span>
                   <span className="g-num">{row.actualDistanceKm !== null ? formatActual(row) : ''}</span>
                 </div>
                 {row.stepsHit !== null && row.stepsTotal ? <StepsHit row={row} /> : null}
@@ -344,10 +345,10 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
 
       {data && extraRuns.length > 0 ? (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="g-small g-muted">Extra runs:</span>
+          <span className="g-small g-muted">{t('Extra runs:')}</span>
           {extraRuns.map((run) => (
             <ToneBadge key={run.activityId} tone="neutral">
-              {formatShortDay(run.localDate ?? '')}{typeof run.distanceKm === 'number' ? ` · ${run.distanceKm.toFixed(1)} km` : ''}
+              {formatShortDay(run.localDate ?? '')}{typeof run.distanceKm === 'number' ? ` · ${run.distanceKm.toFixed(1)} ${t('km')}` : ''}
             </ToneBadge>
           ))}
         </div>
@@ -356,16 +357,16 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
       <Dialog open={Boolean(linkTarget)} onOpenChange={(open) => (!open && !busy ? setLinkTarget(null) : undefined)}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Link a run</DialogTitle>
+            <DialogTitle>{t('Link a run')}</DialogTitle>
             <DialogDescription>
-              {linkTarget ? `Choose the run that counts for "${linkTarget.name}" (${formatShortDay(linkTarget.date)}). A manual link is kept even if the activity syncs again.` : ''}
+              {linkTarget ? t('Choose the run that counts for "{name}" ({date}). A manual link is kept even if the activity syncs again.', { name: linkTarget.name, date: formatShortDay(linkTarget.date) }) : ''}
             </DialogDescription>
           </DialogHeader>
           {extraRuns.length === 0 ? (
-            <p className="g-small g-muted m-0">No unlinked runs this week. Runs appear here after they sync from Garmin.</p>
+            <p className="g-small g-muted m-0">{t('No unlinked runs this week. Runs appear here after they sync from Garmin.')}</p>
           ) : (
             <fieldset className="m-0 flex flex-col gap-2 border-0 p-0">
-              <legend className="sr-only">Unlinked runs this week</legend>
+              <legend className="sr-only">{t('Unlinked runs this week')}</legend>
               {extraRuns.map((run) => (
                 <label key={run.activityId} className="g-tile flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2">
                   <input
@@ -376,10 +377,10 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
                     onChange={() => setSelectedRunId(run.activityId)}
                   />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-sm">{run.name?.trim() || 'Run'}</span>
+                    <span className="truncate text-sm">{run.name?.trim() || t('Run')}</span>
                     <span className="g-small g-muted">
                       {formatShortDay(run.localDate ?? '')}
-                      {typeof run.distanceKm === 'number' ? ` · ${run.distanceKm.toFixed(1)} km` : ''}
+                      {typeof run.distanceKm === 'number' ? ` · ${run.distanceKm.toFixed(1)} ${t('km')}` : ''}
                     </span>
                   </span>
                 </label>
@@ -388,9 +389,9 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
           )}
           {actionError ? <p className="g-small text-missed m-0" role="alert">{actionError}</p> : null}
           <DialogFooter>
-            <button type="button" className="g-btn" onClick={() => setLinkTarget(null)} disabled={busy}>Cancel</button>
+            <button type="button" className="g-btn" onClick={() => setLinkTarget(null)} disabled={busy}>{t('Cancel')}</button>
             <button type="button" className="g-btn g-btn-accent" onClick={() => void confirmLink()} disabled={busy || !selectedRunId}>
-              {busy ? 'Linking...' : 'Link run'}
+              {busy ? t('Linking...') : t('Link run')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -399,16 +400,16 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
       <Dialog open={Boolean(unlinkTarget)} onOpenChange={(open) => (!open && !busy ? setUnlinkTarget(null) : undefined)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Unlink this run?</DialogTitle>
+            <DialogTitle>{t('Unlink this run?')}</DialogTitle>
             <DialogDescription>
-              {unlinkTarget ? `"${unlinkTarget.name}" goes back to planned or missed, and this run will not be matched to it automatically again.` : ''}
+              {unlinkTarget ? t('"{name}" goes back to planned or missed, and this run will not be matched to it automatically again.', { name: unlinkTarget.name }) : ''}
             </DialogDescription>
           </DialogHeader>
           {actionError ? <p className="g-small text-missed m-0" role="alert">{actionError}</p> : null}
           <DialogFooter>
-            <button type="button" className="g-btn" onClick={() => setUnlinkTarget(null)} disabled={busy}>Cancel</button>
+            <button type="button" className="g-btn" onClick={() => setUnlinkTarget(null)} disabled={busy}>{t('Cancel')}</button>
             <button type="button" className="g-btn g-btn-accent" onClick={() => void confirmUnlink()} disabled={busy}>
-              {busy ? 'Unlinking...' : 'Unlink run'}
+              {busy ? t('Unlinking...') : t('Unlink run')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -453,7 +454,7 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
       onProfileChange(await updateCoachAthleteHrZones(athleteId, validation.payload));
       setEditorOpen(false);
     } catch (error) {
-      setSaveError(toApiError(error).message || 'Could not save the zones.');
+      setSaveError(toApiError(error).message || t('Could not save the zones.'));
     } finally {
       setSaving(false);
     }
@@ -466,7 +467,7 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
       onProfileChange(await resetCoachAthleteHrZones(athleteId));
       setEditorOpen(false);
     } catch (error) {
-      setSaveError(toApiError(error).message || 'Could not reset the zones.');
+      setSaveError(toApiError(error).message || t('Could not reset the zones.'));
     } finally {
       setSaving(false);
     }
@@ -475,14 +476,14 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
   return (
     <CardShell
       labelId="athlete-hr-zones"
-      title="Heart-rate zones"
+      title={t('Heart-rate zones')}
       action={data ? (
-        <button type="button" className="g-btn g-btn-sm" onClick={openEditor}>Edit zones</button>
+        <button type="button" className="g-btn g-btn-sm" onClick={openEditor}>{t('Edit zones')}</button>
       ) : null}
     >
       {data ? (
         zones.length === 0 ? (
-          <p className="g-small g-muted m-0">No zones yet. Add max HR, resting HR or LTHR to the athlete profile, or set zones manually.</p>
+          <p className="g-small g-muted m-0">{t('No zones yet. Add max HR, resting HR or LTHR to the athlete profile, or set zones manually.')}</p>
         ) : (
           <>
             <p className="g-small g-sub m-0">{describeCoachZoneMethod(data.zones?.method)}</p>
@@ -491,7 +492,7 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
                 <li key={zone.zone} className="flex min-w-0 items-center justify-between gap-3">
                   <span className="flex min-w-0 items-center gap-2">
                     <span className={`g-dot ${zone.colorClass}`} aria-hidden="true" />
-                    <span className="truncate">Z{zone.zone} {zone.name}</span>
+                    <span className="truncate" dir="auto">Z{zone.zone} {zone.name}</span>
                   </span>
                   <span className="g-num shrink-0">{zone.range}</span>
                 </li>
@@ -500,15 +501,15 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
           </>
         )
       ) : (
-        <LoadableNote state={profile} unavailable="Heart-rate zones are not available yet." />
+        <LoadableNote state={profile} unavailable={t('Heart-rate zones are not available yet.')} />
       )}
 
       <Dialog open={editorOpen} onOpenChange={(open) => (!open && !saving ? setEditorOpen(false) : undefined)}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Edit heart-rate zones</DialogTitle>
+            <DialogTitle>{t('Edit heart-rate zones')}</DialogTitle>
             <DialogDescription>
-              Five zones in whole bpm ({ZONE_BPM_RANGE.min}–{ZONE_BPM_RANGE.max}). Each zone starts 1 bpm above the previous one; changing a bound moves its neighbour.
+              {t('Five zones in whole bpm ({min}–{max}). Each zone starts 1 bpm above the previous one; changing a bound moves its neighbour.', { min: ZONE_BPM_RANGE.min, max: ZONE_BPM_RANGE.max })}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-3">
@@ -524,7 +525,7 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
                       Z{row.zone}
                     </span>
                     <div className="g-field">
-                      <label htmlFor={lowId}>Low (bpm)</label>
+                      <label htmlFor={lowId}>{t('Low (bpm)')}</label>
                       <input
                         id={lowId}
                         inputMode="numeric"
@@ -535,7 +536,7 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
                       />
                     </div>
                     <div className="g-field">
-                      <label htmlFor={highId}>High (bpm)</label>
+                      <label htmlFor={highId}>{t('High (bpm)')}</label>
                       <input
                         id={highId}
                         inputMode="numeric"
@@ -554,11 +555,11 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
           {saveError ? <p className="g-small text-missed m-0" role="alert">{saveError}</p> : null}
           <DialogFooter className="flex-wrap gap-2">
             {hasCustom ? (
-              <button type="button" className="g-btn sm:me-auto" onClick={() => void reset()} disabled={saving}>Reset to calculated</button>
+              <button type="button" className="g-btn sm:me-auto" onClick={() => void reset()} disabled={saving}>{t('Reset to calculated')}</button>
             ) : null}
-            <button type="button" className="g-btn" onClick={() => setEditorOpen(false)} disabled={saving}>Cancel</button>
+            <button type="button" className="g-btn" onClick={() => setEditorOpen(false)} disabled={saving}>{t('Cancel')}</button>
             <button type="button" className="g-btn g-btn-accent" onClick={() => void save()} disabled={saving}>
-              {saving ? 'Saving...' : 'Save zones'}
+              {saving ? t('Saving...') : t('Save zones')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -574,21 +575,21 @@ export function TrainingLoadCard({ load }: { load: Loadable<TrainingLoadResponse
   const data = load.status === 'ready' ? load.data : null;
   const bars = useMemo(() => buildTrainingLoadBars(data?.weeks), [data]);
   const withoutHr = bars.reduce((sum, bar) => sum + bar.activitiesWithoutHr, 0);
-  const description = bars.map((bar) => `Week of ${bar.label}: ${Math.round(bar.trimp)}${bar.isCurrentWeek ? ' (so far)' : ''}`).join(', ');
+  const description = bars.map((bar) => (bar.isCurrentWeek ? t('Week of {label}: {value} (so far)', { label: bar.label, value: Math.round(bar.trimp) }) : t('Week of {label}: {value}', { label: bar.label, value: Math.round(bar.trimp) }))).join(', ');
 
   return (
-    <CardShell labelId="athlete-training-load" title="Training load · TRIMP">
+    <CardShell labelId="athlete-training-load" title={t('Training load · TRIMP')}>
       {!data ? (
-        <LoadableNote state={load} unavailable="Training load is not available yet." />
+        <LoadableNote state={load} unavailable={t('Training load is not available yet.')} />
       ) : data.garminConnected === false ? (
-        <p className="g-small g-muted m-0">No Garmin connection, so there is no training load to show.</p>
+        <p className="g-small g-muted m-0">{t('No Garmin connection, so there is no training load to show.')}</p>
       ) : data.hrInputsAvailable === false ? (
-        <p className="g-small g-muted m-0">Add resting HR and max HR to the athlete profile to see training load.</p>
+        <p className="g-small g-muted m-0">{t('Add resting HR and max HR to the athlete profile to see training load.')}</p>
       ) : !hasAnyTrainingLoad(bars) ? (
-        <p className="g-small g-muted m-0">No scored runs in these weeks yet.</p>
+        <p className="g-small g-muted m-0">{t('No scored runs in these weeks yet.')}</p>
       ) : (
         <>
-          <div className="flex h-28 min-w-0 items-end gap-1.5" role="img" aria-label={`Weekly training load: ${description}`}>
+          <div className="flex h-28 min-w-0 items-end gap-1.5" role="img" aria-label={t('Weekly training load: {description}', { description })}>
             {bars.map((bar) => (
               <div key={bar.weekStart} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${bar.label}: ${Math.round(bar.trimp)}`}>
                 <div
@@ -604,10 +605,10 @@ export function TrainingLoadCard({ load }: { load: Loadable<TrainingLoadResponse
           </div>
           <div className="g-small g-muted flex min-w-0 justify-between gap-2" aria-hidden="true">
             <span>{bars[0]?.label}</span>
-            <span>This week (so far)</span>
+            <span>{t('This week (so far)')}</span>
           </div>
           {withoutHr > 0 ? (
-            <p className="g-small g-muted m-0">{withoutHr} {withoutHr === 1 ? 'run has' : 'runs have'} no heart-rate data and {withoutHr === 1 ? 'is' : 'are'} not counted.</p>
+            <p className="g-small g-muted m-0">{tn(withoutHr, '{count} run has no heart-rate data and is not counted.', '{count} runs have no heart-rate data and are not counted.')}</p>
           ) : null}
         </>
       )}

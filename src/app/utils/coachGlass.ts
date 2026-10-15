@@ -8,6 +8,7 @@ import type {
   WeeklySummaryActivityItem,
   WeeklySummaryPlannedItem,
 } from '../api/planning-contracts';
+import { getLocale, t, tk, tn } from '../i18n/i18n.ts';
 import { compareAttention, getAttentionReasonInfo, sortReasonsByUrgency } from './needsAttention.ts';
 
 // Pure helpers for the Glass coach screens (Hub, Athletes roster, Athlete view): week navigation,
@@ -27,8 +28,7 @@ export function isEndpointUnavailable(error: unknown): boolean {
 // Weeks (Sunday first). Dates are ISO yyyy-MM-dd strings; arithmetic runs in UTC so the result
 // never depends on the browser time zone.
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const WEEKDAYS = [tk('Sun'), tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat')] as const;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function parseIsoDate(iso: string | null | undefined): Date | null {
@@ -77,23 +77,26 @@ export function formatWeekRange(weekStart: string): string {
   if (!start) return '';
   const end = new Date(start.getTime());
   end.setUTCDate(end.getUTCDate() + 6);
-  const startLabel = `${MONTHS[start.getUTCMonth()]} ${start.getUTCDate()}`;
-  const endLabel = `${MONTHS[end.getUTCMonth()]} ${end.getUTCDate()}`;
-  return start.getUTCFullYear() === end.getUTCFullYear()
-    ? `${startLabel} – ${endLabel}`
-    : `${startLabel}, ${start.getUTCFullYear()} – ${endLabel}, ${end.getUTCFullYear()}`;
+  const sameYear = start.getUTCFullYear() === end.getUTCFullYear();
+  const options: Intl.DateTimeFormatOptions = sameYear
+    ? { month: 'short', day: 'numeric', timeZone: 'UTC' }
+    : { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' };
+  const formatter = new Intl.DateTimeFormat(getLocale(), options);
+  return `${formatter.format(start)} – ${formatter.format(end)}`;
 }
 
 /** "Mon 12" */
 export function formatShortDay(iso: string): string {
   const date = parseIsoDate(iso);
-  return date ? `${WEEKDAYS[date.getUTCDay()]} ${date.getUTCDate()}` : '';
+  return date ? `${t(WEEKDAYS[date.getUTCDay()])} ${date.getUTCDate()}` : '';
 }
 
 /** "Oct 6" */
 export function formatMonthDay(iso: string): string {
   const date = parseIsoDate(iso);
-  return date ? `${MONTHS[date.getUTCMonth()]} ${date.getUTCDate()}` : '';
+  return date
+    ? new Intl.DateTimeFormat(getLocale(), { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(date)
+    : '';
 }
 
 export function daysBetween(fromIso: string, toIso: string): number | null {
@@ -108,9 +111,9 @@ export function formatLastRun(lastRunDate: string | null | undefined, todayIso: 
   if (!lastRunDate) return null;
   const days = daysBetween(lastRunDate, todayIso);
   if (days === null) return null;
-  if (days <= 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days < 7) return `${days} days ago`;
+  if (days <= 0) return t('Today');
+  if (days === 1) return t('Yesterday');
+  if (days < 7) return tn(days, '{count} day ago', '{count} days ago');
   return formatMonthDay(lastRunDate);
 }
 
@@ -170,11 +173,11 @@ export type GarminBadge = { label: string; tone: 'actual' | 'partial' | 'neutral
 export function describeGarminStatus(status: string | null | undefined): GarminBadge | null {
   switch ((status ?? '').trim().toLowerCase()) {
     case 'connected':
-      return { label: 'Connected', tone: 'actual' };
+      return { label: t('Connected'), tone: 'actual' };
     case 'needs_reconnect':
-      return { label: 'Reconnect', tone: 'partial' };
+      return { label: t('Reconnect'), tone: 'partial' };
     case 'not_connected':
-      return { label: 'Not linked', tone: 'neutral' };
+      return { label: t('Not linked'), tone: 'neutral' };
     default:
       return null;
   }
@@ -192,15 +195,16 @@ export type RosterSortKey = 'attention' | 'name' | 'group' | 'vdot' | 'week' | '
 
 export const DEFAULT_ROSTER_SORT: RosterSortKey = 'attention';
 
+/** `label` is an English key: render it with t(label). */
 export const ROSTER_SORT_OPTIONS: ReadonlyArray<{ value: RosterSortKey; label: string }> = [
-  { value: 'attention', label: 'Needs attention first' },
-  { value: 'name', label: 'Name' },
-  { value: 'group', label: 'Group' },
-  { value: 'vdot', label: 'VDOT' },
-  { value: 'week', label: 'This week' },
-  { value: 'adherence', label: 'Done' },
-  { value: 'compliance', label: 'On target' },
-  { value: 'lastRun', label: 'Last run' },
+  { value: 'attention', label: tk('Needs attention first') },
+  { value: 'name', label: tk('Name') },
+  { value: 'group', label: tk('Group') },
+  { value: 'vdot', label: tk('VDOT') },
+  { value: 'week', label: tk('This week') },
+  { value: 'adherence', label: tk('Done') },
+  { value: 'compliance', label: tk('On target') },
+  { value: 'lastRun', label: tk('Last run') },
 ];
 export type SortDirection = 'asc' | 'desc';
 
@@ -253,7 +257,7 @@ export function athleteDisplayName(athlete: RosterSourceAthlete): string {
   return athlete.displayName?.trim()
     || `${athlete.firstName ?? ''} ${athlete.lastName ?? ''}`.trim()
     || athlete.email?.trim()
-    || 'Athlete';
+    || t('Athlete');
 }
 
 function numberOrNull(value: number | null | undefined): number | null {
@@ -436,27 +440,27 @@ export function updateZoneEditorRow(rows: ReadonlyArray<ZoneEditorRow>, index: n
 export function validateZoneEditor(rows: ReadonlyArray<ZoneEditorRow>): ZoneEditorValidation {
   const rowErrors = Array.from({ length: ZONE_COUNT }, () => '');
   if (rows.length !== ZONE_COUNT) {
-    return { payload: null, rowErrors: rowErrors.map(() => 'Exactly 5 zones are required.') };
+    return { payload: null, rowErrors: rowErrors.map(() => t('Exactly 5 zones are required.')) };
   }
 
   const values = rows.map((row) => ({ low: parseWholeBpm(row.low), high: parseWholeBpm(row.high) }));
   values.forEach((value, index) => {
     const label = `Z${index + 1}`;
     if (value.low === null || value.high === null) {
-      rowErrors[index] = `${label}: enter whole bpm values for both bounds.`;
+      rowErrors[index] = t('{label}: enter whole bpm values for both bounds.', { label });
       return;
     }
     if ([value.low, value.high].some((bpm) => bpm < ZONE_BPM_RANGE.min || bpm > ZONE_BPM_RANGE.max)) {
-      rowErrors[index] = `${label}: values must be between ${ZONE_BPM_RANGE.min} and ${ZONE_BPM_RANGE.max} bpm.`;
+      rowErrors[index] = t('{label}: values must be between {min} and {max} bpm.', { label, min: ZONE_BPM_RANGE.min, max: ZONE_BPM_RANGE.max });
       return;
     }
     if (value.low > value.high) {
-      rowErrors[index] = `${label}: the low bound must not be above the high bound.`;
+      rowErrors[index] = t('{label}: the low bound must not be above the high bound.', { label });
       return;
     }
     const previous = values[index - 1];
     if (index > 0 && previous?.high !== null && previous?.high !== undefined && value.low !== previous.high + 1) {
-      rowErrors[index] = `${label}: must start at ${previous.high + 1} bpm (Z${index} high + 1).`;
+      rowErrors[index] = t('{label}: must start at {start} bpm (Z{prev} high + 1).', { label, start: previous.high + 1, prev: index });
     }
   });
 
@@ -470,16 +474,16 @@ export function validateZoneEditor(rows: ReadonlyArray<ZoneEditorRow>): ZoneEdit
 }
 
 const COACH_METHOD_LABEL: Record<string, string> = {
-  custom: 'Set by coach',
-  lthr: 'From LTHR',
-  hrr: 'Karvonen (heart-rate reserve)',
-  max_hr: '% of max HR',
-  estimated: 'Estimated from age',
-  none: 'Not available',
+  custom: tk('Set by coach'),
+  lthr: tk('From LTHR'),
+  hrr: tk('Karvonen (heart-rate reserve)'),
+  max_hr: tk('% of max HR'),
+  estimated: tk('Estimated from age'),
+  none: tk('Not available'),
 };
 
 export function describeCoachZoneMethod(method: string | null | undefined): string {
-  return COACH_METHOD_LABEL[(method ?? '').trim().toLowerCase()] ?? 'Calculated';
+  return t(COACH_METHOD_LABEL[(method ?? '').trim().toLowerCase()] ?? tk('Calculated'));
 }
 
 // ---------------------------------------------------------------------------------------------

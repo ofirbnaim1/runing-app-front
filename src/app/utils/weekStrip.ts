@@ -2,18 +2,20 @@
 // Each status has its own shape (filled, half, ×, hollow, small dot, empty) as well as a colour,
 // and a spoken label such as "Tue: missed". Pure, no React, so it runs under `node --test`.
 
+import { t, tk } from '../i18n/i18n.ts';
+
 export const WEEK_STRIP_STATUSES = ['done', 'partial', 'missed', 'planned', 'unplanned_run', 'rest'] as const;
 
 export type WeekStripStatus = (typeof WEEK_STRIP_STATUSES)[number];
 
-/** How a day is read aloud and in the tooltip. */
+/** How a day is read aloud and in the tooltip (English keys: render with t()). */
 export const WEEK_STRIP_STATUS_WORDS: Readonly<Record<WeekStripStatus, string>> = {
-  done: 'done',
-  partial: 'partly done',
-  missed: 'missed',
-  planned: 'planned',
-  unplanned_run: 'unplanned run',
-  rest: 'rest',
+  done: tk('done'),
+  partial: tk('partly done'),
+  missed: tk('missed'),
+  planned: tk('planned'),
+  unplanned_run: tk('unplanned run'),
+  rest: tk('rest'),
 };
 
 export type WeekStripDay = {
@@ -28,7 +30,7 @@ export type WeekStripDay = {
   isToday: boolean;
 };
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+const WEEKDAYS = [tk('Sun'), tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat')] as const;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 /** A backend status as one of the six strip statuses; anything unknown reads as rest. */
@@ -58,12 +60,13 @@ export function buildWeekStrip(
     const weekday = weekdayOf(date);
     if (!weekday || byDate.has(date)) return;
     const status = normalizeWeekDayStatus(day?.status);
+    const weekdayLabel = t(weekday);
     byDate.set(date, {
       date,
-      weekday,
-      initial: weekday.charAt(0),
+      weekday: weekdayLabel,
+      initial: weekdayLabel.charAt(0),
       status,
-      label: `${weekday}: ${WEEK_STRIP_STATUS_WORDS[status]}`,
+      label: t('{weekday}: {status}', { weekday: weekdayLabel, status: t(WEEK_STRIP_STATUS_WORDS[status]) }),
       isToday: date === todayIso,
     });
   });
@@ -76,6 +79,15 @@ export function summarizeWeekStrip(days: ReadonlyArray<Pick<WeekStripDay, 'statu
   days.forEach((day) => counts.set(day.status, (counts.get(day.status) ?? 0) + 1));
   return WEEK_STRIP_STATUSES
     .filter((status) => status !== 'rest' && counts.get(status))
-    .map((status) => `${counts.get(status)} ${WEEK_STRIP_STATUS_WORDS[status]}`)
+    .map((status) => {
+      const count = counts.get(status) ?? 0;
+      switch (status) {
+        case 'done': return t('{count} done', { count });
+        case 'partial': return t('{count} partly done', { count });
+        case 'missed': return t('{count} missed', { count });
+        case 'planned': return t('{count} planned', { count });
+        default: return t('{count} unplanned run', { count });
+      }
+    })
     .join(' · ');
 }

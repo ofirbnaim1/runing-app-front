@@ -30,16 +30,21 @@ test('coach detail origins retain the selected athlete and overview restores it'
 
   assert.match(athleteView, /readAthleteViewParams\(searchParams\.toString\(\)\)/);
   assert.match(athleteView, /athleteOverviewRoute = `\/planning\/athlete-view\?athleteId=\$\{encodeURIComponent\(selectedAthleteId\)\}`/);
+<<<<<<< HEAD
   assert.match(athleteView, /label: 'Athlete Workouts'/);
   assert.match(details, /to: '\/planning\/athlete-view', label: t\('Athlete'\)/);
+=======
+  assert.match(athleteView, /label: t\('Athlete'\)/);
+  assert.match(details, /to: '\/planning\/athlete-view', label: 'Athlete Workouts'/);
+>>>>>>> feat/i18n-c
 });
 
 test('planning hub origin is retained for the coach athlete overview', () => {
   const dashboard = read('src/app/screens/PlanningDashboard.tsx');
   const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
 
-  assert.match(dashboard, /card\.key === 'athleteView'[\s\S]*?withBackNavigation\(\{\}, \{ to: '\/planning', label: 'Planning' \}\)/);
-  assert.match(athleteView, /allowedOrigins=\{\[\{ to: '\/planning', label: 'Planning' \}\]\}/);
+  assert.match(dashboard, /card\.key === 'athleteView'[\s\S]*?withBackNavigation\(\{\}, hubBack\(\)\)/);
+  assert.match(athleteView, /allowedOrigins=\{\[\{ to: '\/planning', label: t\('Planning'\) \}\]\}/);
 });
 
 test('coach workout detail failure states retain deterministic Back navigation', () => {
@@ -65,7 +70,7 @@ test('athlete overview direct entry returns to Athletes and settings child retur
   const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
   const changePassword = read('src/app/screens/ChangePassword.tsx');
 
-  assert.match(athleteView, /fallback=\{\{ to: '\/planning\/athletes', label: 'Athletes' \}\}/);
+  assert.match(athleteView, /fallback=\{\{ to: '\/planning\/athletes', label: t\('Athletes'\) \}\}/);
   assert.match(changePassword, /!mustChangePassword/);
   assert.match(changePassword, /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('Settings'\) \}\}/);
   // Profile opens from Settings now, so it leads back there.

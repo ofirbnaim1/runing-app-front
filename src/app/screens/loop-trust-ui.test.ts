@@ -91,7 +91,7 @@ test('Schedule workout on an athlete page opens the Library with that athlete pr
   const planned = read('src/app/screens/PlanningPlannedWorkouts.tsx');
 
   assert.match(athleteView, /const assignWorkoutPath = buildAssignWorkoutPath\(isAthleteMode \? selectedAthleteId : ''\)/);
-  assert.equal(athleteView.split('to={assignWorkoutPath}>Schedule workout</Link>').length - 1, 2);
+  assert.equal(athleteView.split("to={assignWorkoutPath}>{t('Schedule workout')}</Link>").length - 1, 2);
   assert.equal(athleteView.includes('Assign workout'), false);
   assert.equal(athleteView.includes('to="/planning/planned-workouts"'), false);
   // The phone button is a full 44px button.

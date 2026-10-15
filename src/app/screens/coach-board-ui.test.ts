@@ -39,8 +39,8 @@ test('the board drags with pointer events, no drag-and-drop library', () => {
 
 test('the board is keyboard reachable, scrolls inside itself and keeps the athlete column in view', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
-  assert.match(board, /<DropdownMenuItem onClick=\{\(\) => \{ onOpenChange\(false\); onMoveTo\(\); \}\}>\s*Move to…/);
-  assert.match(board, /aria-label=\{`Schedule a workout for \$\{row\.name\} on \$\{formatDayLabel\(cell\.date\)\}`\}/);
+  assert.match(board, /<DropdownMenuItem onClick=\{\(\) => \{ onOpenChange\(false\); onMoveTo\(\); \}\}>\s*\{t\('Move to…'\)\}/);
+  assert.match(board, /aria-label=\{t\('Schedule a workout for \{name\} on \{day\}', \{ name: row\.name, day: formatDayLabel\(cell\.date\) \}\)\}/);
   assert.match(board, /overflow-x-auto/);
   assert.match(board, /scope="row" className="sticky start-0/);
   assert.match(board, /min-w-\[5\.5rem\]/);
