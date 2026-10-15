@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { getAccessToken } from '../session';
+import { endsSession } from '../utils/sessionExpiry';
 
 // Source of truth for the frontend API base URL:
 // VITE_API_URL from the active Vite environment files.
@@ -46,6 +47,25 @@ apiClient.interceptors.request.use((config) => {
 
   return config;
 });
+
+let sessionEndedHandler: (() => void) | null = null;
+
+// The session provider registers this so a rejected token signs the person out once,
+// instead of every screen showing its own error.
+export function setSessionEndedHandler(handler: (() => void) | null) {
+  sessionEndedHandler = handler;
+}
+
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (endsSession(error)) {
+      sessionEndedHandler?.();
+    }
+
+    return Promise.reject(error);
+  },
+);
 
 const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.';
 export const NETWORK_ERROR_MESSAGE = 'Could not reach RunCompare. Check your internet connection and try again.';
