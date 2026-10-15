@@ -143,3 +143,14 @@ test('day and week labels are locale-independent', () => {
   assert.equal(formatWeekRange('2026-10-12'), 'Oct 12 – 18');
   assert.equal(formatWeekRange('2026-09-28'), 'Sep 28 – Oct 4');
 });
+
+test('board day keys come from the UTC fields, not toISOString()', async () => {
+  const { toIsoDate } = await import('./assignment-board.ts');
+  const { readFileSync } = await import('node:fs');
+  assert.equal(toIsoDate(new Date(Date.UTC(2026, 9, 15))), '2026-10-15');
+  assert.equal(toIsoDate(new Date(Date.UTC(2026, 11, 31, 23, 59))), '2026-12-31');
+  for (const file of ['assignment-board.ts', 'schedule-weeks.ts']) {
+    const source = readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(source, /toISOString\(\)\.slice\(0, 10\)/, file);
+  }
+});

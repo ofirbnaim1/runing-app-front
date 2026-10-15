@@ -56,8 +56,14 @@ function parseIsoDate(value: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+/**
+ * yyyy-MM-dd of a UTC-midnight date made by parseIsoDate. Board maths keeps day keys in UTC so the
+ * browser time zone never shifts a day; read the UTC fields, never toISOString() on a local date.
+ */
 export function toIsoDate(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(date.getUTCDate()).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${month}-${day}`;
 }
 
 /** Local calendar date of `now` as yyyy-MM-dd. */

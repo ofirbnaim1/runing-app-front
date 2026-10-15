@@ -1,4 +1,4 @@
-import { addDaysIso, describeBoardDay, formatWeekRange } from './assignment-board.ts';
+import { addDaysIso, describeBoardDay, formatWeekRange, toIsoDate } from './assignment-board.ts';
 
 // Week maths for scheduling on yyyy-MM-dd strings. Weeks start on Sunday, like the coach hub and
 // the copy-week endpoint; arithmetic runs in UTC so the browser time zone never shifts a day.
@@ -21,7 +21,7 @@ export function startOfWeek(value: string): string {
   const date = parseIsoDate(value);
   if (!date) return value;
   date.setUTCDate(date.getUTCDate() - date.getUTCDay());
-  return date.toISOString().slice(0, 10);
+  return toIsoDate(date);
 }
 
 /** A real date that falls on a Sunday. */
