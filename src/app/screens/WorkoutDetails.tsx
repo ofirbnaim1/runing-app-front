@@ -7,6 +7,7 @@ import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
 import { GlassCard, GlassEmptyState, GlassLoadingState, ProgressBar, Ring, StatusBadge, ToneBadge } from '../components/glass';
 import { PageBackNavigation } from '../components/PageBackNavigation';
+import { compareHref } from '../navigation/compareSelection.ts';
 import { AthleteFeedbackCard, AthleteFeedbackReadOnlyCard, FEEDBACK_CARD_ID } from '../components/workouts/AthleteFeedback';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatDurationText, formatPace, formatPaceRange, formatPaceText } from '../utils/formatters';
@@ -292,7 +293,7 @@ export function WorkoutDetails() {
             <div className="g-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{formatAppDate(workout.localDate || workout.activityDate || workout.date)}{startTime ? ` · ${startTime}` : ''}</span><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{workout.sport}</span>{workoutOrigin === 'garmin' ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{getRunOriginLabel(workoutOrigin)}</span></> : null}{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</div>
           </div>
           {canCompare ? (
-            <button type="button" className="g-btn g-btn-sm" onClick={() => navigate('/compare', { state: { selectedWorkoutIds: [workout.activityId] } })}>
+            <button type="button" className="g-btn g-btn-sm" onClick={() => navigate(compareHref([workout.activityId]))}>
               <GitCompareArrows aria-hidden="true" />
               Add to compare
             </button>

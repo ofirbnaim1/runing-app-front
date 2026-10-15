@@ -471,6 +471,9 @@ body::after {
     flex: none;
   }
 
+  /* Link options (route tabs such as Progress) look like the buttons. */
+  a.g-seg-option { text-decoration: none; }
+
   .g-seg-option:hover { color: var(--g-text-2); }
 
   .g-seg-option.is-on,

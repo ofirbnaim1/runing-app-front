@@ -52,3 +52,19 @@ test('runs with different structures get a note and lose the per-segment chart a
   // Totals stay: the Summary matrix is not gated on the structure.
   assert.match(source, /\{totalRow && \(\s*<ComparisonMatrix/);
 });
+
+test('the comparison selection lives in ?ids= with the legacy state as a fallback', () => {
+  const details = readFileSync(resolve(process.cwd(), 'src/app/screens/WorkoutDetails.tsx'), 'utf8');
+
+  assert.match(source, /useState<string\[\]>\(\(\) => resolveCompareIds\(location\.search, location\.state\)\)/);
+  assert.match(source, /compareSearchFor\(selectedWorkoutIds, location\.search\)/);
+  assert.match(source, /\{ replace: true, state: withoutLegacySelection\(location\.state\) \}/);
+  assert.match(details, /navigate\(compareHref\(\[workout\.activityId\]\)\)/);
+  assert.doesNotMatch(details, /state: \{ selectedWorkoutIds/);
+});
+
+test('Compare is the Progress screen: tabs to Weekly and a suggested pair when empty', () => {
+  assert.match(source, /<ProgressTabs active="runs" \/>/);
+  assert.match(source, /suggestComparison\(availableWorkouts\)/);
+  assert.match(source, /Compare these two/);
+});

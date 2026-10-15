@@ -28,7 +28,7 @@ test('coach detail origins retain the selected athlete and overview restores it'
   const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
   const details = read('src/app/screens/WorkoutDetails.tsx');
 
-  assert.match(athleteView, /searchParams\.get\('athleteId'\)/);
+  assert.match(athleteView, /readAthleteViewParams\(searchParams\.toString\(\)\)/);
   assert.match(athleteView, /athleteOverviewRoute = `\/planning\/athlete-view\?athleteId=\$\{encodeURIComponent\(selectedAthleteId\)\}`/);
   assert.match(athleteView, /label: 'Athlete Workouts'/);
   assert.match(details, /to: '\/planning\/athlete-view', label: 'Athlete Workouts'/);
@@ -120,4 +120,12 @@ test('a root layout route restores scroll per history entry and records the Back
   assert.match(routes, /\(location\) => location\.key/);
   assert.match(routes, /<NavigationMemory \/>/);
   assert.match(routes, /element: <RootLayout \/>,\s*children: \[/);
+});
+
+test('the coach athlete overview writes the athlete, group and view back to the URL', () => {
+  const view = read('src/app/screens/PlanningAthleteView.tsx');
+
+  assert.match(view, /readAthleteViewParams\(searchParams\.toString\(\)\)/);
+  assert.match(view, /athleteViewSearch\(\s*\{ view: overviewMode, athleteId: selectedAthleteId, groupId: selectedGroupId \}/);
+  assert.match(view, /setSearchParams\(new URLSearchParams\(nextSearch\), \{ replace: true \}\)/);
 });

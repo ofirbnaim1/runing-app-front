@@ -58,6 +58,7 @@ import {
 } from '../utils/runningActivities';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { withBackNavigation } from '../navigation/backNavigation';
+import { athleteViewSearch, readAthleteViewParams } from '../navigation/athleteViewUrl.ts';
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
 
@@ -316,13 +317,15 @@ function buildGroupOverviewRows(assignments: AssignedWorkout[]) {
 
 export function PlanningAthleteView() {
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { clubId } = getPlanningSession();
-  const [overviewMode, setOverviewMode] = useState<OverviewMode>('athlete');
+  // Who and how the coach is viewing lives in the URL (athleteId, view, groupId).
+  const [initialView] = useState(() => readAthleteViewParams(searchParams.toString()));
+  const [overviewMode, setOverviewMode] = useState<OverviewMode>(initialView.view);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
-  const [selectedAthleteId, setSelectedAthleteId] = useState(() => searchParams.get('athleteId')?.trim() || '');
-  const [selectedGroupId, setSelectedGroupId] = useState('');
+  const [selectedAthleteId, setSelectedAthleteId] = useState(initialView.athleteId);
+  const [selectedGroupId, setSelectedGroupId] = useState(initialView.groupId);
   const [searchQuery, setSearchQuery] = useState('');
   const [workoutSource, setWorkoutSource] = useState<WorkoutSourceFilter>('coach');
   const [filters, setFilters] = useState<AthleteViewFilters>(emptyFilters);
@@ -344,6 +347,20 @@ export function PlanningAthleteView() {
   const [weeklySummary, setWeeklySummary] = useState<Loadable<AthleteWeeklySummaryResponse>>({ status: 'idle' });
   const [trainingProfile, setTrainingProfile] = useState<Loadable<AthleteTrainingProfileDto>>({ status: 'idle' });
   const [trainingLoad, setTrainingLoad] = useState<Loadable<TrainingLoadResponseDto>>({ status: 'idle' });
+
+  // Write the view back without adding history entries, so Back from a workout returns to it.
+  useEffect(() => {
+    const currentSearch = searchParams.toString() ? `?${searchParams.toString()}` : '';
+    const nextSearch = athleteViewSearch(
+      { view: overviewMode, athleteId: selectedAthleteId, groupId: selectedGroupId },
+      currentSearch,
+    );
+    if (nextSearch !== currentSearch) {
+      setSearchParams(new URLSearchParams(nextSearch), { replace: true });
+    }
+    // Only a selection change writes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overviewMode, selectedAthleteId, selectedGroupId]);
 
   const selectedAthlete = useMemo(
     () => athletes.find((athlete) => athlete.athleteId === selectedAthleteId) ?? null,

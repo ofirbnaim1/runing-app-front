@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Info, Plus, X } from 'lucide-react';
-import { Link, useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import type {
   WorkoutComparisonItemDto,
   WorkoutComparisonLapPointDto,
@@ -19,6 +19,8 @@ import { GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, SegmentedCon
 import { cn } from '../components/ui/utils';
 import type { Workout } from '../data/workouts';
 import { useSession } from '../session-provider';
+import { compareSearchFor, resolveCompareIds, sameIds, suggestComparison, withoutLegacySelection } from '../navigation/compareSelection.ts';
+import { ProgressTabs } from '../navigation/ProgressTabs';
 import { formatAppDateShortYear } from '../utils/formatters';
 import { toPlainText } from '../utils/plainText';
 import {
@@ -422,9 +424,11 @@ function ComparisonMatrix({
 export function WorkoutComparison() {
   const { athleteEmail } = useSession();
   const location = useLocation();
+  const navigate = useNavigate();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [chartMetric, setChartMetric] = useState<ChartMetric>('pace');
-  const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<string[]>([]);
+  // The selection lives in ?ids=a,b,c; the legacy { selectedWorkoutIds } state is a fallback.
+  const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<string[]>(() => resolveCompareIds(location.search, location.state));
   const [availableWorkouts, setAvailableWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
   const [comparison, setComparison] = useState<WorkoutComparisonResponseDto | null>(null);
   const [libraryLoading, setLibraryLoading] = useState(false);
@@ -432,7 +436,13 @@ export function WorkoutComparison() {
   const [libraryError, setLibraryError] = useState('');
   const [comparisonError, setComparisonError] = useState('');
 
+  // Another athlete (coach switching who they view) starts from an empty comparison.
+  const athleteRef = useRef(athleteEmail);
   useEffect(() => {
+    if (athleteRef.current === athleteEmail) {
+      return;
+    }
+    athleteRef.current = athleteEmail;
     setSelectedWorkoutIds([]);
     setAvailableWorkouts([]);
     setComparison(null);
@@ -440,12 +450,21 @@ export function WorkoutComparison() {
     setComparisonError('');
   }, [athleteEmail]);
 
+  // A new URL or handoff (nav link, Back, a link with ?ids=) replaces the selection.
   useEffect(() => {
-    const ids = (location.state as { selectedWorkoutIds?: string[] } | null)?.selectedWorkoutIds ?? [];
-    if (ids.length > 0) {
-      setSelectedWorkoutIds(ids);
+    const ids = resolveCompareIds(location.search, location.state);
+    setSelectedWorkoutIds((current) => (sameIds(current, ids) ? current : ids));
+  }, [location.search, location.state]);
+
+  // Write the selection back to the URL without adding history entries.
+  useEffect(() => {
+    const nextSearch = compareSearchFor(selectedWorkoutIds, location.search);
+    if (nextSearch !== location.search) {
+      navigate({ pathname: location.pathname, search: nextSearch, hash: location.hash }, { replace: true, state: withoutLegacySelection(location.state) });
     }
-  }, [location.state]);
+    // Only a selection change writes; URL changes are read by the effect above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedWorkoutIds]);
 
   useEffect(() => {
     if (!athleteEmail) {
@@ -598,6 +617,14 @@ export function WorkoutComparison() {
     [comparison],
   );
   const showPicker = pickerOpen || selectedWorkoutIds.length < 2;
+  // Opening Compare empty suggests a pair instead of a bare picker.
+  const suggestion = useMemo(
+    () => (selectedWorkoutIds.length === 0 ? suggestComparison(availableWorkouts) : null),
+    [availableWorkouts, selectedWorkoutIds.length],
+  );
+  const suggestedRuns = suggestion
+    ? suggestion.ids.map((id) => selectorWorkouts.find((workout) => workout.id === id)).filter(Boolean) as Workout[]
+    : [];
   // Insights arrive with inline HTML from the server; they are shown as plain text only.
   const insights = useMemo(
     () => (comparison?.insights ?? []).map((insight) => toPlainText(insight.text)).filter(Boolean),
@@ -611,8 +638,25 @@ export function WorkoutComparison() {
         subtitle={selectedWorkoutIds.length > 0
           ? `${selectedWorkoutIds.length} workout${selectedWorkoutIds.length === 1 ? '' : 's'} selected`
           : 'Pick two or more runs to compare them side by side'}
-        actions={<Link className="g-btn g-btn-sm" to="/weekly">Weekly comparison</Link>}
       />
+
+      <ProgressTabs active="runs" />
+
+      {suggestion && suggestedRuns.length === 2 ? (
+        <GlassCard as="section" aria-labelledby="compare-suggestion-title" className="flex min-w-0 flex-col gap-3" data-testid="compare-suggestion">
+          <div className="flex min-w-0 flex-col gap-1">
+            <h2 id="compare-suggestion-title" className="g-h3 m-0">
+              {suggestion.sameSession ? 'See how a repeated workout went' : 'Start with your last two runs'}
+            </h2>
+            <p className="g-small g-muted m-0">
+              {suggestedRuns.map((workout) => `${workout.title} · ${formatAppDateShortYear(workout.date)}`).join('  vs  ')}
+            </p>
+          </div>
+          <button type="button" className="g-btn g-btn-accent self-start" onClick={() => setSelectedWorkoutIds(suggestion.ids)}>
+            Compare these two
+          </button>
+        </GlassCard>
+      ) : null}
 
       <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="Selected workouts">
         {selectedWorkouts.map((workout) => {
