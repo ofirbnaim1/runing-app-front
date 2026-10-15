@@ -1008,3 +1008,13 @@ body::after {
     flex: 1 0 auto;
   }
 }
+
+/* iOS Safari zooms the whole page when it focuses a field whose text is under 16px,
+   and the page stays zoomed afterwards. Touch screens get 16px fields. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
