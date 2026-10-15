@@ -336,6 +336,30 @@ export interface WorkoutSummaryListItemDto {
   startTimeUtc?: string | null;
   /** D2: stored compliance score 0–1, null when not linked or not evaluated. */
   complianceScore?: number | null;
+  /** B14-lite: the athlete's post-run feedback, null until they give it. */
+  athleteFeedback?: AthleteFeedbackDto | null;
+}
+
+/** B14-lite: post-run feedback stored on the run (planned or not). */
+export interface AthleteFeedbackDto {
+  /** Session RPE 1 (very easy) – 10 (max). */
+  rpe: number;
+  note: string | null;
+  pain: boolean;
+  /** Only set when `pain` is true. */
+  painNote: string | null;
+  /** ISO 8601 UTC of the first save. */
+  submittedAt: string;
+  /** ISO 8601 UTC of the latest save. */
+  updatedAt: string;
+}
+
+/** Body of PUT /api/workouts/{activityId}/feedback (athlete, own run). Replaces the whole feedback. */
+export interface SaveAthleteFeedbackRequestDto {
+  rpe: number;
+  note: string | null;
+  pain: boolean;
+  painNote: string | null;
 }
 
 export interface WorkoutSearchResponseDto {
@@ -365,6 +389,8 @@ export interface AthleteWorkoutListItemDto {
   executionStatus?: ExecutionStatus | null;
   /** D2: stored compliance summary, null when not linked or not evaluated. */
   compliance?: ComplianceSummaryDto | null;
+  /** B14-lite: feedback on the run of a completed item, null otherwise. */
+  athleteFeedback?: AthleteFeedbackDto | null;
 }
 
 export interface AthleteWorkoutListResponseDto {
@@ -508,6 +534,10 @@ export interface WorkoutDetailsDto {
   startTimeUtc?: string | null;
   /** D2: computed compliance, null when not linked to a plan or not comparable. */
   compliance?: WorkoutComplianceDto | null;
+  /** B14-lite: the athlete's post-run feedback, null until they give it. */
+  athleteFeedback?: AthleteFeedbackDto | null;
+  /** B14-lite: session-RPE load (RPE × moving minutes), null without feedback. Not shown yet. */
+  sessionLoad?: number | null;
 }
 
 export interface DashboardSyncStateDto {

@@ -38,6 +38,7 @@ import { buildWeekChangeItems } from '../utils/homeWeek';
 import { averageCompliance, buildStepBarSegments, isInWeek, summarizeWeekPlan } from '../utils/homeGlass';
 import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores, percentToScore } from '../utils/planScores';
 import { withBackNavigation } from '../navigation/backNavigation';
+import { getFeedbackPromptTitle, pickFeedbackPromptRun } from '../utils/athleteFeedback';
 
 type AthleteGoal = {
   name: string;
@@ -467,6 +468,8 @@ export function Home() {
   const syncTime = formatSyncTime(garmin?.lastSyncAt);
   const planProgressText = weekPlan.total > 0 ? `${weekPlan.done} of ${weekPlan.total} planned workouts done` : `${weeklyTotals.totalRuns} ${weeklyTotals.totalRuns === 1 ? 'run' : 'runs'} this week`;
   const recentWorkouts = dashboard.recentWorkouts.filter((workout) => Boolean(workout.activityId)).slice(0, 4);
+  // B14-lite: ask about the newest run of the last 48 hours until the athlete rates it.
+  const feedbackPromptRun = pickFeedbackPromptRun(dashboard.recentWorkouts);
   const hasTrainingLoad = Boolean(trainingLoad && (trainingLoad.weeks?.length ?? 0) > 0);
   const targetKm = weeklyTarget?.hasTarget ? weeklyTarget.targetKm ?? 0 : 0;
   const completedKm = weeklyTarget?.completedKm ?? weeklyTotals.totalDistanceKm;
@@ -481,6 +484,16 @@ export function Home() {
         workoutTitle: workout.workoutName || 'Activity',
         source: 'dashboard',
         focusPlannedVsActual,
+      }, { to: '/', label: 'Home' }),
+    });
+  };
+
+  const openFeedback = (workout: WorkoutSummaryListItemDto) => {
+    navigate(`/workout/${workout.activityId}`, {
+      state: withBackNavigation({
+        workoutTitle: workout.workoutName || 'Activity',
+        source: 'dashboard',
+        focusFeedback: true,
       }, { to: '/', label: 'Home' }),
     });
   };
@@ -578,6 +591,18 @@ export function Home() {
           <button type="button" onClick={() => void loadDashboard()} className="g-btn g-btn-sm shrink-0">
             Retry
           </button>
+        </GlassCard>
+      ) : null}
+
+      {feedbackPromptRun ? (
+        <GlassCard as="section" padding="sm" aria-labelledby="feedback-prompt-heading" className="flex min-w-0 items-center justify-between gap-3" data-testid="feedback-prompt">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h2 id="feedback-prompt-heading" className="g-h3 m-0">{getFeedbackPromptTitle(feedbackPromptRun)}</h2>
+            <p className="g-small g-sub m-0 truncate">
+              {[feedbackPromptRun.workoutName || 'Your run', feedbackPromptRun.totalDistanceKm > 0 ? `${formatDistanceValue(feedbackPromptRun.totalDistanceKm)} km` : ''].filter(Boolean).join(' · ')}
+            </p>
+          </div>
+          <button type="button" className="g-btn shrink-0" onClick={() => openFeedback(feedbackPromptRun)}>Rate it</button>
         </GlassCard>
       ) : null}
 

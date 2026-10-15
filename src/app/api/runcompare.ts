@@ -34,6 +34,8 @@ import type {
   AthleteTrainingProfileDto,
   LinkPlannedWorkoutActivityRequestDto,
   TrainingLoadResponseDto,
+  AthleteFeedbackDto,
+  SaveAthleteFeedbackRequestDto,
 } from './contracts';
 import type { AssignedWorkout } from './planning-contracts';
 
@@ -69,6 +71,15 @@ export async function fetchWorkoutDetails(athleteEmail: string, activityId: stri
     params: { athleteEmail },
   });
 
+  return response.data;
+}
+
+// B14-lite: the signed-in athlete saves how their own run felt. The athlete comes from the session.
+export async function saveMyWorkoutFeedback(activityId: string, payload: SaveAthleteFeedbackRequestDto) {
+  const response = await apiClient.put<AthleteFeedbackDto>(
+    `/api/workouts/${encodeURIComponent(activityId)}/feedback`,
+    payload,
+  );
   return response.data;
 }
 

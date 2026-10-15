@@ -7,10 +7,12 @@ import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
 import { GlassCard, GlassEmptyState, GlassLoadingState, ProgressBar, Ring, StatusBadge, ToneBadge } from '../components/glass';
 import { PageBackNavigation } from '../components/PageBackNavigation';
+import { AthleteFeedbackCard, AthleteFeedbackReadOnlyCard, FEEDBACK_CARD_ID } from '../components/workouts/AthleteFeedback';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatDurationText, formatPace, formatPaceRange, formatPaceText } from '../utils/formatters';
 import { AVG_PACE_LABEL, formatAvgPace } from '../utils/paceMetrics';
 import { getRunOrigin, getRunOriginLabel } from '../utils/runningActivities';
+import { canEditFeedback } from '../utils/athleteFeedback';
 import {
   buildComplianceSummaryView,
   buildPaceChart,
@@ -193,9 +195,11 @@ export function WorkoutDetails() {
   const location = useLocation();
   const navigate = useNavigate();
   const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
-  const routeState = location.state as { athleteEmail?: string | null; workoutTitle?: string | null; comparisonAvailable?: boolean; plannedWorkoutKey?: string | null; focusPlannedVsActual?: boolean } | null;
+  const routeState = location.state as { athleteEmail?: string | null; workoutTitle?: string | null; comparisonAvailable?: boolean; plannedWorkoutKey?: string | null; focusPlannedVsActual?: boolean; focusFeedback?: boolean } | null;
   const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
+  // Only the athlete who ran gives feedback (athletes only ever load their own runs); coaches read it.
+  const canGiveFeedback = canEditFeedback(authContext?.role);
   const backFallback = isAthlete ? { to: '/workouts', label: 'Workouts' } : { to: '/planning/athlete-view', label: 'Athlete Workouts' };
   const [workout, setWorkout] = useState<WorkoutDetailsDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -255,6 +259,11 @@ export function WorkoutDetails() {
     if (!workout || !plannedVsActualRef.current) return;
     if (routeState?.focusPlannedVsActual || location.hash === '#planned-vs-actual') plannedVsActualRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [location.hash, location.state, routeState?.focusPlannedVsActual, workout]);
+  // The Home prompt opens the run with focusFeedback; keyed on the run so a save does not scroll again.
+  useEffect(() => {
+    if (!workout?.activityId) return;
+    if (routeState?.focusFeedback || location.hash === `#${FEEDBACK_CARD_ID}`) document.getElementById(FEEDBACK_CARD_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [location.hash, routeState?.focusFeedback, workout?.activityId]);
 
   const toggleExpandedStep = (stepIndex: number) => setExpandedStepIndexes((current) => current.includes(stepIndex) ? current.filter((value) => value !== stepIndex) : [...current, stepIndex]);
   const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[{ to: '/', label: 'Home' }, { to: '/calendar', label: 'Calendar' }, { to: '/planning/athlete-view', label: 'Athlete Workouts' }, { to: '/planning/assignments', label: 'Scheduled Workouts' }]} className="self-start" />;
@@ -317,6 +326,16 @@ export function WorkoutDetails() {
             {complianceView.tooFastSteps > 0 ? <ToneBadge tone="partial">{complianceView.tooFastSteps} easy {complianceView.tooFastSteps === 1 ? 'step' : 'steps'} run too fast</ToneBadge> : null}
           </div>
         ) : null}
+
+        {canGiveFeedback ? (
+          <AthleteFeedbackCard
+            activityId={workout.activityId}
+            feedback={workout.athleteFeedback}
+            onSaved={(saved) => setWorkout((current) => (current ? { ...current, athleteFeedback: saved } : current))}
+          />
+        ) : (
+          <AthleteFeedbackReadOnlyCard feedback={workout.athleteFeedback} />
+        )}
 
         <div className={`grid min-w-0 grid-cols-1 gap-4 ${paceChart ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]' : ''}`}>
           {paceChart ? (
