@@ -69,12 +69,19 @@ export function scheduleAthleteName(athlete: AthleteLike): string {
 }
 
 /** A fresh form: one athlete mode, with the workout, day and athlete the caller already knows. */
-export function createScheduleForm(init: Partial<Pick<ScheduleForm, 'workoutId' | 'scheduledDate' | 'athleteId'>> = {}): ScheduleForm {
+export function createScheduleForm(
+  init: Partial<Pick<ScheduleForm, 'workoutId' | 'scheduledDate' | 'athleteId'>> & { athleteIds?: ReadonlyArray<string> } = {},
+): ScheduleForm {
+  // Several athletes open in "Athletes" mode (one request with athleteIds); one stays "Athlete".
+  const ids = [...new Set((init.athleteIds ?? []).filter(Boolean))];
+  if (ids.length > 1) {
+    return { workoutId: init.workoutId ?? '', scheduledDate: init.scheduledDate ?? '', mode: 'multiple', athleteId: '', athleteIds: ids, groupId: '' };
+  }
   return {
     workoutId: init.workoutId ?? '',
     scheduledDate: init.scheduledDate ?? '',
     mode: 'single',
-    athleteId: init.athleteId ?? '',
+    athleteId: ids[0] ?? init.athleteId ?? '',
     athleteIds: [],
     groupId: '',
   };

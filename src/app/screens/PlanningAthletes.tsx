@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
-import { ArrowDown, ArrowUp, Check, Pencil, Plus, RefreshCw, Search, Trash2, UserRound } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarPlus, Check, Pencil, Plus, RefreshCw, Search, Trash2, UserRound, Users, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -9,6 +9,8 @@ import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '.
 import { AttentionReasonBadge } from '../components/coach/AttentionReasonBadge';
 import { WeekNavigator } from '../components/coach/WeekNavigator';
 import { WeekStrip } from '../components/coach/WeekStrip';
+import { ScheduleWorkoutDialog } from '../components/planning/ScheduleWorkoutDialog';
+import { scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
 import {
   createAthleteProfileImageUploadUrl,
   createPlanningAthlete,
@@ -16,9 +18,11 @@ import {
   getCoachRoster,
   getPlanningAthletes,
   getPlanningGroups,
+  getWorkoutTemplates,
   updatePlanningAthlete,
+  updatePlanningGroup,
 } from '../api/coach';
-import type { Athlete, AthleteGroup, AthletePersonalBests, CoachRosterGroup, CoachRosterResponse, CreatePlanningAthleteRequest } from '../api/planning-contracts';
+import type { Athlete, AthleteGroup, AthletePersonalBests, CoachRosterGroup, CoachRosterResponse, CreatePlanningAthleteRequest, WorkoutTemplate } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { buildApiUrl, toApiError } from '../api/client';
 import {
@@ -37,6 +41,16 @@ import { PLAN_SCORE_TEXT_CLASS, PlanScoresInline } from '../components/PlanScore
 import { buildPlanScores, type PlanScores } from '../utils/planScores';
 import { getAttentionLink, getAttentionReasonInfo, getMostUrgentReason, sortReasonsByUrgency } from '../utils/needsAttention';
 import { buildWeekStrip } from '../utils/weekStrip';
+import {
+  describeAddToGroupPreview,
+  describeAddToGroupResult,
+  describeSelectedCount,
+  planAddToGroup,
+  pruneSelected,
+  setVisibleSelected,
+  toggleSelected,
+  visibleSelectionState,
+} from '../utils/rosterSelection';
 import { withBackNavigation } from '../navigation/backNavigation';
 import {
   DEFAULT_ROSTER_SORT,
@@ -380,6 +394,15 @@ export function PlanningAthletes() {
   // Default order: needs attention first (most urgent reason, then most reasons), then by name.
   const [sortKey, setSortKey] = useState<RosterSortKey>(DEFAULT_ROSTER_SORT);
   const [sortDirection, setSortDirection] = useState<SortDirection>(defaultSortDirection(DEFAULT_ROSTER_SORT));
+  // B6 multi-select: checkboxes, then "Schedule workout" or "Add to group" for everyone selected.
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkScheduleOpen, setBulkScheduleOpen] = useState(false);
+  const [templates, setTemplates] = useState<WorkoutTemplate[] | null>(null);
+  const [templatesLoading, setTemplatesLoading] = useState(false);
+  const [groupDialogOpen, setGroupDialogOpen] = useState(false);
+  const [groupTargetId, setGroupTargetId] = useState('');
+  const [groupSaving, setGroupSaving] = useState(false);
+  const [groupError, setGroupError] = useState('');
 
   const openActionErrorDialog =(title: string, message: string) => {
     setActionErrorDialog({
@@ -471,6 +494,87 @@ export function PlanningAthletes() {
     [activeGroupId, rosterRows, rosterSearch, rosterView, sortDirection, sortKey],
   );
   const attentionCount = rosterRows.filter((row) => row.flags.length > 0).length;
+
+  // A deleted athlete leaves the selection.
+  useEffect(() => {
+    setSelectedIds((current) => pruneSelected(current, athletes.map((athlete) => athlete.athleteId)));
+  }, [athletes]);
+  const visibleIds = useMemo(() => visibleRows.map((row) => row.athleteId), [visibleRows]);
+  const headerSelection = visibleSelectionState(selectedIds, visibleIds);
+  const selectedList = useMemo(() => [...selectedIds], [selectedIds]);
+  const activeGroups = useMemo(
+    () => groups.filter((group) => group.status !== 'archived').sort((a, b) => a.name.localeCompare(b.name)),
+    [groups],
+  );
+  const libraryOptions = useMemo(
+    () => (templates ?? []).filter((template) => template.status !== 'archived').sort((a, b) => a.name.localeCompare(b.name)).map(scheduleSourceFromTemplate),
+    [templates],
+  );
+  const groupPlan = groupTargetId ? planAddToGroup(groups, groupTargetId, selectedList) : null;
+
+  const clearSelection = () => setSelectedIds(new Set());
+
+  // The Library loads the first time the coach schedules from here.
+  const openBulkSchedule = async () => {
+    setError('');
+    setSuccess('');
+    if (templates === null) {
+      try {
+        setTemplatesLoading(true);
+        const response = await getWorkoutTemplates(clubId);
+        setTemplates(response.items);
+      } catch (err) {
+        setError(toApiError(err).message);
+        return;
+      } finally {
+        setTemplatesLoading(false);
+      }
+    }
+    setBulkScheduleOpen(true);
+  };
+
+  const openAddToGroup = () => {
+    setGroupTargetId(activeGroups[0]?.groupId ?? '');
+    setGroupError('');
+    setGroupDialogOpen(true);
+  };
+
+  // Old groups first (an athlete is in one active group at a time), then the chosen group: one PUT each.
+  const submitAddToGroup = async () => {
+    const plan = groupPlan;
+    const target = groups.find((group) => group.groupId === groupTargetId);
+    if (!plan || !target) {
+      setGroupError('Choose a group.');
+      return;
+    }
+    let saved = 0;
+    try {
+      setGroupSaving(true);
+      setGroupError('');
+      for (const update of plan.updates) {
+        await updatePlanningGroup(update.groupId, {
+          clubId,
+          coachEmail,
+          name: update.name,
+          notes: update.notes,
+          memberAthleteIds: update.memberAthleteIds,
+        });
+        saved += 1;
+      }
+      setGroupDialogOpen(false);
+      setSuccess(describeAddToGroupResult(plan, target.name));
+      clearSelection();
+    } catch (err) {
+      const message = toApiError(err).message;
+      setGroupError(saved > 0 ? `Saved ${saved} of ${plan.updates.length} group changes. ${message}` : message);
+    } finally {
+      setGroupSaving(false);
+      if (saved > 0) {
+        void loadAthletes({ surfaceError: false, showLoading: false, clearDataOnError: false });
+        void loadRoster();
+      }
+    }
+  };
 
   const changeSort = (key: RosterSortKey) => {
     if (key === sortKey) {
@@ -746,7 +850,7 @@ export function PlanningAthletes() {
       const apiError = toApiError(err);
       openActionErrorDialog(
         'Could not delete athlete',
-        apiError.message || 'We could not delete this athlete. Please try again. If the problem continues, check backend logs.',
+        apiError.message || 'We could not delete this athlete. Please try again in a moment.',
       );
     } finally {
       setDeletingAthleteId('');
@@ -830,13 +934,13 @@ export function PlanningAthletes() {
   ];
 
   return (
-    <div className={`app-screen flex min-w-0 flex-col gap-4 px-4 pt-4 lg:gap-5 lg:px-0 lg:pt-0 ${groupChips.length > 0 ? 'pb-28' : 'pb-6'}`}>
+    <div className={`app-screen flex min-w-0 flex-col gap-4 px-4 pt-4 lg:gap-5 lg:px-0 lg:pt-0 ${groupChips.length > 0 || selectedIds.size > 0 ? 'pb-28' : 'pb-6'}`}>
       <ShellTopbarActions>
         <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={openCreate}>New athlete</button>
       </ShellTopbarActions>
 
       <PageHeader
-        title="Planning Athletes"
+        title="Athletes"
         subtitle={`${rosterRows.length} ${rosterRows.length === 1 ? 'athlete' : 'athletes'}${groupChips.length ? ` · ${groupChips.length} ${groupChips.length === 1 ? 'group' : 'groups'}` : ''}${attentionCount ? ` · ${attentionCount} need attention` : ''}`}
         actions={(
           <>
@@ -929,6 +1033,18 @@ export function PlanningAthletes() {
               <table className="g-table">
                 <thead>
                   <tr>
+                    <th scope="col" className="w-12">
+                      <label className="inline-flex h-11 w-11 cursor-pointer items-center justify-center">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-[var(--g-accent-strong)]"
+                          checked={headerSelection === 'all'}
+                          ref={(input) => { if (input) input.indeterminate = headerSelection === 'some'; }}
+                          onChange={(event) => setSelectedIds((current) => setVisibleSelected(current, visibleIds, event.target.checked))}
+                          aria-label="Select all athletes shown"
+                        />
+                      </label>
+                    </th>
                     {ROSTER_COLUMNS.map((column) => {
                       const active = sortKey === column.key;
                       return (
@@ -956,6 +1072,17 @@ export function PlanningAthletes() {
                     const athlete = athleteById.get(row.athleteId);
                     return (
                       <tr key={row.athleteId}>
+                        <td>
+                          <label className="inline-flex h-11 w-11 cursor-pointer items-center justify-center">
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 accent-[var(--g-accent-strong)]"
+                              checked={selectedIds.has(row.athleteId)}
+                              onChange={(event) => setSelectedIds((current) => toggleSelected(current, row.athleteId, event.target.checked))}
+                              aria-label={`Select ${row.name}`}
+                            />
+                          </label>
+                        </td>
                         <td>
                           <div className="flex min-w-0 items-center gap-3">
                             <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
@@ -1005,6 +1132,15 @@ export function PlanningAthletes() {
               return (
                 <GlassCard key={row.athleteId} as="li" padding="sm" className={`flex min-w-0 flex-col gap-3 ${lowScore ? 'ring-1 ring-[var(--g-missed)]/40' : ''}`}>
                   <div className="flex min-w-0 items-center gap-3">
+                    <label className="-ml-2 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                      <input
+                        type="checkbox"
+                        className="h-5 w-5 accent-[var(--g-accent-strong)]"
+                        checked={selectedIds.has(row.athleteId)}
+                        onChange={(event) => setSelectedIds((current) => toggleSelected(current, row.athleteId, event.target.checked))}
+                        aria-label={`Select ${row.name}`}
+                      />
+                    </label>
                     <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="g-h3 truncate">{row.name}</span>
@@ -1038,7 +1174,28 @@ export function PlanningAthletes() {
         </>
       )}
 
-      {groupChips.length > 0 ? (
+      {selectedIds.size > 0 ? (
+        <div
+          className="g-glass g-dock-floating flex min-w-0 flex-wrap items-center justify-center gap-2 rounded-g-lg border border-g-hair px-3 py-2"
+          role="region"
+          aria-label="Selected athletes"
+          data-testid="roster-bulk-bar"
+        >
+          <span className="g-small g-num px-1 text-g-text" aria-live="polite">{describeSelectedCount(selectedIds.size)}</span>
+          <button type="button" className="g-btn g-btn-accent" onClick={() => void openBulkSchedule()} disabled={templatesLoading}>
+            <CalendarPlus aria-hidden="true" />
+            {templatesLoading ? 'Loading...' : 'Schedule workout'}
+          </button>
+          <button type="button" className="g-btn" onClick={openAddToGroup} disabled={activeGroups.length === 0} title={activeGroups.length === 0 ? 'Create a group first' : undefined}>
+            <Users aria-hidden="true" />
+            Add to group
+          </button>
+          <button type="button" className="g-btn" onClick={clearSelection}>
+            <X aria-hidden="true" />
+            Clear
+          </button>
+        </div>
+      ) : groupChips.length > 0 ? (
         <ChipDock
           ariaLabel="Group"
           placement="floating"
@@ -1050,12 +1207,65 @@ export function PlanningAthletes() {
         />
       ) : null}
 
+      <ScheduleWorkoutDialog
+        open={bulkScheduleOpen}
+        onOpenChange={setBulkScheduleOpen}
+        source={null}
+        workoutOptions={libraryOptions}
+        athletes={athletes}
+        groups={groups}
+        initialAthleteIds={selectedList}
+        onScheduled={(created) => {
+          setSuccess(`Scheduled for ${created.length === 1 ? '1 athlete' : `${created.length} athletes`}.`);
+          void loadRoster();
+        }}
+        onDelivered={() => void loadRoster()}
+      />
+
+      <Dialog open={groupDialogOpen} onOpenChange={(open) => { if (!groupSaving) setGroupDialogOpen(open); }}>
+        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Add to group</DialogTitle>
+            <DialogDescription className="text-g-muted">
+              {describeSelectedCount(selectedIds.size)}. Pick the group they join.
+            </DialogDescription>
+          </DialogHeader>
+          <label className="g-field">
+            <span className="g-field-label">Group</span>
+            <select
+              className="g-input h-11 text-base md:text-[13.5px]"
+              value={groupTargetId}
+              onChange={(event) => { setGroupTargetId(event.target.value); setGroupError(''); }}
+            >
+              {activeGroups.map((group) => (
+                <option key={group.groupId} value={group.groupId}>{group.name}</option>
+              ))}
+            </select>
+          </label>
+          {groupPlan && describeAddToGroupPreview(groupPlan) ? (
+            <p className="g-small g-sub m-0">{describeAddToGroupPreview(groupPlan)}</p>
+          ) : null}
+          {groupError ? <p className="g-small m-0 text-missed" role="alert">{groupError}</p> : null}
+          <DialogFooter className="gap-2">
+            <button type="button" className="g-btn" onClick={() => setGroupDialogOpen(false)} disabled={groupSaving}>Cancel</button>
+            <button
+              type="button"
+              className="g-btn g-btn-accent"
+              onClick={() => void submitAddToGroup()}
+              disabled={groupSaving || !groupPlan || groupPlan.updates.length === 0}
+            >
+              {groupSaving ? 'Saving...' : 'Add to group'}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit athlete' : 'Create athlete'}</DialogTitle>
             <DialogDescription className="text-zinc-400">
-              Uploading an image stores it in S3 and saves the persisted image URL on the athlete profile.
+              {editing ? "Update the athlete's details and photo." : "Add the athlete's details. They sign in with this email."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1100,7 +1310,7 @@ export function PlanningAthletes() {
               showAthleteFields
               emailNote="This email must be the same email connected to Garmin."
               basePaceNote="Average pace from the athlete's best representative run."
-              imageNote="JPEG, PNG, or WEBP only. Maximum size: 2MB. Uploaded to S3 on save."
+              imageNote="JPEG, PNG or WEBP, up to 2 MB. The photo is saved when you save the athlete."
               basePaceError={basePaceError}
               personalBestErrors={{
                 pb5k: pbFieldErrors.fiveKm,
