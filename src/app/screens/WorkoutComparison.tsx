@@ -62,6 +62,7 @@ function toSelectorWorkout(workout: WorkoutSummaryListItemDto): Workout {
     id: workout.activityId,
     title: workout.workoutName,
     date: workout.activityDate || workout.date,
+    localDate: workout.localDate ?? null,
     type: 'easy',
     distance: workout.totalDistanceKm,
     duration: Math.round(workout.totalTimeSeconds / 60),

@@ -49,7 +49,7 @@ export function WorkoutSelector({
       return false;
     }
 
-    const workoutDate = workout.date.slice(0, 10);
+    const workoutDate = (workout.localDate || workout.date).slice(0, 10);
     if (startDate && workoutDate < startDate) return false;
     if (endDate && workoutDate > endDate) return false;
 
