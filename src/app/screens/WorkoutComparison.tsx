@@ -20,6 +20,7 @@ import { cn } from '../components/ui/utils';
 import type { Workout } from '../data/workouts';
 import { useSession } from '../session-provider';
 import { formatAppDateShortYear } from '../utils/formatters';
+import { toPlainText } from '../utils/plainText';
 import {
   formatWorkoutComparisonMetric,
   WORKOUT_COMPARISON_METRICS,
@@ -591,6 +592,11 @@ export function WorkoutComparison() {
   const lapSeries = useMemo(() => (comparison ? buildLapSeries(comparison) : []), [comparison]);
   const chartUnit = (comparison?.splitSeries ?? []).length > 0 ? 'step' : 'lap';
   const showPicker = pickerOpen || selectedWorkoutIds.length < 2;
+  // Insights arrive with inline HTML from the server; they are shown as plain text only.
+  const insights = useMemo(
+    () => (comparison?.insights ?? []).map((insight) => toPlainText(insight.text)).filter(Boolean),
+    [comparison?.insights],
+  );
 
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:gap-5 lg:p-0" data-screen="workout-comparison">
@@ -713,10 +719,10 @@ export function WorkoutComparison() {
                   ) : (
                     <p className="g-small g-muted m-0">These runs share the same average pace, or there is not enough pace data to compare.</p>
                   )}
-                  {(comparison.insights ?? []).length > 0 ? (
+                  {insights.length > 0 ? (
                     <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
-                      {comparison.insights.map((insight, index) => (
-                        <li key={index} className="g-small g-sub">{insight.text}</li>
+                      {insights.map((insight, index) => (
+                        <li key={index} className="g-small g-sub">{insight}</li>
                       ))}
                     </ul>
                   ) : null}

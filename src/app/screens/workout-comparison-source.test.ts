@@ -17,3 +17,10 @@ test('athlete workout comparison normalizes optional series before rendering row
   assert.match(source, /comparison\.stepSeries \?\? \[\]/);
   assert.match(source, /comparison\.splitSeries \?\? \[\]/);
 });
+
+test('comparison insights are shown as plain text, never as raw server HTML', () => {
+  assert.match(source, /import \{ toPlainText \} from '\.\.\/utils\/plainText'/);
+  assert.match(source, /\.map\(\(insight\) => toPlainText\(insight\.text\)\)/);
+  assert.doesNotMatch(source, /\{insight\.text\}/);
+  assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
+});
