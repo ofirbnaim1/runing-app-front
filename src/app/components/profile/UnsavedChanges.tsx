@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { shouldBlockLeave } from './unsavedChangesState';
+import { t } from '../../i18n/i18n.ts';
 
 type UnsavedChangesBarProps = {
   dirty: boolean;
@@ -31,12 +32,12 @@ export function UnsavedChangesBar({ dirty, saving = false, onDiscard, onSave, fo
   return (
     <div
       role="region"
-      aria-label="Unsaved changes"
+      aria-label={t('Unsaved changes')}
       className="g-glass g-dock-floating flex w-[min(560px,calc(100vw-32px))] min-w-0 items-center gap-2 rounded-full py-1.5 ps-5 pe-1.5"
     >
-      <p className="m-0 min-w-0 flex-1 truncate text-sm font-semibold text-g-text" role="status">Unsaved changes</p>
+      <p className="m-0 min-w-0 flex-1 truncate text-sm font-semibold text-g-text" role="status">{t('Unsaved changes')}</p>
       <button type="button" className="g-btn shrink-0" disabled={saving} onClick={onDiscard}>
-        Discard
+        {t('Discard')}
       </button>
       <button
         type={formId ? 'submit' : 'button'}
@@ -48,9 +49,9 @@ export function UnsavedChangesBar({ dirty, saving = false, onDiscard, onSave, fo
         {saving ? (
           <>
             <Loader2 className="animate-spin" aria-hidden="true" />
-            Saving...
+            {t('Saving...')}
           </>
-        ) : 'Save'}
+        ) : t('Save')}
       </button>
     </div>
   );
@@ -81,17 +82,17 @@ export function useUnsavedChangesGuard(dirty: boolean) {
     <Dialog open={open} onOpenChange={(next) => (!next && blocker.state === 'blocked' ? blocker.reset() : undefined)}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Leave without saving?</DialogTitle>
+          <DialogTitle>{t('Leave without saving?')}</DialogTitle>
           <DialogDescription>
-            Your changes on this page are not saved yet. If you leave now, they are lost.
+            {t('Your changes on this page are not saved yet. If you leave now, they are lost.')}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <button type="button" className="g-btn" onClick={() => blocker.state === 'blocked' && blocker.proceed()}>
-            Leave without saving
+            {t('Leave without saving')}
           </button>
           <button type="button" className="g-btn g-btn-accent" onClick={() => blocker.state === 'blocked' && blocker.reset()}>
-            Keep editing
+            {t('Keep editing')}
           </button>
         </DialogFooter>
       </DialogContent>

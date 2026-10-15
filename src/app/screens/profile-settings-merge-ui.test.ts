@@ -16,16 +16,16 @@ test('/settings and /profile are separate screens, and Settings leads with a Pro
   assert.ok(routes.includes('path: "/settings"'));
   assert.ok(routes.includes('path: "/profile"'));
   assert.doesNotMatch(settings, /<Navigate/);
-  assert.match(settings, /<PageHeader title="Settings"/);
+  assert.match(settings, /<PageHeader title=\{t\('Settings'\)\}/);
   assert.ok(settings.indexOf('to="/profile"') < settings.indexOf('id="settings-garmin"'), 'the Profile row comes first');
-  assert.match(profile, /title="Profile"/);
+  assert.match(profile, /title=\{t\('Profile'\)\}/);
   assert.doesNotMatch(profile, /SettingsPanel|Profile &amp; Settings|Profile & Settings/);
-  assert.match(profile, /PageBackNavigation fallback=\{\{ to: '\/settings', label: 'Settings' \}\}/);
+  assert.match(profile, /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('Settings'\) \}\}/);
 });
 
 test('the nav "You" item still opens Settings and stays active on Profile', () => {
   const nav = read('src/app/navigation/primaryNavigation.ts');
-  assert.match(nav, /key: 'you', label: 'You'.*path: '\/settings'/);
+  assert.match(nav, /key: 'you', label: t\('You'\).*path: '\/settings'/);
   assert.match(nav, /pathname === '\/profile'/);
 });
 
@@ -39,7 +39,7 @@ test('every account action stays reachable from Settings', () => {
   assert.ok(settings.includes('to="/terms"'));
   assert.ok(settings.includes('to="/privacy"'));
   assert.match(settings, /Units/);
-  assert.match(settings, /LANGUAGE SELECTOR SLOT/);
+  assert.match(settings, /<LanguageToggle/);
 });
 
 test('Profile holds name, photo, running profile and goals', () => {

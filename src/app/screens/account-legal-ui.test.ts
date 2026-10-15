@@ -9,10 +9,10 @@ test('Settings can disconnect Garmin after an in-page confirmation that says wha
   const settings = read('src/app/screens/Settings.tsx');
 
   assert.doesNotMatch(settings, /window\.confirm|confirm\(/);
-  assert.match(settings, /Disconnect Garmin<\/span>/);
+  assert.match(settings, /t\('Disconnect Garmin'\)/);
   assert.match(settings, /setConfirmingDisconnect\(true\)/);
-  assert.match(settings, /Workouts from your coach won&apos;t reach your watch\./);
-  assert.match(settings, /New runs won&apos;t sync to the app\./);
+  assert.match(settings, /Workouts from your coach won't reach your watch\./);
+  assert.match(settings, /New runs won't sync to the app\./);
   assert.match(settings, /await disconnectGarmin\(garminEmail\);/);
   // Only offered while there is a connection to drop; afterwards the screen shows the connect state.
   assert.match(settings, /\{garminConnectionUi\.kind !== 'connect' \? \(/);
@@ -33,7 +33,7 @@ test('the legal pages are marked as a dated draft and show the contact address a
   const terms = read('src/app/screens/legal/Terms.tsx');
 
   assert.match(frame, /export const LEGAL_LAST_UPDATED = '15 Oct 2026';/);
-  assert.match(frame, /Draft, last updated \{LEGAL_LAST_UPDATED\}/);
+  assert.match(frame, /t\('Draft, last updated \{date\}', \{ date: LEGAL_LAST_UPDATED \}\)/);
   assert.match(frame, /export const LEGAL_CONTACT_EMAIL = 'ofir@fitsmeworkout\.com';/);
   assert.match(frame, /className="select-all/);
   for (const page of [privacy, terms]) assert.match(page, /<LegalContactEmail \/>/);

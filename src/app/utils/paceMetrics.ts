@@ -9,9 +9,11 @@
 // steps: no warm-up, recovery, rest or cool-down. The backend sets it only for runs linked to a planned
 // workout; it is null for everything else, so it never replaces Avg pace.
 import { formatPace, formatPaceText } from './formatters.ts';
+import { tk } from '../i18n/i18n.ts';
 
-export const AVG_PACE_LABEL = 'Avg pace';
-export const RUN_PACE_LABEL = 'Run pace';
+// English source labels: render them with t(AVG_PACE_LABEL).
+export const AVG_PACE_LABEL = tk('Avg pace');
+export const RUN_PACE_LABEL = tk('Run pace');
 
 /** Avg pace from the API text ("05:02"), as "5:02 /km"; an em dash when missing. */
 export function formatAvgPace(avgPace: string | null | undefined) {

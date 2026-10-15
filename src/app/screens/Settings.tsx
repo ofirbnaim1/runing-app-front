@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, FileText, KeyRound, Loader2, LogOut, Ruler, Satellite, ShieldCheck, Unplug } from 'lucide-react';
+import { ChevronRight, FileText, KeyRound, Languages, Loader2, LogOut, Ruler, Satellite, ShieldCheck, Unplug } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
 import { GlassAvatar, PageHeader, ToneBadge } from '../components/glass';
 import { disconnectGarmin, fetchGarminConnectionStatus } from '../api/runcompare';
@@ -8,15 +8,16 @@ import type { GarminConnectionStatusDto } from '../api/contracts';
 import { useSession } from '../session-provider';
 import { isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
-import { getLocale } from '../i18n/i18n.ts';
+import { getLocale, t, tk } from '../i18n/i18n.ts';
+import { LanguageToggle } from '../i18n/LanguageToggle';
 
 // Settings answers "how does the app behave": units, Garmin, password, language, sign out.
 // Who the person is (name, photo, running profile, goals) lives on /profile, linked at the top.
 
 const GARMIN_BADGE = {
-  connected: { tone: 'actual', label: 'Connected' },
-  reconnect: { tone: 'partial', label: 'Needs attention' },
-  connect: { tone: 'neutral', label: 'Not connected' },
+  connected: { tone: 'actual', label: tk('Connected') },
+  reconnect: { tone: 'partial', label: tk('Needs attention') },
+  connect: { tone: 'neutral', label: tk('Not connected') },
 } as const;
 
 function formatLastSync(value: string | null | undefined) {
@@ -62,7 +63,7 @@ export function Settings() {
     if (confirmingDisconnect) confirmHeadingRef.current?.focus();
   }, [confirmingDisconnect]);
 
-  const name = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || authContext?.user?.email?.trim() || 'Your profile';
+  const name = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || authContext?.user?.email?.trim() || t('Your profile');
   const email = authContext?.user?.email?.trim() || '';
   const imageUrl = authContext?.user?.profileImageUrl?.trim() || '';
 
@@ -80,7 +81,7 @@ export function Settings() {
 
   const handleDisconnect = async () => {
     if (!garminEmail) {
-      setDisconnectError('Please sign in again to disconnect Garmin.');
+      setDisconnectError(t('Please sign in again to disconnect Garmin.'));
       return;
     }
     setDisconnecting(true);
@@ -106,7 +107,7 @@ export function Settings() {
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5 px-4 pb-24 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0">
-      <PageHeader title="Settings" subtitle="How the app works for you" />
+      <PageHeader title={t('Settings')} subtitle={t('How the app works for you')} />
 
       {/* Prominent way into Profile (who you are). */}
       <Link
@@ -115,9 +116,9 @@ export function Settings() {
       >
         <GlassAvatar name={name} email={email} imageUrl={imageUrl} size="lg" className="h-14 w-14 shrink-0 text-[20px]" />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="g-h3 break-words">Profile</span>
+          <span className="g-h3 break-words">{t('Profile')}</span>
           <span className="g-small g-sub break-words">
-            {isAthlete ? 'Name, photo, running profile and goals' : 'Name, photo and contact details'}
+            {isAthlete ? t('Name, photo, running profile and goals') : t('Name, photo and contact details')}
           </span>
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
@@ -126,22 +127,22 @@ export function Settings() {
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
         {isAthlete ? (
           <section id="settings-garmin" aria-labelledby="settings-garmin-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-3">
-            <h2 id="settings-garmin-title" className="g-label m-0">Garmin</h2>
+            <h2 id="settings-garmin-title" className="g-label m-0">{t('Garmin')}</h2>
             <div className="flex min-w-0 items-start gap-3">
               <Satellite className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                   <h3 className="g-h3 m-0">{garminConnectionUi.settingsStatus}</h3>
-                  <ToneBadge tone={badge.tone}>{badge.label}</ToneBadge>
+                  <ToneBadge tone={badge.tone}>{t(badge.label)}</ToneBadge>
                 </div>
                 <p className="g-small g-sub m-0 mt-1 leading-relaxed">{garminConnectionUi.description}</p>
-                {lastSync ? <p className="g-small g-muted m-0 mt-1">Last sync {lastSync}</p> : null}
+                {lastSync ? <p className="g-small g-muted m-0 mt-1">{t('Last sync {time}', { time: lastSync })}</p> : null}
               </div>
             </div>
 
             {disconnected && garminConnectionUi.kind === 'connect' ? (
               <p role="status" className="m-0 rounded-g-md border border-g-hair bg-[rgba(147,164,255,0.06)] p-3.5 text-sm text-g-text">
-                Garmin is disconnected. Runs that already synced stay here. Connect again any time to resume.
+                {t('Garmin is disconnected. Runs that already synced stay here. Connect again any time to resume.')}
               </p>
             ) : null}
 
@@ -167,20 +168,20 @@ export function Settings() {
                   className="flex min-w-0 flex-col gap-3 rounded-g-md border border-[rgba(255,122,92,0.35)] bg-[rgba(255,122,92,0.08)] p-4"
                 >
                   <h3 id="disconnect-garmin-title" ref={confirmHeadingRef} tabIndex={-1} className="m-0 text-sm font-semibold text-g-text outline-none">
-                    Disconnect Garmin?
+                    {t('Disconnect Garmin?')}
                   </h3>
                   <ul className="m-0 flex list-disc flex-col gap-1 ps-5 text-sm text-g-text">
-                    <li>Workouts from your coach won&apos;t reach your watch.</li>
-                    <li>New runs won&apos;t sync to the app.</li>
-                    <li>Runs that already synced stay here.</li>
+                    <li>{t("Workouts from your coach won't reach your watch.")}</li>
+                    <li>{t("New runs won't sync to the app.")}</li>
+                    <li>{t('Runs that already synced stay here.')}</li>
                   </ul>
-                  <p className="g-small g-sub m-0">You can connect Garmin again at any time.</p>
+                  <p className="g-small g-sub m-0">{t('You can connect Garmin again at any time.')}</p>
                   {disconnectError ? (
                     <p role="alert" className="m-0 text-sm text-[var(--g-negative)]">{disconnectError}</p>
                   ) : null}
                   <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                     <button type="button" className="g-btn" disabled={disconnecting} onClick={cancelDisconnect}>
-                      Keep connected
+                      {t('Keep connected')}
                     </button>
                     <button
                       type="button"
@@ -191,9 +192,9 @@ export function Settings() {
                       {disconnecting ? (
                         <>
                           <Loader2 className="animate-spin" aria-hidden="true" />
-                          Disconnecting...
+                          {t('Disconnecting...')}
                         </>
-                      ) : 'Disconnect'}
+                      ) : t('Disconnect')}
                     </button>
                   </div>
                 </div>
@@ -208,7 +209,7 @@ export function Settings() {
                   }}
                 >
                   <Unplug className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">Disconnect Garmin</span>
+                  <span className="min-w-0 flex-1">{t('Disconnect Garmin')}</span>
                 </button>
               )
             ) : null}
@@ -217,45 +218,45 @@ export function Settings() {
 
         <div className="flex min-w-0 flex-col gap-4">
           <section aria-labelledby="settings-app-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-1">
-            <h2 id="settings-app-title" className="g-label m-0">App</h2>
+            <h2 id="settings-app-title" className="g-label m-0">{t('App')}</h2>
             <div className="g-list flex min-w-0 flex-col">
               <div className={`${rowClass} text-g-text`}>
                 <Ruler className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-                <span className="min-w-0 flex-1">Units</span>
-                <span className="g-small g-sub shrink-0">Kilometres · min/km</span>
+                <span className="min-w-0 flex-1">{t('Units')}</span>
+                <span className="g-small g-sub shrink-0">{t('Kilometres · min/km')}</span>
               </div>
-              {/*
-                LANGUAGE SELECTOR SLOT (i18n).
-                The language selector row goes here, as a sibling of the Units row above and using
-                the same rowClass. Nothing renders here until i18n lands.
-              */}
+              <div className={`${rowClass} text-g-text`}>
+                <Languages className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+                <span className="min-w-0 flex-1">{t('Language')}</span>
+                <LanguageToggle className="shrink-0" />
+              </div>
             </div>
           </section>
 
           <section id="settings" aria-labelledby="settings-account-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-1">
-            <h2 id="settings-account-title" className="g-label m-0">Account</h2>
+            <h2 id="settings-account-title" className="g-label m-0">{t('Account')}</h2>
             <div className="g-list flex min-w-0 flex-col">
               <Link to="/change-password" className={`${rowClass} text-g-text hover:text-g-accent`}>
                 <KeyRound className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-                <span className="min-w-0 flex-1">Change password</span>
+                <span className="min-w-0 flex-1">{t('Change password')}</span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
               </Link>
 
               <Link to="/terms" className={`${rowClass} text-g-text hover:text-g-accent`}>
                 <FileText className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-                <span className="min-w-0 flex-1">Terms of Service</span>
+                <span className="min-w-0 flex-1">{t('Terms of Service')}</span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
               </Link>
 
               <Link to="/privacy" className={`${rowClass} text-g-text hover:text-g-accent`}>
                 <ShieldCheck className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-                <span className="min-w-0 flex-1">Privacy Policy</span>
+                <span className="min-w-0 flex-1">{t('Privacy Policy')}</span>
                 <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
               </Link>
 
               <button type="button" onClick={() => void handleLogout()} className={`${rowClass} cursor-pointer border-0 bg-transparent text-[var(--g-missed)] hover:text-[var(--g-negative)]`}>
                 <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="min-w-0 flex-1">Sign out</span>
+                <span className="min-w-0 flex-1">{t('Sign out')}</span>
               </button>
             </div>
           </section>

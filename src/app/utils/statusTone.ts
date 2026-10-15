@@ -12,6 +12,7 @@
 // --g-status-planned, --g-status-neutral, --g-accent).
 
 import type { ExecutionStatus } from '../api/execution-status';
+import { t } from '../i18n/i18n.ts';
 
 export type StatusMeaning = 'good' | 'partial' | 'bad' | 'planned' | 'neutral' | 'brand';
 
@@ -36,11 +37,11 @@ export type StatusToneMeta = {
 };
 
 export const STATUS_TONES: Readonly<Record<StatusMeaning, StatusToneMeta>> = {
-  good: { meaning: 'good', color: 'var(--g-good)', textClass: 'g-tone-good', badgeClass: 'g-badge-good', fillClass: 'g-fill-good', glyph: 'check', symbol: '✓', word: 'Good' },
-  partial: { meaning: 'partial', color: 'var(--g-partial)', textClass: 'g-tone-partial', badgeClass: 'g-badge-partial', fillClass: 'g-fill-partial', glyph: 'half', symbol: '◐', word: 'Partial' },
-  bad: { meaning: 'bad', color: 'var(--g-bad)', textClass: 'g-tone-bad', badgeClass: 'g-badge-bad', fillClass: 'g-fill-bad', glyph: 'cross', symbol: '✕', word: 'Missed' },
-  planned: { meaning: 'planned', color: 'var(--g-status-planned)', textClass: 'g-tone-planned', badgeClass: 'g-badge-planned', fillClass: 'g-fill-planned', glyph: 'ring', symbol: '○', word: 'Planned' },
-  neutral: { meaning: 'neutral', color: 'var(--g-status-neutral)', textClass: 'g-tone-neutral', badgeClass: 'g-badge-neutral', fillClass: 'g-fill-neutral', glyph: 'dash', symbol: '–', word: 'No status' },
+  good: { meaning: 'good', color: 'var(--g-good)', textClass: 'g-tone-good', badgeClass: 'g-badge-good', fillClass: 'g-fill-good', glyph: 'check', symbol: '✓', get word() { return t('Good'); } },
+  partial: { meaning: 'partial', color: 'var(--g-partial)', textClass: 'g-tone-partial', badgeClass: 'g-badge-partial', fillClass: 'g-fill-partial', glyph: 'half', symbol: '◐', get word() { return t('Partial'); } },
+  bad: { meaning: 'bad', color: 'var(--g-bad)', textClass: 'g-tone-bad', badgeClass: 'g-badge-bad', fillClass: 'g-fill-bad', glyph: 'cross', symbol: '✕', get word() { return t('Missed'); } },
+  planned: { meaning: 'planned', color: 'var(--g-status-planned)', textClass: 'g-tone-planned', badgeClass: 'g-badge-planned', fillClass: 'g-fill-planned', glyph: 'ring', symbol: '○', get word() { return t('Planned'); } },
+  neutral: { meaning: 'neutral', color: 'var(--g-status-neutral)', textClass: 'g-tone-neutral', badgeClass: 'g-badge-neutral', fillClass: 'g-fill-neutral', glyph: 'dash', symbol: '–', get word() { return t('No status'); } },
   brand: { meaning: 'brand', color: 'var(--g-accent)', textClass: 'g-tone-brand', badgeClass: 'g-badge-brand', fillClass: 'g-fill-brand', glyph: 'star', symbol: '★', word: '' },
 };
 

@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router';
 import { usePrimaryNav } from './shell/usePrimaryNav';
+import { t } from '../i18n/i18n.ts';
 
 /**
  * Mobile / tablet primary navigation: a floating glass dock pinned to the bottom of the viewport.
@@ -11,7 +12,7 @@ export function BottomNav() {
 
   return (
     <nav
-      aria-label="Primary"
+      aria-label={t('Primary')}
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[var(--g-dock-bottom)] lg:hidden"
       data-glass="nav-dock"
     >

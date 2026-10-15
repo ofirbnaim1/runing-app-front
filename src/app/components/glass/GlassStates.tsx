@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { AlertTriangle, RotateCw } from 'lucide-react';
 import { cn } from '../ui/utils';
+import { t } from '../../i18n/i18n.ts';
 
 export type GlassEmptyStateProps = {
   /** A lucide icon element, e.g. <Activity />. */
@@ -48,12 +49,13 @@ function PulseLine() {
   );
 }
 
-export function GlassLoadingState({ label = 'Loading...', variant = 'block', className }: GlassLoadingStateProps) {
+export function GlassLoadingState({ label, variant = 'block', className }: GlassLoadingStateProps) {
+  const text = label ?? t('Loading...');
   if (variant === 'inline') {
     return (
       <div className={cn('inline-flex items-center gap-2', className)} role="status" aria-live="polite" aria-busy="true" data-glass="loading-state">
         <PulseLine />
-        <span className="g-small g-muted">{label}</span>
+        <span className="g-small g-muted">{text}</span>
       </div>
     );
   }
@@ -62,7 +64,7 @@ export function GlassLoadingState({ label = 'Loading...', variant = 'block', cla
     <div className={cn('flex w-full flex-1 items-center justify-center py-12', className)} role="status" aria-live="polite" aria-busy="true" data-glass="loading-state">
       <div className="g-glass g-card g-state aspect-square w-full max-w-[9.5rem]">
         <PulseLine />
-        <p className="g-small g-sub m-0">{label}</p>
+        <p className="g-small g-sub m-0">{text}</p>
       </div>
     </div>
   );
@@ -87,19 +89,21 @@ export type GlassErrorStateProps = {
 
 /** Load failure with a retry. role="alert", so it is announced when it appears. */
 export function GlassErrorState({
-  title = 'Something went wrong',
+  title,
   description,
   onRetry,
-  retryLabel = 'Try again',
+  retryLabel,
   retrying = false,
   action,
   variant = 'glass',
   className,
 }: GlassErrorStateProps) {
+  const heading = title ?? t('Something went wrong');
+  const retryText = retryLabel ?? t('Try again');
   const retryButton = onRetry ? (
     <button type="button" className={cn('g-btn', variant === 'inline' && 'g-btn-sm')} onClick={onRetry} disabled={retrying} aria-busy={retrying || undefined}>
       <RotateCw aria-hidden="true" className={cn(retrying && 'animate-spin motion-reduce:animate-none')} />
-      {retrying ? 'Trying again...' : retryLabel}
+      {retrying ? t('Trying again...') : retryText}
     </button>
   ) : null;
 
@@ -108,7 +112,7 @@ export function GlassErrorState({
       <div className={cn('g-tile flex min-w-0 flex-wrap items-center gap-3', className)} role="alert" data-glass="error-state">
         <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--g-bad)]" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="g-small font-semibold text-g-text">{title}</span>
+          <span className="g-small font-semibold text-g-text">{heading}</span>
           {description ? <span className="g-small g-muted break-words">{description}</span> : null}
         </div>
         {retryButton}
@@ -125,7 +129,7 @@ export function GlassErrorState({
     >
       <span className="g-state-icon g-state-icon-bad" aria-hidden="true"><AlertTriangle /></span>
       <div className="flex max-w-md flex-col gap-1.5">
-        <h3 className="g-h3">{title}</h3>
+        <h3 className="g-h3">{heading}</h3>
         {description ? <p className="g-small g-muted m-0 break-words">{description}</p> : null}
       </div>
       {retryButton || action ? <div className="flex flex-wrap items-center justify-center gap-2.5">{retryButton}{action}</div> : null}

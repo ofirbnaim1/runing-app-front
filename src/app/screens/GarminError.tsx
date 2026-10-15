@@ -8,6 +8,7 @@ import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 import { classifyGarminConnectionStatus } from '../utils/garminConnectWait';
+import { t } from '../i18n/i18n.ts';
 import {
   copyReferenceCode,
   resolveGarminErrorContent,
@@ -108,7 +109,7 @@ export function GarminError() {
         <div className="g-tile flex min-w-0 items-start gap-3 p-4">
           <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
           <div className="min-w-0">
-            <h2 className="g-h3 m-0 mb-1">How to fix it</h2>
+            <h2 className="g-h3 m-0 mb-1">{t('How to fix it')}</h2>
             <p className="g-small g-sub m-0 leading-relaxed">{content.fix}</p>
           </div>
         </div>
@@ -116,11 +117,11 @@ export function GarminError() {
         {referenceCode ? (
           <div className="flex min-w-0 flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center">
             <p className="g-small g-muted m-0">
-              Reference code: <span className="g-num select-all break-all text-g-text-2">{referenceCode}</span>
+              {t('Reference code:')} <span dir="ltr" className="g-num select-all break-all text-g-text-2">{referenceCode}</span>
             </p>
-            <button type="button" onClick={() => void handleCopy()} className="g-btn shrink-0" aria-label="Copy reference code">
+            <button type="button" onClick={() => void handleCopy()} className="g-btn shrink-0" aria-label={t('Copy reference code')}>
               <Copy aria-hidden="true" />
-              Copy
+              {t('Copy')}
             </button>
             <p className="g-small g-muted m-0 w-full" aria-live="polite">{copyStatus}</p>
           </div>
@@ -135,7 +136,7 @@ export function GarminError() {
           {/* Home's route guard sends a signed-out visitor to sign in first. */}
           <button type="button" onClick={() => navigate('/')} className="g-btn h-[52px] flex-1">
             <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
-            Back to Home
+            {t('Back to Home')}
           </button>
         </div>
 

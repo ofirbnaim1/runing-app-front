@@ -33,7 +33,7 @@ test('Change Password keeps the success message on screen until the person moves
   const submit = screen.slice(screen.indexOf('const submit = async'), screen.indexOf('const describedBy'));
 
   assert.doesNotMatch(submit, /navigate\(|refresh\(/);
-  assert.match(submit, /setSuccess\('Your password is updated\.'\)/);
+  assert.match(submit, /setSuccess\(t\('Your password is updated\.'\)\)/);
   assert.match(screen, /\{success \? \([\s\S]*?role="status"[\s\S]*?\{success\}/);
   // Forced flow: continue into the app after refreshing the session. Otherwise: back to Settings.
   assert.match(screen, /const handleContinue = async \(\) => \{\s*await refresh\(\);\s*navigate\('\/', \{ replace: true \}\);/);
@@ -89,7 +89,7 @@ test('Garmin loading slows down, then gives up, instead of spinning forever', ()
   assert.match(screen, /window\.setInterval\(tick, GARMIN_POLL_INTERVAL_MS\)/);
   // Unmount and Try again both stop the current polling.
   assert.match(screen, /return stop;\s*\}, \[athleteEmail, attempt, navigate, sessionLoading, updateGarminStatus\]\);/);
-  assert.match(screen, /phase === 'slow' && <p className="g-sub m-0">Still waiting for Garmin…<\/p>/);
+  assert.match(screen, /phase === 'slow' && <p className="g-sub m-0">\{t\('Still waiting for Garmin…'\)\}<\/p>/);
   assert.match(screen, /onClick=\{\(\) => setAttempt\(\(count\) => count \+ 1\)\}[\s\S]*?Try again/);
   assert.match(screen, /onClick=\{\(\) => navigate\('\/'\)\}[\s\S]*?Back to Home/);
 });
@@ -110,7 +110,7 @@ test('Garmin error screen shows per-code content with a copyable reference code'
   assert.match(screen, /\{content\.fix\}/);
   assert.match(screen, /onClick=\{\(\) => navigate\(content\.actionPath\)\}[\s\S]*?\{content\.actionLabel\}/);
   assert.match(screen, /resolveGarminReferenceCode\(callbackErrorCode, status\?\.errorCode\)/);
-  assert.match(screen, /aria-label="Copy reference code"/);
+  assert.match(screen, /aria-label=\{t\('Copy reference code'\)\}/);
   assert.match(screen, /select-all/);
   assert.match(screen, /aria-live="polite">\{copyStatus\}/);
   // A failed Garmin sign-in is not hidden by a status check, and its message shows without waiting.
@@ -155,8 +155,8 @@ test('Connect Garmin keeps a connected athlete on the screen to reconnect when W
 test('Connect Garmin lists sending the coach\'s workouts to the watch as a permission to keep on', () => {
   const connect = read('src/app/screens/ConnectGarmin.tsx');
 
-  assert.match(connect, /\{ label: "Your coach's workouts, sent to your watch", hint: "Keep 'Workout import' turned on so they arrive\." \}/);
-  assert.match(connect, /\{hint \? <span className="g-small g-muted">\{hint\}<\/span> : null\}/);
+  assert.match(connect, /\{ label: tk\("Your coach's workouts, sent to your watch"\), hint: tk\("Keep 'Workout import' turned on so they arrive\."\) \}/);
+  assert.match(connect, /\{hint \? <span className="g-small g-muted">\{t\(hint\)\}<\/span> : null\}/);
 });
 
 test('/welcome is the signed-out landing page, linked from the Login logo; "/" still goes to sign-in', () => {

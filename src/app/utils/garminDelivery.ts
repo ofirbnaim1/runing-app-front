@@ -2,6 +2,7 @@ import type { AssignmentDeliveryErrorCode, AssignmentDeliveryStatus } from '../a
 import { normalizeExecutionStatus } from '../api/execution-status.ts';
 import { formatAppDate } from './formatters.ts';
 import { GARMIN_CONNECT_PATH, GARMIN_RECONNECT_PATH } from './garminConnectionUi.ts';
+import { t, tk } from '../i18n/i18n.ts';
 
 // Garmin delivery of a scheduled workout, in words people can act on. The backend sends
 // `deliveryStatus` plus a machine-readable `lastDeliveryErrorCode` when a send failed; the raw
@@ -49,7 +50,7 @@ export function normalizeDeliveryStatus(status: AssignmentDeliveryStatus | null 
   }
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS = [tk('Sun'), tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat')];
 
 function padTwo(value: number) {
   return value.toString().padStart(2, '0');
@@ -68,13 +69,13 @@ export function formatSentAt(sentAt: string | null | undefined, now: Date = new 
 
   const time = `${padTwo(parsed.getHours())}:${padTwo(parsed.getMinutes())}`;
   const daysAgo = Math.round((startOfDay(now) - startOfDay(parsed)) / 86_400_000);
-  if (daysAgo === 0) return `Today ${time}`;
-  if (daysAgo > 0 && daysAgo < 7) return `${WEEKDAYS[parsed.getDay()]} ${time}`;
-  return `${formatAppDate(parsed)} ${time}`;
+  if (daysAgo === 0) return t('Today {time}', { time });
+  if (daysAgo > 0 && daysAgo < 7) return t('{day} {time}', { day: t(WEEKDAYS[parsed.getDay()]), time });
+  return t('{date} {time}', { date: formatAppDate(parsed), time });
 }
 
 export type GarminDeliveryAction = {
-  label: 'Connect Garmin' | 'Reconnect Garmin';
+  label: string;
   path: string;
 };
 
@@ -92,33 +93,33 @@ export type DeliveryStatusUi = {
 
 export type DeliveryAudience = 'athlete' | 'coach';
 
-const RECONNECT_ACTION: GarminDeliveryAction = { label: 'Reconnect Garmin', path: GARMIN_RECONNECT_PATH };
-const CONNECT_ACTION: GarminDeliveryAction = { label: 'Connect Garmin', path: GARMIN_CONNECT_PATH };
+const reconnectAction = (): GarminDeliveryAction => ({ label: t('Reconnect Garmin'), path: GARMIN_RECONNECT_PATH });
+const connectAction = (): GarminDeliveryAction => ({ label: t('Connect Garmin'), path: GARMIN_CONNECT_PATH });
 
 /** Athlete-facing reason and fix for a failed send. Never includes backend error text. */
 export function describeAthleteDeliveryFailure(code: AssignmentDeliveryErrorCode | null | undefined): { reason: string; action: GarminDeliveryAction | null } {
   switch (normalizeDeliveryErrorCode(code)) {
     case 'GARMIN_PERMISSION_MISSING':
       return {
-        reason: "Your Garmin connection doesn't let workouts through. Reconnect Garmin and keep 'Workout import' turned on, then ask your coach to resend it.",
-        action: RECONNECT_ACTION,
+        reason: t("Your Garmin connection doesn't let workouts through. Reconnect Garmin and keep 'Workout import' turned on, then ask your coach to resend it."),
+        action: reconnectAction(),
       };
     case 'GARMIN_RECONNECT_REQUIRED':
       return {
-        reason: 'Your Garmin connection needs to be renewed. Reconnect Garmin, then ask your coach to resend it.',
-        action: RECONNECT_ACTION,
+        reason: t('Your Garmin connection needs to be renewed. Reconnect Garmin, then ask your coach to resend it.'),
+        action: reconnectAction(),
       };
     case 'GARMIN_NOT_CONNECTED':
       return {
-        reason: "Your Garmin account isn't connected. Connect Garmin, then ask your coach to resend it.",
-        action: CONNECT_ACTION,
+        reason: t("Your Garmin account isn't connected. Connect Garmin, then ask your coach to resend it."),
+        action: connectAction(),
       };
     case 'GARMIN_REJECTED':
-      return { reason: "Garmin didn't accept this workout. Ask your coach to resend it.", action: null };
+      return { reason: t("Garmin didn't accept this workout. Ask your coach to resend it."), action: null };
     case 'GARMIN_UNAVAILABLE':
-      return { reason: 'Garmin was unavailable. Your coach can resend it.', action: null };
+      return { reason: t('Garmin was unavailable. Your coach can resend it.'), action: null };
     default:
-      return { reason: "The workout didn't reach Garmin. Your coach can resend it.", action: null };
+      return { reason: t("The workout didn't reach Garmin. Your coach can resend it."), action: null };
   }
 }
 
@@ -134,33 +135,33 @@ export function describeCoachDeliveryFailure(code: AssignmentDeliveryErrorCode |
   switch (normalizeDeliveryErrorCode(code)) {
     case 'GARMIN_PERMISSION_MISSING':
       return {
-        label: 'Athlete needs to reconnect Garmin',
-        detail: "Their Garmin connection has 'Workout import' turned off. Send it again once they've reconnected with it on.",
+        label: t('Athlete needs to reconnect Garmin'),
+        detail: t("Their Garmin connection has 'Workout import' turned off. Send it again once they've reconnected with it on."),
       };
     case 'GARMIN_RECONNECT_REQUIRED':
       return {
-        label: 'Athlete needs to reconnect Garmin',
-        detail: "Their Garmin access has expired. Send it again once they've reconnected.",
+        label: t('Athlete needs to reconnect Garmin'),
+        detail: t("Their Garmin access has expired. Send it again once they've reconnected."),
       };
     case 'GARMIN_NOT_CONNECTED':
       return {
-        label: "Athlete hasn't connected Garmin",
-        detail: "Send it again once they've connected Garmin.",
+        label: t("Athlete hasn't connected Garmin"),
+        detail: t("Send it again once they've connected Garmin."),
       };
     case 'GARMIN_REJECTED':
       return {
-        label: 'Garmin rejected this workout',
-        detail: 'Check the workout steps, then send it again.',
+        label: t('Garmin rejected this workout'),
+        detail: t('Check the workout steps, then send it again.'),
       };
     case 'GARMIN_UNAVAILABLE':
       return {
-        label: 'Garmin was unavailable',
-        detail: 'Try sending it again in a few minutes.',
+        label: t('Garmin was unavailable'),
+        detail: t('Try sending it again in a few minutes.'),
       };
     default:
       return {
-        label: "Couldn't send to Garmin",
-        detail: 'Try sending it again.',
+        label: t("Couldn't send to Garmin"),
+        detail: t('Try sending it again.'),
       };
   }
 }
@@ -168,7 +169,7 @@ export function describeCoachDeliveryFailure(code: AssignmentDeliveryErrorCode |
 /** One-line coach notice after a send attempt failed, e.g. "Athlete needs to reconnect Garmin. Their Garmin access …". */
 export function formatCoachDeliveryFailure(code: AssignmentDeliveryErrorCode | null | undefined): string {
   const failure = describeCoachDeliveryFailure(code);
-  return `${failure.label}. ${failure.detail}`;
+  return t('{label}. {detail}', { label: failure.label, detail: failure.detail });
 }
 
 export type DeliverySource = {
@@ -203,24 +204,24 @@ export function resolveDeliveryStatusUi(
     return {
       state,
       tone: 'planned',
-      title: when ? `Sent to Garmin · ${when}` : 'Sent to Garmin',
+      title: when ? t('Sent to Garmin · {when}', { when }) : t('Sent to Garmin'),
       hint: audience === 'athlete'
-        ? 'It reaches your watch the next time it syncs.'
-        : "It reaches the athlete's watch the next time it syncs.",
+        ? t('It reaches your watch the next time it syncs.')
+        : t("It reaches the athlete's watch the next time it syncs."),
       action: null,
     };
   }
 
   if (state === 'sending') {
-    return { state, tone: 'planned', title: 'Sending to Garmin…', hint: '', action: null };
+    return { state, tone: 'planned', title: t('Sending to Garmin…'), hint: '', action: null };
   }
 
   if (state === 'not_sent') {
     return {
       state,
       tone: 'neutral',
-      title: 'Not sent to Garmin yet.',
-      hint: audience === 'athlete' ? 'You can still run it using the steps on this page.' : '',
+      title: t('Not sent to Garmin yet.'),
+      hint: audience === 'athlete' ? t('You can still run it using the steps on this page.') : '',
       action: null,
     };
   }
@@ -229,14 +230,14 @@ export function resolveDeliveryStatusUi(
     return {
       state,
       tone: 'missed',
-      title: "Couldn't send to Garmin",
+      title: t("Couldn't send to Garmin"),
       hint: formatCoachDeliveryFailure(source.lastDeliveryErrorCode),
       action: null,
     };
   }
 
   const failure = describeAthleteDeliveryFailure(source.lastDeliveryErrorCode);
-  return { state, tone: 'missed', title: "Couldn't send to Garmin", hint: failure.reason, action: failure.action };
+  return { state, tone: 'missed', title: t("Couldn't send to Garmin"), hint: failure.reason, action: failure.action };
 }
 
 export type CoachDeliveryBadge = {
@@ -257,13 +258,13 @@ export function resolveCoachDeliveryBadge(source: {
   const state = normalizeDeliveryStatus(source.deliveryStatus);
   switch (state) {
     case 'not_sent':
-      return { tone: 'neutral', label: 'Garmin: Not sent', detail: '', technicalDetail: '' };
+      return { tone: 'neutral', label: t('Garmin: Not sent'), detail: '', technicalDetail: '' };
     case 'sending':
-      return { tone: 'planned', label: 'Garmin: Sending', detail: '', technicalDetail: '' };
+      return { tone: 'planned', label: t('Garmin: Sending'), detail: '', technicalDetail: '' };
     case 'sent':
-      return { tone: 'planned', label: 'Garmin: Sent', detail: '', technicalDetail: '' };
+      return { tone: 'planned', label: t('Garmin: Sent'), detail: '', technicalDetail: '' };
     case 'completed':
-      return { tone: 'actual', label: 'Garmin: Completed', detail: '', technicalDetail: '' };
+      return { tone: 'actual', label: t('Garmin: Completed'), detail: '', technicalDetail: '' };
     case 'failed': {
       const failure = describeCoachDeliveryFailure(source.lastDeliveryErrorCode);
       return {
@@ -274,6 +275,6 @@ export function resolveCoachDeliveryBadge(source: {
       };
     }
     default:
-      return { tone: 'neutral', label: `Garmin: ${source.deliveryStatus || 'Unknown'}`, detail: '', technicalDetail: '' };
+      return { tone: 'neutral', label: t('Garmin: {status}', { status: source.deliveryStatus || t('Unknown') }), detail: '', technicalDetail: '' };
   }
 }

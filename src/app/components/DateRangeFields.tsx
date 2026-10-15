@@ -2,6 +2,7 @@ import { Calendar, X } from 'lucide-react';
 import { useId, type ChangeEvent, type FormEvent } from 'react';
 
 import { getIconSemanticClass } from '../design/iconSemantics';
+import { t } from '../i18n/i18n.ts';
 
 interface DateRangeFieldsProps {
   startDate: string;
@@ -40,7 +41,7 @@ export function DateInputField({
   return (
     <div className={`w-full min-w-0 max-w-full space-y-1.5 ${className}`.trim()}>
       <label htmlFor={inputId} className="g-label block">
-        {label}
+        {t(label)}
       </label>
 
       <div className={`relative w-full min-w-0 max-w-full overflow-hidden ${wrapperClassName}`.trim()}>
@@ -61,10 +62,10 @@ export function DateInputField({
             type="button"
             onClick={() => onChange('')}
             className="absolute end-1 top-1/2 z-10 inline-flex h-9 -translate-y-1/2 items-center gap-1 rounded-g-sm px-2 text-xs text-g-muted transition-colors hover:bg-white/[0.08] hover:text-g-text"
-            aria-label={`Clear ${label.toLowerCase()} date`}
+            aria-label={t('Clear {label} date', { label: label.toLowerCase() })}
           >
             <X aria-hidden="true" className="h-3 w-3" />
-            Clear
+            {t('Clear')}
           </button>
         ) : null}
       </div>
@@ -77,14 +78,14 @@ export function DateRangeFields({
   endDate,
   onStartDateChange,
   onEndDateChange,
-  startLabel = 'From',
-  endLabel = 'To',
+  startLabel,
+  endLabel,
   className = '',
 }: DateRangeFieldsProps) {
   return (
     <div className={`grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 ${className}`.trim()}>
-      <DateInputField label={startLabel} value={startDate} onChange={onStartDateChange} />
-      <DateInputField label={endLabel} value={endDate} onChange={onEndDateChange} />
+      <DateInputField label={startLabel ?? t('From')} value={startDate} onChange={onStartDateChange} />
+      <DateInputField label={endLabel ?? t('To')} value={endDate} onChange={onEndDateChange} />
     </div>
   );
 }

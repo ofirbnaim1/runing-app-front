@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react';
 import { toApiError } from '../api/client';
+import { t, tk } from '../i18n/i18n.ts';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
 import { TemporaryPasswordDialog, type TemporaryPasswordResult } from './TemporaryPasswordDialog';
 
+// English source; render with t().
 export const RESET_PASSWORD_CONSEQUENCES =
-  'Their current password stops working and they are signed out on every device. You will get a temporary password to give them.';
+  tk('Their current password stops working and they are signed out on every device. You will get a temporary password to give them.');
 
 export interface PasswordResetTarget {
   userId: string;
@@ -32,16 +34,16 @@ export function ConfirmPasswordResetDialog({
     <Dialog open={open} onOpenChange={(next) => (!next && !resetting ? onCancel() : null)}>
       <DialogContent className="g-solid border-g-hair text-g-text sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Reset password for {name}?</DialogTitle>
-          <DialogDescription className="text-g-muted">{RESET_PASSWORD_CONSEQUENCES}</DialogDescription>
+          <DialogTitle>{t('Reset password for {name}?', { name })}</DialogTitle>
+          <DialogDescription className="text-g-muted">{t(RESET_PASSWORD_CONSEQUENCES)}</DialogDescription>
         </DialogHeader>
         {error ? <p role="alert" className="g-tile g-tone-bad m-0 p-3 text-xs">{error}</p> : null}
         <DialogFooter>
           <button type="button" className="g-btn" onClick={onCancel} disabled={resetting}>
-            Cancel
+            {t('Cancel')}
           </button>
           <button type="button" className="g-btn g-btn-danger" onClick={onConfirm} disabled={resetting}>
-            {resetting ? 'Resetting...' : 'Reset password'}
+            {resetting ? t('Resetting...') : t('Reset password')}
           </button>
         </DialogFooter>
       </DialogContent>
@@ -88,7 +90,7 @@ export function useMemberPasswordReset(reset: (target: PasswordResetTarget) => P
         onCancel={() => setTarget(null)}
         onConfirm={() => void confirm()}
       />
-      <TemporaryPasswordDialog result={result} title="Password reset" onClose={() => setResult(null)} />
+      <TemporaryPasswordDialog result={result} title={t('Password reset')} onClose={() => setResult(null)} />
     </>
   );
 

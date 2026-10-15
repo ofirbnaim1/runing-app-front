@@ -3,6 +3,7 @@
 // No React, so it runs under `node --test`.
 import { normalizeExecutionStatus, type ExecutionStatus } from '../api/execution-status.ts';
 import { buildExecution, type ExecutionView } from './planScores.ts';
+import { getLocale, t, tk } from '../i18n/i18n.ts';
 
 /** The fields the Today card reads from an athlete workout list item (GET /api/athlete/workouts). */
 export type TodayWorkout = {
@@ -63,8 +64,7 @@ export type TodayState<T extends TodayWorkout, R extends TodayRun> =
     next: NextUp<T> | null;
   };
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const WEEKDAYS = [tk('Sun'), tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat')];
 
 function pad(value: number) {
   return String(value).padStart(2, '0');
@@ -97,10 +97,10 @@ export function daysBetween(fromKey: string, toKey: string) {
 /** "Tomorrow", a weekday within the coming week, else "Oct 22". */
 export function formatNextDayLabel(dayKey: string, todayKey: string) {
   const days = daysBetween(todayKey, dayKey);
-  if (days === 1) return 'Tomorrow';
+  if (days === 1) return t('Tomorrow');
   const [year, month, day] = dayKey.split('-').map(Number);
-  if (days > 1 && days < 7) return WEEKDAYS[new Date(year, month - 1, day).getDay()];
-  return `${MONTHS[month - 1]} ${day}`;
+  if (days > 1 && days < 7) return t(WEEKDAYS[new Date(year, month - 1, day).getDay()]);
+  return new Date(year, month - 1, day).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' });
 }
 
 function statusOf(item: { executionStatus?: unknown }) {
@@ -148,8 +148,8 @@ export function pickNextUp<T extends TodayWorkout>(workouts: ReadonlyArray<T>, t
   const first = candidates[0];
   if (!first) return null;
   const dayLabel = formatNextDayLabel(first.dayKey, todayKey);
-  const title = first.item.title?.trim() || 'Workout';
-  return { workout: first.item, dayKey: first.dayKey, dayLabel, text: `Next: ${dayLabel}, ${title}` };
+  const title = first.item.title?.trim() || t('Workout');
+  return { workout: first.item, dayKey: first.dayKey, dayLabel, text: t('Next: {day}, {title}', { day: dayLabel, title }) };
 }
 
 export type TodayStateInput<T extends TodayWorkout, R extends TodayRun> = {
@@ -183,7 +183,7 @@ export function selectTodayState<T extends TodayWorkout, R extends TodayRun>({ w
       workout,
       run: null,
       activityId: workout.activityId?.trim() || null,
-      title: workout.title?.trim() || 'Workout',
+      title: workout.title?.trim() || t('Workout'),
       status: statusOf(workout),
       execution: buildExecution(readScore(workout.compliance)),
       next,
@@ -197,7 +197,7 @@ export function selectTodayState<T extends TodayWorkout, R extends TodayRun>({ w
       workout: null,
       run: runToday,
       activityId: runToday.activityId,
-      title: runToday.workoutName?.trim() || 'Run',
+      title: runToday.workoutName?.trim() || t('Run'),
       status: statusOf(runToday),
       execution: buildExecution(runToday.complianceScore),
       next,

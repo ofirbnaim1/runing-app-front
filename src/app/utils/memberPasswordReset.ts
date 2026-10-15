@@ -1,3 +1,5 @@
+import { t, tk } from '../i18n/i18n.ts';
+
 // Mirrors the backend rule: in a club, a member resets passwords only for members whose role ranks below theirs.
 const ROLE_RANK: Record<string, number> = { owner: 3, admin: 2, coach: 1, athlete: 0 };
 
@@ -15,14 +17,14 @@ export function canResetMemberPassword(
   return !isSelf && actor >= ROLE_RANK.coach && target >= 0 && target < actor;
 }
 
-export const COPY_DONE_MESSAGE = 'Copied.';
-export const COPY_FAILED_MESSAGE = 'Copy failed. Select the password and copy it manually.';
+export const COPY_DONE_MESSAGE = tk('Copied.');
+export const COPY_FAILED_MESSAGE = tk('Copy failed. Select the password and copy it manually.');
 
 export async function copyText(text: string, writeText: (value: string) => Promise<void>): Promise<string> {
   try {
     await writeText(text);
-    return COPY_DONE_MESSAGE;
+    return t(COPY_DONE_MESSAGE);
   } catch {
-    return COPY_FAILED_MESSAGE;
+    return t(COPY_FAILED_MESSAGE);
   }
 }

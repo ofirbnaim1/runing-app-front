@@ -7,6 +7,7 @@ import type { NextUp, TodayState } from '../../utils/homeToday';
 import { GlassCard, StatusBadge } from '../glass';
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
+import { t, tn } from '../../i18n/i18n.ts';
 
 export type HomeTodayState = TodayState<AthleteWorkoutListItemDto, WorkoutSummaryListItemDto>;
 
@@ -31,7 +32,7 @@ const DELIVERY_ICON_CLASS: Record<DeliveryStatusUi['tone'], string> = {
 function StepBar({ segments }: { segments: StepBarSegment[] }) {
   if (segments.length === 0) return null;
   return (
-    <div className="flex h-9 w-full min-w-0 gap-1" role="img" aria-label={`Workout structure: ${segments.map((segment) => segment.label).join(', ')}`} data-testid="today-step-bar">
+    <div className="flex h-9 w-full min-w-0 gap-1" role="img" aria-label={t('Workout structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })} data-testid="today-step-bar">
       {segments.map((segment) => (
         <span
           key={segment.key}
@@ -84,26 +85,26 @@ export function TodayCard({ state, stepSegments, delivery, onOpenWorkout, onOpen
     return (
       <GlassCard variant="solid" as="section" aria-labelledby="today-heading" className="flex min-w-0 flex-col gap-4" data-today-state="planned">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="today-heading" className="g-label m-0">Today</h2>
+          <h2 id="today-heading" className="g-label m-0">{t('Today')}</h2>
           {state.status === 'missed' ? <StatusBadge status="missed" /> : null}
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <p className="g-h2 m-0 break-words">{workout.title || 'Planned workout'}</p>
-          {state.doneToday > 0 ? <p className="g-small g-muted m-0">{state.doneToday === 1 ? 'One workout already done today' : `${state.doneToday} workouts already done today`}</p> : null}
+          <p className="g-h2 m-0 break-words">{workout.title || t('Planned workout')}</p>
+          {state.doneToday > 0 ? <p className="g-small g-muted m-0">{tn(state.doneToday, 'One workout already done today', '{count} workouts already done today')}</p> : null}
         </div>
         <StepBar segments={stepSegments} />
         {distanceKm > 0 || durationSeconds > 0 ? (
           <dl className="m-0 flex flex-wrap gap-x-6 gap-y-2">
-            {distanceKm > 0 ? <div><dt className="g-label">Est. distance</dt><dd className="m-0 g-mid g-num">{formatDistanceValue(distanceKm)}<span className="g-unit"> km</span></dd></div> : null}
-            {durationSeconds > 0 ? <div><dt className="g-label">Est. time</dt><dd className="m-0 g-mid g-num">{formatDuration(durationSeconds)}</dd></div> : null}
+            {distanceKm > 0 ? <div><dt className="g-label">{t('Est. distance')}</dt><dd className="m-0 g-mid g-num">{formatDistanceValue(distanceKm)}<span className="g-unit"> {t('km')}</span></dd></div> : null}
+            {durationSeconds > 0 ? <div><dt className="g-label">{t('Est. time')}</dt><dd className="m-0 g-mid g-num">{formatDuration(durationSeconds)}</dd></div> : null}
           </dl>
         ) : null}
         {target ? (
-          <p className="g-small m-0 break-words"><span className="g-muted">Target </span><span className="g-sub">{target}</span></p>
+          <p className="g-small m-0 break-words"><span className="g-muted">{t('Target')} </span><span className="g-sub">{target}</span></p>
         ) : null}
         {delivery ? <DeliveryLine delivery={delivery} /> : null}
         <button type="button" className="g-btn g-btn-accent self-start" onClick={() => onOpenWorkout(workout)} disabled={!canOpenWorkout}>
-          Open workout
+          {t('Open workout')}
         </button>
       </GlassCard>
     );
@@ -114,12 +115,12 @@ export function TodayCard({ state, stepSegments, delivery, onOpenWorkout, onOpen
     return (
       <GlassCard variant="solid" as="section" aria-labelledby="today-heading" className="flex min-w-0 flex-col gap-3" data-today-state="done">
         <div className="flex items-center justify-between gap-3">
-          <h2 id="today-heading" className="g-label m-0">Today</h2>
+          <h2 id="today-heading" className="g-label m-0">{t('Today')}</h2>
           {state.status === 'partial' || !state.workout ? <StatusBadge status={state.status === 'partial' ? 'partial' : 'unplanned'} /> : null}
         </div>
         <div className="flex min-w-0 flex-col gap-1">
           <p className="g-h2 m-0 inline-flex items-center gap-2 g-tone-good">
-            Done
+            {t('Done')}
             <Check aria-hidden="true" className="h-5 w-5" />
           </p>
           <p className="g-body g-sub m-0 break-words">{state.title}</p>
@@ -127,10 +128,10 @@ export function TodayCard({ state, stepSegments, delivery, onOpenWorkout, onOpen
         {execution ? (
           <p className="g-mid g-num m-0" aria-label={execution.ariaLabel}>
             <span className={PLAN_SCORE_TEXT_CLASS[execution.tone]}>{execution.value}</span>
-            <span className="g-unit"> on target</span>
+            <span className="g-unit"> {t('on target')}</span>
           </p>
         ) : state.workout ? (
-          <p className="g-small g-muted m-0">The comparison with your plan appears once the run is checked.</p>
+          <p className="g-small g-muted m-0">{t('The comparison with your plan appears once the run is checked.')}</p>
         ) : null}
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4">
           {activityId ? (
@@ -139,7 +140,7 @@ export function TodayCard({ state, stepSegments, delivery, onOpenWorkout, onOpen
               onClick={() => onOpenResult(activityId, state.title)}
               className="g-link inline-flex min-h-[44px] items-center gap-1 bg-transparent p-0 text-sm"
             >
-              {state.workout ? 'See result' : 'See run'}
+              {state.workout ? t('See result') : t('See run')}
               <ChevronRight aria-hidden="true" className="h-4 w-4 rtl:rotate-180" />
             </button>
           ) : null}
@@ -151,12 +152,12 @@ export function TodayCard({ state, stepSegments, delivery, onOpenWorkout, onOpen
 
   return (
     <GlassCard variant="solid" as="section" aria-labelledby="today-heading" className="flex min-w-0 flex-col gap-2" data-today-state="rest">
-      <h2 id="today-heading" className="g-label m-0">Today</h2>
-      <p className="g-h2 m-0">{state.next ? 'Rest day' : 'Nothing planned today'}</p>
+      <h2 id="today-heading" className="g-label m-0">{t('Today')}</h2>
+      <p className="g-h2 m-0">{state.next ? t('Rest day') : t('Nothing planned today')}</p>
       {state.next ? (
         <NextUpLink next={state.next} onOpen={onOpenWorkout} />
       ) : (
-        <p className="g-small g-sub m-0">No upcoming workouts from your coach yet.</p>
+        <p className="g-small g-sub m-0">{t('No upcoming workouts from your coach yet.')}</p>
       )}
     </GlassCard>
   );

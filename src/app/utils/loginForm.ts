@@ -4,6 +4,8 @@
 // state may still be empty when the person taps Sign in. The submit handler reads the values
 // from the form elements and falls back to state only when the form has none.
 
+import { t } from '../i18n/i18n.ts';
+
 export type LoginCredentials = { email: string; password: string };
 
 export type LoginFieldProblem = { field: 'email' | 'password'; message: string };
@@ -26,10 +28,10 @@ export function readLoginCredentials(source: FormValueSource, fallback: LoginCre
 /** The first missing field, or null when both are filled in. */
 export function findLoginProblem({ email, password }: LoginCredentials): LoginFieldProblem | null {
   if (!email.trim()) {
-    return { field: 'email', message: 'Enter your email address.' };
+    return { field: 'email', message: t('Enter your email address.') };
   }
   if (!password) {
-    return { field: 'password', message: 'Enter your password.' };
+    return { field: 'password', message: t('Enter your password.') };
   }
   return null;
 }

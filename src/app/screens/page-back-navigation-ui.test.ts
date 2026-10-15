@@ -67,9 +67,9 @@ test('athlete overview direct entry returns to Athletes and settings child retur
 
   assert.match(athleteView, /fallback=\{\{ to: '\/planning\/athletes', label: 'Athletes' \}\}/);
   assert.match(changePassword, /!mustChangePassword/);
-  assert.match(changePassword, /PageBackNavigation fallback=\{\{ to: '\/settings', label: 'Settings' \}\}/);
+  assert.match(changePassword, /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('Settings'\) \}\}/);
   // Profile opens from Settings now, so it leads back there.
-  assert.match(read('src/app/screens/Profile.tsx'), /PageBackNavigation fallback=\{\{ to: '\/settings', label: 'Settings' \}\}/);
+  assert.match(read('src/app/screens/Profile.tsx'), /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('Settings'\) \}\}/);
 });
 
 test('root screens do not render a page Back control', () => {
