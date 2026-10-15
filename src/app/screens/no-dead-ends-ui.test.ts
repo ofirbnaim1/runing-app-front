@@ -99,3 +99,21 @@ test('Garmin loading treats any status other than connected or syncing as an err
   assert.match(screen, /navigate\(classifyGarminConnectionStatus\(next\.status\) === 'connected' \? '\/garmin-success' : '\/garmin-error', \{ replace: true \}\);/);
   assert.doesNotMatch(screen, /next\.status === 'never_connected'/);
 });
+
+test('Garmin error screen shows per-code content with a copyable reference code', () => {
+  const screen = read('src/app/screens/GarminError.tsx');
+
+  assert.match(screen, /const content = resolveGarminErrorContent\(\{\s*errorCode: callbackErrorCode,/);
+  assert.match(screen, /\{content\.title\}/);
+  assert.match(screen, /\{content\.reason\}/);
+  assert.match(screen, /\{content\.fix\}/);
+  assert.match(screen, /onClick=\{\(\) => navigate\(content\.actionPath\)\}[\s\S]*?\{content\.actionLabel\}/);
+  assert.match(screen, /resolveGarminReferenceCode\(callbackErrorCode, status\?\.errorCode\)/);
+  assert.match(screen, /aria-label="Copy reference code"/);
+  assert.match(screen, /select-all/);
+  assert.match(screen, /aria-live="polite">\{copyStatus\}/);
+  // A failed Garmin sign-in is not hidden by a status check, and its message shows without waiting.
+  assert.match(screen, /if \(!athleteEmail \|\| !openSuccessWhenConnected\) \{/);
+  assert.match(screen, /if \(sessionLoading \|\| \(loading && !callbackErrorCode\)\) \{/);
+  assert.doesNotMatch(screen, /'\/welcome'/);
+});
