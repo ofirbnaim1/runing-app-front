@@ -1,6 +1,6 @@
 // B14-lite: pure helpers for athlete post-run feedback (RPE 1–10, note, pain flag).
 // No React imports, so they run under `node --test`.
-import { t, tk } from '../i18n/i18n.ts';
+import { ltr, t, tk } from '../i18n/i18n.ts';
 import type { AthleteFeedbackDto, SaveAthleteFeedbackRequestDto } from '../api/contracts';
 
 export const RPE_MIN = 1;
@@ -47,7 +47,7 @@ export function describeRpe(rpe: number | null | undefined): string {
 
 /** "1–2 very easy · 3–4 easy · …" for the legend under the selector. */
 export function formatRpeScale(): string {
-  return RPE_ANCHORS.map((anchor) => `${anchor.min}–${anchor.max} ${t(anchor.label).toLowerCase()}`).join(' · ');
+  return RPE_ANCHORS.map((anchor) => `${ltr(`${anchor.min}–${anchor.max}`)} ${t(anchor.label).toLowerCase()}`).join(' · ');
 }
 
 export type FeedbackDraft = {

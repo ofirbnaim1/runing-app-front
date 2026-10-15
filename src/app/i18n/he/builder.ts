@@ -3,7 +3,7 @@ import type { Dictionary } from '../i18n.ts';
 // Hebrew strings for the planning components (workout builder, schedule dialog, presentation).
 export const builderHe: Dictionary = {
   // Units and short words
-  '/km': '/ק"מ',
+  '/km': "דק'/ק\"מ",
   seconds: 'שניות',
   Seconds: 'שניות',
   minutes: 'דקות',
@@ -139,7 +139,7 @@ export const builderHe: Dictionary = {
   Day: 'יום',
   '{weekday}, {month} {day}': '{weekday}, {day} {month}',
   '{day} (today)': '{day} (היום)',
-  '{month} {start} – {end}': '{start} – {end} {month}',
+  '{month} {start} – {end}': '⁦{start} – {end}⁩ {month}',
   '{startMonth} {startDay} – {endMonth} {endDay}': '{startDay} {startMonth} – {endDay} {endMonth}',
 
   // Schedule dialog

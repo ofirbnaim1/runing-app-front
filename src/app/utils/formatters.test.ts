@@ -87,3 +87,14 @@ test('missing or negative distance renders the empty metric', () => {
     assert.equal(formatDistanceValue(value), EMPTY_METRIC);
   }
 });
+
+test('Hebrew isolates pace tokens so ranges and numbers keep their order', async () => {
+  const { setLang } = await import('../i18n/i18n.ts');
+  setLang('he');
+  try {
+    assert.equal(formatPaceRange(250, 260), '⁦4:10–4:20⁩ דק\'/ק"מ');
+    assert.equal(formatPace(296), '⁦4:56⁩ דק\'/ק"מ');
+  } finally {
+    setLang('en');
+  }
+});

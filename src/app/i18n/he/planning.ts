@@ -235,7 +235,7 @@ export const planningHe: Dictionary = {
   'Structure: {steps}': 'מבנה: {steps}',
   'Workout step instructions': 'הוראות שלבי האימון',
   'Main target pace': 'קצב היעד העיקרי',
-  '/km': '/ק"מ',
+  '/km': "דק'/ק\"מ",
   'Main target pace {pace}; {percent} percent of the session at this effort': 'קצב היעד העיקרי {pace}; {percent} אחוז מהאימון במאמץ הזה',
   'Easy {pace}': 'קל {pace}',
   'Rep {pace}': 'חזרה {pace}',

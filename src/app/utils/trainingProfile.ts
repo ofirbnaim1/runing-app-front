@@ -1,5 +1,5 @@
 import type { AthleteTrainingProfileDto, HrZoneDto, VdotPaceRowDto, VdotSummaryDto } from '../api/contracts';
-import { t, tk } from '../i18n/i18n.ts';
+import { ltr, t, tk } from '../i18n/i18n.ts';
 
 // D5 profile helpers: heart-rate input validation (mirrors the PUT /api/profile/me rules) and
 // display mapping for the HR zones card and the VDOT pace table. Pure, unit-tested.
@@ -96,7 +96,7 @@ export function describeZoneMethod(method: string | null | undefined) {
 export function formatZoneRange(lowBpm: number | null | undefined, highBpm: number | null | undefined) {
   const low = typeof lowBpm === 'number' && Number.isFinite(lowBpm) ? Math.round(lowBpm) : null;
   const high = typeof highBpm === 'number' && Number.isFinite(highBpm) ? Math.round(highBpm) : null;
-  if (low != null && high != null) return `${low}–${high} ${t('bpm')}`;
+  if (low != null && high != null) return `${ltr(`${low}–${high}`)} ${t('bpm')}`;
   if (high != null) return `≤ ${high} ${t('bpm')}`;
   if (low != null) return `≥ ${low} ${t('bpm')}`;
   return '—';

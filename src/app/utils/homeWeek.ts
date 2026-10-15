@@ -1,6 +1,6 @@
 import type { DashboardChangeSetDto, DashboardMileagePointDto } from '../api/contracts';
 import { formatDistance } from './formatters.ts';
-import { t } from '../i18n/i18n.ts';
+import { ltr, t } from '../i18n/i18n.ts';
 
 export type WeeklyMileageBar = {
   label: string;
@@ -86,7 +86,7 @@ export function buildWeekChangeItems(changes: DashboardChangeSetDto | null | und
   if (changes.distancePct != null && Number.isFinite(changes.distancePct)) {
     const value = changes.distancePct === 0
       ? t('no change')
-      : `${changes.distancePct > 0 ? '+' : '−'}${formatPercent(changes.distancePct)}`;
+      : ltr(`${changes.distancePct > 0 ? '+' : '−'}${formatPercent(changes.distancePct)}`);
     items.push({ key: 'distance', label: t('Distance'), value });
   }
 

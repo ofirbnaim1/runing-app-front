@@ -44,7 +44,7 @@ test('real production groups drive repeat, non-repeat, pace, and actual mapping'
 test('missing pace and unreliable mapping degrade to an em dash', () => {
   assert.match(helper, /return '—'/);
   assert.match(source, /!group\.hasActualData \|\| !group\.hasReliableMapping/);
-  assert.match(source, /isPlannedOnly \? '—' : mainSetSummary\.actualLabel/);
+  assert.match(source, /isPlannedOnly \? '—' : <CompactPace label=\{mainSetSummary\.actualLabel\} \/>/);
   assert.match(source, /isPlannedOnly \|\| isLegacyFallback \? '—' : mainSetSummary\.deltaLabel/);
 });
 

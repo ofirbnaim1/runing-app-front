@@ -1,4 +1,4 @@
-import { t, tk } from '../i18n/i18n.ts';
+import { ltr, t, tk } from '../i18n/i18n.ts';
 import type { WorkoutStepGroupDto } from '../api/contracts';
 import { formatPace, formatPaceRange } from './formatters.ts';
 
@@ -133,10 +133,10 @@ export function describePaceTargetDelta(delta: PaceTargetDelta | null): PaceTarg
 
   const clock = formatDeltaClock(Math.abs(delta.deltaSeconds));
   if (delta.status === 'slow') {
-    return { status: 'slow', text: `+${clock}`, word: t('slow'), description: t('{clock} per km slower than the target pace', { clock }) };
+    return { status: 'slow', text: ltr(`+${clock}`), word: t('slow'), description: t('{clock} per km slower than the target pace', { clock }) };
   }
 
-  return { status: 'fast', text: `−${clock}`, word: t('too fast'), description: t('{clock} per km faster than the target pace', { clock }) };
+  return { status: 'fast', text: ltr(`−${clock}`), word: t('too fast'), description: t('{clock} per km faster than the target pace', { clock }) };
 }
 
 // Easy steps (compliance `oneSided`, rules v2): the target is the easy range and is judged on one

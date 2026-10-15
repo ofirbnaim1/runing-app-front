@@ -415,7 +415,7 @@ export const shellHe: Dictionary = {
   "Ask the owner of your club to add you as a coach. You'll then get your sign-in details.": "יש לבקש מבעל/ת המועדון להוסיף אותך כמאמן/ת. לאחר מכן יישלחו אליך פרטי הכניסה.",
   "How it works": "איך זה עובד",
   "Step {number}": "שלב {number}",
-  "/km": "/ק\"מ",
+  "/km": "דק'/ק\"מ",
   "Admin": "מנהל/ת",
   "Garmin is connected and workout sync is getting ready.": "Garmin מחובר וסנכרון האימונים מתכונן.",
   "Garmin is connected and completed workouts can sync to {app}.": "Garmin מחובר ואימונים שהושלמו יכולים להסתנכרן ל-{app}.",

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DEFAULT_LANG, LANG_STORAGE_KEY, dirFor, getLang, getLocale, interpolate, setLang, t, tk, tn } from './i18n.ts';
+import { DEFAULT_LANG, LANG_STORAGE_KEY, dirFor, getLang, getLocale, interpolate, ltr, setLang, t, tk, tn } from './i18n.ts';
 import { heDictionary } from './he/index.ts';
 
 const g = globalThis as unknown as { localStorage?: unknown };
@@ -56,4 +56,13 @@ test('setLang persists, notifies, and survives a storage that throws', () => {
   assert.doesNotThrow(() => setLang('en'));
   assert.equal(getLang(), 'en');
   delete g.localStorage;
+});
+
+test('ltr isolates tokens in Hebrew only', () => {
+  setLang('en');
+  assert.equal(ltr('4:10–4:20'), '4:10–4:20');
+  setLang('he');
+  assert.equal(ltr('+0:02'), '⁦+0:02⁩');
+  assert.equal(ltr(''), '');
+  setLang('en');
 });

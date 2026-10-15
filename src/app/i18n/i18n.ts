@@ -124,3 +124,15 @@ export function tk<T extends string>(key: T): T {
 export function getTimeLocale(): string {
   return currentLang === 'he' ? 'he-IL' : 'en-GB';
 }
+
+const LRI = '⁦';
+const PDI = '⁩';
+
+/**
+ * Isolates a left-to-right token (a range, a signed number, a clock) so right-to-left text cannot
+ * reorder or flip it: "4:10–4:20" stays in that order and "+0:02" keeps its sign on the left.
+ * Hebrew only; English output is returned unchanged.
+ */
+export function ltr(text: string): string {
+  return currentLang === 'he' && text ? `${LRI}${text}${PDI}` : text;
+}

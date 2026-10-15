@@ -9,7 +9,7 @@ import {
   type CoachEffortLevel,
 } from './effort-options';
 import { cn } from '../ui/utils';
-import { t, tk } from '../../i18n/i18n.ts';
+import { ltr, t, tk } from '../../i18n/i18n.ts';
 import { formatStepTypeTitle, formatValueWithUnit } from './step-labels';
 import { formatVdotTargetLabel, isVdotTarget, VDOT_TARGET_OPTIONS, type VdotTarget } from './vdot-targets';
 import { classifyStepIntensity, formatVdotZoneChip, type StepIntensity } from './builder-structure';
@@ -256,7 +256,7 @@ function summarizeTarget(plannedNotes: string) {
     case 'custom_pace':
       return formatPace(target.customPaceMinutes * 60 + target.customPaceSeconds);
     case 'pace_offset':
-      return t('pace {offset}', { offset: `${target.paceDirection === 'faster' ? '-' : '+'}${target.paceOffsetSeconds}s` });
+      return t('pace {offset}', { offset: ltr(`${target.paceDirection === 'faster' ? '-' : '+'}${target.paceOffsetSeconds}s`) });
     case 'pace_intensity_percent':
       return t('Pace intensity {percent}%', { percent: target.paceIntensityPercent });
     case 'hr_intensity_percent':

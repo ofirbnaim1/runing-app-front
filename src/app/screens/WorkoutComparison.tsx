@@ -36,7 +36,7 @@ import {
   buildSeriesLabels,
   describeComparisonStructure,
 } from '../utils/workoutComparisonSummary';
-import { getLang, t, tk, tn } from '../i18n/i18n.ts';
+import { ltr, t, tk, tn } from '../i18n/i18n.ts';
 import { assignCompareColorSlots, getCompareColor, type CompareColorSlots } from '../utils/compareColors';
 
 type CompareCell = WorkoutComparisonMetricCell;
@@ -780,13 +780,13 @@ export function WorkoutComparison() {
                       <div className="mt-auto grid grid-cols-2 gap-3">
                         <StatTile
                           label={t('Pace')}
-                          value={`${getLang() === 'he' ? '\u200E' : ''}${verdict.paceDeltaSeconds < 0 ? '−' : '+'}${Math.abs(verdict.paceDeltaSeconds)} ${t('s')}`}
+                          value={`${ltr(`${verdict.paceDeltaSeconds < 0 ? '−' : '+'}${Math.abs(verdict.paceDeltaSeconds)}`)} ${t('s')}`}
                           sub={t('per km, fastest vs slowest')}
                         />
                         {verdict.hrDelta !== null ? (
                           <StatTile
                             label={t('Avg HR')}
-                            value={`${getLang() === 'he' ? '\u200E' : ''}${verdict.hrDelta < 0 ? '−' : verdict.hrDelta > 0 ? '+' : ''}${Math.abs(verdict.hrDelta)}`}
+                            value={ltr(`${verdict.hrDelta < 0 ? '−' : verdict.hrDelta > 0 ? '+' : ''}${Math.abs(verdict.hrDelta)}`)}
                             unit={` ${t('bpm')}`}
                             sub={t('same two runs')}
                           />

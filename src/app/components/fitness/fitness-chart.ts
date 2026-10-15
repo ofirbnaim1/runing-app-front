@@ -4,7 +4,7 @@
 // form (fitness − fatigue) as bars around zero. Geometry is in a 1000 × CHART_HEIGHT viewBox; labels are
 // placed by percent outside the SVG so they never stretch.
 
-import { getLang, getLocale, t, tk } from '../../i18n/i18n.ts';
+import { getLocale, ltr, t, tk } from '../../i18n/i18n.ts';
 import type { FitnessDayDto, FitnessResponseDto } from '../../api/contracts';
 
 export const CHART_WIDTH = 1000;
@@ -199,9 +199,9 @@ export function nearestDayIndex(fraction: number, count: number): number {
 
 function signed(value: number): string {
   const rounded = Math.round(value);
-  const mark = getLang() === 'he' ? '‎' : '';
-  if (rounded > 0) return `${mark}+${rounded}`;
-  if (rounded < 0) return `${mark}−${Math.abs(rounded)}`;
+
+  if (rounded > 0) return ltr(`+${rounded}`);
+  if (rounded < 0) return ltr(`−${Math.abs(rounded)}`);
   return '0';
 }
 

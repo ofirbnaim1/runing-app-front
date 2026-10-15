@@ -10,7 +10,7 @@ import type {
 import { compareWeekly, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { useSession } from '../session-provider';
-import { getLang, t } from '../i18n/i18n.ts';
+import { ltr, t } from '../i18n/i18n.ts';
 import { formatDistance, formatDuration } from '../utils/formatters';
 import { getChangeMeaning, getStatusTone } from '../utils/statusTone';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
@@ -115,7 +115,7 @@ function buildPercentChange(current: number, previous: number) {
 
   // Signed so the direction never depends on the arrow color alone.
   return {
-    label: `${getLang() === 'he' ? '\u200E' : ''}${raw > 0 ? '+' : '−'}${Math.abs(raw).toFixed(1)}%`,
+    label: ltr(`${raw > 0 ? '+' : '−'}${Math.abs(raw).toFixed(1)}%`),
     state: raw > 0 ? 'up' as ChangeState : 'down' as ChangeState,
   };
 }

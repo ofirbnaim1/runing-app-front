@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, LucideIcon } from 'lucide-react';
+import { ltr } from '../i18n/i18n.ts';
 import { cn } from './ui/utils';
 import type { IconSemantic } from '../design/iconSemantics';
 import { getIconSemanticClass } from '../design/iconSemantics';
@@ -36,7 +37,7 @@ export function MetricCard({ icon: Icon, label, value, iconSemantic = 'action', 
         {hasChange && (
           <span className={cn('g-badge', tone.badgeClass, 'g-badge-plain gap-1')}>
             {direction === 'up' ? <ArrowUp aria-hidden="true" className="h-3 w-3" /> : direction === 'down' ? <ArrowDown aria-hidden="true" className="h-3 w-3" /> : null}
-            {change > 0 ? '+' : change < 0 ? '−' : ''}{Math.abs(change).toFixed(1)}%
+            {ltr(`${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change).toFixed(1)}%`)}
           </span>
         )}
       </div>

@@ -6,7 +6,7 @@
 // Missing values render as EMPTY_METRIC. Units use a non-breaking space so cells never wrap
 // between the number and the unit.
 
-import { t, tk } from '../i18n/i18n.ts';
+import { ltr, t, tk } from '../i18n/i18n.ts';
 
 export const EMPTY_METRIC = '\u2014';
 const UNIT_SPACE = '\u00a0';
@@ -25,7 +25,7 @@ function toPaceClock(secondsPerKm: number) {
 }
 
 export function formatPace(secondsPerKm: number | null | undefined) {
-  return isPositiveFinite(secondsPerKm) ? `${toPaceClock(secondsPerKm)}${UNIT_SPACE}${t('/km')}` : EMPTY_METRIC;
+  return isPositiveFinite(secondsPerKm) ? `${ltr(toPaceClock(secondsPerKm))}${UNIT_SPACE}${t('/km')}` : EMPTY_METRIC;
 }
 
 // Target range as "4:10-4:20 /km" with an en dash (faster bound first); a single pace when the bounds round to
@@ -38,7 +38,7 @@ export function formatPaceRange(minSecondsPerKm: number | null | undefined, maxS
   const fast = Math.min(minSecondsPerKm, maxSecondsPerKm);
   const slow = Math.max(minSecondsPerKm, maxSecondsPerKm);
   if (Math.round(fast) === Math.round(slow)) return formatPace(fast);
-  return `${toPaceClock(fast)}\u2013${toPaceClock(slow)}${UNIT_SPACE}${t('/km')}`;
+  return `${ltr(`${toPaceClock(fast)}–${toPaceClock(slow)}`)}${UNIT_SPACE}${t('/km')}`;
 }
 
 const PACE_TEXT_PATTERN = /^(\d{1,2}):([0-5]\d)(?:\s*[-\u2013]\s*(\d{1,2}):([0-5]\d))?\s*(?:min\s*)?(?:\/\s*km)?$/i;
@@ -149,7 +149,7 @@ export function formatWeekRangeCompact(start: string | Date | null | undefined, 
     return startLabel || endLabel;
   }
 
-  return `${startLabel}-${endLabel}`;
+  return ltr(`${startLabel}-${endLabel}`);
 }
 
 export function formatAppDateTime(value: string | Date | null | undefined) {

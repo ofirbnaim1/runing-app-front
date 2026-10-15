@@ -69,6 +69,13 @@ function formatWorkoutLapDuration(lap: WorkoutLapDto) {
   return source && source !== '00:00' && source !== '00:00:00' ? formatDurationText(source) : '—';
 }
 
+// On phones the step table drops the pace unit (it is shown in the summary) so columns do not collide.
+function CompactPace({ label }: { label: string }) {
+  const space = label.lastIndexOf(' ');
+  if (space < 0) return <>{label}</>;
+  return <><span className="sm:hidden">{label.slice(0, space)}</span><span className="hidden sm:inline">{label}</span></>;
+}
+
 function formatLapPace(lap: WorkoutLapDto) {
   if (lap.avgPace?.trim()) return formatPaceText(lap.avgPace);
   return formatPace(lap.distanceKm > 0 ? lap.timeSeconds / lap.distanceKm : null);
@@ -76,13 +83,13 @@ function formatLapPace(lap: WorkoutLapDto) {
 
 function getPlannedPaceLabel(group: WorkoutStepGroupDto) {
   const target = getPlannedPaceRange(group);
-  if (target) return formatPaceRange(target.fastestSeconds, target.slowestSeconds);
+  if (target) return <CompactPace label={formatPaceRange(target.fastestSeconds, target.slowestSeconds)} />;
   const effort = (group.plannedNotes?.trim() || '').match(/\b(walk|fast|medium|easy)\b/i)?.[1];
   return effort ? t(EFFORT_WORDS[effort.toLowerCase()]) : '—';
 }
 
 function getActualPaceLabel(group: WorkoutStepGroupDto) {
-  return formatPace(getActualPaceSecondsForDisplay(group));
+  return <CompactPace label={formatPace(getActualPaceSecondsForDisplay(group))} />;
 }
 
 function getPaceDeltaLabel(group: WorkoutStepGroupDto, isPlannedOnly: boolean): PaceTargetDeltaView {
@@ -351,7 +358,7 @@ export function WorkoutDetails() {
           ) : null}
 
           <section ref={plannedVsActualRef} id="planned-vs-actual" className="g-glass g-card g-pad-md min-w-0" aria-labelledby="main-set-heading">
-            <div className="flex flex-col justify-between gap-5 border-b border-[var(--g-hair)] pb-5 lg:flex-row lg:items-end"><div><p className="g-label m-0">{isActualOnly ? t('Activity detail') : t('Main set')}</p><h2 id="main-set-heading" className="g-h2 mt-2">{mainSetTitle}</h2></div>{!isActualOnly && allMainSetGroups.length > 0 ? <dl className="m-0 grid grid-cols-3 gap-x-5 sm:gap-x-10"><div><dt className="g-label whitespace-nowrap">{t('Planned avg')}</dt><dd className="m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-g-text-2 sm:text-lg">{mainSetSummary.plannedLabel}</dd></div><div><dt className="g-label whitespace-nowrap">{t('Actual avg')}</dt><dd className="m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-g-text sm:text-lg">{isPlannedOnly ? '—' : mainSetSummary.actualLabel}</dd></div><div><dt className="g-label">Δ</dt><dd className={`m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums sm:text-lg ${isPlannedOnly || isLegacyFallback ? 'text-g-muted' : getPaceStatusClass(mainSetSummary.delta.status)}`}>{isPlannedOnly || isLegacyFallback ? '—' : mainSetSummary.deltaLabel}{isPlannedOnly || isLegacyFallback ? null : <span className="sr-only"> {mainSetSummary.delta.description}</span>}</dd></div></dl> : null}</div>
+            <div className="flex flex-col justify-between gap-5 border-b border-[var(--g-hair)] pb-5 lg:flex-row lg:items-end"><div><p className="g-label m-0">{isActualOnly ? t('Activity detail') : t('Main set')}</p><h2 id="main-set-heading" className="g-h2 mt-2">{mainSetTitle}</h2></div>{!isActualOnly && allMainSetGroups.length > 0 ? <dl className="m-0 grid grid-cols-3 gap-x-5 sm:gap-x-10"><div><dt className="g-label whitespace-nowrap">{t('Planned avg')}</dt><dd className="m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-g-text-2 sm:text-lg"><CompactPace label={mainSetSummary.plannedLabel} /></dd></div><div><dt className="g-label whitespace-nowrap">{t('Actual avg')}</dt><dd className="m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-g-text sm:text-lg">{isPlannedOnly ? '—' : <CompactPace label={mainSetSummary.actualLabel} />}</dd></div><div><dt className="g-label">Δ</dt><dd className={`m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums sm:text-lg ${isPlannedOnly || isLegacyFallback ? 'text-g-muted' : getPaceStatusClass(mainSetSummary.delta.status)}`}>{isPlannedOnly || isLegacyFallback ? '—' : mainSetSummary.deltaLabel}{isPlannedOnly || isLegacyFallback ? null : <span className="sr-only"> {mainSetSummary.delta.description}</span>}</dd></div></dl> : null}</div>
             {isLegacyFallback ? <p className="g-small mt-5 border-s-2 border-[var(--g-partial)] ps-4 leading-6 text-g-text-2">{t('Reliable step-to-lap linkage is missing for this saved workout. Available planned and recorded data remain separate where a match is uncertain.')}</p> : null}
             {isPlannedOnly ? <p className="g-small g-muted mt-5 border-s-2 border-[var(--g-hair-strong)] ps-4 leading-6">{t('Planned workout structure is available, but no recorded laps were saved for this session.')}</p> : null}
             {isActualOnly ? <RecordedLaps workout={workout} /> : allMainSetGroups.length > 0 ? (

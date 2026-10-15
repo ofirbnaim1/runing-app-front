@@ -2,7 +2,7 @@
 // in 8-week date windows (the server has no real pagination, so the screen pages by date with
 // dateFrom / dateTo). Merging, filtering, grouping and the week headers live here. Pure, no React.
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
-import { getLocale, t, tn } from '../i18n/i18n.ts';
+import { getLang, getLocale, ltr, t, tn } from '../i18n/i18n.ts';
 import { EXECUTION_STATUS_LABELS, type ExecutionStatus } from '../api/execution-status.ts';
 import { addDaysToKey, getWeekStartKey } from './weeklySummary.ts';
 import { WORKOUTS_TABS, getWorkoutDayKey, isWithinRange, summarizeWorkoutsRange, type DateRange, type WorkoutsTab } from './workoutsList.ts';
@@ -242,6 +242,9 @@ export function formatFeedDay(dayKey: string, todayKey: string): string {
   return ISO_DAY.test(todayKey) && parts(todayKey).year !== year ? `${label} ${year}` : label;
 }
 
+// Hebrew words around the dash need spaces to read in order; English keeps the compact dash.
+const sep = () => (getLang() === 'he' ? ' – ' : '–');
+
 /** A Sunday week as "12–18 Oct", "27 Sep–3 Oct", "12–18 Oct 2025" or "28 Dec 2025–3 Jan 2026". */
 export function formatWeekRange(weekStart: string, todayKey: string): string {
   if (!ISO_DAY.test(weekStart)) return weekStart;
@@ -250,11 +253,11 @@ export function formatWeekRange(weekStart: string, todayKey: string): string {
   const end = parts(weekEnd);
   const thisYear = ISO_DAY.test(todayKey) ? parts(todayKey).year : end.year;
   if (start.year !== end.year) {
-    return `${start.day} ${monthName(start.month)} ${start.year}–${end.day} ${monthName(end.month)} ${end.year}`;
+    return `${start.day} ${monthName(start.month)} ${start.year}${sep()}${end.day} ${monthName(end.month)} ${end.year}`;
   }
   const yearSuffix = end.year !== thisYear ? ` ${end.year}` : '';
-  if (start.month === end.month) return `${start.day}–${end.day} ${monthName(end.month)}${yearSuffix}`;
-  return `${start.day} ${monthName(start.month)}–${end.day} ${monthName(end.month)}${yearSuffix}`;
+  if (start.month === end.month) return `${ltr(`${start.day}–${end.day}`)} ${monthName(end.month)}${yearSuffix}`;
+  return `${start.day} ${monthName(start.month)}${sep()}${end.day} ${monthName(end.month)}${yearSuffix}`;
 }
 
 /** "12–18 Oct · 32.4 km · 4 runs · 3/4 on plan"; this week reads "This week · 11–17 Oct · …". */
