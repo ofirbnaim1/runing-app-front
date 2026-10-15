@@ -64,6 +64,7 @@ import { formatAppDateTime } from '../utils/formatters';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
 import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
 import { findPreselectedAthlete, readAssignAthleteId } from '../components/planning/assign-athlete-link';
+import { t } from '../i18n/i18n.ts';
 
 // Old planned workouts (before the Library could schedule directly). The route stays for old
 // links and old data; it is no longer in the coach navigation. Scheduling uses the same dialog
@@ -223,11 +224,11 @@ export function PlanningPlannedWorkouts() {
       setPostCreate(null);
 
       const name = form.name.trim();
-      if (!name) throw new Error('Planned workout name is required.');
+      if (!name) throw new Error(t('Planned workout name is required.'));
       let createdPlannedWorkout: PlannedWorkout | null = null;
 
       if (!editing && form.mode === 'library') {
-        if (!form.sourceTemplateId.trim()) throw new Error('Choose a workout from the Library.');
+        if (!form.sourceTemplateId.trim()) throw new Error(t('Choose a workout from the Library.'));
         const basePayload: PlannedWorkoutCreateRequest = {
           clientRequestId: createRequestIdRef.current,
           clubId,
@@ -241,10 +242,10 @@ export function PlanningPlannedWorkouts() {
 
         if (libraryBehavior === 'use_as_is') {
           createdPlannedWorkout = await createPlannedWorkout(basePayload);
-          setSuccess('Planned workout created successfully.');
+          setSuccess(t('Planned workout created successfully.'));
         } else {
           if (!form.steps || form.steps.length === 0) {
-            throw new Error('At least one step is required when customizing the copy.');
+            throw new Error(t('At least one step is required when customizing the copy.'));
           }
 
           createdPlannedWorkout = await createPlannedWorkout(basePayload);
@@ -256,10 +257,10 @@ export function PlanningPlannedWorkouts() {
             status: form.status,
             steps: form.steps,
           });
-          setSuccess('Planned workout created successfully.');
+          setSuccess(t('Planned workout created successfully.'));
         }
       } else if (!editing && form.mode === 'quick') {
-        if (!form.steps || form.steps.length === 0) throw new Error('At least one step is required for quick one-time workout.');
+        if (!form.steps || form.steps.length === 0) throw new Error(t('At least one step is required for quick one-time workout.'));
         const payload: PlannedWorkoutCreateRequest = {
           clientRequestId: createRequestIdRef.current,
           clubId,
@@ -271,9 +272,9 @@ export function PlanningPlannedWorkouts() {
           steps: form.steps,
         };
         createdPlannedWorkout = await createPlannedWorkout(payload);
-        setSuccess('Planned workout created successfully.');
+        setSuccess(t('Planned workout created successfully.'));
       } else if (!editing && form.mode === 'save_to_library') {
-        if (!form.steps || form.steps.length === 0) throw new Error('Add at least one step to save it to the Library.');
+        if (!form.steps || form.steps.length === 0) throw new Error(t('Add at least one step to save it to the Library.'));
         const createdTemplate = await createWorkoutTemplate({
           clientRequestId: `${createRequestIdRef.current}:template`,
           clubId,
@@ -292,9 +293,9 @@ export function PlanningPlannedWorkouts() {
           status: form.status,
           steps: [],
         });
-        setSuccess('Planned workout created successfully.');
+        setSuccess(t('Planned workout created successfully.'));
       } else if (editing) {
-        if (!form.steps || form.steps.length === 0) throw new Error('At least one step is required.');
+        if (!form.steps || form.steps.length === 0) throw new Error(t('At least one step is required.'));
         const payload: PlannedWorkoutUpdateRequest = {
           clubId,
           coachEmail,
@@ -304,7 +305,7 @@ export function PlanningPlannedWorkouts() {
           steps: form.steps,
         };
         await updatePlannedWorkout(editing.plannedWorkoutId, payload);
-        setSuccess('Planned workout updated.');
+        setSuccess(t('Planned workout updated.'));
       }
 
       setFormOpen(false);
@@ -324,15 +325,15 @@ export function PlanningPlannedWorkouts() {
     setFormError('');
     const name = form.name.trim();
     if (!name) {
-      setFormError('Planned workout name is required.');
+      setFormError(t('Planned workout name is required.'));
       return;
     }
     if (!editing && form.mode === 'library' && !form.sourceTemplateId.trim()) {
-      setFormError('Choose a workout from the Library.');
+      setFormError(t('Choose a workout from the Library.'));
       return;
     }
     if ((editing || form.mode !== 'library' || libraryBehavior === 'customize_copy') && (!form.steps || form.steps.length === 0)) {
-      setFormError('At least one step is required.');
+      setFormError(t('At least one step is required.'));
       return;
     }
     setPreviewOpen(true);
@@ -343,7 +344,7 @@ export function PlanningPlannedWorkouts() {
       setError('');
       setSuccess('');
       await duplicatePlannedWorkout(plannedWorkoutId, { clubId, coachEmail });
-      setSuccess('Planned workout duplicated.');
+      setSuccess(t('Planned workout duplicated.'));
       await loadData();
     } catch (err) {
       setError(toApiError(err).message);
@@ -363,7 +364,7 @@ export function PlanningPlannedWorkouts() {
       await deletePlannedWorkout(clubId, coachEmail, plannedWorkout.plannedWorkoutId);
       setDeleteOpen(false);
       setDeleteTarget(null);
-      setSuccess('Planned workout deleted.');
+      setSuccess(t('Planned workout deleted.'));
       await loadData();
     } catch (err) {
       setError(toApiError(err).message);
@@ -376,11 +377,11 @@ export function PlanningPlannedWorkouts() {
     <>
       <button type="button" className="g-btn" onClick={() => void loadData()}>
         <RefreshCw aria-hidden="true" />
-        Refresh
+        {t('Refresh')}
       </button>
       <button type="button" className="g-btn g-btn-accent" onClick={openCreate}>
         <Plus aria-hidden="true" />
-        New planned workout
+        {t('New planned workout')}
       </button>
     </>
   );
@@ -389,29 +390,29 @@ export function PlanningPlannedWorkouts() {
     <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4 text-g-text lg:p-0">
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
-        title="Planned workouts"
-        subtitle={`Older workouts made for scheduling · ${sortedPlannedWorkouts.length} planned`}
+        title={t('Planned workouts')}
+        subtitle={`${t('Older workouts made for scheduling')} · ${t('{count} planned', { count: sortedPlannedWorkouts.length })}`}
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 
       <PlanningNotice tone="info">
-        New workouts are scheduled straight from the Library. This page keeps your older planned workouts.{' '}
-        <Link to="/planning/templates" className="g-link inline-flex min-h-11 items-center">Open Library</Link>
+        {t('New workouts are scheduled straight from the Library. This page keeps your older planned workouts.')}{' '}
+        <Link to="/planning/templates" className="g-link inline-flex min-h-11 items-center">{t('Open Library')}</Link>
       </PlanningNotice>
       {preselectedAthlete ? (
-        <PlanningNotice tone="info">Choose a workout to schedule for {athleteDisplay(preselectedAthlete)}.</PlanningNotice>
+        <PlanningNotice tone="info">{t('Choose a workout to schedule for {name}.', { name: athleteDisplay(preselectedAthlete) })}</PlanningNotice>
       ) : null}
       {success ? <PlanningNotice tone="success">{success}</PlanningNotice> : null}
       {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
 
       {loading ? (
-        <GlassLoadingState label="Loading planned workouts..." />
+        <GlassLoadingState label={t('Loading planned workouts...')} />
       ) : sortedPlannedWorkouts.length === 0 ? (
         <GlassEmptyState
           icon={<ClipboardList />}
-          title="No planned workouts yet."
-          description="Create one from the Library or build a quick one-time workout."
-          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>New planned workout</button>}
+          title={t('No planned workouts yet.')}
+          description={t('Create one from the Library or build a quick one-time workout.')}
+          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>{t('New planned workout')}</button>}
         />
       ) : (
         <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0 md:grid-cols-2 lg:gap-4 xl:grid-cols-3">
@@ -424,9 +425,9 @@ export function PlanningPlannedWorkouts() {
                   <div className="flex min-w-0 flex-col gap-1.5">
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <ToneBadge tone={plannedWorkout.status === 'active' ? 'planned' : 'neutral'}>
-                        {plannedWorkout.status === 'active' ? 'Active' : plannedWorkout.status === 'draft' ? 'Draft' : plannedWorkout.status || 'Draft'}
+                        {plannedWorkout.status === 'active' ? t('Active') : plannedWorkout.status === 'draft' ? t('Draft') : plannedWorkout.status || t('Draft')}
                       </ToneBadge>
-                      {plannedWorkout.sourceTemplateId ? <ToneBadge tone="neutral" plain>From library</ToneBadge> : null}
+                      {plannedWorkout.sourceTemplateId ? <ToneBadge tone="neutral" plain>{t('From library')}</ToneBadge> : null}
                     </div>
                     <h2 className="g-h3 m-0 break-words">{plannedWorkout.name}</h2>
                   </div>
@@ -438,8 +439,8 @@ export function PlanningPlannedWorkouts() {
                       <button
                         type="button"
                         className="g-icon-btn shrink-0"
-                        title="More actions"
-                        aria-label={`More actions for ${plannedWorkout.name}`}
+                        title={t('More actions')}
+                        aria-label={t('More actions for {name}', { name: plannedWorkout.name })}
                         aria-haspopup="menu"
                         aria-expanded={openActionMenuKey === rowKey}
                         onPointerDown={(event) => event.stopPropagation()}
@@ -453,35 +454,35 @@ export function PlanningPlannedWorkouts() {
                         disabled={!hasPlannedWorkoutId}
                         onSelect={() => { setOpenActionMenuKey(null); if (hasPlannedWorkoutId) openScheduleDialog(plannedWorkout.plannedWorkoutId); }}
                       >
-                        Schedule workout
+                        {t('Schedule workout')}
                       </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => { setOpenActionMenuKey(null); openEdit(plannedWorkout); }}>
-                        Edit
+                        {t('Edit')}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={!hasPlannedWorkoutId}
                         onSelect={() => { setOpenActionMenuKey(null); if (hasPlannedWorkoutId) void handleDuplicate(plannedWorkout.plannedWorkoutId); }}
                       >
-                        Duplicate
+                        {t('Duplicate')}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={!hasPlannedWorkoutId}
                         onSelect={() => { setOpenActionMenuKey(null); if (hasPlannedWorkoutId) openDeleteDialog(plannedWorkout); }}
                         variant="destructive"
                       >
-                        Delete
+                        {t('Delete')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
                 <StepsStructureBar steps={plannedWorkout.steps} height={18} />
                 <p className="g-small g-sub m-0 g-num">{formatWorkoutMeta(plannedWorkout.steps)}</p>
-                <p className="g-small g-muted m-0 line-clamp-2 break-words">{plannedWorkout.notes || 'No notes'}</p>
+                <p className="g-small g-muted m-0 line-clamp-2 break-words">{plannedWorkout.notes || t('No notes')}</p>
                 <div className="mt-auto flex min-w-0 flex-wrap items-center justify-between gap-2 pt-1">
-                  <span className="g-small g-muted">Updated {formatAppDateTime(plannedWorkout.updatedAt)}</span>
+                  <span className="g-small g-muted">{t('Updated {date}', { date: formatAppDateTime(plannedWorkout.updatedAt) })}</span>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" className="g-btn" onClick={() => openEdit(plannedWorkout)}>
-                      Edit
+                      {t('Edit')}
                     </button>
                     <button
                       type="button"
@@ -490,7 +491,7 @@ export function PlanningPlannedWorkouts() {
                       onClick={() => { if (hasPlannedWorkoutId) openScheduleDialog(plannedWorkout.plannedWorkoutId); }}
                     >
                       <CalendarPlus aria-hidden="true" />
-                      Schedule
+                      {t('Schedule')}
                     </button>
                   </div>
                 </div>
@@ -503,9 +504,9 @@ export function PlanningPlannedWorkouts() {
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-2xl lg:max-w-5xl">
           <DialogHeader>
-            <DialogTitle>{editing ? 'Edit planned workout' : 'Create planned workout'}</DialogTitle>
+            <DialogTitle>{editing ? t('Edit planned workout') : t('Create planned workout')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              Planned workouts are editable copies prepared for scheduling.
+              {t('Planned workouts are editable copies prepared for scheduling.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -513,7 +514,7 @@ export function PlanningPlannedWorkouts() {
             <div className="flex min-w-0 flex-col gap-4">
               {!editing ? (
                 <label className="g-field">
-                  <span className="g-field-label">Create mode</span>
+                  <span className="g-field-label">{t('Create mode')}</span>
                   <select
                     value={form.mode}
                     onChange={(e) => {
@@ -528,9 +529,9 @@ export function PlanningPlannedWorkouts() {
                     }}
                     className={SELECT_CLASS}
                   >
-                    <option value="library">Use existing workout from library</option>
-                    <option value="quick">Create quick one-time workout</option>
-                    <option value="save_to_library">Create and save to the Library</option>
+                    <option value="library">{t('Use existing workout from library')}</option>
+                    <option value="quick">{t('Create quick one-time workout')}</option>
+                    <option value="save_to_library">{t('Create and save to the Library')}</option>
                   </select>
                 </label>
               ) : null}
@@ -538,7 +539,7 @@ export function PlanningPlannedWorkouts() {
               {!editing && form.mode === 'library' ? (
                 <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="g-field">
-                    <span className="g-field-label">Workout library</span>
+                    <span className="g-field-label">{t('Workout library')}</span>
                     <select
                       value={form.sourceTemplateId}
                       onChange={(e) => {
@@ -554,7 +555,7 @@ export function PlanningPlannedWorkouts() {
                       }}
                       className={SELECT_CLASS}
                     >
-                      <option value="">Select workout</option>
+                      <option value="">{t('Select workout')}</option>
                       {activeTemplates.map((template) => (
                         <option key={template.templateId} value={template.templateId}>
                           {template.name}
@@ -563,24 +564,24 @@ export function PlanningPlannedWorkouts() {
                     </select>
                   </label>
                   <label className="g-field">
-                    <span className="g-field-label">Library copy behavior</span>
+                    <span className="g-field-label">{t('Library copy behavior')}</span>
                     <select
                       value={libraryBehavior}
                       onChange={(e) => setLibraryBehavior(e.target.value as LibraryCreationBehavior)}
                       className={SELECT_CLASS}
                     >
-                      <option value="use_as_is">Use as-is</option>
-                      <option value="customize_copy">Customize copy</option>
+                      <option value="use_as_is">{t('Use as-is')}</option>
+                      <option value="customize_copy">{t('Customize copy')}</option>
                     </select>
                   </label>
                   <p className="g-small g-muted m-0 sm:col-span-2">
-                    This creates a copy. Editing the planned workout will not change the library workout.
+                    {t('This creates a copy. Editing the planned workout will not change the library workout.')}
                   </p>
                 </div>
               ) : null}
 
               <label className="g-field">
-                <span className="g-field-label">Name</span>
+                <span className="g-field-label">{t('Name')}</span>
                 <input
                   value={form.name}
                   onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))}
@@ -592,14 +593,14 @@ export function PlanningPlannedWorkouts() {
                 <BasicWorkoutStepEditor steps={form.steps} onChange={(steps) => setForm((current) => ({ ...current, steps }))} />
               ) : (
                 <div className="g-hint text-sm">
-                  This makes a copy of the Library workout you chose, with all its steps. Later edits to the Library workout won’t change it.
+                  {t('This makes a copy of the Library workout you chose, with all its steps. Later edits to the Library workout won’t change it.')}
                 </div>
               )}
             </div>
 
             <WorkoutSummaryPanel steps={form.steps} className="lg:self-start">
               <label className="g-field">
-                <span className="g-field-label">Notes</span>
+                <span className="g-field-label">{t('Notes')}</span>
                 <textarea
                   value={form.notes}
                   onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))}
@@ -614,15 +615,15 @@ export function PlanningPlannedWorkouts() {
 
           <DialogFooter className="gap-2">
             <button type="button" className="g-btn" onClick={() => setFormOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
             {editing ? (
               <button type="button" className="g-btn g-btn-accent" onClick={() => void savePlannedWorkout()} disabled={saving}>
-                {saving ? 'Saving...' : 'Save planned workout'}
+                {saving ? t('Saving...') : t('Save planned workout')}
               </button>
             ) : (
               <button type="button" className="g-btn g-btn-accent" onClick={openPreview} disabled={saving}>
-                Preview workout
+                {t('Preview workout')}
               </button>
             )}
           </DialogFooter>
@@ -632,25 +633,26 @@ export function PlanningPlannedWorkouts() {
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Planned workout preview</DialogTitle>
-            <DialogDescription className="text-g-muted">Confirm before creating this planned workout.</DialogDescription>
+            <DialogTitle>{t('Planned workout preview')}</DialogTitle>
+            <DialogDescription className="text-g-muted">{t('Confirm before creating this planned workout.')}</DialogDescription>
           </DialogHeader>
 
           <div className="g-tile flex min-w-0 flex-col gap-3">
             <div className="flex min-w-0 flex-col gap-1">
-              <p className="g-h3 m-0 break-words">{form.name.trim() || 'Untitled workout'}</p>
-              <p className="g-small g-muted m-0 break-words">{form.notes.trim() || 'No notes'}</p>
+              <p className="g-h3 m-0 break-words">{form.name.trim() || t('Untitled workout')}</p>
+              <p className="g-small g-muted m-0 break-words">{form.notes.trim() || t('No notes')}</p>
               <p className="g-small g-muted m-0">
-                Create mode:{' '}
-                {form.mode === 'library'
-                  ? 'Use existing workout from library'
-                  : form.mode === 'quick'
-                    ? 'Quick one-time workout'
-                    : 'Create and save to the Library'}
+                {t('Create mode: {mode}', {
+                  mode: form.mode === 'library'
+                    ? t('Use existing workout from library')
+                    : form.mode === 'quick'
+                      ? t('Quick one-time workout')
+                      : t('Create and save to the Library'),
+                })}
               </p>
               {form.mode === 'library' ? (
                 <p className="g-small g-muted m-0">
-                  Behavior: {libraryBehavior === 'use_as_is' ? 'Use as-is' : 'Customize copy'}
+                  {t('Behavior: {behavior}', { behavior: libraryBehavior === 'use_as_is' ? t('Use as-is') : t('Customize copy') })}
                 </p>
               ) : null}
             </div>
@@ -659,8 +661,9 @@ export function PlanningPlannedWorkouts() {
               : form.steps} />
             {form.mode === 'library' && libraryBehavior === 'use_as_is' ? (
               <div className="g-small border-t border-g-hair pt-2 text-g-text-2">
-                Library workout source:{' '}
-                {activeTemplates.find((t) => t.templateId === form.sourceTemplateId)?.name || 'Not selected'}
+                {t('Library workout source: {name}', {
+                  name: activeTemplates.find((tpl) => tpl.templateId === form.sourceTemplateId)?.name || t('Not selected'),
+                })}
               </div>
             ) : (
               <div className="flex flex-col gap-1.5 border-t border-g-hair pt-2">
@@ -676,7 +679,7 @@ export function PlanningPlannedWorkouts() {
 
           <DialogFooter className="gap-2">
             <button type="button" className="g-btn" onClick={() => setPreviewOpen(false)}>
-              Back to editing
+              {t('Back to editing')}
             </button>
             <button
               type="button"
@@ -687,7 +690,7 @@ export function PlanningPlannedWorkouts() {
               }}
               disabled={saving}
             >
-              {saving ? 'Creating...' : 'Confirm and create'}
+              {saving ? t('Creating...') : t('Confirm and create')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -696,7 +699,7 @@ export function PlanningPlannedWorkouts() {
       <Dialog open={Boolean(postCreate)} onOpenChange={(open) => (!open ? setPostCreate(null) : null)}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Planned workout created successfully.</DialogTitle>
+            <DialogTitle>{t('Planned workout created successfully.')}</DialogTitle>
             <DialogDescription className="text-g-muted">
               {postCreate?.name ?? ''}
             </DialogDescription>
@@ -707,7 +710,7 @@ export function PlanningPlannedWorkouts() {
               className="g-btn"
               onClick={() => setPostCreate(null)}
             >
-              Back to planned workouts
+              {t('Back to planned workouts')}
             </button>
             <button
               type="button"
@@ -720,7 +723,7 @@ export function PlanningPlannedWorkouts() {
                 }
               }}
             >
-              Schedule now
+              {t('Schedule now')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -735,16 +738,16 @@ export function PlanningPlannedWorkouts() {
         initialAthleteId={preselectedAthlete?.athleteId}
         onScheduled={() => {
           setError('');
-          setSuccess('Workout scheduled.');
+          setSuccess(t('Workout scheduled.'));
         }}
       />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete planned workout?</DialogTitle>
+            <DialogTitle>{t('Delete planned workout?')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              This will permanently delete this planned workout.
+              {t('This will permanently delete this planned workout.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -757,7 +760,7 @@ export function PlanningPlannedWorkouts() {
                 setDeleteTarget(null);
               }}
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="button"
@@ -765,7 +768,7 @@ export function PlanningPlannedWorkouts() {
               onClick={() => deleteTarget ? void handleDelete(deleteTarget) : undefined}
               disabled={deleting || !deleteTarget}
             >
-              {deleting ? 'Deleting...' : 'Delete workout'}
+              {deleting ? t('Deleting...') : t('Delete workout')}
             </button>
           </DialogFooter>
         </DialogContent>

@@ -40,7 +40,7 @@ test('scheduled workouts show the coach reason for a failed send, with raw text 
 
   assert.match(source, /const deliveryBadge = resolveCoachDeliveryBadge\(assignment\)/);
   assert.match(source, /<ToneBadge tone=\{deliveryBadge\.tone\}[^>]*>\s*\{deliveryBadge\.label\}\s*<\/ToneBadge>/);
-  assert.match(source, /<summary className="inline-flex min-h-11[^"]*">Technical detail<\/summary>\s*<p[^>]*>\{deliveryBadge\.technicalDetail\}<\/p>/);
+  assert.match(source, /<summary className="inline-flex min-h-11[^"]*\">\{t\('Technical detail'\)\}<\/summary>\s*<p[^>]*>\{deliveryBadge\.technicalDetail\}<\/p>/);
   assert.equal(source.includes('Garmin: {deliveryStatusLabel'), false);
 
   // Send notices use the code-mapped wording instead of the backend's developer text.
@@ -63,7 +63,7 @@ test('scheduled workout rows open their detail through a real link, keeping the 
   assert.match(source, /const rowLink = resolveAssignmentRowLink\(assignment, clubId\)/);
   assert.match(source, /<Link\s+to=\{rowLink\.to\}\s+state=\{rowLink\.state\}/);
   assert.match(source, /after:absolute after:inset-0/);
-  assert.match(source, /<span className="sr-only">, \{rowLink\.label\.toLowerCase\(\)\}<\/span>/);
+  assert.match(source, /<span className="sr-only">, \{t\(rowLink\.label\)\.toLowerCase\(\)\}<\/span>/);
   // The card is the positioning context; the action buttons and the technical detail sit above the link overlay.
   assert.match(source, /<li key=\{actionMenuId\} className="[^"]*\brelative\b/);
   assert.match(source, /<div className="relative z-10 flex w-full flex-wrap items-center justify-start gap-2/);
@@ -101,13 +101,13 @@ test('Schedule workout on an athlete page opens the Library with that athlete pr
   assert.match(library, /const requestedAthleteId = readAssignAthleteId\(location\.search\)/);
   assert.match(library, /findPreselectedAthlete\(athletes, requestedAthleteId\)/);
   assert.match(library, /initialAthleteId=\{preselectedAthlete\?\.athleteId\}/);
-  assert.match(library, /Choose a workout to schedule for \{scheduleAthleteName\(preselectedAthlete\)\}\./);
+  assert.match(library, /Choose a workout to schedule for \{name\}\./);
 
   // Old ?athleteId= links to Planned Workouts still open the schedule dialog with the athlete chosen.
   assert.match(planned, /const requestedAthleteId = readAssignAthleteId\(location\.search\)/);
   assert.match(planned, /findPreselectedAthlete\(athletes, requestedAthleteId\)/);
   assert.match(planned, /initialAthleteId=\{preselectedAthlete\?\.athleteId\}/);
-  assert.match(planned, /Choose a workout to schedule for \{athleteDisplay\(preselectedAthlete\)\}\./);
+  assert.match(planned, /Choose a workout to schedule for \{name\}\./);
   // Nothing rewrites the URL any more, so the athlete stays in it.
   assert.equal(planned.includes('navigate('), false);
 });

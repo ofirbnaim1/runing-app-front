@@ -42,17 +42,17 @@ test('every scheduled workout can be moved with the day picker, from the board a
 
   // Board cards: a 44px "Move to…" button above the card link.
   assert.match(scheduled, /const move = resolveBoardCardMove\(group, uniformBatchIds\);/);
-  assert.match(scheduled, /className="g-icon-btn relative z-10 self-end"\s+title="Move to…"\s+aria-label=\{`Move \$\{group\.name\} \(\$\{recipientLabel\(group\)\}\) to another day`\}/);
+  assert.match(scheduled, /className="g-icon-btn relative z-10 self-end"\s+title=\{t\('Move to…'\)\}\s+aria-label=\{t\('Move \{name\} \(\{recipient\}\) to another day'/);
   assert.match(scheduled, /onClick=\{\(\) => openBoardCardMove\(move\)\}/);
   // List rows: the menu says "Move to…".
   for (const label of ['Move to…', 'Move this athlete to…', 'Move all athletes to…']) {
-    assert.match(scheduled, new RegExp(`<DropdownMenuItem onClick=\\{[^\\n]*\\}>\\s*${label}\\s*</DropdownMenuItem>`), label);
+    assert.match(scheduled, new RegExp(`<DropdownMenuItem onClick=\\{[^\\n]*\\}>\\s*\\{t\\('${label}'\\)\\}\\s*</DropdownMenuItem>`), label);
   }
   assert.equal(/>\s*Reschedule(?: for (?:this|all) athletes?)?\s*</.test(scheduled), false);
   // The dialog: a week of days, today's week for nothing chosen, the current day blocked, the existing endpoints.
   assert.equal(scheduled.includes('DateInputField'), false);
   assert.match(scheduled, /initialWeekStart=\{moveFromDate\}\s+isDisabled=\{\(date\) => date === moveFromDate\}/);
-  assert.match(scheduled, /rescheduleDate \? `Move to \$\{formatDayLabel\(rescheduleDate\)\}` : 'Pick a day'/);
+  assert.match(scheduled, /rescheduleDate \? t\('Move to \{day\}', \{ day: formatDayLabel\(rescheduleDate\) \}\) : t\('Pick a day'\)/);
   assert.match(scheduled, /await rescheduleAssignment\(rescheduleTarget\.assignedWorkoutId, \{ clubId, coachEmail, scheduledDate: rescheduleDate \}\)/);
   assert.match(scheduled, /await rescheduleAssignmentBatch\(rescheduleBatchTarget\.assignmentBatchId, \{/);
 });

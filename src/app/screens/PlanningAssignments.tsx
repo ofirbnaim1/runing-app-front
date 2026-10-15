@@ -98,7 +98,9 @@ import type {
   WorkoutTemplate,
 } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
+import { t, tn, tk } from '../i18n/i18n.ts';
 import { toApiError } from '../api/client';
+import { GLOSSARY } from '../copy/glossary';
 
 type FilterState = {
   status: string;
@@ -118,10 +120,10 @@ type CopyWeekResultState = {
 };
 
 const ASSIGNMENT_STATUS_OPTIONS = [
-  { value: '', label: 'All visible' },
-  { value: 'assigned', label: 'Scheduled' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'cancelled', label: 'Cancelled' },
+  { value: '', label: tk('All visible') },
+  { value: 'assigned', label: tk('Scheduled') },
+  { value: 'completed', label: tk('Completed') },
+  { value: 'cancelled', label: tk('Cancelled') },
 ] as const;
 
 function emptyFilters(): FilterState {
@@ -139,9 +141,9 @@ type AssignmentView = AssignmentsView;
 const SELECT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
 
 const VIEW_OPTIONS: ReadonlyArray<SegmentOption<AssignmentView>> = [
-  { value: 'board', label: 'Week' },
-  { value: 'athletes', label: 'Board' },
-  { value: 'list', label: 'List' },
+  { value: 'board', label: tk('Week') },
+  { value: 'athletes', label: tk('Board') },
+  { value: 'list', label: tk('List') },
 ];
 
 function athleteDisplay(athlete: Athlete) {
@@ -351,9 +353,9 @@ export function PlanningAssignments() {
   // Copy week: the scope follows the board's filter (one athlete or a group) unless the coach picks the whole club.
   const copyFilterScope = resolveCopyWeekFilterScope({ athleteId: filters.athleteId, groupId: filters.groupId });
   const copyFilterLabel = copyFilterScope?.kind === 'athlete'
-    ? `Only ${athleteMap.get(copyFilterScope.id) ? athleteDisplay(athleteMap.get(copyFilterScope.id)!) : 'this athlete'}`
+    ? t('Only {name}', { name: athleteMap.get(copyFilterScope.id) ? athleteDisplay(athleteMap.get(copyFilterScope.id)!) : t('this athlete') })
     : copyFilterScope?.kind === 'group'
-      ? `Only ${groupMap.get(copyFilterScope.id)?.name ?? 'this group'}`
+      ? t('Only {name}', { name: groupMap.get(copyFilterScope.id)?.name ?? t('this group') })
       : '';
 
   const openCopyDialog = () => {
@@ -463,7 +465,7 @@ export function PlanningAssignments() {
       setRescheduling(true);
       setError('');
       setSuccess('');
-      if (!rescheduleDate.trim()) throw new Error('Pick a day to move it to.');
+      if (!rescheduleDate.trim()) throw new Error(t('Pick a day to move it to.'));
 
       if (rescheduleBatchTarget?.assignmentBatchId && rescheduleBatchTarget.isMultiAthleteBatch) {
         const response = await rescheduleAssignmentBatch(rescheduleBatchTarget.assignmentBatchId, {
@@ -472,12 +474,12 @@ export function PlanningAssignments() {
           scheduledDate: rescheduleDate,
         });
         if (response.failedCount > 0) {
-          setError('Some athletes were updated, but Garmin update failed for others.');
+          setError(t('Some athletes were updated, but Garmin update failed for others.'));
         }
-        setSuccess(`Moved ${response.rescheduledCount} workout${response.rescheduledCount === 1 ? '' : 's'} to ${formatDayLabel(rescheduleDate)}.`);
+        setSuccess(tn(response.rescheduledCount, 'Moved {count} workout to {day}.', 'Moved {count} workouts to {day}.', { day: formatDayLabel(rescheduleDate) }));
       } else if (rescheduleTarget) {
         await rescheduleAssignment(rescheduleTarget.assignedWorkoutId, { clubId, coachEmail, scheduledDate: rescheduleDate });
-        setSuccess(`Moved to ${formatDayLabel(rescheduleDate)}.`);
+        setSuccess(t('Moved to {day}.', { day: formatDayLabel(rescheduleDate) }));
       }
 
       setRescheduleOpen(false);
@@ -499,7 +501,7 @@ export function PlanningAssignments() {
       await cancelAssignment(assignment.assignedWorkoutId, { clubId, coachEmail });
       setCancelSingleOpen(false);
       setCancelSingleTarget(null);
-      setSuccess('Scheduled workout cancelled.');
+      setSuccess(t('Scheduled workout cancelled.'));
       await loadAssignments(filters);
     } catch (err) {
       setError(toApiError(err).message);
@@ -515,11 +517,11 @@ export function PlanningAssignments() {
       setSuccess('');
       const response = await cancelAssignmentBatch({ clubId, coachEmail, assignmentBatchId });
       if (response.failedCount > 0) {
-        setError('Some athletes were updated, but Garmin update failed for others.');
+        setError(t('Some athletes were updated, but Garmin update failed for others.'));
       }
       setCancelBatchOpen(false);
       setCancelBatchTarget(null);
-      setSuccess(`Cancelled for all athletes (${response.cancelledCount} workouts).`);
+      setSuccess(tn(response.cancelledCount, 'Cancelled for all athletes ({count} workout).', 'Cancelled for all athletes ({count} workouts).'));
       await loadAssignments(filters);
     } catch (err) {
       setError(toApiError(err).message);
@@ -552,7 +554,7 @@ export function PlanningAssignments() {
         // Coach wording from the error code; the raw text stays in the row's technical detail.
         setError(formatCoachDeliveryFailure(response.lastDeliveryErrorCode));
       } else {
-        setSuccess(response.message || 'Garmin delivery updated.');
+        setSuccess(response.message || t('Garmin delivery updated.'));
       }
       await loadAssignments(filters);
     } catch (err) {
@@ -568,7 +570,7 @@ export function PlanningAssignments() {
     );
 
     if (sendable.length === 0) {
-      setSuccess('No workouts in this group need Garmin delivery.');
+      setSuccess(t('No workouts in this group need Garmin delivery.'));
       return;
     }
 
@@ -601,12 +603,17 @@ export function PlanningAssignments() {
       if (failed.length > 0) {
         const firstFailure = failed[0];
         setError(
-          `${sentCount} sent, ${alreadySentCount} already sent, ${failed.length} failed. `
-          + `${firstFailure.assignment.athleteEmail}: ${firstFailure.message}`,
+          t('{sent} sent, {already} already sent, {failed} failed. {email}: {message}', {
+            sent: sentCount,
+            already: alreadySentCount,
+            failed: failed.length,
+            email: firstFailure.assignment.athleteEmail,
+            message: firstFailure.message,
+          }),
         );
       }
       if (sentCount > 0) {
-        setSuccess(`Sent ${sentCount} workout${sentCount === 1 ? '' : 's'} to Garmin for this group.`);
+        setSuccess(tn(sentCount, 'Sent {count} workout to Garmin for this group.', 'Sent {count} workouts to Garmin for this group.'));
       }
       await loadAssignments(filters);
     } finally {
@@ -618,7 +625,7 @@ export function PlanningAssignments() {
     if (assignment.estimatedDurationSeconds != null || assignment.estimatedDistanceMeters != null || assignment.estimateStatus) {
       if (assignment.estimateStatus === 'unavailable') {
         return {
-          text: 'Estimate unavailable',
+          text: t('Estimate unavailable'),
           warning: assignment.estimateWarnings?.[0] || '',
         };
       }
@@ -626,11 +633,11 @@ export function PlanningAssignments() {
       if (assignment.estimateStatus === 'partial') {
         const distanceText =
           assignment.estimatedDistanceMeters && assignment.estimatedDistanceMeters > 0
-            ? `at least ${formatDistance(assignment.estimatedDistanceMeters)}`
-            : 'distance —';
+            ? t('at least {distance}', { distance: formatDistance(assignment.estimatedDistanceMeters) })
+            : t('distance —');
         return {
-          text: `${formatDuration(assignment.estimatedDurationSeconds ?? 0)} · ${distanceText} · avg pace —`,
-          warning: assignment.estimateWarnings?.[0] || 'Partial estimate: some HR/Easy targets cannot infer distance.',
+          text: `${formatDuration(assignment.estimatedDurationSeconds ?? 0)} · ${distanceText} · ${t('avg pace —')}`,
+          warning: assignment.estimateWarnings?.[0] || t('Partial estimate: some HR/Easy targets cannot infer distance.'),
         };
       }
 
@@ -651,7 +658,7 @@ export function PlanningAssignments() {
     const base10kPaceSeconds = athlete.base10kPaceSeconds ?? null;
     if (!base10kPaceSeconds || base10kPaceSeconds <= 0) {
       return {
-        text: 'Missing base pace — estimate unavailable',
+        text: t('Missing base pace — estimate unavailable'),
         warning: '',
       };
     }
@@ -659,7 +666,7 @@ export function PlanningAssignments() {
     const totals = calculateSmartWorkoutTotals(plannedWorkout.steps, { base10kPaceSeconds });
     if (totals.totalSeconds <= 0 && totals.totalMeters <= 0) {
       return {
-        text: 'Estimate unavailable',
+        text: t('Estimate unavailable'),
         warning: '',
       };
     }
@@ -689,10 +696,10 @@ export function PlanningAssignments() {
   const recipientLabel = (group: BoardGroup<AssignedWorkout>) => {
     if (group.items.length === 1) {
       const athlete = athleteMap.get(group.items[0].athleteId);
-      return athlete ? athleteDisplay(athlete) : group.items[0].athleteEmail || 'Athlete';
+      return athlete ? athleteDisplay(athlete) : group.items[0].athleteEmail || t('Athlete');
     }
     const groupName = group.groupId ? groupMap.get(group.groupId)?.name : '';
-    return `${groupName || 'Athletes'} · ${group.items.length}`;
+    return `${groupName || t('Athletes')} · ${group.items.length}`;
   };
 
   const openBoardGroup = (group: BoardGroup<AssignedWorkout>) => {
@@ -714,7 +721,7 @@ export function PlanningAssignments() {
           type="button"
           onClick={() => openBoardGroup(group)}
           className="flex w-full min-w-0 flex-col items-start gap-1.5 text-start after:absolute after:inset-0 after:rounded-g-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-g-accent"
-          aria-label={`${group.name}, ${recipientLabel(group)}, ${singleStatus ? EXECUTION_STATUS_LABELS[singleStatus] : summary.label}. Show in list`}
+          aria-label={t('{name}, {recipient}, {status}. Show in list', { name: group.name, recipient: recipientLabel(group), status: singleStatus ? t(EXECUTION_STATUS_LABELS[singleStatus]) : summary.label })}
         >
           <span className={`w-full break-words font-semibold leading-tight text-g-text ${compact ? 'text-[13px]' : 'text-sm'}`}>{group.name}</span>
           <span className="g-small g-muted w-full truncate">{recipientLabel(group)}</span>
@@ -725,7 +732,7 @@ export function PlanningAssignments() {
               <ToneBadge tone={summary.tone} className="max-w-full whitespace-normal text-start">{summary.label}</ToneBadge>
             )}
             {summary.averageCompliancePercent != null ? (
-              <span className="g-small g-num text-g-text-2" title="Average compliance">{summary.averageCompliancePercent}%</span>
+              <span className="g-small g-num text-g-text-2" title={t('Average compliance')}>{summary.averageCompliancePercent}%</span>
             ) : null}
           </span>
         </button>
@@ -733,8 +740,8 @@ export function PlanningAssignments() {
           <button
             type="button"
             className="g-icon-btn relative z-10 self-end"
-            title="Move to…"
-            aria-label={`Move ${group.name} (${recipientLabel(group)}) to another day`}
+            title={t('Move to…')}
+            aria-label={t('Move {name} ({recipient}) to another day', { name: group.name, recipient: recipientLabel(group) })}
             onClick={() => openBoardCardMove(move)}
           >
             <CalendarClock aria-hidden="true" />
@@ -748,11 +755,11 @@ export function PlanningAssignments() {
     <>
       <button type="button" className="g-btn" onClick={() => void reloadAll()}>
         <RefreshCw aria-hidden="true" />
-        Refresh
+        {t('Refresh')}
       </button>
       <button type="button" className="g-btn g-btn-accent" onClick={openCreateDialog}>
         <Plus aria-hidden="true" />
-        Schedule workout
+        {t('Schedule workout')}
       </button>
     </>
   );
@@ -776,8 +783,8 @@ export function PlanningAssignments() {
     <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4 text-g-text lg:p-0">
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
-        title="Scheduled workouts"
-        subtitle={activeView !== 'list' ? `Week of ${formatWeekRange(weekStart)}` : 'Latest changes first.'}
+        title={t(GLOSSARY.scheduledWorkouts)}
+        subtitle={activeView !== 'list' ? t('Week of {range}', { range: formatWeekRange(weekStart) }) : t('Latest changes first.')}
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 
@@ -792,15 +799,15 @@ export function PlanningAssignments() {
             {copyResult.canUndo ? (
               <button type="button" className="g-btn" onClick={() => void undoCopyWeek()} disabled={undoingCopy}>
                 <Undo2 aria-hidden="true" />
-                {undoingCopy ? 'Undoing...' : 'Undo'}
+                {undoingCopy ? t('Undoing...') : t('Undo')}
               </button>
             ) : null}
             {!copyResult.undone && copyResult.targetWeekStart !== weekStart ? (
               <button type="button" className="g-btn" onClick={() => showWeek(copyResult.targetWeekStart)}>
-                Show that week
+                {t('Show that week')}
               </button>
             ) : null}
-            <button type="button" className="g-icon-btn" aria-label="Dismiss" onClick={() => setCopyResult(null)}>
+            <button type="button" className="g-icon-btn" aria-label={t('Dismiss')} onClick={() => setCopyResult(null)}>
               <X aria-hidden="true" />
             </button>
           </div>
@@ -809,22 +816,22 @@ export function PlanningAssignments() {
       {success ? <PlanningNotice tone="success">{success}</PlanningNotice> : null}
       {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
 
-      <section className="g-card g-glass flex w-full min-w-0 max-w-full flex-col gap-3 p-[18px] lg:p-5" aria-label="Filters">
+      <section className="g-card g-glass flex w-full min-w-0 max-w-full flex-col gap-3 p-[18px] lg:p-5" aria-label={t('Filters')}>
         <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="g-field">
-            <span className="g-field-label">Status</span>
+            <span className="g-field-label">{t('Status')}</span>
             <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className={SELECT_CLASS}>
               {ASSIGNMENT_STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
           </label>
           <label className="g-field">
-            <span className="g-field-label">Athlete</span>
+            <span className="g-field-label">{t('Athlete')}</span>
             <select value={filters.athleteId} onChange={(e) => setFilter('athleteId', e.target.value)} className={SELECT_CLASS}>
-              <option value="">All athletes</option>
+              <option value="">{t('All athletes')}</option>
               {sortedAthletes.map((athlete) => (
                 <option key={athlete.athleteId} value={athlete.athleteId}>
                   {athleteDisplay(athlete)}
@@ -833,9 +840,9 @@ export function PlanningAssignments() {
             </select>
           </label>
           <label className="g-field">
-            <span className="g-field-label">Group</span>
+            <span className="g-field-label">{t('Group')}</span>
             <select value={filters.groupId} onChange={(e) => setFilter('groupId', e.target.value)} className={SELECT_CLASS}>
-              <option value="">All groups</option>
+              <option value="">{t('All groups')}</option>
               {sortedGroups.map((group) => (
                 <option key={group.groupId} value={group.groupId}>
                   {group.name}
@@ -850,8 +857,8 @@ export function PlanningAssignments() {
               endDate={filters.dateTo}
               onStartDateChange={(value) => setFilter('dateFrom', value)}
               onEndDateChange={(value) => setFilter('dateTo', value)}
-              startLabel="Date from"
-              endLabel="Date to"
+              startLabel={t('Date from')}
+              endLabel={t('Date to')}
               className="w-full min-w-0 max-w-full"
             />
           </div>
@@ -859,9 +866,9 @@ export function PlanningAssignments() {
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <SegmentedControl ariaLabel="View" value={activeView} onChange={(next) => { setView(next); if (next === 'board') setFocusKey(null); }} options={VIEW_OPTIONS} />
+          <SegmentedControl ariaLabel={t('View')} value={activeView} onChange={(next) => { setView(next); if (next === 'board') setFocusKey(null); }} options={VIEW_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))} />
           <button type="button" className="g-btn" onClick={() => void resetFilters()}>
-            Reset filters
+            {t('Reset filters')}
           </button>
         </div>
       </section>
@@ -884,22 +891,22 @@ export function PlanningAssignments() {
           onScheduleCell={openCellSchedule}
           onReload={() => void loadAssignments(filters)}
           actions={(
-            <button type="button" className="g-btn" onClick={openCopyDialog} aria-label="Copy this week to another week">
+            <button type="button" className="g-btn" onClick={openCopyDialog} aria-label={t('Copy this week to another week')}>
               <CopyPlus aria-hidden="true" />
-              Copy week
+              {t('Copy week')}
             </button>
           )}
         />
       ) : loading ? (
-        <GlassLoadingState label="Loading scheduled workouts..." />
+        <GlassLoadingState label={t('Loading scheduled workouts...')} />
       ) : activeView === 'board' ? (
-        <section className="flex min-w-0 flex-col gap-3" aria-label="Week board">
+        <section className="flex min-w-0 flex-col gap-3" aria-label={t('Week board')}>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <button type="button" className="g-icon-btn" aria-label="Previous week" onClick={() => shiftWeek(-7)}>
+              <button type="button" className="g-icon-btn" aria-label={t('Previous week')} onClick={() => shiftWeek(-7)}>
                 <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
               </button>
-              <button type="button" className="g-icon-btn" aria-label="Next week" onClick={() => shiftWeek(7)}>
+              <button type="button" className="g-icon-btn" aria-label={t('Next week')} onClick={() => shiftWeek(7)}>
                 <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
               </button>
               <span className="g-h3 g-num">{formatWeekRange(weekStart)}</span>
@@ -907,10 +914,10 @@ export function PlanningAssignments() {
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" className="g-btn" onClick={openCopyDialog}>
                 <CopyPlus aria-hidden="true" />
-                Copy this week to…
+                {t('Copy this week to…')}
               </button>
               <button type="button" className="g-btn" onClick={() => { setWeekStart(startOfWeek(today)); setSelectedDate(today); }}>
-                This week
+                {t('This week')}
               </button>
             </div>
           </div>
@@ -918,14 +925,14 @@ export function PlanningAssignments() {
           {sortedAssignments.length === 0 ? (
             <GlassEmptyState
               icon={<CalendarDays />}
-              title="No scheduled workouts found for current filters."
-              action={<button type="button" className="g-btn g-btn-accent" onClick={openCreateDialog}>Schedule workout</button>}
+              title={t('No scheduled workouts found for current filters.')}
+              action={<button type="button" className="g-btn g-btn-accent" onClick={openCreateDialog}>{t('Schedule workout')}</button>}
             />
           ) : (
             <>
               {/* Mobile / tablet: day strip + the selected day's cards */}
               <div className="flex min-w-0 flex-col gap-3 lg:hidden">
-                <div className="g-glass grid grid-cols-7 gap-1 rounded-g-lg p-1.5" role="radiogroup" aria-label="Day">
+                <div className="g-glass grid grid-cols-7 gap-1 rounded-g-lg p-1.5" role="radiogroup" aria-label={t('Day')}>
                   {board.map((day) => {
                     const info = describeBoardDay(day.date);
                     const checked = day.date === selectedDay?.date;
@@ -935,7 +942,7 @@ export function PlanningAssignments() {
                         type="button"
                         role="radio"
                         aria-checked={checked}
-                        aria-label={`${info?.weekday ?? ''} ${info?.day ?? ''}, ${day.groups.length} workouts`}
+                        aria-label={tn(day.groups.length, '{weekday} {day}, {count} workout', '{weekday} {day}, {count} workouts', { weekday: info?.weekday ?? '', day: info?.day ?? '' })}
                         onClick={() => setSelectedDate(day.date)}
                         className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-g-md text-center ${checked ? 'bg-[image:var(--g-grad)] text-g-on-accent' : 'text-g-text-2 hover:bg-white/5'}`}
                       >
@@ -951,7 +958,7 @@ export function PlanningAssignments() {
                     {selectedDay.groups.map((group) => renderBoardCard(group, false))}
                   </div>
                 ) : (
-                  <p className="g-hint m-0 text-sm">Nothing scheduled on this day.</p>
+                  <p className="g-hint m-0 text-sm">{t('Nothing scheduled on this day.')}</p>
                 )}
               </div>
 
@@ -974,22 +981,22 @@ export function PlanningAssignments() {
                   );
                 })}
               </div>
-              <p className="g-small g-muted m-0">Select a card to manage it in the list (send to Garmin, cancel). Its calendar button moves it to another day.</p>
+              <p className="g-small g-muted m-0">{t('Select a card to manage it in the list (send to Garmin, cancel). Its calendar button moves it to another day.')}</p>
             </>
           )}
         </section>
       ) : listAssignments.length === 0 ? (
         <GlassEmptyState
           icon={<CalendarDays />}
-          title="No scheduled workouts found for current filters."
-          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreateDialog}>Schedule workout</button>}
+          title={t('No scheduled workouts found for current filters.')}
+          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreateDialog}>{t('Schedule workout')}</button>}
         />
       ) : (
         <div className="flex min-w-0 flex-col gap-3">
           {focusKey ? (
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-              <span className="g-small g-sub">Showing one board card ({listAssignments.length} {listAssignments.length === 1 ? 'athlete' : 'athletes'})</span>
-              <button type="button" className="g-btn" onClick={() => setFocusKey(null)}>Show all</button>
+              <span className="g-small g-sub">{tn(listAssignments.length, 'Showing one board card ({count} athlete)', 'Showing one board card ({count} athletes)')}</span>
+              <button type="button" className="g-btn" onClick={() => setFocusKey(null)}>{t('Show all')}</button>
             </div>
           ) : null}
           <ul className="m-0 flex min-w-0 list-none flex-col gap-2.5 p-0">
@@ -1043,7 +1050,7 @@ export function PlanningAssignments() {
                           {deliveryBadge.label}
                         </ToneBadge>
                         {typeof compliancePercent === 'number' ? (
-                          <span className="g-small g-num text-g-text-2" title="Compliance score">{compliancePercent}% compliance</span>
+                          <span className="g-small g-num text-g-text-2" title={t('Compliance score')}>{t('{percent}% compliance', { percent: compliancePercent })}</span>
                         ) : null}
                       </div>
                       {rowLink ? (
@@ -1054,7 +1061,7 @@ export function PlanningAssignments() {
                           className="g-h3 m-0 inline-flex min-w-0 items-center gap-1 break-words text-g-text after:absolute after:inset-0 after:rounded-g-lg hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-g-accent"
                         >
                           <span className="min-w-0 break-words">{assignment.name}</span>
-                          <span className="sr-only">, {rowLink.label.toLowerCase()}</span>
+                          <span className="sr-only">, {t(rowLink.label).toLowerCase()}</span>
                           <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" />
                         </Link>
                       ) : (
@@ -1063,13 +1070,13 @@ export function PlanningAssignments() {
                       <p className="g-small g-sub m-0 break-words">
                         {athlete ? `${athleteDisplay(athlete)} (${assignment.athleteEmail})` : assignment.athleteEmail || assignment.athleteId}
                       </p>
-                      <p className="g-small g-muted m-0">Scheduled date: {formatAppDate(assignment.scheduledDate)}</p>
+                      <p className="g-small g-muted m-0">{t('Scheduled date: {date}', { date: formatAppDate(assignment.scheduledDate) })}</p>
                       {deliveryBadge.detail ? (
                         <div className="flex min-w-0 flex-col" data-testid="garmin-delivery-failure">
                           <p className="g-small g-sub m-0 break-words">{deliveryBadge.detail}</p>
                           {deliveryBadge.technicalDetail ? (
                             <details className="g-small g-muted relative z-10 min-w-0">
-                              <summary className="inline-flex min-h-11 cursor-pointer items-center">Technical detail</summary>
+                              <summary className="inline-flex min-h-11 cursor-pointer items-center">{t('Technical detail')}</summary>
                               <p className="m-0 break-words">{deliveryBadge.technicalDetail}</p>
                             </details>
                           ) : null}
@@ -1077,7 +1084,7 @@ export function PlanningAssignments() {
                       ) : null}
                       {isMultiAthleteBatch && isFirstBatchAssignment ? (
                         <p className="g-small g-muted m-0">
-                          Group Garmin: {batchReadyCount} ready · {batchAlreadySentCount} already sent · {batchFailedCount} failed
+                          {t('Group Garmin: {ready} ready · {sent} already sent · {failed} failed', { ready: batchReadyCount, sent: batchAlreadySentCount, failed: batchFailedCount })}
                         </p>
                       ) : null}
                     </div>
@@ -1090,7 +1097,7 @@ export function PlanningAssignments() {
                           onClick={() => void handleSendBatchToGarmin(assignment)}
                           disabled={sendingBatchId === assignment.assignmentBatchId}
                         >
-                          {sendingBatchId === assignment.assignmentBatchId ? 'Sending...' : 'Send all to Garmin'}
+                          {sendingBatchId === assignment.assignmentBatchId ? t('Sending...') : t('Send all to Garmin')}
                         </button>
                       ) : null}
                       {canSendToGarmin ? (
@@ -1099,7 +1106,7 @@ export function PlanningAssignments() {
                           className="g-btn"
                           onClick={() => void handleSendToGarmin(assignment)}
                         >
-                          Send to Garmin
+                          {t('Send to Garmin')}
                         </button>
                       ) : null}
                       {hasMoreActions ? (
@@ -1112,8 +1119,8 @@ export function PlanningAssignments() {
                               id={`assignment-actions-${actionMenuId}`}
                               type="button"
                               className="g-icon-btn shrink-0"
-                              title="More actions"
-                              aria-label={`More actions for ${assignment.name}`}
+                              title={t('More actions')}
+                              aria-label={t('More actions for {name}', { name: assignment.name })}
                             >
                               <MoreHorizontal aria-hidden="true" />
                             </button>
@@ -1126,32 +1133,32 @@ export function PlanningAssignments() {
                             ) : null}
                             {isAssigned && !isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleDialog(assignment); }}>
-                                Move to…
+                                {t('Move to…')}
                               </DropdownMenuItem>
                             ) : null}
                             {canRescheduleBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleDialog(assignment); }}>
-                                Move this athlete to…
+                                {t('Move this athlete to…')}
                               </DropdownMenuItem>
                             ) : null}
                             {canRescheduleBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleBatchDialog(assignment); }}>
-                                Move all athletes to…
+                                {t('Move all athletes to…')}
                               </DropdownMenuItem>
                             ) : null}
                             {canCancelSingle && !isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openCancelSingleDialog(assignment); }}>
-                                Cancel workout
+                                {t('Cancel workout')}
                               </DropdownMenuItem>
                             ) : null}
                             {canCancelSingle && isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openCancelSingleDialog(assignment); }}>
-                                Cancel for this athlete
+                                {t('Cancel for this athlete')}
                               </DropdownMenuItem>
                             ) : null}
                             {canCancelBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openCancelBatchDialog(assignment); }}>
-                                Cancel for all athletes
+                                {t('Cancel for all athletes')}
                               </DropdownMenuItem>
                             ) : null}
                           </DropdownMenuContent>
@@ -1176,7 +1183,7 @@ export function PlanningAssignments() {
         initialAthleteId={cellPreset?.athleteId ?? (filters.athleteId && athleteMap.has(filters.athleteId) ? filters.athleteId : undefined)}
         initialDate={cellPreset?.date ?? (activeView === 'board' ? selectedDate : undefined)}
         onScheduled={() => {
-          setSuccess('Workout scheduled.');
+          setSuccess(t('Workout scheduled.'));
           void loadAssignments(filters);
         }}
         onDelivered={() => void loadAssignments(filters)}
@@ -1185,20 +1192,20 @@ export function PlanningAssignments() {
       <Dialog open={copyOpen} onOpenChange={setCopyOpen}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Copy this week</DialogTitle>
+            <DialogTitle>{t('Copy this week')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              Copies {formatWeekRange(weekStart)} to another week. Copies are not sent to Garmin.
+              {t('Copies {range} to another week. Copies are not sent to Garmin.', { range: formatWeekRange(weekStart) })}
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex min-w-0 flex-col gap-4" data-testid="copy-week-dialog">
             <div className="flex min-w-0 flex-col gap-2">
-              <span className="g-field-label">Copy to</span>
+              <span className="g-field-label">{t('Copy to')}</span>
               <div className="flex min-w-0 items-center justify-between gap-2">
                 <button
                   type="button"
                   className="g-icon-btn"
-                  aria-label="Earlier week"
+                  aria-label={t('Earlier week')}
                   onClick={() => setCopyTargetWeek((current) => shiftWeeks(current, -1))}
                 >
                   <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
@@ -1209,7 +1216,7 @@ export function PlanningAssignments() {
                 <button
                   type="button"
                   className="g-icon-btn"
-                  aria-label="Later week"
+                  aria-label={t('Later week')}
                   onClick={() => setCopyTargetWeek((current) => shiftWeeks(current, 1))}
                 >
                   <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
@@ -1219,10 +1226,10 @@ export function PlanningAssignments() {
 
             {copyFilterScope ? (
               <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
-                <legend className="g-field-label mb-2">Whose workouts</legend>
+                <legend className="g-field-label mb-2">{t('Whose workouts')}</legend>
                 {([
                   { value: 'filter', label: copyFilterLabel },
-                  { value: 'club', label: 'Whole club' },
+                  { value: 'club', label: t('Whole club') },
                 ] as const).map((option) => (
                   <label
                     key={option.value}
@@ -1242,8 +1249,8 @@ export function PlanningAssignments() {
               </fieldset>
             ) : (
               <div className="flex min-w-0 flex-col gap-2">
-                <span className="g-field-label">Whose workouts</span>
-                <p className="g-small g-sub m-0">Everyone in the club. Filter by an athlete or a group to copy only theirs.</p>
+                <span className="g-field-label">{t('Whose workouts')}</span>
+                <p className="g-small g-sub m-0">{t('Everyone in the club. Filter by an athlete or a group to copy only theirs.')}</p>
               </div>
             )}
           </div>
@@ -1252,10 +1259,10 @@ export function PlanningAssignments() {
 
           <DialogFooter className="gap-2">
             <button type="button" className="g-btn" onClick={() => setCopyOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="button" className="g-btn g-btn-accent" onClick={() => void submitCopyWeek()} disabled={copying}>
-              {copying ? 'Copying...' : 'Copy week'}
+              {copying ? t('Copying...') : t('Copy week')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -1274,19 +1281,19 @@ export function PlanningAssignments() {
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="break-words">
-              {rescheduleBatchTarget ? `Move ${rescheduleBatchTarget.name} for all athletes` : `Move ${rescheduleTarget?.name ?? 'workout'}`}
+              {rescheduleBatchTarget ? t('Move {name} for all athletes', { name: rescheduleBatchTarget.name }) : t('Move {name}', { name: rescheduleTarget?.name ?? t('workout') })}
             </DialogTitle>
             <DialogDescription className="text-g-muted">
               {rescheduleBatchTarget
-                ? 'Pick the day it moves to, for everyone it was scheduled for together.'
-                : 'Pick the day it moves to.'}
+                ? t('Pick the day it moves to, for everyone it was scheduled for together.')
+                : t('Pick the day it moves to.')}
             </DialogDescription>
           </DialogHeader>
 
           {moveFromDate ? (
             <DayPicker
               key={moveFromDate}
-              label="Move to"
+              label={t('Move to')}
               value={rescheduleDate}
               onChange={(date) => {
                 setRescheduleDate(date);
@@ -1295,7 +1302,7 @@ export function PlanningAssignments() {
               today={today}
               initialWeekStart={moveFromDate}
               isDisabled={(date) => date === moveFromDate}
-              hint={`Now on ${formatDayLabel(moveFromDate)}`}
+              hint={t('Now on {day}', { day: formatDayLabel(moveFromDate) })}
             />
           ) : null}
 
@@ -1311,10 +1318,10 @@ export function PlanningAssignments() {
                 setRescheduleBatchTarget(null);
               }}
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="button" className="g-btn g-btn-accent" onClick={() => void submitReschedule()} disabled={rescheduling || !rescheduleDate}>
-              {rescheduling ? 'Moving...' : rescheduleDate ? `Move to ${formatDayLabel(rescheduleDate)}` : 'Pick a day'}
+              {rescheduling ? t('Moving...') : rescheduleDate ? t('Move to {day}', { day: formatDayLabel(rescheduleDate) }) : t('Pick a day')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -1323,9 +1330,9 @@ export function PlanningAssignments() {
       <Dialog open={cancelSingleOpen} onOpenChange={setCancelSingleOpen}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Cancel workout for this athlete?</DialogTitle>
+            <DialogTitle>{t('Cancel workout for this athlete?')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              This will cancel the scheduled workout for this athlete.
+              {t('This will cancel the scheduled workout for this athlete.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -1338,7 +1345,7 @@ export function PlanningAssignments() {
                 setCancelSingleTarget(null);
               }}
             >
-              Keep workout
+              {t('Keep workout')}
             </button>
             <button
               type="button"
@@ -1346,7 +1353,7 @@ export function PlanningAssignments() {
               onClick={() => cancelSingleTarget ? void handleCancelSingle(cancelSingleTarget) : undefined}
               disabled={cancelSingleLoading || !cancelSingleTarget}
             >
-              {cancelSingleLoading ? 'Cancelling...' : 'Cancel workout'}
+              {cancelSingleLoading ? t('Cancelling...') : t('Cancel workout')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -1355,9 +1362,9 @@ export function PlanningAssignments() {
       <Dialog open={cancelBatchOpen} onOpenChange={setCancelBatchOpen}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Cancel workout for all athletes?</DialogTitle>
+            <DialogTitle>{t('Cancel workout for all athletes?')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              This will cancel the scheduled workout for all athletes in the group.
+              {t('This will cancel the scheduled workout for all athletes in the group.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -1370,7 +1377,7 @@ export function PlanningAssignments() {
                 setCancelBatchTarget(null);
               }}
             >
-              Keep workouts
+              {t('Keep workouts')}
             </button>
             <button
               type="button"
@@ -1378,7 +1385,7 @@ export function PlanningAssignments() {
               onClick={() => cancelBatchTarget?.assignmentBatchId ? void handleCancelBatch(cancelBatchTarget.assignmentBatchId) : undefined}
               disabled={cancelBatchLoading || !cancelBatchTarget?.assignmentBatchId}
             >
-              {cancelBatchLoading ? 'Cancelling...' : 'Cancel for all athletes'}
+              {cancelBatchLoading ? t('Cancelling...') : t('Cancel for all athletes')}
             </button>
           </DialogFooter>
         </DialogContent>

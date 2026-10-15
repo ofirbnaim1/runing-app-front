@@ -56,6 +56,7 @@ import { formatAppDateTime } from '../utils/formatters';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
 import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
 import { GLOSSARY } from '../copy/glossary';
+import { t, tn } from '../i18n/i18n.ts';
 
 // The Library is where coaches build workouts and schedule them: Library → Schedule → done,
 // without changing screens. Saving stays here and offers "Schedule now"; nothing makes a
@@ -69,9 +70,9 @@ type TemplateFormState = {
 
 const INPUT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
 
-const LIBRARY_SORT_OPTIONS: ReadonlyArray<SegmentOption<LibrarySort>> = [
-  { value: 'recent', label: 'Recent' },
-  { value: 'az', label: 'A–Z' },
+const librarySortOptions = (): ReadonlyArray<SegmentOption<LibrarySort>> => [
+  { value: 'recent', label: t('Recent') },
+  { value: 'az', label: t('A–Z') },
 ];
 
 function createDefaultStep(): WorkoutStep {
@@ -150,7 +151,7 @@ export function PlanningTemplates() {
       if (athleteResponse.status === 'fulfilled') setAthletes(athleteResponse.value.items);
       if (groupResponse.status === 'fulfilled') setGroups(groupResponse.value.items);
       if (athleteResponse.status === 'rejected' || groupResponse.status === 'rejected') {
-        setError('Athletes or groups could not be loaded, so scheduling may not list everyone. Refresh to try again.');
+        setError(t('Athletes or groups could not be loaded, so scheduling may not list everyone. Refresh to try again.'));
       }
     } catch (err) {
       setTemplates([]);
@@ -212,10 +213,10 @@ export function PlanningTemplates() {
 
       const name = form.name.trim();
       if (!name) {
-        throw new Error('Workout name is required.');
+        throw new Error(t('Workout name is required.'));
       }
       if (!form.steps || form.steps.length === 0) {
-        throw new Error('At least one step is required.');
+        throw new Error(t('At least one step is required.'));
       }
 
       const payload = {
@@ -261,7 +262,7 @@ export function PlanningTemplates() {
         steps: cloneStepsWithNewKeys(duplicated.steps),
       });
 
-      setSuccess('Workout duplicated. Make your changes, then save.');
+      setSuccess(t('Workout duplicated. Make your changes, then save.'));
       await loadTemplates();
       setEditing(duplicatedCopy);
       setForm(toForm(duplicatedCopy));
@@ -285,7 +286,7 @@ export function PlanningTemplates() {
       await deleteWorkoutTemplate(clubId, coachEmail, template.templateId);
       setDeleteOpen(false);
       setDeleteTarget(null);
-      setSuccess('Workout deleted.');
+      setSuccess(t('Workout deleted.'));
       await loadTemplates();
     } catch (err) {
       setError(toApiError(err).message);
@@ -298,11 +299,11 @@ export function PlanningTemplates() {
     <>
       <button type="button" className="g-btn" onClick={() => void loadTemplates()}>
         <RefreshCw aria-hidden="true" />
-        Refresh
+        {t('Refresh')}
       </button>
       <button type="button" className="g-btn g-btn-accent" onClick={openCreate}>
         <Plus aria-hidden="true" />
-        Create workout
+        {t('Create workout')}
       </button>
     </>
   );
@@ -311,13 +312,13 @@ export function PlanningTemplates() {
     <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4 text-g-text lg:p-0">
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
-        title={GLOSSARY.library}
-        subtitle={`${sortedTemplates.length} library workouts · reusable; editing affects future uses only`}
+        title={t(GLOSSARY.library)}
+        subtitle={`${tn(sortedTemplates.length, '{count} library workout', '{count} library workouts')} · ${t('reusable; editing affects future uses only')}`}
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 
       {preselectedAthlete ? (
-        <PlanningNotice tone="info">Choose a workout to schedule for {scheduleAthleteName(preselectedAthlete)}.</PlanningNotice>
+        <PlanningNotice tone="info">{t('Choose a workout to schedule for {name}.', { name: scheduleAthleteName(preselectedAthlete) })}</PlanningNotice>
       ) : null}
       {savedTemplate ? (
         <div
@@ -325,13 +326,13 @@ export function PlanningTemplates() {
           role="status"
           data-testid="library-saved-notice"
         >
-          <span className="min-w-0 break-words text-sm text-g-text">Saved “{savedTemplate.name}” to your Library.</span>
+          <span className="min-w-0 break-words text-sm text-g-text">{t('Saved “{name}” to your Library.', { name: savedTemplate.name })}</span>
           <div className="flex shrink-0 items-center gap-2">
             <button type="button" className="g-btn g-btn-accent" onClick={() => openSchedule(savedTemplate)}>
               <CalendarPlus aria-hidden="true" />
-              Schedule now
+              {t('Schedule now')}
             </button>
-            <button type="button" className="g-icon-btn" aria-label="Dismiss" onClick={() => setSavedTemplate(null)}>
+            <button type="button" className="g-icon-btn" aria-label={t('Dismiss')} onClick={() => setSavedTemplate(null)}>
               <X aria-hidden="true" />
             </button>
           </div>
@@ -343,38 +344,38 @@ export function PlanningTemplates() {
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
         <label className="g-search min-w-0 flex-1">
           <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="sr-only">Search library workouts</span>
+          <span className="sr-only">{t('Search library workouts')}</span>
           <input
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={`Search ${sortedTemplates.length} workouts`}
+            placeholder={tn(sortedTemplates.length, 'Search {count} workout', 'Search {count} workouts')}
             className="text-base md:text-[13.5px]"
           />
         </label>
         <SegmentedControl
-          ariaLabel="Sort library"
+          ariaLabel={t('Sort library')}
           value={sort}
           onChange={setSort}
-          options={LIBRARY_SORT_OPTIONS}
+          options={librarySortOptions()}
           className="self-start sm:self-auto"
         />
       </div>
 
       {loading ? (
-        <GlassLoadingState label="Loading library workouts..." />
+        <GlassLoadingState label={t('Loading library workouts...')} />
       ) : sortedTemplates.length === 0 ? (
         <GlassEmptyState
           icon={<Library />}
-          title="No library workouts yet."
-          description="Build a workout once and reuse it for any athlete or group."
-          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>Create workout</button>}
+          title={t('No library workouts yet.')}
+          description={t('Build a workout once and reuse it for any athlete or group.')}
+          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>{t('Create workout')}</button>}
         />
       ) : visibleTemplates.length === 0 ? (
         <GlassEmptyState
           icon={<Search />}
-          title="No workouts match your search."
-          action={<button type="button" className="g-btn" onClick={() => setQuery('')}>Clear search</button>}
+          title={t('No workouts match your search.')}
+          action={<button type="button" className="g-btn" onClick={() => setQuery('')}>{t('Clear search')}</button>}
         />
       ) : (
         <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:gap-4 xl:grid-cols-4">
@@ -385,7 +386,7 @@ export function PlanningTemplates() {
               <li key={rowKey} className="g-card g-glass flex min-w-0 flex-col gap-3 p-[18px] lg:p-5">
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="flex min-w-0 flex-col gap-1.5">
-                    <span className="g-small g-muted g-num">v{template.version} · updated {formatAppDateTime(template.updatedAt)}</span>
+                    <span className="g-small g-muted g-num"><bdi>v{template.version}</bdi> · {t('updated {date}', { date: formatAppDateTime(template.updatedAt) })}</span>
                     <h2 className="g-h3 m-0 break-words">{template.name}</h2>
                   </div>
                   <DropdownMenu
@@ -396,8 +397,8 @@ export function PlanningTemplates() {
                       <button
                         type="button"
                         className="g-icon-btn shrink-0"
-                        title="More actions"
-                        aria-label={`More actions for ${template.name}`}
+                        title={t('More actions')}
+                        aria-label={t('More actions for {name}', { name: template.name })}
                         aria-haspopup="menu"
                         aria-expanded={openActionMenuKey === rowKey}
                         onPointerDown={(event) => event.stopPropagation()}
@@ -408,40 +409,40 @@ export function PlanningTemplates() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-44">
                       <DropdownMenuItem onSelect={() => { setOpenActionMenuKey(null); openEdit(template); }}>
-                        Edit
+                        {t('Edit')}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={!hasTemplateId}
                         onSelect={() => { setOpenActionMenuKey(null); if (hasTemplateId) void handleDuplicate(template.templateId); }}
                       >
-                        Duplicate
+                        {t('Duplicate')}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={!hasTemplateId}
                         onSelect={() => { setOpenActionMenuKey(null); if (hasTemplateId) openDeleteDialog(template); }}
                         variant="destructive"
                       >
-                        Delete
+                        {t('Delete')}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
                 <StepsStructureBar steps={template.steps} height={20} />
                 <p className="g-small g-sub m-0 g-num">{formatWorkoutMeta(template.steps)}</p>
-                <p className="g-small g-muted m-0 line-clamp-2 break-words">{template.notes || 'No notes'}</p>
+                <p className="g-small g-muted m-0 line-clamp-2 break-words">{template.notes || t('No notes')}</p>
                 <div className="mt-auto flex min-w-0 flex-wrap gap-2 pt-1">
                   <button
                     type="button"
                     className="g-btn g-btn-accent"
                     disabled={!hasTemplateId}
-                    aria-label={`Schedule ${template.name}`}
+                    aria-label={t('Schedule {name}', { name: template.name })}
                     onClick={() => { if (hasTemplateId) openSchedule(template); }}
                   >
                     <CalendarPlus aria-hidden="true" />
-                    Schedule
+                    {t('Schedule')}
                   </button>
                   <button type="button" className="g-btn" onClick={() => openEdit(template)}>
-                    Edit
+                    {t('Edit')}
                   </button>
                 </div>
               </li>
@@ -454,7 +455,7 @@ export function PlanningTemplates() {
               className="g-card flex w-full min-w-0 flex-col items-center justify-center gap-3 border border-dashed border-g-hair-strong bg-transparent p-5 text-g-text-2 hover:text-g-text"
             >
               <span className="g-icon-btn g-btn-accent" aria-hidden="true"><Plus /></span>
-              <span className="g-h3">New library workout</span>
+              <span className="g-h3">{t('New library workout')}</span>
             </button>
           </li>
         </ul>
@@ -463,16 +464,16 @@ export function PlanningTemplates() {
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-2xl lg:max-w-5xl">
           <DialogHeader>
-            <DialogTitle>{editing ? 'Edit library workout' : 'Create library workout'}</DialogTitle>
+            <DialogTitle>{editing ? t('Edit library workout') : t('Create library workout')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              Library workouts are reusable. Editing them affects future uses only.
+              {t('Library workouts are reusable. Editing them affects future uses only.')}
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
             <div className="flex min-w-0 flex-col gap-4">
               <label className="g-field">
-                <span className="g-field-label">Name</span>
+                <span className="g-field-label">{t('Name')}</span>
                 <input
                   value={form.name}
                   onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))}
@@ -489,7 +490,7 @@ export function PlanningTemplates() {
             <WorkoutSummaryPanel steps={form.steps} className="lg:self-start">
               <RunAveragePace steps={form.steps} />
               <label className="g-field">
-                <span className="g-field-label">Notes</span>
+                <span className="g-field-label">{t('Notes')}</span>
                 <textarea
                   value={form.notes}
                   onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))}
@@ -504,10 +505,10 @@ export function PlanningTemplates() {
 
           <DialogFooter className="gap-2">
             <button type="button" className="g-btn" onClick={() => setFormOpen(false)}>
-              Cancel
+              {t('Cancel')}
             </button>
             <button type="button" className="g-btn g-btn-accent" onClick={() => void saveTemplate()} disabled={saving}>
-              {saving ? 'Saving...' : editing ? 'Save workout' : 'Save to Library'}
+              {saving ? t('Saving...') : editing ? t('Save workout') : t('Save to Library')}
             </button>
           </DialogFooter>
         </DialogContent>
@@ -525,9 +526,9 @@ export function PlanningTemplates() {
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete library workout?</DialogTitle>
+            <DialogTitle>{t('Delete library workout?')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              This will permanently delete this workout from the library.
+              {t('This will permanently delete this workout from the library.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -540,7 +541,7 @@ export function PlanningTemplates() {
                 setDeleteTarget(null);
               }}
             >
-              Cancel
+              {t('Cancel')}
             </button>
             <button
               type="button"
@@ -548,7 +549,7 @@ export function PlanningTemplates() {
               onClick={() => deleteTarget ? void handleDelete(deleteTarget) : undefined}
               disabled={deleting || !deleteTarget}
             >
-              {deleting ? 'Deleting...' : 'Delete workout'}
+              {deleting ? t('Deleting...') : t('Delete workout')}
             </button>
           </DialogFooter>
         </DialogContent>

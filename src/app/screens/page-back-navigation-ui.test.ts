@@ -110,7 +110,7 @@ test('existing primary navigation remains route-based', () => {
 test('template editing remains a dialog flow instead of page Back navigation', () => {
   const templates = read('src/app/screens/PlanningTemplates.tsx');
 
-  assert.match(templates, /<DialogTitle>\{editing \? 'Edit library workout' : 'Create library workout'\}<\/DialogTitle>/);
+  assert.match(templates, /<DialogTitle>\{editing \? t\('Edit library workout'\) : t\('Create library workout'\)\}<\/DialogTitle>/);
   assert.doesNotMatch(templates, /PageBackNavigation/);
 });
 

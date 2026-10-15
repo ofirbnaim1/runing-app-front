@@ -6,7 +6,7 @@ const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.m
 
 test('Scheduled workouts has a Board view (athletes by day) next to the week and the list', () => {
   const scheduled = read('src/app/screens/PlanningAssignments.tsx');
-  assert.match(scheduled, /\{ value: 'athletes', label: 'Board' \}/);
+  assert.match(scheduled, /\{ value: 'athletes', label: tk\('Board'\) \}/);
   assert.match(scheduled, /searchParams\.get\('view'\) === 'athletes' \? 'athletes'/);
   assert.match(scheduled, /<CoachBoard\s/);
   // Rows follow the group filter by membership; the cell "+" opens the one schedule dialog on that athlete and day.
@@ -16,7 +16,7 @@ test('Scheduled workouts has a Board view (athletes by day) next to the week and
   assert.match(scheduled, /initialDate=\{cellPreset\?\.date \?\?/);
   // Chips keep "Move to…" through the existing day-picker dialog.
   assert.match(scheduled, /onMoveTo=\{openRescheduleDialog\}/);
-  assert.match(scheduled, /title="Scheduled workouts"/);
+  assert.match(scheduled, /title=\{t\(GLOSSARY\.scheduledWorkouts\)\}/);
 });
 
 test('the board drags with pointer events, no drag-and-drop library', () => {

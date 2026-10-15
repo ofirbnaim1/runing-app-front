@@ -16,24 +16,24 @@ test('the week board uses Sunday-start weeks, like copy week and the coach hub',
 test('"Copy this week to…" copies the visible week, next week by default, with the filter or the whole club', () => {
   const scheduled = read('src/app/screens/PlanningAssignments.tsx');
 
-  assert.match(scheduled, /onClick=\{openCopyDialog\}>\s*<CopyPlus aria-hidden="true" \/>\s*Copy this week to…/);
+  assert.match(scheduled, /onClick=\{openCopyDialog\}>\s*<CopyPlus aria-hidden="true" \/>\s*\{t\('Copy this week to…'\)\}/);
   assert.match(scheduled, /setCopyTargetWeek\(defaultCopyTarget\(weekStart\)\)/);
   assert.match(scheduled, /setCopyScope\(copyFilterScope \? 'filter' : 'club'\)/);
   assert.match(scheduled, /copyAssignmentWeek\(buildCopyWeekRequest\(\{\s*owner: \{ clubId, coachEmail \},\s*sourceWeekStart: weekStart,\s*targetWeekStart: copyTargetWeek,\s*scope: copyScope,\s*filter: \{ athleteId: filters\.athleteId, groupId: filters\.groupId \},/);
-  assert.match(scheduled, /Copies are not sent to Garmin\./);
-  assert.match(scheduled, /\{ value: 'club', label: 'Whole club' \}/);
+  assert.match(scheduled, /Copies \{range\} to another week\. Copies are not sent to Garmin\./);
+  assert.match(scheduled, /\{ value: 'club', label: t\('Whole club'\) \}/);
   // Scope choices are 48px radio rows that wrap long names.
   assert.match(scheduled, /name="copy-week-scope"/);
   assert.match(scheduled, /className=\{`flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border/);
   // Week stepper buttons are 44px icon buttons.
-  assert.match(scheduled, /className="g-icon-btn"\s+aria-label="Earlier week"/);
-  assert.match(scheduled, /className="g-icon-btn"\s+aria-label="Later week"/);
+  assert.match(scheduled, /className="g-icon-btn"\s+aria-label=\{t\('Earlier week'\)\}/);
+  assert.match(scheduled, /className="g-icon-btn"\s+aria-label=\{t\('Later week'\)\}/);
   // Server validation (not a Sunday, same week, over 500) shows in the dialog.
   assert.match(scheduled, /setCopyError\(toApiError\(err\)\.message\)/);
   // A group filter exists so "the current filter" can be a group.
   // The query (group filter included) is built by buildAssignmentsQuery, tested in coach-board.test.ts.
   assert.match(scheduled, /listCoachAssignments\(buildAssignmentsQuery\(clubId, view, nextFilters, weekStart\)\)/);
-  assert.match(scheduled, /<option value="">All groups<\/option>/);
+  assert.match(scheduled, /<option value=\"\">\{t\('All groups'\)\}<\/option>/);
 });
 
 test('the copy result says what happened and Undo cancels the new batch', () => {
@@ -44,8 +44,8 @@ test('the copy result says what happened and Undo cancels the new batch', () => 
   assert.match(scheduled, /canUndo: canUndoCopyWeek\(response\)/);
   assert.match(scheduled, /cancelAssignmentBatch\(\{ clubId, coachEmail, assignmentBatchId: copyResult\.assignmentBatchId \}\)/);
   assert.match(scheduled, /message: describeCopyUndo\(response\), canUndo: false, undone: true/);
-  assert.match(scheduled, /\{undoingCopy \? 'Undoing\.\.\.' : 'Undo'\}/);
-  assert.match(scheduled, /Show that week/);
+  assert.match(scheduled, /\{undoingCopy \? t\('Undoing\.\.\.'\) : t\('Undo'\)\}/);
+  assert.match(scheduled, /t\('Show that week'\)/);
 });
 
 test('"for all athletes" actions only appear on a batch of one workout on one day', () => {

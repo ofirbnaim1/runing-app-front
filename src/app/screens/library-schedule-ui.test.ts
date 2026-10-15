@@ -19,9 +19,9 @@ test('saving a Library workout stays on the Library and offers "Schedule now"', 
 
   // Confirmation with the action that opens the schedule dialog for that workout.
   assert.match(library, /data-testid="library-saved-notice"/);
-  assert.match(library, /Saved “\{savedTemplate\.name\}” to your Library\./);
-  assert.match(library, /onClick=\{\(\) => openSchedule\(savedTemplate\)\}>\s*<CalendarPlus aria-hidden="true" \/>\s*Schedule now/);
-  assert.match(library, /aria-label="Dismiss" onClick=\{\(\) => setSavedTemplate\(null\)\}/);
+  assert.match(library, /Saved “\{name\}” to your Library\./);
+  assert.match(library, /onClick=\{\(\) => openSchedule\(savedTemplate\)\}>\s*<CalendarPlus aria-hidden=\"true\" \/>\s*\{t\('Schedule now'\)\}/);
+  assert.match(library, /aria-label=\{t\('Dismiss'\)\} onClick=\{\(\) => setSavedTemplate\(null\)\}/);
 });
 
 test('a new Library workout saves in one step, with the summary as its preview', () => {
@@ -29,14 +29,14 @@ test('a new Library workout saves in one step, with the summary as its preview',
 
   assert.equal(library.includes('Preview workout'), false);
   assert.equal(library.includes('Confirm and create'), false);
-  assert.match(library, /\{saving \? 'Saving\.\.\.' : editing \? 'Save workout' : 'Save to Library'\}/);
+  assert.match(library, /\{saving \? t\('Saving\.\.\.'\) : editing \? t\('Save workout'\) : t\('Save to Library'\)\}/);
   assert.match(library, /<WorkoutSummaryPanel steps=\{form\.steps\} className="lg:self-start">\s*<RunAveragePace steps=\{form\.steps\} \/>/);
 });
 
 test('every Library card schedules in place through the one schedule dialog', () => {
   const library = read('src/app/screens/PlanningTemplates.tsx');
 
-  assert.match(library, /aria-label=\{`Schedule \$\{template\.name\}`\}\s*onClick=\{\(\) => \{ if \(hasTemplateId\) openSchedule\(template\); \}\}/);
+  assert.match(library, /aria-label=\{t\('Schedule \{name\}', \{ name: template\.name \}\)\}\s*onClick=\{\(\) => \{ if \(hasTemplateId\) openSchedule\(template\); \}\}/);
   assert.equal(/>\s*Assign\s*</.test(library), false);
   assert.match(library, /<ScheduleWorkoutDialog\s+open=\{Boolean\(scheduleTemplate\)\}/);
   assert.match(library, /source=\{scheduleTemplate \? scheduleSourceFromTemplate\(scheduleTemplate\) : null\}/);
