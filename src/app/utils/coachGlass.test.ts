@@ -6,6 +6,9 @@ import {
   buildWeekWorkoutRows,
   canGoToNextWeek,
   canLinkRun,
+  DEFAULT_ROSTER_SORT,
+  defaultSortDirection,
+  ROSTER_SORT_OPTIONS,
   describeAttentionReason,
   describeCoachZoneMethod,
   describeGarminStatus,
@@ -119,6 +122,24 @@ test('roster rows keep adherence and execution apart', () => {
   // An older roster without the new fields leaves them null, never a made-up 0.
   assert.equal(rows[1].weekAdherence, null);
   assert.equal(rows[1].dueCount, null);
+});
+
+test('roster defaults to needs attention first: most urgent reason, then most reasons, then name', () => {
+  const rows = buildRosterRows(
+    [...athletes, { athleteId: 'a4', displayName: 'Ben' }, { athleteId: 'a5', displayName: 'Carl' }],
+    [
+      ...roster,
+      { athleteId: 'a4', flags: ['delivery_failed'] },
+      { athleteId: 'a5', flags: ['garmin_reconnect', 'no_recent_run'] },
+    ],
+  );
+  assert.equal(DEFAULT_ROSTER_SORT, 'attention');
+  assert.equal(defaultSortDirection('attention'), 'asc');
+  assert.equal(ROSTER_SORT_OPTIONS[0].label, 'Needs attention first');
+  // Ben (failed delivery) > Yoni (low_compliance + reconnect) > Carl (reconnect + no run); no flags last by name.
+  assert.deepEqual(sortRosterRows(rows, 'attention', 'asc').map((row) => row.name), ['Ben', 'Yoni Levi', 'Carl', 'Avi', 'Dana Runner']);
+  // Reversed, athletes without a reason still stay last.
+  assert.deepEqual(sortRosterRows(rows, 'attention', 'desc').map((row) => row.name), ['Carl', 'Yoni Levi', 'Ben', 'Avi', 'Dana Runner']);
 });
 
 test('roster sorts by adherence apart from execution', () => {

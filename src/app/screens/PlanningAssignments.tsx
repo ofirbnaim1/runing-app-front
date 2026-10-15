@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { CalendarDays, ChevronLeft, ChevronRight, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { DateInputField, DateRangeFields } from '../components/DateRangeFields';
 import { formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
@@ -186,7 +186,9 @@ export function PlanningAssignments() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [filters, setFilters] = useState<FilterState>(emptyFilters);
+  // `?athleteId=…&view=list` (Needs attention "Resend") opens one athlete's workouts as a list.
+  const [searchParams] = useSearchParams();
+  const [filters, setFilters] = useState<FilterState>(() => ({ ...emptyFilters(), athleteId: searchParams.get('athleteId')?.trim() || '' }));
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState<CreateAssignmentFormState>(emptyCreateForm);
@@ -210,7 +212,7 @@ export function PlanningAssignments() {
   const [cancelBatchLoading, setCancelBatchLoading] = useState(false);
   const [sendingBatchId, setSendingBatchId] = useState<string | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
-  const [view, setView] = useState<AssignmentView>('board');
+  const [view, setView] = useState<AssignmentView>(() => (searchParams.get('view') === 'list' ? 'list' : 'board'));
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [weekStart, setWeekStart] = useState(() => startOfIsoWeek(todayIsoDate()));
   const [selectedDate, setSelectedDate] = useState(() => todayIsoDate());

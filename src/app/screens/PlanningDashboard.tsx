@@ -21,7 +21,7 @@ import {
 } from '../api/coach';
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
-import type { CoachDashboardResponse, CoachNeedsAttentionItem } from '../api/planning-contracts';
+import type { CoachDashboardResponse } from '../api/planning-contracts';
 import { WeekNavigator } from '../components/coach/WeekNavigator';
 import {
   GlassAvatar,
@@ -39,15 +39,19 @@ import { buildPlanScores } from '../utils/planScores';
 import { getPlanningSession } from '../planning-session';
 import { withBackNavigation } from '../navigation/backNavigation';
 import {
-  describeAttentionReason,
   formatShortDay,
   formatWeekRange,
-  getAttentionReasonTone,
   getWeekStart,
   isEndpointUnavailable,
-  toCompliancePercent,
   toLocalIsoDay,
 } from '../utils/coachGlass';
+import {
+  formatAttentionReason,
+  getAttentionLink,
+  getAttentionReasonInfo,
+  sortByAttention,
+  sortReasonsByUrgency,
+} from '../utils/needsAttention';
 
 type PlanningMetric = {
   key: string;
@@ -127,17 +131,6 @@ const HUB_BACK = { to: '/planning', label: 'Planning' };
 
 function athleteViewLink(athleteId: string) {
   return `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}`;
-}
-
-function attentionSummary(item: CoachNeedsAttentionItem) {
-  return item.reasons.map((reason) => {
-    if (reason === 'missed_workouts' && typeof item.missedCount === 'number') return `${item.missedCount} missed`;
-    if (reason === 'low_compliance') {
-      const percent = toCompliancePercent(item.complianceScore);
-      return percent === null ? describeAttentionReason(reason) : `${percent}% compliance`;
-    }
-    return describeAttentionReason(reason);
-  }).join(' · ');
 }
 
 function DeviceRing({ label, value, total, tone }: { label: string; value: number; total: number; tone: 'actual' | 'partial' | 'missed' }) {
@@ -257,7 +250,8 @@ export function PlanningDashboard() {
   const devices = data?.devices;
   const deviceTotal = (devices?.connected ?? 0) + (devices?.needsReconnect ?? 0) + (devices?.notConnected ?? 0);
   const showDevices = Boolean(devices) && deviceTotal > 0;
-  const needsAttention = data?.needsAttention ?? [];
+  // Most urgent reason first (a workout that never reached Garmin before everything else), then most reasons.
+  const needsAttention = sortByAttention(data?.needsAttention ?? [], (item) => item.reasons, (item) => item.displayName?.trim() || '');
   const upcomingDays = (data?.upcoming ?? []).filter((day) => Array.isArray(day.items));
   const upcomingCount = upcomingDays.reduce((sum, day) => sum + day.items.length, 0);
   const subtitle = [
@@ -373,24 +367,31 @@ export function PlanningDashboard() {
                 <ul className="g-list m-0 list-none p-0">
                   {needsAttention.map((item) => {
                     const name = item.displayName?.trim() || 'Athlete';
-                    const primary = item.reasons[0] ?? '';
+                    const [primary, ...others] = sortReasonsByUrgency(item.reasons);
+                    const info = primary ? getAttentionReasonInfo(primary) : null;
+                    const link = getAttentionLink(primary, item.athleteId);
                     return (
                       <li key={item.athleteId} className="flex min-w-0 items-center gap-3">
                         <GlassAvatar name={name} size="sm" />
-                        <div className="flex min-w-0 flex-1 flex-col">
+                        <div className="flex min-w-0 flex-1 flex-col gap-1">
                           <span className="truncate text-sm text-g-text">{name}</span>
-                          <span className="g-small g-muted truncate">{attentionSummary(item)}</span>
+                          {info ? (
+                            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                              <ToneBadge tone={info.tone} className="max-w-full whitespace-normal text-left">{formatAttentionReason(primary, item)}</ToneBadge>
+                              {others.length > 0 ? (
+                                <span className="g-small g-muted">{others.map((reason) => formatAttentionReason(reason, item)).join(' · ')}</span>
+                              ) : null}
+                            </span>
+                          ) : null}
+                          {info ? <span className="g-small text-g-accent">{info.action}</span> : null}
                         </div>
-                        {primary ? (
-                          <ToneBadge tone={getAttentionReasonTone(primary)} className="hidden shrink-0 sm:inline-flex">{describeAttentionReason(primary)}</ToneBadge>
-                        ) : null}
                         <Link
-                          className="g-btn g-btn-sm shrink-0"
-                          to={athleteViewLink(item.athleteId)}
+                          className="g-btn shrink-0"
+                          to={link.to}
                           state={withBackNavigation({}, HUB_BACK)}
-                          aria-label={`Open ${name}`}
+                          aria-label={`${link.label} ${name}${info ? `: ${info.action.toLowerCase()}` : ''}`}
                         >
-                          Open
+                          {link.label}
                         </Link>
                       </li>
                     );

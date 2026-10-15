@@ -32,8 +32,11 @@ import {
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { PLAN_SCORE_TEXT_CLASS, PlanScoresInline } from '../components/PlanScores';
 import { buildPlanScores, type PlanScores } from '../utils/planScores';
+import { getAttentionLink, getAttentionReasonInfo, getMostUrgentReason, sortReasonsByUrgency } from '../utils/needsAttention';
 import { withBackNavigation } from '../navigation/backNavigation';
 import {
+  DEFAULT_ROSTER_SORT,
+  ROSTER_SORT_OPTIONS,
   buildRosterRows,
   defaultSortDirection,
   describeAttentionReason,
@@ -352,8 +355,9 @@ export function PlanningAthletes() {
   const [rosterSearch, setRosterSearch] = useState('');
   const [rosterView, setRosterView] = useState<RosterView>('all');
   const [groupFilter, setGroupFilter] = useState('');
-  const [sortKey, setSortKey] = useState<RosterSortKey>('name');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
+  // Default order: needs attention first (most urgent reason, then most reasons), then by name.
+  const [sortKey, setSortKey] = useState<RosterSortKey>(DEFAULT_ROSTER_SORT);
+  const [sortDirection, setSortDirection] = useState<SortDirection>(defaultSortDirection(DEFAULT_ROSTER_SORT));
 
   const openActionErrorDialog =(title: string, message: string) => {
     setActionErrorDialog({
@@ -744,8 +748,20 @@ export function PlanningAthletes() {
 
   const renderRowActions = (row: RosterRow) => {
     const athlete = athleteById.get(row.athleteId);
+    // A workout that never reached Garmin gets a direct way to resend it.
+    const attentionLink = getAttentionLink(getMostUrgentReason(row.flags), row.athleteId);
     return (
       <div className="flex shrink-0 items-center justify-end gap-1">
+        {attentionLink.label === 'Resend' ? (
+          <Link
+            className="g-btn g-btn-accent"
+            to={attentionLink.to}
+            state={withBackNavigation({}, ROSTER_BACK)}
+            aria-label={`Resend the workout that didn't reach ${row.name}'s Garmin`}
+          >
+            Resend
+          </Link>
+        ) : null}
         <Link
           className="g-btn g-btn-sm"
           to={athleteViewPath(row.athleteId)}
@@ -827,9 +843,27 @@ export function PlanningAthletes() {
             placeholder="Search athletes"
           />
         </label>
-        {roster.status === 'ready' ? (
-          <SegmentedControl ariaLabel="Athlete filter" value={rosterView} onChange={setRosterView} options={ROSTER_VIEWS} className="self-start" />
-        ) : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          {roster.status === 'ready' ? (
+            <SegmentedControl ariaLabel="Athlete filter" value={rosterView} onChange={setRosterView} options={ROSTER_VIEWS} className="self-start" />
+          ) : null}
+          <label className="flex min-w-0 items-center gap-2">
+            <span className="g-small g-sub shrink-0">Sort</span>
+            <select
+              className="g-input h-11 min-w-0 text-base md:text-[13.5px]"
+              value={sortKey}
+              onChange={(event) => {
+                const next = event.target.value as RosterSortKey;
+                setSortKey(next);
+                setSortDirection(defaultSortDirection(next));
+              }}
+            >
+              {ROSTER_SORT_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
 
       {roster.status === 'unavailable' ? (
@@ -898,7 +932,10 @@ export function PlanningAthletes() {
                             <div className="flex min-w-0 flex-col">
                               <span className="truncate text-g-text">{row.name}</span>
                               {row.flags.length > 0 ? (
-                                <span className="g-small truncate text-partial">{row.flags.map(describeAttentionReason).join(' · ')}</span>
+                                <>
+                                  <span className="g-small truncate text-partial">{sortReasonsByUrgency(row.flags).map(describeAttentionReason).join(' · ')}</span>
+                                  <span className="g-small truncate text-g-accent">{getAttentionReasonInfo(sortReasonsByUrgency(row.flags)[0]).action}</span>
+                                </>
                               ) : null}
                             </div>
                           </div>
@@ -946,10 +983,13 @@ export function PlanningAthletes() {
                     </div>
                   ) : null}
                   {row.flags.length > 0 ? (
-                    <div className="flex flex-wrap gap-1.5">
-                      {row.flags.map((flag) => (
-                        <ToneBadge key={flag} tone={getAttentionReasonTone(flag)}>{describeAttentionReason(flag)}</ToneBadge>
-                      ))}
+                    <div className="flex min-w-0 flex-col gap-1.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        {sortReasonsByUrgency(row.flags).map((flag) => (
+                          <ToneBadge key={flag} tone={getAttentionReasonTone(flag)}>{describeAttentionReason(flag)}</ToneBadge>
+                        ))}
+                      </div>
+                      <span className="g-small text-g-accent">{getAttentionReasonInfo(sortReasonsByUrgency(row.flags)[0]).action}</span>
                     </div>
                   ) : null}
                   {renderRowActions(row)}

@@ -7,6 +7,7 @@ import type {
   WeeklySummaryActivityItem,
   WeeklySummaryPlannedItem,
 } from '../api/planning-contracts';
+import { compareAttention, getAttentionReasonInfo } from './needsAttention.ts';
 
 // Pure helpers for the Glass coach screens (Hub, Athletes roster, Athlete view): week navigation,
 // roster join / filter / sort, the coach HR zone editor and the training-load bars. No React, so
@@ -153,26 +154,14 @@ export function formatKm(value: number | null | undefined, digits = 1): string |
 // ---------------------------------------------------------------------------------------------
 // Attention reasons and Garmin status
 
-const REASON_LABELS: Record<string, string> = {
-  missed_workouts: 'Missed workouts',
-  low_compliance: 'Low compliance',
-  garmin_reconnect: 'Reconnect Garmin',
-  no_recent_run: 'No run in 7 days',
-};
-
-const REASON_TONES: Record<string, 'missed' | 'partial' | 'planned' | 'neutral'> = {
-  missed_workouts: 'missed',
-  low_compliance: 'partial',
-  garmin_reconnect: 'partial',
-  no_recent_run: 'neutral',
-};
+// Labels, actions and the urgency order live in utils/needsAttention.
 
 export function describeAttentionReason(reason: string): string {
-  return REASON_LABELS[reason] ?? reason.replace(/_/g, ' ');
+  return getAttentionReasonInfo(reason).label;
 }
 
 export function getAttentionReasonTone(reason: string): 'missed' | 'partial' | 'planned' | 'neutral' {
-  return REASON_TONES[reason] ?? 'neutral';
+  return getAttentionReasonInfo(reason).tone;
 }
 
 export type GarminBadge = { label: string; tone: 'actual' | 'partial' | 'neutral' };
@@ -194,8 +183,24 @@ export function describeGarminStatus(status: string | null | undefined): GarminB
 // Roster
 
 export type RosterView = 'all' | 'attention' | 'reconnect';
-/** `adherence` = done of due, `compliance` = execution (on target). */
-export type RosterSortKey = 'name' | 'group' | 'vdot' | 'week' | 'adherence' | 'compliance' | 'lastRun';
+/**
+ * `attention` = needs attention first (most urgent reason, then most reasons), the default order.
+ * `adherence` = done of due, `compliance` = execution (on target).
+ */
+export type RosterSortKey = 'attention' | 'name' | 'group' | 'vdot' | 'week' | 'adherence' | 'compliance' | 'lastRun';
+
+export const DEFAULT_ROSTER_SORT: RosterSortKey = 'attention';
+
+export const ROSTER_SORT_OPTIONS: ReadonlyArray<{ value: RosterSortKey; label: string }> = [
+  { value: 'attention', label: 'Needs attention first' },
+  { value: 'name', label: 'Name' },
+  { value: 'group', label: 'Group' },
+  { value: 'vdot', label: 'VDOT' },
+  { value: 'week', label: 'This week' },
+  { value: 'adherence', label: 'Done' },
+  { value: 'compliance', label: 'On target' },
+  { value: 'lastRun', label: 'Last run' },
+];
 export type SortDirection = 'asc' | 'desc';
 
 export type RosterSourceAthlete = {
@@ -329,9 +334,18 @@ function rosterSortValue(row: RosterRow, key: RosterSortKey): string | number | 
   }
 }
 
-/** Sorts a copy; rows without a value always go last, ties fall back to the name. */
+/**
+ * Sorts a copy; rows without a value always go last, ties fall back to the name. `attention`
+ * puts the most urgent reason first ('asc'); athletes without a reason stay last either way.
+ */
 export function sortRosterRows(rows: ReadonlyArray<RosterRow>, key: RosterSortKey, direction: SortDirection = 'asc'): RosterRow[] {
   const factor = direction === 'asc' ? 1 : -1;
+  if (key === 'attention') {
+    return [...rows].sort((left, right) => {
+      if ((left.flags.length === 0) !== (right.flags.length === 0)) return left.flags.length === 0 ? 1 : -1;
+      return compareAttention(left.flags, right.flags) * factor || left.name.localeCompare(right.name);
+    });
+  }
   return [...rows].sort((left, right) => {
     const a = rosterSortValue(left, key);
     const b = rosterSortValue(right, key);
@@ -345,9 +359,9 @@ export function sortRosterRows(rows: ReadonlyArray<RosterRow>, key: RosterSortKe
   });
 }
 
-/** The column's first-click direction: numbers and dates high-first, text A–Z. */
+/** The column's first-click direction: numbers and dates high-first, text A–Z, most urgent first. */
 export function defaultSortDirection(key: RosterSortKey): SortDirection {
-  return key === 'name' || key === 'group' ? 'asc' : 'desc';
+  return key === 'name' || key === 'group' || key === 'attention' ? 'asc' : 'desc';
 }
 
 // ---------------------------------------------------------------------------------------------
