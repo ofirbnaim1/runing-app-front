@@ -9,7 +9,8 @@ export type BackNavigationState = {
 
 const APP_ORIGIN = 'https://runcompare.local';
 
-function routePath(to: string): string | null {
+// The app's own-route check: a relative path on this origin, never "//host" or a backslash trick.
+export function routePath(to: string): string | null {
   if (!to.startsWith('/') || to.startsWith('//') || to.includes('\\')) {
     return null;
   }

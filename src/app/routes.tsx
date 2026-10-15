@@ -34,6 +34,7 @@ import { UserRoleHeader } from "./components/UserRoleHeader";
 import { SideRail } from "./components/shell/SideRail";
 import { ShellTopbarSlotProvider } from "./components/shell/ShellSlots";
 import { normalizeNavRole } from "./navigation/primaryNavigation.ts";
+import { loginRedirectState } from "./navigation/postLoginRedirect.ts";
 import { isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
 
@@ -100,8 +101,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!authenticated) {
-    const from = `${location.pathname}${location.search}`;
-    return <Navigate to="/login" replace state={{ from }} />;
+    return <Navigate to="/login" replace state={loginRedirectState(location)} />;
   }
 
   if (authContext?.mustChangePassword && location.pathname !== '/change-password') {
@@ -150,7 +150,8 @@ function PublicEntryRoute({ children }: { children: React.ReactNode }) {
 
 function CoachRoute({ children }: { children: React.ReactNode }) {
   const { loading, authenticated, error, canReadPlanning, context } = usePlanningAuth();
-  const { authContext } = useSession();
+  const { authenticated: signedIn, authContext } = useSession();
+  const location = useLocation();
   if (shouldUseOwnerDashboardAsDefault(authContext)) {
     return <Navigate to="/owner" replace />;
   }
@@ -162,6 +163,9 @@ function CoachRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!authenticated) {
+    if (!signedIn) {
+      return <Navigate to="/login" replace state={loginRedirectState(location)} />;
+    }
     if (!isCoachRole) {
       return <Navigate to="/" replace />;
     }
@@ -193,7 +197,7 @@ function OwnerRoute({ children }: { children: React.ReactNode }) {
   }
 
   if (!authenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={loginRedirectState(location)} />;
   }
 
   if (authContext?.mustChangePassword) {

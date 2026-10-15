@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BarChart3, ClipboardCheck, Loader2, TrendingUp } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
+import { resolvePostLoginTarget } from '../navigation/postLoginRedirect';
 import { AuthBrand, AuthHeadline } from '../components/auth/AuthBrand';
 import { GlassPasswordInput } from '../components/auth/GlassPasswordInput';
 import { hasCoachWorkspace, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
@@ -25,6 +26,7 @@ export function Login() {
   const [showResetHelp, setShowResetHelp] = useState(false);
   const navigate = useNavigate();
   const { login } = useSession();
+  const location = useLocation();
 
   const handleContinue = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +45,7 @@ export function Login() {
           : hasCoachWorkspace(auth)
             ? '/planning'
             : '/';
-      navigate(nextTarget, { replace: true });
+      navigate(resolvePostLoginTarget(location.state, nextTarget), { replace: true });
     } catch (err) {
       setError(loginThrottledMessage(err) ?? (isRejectedLogin(err) ? LOGIN_FAILED_MESSAGE : toApiError(err).message));
     } finally {

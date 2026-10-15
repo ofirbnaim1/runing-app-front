@@ -40,3 +40,42 @@ test('Change Password keeps the success message on screen until the person moves
   assert.match(screen, /onClick=\{\(\) => void handleContinue\(\)\}[\s\S]*?Continue/);
   assert.match(screen, /onClick=\{\(\) => navigate\('\/settings'\)\}[\s\S]*?Back to Settings/);
 });
+
+function routeGuard(routes: string, name: string) {
+  const start = routes.indexOf(`function ${name}(`);
+  assert.ok(start >= 0, `${name} exists`);
+  const rest = routes.slice(start);
+  const end = rest.search(/\r?\n\}\r?\n/);
+  assert.ok(end > 0, `${name} ends`);
+  return rest.slice(0, end);
+}
+
+test('every guard sends a signed-out visitor to /login with the page they asked for', () => {
+  const routes = read('src/app/routes.tsx');
+
+  for (const guard of ['ProtectedRoute', 'CoachRoute', 'OwnerRoute']) {
+    assert.match(routeGuard(routes, guard), /<Navigate to="\/login" replace state=\{loginRedirectState\(location\)\} \/>/, guard);
+  }
+  assert.doesNotMatch(routes, /<Navigate to="\/login" replace \/>/);
+});
+
+test('CoachRoute checks sign-in before sending non-coaches home', () => {
+  const coachRoute = routeGuard(read('src/app/routes.tsx'), 'CoachRoute');
+
+  const signInCheck = coachRoute.indexOf('if (!signedIn) {');
+  const homeRedirect = coachRoute.indexOf('<Navigate to="/" replace />');
+  assert.ok(signInCheck > 0 && homeRedirect > signInCheck, 'signed-out check runs before the role check');
+});
+
+test('a signed-in visitor on a public page still lands on their role default', () => {
+  const publicRoute = routeGuard(read('src/app/routes.tsx'), 'PublicEntryRoute');
+
+  assert.match(publicRoute, /return <Navigate to=\{resolveAuthenticatedRoute\(authContext, garmin\)\} replace \/>;/);
+});
+
+test('Login returns to the saved page, falling back to the role default', () => {
+  const login = read('src/app/screens/Login.tsx');
+
+  assert.match(login, /const location = useLocation\(\);/);
+  assert.match(login, /navigate\(resolvePostLoginTarget\(location\.state, nextTarget\), \{ replace: true \}\);/);
+});
