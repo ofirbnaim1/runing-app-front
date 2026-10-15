@@ -39,3 +39,25 @@ test('the forgot-password help is unchanged', () => {
   assert.match(login, /aria-controls="login-reset-help"/);
   assert.match(login, /\{PASSWORD_RESET_HELP_MESSAGE\}/);
 });
+
+test('Welcome: one headline, a planned-vs-actual illustration, three steps and two actions', () => {
+  const welcome = read('src/app/screens/Welcome.tsx');
+
+  assert.equal(welcome.match(/<h1 /g)?.length, 1);
+  assert.match(welcome, /role="img"/);
+  assert.match(welcome, /<svg/);
+  assert.match(welcome, /Planned[\s\S]*Actual/);
+  assert.match(welcome, /title: 'Your coach plans'[\s\S]*title: 'Garmin syncs'[\s\S]*title: 'You compare'/);
+  assert.match(welcome, /Works with Garmin/);
+  assert.match(welcome, /<Link to="\/login" className="g-btn g-btn-accent[^"]*">Sign in<\/Link>/);
+  assert.match(welcome, /I&apos;m a coach, how do I join\?/);
+  assert.match(welcome, /aria-expanded=\{showJoin\}/);
+  assert.match(welcome, /aria-controls="welcome-coach-join"/);
+});
+
+test('Welcome: the coach contact is a mailto shown as selectable text', () => {
+  const welcome = read('src/app/screens/Welcome.tsx');
+
+  assert.match(welcome, /<a href=\{mailto\} className="[^"]*select-all[^"]*">\s*\{CONTACT_EMAIL\}\s*<\/a>/);
+  assert.match(read('src/app/copy/contact.ts'), /VITE_CONTACT_EMAIL/);
+});

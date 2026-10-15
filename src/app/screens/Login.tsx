@@ -71,11 +71,11 @@ export function Login() {
     <div className="app-screen flex flex-col text-g-text">
       <div className="mx-auto flex w-full max-w-[1250px] flex-1 flex-col gap-5 px-4 pb-6 pt-6 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-16 lg:px-12 lg:py-12">
         {/* Phones: a small brand row, then the form, so the form is above the fold at 360px. */}
-        <AuthBrand className="self-start lg:hidden" />
+        <AuthBrand to="/welcome" className="self-start lg:hidden" />
 
         {/* Hero: desktop only */}
         <section className="hidden min-w-0 flex-col gap-9 lg:flex" aria-label={`About ${APP_NAME}`}>
-          <AuthBrand className="self-start" />
+          <AuthBrand to="/welcome" className="self-start" />
           <AuthHeadline className="text-[64px]" />
           <p className="g-sub m-0 max-w-[520px] text-[17px] leading-relaxed">
             Coaches build and assign structured workouts. Athletes run them, Garmin syncs the result, and {APP_NAME}

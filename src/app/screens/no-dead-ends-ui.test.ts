@@ -159,11 +159,12 @@ test('Connect Garmin lists sending the coach\'s workouts to the watch as a permi
   assert.match(connect, /\{hint \? <span className="g-small g-muted">\{hint\}<\/span> : null\}/);
 });
 
-test('/welcome stays for old links but redirects to sign-in, and the Welcome screen is gone', () => {
+test('/welcome is the signed-out landing page, linked from the Login logo; "/" still goes to sign-in', () => {
   const routes = read('src/app/routes.tsx');
 
-  assert.match(routes, /path: "\/welcome",\s*element: <Navigate to="\/login" replace \/>,/);
-  assert.doesNotMatch(routes, /import \{ Welcome \}/);
-  assert.equal(existsSync(resolve(process.cwd(), 'src/app/screens/Welcome.tsx')), false);
-  assert.doesNotMatch(read('src/app/screens/Login.tsx'), /to="\/welcome"/);
+  assert.match(routes, /path: "\/welcome",\s*element: <PublicEntryRoute><Welcome \/><\/PublicEntryRoute>,/);
+  assert.match(routes, /import \{ Welcome \} from "\.\/screens\/Welcome";/);
+  assert.equal(existsSync(resolve(process.cwd(), 'src/app/screens/Welcome.tsx')), true);
+  assert.match(read('src/app/screens/Login.tsx'), /<AuthBrand to="\/welcome"/);
+  assert.match(routes, /path: "\/",\s*element: <ProtectedRoute><Home \/><\/ProtectedRoute>,/);
 });
