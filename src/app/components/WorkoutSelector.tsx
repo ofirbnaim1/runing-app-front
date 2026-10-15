@@ -6,6 +6,7 @@ import { Workout } from '../data/workouts';
 import { DateRangeFields } from './DateRangeFields';
 import { formatAppDate, formatDistance } from '../utils/formatters';
 import { getRunOriginLabel } from '../utils/runningActivities';
+import type { CompareColorStyle } from '../utils/compareColors';
 
 interface WorkoutSelectorProps {
   workouts: Workout[];
@@ -14,7 +15,8 @@ interface WorkoutSelectorProps {
   onRemove: (id: string) => void;
   onReorder?: (ids: string[]) => void;
   maxSelections?: number;
-  colors: string[];
+  /** The run's comparison colour, shared with the chips and chart (utils/compareColors). */
+  colorFor: (id: string) => CompareColorStyle;
 }
 
 export function WorkoutSelector({
@@ -24,7 +26,7 @@ export function WorkoutSelector({
   onRemove,
   onReorder,
   maxSelections = 8,
-  colors,
+  colorFor,
 }: WorkoutSelectorProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -96,12 +98,13 @@ export function WorkoutSelector({
         {selectedWorkouts.length > 0 ? (
           <div className="space-y-2">
             {selectedWorkouts.map((workout, idx) => {
-              const colorIndex = selectedIds.indexOf(workout.id);
+              const color = colorFor(workout.id);
 
               return (
                 <div
                   key={workout.id}
-                  className={`flex items-center gap-2 rounded-lg border-2 bg-zinc-900 px-3 py-2 ${colors[colorIndex]}`}
+                  className="flex items-center gap-2 rounded-lg border-2 bg-zinc-900 px-3 py-2"
+                  style={{ borderColor: color.color, borderStyle: color.dashed ? 'dashed' : 'solid' }}
                 >
                   {onReorder && selectedWorkouts.length > 1 ? (
                     <div className="flex flex-col gap-0.5">

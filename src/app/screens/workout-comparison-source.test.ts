@@ -24,3 +24,21 @@ test('comparison insights are shown as plain text, never as raw server HTML', ()
   assert.doesNotMatch(source, /\{insight\.text\}/);
   assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
 });
+
+test('chips, chart, picker and the Workouts selection share one colour per activityId', () => {
+  const selector = readFileSync(resolve(process.cwd(), 'src/app/components/WorkoutSelector.tsx'), 'utf8');
+  const workouts = readFileSync(resolve(process.cwd(), 'src/app/screens/Workouts.tsx'), 'utf8');
+
+  assert.match(source, /assignCompareColorSlots\(\s*\[\.\.\.selectedWorkoutIds, \.\.\.comparedItems\.map\(\(item\) => item\.activityId\)\],\s*colorSlotsRef\.current,?\s*\)/);
+  assert.match(source, /\.\.\.getCompareColor\(colorSlots, item\.activityId\)/);
+  assert.match(source, /const style = getCompareColor\(colorSlots, workout\.id\)/);
+  assert.match(source, /colorFor=\{\(id\) => getCompareColor\(colorSlots, id\)\}/);
+  assert.doesNotMatch(source, /getCompareSeriesStyle\(|WORKOUT_COLORS|indexOf\(workout\.id\)/);
+
+  assert.match(selector, /colorFor: \(id: string\) => CompareColorStyle/);
+  assert.match(selector, /borderColor: color\.color/);
+  assert.doesNotMatch(selector, /colors\[/);
+
+  assert.match(workouts, /assignCompareColorSlots\(selectedWorkoutIds\)/);
+  assert.doesNotMatch(workouts, /COMPARE_DOT_COLORS/);
+});

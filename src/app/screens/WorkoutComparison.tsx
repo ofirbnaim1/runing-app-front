@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import type {
@@ -32,8 +32,8 @@ import {
   buildCompareVerdict,
   buildLapSeries,
   buildSeriesLabels,
-  getCompareSeriesStyle,
 } from '../utils/workoutComparisonSummary';
+import { assignCompareColorSlots, getCompareColor, type CompareColorSlots } from '../utils/compareColors';
 
 type CompareCell = WorkoutComparisonMetricCell;
 
@@ -42,18 +42,6 @@ type CompareRow = {
   label: string;
   cells: Record<string, CompareCell | null>;
 };
-
-// Selector borders in the same fixed order as the chart series (utils/workoutComparisonSummary).
-const WORKOUT_COLORS = [
-  'border-[#E58BFF]',
-  'border-[#F5C76B]',
-  'border-[#7C83FF]',
-  'border-[#FF7A5C]',
-  'border-[#5FD4C4]',
-  'border-dashed border-[#E58BFF]',
-  'border-dashed border-[#F5C76B]',
-  'border-dashed border-[#7C83FF]',
-];
 
 type ChartMetric = 'pace' | 'hr';
 
@@ -544,6 +532,18 @@ export function WorkoutComparison() {
     }));
   }, [comparison?.items, selectedWorkoutIds]);
 
+  // One colour per run, keyed by activityId, for the chips, picker, chart and metric table. A run keeps
+  // its colour when other runs are added, removed or reordered.
+  const colorSlotsRef = useRef<CompareColorSlots>({});
+  const colorSlots = useMemo(() => {
+    const next = assignCompareColorSlots(
+      [...selectedWorkoutIds, ...comparedItems.map((item) => item.activityId)],
+      colorSlotsRef.current,
+    );
+    colorSlotsRef.current = next;
+    return next;
+  }, [comparedItems, selectedWorkoutIds]);
+
   const comparisonRows = useMemo(() => {
     if (!comparison || comparedItems.length === 0) {
       return [] as CompareRow[];
@@ -585,7 +585,7 @@ export function WorkoutComparison() {
   const series: CompareSeries[] = comparedItems.map((item, index) => ({
     activityId: item.activityId,
     label: seriesLabels[index] || item.workoutName || 'Run',
-    ...getCompareSeriesStyle(index),
+    ...getCompareColor(colorSlots, item.activityId),
   }));
   const metricRows = useMemo(() => buildCompareMetricRows(comparedItems), [comparedItems]);
   const verdict = useMemo(() => buildCompareVerdict(comparedItems), [comparedItems]);
@@ -610,7 +610,7 @@ export function WorkoutComparison() {
 
       <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="Selected workouts">
         {selectedWorkouts.map((workout) => {
-          const style = getCompareSeriesStyle(selectedWorkoutIds.indexOf(workout.id));
+          const style = getCompareColor(colorSlots, workout.id);
           return (
             <span key={workout.id} className="g-glass inline-flex h-10 min-w-0 max-w-full items-center gap-2 rounded-full pl-3.5 pr-1 text-[13px] font-semibold text-g-text">
               <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-full', style.dashed && 'ring-1 ring-white/60')} style={{ background: style.color }} />
@@ -648,7 +648,7 @@ export function WorkoutComparison() {
             onRemove={handleRemoveWorkout}
             onReorder={handleReorderWorkouts}
             maxSelections={8}
-            colors={WORKOUT_COLORS}
+            colorFor={(id) => getCompareColor(colorSlots, id)}
           />
           {libraryLoading ? <GlassLoadingState variant="inline" label="Loading your runs..." /> : null}
           {libraryError ? <p role="alert" className="m-0 text-[13px] text-missed">{libraryError}</p> : null}

@@ -1,22 +1,7 @@
-// Pure helpers for the Glass workout comparison: series colours, the metric table with a "best" column,
-// the quick verdict and the per-lap pace / HR series. Everything is derived from the comparison response;
-// a metric without data gives null, never a made-up number.
+// Pure helpers for the Glass workout comparison: the metric table with a "best" column, the quick verdict
+// and the per-lap pace / HR series. Everything is derived from the comparison response; a metric without
+// data gives null, never a made-up number. Series colours live in compareColors.ts.
 import type { WorkoutComparisonItemDto, WorkoutComparisonResponseDto } from '../api/contracts';
-
-/**
- * Series colours in fixed order (validated for CVD separation on the Glass graphite surface:
- * orchid, amber, indigo, coral, teal). Series 6–8 reuse the order with a dashed line so they stay
- * distinguishable without inventing new hues.
- */
-export const COMPARE_SERIES_COLORS = ['#E58BFF', '#F5C76B', '#7C83FF', '#FF7A5C', '#5FD4C4'] as const;
-
-export function getCompareSeriesStyle(index: number) {
-  const safeIndex = Math.max(0, index);
-  return {
-    color: COMPARE_SERIES_COLORS[safeIndex % COMPARE_SERIES_COLORS.length],
-    dashed: safeIndex >= COMPARE_SERIES_COLORS.length,
-  };
-}
 
 type ItemLike = Pick<WorkoutComparisonItemDto, 'activityId' | 'workoutName' | 'activityDate' | 'date' | 'totalDistanceKm' | 'totalTimeSeconds' | 'avgHr' | 'avgPace'> & {
   localDate?: string | null;

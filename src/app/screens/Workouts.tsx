@@ -33,6 +33,7 @@ import {
   mergeRunningActivities,
 } from '../utils/runningActivities';
 import { getComplianceScorePercent, getStatusBadgeDetail, scoreToPercent } from '../utils/workoutCompliance';
+import { assignCompareColorSlots, getCompareColor } from '../utils/compareColors';
 import {
   WORKOUTS_TABS,
   getActivitySearchFilter,
@@ -49,9 +50,6 @@ import {
 } from '../utils/workoutsList';
 
 const MAX_COMPARE = 8;
-
-// Selection dots follow the order workouts were picked for comparison.
-const COMPARE_DOT_COLORS = ['var(--g-actual)', 'var(--g-planned)', 'var(--g-partial)', 'var(--g-z1)', 'var(--g-z2)', 'var(--g-missed)', 'var(--g-accent-soft)', 'var(--g-text-2)'];
 
 const RANGE_PRESETS: WorkoutsRangePreset[] = ['all', 'week', 'month', 'last-month', '90d', 'custom'];
 
@@ -282,6 +280,8 @@ export function Workouts() {
   const selectedWorkouts = selectedWorkoutIds
     .map((id) => workouts.find((workout) => workout.activityId === id))
     .filter(Boolean) as UnifiedWorkoutCard[];
+  // Same colours, in pick order, as the Compare screen gives these runs when it opens.
+  const compareColorSlots = assignCompareColorSlots(selectedWorkoutIds);
 
   const rangeSummary = useMemo(() => summarizeWorkoutsRange(filteredWorkouts.map((workout) => ({
     activityId: workout.activityId,
@@ -435,20 +435,23 @@ export function Workouts() {
         <span className="g-small g-muted g-num">{selectedWorkoutIds.length} of {MAX_COMPARE}</span>
       </div>
       <ul className="m-0 flex list-none flex-col gap-1 p-0">
-        {selectedWorkouts.map((workout, index) => (
-          <li key={workout.activityId} className="flex min-w-0 items-center gap-2.5">
-            <span className="g-dot" aria-hidden="true" style={{ background: COMPARE_DOT_COLORS[index % COMPARE_DOT_COLORS.length] }} />
-            <span className="min-w-0 flex-1 truncate text-sm">{workout.title} · {formatListDay(getWorkoutDayKey(workout))}</span>
-            <button
-              type="button"
-              onClick={() => removeFromSelection(workout.activityId!)}
-              className="g-icon-btn h-9 w-9"
-              aria-label={`Remove ${workout.title} from comparison`}
-            >
-              <X aria-hidden="true" />
-            </button>
-          </li>
-        ))}
+        {selectedWorkouts.map((workout) => {
+          const color = getCompareColor(compareColorSlots, workout.activityId!);
+          return (
+            <li key={workout.activityId} className="flex min-w-0 items-center gap-2.5">
+              <span className={`g-dot ${color.dashed ? 'ring-1 ring-white/60' : ''}`} aria-hidden="true" style={{ background: color.color }} />
+              <span className="min-w-0 flex-1 truncate text-sm">{workout.title} · {formatListDay(getWorkoutDayKey(workout))}</span>
+              <button
+                type="button"
+                onClick={() => removeFromSelection(workout.activityId!)}
+                className="g-icon-btn h-9 w-9"
+                aria-label={`Remove ${workout.title} from comparison`}
+              >
+                <X aria-hidden="true" />
+              </button>
+            </li>
+          );
+        })}
       </ul>
       <button type="button" onClick={handleGoToCompare} className="g-btn g-btn-accent g-btn-block" disabled={selectedWorkoutIds.length < 1}>
         Compare {selectedWorkoutIds.length} {selectedWorkoutIds.length === 1 ? 'workout' : 'workouts'}

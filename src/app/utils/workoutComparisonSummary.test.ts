@@ -5,7 +5,6 @@ import {
   buildCompareVerdict,
   buildLapSeries,
   buildSeriesLabels,
-  getCompareSeriesStyle,
   getItemPaceSeconds,
 } from './workoutComparisonSummary.ts';
 
@@ -18,13 +17,6 @@ const items = [
   item('b', '2026-10-07', 10.0, 3090, 145),
   item('c', '2026-09-30', 10.1, 3181, 148),
 ];
-
-test('series colours follow a fixed order and dash after five', () => {
-  assert.equal(getCompareSeriesStyle(0).color, '#E58BFF');
-  assert.equal(getCompareSeriesStyle(1).color, '#F5C76B');
-  assert.equal(getCompareSeriesStyle(4).dashed, false);
-  assert.deepEqual(getCompareSeriesStyle(5), { color: '#E58BFF', dashed: true });
-});
 
 test('labels use the date, adding the name when dates collide', () => {
   assert.deepEqual(buildSeriesLabels(items), ['Oct 14', 'Oct 7', 'Sep 30']);
