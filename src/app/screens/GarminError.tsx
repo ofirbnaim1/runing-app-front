@@ -7,6 +7,7 @@ import { fetchGarminConnectionStatus } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
+import { APP_NAME } from '../brand';
 
 export function GarminError() {
   const navigate = useNavigate();
@@ -78,7 +79,7 @@ export function GarminError() {
     if (callbackErrorCode === 'GARMIN_ACCOUNT_ALREADY_CONNECTED') {
       return {
         title: 'Garmin account already connected',
-        description: 'This Garmin account is already linked to another RunCompare account.',
+        description: `This Garmin account is already linked to another ${APP_NAME} account.`,
         buttonLabel: 'Try again',
         helpItems: [
           'Sign out of Garmin in this browser before reconnecting',
@@ -91,7 +92,7 @@ export function GarminError() {
     if (transportError) {
       return {
         title: 'Could not check your Garmin connection',
-        description: 'We could not reach RunCompare to check your Garmin connection. Please try again in a moment.',
+        description: `We could not reach ${APP_NAME} to check your Garmin connection. Please try again in a moment.`,
         buttonLabel: 'Try again',
         helpItems: [
           'Check your internet connection',
@@ -122,7 +123,7 @@ export function GarminError() {
           helpItems: [
             'Make sure you finished the Garmin sign-in and approved access',
             'If the page was refreshed during sign-in, start again',
-            'Stay signed in to the same RunCompare account from start to finish',
+            `Stay signed in to the same ${APP_NAME} account from start to finish`,
           ],
         };
       case 'error':

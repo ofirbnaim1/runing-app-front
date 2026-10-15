@@ -36,8 +36,8 @@ export default defineConfig({
       },
       includeAssets: ['favicon.ico', 'robots.txt', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'Training App',
-        short_name: 'Training',
+        name: 'RunningApp',
+        short_name: 'RunningApp',
         description: 'Running performance comparison platform for coaches and athletes',
         start_url: '/',
         scope: '/',

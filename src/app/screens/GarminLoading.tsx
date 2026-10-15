@@ -7,6 +7,7 @@ import { fetchGarminConnectionStatus } from '../api/runcompare';
 import type { GarminConnectionStatusDto } from '../api/contracts';
 import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
+import { APP_NAME } from '../brand';
 
 const POLL_INTERVAL_MS = 2500;
 
@@ -86,7 +87,7 @@ export function GarminLoading() {
         <section className="g-solid g-card g-pad-lg flex min-w-0 flex-col items-center gap-4 text-center" role="alert">
           <GarminStateIcon tone="missed"><AlertCircle /></GarminStateIcon>
           <h1 className="g-h2 m-0">Please sign in again</h1>
-          <p className="g-sub m-0">Sign in to RunCompare, then connect Garmin again.</p>
+          <p className="g-sub m-0">Sign in to {APP_NAME}, then connect Garmin again.</p>
           <button type="button" onClick={() => navigate('/login')} className="g-btn g-btn-accent">
             Back to login
           </button>

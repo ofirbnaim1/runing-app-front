@@ -1,4 +1,5 @@
 import type { GarminConnectionStatusDto } from '../api/contracts';
+import { APP_NAME } from '../brand.ts';
 
 export const GARMIN_CONNECT_PATH = '/connect-garmin';
 
@@ -32,7 +33,7 @@ export function resolveGarminConnectionUi(
       settingsStatus: 'Garmin connected',
       description: status === 'syncing'
         ? 'Garmin is connected and workout sync is getting ready.'
-        : 'Garmin is connected and completed workouts can sync to RunCompare.',
+        : `Garmin is connected and completed workouts can sync to ${APP_NAME}.`,
     };
   }
 
@@ -57,7 +58,7 @@ export function resolveGarminConnectionUi(
     actionLabel: 'Connect Garmin',
     homeTitle: 'Connect Garmin',
     settingsStatus: 'Garmin is not connected',
-    description: 'Connect Garmin to sync completed workouts with RunCompare.',
+    description: `Connect Garmin to sync completed workouts with ${APP_NAME}.`,
   };
 }
 
