@@ -13,14 +13,14 @@ test('Glass components render the design-system classes and accessible semantics
 
     // StatusBadge: colour follows the status, the label can be overridden.
     const completed = render(glass.StatusBadge, { status: 'completed' });
-    assert.match(completed, /class="g-badge g-badge-actual"/);
+    assert.match(completed, /class="g-badge g-badge-good"/);
     assert.match(completed, /data-status="completed"/);
     assert.match(completed, />Completed</);
     const reps = render(glass.StatusBadge, { status: 'partial', label: '5 of 6 reps' });
     assert.match(reps, /g-badge-partial/);
     assert.match(reps, />5 of 6 reps</);
     assert.match(render(glass.StatusBadge, { status: 'unplanned' }), /g-badge-neutral[^>]*>Unplanned</);
-    assert.match(render(glass.StatusBadge, { status: 'missed', label: 'Done' }), /g-badge-missed[^>]*>Done</);
+    assert.match(render(glass.StatusBadge, { status: 'missed', label: 'Done' }), /g-badge-bad[^>]*>Done</);
 
     // GlassCard variants and padding.
     const card = render(glass.GlassCard, { variant: 'solid', padding: 'lg', as: 'section', children: 'x' });
@@ -89,6 +89,25 @@ test('Glass components render the design-system classes and accessible semantics
     assert.match(empty, /g-glass g-card g-state/);
     assert.match(empty, /<h3 class="g-h3">No workouts yet<\/h3>/);
     assert.match(render(glass.GlassLoadingState, {}), /role="status" aria-live="polite" aria-busy="true"/);
+
+    // Error state: announced, with a Try again button only when it can refetch.
+    let retried = 0;
+    const failed = render(glass.GlassErrorState, { title: 'Could not load your runs', description: 'Network error', onRetry: () => { retried += 1; } });
+    assert.match(failed, /role="alert"/);
+    assert.match(failed, /<h3 class="g-h3">Could not load your runs<\/h3>/);
+    assert.match(failed, /<button type="button" class="g-btn"[^>]*>[\s\S]*Try again<\/button>/);
+    assert.doesNotMatch(render(glass.GlassErrorState, { title: 'x' }), /<button/);
+    assert.match(render(glass.GlassErrorState, { title: 'x', onRetry: () => {}, retrying: true }), /disabled=""[^>]*>[\s\S]*Trying again\.\.\./);
+    assert.equal(retried, 0);
+    assert.match(render(glass.GlassSkeleton, { height: 20 }), /class="g-skeleton" style="height:20px"/);
+
+    // Status glyphs: a different shape per meaning, so status is never colour alone.
+    assert.match(render(glass.StatusGlyph, { tone: 'actual' }), /data-glyph="check"/);
+    assert.match(render(glass.StatusGlyph, { tone: 'partial' }), /data-glyph="half"/);
+    assert.match(render(glass.StatusGlyph, { tone: 'missed' }), /data-glyph="cross"/);
+    assert.match(render(glass.StatusGlyph, { tone: 'planned' }), /data-glyph="ring"[\s\S]*var\(--g-status-planned\)/);
+    assert.match(render(glass.StatusGlyph, { tone: 'good', title: 'Completed' }), /role="img" aria-label="Completed"/);
+    assert.match(render(glass.ToneBadge, { tone: 'actual', children: 'Hit' }), /g-badge g-badge-good/);
 
     // PageHeader renders a single h1 with optional subtitle and actions.
     const header = render(glass.PageHeader, { title: 'Workouts', subtitle: '142 synced', actions: 'A' });

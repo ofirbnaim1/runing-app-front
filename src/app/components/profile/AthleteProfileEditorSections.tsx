@@ -78,7 +78,7 @@ type AthleteProfileEditorSectionsProps = {
 
 // Glass look for the shadcn Input (its own utilities beat the layered g-input class).
 const GLASS_INPUT_CLASS = 'h-[46px] rounded-g-sm border-g-hair bg-black/30 px-3.5 text-[13.5px] text-g-text shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]';
-const LEGACY_INPUT_CLASS = 'border-zinc-700 bg-zinc-900';
+const LEGACY_INPUT_CLASS = 'border-g-hair bg-white/[0.04]';
 
 function GlassSurfaceDiv(props: ComponentProps<'div'>) {
   return <div {...props} />;
@@ -144,15 +144,15 @@ export function AthleteProfileEditorSections({
   return (
     <>
       {showImageSection ? (
-      <Card className="border-zinc-800 bg-zinc-900/60 p-3 space-y-2">
+      <Card className="border-g-hair bg-white/[0.04] p-3 space-y-2">
         <p className="text-sm font-semibold">Profile Image</p>
-        <div className="rounded-lg border border-dashed border-zinc-700 bg-zinc-900/70 p-3">
+        <div className="rounded-lg border border-dashed border-g-hair bg-white/[0.04] p-3">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950">
+            <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-g-hair bg-white/[0.04]">
               {values.profileImageUrl ? (
                 <img src={values.profileImageUrl} alt="Profile preview" className="h-full w-full object-cover" />
               ) : (
-                <ImagePlus className="h-6 w-6 text-zinc-500" />
+                <ImagePlus className="h-6 w-6 text-g-muted" />
               )}
             </div>
             <div className="flex-1 space-y-2">
@@ -174,7 +174,7 @@ export function AthleteProfileEditorSections({
                 <Button
                   type="button"
                   variant="ghost"
-                  className="text-zinc-400 hover:text-white"
+                  className="text-g-text-2 hover:text-white"
                   disabled={saving}
                   onClick={onRemoveImage}
                 >
@@ -182,7 +182,7 @@ export function AthleteProfileEditorSections({
                   Remove image
                 </Button>
               ) : null}
-              <p className="text-xs text-zinc-500">{imageNote}</p>
+              <p className="text-xs text-g-muted">{imageNote}</p>
             </div>
           </div>
         </div>
@@ -190,15 +190,15 @@ export function AthleteProfileEditorSections({
       ) : null}
 
       {showDisplayNamePreview ? (
-        <Surface className={glass ? 'g-glass g-card g-pad-sm' : 'border-zinc-800 bg-zinc-900/60 px-3 py-2'}>
-          <p className="mb-1 text-xs uppercase tracking-wide text-zinc-500">{displayNameLabel}</p>
-          <p className="text-sm text-zinc-200">
+        <Surface className={glass ? 'g-glass g-card g-pad-sm' : 'border-g-hair bg-white/[0.04] px-3 py-2'}>
+          <p className="mb-1 text-xs uppercase tracking-wide text-g-muted">{displayNameLabel}</p>
+          <p className="text-sm text-g-text">
             {displayNamePreview || displayNameFallback}
           </p>
         </Surface>
       ) : null}
 
-      <Surface className={cardClass('border-zinc-800 bg-zinc-900/60 p-3 space-y-3')}>
+      <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')}>
         <p className={titleClass}>Personal Details</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -226,7 +226,7 @@ export function AthleteProfileEditorSections({
             <div className="space-y-1.5">
               <Label htmlFor={fieldId('address')}>Address</Label>
               <Input {...field('address', fieldErrors?.address)} value={values.address} onChange={(e) => onFieldChange('address', e.target.value)} className={inputClass} />
-              {addressNote ? <p className="text-xs text-zinc-500">{addressNote}</p> : null}
+              {addressNote ? <p className="text-xs text-g-muted">{addressNote}</p> : null}
               {errorText('address', fieldErrors?.address)}
             </div>
           ) : null}
@@ -252,7 +252,7 @@ export function AthleteProfileEditorSections({
 
       {showAthleteFields ? (
         <>
-          <Surface className={cardClass('border-zinc-800 bg-zinc-900/60 p-3 space-y-2')} id={glass ? 'running-details' : undefined}>
+          <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-2')} id={glass ? 'running-details' : undefined}>
             <p className={titleClass}>Running Details</p>
             <Label htmlFor={fieldId('basePace')}>Base pace</Label>
             {basePaceInputMode === 'text' ? (
@@ -268,7 +268,7 @@ export function AthleteProfileEditorSections({
                 {...field('basePace', basePaceError)}
                 value={values.basePace}
                 onChange={(e) => onFieldChange('basePace', e.target.value)}
-                className="h-10 w-full rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                className="h-10 w-full rounded-md border border-g-hair bg-white/[0.04] px-3 text-base text-g-text md:text-sm"
               >
                 <option value="">Select base pace</option>
                 {basePaceOptions.map((seconds) => (
@@ -278,7 +278,7 @@ export function AthleteProfileEditorSections({
                 ))}
               </select>
             )}
-            {basePaceNote ? <p className="text-xs text-zinc-500">{basePaceNote}</p> : null}
+            {basePaceNote ? <p className="text-xs text-g-muted">{basePaceNote}</p> : null}
             {errorText('basePace', basePaceError)}
             {showHeartRateTrainingFields ? (
               <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
@@ -297,7 +297,7 @@ export function AthleteProfileEditorSections({
                   <Input inputMode="numeric" {...field('lthr', fieldErrors?.lthr)} value={values.lthr ?? ''} onChange={(e) => onFieldChange('lthr', e.target.value)} placeholder="170" className={inputClass} />
                   {errorText('lthr', fieldErrors?.lthr)}
                 </div>
-                <p className="text-xs text-zinc-500 sm:col-span-3">
+                <p className="text-xs text-g-muted sm:col-span-3">
                   Beats per minute. Resting HR 25–120, LTHR (lactate-threshold heart rate) 80–230, and resting &lt; LTHR &lt; max. Leave empty if unknown.
                 </p>
               </div>
@@ -310,10 +310,10 @@ export function AthleteProfileEditorSections({
             )}
           </Surface>
 
-          <Surface className={cardClass('border-zinc-800 bg-zinc-900/60 p-3 space-y-3')}>
+          <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')}>
             <div>
               <p className={titleClass}>Personal Bests</p>
-              <p className="text-xs text-zinc-500">{personalBestsNote}</p>
+              <p className="text-xs text-g-muted">{personalBestsNote}</p>
             </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -322,7 +322,7 @@ export function AthleteProfileEditorSections({
                 {showPersonalRecordDates ? (
                   <DateInputField label="5K result date" value={values.pb5kDate ?? ''} onChange={(value) => onFieldChange('pb5kDate', value)} />
                 ) : null}
-                <p className="text-xs text-zinc-500">Use mm:ss, for example 26:32. Leave empty if unknown.</p>
+                <p className="text-xs text-g-muted">Use mm:ss, for example 26:32. Leave empty if unknown.</p>
                 {errorText('pb5k', personalBestErrors?.pb5k)}
               </div>
               <div className="space-y-1.5">
@@ -331,7 +331,7 @@ export function AthleteProfileEditorSections({
                 {showPersonalRecordDates ? (
                   <DateInputField label="10K result date" value={values.pb10kDate ?? ''} onChange={(value) => onFieldChange('pb10kDate', value)} />
                 ) : null}
-                <p className="text-xs text-zinc-500">Use mm:ss, for example 54:28. Leave empty if unknown.</p>
+                <p className="text-xs text-g-muted">Use mm:ss, for example 54:28. Leave empty if unknown.</p>
                 {errorText('pb10k', personalBestErrors?.pb10k)}
               </div>
               <div className="space-y-1.5">
@@ -340,7 +340,7 @@ export function AthleteProfileEditorSections({
                 {showPersonalRecordDates ? (
                   <DateInputField label="Half Marathon result date" value={values.pbHalfDate ?? ''} onChange={(value) => onFieldChange('pbHalfDate', value)} />
                 ) : null}
-                <p className="text-xs text-zinc-500">Use h:mm:ss, for example 2:05:56. Leave empty if unknown.</p>
+                <p className="text-xs text-g-muted">Use h:mm:ss, for example 2:05:56. Leave empty if unknown.</p>
                 {errorText('pbHalf', personalBestErrors?.pbHalf)}
               </div>
               <div className="space-y-1.5">
@@ -349,17 +349,17 @@ export function AthleteProfileEditorSections({
                 {showPersonalRecordDates ? (
                   <DateInputField label="Marathon result date" value={values.pbMarathonDate ?? ''} onChange={(value) => onFieldChange('pbMarathonDate', value)} />
                 ) : null}
-                <p className="text-xs text-zinc-500">Use h:mm:ss, for example 4:30:00. Leave empty if unknown.</p>
+                <p className="text-xs text-g-muted">Use h:mm:ss, for example 4:30:00. Leave empty if unknown.</p>
                 {errorText('pbMarathon', personalBestErrors?.pbMarathon)}
               </div>
             </div>
           </Surface>
 
           {showGoalFields ? (
-            <Surface className={cardClass('border-zinc-800 bg-zinc-900/60 p-3 space-y-3')}>
+            <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')}>
               <div>
                 <p className={titleClass}>Next Goal</p>
-                <p className="text-xs text-zinc-500">Set the race or target shown on your Dashboard.</p>
+                <p className="text-xs text-g-muted">Set the race or target shown on your Dashboard.</p>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5 sm:col-span-2">
@@ -389,7 +389,7 @@ export function AthleteProfileEditorSections({
                     placeholder="1:55:00"
                     className={inputClass}
                   />
-                  <p className="text-xs text-zinc-500">Use h:mm:ss or mm:ss, for example 1:55:00. Leave empty if unknown.</p>
+                  <p className="text-xs text-g-muted">Use h:mm:ss or mm:ss, for example 1:55:00. Leave empty if unknown.</p>
                   {errorText('goalTargetTime', fieldErrors?.goalTargetTime)}
                 </div>
               </div>

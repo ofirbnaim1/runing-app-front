@@ -1261,10 +1261,10 @@ export function PlanningAthletes() {
       </Dialog>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair bg-[#17151D] text-white sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit athlete' : 'Create athlete'}</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription className="text-g-text-2">
               {editing ? "Update the athlete's details and photo." : "Add the athlete's details. They sign in with this email."}
             </DialogDescription>
           </DialogHeader>
@@ -1328,7 +1328,7 @@ export function PlanningAthletes() {
           ) : null}
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setFormOpen(false)}>
+            <Button type="button" variant="outline" className="border-g-hair" onClick={() => setFormOpen(false)}>
               Cancel
             </Button>
             <Button type="button" onClick={() => void saveAthlete()} disabled={saving}>
@@ -1342,10 +1342,10 @@ export function PlanningAthletes() {
         open={actionErrorDialog.open}
         onOpenChange={(open) => setActionErrorDialog((current) => ({ ...current, open }))}
       >
-        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+        <DialogContent className="border-g-hair bg-[#17151D] text-white sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{actionErrorDialog.title}</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription className="text-g-text-2">
               {actionErrorDialog.message}
             </DialogDescription>
           </DialogHeader>
@@ -1368,16 +1368,16 @@ export function PlanningAthletes() {
           }
         }}
       >
-        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+        <DialogContent className="border-g-hair bg-[#17151D] text-white sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Delete athlete?</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription className="text-g-text-2">
               This will permanently remove this athlete from the current club.
             </DialogDescription>
           </DialogHeader>
 
           <DialogFooter>
-            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setDeleteTarget(null)}>
+            <Button type="button" variant="outline" className="border-g-hair" onClick={() => setDeleteTarget(null)}>
               Cancel
             </Button>
             <Button

@@ -7,8 +7,15 @@ const source = readFileSync(resolve(process.cwd(), 'src/app/screens/WeeklyCompar
 const toneFunction = source.slice(source.indexOf('function getChangeTone'), source.indexOf('function ChangeCell'));
 
 test('a week-over-week volume decrease is shown in a neutral color, not red', () => {
-  assert.match(toneFunction, /case 'down':\s*case 'flat':\s*return 'text-zinc-300';/);
-  assert.doesNotMatch(toneFunction, /text-red-\d+/);
+  // The colour comes from the shared status mapping (utils/statusTone): up = good, down / flat = neutral.
+  assert.match(toneFunction, /return getStatusTone\(getChangeMeaning\(state\)\)\.textClass;/);
+  assert.doesNotMatch(toneFunction, /text-red-\d+|g-tone-bad|text-emerald/);
+});
+
+test('the week-by-week table retries a failed load and shows skeletons while loading', () => {
+  assert.match(source, /<GlassErrorState[\s\S]*?onRetry=\{\(\) => setReloadKey\(\(key\) => key \+ 1\)\}/);
+  assert.match(source, /data-testid="weekly-table-skeleton"/);
+  assert.doesNotMatch(source, /zinc-|components\/ui\//);
 });
 
 test('change labels carry a sign so direction does not depend on color', () => {

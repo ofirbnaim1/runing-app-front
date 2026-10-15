@@ -59,7 +59,7 @@ test('the Today inbox renders one row per reason with its action and Mark handle
     assert.equal(html.match(/Mark handled<\/button>/g)?.length, 3);
     assert.match(html, /<time class="g-small g-muted" datetime="2026-10-14T06:30:00Z">/i);
     // The reason badge: tone class, an icon and the words.
-    assert.match(html, /g-badge-missed[^"]*"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>Reported pain<\/span>/);
+    assert.match(html, /g-badge-bad[^"]*"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>Reported pain<\/span>/);
     // Handled items wait behind the toggle.
     assert.match(html, /aria-expanded="false"[^>]*>[\s\S]*?Show handled \(1\)/);
     assert.doesNotMatch(html, /No run in 7 days/);

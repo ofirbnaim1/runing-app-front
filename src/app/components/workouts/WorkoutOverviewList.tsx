@@ -9,12 +9,12 @@ import {
   type SortState,
   type SortValue,
 } from '../table/sorting';
-import { Card } from '../ui/card';
 import type { AthleteFeedbackDto } from '../../api/contracts';
 import { FeedbackChips } from './AthleteFeedback';
 import { formatAppDateShortYear, formatDistance, formatDuration } from '../../utils/formatters';
 import { AVG_PACE_LABEL, RUN_PACE_LABEL, formatAvgPace } from '../../utils/paceMetrics';
 import { getRunOriginLabel, type RunOrigin } from '../../utils/runningActivities';
+import { getStatusTone } from '../../utils/statusTone';
 import { EMPTY_WORKOUT_METRIC, formatWorkoutOverviewRunPace, getWorkoutOverviewRunPaceSeconds } from './workout-overview-metrics';
 
 export { EMPTY_WORKOUT_METRIC, formatWorkoutOverviewRunPace, getWorkoutOverviewRunPaceSeconds } from './workout-overview-metrics';
@@ -54,10 +54,11 @@ export function getWorkoutOverviewStatusLabel(status: WorkoutOverviewStatus) {
   return 'Scheduled';
 }
 
+/** Badge tone class by meaning (utils/statusTone): completed good, scheduled planned, cancelled neutral. */
 export function getWorkoutOverviewStatusClass(status: WorkoutOverviewStatus) {
-  if (status === 'completed') return 'border-emerald-400/30 bg-emerald-500/15 text-emerald-200';
-  if (status === 'cancelled') return 'border-zinc-600 bg-zinc-800/70 text-zinc-200';
-  return 'border-sky-400/30 bg-sky-500/15 text-sky-200';
+  if (status === 'completed') return getStatusTone('good').badgeClass;
+  if (status === 'cancelled') return getStatusTone('neutral').badgeClass;
+  return getStatusTone('planned').badgeClass;
 }
 
 export function formatWorkoutOverviewDistance(row: WorkoutOverviewRow) {
@@ -171,8 +172,8 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
   );
 
   return (
-      <Card className="w-full min-w-0 max-w-full gap-0 overflow-hidden border-zinc-800 bg-zinc-900/60">
-        <p className="border-b border-zinc-800/80 px-3 py-2 text-[11px] text-zinc-500 sm:hidden">
+      <div className="g-glass w-full min-w-0 max-w-full overflow-hidden rounded-g-lg">
+        <p className="border-b border-g-hair-soft px-3 py-2 text-[11px] text-g-muted sm:hidden">
           Swipe horizontally to view all workout metrics.
         </p>
         <div className="relative w-full min-w-0 max-w-full overflow-hidden">
@@ -183,7 +184,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
             tabIndex={0}
           >
           <table className={`w-full text-sm md:min-w-full ${showAverageHeartRate ? (showRunAveragePace ? 'min-w-[900px]' : 'min-w-[780px]') : showRunAveragePace ? 'min-w-[800px]' : 'min-w-[680px]'}`}>
-            <thead className="bg-zinc-900 text-left text-zinc-400 shadow-[0_1px_0_rgba(63,63,70,0.8)]">
+            <thead className="bg-[var(--g-well)] text-left text-g-muted shadow-[0_1px_0_rgba(255,255,255,0.08)]">
               <tr>
                 <SortHeader sort="date">Date</SortHeader>
                 <SortHeader sort="workout">Workout</SortHeader>
@@ -204,16 +205,16 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
               {sortedRows.map((row) => (
                 <Fragment key={row.id}>
                 <tr
-                  className="cursor-pointer border-t border-zinc-800/80 transition-colors hover:bg-zinc-800/45"
+                  className="cursor-pointer border-t border-g-hair-soft transition-colors hover:bg-white/[0.06]"
                   onClick={() => onRowClick(row)}
                   onKeyDown={(event) => handleRowKeyDown(event, row)}
                   tabIndex={0}
                 >
-                  <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3" dir="ltr">{formatAppDateShortYear(row.date) || EMPTY_WORKOUT_METRIC}</td>
-                  <td className="min-w-44 px-2.5 py-2.5 text-sm font-medium leading-5 text-zinc-100 sm:px-4 sm:py-3">
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-g-text-2 sm:px-4 sm:py-3" dir="ltr">{formatAppDateShortYear(row.date) || EMPTY_WORKOUT_METRIC}</td>
+                  <td className="min-w-44 px-2.5 py-2.5 text-sm font-medium leading-5 text-g-text sm:px-4 sm:py-3">
                     <span className="block truncate">{row.title}</span>
                     {row.status === 'completed' && row.origin && row.showOrigin !== false ? (
-                      <span className="mt-1 inline-flex rounded-full border border-zinc-700 bg-zinc-900 px-2 py-0.5 text-[10px] font-medium text-zinc-300">
+                      <span className="g-badge g-badge-neutral g-badge-plain mt-1 h-5 px-2 text-[10px]">
                         {getRunOriginLabel(row.origin)}
                       </span>
                     ) : null}
@@ -221,26 +222,26 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                       <span className="mt-1.5 flex min-w-0 flex-col gap-1" data-testid="overview-feedback">
                         <FeedbackChips feedback={row.athleteFeedback} />
                         {row.athleteFeedback.note ? (
-                          <span className="block max-w-[22rem] truncate text-xs font-normal text-zinc-400" title={row.athleteFeedback.note}>{row.athleteFeedback.note}</span>
+                          <span className="block max-w-[22rem] truncate text-xs font-normal text-g-muted" title={row.athleteFeedback.note}>{row.athleteFeedback.note}</span>
                         ) : null}
                       </span>
                     ) : null}
                   </td>
                   <td className="px-2.5 py-2.5 sm:px-4 sm:py-3">
                     {row.showStatus !== false ? (
-                      <span className={`inline-flex whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-medium sm:px-2.5 sm:text-xs ${row.statusLabel ? 'border-zinc-700 bg-zinc-900 text-zinc-300' : getWorkoutOverviewStatusClass(row.status)}`}>
+                      <span className={`g-badge whitespace-nowrap text-[10px] sm:text-xs ${row.statusLabel ? 'g-badge-neutral' : getWorkoutOverviewStatusClass(row.status)}`}>
                         {row.statusLabel ?? getWorkoutOverviewStatusLabel(row.status)}
                       </span>
                     ) : null}
                   </td>
-                  <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewDistance(row)}</td>
-                  <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewTime(row)}</td>
-                  <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewPace(row)}</td>
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-g-text-2 sm:px-4 sm:py-3">{formatWorkoutOverviewDistance(row)}</td>
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-g-text-2 sm:px-4 sm:py-3">{formatWorkoutOverviewTime(row)}</td>
+                  <td className="whitespace-nowrap px-2.5 py-2.5 text-g-text-2 sm:px-4 sm:py-3">{formatWorkoutOverviewPace(row)}</td>
                   {showRunAveragePace ? (
-                    <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewRunPace(row)}</td>
+                    <td className="whitespace-nowrap px-2.5 py-2.5 text-g-text-2 sm:px-4 sm:py-3">{formatWorkoutOverviewRunPace(row)}</td>
                   ) : null}
                   {showAverageHeartRate ? (
-                    <td className="whitespace-nowrap px-2.5 py-2.5 text-zinc-300 sm:px-4 sm:py-3">{formatWorkoutOverviewHeartRate(row)}</td>
+                    <td className="whitespace-nowrap px-2.5 py-2.5 text-g-text-2 sm:px-4 sm:py-3">{formatWorkoutOverviewHeartRate(row)}</td>
                   ) : null}
                   {renderRowActions ? (
                     <td
@@ -252,9 +253,9 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   ) : null}
                 </tr>
                 {isRowExpanded?.(row) && renderExpandedRow ? (
-                  <tr className="border-t border-zinc-800/80 bg-zinc-950/70">
+                  <tr className="border-t border-g-hair-soft bg-black/30">
                     <td colSpan={(renderRowActions ? 7 : 6) + (showRunAveragePace ? 1 : 0) + (showAverageHeartRate ? 1 : 0)} className="px-3 py-4 sm:px-5">
-                      <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-3 sm:p-4">
+                      <div className="g-tile p-3 sm:p-4">
                         {renderExpandedRow(row)}
                       </div>
                     </td>
@@ -266,6 +267,6 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
           </table>
           </div>
         </div>
-      </Card>
+      </div>
   );
 }

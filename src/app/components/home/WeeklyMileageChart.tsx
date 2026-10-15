@@ -26,14 +26,16 @@ export function WeeklyMileageChart({ points, today = new Date() }: WeeklyMileage
       <figcaption id={captionId} className="sr-only">{describeWeeklyMileage(bars)}</figcaption>
       {hasLastWeek ? (
         <div className="flex flex-wrap items-center justify-end gap-4 text-[11.5px] text-g-text-2" aria-hidden="true">
+          <span className="mr-auto text-g-muted">Distance per day, km</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] bg-actual" />This week</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-[3px] border border-dashed border-g-text-2 bg-white/[0.06]" />Last week</span>
         </div>
       ) : null}
+      {hasLastWeek ? null : <p className="g-small g-muted m-0" aria-hidden="true">Distance per day, km</p>}
       <div aria-hidden="true" className="grid grid-cols-7 gap-1.5 sm:gap-3">
         {bars.map((bar) => (
           <div key={bar.date || bar.label} className="flex min-w-0 flex-col items-center gap-1">
-            <span className="g-num h-4 text-[10px] text-g-muted">{bar.distanceKm > 0 ? formatDistanceValue(bar.distanceKm) : ''}</span>
+            <span className="g-num h-4 text-[10px] text-g-text-2">{bar.distanceKm > 0 ? formatDistanceValue(bar.distanceKm) : ''}</span>
             <div className="relative flex h-20 w-full items-end justify-center rounded-md bg-white/[0.03]">
               {bar.lastWeekHeightPercent > 0 ? (
                 <div

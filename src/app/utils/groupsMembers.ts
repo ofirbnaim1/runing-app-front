@@ -59,15 +59,9 @@ export function getGarminStatusBadge(status: string | null | undefined): BadgeDe
 
 /** Badge tone for a club role (owner / admin / coach / athlete). */
 export function getMemberRoleTone(role: string | null | undefined): BadgeDescriptor['tone'] {
-  switch ((role || '').trim().toLowerCase()) {
-    case 'owner':
-    case 'admin':
-      return 'actual';
-    case 'coach':
-      return 'planned';
-    default:
-      return 'neutral';
-  }
+  // A role is not a status: no green / amber / red and no brand purple. The badge text names the role.
+  void role;
+  return 'neutral';
 }
 
 /** Member ids of a group without one athlete (used by "Remove" on a group member). */

@@ -94,7 +94,7 @@ export function SortableColumnHeader<TKey extends string>({
   onSort,
   children,
   className = 'px-4 py-3 font-medium',
-  buttonClassName = 'inline-flex items-center gap-1.5 text-left text-zinc-400 transition-colors hover:text-zinc-100',
+  buttonClassName = 'inline-flex items-center gap-1.5 text-left text-g-muted transition-colors hover:text-g-text',
 }: {
   sortKey: TKey;
   sortState: SortState<TKey>;
@@ -114,7 +114,7 @@ export function SortableColumnHeader<TKey extends string>({
             ? <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
             : <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
         ) : (
-          <ArrowUpDown className="h-3.5 w-3.5 text-zinc-600" aria-hidden="true" />
+          <ArrowUpDown className="h-3.5 w-3.5 text-g-muted/70" aria-hidden="true" />
         )}
       </button>
     </th>
@@ -127,7 +127,7 @@ export function MobileSortControl<TKey extends string>({
   sortState,
   onSortKeyChange,
   onToggleDirection,
-  className = 'border-zinc-800 bg-zinc-900/60 p-3',
+  className = 'g-tile p-3',
 }: {
   id: string;
   options: SortOption<TKey>[];
@@ -139,14 +139,14 @@ export function MobileSortControl<TKey extends string>({
   return (
     <div className={className}>
       <div className="flex items-center gap-2">
-        <label htmlFor={id} className="shrink-0 text-xs font-medium text-zinc-400">
+        <label htmlFor={id} className="g-label shrink-0">
           Sort by
         </label>
         <select
           id={id}
           value={sortState.key}
           onChange={(event) => onSortKeyChange(event.target.value as TKey)}
-          className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-2 text-sm text-zinc-100"
+          className="g-input h-11 min-w-0 flex-1"
         >
           {options.map((option) => (
             <option key={option.key} value={option.key}>{option.label}</option>
@@ -155,10 +155,10 @@ export function MobileSortControl<TKey extends string>({
         <button
           type="button"
           onClick={onToggleDirection}
-          className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-zinc-700 bg-zinc-950 text-zinc-100"
+          className="g-icon-btn"
           aria-label={sortState.direction === 'asc' ? 'Sort ascending' : 'Sort descending'}
         >
-          {sortState.direction === 'asc' ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+          {sortState.direction === 'asc' ? <ArrowUp aria-hidden="true" /> : <ArrowDown aria-hidden="true" />}
         </button>
       </div>
     </div>

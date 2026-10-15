@@ -1,25 +1,30 @@
 // Pure helpers behind the Glass components. No React imports, so they run under `node --test`.
 import type { ExecutionStatus } from '../../api/execution-status';
+import { getExecutionStatusMeaning, getStatusTone, type StatusMeaning } from '../../utils/statusTone.ts';
 
-/** Colour roles from the Glass palette. `actual` is orchid, `planned` periwinkle, `neutral` grey. */
-export type GlassTone = 'actual' | 'planned' | 'missed' | 'partial' | 'neutral';
+/**
+ * Status tones by meaning (see utils/statusTone.ts): good green, partial amber, bad red, planned
+ * blue-grey, neutral grey, brand purple. `actual` and `missed` are legacy names for good and bad.
+ */
+export type GlassTone = StatusMeaning | 'actual' | 'missed';
 
-/** Status -> badge tone. Completed is the orchid "done" colour from the mocks. */
+/** Status -> badge tone. Completed is good (green); purple is kept for the brand. */
 export const EXECUTION_STATUS_TONES: Readonly<Record<ExecutionStatus, GlassTone>> = {
-  completed: 'actual',
-  partial: 'partial',
-  missed: 'missed',
-  planned: 'planned',
-  unplanned: 'neutral',
-  cancelled: 'neutral',
+  completed: getExecutionStatusMeaning('completed'),
+  partial: getExecutionStatusMeaning('partial'),
+  missed: getExecutionStatusMeaning('missed'),
+  planned: getExecutionStatusMeaning('planned'),
+  unplanned: getExecutionStatusMeaning('unplanned'),
+  cancelled: getExecutionStatusMeaning('cancelled'),
 };
 
 export function getExecutionStatusTone(status: ExecutionStatus): GlassTone {
   return EXECUTION_STATUS_TONES[status] ?? 'neutral';
 }
 
+/** Badge class for a tone, by meaning: `actual` -> g-badge-good, `missed` -> g-badge-bad. */
 export function getBadgeToneClass(tone: GlassTone): string {
-  return `g-badge-${tone}`;
+  return getStatusTone(tone).badgeClass;
 }
 
 function finiteOrZero(value: number | null | undefined): number {

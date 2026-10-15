@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { cn } from '../ui/utils';
 import { toPercent } from './glass-utils.ts';
 
-export type ProgressTone = 'accent' | 'planned' | 'actual' | 'partial' | 'missed';
+/** `actual` is the orchid data series (km run); use good / partial / bad for a status. */
+export type ProgressTone = 'accent' | 'planned' | 'actual' | 'partial' | 'missed' | 'good' | 'bad';
 
 export type ProgressBarProps = {
   value: number | null | undefined;

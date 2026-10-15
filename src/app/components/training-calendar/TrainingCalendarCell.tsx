@@ -1,25 +1,18 @@
 import { EXECUTION_STATUS_LABELS } from '../../api/execution-status';
-import { getBadgeToneClass, getExecutionStatusTone, type GlassTone } from '../glass';
+import { getBadgeToneClass, getExecutionStatusTone, StatusGlyph, type GlassTone } from '../glass';
 import { cn } from '../ui/utils';
 import { getDayDistanceLabel, getPillDistanceLabel } from './calendar-utils.ts';
 import { canOpenCalendarWorkout } from './CalendarWorkoutCard';
 import type { CalendarDayCellModel, CalendarViewMode, CalendarWorkoutItem } from './types';
-
-const DOT_CLASS: Record<GlassTone, string> = {
-  actual: 'bg-actual',
-  partial: 'bg-partial',
-  missed: 'bg-missed',
-  planned: 'bg-planned',
-  neutral: 'bg-g-muted',
-};
 
 /** Glass tone of a calendar item, from the backend executionStatus only (neutral when absent). */
 export function getCalendarItemTone(item: Pick<CalendarWorkoutItem, 'executionStatus'>): GlassTone {
   return item.executionStatus ? getExecutionStatusTone(item.executionStatus) : 'neutral';
 }
 
+/** Status mark on a day cell: colour by meaning plus a shape (✓ ◐ ✕ ○ –), never colour alone. */
 export function CalendarStatusDot({ tone, className }: { tone: GlassTone; className?: string }) {
-  return <span aria-hidden="true" className={cn('inline-block h-1.5 w-1.5 shrink-0 rounded-full', DOT_CLASS[tone], className)} />;
+  return <StatusGlyph tone={tone} size={8} className={className} />;
 }
 
 function spokenKm(label: string, suffix: string) {
@@ -110,7 +103,7 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
         <span className="g-num pointer-events-none relative text-[10.5px] leading-none text-g-sub lg:hidden" aria-hidden="true" data-day-km>{dayKm}</span>
       ) : null}
 
-      <span className="pointer-events-none relative flex h-1.5 items-center justify-center gap-0.5 lg:hidden" aria-hidden="true">
+      <span className="pointer-events-none relative flex h-2 items-center justify-center gap-0.5 lg:hidden" aria-hidden="true">
         {cell.statuses.slice(0, 3).map((status) => (
           <CalendarStatusDot key={status} tone={getExecutionStatusTone(status)} />
         ))}
@@ -121,11 +114,12 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
         {pills.map((item) => {
           const km = getPillDistanceLabel(item);
           const pillClass = cn(
-            'g-badge h-auto min-h-7 min-w-0 max-w-full shrink justify-start gap-1.5 px-2 py-1 text-[11px]',
+            'g-badge g-badge-plain h-auto min-h-7 min-w-0 max-w-full shrink justify-start gap-1.5 px-2 py-1 text-[11px]',
             getBadgeToneClass(getCalendarItemTone(item)),
           );
           const content = (
             <>
+              <StatusGlyph tone={getCalendarItemTone(item)} size={9} />
               <span className="min-w-0 flex-1 truncate text-left">{item.title}</span>
               {km ? <span className="g-num shrink-0 opacity-80">{km}</span> : null}
             </>

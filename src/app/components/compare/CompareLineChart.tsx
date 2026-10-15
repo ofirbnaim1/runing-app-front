@@ -1,3 +1,4 @@
+import { formatPaceTick, formatTickNumber, paceTicks, pickLabelIndexes, rangeTicks, toPlotPercent } from '../../utils/chartScale';
 import type { LapSeriesPoint } from '../../utils/workoutComparisonSummary';
 
 export type CompareSeries = {
@@ -13,11 +14,6 @@ type CompareLineChartProps = {
   metric: 'pace' | 'hr';
   height?: number;
 };
-
-function formatPace(seconds: number) {
-  const total = Math.round(seconds);
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
-}
 
 /**
  * Pace (or HR) per segment for every compared run. Lines are drawn in a stretched SVG with
@@ -36,24 +32,22 @@ export function CompareLineChart({ points, series, metric, height = 220 }: Compa
     return <p className="g-small g-muted m-0">Not enough {metric === 'pace' ? 'pace' : 'heart-rate'} data per segment to draw this chart.</p>;
   }
 
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const padding = Math.max((max - min) * 0.15, metric === 'pace' ? 5 : 2);
-  const low = min - padding;
-  const high = max + padding;
-  const format = (value: number) => (metric === 'pace' ? `${formatPace(value)} /km` : `${Math.round(value)} bpm`);
-  // y in percent from the top; pace is inverted so faster (lower) is higher.
-  const toY = (value: number) => (metric === 'pace' ? ((value - low) / (high - low)) * 100 : (1 - (value - low) / (high - low)) * 100);
+  const axis = metric === 'pace' ? paceTicks(values, 3) : rangeTicks(values, 3, 2);
+  const format = (value: number) => (metric === 'pace' ? `${formatPaceTick(value)} min/km` : `${Math.round(value)} bpm`);
+  // y in percent from the top; faster pace (lower seconds) and higher heart rate are both drawn higher.
+  const toY = (value: number) => 100 - toPlotPercent(value, axis, metric === 'pace');
   const toX = (index: number) => (points.length === 1 ? 50 : (index / (points.length - 1)) * 100);
-  const ticks = [min, (min + max) / 2, max];
+  const ticks = axis.ticks;
+  const labelled = new Set(pickLabelIndexes(points.length, 5));
 
   return (
     <figure className="m-0 flex min-w-0 flex-col gap-2" aria-label={`${metric === 'pace' ? 'Pace' : 'Average heart rate'} per segment for ${series.length} runs`}>
+      <p className="g-small g-muted m-0" aria-hidden="true">{metric === 'pace' ? 'Pace, min/km (faster is higher)' : 'Average heart rate, bpm'}</p>
       <div className="flex min-w-0 gap-2 overflow-x-clip">
         <div className="relative w-12 shrink-0" style={{ height }} aria-hidden="true">
           {ticks.map((tick) => (
-            <span key={tick} className="absolute right-0 -translate-y-1/2 text-[10px] text-g-muted" style={{ top: `${toY(tick)}%` }}>
-              {metric === 'pace' ? formatPace(tick) : Math.round(tick)}
+            <span key={tick} className="absolute right-0 -translate-y-1/2 g-num text-[10px] text-g-text-2" style={{ top: `${toY(tick)}%` }}>
+              {metric === 'pace' ? formatPaceTick(tick) : formatTickNumber(tick)}
             </span>
           ))}
         </div>
@@ -122,10 +116,10 @@ export function CompareLineChart({ points, series, metric, height = 220 }: Compa
           })}
         </div>
       </div>
-      <div className="flex justify-between pl-14 text-[10px] text-g-muted" aria-hidden="true">
-        <span className="truncate">{points[0].label}</span>
-        {points.length > 2 ? <span className="truncate">{points[Math.floor((points.length - 1) / 2)].label}</span> : null}
-        <span className="truncate">{points[points.length - 1].label}</span>
+      <div className="flex pl-14 text-[10px] text-g-text-2" aria-hidden="true">
+        {points.map((point, index) => (
+          <span key={`${point.label}-${index}`} className="min-w-0 flex-1 truncate text-center">{labelled.has(index) ? point.label : ''}</span>
+        ))}
       </div>
     </figure>
   );
