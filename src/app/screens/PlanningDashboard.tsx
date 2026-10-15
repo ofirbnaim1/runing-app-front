@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   CalendarDays,
   ChevronRight,
-  ClipboardList,
   Dumbbell,
   Plus,
   Users,
@@ -15,10 +14,10 @@ import {
   getCoachDashboard,
   getPlanningAthletes,
   getPlanningGroups,
-  getPlannedWorkouts,
   getWorkoutTemplates,
   listCoachAssignments,
 } from '../api/coach';
+import { NEW_LIBRARY_WORKOUT_STATE } from '../components/planning/assign-athlete-link';
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
 import type { CoachDashboardResponse } from '../api/planning-contracts';
@@ -87,38 +86,33 @@ const baseCards: Omit<PlanningMetric, 'count'>[] = [
   {
     key: 'templates',
     title: 'Workout Library',
-    description: 'Build reusable workouts for future planning.',
+    description: 'Build workouts once and schedule them for anyone.',
     path: '/planning/templates',
     icon: Dumbbell,
   },
   {
-    key: 'plannedWorkouts',
-    title: 'Planned Workouts',
-    description: 'Prepare workouts for future distribution.',
-    path: '/planning/planned-workouts',
-    icon: ClipboardList,
-  },
-  {
     key: 'assignments',
     title: 'Scheduled Workouts',
-    description: 'Schedule planned workouts and track status changes.',
+    description: 'See the week, move workouts and copy weeks.',
     path: '/planning/assignments',
     icon: Workflow,
   },
   {
     key: 'athleteView',
-    title: 'Athlete Planned View',
-    description: 'Review assigned planned workouts by athlete.',
+    title: 'Athlete Workouts',
+    description: 'Scheduled and completed workouts, athlete by athlete.',
     path: '/planning/athlete-view',
     icon: CalendarDays,
   },
 ];
 
+// "New workout" opens the Library builder. The old planned-workout list is not a coach
+// destination any more (its route stays for old links).
 const QUICK_ACTIONS = [
-  { key: 'new', label: 'New workout', path: '/planning/planned-workouts', icon: Plus, accent: true },
-  { key: 'library', label: 'Library', path: '/planning/templates', icon: Dumbbell, accent: false },
-  { key: 'scheduled', label: 'Scheduled', path: '/planning/assignments', icon: CalendarDays, accent: false },
-  { key: 'groups', label: 'Groups', path: '/planning/groups', icon: UsersRound, accent: false },
+  { key: 'new', label: 'New workout', path: '/planning/templates', state: NEW_LIBRARY_WORKOUT_STATE, icon: Plus, accent: true },
+  { key: 'library', label: 'Library', path: '/planning/templates', state: undefined, icon: Dumbbell, accent: false },
+  { key: 'scheduled', label: 'Scheduled', path: '/planning/assignments', state: undefined, icon: CalendarDays, accent: false },
+  { key: 'groups', label: 'Groups', path: '/planning/groups', state: undefined, icon: UsersRound, accent: false },
 ] as const;
 
 type DashboardState =
@@ -178,11 +172,10 @@ export function PlanningDashboard() {
       setLoadingCounts(true);
       setCountsError('');
 
-      const [athletes, groups, templates, plannedWorkouts, assignments] = await Promise.allSettled([
+      const [athletes, groups, templates, assignments] = await Promise.allSettled([
         getPlanningAthletes(clubId),
         getPlanningGroups(clubId),
         getWorkoutTemplates(clubId),
-        getPlannedWorkouts(clubId),
         listCoachAssignments({ clubId }),
       ]);
 
@@ -200,9 +193,6 @@ export function PlanningDashboard() {
       else hasError = true;
 
       if (templates.status === 'fulfilled') nextCounts.templates = templates.value.items.length;
-      else hasError = true;
-
-      if (plannedWorkouts.status === 'fulfilled') nextCounts.plannedWorkouts = plannedWorkouts.value.items.length;
       else hasError = true;
 
       if (assignments.status === 'fulfilled') nextCounts.assignments = assignments.value.items.length;
@@ -262,7 +252,7 @@ export function PlanningDashboard() {
   return (
     <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-6 pt-4 lg:gap-5 lg:px-0 lg:pb-2 lg:pt-0">
       <ShellTopbarActions>
-        <Link className="g-btn g-btn-accent g-btn-sm" to="/planning/planned-workouts">New workout</Link>
+        <Link className="g-btn g-btn-accent g-btn-sm" to="/planning/templates" state={NEW_LIBRARY_WORKOUT_STATE}>New workout</Link>
       </ShellTopbarActions>
 
       <PageHeader
@@ -342,7 +332,7 @@ export function PlanningDashboard() {
                 {QUICK_ACTIONS.map((action) => {
                   const Icon = action.icon;
                   return (
-                    <Link key={action.key} to={action.path} className="flex min-h-11 min-w-0 flex-col items-center gap-2 rounded-g-md p-1 text-center no-underline">
+                    <Link key={action.key} to={action.path} state={action.state} className="flex min-h-11 min-w-0 flex-col items-center gap-2 rounded-g-md p-1 text-center no-underline">
                       <span className={`g-icon-btn ${action.accent ? 'g-btn-accent' : ''}`} aria-hidden="true">
                         <Icon className="h-4 w-4" />
                       </span>
