@@ -29,7 +29,8 @@ import {
   getFirstName,
 } from '../components/glass';
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
-import { EMPTY_METRIC, formatAppDate, formatDistance, formatDistanceValue, formatDuration, formatPace, formatPaceText } from '../utils/formatters';
+import { EMPTY_METRIC, formatAppDate, formatDistance, formatDistanceValue, formatDuration, formatPace } from '../utils/formatters';
+import { AVG_PACE_LABEL, formatAvgPace } from '../utils/paceMetrics';
 import { isGarminWorkoutImportBlocked, navigateToGarminConnection, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildWeekChangeItems } from '../utils/homeWeek';
@@ -647,7 +648,7 @@ export function Home() {
               </div>
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
                 {lastActivity.totalDistanceKm > 0 ? <span className="g-mid g-num">{formatDistanceValue(lastActivity.totalDistanceKm)}<span className="g-unit"> km</span></span> : null}
-                {lastActivity.avgPace?.trim() ? <span className="g-num text-lg">{formatPaceText(lastActivity.avgPace)}</span> : null}
+                {lastActivity.avgPace?.trim() ? <span className="g-num text-lg" title={AVG_PACE_LABEL}>{formatAvgPace(lastActivity.avgPace)}</span> : null}
               </div>
               <p className="g-small g-sub m-0">
                 {[lastActivity.totalTimeSeconds > 0 ? formatDuration(lastActivity.totalTimeSeconds) : '', lastActivity.avgHr > 0 ? `${Math.round(lastActivity.avgHr)} bpm` : ''].filter(Boolean).join(' · ') || 'No metrics available'}
@@ -697,7 +698,7 @@ export function Home() {
                       <span className="min-w-0 flex-1 truncate text-sm">{workout.workoutName || 'Activity'}</span>
                       <span className="g-small g-muted hidden w-20 shrink-0 text-right md:block">{formatRelativeWorkoutDate(workout.localDate || workout.activityDate || workout.date)}</span>
                       <span className="g-num w-16 shrink-0 text-right text-sm">{workout.totalDistanceKm > 0 ? `${formatDistanceValue(workout.totalDistanceKm)} km` : EMPTY_METRIC}</span>
-                      <span className="g-num hidden w-20 shrink-0 text-right text-sm sm:block">{formatPaceText(workout.avgPace)}</span>
+                      <span className="g-num hidden w-20 shrink-0 text-right text-sm sm:block" title={AVG_PACE_LABEL}>{formatAvgPace(workout.avgPace)}</span>
                       <span className="shrink-0 sm:hidden">{status ? <StatusBadge status={status} /> : null}</span>
                     </button>
                   </li>

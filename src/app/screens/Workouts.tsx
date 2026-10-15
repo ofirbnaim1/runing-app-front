@@ -21,6 +21,7 @@ import {
   ToneBadge,
 } from '../components/glass';
 import { formatWorkoutOverviewRunPace } from '../components/workouts/workout-overview-metrics';
+import { AVG_PACE_LABEL, RUN_PACE_LABEL, formatAvgPace } from '../utils/paceMetrics';
 import { useSession } from '../session-provider';
 import { EMPTY_METRIC, formatDistanceValue, formatDuration, formatPace } from '../utils/formatters';
 import type { UnifiedWorkoutCardPreview } from './workoutCardTypes';
@@ -467,7 +468,7 @@ export function Workouts() {
         <StatTile variant="none" label="Distance" value={formatDistanceValue(rangeSummary.distanceKm)} unit=" km" />
         <StatTile variant="none" label="Runs" value={rangeSummary.runs} />
         <StatTile variant="none" label="Time" value={formatDuration(rangeSummary.durationSeconds)} />
-        <StatTile variant="none" label="Avg pace" value={formatPace(rangeSummary.avgPaceSecondsPerKm)} />
+        <StatTile variant="none" label={AVG_PACE_LABEL} value={formatPace(rangeSummary.avgPaceSecondsPerKm)} />
         {rangeSummary.planDonePercent != null ? (
           <StatTile variant="none" label="Plan done" value={`${rangeSummary.planDonePercent}%`} tone="accent" />
         ) : null}
@@ -564,7 +565,9 @@ export function Workouts() {
                   const showMetrics = hasActualMetrics(workout);
                   // Metric columns show recorded values only; planned estimates stay in the expanded plan.
                   const distance = showMetrics && (workout.distanceMeters ?? 0) > 0 ? formatDistanceValue((workout.distanceMeters ?? 0) / 1000) : EMPTY_METRIC;
-                  const pace = formatWorkoutOverviewRunPace({ hasActualMetrics: showMetrics, actualRunAvgPaceSecondsPerKm: workout.actualRunAvgPaceSecondsPerKm });
+                  // The row shows Avg pace, like Home; Run pace (run steps only) joins it in the expanded view.
+                  const pace = showMetrics ? formatAvgPace(workout.avgPace) : EMPTY_METRIC;
+                  const runPace = formatWorkoutOverviewRunPace({ hasActualMetrics: showMetrics, actualRunAvgPaceSecondsPerKm: workout.actualRunAvgPaceSecondsPerKm });
                   const duration = showMetrics && (workout.durationSeconds ?? 0) > 0 ? formatDuration(workout.durationSeconds) : EMPTY_METRIC;
                   const metaParts = [formatListDay(getWorkoutDayKey(workout)), formatStartTime(workout.startTimeUtc), describeWorkoutContext(workout, status)].filter(Boolean);
                   const detailsId = `workout-details-${workout.id}`;
@@ -639,7 +642,8 @@ export function Workouts() {
                           {showMetrics ? (
                             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
                               <StatTile variant="none" size="sm" label="Avg HR" value={workout.avgHr && workout.avgHr > 0 ? Math.round(workout.avgHr) : EMPTY_METRIC} unit={workout.avgHr && workout.avgHr > 0 ? ' bpm' : undefined} />
-                              <StatTile variant="none" size="sm" label="Run avg pace" value={pace} />
+                              <StatTile variant="none" size="sm" label={AVG_PACE_LABEL} value={pace} />
+                              {runPace !== EMPTY_METRIC ? <StatTile variant="none" size="sm" label={RUN_PACE_LABEL} value={runPace} /> : null}
                               <StatTile variant="none" size="sm" label="Duration" value={duration} />
                               {workout.complianceScorePercent != null ? (
                                 <StatTile variant="none" size="sm" label="Vs plan" value={`${workout.complianceScorePercent}%`} tone="accent" />

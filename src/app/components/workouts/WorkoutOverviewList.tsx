@@ -10,7 +10,8 @@ import {
   type SortValue,
 } from '../table/sorting';
 import { Card } from '../ui/card';
-import { formatAppDateShortYear, formatDistance, formatDuration, formatPaceText } from '../../utils/formatters';
+import { formatAppDateShortYear, formatDistance, formatDuration } from '../../utils/formatters';
+import { AVG_PACE_LABEL, RUN_PACE_LABEL, formatAvgPace } from '../../utils/paceMetrics';
 import { getRunOriginLabel, type RunOrigin } from '../../utils/runningActivities';
 import { EMPTY_WORKOUT_METRIC, formatWorkoutOverviewRunPace, getWorkoutOverviewRunPaceSeconds } from './workout-overview-metrics';
 
@@ -76,7 +77,7 @@ export function formatWorkoutOverviewHeartRate(row: WorkoutOverviewRow) {
 }
 
 export function formatWorkoutOverviewPace(row: WorkoutOverviewRow) {
-  return row.hasActualMetrics ? formatPaceText(row.avgPace) : EMPTY_WORKOUT_METRIC;
+  return row.hasActualMetrics ? formatAvgPace(row.avgPace) : EMPTY_WORKOUT_METRIC;
 }
 
 function getWorkoutOverviewSortValue(row: WorkoutOverviewRow, key: SortKey): SortValue {
@@ -185,8 +186,8 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                 <SortHeader sort="status">Status</SortHeader>
                 <SortHeader sort="distance">Distance</SortHeader>
                 <SortHeader sort="time">Time</SortHeader>
-                <SortHeader sort="pace">Avg Pace</SortHeader>
-                {showRunAveragePace ? <SortHeader sort="runPace">Run Avg Pace</SortHeader> : null}
+                <SortHeader sort="pace">{AVG_PACE_LABEL}</SortHeader>
+                {showRunAveragePace ? <SortHeader sort="runPace">{RUN_PACE_LABEL}</SortHeader> : null}
                 {showAverageHeartRate ? <SortHeader sort="hr">Avg HR</SortHeader> : null}
                 {renderRowActions ? (
                   <th scope="col" className="w-20 px-2.5 py-2.5 text-center sm:px-4 sm:py-3">

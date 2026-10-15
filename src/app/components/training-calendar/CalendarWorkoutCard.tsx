@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { StatusBadge, StatTile, ToneBadge } from '../glass';
-import { formatDistanceValue, formatDuration, formatPaceText } from '../../utils/formatters';
+import { formatDistanceValue, formatDuration } from '../../utils/formatters';
+import { AVG_PACE_LABEL, formatAvgPace } from '../../utils/paceMetrics';
 import { getRunOriginLabel } from '../../utils/runningActivities';
 import type { CalendarWorkoutItem } from './types';
 
@@ -30,7 +31,7 @@ export function CalendarWorkoutCard({ workout, onOpen, showSteps = true }: Calen
   const isRun = workout.primaryStatus === 'completed';
   const hasDistance = Boolean(workout.distanceMeters && workout.distanceMeters > 0);
   const hasDuration = Boolean(workout.durationSeconds && workout.durationSeconds > 0);
-  const pace = workout.avgPace?.trim() ? formatPaceText(workout.avgPace) : '';
+  const pace = workout.avgPace?.trim() ? formatAvgPace(workout.avgPace) : '';
   const steps = showSteps && !isRun ? splitTargetSummary(workout.targetSummary) : [];
   const canOpen = canOpenCalendarWorkout(workout);
 
@@ -62,7 +63,7 @@ export function CalendarWorkoutCard({ workout, onOpen, showSteps = true }: Calen
           {hasDuration ? (
             <StatTile variant="none" label={isRun ? 'Time' : 'Est. time'} value={formatDuration(workout.durationSeconds)} />
           ) : null}
-          {pace && isRun ? <StatTile variant="none" label="Avg pace" value={pace} /> : null}
+          {pace && isRun ? <StatTile variant="none" label={AVG_PACE_LABEL} value={pace} /> : null}
         </div>
       ) : null}
 

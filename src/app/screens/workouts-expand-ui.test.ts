@@ -56,15 +56,18 @@ test('expanded rows are nested without changing the sorted row sequence', () => 
   assert.match(overview, /colSpan=\{\(renderRowActions \? 7 : 6\) \+ \(showRunAveragePace \? 1 : 0\) \+ \(showAverageHeartRate \? 1 : 0\)\}/);
 });
 
-test('athlete workouts table shows canonical Run Avg Pace without fallbacks or layout replacement', () => {
+test('athlete workouts list shows Avg pace in the row and Run pace only in the expanded view', () => {
   const source = read('src/app/screens/Workouts.tsx');
   const contracts = read('src/app/api/contracts.ts');
   const cardType = read('src/app/screens/workoutCardTypes.ts');
   const metrics = read('src/app/components/workouts/workout-overview-metrics.ts');
   const overview = read('src/app/components/workouts/WorkoutOverviewList.tsx');
 
-  // Glass card list: pace still goes through the shared canonical Run Avg Pace helper.
-  assert.match(source, /formatWorkoutOverviewRunPace\(\{ hasActualMetrics: showMetrics, actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm \}\)/);
+  // Glass card list: the row shows Avg pace like Home; Run pace (run steps only) goes through the shared helper.
+  assert.match(source, /const pace = showMetrics \? formatAvgPace\(workout\.avgPace\) : EMPTY_METRIC;/);
+  assert.match(source, /const runPace = formatWorkoutOverviewRunPace\(\{ hasActualMetrics: showMetrics, actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm \}\)/);
+  assert.match(source, /label=\{AVG_PACE_LABEL\} value=\{pace\}/);
+  assert.match(source, /\{runPace !== EMPTY_METRIC \? <StatTile variant="none" size="sm" label=\{RUN_PACE_LABEL\} value=\{runPace\} \/> : null\}/);
   assert.match(source, /actualRunAvgPaceSecondsPerKm: completed\.actualRunAvgPaceSecondsPerKm \?\? null/);
   assert.match(source, /actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm \?\? null/);
   assert.match(contracts, /actualRunAvgPaceSecondsPerKm\?: number \| null/);
@@ -72,9 +75,11 @@ test('athlete workouts table shows canonical Run Avg Pace without fallbacks or l
   assert.match(metrics, /const paceSeconds = row\.actualRunAvgPaceSecondsPerKm/);
   assert.doesNotMatch(metrics, /row\.avgPace|actualRunDurationSeconds\s*\/|durationSeconds\s*\/\s*distanceKm/);
   assert.match(source, /navigate\(`\/workout\/\$\{workout\.activityId\}`/);
-  for (const header of ['Date', 'Workout', 'Status', 'Distance', 'Time', 'Avg Pace', 'Run Avg Pace', 'Avg HR']) {
+  for (const header of ['Date', 'Workout', 'Status', 'Distance', 'Time', 'Avg HR']) {
     assert.match(overview, new RegExp(`>${header}<`));
   }
+  assert.match(overview, /<SortHeader sort="pace">\{AVG_PACE_LABEL\}<\/SortHeader>/);
+  assert.match(overview, /<SortHeader sort="runPace">\{RUN_PACE_LABEL\}<\/SortHeader>/);
   assert.match(overview, /overflow-x-auto/);
   assert.match(overview, /showRunAveragePace \? 'min-w-\[800px\]'/);
   // The Glass list shows avg HR in the expanded row instead of the shared table component.

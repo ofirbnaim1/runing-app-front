@@ -9,6 +9,7 @@ import { GlassCard, GlassEmptyState, GlassLoadingState, ProgressBar, Ring, Statu
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatDurationText, formatPace, formatPaceRange, formatPaceText } from '../utils/formatters';
+import { AVG_PACE_LABEL, formatAvgPace } from '../utils/paceMetrics';
 import { getRunOrigin, getRunOriginLabel } from '../utils/runningActivities';
 import {
   buildComplianceSummaryView,
@@ -283,7 +284,7 @@ export function WorkoutDetails() {
         <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="workout-summary-metrics">
           <div className="g-glass g-card g-pad-sm flex min-w-0 flex-col gap-1.5"><dt className="g-label">Distance</dt><dd className="m-0 g-mid g-num whitespace-nowrap">{formatKm(workout.totalDistanceKm)}<span className="g-unit"> km</span></dd>{complianceView?.plannedDistanceKm ? <dd className="m-0 g-small g-muted">plan {formatKm(complianceView.plannedDistanceKm)} km</dd> : null}</div>
           <div className="g-glass g-card g-pad-sm flex min-w-0 flex-col gap-1.5"><dt className="g-label">Duration</dt><dd className="m-0 g-mid g-num whitespace-nowrap">{formatDuration(workout.totalTimeSeconds)}</dd></div>
-          <div className="g-glass g-card g-pad-sm flex min-w-0 flex-col gap-1.5"><dt className="g-label">Run Avg Pace</dt><dd className="m-0 g-mid g-num whitespace-nowrap">{formatPaceText(workout.avgPace)}</dd></div>
+          <div className="g-glass g-card g-pad-sm flex min-w-0 flex-col gap-1.5"><dt className="g-label">{AVG_PACE_LABEL}</dt><dd className="m-0 g-mid g-num whitespace-nowrap">{formatAvgPace(workout.avgPace)}</dd></div>
           {workout.avgHr > 0 ? <div className="g-glass g-card g-pad-sm flex min-w-0 flex-col gap-1.5"><dt className="g-label">Avg HR</dt><dd className="m-0 g-mid g-num whitespace-nowrap">{Math.round(workout.avgHr)}<span className="g-unit"> bpm</span></dd></div> : null}
           {complianceView?.stepsHitLabel ? <div className="g-glass g-card g-pad-sm flex min-w-0 flex-col gap-1.5"><dt className="g-label">Steps hit</dt><dd className="m-0 g-mid g-num whitespace-nowrap">{complianceView.stepsHit}<span className="g-unit">/{complianceView.stepsTotal}</span></dd>{complianceView.missedSteps > 0 ? <dd className="m-0 g-small text-partial">{complianceView.missedSteps} {complianceView.missedSteps === 1 ? 'step' : 'steps'} missed</dd> : complianceView.stepsCompletedLabel ? <dd className="m-0 g-small g-muted">{complianceView.stepsCompletedLabel} steps completed</dd> : null}</div> : null}
           {complianceView?.percent != null ? <div className="g-glass g-card g-pad-sm hidden min-w-0 flex-col gap-2 lg:flex"><dt className="g-label">Compliance</dt><dd className="m-0 g-mid g-num">{complianceView.percent}%</dd><dd className="m-0"><ProgressBar value={complianceView.percent} tone={progressTone} ariaLabel="Plan compliance" /></dd></div> : null}
