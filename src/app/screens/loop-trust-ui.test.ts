@@ -49,8 +49,8 @@ test('scheduled workouts show the coach reason for a failed send, with raw text 
   assert.equal(source.includes('response.error ||'), false);
 });
 
-test('post-schedule send on Planned Workouts uses the coach failure wording too', () => {
-  const source = read('src/app/screens/PlanningPlannedWorkouts.tsx');
+test('the send from the schedule dialog uses the coach failure wording too', () => {
+  const source = read('src/app/components/planning/ScheduleWorkoutDialog.tsx');
 
   assert.match(source, /message: describeCoachDeliveryFailure\(response\.lastDeliveryErrorCode\)\.label/);
   assert.equal(source.includes('response.error ||'), false);
@@ -92,12 +92,11 @@ test('Assign workout on an athlete page opens Planned Workouts with that athlete
   assert.equal(athleteView.split('to={assignWorkoutPath}>Assign workout</Link>').length - 1, 2);
   assert.equal(athleteView.includes('to="/planning/planned-workouts">Assign workout'), false);
 
+  // Old ?athleteId= links to Planned Workouts still open the schedule dialog with the athlete chosen.
   assert.match(planned, /const requestedAthleteId = readAssignAthleteId\(location\.search\)/);
   assert.match(planned, /findPreselectedAthlete\(athletes, requestedAthleteId\)/);
-  assert.match(planned, /function emptyScheduleForm\(plannedWorkoutId = '', athleteId = ''\): ScheduleFormState \{[\s\S]*?mode: 'single',\s*athleteId,/);
-  assert.match(planned, /setScheduleForm\(emptyScheduleForm\(plannedWorkoutId, preselectedAthlete\?\.athleteId\)\)/);
+  assert.match(planned, /initialAthleteId=\{preselectedAthlete\?\.athleteId\}/);
   assert.match(planned, /Choose a workout to schedule for \{athleteDisplay\(preselectedAthlete\)\}\./);
-  // Clearing the one-shot template state keeps the athlete in the URL.
-  assert.equal(planned.includes('navigate(location.pathname, {'), false);
-  assert.equal(planned.split('navigate(`${location.pathname}${location.search}`, { replace: true, state: null })').length - 1, 2);
+  // Nothing rewrites the URL any more, so the athlete stays in it.
+  assert.equal(planned.includes('navigate('), false);
 });

@@ -20,29 +20,31 @@ test('planning screens remove obsolete helper and footer copy', () => {
   assert.equal(assignments.includes('Estimated from planned duration and pace targets.'), false);
 });
 
-test('post-schedule modal keeps key actions while removing noisy success copy', () => {
-  const planned = read('src/app/screens/PlanningPlannedWorkouts.tsx');
+test('the schedule done step keeps key actions while removing noisy success copy', () => {
+  // The post-schedule step now lives in the one schedule dialog.
+  const dialog = read('src/app/components/planning/ScheduleWorkoutDialog.tsx');
 
-  assert.equal(planned.includes('assignment created.'), false);
-  assert.equal(planned.includes('assignments created.'), false);
-  assert.equal(planned.includes('Send to Garmin uses the same manual delivery action as the assignments screen.'), false);
-  assert.equal(planned.includes('Workout scheduled.'), true);
-  assert.equal(planned.includes('Later'), true);
-  assert.equal(planned.includes('Send to Garmin now'), true);
+  assert.equal(dialog.includes('assignment created.'), false);
+  assert.equal(dialog.includes('assignments created.'), false);
+  assert.equal(dialog.includes('Send to Garmin uses the same manual delivery action as the assignments screen.'), false);
+  assert.equal(dialog.includes('Workout scheduled.'), true);
+  assert.equal(dialog.includes('Later'), true);
+  assert.equal(dialog.includes('Send to Garmin now'), true);
 });
 
-test('planned workout creation is guarded in direct and auto-schedule flows', () => {
+test('planned workout creation is guarded, and scheduling no longer creates planned copies', () => {
   const planned = read('src/app/screens/PlanningPlannedWorkouts.tsx');
   const templates = read('src/app/screens/PlanningTemplates.tsx');
+  const dialog = read('src/app/components/planning/ScheduleWorkoutDialog.tsx');
 
-  assert.equal(planned.includes('autoScheduleGateRef.current.run'), true);
-  assert.equal(planned.includes('handledAutoScheduleRequestIdsRef.current.has(clientRequestId)'), true);
-  assert.equal(planned.includes('handledAutoScheduleRequestIdsRef.current.add(clientRequestId)'), true);
+  // The Library hand-off that created a planned copy per schedule is gone.
+  assert.equal(planned.includes('autoScheduleGateRef'), false);
+  assert.equal(planned.includes('handledAutoScheduleRequestIdsRef'), false);
   assert.equal(planned.includes('clientRequestId: createRequestIdRef.current'), true);
-  assert.equal(planned.includes('clientRequestId,'), true);
+  assert.equal(dialog.includes('submitGateRef.current.run'), true);
+  assert.equal(dialog.includes('createPlannedWorkout'), false);
   assert.equal(templates.includes('saveGateRef.current.run'), true);
   assert.equal(templates.includes('clientRequestId: createRequestIdRef.current'), true);
-  assert.equal(templates.includes('createRequestId: createClientId()'), true);
   assert.equal(templates.includes('globalThis.crypto.randomUUID()'), false);
   assert.equal(planned.includes('globalThis.crypto.randomUUID()'), false);
 });

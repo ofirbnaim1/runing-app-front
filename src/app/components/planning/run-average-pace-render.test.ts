@@ -66,10 +66,13 @@ test('both scheduling entry points and pre-scheduling previews use the shared me
   assert.match(planned, /<RunAveragePace steps=\{form.mode === 'library' && libraryBehavior === 'use_as_is'/);
   assert.match(planned, /template\.templateId === form.sourceTemplateId\)\?\.steps \?\? \[\]/);
   assert.match(templates, /<RunAveragePace steps=\{form.steps\}/);
-  for (const source of [planned, read('PlanningAssignments.tsx')]) {
-    assert.match(source, /EstimateRows.map\(\(row\) => \(\s*<AthleteEstimateBreakdown/);
+  // Scheduling previews: the one schedule dialog (Library and Planned Workouts) and Scheduled Workouts.
+  const dialog = readFileSync(resolve('src/app/components/planning/ScheduleWorkoutDialog.tsx'), 'utf8');
+  for (const source of [dialog, read('PlanningAssignments.tsx')]) {
+    assert.match(source, /[eE]stimateRows.map\(\(row\) => \(\s*<AthleteEstimateBreakdown/);
     assert.match(source, /base10kPaceSeconds=\{row.base10kPaceSeconds\}/);
     assert.match(source, /previewPlannedWorkoutAssignments/);
     assert.match(source, /steps=\{row.steps\}/);
   }
+  assert.match(dialog, /previewWorkoutTemplateAssignments/);
 });

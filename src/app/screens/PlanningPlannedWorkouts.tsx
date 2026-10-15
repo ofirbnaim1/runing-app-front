@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
-import { CalendarCheck2, CalendarPlus, ClipboardList, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
-import { DateInputField } from '../components/DateRangeFields';
+import { Link, useLocation } from 'react-router';
+import { CalendarPlus, ClipboardList, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import {
   GlassEmptyState,
   GlassLoadingState,
-  KeyValueRow,
   PageHeader,
-  SegmentedControl,
   ToneBadge,
-  type SegmentOption,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import {
@@ -34,19 +30,15 @@ import {
 } from '../components/ui/dialog';
 import { BasicWorkoutStepEditor } from '../components/planning/BasicWorkoutStepEditor';
 import {
-  calculateSmartWorkoutTotals,
   cloneStepsWithNewKeys,
-  formatDistance,
-  formatDuration,
-  formatPace,
   generateStepKey,
 } from '../components/planning/workout-step-utils';
-import { AthleteEstimateBreakdown } from '../components/planning/AthleteEstimateBreakdown';
 import { RunAveragePace } from '../components/planning/RunAveragePace';
 import { buildWorkoutPreviewItems } from '../components/planning/workout-preview';
+import { ScheduleWorkoutDialog } from '../components/planning/ScheduleWorkoutDialog';
+import { scheduleSourceFromPlanned } from '../components/planning/schedule-dialog-state';
 import { createClientId } from '../utils/clientId';
 import {
-  assignPlannedWorkout,
   createPlannedWorkout,
   createWorkoutTemplate,
   deletePlannedWorkout,
@@ -55,29 +47,27 @@ import {
   getPlanningAthletes,
   getPlanningGroups,
   getWorkoutTemplates,
-  previewPlannedWorkoutAssignments,
-  sendAssignmentToGarmin,
   updatePlannedWorkout,
 } from '../api/coach';
 import type {
-  AssignedWorkout,
   Athlete,
   AthleteGroup,
-  CreateWorkoutAssignmentRequest,
   PlannedWorkout,
   PlannedWorkoutCreateRequest,
   PlannedWorkoutUpdateRequest,
   WorkoutStep,
-  WorkoutAssignmentPreviewItem,
   WorkoutTemplate,
 } from '../api/planning-contracts';
 import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
-import { formatAppDate, formatAppDateTime } from '../utils/formatters';
-import { describeCoachDeliveryFailure } from '../utils/garminDelivery';
+import { formatAppDateTime } from '../utils/formatters';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
 import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
 import { findPreselectedAthlete, readAssignAthleteId } from '../components/planning/assign-athlete-link';
+
+// Old planned workouts (before the Library could schedule directly). The route stays for old
+// links and old data; it is no longer in the coach navigation. Scheduling uses the same dialog
+// as the Library, with the planned-workout endpoints.
 
 type PlannedWorkoutCreateMode = 'library' | 'quick' | 'save_to_library';
 
@@ -91,71 +81,7 @@ type PlannedWorkoutFormState = {
 };
 
 type LibraryCreationBehavior = 'use_as_is' | 'customize_copy';
-type ScheduleMode = 'single' | 'multiple' | 'group';
-
-type ScheduleFormState = {
-  plannedWorkoutId: string;
-  scheduledDate: string;
-  mode: ScheduleMode;
-  athleteId: string;
-  athleteIds: string[];
-  groupId: string;
-};
-
-type AthleteEstimateRow = {
-  athleteId: string;
-  name: string;
-  base10kPaceSeconds: number | null;
-  totalSeconds: number;
-  totalMeters: number;
-  averagePace: string;
-  hasEstimate: boolean;
-  unavailableReason: 'missing_base_pace' | 'open_steps' | null;
-  steps: WorkoutStep[];
-};
-
-type ScheduleTemplateLocationState = {
-  scheduleTemplateId?: string;
-  createRequestId?: string;
-} | null;
-
-type PostScheduleState = {
-  assignments: AssignedWorkout[];
-  mode: ScheduleMode;
-  recipientSummary: string;
-};
-
 const SELECT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
-
-const SCHEDULE_MODE_OPTIONS: ReadonlyArray<SegmentOption<ScheduleMode>> = [
-  { value: 'single', label: 'Athlete' },
-  { value: 'multiple', label: 'Athletes' },
-  { value: 'group', label: 'Group' },
-];
-
-function emptyScheduleForm(plannedWorkoutId = '', athleteId = ''): ScheduleFormState {
-  return {
-    plannedWorkoutId,
-    scheduledDate: '',
-    mode: 'single',
-    athleteId,
-    athleteIds: [],
-    groupId: '',
-  };
-}
-
-function formatEstimateParts(totalSeconds: number, totalMeters: number, averagePace: string) {
-  const parts = [];
-  if (totalSeconds > 0) parts.push(formatDuration(totalSeconds));
-  if (totalMeters > 0) parts.push(formatDistance(totalMeters));
-  if (averagePace && averagePace !== '\u2014') parts.push(averagePace);
-  return parts.join(' · ');
-}
-
-function estimateUnavailableText(reason: AthleteEstimateRow['unavailableReason']) {
-  if (reason === 'open_steps') return 'Open steps do not have estimated distance or time.';
-  return 'Missing base pace — estimate unavailable';
-}
 
 function createDefaultStep(): WorkoutStep {
   return {
@@ -199,7 +125,6 @@ function toForm(plannedWorkout: PlannedWorkout): PlannedWorkoutFormState {
 
 export function PlanningPlannedWorkouts() {
   const location = useLocation();
-  const navigate = useNavigate();
   const { clubId, coachEmail } = getPlanningSession();
   const [plannedWorkouts, setPlannedWorkouts] = useState<PlannedWorkout[]>([]);
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
@@ -215,26 +140,15 @@ export function PlanningPlannedWorkouts() {
   const [libraryBehavior, setLibraryBehavior] = useState<LibraryCreationBehavior>('use_as_is');
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
-  const [scheduleOpen, setScheduleOpen] = useState(false);
-  const [scheduleForm, setScheduleForm] = useState<ScheduleFormState>(emptyScheduleForm());
-  const [scheduleError, setScheduleError] = useState('');
-  const [scheduling, setScheduling] = useState(false);
-  const [expandedEstimateAthletes, setExpandedEstimateAthletes] = useState<Set<string>>(new Set());
-  const [schedulePreviewItems, setSchedulePreviewItems] = useState<WorkoutAssignmentPreviewItem[]>([]);
-  const [schedulePreviewError, setSchedulePreviewError] = useState('');
+  const [scheduleTargetId, setScheduleTargetId] = useState<string | null>(null);
   const [postCreate, setPostCreate] = useState<{ plannedWorkoutId: string; name: string } | null>(null);
-  const [postSchedule, setPostSchedule] = useState<PostScheduleState | null>(null);
-  const [sendingPostSchedule, setSendingPostSchedule] = useState(false);
-  const [autoSchedulingTemplateId, setAutoSchedulingTemplateId] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<PlannedWorkout | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [openActionMenuKey, setOpenActionMenuKey] = useState<string | null>(null);
   const saveGateRef = useRef(createAsyncActionGate());
-  const autoScheduleGateRef = useRef(createAsyncActionGate());
-  const handledAutoScheduleRequestIdsRef = useRef(new Set<string>());
   const createRequestIdRef = useRef(createClientId());
-  // ?athleteId=… (from an athlete's page): the schedule dialog opens with that athlete chosen.
+  // Old ?athleteId=… links: the schedule dialog opens with that athlete chosen.
   const requestedAthleteId = readAssignAthleteId(location.search);
   const preselectedAthlete = useMemo(
     () => findPreselectedAthlete(athletes, requestedAthleteId),
@@ -267,173 +181,17 @@ export function PlanningPlannedWorkouts() {
     void loadData();
   }, [loadData]);
 
-  useEffect(() => {
-    const state = location.state as ScheduleTemplateLocationState;
-    const templateId = state?.scheduleTemplateId?.trim();
-    const clientRequestId = state?.createRequestId?.trim() || `schedule-template:${templateId}`;
-    if (!templateId
-      || autoSchedulingTemplateId === templateId
-      || handledAutoScheduleRequestIdsRef.current.has(clientRequestId)
-      || templates.length === 0) return;
-
-    const template = templates.find((item) => item.templateId === templateId);
-    if (!template) {
-      setError('The newly created library workout was not found.');
-      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-      return;
-    }
-
-    handledAutoScheduleRequestIdsRef.current.add(clientRequestId);
-    const prepareSchedule = async () => autoScheduleGateRef.current.run(async () => {
-      try {
-        setAutoSchedulingTemplateId(templateId);
-        setError('');
-        setSuccess('Preparing workout for scheduling...');
-        const created = await createPlannedWorkout({
-          clientRequestId,
-          clubId,
-          coachEmail,
-          sourceTemplateId: template.templateId,
-          name: template.name,
-          notes: template.notes,
-          status: 'active',
-          steps: [],
-        });
-        await loadData();
-        setPlannedWorkouts((current) =>
-          current.some((item) => item.plannedWorkoutId === created.plannedWorkoutId)
-            ? current
-            : [created, ...current],
-        );
-        setPostCreate(null);
-        setSuccess('Workout ready to schedule.');
-        openScheduleDialog(created.plannedWorkoutId);
-      } catch (err) {
-        setError(toApiError(err).message);
-      } finally {
-        setAutoSchedulingTemplateId(null);
-        navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
-      }
-    });
-
-    void prepareSchedule();
-  }, [autoSchedulingTemplateId, clubId, coachEmail, loadData, location.pathname, location.search, location.state, navigate, templates]);
-
   const sortedPlannedWorkouts = useMemo(
     () => [...plannedWorkouts].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
     [plannedWorkouts],
   );
 
   const activeTemplates = useMemo(() => templates.filter((template) => template.status !== 'archived'), [templates]);
-  const sortedAthletes = useMemo(
-    () => [...athletes].sort((a, b) => athleteDisplay(a).localeCompare(athleteDisplay(b))),
-    [athletes],
-  );
-  const sortedGroups = useMemo(() => [...groups].sort((a, b) => a.name.localeCompare(b.name)), [groups]);
   const previewItems = useMemo(() => buildWorkoutPreviewItems(form.steps), [form.steps]);
-  const scheduleTargetWorkout = useMemo(
-    () => plannedWorkouts.find((item) => item.plannedWorkoutId === scheduleForm.plannedWorkoutId) ?? null,
-    [plannedWorkouts, scheduleForm.plannedWorkoutId],
+  const scheduleTarget = useMemo(
+    () => plannedWorkouts.find((item) => item.plannedWorkoutId === scheduleTargetId) ?? null,
+    [plannedWorkouts, scheduleTargetId],
   );
-  const selectedGroup = useMemo(
-    () => groups.find((group) => group.groupId === scheduleForm.groupId) ?? null,
-    [groups, scheduleForm.groupId],
-  );
-  const scheduleRecipients = useMemo(() => {
-    if (scheduleForm.mode === 'single') {
-      const single = athletes.find((athlete) => athlete.athleteId === scheduleForm.athleteId);
-      return single ? [single] : [];
-    }
-    if (scheduleForm.mode === 'multiple') {
-      const ids = new Set(scheduleForm.athleteIds);
-      return athletes.filter((athlete) => ids.has(athlete.athleteId));
-    }
-    if (scheduleForm.mode === 'group' && selectedGroup) {
-      const memberIds = new Set(selectedGroup.memberAthleteIds || []);
-      return athletes.filter((athlete) => memberIds.has(athlete.athleteId));
-    }
-    return [];
-  }, [athletes, scheduleForm.athleteId, scheduleForm.athleteIds, scheduleForm.mode, selectedGroup]);
-
-  useEffect(() => {
-    if (!scheduleOpen || !scheduleForm.plannedWorkoutId || !scheduleForm.scheduledDate || scheduleRecipients.length === 0) {
-      setSchedulePreviewItems([]);
-      setSchedulePreviewError('');
-      return;
-    }
-
-    let cancelled = false;
-    setSchedulePreviewError('');
-    setSchedulePreviewItems([]);
-    void previewPlannedWorkoutAssignments(scheduleForm.plannedWorkoutId, {
-      clubId,
-      coachEmail,
-      scheduledDate: scheduleForm.scheduledDate,
-      athleteId: scheduleForm.mode === 'single' ? scheduleForm.athleteId : undefined,
-      athleteIds: scheduleForm.mode === 'multiple' ? scheduleForm.athleteIds : undefined,
-      groupId: scheduleForm.mode === 'group' ? scheduleForm.groupId : undefined,
-    }).then((response) => {
-      if (!cancelled) setSchedulePreviewItems(response.items);
-    }).catch((err) => {
-      if (!cancelled) {
-        setSchedulePreviewItems([]);
-        setSchedulePreviewError(toApiError(err).message);
-      }
-    });
-
-    return () => { cancelled = true; };
-  }, [clubId, coachEmail, scheduleForm, scheduleOpen, scheduleRecipients.length]);
-
-  const scheduleEstimateRows = useMemo<AthleteEstimateRow[]>(() => {
-    if (!scheduleTargetWorkout) return [];
-    return scheduleRecipients.map((athlete) => {
-      const base10kPaceSeconds = athlete.base10kPaceSeconds ?? null;
-      const preview = schedulePreviewItems.find((item) => item.athleteId === athlete.athleteId);
-      if (!preview) {
-        return {
-          athleteId: athlete.athleteId,
-          name: athleteDisplay(athlete),
-          base10kPaceSeconds: null,
-          totalSeconds: 0,
-          totalMeters: 0,
-          averagePace: '\u2014',
-          hasEstimate: false,
-          unavailableReason: 'open_steps',
-          steps: scheduleTargetWorkout.steps,
-        };
-      }
-
-      const totals = calculateSmartWorkoutTotals(preview.resolvedSteps, { base10kPaceSeconds });
-      const averagePace = totals.canComputeReliableAveragePace
-        ? formatPace((totals.totalSeconds / totals.totalMeters) * 1000)
-        : '\u2014';
-      const hasEstimate = totals.totalSeconds > 0 || totals.totalMeters > 0;
-      return {
-        athleteId: athlete.athleteId,
-        name: athleteDisplay(athlete),
-        base10kPaceSeconds,
-        totalSeconds: totals.totalSeconds,
-        totalMeters: totals.totalMeters,
-        averagePace,
-        hasEstimate,
-        unavailableReason: null,
-        steps: preview.resolvedSteps,
-      };
-    });
-  }, [schedulePreviewItems, scheduleRecipients, scheduleTargetWorkout]);
-  const scheduleRecipientSummary = useMemo(() => {
-    if (scheduleForm.mode === 'single') {
-      return scheduleRecipients.length === 1 ? `${athleteDisplay(scheduleRecipients[0])} — 1 athlete` : 'Single athlete';
-    }
-    if (scheduleForm.mode === 'multiple') {
-      return `${scheduleRecipients.length} athletes selected`;
-    }
-    if (scheduleForm.mode === 'group') {
-      const groupName = selectedGroup?.name || 'Selected group';
-      return `${groupName} — ${scheduleRecipients.length} athletes`;
-    }
-    return 'Recipients not selected';
-  }, [scheduleForm.mode, scheduleRecipients, selectedGroup?.name]);
 
   const openCreate = () => {
     setEditing(null);
@@ -452,56 +210,8 @@ export function PlanningPlannedWorkouts() {
   };
 
   const openScheduleDialog = (plannedWorkoutId: string) => {
-    setScheduleError('');
-    setScheduleForm(emptyScheduleForm(plannedWorkoutId, preselectedAthlete?.athleteId));
-    setScheduleOpen(true);
-  };
-
-  const toggleScheduleAthlete = (athleteId: string, checked: boolean) => {
-    setScheduleForm((current) => {
-      const next = new Set(current.athleteIds);
-      if (checked) next.add(athleteId);
-      else next.delete(athleteId);
-      return { ...current, athleteIds: [...next] };
-    });
-  };
-
-  const submitSchedule = async () => {
-    try {
-      setScheduleError('');
-      setScheduling(true);
-      setError('');
-      setSuccess('');
-
-      if (!scheduleForm.plannedWorkoutId.trim()) throw new Error('Planned workout is required.');
-      if (!scheduleForm.scheduledDate.trim()) throw new Error('Scheduled date is required.');
-      if (scheduleForm.mode === 'single' && !scheduleForm.athleteId.trim()) throw new Error('Select an athlete.');
-      if (scheduleForm.mode === 'multiple' && scheduleForm.athleteIds.length === 0) throw new Error('Select at least one athlete.');
-      if (scheduleForm.mode === 'group' && !scheduleForm.groupId.trim()) throw new Error('Select a group.');
-
-      const payload: CreateWorkoutAssignmentRequest = {
-        clubId,
-        coachEmail,
-        scheduledDate: scheduleForm.scheduledDate,
-        athleteId: scheduleForm.mode === 'single' ? scheduleForm.athleteId : undefined,
-        athleteIds: scheduleForm.mode === 'multiple' ? scheduleForm.athleteIds : undefined,
-        groupId: scheduleForm.mode === 'group' ? scheduleForm.groupId : undefined,
-      };
-      const response = await assignPlannedWorkout(scheduleForm.plannedWorkoutId, payload);
-
-      setScheduleOpen(false);
-      setPostCreate(null);
-      setPostSchedule({
-        assignments: response.items,
-        mode: scheduleForm.mode,
-        recipientSummary: scheduleRecipientSummary,
-      });
-      setSuccess('Workout scheduled.');
-    } catch (err) {
-      setScheduleError(toApiError(err).message);
-    } finally {
-      setScheduling(false);
-    }
+    setPostCreate(null);
+    setScheduleTargetId(plannedWorkoutId);
   };
 
   const savePlannedWorkout = async () => saveGateRef.current.run(async () => {
@@ -640,54 +350,6 @@ export function PlanningPlannedWorkouts() {
     }
   };
 
-  const sendPostScheduleToGarmin = async () => {
-    if (!postSchedule || postSchedule.assignments.length === 0) return;
-    try {
-      setSendingPostSchedule(true);
-      setError('');
-      setSuccess('');
-      const sendable = postSchedule.assignments.filter(
-        (assignment) => assignment.status === 'assigned' && (assignment.deliveryStatus === 'not_sent' || assignment.deliveryStatus === 'failed'),
-      );
-      if (sendable.length === 0) {
-        setPostSchedule(null);
-        setSuccess('No scheduled workouts need Garmin delivery.');
-        return;
-      }
-
-      const results = await Promise.all(sendable.map(async (assignment) => {
-        try {
-          const response = await sendAssignmentToGarmin(assignment.assignedWorkoutId);
-          return {
-            assignment,
-            ok: response.deliveryStatus !== 'failed',
-            message: describeCoachDeliveryFailure(response.lastDeliveryErrorCode).label,
-          };
-        } catch (err) {
-          return {
-            assignment,
-            ok: false,
-            message: toApiError(err).message,
-          };
-        }
-      }));
-
-      const sentCount = results.filter((result) => result.ok).length;
-      const failed = results.filter((result) => !result.ok);
-      setPostSchedule(null);
-      if (failed.length > 0) {
-        const firstFailure = failed[0];
-        setError(`${sentCount} sent, ${failed.length} failed. ${firstFailure.assignment.athleteEmail}: ${firstFailure.message}`);
-      }
-      if (sentCount > 0) {
-        setSuccess(`Sent ${sentCount} workout${sentCount === 1 ? '' : 's'} to Garmin.`);
-      }
-      await loadData();
-    } finally {
-      setSendingPostSchedule(false);
-    }
-  };
-
   const openDeleteDialog = (plannedWorkout: PlannedWorkout) => {
     setDeleteTarget(plannedWorkout);
     setDeleteOpen(true);
@@ -728,10 +390,14 @@ export function PlanningPlannedWorkouts() {
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
         title="Planned Workouts"
-        subtitle={`Editable copies prepared for scheduling · ${sortedPlannedWorkouts.length} planned`}
+        subtitle={`Older workouts made for scheduling · ${sortedPlannedWorkouts.length} planned`}
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 
+      <PlanningNotice tone="info">
+        New workouts are scheduled straight from the Library. This page keeps your older planned workouts.{' '}
+        <Link to="/planning/templates" className="g-link">Open Library</Link>
+      </PlanningNotice>
       {preselectedAthlete ? (
         <PlanningNotice tone="info">Choose a workout to schedule for {athleteDisplay(preselectedAthlete)}.</PlanningNotice>
       ) : null}
@@ -1060,196 +726,18 @@ export function PlanningPlannedWorkouts() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Schedule workout</DialogTitle>
-            <DialogDescription className="text-g-muted">Schedule this planned workout for athlete(s) or a group.</DialogDescription>
-          </DialogHeader>
-
-          <div className="flex min-w-0 flex-col gap-4">
-            <DateInputField
-              label="Scheduled date"
-              value={scheduleForm.scheduledDate}
-              onChange={(value) => setScheduleForm((current) => ({ ...current, scheduledDate: value }))}
-              clearable={false}
-              className="w-full min-w-0 max-w-full"
-            />
-
-            <div className="flex min-w-0 flex-col gap-2">
-              <span className="g-field-label">Assign to</span>
-              <SegmentedControl
-                ariaLabel="Assign to"
-                value={scheduleForm.mode}
-                onChange={(mode) =>
-                  setScheduleForm((current) => ({
-                    ...current,
-                    mode,
-                    athleteId: '',
-                    athleteIds: [],
-                    groupId: '',
-                  }))
-                }
-                options={SCHEDULE_MODE_OPTIONS}
-              />
-            </div>
-
-            {scheduleForm.mode === 'single' ? (
-              <label className="g-field">
-                <span className="g-field-label">Athlete</span>
-                <select
-                  value={scheduleForm.athleteId}
-                  onChange={(e) => setScheduleForm((current) => ({ ...current, athleteId: e.target.value }))}
-                  className={SELECT_CLASS}
-                >
-                  <option value="">Select athlete</option>
-                  {sortedAthletes.map((athlete) => (
-                    <option key={athlete.athleteId} value={athlete.athleteId}>
-                      {athleteDisplay(athlete)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : null}
-
-            {scheduleForm.mode === 'multiple' ? (
-              <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-                <legend className="g-field-label mb-2">Athletes</legend>
-                <div className="flex max-h-56 min-w-0 flex-col gap-1 overflow-y-auto rounded-g-md border border-g-hair bg-black/20 p-1.5">
-                  {sortedAthletes.map((athlete) => {
-                    const checked = scheduleForm.athleteIds.includes(athlete.athleteId);
-                    return (
-                      <label key={athlete.athleteId} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-g-sm px-2.5 py-1.5 hover:bg-white/5">
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) => toggleScheduleAthlete(athlete.athleteId, e.target.checked)}
-                          className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
-                        />
-                        <span className="min-w-0 truncate text-sm text-g-text">{athleteDisplay(athlete)}</span>
-                        <span className="g-small g-muted min-w-0 truncate">{athlete.email}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-            ) : null}
-
-            {scheduleForm.mode === 'group' ? (
-              <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
-                <legend className="g-field-label mb-2">Group</legend>
-                {sortedGroups.length === 0 ? (
-                  <p className="g-small g-muted m-0">No groups yet.</p>
-                ) : (
-                  <div className="flex max-h-64 min-w-0 flex-col gap-1.5 overflow-y-auto">
-                    {sortedGroups.map((group) => (
-                      <label
-                        key={group.groupId}
-                        className={`flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border px-3.5 py-2 ${scheduleForm.groupId === group.groupId ? 'border-g-accent/50 bg-actual/10' : 'border-g-hair bg-white/[0.03] hover:bg-white/5'}`}
-                      >
-                        <input
-                          type="radio"
-                          name="schedule-group"
-                          value={group.groupId}
-                          checked={scheduleForm.groupId === group.groupId}
-                          onChange={(e) => setScheduleForm((current) => ({ ...current, groupId: e.target.value }))}
-                          className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
-                        />
-                        <span className="min-w-0 flex-1 truncate text-sm text-g-text">{group.name}</span>
-                        <span className="g-small g-muted g-num shrink-0">{group.memberCount} members</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </fieldset>
-            ) : null}
-
-            {scheduleTargetWorkout ? (
-              <div className="g-tile flex min-w-0 flex-col gap-3">
-                <span className="g-label">Scheduled Preview</span>
-                <div className="flex min-w-0 flex-col gap-1">
-                  <KeyValueRow label="Workout" value={scheduleTargetWorkout.name} />
-                  <KeyValueRow label="Date" value={scheduleForm.scheduledDate ? formatAppDate(scheduleForm.scheduledDate) : 'Not selected'} />
-                  <KeyValueRow label="Recipients" value={scheduleRecipientSummary} />
-                </div>
-
-                <div className="flex min-w-0 flex-col gap-1.5">
-                  <p className="g-small m-0 font-medium text-g-text-2">Estimated workout by athlete</p>
-                  {scheduleEstimateRows.length === 0 ? (
-                    <p className="g-small g-muted m-0">Select recipient athletes to view estimates.</p>
-                  ) : (
-                    <div className="flex flex-col gap-1.5 text-xs">
-                      {scheduleEstimateRows.map((row) => (
-                        <AthleteEstimateBreakdown
-                          key={row.athleteId}
-                          steps={row.steps}
-                          base10kPaceSeconds={row.base10kPaceSeconds}
-                          expanded={expandedEstimateAthletes.has(row.athleteId)}
-                          onToggle={() => setExpandedEstimateAthletes((current) => { const next = new Set(current); next.has(row.athleteId) ? next.delete(row.athleteId) : next.add(row.athleteId); return next; })}
-                          name={row.name}
-                          summary={row.hasEstimate ? formatEstimateParts(row.totalSeconds, row.totalMeters, row.averagePace) : estimateUnavailableText(row.unavailableReason)}
-                          unavailable={row.steps === scheduleTargetWorkout.steps ? (schedulePreviewError || estimateUnavailableText(row.unavailableReason)) : null}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : null}
-          </div>
-
-          {scheduleError ? <PlanningNotice tone="error">{scheduleError}</PlanningNotice> : null}
-
-          <DialogFooter className="gap-2">
-            <button type="button" className="g-btn" onClick={() => setScheduleOpen(false)}>
-              Cancel
-            </button>
-            <button type="button" className="g-btn g-btn-accent" onClick={() => void submitSchedule()} disabled={scheduling}>
-              {scheduling ? 'Scheduling...' : 'Schedule workout'}
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={Boolean(postSchedule)} onOpenChange={(open) => (!open ? setPostSchedule(null) : null)}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Workout scheduled.</DialogTitle>
-            <DialogDescription className="text-g-muted">
-              {postSchedule?.recipientSummary ?? ''}
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="g-tile flex min-w-0 items-center gap-3">
-            <span className="g-state-icon shrink-0" aria-hidden="true">
-              <CalendarCheck2 />
-            </span>
-            <div className="flex min-w-0 flex-col gap-1">
-              <p className="g-h3 m-0">Ready to deliver</p>
-              <p className="g-small g-muted m-0">Your schedule is saved and can be sent to Garmin now or later.</p>
-            </div>
-          </div>
-
-          <DialogFooter className="gap-2">
-            <button
-              type="button"
-              className="g-btn"
-              onClick={() => setPostSchedule(null)}
-              disabled={sendingPostSchedule}
-            >
-              Later
-            </button>
-            <button
-              type="button"
-              className="g-btn g-btn-accent"
-              onClick={() => void sendPostScheduleToGarmin()}
-              disabled={sendingPostSchedule || !postSchedule?.assignments.length}
-            >
-              {sendingPostSchedule ? 'Sending...' : postSchedule?.mode === 'single' ? 'Send to Garmin now' : 'Send all to Garmin'}
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ScheduleWorkoutDialog
+        open={Boolean(scheduleTarget)}
+        onOpenChange={(open) => (!open ? setScheduleTargetId(null) : null)}
+        source={scheduleTarget ? scheduleSourceFromPlanned(scheduleTarget) : null}
+        athletes={athletes}
+        groups={groups}
+        initialAthleteId={preselectedAthlete?.athleteId}
+        onScheduled={() => {
+          setError('');
+          setSuccess('Workout scheduled.');
+        }}
+      />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">
