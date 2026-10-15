@@ -781,6 +781,11 @@ export interface WorkoutComplianceStepDto {
   targetType?: 'pace' | 'heart_rate' | 'none' | string | null;
   targetLow?: number | null;
   targetHigh?: number | null;
+  /**
+   * Easy steps (rules v2): targetLow..targetHigh is the easy range and only running faster than
+   * targetLow - tolerance counts against the step. Slower is never a problem.
+   */
+  oneSided?: boolean | null;
   tolerance?: number | null;
   actualValue?: number | null;
   result?: ComplianceStepResult | null;

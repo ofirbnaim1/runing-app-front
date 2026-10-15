@@ -450,11 +450,26 @@ export interface AthleteWeeklySummaryResponse {
   durationSeconds?: number;
   targetKm?: number | null;
   targetProgress?: number | null;
+  /** Due workouts: doneCount + missedCount (upcoming ones are not due). */
+  dueCount?: number;
+  /** Adherence: doneCount / dueCount (0-1), null while nothing is due. */
+  adherenceRate?: number | null;
+  /** Workouts with a compliance score: the base of avgComplianceScore. */
+  scoredCount?: number;
+  /** Execution: mean score of the executed workouts (0-1), null when none has one. Name kept for compatibility. */
   avgComplianceScore?: number | null;
 }
 
 export type CoachGarminStatus = 'connected' | 'needs_reconnect' | 'not_connected' | string;
-export type CoachAttentionReason = 'missed_workouts' | 'low_compliance' | 'garmin_reconnect' | 'no_recent_run' | string;
+/** Needs-attention reasons, most urgent first (the backend sends them in this order). */
+export type CoachAttentionReason =
+  | 'delivery_failed'
+  | 'missed_workouts'
+  | 'low_adherence'
+  | 'low_compliance'
+  | 'garmin_reconnect'
+  | 'no_recent_run'
+  | string;
 
 export interface CoachDashboardDevices {
   connected?: number;
@@ -467,7 +482,10 @@ export interface CoachNeedsAttentionItem {
   displayName?: string | null;
   reasons: CoachAttentionReason[];
   missedCount?: number | null;
+  /** The athlete's weekly execution (avgComplianceScore). */
   complianceScore?: number | null;
+  /** The athlete's weekly adherence (done / due), null while nothing is due. */
+  adherenceRate?: number | null;
   lastRunDate?: string | null;
   garminStatus?: CoachGarminStatus | null;
 }
@@ -499,8 +517,13 @@ export interface CoachDashboardResponse {
   partialCount?: number;
   missedCount?: number;
   upcomingCount?: number;
+  /** Team due workouts: doneCount + missedCount. */
+  dueCount?: number;
   distanceKm?: number;
+  /** Team execution: mean of every stored compliance score of the week (0-1). */
   teamCompliance?: number | null;
+  /** Team adherence: doneCount / dueCount (0-1), null while nothing is due. */
+  teamAdherence?: number | null;
   devices?: CoachDashboardDevices | null;
   needsAttention?: CoachNeedsAttentionItem[] | null;
   upcoming?: CoachUpcomingDay[] | null;
@@ -517,10 +540,14 @@ export interface CoachRosterAthlete {
   weekDistanceKm?: number | null;
   weekTargetKm?: number | null;
   weekTargetProgress?: number | null;
+  /** Weekly execution (avgComplianceScore). */
   weekCompliance?: number | null;
+  /** Weekly adherence (adherenceRate), null while nothing is due. */
+  weekAdherence?: number | null;
   doneCount?: number | null;
   plannedCount?: number | null;
   missedCount?: number | null;
+  dueCount?: number | null;
   lastRunDate?: string | null;
   garminStatus?: CoachGarminStatus | null;
   flags?: CoachAttentionReason[] | null;
@@ -533,8 +560,12 @@ export interface CoachRosterGroup {
   plannedCount?: number;
   doneCount?: number;
   missedCount?: number;
+  dueCount?: number;
   distanceKm?: number;
+  /** Execution: plain mean of the members' weekCompliance. */
   compliance?: number | null;
+  /** Adherence: summed doneCount / summed dueCount, null while nothing is due. */
+  adherence?: number | null;
   needsAttentionCount?: number;
 }
 

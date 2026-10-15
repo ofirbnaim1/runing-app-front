@@ -224,10 +224,14 @@ export type RosterRow = {
   weekDistanceKm: number | null;
   weekTargetKm: number | null;
   weekTargetProgress: number | null;
+  /** Execution: how well the done runs hit their targets (0-1). */
   weekCompliance: number | null;
+  /** Adherence: done / due (0-1), null while nothing is due. */
+  weekAdherence: number | null;
   doneCount: number | null;
   plannedCount: number | null;
   missedCount: number | null;
+  dueCount: number | null;
   lastRunDate: string | null;
   garminStatus: string | null;
   flags: string[];
@@ -277,9 +281,11 @@ export function buildRosterRows(
       weekTargetKm: numberOrNull(stats?.weekTargetKm),
       weekTargetProgress: numberOrNull(stats?.weekTargetProgress),
       weekCompliance: numberOrNull(stats?.weekCompliance),
+      weekAdherence: numberOrNull(stats?.weekAdherence),
       doneCount: numberOrNull(stats?.doneCount),
       plannedCount: numberOrNull(stats?.plannedCount),
       missedCount: numberOrNull(stats?.missedCount),
+      dueCount: numberOrNull(stats?.dueCount),
       lastRunDate: stats?.lastRunDate || null,
       garminStatus: stats?.garminStatus || null,
       flags: Array.isArray(stats?.flags) ? stats.flags.filter(Boolean) : [],

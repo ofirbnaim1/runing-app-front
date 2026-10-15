@@ -108,6 +108,19 @@ test('roster rows join stats by athlete and keep unknown stats null', () => {
   assert.equal(avi.groupName, 'Advanced');
 });
 
+test('roster rows keep adherence and execution apart', () => {
+  const rows = buildRosterRows(athletes, [
+    { ...roster[0], weekAdherence: 0.75, doneCount: 3, missedCount: 1, dueCount: 4, plannedCount: 5 },
+    { ...roster[1] },
+  ]);
+  assert.equal(rows[0].weekAdherence, 0.75);
+  assert.equal(rows[0].weekCompliance, 0.88);
+  assert.equal(rows[0].dueCount, 4);
+  // An older roster without the new fields leaves them null, never a made-up 0.
+  assert.equal(rows[1].weekAdherence, null);
+  assert.equal(rows[1].dueCount, null);
+});
+
 test('roster rows without the D3 roster fall back to planning groups', () => {
   const rows = buildRosterRows(athletes, null, [
     { groupId: 'g9', name: 'Old', memberAthleteIds: ['a1'], status: 'archived' },
