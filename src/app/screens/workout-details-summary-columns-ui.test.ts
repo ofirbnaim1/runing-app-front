@@ -94,7 +94,7 @@ test('header summary remains one row and omits the planned origin subtitle', () 
 test('Main Set summary explicitly labels distance-weighted planned and actual averages', () => {
   assert.match(source, />Planned avg<\/dt>/);
   assert.match(source, />Actual avg<\/dt>/);
-  assert.match(source, /summarizeMainSetPaces\(allMainSetGroups\)/);
+  assert.match(source, /summarizeMainSetPaces\(allMainSetGroups, \{ oneSided: oneSidedTargets \}\)/);
   assert.match(helper, /plannedWeightedSeconds \+= plannedPace \* plannedDistance/);
   assert.match(helper, /actualTimeSeconds \+= group\.actualSummary\.timeSeconds/);
   assert.match(helper, /actualTimeSeconds \/ actualDistanceKm/);
@@ -161,4 +161,13 @@ test('delta status uses its own palette and never relies on color alone', () => 
   for (const token of ['--color-status-on-target', '--color-status-slow', '--color-status-fast']) {
     assert.match(theme, new RegExp(token));
   }
+});
+
+test('easy (one-sided) steps show their target as a range and never call slower a problem', () => {
+  assert.match(source, /const oneSidedTargets = useMemo\(\(\) => indexOneSidedPaceTargets\(workout\?\.compliance\?\.steps\), \[workout\]\);/);
+  assert.match(source, /const delta = easy \? getEasyPaceDeltaLabel\(group, isPlannedOnly, easy\) : getPaceDeltaLabel\(group, isPlannedOnly\);/);
+  assert.match(source, /describeOneSidedPaceDelta\(evaluateOneSidedPace\(getActualPaceSecondsForDisplay\(group\), easy\.range, easy\.tolerance\)\)/);
+  assert.match(source, /\{easy \? <EasyTargetLabel easy=\{easy\} \/> : getPlannedPaceLabel\(group\)\}/);
+  assert.match(source, /<PaceTargetLegend hasEasySteps=\{hasEasyMainSetSteps\} \/>/);
+  assert.match(source, /Easy steps: \{EASY_SLOWER_IS_FINE\.toLowerCase\(\)\}/);
 });

@@ -138,6 +138,44 @@ export function describePaceTargetDelta(delta: PaceTargetDelta | null): PaceTarg
   return { status: 'fast', text: `−${clock}`, word: 'too fast', description: `${clock} per km faster than the target pace` };
 }
 
+// Easy steps (compliance `oneSided`, rules v2): the target is the easy range and is judged on one
+// side only. Running faster than the fast end by more than the tolerance is "too fast"; anything
+// slower is fine and never shown as a problem.
+export const EASY_SLOWER_IS_FINE = 'Slower is fine on easy running';
+
+/** An easy step's target: the easy range (fast end .. planned pace) and the backend tolerance in s/km. */
+export type OneSidedPaceTarget = { range: PaceTargetRange; tolerance: number | null };
+
+/**
+ * One-sided check for an easy step. `fast` carries the gap to the fast end (negative); `on_target`
+ * carries how far slower than the range the run was (positive, which is fine) or 0 inside it.
+ */
+export function evaluateOneSidedPace(actualPaceSeconds: number | null, target: PaceTargetRange | null, toleranceSeconds: number | null = null): PaceTargetDelta | null {
+  if (!target || actualPaceSeconds == null || !Number.isFinite(actualPaceSeconds) || actualPaceSeconds <= 0) {
+    return null;
+  }
+
+  const actual = Math.round(actualPaceSeconds);
+  const fastest = Math.round(target.fastestSeconds);
+  const slowest = Math.round(target.slowestSeconds);
+  const tolerance = toleranceSeconds != null && Number.isFinite(toleranceSeconds) && toleranceSeconds > 0 ? toleranceSeconds : 0;
+  if (actual < fastest - tolerance) return { status: 'fast', deltaSeconds: actual - fastest };
+  return { status: 'on_target', deltaSeconds: actual > slowest ? actual - slowest : 0 };
+}
+
+/** Like describePaceTargetDelta, but slower than an easy range reads as fine, never as "slow". */
+export function describeOneSidedPaceDelta(delta: PaceTargetDelta | null): PaceTargetDeltaView {
+  if (delta?.status === 'on_target' && delta.deltaSeconds > 0) {
+    return {
+      status: 'on_target',
+      text: '✓',
+      word: 'easy',
+      description: `${formatDeltaClock(delta.deltaSeconds)} per km slower than the easy range. ${EASY_SLOWER_IS_FINE}`,
+    };
+  }
+  return describePaceTargetDelta(delta);
+}
+
 export function getActualPaceSecondsForDisplay(group: WorkoutStepGroupDto) {
   if (!group.hasActualData) {
     return null;
@@ -189,16 +227,25 @@ export function getPlannedRestLabel(groups: WorkoutStepGroupDto[], runGroup: Wor
   return '—';
 }
 
-export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[]) {
+export type MainSetSummaryOptions = {
+  /** Easy (one-sided) targets by stepIndex, from the compliance steps. */
+  oneSided?: ReadonlyMap<number, OneSidedPaceTarget>;
+};
+
+export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[], options: MainSetSummaryOptions = {}) {
   let plannedWeightedSeconds = 0;
   let plannedWeightedFastest = 0;
   let plannedWeightedSlowest = 0;
+  let plannedWeightedTolerance = 0;
   let plannedDistanceKm = 0;
+  let pacedGroups = 0;
+  let oneSidedGroups = 0;
   let actualTimeSeconds = 0;
   let actualDistanceKm = 0;
 
   for (const group of groups) {
-    const plannedPace = getPlannedPaceSeconds(group);
+    const easy = options.oneSided?.get(group.stepIndex) ?? null;
+    const plannedPace = getPlannedPaceSeconds(group) ?? easy?.range.slowestSeconds ?? null;
     if (plannedPace) {
       const plannedDistance = group.plannedDistanceKm > 0
         ? group.plannedDistanceKm
@@ -206,11 +253,14 @@ export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[]) {
           ? group.plannedTimeSeconds / plannedPace
           : 0;
       if (plannedDistance > 0) {
-        const range = getPlannedPaceRange(group) ?? { fastestSeconds: plannedPace, slowestSeconds: plannedPace };
+        const range = easy?.range ?? getPlannedPaceRange(group) ?? { fastestSeconds: plannedPace, slowestSeconds: plannedPace };
         plannedWeightedSeconds += plannedPace * plannedDistance;
         plannedWeightedFastest += range.fastestSeconds * plannedDistance;
         plannedWeightedSlowest += range.slowestSeconds * plannedDistance;
+        plannedWeightedTolerance += (easy?.tolerance ?? 0) * plannedDistance;
         plannedDistanceKm += plannedDistance;
+        pacedGroups += 1;
+        if (easy) oneSidedGroups += 1;
       }
     }
 
@@ -225,7 +275,11 @@ export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[]) {
     ? { fastestSeconds: plannedWeightedFastest / plannedDistanceKm, slowestSeconds: plannedWeightedSlowest / plannedDistanceKm }
     : null;
   const actual = actualDistanceKm > 0 ? actualTimeSeconds / actualDistanceKm : null;
-  const delta = describePaceTargetDelta(evaluatePaceAgainstTarget(actual, plannedRange));
+  // A main set made only of easy steps is judged on one side: slower than the easy range is fine.
+  const oneSided = pacedGroups > 0 && oneSidedGroups === pacedGroups;
+  const delta = oneSided
+    ? describeOneSidedPaceDelta(evaluateOneSidedPace(actual, plannedRange, plannedWeightedTolerance / plannedDistanceKm))
+    : describePaceTargetDelta(evaluatePaceAgainstTarget(actual, plannedRange));
 
   return {
     plannedSeconds: planned,
@@ -234,6 +288,7 @@ export function summarizeMainSetPaces(groups: WorkoutStepGroupDto[]) {
     actualLabel: formatPace(actual),
     deltaLabel: delta.text,
     delta,
+    oneSided,
   };
 }
 

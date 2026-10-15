@@ -3,7 +3,10 @@ import test from 'node:test';
 import type { WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts.ts';
 import { formatPace } from './formatters.ts';
 import {
+  EASY_SLOWER_IS_FINE,
+  describeOneSidedPaceDelta,
   describePaceTargetDelta,
+  evaluateOneSidedPace,
   evaluatePaceAgainstTarget,
   formatWorkoutSplit,
   getActualPaceSecondsForDisplay,
@@ -182,4 +185,50 @@ test('normalizes legacy active and main steps as Run', () => {
   assert.equal(normalizeWorkoutStepType('main'), 'Run');
   assert.equal(normalizeWorkoutStepType('easy'), 'Run');
   assert.equal(normalizeWorkoutStepType('recovery'), 'Recovery');
+});
+
+test('easy steps are judged on one side: slower than the easy range is fine, only too fast counts', () => {
+  const easyRange = { fastestSeconds: 296, slowestSeconds: 334 };
+  // Slower than the range: on target, carrying how much slower (never "slow").
+  assert.deepEqual(evaluateOneSidedPace(360, easyRange, 9), { status: 'on_target', deltaSeconds: 26 });
+  assert.deepEqual(evaluateOneSidedPace(310, easyRange, 9), { status: 'on_target', deltaSeconds: 0 });
+  // Faster within the tolerance is still fine; beyond it is too fast.
+  assert.deepEqual(evaluateOneSidedPace(290, easyRange, 9), { status: 'on_target', deltaSeconds: 0 });
+  assert.deepEqual(evaluateOneSidedPace(280, easyRange, 9), { status: 'fast', deltaSeconds: -16 });
+  assert.deepEqual(evaluateOneSidedPace(290, easyRange, null), { status: 'fast', deltaSeconds: -6 });
+  assert.equal(evaluateOneSidedPace(null, easyRange, 9), null);
+
+  const slower = describeOneSidedPaceDelta(evaluateOneSidedPace(360, easyRange, 9));
+  assert.equal(slower.status, 'on_target');
+  assert.equal(slower.text, '✓');
+  assert.equal(slower.word, 'easy');
+  assert.match(slower.description, /0:26 per km slower than the easy range\. Slower is fine on easy running/);
+  assert.equal(describeOneSidedPaceDelta(evaluateOneSidedPace(280, easyRange, 9)).word, 'too fast');
+  assert.equal(EASY_SLOWER_IS_FINE, 'Slower is fine on easy running');
+});
+
+test('a main set of easy steps is summarised one-sided, a mixed one keeps the two-sided check', () => {
+  const nbsp = String.fromCharCode(160);
+  const enDash = String.fromCharCode(8211);
+  const easyRun = group({
+    stepIndex: 1,
+    plannedDistanceKm: 8,
+    plannedPace: 334,
+    plannedPaceMin: 334,
+    plannedPaceMax: 334,
+    actualSummary: { distanceKm: 8, time: '00:48:00', timeSeconds: 2880, avgPace: '06:00', avgHr: 140, lapCount: 8 },
+  });
+  const oneSided = new Map([[1, { range: { fastestSeconds: 296, slowestSeconds: 334 }, tolerance: 9 }]]);
+
+  const easy = summarizeMainSetPaces([easyRun], { oneSided });
+  assert.equal(easy.oneSided, true);
+  assert.equal(easy.plannedLabel, `4:56${enDash}5:34${nbsp}/km`);
+  assert.equal(easy.delta.status, 'on_target');
+  assert.equal(easy.deltaLabel, '✓');
+
+  // Without the compliance info the same run reads as slow against the single planned pace.
+  assert.equal(summarizeMainSetPaces([easyRun]).delta.status, 'slow');
+
+  const rep = group({ stepIndex: 2, plannedPace: 255, plannedPaceMin: 250, plannedPaceMax: 260 });
+  assert.equal(summarizeMainSetPaces([easyRun, rep], { oneSided }).oneSided, false);
 });

@@ -7,10 +7,13 @@ import {
   buildPaceChartInputs,
   describeActivityMatchSource,
   describeComplianceResult,
+  formatEasyTargetLabel,
   formatStepsFraction,
   getComplianceScorePercent,
+  getOneSidedPaceTarget,
   getStatusBadgeDetail,
   indexComplianceSteps,
+  indexOneSidedPaceTargets,
   scoreToPercent,
 } from './workoutCompliance.ts';
 
@@ -164,4 +167,50 @@ test('chart inputs skip recoveries, label reps and join compliance on stepIndex'
   assert.equal(inputs[3].actualSeconds, null);
   const plannedOnly = buildPaceChartInputs([group(1, 'active')], new Map(), { includeActual: false });
   assert.equal(plannedOnly[0].actualSeconds, null);
+});
+
+test('easy (one-sided) steps read their target as the easy range', () => {
+  const easyStep = { stepIndex: 3, oneSided: true, targetType: 'pace', targetLow: 296, targetHigh: 334, tolerance: 8.9 };
+  assert.deepEqual(getOneSidedPaceTarget(easyStep), { range: { fastestSeconds: 296, slowestSeconds: 334 }, tolerance: 8.9 });
+  // Bounds in either order, or only one bound, still give a range.
+  assert.deepEqual(getOneSidedPaceTarget({ ...easyStep, targetLow: 334, targetHigh: 296 })?.range, { fastestSeconds: 296, slowestSeconds: 334 });
+  assert.deepEqual(getOneSidedPaceTarget({ ...easyStep, targetHigh: null })?.range, { fastestSeconds: 296, slowestSeconds: 296 });
+  assert.equal(getOneSidedPaceTarget({ ...easyStep, tolerance: null })?.tolerance, null);
+  // Not one-sided, a heart-rate target or no bounds: no easy target.
+  assert.equal(getOneSidedPaceTarget({ ...easyStep, oneSided: false }), null);
+  assert.equal(getOneSidedPaceTarget({ ...easyStep, targetType: 'heart_rate' }), null);
+  assert.equal(getOneSidedPaceTarget({ ...easyStep, targetLow: null, targetHigh: 0 }), null);
+  assert.equal(getOneSidedPaceTarget(null), null);
+
+  const index = indexOneSidedPaceTargets([easyStep, { stepIndex: 4, result: 'fast' }, { ...easyStep, targetLow: 100 }]);
+  assert.deepEqual([...index.keys()], [3]);
+  assert.equal(index.get(3)?.range.fastestSeconds, 296);
+
+  const nbsp = String.fromCharCode(160);
+  const enDash = String.fromCharCode(8211);
+  assert.equal(formatEasyTargetLabel({ range: { fastestSeconds: 320, slowestSeconds: 345 }, tolerance: null }), `Easy · 5:20${enDash}5:45${nbsp}/km`);
+});
+
+test('a slower easy step is never shown as a problem', () => {
+  const view = describeComplianceResult({ stepIndex: 1, oneSided: true, result: 'in_range' });
+  assert.equal(view?.label, 'Hit');
+  assert.equal(view?.tone, 'actual');
+  assert.match(view?.description ?? '', /Slower is fine on easy running/);
+  // Even a stored "slow" on an easy step reads as fine.
+  assert.equal(describeComplianceResult({ stepIndex: 1, oneSided: true, result: 'slow', paceScore: 0 })?.tone, 'actual');
+  // Too fast still counts.
+  assert.equal(describeComplianceResult({ stepIndex: 1, oneSided: true, result: 'fast', paceScore: 0.5, tooFast: true })?.label, 'Fast');
+  // A two-sided step that is slow stays a problem.
+  assert.equal(describeComplianceResult({ stepIndex: 1, result: 'slow', paceScore: 0 })?.tone, 'missed');
+});
+
+test('the pace chart draws an easy step against its easy range', () => {
+  const [easyBar] = buildPaceChartInputs(
+    [group(1, 'active', { plannedPace: 334, plannedPaceMin: 334, plannedPaceMax: 334, actualPace: 360 })],
+    new Map([[1, { stepIndex: 1, oneSided: true, targetType: 'pace', targetLow: 296, targetHigh: 334, tolerance: 9, result: 'in_range' }]]),
+    { includeActual: true },
+  );
+  assert.equal(easyBar.plannedFastest, 296);
+  assert.equal(easyBar.plannedSlowest, 334);
+  assert.equal(easyBar.tone, 'actual');
 });

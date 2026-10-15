@@ -9,11 +9,15 @@ import type {
 } from '../api/contracts';
 import type { ExecutionStatus } from '../api/execution-status';
 import {
+  EASY_SLOWER_IS_FINE,
+  evaluateOneSidedPace,
   evaluatePaceAgainstTarget,
   getActualPaceSecondsForDisplay,
   getPlannedPaceRange,
   normalizeWorkoutStepType,
+  type OneSidedPaceTarget,
 } from './workoutDetailsPresentation.ts';
+import { formatPaceRange } from './formatters.ts';
 
 export type ComplianceTone = 'actual' | 'partial' | 'missed' | 'planned' | 'neutral';
 
@@ -72,6 +76,11 @@ export function describeComplianceResult(step: WorkoutComplianceStepDto | null |
   if (!step?.result) return null;
   const offTargetTone: ComplianceTone = isFiniteNumber(step.paceScore) && step.paceScore <= 0 ? 'missed' : 'partial';
 
+  // Easy steps are one-sided: slower than the easy range is never a problem.
+  if (step.oneSided === true && (step.result === 'in_range' || step.result === 'slow')) {
+    return { label: 'Hit', tone: 'actual', description: `Within the easy range or slower. ${EASY_SLOWER_IS_FINE}` };
+  }
+
   switch (step.result) {
     case 'in_range':
       return { label: 'Hit', tone: 'actual', description: 'Within the target range' };
@@ -105,6 +114,44 @@ export function indexComplianceSteps(steps: ReadonlyArray<WorkoutComplianceStepD
     if (isFiniteNumber(step?.stepIndex) && !index.has(step.stepIndex)) index.set(step.stepIndex, step);
   });
   return index;
+}
+
+function positivePace(value: number | null | undefined): number | null {
+  return isFiniteNumber(value) && value > 0 ? value : null;
+}
+
+/**
+ * An easy step's one-sided pace target (`oneSided` with a pace target): the easy range
+ * targetLow..targetHigh (fast end .. planned pace) and its tolerance. Null for any other step.
+ */
+export function getOneSidedPaceTarget(step: WorkoutComplianceStepDto | null | undefined): OneSidedPaceTarget | null {
+  if (!step || step.oneSided !== true) return null;
+  if (step.targetType && step.targetType !== 'pace') return null;
+  const low = positivePace(step.targetLow);
+  const high = positivePace(step.targetHigh);
+  const first = low ?? high;
+  const second = high ?? low;
+  if (first === null || second === null) return null;
+  return {
+    range: { fastestSeconds: Math.min(first, second), slowestSeconds: Math.max(first, second) },
+    tolerance: isFiniteNumber(step.tolerance) && step.tolerance > 0 ? step.tolerance : null,
+  };
+}
+
+/** One-sided targets by stepIndex (first entry wins), for the step table, the chart and the summary. */
+export function indexOneSidedPaceTargets(steps: ReadonlyArray<WorkoutComplianceStepDto> | null | undefined): Map<number, OneSidedPaceTarget> {
+  const index = new Map<number, OneSidedPaceTarget>();
+  (steps ?? []).forEach((step) => {
+    if (!isFiniteNumber(step?.stepIndex) || index.has(step.stepIndex)) return;
+    const target = getOneSidedPaceTarget(step);
+    if (target) index.set(step.stepIndex, target);
+  });
+  return index;
+}
+
+/** "Easy · 5:20–5:45 /km": an easy step's target always reads as a range. */
+export function formatEasyTargetLabel(target: OneSidedPaceTarget): string {
+  return `Easy · ${formatPaceRange(target.range.fastestSeconds, target.range.slowestSeconds)}`;
 }
 
 /** "Linked from your watch workout" / "Linked manually", or null when not linked. */
@@ -245,14 +292,17 @@ export function buildPaceChartInputs(
     })
     .map((group) => {
       if (normalizeWorkoutStepType(group.intensity) === 'Run') runNumber += 1;
-      const range = getPlannedPaceRange(group);
+      const complianceStep = complianceSteps.get(group.stepIndex);
+      // An easy step draws its easy range, so a slower bar still sits on target.
+      const easy = getOneSidedPaceTarget(complianceStep);
+      const range = easy?.range ?? getPlannedPaceRange(group);
       const actual = options.includeActual && group.hasReliableMapping !== false ? getActualPaceSecondsForDisplay(group) : null;
-      const result = describeComplianceResult(complianceSteps.get(group.stepIndex));
+      const result = describeComplianceResult(complianceStep);
       let tone: ComplianceTone = 'neutral';
       if (result) tone = result.tone;
       else if (actual == null) tone = range ? 'missed' : 'neutral';
       else {
-        const delta = evaluatePaceAgainstTarget(actual, range);
+        const delta = easy ? evaluateOneSidedPace(actual, easy.range, easy.tolerance) : evaluatePaceAgainstTarget(actual, range);
         tone = !delta ? 'actual' : delta.status === 'on_target' ? 'actual' : 'partial';
       }
       return {
