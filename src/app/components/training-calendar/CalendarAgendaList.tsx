@@ -2,6 +2,7 @@ import { ChevronRight } from 'lucide-react';
 import { StatusBadge, ToneBadge } from '../glass';
 import { formatDistanceValue } from '../../utils/formatters';
 import { cn } from '../ui/utils';
+import { getAgendaEmptyMessage } from './calendar-utils.ts';
 import { canOpenCalendarWorkout } from './CalendarWorkoutCard';
 import type { CalendarWorkoutItem } from './types';
 
@@ -11,6 +12,9 @@ type CalendarAgendaListProps = {
   items: CalendarWorkoutItem[];
   selectedDate?: string;
   emptyLabel: string;
+  /** The range is still loading or failed: no empty line then (the screen shows the loader or error). */
+  loading?: boolean;
+  error?: boolean;
   onSelectDay: (dayKey: string) => void;
   onOpenWorkout: (workout: CalendarWorkoutItem) => void;
   className?: string;
@@ -30,14 +34,17 @@ function getBadgeLabel(item: CalendarWorkoutItem) {
   return null;
 }
 
-export function CalendarAgendaList({ title, items, selectedDate, emptyLabel, onSelectDay, onOpenWorkout, className }: CalendarAgendaListProps) {
+export function CalendarAgendaList({ title, items, selectedDate, emptyLabel, loading = false, error = false, onSelectDay, onOpenWorkout, className }: CalendarAgendaListProps) {
+  const emptyMessage = getAgendaEmptyMessage({ loading, error, count: items.length, emptyLabel });
   return (
     <section className={cn('flex min-w-0 flex-col gap-2.5', className)} aria-label={title}>
       <h2 className="g-label m-0 px-1">{title}</h2>
       {items.length === 0 ? (
-        <div className="g-glass g-card p-[18px]">
-          <p className="g-small g-muted m-0">{emptyLabel}</p>
-        </div>
+        emptyMessage ? (
+          <div className="g-glass g-card p-[18px]">
+            <p className="g-small g-muted m-0">{emptyMessage}</p>
+          </div>
+        ) : null
       ) : (
         <ul className="g-glass g-card m-0 flex list-none flex-col p-0 px-4 py-1.5">
           {items.map((item) => {
@@ -54,8 +61,9 @@ export function CalendarAgendaList({ title, items, selectedDate, emptyLabel, onS
                     selectedDate === dayKey && 'text-g-accent',
                   )}
                   onClick={() => {
-                    onSelectDay(dayKey);
+                    // One navigation per tap: open the workout, or select its day.
                     if (canOpen) onOpenWorkout(item);
+                    else onSelectDay(dayKey);
                   }}
                 >
                   <span className="g-small g-muted w-14 shrink-0">{formatAgendaDay(dayKey)}</span>

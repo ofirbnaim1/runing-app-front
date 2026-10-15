@@ -1,5 +1,6 @@
 import { CalendarDays } from 'lucide-react';
 import { formatAppDate } from '../../utils/formatters';
+import { getSelectedDayEmptyMessage } from './calendar-utils.ts';
 import { CalendarWorkoutCard } from './CalendarWorkoutCard';
 import type { CalendarWorkoutItem } from './types';
 
@@ -8,6 +9,9 @@ type SelectedCalendarDayProps = {
   todayKey: string;
   workouts: CalendarWorkoutItem[];
   periodHasWorkouts: boolean;
+  /** While the range loads (or failed) the day shows no empty message, only the screen's loader or error. */
+  loading?: boolean;
+  error?: boolean;
   onOpenWorkout: (workout: CalendarWorkoutItem) => void;
 };
 
@@ -26,8 +30,11 @@ export function SelectedCalendarDay({
   todayKey,
   workouts,
   periodHasWorkouts,
+  loading = false,
+  error = false,
   onOpenWorkout,
 }: SelectedCalendarDayProps) {
+  const emptyMessage = getSelectedDayEmptyMessage({ loading, error, dayCount: workouts.length, periodHasWorkouts });
   return (
     <section className="g-glass g-card flex min-w-0 flex-col gap-5 p-[18px] lg:p-[22px]" aria-labelledby="calendar-selected-day">
       <div className="flex items-center justify-between gap-3">
@@ -36,12 +43,12 @@ export function SelectedCalendarDay({
       </div>
 
       {workouts.length === 0 ? (
-        <div className="flex flex-col items-start gap-2 py-2">
-          <CalendarDays aria-hidden="true" className="h-5 w-5 text-g-muted" />
-          <p className="g-small g-sub m-0">
-            {periodHasWorkouts ? 'Nothing planned or recorded on this day.' : 'No workouts in this range yet.'}
-          </p>
-        </div>
+        emptyMessage ? (
+          <div className="flex flex-col items-start gap-2 py-2">
+            <CalendarDays aria-hidden="true" className="h-5 w-5 text-g-muted" />
+            <p className="g-small g-sub m-0">{emptyMessage}</p>
+          </div>
+        ) : null
       ) : (
         <div className="flex min-w-0 flex-col gap-6">
           {workouts.map((workout, index) => (
