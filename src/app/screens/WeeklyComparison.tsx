@@ -22,6 +22,7 @@ import {
   type WeeklyVisibleRange,
 } from '../utils/weeklyComparisonWeeks';
 import { WeeklyOverview } from '../components/weekly/WeeklyOverview';
+import { AthleteFitnessSection } from '../components/fitness/AthleteFitnessSection';
 
 type WeeklyComparisonPanelProps = {
   embedded?: boolean;
@@ -438,6 +439,14 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
 }
 
 export function WeeklyComparison() {
+  const { authContext } = useSession();
+  // Fitness & form is the athlete's own data (B16), so only athletes get the card.
+  const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   // The week-by-week table stays below the Glass overview and reuses the runs the overview loaded.
-  return <WeeklyOverview renderHistory={(runs) => <WeeklyComparisonPanel embedded runs={runs} />} />;
+  return (
+    <WeeklyOverview
+      renderHistory={(runs) => <WeeklyComparisonPanel embedded runs={runs} />}
+      footer={isAthlete ? <AthleteFitnessSection /> : null}
+    />
+  );
 }

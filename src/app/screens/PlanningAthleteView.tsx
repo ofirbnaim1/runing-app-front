@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import type { AthleteFeedbackDto, AthleteTrainingProfileDto, TrainingLoadResponseDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import {
   getAthleteWeeklyRunningTarget,
+  getCoachAthleteFitness,
   getCoachAthleteTrainingLoad,
   getCoachAthleteTrainingProfile,
   getCoachAthleteWeeklySummary,
@@ -61,6 +62,7 @@ import { withBackNavigation } from '../navigation/backNavigation';
 import { athleteViewSearch, readAthleteViewParams } from '../navigation/athleteViewUrl.ts';
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
+import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -347,6 +349,8 @@ export function PlanningAthleteView() {
   const [weeklySummary, setWeeklySummary] = useState<Loadable<AthleteWeeklySummaryResponse>>({ status: 'idle' });
   const [trainingProfile, setTrainingProfile] = useState<Loadable<AthleteTrainingProfileDto>>({ status: 'idle' });
   const [trainingLoad, setTrainingLoad] = useState<Loadable<TrainingLoadResponseDto>>({ status: 'idle' });
+  const [fitness, setFitness] = useState<FitnessLoad>({ status: 'idle' });
+  const [fitnessReloadKey, setFitnessReloadKey] = useState(0);
 
   // Write the view back without adding history entries, so Back from a workout returns to it.
   useEffect(() => {
@@ -643,6 +647,27 @@ export function PlanningAthleteView() {
     };
   }, [athleteInsightsId]);
 
+  // B16: fitness, fatigue and form of the selected athlete, last 90 days.
+  useEffect(() => {
+    if (!athleteInsightsId) {
+      setFitness({ status: 'idle' });
+      return;
+    }
+    let cancelled = false;
+    setFitness({ status: 'loading' });
+    getCoachAthleteFitness(athleteInsightsId, 90)
+      .then((data) => {
+        if (!cancelled) setFitness({ status: 'ready', data });
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setFitness(isEndpointUnavailable(err) ? { status: 'unavailable' } : { status: 'error', message: toApiError(err).message });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [athleteInsightsId, fitnessReloadKey]);
+
   const saveWeeklyTarget = async () => {
     const value = Number(targetInput);
     if (!Number.isFinite(value) || value <= 0 || value > 300) {
@@ -779,8 +804,10 @@ export function PlanningAthleteView() {
               allowedOrigins={[{ to: '/planning', label: 'Planning' }]}
             />
           )}
-          eyebrow={isAthleteMode ? 'Athlete Workouts Overview' : undefined}
-          title={isAthleteMode && selectedAthlete ? athleteDisplay(selectedAthlete) : 'Athlete Workouts Overview'}
+          eyebrow={isAthleteMode && selectedAthlete ? 'Athlete' : overviewMode === 'group' && selectedGroup ? 'Group' : undefined}
+          title={isAthleteMode && selectedAthlete
+            ? athleteDisplay(selectedAthlete)
+            : overviewMode === 'group' && selectedGroup ? groupDisplay(selectedGroup) : 'Athlete workouts'}
           subtitle={headerSubtitle}
           actions={(
             <>
@@ -876,6 +903,13 @@ export function PlanningAthleteView() {
               />
               <TrainingLoadCard load={trainingLoad} />
             </div>
+
+            <FitnessCard
+              load={fitness}
+              audience="athlete"
+              labelId="athlete-fitness"
+              onRetry={() => setFitnessReloadKey((value) => value + 1)}
+            />
           </>
         ) : null}
 
