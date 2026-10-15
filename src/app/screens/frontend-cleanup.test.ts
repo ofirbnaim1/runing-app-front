@@ -80,3 +80,24 @@ test('converted screens and components use Glass tokens, not the legacy zinc / s
     assert.doesNotMatch(source, /text-emerald-\d|bg-emerald-\d|text-sky-\d|text-purple-\d/, `${file} takes status colours from utils/statusTone`);
   }
 });
+
+test('no zinc classes remain anywhere in the app source', () => {
+  for (const file of [
+    'src/app/components/profile/AthleteProfileEditorSections.tsx',
+    'src/app/components/SettingsDialog.tsx',
+    'src/app/screens/PlanningAthletes.tsx',
+    'src/app/screens/PlanningAthleteView.tsx',
+  ]) {
+    assert.doesNotMatch(read(file), /zinc-\d/, `${file} has no zinc classes`);
+  }
+});
+
+test('charts label axes with units and share the scale helper', () => {
+  const compare = read('src/app/components/compare/CompareLineChart.tsx');
+  assert.match(compare, /min\/km/);
+  assert.match(compare, /bpm/);
+  for (const file of ['src/app/components/compare/CompareLineChart.tsx', 'src/app/components/weekly/WeeklyBarsChart.tsx']) {
+    assert.match(read(file), /utils\/chartScale/, `${file} uses chartScale`);
+  }
+  assert.match(read('src/app/components/home/WeeklyMileageChart.tsx'), /Distance per day, km/);
+});

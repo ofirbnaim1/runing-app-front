@@ -1042,13 +1042,13 @@ export function PlanningAthleteView() {
             isRowExpanded={(row) => expandedWorkoutIds.has(row.id)}
             renderExpandedRow={(row) => {
               const feedback = row.athleteFeedback ? (
-                <div className="mb-3 flex flex-col gap-1.5 border-b border-zinc-800 pb-3">
+                <div className="mb-3 flex flex-col gap-1.5 border-b border-g-hair pb-3">
                   <p className="g-label m-0">Athlete feedback</p>
                   <AthleteFeedbackDetails feedback={row.athleteFeedback} />
                 </div>
               ) : null;
               if (row.origin === 'garmin') {
-                return <>{feedback}<p className="text-sm text-zinc-300">No planned workout details. This run was imported from Garmin.</p></>;
+                return <>{feedback}<p className="text-sm text-g-text-2">No planned workout details. This run was imported from Garmin.</p></>;
               }
               return (
                 <>
@@ -1072,7 +1072,7 @@ export function PlanningAthleteView() {
                     event.stopPropagation();
                     toggleWorkoutDetails(row.id);
                   }}
-                  className="h-7 w-7 shrink-0 border-zinc-700 bg-zinc-900/80 text-zinc-200 hover:bg-zinc-800"
+                  className="h-7 w-7 shrink-0 border-g-hair bg-white/[0.04] text-g-text hover:bg-white/[0.08]"
                 >
                   {expanded ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
                 </Button>
