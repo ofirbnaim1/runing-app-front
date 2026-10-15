@@ -59,7 +59,7 @@ test('post-schedule send on Planned Workouts uses the coach failure wording too'
 test('scheduled workout rows open their detail through a real link, keeping the row actions usable', () => {
   const source = read('src/app/screens/PlanningAssignments.tsx');
 
-  assert.match(source, /import \{ Link \} from 'react-router'/);
+  assert.match(source, /import \{[^}]*\bLink\b[^}]*\} from 'react-router'/);
   assert.match(source, /const rowLink = resolveAssignmentRowLink\(assignment, clubId\)/);
   assert.match(source, /<Link\s+to=\{rowLink\.to\}\s+state=\{rowLink\.state\}/);
   assert.match(source, /after:absolute after:inset-0/);
