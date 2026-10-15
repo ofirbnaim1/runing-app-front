@@ -55,7 +55,7 @@ export function WeeklyBarsChart({
           {actualLabel}
         </span>
       </div>
-      <div className="relative min-w-0" style={{ height }}>
+      <div dir="ltr" className="relative min-w-0" style={{ height }}>
         {gridValues.map((value) => (
           <div
             key={value}
@@ -99,7 +99,7 @@ export function WeeklyBarsChart({
           })}
         </ul>
       </div>
-      <div className="flex gap-1.5 ps-8 sm:gap-3" aria-hidden="true">
+      <div dir="ltr" className="flex gap-1.5 ps-8 sm:gap-3" aria-hidden="true">
         {points.map((point, index) => (
           <span key={point.key} className={cn('min-w-0 flex-1 truncate text-center text-[10.5px]', point.isCurrent ? 'text-g-text' : 'text-g-text-2')}>
             {labelled.has(index) ? point.label : ''}

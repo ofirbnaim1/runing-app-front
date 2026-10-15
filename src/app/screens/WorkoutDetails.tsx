@@ -148,7 +148,7 @@ function PaceByStepChart({ chart }: { chart: PaceChart }) {
   const span = chart.slowestSeconds - chart.fastestSeconds;
   return (
     <figure className="m-0 flex min-w-0 flex-col gap-3">
-      <div className="relative h-56 sm:h-64" role="img" aria-label={t('Pace by step: actual pace bars against the planned pace range. The step table lists the same values.')}>
+      <div dir="ltr" className="relative h-56 sm:h-64" role="img" aria-label={t('Pace by step: actual pace bars against the planned pace range. The step table lists the same values.')}>
         {gridShares.map((share) => (
           <div key={share} className="absolute start-0 end-0 flex items-center gap-2" style={{ bottom: `${share}%` }} aria-hidden="true">
             <span className="g-num w-9 shrink-0 text-end text-[10px] text-g-muted">{formatChartPace(chart.slowestSeconds - (share / 100) * span)}</span>
@@ -176,7 +176,7 @@ function PaceByStepChart({ chart }: { chart: PaceChart }) {
           })}
         </div>
       </div>
-      <div className="flex gap-1 ps-11 sm:gap-2" aria-hidden="true">
+      <div dir="ltr" className="flex gap-1 ps-11 sm:gap-2" aria-hidden="true">
         {chart.bars.map((bar) => <span key={bar.key} className="g-num min-w-0 flex-1 truncate text-center text-[10px] text-g-muted">{bar.label}</span>)}
       </div>
       <figcaption className="g-small g-muted flex flex-wrap gap-x-4 gap-y-1">
