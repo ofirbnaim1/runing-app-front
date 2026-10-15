@@ -13,11 +13,11 @@ function withoutImports(source: string) {
   return source.split(/\r?\n/).filter((line) => !/^\s*import\s/.test(line)).join('\n');
 }
 
-test('Welcome makes no AI claims', () => {
-  const welcome = read('src/app/screens/Welcome.tsx');
+test('the sign-in page makes no AI claims', () => {
+  const login = read('src/app/screens/Login.tsx');
 
-  assert.doesNotMatch(welcome, /AI-Powered|intelligent insights|\bAI\b/i);
-  assert.match(welcome, /Planned vs Actual/);
+  assert.doesNotMatch(withoutImports(login), /AI-Powered|intelligent insights|\bAI\b/i);
+  assert.match(login, /Planned vs actual/);
 });
 
 test('Home does not show the rule-based dashboard insight text', () => {

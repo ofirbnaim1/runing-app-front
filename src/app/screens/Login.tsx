@@ -58,7 +58,7 @@ export function Login() {
       <div className="mx-auto flex w-full max-w-[1250px] flex-1 flex-col gap-8 px-4 pb-6 pt-8 sm:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] lg:items-center lg:gap-16 lg:px-12 lg:py-12">
         {/* Hero */}
         <section className="flex min-w-0 flex-col gap-6 lg:gap-9" aria-label={`About ${APP_NAME}`}>
-          <AuthBrand to="/welcome" />
+          <AuthBrand />
           <AuthHeadline className="text-[36px] sm:text-[44px] lg:text-[64px]" />
           <p className="g-sub m-0 hidden max-w-[520px] text-[17px] leading-relaxed lg:block">
             Coaches build and assign structured workouts. Athletes run them, Garmin syncs the result, and {APP_NAME}

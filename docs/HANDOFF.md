@@ -111,7 +111,7 @@ Do not describe the application as working based only on the static inspection o
 
 ### Route families
 
-- Public/auth: `/welcome`, `/login`, Garmin connect/loading/success/error, and password change.
+- Public/auth: `/login` (old `/welcome` links redirect there), Garmin connect/loading/success/error, and password change.
 - Athlete: Home/dashboard, Workouts, Calendar, workout details, scheduled workout details, Compare, Weekly, Profile, and Settings.
 - Coach/planning: dashboard, athletes, members, groups, templates, planned workouts, assignments, and athlete view.
 - Owner: `/owner` and club/coach management UI.

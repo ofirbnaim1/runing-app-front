@@ -15,7 +15,6 @@ import { PlanningPlannedWorkouts } from "./screens/PlanningPlannedWorkouts";
 import { PlanningAssignments } from "./screens/PlanningAssignments";
 import { PlanningAthleteView } from "./screens/PlanningAthleteView";
 import { WeeklyComparison } from "./screens/WeeklyComparison";
-import { Welcome } from "./screens/Welcome";
 import { Login } from "./screens/Login";
 import { ConnectGarmin } from "./screens/ConnectGarmin";
 import { GarminLoading } from "./screens/GarminLoading";
@@ -223,9 +222,10 @@ export const router = createBrowserRouter([
     element: import.meta.env.DEV ? <WorkoutComparisonTablePoc /> : <Navigate to="/" replace />,
   },
   // Auth flow routes
+  // The app is invite-only, so there is no welcome page; old /welcome links land on sign-in.
   {
     path: "/welcome",
-    element: <PublicEntryRoute><Welcome /></PublicEntryRoute>,
+    element: <Navigate to="/login" replace />,
   },
   {
     path: "/login",

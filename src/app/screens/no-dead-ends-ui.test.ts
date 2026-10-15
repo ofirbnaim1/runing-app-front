@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
@@ -54,9 +54,10 @@ test('every guard sends a signed-out visitor to /login with the page they asked 
   const routes = read('src/app/routes.tsx');
 
   for (const guard of ['ProtectedRoute', 'CoachRoute', 'OwnerRoute']) {
-    assert.match(routeGuard(routes, guard), /<Navigate to="\/login" replace state=\{loginRedirectState\(location\)\} \/>/, guard);
+    const source = routeGuard(routes, guard);
+    assert.match(source, /<Navigate to="\/login" replace state=\{loginRedirectState\(location\)\} \/>/, guard);
+    assert.doesNotMatch(source, /<Navigate to="\/login" replace \/>/, guard);
   }
-  assert.doesNotMatch(routes, /<Navigate to="\/login" replace \/>/);
 });
 
 test('CoachRoute checks sign-in before sending non-coaches home', () => {
@@ -154,4 +155,13 @@ test('Connect Garmin lists sending the coach\'s workouts to the watch as a permi
 
   assert.match(connect, /\{ label: "Your coach's workouts, sent to your watch", hint: "Keep 'Workout import' turned on so they arrive\." \}/);
   assert.match(connect, /\{hint \? <span className="g-small g-muted">\{hint\}<\/span> : null\}/);
+});
+
+test('/welcome stays for old links but redirects to sign-in, and the Welcome screen is gone', () => {
+  const routes = read('src/app/routes.tsx');
+
+  assert.match(routes, /path: "\/welcome",\s*element: <Navigate to="\/login" replace \/>,/);
+  assert.doesNotMatch(routes, /import \{ Welcome \}/);
+  assert.equal(existsSync(resolve(process.cwd(), 'src/app/screens/Welcome.tsx')), false);
+  assert.doesNotMatch(read('src/app/screens/Login.tsx'), /to="\/welcome"/);
 });

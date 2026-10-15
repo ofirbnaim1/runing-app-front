@@ -10,7 +10,7 @@ export function DevTools() {
 
   const handleClearAuth = async () => {
     await logout();
-    navigate('/welcome');
+    navigate('/login');
   };
 
   // Never hardcode credentials here. Put them in .env.development.local (git-ignored).
@@ -75,12 +75,6 @@ export function DevTools() {
 
           <div className="pt-6 space-y-2">
             <h3 className="text-sm font-semibold mb-3">Quick Navigation</h3>
-            <button
-              onClick={() => navigate('/welcome')}
-              className="w-full py-2 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-sm text-zinc-300 transition-all"
-            >
-              Welcome Screen
-            </button>
             <button
               onClick={() => navigate('/login')}
               className="w-full py-2 px-4 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded-lg text-sm text-zinc-300 transition-all"
