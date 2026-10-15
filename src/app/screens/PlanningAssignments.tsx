@@ -10,7 +10,6 @@ import {
   SegmentedControl,
   StatusBadge,
   ToneBadge,
-  type GlassTone,
   type SegmentOption,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
@@ -49,6 +48,7 @@ import {
 } from '../components/planning/workout-step-utils';
 import { AthleteEstimateBreakdown } from '../components/planning/AthleteEstimateBreakdown';
 import { formatAppDate } from '../utils/formatters';
+import { describeCoachDeliveryFailure, formatCoachDeliveryFailure, resolveCoachDeliveryBadge } from '../utils/garminDelivery';
 import {
   assignPlannedWorkout,
   cancelAssignment,
@@ -64,7 +64,6 @@ import {
 } from '../api/coach';
 import type {
   AssignedWorkout,
-  AssignmentDeliveryStatus,
   Athlete,
   AthleteGroup,
   CoachAssignmentsQuery,
@@ -147,30 +146,6 @@ const TARGET_MODE_OPTIONS: ReadonlyArray<SegmentOption<AssignmentTargetMode>> = 
   { value: 'multiple', label: 'Athletes' },
   { value: 'group', label: 'Group' },
 ];
-
-function deliveryStatusTone(status: string): GlassTone {
-  if (status === 'sent' || status === 'sending') return 'planned';
-  if (status === 'completed') return 'actual';
-  if (status === 'failed') return 'missed';
-  return 'neutral';
-}
-
-function deliveryStatusLabel(status: AssignmentDeliveryStatus) {
-  switch (status) {
-    case 'not_sent':
-      return 'Not sent';
-    case 'sending':
-      return 'Sending';
-    case 'sent':
-      return 'Sent';
-    case 'failed':
-      return 'Failed';
-    case 'completed':
-      return 'Completed';
-    default:
-      return status;
-  }
-}
 
 function athleteDisplay(athlete: Athlete) {
   return athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
@@ -602,7 +577,8 @@ export function PlanningAssignments() {
       setSuccess('');
       const response = await sendAssignmentToGarmin(assignment.assignedWorkoutId);
       if (response.deliveryStatus === 'failed') {
-        setError(response.error || response.message || 'Garmin delivery failed.');
+        // Coach wording from the error code; the raw text stays in the row's technical detail.
+        setError(formatCoachDeliveryFailure(response.lastDeliveryErrorCode));
       } else {
         setSuccess(response.message || 'Garmin delivery updated.');
       }
@@ -634,7 +610,7 @@ export function PlanningAssignments() {
           return {
             assignment: item,
             ok: response.deliveryStatus !== 'failed',
-            message: response.error || response.message || '',
+            message: describeCoachDeliveryFailure(response.lastDeliveryErrorCode).label,
           };
         } catch (err) {
           return {
@@ -974,6 +950,7 @@ export function PlanningAssignments() {
               const canSendBatchToGarmin = isMultiAthleteBatch && isFirstBatchAssignment && batchReadyCount > 0;
               const executionStatus = readExecutionStatus(assignment);
               const compliancePercent = assignment.compliance?.scorePercent;
+              const deliveryBadge = resolveCoachDeliveryBadge(assignment);
 
               return (
                 <li key={actionMenuId} className="g-card g-glass min-w-0 p-[18px] lg:p-5">
@@ -987,8 +964,8 @@ export function PlanningAssignments() {
                             {formatAssignmentStatusLabel(assignment.status)}
                           </ToneBadge>
                         )}
-                        <ToneBadge tone={deliveryStatusTone(assignment.deliveryStatus)} plain>
-                          Garmin: {deliveryStatusLabel(assignment.deliveryStatus)}
+                        <ToneBadge tone={deliveryBadge.tone} plain className="h-auto min-h-6 max-w-full whitespace-normal py-1 text-left">
+                          {deliveryBadge.label}
                         </ToneBadge>
                         {typeof compliancePercent === 'number' ? (
                           <span className="g-small g-num text-g-text-2" title="Compliance score">{compliancePercent}% compliance</span>
@@ -999,6 +976,17 @@ export function PlanningAssignments() {
                         {athlete ? `${athleteDisplay(athlete)} (${assignment.athleteEmail})` : assignment.athleteEmail || assignment.athleteId}
                       </p>
                       <p className="g-small g-muted m-0">Scheduled date: {formatAppDate(assignment.scheduledDate)}</p>
+                      {deliveryBadge.detail ? (
+                        <div className="flex min-w-0 flex-col" data-testid="garmin-delivery-failure">
+                          <p className="g-small g-sub m-0 break-words">{deliveryBadge.detail}</p>
+                          {deliveryBadge.technicalDetail ? (
+                            <details className="g-small g-muted min-w-0">
+                              <summary className="inline-flex min-h-11 cursor-pointer items-center">Technical detail</summary>
+                              <p className="m-0 break-words">{deliveryBadge.technicalDetail}</p>
+                            </details>
+                          ) : null}
+                        </div>
+                      ) : null}
                       {isMultiAthleteBatch && isFirstBatchAssignment ? (
                         <p className="g-small g-muted m-0">
                           Group Garmin: {batchReadyCount} ready · {batchAlreadySentCount} already sent · {batchFailedCount} failed

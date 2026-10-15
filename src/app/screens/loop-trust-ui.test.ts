@@ -34,3 +34,24 @@ test('planned workout screen shows the coach note above the steps', () => {
   assert.ok(note > -1 && note < structure, 'coach note comes before the workout structure');
   assert.match(source, /const notes = normalizeBlockText\(workout\.notes\)/);
 });
+
+test('scheduled workouts show the coach reason for a failed send, with raw text only as technical detail', () => {
+  const source = read('src/app/screens/PlanningAssignments.tsx');
+
+  assert.match(source, /const deliveryBadge = resolveCoachDeliveryBadge\(assignment\)/);
+  assert.match(source, /<ToneBadge tone=\{deliveryBadge\.tone\}[^>]*>\s*\{deliveryBadge\.label\}\s*<\/ToneBadge>/);
+  assert.match(source, /<summary className="inline-flex min-h-11[^"]*">Technical detail<\/summary>\s*<p[^>]*>\{deliveryBadge\.technicalDetail\}<\/p>/);
+  assert.equal(source.includes('Garmin: {deliveryStatusLabel'), false);
+
+  // Send notices use the code-mapped wording instead of the backend's developer text.
+  assert.match(source, /setError\(formatCoachDeliveryFailure\(response\.lastDeliveryErrorCode\)\)/);
+  assert.match(source, /message: describeCoachDeliveryFailure\(response\.lastDeliveryErrorCode\)\.label/);
+  assert.equal(source.includes('response.error ||'), false);
+});
+
+test('post-schedule send on Planned Workouts uses the coach failure wording too', () => {
+  const source = read('src/app/screens/PlanningPlannedWorkouts.tsx');
+
+  assert.match(source, /message: describeCoachDeliveryFailure\(response\.lastDeliveryErrorCode\)\.label/);
+  assert.equal(source.includes('response.error ||'), false);
+});

@@ -74,6 +74,7 @@ import type {
 import { getPlanningSession } from '../planning-session';
 import { toApiError } from '../api/client';
 import { formatAppDate, formatAppDateTime } from '../utils/formatters';
+import { describeCoachDeliveryFailure } from '../utils/garminDelivery';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
 import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
 
@@ -653,7 +654,7 @@ export function PlanningPlannedWorkouts() {
           return {
             assignment,
             ok: response.deliveryStatus !== 'failed',
-            message: response.error || response.message || '',
+            message: describeCoachDeliveryFailure(response.lastDeliveryErrorCode).label,
           };
         } catch (err) {
           return {
