@@ -781,11 +781,11 @@ body::after {
 
   .g-table th {
     text-align: left;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     color: var(--g-muted);
     text-transform: uppercase;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.1em;
     padding: 12px;
     border-bottom: 1px solid var(--g-hair);
   }
@@ -1055,5 +1055,16 @@ body::after {
   select,
   textarea {
     font-size: 16px !important;
+  }
+
+  /* Touch targets: small buttons and icon buttons are at least 44px to the finger, even when a
+     screen sizes them smaller with utilities (unlayered, so this wins over them). */
+  .g-btn-sm {
+    min-height: 44px;
+  }
+
+  .g-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
   }
 }

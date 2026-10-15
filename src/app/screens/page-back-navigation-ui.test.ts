@@ -154,3 +154,21 @@ test('the old coach athletes list redirects into Planning and its session provid
   assert.doesNotMatch(app, /CoachSessionProvider|coach-session/);
   assert.doesNotMatch(read('src/app/api/coach.ts'), /\b(fetchCoachAthletes?|createCoachAthlete|updateCoachAthlete|deleteCoachAthlete|requestCoachAthleteProfileImageUploadUrl)\(/);
 });
+
+test('touch screens get 44px small and icon buttons, and table text is at least 12px', () => {
+  const css = read('src/styles/glass.css');
+  const details = read('src/app/screens/WorkoutDetails.tsx');
+
+  const coarse = css.slice(css.lastIndexOf('@media (pointer: coarse)'));
+  assert.match(coarse, /\.g-btn-sm \{\s*min-height: 44px;/);
+  assert.match(coarse, /\.g-icon-btn \{\s*min-width: 44px;\s*min-height: 44px;/);
+  assert.match(css, /\.g-table th \{\s*text-align: left;\s*font-size: 12px;/);
+
+  // The split row is the expand control; the chevron button is 44px tall for keyboard and touch.
+  assert.match(details, /onClick=\{expandable \? \(\) => toggleExpandedStep\(group\.stepIndex\) : undefined\}/);
+  assert.match(details, /event\.stopPropagation\(\); toggleExpandedStep\(group\.stepIndex\);/);
+  assert.match(details, /-my-2\.5 inline-flex h-11 w-5/);
+  assert.doesNotMatch(details, /h-6 w-4/);
+  assert.doesNotMatch(details, /text-\[(9|10|11)px\][^"]*"[^>]*>\{?(formatWorkoutSplit|getActualPaceLabel|getPlannedRestLabel)/);
+  assert.doesNotMatch(details, /py-3 text-\[11px\]|text-\[9px\]/);
+});

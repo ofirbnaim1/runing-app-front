@@ -134,7 +134,7 @@ test('mobile overflow is contained and the obsolete POC route is removed', () =>
   assert.doesNotMatch(source, /className="w-full min-w-\[680px\]/);
   assert.match(source, /sm:hidden">Plan<\/span>/);
   assert.match(source, /sm:hidden">Actual<\/span>/);
-  assert.match(source, /text-\[11px\][^\n]+sm:text-base/);
+  assert.match(source, /py-3 text-xs [^\n]+sm:text-base/);
   assert.doesNotMatch(routes, /\/dev\/workout-details-v2|WorkoutDetailsV2Poc/);
 });
 

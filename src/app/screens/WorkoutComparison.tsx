@@ -361,10 +361,10 @@ function ComparisonMatrix({
                     <div className="line-clamp-2 text-xs font-semibold leading-4 text-zinc-100 sm:text-sm">
                       {item.workoutName || 'Workout'}
                     </div>
-                    <div className="mt-1 text-[11px] font-normal text-zinc-500" dir="ltr">
+                    <div className="mt-1 text-xs font-normal text-zinc-500" dir="ltr">
                       {buildHeaderDate(item)}
                     </div>
-                    <div className="mt-1 text-[10px] font-normal text-zinc-500">{getRunOriginLabel(getRunOrigin(item))}</div>
+                    <div className="mt-1 text-xs font-normal text-zinc-500">{getRunOriginLabel(getRunOrigin(item))}</div>
                   </th>
                 ))}
               </tr>
@@ -393,7 +393,7 @@ function ComparisonMatrix({
                         className="px-3 py-2 text-left font-medium text-zinc-300 sm:px-4 sm:py-2.5"
                       >
                         <div>{metric.label}</div>
-                        <div className="mt-0.5 text-[11px] font-normal text-zinc-500">{metric.unit}</div>
+                        <div className="mt-0.5 text-xs font-normal text-zinc-500">{metric.unit}</div>
                       </th>
                       {items.map((item) => (
                         <td
@@ -662,12 +662,12 @@ export function WorkoutComparison() {
         {selectedWorkouts.map((workout) => {
           const style = getCompareColor(colorSlots, workout.id);
           return (
-            <span key={workout.id} className="g-glass inline-flex h-10 min-w-0 max-w-full items-center gap-2 rounded-full pl-3.5 pr-1 text-[13px] font-semibold text-g-text">
+            <span key={workout.id} className="g-glass inline-flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full pl-3.5 pr-0 text-[13px] font-semibold text-g-text">
               <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-full', style.dashed && 'ring-1 ring-white/60')} style={{ background: style.color }} />
               <span className="min-w-0 truncate">{workout.title} · {formatAppDateShortYear(workout.date)}</span>
               <button
                 type="button"
-                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-g-muted hover:bg-white/10 hover:text-g-text"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-g-muted hover:bg-white/10 hover:text-g-text"
                 onClick={() => handleRemoveWorkout(workout.id)}
                 aria-label={`Remove ${workout.title} from the comparison`}
               >
@@ -831,7 +831,7 @@ export function WorkoutComparison() {
                       <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
                         {row.cells.map((cell, index) => (
                           <div key={cell.activityId} className="flex min-w-0 flex-col gap-1 rounded-g-sm border border-g-hair bg-white/[0.02] px-2.5 py-2">
-                            <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-g-muted">
+                            <span className="flex min-w-0 items-center gap-1.5 text-xs text-g-muted">
                               <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: series[index]?.color }} />
                               <span className="truncate">{series[index]?.label}</span>
                             </span>
