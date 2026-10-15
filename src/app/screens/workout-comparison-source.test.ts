@@ -42,3 +42,13 @@ test('chips, chart, picker and the Workouts selection share one colour per activ
   assert.match(workouts, /assignCompareColorSlots\(selectedWorkoutIds\)/);
   assert.doesNotMatch(workouts, /COMPARE_DOT_COLORS/);
 });
+
+test('runs with different structures get a note and lose the per-segment chart and Segments table', () => {
+  assert.match(source, /describeComparisonStructure\(comparison\)/);
+  assert.match(source, /role="note" data-testid="comparison-structure-note"/);
+  assert.match(source, /\{structure\.message\}/);
+  assert.match(source, /\{structure\.comparable \? \(\s*<GlassCard as="section" aria-labelledby="compare-chart-title"/);
+  assert.match(source, /\{structure\.comparable && segmentRows\.length > 0 && \(/);
+  // Totals stay: the Summary matrix is not gated on the structure.
+  assert.match(source, /\{totalRow && \(\s*<ComparisonMatrix/);
+});

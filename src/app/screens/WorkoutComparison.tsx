@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { Info, Plus, X } from 'lucide-react';
 import { Link, useLocation } from 'react-router';
 import type {
   WorkoutComparisonItemDto,
@@ -32,6 +32,7 @@ import {
   buildCompareVerdict,
   buildLapSeries,
   buildSeriesLabels,
+  describeComparisonStructure,
 } from '../utils/workoutComparisonSummary';
 import { assignCompareColorSlots, getCompareColor, type CompareColorSlots } from '../utils/compareColors';
 
@@ -591,6 +592,11 @@ export function WorkoutComparison() {
   const verdict = useMemo(() => buildCompareVerdict(comparedItems), [comparedItems]);
   const lapSeries = useMemo(() => (comparison ? buildLapSeries(comparison) : []), [comparison]);
   const chartUnit = (comparison?.splitSeries ?? []).length > 0 ? 'step' : 'lap';
+  // Runs with different structures are compared on totals only: no per-segment chart or Segments table.
+  const structure = useMemo(
+    () => (comparison ? describeComparisonStructure(comparison) : { comparable: true, message: null }),
+    [comparison],
+  );
   const showPicker = pickerOpen || selectedWorkoutIds.length < 2;
   // Insights arrive with inline HTML from the server; they are shown as plain text only.
   const insights = useMemo(
@@ -671,27 +677,36 @@ export function WorkoutComparison() {
 
           {comparison ? (
             <>
-              <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-                <GlassCard as="section" aria-labelledby="compare-chart-title" className="flex min-w-0 flex-col gap-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2 className="g-label m-0" id="compare-chart-title">
-                      {chartMetric === 'pace' ? 'Pace' : 'Heart rate'} per {chartUnit}
-                    </h2>
-                    <SegmentedControl ariaLabel="Chart metric" options={CHART_METRIC_OPTIONS} value={chartMetric} onChange={setChartMetric} />
-                  </div>
-                  <div className="flex flex-wrap gap-x-4 gap-y-1.5" aria-hidden="true">
-                    {series.map((entry) => (
-                      <span key={entry.activityId} className="inline-flex min-w-0 items-center gap-2 text-[12.5px] text-g-text-2">
-                        <span
-                          className="h-0.5 w-4 shrink-0"
-                          style={{ background: entry.dashed ? `repeating-linear-gradient(90deg, ${entry.color} 0 4px, transparent 4px 7px)` : entry.color }}
-                        />
-                        <span className="truncate">{entry.label}</span>
-                      </span>
-                    ))}
-                  </div>
-                  <CompareLineChart points={lapSeries} series={series} metric={chartMetric} />
-                </GlassCard>
+              {!structure.comparable && structure.message ? (
+                <p className="g-tile m-0 flex items-start gap-2.5 px-4 py-3 text-sm text-g-text-2" role="note" data-testid="comparison-structure-note">
+                  <Info aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" />
+                  <span>{structure.message}</span>
+                </p>
+              ) : null}
+
+              <div className={cn('grid min-w-0 grid-cols-1 gap-4', structure.comparable && 'lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]')}>
+                {structure.comparable ? (
+                  <GlassCard as="section" aria-labelledby="compare-chart-title" className="flex min-w-0 flex-col gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <h2 className="g-label m-0" id="compare-chart-title">
+                        {chartMetric === 'pace' ? 'Pace' : 'Heart rate'} per {chartUnit}
+                      </h2>
+                      <SegmentedControl ariaLabel="Chart metric" options={CHART_METRIC_OPTIONS} value={chartMetric} onChange={setChartMetric} />
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1.5" aria-hidden="true">
+                      {series.map((entry) => (
+                        <span key={entry.activityId} className="inline-flex min-w-0 items-center gap-2 text-[12.5px] text-g-text-2">
+                          <span
+                            className="h-0.5 w-4 shrink-0"
+                            style={{ background: entry.dashed ? `repeating-linear-gradient(90deg, ${entry.color} 0 4px, transparent 4px 7px)` : entry.color }}
+                          />
+                          <span className="truncate">{entry.label}</span>
+                        </span>
+                      ))}
+                    </div>
+                    <CompareLineChart points={lapSeries} series={series} metric={chartMetric} />
+                  </GlassCard>
+                ) : null}
 
                 <GlassCard as="section" aria-labelledby="compare-verdict-title" className="flex min-w-0 flex-col gap-4">
                   <h2 className="g-label m-0" id="compare-verdict-title">Quick verdict</h2>
@@ -785,7 +800,7 @@ export function WorkoutComparison() {
                 </div>
               </GlassCard>
 
-              <GlassCard as="section" aria-label="Summary and segments" className="flex min-w-0 flex-col gap-6">
+              <GlassCard as="section" aria-label={structure.comparable ? 'Summary and segments' : 'Summary'} className="flex min-w-0 flex-col gap-6">
                 {comparisonRows.length === 0 ? (
                   <p className="g-small g-muted m-0">No comparison data is available for this selection yet.</p>
                 ) : (
@@ -799,7 +814,7 @@ export function WorkoutComparison() {
                       />
                     )}
 
-                    {segmentRows.length > 0 && (
+                    {structure.comparable && segmentRows.length > 0 && (
                       <ComparisonMatrix
                         items={comparedItems}
                         rows={segmentRows}

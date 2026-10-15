@@ -200,3 +200,43 @@ export function buildLapSeries(comparison: Pick<WorkoutComparisonResponseDto, 's
     }])),
   }));
 }
+
+export type ComparisonStructure = {
+  /** True when the runs line up step by step (planned runs) or lap by lap (runs without a plan). */
+  comparable: boolean;
+  /** Short note for the user when they don't; null when they do. */
+  message: string | null;
+};
+
+export const MIXED_STRUCTURE_MESSAGE = 'Only some of these runs follow a planned workout, so only totals are compared.';
+export const DIFFERENT_STRUCTURE_MESSAGE = 'These runs have different structures, so only totals are compared.';
+
+function normalizeStepIntensity(value: string | null | undefined) {
+  const intensity = (value || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
+  return intensity === 'active' || intensity === 'interval' || intensity === 'main' || intensity === 'run' ? 'run' : intensity;
+}
+
+/**
+ * Whether the selected runs can be compared segment by segment. The backend's comparisonMode says
+ * `mixed` when only some runs have planned steps; it does not check that planned runs share a
+ * structure, so the step series is checked too: every run needs a step at every position, with the
+ * same kind of step (warm-up, run, recovery…). Runs without any plan (`actual_only`) compare lap by lap.
+ */
+export function describeComparisonStructure(
+  comparison: Pick<WorkoutComparisonResponseDto, 'comparisonMode' | 'items' | 'stepSeries'>,
+): ComparisonStructure {
+  const itemCount = comparison.items?.length ?? 0;
+  if (itemCount < 2) return { comparable: true, message: null };
+
+  if ((comparison.comparisonMode || '').trim().toLowerCase() === 'mixed') {
+    return { comparable: false, message: MIXED_STRUCTURE_MESSAGE };
+  }
+
+  const sameStructure = (comparison.stepSeries ?? []).every((point) => {
+    const values = point.values ?? [];
+    if (values.length < itemCount || values.some((value) => !value.hasStep)) return false;
+    return new Set(values.map((value) => normalizeStepIntensity(value.intensity))).size <= 1;
+  });
+
+  return sameStructure ? { comparable: true, message: null } : { comparable: false, message: DIFFERENT_STRUCTURE_MESSAGE };
+}

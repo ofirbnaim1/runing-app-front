@@ -5,7 +5,10 @@ import {
   buildCompareVerdict,
   buildLapSeries,
   buildSeriesLabels,
+  describeComparisonStructure,
+  DIFFERENT_STRUCTURE_MESSAGE,
   getItemPaceSeconds,
+  MIXED_STRUCTURE_MESSAGE,
 } from './workoutComparisonSummary.ts';
 
 function item(activityId: string, date: string, km: number, seconds: number, avgHr: number, extra: Record<string, unknown> = {}) {
@@ -73,4 +76,51 @@ test('lap series prefers planned-step splits and falls back to laps', () => {
     lapSeries: [],
   });
   assert.deepEqual(fromSplits, [{ label: 'Warmup', values: { a: { paceSeconds: 330, hr: null } } }]);
+});
+
+function step(position: number, intensities: Array<string | null>) {
+  return {
+    stepPosition: position,
+    label: `Step ${position}`,
+    durationType: 'distance',
+    primaryComparisonType: 'distance',
+    values: intensities.map((intensity, index) => ({
+      activityId: `run-${index}`,
+      hasStep: intensity !== null,
+      intensity: intensity ?? '',
+    })),
+  };
+}
+
+function structure(comparisonMode: string, stepSeries: ReturnType<typeof step>[], count = 2) {
+  const compared = Array.from({ length: count }, (_, index) => item(`run-${index}`, '2026-10-01', 10, 3000, 140));
+  return describeComparisonStructure({ comparisonMode, items: compared, stepSeries } as never);
+}
+
+test('runs without a plan compare lap by lap', () => {
+  assert.deepEqual(structure('actual_only', []), { comparable: true, message: null });
+});
+
+test('planned runs with the same steps compare step by step', () => {
+  const steps = [step(1, ['warmup', 'WARMUP']), step(2, ['active', 'interval']), step(3, ['recovery', 'recovery']), step(4, ['cooldown', 'cooldown'])];
+  assert.deepEqual(structure('planned_vs_actual', steps), { comparable: true, message: null });
+  assert.deepEqual(structure('legacy_fallback', steps), { comparable: true, message: null });
+});
+
+test('a mix of planned and unplanned runs compares totals only', () => {
+  assert.deepEqual(structure('mixed', [step(1, ['warmup', null])]), { comparable: false, message: MIXED_STRUCTURE_MESSAGE });
+});
+
+test('planned runs with a different number or kind of steps compare totals only', () => {
+  const longer = [step(1, ['warmup', 'warmup']), step(2, ['active', 'active']), step(3, ['cooldown', null])];
+  assert.deepEqual(structure('planned_vs_actual', longer), { comparable: false, message: DIFFERENT_STRUCTURE_MESSAGE });
+  const shifted = [step(1, ['warmup', 'active']), step(2, ['active', 'cooldown'])];
+  assert.equal(structure('planned_vs_actual', shifted).comparable, false);
+  const missingValue = [{ ...step(1, ['warmup', 'warmup']), values: step(1, ['warmup']).values }];
+  assert.equal(structure('planned_vs_actual', missingValue).comparable, false);
+});
+
+test('a single run or an empty response never shows the note', () => {
+  assert.deepEqual(structure('mixed', [], 1), { comparable: true, message: null });
+  assert.deepEqual(structure('', [], 0), { comparable: true, message: null });
 });
