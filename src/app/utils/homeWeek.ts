@@ -5,10 +5,13 @@ export type WeeklyMileageBar = {
   label: string;
   date: string;
   distanceKm: number;
+  /** Same weekday last week; null when the dashboard has no last-week data at all. */
+  lastWeekKm: number | null;
   isFuture: boolean;
   isToday: boolean;
-  // Bar height as a share of the busiest day (0-100).
+  // Bar height as a share of the busiest day of either week (0-100).
   heightPercent: number;
+  lastWeekHeightPercent: number;
 };
 
 export function toLocalIsoDate(date: Date) {
@@ -17,20 +20,35 @@ export function toLocalIsoDate(date: Date) {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
-export function buildWeeklyMileageBars(points: DashboardMileagePointDto[], todayIsoDate: string): WeeklyMileageBar[] {
-  const distances = points.map((point) => (Number.isFinite(point.currentDistanceKm) && point.currentDistanceKm > 0 ? point.currentDistanceKm : 0));
-  const maxDistance = Math.max(0, ...distances);
+function positiveKm(value: number | null | undefined) {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+}
 
-  return points.map((point, index) => {
+function toHeightPercent(distanceKm: number, maxDistance: number) {
+  return maxDistance > 0 && distanceKm > 0 ? Math.max(4, Math.round((distanceKm / maxDistance) * 100)) : 0;
+}
+
+/** Seven day bars, Sunday first, with last week's same weekday as a faint background bar when known. */
+export function buildWeeklyMileageBars(points: DashboardMileagePointDto[], todayIsoDate: string): WeeklyMileageBar[] {
+  const ordered = [...points].sort((left, right) => (left.currentDate || '').localeCompare(right.currentDate || ''));
+  const distances = ordered.map((point) => positiveKm(point.currentDistanceKm));
+  const lastWeek = ordered.map((point) => positiveKm(point.comparisonDistanceKm));
+  // All zeros means the dashboard had nothing for last week: no ghost bars rather than seven empty ones.
+  const hasLastWeek = lastWeek.some((value) => value > 0);
+  const maxDistance = Math.max(0, ...distances, ...(hasLastWeek ? lastWeek : []));
+
+  return ordered.map((point, index) => {
     const distanceKm = distances[index];
     return {
       label: point.label,
       date: point.currentDate,
       distanceKm,
+      lastWeekKm: hasLastWeek ? lastWeek[index] : null,
       // Days after today have no data yet; they are not rest days.
       isFuture: point.currentDate > todayIsoDate,
       isToday: point.currentDate === todayIsoDate,
-      heightPercent: maxDistance > 0 && distanceKm > 0 ? Math.max(4, Math.round((distanceKm / maxDistance) * 100)) : 0,
+      heightPercent: toHeightPercent(distanceKm, maxDistance),
+      lastWeekHeightPercent: hasLastWeek ? toHeightPercent(lastWeek[index], maxDistance) : 0,
     };
   });
 }
@@ -38,7 +56,10 @@ export function buildWeeklyMileageBars(points: DashboardMileagePointDto[], today
 // Text alternative for the daily distance chart.
 export function describeWeeklyMileage(bars: WeeklyMileageBar[]) {
   if (bars.length === 0) return 'No daily distance available for this week.';
-  const days = bars.map((bar) => `${bar.label} ${bar.isFuture ? 'upcoming' : formatDistance(bar.distanceKm)}`);
+  const days = bars.map((bar) => {
+    const thisWeek = bar.isFuture ? 'upcoming' : formatDistance(bar.distanceKm);
+    return bar.lastWeekKm === null ? `${bar.label} ${thisWeek}` : `${bar.label} ${thisWeek} (last week ${formatDistance(bar.lastWeekKm)})`;
+  });
   return `Distance per day this week: ${days.join(', ')}.`;
 }
 
@@ -80,4 +101,63 @@ export function buildWeekChangeItems(changes: DashboardChangeSetDto | null | und
   }
 
   return items;
+}
+
+export type ThisWeekRingInput = {
+  completedKm: number | null | undefined;
+  /** The athlete's weekly running target; null when none is set. */
+  targetKm: number | null | undefined;
+  /** Sum of this week's planned (estimated) distances. */
+  plannedKm: number | null | undefined;
+};
+
+export type ThisWeekRing = {
+  value: number;
+  /** Ring maximum: the target, else the planned km; null shows the km without a ring. */
+  max: number | null;
+  /** "24.7" */
+  label: string;
+  /** "of 45.0 km target", "of 38.0 km planned" or "km this week". */
+  sub: string;
+  /** "20.3 km to go", "Weekly target reached" or "No weekly target set". */
+  progressText: string;
+  ariaLabel: string;
+};
+
+function formatKmShort(value: number) {
+  return (Math.round(value * 10) / 10).toFixed(1);
+}
+
+/** The This week ring: km done against the weekly target (or the planned km when there is no target). */
+export function buildThisWeekRing({ completedKm, targetKm, plannedKm }: ThisWeekRingInput): ThisWeekRing {
+  const value = positiveKm(completedKm);
+  const target = positiveKm(targetKm);
+  const planned = positiveKm(plannedKm);
+  const label = formatKmShort(value);
+
+  if (target > 0) {
+    const remaining = Math.round((target - value) * 10) / 10;
+    const percent = Math.round((value / target) * 100);
+    return {
+      value,
+      max: target,
+      label,
+      sub: `of ${formatKmShort(target)} km target`,
+      progressText: remaining > 0 ? `${formatKmShort(remaining)} km to go` : 'Weekly target reached',
+      ariaLabel: `${label} of ${formatKmShort(target)} kilometres target, ${percent} percent`,
+    };
+  }
+
+  if (planned > 0) {
+    return {
+      value,
+      max: planned,
+      label,
+      sub: `of ${formatKmShort(planned)} km planned`,
+      progressText: 'No weekly target set',
+      ariaLabel: `${label} of ${formatKmShort(planned)} kilometres planned`,
+    };
+  }
+
+  return { value, max: null, label, sub: 'km this week', progressText: 'No weekly target set', ariaLabel: `${label} kilometres this week` };
 }

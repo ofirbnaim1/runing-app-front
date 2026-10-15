@@ -10,10 +10,15 @@ const read = (path: string) => readFileSync(path, 'utf8');
 test('athlete Home shows done and on target as two numbers', () => {
   const home = read('src/app/screens/Home.tsx');
   assert.match(home, /buildPlanScores\(\{ doneCount: weekPlan\.done, missedCount: weekPlan\.missed, executionScore: percentToScore\(weekCompliance\.scorePercent\) \}\)/);
-  assert.match(home, /This week's plan/);
+  // One This week card carries both numbers ("3 of 5 done · 92% on target").
+  const card = read('src/app/components/home/ThisWeekCard.tsx');
+  assert.match(home, /scores=\{weekScores\}/);
   assert.doesNotMatch(home, />Plan compliance</);
-  assert.match(home, /weekScores\.adherence \?/);
-  assert.match(home, /weekScores\.execution \?/);
+  assert.match(card, /const \{ adherence, execution \} = scores;/);
+  assert.match(card, /\{adherence \?/);
+  assert.match(card, /\{execution \?/);
+  assert.match(card, /ADHERENCE_LABEL\.toLowerCase\(\)/);
+  assert.match(card, /EXECUTION_LABEL\.toLowerCase\(\)/);
 });
 
 test('athlete Weekly screen shows done of due and on target separately', () => {

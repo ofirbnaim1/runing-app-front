@@ -20,10 +20,12 @@ test('the sign-in page makes no AI claims', () => {
   assert.match(login, /Planned vs actual/);
 });
 
-test('Home does not show the rule-based dashboard insight text', () => {
+test('Home shows the dashboard insight only through the plain one-sentence filter', () => {
   const home = read('src/app/screens/Home.tsx');
 
-  assert.doesNotMatch(home, /dashboard\.insight|insight\.headline|insight\.body/);
+  // utils/homeInsight keeps the first factual sentence and drops filler and the pre-run placeholder.
+  assert.match(home, /const insightText = buildHomeInsight\(dashboard\.insight\);/);
+  assert.doesNotMatch(home, /insight\.headline|insight\.body/);
 });
 
 test('Garmin connection screens use plain user language', () => {

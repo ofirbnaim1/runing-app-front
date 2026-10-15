@@ -3,13 +3,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import type { DashboardMileagePointDto } from '../api/contracts.ts';
-import { buildWeekChangeItems, buildWeeklyMileageBars, describeWeeklyMileage } from './homeWeek.ts';
+import { buildThisWeekRing, buildWeekChangeItems, buildWeeklyMileageBars, describeWeeklyMileage } from './homeWeek.ts';
 
 const nbsp = String.fromCharCode(160);
 const minus = String.fromCharCode(8722);
 
-function point(label: string, currentDate: string, currentDistanceKm: number): DashboardMileagePointDto {
-  return { label, currentDate, comparisonDate: '', currentDistanceKm, comparisonDistanceKm: 0 };
+function point(label: string, currentDate: string, currentDistanceKm: number, comparisonDistanceKm = 0): DashboardMileagePointDto {
+  return { label, currentDate, comparisonDate: '', currentDistanceKm, comparisonDistanceKm };
 }
 
 const week = [
@@ -70,11 +70,58 @@ test('missing values are omitted and pace/HR are skipped in a week without runs'
   assert.deepEqual(buildWeekChangeItems(null, 3), []);
 });
 
-test('Home renders the daily chart, the change row and the last activity heart rate', () => {
-  const home = readFileSync(resolve(import.meta.dirname, '../screens/Home.tsx'), 'utf8');
+test("last week's same weekday is a faint bar on the same scale, and the bars run Sunday first", () => {
+  const bars = buildWeeklyMileageBars([
+    point('Tue', '2026-10-13', 8, 4),
+    point('Sun', '2026-10-11', 0, 16),
+    point('Mon', '2026-10-12', 6, 0),
+  ], '2026-10-13');
 
-  assert.match(home, /<WeeklyMileageChart points=\{dashboard\.weeklyMileage\}/);
+  assert.deepEqual(bars.map((bar) => bar.label), ['Sun', 'Mon', 'Tue']);
+  assert.deepEqual(bars.map((bar) => bar.lastWeekKm), [16, 0, 4]);
+  assert.deepEqual(bars.map((bar) => bar.lastWeekHeightPercent), [100, 0, 25]);
+  assert.deepEqual(bars.map((bar) => bar.heightPercent), [0, 38, 50]);
+  assert.equal(
+    describeWeeklyMileage(bars),
+    `Distance per day this week: Sun 0.00${nbsp}km (last week 16.00${nbsp}km), Mon 6.00${nbsp}km (last week 0.00${nbsp}km), Tue 8.00${nbsp}km (last week 4.00${nbsp}km).`,
+  );
+});
+
+test('without any last-week distance there are no ghost bars', () => {
+  const bars = buildWeeklyMileageBars(week, '2026-10-14');
+  assert.ok(bars.every((bar) => bar.lastWeekKm === null && bar.lastWeekHeightPercent === 0));
+});
+
+test('the week ring measures km against the target, else the planned km, else shows the km alone', () => {
+  assert.deepEqual(buildThisWeekRing({ completedKm: 24.66, targetKm: 45, plannedKm: 38 }), {
+    value: 24.66,
+    max: 45,
+    label: '24.7',
+    sub: 'of 45.0 km target',
+    progressText: '20.3 km to go',
+    ariaLabel: '24.7 of 45.0 kilometres target, 55 percent',
+  });
+  assert.equal(buildThisWeekRing({ completedKm: 46, targetKm: 45, plannedKm: 0 }).progressText, 'Weekly target reached');
+
+  const planned = buildThisWeekRing({ completedKm: 10, targetKm: null, plannedKm: 38 });
+  assert.equal(planned.max, 38);
+  assert.equal(planned.sub, 'of 38.0 km planned');
+  assert.equal(planned.progressText, 'No weekly target set');
+
+  const alone = buildThisWeekRing({ completedKm: null, targetKm: 0, plannedKm: 0 });
+  assert.equal(alone.max, null);
+  assert.equal(alone.label, '0.0');
+  assert.equal(alone.sub, 'km this week');
+});
+
+test('Home renders one week card: ring, day bars and the change row', () => {
+  const home = readFileSync(resolve(import.meta.dirname, '../screens/Home.tsx'), 'utf8');
+  const card = readFileSync(resolve(import.meta.dirname, '../components/home/ThisWeekCard.tsx'), 'utf8');
+
+  assert.match(card, /<WeeklyMileageChart points=\{mileage\}/);
+  assert.match(home, /mileage=\{dashboard\.weeklyMileage\}/);
   assert.match(home, /buildWeekChangeItems\(dashboard\.changes, weeklyTotals\.totalRuns\)/);
-  assert.match(home, /lastActivity\.avgHr > 0/);
-  assert.doesNotMatch(home, /text-(?:emerald|green|red|rose)-\d+[^\n]*weekChange/);
+  assert.doesNotMatch(card, /text-(?:emerald|green|red|rose)-\d+/);
+  // The old cards that repeated the weekly volume are gone.
+  assert.doesNotMatch(home, /Weekly distance|Weekly time|Weekly runs|This week by day|Last activity/);
 });

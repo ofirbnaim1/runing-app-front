@@ -40,7 +40,6 @@ test("screens that show a run's pace use the shared labels, not literals", () =>
 test('Home and the Workouts list show the same pace field: the whole-run Avg pace', () => {
   const home = read('src/app/screens/Home.tsx');
   const workouts = read('src/app/screens/Workouts.tsx');
-  assert.match(home, /formatAvgPace\(lastActivity\.avgPace\)/);
   assert.match(home, /formatAvgPace\(workout\.avgPace\)/);
   assert.match(workouts, /const pace = showMetrics \? formatAvgPace\(workout\.avgPace\) : EMPTY_METRIC;/);
   assert.doesNotMatch(workouts, /label=\{RUN_PACE_LABEL\} value=\{pace\}/);
