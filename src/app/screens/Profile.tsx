@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Camera, Loader2, X } from 'lucide-react';
-import { useLocation } from 'react-router';
 import { LoadingState } from '../components/LoadingState';
+import { PageBackNavigation } from '../components/PageBackNavigation';
 import { GlassAvatar, PageHeader, StatTile, ToneBadge } from '../components/glass';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
 import { TrainingProfileSection, type TrainingProfileState } from '../components/profile/TrainingProfileSection';
+import { UnsavedChangesBar, useUnsavedChangesGuard } from '../components/profile/UnsavedChanges';
+import { isFormDirty } from '../components/profile/unsavedChangesState';
 import { createMyProfileImageUploadUrl, fetchMyProfile, fetchMyTrainingProfile, removeMyProfileImage, updateMyGoal, updateMyProfile } from '../api/runcompare';
 import { buildApiUrl } from '../api/client';
 import { toApiError } from '../api/client';
@@ -21,7 +23,6 @@ import {
   type ProfileParsedValues,
 } from '../utils/profileUpdatePayload';
 import { formatVdotValue, hasHeartRateErrors, isTrainingProfileUnavailable, validateHeartRateInputs, type HeartRateField } from '../utils/trainingProfile';
-import { SettingsPanel } from './Settings';
 
 const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -81,10 +82,30 @@ function parseLoadedTimes(
   };
 }
 
+type ProfileFormValues = {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  address: string;
+  workplaceName: string;
+  profileImageUrl: string;
+  dateOfBirth: string;
+  basePace: string;
+  maxHr: string;
+  restingHr: string;
+  lthr: string;
+  pb5k: string;
+  pb10k: string;
+  pbHalf: string;
+  pbMarathon: string;
+  goalName: string;
+  goalDate: string;
+  goalTargetTime: string;
+};
+
 export function Profile() {
   const { refresh, authContext } = useSession();
-  const location = useLocation();
-  const settingsHeadingRef = useRef<HTMLHeadingElement>(null);
   const [profile, setProfile] = useState<MyProfileDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -98,7 +119,7 @@ export function Profile() {
   const [baselinePayload, setBaselinePayload] = useState<EditableProfilePayload | null>(null);
   // null = hidden (not an athlete, or the endpoint is not available yet).
   const [training, setTraining] = useState<TrainingProfileState | null>(null);
-  const [form, setForm] = useState({
+  const [form, setForm] = useState<ProfileFormValues>({
     firstName: '',
     lastName: '',
     email: '',
@@ -119,11 +140,13 @@ export function Profile() {
     goalDate: '',
     goalTargetTime: '',
   });
+  // The form as last loaded or saved; the unsaved-changes bar compares against it.
+  const [baselineForm, setBaselineForm] = useState<ProfileFormValues | null>(null);
 
   const hydrateFromProfile = (current: MyProfileDto) => {
     setProfile(current);
     const heartRateTraining = supportsHeartRateTraining(current);
-    const loadedForm = {
+    const loadedForm: ProfileFormValues = {
       firstName: current.firstName || '',
       lastName: current.lastName || '',
       email: current.email || '',
@@ -145,6 +168,7 @@ export function Profile() {
       goalTargetTime: current.goalTargetTime || '',
     };
     setForm(loadedForm);
+    setBaselineForm(loadedForm);
     setBaselinePayload(buildEditableProfilePayload({
       values: loadedForm,
       parsed: parseLoadedTimes(loadedForm, heartRateTraining),
@@ -187,17 +211,22 @@ export function Profile() {
     void load();
   }, []);
 
-  // /settings redirects here with #settings; move focus to that section once the page is rendered.
-  useEffect(() => {
-    if (loading || location.hash !== '#settings') return;
-    const heading = settingsHeadingRef.current;
-    if (!heading) return;
-    heading.scrollIntoView({ block: 'start' });
-    heading.focus({ preventScroll: true });
-  }, [loading, location.hash]);
-
-  const setField = (key: keyof typeof form, value: string) => {
+  const setField = (key: keyof ProfileFormValues, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
+  };
+
+  const dirty = isFormDirty(baselineForm, form, selectedImageFile != null);
+  const leaveGuard = useUnsavedChangesGuard(dirty && !saving);
+
+  const discardChanges = () => {
+    if (baselineForm) setForm(baselineForm);
+    setSelectedImageFile(null);
+    setError('');
+    setSuccess('');
+    setBasePaceError('');
+    setPersonalBestErrors({});
+    setTargetTimeError('');
+    setHeartRateErrors({});
   };
 
   const basePaceOptions = useMemo(() => {
@@ -405,14 +434,15 @@ export function Profile() {
   };
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-5 px-4 pb-24 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0">
+    <div className={`flex w-full min-w-0 flex-col gap-5 px-4 pt-safe pt-6 lg:px-0 lg:pt-0 ${dirty ? 'pb-40 lg:pb-28' : 'pb-24 lg:pb-0'}`}>
       <PageHeader
-        title="Profile & Settings"
+        leading={<PageBackNavigation fallback={{ to: '/settings', label: 'Settings' }} />}
+        title="Profile"
         subtitle={[roleLabel, displayEmail].filter(Boolean).join(' · ')}
       />
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start">
-        {/* Identity, quick stats and account settings */}
+        {/* Identity and quick stats. Account settings live on /settings. */}
         <div className="flex min-w-0 flex-col gap-4">
           <section className="g-solid g-card g-pad-md flex min-w-0 flex-col items-center gap-3 text-center" aria-label="Account">
             <GlassAvatar
@@ -468,8 +498,6 @@ export function Profile() {
               <StatTile label="Max HR" value={form.maxHr.trim() || '—'} size="sm" className="items-center text-center" />
             </div>
           ) : null}
-
-          <SettingsPanel ref={settingsHeadingRef} showTrainingLink={athleteMode && training != null} />
         </div>
 
         {/* Training zones and the profile form */}
@@ -478,6 +506,7 @@ export function Profile() {
 
           {profile ? (
             <form
+              id="profile-form"
               className="flex min-w-0 flex-col gap-4"
               aria-labelledby="profile-details-title"
               onSubmit={(event) => {
@@ -535,6 +564,9 @@ export function Profile() {
           ) : null}
         </div>
       </div>
+
+      <UnsavedChangesBar dirty={dirty} saving={saving} formId="profile-form" onDiscard={discardChanges} />
+      {leaveGuard}
     </div>
   );
 }

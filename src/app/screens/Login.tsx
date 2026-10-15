@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { BarChart3, ClipboardCheck, Loader2, TrendingUp } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { resolvePostLoginTarget } from '../navigation/postLoginRedirect';
 import { AuthBrand, AuthHeadline } from '../components/auth/AuthBrand';
 import { GlassPasswordInput } from '../components/auth/GlassPasswordInput';
@@ -183,6 +183,7 @@ export function Login() {
           </form>
 
           <p className="g-hint m-0">Accounts are created by your club&apos;s coach or owner. Ask them for an invite.</p>
+          <p className="g-hint m-0 flex flex-wrap gap-x-4"><Link to="/terms" className="g-link inline-flex min-h-11 items-center">Terms of Service</Link><Link to="/privacy" className="g-link inline-flex min-h-11 items-center">Privacy Policy</Link></p>
         </section>
       </div>
     </div>
