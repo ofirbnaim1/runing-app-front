@@ -22,6 +22,8 @@ import { GarminError } from "./screens/GarminError";
 import { Profile } from "./screens/Profile";
 import { Settings } from "./screens/Settings";
 import { ChangePassword } from "./screens/ChangePassword";
+import { Terms } from "./screens/legal/Terms";
+import { Privacy } from "./screens/legal/Privacy";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
 import { TrainingCalendar } from "./screens/TrainingCalendar";
 import { WorkoutComparisonTablePoc } from "./screens/WorkoutComparisonTablePoc";
@@ -253,6 +255,15 @@ export const router = createBrowserRouter([
       {
         path: "/login",
         element: <PublicEntryRoute><Login /></PublicEntryRoute>,
+      },
+      // Public legal pages: open signed in or signed out.
+      {
+        path: "/terms",
+        Component: Terms,
+      },
+      {
+        path: "/privacy",
+        Component: Privacy,
       },
       {
         path: "/connect-garmin",

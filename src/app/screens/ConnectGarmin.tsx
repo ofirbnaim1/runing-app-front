@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Check, RefreshCw, Shield, Watch } from 'lucide-react';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { requestGarminAuthorizationUrl } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
@@ -8,11 +8,6 @@ import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScr
 import { resolveAuthenticatedRoute, useSession } from '../session-provider';
 import { isExplicitGarminReconnect, isGarminWorkoutImportBlocked, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
-
-// TODO(legal): the Terms of Service and Privacy Policy pages are not published yet. Set
-// VITE_TERMS_URL / VITE_PRIVACY_URL once they exist; until then the names render as plain text.
-const termsOfServiceUrl = (import.meta.env.VITE_TERMS_URL || '').trim();
-const privacyPolicyUrl = (import.meta.env.VITE_PRIVACY_URL || '').trim();
 
 const ACCESS_ITEMS: { label: string; hint?: string }[] = [
   { label: 'Workout activities and splits' },
@@ -108,7 +103,7 @@ export function ConnectGarmin() {
     <GarminScreenFrame
       topAction={(
         // This screen has no app shell, so this is the way out. It must never sign the athlete out.
-        <button type="button" onClick={() => navigate('/')} className="g-btn shrink-0">
+        <button type="button" onClick={() => navigate('/')} className="g-btn min-h-11 shrink-0">
           Not now
         </button>
       )}
@@ -178,13 +173,9 @@ export function ConnectGarmin() {
 
         <p className="g-small g-muted m-0 text-center">
           By connecting, you agree to our{' '}
-          {termsOfServiceUrl ? (
-            <a href={termsOfServiceUrl} target="_blank" rel="noreferrer" className="g-link">Terms of Service</a>
-          ) : 'Terms of Service'}
+          <Link to="/terms" className="g-link inline-flex min-h-11 items-center">Terms of Service</Link>
           {' '}and{' '}
-          {privacyPolicyUrl ? (
-            <a href={privacyPolicyUrl} target="_blank" rel="noreferrer" className="g-link">Privacy Policy</a>
-          ) : 'Privacy Policy'}
+          <Link to="/privacy" className="g-link inline-flex min-h-11 items-center">Privacy Policy</Link>
         </p>
       </section>
     </GarminScreenFrame>

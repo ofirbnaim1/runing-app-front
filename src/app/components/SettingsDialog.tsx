@@ -1,5 +1,5 @@
 import { LogOut, Settings, User, Shield, KeyRound } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import {
   Dialog,
   DialogContent,
@@ -64,7 +64,11 @@ export function SettingsDialog() {
               <div>
                 <div className="text-sm font-medium mb-1">Data Privacy</div>
                 <p className="text-xs text-zinc-400">
-                  Your workout data is encrypted and stored securely. We never share your information.
+                  Your workout data is encrypted and stored securely. We never sell your information.
+                </p>
+                <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
+                  <Link to="/privacy" className="g-link inline-flex min-h-11 items-center">Privacy Policy</Link>
+                  <Link to="/terms" className="g-link inline-flex min-h-11 items-center">Terms of Service</Link>
                 </p>
               </div>
             </div>
