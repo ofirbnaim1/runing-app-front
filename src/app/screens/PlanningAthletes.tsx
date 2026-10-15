@@ -44,7 +44,6 @@ import {
   filterRosterRows,
   formatLastRun,
   getAttentionReasonTone,
-  getComplianceTone,
   isEndpointUnavailable,
   sortRosterRows,
   toLocalIsoDay,
@@ -257,12 +256,11 @@ function RosterWeek({ row }: { row: RosterRow }) {
   if (!row.hasStats) return <span className="g-small g-muted">—</span>;
   const distance = row.weekDistanceKm ?? 0;
   if (row.weekTargetKm !== null && row.weekTargetKm > 0) {
-    const tone = getComplianceTone(row.weekCompliance) === 'missed' ? 'missed' : 'accent';
     return (
       <ProgressBar
         value={distance}
         max={row.weekTargetKm}
-        tone={tone}
+        tone="accent"
         label={<span className="g-num text-g-text">{distance.toFixed(1)} / {row.weekTargetKm.toFixed(0)} km</span>}
         ariaLabel={`${distance.toFixed(1)} of ${row.weekTargetKm.toFixed(0)} kilometres this week`}
       />
@@ -867,7 +865,7 @@ export function PlanningAthletes() {
       </div>
 
       {roster.status === 'unavailable' ? (
-        <p className="g-small g-muted m-0">Weekly stats (distance, compliance, Garmin status) are not available yet. The athlete list still works.</p>
+        <p className="g-small g-muted m-0">Weekly stats (distance, done, on target, Garmin status) are not available yet. The athlete list still works.</p>
       ) : roster.status === 'error' ? (
         <p className="g-small g-warn m-0" role="alert">Weekly stats could not be loaded: {roster.message}</p>
       ) : null}

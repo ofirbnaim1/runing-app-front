@@ -26,7 +26,7 @@ test('hub, roster and athlete view render a neutral state when an endpoint is no
   assert.match(hub, /isEndpointUnavailable\(error\)/);
   assert.match(hub, /Team overview is not available yet/);
   assert.match(roster, /isEndpointUnavailable\(err\)/);
-  assert.match(roster, /Weekly stats \(distance, compliance, Garmin status\) are not available yet/);
+  assert.match(roster, /Weekly stats \(distance, done, on target, Garmin status\) are not available yet/);
   assert.match(view, /isEndpointUnavailable\(err\) \? \{ status: 'unavailable' \}/);
 });
 
