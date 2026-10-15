@@ -1,19 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { CalendarCheck2, Loader2, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
+import { CalendarCheck2, CalendarPlus, ClipboardList, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { DateInputField } from '../components/DateRangeFields';
-import { LoadingState } from '../components/LoadingState';
-import { Card } from '../components/ui/card';
-import { Button } from '../components/ui/button';
+import {
+  GlassEmptyState,
+  GlassLoadingState,
+  KeyValueRow,
+  PageHeader,
+  SegmentedControl,
+  ToneBadge,
+  type SegmentOption,
+} from '../components/glass';
+import { ShellTopbarActions } from '../components/shell/ShellSlots';
+import {
+  PlanningNotice,
+  StepsStructureBar,
+  WorkoutSummaryPanel,
+  formatWorkoutMeta,
+} from '../components/planning/WorkoutStructureBar';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../components/ui/dropdown-menu';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Textarea } from '../components/ui/textarea';
 import {
   Dialog,
   DialogContent,
@@ -112,6 +122,14 @@ type PostScheduleState = {
   mode: ScheduleMode;
   recipientSummary: string;
 };
+
+const SELECT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
+
+const SCHEDULE_MODE_OPTIONS: ReadonlyArray<SegmentOption<ScheduleMode>> = [
+  { value: 'single', label: 'Athlete' },
+  { value: 'multiple', label: 'Athletes' },
+  { value: 'group', label: 'Group' },
+];
 
 function emptyScheduleForm(plannedWorkoutId = ''): ScheduleFormState {
   return {
@@ -684,65 +702,65 @@ export function PlanningPlannedWorkouts() {
     }
   };
 
+  const headerActions = (
+    <>
+      <button type="button" className="g-btn" onClick={() => void loadData()}>
+        <RefreshCw aria-hidden="true" />
+        Refresh
+      </button>
+      <button type="button" className="g-btn g-btn-accent" onClick={openCreate}>
+        <Plus aria-hidden="true" />
+        New planned workout
+      </button>
+    </>
+  );
+
   return (
-    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
-      <div className="px-4 pb-4 pt-8 pt-safe">
-        <h1 className="text-2xl font-bold">Planned Workouts</h1>
-        <p className="mt-2 text-sm text-zinc-400">Planned workouts are editable copies prepared for assignment.</p>
-      </div>
+    <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4 text-g-text lg:p-0">
+      <ShellTopbarActions>{headerActions}</ShellTopbarActions>
+      <PageHeader
+        title="Planned Workouts"
+        subtitle={`Editable copies prepared for scheduling · ${sortedPlannedWorkouts.length} planned`}
+        actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
+      />
 
-      <div className="space-y-3 px-4">
-        {success ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{success}</Card> : null}
-        {error ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{error}</Card> : null}
+      {success ? <PlanningNotice tone="success">{success}</PlanningNotice> : null}
+      {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
 
-        <Card className="border-zinc-800 bg-zinc-900/60 p-3">
-          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="min-w-0 text-xs text-zinc-400">{sortedPlannedWorkouts.length} planned workouts</p>
-            <div className="flex min-w-0 flex-col gap-2 sm:w-auto sm:flex-row">
-              <Button type="button" size="sm" variant="outline" className="border-zinc-700" onClick={() => void loadData()}>
-                <RefreshCw className="mr-1 h-3.5 w-3.5" />
-                Refresh
-              </Button>
-              <Button type="button" size="sm" onClick={openCreate}>
-                <Plus className="mr-1 h-3.5 w-3.5" />
-                New planned workout
-              </Button>
-            </div>
-          </div>
-        </Card>
-
-        {loading ? (
-          <LoadingState cardClassName="border-zinc-800 bg-zinc-900/60 p-8" />
-        ) : sortedPlannedWorkouts.length === 0 ? (
-          <Card className="border-zinc-800 bg-zinc-900/60 p-8 text-center">
-            <p className="text-sm text-zinc-400">No planned workouts yet.</p>
-          </Card>
-        ) : (
-          <div className="space-y-2">
-            {sortedPlannedWorkouts.map((plannedWorkout, index) => {
-              const rowKey = workoutActionRowKey('planned', plannedWorkout.plannedWorkoutId, plannedWorkout.createdAt, index);
-              const hasPlannedWorkoutId = hasPersistedWorkoutId(plannedWorkout.plannedWorkoutId);
-              return (
-              <Card key={rowKey} className="border-zinc-800 bg-zinc-900/60 p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-semibold text-zinc-100">{plannedWorkout.name}</p>
+      {loading ? (
+        <GlassLoadingState label="Loading planned workouts..." />
+      ) : sortedPlannedWorkouts.length === 0 ? (
+        <GlassEmptyState
+          icon={<ClipboardList />}
+          title="No planned workouts yet."
+          description="Create one from the Workout Library or build a quick one-time workout."
+          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>New planned workout</button>}
+        />
+      ) : (
+        <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0 md:grid-cols-2 lg:gap-4 xl:grid-cols-3">
+          {sortedPlannedWorkouts.map((plannedWorkout, index) => {
+            const rowKey = workoutActionRowKey('planned', plannedWorkout.plannedWorkoutId, plannedWorkout.createdAt, index);
+            const hasPlannedWorkoutId = hasPersistedWorkoutId(plannedWorkout.plannedWorkoutId);
+            return (
+              <li key={rowKey} className="g-card g-glass flex min-w-0 flex-col gap-3 p-[18px] lg:p-5">
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      <ToneBadge tone={plannedWorkout.status === 'active' ? 'planned' : 'neutral'}>
+                        {plannedWorkout.status === 'active' ? 'Active' : plannedWorkout.status === 'draft' ? 'Draft' : plannedWorkout.status || 'Draft'}
+                      </ToneBadge>
+                      {plannedWorkout.sourceTemplateId ? <ToneBadge tone="neutral" plain>From library</ToneBadge> : null}
                     </div>
-                    <p className="mt-1 line-clamp-2 text-xs text-zinc-400">{plannedWorkout.notes || 'No notes'}</p>
-                    <p className="mt-1 text-xs text-zinc-500">{plannedWorkout.steps.length} steps</p>
-                    <p className="mt-1 text-xs text-zinc-500">updated {formatAppDateTime(plannedWorkout.updatedAt)}</p>
+                    <h2 className="g-h3 m-0 break-words">{plannedWorkout.name}</h2>
                   </div>
                   <DropdownMenu
                     open={openActionMenuKey === rowKey}
                     onOpenChange={(open) => setOpenActionMenuKey(open ? rowKey : null)}
                   >
                     <DropdownMenuTrigger asChild>
-                      <Button
+                      <button
                         type="button"
-                        size="icon"
-                        variant="ghost"
-                        className="h-8 w-8 shrink-0 text-zinc-300"
+                        className="g-icon-btn shrink-0"
                         title="More actions"
                         aria-label={`More actions for ${plannedWorkout.name}`}
                         aria-haspopup="menu"
@@ -750,8 +768,8 @@ export function PlanningPlannedWorkouts() {
                         onPointerDown={(event) => event.stopPropagation()}
                         onClick={(event) => event.stopPropagation()}
                       >
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
+                        <MoreHorizontal aria-hidden="true" />
+                      </button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-48">
                       <DropdownMenuItem
@@ -779,139 +797,173 @@ export function PlanningPlannedWorkouts() {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 </div>
-              </Card>
-              );
-            })}
-          </div>
-        )}
-      </div>
+                <StepsStructureBar steps={plannedWorkout.steps} height={18} />
+                <p className="g-small g-sub m-0 g-num">{formatWorkoutMeta(plannedWorkout.steps)}</p>
+                <p className="g-small g-muted m-0 line-clamp-2 break-words">{plannedWorkout.notes || 'No notes'}</p>
+                <div className="mt-auto flex min-w-0 flex-wrap items-center justify-between gap-2 pt-1">
+                  <span className="g-small g-muted">Updated {formatAppDateTime(plannedWorkout.updatedAt)}</span>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className="g-btn" onClick={() => openEdit(plannedWorkout)}>
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="g-btn g-btn-accent"
+                      disabled={!hasPlannedWorkoutId}
+                      onClick={() => { if (hasPlannedWorkoutId) openScheduleDialog(plannedWorkout.plannedWorkoutId); }}
+                    >
+                      <CalendarPlus aria-hidden="true" />
+                      Schedule
+                    </button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-2xl lg:max-w-5xl">
           <DialogHeader>
             <DialogTitle>{editing ? 'Edit planned workout' : 'Create planned workout'}</DialogTitle>
+            <DialogDescription className="text-g-muted">
+              Planned workouts are editable copies prepared for scheduling.
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
-            {!editing ? (
-              <div className="space-y-1.5">
-                <Label>Create mode</Label>
-                <select
-                  value={form.mode}
-                  onChange={(e) => {
-                    const nextMode = e.target.value as PlannedWorkoutCreateMode;
-                    setForm((current) => ({
-                      ...current,
-                      mode: nextMode,
-                    }));
-                    if (nextMode !== 'library') {
-                      setLibraryBehavior('use_as_is');
-                    }
-                  }}
-                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                >
-                  <option value="library">Use existing workout from library</option>
-                  <option value="quick">Create quick one-time workout</option>
-                  <option value="save_to_library">Create and save to Workout Library</option>
-                </select>
-              </div>
-            ) : null}
+          <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+            <div className="flex min-w-0 flex-col gap-4">
+              {!editing ? (
+                <label className="g-field">
+                  <span className="g-field-label">Create mode</span>
+                  <select
+                    value={form.mode}
+                    onChange={(e) => {
+                      const nextMode = e.target.value as PlannedWorkoutCreateMode;
+                      setForm((current) => ({
+                        ...current,
+                        mode: nextMode,
+                      }));
+                      if (nextMode !== 'library') {
+                        setLibraryBehavior('use_as_is');
+                      }
+                    }}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="library">Use existing workout from library</option>
+                    <option value="quick">Create quick one-time workout</option>
+                    <option value="save_to_library">Create and save to Workout Library</option>
+                  </select>
+                </label>
+              ) : null}
 
-            {!editing && form.mode === 'library' ? (
-              <div className="space-y-1.5">
-                <Label>Workout library</Label>
-                <select
-                  value={form.sourceTemplateId}
-                  onChange={(e) => {
-                    const selectedTemplateId = e.target.value;
-                    const selectedTemplate = activeTemplates.find((template) => template.templateId === selectedTemplateId);
-                    setForm((current) => ({
-                      ...current,
-                      sourceTemplateId: selectedTemplateId,
-                      name: selectedTemplate ? selectedTemplate.name : current.name,
-                      notes: selectedTemplate ? selectedTemplate.notes : current.notes,
-                      steps: selectedTemplate ? cloneStepsWithNewKeys(selectedTemplate.steps) : current.steps,
-                    }));
-                  }}
-                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                >
-                  <option value="">Select workout</option>
-                  {activeTemplates.map((template) => (
-                    <option key={template.templateId} value={template.templateId}>
-                      {template.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : null}
+              {!editing && form.mode === 'library' ? (
+                <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
+                  <label className="g-field">
+                    <span className="g-field-label">Workout library</span>
+                    <select
+                      value={form.sourceTemplateId}
+                      onChange={(e) => {
+                        const selectedTemplateId = e.target.value;
+                        const selectedTemplate = activeTemplates.find((template) => template.templateId === selectedTemplateId);
+                        setForm((current) => ({
+                          ...current,
+                          sourceTemplateId: selectedTemplateId,
+                          name: selectedTemplate ? selectedTemplate.name : current.name,
+                          notes: selectedTemplate ? selectedTemplate.notes : current.notes,
+                          steps: selectedTemplate ? cloneStepsWithNewKeys(selectedTemplate.steps) : current.steps,
+                        }));
+                      }}
+                      className={SELECT_CLASS}
+                    >
+                      <option value="">Select workout</option>
+                      {activeTemplates.map((template) => (
+                        <option key={template.templateId} value={template.templateId}>
+                          {template.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="g-field">
+                    <span className="g-field-label">Library copy behavior</span>
+                    <select
+                      value={libraryBehavior}
+                      onChange={(e) => setLibraryBehavior(e.target.value as LibraryCreationBehavior)}
+                      className={SELECT_CLASS}
+                    >
+                      <option value="use_as_is">Use as-is</option>
+                      <option value="customize_copy">Customize copy</option>
+                    </select>
+                  </label>
+                  <p className="g-small g-muted m-0 sm:col-span-2">
+                    This creates a copy. Editing the planned workout will not change the library workout.
+                  </p>
+                </div>
+              ) : null}
 
-            {!editing && form.mode === 'library' ? (
-              <div className="space-y-1.5">
-                <Label>Library copy behavior</Label>
-                <select
-                  value={libraryBehavior}
-                  onChange={(e) => setLibraryBehavior(e.target.value as LibraryCreationBehavior)}
-                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                >
-                  <option value="use_as_is">Use as-is</option>
-                  <option value="customize_copy">Customize copy</option>
-                </select>
-                <p className="text-xs text-zinc-500">
-                  This creates a copy. Editing the planned workout will not change the library workout.
-                </p>
-              </div>
-            ) : null}
+              <label className="g-field">
+                <span className="g-field-label">Name</span>
+                <input
+                  value={form.name}
+                  onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))}
+                  className={SELECT_CLASS}
+                />
+              </label>
 
-            <div className="space-y-1.5">
-              <Label>Name</Label>
-              <Input value={form.name} onChange={(e) => setForm((current) => ({ ...current, name: e.target.value }))} className="border-zinc-700 bg-zinc-900" />
+              {editing || form.mode !== 'library' || libraryBehavior === 'customize_copy' ? (
+                <BasicWorkoutStepEditor steps={form.steps} onChange={(steps) => setForm((current) => ({ ...current, steps }))} />
+              ) : (
+                <div className="g-hint text-sm">
+                  Workout library mode creates a snapshot copy from the selected workout. Steps are copied by the backend.
+                </div>
+              )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label>Notes</Label>
-              <Textarea value={form.notes} onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))} className="border-zinc-700 bg-zinc-900" />
-            </div>
-
-            {editing || form.mode !== 'library' || libraryBehavior === 'customize_copy' ? (
-              <BasicWorkoutStepEditor steps={form.steps} onChange={(steps) => setForm((current) => ({ ...current, steps }))} />
-            ) : (
-              <Card className="border-zinc-800 bg-zinc-900/50 p-3 text-xs text-zinc-400">
-                Workout library mode creates a snapshot copy from the selected workout. Steps are copied by the backend.
-              </Card>
-            )}
+            <WorkoutSummaryPanel steps={form.steps} className="lg:self-start">
+              <label className="g-field">
+                <span className="g-field-label">Notes</span>
+                <textarea
+                  value={form.notes}
+                  onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))}
+                  className="g-input text-base md:text-[13.5px]"
+                  rows={4}
+                />
+              </label>
+            </WorkoutSummaryPanel>
           </div>
 
-          {formError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{formError}</Card> : null}
+          {formError ? <PlanningNotice tone="error">{formError}</PlanningNotice> : null}
 
-          <DialogFooter>
-            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setFormOpen(false)}>
+          <DialogFooter className="gap-2">
+            <button type="button" className="g-btn" onClick={() => setFormOpen(false)}>
               Cancel
-            </Button>
+            </button>
             {editing ? (
-              <Button type="button" onClick={() => void savePlannedWorkout()} disabled={saving}>
+              <button type="button" className="g-btn g-btn-accent" onClick={() => void savePlannedWorkout()} disabled={saving}>
                 {saving ? 'Saving...' : 'Save planned workout'}
-              </Button>
+              </button>
             ) : (
-              <Button type="button" onClick={openPreview} disabled={saving}>
+              <button type="button" className="g-btn g-btn-accent" onClick={openPreview} disabled={saving}>
                 Preview workout
-              </Button>
+              </button>
             )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Planned Workout Preview</DialogTitle>
-            <DialogDescription className="text-zinc-400">Confirm before creating this planned workout.</DialogDescription>
+            <DialogDescription className="text-g-muted">Confirm before creating this planned workout.</DialogDescription>
           </DialogHeader>
 
-          <Card className="space-y-2 border-zinc-800 bg-zinc-900/60 p-3">
-            <div>
-              <p className="text-sm font-semibold text-zinc-100">{form.name.trim() || 'Untitled workout'}</p>
-              <p className="mt-1 text-xs text-zinc-400">{form.notes.trim() || 'No notes'}</p>
-              <p className="mt-1 text-xs text-zinc-500">
+          <div className="g-tile flex min-w-0 flex-col gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="g-h3 m-0 break-words">{form.name.trim() || 'Untitled workout'}</p>
+              <p className="g-small g-muted m-0 break-words">{form.notes.trim() || 'No notes'}</p>
+              <p className="g-small g-muted m-0">
                 Create mode:{' '}
                 {form.mode === 'library'
                   ? 'Use existing workout from library'
@@ -920,7 +972,7 @@ export function PlanningPlannedWorkouts() {
                     : 'Create and save to Workout Library'}
               </p>
               {form.mode === 'library' ? (
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="g-small g-muted m-0">
                   Behavior: {libraryBehavior === 'use_as_is' ? 'Use as-is' : 'Customize copy'}
                 </p>
               ) : null}
@@ -929,28 +981,29 @@ export function PlanningPlannedWorkouts() {
               ? activeTemplates.find((template) => template.templateId === form.sourceTemplateId)?.steps ?? []
               : form.steps} />
             {form.mode === 'library' && libraryBehavior === 'use_as_is' ? (
-              <div className="border-t border-zinc-800 pt-2 text-xs text-zinc-300">
+              <div className="g-small border-t border-g-hair pt-2 text-g-text-2">
                 Library workout source:{' '}
                 {activeTemplates.find((t) => t.templateId === form.sourceTemplateId)?.name || 'Not selected'}
               </div>
             ) : (
-              <div className="space-y-1.5 border-t border-zinc-800 pt-2">
+              <div className="flex flex-col gap-1.5 border-t border-g-hair pt-2">
                 {previewItems.map((item, index) => (
                   <div key={`${item.label}-${index}`} className={`min-w-0 ${item.nested ? 'pl-4' : ''}`}>
-                    <p className="break-words text-sm font-medium leading-5 text-zinc-200">{item.label}</p>
-                    {item.details ? <p className="break-words pl-3 text-sm leading-5 text-zinc-400">{item.details}</p> : null}
+                    <p className="m-0 break-words text-sm font-medium leading-5 text-g-text">{item.label}</p>
+                    {item.details ? <p className="m-0 break-words pl-3 text-sm leading-5 text-g-muted">{item.details}</p> : null}
                   </div>
                 ))}
               </div>
             )}
-          </Card>
+          </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setPreviewOpen(false)}>
+          <DialogFooter className="gap-2">
+            <button type="button" className="g-btn" onClick={() => setPreviewOpen(false)}>
               Back to editing
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
+              className="g-btn g-btn-accent"
               onClick={async () => {
                 setPreviewOpen(false);
                 await savePlannedWorkout();
@@ -958,30 +1011,30 @@ export function PlanningPlannedWorkouts() {
               disabled={saving}
             >
               {saving ? 'Creating...' : 'Confirm and create'}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={Boolean(postCreate)} onOpenChange={(open) => (!open ? setPostCreate(null) : null)}>
-        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Planned workout created successfully.</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription className="text-g-muted">
               {postCreate?.name ?? ''}
             </DialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <Button
+          <DialogFooter className="gap-2">
+            <button
               type="button"
-              variant="outline"
-              className="border-zinc-700"
+              className="g-btn"
               onClick={() => setPostCreate(null)}
             >
               Back to planned workouts
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
+              className="g-btn g-btn-accent"
               onClick={() => {
                 if (postCreate) {
                   const plannedWorkoutId = postCreate.plannedWorkoutId;
@@ -991,57 +1044,52 @@ export function PlanningPlannedWorkouts() {
               }}
             >
               Schedule now
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-zinc-800 bg-zinc-950 text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Schedule workout</DialogTitle>
-            <DialogDescription className="text-zinc-400">Schedule this planned workout for athlete(s) or a group.</DialogDescription>
+            <DialogDescription className="text-g-muted">Schedule this planned workout for athlete(s) or a group.</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <DateInputField
-                label="Scheduled date"
-                value={scheduleForm.scheduledDate}
-                onChange={(value) => setScheduleForm((current) => ({ ...current, scheduledDate: value }))}
-                clearable={false}
-                className="w-full min-w-0 max-w-full"
-              />
-            </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            <DateInputField
+              label="Scheduled date"
+              value={scheduleForm.scheduledDate}
+              onChange={(value) => setScheduleForm((current) => ({ ...current, scheduledDate: value }))}
+              clearable={false}
+              className="w-full min-w-0 max-w-full"
+            />
 
-            <div className="space-y-1.5">
-              <Label>Target mode</Label>
-              <select
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className="g-field-label">Assign to</span>
+              <SegmentedControl
+                ariaLabel="Assign to"
                 value={scheduleForm.mode}
-                onChange={(e) =>
+                onChange={(mode) =>
                   setScheduleForm((current) => ({
                     ...current,
-                    mode: e.target.value as ScheduleMode,
+                    mode,
                     athleteId: '',
                     athleteIds: [],
                     groupId: '',
                   }))
                 }
-                className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-              >
-                <option value="single">Single athlete</option>
-                <option value="multiple">Multiple athletes</option>
-                <option value="group">Group</option>
-              </select>
+                options={SCHEDULE_MODE_OPTIONS}
+              />
             </div>
 
             {scheduleForm.mode === 'single' ? (
-              <div className="space-y-1.5">
-                <Label>Athlete</Label>
+              <label className="g-field">
+                <span className="g-field-label">Athlete</span>
                 <select
                   value={scheduleForm.athleteId}
                   onChange={(e) => setScheduleForm((current) => ({ ...current, athleteId: e.target.value }))}
-                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
+                  className={SELECT_CLASS}
                 >
                   <option value="">Select athlete</option>
                   {sortedAthletes.map((athlete) => (
@@ -1050,72 +1098,76 @@ export function PlanningPlannedWorkouts() {
                     </option>
                   ))}
                 </select>
-              </div>
+              </label>
             ) : null}
 
             {scheduleForm.mode === 'multiple' ? (
-              <div className="space-y-2">
-                <Label>Athletes</Label>
-                <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border border-zinc-800 bg-zinc-900/50 p-2">
+              <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+                <legend className="g-field-label mb-2">Athletes</legend>
+                <div className="flex max-h-56 min-w-0 flex-col gap-1 overflow-y-auto rounded-g-md border border-g-hair bg-black/20 p-1.5">
                   {sortedAthletes.map((athlete) => {
                     const checked = scheduleForm.athleteIds.includes(athlete.athleteId);
                     return (
-                      <label key={athlete.athleteId} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-zinc-800/60">
+                      <label key={athlete.athleteId} className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-g-sm px-2.5 py-1.5 hover:bg-white/5">
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={(e) => toggleScheduleAthlete(athlete.athleteId, e.target.checked)}
-                          className="h-4 w-4"
+                          className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
                         />
-                        <span className="text-sm text-zinc-200">{athleteDisplay(athlete)}</span>
-                        <span className="text-xs text-zinc-500">{athlete.email}</span>
+                        <span className="min-w-0 truncate text-sm text-g-text">{athleteDisplay(athlete)}</span>
+                        <span className="g-small g-muted min-w-0 truncate">{athlete.email}</span>
                       </label>
                     );
                   })}
                 </div>
-              </div>
+              </fieldset>
             ) : null}
 
             {scheduleForm.mode === 'group' ? (
-              <div className="space-y-1.5">
-                <Label>Group</Label>
-                <select
-                  value={scheduleForm.groupId}
-                  onChange={(e) => setScheduleForm((current) => ({ ...current, groupId: e.target.value }))}
-                  className="h-9 w-full min-w-0 rounded-md border border-zinc-700 bg-zinc-900 px-3 text-base text-zinc-100 md:text-sm"
-                >
-                  <option value="">Select group</option>
-                  {sortedGroups.map((group) => (
-                    <option key={group.groupId} value={group.groupId}>
-                      {group.name} ({group.memberCount} members)
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <fieldset className="m-0 flex min-w-0 flex-col gap-2 border-0 p-0">
+                <legend className="g-field-label mb-2">Group</legend>
+                {sortedGroups.length === 0 ? (
+                  <p className="g-small g-muted m-0">No groups yet.</p>
+                ) : (
+                  <div className="flex max-h-64 min-w-0 flex-col gap-1.5 overflow-y-auto">
+                    {sortedGroups.map((group) => (
+                      <label
+                        key={group.groupId}
+                        className={`flex min-h-12 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border px-3.5 py-2 ${scheduleForm.groupId === group.groupId ? 'border-g-accent/50 bg-actual/10' : 'border-g-hair bg-white/[0.03] hover:bg-white/5'}`}
+                      >
+                        <input
+                          type="radio"
+                          name="schedule-group"
+                          value={group.groupId}
+                          checked={scheduleForm.groupId === group.groupId}
+                          onChange={(e) => setScheduleForm((current) => ({ ...current, groupId: e.target.value }))}
+                          className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
+                        />
+                        <span className="min-w-0 flex-1 truncate text-sm text-g-text">{group.name}</span>
+                        <span className="g-small g-muted g-num shrink-0">{group.memberCount} members</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </fieldset>
             ) : null}
 
             {scheduleTargetWorkout ? (
-              <div className="space-y-2 rounded-md border border-zinc-800 bg-zinc-900/50 p-3">
-                <p className="text-xs font-semibold text-zinc-300">Scheduled Preview</p>
-                <div className="space-y-1 text-xs text-zinc-300">
-                  <p>
-                    <span className="text-zinc-500">Workout:</span> {scheduleTargetWorkout.name}
-                  </p>
-                  <p>
-                    <span className="text-zinc-500">Date:</span>{' '}
-                    {scheduleForm.scheduledDate ? formatAppDate(scheduleForm.scheduledDate) : 'Not selected'}
-                  </p>
-                  <p>
-                    <span className="text-zinc-500">Recipients:</span> {scheduleRecipientSummary}
-                  </p>
+              <div className="g-tile flex min-w-0 flex-col gap-3">
+                <span className="g-label">Scheduled Preview</span>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <KeyValueRow label="Workout" value={scheduleTargetWorkout.name} />
+                  <KeyValueRow label="Date" value={scheduleForm.scheduledDate ? formatAppDate(scheduleForm.scheduledDate) : 'Not selected'} />
+                  <KeyValueRow label="Recipients" value={scheduleRecipientSummary} />
                 </div>
 
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-zinc-300">Estimated workout by athlete</p>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <p className="g-small m-0 font-medium text-g-text-2">Estimated workout by athlete</p>
                   {scheduleEstimateRows.length === 0 ? (
-                    <p className="text-xs text-zinc-500">Select recipient athletes to view estimates.</p>
+                    <p className="g-small g-muted m-0">Select recipient athletes to view estimates.</p>
                   ) : (
-                    <div className="space-y-1.5 text-xs">
+                    <div className="flex flex-col gap-1.5 text-xs">
                       {scheduleEstimateRows.map((row) => (
                         <AthleteEstimateBreakdown
                           key={row.athleteId}
@@ -1131,95 +1183,91 @@ export function PlanningPlannedWorkouts() {
                     </div>
                   )}
                 </div>
-
               </div>
             ) : null}
           </div>
 
-          {scheduleError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{scheduleError}</Card> : null}
+          {scheduleError ? <PlanningNotice tone="error">{scheduleError}</PlanningNotice> : null}
 
-          <DialogFooter>
-            <Button type="button" variant="outline" className="border-zinc-700" onClick={() => setScheduleOpen(false)}>
+          <DialogFooter className="gap-2">
+            <button type="button" className="g-btn" onClick={() => setScheduleOpen(false)}>
               Cancel
-            </Button>
-            <Button type="button" onClick={() => void submitSchedule()} disabled={scheduling}>
+            </button>
+            <button type="button" className="g-btn g-btn-accent" onClick={() => void submitSchedule()} disabled={scheduling}>
               {scheduling ? 'Scheduling...' : 'Schedule workout'}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={Boolean(postSchedule)} onOpenChange={(open) => (!open ? setPostSchedule(null) : null)}>
-        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Workout scheduled.</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription className="text-g-muted">
               {postSchedule?.recipientSummary ?? ''}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex justify-center">
-            <div className="flex w-full max-w-xs items-center justify-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-4 text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border border-emerald-400/30 bg-emerald-400/10 text-emerald-300">
-                <CalendarCheck2 className="h-5 w-5" />
-              </div>
-              <div className="space-y-1">
-                <p className="text-sm font-medium text-zinc-100">Ready to deliver</p>
-                <p className="text-xs text-zinc-400">Your schedule is saved and can be sent to Garmin now or later.</p>
-              </div>
+          <div className="g-tile flex min-w-0 items-center gap-3">
+            <span className="g-state-icon shrink-0" aria-hidden="true">
+              <CalendarCheck2 />
+            </span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <p className="g-h3 m-0">Ready to deliver</p>
+              <p className="g-small g-muted m-0">Your schedule is saved and can be sent to Garmin now or later.</p>
             </div>
           </div>
 
-          <DialogFooter>
-            <Button
+          <DialogFooter className="gap-2">
+            <button
               type="button"
-              variant="outline"
-              className="border-zinc-700"
+              className="g-btn"
               onClick={() => setPostSchedule(null)}
               disabled={sendingPostSchedule}
             >
               Later
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
+              className="g-btn g-btn-accent"
               onClick={() => void sendPostScheduleToGarmin()}
               disabled={sendingPostSchedule || !postSchedule?.assignments.length}
             >
               {sendingPostSchedule ? 'Sending...' : postSchedule?.mode === 'single' ? 'Send to Garmin now' : 'Send all to Garmin'}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="border-zinc-800 bg-zinc-950 text-white sm:max-w-md">
+        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Delete planned workout?</DialogTitle>
-            <DialogDescription className="text-zinc-400">
+            <DialogDescription className="text-g-muted">
               This will permanently delete this planned workout.
             </DialogDescription>
           </DialogHeader>
 
-          <DialogFooter>
-            <Button
+          <DialogFooter className="gap-2">
+            <button
               type="button"
-              variant="outline"
-              className="border-zinc-700"
+              className="g-btn"
               onClick={() => {
                 setDeleteOpen(false);
                 setDeleteTarget(null);
               }}
             >
               Cancel
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
-              variant="destructive"
+              className="g-btn border-missed/45 text-missed"
               onClick={() => deleteTarget ? void handleDelete(deleteTarget) : undefined}
               disabled={deleting || !deleteTarget}
             >
               {deleting ? 'Deleting...' : 'Delete workout'}
-            </Button>
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

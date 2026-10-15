@@ -1,3 +1,5 @@
+import type { ExecutionStatus } from './execution-status';
+
 export type DashboardRange = 'this-week' | 'last-week' | 'this-month';
 
 export interface ApiErrorResponse {
@@ -205,6 +207,10 @@ export interface MyProfileDto {
   maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
+  /** D5: resting heart rate (bpm). Absent before the D5 deploy. */
+  restingHr?: number | null;
+  /** D5: lactate-threshold heart rate (bpm). Absent before the D5 deploy. */
+  lthr?: number | null;
   personalRecords: PersonalRecordSetDto;
   personalBests: {
     fiveKm: number | null;
@@ -235,6 +241,10 @@ export interface UpdateMyProfileRequestDto {
   maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
+  /** D5: omitted keeps the stored value, null clears it. Valid range 25-120. */
+  restingHr?: number | null;
+  /** D5: omitted keeps the stored value, null clears it. Valid range 80-230. */
+  lthr?: number | null;
   personalRecords: PersonalRecordSetDto;
   personalBests: {
     fiveKm: number | null;
@@ -315,6 +325,14 @@ export interface WorkoutSummaryListItemDto {
   isPlanned?: boolean;
   plannedWorkoutKey?: string | null;
   assignedWorkoutId?: string | null;
+  /** Backend-computed; read with readExecutionStatus(). */
+  executionStatus?: ExecutionStatus | null;
+  /** D1: the athlete's local calendar day (yyyy-MM-dd). `date` stays the UTC day. */
+  localDate?: string | null;
+  /** D1: activity start in UTC (ISO 8601). */
+  startTimeUtc?: string | null;
+  /** D2: stored compliance score 0–1, null when not linked or not evaluated. */
+  complianceScore?: number | null;
 }
 
 export interface WorkoutSearchResponseDto {
@@ -340,6 +358,10 @@ export interface AthleteWorkoutListItemDto {
   targetSummary: string;
   source: string;
   comparisonAvailable: boolean;
+  /** Backend-computed; read with readExecutionStatus(). */
+  executionStatus?: ExecutionStatus | null;
+  /** D2: stored compliance summary, null when not linked or not evaluated. */
+  compliance?: ComplianceSummaryDto | null;
 }
 
 export interface AthleteWorkoutListResponseDto {
@@ -473,6 +495,16 @@ export interface WorkoutDetailsDto {
   isPlanned?: boolean;
   plannedWorkoutKey?: string | null;
   assignedWorkoutId?: string | null;
+  /** Backend-computed; read with readExecutionStatus(). */
+  executionStatus?: ExecutionStatus | null;
+  /** D1: how the activity was linked to its plan, null when not linked. */
+  activityMatchSource?: ActivityMatchSource | null;
+  /** D1: the athlete's local calendar day (yyyy-MM-dd). */
+  localDate?: string | null;
+  /** D1: activity start in UTC (ISO 8601). */
+  startTimeUtc?: string | null;
+  /** D2: computed compliance, null when not linked to a plan or not comparable. */
+  compliance?: WorkoutComplianceDto | null;
 }
 
 export interface DashboardSyncStateDto {
@@ -541,6 +573,8 @@ export interface WorkoutSearchParams {
   date?: string;
   dateFrom?: string;
   dateTo?: string;
+  /** D1 filter: one status or a comma list, e.g. "completed,partial" (see toExecutionStatusFilter). */
+  executionStatus?: string;
 }
 
 export interface WorkoutComparisonRequestDto {
@@ -686,4 +720,176 @@ export interface WeeklyComparisonResponseDto {
   periods: WeeklyComparisonPeriodSummaryDto[];
   trend: WeeklyComparisonTrendPointDto[];
   insights: ComparisonInsightDto[];
+}
+
+// ---------------------------------------------------------------------------------------------
+// Glass redesign data phases (backend docs/api-contract.md: D1, D2, D5). Every field is optional:
+// older responses omit them and the screens hide the matching section.
+
+/** D1: `fit_workout` (watch ran the sent workout) or `manual` (coach / athlete linked it). */
+export type ActivityMatchSource = 'fit_workout' | 'manual' | string;
+
+/** D1 query for `GET /api/athlete/workouts`. */
+export interface AthleteWorkoutsQuery {
+  /** Comma-separated, build it with toExecutionStatusFilter(). */
+  executionStatus?: string;
+}
+
+/** D1 body for `PUT /api/athlete/planned-workouts/{assignedWorkoutId}/activity`. */
+export interface LinkPlannedWorkoutActivityRequestDto {
+  activityId: string;
+}
+
+export type ComplianceMethod = 'steps' | 'distance_only' | 'totals' | string;
+
+/** D2: compliance summary on list items (assignments, athlete workouts). */
+export interface ComplianceSummaryDto {
+  status?: string | null;
+  score?: number | null;
+  scorePercent?: number | null;
+  method?: ComplianceMethod | null;
+  stepsHit?: number | null;
+  stepsTotal?: number | null;
+  paceAccuracy?: number | null;
+  distanceAccuracy?: number | null;
+}
+
+/** Same shape as ComplianceSummaryDto (name used by the calendar / scheduled screens). */
+export type WorkoutComplianceSummaryDto = ComplianceSummaryDto;
+
+export type ComplianceStepResult =
+  | 'in_range'
+  | 'fast'
+  | 'slow'
+  | 'above_range'
+  | 'below_range'
+  | 'no_target'
+  | 'completion_only'
+  | 'no_data'
+  | 'missed'
+  | string;
+
+/** D2: per-step compliance; join to plannedVsActual.groups[] on stepIndex. */
+export interface WorkoutComplianceStepDto {
+  stepIndex: number;
+  stepType?: string | null;
+  isActive?: boolean | null;
+  repeatIteration?: number | null;
+  targetType?: 'pace' | 'heart_rate' | 'none' | string | null;
+  targetLow?: number | null;
+  targetHigh?: number | null;
+  tolerance?: number | null;
+  actualValue?: number | null;
+  result?: ComplianceStepResult | null;
+  plannedDistanceKm?: number | null;
+  plannedTimeSeconds?: number | null;
+  actualDistanceKm?: number | null;
+  actualTimeSeconds?: number | null;
+  completion?: number | null;
+  paceScore?: number | null;
+  score?: number | null;
+  weight?: number | null;
+  hit?: boolean | null;
+  missed?: boolean | null;
+  tooFast?: boolean | null;
+}
+
+/** D2: full compliance on workout details. */
+export interface WorkoutComplianceDto extends ComplianceSummaryDto {
+  stepsCompleted?: number | null;
+  stepsCount?: number | null;
+  plannedDistanceKm?: number | null;
+  actualDistanceKm?: number | null;
+  mappingReliable?: boolean | null;
+  rulesVersion?: number | null;
+  steps?: WorkoutComplianceStepDto[] | null;
+}
+
+// D5: GET /api/athlete/training-profile (athlete, own data). Every field is optional so a
+// partial or older response never breaks the screen.
+export type HrZoneMethod = 'custom' | 'lthr' | 'hrr' | 'max_hr' | 'estimated' | 'none';
+
+export interface HrZoneDto {
+  zone: number;
+  name?: string | null;
+  label?: string | null;
+  /** Inclusive bpm; null = open end (Z1 lower bound / Z5 upper bound for the LTHR method). */
+  lowBpm: number | null;
+  highBpm: number | null;
+}
+
+export interface HrZoneSetDto {
+  method?: HrZoneMethod | string | null;
+  available?: boolean;
+  maxHrUsed?: number | null;
+  zones?: HrZoneDto[] | null;
+  customUpdatedAt?: string | null;
+  customUpdatedBy?: string | null;
+}
+
+/** Same shape as HrZoneSetDto (name used by the weekly screen). */
+export type AthleteHrZonesDto = HrZoneSetDto;
+
+export interface CustomHrZonesDto {
+  zones?: HrZoneDto[] | null;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+}
+
+export interface VdotSummaryDto {
+  value: number;
+  source?: 'recent_race' | 'base_pace' | string | null;
+  isProvisional?: boolean;
+  sourceDate?: string | null;
+  updatedAt?: string | null;
+}
+
+/** Same shape as VdotSummaryDto (name used by the weekly screen). */
+export type AthleteVdotDto = VdotSummaryDto;
+
+export interface VdotPaceRowDto {
+  code: string;
+  name?: string | null;
+  targetIdentifier?: string | null;
+  zone?: number | null;
+  zoneName?: string | null;
+  paceSecondsPerKm?: number | null;
+  paceLowSecondsPerKm?: number | null;
+  paceHighSecondsPerKm?: number | null;
+  display?: string | null;
+}
+
+export interface AthleteTrainingProfileDto {
+  athleteId?: string;
+  displayName?: string | null;
+  maxHr?: number | null;
+  restingHr?: number | null;
+  lthr?: number | null;
+  age?: number | null;
+  estimatedMaxHr?: number | null;
+  zones?: HrZoneSetDto | null;
+  customZones?: CustomHrZonesDto | null;
+  vdot?: VdotSummaryDto | null;
+  paceTable?: VdotPaceRowDto[] | null;
+}
+
+/** D5: one week of training load (TRIMP), oldest first; the last entry is the current week. */
+export interface TrainingLoadWeekDto {
+  weekStart: string;
+  weekEnd: string;
+  isCurrentWeek: boolean;
+  trimp: number;
+  runCount: number;
+  activitiesWithoutHr: number;
+}
+
+/** D5: GET /api/athlete/training-load. */
+export interface TrainingLoadResponseDto {
+  athleteId?: string;
+  method?: string;
+  restingHr?: number | null;
+  maxHr?: number | null;
+  hrInputsAvailable?: boolean;
+  garminConnected?: boolean;
+  weeks?: TrainingLoadWeekDto[];
 }

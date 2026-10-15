@@ -1,4 +1,5 @@
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../../api/contracts';
+import { readExecutionStatus, type ExecutionStatus } from '../../api/execution-status.ts';
 import type { CalendarDayCellModel, CalendarRangeMode, CalendarWorkoutItem, CalendarWorkoutStatus } from './types';
 import { getAthleteWorkoutOrigin, getRunOrigin, isRunningWorkoutSummary } from '../../utils/runningActivities.ts';
 
@@ -144,11 +145,32 @@ function normalizeAthleteWorkoutItem(workout: AthleteWorkoutListItemDto, todayKe
     actionType: completed ? 'viewDetails' : 'viewSchedule',
     comparisonAvailable: Boolean(workout.comparisonAvailable && workout.activityId && workout.plannedWorkoutKey),
     origin: getAthleteWorkoutOrigin(workout),
+    executionStatus: readExecutionStatus(workout),
+    compliancePercent: toCompliancePercent(workout.compliance?.scorePercent, null),
+    targetSummary: (workout.targetSummary || '').trim(),
   } satisfies CalendarWorkoutItem;
 }
 
+/** Whole-percent compliance from `scorePercent` (0–100) or a 0–1 `score`; null when absent. */
+export function toCompliancePercent(scorePercent: number | null | undefined, score: number | null | undefined) {
+  if (typeof scorePercent === 'number' && Number.isFinite(scorePercent)) {
+    return Math.round(Math.min(Math.max(scorePercent, 0), 100));
+  }
+
+  if (typeof score === 'number' && Number.isFinite(score)) {
+    return Math.round(Math.min(Math.max(score, 0), 1) * 100);
+  }
+
+  return null;
+}
+
+/** The athlete's local day of a run: D1 `localDate` first, then the legacy activity / UTC date. */
+export function getRunDayKey(workout: Pick<WorkoutSummaryListItemDto, 'activityDate' | 'date'> & { localDate?: string | null }) {
+  return toDayKey(workout.localDate || workout.activityDate || workout.date);
+}
+
 function normalizeCompletedWorkoutItem(workout: WorkoutSummaryListItemDto) {
-  const displayDate = toDayKey(workout.activityDate || workout.date);
+  const displayDate = getRunDayKey(workout);
   if (!displayDate) {
     return null;
   }
@@ -170,6 +192,9 @@ function normalizeCompletedWorkoutItem(workout: WorkoutSummaryListItemDto) {
     actionType: 'viewDetails',
     comparisonAvailable: false,
     origin: getRunOrigin(workout),
+    executionStatus: readExecutionStatus(workout),
+    compliancePercent: toCompliancePercent(null, workout.complianceScore),
+    targetSummary: '',
   } satisfies CalendarWorkoutItem;
 }
 
@@ -211,7 +236,7 @@ export function buildCalendarWorkoutItems(
       ...item,
       primaryStatus: 'completed' as const,
       actionType: 'viewDetails' as const,
-      displayDate: toDayKey(completed.activityDate || completed.date) || item.displayDate,
+      displayDate: getRunDayKey(completed) || item.displayDate,
       completedAt: completed.activityDate || completed.date || item.completedAt,
       distanceMeters: Number.isFinite(completed.totalDistanceKm) ? Math.round(completed.totalDistanceKm * 1000) : item.distanceMeters,
       durationSeconds: Number.isFinite(completed.totalTimeSeconds) ? completed.totalTimeSeconds : item.durationSeconds,
@@ -219,6 +244,8 @@ export function buildCalendarWorkoutItems(
       avgHr: completed.avgHr || item.avgHr,
       comparisonAvailable: Boolean(item.comparisonAvailable && item.activityId && item.plannedWorkoutKey),
       origin: item.origin === 'planned' ? 'planned' : getRunOrigin(completed),
+      executionStatus: item.executionStatus ?? readExecutionStatus(completed),
+      compliancePercent: item.compliancePercent ?? toCompliancePercent(null, completed.complianceScore),
     };
   });
 
@@ -260,6 +287,35 @@ function monthTransitionLabel(current: Date, rangeStart: Date) {
   return undefined;
 }
 
+const EXECUTION_STATUS_PRIORITY: Record<ExecutionStatus, number> = {
+  completed: 0,
+  partial: 1,
+  missed: 2,
+  planned: 3,
+  unplanned: 4,
+  cancelled: 5,
+};
+
+/** Distinct statuses of a day's items in display priority; items without a status are skipped. */
+export function getDayExecutionStatuses(items: ReadonlyArray<Pick<CalendarWorkoutItem, 'executionStatus'>>) {
+  return Array.from(
+    new Set(items.map((item) => item.executionStatus).filter((status): status is ExecutionStatus => Boolean(status))),
+  ).sort((left, right) => EXECUTION_STATUS_PRIORITY[left] - EXECUTION_STATUS_PRIORITY[right]);
+}
+
+/** Planned workouts first, then runs, then by title, so a day reads plan → execution. */
+export function sortDayItems(items: CalendarWorkoutItem[]) {
+  return items.slice().sort((left, right) => {
+    const leftPlanned = left.assignedWorkoutId ? 0 : 1;
+    const rightPlanned = right.assignedWorkoutId ? 0 : 1;
+    if (leftPlanned !== rightPlanned) {
+      return leftPlanned - rightPlanned;
+    }
+
+    return left.title.localeCompare(right.title);
+  });
+}
+
 function createCell(
   current: Date,
   rangeStart: Date,
@@ -269,7 +325,7 @@ function createCell(
   selectedDayKey: string,
 ) {
   const dayKey = toDayKey(current);
-  const dayItems = workoutsByDay[dayKey] ?? [];
+  const dayItems = sortDayItems(workoutsByDay[dayKey] ?? []);
   const statuses = Array.from(new Set(dayItems.map((item) => item.primaryStatus))).sort(compareStatusPriority);
 
   return {
@@ -279,6 +335,8 @@ function createCell(
     isToday: dayKey === todayKey,
     isSelected: dayKey === selectedDayKey,
     indicators: statuses.slice(0, 2),
+    statuses: getDayExecutionStatuses(dayItems),
+    items: dayItems,
     extraCount: Math.max(dayItems.length - 2, 0),
     totalCount: dayItems.length,
     monthLabel: monthTransitionLabel(current, rangeStart),

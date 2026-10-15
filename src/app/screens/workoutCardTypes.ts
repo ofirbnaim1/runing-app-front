@@ -1,3 +1,6 @@
+import type { ComplianceSummaryDto } from '../api/contracts';
+import type { ExecutionStatus } from '../api/execution-status';
+
 export type UnifiedWorkoutCardPreview = {
   id: string;
   title: string;
@@ -16,4 +19,14 @@ export type UnifiedWorkoutCardPreview = {
   comparisonAvailable: boolean;
   source: string;
   origin: 'planned' | 'garmin';
+  /** Backend-computed (D1); read with readExecutionStatus(). */
+  executionStatus?: ExecutionStatus | null;
+  /** Athlete's local day (D1), when the API sends it. */
+  localDate?: string | null;
+  /** Activity start in UTC (D1). */
+  startTimeUtc?: string | null;
+  /** D2 compliance score as a whole percent, null when not evaluated. */
+  complianceScorePercent?: number | null;
+  /** D2 compliance summary from the athlete workout list. */
+  compliance?: ComplianceSummaryDto | null;
 };

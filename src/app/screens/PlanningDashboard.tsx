@@ -1,10 +1,18 @@
 import type { ComponentType } from 'react';
 import { useEffect, useMemo, useState } from 'react';
-import { CalendarDays, ClipboardList, Dumbbell, Loader2, Users, UsersRound, Workflow } from 'lucide-react';
-import { Link } from 'react-router';
-import { Card } from '../components/ui/card';
-import { LoadingState } from '../components/LoadingState';
 import {
+  CalendarDays,
+  ChevronRight,
+  ClipboardList,
+  Dumbbell,
+  Plus,
+  Users,
+  UsersRound,
+  Workflow,
+} from 'lucide-react';
+import { Link } from 'react-router';
+import {
+  getCoachDashboard,
   getPlanningAthletes,
   getPlanningGroups,
   getPlannedWorkouts,
@@ -12,8 +20,32 @@ import {
   listCoachAssignments,
 } from '../api/coach';
 import { toApiError } from '../api/client';
+import { readExecutionStatus } from '../api/execution-status';
+import type { CoachDashboardResponse, CoachNeedsAttentionItem } from '../api/planning-contracts';
+import { WeekNavigator } from '../components/coach/WeekNavigator';
+import {
+  GlassAvatar,
+  GlassCard,
+  GlassEmptyState,
+  GlassLoadingState,
+  PageHeader,
+  Ring,
+  StatusBadge,
+  ToneBadge,
+} from '../components/glass';
+import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { getPlanningSession } from '../planning-session';
 import { withBackNavigation } from '../navigation/backNavigation';
+import {
+  describeAttentionReason,
+  formatShortDay,
+  formatWeekRange,
+  getAttentionReasonTone,
+  getWeekStart,
+  isEndpointUnavailable,
+  toCompliancePercent,
+  toLocalIsoDay,
+} from '../utils/coachGlass';
 
 type PlanningMetric = {
   key: string;
@@ -76,11 +108,73 @@ const baseCards: Omit<PlanningMetric, 'count'>[] = [
   },
 ];
 
+const QUICK_ACTIONS = [
+  { key: 'new', label: 'New workout', path: '/planning/planned-workouts', icon: Plus, accent: true },
+  { key: 'library', label: 'Library', path: '/planning/templates', icon: Dumbbell, accent: false },
+  { key: 'scheduled', label: 'Scheduled', path: '/planning/assignments', icon: CalendarDays, accent: false },
+  { key: 'groups', label: 'Groups', path: '/planning/groups', icon: UsersRound, accent: false },
+] as const;
+
+type DashboardState =
+  | { status: 'loading' }
+  | { status: 'ready'; data: CoachDashboardResponse }
+  | { status: 'unavailable' }
+  | { status: 'error'; message: string };
+
+const HUB_BACK = { to: '/planning', label: 'Planning' };
+
+function athleteViewLink(athleteId: string) {
+  return `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}`;
+}
+
+function attentionSummary(item: CoachNeedsAttentionItem) {
+  return item.reasons.map((reason) => {
+    if (reason === 'missed_workouts' && typeof item.missedCount === 'number') return `${item.missedCount} missed`;
+    if (reason === 'low_compliance') {
+      const percent = toCompliancePercent(item.complianceScore);
+      return percent === null ? describeAttentionReason(reason) : `${percent}% compliance`;
+    }
+    return describeAttentionReason(reason);
+  }).join(' · ');
+}
+
+function DeviceRing({ label, value, total, tone }: { label: string; value: number; total: number; tone: 'actual' | 'partial' | 'missed' }) {
+  return (
+    <div className="flex min-w-0 flex-col items-center gap-2 text-center">
+      <Ring value={value} max={Math.max(total, 1)} size={64} strokeWidth={6} tone={tone} label={String(value)} ariaLabel={`${value} of ${total} athletes ${label}`} />
+      <span className="g-small g-sub">{label}</span>
+    </div>
+  );
+}
+
 export function PlanningDashboard() {
   const { clubId } = getPlanningSession();
+  const currentWeekStart = useMemo(() => getWeekStart(toLocalIsoDay()), []);
+  const [weekStart, setWeekStart] = useState(currentWeekStart);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [dashboard, setDashboard] = useState<DashboardState>({ status: 'loading' });
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [loadingCounts, setLoadingCounts] = useState(true);
   const [countsError, setCountsError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    setDashboard({ status: 'loading' });
+    // The current week is requested without weekStart so the backend uses the athlete-local week.
+    getCoachDashboard(weekStart === currentWeekStart ? undefined : weekStart)
+      .then((data) => {
+        if (!cancelled) setDashboard({ status: 'ready', data });
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setDashboard(isEndpointUnavailable(error)
+          ? { status: 'unavailable' }
+          : { status: 'error', message: toApiError(error).message || 'Could not load the team overview.' });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentWeekStart, weekStart, reloadKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -149,23 +243,196 @@ export function PlanningDashboard() {
     [counts],
   );
 
+  const data = dashboard.status === 'ready' ? dashboard.data : null;
+  const compliancePercent = toCompliancePercent(data?.teamCompliance);
+  const devices = data?.devices;
+  const deviceTotal = (devices?.connected ?? 0) + (devices?.needsReconnect ?? 0) + (devices?.notConnected ?? 0);
+  const showDevices = Boolean(devices) && deviceTotal > 0;
+  const needsAttention = data?.needsAttention ?? [];
+  const upcomingDays = (data?.upcoming ?? []).filter((day) => Array.isArray(day.items));
+  const upcomingCount = upcomingDays.reduce((sum, day) => sum + day.items.length, 0);
+  const subtitle = [
+    `Week of ${formatWeekRange(weekStart)}`,
+    typeof data?.athleteCount === 'number' ? `${data.athleteCount} ${data.athleteCount === 1 ? 'athlete' : 'athletes'}` : '',
+  ].filter(Boolean).join(' · ');
+
   return (
-    <div className="app-screen bg-zinc-950 text-white">
-      <div className="app-content px-4 pb-4 pt-8 pt-safe">
-        <h1 className="text-2xl font-bold">Coach Planning Hub</h1>
-      </div>
+    <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-6 pt-4 lg:gap-5 lg:px-0 lg:pb-2 lg:pt-0">
+      <ShellTopbarActions>
+        <Link className="g-btn g-btn-accent g-btn-sm" to="/planning/planned-workouts">New workout</Link>
+      </ShellTopbarActions>
 
-      <div className="app-content space-y-4 px-4">
-        <Card className="border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="flex items-center justify-between gap-3">
-            {loadingCounts ? (
-              <LoadingState variant="inline" className="text-xs" textClassName="text-xs text-zinc-400" />
+      <PageHeader
+        title="Coach Planning Hub"
+        subtitle={subtitle}
+        actions={<WeekNavigator label="Team week" weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} />}
+      />
+
+      {dashboard.status === 'loading' ? (
+        <GlassLoadingState label="Loading team overview..." />
+      ) : dashboard.status === 'unavailable' ? (
+        <GlassEmptyState
+          title="Team overview is not available yet"
+          description="Weekly team totals will appear here once the coach dashboard is enabled. Your planning tools below still work."
+        />
+      ) : dashboard.status === 'error' ? (
+        <GlassEmptyState
+          title="Could not load the team overview"
+          description={dashboard.message}
+          action={<button type="button" className="g-btn g-btn-sm" onClick={() => setReloadKey((value) => value + 1)}>Try again</button>}
+        />
+      ) : data ? (
+        <>
+          <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+            <GlassCard as="section" aria-labelledby="hub-compliance" className="flex min-w-0 flex-col gap-3">
+              <h2 className="g-label m-0" id="hub-compliance">Team compliance</h2>
+              {compliancePercent !== null ? (
+                <div className="flex min-w-0 flex-col items-center gap-3 xl:flex-row xl:gap-5">
+                  <Ring
+                    value={compliancePercent}
+                    size={104}
+                    strokeWidth={9}
+                    label={`${compliancePercent}%`}
+                    ariaLabel={`Team compliance ${compliancePercent} percent`}
+                  />
+                  <ul className="g-small m-0 hidden list-none flex-col gap-1 p-0 lg:flex">
+                    <li><span className="g-num">{data.completedCount ?? 0}</span> <span className="g-sub">completed</span></li>
+                    <li><span className="g-num text-partial">{data.partialCount ?? 0}</span> <span className="g-sub">partial</span></li>
+                    <li><span className="g-num text-missed">{data.missedCount ?? 0}</span> <span className="g-sub">missed</span></li>
+                  </ul>
+                </div>
+              ) : (
+                <p className="g-small g-muted m-0">No compliance scores this week yet.</p>
+              )}
+            </GlassCard>
+
+            <GlassCard as="section" aria-labelledby="hub-week" className="flex min-w-0 flex-col gap-2">
+              <h2 className="g-label m-0" id="hub-week">{data.isCurrentWeek === false ? 'That week' : 'This week'}</h2>
+              <span className="g-mid g-num">
+                {data.doneCount ?? 0}
+                <span className="g-unit"> of {data.plannedCount ?? 0} done</span>
+              </span>
+              <ul className="g-small m-0 flex list-none flex-col gap-1 p-0">
+                <li className="text-partial"><span className="g-num">{data.partialCount ?? 0}</span> partial</li>
+                <li className="text-missed"><span className="g-num">{data.missedCount ?? 0}</span> missed</li>
+                <li className="g-sub"><span className="g-num">{data.upcomingCount ?? 0}</span> still planned</li>
+                {typeof data.distanceKm === 'number' ? (
+                  <li className="g-sub"><span className="g-num">{data.distanceKm.toFixed(1)}</span> km run</li>
+                ) : null}
+              </ul>
+            </GlassCard>
+
+            {showDevices && devices ? (
+              <GlassCard as="section" aria-labelledby="hub-devices" className="col-span-2 flex min-w-0 flex-col gap-3 lg:col-span-1">
+                <h2 className="g-label m-0" id="hub-devices">Devices synced</h2>
+                <div className="grid grid-cols-3 gap-2">
+                  <DeviceRing label="connected" value={devices.connected ?? 0} total={deviceTotal} tone="actual" />
+                  <DeviceRing label="reconnect" value={devices.needsReconnect ?? 0} total={deviceTotal} tone="partial" />
+                  <DeviceRing label="not linked" value={devices.notConnected ?? 0} total={deviceTotal} tone="missed" />
+                </div>
+              </GlassCard>
             ) : null}
-          </div>
-          {countsError ? <p className="mt-2 text-xs text-amber-300">{countsError}</p> : null}
-        </Card>
 
-        <div className="grid grid-cols-1 gap-3">
+            <GlassCard as="section" aria-labelledby="hub-actions" className={`col-span-2 flex min-w-0 flex-col gap-3 ${showDevices ? 'lg:col-span-1' : 'lg:col-span-2'}`}>
+              <h2 className="g-label m-0" id="hub-actions">Quick actions</h2>
+              <div className="grid grid-cols-4 gap-2">
+                {QUICK_ACTIONS.map((action) => {
+                  const Icon = action.icon;
+                  return (
+                    <Link key={action.key} to={action.path} className="flex min-h-11 min-w-0 flex-col items-center gap-2 rounded-g-md p-1 text-center no-underline">
+                      <span className={`g-icon-btn ${action.accent ? 'g-btn-accent' : ''}`} aria-hidden="true">
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="g-small break-words text-g-text">{action.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </GlassCard>
+          </div>
+
+          <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
+            <GlassCard as="section" aria-labelledby="hub-attention" className="flex min-w-0 flex-col gap-2">
+              <div className="flex min-w-0 items-center gap-3">
+                <h2 className="g-label m-0" id="hub-attention">Needs attention</h2>
+                {needsAttention.length > 0 ? <ToneBadge tone="missed">{needsAttention.length}</ToneBadge> : null}
+                <Link className="g-link g-small ml-auto" to="/planning/athletes">All athletes</Link>
+              </div>
+              {needsAttention.length === 0 ? (
+                <p className="g-small g-muted m-0 py-3">Nobody needs attention this week.</p>
+              ) : (
+                <ul className="g-list m-0 list-none p-0">
+                  {needsAttention.map((item) => {
+                    const name = item.displayName?.trim() || 'Athlete';
+                    const primary = item.reasons[0] ?? '';
+                    return (
+                      <li key={item.athleteId} className="flex min-w-0 items-center gap-3">
+                        <GlassAvatar name={name} size="sm" />
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-sm text-g-text">{name}</span>
+                          <span className="g-small g-muted truncate">{attentionSummary(item)}</span>
+                        </div>
+                        {primary ? (
+                          <ToneBadge tone={getAttentionReasonTone(primary)} className="hidden shrink-0 sm:inline-flex">{describeAttentionReason(primary)}</ToneBadge>
+                        ) : null}
+                        <Link
+                          className="g-btn g-btn-sm shrink-0"
+                          to={athleteViewLink(item.athleteId)}
+                          state={withBackNavigation({}, HUB_BACK)}
+                          aria-label={`Open ${name}`}
+                        >
+                          Open
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </GlassCard>
+
+            <GlassCard as="section" aria-labelledby="hub-upcoming" className="flex min-w-0 flex-col gap-2">
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <h2 className="g-label m-0" id="hub-upcoming">Upcoming · next 3 days</h2>
+                <Link className="g-link g-small" to="/planning/assignments">Scheduled</Link>
+              </div>
+              {upcomingCount === 0 ? (
+                <p className="g-small g-muted m-0 py-3">No workouts scheduled for the next 3 days.</p>
+              ) : (
+                <ul className="g-list m-0 list-none p-0">
+                  {upcomingDays.flatMap((day) => day.items.map((item) => {
+                    const status = readExecutionStatus(item);
+                    return (
+                      <li key={item.assignedWorkoutId} className="flex min-w-0 items-center gap-3">
+                        <span className="g-small g-sub w-14 shrink-0">{formatShortDay(item.scheduledDate || day.date)}</span>
+                        <div className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-sm text-g-text">{item.name}</span>
+                          <Link
+                            className="g-small g-muted truncate no-underline hover:underline"
+                            to={athleteViewLink(item.athleteId)}
+                            state={withBackNavigation({}, HUB_BACK)}
+                          >
+                            {item.athleteName?.trim() || 'Athlete'}
+                            {typeof item.plannedDistanceKm === 'number' ? ` · ${item.plannedDistanceKm.toFixed(1)} km` : ''}
+                          </Link>
+                        </div>
+                        {status ? <StatusBadge status={status} className="shrink-0" /> : null}
+                      </li>
+                    );
+                  }))}
+                </ul>
+              )}
+            </GlassCard>
+          </div>
+        </>
+      ) : null}
+
+      <section aria-labelledby="hub-tools" className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <h2 className="g-label m-0" id="hub-tools">Planning tools</h2>
+          {loadingCounts ? <GlassLoadingState variant="inline" label="Loading counts..." /> : null}
+        </div>
+        {countsError ? <p className="g-small g-warn m-0">{countsError}</p> : null}
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {cards.map((card) => {
             const Icon = card.icon;
             const hasCount = typeof card.count === 'number';
@@ -174,32 +441,29 @@ export function PlanningDashboard() {
               <Link
                 key={card.key}
                 to={card.path}
+                className="min-w-0 no-underline"
                 state={card.key === 'athleteView'
                   ? withBackNavigation({}, { to: '/planning', label: 'Planning' })
                   : undefined}
               >
-                <Card className="border-zinc-800 bg-zinc-900/60 p-4 transition-colors hover:border-zinc-700 hover:bg-zinc-900/80">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <Icon className="h-4 w-4 text-blue-400" />
-                        <h3 className="text-sm font-semibold text-zinc-100">{card.title}</h3>
-                      </div>
-                      <p className="mt-2 text-xs text-zinc-400">{card.description}</p>
+                <GlassCard padding="sm" className="flex h-full min-w-0 items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <Icon className="h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
+                      <h3 className="g-h3 m-0 truncate">{card.title}</h3>
                     </div>
-                    <div className="text-right">
-                      <p className="text-xs text-zinc-500">Count</p>
-                      <p className="text-lg font-semibold text-zinc-100">{hasCount ? card.count : '-'}</p>
-                    </div>
+                    <p className="g-small g-muted m-0 mt-1.5">{card.description}</p>
                   </div>
-                  <p className="mt-3 text-xs text-blue-300">Open {card.title}</p>
-                </Card>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span className="g-num text-lg text-g-text">{hasCount ? card.count : '-'}</span>
+                    <ChevronRight className="h-4 w-4 text-g-muted rtl:rotate-180" aria-hidden="true" />
+                  </div>
+                </GlassCard>
               </Link>
             );
           })}
         </div>
-      </div>
-
+      </section>
     </div>
   );
 }

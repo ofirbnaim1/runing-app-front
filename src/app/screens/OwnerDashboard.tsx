@@ -1,17 +1,18 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, KeyRound, Loader2, Shield, Sparkles, UserPlus, Users } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router';
+import { Building2, ChevronRight, KeyRound, Loader2, Plus } from 'lucide-react';
 import type { OwnerClubDetailDto, OwnerClubListItemDto } from '../api/contracts';
 import { addOwnerClubCoach, createOwnerClub, fetchOwnerClubDetails, fetchOwnerClubs, resetOwnerClubCoachPassword } from '../api/runcompare';
 import { toApiError } from '../api/client';
-import { LoadingState } from '../components/LoadingState';
+import { GlassAvatar, GlassCard, GlassLoadingState, PageHeader, StatTile, ToneBadge } from '../components/glass';
+import { useIsDesktopShell } from '../components/shell/ShellSlots';
 import { useMemberPasswordReset } from '../components/MemberPasswordReset';
 import { SettingsDialog } from '../components/SettingsDialog';
 import { TemporaryPasswordDialog, type TemporaryPasswordResult } from '../components/TemporaryPasswordDialog';
-import { Button } from '../components/ui/button';
-import { Card } from '../components/ui/card';
-import { Input } from '../components/ui/input';
-import { useSession } from '../session-provider';
-import { formatAppDateTime } from '../utils/formatters';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { hasCoachWorkspace, useSession } from '../session-provider';
+import { formatAppDateTime, formatUserRole } from '../utils/formatters';
+import { getMemberRoleTone, pluralize, summarizeOwnerClubs } from '../utils/groupsMembers';
 
 function formatCreatedAt(value: string) {
   return formatAppDateTime(value);
@@ -19,8 +20,11 @@ function formatCreatedAt(value: string) {
 
 export function OwnerDashboard() {
   const { authContext } = useSession();
+  const isDesktop = useIsDesktopShell();
+  const managementRef = useRef<HTMLDivElement | null>(null);
   const [clubs, setClubs] = useState<OwnerClubListItemDto[]>([]);
   const [clubsLoading, setClubsLoading] = useState(true);
+  const [clubsLoaded, setClubsLoaded] = useState(false);
   const [selectedClubId, setSelectedClubId] = useState('');
   const [selectedClub, setSelectedClub] = useState<OwnerClubDetailDto | null>(null);
   const [selectedClubLoading, setSelectedClubLoading] = useState(false);
@@ -29,6 +33,7 @@ export function OwnerDashboard() {
   const [submittingClub, setSubmittingClub] = useState(false);
   const [createError, setCreateError] = useState('');
   const [createSuccess, setCreateSuccess] = useState('');
+  const [createClubOpen, setCreateClubOpen] = useState(false);
 
   const [coachEmail, setCoachEmail] = useState('');
   const [coachFirstName, setCoachFirstName] = useState('');
@@ -44,6 +49,7 @@ export function OwnerDashboard() {
       setClubsLoading(true);
       const next = await fetchOwnerClubs();
       setClubs(next);
+      setClubsLoaded(true);
       setSelectedClubId((current) => {
         if (current && next.some((club) => club.clubId === current)) {
           return current;
@@ -92,6 +98,16 @@ export function OwnerDashboard() {
     [clubs, selectedClubId],
   );
 
+  // Real totals only: the tiles are hidden until the club list has loaded.
+  const totals = useMemo(() => summarizeOwnerClubs(clubs), [clubs]);
+
+  const selectClub = (clubId: string) => {
+    setSelectedClubId(clubId);
+    if (!isDesktop) {
+      managementRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
   const handleCreateClub = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -108,6 +124,7 @@ export function OwnerDashboard() {
       const created = await createOwnerClub({ clubName: normalizedClubName });
       setCreateSuccess(`Club created: ${created.clubName}`);
       setClubName('');
+      setCreateClubOpen(false);
       await loadClubs();
       setSelectedClubId(created.clubId);
     } catch (err) {
@@ -161,244 +178,251 @@ export function OwnerDashboard() {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-zinc-950 pb-24 text-white">
-      <div className="px-4 pb-6 pt-10 pt-safe sm:pt-12">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-medium text-blue-200">
-              <Shield className="h-3.5 w-3.5" />
-              Global Owner
-            </div>
-            <h1 className="mt-3 text-2xl font-bold text-zinc-100">Owner Dashboard</h1>
-            <p className="mt-2 text-sm text-zinc-400">
-              Dedicated system management area for clubs and first-coach setup.
-            </p>
-            <p className="mt-1 text-xs text-zinc-500">{authContext?.user?.email || 'Owner account'}</p>
-          </div>
-          <div className="shrink-0">
-            <SettingsDialog />
-          </div>
-        </div>
+  const createClubForm = (
+    <form className="flex flex-col gap-3" onSubmit={handleCreateClub}>
+      <div className="g-field">
+        <label htmlFor="owner-club-name">Club name</label>
+        <input
+          id="owner-club-name"
+          type="text"
+          value={clubName}
+          onChange={(event) => setClubName(event.target.value)}
+          placeholder="Enter club name"
+          disabled={submittingClub}
+        />
       </div>
 
-      <div className="space-y-4 px-4">
-        <Card className="border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-500/10 text-blue-300">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-zinc-100">Owner-only workflow</h2>
-              <p className="mt-2 text-sm leading-6 text-zinc-400">
-                Create clubs, review club inventory, and attach the first coach without opening athlete or coach training screens.
-              </p>
-            </div>
+      {createError ? <p className="g-small m-0 text-missed" role="alert">{createError}</p> : null}
+
+      <button type="submit" disabled={submittingClub} className="g-btn g-btn-accent g-btn-block">
+        {submittingClub ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            Creating club...
+          </>
+        ) : (
+          'Create club'
+        )}
+      </button>
+    </form>
+  );
+
+  const showCoachWorkspace = hasCoachWorkspace(authContext);
+
+  return (
+    <div className="flex w-full min-w-0 flex-col gap-4 px-4 pb-24 pt-6 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
+      <PageHeader
+        eyebrow="Global owner"
+        title="Owner Dashboard"
+        subtitle={[authContext?.user?.email || 'Owner account', clubsLoaded ? pluralize(clubs.length, 'club') : null].filter(Boolean).join(' · ')}
+        actions={(
+          <>
+            <ToneBadge tone="partial" className="hidden lg:inline-flex">Owner-only workflow</ToneBadge>
+            {showCoachWorkspace ? <Link to="/coach" className="g-btn g-btn-sm hidden lg:inline-flex">Open coach workspace</Link> : null}
+            <SettingsDialog />
+          </>
+        )}
+      />
+
+      {clubsLoaded ? (
+        <section aria-label="Totals" className="grid min-w-0 grid-cols-3 gap-3 lg:gap-4">
+          <StatTile label="Clubs" value={<span className="g-num">{totals.clubs}</span>} />
+          <StatTile label="Coaches" value={<span className="g-num">{totals.coaches}</span>} />
+          <StatTile label="Athletes" value={<span className="g-num">{totals.athletes}</span>} />
+        </section>
+      ) : null}
+
+      <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3">
+        <GlassCard as="section" aria-labelledby="owner-clubs-title" className="flex min-w-0 flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="g-label m-0" id="owner-clubs-title">Clubs</h2>
+            <span className="g-small g-muted hidden lg:inline">select to manage</span>
+            <button type="button" className="g-btn g-btn-accent g-btn-sm lg:hidden" onClick={() => setCreateClubOpen(true)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Club
+            </button>
           </div>
-        </Card>
 
-        <Card className="border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-blue-400" />
-            <h2 className="text-sm font-semibold text-zinc-100">Create Club</h2>
-          </div>
-          <p className="mt-2 text-sm text-zinc-400">Create a new club without switching the owner into club-scoped coach flows.</p>
+          {createSuccess ? <p className="g-small m-0 text-actual" role="status">{createSuccess}</p> : null}
+          {!isDesktop && createError && !createClubOpen ? <p className="g-small m-0 text-missed" role="alert">{createError}</p> : null}
 
-          <form className="mt-4 space-y-3" onSubmit={handleCreateClub}>
-            <div className="space-y-2">
-              <label className="text-sm font-medium text-zinc-300" htmlFor="owner-club-name">
-                Club name
-              </label>
-              <Input
-                id="owner-club-name"
-                type="text"
-                value={clubName}
-                onChange={(event) => setClubName(event.target.value)}
-                placeholder="Enter club name"
-                className="h-12 border-zinc-800 bg-zinc-950 text-base text-white placeholder:text-zinc-500"
-                disabled={submittingClub}
-              />
-            </div>
-
-            {createError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{createError}</Card> : null}
-            {createSuccess ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{createSuccess}</Card> : null}
-
-            <Button type="submit" disabled={submittingClub} className="w-full">
-              {submittingClub ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Creating club...
-                </>
-              ) : (
-                'Create club'
-              )}
-            </Button>
-          </form>
-        </Card>
-
-        <Card className="border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="flex items-center gap-2">
-            <Users className="h-4 w-4 text-blue-400" />
-            <h2 className="text-sm font-semibold text-zinc-100">Clubs</h2>
-          </div>
-          <p className="mt-2 text-sm text-zinc-400">Select a club to review its current overview and add the first coach.</p>
-
-          {clubsLoading ? (
-            <div className="mt-4">
-              <LoadingState variant="inline" />
-            </div>
+          {clubsLoading && clubs.length === 0 ? (
+            <GlassLoadingState variant="inline" />
           ) : clubs.length === 0 ? (
-            <p className="mt-4 text-sm text-zinc-500">No clubs yet.</p>
+            <p className="g-small g-muted m-0">No clubs yet.</p>
           ) : (
-            <div className="mt-4 space-y-3">
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
               {clubs.map((club) => {
                 const selected = club.clubId === selectedClubId;
                 return (
-                  <button
-                    key={club.clubId}
-                    type="button"
-                    onClick={() => setSelectedClubId(club.clubId)}
-                    className={`w-full rounded-xl border p-4 text-left transition ${
-                      selected ? 'border-blue-500/50 bg-blue-500/10' : 'border-zinc-800 bg-zinc-950 hover:border-zinc-700'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-semibold text-zinc-100">{club.clubName}</p>
-                        <p className="mt-1 text-xs text-zinc-500">Created {formatCreatedAt(club.createdAt)}</p>
-                      </div>
-                      <div className="text-right text-xs text-zinc-400">
-                        <p>{club.coachCount} coaches</p>
-                        <p>{club.athleteCount} athletes</p>
-                      </div>
-                    </div>
-                  </button>
+                  <li key={club.clubId}>
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => selectClub(club.clubId)}
+                      className={`g-tile flex w-full min-w-0 items-center gap-3 p-3.5 text-left transition ${selected ? 'ring-1 ring-g-accent/60' : 'hover:bg-white/5'}`}
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="g-h3 block truncate">{club.clubName}</span>
+                        <span className="g-small g-muted block truncate">
+                          {pluralize(club.coachCount, 'coach', 'coaches')} · {pluralize(club.athleteCount, 'athlete')}
+                        </span>
+                        <span className="g-small g-muted block truncate">Created {formatCreatedAt(club.createdAt)}</span>
+                      </span>
+                      {club.coachCount === 0 ? <ToneBadge tone="partial">No coach</ToneBadge> : null}
+                      <ChevronRight className="h-4 w-4 shrink-0 text-g-muted lg:hidden" aria-hidden="true" />
+                    </button>
+                  </li>
                 );
               })}
-            </div>
+            </ul>
           )}
-        </Card>
+        </GlassCard>
 
-        <Card className="border-zinc-800 bg-zinc-900/60 p-4">
-          <div className="flex items-center gap-2">
-            <UserPlus className="h-4 w-4 text-blue-400" />
-            <h2 className="text-sm font-semibold text-zinc-100">Club Management</h2>
-          </div>
+        <div ref={managementRef} className="min-w-0 scroll-mt-20">
+        <GlassCard
+          as="section"
+          aria-labelledby="owner-club-management-title"
+          className="flex h-full min-w-0 flex-col gap-4"
+        >
+          <h2 className="g-label m-0" id="owner-club-management-title">
+            Club management{selectedClub ? ` · ${selectedClub.clubName}` : ''}
+          </h2>
 
           {!selectedClubId ? (
-            <p className="mt-3 text-sm text-zinc-500">Select a club to manage it.</p>
+            <p className="g-small g-muted m-0">Select a club to manage it.</p>
           ) : selectedClubLoading ? (
-            <div className="mt-4">
-              <LoadingState variant="inline" />
-            </div>
+            <GlassLoadingState variant="inline" />
           ) : selectedClub ? (
-            <div className="mt-4 space-y-4">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
-                <p className="text-base font-semibold text-zinc-100">{selectedClub.clubName}</p>
-                <p className="mt-1 text-xs text-zinc-500">{selectedClubSummary?.clubId || selectedClub.clubId}</p>
-                <div className="mt-3 flex gap-4 text-sm text-zinc-300">
-                  <span>{selectedClub.coachCount} coaches</span>
-                  <span>{selectedClub.athleteCount} athletes</span>
-                </div>
+            <>
+              <div className="min-w-0">
+                <p className="g-h2 m-0 break-words">{selectedClub.clubName}</p>
+                <p className="g-small g-muted m-0 break-all">{selectedClubSummary?.clubId || selectedClub.clubId}</p>
+                <p className="g-small g-sub m-0 mt-1">
+                  {pluralize(selectedClub.coachCount, 'coach', 'coaches')} · {pluralize(selectedClub.athleteCount, 'athlete')}
+                </p>
               </div>
 
-              <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-4">
-                <h3 className="text-sm font-semibold text-zinc-100">Current coaches</h3>
+              <div className="flex min-w-0 flex-col gap-1">
+                <h3 className="g-h3 m-0">Current coaches</h3>
                 {selectedClub.coaches.length === 0 ? (
-                  <p className="mt-3 text-sm text-zinc-500">No coaches assigned yet.</p>
+                  <p className="g-small g-muted m-0">No coaches assigned yet.</p>
                 ) : (
-                  <div className="mt-3 space-y-2">
+                  <ul className="m-0 flex list-none flex-col p-0">
                     {selectedClub.coaches.map((coach) => (
-                      <div key={coach.userId} className="flex items-center gap-2 rounded-lg border border-zinc-800 px-3 py-2">
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-medium text-zinc-100">{coach.fullName || coach.email}</p>
-                          <p className="truncate text-xs text-zinc-400">{coach.email}</p>
-                        </div>
+                      <li key={coach.userId} className="flex min-w-0 items-center gap-3 border-t border-g-hair py-2.5 first:border-t-0">
+                        <GlassAvatar name={coach.fullName} email={coach.email} size="sm" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm">{coach.fullName || coach.email}</span>
+                          <span className="g-small g-muted block truncate">{coach.email}</span>
+                        </span>
+                        <ToneBadge tone={getMemberRoleTone(coach.role || 'coach')}>{formatUserRole(coach.role, 'Coach')}</ToneBadge>
                         {coach.userId !== authContext?.user?.userId ? (
-                          <Button
+                          <button
                             type="button"
-                            variant="ghost"
-                            size="icon"
+                            className="g-icon-btn"
                             title="Reset password"
                             aria-label={`Reset password for ${coach.fullName || coach.email}`}
                             onClick={() => passwordReset.request({ userId: coach.userId, name: coach.fullName || coach.email, email: coach.email })}
                           >
-                            <KeyRound className="h-4 w-4" />
-                          </Button>
+                            <KeyRound />
+                          </button>
                         ) : null}
-                      </div>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 )}
               </div>
 
-              <form className="space-y-3 rounded-xl border border-zinc-800 bg-zinc-950 p-4" onSubmit={handleAddCoach}>
-                <h3 className="text-sm font-semibold text-zinc-100">Add Coach</h3>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium text-zinc-300" htmlFor="owner-coach-email">
-                    Email
-                  </label>
-                  <Input
+              <form className="flex flex-col gap-3 border-t border-g-hair pt-4" onSubmit={handleAddCoach}>
+                <h3 className="g-h3 m-0">Add coach</h3>
+                <div className="g-field">
+                  <label htmlFor="owner-coach-email">Coach email</label>
+                  <input
                     id="owner-coach-email"
                     type="email"
                     value={coachEmail}
                     onChange={(event) => setCoachEmail(event.target.value)}
                     placeholder="coach@example.com"
-                    className="h-12 border-zinc-800 bg-zinc-900 text-white placeholder:text-zinc-500"
                     disabled={submittingCoach}
                   />
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-zinc-300" htmlFor="owner-coach-first-name">
-                      First name
-                    </label>
-                    <Input
+                  <div className="g-field">
+                    <label htmlFor="owner-coach-first-name">First name</label>
+                    <input
                       id="owner-coach-first-name"
                       type="text"
                       value={coachFirstName}
                       onChange={(event) => setCoachFirstName(event.target.value)}
                       placeholder="First"
-                      className="h-12 border-zinc-800 bg-zinc-900 text-white placeholder:text-zinc-500"
                       disabled={submittingCoach}
                     />
                   </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium text-zinc-300" htmlFor="owner-coach-last-name">
-                      Last name
-                    </label>
-                    <Input
+                  <div className="g-field">
+                    <label htmlFor="owner-coach-last-name">Last name</label>
+                    <input
                       id="owner-coach-last-name"
                       type="text"
                       value={coachLastName}
                       onChange={(event) => setCoachLastName(event.target.value)}
                       placeholder="Last"
-                      className="h-12 border-zinc-800 bg-zinc-900 text-white placeholder:text-zinc-500"
                       disabled={submittingCoach}
                     />
                   </div>
                 </div>
 
-                {coachError ? <Card className="border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{coachError}</Card> : null}
-                {coachSuccess ? <Card className="border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-300">{coachSuccess}</Card> : null}
+                {coachError ? <p className="g-small m-0 text-missed" role="alert">{coachError}</p> : null}
+                {coachSuccess ? <p className="g-small m-0 text-actual" role="status">{coachSuccess}</p> : null}
 
-                <Button type="submit" disabled={submittingCoach} className="w-full">
+                <button type="submit" disabled={submittingCoach} className="g-btn g-btn-accent g-btn-block">
                   {submittingCoach ? (
                     <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                       Adding coach...
                     </>
                   ) : (
-                    'Add coach'
+                    <span className="truncate">Add coach to {selectedClub.clubName}</span>
                   )}
-                </Button>
+                </button>
               </form>
-            </div>
+            </>
           ) : (
-            <p className="mt-3 text-sm text-zinc-500">Could not load club details.</p>
+            <>
+              {coachError ? <p className="g-small m-0 text-missed" role="alert">{coachError}</p> : null}
+              <p className="g-small g-muted m-0">Could not load club details.</p>
+            </>
           )}
-        </Card>
+        </GlassCard>
+        </div>
+
+        {isDesktop ? (
+          <GlassCard as="section" aria-labelledby="owner-create-club-title" className="flex min-w-0 flex-col gap-3">
+            <div className="flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-g-accent" aria-hidden="true" />
+              <h2 className="g-label m-0" id="owner-create-club-title">Create club</h2>
+            </div>
+            <p className="g-small g-muted m-0">Create a new club without switching the owner into club-scoped coach flows.</p>
+            {createClubForm}
+          </GlassCard>
+        ) : null}
       </div>
+
+      {showCoachWorkspace ? (
+        <Link to="/coach" className="g-btn g-btn-block lg:hidden">Open coach workspace</Link>
+      ) : null}
+
+      {!isDesktop ? (
+        <Dialog open={createClubOpen} onOpenChange={setCreateClubOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Create club</DialogTitle>
+              <DialogDescription>Create a new club without switching the owner into club-scoped coach flows.</DialogDescription>
+            </DialogHeader>
+            {createClubForm}
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       {passwordReset.dialogs}
       <TemporaryPasswordDialog result={addedCoach} title="Coach added" onClose={() => setAddedCoach(null)} />

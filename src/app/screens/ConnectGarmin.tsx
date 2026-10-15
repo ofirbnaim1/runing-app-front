@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Shield, Activity, Heart, TrendingUp, AlertCircle } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, RefreshCw, Shield, Watch } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { Card } from '../components/ui/card';
 import { requestGarminAuthorizationUrl } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
+import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScreenFrame';
 import { resolveAuthenticatedRoute, useSession } from '../session-provider';
+import { resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 
 // TODO(legal): the Terms of Service and Privacy Policy pages are not published yet. Set
 // VITE_TERMS_URL / VITE_PRIVACY_URL once they exist; until then the names render as plain text.
 const termsOfServiceUrl = (import.meta.env.VITE_TERMS_URL || '').trim();
 const privacyPolicyUrl = (import.meta.env.VITE_PRIVACY_URL || '').trim();
+
+const ACCESS_ITEMS = [
+  'Workout activities and splits',
+  'Heart rate and performance data',
+  'Training metrics',
+];
 
 export function ConnectGarmin() {
   const navigate = useNavigate();
@@ -18,6 +25,7 @@ export function ConnectGarmin() {
   const [connectError, setConnectError] = useState('');
   const [isConnecting, setIsConnecting] = useState(false);
   const normalizedRole = (authContext?.role || '').trim().toLowerCase();
+  const reconnecting = resolveGarminConnectionUi(garmin).kind === 'reconnect';
 
   useEffect(() => {
     if (sessionLoading) {
@@ -94,126 +102,93 @@ export function ConnectGarmin() {
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white flex flex-col">
-      {/* Header */}
-      <div className="px-4 pt-8 pb-4">
-        <button
-          type="button"
-          onClick={() => void handleBackToLogin()}
-          className="flex items-center gap-2 text-zinc-400 hover:text-white transition-colors"
-        >
-          <ArrowLeft className="w-5 h-5" />
-          <span className="text-sm">Back to login</span>
+    <GarminScreenFrame
+      topAction={(
+        <button type="button" onClick={() => void handleBackToLogin()} className="g-btn g-btn-sm shrink-0">
+          <ArrowLeft aria-hidden="true" />
+          Back to login
         </button>
-      </div>
+      )}
+    >
+      {reconnecting ? (
+        <p className="m-0 flex items-start gap-3 rounded-g-md border border-[rgba(245,199,107,0.35)] bg-[rgba(245,199,107,0.08)] p-3.5 text-sm text-g-text" role="status">
+          <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-[var(--g-partial)]" aria-hidden="true" />
+          Your Garmin access expired. Runs that already synced are still here.
+        </p>
+      ) : null}
 
-      {/* Content */}
-      <div className="flex-1 flex flex-col justify-center px-6 pb-12">
-        <div className="max-w-md mx-auto w-full">
-          {/* Garmin Logo Placeholder */}
-          <div className="mb-8 flex justify-center">
-            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center shadow-xl shadow-blue-600/30">
-              <Activity className="w-8 h-8 text-white" strokeWidth={2.5} />
-            </div>
-          </div>
-
-          {/* Title */}
-          <div className="text-center mb-8">
-            <h1 className="text-3xl font-bold mb-3">Connect your Garmin account</h1>
-            <p className="text-zinc-400 leading-relaxed">
+      <section className="g-solid g-card g-pad-lg flex min-w-0 flex-col gap-6" aria-labelledby="connect-garmin-title">
+        <div className="flex min-w-0 flex-col items-center gap-4 text-center sm:flex-row sm:items-start sm:text-left">
+          <GarminStateIcon tone="accent" size={64}><Watch /></GarminStateIcon>
+          <div className="flex min-w-0 flex-col gap-2">
+            <h1 id="connect-garmin-title" className="g-h1">Connect your Garmin account</h1>
+            <p className="g-sub m-0 leading-relaxed">
               Link Garmin to receive workouts from your coach and sync completed activities back to the app.
             </p>
           </div>
+        </div>
 
-          {/* Why Connect Section */}
-          <div className="mb-6">
-            <h3 className="text-sm font-semibold text-zinc-300 mb-3">What we'll access:</h3>
-            <div className="space-y-2">
-              <Card className="p-3 bg-zinc-900/50 border-zinc-800">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-blue-500/10 flex items-center justify-center flex-shrink-0">
-                    <TrendingUp className="w-4 h-4 text-blue-400" />
-                  </div>
-                  <div className="text-sm text-zinc-300">Workout activities and splits</div>
-                </div>
-              </Card>
+        <div className="flex flex-col gap-3">
+          <h2 className="g-label m-0">What we&apos;ll access</h2>
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {ACCESS_ITEMS.map((item) => (
+              <li key={item} className="g-tile flex min-w-0 items-center gap-3 px-4 py-3 text-sm text-g-text">
+                <Check className="h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
 
-              <Card className="p-3 bg-zinc-900/50 border-zinc-800">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-red-500/10 flex items-center justify-center flex-shrink-0">
-                    <Heart className="w-4 h-4 text-red-400" />
-                  </div>
-                  <div className="text-sm text-zinc-300">Heart rate and performance data</div>
-                </div>
-              </Card>
-
-              <Card className="p-3 bg-zinc-900/50 border-zinc-800">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center flex-shrink-0">
-                    <Activity className="w-4 h-4 text-emerald-400" />
-                  </div>
-                  <div className="text-sm text-zinc-300">Training metrics</div>
-                </div>
-              </Card>
-            </div>
-          </div>
-
-          {/* Trust Message */}
-          <Card className="p-4 bg-blue-500/5 border-blue-500/20 mb-6">
-            <div className="flex items-start gap-3">
-              <Shield className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
-              <div>
-                <h4 className="text-sm font-medium text-blue-400 mb-1">Your data is secure</h4>
-                <p className="text-xs text-zinc-300 leading-relaxed">
-                  We use your Garmin data only for workout analysis and coaching insights.
-                </p>
-              </div>
-            </div>
-          </Card>
-
-          {/* Connect Button */}
-          <button
-            onClick={handleConnect}
-            disabled={!selectedEmail.email || isConnecting}
-            className="w-full py-4 px-6 bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 rounded-xl font-semibold text-white shadow-lg shadow-blue-500/30 hover:shadow-blue-500/40 transition-all duration-200"
-          >
-            {isConnecting ? 'Redirecting to Garmin...' : 'Connect to Garmin'}
-          </button>
-
-          {connectError && (
-            <Card className="mt-4 p-4 bg-red-500/5 border-red-500/20">
-              <div className="flex items-start gap-3">
-                <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm text-red-200">{connectError}</p>
-                  <button
-                    type="button"
-                    onClick={() => void handleConnect()}
-                    disabled={isConnecting || !selectedEmail.email}
-                    className="inline-flex mt-2 text-sm text-blue-400 hover:text-blue-300 transition-colors disabled:opacity-60"
-                  >
-                    Try Garmin connection again
-                  </button>
-                </div>
-              </div>
-            </Card>
-          )}
-
-          {/* Privacy Note */}
-          <div className="mt-6 text-center">
-            <p className="text-xs text-zinc-500">
-              By connecting, you agree to our{' '}
-              {termsOfServiceUrl ? (
-                <a href={termsOfServiceUrl} target="_blank" rel="noreferrer" className="underline hover:text-zinc-300">Terms of Service</a>
-              ) : 'Terms of Service'}
-              {' '}and{' '}
-              {privacyPolicyUrl ? (
-                <a href={privacyPolicyUrl} target="_blank" rel="noreferrer" className="underline hover:text-zinc-300">Privacy Policy</a>
-              ) : 'Privacy Policy'}
+        <div className="flex items-start gap-3 rounded-g-md border border-g-hair bg-[rgba(147,164,255,0.06)] p-4">
+          <Shield className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
+          <div className="min-w-0">
+            <h3 className="m-0 text-sm font-semibold text-g-text">Your data is secure</h3>
+            <p className="g-small g-sub m-0 mt-1 leading-relaxed">
+              We use your Garmin data only for workout analysis and coaching insights.
             </p>
           </div>
         </div>
-      </div>
-    </div>
+
+        <div className="flex flex-col gap-3">
+          <button
+            type="button"
+            onClick={handleConnect}
+            disabled={!selectedEmail.email || isConnecting}
+            className="g-btn g-btn-accent g-btn-block h-[52px] text-[15px]"
+          >
+            {isConnecting ? 'Redirecting to Garmin...' : reconnecting ? 'Reconnect Garmin' : 'Connect to Garmin'}
+          </button>
+
+          {connectError && (
+            <div className="flex items-start gap-3 rounded-g-md border border-[rgba(255,122,92,0.35)] bg-[rgba(255,122,92,0.08)] p-3.5" role="alert">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--g-missed)]" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="m-0 text-sm text-[var(--g-negative)]">{connectError}</p>
+                <button
+                  type="button"
+                  onClick={() => void handleConnect()}
+                  disabled={isConnecting || !selectedEmail.email}
+                  className="g-link mt-2 min-h-11 cursor-pointer border-0 bg-transparent p-0 disabled:opacity-60"
+                >
+                  Try Garmin connection again
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <p className="g-small g-muted m-0 text-center">
+          By connecting, you agree to our{' '}
+          {termsOfServiceUrl ? (
+            <a href={termsOfServiceUrl} target="_blank" rel="noreferrer" className="g-link">Terms of Service</a>
+          ) : 'Terms of Service'}
+          {' '}and{' '}
+          {privacyPolicyUrl ? (
+            <a href={privacyPolicyUrl} target="_blank" rel="noreferrer" className="g-link">Privacy Policy</a>
+          ) : 'Privacy Policy'}
+        </p>
+      </section>
+    </GarminScreenFrame>
   );
 }

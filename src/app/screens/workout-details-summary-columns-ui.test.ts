@@ -96,7 +96,8 @@ test('lap expansion remains available while filters, chart, and pagination stay 
   assert.doesNotMatch(source, /data-testid="workout-step-type-filter"/);
   assert.doesNotMatch(source, /<ViewToggle|<ChartPaginationControls|<BarChart/);
   assert.match(source, /data-testid=\{`workout-step-expand-\$\{group\.stepIndex\}`\}/);
-  assert.match(source, /<td colSpan=\{5\}/);
+  // D2 adds an optional Status column (compliance result per step), so the lap row spans it too.
+  assert.match(source, /<td colSpan=\{hasComplianceSteps \? 6 : 5\}/);
 });
 
 test('actual-only and legacy compatibility remain explicit', () => {

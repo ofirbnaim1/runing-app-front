@@ -23,7 +23,8 @@ test('row actions keep chevron left and reserve the right-side plus position', (
 
   assert.ok(chevronIndex >= 0 && plusIndex > chevronIndex);
   assert.match(actions, /data-workout-action-placeholder/);
-  assert.match(actions, /<span aria-hidden="true" data-workout-action-placeholder className="h-7 w-7 shrink-0" \/>/);
+  // Glass: the placeholder matches the 44px g-icon-btn tap target.
+  assert.match(actions, /<span aria-hidden="true" data-workout-action-placeholder className="h-11 w-11 shrink-0" \/>/);
   assert.doesNotMatch(actions, /data-workout-action-placeholder[^>]*(tabIndex|onClick|role="button")/);
 });
 
@@ -43,8 +44,8 @@ test('Garmin-only expansion uses explanatory copy without fetching or inventing 
   const source = read('src/app/screens/Workouts.tsx');
   assert.match(source, /if \(workout\.origin === 'garmin'/);
   assert.match(source, /No planned workout details\. This run was imported from Garmin\./);
-  assert.match(source, /statusLabel: workout\.origin === 'garmin'/);
-  assert.match(source, /showOrigin: false/);
+  // Glass: status comes from executionStatus; without it the Garmin-only label is the fallback badge.
+  assert.match(source, /workout\.origin === 'garmin' \? getRunOriginLabel\(workout\.origin\)/);
 });
 
 test('expanded rows are nested without changing the sorted row sequence', () => {
@@ -62,7 +63,8 @@ test('athlete workouts table shows canonical Run Avg Pace without fallbacks or l
   const metrics = read('src/app/components/workouts/workout-overview-metrics.ts');
   const overview = read('src/app/components/workouts/WorkoutOverviewList.tsx');
 
-  assert.match(source, /<WorkoutOverviewList\s+showRunAveragePace/);
+  // Glass card list: pace still goes through the shared canonical Run Avg Pace helper.
+  assert.match(source, /formatWorkoutOverviewRunPace\(\{ hasActualMetrics: showMetrics, actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm \}\)/);
   assert.match(source, /actualRunAvgPaceSecondsPerKm: completed\.actualRunAvgPaceSecondsPerKm \?\? null/);
   assert.match(source, /actualRunAvgPaceSecondsPerKm: workout\.actualRunAvgPaceSecondsPerKm \?\? null/);
   assert.match(contracts, /actualRunAvgPaceSecondsPerKm\?: number \| null/);
@@ -75,6 +77,7 @@ test('athlete workouts table shows canonical Run Avg Pace without fallbacks or l
   }
   assert.match(overview, /overflow-x-auto/);
   assert.match(overview, /showRunAveragePace \? 'min-w-\[800px\]'/);
-  assert.match(source, /<WorkoutOverviewList\s+showRunAveragePace\s+showAverageHeartRate/);
+  // The Glass list shows avg HR in the expanded row instead of the shared table component.
+  assert.match(source, /label="Avg HR" value=\{workout\.avgHr && workout\.avgHr > 0/);
   assert.match(overview, /formatWorkoutOverviewHeartRate\(row\)/);
 });

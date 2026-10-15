@@ -50,7 +50,7 @@ export function LoadingState({
   return (
     <div
       className={cn(
-        "fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] top-0 z-20 flex items-center justify-center overflow-hidden px-4 pt-[env(safe-area-inset-top)]",
+        "fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] top-0 z-20 lg:bottom-0 flex items-center justify-center overflow-hidden px-4 pt-[env(safe-area-inset-top)]",
         className,
       )}
       aria-live="polite"

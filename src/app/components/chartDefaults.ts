@@ -11,6 +11,6 @@ export const DEFAULT_CHART_LEGEND_STYLE = {
 };
 
 export const DEFAULT_AXIS_LABEL_STYLE = {
-  fill: '#71717a',
+  fill: '#9e97ae', // Glass --g-muted
   fontSize: 10,
 };

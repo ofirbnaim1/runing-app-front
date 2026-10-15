@@ -1,0 +1,40 @@
+import { TrendingUp } from 'lucide-react';
+import { Link } from 'react-router';
+import { cn } from '../ui/utils';
+
+/** RunCompare logo mark + wordmark used on the signed-out and Garmin screens. */
+export function AuthBrand({ to, className }: { to?: string; className?: string }) {
+  const content = (
+    <>
+      <span
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[var(--g-on-accent)]"
+        style={{ background: 'var(--g-grad)', boxShadow: 'var(--g-glow)' }}
+        aria-hidden="true"
+      >
+        <TrendingUp className="h-5 w-5" strokeWidth={2.4} />
+      </span>
+      <span className="text-xl font-semibold tracking-tight text-g-text">RunCompare</span>
+    </>
+  );
+
+  if (to) {
+    return (
+      <Link to={to} className={cn('inline-flex items-center gap-3 rounded-full no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--g-accent)]', className)} aria-label="RunCompare welcome page">
+        {content}
+      </Link>
+    );
+  }
+
+  return <div className={cn('inline-flex items-center gap-3', className)}>{content}</div>;
+}
+
+/** Large hero headline from the login boards. Renders as a paragraph so each screen keeps one h1. */
+export function AuthHeadline({ className }: { className?: string }) {
+  return (
+    <p className={cn('m-0 font-normal leading-[1.02] tracking-[-0.03em] text-g-text', className)}>
+      Run the plan.
+      <br />
+      See what really happened.
+    </p>
+  );
+}

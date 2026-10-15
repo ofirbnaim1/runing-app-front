@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { createBrowserRouter, Navigate, useLocation } from "react-router";
 import { Home } from "./screens/Home";
 import { Workouts } from "./screens/Workouts";
@@ -9,7 +9,7 @@ import { Coach } from "./screens/Coach";
 import { CoachAthletes } from "./screens/CoachAthletes";
 import { PlanningDashboard } from "./screens/PlanningDashboard";
 import { PlanningAthletes } from "./screens/PlanningAthletes";
-import { PlanningGroups } from "./screens/PlanningGroups";
+import { GroupsAndClub } from "./screens/GroupsAndClub";
 import { PlanningTemplates } from "./screens/PlanningTemplates";
 import { PlanningPlannedWorkouts } from "./screens/PlanningPlannedWorkouts";
 import { PlanningAssignments } from "./screens/PlanningAssignments";
@@ -24,7 +24,6 @@ import { GarminError } from "./screens/GarminError";
 import { Profile } from "./screens/Profile";
 import { Settings } from "./screens/Settings";
 import { ChangePassword } from "./screens/ChangePassword";
-import { ClubMembers } from "./screens/ClubMembers";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
 import { TrainingCalendar } from "./screens/TrainingCalendar";
 import { WorkoutComparisonTablePoc } from "./screens/WorkoutComparisonTablePoc";
@@ -32,6 +31,9 @@ import { LoadingState } from "./components/LoadingState";
 import { Card } from "./components/ui/card";
 import { BottomNav } from "./components/BottomNav";
 import { UserRoleHeader } from "./components/UserRoleHeader";
+import { SideRail } from "./components/shell/SideRail";
+import { ShellTopbarSlotProvider } from "./components/shell/ShellSlots";
+import { normalizeNavRole } from "./navigation/primaryNavigation.ts";
 import { isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
 
@@ -41,28 +43,48 @@ const DevTools = import.meta.env.DEV
   ? lazy(() => import("./screens/DevTools").then((module) => ({ default: module.DevTools })))
   : null;
 
+// Glass app shell. Desktop (1024px+): floating side rail + glass top bar + glass main panel.
+// Mobile / tablet: coach / owner header + floating bottom nav dock. Presentation only: the
+// route guards below decide who gets here and whether navigation is shown.
 function AppShell({ children, showBottomNav = true }: { children: React.ReactNode; showBottomNav?: boolean }) {
   const location = useLocation();
   const { authContext } = useSession();
+  const [topbarActions, setTopbarActions] = useState<HTMLDivElement | null>(null);
   const roleLabel = resolveCoachOwnerRoleLabel(authContext, location.pathname);
+  const isAthlete = normalizeNavRole(authContext?.role) === 'athlete';
+  // Coach / owner keep their header on every width; athletes get the top bar on desktop only
+  // (their mobile screens carry their own greeting). Nobody gets it during a forced password change.
+  const identityRole = roleLabel ?? (isAthlete && !authContext?.mustChangePassword ? 'Athlete' as const : null);
   const headerName = authContext?.user?.fullName?.trim()
     || authContext?.user?.displayName?.trim()
     || authContext?.user?.email?.trim()
     || '';
   const headerEmail = authContext?.user?.email?.trim() || '';
   const headerImageUrl = authContext?.user?.profileImageUrl?.trim() || '';
+  const shellClassName = [
+    'app-shell g-shell',
+    showBottomNav ? 'app-shell-with-bottom-nav' : 'g-shell-no-rail',
+    identityRole ? '' : 'g-shell-no-topbar',
+  ].filter(Boolean).join(' ');
 
   return (
-    <div className={`app-shell ${showBottomNav ? 'app-shell-with-bottom-nav' : ''}`}>
-      {roleLabel ? (
+    <div className={shellClassName}>
+      {identityRole ? (
         <UserRoleHeader
           name={headerName}
           email={headerEmail}
           profileImageUrl={headerImageUrl}
-          role={roleLabel}
+          role={identityRole}
+          showOnMobile={Boolean(roleLabel)}
+          actionsRef={setTopbarActions}
         />
       ) : null}
-      {children}
+      {showBottomNav ? <SideRail /> : null}
+      <ShellTopbarSlotProvider value={topbarActions}>
+        <div className="g-shell-main" id="main-content">
+          {children}
+        </div>
+      </ShellTopbarSlotProvider>
       {showBottomNav ? <BottomNav /> : null}
     </div>
   );
@@ -288,11 +310,11 @@ export const router = createBrowserRouter([
   },
   {
     path: "/planning/members",
-    element: <CoachRoute><ClubMembers /></CoachRoute>,
+    element: <CoachRoute><GroupsAndClub /></CoachRoute>,
   },
   {
     path: "/planning/groups",
-    element: <CoachRoute><PlanningGroups /></CoachRoute>,
+    element: <CoachRoute><GroupsAndClub /></CoachRoute>,
   },
   {
     path: "/planning/templates",

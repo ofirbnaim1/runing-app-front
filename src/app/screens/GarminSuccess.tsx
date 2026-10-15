@@ -1,6 +1,6 @@
-import { CheckCircle2, Activity, TrendingUp, Sparkles, ChevronRight, Loader2 } from 'lucide-react';
+import { CheckCircle2, Activity, TrendingUp, Sparkles, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { Card } from '../components/ui/card';
+import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScreenFrame';
 import { useEffect, useState } from 'react';
 import { fetchGarminConnectionStatus } from '../api/runcompare';
 import type { GarminConnectionStatusDto } from '../api/contracts';
@@ -71,75 +71,47 @@ export function GarminSuccess() {
     return <LoadingState />;
   }
 
+  const features = [
+    { title: 'Workout Analysis', body: 'New completed workouts will be available for details and comparisons.', icon: Activity, color: 'var(--g-actual)' },
+    { title: 'Progress Tracking', body: 'Your synced runs appear on Home and in Workouts.', icon: TrendingUp, color: 'var(--g-planned)' },
+    { title: 'Automatic sync', body: 'New runs from your Garmin watch sync automatically.', icon: Sparkles, color: 'var(--g-partial)' },
+  ];
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center px-6">
-      <div className={`max-w-md w-full transition-all duration-500 ${showContent ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
-        <div className="mb-8 flex justify-center">
-          <div className="relative">
-            <div className="w-24 h-24 rounded-full bg-gradient-to-br from-emerald-500 to-emerald-600 flex items-center justify-center shadow-2xl shadow-emerald-500/30 animate-in zoom-in duration-300">
-              <CheckCircle2 className="w-14 h-14 text-white" strokeWidth={2.5} />
-            </div>
-            <div className="absolute inset-0 w-24 h-24 rounded-full border-4 border-emerald-500/20 animate-ping" />
+    <GarminScreenFrame>
+      <section
+        className={`g-solid g-card g-pad-lg flex min-w-0 flex-col gap-6 transition-all duration-500 motion-reduce:transition-none ${showContent ? 'translate-y-0 opacity-100' : 'translate-y-4 opacity-0'}`}
+        aria-labelledby="garmin-success-title"
+      >
+        <div className="flex min-w-0 flex-col items-center gap-4 text-center">
+          <GarminStateIcon tone="accent" size={80}><CheckCircle2 /></GarminStateIcon>
+          <div className="flex flex-col gap-2">
+            <h1 id="garmin-success-title" className="g-h1">Garmin connected</h1>
+            <p className="g-sub m-0 leading-relaxed">
+              Your Garmin account is linked. New workouts sent to your Garmin and completed activities from now on will appear in the app.
+            </p>
           </div>
         </div>
 
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold mb-3">Garmin connected</h1>
-          <p className="text-zinc-400 leading-relaxed">
-            Your Garmin account is linked. New workouts sent to your Garmin and completed activities from now on will appear in the app.
-          </p>
-        </div>
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+          {features.map(({ title, body, icon: Icon, color }) => (
+            <li key={title} className="g-tile flex min-w-0 items-start gap-3 p-4">
+              <Icon className="mt-0.5 h-4 w-4 shrink-0" style={{ color }} aria-hidden="true" />
+              <div className="min-w-0">
+                <h2 className="g-h3 m-0">{title}</h2>
+                <p className="g-small g-muted m-0 mt-1">{body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
 
-        <div className="space-y-3 mb-8">
-          <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center flex-shrink-0">
-                <Activity className="w-5 h-5 text-blue-400" />
-              </div>
-              <div>
-                <h3 className="text-sm font-medium mb-1">Workout Analysis</h3>
-                <p className="text-xs text-zinc-400">New completed workouts will be available for details and comparisons.</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-lg bg-cyan-500/10 flex items-center justify-center flex-shrink-0">
-                <TrendingUp className="w-5 h-5 text-cyan-400" />
-              </div>
-              <div>
-                <h3 className="text-sm font-medium mb-1">Progress Tracking</h3>
-                <p className="text-xs text-zinc-400">Your synced runs appear on Home and in Workouts.</p>
-              </div>
-            </div>
-          </Card>
-
-          <Card className="p-4 bg-zinc-900/50 border-zinc-800">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-lg bg-pink-500/10 flex items-center justify-center flex-shrink-0">
-                <Sparkles className="w-5 h-5 text-pink-400" />
-              </div>
-              <div>
-                <h3 className="text-sm font-medium mb-1">Automatic sync</h3>
-                <p className="text-xs text-zinc-400">New runs from your Garmin watch sync automatically.</p>
-              </div>
-            </div>
-          </Card>
-        </div>
-
-        <button
-          onClick={handleStart}
-          className="w-full py-4 px-6 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 rounded-xl font-semibold text-white shadow-lg shadow-emerald-500/30 hover:shadow-emerald-500/40 transition-all duration-200 flex items-center justify-center gap-2"
-        >
+        <button type="button" onClick={handleStart} className="g-btn g-btn-accent g-btn-block h-[52px] text-[15px]">
           Continue to dashboard
-          <ChevronRight className="w-5 h-5" />
+          <ChevronRight aria-hidden="true" />
         </button>
 
-        <div className="mt-6 text-center">
-          <p className="text-xs text-zinc-500">Connection confirmed.</p>
-        </div>
-      </div>
-    </div>
+        <p className="g-small g-muted m-0 text-center" role="status">Connection confirmed.</p>
+      </section>
+    </GarminScreenFrame>
   );
 }

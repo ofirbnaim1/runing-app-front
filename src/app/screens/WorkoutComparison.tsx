@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react';
-import { ArrowLeftRight } from 'lucide-react';
-import { useLocation } from 'react-router';
+import { Plus, X } from 'lucide-react';
+import { Link, useLocation } from 'react-router';
 import type {
   WorkoutComparisonItemDto,
   WorkoutComparisonLapPointDto,
@@ -13,11 +13,10 @@ import type {
 } from '../api/contracts';
 import { toApiError } from '../api/client';
 import { compareWorkouts, fetchWorkouts } from '../api/runcompare';
-import { InfoTip } from '../components/InfoTip';
-import { LoadingState } from '../components/LoadingState';
 import { WorkoutSelector } from '../components/WorkoutSelector';
-import { Card } from '../components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { CompareLineChart, type CompareSeries } from '../components/compare/CompareLineChart';
+import { GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, SegmentedControl, StatTile, ToneBadge } from '../components/glass';
+import { cn } from '../components/ui/utils';
 import type { Workout } from '../data/workouts';
 import { useSession } from '../session-provider';
 import { formatAppDateShortYear } from '../utils/formatters';
@@ -26,10 +25,14 @@ import {
   WORKOUT_COMPARISON_METRICS,
   type WorkoutComparisonMetricCell,
 } from '../utils/workoutStepMetrics';
-import { WeeklyComparisonPanel } from './WeeklyComparison';
 import { getRunOrigin, getRunOriginLabel, isRunningWorkoutSummary } from '../utils/runningActivities';
-
-type SelectionMode = 'workouts' | 'periods';
+import {
+  buildCompareMetricRows,
+  buildCompareVerdict,
+  buildLapSeries,
+  buildSeriesLabels,
+  getCompareSeriesStyle,
+} from '../utils/workoutComparisonSummary';
 
 type CompareCell = WorkoutComparisonMetricCell;
 
@@ -39,16 +42,24 @@ type CompareRow = {
   cells: Record<string, CompareCell | null>;
 };
 
+// Selector borders in the same fixed order as the chart series (utils/workoutComparisonSummary).
 const WORKOUT_COLORS = [
-  { border: 'border-blue-500', text: 'text-blue-300' },
-  { border: 'border-purple-500', text: 'text-purple-300' },
-  { border: 'border-orange-500', text: 'text-orange-300' },
-  { border: 'border-emerald-500', text: 'text-emerald-300' },
-  { border: 'border-red-500', text: 'text-red-300' },
-  { border: 'border-yellow-500', text: 'text-yellow-300' },
-  { border: 'border-pink-500', text: 'text-pink-300' },
-  { border: 'border-cyan-500', text: 'text-cyan-300' },
+  'border-[#E58BFF]',
+  'border-[#F5C76B]',
+  'border-[#7C83FF]',
+  'border-[#FF7A5C]',
+  'border-[#5FD4C4]',
+  'border-dashed border-[#E58BFF]',
+  'border-dashed border-[#F5C76B]',
+  'border-dashed border-[#7C83FF]',
 ];
+
+type ChartMetric = 'pace' | 'hr';
+
+const CHART_METRIC_OPTIONS = [
+  { value: 'pace', label: 'Pace' },
+  { value: 'hr', label: 'Heart rate' },
+] as const;
 
 function toSelectorWorkout(workout: WorkoutSummaryListItemDto): Workout {
   const paceParts = workout.avgPace.split(':');
@@ -335,8 +346,8 @@ function ComparisonMatrix({
 
   return (
     <section>
-      <h3 className="text-sm font-semibold text-zinc-200">{sectionTitle}</h3>
-      <div className="mt-3 overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950/40">
+      <h3 className="g-label m-0">{sectionTitle}</h3>
+      <div className="mt-3 overflow-hidden rounded-g-md border border-g-hair bg-white/[0.02]">
         <div
           className="w-full overflow-x-auto overscroll-x-contain pb-1 [touch-action:pan-x]"
           role="region"
@@ -344,7 +355,7 @@ function ComparisonMatrix({
           tabIndex={0}
         >
           <table className="w-full text-left text-xs sm:text-sm" style={{ minWidth }}>
-            <thead className="bg-zinc-900/85 text-zinc-400 shadow-[0_1px_0_rgba(63,63,70,0.8)]">
+            <thead className="bg-white/[0.04] text-g-muted shadow-[0_1px_0_rgba(255,255,255,0.08)]">
               <tr>
                 <th className="w-28 px-3 py-2.5 font-medium sm:w-32 sm:px-4 sm:py-3">
                   {isSummary ? 'Section' : 'Segment'}
@@ -421,8 +432,8 @@ function ComparisonMatrix({
 export function WorkoutComparison() {
   const { athleteEmail } = useSession();
   const location = useLocation();
-  const initialSelectedIds = (location.state as { selectedWorkoutIds?: string[] } | null)?.selectedWorkoutIds ?? [];
-  const [selectionMode, setSelectionMode] = useState<SelectionMode>(initialSelectedIds.length > 0 ? 'workouts' : 'periods');
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [chartMetric, setChartMetric] = useState<ChartMetric>('pace');
   const [selectedWorkoutIds, setSelectedWorkoutIds] = useState<string[]>([]);
   const [availableWorkouts, setAvailableWorkouts] = useState<WorkoutSummaryListItemDto[]>([]);
   const [comparison, setComparison] = useState<WorkoutComparisonResponseDto | null>(null);
@@ -443,7 +454,6 @@ export function WorkoutComparison() {
     const ids = (location.state as { selectedWorkoutIds?: string[] } | null)?.selectedWorkoutIds ?? [];
     if (ids.length > 0) {
       setSelectedWorkoutIds(ids);
-      setSelectionMode('workouts');
     }
   }, [location.state]);
 
@@ -570,94 +580,208 @@ export function WorkoutComparison() {
     setSelectedWorkoutIds(newIds);
   };
 
+  const seriesLabels = useMemo(() => buildSeriesLabels(comparedItems), [comparedItems]);
+  const series: CompareSeries[] = comparedItems.map((item, index) => ({
+    activityId: item.activityId,
+    label: seriesLabels[index] || item.workoutName || 'Run',
+    ...getCompareSeriesStyle(index),
+  }));
+  const metricRows = useMemo(() => buildCompareMetricRows(comparedItems), [comparedItems]);
+  const verdict = useMemo(() => buildCompareVerdict(comparedItems), [comparedItems]);
+  const lapSeries = useMemo(() => (comparison ? buildLapSeries(comparison) : []), [comparison]);
+  const chartUnit = (comparison?.splitSeries ?? []).length > 0 ? 'step' : 'lap';
+  const showPicker = pickerOpen || selectedWorkoutIds.length < 2;
+
   return (
-    <div className="app-screen bg-zinc-950 text-white">
-      <div className="app-content px-4 pt-safe pt-8 pb-4">
-        <div className="mb-2 flex items-center gap-3">
-          <ArrowLeftRight className="h-6 w-6 text-blue-400" />
-          <h1 className="text-2xl font-bold">
-            {selectionMode === 'periods' ? 'Weekly Comparison' : 'Workout Comparison'}
-          </h1>
-        </div>
-        <p className="text-sm text-zinc-400">
-          {selectionMode === 'periods'
-            ? 'Compare your weekly distance, time, and run count over time.'
-            : 'Analyze performance across individual workouts'}
-        </p>
+    <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:gap-5 lg:p-0" data-screen="workout-comparison">
+      <PageHeader
+        title="Workout Comparison"
+        subtitle={selectedWorkoutIds.length > 0
+          ? `${selectedWorkoutIds.length} workout${selectedWorkoutIds.length === 1 ? '' : 's'} selected`
+          : 'Pick two or more runs to compare them side by side'}
+        actions={<Link className="g-btn g-btn-sm" to="/weekly">Weekly comparison</Link>}
+      />
+
+      <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label="Selected workouts">
+        {selectedWorkouts.map((workout) => {
+          const style = getCompareSeriesStyle(selectedWorkoutIds.indexOf(workout.id));
+          return (
+            <span key={workout.id} className="g-glass inline-flex h-10 min-w-0 max-w-full items-center gap-2 rounded-full pl-3.5 pr-1 text-[13px] font-semibold text-g-text">
+              <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-full', style.dashed && 'ring-1 ring-white/60')} style={{ background: style.color }} />
+              <span className="min-w-0 truncate">{workout.title} · {formatAppDateShortYear(workout.date)}</span>
+              <button
+                type="button"
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-g-muted hover:bg-white/10 hover:text-g-text"
+                onClick={() => handleRemoveWorkout(workout.id)}
+                aria-label={`Remove ${workout.title} from the comparison`}
+              >
+                <X aria-hidden="true" className="h-4 w-4" />
+              </button>
+            </span>
+          );
+        })}
+        {selectedWorkoutIds.length >= 2 ? (
+          <button
+            type="button"
+            className="g-icon-btn"
+            onClick={() => setPickerOpen((open) => !open)}
+            aria-expanded={pickerOpen}
+            aria-label={pickerOpen ? 'Close the workout picker' : 'Add or reorder workouts'}
+          >
+            <Plus aria-hidden="true" className={cn('transition-transform', pickerOpen && 'rotate-45')} />
+          </button>
+        ) : null}
       </div>
 
-      <div className="app-content mb-6 px-4">
-        <Tabs value={selectionMode} onValueChange={(value) => setSelectionMode(value as SelectionMode)} className="w-full">
-          <TabsList className="mb-4 grid h-11 w-full grid-cols-2 rounded-2xl border border-zinc-800 bg-zinc-900/80 p-1">
-            <TabsTrigger value="periods" className="h-full rounded-xl text-sm transition-all duration-200 data-[state=active]:bg-purple-500 data-[state=active]:text-white">
-              By Period
-            </TabsTrigger>
-            <TabsTrigger value="workouts" className="h-full rounded-xl text-sm transition-all duration-200 data-[state=active]:bg-blue-500 data-[state=active]:text-white">
-              By Workout
-            </TabsTrigger>
-          </TabsList>
+      {showPicker ? (
+        <GlassCard as="section" aria-label="Choose workouts" className="flex min-w-0 flex-col gap-3">
+          <WorkoutSelector
+            workouts={selectorWorkouts}
+            selectedIds={selectedWorkoutIds}
+            onSelect={handleSelectWorkout}
+            onRemove={handleRemoveWorkout}
+            onReorder={handleReorderWorkouts}
+            maxSelections={8}
+            colors={WORKOUT_COLORS}
+          />
+          {libraryLoading ? <GlassLoadingState variant="inline" label="Loading your runs..." /> : null}
+          {libraryError ? <p role="alert" className="m-0 text-[13px] text-missed">{libraryError}</p> : null}
+          {!libraryLoading && !libraryError && selectorWorkouts.length === 0 ? (
+            <p className="g-small g-muted m-0">No running workouts are available yet for comparison.</p>
+          ) : null}
+          {!libraryLoading && !libraryError && selectedWorkouts.length < 2 && selectorWorkouts.length > 0 ? (
+            <p className="g-small g-muted m-0">Select up to 8 workouts to compare their performance side-by-side.</p>
+          ) : null}
+        </GlassCard>
+      ) : null}
 
-          <TabsContent value="periods">
-            <WeeklyComparisonPanel embedded />
-          </TabsContent>
+      {selectedWorkoutIds.length >= 2 ? (
+        <>
+          {comparisonLoading && !comparison ? <GlassLoadingState label="Comparing workouts..." /> : null}
 
-          <TabsContent value="workouts">
-            <WorkoutSelector
-              workouts={selectorWorkouts}
-              selectedIds={selectedWorkoutIds}
-              onSelect={handleSelectWorkout}
-              onRemove={handleRemoveWorkout}
-              onReorder={handleReorderWorkouts}
-              maxSelections={8}
-              colors={WORKOUT_COLORS.map((color) => color.border)}
-            />
+          {comparisonError && !comparisonLoading ? (
+            <GlassEmptyState title="Could not load workout comparison" description={comparisonError} />
+          ) : null}
 
-            {libraryLoading && (
-              <div className="mt-4">
-                <LoadingState cardClassName="border-zinc-800 bg-zinc-900/50 p-4" />
-              </div>
-            )}
-            {libraryError && (
-              <Card className="mt-3 border-zinc-800 bg-zinc-900/50 p-4">
-                <p className="text-sm text-zinc-300">{libraryError}</p>
-              </Card>
-            )}
-            {!libraryLoading && !libraryError && selectorWorkouts.length === 0 && (
-              <InfoTip message="No local running workouts are available yet for comparison." />
-            )}
-            {!libraryLoading && !libraryError && selectedWorkouts.length === 0 && selectorWorkouts.length > 0 && (
-              <div className="mt-4">
-                <InfoTip message="Select up to 8 workouts to compare their performance side-by-side." />
-              </div>
-            )}
-          </TabsContent>
-        </Tabs>
-      </div>
-
-      {selectionMode === 'workouts' && selectedWorkoutIds.length >= 2 && (
-        <div className="px-4 pb-6">
-          {comparisonLoading && !comparison && (
-            <LoadingState cardClassName="border-zinc-800 bg-zinc-900/50 p-8" />
-          )}
-
-          {comparisonError && !comparisonLoading && (
-            <Card className="border-zinc-800 bg-zinc-900/50 p-6">
-              <h3 className="mb-2 font-semibold">Could not load workout comparison</h3>
-              <p className="text-sm text-zinc-400">{comparisonError}</p>
-            </Card>
-          )}
-
-          {comparison && (
-            <Card className="border-zinc-800 bg-zinc-900/50 p-4 sm:p-5">
-              <div className="space-y-6">
-                <div>
-                  <h2 className="text-lg font-semibold">Workout Comparison</h2>
-                </div>
-
-                {comparisonRows.length === 0 ? (
-                  <div className="rounded-xl border border-zinc-800 bg-zinc-950/50 px-4 py-5 text-sm text-zinc-400">
-                    No comparison data is available for this selection yet.
+          {comparison ? (
+            <>
+              <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                <GlassCard as="section" aria-labelledby="compare-chart-title" className="flex min-w-0 flex-col gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="g-label m-0" id="compare-chart-title">
+                      {chartMetric === 'pace' ? 'Pace' : 'Heart rate'} per {chartUnit}
+                    </h2>
+                    <SegmentedControl ariaLabel="Chart metric" options={CHART_METRIC_OPTIONS} value={chartMetric} onChange={setChartMetric} />
                   </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1.5" aria-hidden="true">
+                    {series.map((entry) => (
+                      <span key={entry.activityId} className="inline-flex min-w-0 items-center gap-2 text-[12.5px] text-g-text-2">
+                        <span
+                          className="h-0.5 w-4 shrink-0"
+                          style={{ background: entry.dashed ? `repeating-linear-gradient(90deg, ${entry.color} 0 4px, transparent 4px 7px)` : entry.color }}
+                        />
+                        <span className="truncate">{entry.label}</span>
+                      </span>
+                    ))}
+                  </div>
+                  <CompareLineChart points={lapSeries} series={series} metric={chartMetric} />
+                </GlassCard>
+
+                <GlassCard as="section" aria-labelledby="compare-verdict-title" className="flex min-w-0 flex-col gap-4">
+                  <h2 className="g-label m-0" id="compare-verdict-title">Quick verdict</h2>
+                  {verdict ? (
+                    <>
+                      <p className="g-h2 m-0">{verdict.headline}</p>
+                      <div className="mt-auto grid grid-cols-2 gap-3">
+                        <StatTile
+                          label="Pace"
+                          value={`${verdict.paceDeltaSeconds < 0 ? '−' : '+'}${Math.abs(verdict.paceDeltaSeconds)} s`}
+                          sub="per km, fastest vs slowest"
+                          tone="accent"
+                        />
+                        {verdict.hrDelta !== null ? (
+                          <StatTile
+                            label="Avg HR"
+                            value={`${verdict.hrDelta < 0 ? '−' : verdict.hrDelta > 0 ? '+' : ''}${Math.abs(verdict.hrDelta)}`}
+                            unit=" bpm"
+                            sub="same two runs"
+                            tone="accent"
+                          />
+                        ) : null}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="g-small g-muted m-0">These runs share the same average pace, or there is not enough pace data to compare.</p>
+                  )}
+                  {(comparison.insights ?? []).length > 0 ? (
+                    <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+                      {comparison.insights.map((insight, index) => (
+                        <li key={index} className="g-small g-sub">{insight.text}</li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </GlassCard>
+              </div>
+
+              <GlassCard as="section" aria-labelledby="compare-metrics-title" className="flex min-w-0 flex-col gap-3">
+                <h2 className="g-label m-0" id="compare-metrics-title">Metrics</h2>
+                <div className="g-table-scroll hidden lg:block">
+                  <table className="g-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Metric</th>
+                        {series.map((entry) => (
+                          <th scope="col" key={entry.activityId}>
+                            <span className="inline-flex items-center gap-2">
+                              <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: entry.color }} />
+                              {entry.label}
+                            </span>
+                          </th>
+                        ))}
+                        <th scope="col">Best</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {metricRows.map((row) => (
+                        <tr key={row.key}>
+                          <td className="text-g-text">{row.label}</td>
+                          {row.cells.map((cell) => (
+                            <td key={cell.activityId} className={cn('g-num whitespace-nowrap', row.best?.activityId === cell.activityId ? 'text-g-accent' : 'text-g-text')}>
+                              {cell.display}
+                            </td>
+                          ))}
+                          <td>{row.best ? <ToneBadge tone="actual">{row.best.label}</ToneBadge> : <span className="g-muted">—</span>}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div className="flex flex-col gap-3 lg:hidden">
+                  {metricRows.map((row) => (
+                    <div key={row.key} className="g-tile flex min-w-0 flex-col gap-2.5 p-3.5">
+                      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                        <h3 className="g-h3 m-0">{row.label}</h3>
+                        {row.best ? <ToneBadge tone="actual">Best {row.best.label}</ToneBadge> : null}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3">
+                        {row.cells.map((cell, index) => (
+                          <div key={cell.activityId} className="flex min-w-0 flex-col gap-1 rounded-g-sm border border-g-hair bg-white/[0.02] px-2.5 py-2">
+                            <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-g-muted">
+                              <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: series[index]?.color }} />
+                              <span className="truncate">{series[index]?.label}</span>
+                            </span>
+                            <span className="g-num truncate text-[15px] text-g-text">{cell.display}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </GlassCard>
+
+              <GlassCard as="section" aria-label="Summary and segments" className="flex min-w-0 flex-col gap-6">
+                {comparisonRows.length === 0 ? (
+                  <p className="g-small g-muted m-0">No comparison data is available for this selection yet.</p>
                 ) : (
                   <>
                     {totalRow && (
@@ -678,12 +802,11 @@ export function WorkoutComparison() {
                     )}
                   </>
                 )}
-              </div>
-            </Card>
-          )}
-        </div>
-      )}
-
+              </GlassCard>
+            </>
+          ) : null}
+        </>
+      ) : null}
     </div>
   );
 }

@@ -34,7 +34,19 @@ import type {
   CoachMembershipResponse,
 } from './planning-contracts';
 import { getPlanningSession } from '../planning-session';
-import type { WeeklyRunningTargetDto } from './contracts';
+import type {
+  AthleteTrainingProfileDto,
+  LinkPlannedWorkoutActivityRequestDto,
+  TrainingLoadResponseDto,
+  WeeklyRunningTargetDto,
+} from './contracts';
+import type {
+  AthleteWeeklySummaryResponse,
+  CoachDashboardResponse,
+  CoachRosterQuery,
+  CoachRosterResponse,
+  UpdateAthleteHrZonesRequest,
+} from './planning-contracts';
 
 export async function getAthleteWeeklyRunningTarget(athleteId: string) {
   const response = await apiClient.get<WeeklyRunningTargetDto>(`/api/weekly-running-target/coach/athletes/${athleteId}`);
@@ -314,4 +326,78 @@ export async function updateCoachAthlete(athleteId: string, payload: UpdatePlann
 export async function deleteCoachAthlete(coachEmail: string, athleteId: string) {
   const context = getPlanningSession();
   return deletePlanningAthlete(context.clubId, coachEmail || context.coachEmail, athleteId);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Glass redesign, coach side (backend docs/api-contract.md D1/D3/D5). These routes are scoped to
+// the coach's active club by the session, so no clubId is sent. Callers treat 404 / 501 as
+// "not available yet" (isEndpointUnavailable in utils/coachGlass.ts).
+
+export async function getCoachDashboard(weekStart?: string) {
+  const response = await apiClient.get<CoachDashboardResponse>('/api/coach/dashboard', {
+    params: weekStart ? { weekStart } : undefined,
+  });
+  return response.data;
+}
+
+export async function getCoachRoster(query: CoachRosterQuery = {}) {
+  const params: CoachRosterQuery = {};
+  if (query.weekStart) params.weekStart = query.weekStart;
+  if (query.groupId) params.groupId = query.groupId;
+  const response = await apiClient.get<CoachRosterResponse>('/api/coach/roster', { params });
+  return response.data;
+}
+
+export async function getCoachAthleteWeeklySummary(athleteId: string, weekStart?: string) {
+  const response = await apiClient.get<AthleteWeeklySummaryResponse>(
+    `/api/coach/athletes/${encodeURIComponent(athleteId)}/weekly-summary`,
+    { params: weekStart ? { weekStart } : undefined },
+  );
+  return response.data;
+}
+
+export async function getCoachAthleteTrainingProfile(athleteId: string) {
+  const response = await apiClient.get<AthleteTrainingProfileDto>(
+    `/api/coach/athletes/${encodeURIComponent(athleteId)}/training-profile`,
+  );
+  return response.data;
+}
+
+export async function updateCoachAthleteHrZones(athleteId: string, payload: UpdateAthleteHrZonesRequest) {
+  const response = await apiClient.put<AthleteTrainingProfileDto>(
+    `/api/coach/athletes/${encodeURIComponent(athleteId)}/hr-zones`,
+    payload,
+  );
+  return response.data;
+}
+
+export async function resetCoachAthleteHrZones(athleteId: string) {
+  const response = await apiClient.delete<AthleteTrainingProfileDto>(
+    `/api/coach/athletes/${encodeURIComponent(athleteId)}/hr-zones`,
+  );
+  return response.data;
+}
+
+export async function getCoachAthleteTrainingLoad(athleteId: string, weeks = 8) {
+  const response = await apiClient.get<TrainingLoadResponseDto>(
+    `/api/coach/athletes/${encodeURIComponent(athleteId)}/training-load`,
+    { params: { weeks } },
+  );
+  return response.data;
+}
+
+export async function linkAssignmentActivity(assignedWorkoutId: string, activityId: string) {
+  const payload: LinkPlannedWorkoutActivityRequestDto = { activityId };
+  const response = await apiClient.put<AssignedWorkout>(
+    `/api/coach/assignments/${encodeURIComponent(assignedWorkoutId)}/activity`,
+    payload,
+  );
+  return response.data;
+}
+
+export async function unlinkAssignmentActivity(assignedWorkoutId: string) {
+  const response = await apiClient.delete<AssignedWorkout>(
+    `/api/coach/assignments/${encodeURIComponent(assignedWorkoutId)}/activity`,
+  );
+  return response.data;
 }
