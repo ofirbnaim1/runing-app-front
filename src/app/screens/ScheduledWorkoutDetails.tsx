@@ -31,6 +31,14 @@ const SEGMENT_CLASS: Record<StructureSegmentKind, string> = {
   work: 'bg-partial',
 };
 
+// Screens that may open this one and get Back to return to them.
+const BACK_ORIGINS = [
+  { to: '/', label: 'Home' },
+  { to: '/calendar', label: 'Calendar' },
+  { to: '/planning/athlete-view', label: 'Athlete Workouts' },
+  { to: '/planning/assignments', label: 'Scheduled Workouts' },
+];
+
 function normalizeBlockText(value: string | null | undefined) {
   const normalized = (value || '').replace(/\r\n/g, '\n').trim().replace(/\n{2,}/g, '\n');
   return normalized.toLowerCase() === 'empty' ? '' : normalized;
@@ -212,11 +220,7 @@ export function ScheduledWorkoutDetails() {
       <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-4 pb-6 lg:p-0">
         <PageBackNavigation
           fallback={backFallback}
-          allowedOrigins={[
-            { to: '/', label: 'Home' },
-            { to: '/calendar', label: 'Calendar' },
-            { to: '/planning/athlete-view', label: 'Athlete Workouts' },
-          ]}
+          allowedOrigins={BACK_ORIGINS}
         />
         <GlassCard className="mx-auto w-full max-w-md">
           <p className="g-sub m-0">Missing athlete context.</p>
@@ -234,11 +238,7 @@ export function ScheduledWorkoutDetails() {
       <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-4 pb-6 lg:p-0">
         <PageBackNavigation
           fallback={backFallback}
-          allowedOrigins={[
-            { to: '/', label: 'Home' },
-            { to: '/calendar', label: 'Calendar' },
-            { to: '/planning/athlete-view', label: 'Athlete Workouts' },
-          ]}
+          allowedOrigins={BACK_ORIGINS}
         />
         <GlassCard className="mx-auto w-full max-w-md">
           <p className="g-sub m-0">{error || 'Scheduled workout not found.'}</p>
@@ -279,11 +279,7 @@ export function ScheduledWorkoutDetails() {
         leading={(
           <PageBackNavigation
             fallback={backFallback}
-            allowedOrigins={[
-              { to: '/', label: 'Home' },
-              { to: '/calendar', label: 'Calendar' },
-              { to: '/planning/athlete-view', label: 'Athlete Workouts' },
-            ]}
+            allowedOrigins={BACK_ORIGINS}
           />
         )}
         title={workout.name}

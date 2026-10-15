@@ -55,3 +55,31 @@ test('post-schedule send on Planned Workouts uses the coach failure wording too'
   assert.match(source, /message: describeCoachDeliveryFailure\(response\.lastDeliveryErrorCode\)\.label/);
   assert.equal(source.includes('response.error ||'), false);
 });
+
+test('scheduled workout rows open their detail through a real link, keeping the row actions usable', () => {
+  const source = read('src/app/screens/PlanningAssignments.tsx');
+
+  assert.match(source, /import \{ Link \} from 'react-router'/);
+  assert.match(source, /const rowLink = resolveAssignmentRowLink\(assignment, clubId\)/);
+  assert.match(source, /<Link\s+to=\{rowLink\.to\}\s+state=\{rowLink\.state\}/);
+  assert.match(source, /after:absolute after:inset-0/);
+  assert.match(source, /<span className="sr-only">, \{rowLink\.label\.toLowerCase\(\)\}<\/span>/);
+  // The card is the positioning context; the action buttons and the technical detail sit above the link overlay.
+  assert.match(source, /<li key=\{actionMenuId\} className="[^"]*\brelative\b/);
+  assert.match(source, /<div className="relative z-10 flex w-full flex-wrap items-center justify-start gap-2/);
+  assert.match(source, /<details className="[^"]*relative z-10/);
+  for (const action of ['Send to Garmin', 'Send all to Garmin', 'Reschedule', 'Cancel workout']) {
+    assert.ok(source.includes(action), action);
+  }
+  // No click handlers on non-interactive elements.
+  assert.equal(/<(li|div)[^>]*onClick=/.test(source), false);
+});
+
+test('run and planned workout details accept Scheduled Workouts as a Back origin', () => {
+  const details = read('src/app/screens/WorkoutDetails.tsx');
+  const scheduled = read('src/app/screens/ScheduledWorkoutDetails.tsx');
+
+  assert.match(details, /allowedOrigins=\{\[[^\]]*\{ to: '\/planning\/assignments', label: 'Scheduled Workouts' \}\]\}/);
+  assert.match(scheduled, /const BACK_ORIGINS = \[[\s\S]*?\{ to: '\/planning\/assignments', label: 'Scheduled Workouts' \},[\s\S]*?\];/);
+  assert.equal(scheduled.split('allowedOrigins={BACK_ORIGINS}').length - 1, 3);
+});

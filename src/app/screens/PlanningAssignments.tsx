@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { CalendarDays, ChevronLeft, ChevronRight, MoreHorizontal, Plus, RefreshCw } from 'lucide-react';
 import { DateInputField, DateRangeFields } from '../components/DateRangeFields';
 import { formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
@@ -25,6 +26,7 @@ import {
   todayIsoDate,
   type BoardGroup,
 } from '../components/planning/assignment-board';
+import { resolveAssignmentRowLink } from '../components/planning/assignment-row-link';
 import { EXECUTION_STATUS_LABELS, readExecutionStatus } from '../api/execution-status';
 import {
   DropdownMenu,
@@ -951,9 +953,11 @@ export function PlanningAssignments() {
               const executionStatus = readExecutionStatus(assignment);
               const compliancePercent = assignment.compliance?.scorePercent;
               const deliveryBadge = resolveCoachDeliveryBadge(assignment);
+              // The whole card opens the run (planned vs actual) or the planned workout; buttons sit above it.
+              const rowLink = resolveAssignmentRowLink(assignment, clubId);
 
               return (
-                <li key={actionMenuId} className="g-card g-glass min-w-0 p-[18px] lg:p-5">
+                <li key={actionMenuId} className="g-card g-glass relative min-w-0 p-[18px] transition-colors hover:border-g-hair-strong lg:p-5">
                   <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 flex-1 flex-col gap-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -971,7 +975,20 @@ export function PlanningAssignments() {
                           <span className="g-small g-num text-g-text-2" title="Compliance score">{compliancePercent}% compliance</span>
                         ) : null}
                       </div>
-                      <p className="g-h3 m-0 break-words">{assignment.name}</p>
+                      {rowLink ? (
+                        <Link
+                          to={rowLink.to}
+                          state={rowLink.state}
+                          data-row-link={rowLink.kind}
+                          className="g-h3 m-0 inline-flex min-w-0 items-center gap-1 break-words text-g-text after:absolute after:inset-0 after:rounded-g-lg hover:underline focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-g-accent"
+                        >
+                          <span className="min-w-0 break-words">{assignment.name}</span>
+                          <span className="sr-only">, {rowLink.label.toLowerCase()}</span>
+                          <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted" />
+                        </Link>
+                      ) : (
+                        <p className="g-h3 m-0 break-words">{assignment.name}</p>
+                      )}
                       <p className="g-small g-sub m-0 break-words">
                         {athlete ? `${athleteDisplay(athlete)} (${assignment.athleteEmail})` : assignment.athleteEmail || assignment.athleteId}
                       </p>
@@ -980,7 +997,7 @@ export function PlanningAssignments() {
                         <div className="flex min-w-0 flex-col" data-testid="garmin-delivery-failure">
                           <p className="g-small g-sub m-0 break-words">{deliveryBadge.detail}</p>
                           {deliveryBadge.technicalDetail ? (
-                            <details className="g-small g-muted min-w-0">
+                            <details className="g-small g-muted relative z-10 min-w-0">
                               <summary className="inline-flex min-h-11 cursor-pointer items-center">Technical detail</summary>
                               <p className="m-0 break-words">{deliveryBadge.technicalDetail}</p>
                             </details>
@@ -994,7 +1011,7 @@ export function PlanningAssignments() {
                       ) : null}
                     </div>
 
-                    <div className="flex w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end">
+                    <div className="relative z-10 flex w-full flex-wrap items-center justify-start gap-2 sm:w-auto sm:justify-end">
                       {canSendBatchToGarmin ? (
                         <button
                           type="button"
