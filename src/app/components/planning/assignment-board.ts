@@ -1,3 +1,4 @@
+import { getLocale, t, tk } from '../../i18n/i18n.ts';
 import { normalizeExecutionStatus, type ExecutionStatus } from '../../api/execution-status.ts';
 
 // Pure helpers for the Glass "Scheduled workouts" week board: week maths on yyyy-MM-dd strings,
@@ -178,22 +179,22 @@ export function summarizeAssignmentExecution(items: ReadonlyArray<Pick<BoardAssi
   let tone: ExecutionSummaryTone;
 
   if (total === 0) {
-    label = 'No athletes';
+    label = t('No athletes');
     tone = 'neutral';
   } else if (active === 0) {
-    label = 'Cancelled';
+    label = t('Cancelled');
     tone = 'neutral';
   } else if (counts.partial > 0) {
-    label = `${counts.completed} done · ${counts.partial} partial`;
+    label = t('{completed} done · {partial} partial', { completed: counts.completed, partial: counts.partial });
     tone = 'partial';
   } else if (done > 0) {
-    label = `${done}/${active} done`;
+    label = t('{done}/{active} done', { done, active });
     tone = 'actual';
   } else if (counts.missed > 0) {
-    label = active === 1 ? 'Missed' : `${counts.missed}/${active} missed`;
+    label = active === 1 ? t('Missed') : t('{missed}/{active} missed', { missed: counts.missed, active });
     tone = 'missed';
   } else {
-    label = 'Scheduled';
+    label = t('Scheduled');
     tone = 'planned';
   }
 
@@ -235,14 +236,19 @@ export function buildAssignmentBoard<T extends BoardAssignment>(assignments: rea
   return days.map((date) => ({ date, groups: [...(byDay.get(date)?.values() ?? [])] }));
 }
 
-const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS = [tk('Sun'), tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat')];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function monthName(date: Date): string {
+  if (getLocale() === 'en-US') return MONTHS[date.getUTCMonth()];
+  return new Intl.DateTimeFormat(getLocale(), { month: 'short', timeZone: 'UTC' }).format(date);
+}
 
 /** { weekday: 'Mon', day: 12, month: 'Oct' } for a yyyy-MM-dd date; null when unparseable. */
 export function describeBoardDay(value: string): { weekday: string; day: number; month: string } | null {
   const date = parseIsoDate(value);
   if (!date) return null;
-  return { weekday: WEEKDAYS[date.getUTCDay()], day: date.getUTCDate(), month: MONTHS[date.getUTCMonth()] };
+  return { weekday: t(WEEKDAYS[date.getUTCDay()]), day: date.getUTCDate(), month: monthName(date) };
 }
 
 /** "Oct 12 – 18", or "Sep 28 – Oct 4" when the week spans two months. */
@@ -251,6 +257,6 @@ export function formatWeekRange(weekStart: string): string {
   const end = describeBoardDay(addDaysIso(weekStart, 6));
   if (!start || !end) return weekStart;
   return start.month === end.month
-    ? `${start.month} ${start.day} – ${end.day}`
-    : `${start.month} ${start.day} – ${end.month} ${end.day}`;
+    ? t('{month} {start} – {end}', { month: start.month, start: start.day, end: end.day })
+    : t('{startMonth} {startDay} – {endMonth} {endDay}', { startMonth: start.month, startDay: start.day, endMonth: end.month, endDay: end.day });
 }

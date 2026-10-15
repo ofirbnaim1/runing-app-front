@@ -1,6 +1,8 @@
 // Key sessions (B5): a coach marks the workouts that matter most; missing one raises
 // `missed_key_session` in Needs attention. Pure, no React, so it runs under `node --test`.
 
+import { t } from '../../i18n/i18n.ts';
+
 type KeySessionLike = { isKeySession?: boolean | null };
 
 /** Only an explicit `true` counts; older backends send nothing. */
@@ -10,7 +12,7 @@ export function isKeySession(assignment: KeySessionLike | null | undefined): boo
 
 /** The row-menu action for the current state. */
 export function getKeySessionMenuLabel(isKey: boolean): string {
-  return isKey ? 'Unmark key session' : 'Mark as key session';
+  return isKey ? t('Unmark key session') : t('Mark as key session');
 }
 
 /** A cancelled workout is not marked or unmarked. */
@@ -31,6 +33,6 @@ export function applyKeySession<T extends { assignedWorkoutId: string } & KeySes
 
 /** "Tempo 8 km is now a key session." */
 export function describeKeySessionChange(name: string, isKey: boolean): string {
-  const workout = name.trim() || 'This workout';
-  return isKey ? `${workout} is now a key session.` : `${workout} is no longer a key session.`;
+  const workout = name.trim() || t('This workout');
+  return isKey ? t('{workout} is now a key session.', { workout }) : t('{workout} is no longer a key session.', { workout });
 }

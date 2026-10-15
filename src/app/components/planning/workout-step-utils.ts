@@ -5,6 +5,7 @@ import {
   formatPace as formatSharedPace,
 } from '../../utils/formatters.ts';
 import { formatVdotTargetLabel, isVdotTarget } from './vdot-targets.ts';
+import { t } from '../../i18n/i18n.ts';
 
 export function generateStepKey(stepType?: string) {
   const prefix = (stepType || 'step').toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'step';
@@ -289,7 +290,7 @@ function accumulateSmartStep(step: WorkoutStep, context?: SmartWorkoutTotalsCont
 
   if (!paceSecondsPerKm && (isVdotTarget(step.plannedNotes) || /(pace\s*[+-]\s*\d+\s*s|pace\s*intensity\s*\d+(?:\.\d+)?%|\d+(?:\.\d+)?%\s*(faster|easier|slower|harder)|^(easy|medium|fast))$/i.test((step.plannedNotes || '').trim()))) {
     totals.partial = true;
-    totals.notes.push('Relative pace targets could not be resolved without athlete/base pace context.');
+    totals.notes.push(t('Relative pace targets could not be resolved without athlete/base pace context.'));
     totals.unresolvedTargets.push(step.plannedNotes || 'relative pace target');
     totals.requiresAthleteContext = true;
   }
@@ -436,10 +437,10 @@ export function formatPace(secondsPerKm: number) {
 
 export function formatCoachTargetDisplay(plannedNotes: string) {
   const value = (plannedNotes || '').trim();
-  if (!value) return 'No target';
+  if (!value) return t('No target');
 
   if (isVdotTarget(value)) {
-    return `VDOT ${formatVdotTargetLabel(value)}`;
+    return t('VDOT {label}', { label: formatVdotTargetLabel(value) });
   }
 
   const fixedPaceMatch = value.match(/^(\d{1,2}):([0-5]\d)(?::\d{2})?(?:\s*\/km)?$/i);
@@ -449,7 +450,7 @@ export function formatCoachTargetDisplay(plannedNotes: string) {
 
   const paceOffsetMatch = value.match(/^pace\s*([+-])\s*(\d+)\s*s$/i);
   if (paceOffsetMatch) {
-    return `pace ${paceOffsetMatch[1]}${paceOffsetMatch[2]}s`;
+    return t('pace {offset}', { offset: `${paceOffsetMatch[1]}${paceOffsetMatch[2]}s` });
   }
 
   const paceIntensityMatch = value.match(/^(\d+(?:\.\d+)?)\s*%\s*(easier|slower|harder|faster)$/i);
@@ -457,28 +458,28 @@ export function formatCoachTargetDisplay(plannedNotes: string) {
     const delta = Number(paceIntensityMatch[1]);
     const direction = paceIntensityMatch[2].toLowerCase();
     const intensity = direction === 'easier' || direction === 'slower' ? 100 - delta : 100 + delta;
-    return `Pace intensity ${Math.max(0, intensity)}%`;
+    return t('Pace intensity {percent}%', { percent: Math.max(0, intensity) });
   }
 
   const hrIntensityMatch = value.match(/^(?:(\d+(?:\.\d+)?)\s*%\s*hr|hr\s*(\d+(?:\.\d+)?)\s*%)$/i);
   if (hrIntensityMatch) {
-    return `HR intensity ${Number(hrIntensityMatch[1] || hrIntensityMatch[2])}%`;
+    return t('HR intensity {percent}%', { percent: Number(hrIntensityMatch[1] || hrIntensityMatch[2]) });
   }
 
   const hrRangeMatch = value.match(/^hr\s*(\d{2,3})\s*-\s*(\d{2,3})\s*bpm$/i);
   if (hrRangeMatch) {
-    return `HR ${hrRangeMatch[1]}-${hrRangeMatch[2]} bpm`;
+    return t('HR {low}-{high} bpm', { low: hrRangeMatch[1], high: hrRangeMatch[2] });
   }
 
   const hrBpmMatch = value.match(/^hr\s*(\d{2,3})\s*bpm$/i);
   if (hrBpmMatch) {
-    return `HR ${hrBpmMatch[1]} bpm`;
+    return t('HR {value} bpm', { value: hrBpmMatch[1] });
   }
 
   const effortMatch = value.match(/^(easy|medium|fast)$/i);
   if (effortMatch) {
     const normalized = effortMatch[1].toLowerCase();
-    return normalized[0].toUpperCase() + normalized.slice(1);
+    return normalized === 'easy' ? t('Easy') : normalized === 'medium' ? t('Medium') : t('Fast');
   }
 
   return value;

@@ -1,9 +1,12 @@
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ResolvedWorkoutStep, WorkoutStep } from '../../api/planning-contracts';
+import { t } from '../../i18n/i18n.ts';
+import { formatStepTypeTitle, formatValueWithUnit } from './step-labels';
 import { RunAveragePace } from './RunAveragePace';
 import {
   calculateStepSummaries,
+  formatCoachTargetDisplay,
   formatDistance,
   formatDuration,
   formatPace,
@@ -22,17 +25,16 @@ type Props = {
 };
 
 function label(step: WorkoutStep, summary: StepCalculatedSummary) {
-  if (step.stepType === 'repeat') return `Repeat ×${Math.max(1, Number(step.repeatCount) || 1)}`;
-  const type = step.stepType === 'recover' ? 'Recovery' : step.stepType.charAt(0).toUpperCase() + step.stepType.slice(1);
-  return type;
+  if (step.stepType === 'repeat') return t('Repeat ×{count}', { count: Math.max(1, Number(step.repeatCount) || 1) });
+  return step.stepType === 'recover' ? t('Recovery') : formatStepTypeTitle(step.stepType);
 }
 
 function line(step: WorkoutStep, summary: StepCalculatedSummary, depth = 0): ReactNode {
-  const duration = step.durationValue && step.durationUnit ? `${step.durationValue} ${step.durationUnit}` : 'Open';
+  const duration = step.durationValue && step.durationUnit ? formatValueWithUnit(step.durationValue, step.durationUnit) : t('Open');
   const resolved = step as Partial<ResolvedWorkoutStep>;
   const vdotTarget = isVdotTarget(resolved.targetKind) ? resolved.targetKind : (isVdotTarget(step.plannedNotes) ? step.plannedNotes : null);
-  const target = vdotTarget ? formatVdotTargetLabel(vdotTarget) : step.plannedNotes?.trim() || 'No target';
-  const pace = summary.resolvedPaceSecondsPerKm ? formatPace(summary.resolvedPaceSecondsPerKm) : (vdotTarget ? 'Pace unavailable' : '—');
+  const target = vdotTarget ? formatVdotTargetLabel(vdotTarget) : formatCoachTargetDisplay(step.plannedNotes || '');
+  const pace = summary.resolvedPaceSecondsPerKm ? formatPace(summary.resolvedPaceSecondsPerKm) : (vdotTarget ? t('Pace unavailable') : '—');
   const distance = summary.finalDistanceMeters > 0 ? formatDistance(summary.finalDistanceMeters) : '—';
   const children = step.stepType === 'repeat'
     ? (step.children || []).map((child, index) => line(child, summary.children[index], depth + 1))
@@ -55,7 +57,7 @@ function line(step: WorkoutStep, summary: StepCalculatedSummary, depth = 0): Rea
       </div>
       {children}
       {step.stepType === 'repeat' && (summary.finalDistanceMeters > 0 || summary.finalTimeSeconds > 0) ? (
-        <p className="pb-1 text-[11px] text-g-muted">Subtotal · {formatDuration(summary.finalTimeSeconds)} · {formatDistance(summary.finalDistanceMeters)}</p>
+        <p className="pb-1 text-[11px] text-g-muted">{t('Subtotal · {duration} · {distance}', { duration: formatDuration(summary.finalTimeSeconds), distance: formatDistance(summary.finalDistanceMeters) })}</p>
       ) : null}
     </div>
   );
@@ -76,7 +78,7 @@ export function AthleteEstimateBreakdown({ steps, base10kPaceSeconds, expanded, 
       </button>
       {expanded ? (
         <div className="border-t border-g-hair px-2 pb-1 pt-1">
-          <p className="mb-1 text-[11px] font-medium text-g-muted">Estimated step breakdown · pace · distance</p>
+          <p className="mb-1 text-[11px] font-medium text-g-muted">{t('Estimated step breakdown · pace · distance')}</p>
           {unavailable ? <p className="py-1 text-[11px] text-g-muted">{unavailable}</p> : calculateStepSummaries(steps, { base10kPaceSeconds }).map((item, index) => line(steps[index], item))}
         </div>
       ) : null}

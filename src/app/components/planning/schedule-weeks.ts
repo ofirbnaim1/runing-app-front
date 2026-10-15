@@ -1,3 +1,4 @@
+import { t } from '../../i18n/i18n.ts';
 import { addDaysIso, describeBoardDay, formatWeekRange, toIsoDate } from './assignment-board.ts';
 
 // Week maths for scheduling on yyyy-MM-dd strings. Weeks start on Sunday, like the coach hub and
@@ -46,7 +47,7 @@ export function weeksBetween(fromWeekStart: string, toWeekStart: string): number
 export function formatDayLabel(value: string): string {
   if (!parseIsoDate(value)) return '';
   const info = describeBoardDay(value);
-  return info ? `${info.weekday}, ${info.month} ${info.day}` : '';
+  return info ? t('{weekday}, {month} {day}', { weekday: info.weekday, month: info.month, day: info.day }) : '';
 }
 
 /** "Oct 11 – 17", "Sep 27 – Oct 3". */
@@ -83,7 +84,7 @@ export function buildPickerDays(weekStart: string, options: { today: string; sel
       isToday,
       isSelected: date === selected,
       isPast: date < options.today,
-      label: isToday ? `${base} (today)` : base,
+      label: isToday ? t('{day} (today)', { day: base }) : base,
     };
   });
 }
