@@ -35,7 +35,7 @@ test('the hub opens on the Today inbox, next to what is coming up', () => {
   assert.match(hub, /canMarkHandled=\{data\.isCurrentWeek !== false\}/);
   // Today comes before the team numbers.
   assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('id="hub-plan"'));
-  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('id="hub-upcoming"'));
+  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('id="hub-day"'));
   assert.doesNotMatch(hub, /Nobody needs attention this week/);
 });
 

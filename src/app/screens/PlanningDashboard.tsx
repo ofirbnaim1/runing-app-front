@@ -14,7 +14,6 @@ import { t, tk, tn } from '../i18n/i18n.ts';
 import { getCoachDashboard, getCoachPlanningSummary } from '../api/coach';
 import { NEW_LIBRARY_WORKOUT_STATE } from '../components/planning/assign-athlete-link';
 import { toApiError } from '../api/client';
-import { readExecutionStatus } from '../api/execution-status';
 import type { CoachDashboardResponse } from '../api/planning-contracts';
 import { CoachTodayInbox } from '../components/coach/CoachTodayInbox';
 import { WeekNavigator } from '../components/coach/WeekNavigator';
@@ -24,15 +23,14 @@ import {
   GlassLoadingState,
   PageHeader,
   Ring,
-  StatusBadge,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { PlanScoresInline } from '../components/PlanScores';
 import { buildPlanScores, doneWord } from '../utils/planScores';
+import { DAY_ROUTE, summarizeTodayFromUpcoming } from '../utils/dayReport';
 import { getPlanningSession } from '../planning-session';
 import { withBackNavigation } from '../navigation/backNavigation';
 import {
-  formatShortDay,
   formatWeekRange,
   getWeekStart,
   isEndpointUnavailable,
@@ -110,10 +108,6 @@ type DashboardState =
   | { status: 'error'; message: string };
 
 const hubBack = () => ({ to: '/planning', label: t('Planning') });
-
-function athleteViewLink(athleteId: string) {
-  return `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}`;
-}
 
 function DeviceRing({ label, value, total, tone }: { label: string; value: number; total: number; tone: 'actual' | 'partial' | 'missed' }) {
   return (
@@ -205,8 +199,7 @@ export function PlanningDashboard() {
   const devices = data?.devices;
   const deviceTotal = (devices?.connected ?? 0) + (devices?.needsReconnect ?? 0) + (devices?.notConnected ?? 0);
   const showDevices = Boolean(devices) && deviceTotal > 0;
-  const upcomingDays = (data?.upcoming ?? []).filter((day) => Array.isArray(day.items));
-  const upcomingCount = upcomingDays.reduce((sum, day) => sum + day.items.length, 0);
+  const todayTeaser = summarizeTodayFromUpcoming(data?.upcoming, toLocalIsoDay());
   const subtitle = [
     t('Week of {range}', { range: formatWeekRange(weekStart) }),
     typeof data?.athleteCount === 'number' ? tn(data.athleteCount, '{count} athlete', '{count} athletes') : '',
@@ -248,37 +241,27 @@ export function PlanningDashboard() {
               back={hubBack()}
             />
 
-            <GlassCard as="section" aria-labelledby="hub-upcoming" className="flex min-w-0 flex-col gap-2">
+            <GlassCard as="section" aria-labelledby="hub-day" className="flex min-w-0 flex-col gap-3">
               <div className="flex min-w-0 items-center justify-between gap-3">
-                <h2 className="g-label m-0" id="hub-upcoming">{t('Upcoming · next 3 days')}</h2>
-                <Link className="g-link g-small" to="/planning/assignments">{t('Scheduled')}</Link>
+                <h2 className="g-label m-0" id="hub-day">{t('Workouts today')}</h2>
+                <Link className="g-link g-small" to={DAY_ROUTE}>{t('All workouts today')}</Link>
               </div>
-              {upcomingCount === 0 ? (
-                <p className="g-small g-muted m-0 py-3">{t('No workouts scheduled for the next 3 days.')}</p>
+              {todayTeaser.total === 0 ? (
+                <p className="g-small g-muted m-0 py-3">{t('No workouts scheduled for today.')}</p>
               ) : (
-                <ul className="g-list m-0 list-none p-0">
-                  {upcomingDays.flatMap((day) => day.items.map((item) => {
-                    const status = readExecutionStatus(item);
-                    return (
-                      <li key={item.assignedWorkoutId} className="flex min-w-0 items-center gap-3">
-                        <span className="g-small g-sub w-14 shrink-0">{formatShortDay(item.scheduledDate || day.date)}</span>
-                        <div className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-sm text-g-text">{item.name}</span>
-                          <Link
-                            className="g-small g-muted truncate no-underline hover:underline"
-                            to={athleteViewLink(item.athleteId)}
-                            state={withBackNavigation({}, hubBack())}
-                          >
-                            {item.athleteName?.trim() || t('Athlete')}
-                            {typeof item.plannedDistanceKm === 'number' ? ` · ${item.plannedDistanceKm.toFixed(1)} ${t('km')}` : ''}
-                          </Link>
-                        </div>
-                        {status ? <StatusBadge status={status} className="shrink-0" /> : null}
-                      </li>
-                    );
-                  }))}
-                </ul>
+                <>
+                  <span className="g-mid g-num">
+                    {todayTeaser.done + todayTeaser.partial}
+                    <span className="g-unit"> / {todayTeaser.total} {t('done')}</span>
+                  </span>
+                  <ul className="g-small m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0">
+                    {todayTeaser.partial > 0 ? <li className="text-partial"><span className="g-num">{todayTeaser.partial}</span> {t('partial')}</li> : null}
+                    {todayTeaser.missed > 0 ? <li className="text-missed"><span className="g-num">{todayTeaser.missed}</span> {t('missed')}</li> : null}
+                    {todayTeaser.pending > 0 ? <li className="g-sub"><span className="g-num">{todayTeaser.pending}</span> {t('still planned')}</li> : null}
+                  </ul>
+                </>
               )}
+              <Link className="g-btn g-btn-sm self-start" to={DAY_ROUTE}>{t('Open the training day')}</Link>
             </GlassCard>
           </div>
 

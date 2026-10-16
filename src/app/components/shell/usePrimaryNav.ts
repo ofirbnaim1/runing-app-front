@@ -1,4 +1,4 @@
-import { BookOpen, Calendar, CalendarDays, ClipboardList, Home, Inbox, PersonStanding, Shield, TrendingUp, UserRound, Users, type LucideIcon } from 'lucide-react';
+import { BookOpen, Calendar, CalendarCheck, CalendarDays, ClipboardList, Home, Inbox, PersonStanding, Shield, TrendingUp, UserRound, Users, type LucideIcon } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../../session-provider';
 import {
@@ -16,6 +16,7 @@ export const PRIMARY_NAV_ICONS: Readonly<Record<PrimaryNavKey, LucideIcon>> = {
   progress: TrendingUp,
   coach: ClipboardList,
   today: Inbox,
+  day: CalendarCheck,
   athletes: Users,
   schedule: CalendarDays,
   library: BookOpen,
