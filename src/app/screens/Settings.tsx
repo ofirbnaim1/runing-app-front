@@ -10,6 +10,7 @@ import { isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGar
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { getLocale, t, tk } from '../i18n/i18n.ts';
 import { LanguageToggle } from '../i18n/LanguageToggle';
+import { PushNotificationsCard } from '../components/PushNotificationsCard';
 
 // Settings answers "how does the app behave": units, Garmin, password, language, sign out.
 // Who the person is (name, photo, running profile, goals) lives on /profile, linked at the top.
@@ -217,6 +218,7 @@ export function Settings() {
         ) : null}
 
         <div className="flex min-w-0 flex-col gap-4">
+          {!isAthlete ? <PushNotificationsCard /> : null}
           <section aria-labelledby="settings-app-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-1">
             <h2 id="settings-app-title" className="g-label m-0">{t('App')}</h2>
             <div className="g-list flex min-w-0 flex-col">

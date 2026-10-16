@@ -98,7 +98,9 @@ export function ScheduledWorkoutDetails() {
   const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
   const routeState = location.state as (Partial<UnifiedWorkoutPreviewState> & { source?: string; backNavigation?: { to: string; label: string } }) | null;
   const clubId = routeState?.clubId?.trim() || authContext?.club?.clubId?.trim() || '';
-  const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
+  // A push notification deep link carries the athlete in the query string (there is no route state).
+  const queryAthleteEmail = new URLSearchParams(location.search).get('athleteEmail')?.trim() || '';
+  const athleteEmail = routeState?.athleteEmail?.trim() || queryAthleteEmail || sessionAthleteEmail;
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   const backFallback = isAthlete
     ? { to: '/workouts', label: tk('Workouts') }
