@@ -3,7 +3,6 @@
 
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
-import { systemFolderIdFor, typeForFolderChange } from './library-folders.ts';
 import { generateStepKey } from './workout-step-utils.ts';
 import { generateWorkoutCode, isWorkoutType } from './workout-code.ts';
 
@@ -11,7 +10,7 @@ export type WorkoutBuilderValue = {
   name: string;
   /** One of the workout types, or '' for a library workout made before types existed. */
   workoutType: string;
-  /** `sys:<type>`, a custom folder id, or '' (unfiled). */
+  /** One of the coach's folder ids, or '' (unfiled). */
   folderId: string;
   /** The code the coach typed; only used while `codeManual` is true. */
   code: string;
@@ -36,14 +35,12 @@ export function createDefaultStep(): WorkoutStep {
   };
 }
 
-/** A blank workout; `folderId` (e.g. the folder open in the library) decides the starting type. */
+/** A blank workout, filed in `folderId` (e.g. the folder open in the library) or unfiled. */
 export function emptyBuilderValue(folderId = ''): WorkoutBuilderValue {
-  const folderType = folderId.startsWith('sys:') ? folderId.slice(4) : '';
-  const workoutType = isWorkoutType(folderType) ? folderType : 'other';
   return {
     name: '',
-    workoutType,
-    folderId: folderId || systemFolderIdFor(workoutType),
+    workoutType: 'other',
+    folderId,
     code: '',
     codeManual: false,
     description: '',
@@ -108,19 +105,13 @@ export function resolveBuilderCode(value: Pick<WorkoutBuilderValue, 'workoutType
   return generateWorkoutCode(value.workoutType, value.steps);
 }
 
-/** Changing the type moves a system (or missing) folder with it; a custom folder stays. */
+/** The type and the folder are independent: changing one leaves the other alone. */
 export function applyTypeChange(value: WorkoutBuilderValue, workoutType: string): WorkoutBuilderValue {
-  const followsType = value.folderId === '' || value.folderId.startsWith('sys:');
-  return {
-    ...value,
-    workoutType,
-    folderId: followsType ? systemFolderIdFor(workoutType) : value.folderId,
-  };
+  return { ...value, workoutType };
 }
 
-/** Choosing a system folder also sets its type; a custom folder keeps the type. */
 export function applyFolderChange(value: WorkoutBuilderValue, folderId: string): WorkoutBuilderValue {
-  return { ...value, folderId, workoutType: typeForFolderChange(folderId, value.workoutType) };
+  return { ...value, folderId };
 }
 
 /** Typing a code overrides the suggestion; clearing it hands control back to the steps. */

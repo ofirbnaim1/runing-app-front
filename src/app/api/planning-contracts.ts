@@ -139,7 +139,7 @@ export interface WorkoutTemplate extends AuditMetadata {
   workoutType?: WorkoutType;
   /** Short display code such as `INT · 6×800 · 5K`. */
   code?: string;
-  /** `sys:<type>`, a custom folder id, or empty (unfiled). */
+  /** A coach folder id, or empty (unfiled). Older rows may still hold a retired `sys:<type>` id; the UI files those as unfiled. */
   folderId?: string;
   steps: WorkoutStep[];
   version: number;
@@ -380,7 +380,7 @@ export interface WorkoutTemplateUpsertRequest extends PlanningOwnershipInput {
   steps: WorkoutStep[];
 }
 
-/** A coach-created library folder (system folders `sys:<type>` are virtual and not served). */
+/** A coach-created library folder; there are no built-in folders. */
 export interface WorkoutTemplateFolder {
   folderId: string;
   name: string;

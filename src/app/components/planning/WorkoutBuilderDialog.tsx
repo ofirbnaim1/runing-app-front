@@ -11,7 +11,7 @@ import { PlanningNotice, WorkoutSummaryPanel } from './WorkoutStructureBar';
 import { BasicWorkoutStepEditor } from './BasicWorkoutStepEditor';
 import { RunAveragePace } from './RunAveragePace';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
-import { SYSTEM_FOLDERS, WORKOUT_TYPE_LABELS, customFolderOptions, type FolderOption } from './library-folders';
+import { WORKOUT_TYPE_LABELS, customFolderOptions, type FolderOption } from './library-folders';
 import { WORKOUT_TYPE_VALUES, generateWorkoutCode, type WorkoutTypeValue } from './workout-code';
 import {
   applyCodeInput,
@@ -55,7 +55,7 @@ type WorkoutBuilderDialogProps = {
 };
 
 export function folderSelectOptions(customFolders: ReadonlyArray<WorkoutTemplateFolder>): FolderOption[] {
-  return [...SYSTEM_FOLDERS, ...customFolderOptions(customFolders)];
+  return customFolderOptions(customFolders);
 }
 
 function FolderSelect({
@@ -76,9 +76,7 @@ function FolderSelect({
     <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={INPUT_CLASS}>
       {allowNone ? <option value="">{t('No folder')}</option> : null}
       {options.map((option) => (
-        <option key={option.id} value={option.id}>
-          {option.kind === 'system' ? t(option.label) : option.label}
-        </option>
+        <option key={option.id} value={option.id}>{option.label}</option>
       ))}
     </select>
   );

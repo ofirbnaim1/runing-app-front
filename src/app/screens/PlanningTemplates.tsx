@@ -20,8 +20,6 @@ import {
   UNFILED_FOLDER_ID,
   WORKOUT_TYPE_LABELS,
   countByFolder,
-  isSystemFolderId,
-  typeForFolderChange,
 } from '../components/planning/library-folders';
 import { isWorkoutType } from '../components/planning/workout-code';
 import { LibraryFolderRail } from '../components/planning/LibraryFolderRail';
@@ -82,7 +80,7 @@ import { t, tn } from '../i18n/i18n.ts';
 // The Library is where coaches build workouts and schedule them: Library → Schedule → done,
 // without changing screens. Saving stays here and offers "Schedule now"; nothing makes a
 // planned-workout copy (the server keeps its own snapshot when a Library workout is scheduled).
-// Workouts are filed in folders (nine system folders by workout type, plus the coach's own).
+// Workouts are filed in the coach's own folders (created, renamed and deleted here); nothing is built in.
 
 const INPUT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
 
@@ -170,7 +168,7 @@ export function PlanningTemplates() {
     }
   }, [clubId]);
 
-  // Custom folders load beside the list; without them the system folders still work.
+  // Folders load beside the list; until they arrive every workout shows under "All" / "No folder".
   const loadFolders = useCallback(async () => {
     try {
       const response = await getWorkoutTemplateFolders(clubId);
@@ -193,7 +191,7 @@ export function PlanningTemplates() {
   const folderCounts = useMemo(() => countByFolder(sortedTemplates, customFolderIds), [sortedTemplates, customFolderIds]);
   // A deleted folder that was open falls back to "All".
   const activeFolder = selectedFolder === ALL_FOLDERS_ID || selectedFolder === UNFILED_FOLDER_ID
-    || isSystemFolderId(selectedFolder) || customFolderIds.has(selectedFolder)
+    || customFolderIds.has(selectedFolder)
     ? selectedFolder
     : ALL_FOLDERS_ID;
   const [query, setQuery] = useState('');
@@ -382,7 +380,7 @@ export function PlanningTemplates() {
 
   const openMove = (template: WorkoutTemplate) => {
     setMoveTarget(template);
-    setMoveFolderId(template.folderId && (isSystemFolderId(template.folderId) || customFolderIds.has(template.folderId)) ? template.folderId : '');
+    setMoveFolderId(template.folderId && customFolderIds.has(template.folderId) ? template.folderId : '');
   };
 
   const saveMove = async () => moveGateRef.current.run(async () => {
@@ -390,14 +388,13 @@ export function PlanningTemplates() {
     try {
       setMoving(true);
       setError('');
-      const typeAfterMove = typeForFolderChange(moveFolderId, moveTarget.workoutType ?? '');
       await updateWorkoutTemplate(moveTarget.templateId, {
         clubId,
         coachEmail,
         name: moveTarget.name,
         notes: moveTarget.notes,
         description: moveTarget.description ?? '',
-        workoutType: typeAfterMove,
+        workoutType: moveTarget.workoutType ?? '',
         code: moveTarget.code ?? '',
         folderId: moveFolderId,
         steps: toPlanSteps(moveTarget.steps),
@@ -685,7 +682,7 @@ export function PlanningTemplates() {
           <DialogHeader>
             <DialogTitle>{folderDialog?.mode === 'rename' ? t('Rename folder') : t('New folder')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              {t('Folders help you find workouts fast. The default folders by workout type are always there.')}
+              {t('Folders help you find workouts fast. Name them any way you like; you can rename them at any time.')}
             </DialogDescription>
           </DialogHeader>
           <label className="g-field">

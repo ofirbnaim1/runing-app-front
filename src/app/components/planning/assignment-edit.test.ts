@@ -55,15 +55,15 @@ test('the content payload trims, uses the suggested code and sends plan steps on
 });
 
 test('the library copy request carries the client request id, folder and the edited content', () => {
-  const request = buildLibraryCopyPayload(value, { name: ' Easy 45 (customized) ', folderId: 'sys:easy' }, { clubId: 'club-1', coachEmail: 'coach@example.com' }, 'req-1');
+  const request = buildLibraryCopyPayload(value, { name: ' Easy 45 (customized) ', folderId: 'f-easy' }, { clubId: 'club-1', coachEmail: 'coach@example.com' }, 'req-1');
   assert.equal(request.clientRequestId, 'req-1');
   assert.equal(request.name, 'Easy 45 (customized)');
-  assert.equal(request.folderId, 'sys:easy');
+  assert.equal(request.folderId, 'f-easy');
   assert.equal(request.code, 'EZ · 45′');
   assert.equal(request.description, 'Relax');
   assert.equal(request.workoutType, 'easy');
   // The same inputs give the same id, which is what makes a double click safe on the server.
-  const again = buildLibraryCopyPayload(value, { name: 'Easy 45 (customized)', folderId: 'sys:easy' }, { clubId: 'club-1', coachEmail: 'coach@example.com' }, 'req-1');
+  const again = buildLibraryCopyPayload(value, { name: 'Easy 45 (customized)', folderId: 'f-easy' }, { clubId: 'club-1', coachEmail: 'coach@example.com' }, 'req-1');
   assert.equal(again.clientRequestId, request.clientRequestId);
 });
 

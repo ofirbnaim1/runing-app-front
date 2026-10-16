@@ -24,24 +24,20 @@ const rep: WorkoutStep = {
 };
 
 const template = {
-  templateId: 't1', name: 'Track', notes: 'Be fresh', description: 'Speed work', workoutType: 'intervals', code: 'INT · 6×800 · 6K', folderId: 'sys:intervals',
+  templateId: 't1', name: 'Track', notes: 'Be fresh', description: 'Speed work', workoutType: 'intervals', code: 'INT · 6×800 · 6K', folderId: 'f-speed',
   steps: [rep], version: 1, status: 'active',
 } as unknown as WorkoutTemplate;
 
-test('a new workout starts typed by the open folder and files itself there', () => {
-  const blank = emptyBuilderValue('sys:hills');
-  assert.equal(blank.workoutType, 'hills');
-  assert.equal(blank.folderId, 'sys:hills');
-  assert.equal(blank.codeManual, false);
-  assert.equal(blank.steps.length, 1);
-
+test('a new workout files itself in the open folder, or nowhere', () => {
   const custom = emptyBuilderValue('f-track');
   assert.equal(custom.workoutType, 'other');
   assert.equal(custom.folderId, 'f-track');
+  assert.equal(custom.codeManual, false);
+  assert.equal(custom.steps.length, 1);
 
   const none = emptyBuilderValue();
   assert.equal(none.workoutType, 'other');
-  assert.equal(none.folderId, 'sys:other');
+  assert.equal(none.folderId, '');
 });
 
 test('the code follows the steps until the coach overrides it', () => {
@@ -69,23 +65,21 @@ test('a stored code that differs from the suggestion is treated as typed by the 
   assert.equal(same.codeManual, false);
 });
 
-test('changing the type moves a system folder, not a custom one', () => {
+test('changing the type leaves the folder alone', () => {
   const value = builderValueFromTemplate(template);
   const moved = applyTypeChange(value, 'long');
   assert.equal(moved.workoutType, 'long');
-  assert.equal(moved.folderId, 'sys:long');
-
-  const custom = applyTypeChange({ ...value, folderId: 'f-track' }, 'long');
-  assert.equal(custom.folderId, 'f-track');
+  assert.equal(moved.folderId, 'f-speed');
 
   const unfiled = applyTypeChange({ ...value, folderId: '' }, 'tempo');
-  assert.equal(unfiled.folderId, 'sys:tempo');
+  assert.equal(unfiled.folderId, '');
 });
 
-test('choosing a system folder sets its type, a custom folder keeps it', () => {
+test('changing the folder leaves the type alone', () => {
   const value = builderValueFromTemplate(template);
-  assert.equal(applyFolderChange(value, 'sys:race').workoutType, 'race');
+  assert.equal(applyFolderChange(value, 'f-track').folderId, 'f-track');
   assert.equal(applyFolderChange(value, 'f-track').workoutType, 'intervals');
+  assert.equal(applyFolderChange(value, '').folderId, '');
 });
 
 test('an assignment edit starts from its own content, with plan fields only', () => {

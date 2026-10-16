@@ -12,7 +12,7 @@ import {
 import { WorkoutCodeChip } from './WorkoutCodeChip';
 import { formatWorkoutMeta } from './WorkoutStructureBar';
 import { filterAndSortLibrary } from './library-filters';
-import { ALL_FOLDERS_ID, SYSTEM_FOLDERS, UNFILED_FOLDER_ID, customFolderOptions } from './library-folders';
+import { ALL_FOLDERS_ID, UNFILED_FOLDER_ID, customFolderOptions } from './library-folders';
 
 type PlanWorkoutPickerProps = {
   open: boolean;
@@ -65,9 +65,6 @@ export function PlanWorkoutPicker({ open, onOpenChange, templates, folders, dest
               <option value={ALL_FOLDERS_ID}>{t('All workouts')}</option>
               {customOptions.map((option) => (
                 <option key={option.id} value={option.id}>{option.label}</option>
-              ))}
-              {SYSTEM_FOLDERS.map((option) => (
-                <option key={option.id} value={option.id}>{t(option.label)}</option>
               ))}
               <option value={UNFILED_FOLDER_ID}>{t('No folder')}</option>
             </select>
