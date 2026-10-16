@@ -65,7 +65,10 @@ test('both scheduling entry points and pre-scheduling previews use the shared me
   const templates = read('PlanningTemplates.tsx');
   assert.match(planned, /<RunAveragePace steps=\{form.mode === 'library' && libraryBehavior === 'use_as_is'/);
   assert.match(planned, /template\.templateId === form.sourceTemplateId\)\?\.steps \?\? \[\]/);
-  assert.match(templates, /<RunAveragePace steps=\{form.steps\}/);
+  // The Library builder (shared with the per-athlete edit) shows the same metric.
+  const builder = readFileSync(resolve('src/app/components/planning/WorkoutBuilderDialog.tsx'), 'utf8');
+  assert.match(builder, /<RunAveragePace steps=\{value.steps\}/);
+  assert.match(templates, /<WorkoutBuilderDialog/);
   // Scheduling previews all go through the one schedule dialog (Library, Scheduled Workouts and Planned Workouts).
   const dialog = readFileSync(resolve('src/app/components/planning/ScheduleWorkoutDialog.tsx'), 'utf8');
   assert.match(dialog, /estimateRows.map\(\(row\) => \(\s*<AthleteEstimateBreakdown/);

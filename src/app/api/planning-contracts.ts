@@ -126,10 +126,21 @@ export interface AthleteGroup extends AuditMetadata {
   status: AthleteGroupStatus;
 }
 
+/** `easy | threshold | intervals | progression | long | tempo | hills | race | other`; empty on templates made before types existed. */
+export type WorkoutType = string;
+
 export interface WorkoutTemplate extends AuditMetadata {
   templateId: string;
   name: string;
+  /** Coach notes / instructions (shown to the athlete as "Coach notes"). */
   notes: string;
+  /** What the workout is for, written for the athlete. Absent on older backends. */
+  description?: string;
+  workoutType?: WorkoutType;
+  /** Short display code such as `INT · 6×800 · 5K`. */
+  code?: string;
+  /** `sys:<type>`, a custom folder id, or empty (unfiled). */
+  folderId?: string;
   steps: WorkoutStep[];
   version: number;
   status: WorkoutTemplateStatus;
@@ -140,6 +151,9 @@ export interface PlannedWorkout extends AuditMetadata {
   sourceTemplateId: string | null;
   name: string;
   notes: string;
+  description?: string;
+  workoutType?: WorkoutType;
+  code?: string;
   steps: WorkoutStep[];
   status: PlannedWorkoutStatus;
   /**
@@ -162,6 +176,12 @@ export interface AssignedWorkout extends AuditMetadata {
   scheduledDate: string;
   name: string;
   notes: string;
+  description?: string;
+  workoutType?: WorkoutType;
+  code?: string;
+  /** The coach edited this athlete's copy (PUT assignments/{id}/content); the library workout is unchanged. */
+  isCustomized?: boolean;
+  customizedAt?: string | null;
   resolvedSteps: ResolvedWorkoutStep[];
   estimatedDurationSeconds?: number | null;
   estimatedDistanceMeters?: number | null;
@@ -352,6 +372,43 @@ export type UpdatePlanningGroupRequest = AthleteGroupUpsertRequest;
 
 export interface WorkoutTemplateUpsertRequest extends PlanningOwnershipInput {
   name: string;
+  notes: string;
+  description?: string;
+  workoutType?: WorkoutType;
+  code?: string;
+  folderId?: string;
+  steps: WorkoutStep[];
+}
+
+/** A coach-created library folder (system folders `sys:<type>` are virtual and not served). */
+export interface WorkoutTemplateFolder {
+  folderId: string;
+  name: string;
+  createdByCoachEmail?: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface WorkoutTemplateFolderListResponse {
+  items: WorkoutTemplateFolder[];
+  workoutTypes: string[];
+}
+
+export interface WorkoutTemplateFolderUpsertRequest extends PlanningOwnershipInput {
+  name: string;
+}
+
+export interface WorkoutTemplateFolderDeleteResponse {
+  folderId: string;
+  movedTemplateCount: number;
+}
+
+/** PUT /api/coach/assignments/{assignedWorkoutId}/content: edits one athlete's copy only. */
+export interface UpdateAssignmentContentRequest extends PlanningOwnershipInput {
+  name: string;
+  code: string;
+  workoutType: WorkoutType;
+  description: string;
   notes: string;
   steps: WorkoutStep[];
 }

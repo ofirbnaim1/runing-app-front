@@ -252,10 +252,17 @@ function AthleteWorkoutStepCard({ item, nested = false }: { item: AthleteWorkout
 
 export function AssignedWorkoutInlineDetails({ workout }: { workout: AssignedWorkout }) {
   const notes = normalizeBlockText(workout.notes);
+  const description = normalizeBlockText(workout.description);
   const stepItems = buildAthleteWorkoutStepItems(workout.resolvedSteps ?? []);
 
   return (
     <div className="space-y-3">
+      {description ? (
+        <div className="rounded-xl border border-g-hair bg-black/50 p-3" data-testid="workout-description">
+          <p className="mb-1 text-xs font-medium text-g-muted">{t('About this workout')}</p>
+          <p className="whitespace-pre-line text-sm leading-6 text-g-text-2">{description}</p>
+        </div>
+      ) : null}
       {notes ? (
         <div className="rounded-xl border border-g-hair bg-black/50 p-3">
           <p className="mb-1 text-xs font-medium text-g-muted">{t('Coach notes')}</p>
@@ -283,6 +290,7 @@ export function AssignedWorkoutPlanView({
   statusLabel?: string;
 }) {
   const notes = normalizeBlockText(workout.notes);
+  const description = normalizeBlockText(workout.description);
   const sections = workout.resolvedSteps ?? [];
   const stepItems = buildAthleteWorkoutStepItems(sections);
 
@@ -333,6 +341,16 @@ export function AssignedWorkoutPlanView({
           </div>
         </div>
       </div>
+
+      {description ? (
+        <div className="g-tile flex flex-col p-3.5" data-testid="workout-description">
+          <div className="mb-1.5 flex items-center gap-1 text-xs tracking-[0.12em] text-g-muted">
+            <StickyNote className={`h-3.5 w-3.5 ${getIconSemanticClass('action')}`} />
+            {t('About this workout')}
+          </div>
+          <p className="whitespace-pre-line text-sm leading-6 text-g-text-2">{description}</p>
+        </div>
+      ) : null}
 
       {notes ? (
         <div className="g-tile flex flex-col p-3.5">

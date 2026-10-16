@@ -29,6 +29,8 @@ export function resolveAssignmentRowLink(
   assignment: AssignmentRowSource,
   clubId: string,
   origin: BackNavigationTarget = SCHEDULED_WORKOUTS_ORIGIN,
+  /** Shown in the coach's "edit for this workout" notice; only sent when known. */
+  athleteName?: string,
 ): AssignmentRowLink | null {
   const athleteEmail = assignment.athleteEmail?.trim() || '';
   if (!athleteEmail) return null;
@@ -62,6 +64,7 @@ export function resolveAssignmentRowLink(
       athleteEmail,
       clubId,
       source: 'coach-scheduled-workouts',
+      ...(athleteName?.trim() ? { athleteName: athleteName.trim() } : {}),
     }, origin),
   };
 }

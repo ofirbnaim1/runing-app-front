@@ -46,8 +46,8 @@ const step = (partial: Partial<WorkoutStep>): WorkoutStep => ({
 
 test('sources keep the endpoint family: Library workouts are templates, old ones are planned', () => {
   const steps = [step({})];
-  assert.deepEqual(scheduleSourceFromTemplate({ templateId: 't1', name: '6×800', steps }), { kind: 'template', id: 't1', name: '6×800', steps });
-  assert.deepEqual(scheduleSourceFromPlanned({ plannedWorkoutId: 'p1', name: 'Old', steps }), { kind: 'planned', id: 'p1', name: 'Old', steps });
+  assert.deepEqual(scheduleSourceFromTemplate({ templateId: 't1', name: '6×800', steps }), { kind: 'template', id: 't1', name: '6×800', code: '', steps });
+  assert.deepEqual(scheduleSourceFromPlanned({ plannedWorkoutId: 'p1', name: 'Old', steps }), { kind: 'planned', id: 'p1', name: 'Old', code: '', steps });
 });
 
 test('a fresh form starts on one athlete with what the caller already knows', () => {
