@@ -3,8 +3,12 @@ import { Link, useNavigate } from 'react-router';
 import { GoalRecordsRow } from '../components/home/GoalRecordsRow';
 import { ThisWeekCard } from '../components/home/ThisWeekCard';
 import { TodayCard } from '../components/home/TodayCard';
+import { UnreadThreadsCard } from '../components/home/UnreadThreadsCard';
+import { fetchUnreadWorkoutThreads } from '../api/workout-threads';
+import { buildUnreadIndex } from '../utils/workoutThread';
 import type {
   AthleteWorkoutListItemDto,
+  WorkoutThreadUnreadItemDto,
   DashboardRange,
   HomeDashboardDto, WeeklyRunningTargetDto,
   MyGoalDto,
@@ -240,6 +244,18 @@ export function Home() {
     void loadDashboard();
   }, [athleteEmail, isAthlete]);
 
+  // Workouts the coach wrote on and the athlete has not read yet. Failing quietly: it is only a hint.
+  const [unreadThreads, setUnreadThreads] = useState<WorkoutThreadUnreadItemDto[]>([]);
+  useEffect(() => {
+    if (!isAthlete || !athleteEmail) return undefined;
+    let cancelled = false;
+    fetchUnreadWorkoutThreads(athleteEmail)
+      .then((result) => { if (!cancelled) setUnreadThreads(result.items ?? []); })
+      .catch(() => { if (!cancelled) setUnreadThreads([]); });
+    return () => { cancelled = true; };
+  }, [athleteEmail, isAthlete]);
+  const unreadIndex = useMemo(() => buildUnreadIndex(unreadThreads), [unreadThreads]);
+
   // Today: planned, done or a rest day. A done day stays "Done" and shows tomorrow only as "Next".
   const todayKey = toTodayKey(new Date());
   const recentRuns = dashboard?.recentWorkouts;
@@ -457,6 +473,22 @@ export function Home() {
         </GlassCard>
       ) : null}
 
+      <UnreadThreadsCard
+        rows={unreadThreads.map((item) => ({
+          key: item.threadKey,
+          title: (item.kind === 'assignment'
+            ? athleteWorkouts.find((workout) => workout.assignedWorkoutId === item.id)?.title
+            : dashboard.recentWorkouts.find((workout) => workout.activityId === item.id)?.workoutName) || t('A workout'),
+        }))}
+        onOpen={(key) => {
+          const item = unreadThreads.find((entry) => entry.threadKey === key);
+          if (!item) return;
+          navigate(item.kind === 'assignment' ? `/workouts/scheduled/${item.id}` : `/workout/${item.id}`, {
+            state: withBackNavigation({ source: 'dashboard' }, { to: '/', label: t('Home') }),
+          });
+        }}
+      />
+
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
         <div className="min-w-0 lg:col-span-2">
         <TodayCard
@@ -516,7 +548,10 @@ export function Home() {
                   <li key={workout.activityId}>
                     <button type="button" onClick={() => openActivity(workout)} className="flex min-h-[44px] w-full min-w-0 items-center gap-3 bg-transparent py-2 text-start text-inherit">
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-sm">{workout.workoutName || t('Activity')}</span>
+                        <span className="truncate text-sm">
+                          {unreadIndex.has({ activityId: workout.activityId, assignedWorkoutId: athleteWorkouts.find((item) => item.activityId === workout.activityId)?.assignedWorkoutId }) ? <span className="me-2 inline-block h-2 w-2 rounded-full bg-[var(--g-accent)] align-middle" role="img" aria-label={t('Unread messages')} /> : null}
+                          {workout.workoutName || t('Activity')}
+                        </span>
                         <span className="g-small g-muted">{formatRelativeWorkoutDate(workout.localDate || workout.activityDate || workout.date)}</span>
                       </span>
                       <span className="g-num w-16 shrink-0 text-end text-sm">{workout.totalDistanceKm > 0 ? `${formatDistanceValue(workout.totalDistanceKm)} ${t('km')}` : EMPTY_METRIC}</span>

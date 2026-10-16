@@ -12,6 +12,7 @@ import { racecalcHe } from './racecalc.ts';
 import { weekHe } from './week.ts';
 import { notificationsHe } from './notifications.ts';
 import { shareHe } from './share.ts';
+import { commentsHe } from './comments.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -29,6 +30,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   week: weekHe,
   notifications: notificationsHe,
   share: shareHe,
+  comments: commentsHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));

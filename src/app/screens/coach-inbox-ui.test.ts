@@ -74,7 +74,7 @@ test('handled items sit behind a toggle, muted, with Reopen; the empty state say
 
 test('every reason badge pairs its colour with an icon and words', () => {
   const badge = read('src/app/components/coach/AttentionReasonBadge.tsx');
-  for (const reason of ['delivery_failed', 'pain_reported', 'missed_key_session', 'missed_workouts', 'no_upcoming_plan', 'load_spike', 'low_adherence', 'low_compliance', 'garmin_reconnect', 'no_recent_run']) {
+  for (const reason of ['delivery_failed', 'pain_reported', 'new_comment', 'missed_key_session', 'missed_workouts', 'no_upcoming_plan', 'load_spike', 'low_adherence', 'low_compliance', 'garmin_reconnect', 'no_recent_run']) {
     assert.match(badge, new RegExp(String.raw`\b${reason}: [A-Z]\w+,`), reason);
   }
   assert.match(badge, /<AttentionReasonIcon reason=\{reason\} \/>\s*\{label \|\| info\.label\}/);

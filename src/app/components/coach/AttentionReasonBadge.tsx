@@ -7,6 +7,7 @@ import {
   Clock,
   CloudOff,
   HeartPulse,
+  MessageCircle,
   StarOff,
   Target,
   TrendingUp,
@@ -21,6 +22,7 @@ import { getAttentionReasonInfo } from '../../utils/needsAttention';
 const REASON_ICONS: Record<string, LucideIcon> = {
   delivery_failed: CloudOff,
   pain_reported: HeartPulse,
+  new_comment: MessageCircle,
   missed_key_session: StarOff,
   missed_workouts: CalendarX,
   no_upcoming_plan: CalendarPlus,

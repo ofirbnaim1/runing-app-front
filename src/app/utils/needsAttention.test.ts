@@ -17,6 +17,7 @@ test('every backend reason has a human label and a short action', () => {
   assert.deepEqual([...ATTENTION_REASON_ORDER], [
     'delivery_failed',
     'pain_reported',
+    'new_comment',
     'missed_key_session',
     'missed_workouts',
     'no_upcoming_plan',
@@ -28,6 +29,7 @@ test('every backend reason has a human label and a short action', () => {
   ]);
   assert.deepEqual(getAttentionReasonInfo('delivery_failed'), { reason: 'delivery_failed', label: "Workout didn't reach Garmin", action: 'Resend the workout', tone: 'missed' });
   assert.equal(getAttentionReasonInfo('low_adherence').label, 'Skipping sessions');
+  assert.deepEqual(getAttentionReasonInfo('new_comment'), { reason: 'new_comment', label: 'New message from the athlete', action: 'Reply to the athlete', tone: 'planned' });
   assert.equal(getAttentionReasonInfo('low_compliance').label, 'Runs off target');
   assert.equal(getAttentionReasonInfo('missed_workouts').label, 'Missed workouts');
   assert.equal(getAttentionReasonInfo('garmin_reconnect').action, 'Ask them to reconnect Garmin');

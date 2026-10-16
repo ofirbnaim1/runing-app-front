@@ -24,6 +24,7 @@ import { canEditAssignmentContent } from '../components/planning/assignment-edit
 import { getPlanningSession } from '../planning-session';
 import { isKeySession } from '../components/planning/key-session';
 import { cn } from '../components/ui/utils';
+import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
 import { useSession } from '../session-provider';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
@@ -502,6 +503,7 @@ export function ScheduledWorkoutDetails() {
           </div>
         </div>
       </div>
+      {executionStatus !== 'cancelled' ? <WorkoutThreadSection kind="assignment" id={workout.assignedWorkoutId || assignedWorkoutId || ''} athleteEmail={athleteEmail} /> : null}
       {canEdit ? (
         <AssignmentContentEditor
           assignment={editOpen ? workout : null}
