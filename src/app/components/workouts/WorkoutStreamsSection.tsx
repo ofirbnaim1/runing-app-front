@@ -1,61 +1,43 @@
-import { t } from '../../i18n/i18n.ts';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { t, ltr } from '../../i18n/i18n.ts';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import type { WorkoutStreamDto } from '../../api/contracts';
-import { toApiError } from '../../api/client';
-import { fetchWorkoutStreams } from '../../api/runcompare';
 import { buildSplitRows, formatZoneRange, hasStreamContent, zoneSecondsToMinutes } from '../../utils/workoutStreams';
 import { extractRouteSamples } from '../../utils/streamOverlay';
-import { extractRouteSamples } from '../../utils/streamOverlay';
+import { buildAltitudeProfile, formatGrade, splitGrades } from '../../utils/streamAnalysis';
+import type { PlanStepSpan } from '../../utils/planOverlay';
+import type { StreamState } from './useWorkoutStream';
 import { GlassCard, GlassEmptyState, GlassLoadingState, HrZoneBar } from '../glass';
 import { WorkoutStreamCharts } from './WorkoutStreamCharts';
 
 // MapLibre GL is big: it loads only when a run has a GPS route.
 const WorkoutRouteMap = lazy(() => import('./WorkoutRouteMap'));
 
-type StreamState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; stream: WorkoutStreamDto };
-
-/** B11: route map, charts, km splits and time in zones for one run. */
-export function WorkoutStreamsSection({ athleteEmail, activityId }: { athleteEmail: string; activityId: string }) {
-  const [state, setState] = useState<StreamState>({ status: 'loading' });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    let cancelled = false;
-    setState({ status: 'loading' });
-    fetchWorkoutStreams(athleteEmail, activityId)
-      .then((stream) => {
-        if (!cancelled) setState({ status: 'ready', stream });
-      })
-      .catch((err) => {
-        if (!cancelled) setState({ status: 'error', message: toApiError(err).message });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [athleteEmail, activityId, attempt]);
-
-  const retry = useCallback(() => setAttempt((value) => value + 1), []);
-
+/** B11: route map, charts, km splits and time in zones for one run. The stream is loaded by the page (useWorkoutStream). */
+export function WorkoutStreamsSection({ state, onRetry, plan }: { state: StreamState; onRetry: () => void; plan?: PlanStepSpan[] }) {
   if (state.status === 'loading') return <GlassLoadingState label={t('Loading route and charts...')} />;
   if (state.status === 'error') {
     return (
       <GlassEmptyState
         title={t('Route and charts could not load')}
         description={state.message}
-        action={<button type="button" className="g-btn" onClick={retry}>{t('Try again')}</button>}
+        action={<button type="button" className="g-btn" onClick={onRetry}>{t('Try again')}</button>}
       />
     );
   }
   if (!hasStreamContent(state.stream)) {
     return <GlassEmptyState title={t('No route or charts for this run')} description={t('Detailed data was not saved for this activity.')} />;
   }
-  return <StreamContent stream={state.stream} />;
+  return <StreamContent stream={state.stream} plan={plan} />;
 }
 
-function StreamContent({ stream }: { stream: WorkoutStreamDto }) {
+function StreamContent({ stream, plan }: { stream: WorkoutStreamDto; plan?: PlanStepSpan[] }) {
   const samples = useMemo(() => extractRouteSamples(stream), [stream]);
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
-  const splitRows = useMemo(() => buildSplitRows(stream.splits), [stream.splits]);
+  const splitRows = useMemo(() => {
+    const grades = splitGrades(stream.splits, buildAltitudeProfile(stream.points));
+    return buildSplitRows(stream.splits).map((row, index) => ({ ...row, grade: formatGrade(grades[index]) }));
+  }, [stream.splits, stream.points]);
+  const hasGrade = splitRows.some((row) => row.grade !== '—');
   const zoneMinutes = zoneSecondsToMinutes(stream.zoneSeconds);
 
   return (
@@ -73,7 +55,7 @@ function StreamContent({ stream }: { stream: WorkoutStreamDto }) {
 
       <GlassCard as="section" aria-labelledby="stream-chart-heading" className="flex min-w-0 flex-col gap-3">
         <h2 id="stream-chart-heading" className="g-label m-0">{t('Pace, heart rate and elevation')}</h2>
-        <WorkoutStreamCharts points={stream.points} onScrub={setScrubIndex} />
+        <WorkoutStreamCharts points={stream.points} onScrub={setScrubIndex} plan={plan} />
       </GlassCard>
 
       {splitRows.length > 0 ? (
@@ -83,10 +65,11 @@ function StreamContent({ stream }: { stream: WorkoutStreamDto }) {
             <table className="w-full border-collapse" data-testid="km-splits-table">
               <thead>
                 <tr className="border-b border-[var(--g-hair)] text-start text-xs font-semibold uppercase tracking-[0.08em] text-g-muted">
-                  <th className="py-2 pe-2">{t('Km')}</th>
+                  <th className="py-2 pe-1.5">{t('Km')}</th>
                   <th className="py-2 pe-2">{t('Time (min:sec)')}</th>
                   <th className="py-2 pe-2">{t('Pace (min/km)')}</th>
                   <th className="py-2 pe-2">{t('HR (bpm)')}</th>
+                  {hasGrade ? <th className="py-2 pe-2">{t('Grade %')}</th> : null}
                   <th className="py-2 text-end">{t('Climb (m)')}</th>
                 </tr>
               </thead>
@@ -100,6 +83,7 @@ function StreamContent({ stream }: { stream: WorkoutStreamDto }) {
                       {row.fastest ? <span className="g-small ms-2 text-g-accent-soft">{t('fastest')}</span> : null}
                     </td>
                     <td className="whitespace-nowrap py-3 pe-2 text-sm tabular-nums text-g-text-2">{row.hr}</td>
+                    {hasGrade ? <td className="whitespace-nowrap py-3 pe-2 text-sm tabular-nums text-g-text-2" data-testid="km-split-grade">{ltr(row.grade)}</td> : null}
                     <td className="whitespace-nowrap py-3 text-end text-sm tabular-nums text-g-text-2">{row.elevation}</td>
                   </tr>
                 ))}

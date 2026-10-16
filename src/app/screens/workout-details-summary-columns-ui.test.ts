@@ -60,7 +60,7 @@ test('planned workouts summarize warm-up, rests and cool-down separately', () =>
 });
 
 test('an unplanned run shows only the Activity detail table', () => {
-  assert.match(source, /\{isActualOnly \? <RecordedLaps workout=\{workout\} \/>/);
+  assert.match(source, /\{isActualOnly \? <RecordedLaps workout=\{workout\} grades=\{lapGradeMap\} \/>/);
   assert.match(source, /isActualOnly \? t\('Activity detail'\) : t\('Main set'\)/);
 });
 
@@ -129,7 +129,7 @@ test('approved removals stay absent from production analysis UI', () => {
 test('mobile overflow is contained and the obsolete POC route is removed', () => {
   assert.match(source, /overflow-x-hidden/);
   assert.match(source, /data-testid="main-set-table-scroll"/);
-  assert.match(source, /overflow-x-hidden sm:overflow-x-auto/);
+  assert.match(source, /hidden w-full overflow-x-hidden sm:block sm:overflow-x-auto/);
   assert.match(source, /w-full table-fixed border-collapse sm:min-w-\[680px\]/);
   assert.doesNotMatch(source, /className="w-full min-w-\[680px\]/);
   assert.match(source, /sm:hidden">\{t\('Plan'\)\}<\/span>/);
@@ -170,4 +170,34 @@ test('easy (one-sided) steps show their target as a range and never call slower 
   assert.match(source, /\{easy \? <EasyTargetLabel easy=\{easy\} \/> : getPlannedPaceLabel\(group\)\}/);
   assert.match(source, /<PaceTargetLegend hasEasySteps=\{hasEasyMainSetSteps\} \/>/);
   assert.match(source, /t\('Easy steps: \{text\}', \{ text: t\(EASY_SLOWER_IS_FINE\)\.toLowerCase\(\) \}\)/);
+});
+
+test('phone portrait shows one stacked card per main-set step instead of the five-column table', () => {
+  assert.match(source, /<MainSetStepCards groups=\{allMainSetGroups\}/);
+  const cards = source.slice(source.indexOf('function MainSetStepCards'), source.indexOf('function formatStartTime'));
+  assert.match(cards, /className="m-0 mt-4 flex list-none flex-col gap-2\.5 p-0 sm:hidden" data-testid="main-set-step-cards"/);
+  // Plan, actual and delta are separate labelled cells; the rest shows on its own line; laps expand under the card.
+  assert.match(cards, /t\('Plan'\)[\s\S]*?t\('Actual'\)[\s\S]*?Δ/);
+  assert.match(cards, /getPlannedRestLabel\(allGroups, group\)/);
+  assert.match(cards, /<LapDetails group=\{group\} grades=\{lapGrades\} \/>/);
+  assert.match(cards, /aria-expanded=\{expanded\}/);
+  assert.match(cards, /min-h-11/);
+  // No fixed percentage widths or forced no-wrap on the narrow layout.
+  assert.doesNotMatch(cards, /table-fixed|w-\[\d+%\]|whitespace-nowrap/);
+  // The desktop table is hidden below sm and the summary row may wrap its labels.
+  assert.match(source, /className="mt-2 hidden w-full overflow-x-hidden sm:block sm:overflow-x-auto" data-testid="main-set-table-scroll"/);
+  assert.match(source, /data-testid="main-set-summary"/);
+  assert.doesNotMatch(source, /<dt className="g-label whitespace-nowrap">\{t\('(?:Planned|Actual) avg'\)/);
+});
+
+test('lap tables add a grade column only when the stream gave one', () => {
+  assert.match(source, /function hasAnyLapGrade/);
+  assert.match(source, /\{showGrade \? <th>\{t\('Grade %'\)\}<\/th> : null\}/);
+  assert.match(source, /lapGrades\(workout\.laps, buildAltitudeProfile\(streamState\.stream\.points\)\)/);
+  assert.match(source, /useWorkoutStream\(athleteEmail, id\)/);
+});
+
+test('the stream chart gets the plan overlay built from lap boundaries', () => {
+  assert.match(source, /buildPlanSpans\(workout\.laps, meaningfulStepGroups, inputs\)/);
+  assert.match(source, /<WorkoutStreamsSection state=\{streamState\} onRetry=\{retryStream\} plan=\{planSpans\} \/>/);
 });

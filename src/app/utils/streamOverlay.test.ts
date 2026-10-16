@@ -41,7 +41,7 @@ test('builds series per metric with original indexes and skips empty metrics', (
   const cad = buildOverlaySeries(points, 'cadence');
   assert.equal(cad?.points[0].index, 3);
   assert.equal(buildOverlaySeries(points.map((p) => ({ ...p, cad: undefined })), 'cadence'), null);
-  assert.deepEqual(availableOverlayMetrics(points), ['pace', 'hr', 'elevation', 'cadence']);
+  assert.deepEqual(availableOverlayMetrics(points), ['pace', 'hr', 'elevation', 'grade', 'cadence']);
 });
 
 test('time mode uses minutes', () => {

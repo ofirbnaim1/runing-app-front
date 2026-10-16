@@ -173,6 +173,8 @@ export type PaceChartInput = {
   plannedFastest: number | null;
   plannedSlowest: number | null;
   tone: ComplianceTone;
+  /** Average heart rate of the step's laps, when recorded. */
+  avgHr?: number | null;
 };
 
 export type PaceChartBar = PaceChartInput & {
@@ -314,6 +316,7 @@ export function buildPaceChartInputs(
         plannedFastest: range?.fastestSeconds ?? null,
         plannedSlowest: range?.slowestSeconds ?? null,
         tone,
+        avgHr: options.includeActual && group.actualSummary?.avgHr > 0 ? Math.round(group.actualSummary.avgHr) : null,
       };
     });
 }
