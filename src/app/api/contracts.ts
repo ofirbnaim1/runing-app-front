@@ -1096,4 +1096,48 @@ export interface NotificationPreferencesDto {
   eveningReport: boolean;
   workoutChanges: boolean;
   tomorrowReminder: boolean;
+  /** New comment on a workout thread. On by default; omitted by older backends. */
+  workoutComments?: boolean;
+}
+
+/** Coach <-> athlete conversation on a workout. */
+export type WorkoutThreadKind = 'assignment' | 'activity';
+
+export interface WorkoutCommentDto {
+  id: string;
+  authorRole: 'coach' | 'athlete' | string;
+  authorName: string;
+  authorImageUrl?: string | null;
+  text: string;
+  /** ISO 8601 UTC. */
+  createdAt: string;
+  editedAt?: string | null;
+  /** True for the signed-in user's own comments. */
+  isMine: boolean;
+  /** Own comments can be edited or deleted until this time (15 minutes after sending). */
+  canEditUntil?: string | null;
+}
+
+/** GET /api/workout-threads/{kind}/{id}?athleteEmail= */
+export interface WorkoutThreadDto {
+  threadKey: string;
+  comments: WorkoutCommentDto[];
+  /** Comments by the other side newer than the signed-in user's last read. */
+  unreadCount: number;
+  lastReadAt?: string | null;
+  maxComments: number;
+  maxTextLength: number;
+}
+
+export interface WorkoutThreadUnreadItemDto {
+  threadKey: string;
+  kind: WorkoutThreadKind;
+  /** assignedWorkoutId for `assignment`, activityId for `activity`. */
+  id: string;
+  lastCommentAt: string;
+}
+
+/** GET /api/workout-threads/unread?athleteEmail= */
+export interface WorkoutThreadUnreadDto {
+  items: WorkoutThreadUnreadItemDto[];
 }

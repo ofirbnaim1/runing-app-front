@@ -575,6 +575,7 @@ export type CoachGarminStatus = 'connected' | 'needs_reconnect' | 'not_connected
 export type CoachAttentionReason =
   | 'delivery_failed'
   | 'pain_reported'
+  | 'new_comment'
   | 'missed_key_session'
   | 'missed_workouts'
   | 'no_upcoming_plan'

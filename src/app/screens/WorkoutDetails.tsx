@@ -14,6 +14,7 @@ import { PaceByStepChart } from '../components/workouts/PaceByStepChart';
 import { useWorkoutStream } from '../components/workouts/useWorkoutStream';
 import { buildAltitudeProfile, formatGrade, lapGrades } from '../utils/streamAnalysis';
 import { buildPlanSpans } from '../utils/planOverlay';
+import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
 import { AthleteFeedbackCard, AthleteFeedbackReadOnlyCard, FEEDBACK_CARD_ID } from '../components/workouts/AthleteFeedback';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatDurationText, formatPace, formatPaceRange, formatPaceText } from '../utils/formatters';
@@ -397,6 +398,8 @@ export function WorkoutDetails() {
         ) : (
           <AthleteFeedbackReadOnlyCard feedback={workout.athleteFeedback} />
         )}
+
+        <WorkoutThreadSection kind="activity" id={workout.activityId} athleteEmail={athleteEmail} />
 
         <div className={`grid min-w-0 grid-cols-1 gap-4 ${paceChart ? 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]' : ''}`}>
           {paceChart ? (
