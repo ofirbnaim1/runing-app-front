@@ -2,7 +2,7 @@ import { Link } from 'react-router';
 import type { DashboardMileagePointDto } from '../../api/contracts';
 import { formatDuration } from '../../utils/formatters';
 import type { ThisWeekRing, WeekChangeItem } from '../../utils/homeWeek';
-import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, type PlanScores } from '../../utils/planScores';
+import { ADHERENCE_HINT, EXECUTION_HINT, type PlanScores } from '../../utils/planScores';
 import { GlassCard, Ring } from '../glass';
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
@@ -64,14 +64,14 @@ export function ThisWeekCard({ ring, scores, plannedTotal, countsText, totalRuns
               {adherence ? (
                 <span title={t(ADHERENCE_HINT)} aria-label={adherence.ariaLabel}>
                   <span className={cn('g-num font-semibold', PLAN_SCORE_TEXT_CLASS[adherence.tone])}>{adherence.value}</span>
-                  <span className="g-sub"> {t(ADHERENCE_LABEL.toLowerCase())}</span>
+                  <span className="g-sub"> {adherence.unit}</span>
                 </span>
               ) : null}
               {adherence && execution ? <span className="g-muted" aria-hidden="true">·</span> : null}
               {execution ? (
                 <span title={t(EXECUTION_HINT)} aria-label={execution.ariaLabel}>
                   <span className={cn('g-num font-semibold', PLAN_SCORE_TEXT_CLASS[execution.tone])}>{execution.value}</span>
-                  <span className="g-sub"> {t(EXECUTION_LABEL.toLowerCase())}</span>
+                  <span className="g-sub"> {execution.unit}</span>
                 </span>
               ) : null}
             </p>

@@ -2,7 +2,7 @@
 // Each status has its own shape (filled, half, ×, hollow, small dot, empty) as well as a colour,
 // and a spoken label such as "Tue: missed". Pure, no React, so it runs under `node --test`.
 
-import { t, tk } from '../i18n/i18n.ts';
+import { t, tk, tn } from '../i18n/i18n.ts';
 
 export const WEEK_STRIP_STATUSES = ['done', 'partial', 'missed', 'planned', 'unplanned_run', 'rest'] as const;
 
@@ -82,8 +82,8 @@ export function summarizeWeekStrip(days: ReadonlyArray<Pick<WeekStripDay, 'statu
     .map((status) => {
       const count = counts.get(status) ?? 0;
       switch (status) {
-        case 'done': return t('{count} done', { count });
-        case 'partial': return t('{count} partly done', { count });
+        case 'done': return tn(count, '{count} done', '{count} done');
+        case 'partial': return tn(count, '{count} partly done', '{count} partly done');
         case 'missed': return t('{count} missed', { count });
         case 'planned': return t('{count} planned', { count });
         default: return t('{count} unplanned run', { count });

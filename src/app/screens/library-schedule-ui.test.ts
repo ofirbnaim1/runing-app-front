@@ -29,8 +29,10 @@ test('a new Library workout saves in one step, with the summary as its preview',
 
   assert.equal(library.includes('Preview workout'), false);
   assert.equal(library.includes('Confirm and create'), false);
-  assert.match(library, /\{saving \? t\('Saving\.\.\.'\) : editing \? t\('Save workout'\) : t\('Save to Library'\)\}/);
-  assert.match(library, /<WorkoutSummaryPanel steps=\{form\.steps\} className="lg:self-start">\s*<RunAveragePace steps=\{form\.steps\} \/>/);
+  const builder = read('src/app/components/planning/WorkoutBuilderDialog.tsx');
+  assert.match(library, /saveLabel=\{editing \? t\('Save workout'\) : t\('Save to Library'\)\}/);
+  assert.match(builder, /\{saving \? t\('Saving\.\.\.'\) : saveLabel\}/);
+  assert.match(builder, /<WorkoutSummaryPanel steps=\{value\.steps\} className="lg:self-start">\s*<RunAveragePace steps=\{value\.steps\} \/>/);
 });
 
 test('every Library card schedules in place through the one schedule dialog', () => {

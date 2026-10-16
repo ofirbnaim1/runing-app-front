@@ -17,8 +17,8 @@ test('athlete Home shows done and on target as two numbers', () => {
   assert.match(card, /const \{ adherence, execution \} = scores;/);
   assert.match(card, /\{adherence \?/);
   assert.match(card, /\{execution \?/);
-  assert.match(card, /ADHERENCE_LABEL\.toLowerCase\(\)/);
-  assert.match(card, /EXECUTION_LABEL\.toLowerCase\(\)/);
+  assert.match(card, /adherence\.unit/);
+  assert.match(card, /execution\.unit/);
 });
 
 test('athlete Weekly screen shows done of due and on target separately', () => {

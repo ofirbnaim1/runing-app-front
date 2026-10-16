@@ -581,6 +581,42 @@ export interface DashboardInsightDto {
   body: string;
 }
 
+/** GET /api/dashboard/home -> today.runs[]: one run of the athlete local day. */
+export interface DashboardTodayRunDto {
+  activityId: string;
+  name: string;
+  /** Local wall-clock start, "HH:mm"; null when unknown. */
+  startTime: string | null;
+  startTimeUtc: string | null;
+  distanceKm: number;
+  durationSeconds: number;
+  /** "mm:ss" per km, empty without distance. */
+  avgPace: string;
+  avgHr: number | null;
+  isLinked: boolean;
+  plannedWorkoutKey: string | null;
+  executionStatus: ExecutionStatus | null;
+  /** 0-1, null when not linked or not evaluated. */
+  complianceScore: number | null;
+}
+
+export interface DashboardTodayTotalsDto {
+  runCount: number;
+  distanceKm: number;
+  movingTimeSeconds: number;
+  avgPace: string;
+  avgPaceSecondsPerKm: number | null;
+  avgHr: number | null;
+}
+
+/** The athlete local day: all runs (oldest first) and the day totals. Planned items stay on the athlete workout list. */
+export interface DashboardTodayDto {
+  /** yyyy-MM-dd */
+  date: string;
+  runs: DashboardTodayRunDto[];
+  totals: DashboardTodayTotalsDto;
+}
+
 export interface HomeDashboardDto {
   range: DashboardRange;
   sync: DashboardSyncStateDto;
@@ -590,6 +626,8 @@ export interface HomeDashboardDto {
   weeklyMileage: DashboardMileagePointDto[];
   recentWorkouts: WorkoutSummaryListItemDto[];
   insight: DashboardInsightDto;
+  /** Absent on an older backend; the Today card then falls back to recentWorkouts. */
+  today?: DashboardTodayDto;
 }
 
 export interface WeeklyRunningTargetDto {
@@ -1012,4 +1050,34 @@ export interface WorkoutStreamDto {
   zoneSeconds?: number[] | null;
   zoneMethod?: string | null;
   zones?: WorkoutStreamZoneBoundDto[] | null;
+}
+
+// ---- feat/web-push: coach phone notifications (see backend docs/api-contract.md "Web Push for coaches") ----
+
+/** GET /api/notifications/push/config: enabled is false (and publicKey empty) when the server has no VAPID keys. */
+export interface PushConfigDto {
+  enabled: boolean;
+  publicKey: string;
+}
+
+/** POST /api/notifications/push/subscriptions body: PushSubscription.toJSON() plus an optional device label. */
+export interface SavePushSubscriptionRequestDto {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  deviceLabel?: string;
+}
+
+export interface PushSubscriptionStatusDto {
+  subscriptionCount: number;
+}
+
+export interface PushTestResultDto {
+  enabled: boolean;
+  sent: number;
+  subscriptionCount: number;
+}
+
+/** GET/PUT /api/notifications/preferences. */
+export interface NotificationPreferencesDto {
+  workoutCompleted: boolean;
 }

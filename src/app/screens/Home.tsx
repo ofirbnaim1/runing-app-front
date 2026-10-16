@@ -34,7 +34,7 @@ import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermi
 import { buildThisWeekRing, buildWeekChangeItems } from '../utils/homeWeek';
 import { averageCompliance, buildStepBarSegments, formatWeekPlanCounts, isInWeek, resolveGarminSyncChip, sumWeekPlannedKm, summarizeWeekPlan } from '../utils/homeGlass';
 import { buildPlanScores, percentToScore } from '../utils/planScores';
-import { selectTodayState, toTodayKey } from '../utils/homeToday';
+import { buildTodayOverview, toTodayKey } from '../utils/homeToday';
 import { buildGoalCountdown } from '../utils/homeGoal';
 import { buildHomeInsight } from '../utils/homeInsight';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
@@ -175,6 +175,7 @@ export function Home() {
   const [trainingLoad, setTrainingLoad] = useState<TrainingLoadResponseDto | null>(null);
   const [todayWorkoutDetail, setTodayWorkoutDetail] = useState<AssignedWorkout | null>(null);
   const [goal, setGoal] = useState<AthleteGoal>(EMPTY_GOAL);
+  const [workoutsFailed, setWorkoutsFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -192,6 +193,7 @@ export function Home() {
     setDashboard(null);
     setWeeklyTarget(null);
     setAthleteWorkouts([]);
+    setWorkoutsFailed(false);
     setProfile(null);
     setTrainingLoad(null);
     setTodayWorkoutDetail(null);
@@ -209,7 +211,7 @@ export function Home() {
       setError('');
       const [nextDashboard, athleteWorkoutResponse, goalResponse, profileResponse, targetResponse, loadResponse] = await Promise.all([
         fetchHomeDashboard(athleteEmail, 'this-week' as DashboardRange),
-        fetchAthleteWorkouts().catch(() => ({ items: [] as AthleteWorkoutListItemDto[] })),
+        fetchAthleteWorkouts().then((response) => ({ ...response, failed: false })).catch(() => ({ items: [] as AthleteWorkoutListItemDto[], failed: true })),
         fetchMyGoal().catch(() => null),
         fetchMyProfile().catch(() => null),
         fetchMyWeeklyRunningTarget().catch(() => null),
@@ -219,6 +221,7 @@ export function Home() {
       const nextGoal = normalizeGoalDto(goalResponse);
       setDashboard(nextDashboard);
       setAthleteWorkouts(athleteWorkoutResponse.items);
+      setWorkoutsFailed(athleteWorkoutResponse.failed);
       setProfile(profileResponse);
       setWeeklyTarget(targetResponse);
       setTrainingLoad(loadResponse);
@@ -240,11 +243,11 @@ export function Home() {
   // Today: planned, done or a rest day. A done day stays "Done" and shows tomorrow only as "Next".
   const todayKey = toTodayKey(new Date());
   const recentRuns = dashboard?.recentWorkouts;
-  const todayState = useMemo(
-    () => selectTodayState({ workouts: athleteWorkouts, runs: recentRuns ?? [], todayKey }),
-    [athleteWorkouts, recentRuns, todayKey],
+  const todayOverview = useMemo(
+    () => buildTodayOverview({ workouts: athleteWorkouts, runs: recentRuns ?? [], todayKey, today: dashboard?.today }),
+    [athleteWorkouts, recentRuns, todayKey, dashboard?.today],
   );
-  const todayAssignedWorkoutId = todayState.kind === 'planned' ? todayState.workout.assignedWorkoutId : null;
+  const todayAssignedWorkoutId = todayOverview.plans.find((item) => item.state !== 'done')?.workout.assignedWorkoutId ?? null;
 
   // The step bar and the Garmin delivery line need the planned-workout detail.
   useEffect(() => {
@@ -340,7 +343,7 @@ export function Home() {
   const weekRangeLabel = [formatShortDay(weeklyTotals.startDate), formatShortDay(weeklyTotals.endDate)].filter(Boolean).join(' – ');
   const insightText = buildHomeInsight(dashboard.insight);
   const stepSegments = buildStepBarSegments(todayWorkoutDetail?.resolvedSteps);
-  const todayDelivery = todayState.kind === 'planned' && todayWorkoutDetail ? resolveDeliveryStatusUi(todayWorkoutDetail, { audience: 'athlete' }) : null;
+  const todayDelivery = todayAssignedWorkoutId && todayWorkoutDetail ? resolveDeliveryStatusUi(todayWorkoutDetail, { audience: 'athlete' }) : null;
   const recentWorkouts = dashboard.recentWorkouts.filter((workout) => Boolean(workout.activityId)).slice(0, RECENT_RUNS_ON_HOME);
   // B14-lite: ask about the newest run of the last 48 hours until the athlete rates it.
   const feedbackPromptRun = pickFeedbackPromptRun(dashboard.recentWorkouts);
@@ -455,15 +458,20 @@ export function Home() {
       ) : null}
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:gap-5">
+        <div className="min-w-0 lg:col-span-2">
         <TodayCard
-          state={todayState}
+          overview={todayOverview}
+          loadState={workoutsFailed && todayOverview.runs.length === 0 ? 'error' : 'ready'}
+          onRetry={() => void loadDashboard()}
           stepSegments={stepSegments}
           delivery={todayDelivery}
           onOpenWorkout={handleOpenWorkout}
           onOpenResult={handleOpenTodayResult}
           canOpenWorkout={Boolean(athleteEmail)}
         />
+        </div>
 
+        <div className="min-w-0 lg:col-span-2">
         <ThisWeekCard
           ring={weekRing}
           scores={weekScores}
@@ -475,6 +483,7 @@ export function Home() {
           changeItems={weekChangeItems}
           rangeLabel={weekRangeLabel}
         />
+        </div>
       </div>
 
       {insightText ? (

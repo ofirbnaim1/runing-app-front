@@ -1165,19 +1165,22 @@ body::after {
   }
 }
 
-/* B11: workout route map (Leaflet). Tiles are dimmed to sit on the dark glass. */
+/* B11/W5: workout route map (MapLibre GL, 3D terrain). */
+.g-route-map-shell { width: 100%; }
+.g-route-map-shell:fullscreen { background: #1a1722; }
+.g-route-map-shell:fullscreen .g-route-map { height: 100vh; border-radius: 0; border: 0; }
 .g-route-map {
+  position: relative;
   width: 100%;
-  height: 320px;
+  height: 340px;
   min-height: 240px;
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--g-hair);
   background: #1a1722;
 }
-.g-route-map .leaflet-tile-pane { filter: brightness(0.82) contrast(0.95) saturate(0.85); }
-.g-route-map .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; font-size: 20px; }
-.g-route-map .leaflet-control-attribution { font-size: 11px; }
+.g-route-map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+.g-route-map .maplibregl-ctrl-attrib { font-size: 11px; }
 
 /* RTL: values that must keep their left-to-right shape (numbers, emails, secrets). */
 .g-num { unicode-bidi: isolate; }

@@ -64,3 +64,19 @@ test('a key defined in several dictionary files has one translation', () => {
   }
   assert.deepEqual(conflicts, []);
 });
+
+test('keys are never lowercased or built from template strings before t()', () => {
+  const bad: string[] = [];
+  for (const file of sourceFiles('src')) {
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(/(?<![\w.$])t\(\s*(?:[\w.]+\.toLowerCase\(\)|`[^`]*\$\{)/g)) bad.push(`${file}: ${m[0]}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('score helpers build no English sentences by hand', () => {
+  const text = readFileSync('src/app/utils/planScores.ts', 'utf8');
+  const literals = [...text.matchAll(/`([^`]*)`/g)].map((m) => m[1]);
+  const english = literals.filter((l) => /(of|done|due|on target|percent|workouts?)/i.test(l.replace(/\$\{[^}]*\}/g, '')));
+  assert.deepEqual(english, []);
+});

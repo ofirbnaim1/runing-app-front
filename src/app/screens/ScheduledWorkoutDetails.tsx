@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
-import { Link2, Link2Off, Repeat, Watch } from 'lucide-react';
+import { Link2, Link2Off, Pencil, Repeat, Watch } from 'lucide-react';
 import type { AssignedWorkout } from '../api/planning-contracts';
 import type { WorkoutSummaryListItemDto } from '../api/contracts';
 import type { UnifiedWorkoutPreviewState } from './scheduledWorkoutTypes';
@@ -18,10 +18,15 @@ import {
 import { GlassCard, GlassLoadingState, PageHeader, Ring, StatTile, StatusBadge, ToneBadge } from '../components/glass';
 import { GarminDeliveryStatus } from '../components/planning/GarminDeliveryStatus';
 import { KeySessionBadge } from '../components/planning/KeySessionBadge';
+import { CustomizedBadge, WorkoutCodeChip } from '../components/planning/WorkoutCodeChip';
+import { AssignmentContentEditor, type AssignmentContentSaved } from '../components/planning/AssignmentContentEditor';
+import { canEditAssignmentContent } from '../components/planning/assignment-edit';
+import { getPlanningSession } from '../planning-session';
 import { isKeySession } from '../components/planning/key-session';
 import { cn } from '../components/ui/utils';
 import { useSession } from '../session-provider';
 import { PageBackNavigation } from '../components/PageBackNavigation';
+import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { formatAppDate, formatDistanceValue, formatDuration, formatPace } from '../utils/formatters';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
@@ -96,9 +101,11 @@ export function ScheduledWorkoutDetails() {
   const location = useLocation();
   const navigate = useNavigate();
   const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
-  const routeState = location.state as (Partial<UnifiedWorkoutPreviewState> & { source?: string; backNavigation?: { to: string; label: string } }) | null;
+  const routeState = location.state as (Partial<UnifiedWorkoutPreviewState> & { source?: string; athleteName?: string; backNavigation?: { to: string; label: string } }) | null;
   const clubId = routeState?.clubId?.trim() || authContext?.club?.clubId?.trim() || '';
-  const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
+  // A push notification deep link carries the athlete in the query string (there is no route state).
+  const queryAthleteEmail = new URLSearchParams(location.search).get('athleteEmail')?.trim() || '';
+  const athleteEmail = routeState?.athleteEmail?.trim() || queryAthleteEmail || sessionAthleteEmail;
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   const backFallback = isAthlete
     ? { to: '/workouts', label: tk('Workouts') }
@@ -112,6 +119,9 @@ export function ScheduledWorkoutDetails() {
   const [runsLoading, setRunsLoading] = useState(false);
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkError, setLinkError] = useState('');
+  // Coach only: "Edit for this workout" opens the builder on this athlete's copy.
+  const [editOpen, setEditOpen] = useState(false);
+  const [editNotice, setEditNotice] = useState<{ message: string; warning: string } | null>(null);
 
   useEffect(() => {
     if (!assignedWorkoutId || !athleteEmail || !clubId) {
@@ -192,6 +202,11 @@ export function ScheduledWorkoutDetails() {
       : response));
   };
 
+  const handleContentSaved = (result: AssignmentContentSaved) => {
+    setWorkout((current) => (current ? { ...current, ...result.assignment } : result.assignment));
+    setEditNotice({ message: result.message, warning: result.garminWarning });
+  };
+
   const handleLink = async (activityId: string) => {
     if (!workout || linkBusy) return;
     try {
@@ -255,6 +270,9 @@ export function ScheduledWorkoutDetails() {
   const durationSeconds = workout.estimatedDurationSeconds ?? preview?.durationSeconds ?? null;
   const executionStatus = readExecutionStatus(workout);
   const notes = normalizeBlockText(workout.notes);
+  const description = normalizeBlockText(workout.description);
+  const canEdit = !isAthlete && canEditAssignmentContent(workout);
+  const planningSession = getPlanningSession();
   const coach = workout.createdByCoachEmail?.trim() || workout.coachEmail?.trim() || '';
   const linkedActivityId = workout.garminActivityId?.trim() || '';
   const compliance = workout.compliance ?? null;
@@ -292,6 +310,14 @@ export function ScheduledWorkoutDetails() {
           <div className="flex flex-wrap items-center gap-2">
             {executionStatus ? <StatusBadge status={executionStatus} /> : null}
             {isKeySession(workout) ? <KeySessionBadge /> : null}
+            {!isAthlete && workout.isCustomized ? <CustomizedBadge /> : null}
+            {!isAthlete ? <WorkoutCodeChip code={workout.code} /> : null}
+            {canEdit ? (
+              <button type="button" className="g-btn" onClick={() => setEditOpen(true)}>
+                <Pencil aria-hidden="true" className="h-4 w-4" />
+                {t('Edit for this workout')}
+              </button>
+            ) : null}
             {compliance?.scorePercent != null ? (
               <ToneBadge tone="neutral" plain>{t('{percent}% compliance', { percent: Math.round(compliance.scorePercent) })}</ToneBadge>
             ) : null}
@@ -299,12 +325,26 @@ export function ScheduledWorkoutDetails() {
         )}
       />
 
+      {editNotice ? (
+        <div className="flex min-w-0 flex-col gap-2" data-testid="edit-notice">
+          <PlanningNotice tone="success">{editNotice.message}</PlanningNotice>
+          {editNotice.warning ? <PlanningNotice tone="error">{editNotice.warning}</PlanningNotice> : null}
+        </div>
+      ) : null}
+
       {delivery ? (
         <GarminDeliveryStatus delivery={delivery} onAction={isAthlete ? (path) => navigate(path) : undefined} />
       ) : null}
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4 lg:order-1">
+          {description ? (
+            <GlassCard as="section" aria-labelledby="workout-description-title" className="flex flex-col gap-2">
+              <h2 className="g-label m-0" id="workout-description-title">{t('About this workout')}</h2>
+              <p className="m-0 whitespace-pre-line text-[15px] leading-6 text-g-text">{description}</p>
+            </GlassCard>
+          ) : null}
+
           {notes ? (
             <GlassCard as="section" aria-labelledby="coach-note-title" className="flex flex-col gap-2">
               <h2 className="g-label m-0" id="coach-note-title">{t('Coach note')}</h2>
@@ -461,6 +501,17 @@ export function ScheduledWorkoutDetails() {
           </div>
         </div>
       </div>
+      {canEdit ? (
+        <AssignmentContentEditor
+          assignment={editOpen ? workout : null}
+          athleteName={routeState?.athleteName?.trim() || workout.athleteEmail || ''}
+          clubId={clubId || planningSession.clubId}
+          coachEmail={planningSession.coachEmail}
+          onClose={() => setEditOpen(false)}
+          onSaved={handleContentSaved}
+        />
+      ) : null}
     </div>
   );
 }
+
