@@ -151,7 +151,7 @@ function RunRow({ run, index, onOpen }: { run: TodayRunRow; index: number; onOpe
       >
         <span className="flex min-w-0 items-center gap-2">
           {run.startTime ? <Ltr className="g-small g-muted shrink-0">{run.startTime}</Ltr> : null}
-          <span className="min-w-0 truncate text-sm">{title}</span>
+          <span className="min-w-0 truncate text-sm" dir="auto">{title}</span>
           {run.linked ? (
             <span className="inline-flex shrink-0 items-center gap-1 text-[11px] g-tone-planned" title={t('Linked to a planned workout')}>
               <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
