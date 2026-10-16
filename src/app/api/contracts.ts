@@ -1051,3 +1051,33 @@ export interface WorkoutStreamDto {
   zoneMethod?: string | null;
   zones?: WorkoutStreamZoneBoundDto[] | null;
 }
+
+// ---- feat/web-push: coach phone notifications (see backend docs/api-contract.md "Web Push for coaches") ----
+
+/** GET /api/notifications/push/config: enabled is false (and publicKey empty) when the server has no VAPID keys. */
+export interface PushConfigDto {
+  enabled: boolean;
+  publicKey: string;
+}
+
+/** POST /api/notifications/push/subscriptions body: PushSubscription.toJSON() plus an optional device label. */
+export interface SavePushSubscriptionRequestDto {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+  deviceLabel?: string;
+}
+
+export interface PushSubscriptionStatusDto {
+  subscriptionCount: number;
+}
+
+export interface PushTestResultDto {
+  enabled: boolean;
+  sent: number;
+  subscriptionCount: number;
+}
+
+/** GET/PUT /api/notifications/preferences. */
+export interface NotificationPreferencesDto {
+  workoutCompleted: boolean;
+}

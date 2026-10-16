@@ -1,0 +1,281 @@
+import { useCallback, useEffect, useState } from 'react';
+import { BellRing, Loader2, Smartphone } from 'lucide-react';
+import { toApiError } from '../api/client';
+import {
+  deletePushSubscription,
+  fetchNotificationPreferences,
+  fetchPushConfig,
+  savePushSubscription,
+  sendPushTest,
+  updateNotificationPreferences,
+} from '../api/notifications';
+import { t } from '../i18n/i18n.ts';
+import {
+  describeDevice,
+  isIosDevice,
+  resolvePushSupportState,
+  urlBase64ToUint8Array,
+  type PushSupportState,
+} from '../utils/pushSupport';
+
+// Settings card (coach side): turn Web Push on for this phone/browser and choose what to be told about.
+
+export interface PushNotificationsCardViewProps {
+  state: PushSupportState;
+  busy: boolean;
+  /** Error from the last action; shown as an alert. */
+  error: string;
+  /** Positive feedback from the last action; shown as status. */
+  message: string;
+  workoutCompleted: boolean;
+  onEnable: () => void;
+  onDisable: () => void;
+  onTest: () => void;
+  onToggleWorkoutCompleted: (next: boolean) => void;
+}
+
+function statusText(state: PushSupportState) {
+  switch (state) {
+    case 'enabled':
+      return t('Notifications are on for this device.');
+    case 'denied':
+      return t('Notifications are blocked for this site. Allow them in your browser or phone settings, then come back.');
+    case 'server-disabled':
+      return t('Phone notifications are not available yet. Ask the app owner to finish the setup.');
+    case 'unsupported':
+      return t("This browser can't show phone notifications. Try Chrome on Android or the installed app on iPhone.");
+    case 'checking':
+      return t('Checking notification support...');
+    case 'ios-install':
+      return t('On iPhone, notifications work only from the app installed on your Home Screen.');
+    default:
+      return t('Get a notification on this device when an athlete finishes a scheduled workout.');
+  }
+}
+
+export function PushNotificationsCardView({
+  state,
+  busy,
+  error,
+  message,
+  workoutCompleted,
+  onEnable,
+  onDisable,
+  onTest,
+  onToggleWorkoutCompleted,
+}: PushNotificationsCardViewProps) {
+  return (
+    <section id="settings-notifications" aria-labelledby="settings-notifications-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-3">
+      <h2 id="settings-notifications-title" className="g-label m-0">{t('Phone notifications')}</h2>
+      <div className="flex min-w-0 items-start gap-3">
+        <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
+        <p className="g-small g-sub m-0 min-w-0 flex-1 break-words leading-relaxed" data-push-state={state}>{statusText(state)}</p>
+      </div>
+
+      {state === 'ios-install' ? (
+        <ol className="m-0 flex list-decimal flex-col gap-1 ps-9 text-sm text-g-text">
+          <li>{t('Open this page in Safari.')}</li>
+          <li>{t('Tap Share, then Add to Home Screen.')}</li>
+          <li>{t('Open the app from your Home Screen and return to Settings.')}</li>
+        </ol>
+      ) : null}
+
+      {state === 'can-enable' ? (
+        <button type="button" className="g-btn g-btn-accent g-btn-block min-h-11" disabled={busy} onClick={onEnable}>
+          {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : <BellRing aria-hidden="true" />}
+          {t('Turn on notifications')}
+        </button>
+      ) : null}
+
+      {state === 'enabled' ? (
+        <>
+          <label className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 text-[14.5px] text-g-text">
+            <span className="min-w-0 flex-1">{t('When an athlete finishes a scheduled workout')}</span>
+            <input
+              type="checkbox"
+              role="switch"
+              className="h-6 w-6 shrink-0 cursor-pointer accent-[var(--g-accent)]"
+              checked={workoutCompleted}
+              disabled={busy}
+              onChange={(event) => onToggleWorkoutCompleted(event.target.checked)}
+            />
+          </label>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button type="button" className="g-btn min-h-11 sm:flex-1" disabled={busy} onClick={onTest}>
+              {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
+              {t('Send a test notification')}
+            </button>
+            <button type="button" className="g-btn min-h-11 sm:flex-1" disabled={busy} onClick={onDisable}>
+              {t('Turn off on this device')}
+            </button>
+          </div>
+        </>
+      ) : null}
+
+      {error ? <p role="alert" className="m-0 text-sm text-[var(--g-negative)]">{error}</p> : null}
+      {message ? <p role="status" className="m-0 text-sm text-g-text">{message}</p> : null}
+    </section>
+  );
+}
+
+function readEnvironment() {
+  const nav = typeof navigator === 'undefined' ? null : navigator;
+  const standalone = typeof window !== 'undefined'
+    && (((nav as unknown as { standalone?: boolean } | null)?.standalone === true)
+      || (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches));
+  return {
+    isIos: nav ? isIosDevice(nav.userAgent, nav.platform, nav.maxTouchPoints) : false,
+    isStandalone: standalone,
+    hasServiceWorker: !!nav && 'serviceWorker' in nav,
+    hasPushManager: typeof window !== 'undefined' && 'PushManager' in window,
+    hasNotification: typeof window !== 'undefined' && 'Notification' in window,
+    permission: (typeof Notification === 'undefined' ? 'default' : Notification.permission) as 'default' | 'granted' | 'denied',
+  };
+}
+
+async function currentSubscription(): Promise<PushSubscription | null> {
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    return await registration.pushManager.getSubscription();
+  } catch {
+    return null;
+  }
+}
+
+export function PushNotificationsCard() {
+  const [serverEnabled, setServerEnabled] = useState<boolean | null>(null);
+  const [publicKey, setPublicKey] = useState('');
+  const [subscribed, setSubscribed] = useState(false);
+  const [permission, setPermission] = useState(() => readEnvironment().permission);
+  const [workoutCompleted, setWorkoutCompleted] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const env = readEnvironment();
+
+  useEffect(() => {
+    let cancelled = false;
+    const supported = env.hasServiceWorker && env.hasPushManager && env.hasNotification && !(env.isIos && !env.isStandalone);
+    if (!supported) return undefined;
+
+    void (async () => {
+      try {
+        const [config, subscription] = await Promise.all([fetchPushConfig(), currentSubscription()]);
+        if (cancelled) return;
+        setServerEnabled(config.enabled);
+        setPublicKey(config.publicKey);
+        setSubscribed(!!subscription);
+        if (config.enabled) {
+          try {
+            const prefs = await fetchNotificationPreferences();
+            if (!cancelled) setWorkoutCompleted(prefs.workoutCompleted);
+          } catch {
+            // The default (on) stays; the toggle reports a real error when used.
+          }
+        }
+      } catch (err) {
+        if (cancelled) return;
+        setServerEnabled(false);
+        setError(toApiError(err).message);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // The environment flags never change during the page's life.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const run = useCallback(async (action: () => Promise<void>) => {
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await action();
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const handleEnable = () => {
+    // requestPermission must start inside the click handler (iOS/Safari require a user gesture).
+    void run(async () => {
+      const result = await Notification.requestPermission();
+      setPermission(result === 'granted' || result === 'denied' ? result : 'default');
+      if (result !== 'granted') return;
+
+      const registration = await navigator.serviceWorker.ready;
+      const subscription = (await registration.pushManager.getSubscription())
+        ?? (await registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+        }));
+      const json = subscription.toJSON();
+      if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
+        throw new Error(t('Something went wrong. Please try again.'));
+      }
+
+      await savePushSubscription({
+        endpoint: json.endpoint,
+        keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+        deviceLabel: describeDevice(navigator.userAgent, navigator.platform, navigator.maxTouchPoints),
+      });
+      setSubscribed(true);
+      setMessage(t('Notifications are on for this device.'));
+    });
+  };
+
+  const handleDisable = () => {
+    void run(async () => {
+      const subscription = await currentSubscription();
+      if (subscription) {
+        const endpoint = subscription.endpoint;
+        await subscription.unsubscribe();
+        await deletePushSubscription(endpoint);
+      }
+      setSubscribed(false);
+      setMessage(t('Notifications are off for this device.'));
+    });
+  };
+
+  const handleTest = () => {
+    void run(async () => {
+      const result = await sendPushTest();
+      setMessage(result.sent > 0
+        ? t('Test notification sent. It should appear in a few seconds.')
+        : t('No device received the test. Turn notifications off and on again.'));
+    });
+  };
+
+  const handleToggle = (next: boolean) => {
+    const previous = workoutCompleted;
+    setWorkoutCompleted(next);
+    void run(async () => {
+      try {
+        const saved = await updateNotificationPreferences({ workoutCompleted: next });
+        setWorkoutCompleted(saved.workoutCompleted);
+      } catch (err) {
+        setWorkoutCompleted(previous);
+        throw err;
+      }
+    });
+  };
+
+  const state = resolvePushSupportState({ ...env, permission, serverEnabled, subscribed });
+  return (
+    <PushNotificationsCardView
+      state={state}
+      busy={busy}
+      error={error}
+      message={message}
+      workoutCompleted={workoutCompleted}
+      onEnable={handleEnable}
+      onDisable={handleDisable}
+      onTest={handleTest}
+      onToggleWorkoutCompleted={handleToggle}
+    />
+  );
+}

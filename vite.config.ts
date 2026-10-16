@@ -33,6 +33,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,
+        // Web Push handlers live in public/push-sw.js (copied to the site root) and are pulled into the generated worker.
+        importScripts: ['push-sw.js'],
       },
       includeAssets: ['favicon.ico', 'robots.txt', 'icons/apple-touch-icon.png'],
       manifest: {
