@@ -50,8 +50,8 @@ function Metric({ label, value, sub }: { label: string; value: string; sub?: str
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
       <span className="g-small g-muted">{label}</span>
-      <span className="g-num text-sm text-g-text" dir="ltr" style={{ textAlign: 'start' }}>{value}</span>
-      {sub ? <span className="g-small g-muted g-num" dir="ltr" style={{ textAlign: 'start' }}>{sub}</span> : null}
+      <span className="g-num text-sm font-medium text-g-text">{value}</span>
+      {sub ? <span className="g-small g-muted g-num">{sub}</span> : null}
     </div>
   );
 }
@@ -68,7 +68,7 @@ function WorkoutBlock({ athlete, workout, onOpen }: { athlete: CoachDayAthlete; 
   return (
     <button
       type="button"
-      className="flex w-full min-w-0 flex-col gap-2.5 rounded-g-md border border-g-hair bg-transparent p-3 text-start transition-colors hover:border-g-hair-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent"
+      className="g-tile flex w-full min-w-0 flex-col gap-2.5 p-3 text-start transition-colors hover:border-g-hair-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent"
       onClick={() => onOpen({ kind: 'workout', athlete, workout })}
       aria-label={t('Open {name} of {athlete}', { name: workout.name, athlete: athlete.displayName })}
     >
@@ -137,13 +137,13 @@ function RunBlock({ athlete, run, onOpen }: { athlete: CoachDayAthlete; run: Coa
   return (
     <button
       type="button"
-      className="flex w-full min-w-0 items-center justify-between gap-3 rounded-g-md border border-dashed border-g-hair bg-transparent p-3 text-start hover:border-g-hair-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent"
+      className="g-tile flex w-full min-w-0 items-center justify-between gap-3 border-dashed p-3 text-start hover:border-g-hair-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent"
       onClick={() => onOpen({ kind: 'run', athlete, run })}
       aria-label={t('Open unplanned run of {athlete}', { athlete: athlete.displayName })}
     >
       <span className="flex min-w-0 flex-col gap-0.5">
         <span className="g-small g-sub">{t('Unplanned run')}</span>
-        <span className="g-num text-sm text-g-text" dir="ltr" style={{ textAlign: 'start' }}>
+        <span className="g-num text-sm font-medium text-g-text">
           {km(run.distanceKm)} · {formatDuration(run.durationSeconds)}
           {run.avgPaceSecondsPerKm ? ` · ${formatPace(run.avgPaceSecondsPerKm)}` : ''}
         </span>
@@ -162,6 +162,7 @@ export function DayAthleteCard({ athlete, athleteLink, onOpen }: DayAthleteCardP
   const flags = athlete.flags.map(describeFlag).filter(Boolean);
   const isRest = athlete.status === 'rest';
   const total = athlete.workouts.length;
+  const subline = [athlete.groupName, total > 1 ? tn(total, '{count} workout', '{count} workouts') : ''].filter(Boolean).join(' · ');
 
   return (
     <GlassCard as="li" padding="sm" className="flex min-w-0 list-none flex-col gap-3" data-day-status={athlete.status}>
@@ -170,9 +171,7 @@ export function DayAthleteCard({ athlete, athleteLink, onOpen }: DayAthleteCardP
           <GlassAvatar name={athlete.displayName} email={athlete.email} size="sm" />
           <span className="flex min-w-0 flex-col">
             <span className="truncate text-sm font-semibold text-g-text">{athlete.displayName}</span>
-            <span className="g-small g-muted truncate">
-              {[athlete.groupName, total > 1 ? tn(total, '{count} workout', '{count} workouts') : ''].filter(Boolean).join(' · ') || EMPTY_METRIC}
-            </span>
+            {subline ? <span className="g-small g-muted truncate">{subline}</span> : null}
           </span>
         </Link>
         {status ? (
