@@ -66,8 +66,11 @@ test('the hub card is a compact teaser that links to the day page, not a second 
   assert.doesNotMatch(hub, /Upcoming · next 3 days/);
 });
 
-test('the coach nav has a Training day entry', () => {
+test('the dock keeps its items; the hub is the entry to the training day', () => {
   const nav = read('src/app/navigation/primaryNavigation.ts');
-  assert.match(nav, /key: 'day', label: t\('Day'\), title: t\('Training day: who did what'\), path: '\/planning\/day'/);
-  assert.match(read('src/app/components/shell/usePrimaryNav.ts'), /day: CalendarCheck/);
+  assert.doesNotMatch(nav, /planning\/day'\s*\}/);
+  assert.match(nav, /pathname === '\/planning\/day'/);
+  const hub = read('src/app/screens/PlanningDashboard.tsx');
+  assert.match(hub, /actions={<><Link className="g-btn g-btn-accent g-btn-sm" to=\{DAY_ROUTE\}/);
+  assert.match(hub, /t\('Training day'\)/);
 });

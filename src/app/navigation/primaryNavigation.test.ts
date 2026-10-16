@@ -11,10 +11,10 @@ test('athletes get Home, Calendar, Workouts, Progress and You in that order', ()
   assert.deepEqual(labels(items), ['Home', 'Calendar', 'Workouts', 'Progress', 'You']);
 });
 
-test('coaches get Today, Day, Athletes, Schedule, Library and You', () => {
+test('coaches get Today, Athletes, Calendar, Library and You', () => {
   const items = buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: false });
-  assert.deepEqual(paths(items), ['/planning', '/planning/day', '/planning/athletes', '/planning/assignments', '/planning/templates', '/settings']);
-  assert.deepEqual(labels(items), ['Today', 'Day', 'Athletes', 'Schedule', 'Library', 'You']);
+  assert.deepEqual(paths(items), ['/planning', '/planning/athletes', '/planning/assignments', '/planning/templates', '/settings']);
+  assert.deepEqual(labels(items), ['Today', 'Athletes', 'Schedule', 'Library', 'You']);
   assert.equal(items.find((item) => item.key === 'schedule')?.title, 'Scheduled workouts');
 });
 
@@ -22,7 +22,7 @@ test('the global owner sees Owner, after the coach items when they also coach', 
   assert.deepEqual(paths(buildPrimaryNavItems({ isAthlete: false, showCoach: false, showOwner: true })), ['/owner', '/settings']);
   assert.deepEqual(
     labels(buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: true })),
-    ['Today', 'Day', 'Athletes', 'Schedule', 'Library', 'Owner', 'You'],
+    ['Today', 'Athletes', 'Schedule', 'Library', 'Owner', 'You'],
   );
 });
 
@@ -73,13 +73,13 @@ test('coach sections each own their planning pages', () => {
     assert.equal(isPrimaryNavItemActive('/planning', pathname, false), true, pathname);
   }
   assert.equal(isPrimaryNavItemActive('/planning', '/planning/athletes', false), false);
+  // The training day is reached from the hub, so Today stays highlighted there.
+  assert.equal(isPrimaryNavItemActive('/planning', '/planning/day', false), true);
   for (const pathname of ['/planning/athletes', '/planning/athlete-view', '/planning/groups', '/planning/members', '/coach/athletes', '/workout/1']) {
     assert.equal(isPrimaryNavItemActive('/planning/athletes', pathname, false), true, pathname);
   }
   assert.equal(isPrimaryNavItemActive('/planning/athletes', '/workout/1', true), false);
   assert.equal(isPrimaryNavItemActive('/planning/assignments', '/planning/assignments', false), true);
-  assert.equal(isPrimaryNavItemActive('/planning/day', '/planning/day', false), true);
-  assert.equal(isPrimaryNavItemActive('/planning', '/planning/day', false), false);
   assert.equal(isPrimaryNavItemActive('/planning/templates', '/planning/planned-workouts', false), true);
   assert.equal(isPrimaryNavItemActive('/planning/templates', '/settings', false), false);
 });

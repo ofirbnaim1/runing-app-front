@@ -214,7 +214,7 @@ export function PlanningDashboard() {
       <PageHeader
         title={t('Today')}
         subtitle={subtitle}
-        actions={<WeekNavigator label={t('Team week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} />}
+        actions={<><Link className="g-btn g-btn-accent g-btn-sm" to={DAY_ROUTE}>{t('Training day')}</Link><WeekNavigator label={t('Team week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} /></>}
       />
 
       {dashboard.status === 'loading' ? (
@@ -261,7 +261,7 @@ export function PlanningDashboard() {
                   </ul>
                 </>
               )}
-              <Link className="g-btn g-btn-sm self-start" to={DAY_ROUTE}>{t('Open the training day')}</Link>
+              <Link className="g-btn g-btn-accent g-btn-sm self-start" to={DAY_ROUTE}>{t('Open the training day')}</Link>
             </GlassCard>
           </div>
 

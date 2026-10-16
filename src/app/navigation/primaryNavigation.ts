@@ -3,7 +3,7 @@
 //
 // Labels are shown under the icons, so each one is a short word (8 characters at most).
 //   Athlete: Home · Calendar · Workouts · Progress · You
-//   Coach:   Today · Day · Athletes · Schedule · Library · You   (+ Owner for a global owner)
+//   Coach:   Today · Athletes · Schedule · Library · You   (+ Owner for a global owner)
 //   Owner:   Owner · You
 
 import { GLOSSARY } from '../copy/glossary.ts';
@@ -16,7 +16,6 @@ export type PrimaryNavKey =
   | 'progress'
   | 'coach'
   | 'today'
-  | 'day'
   | 'athletes'
   | 'schedule'
   | 'library'
@@ -56,7 +55,6 @@ const athleteItems = (): PrimaryNavItem[] => [
 
 const coachItems = (): PrimaryNavItem[] => [
   { key: 'today', label: GLOSSARY.today, title: t('Today: who needs you'), path: '/planning' },
-  { key: 'day', label: t('Day'), title: t('Training day: who did what'), path: '/planning/day' },
   { key: 'athletes', label: GLOSSARY.athletes, title: t('Athletes and groups'), path: '/planning/athletes' },
   { key: 'schedule', label: GLOSSARY.schedule, title: GLOSSARY.scheduledWorkouts, path: '/planning/assignments' },
   { key: 'library', label: GLOSSARY.library, title: t('Library: your reusable workouts'), path: '/planning/templates' },
@@ -107,7 +105,7 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
         // The athlete's single "Coach" entry covers the whole coach workspace.
         return pathname === path || pathname.startsWith('/planning/') || pathname === '/coach' || pathname.startsWith('/coach/');
       }
-      return pathname === path || pathname === '/' || pathname === '/dashboard' || pathname === '/coach';
+      return pathname === path || pathname === '/' || pathname === '/dashboard' || pathname === '/coach' || pathname === '/planning/day';
     case '/planning/athletes':
       return pathname === path
         || pathname === '/planning/athlete-view'
@@ -116,8 +114,6 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
         || pathname.startsWith('/coach/')
         // A coach opens a run from an athlete's overview.
         || (!showWorkouts && isWorkoutPage(pathname));
-    case '/planning/day':
-      return pathname === path;
     case '/planning/assignments':
       return pathname === path;
     case '/planning/templates':
