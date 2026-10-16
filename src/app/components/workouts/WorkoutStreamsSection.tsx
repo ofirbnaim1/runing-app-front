@@ -62,29 +62,33 @@ function StreamContent({ stream, plan }: { stream: WorkoutStreamDto; plan?: Plan
         <GlassCard as="section" aria-labelledby="splits-heading" className="flex min-w-0 flex-col gap-3">
           <h2 id="splits-heading" className="g-label m-0">{t('Splits per km')}</h2>
           <div className="w-full overflow-x-auto">
+            {/* The km column reads with the page; every number column is end-aligned under an end-aligned header,
+                so the digits line up in both directions. */}
             <table className="w-full border-collapse" data-testid="km-splits-table">
               <thead>
-                <tr className="border-b border-[var(--g-hair)] text-start text-xs font-semibold uppercase tracking-[0.08em] text-g-muted">
-                  <th className="py-2 pe-1.5">{t('Km')}</th>
-                  <th className="py-2 pe-2">{t('Time (min:sec)')}</th>
-                  <th className="py-2 pe-2">{t('Pace (min/km)')}</th>
-                  <th className="py-2 pe-2">{t('HR (bpm)')}</th>
-                  {hasGrade ? <th className="py-2 pe-2">{t('Grade %')}</th> : null}
-                  <th className="py-2 text-end">{t('Climb (m)')}</th>
+                <tr className="border-b border-[var(--g-hair)] text-xs font-semibold uppercase tracking-[0.08em] text-g-muted">
+                  <th className="py-2 pe-3 text-start">{t('Km')}</th>
+                  <th className="py-2 ps-3 text-end">{t('Time (min:sec)')}</th>
+                  <th className="py-2 ps-3 text-end">{t('Pace (min/km)')}</th>
+                  <th className="py-2 ps-3 text-end">{t('HR (bpm)')}</th>
+                  {hasGrade ? <th className="py-2 ps-3 text-end">{t('Grade %')}</th> : null}
+                  <th className="py-2 ps-3 text-end">{t('Climb (m)')}</th>
                 </tr>
               </thead>
               <tbody>
                 {splitRows.map((row) => (
-                  <tr key={row.key} className="border-b border-[var(--g-hair-soft)] last:border-b-0">
-                    <th scope="row" className="py-3 pe-2 text-start text-sm font-semibold text-g-text">{row.label}</th>
-                    <td className="whitespace-nowrap py-3 pe-2 text-sm tabular-nums text-g-text-2">{row.time}</td>
-                    <td className="whitespace-nowrap py-3 pe-2 text-sm font-semibold tabular-nums text-g-text">
-                      {row.pace}
-                      {row.fastest ? <span className="g-small ms-2 text-g-accent-soft">{t('fastest')}</span> : null}
-                    </td>
-                    <td className="whitespace-nowrap py-3 pe-2 text-sm tabular-nums text-g-text-2">{row.hr}</td>
-                    {hasGrade ? <td className="whitespace-nowrap py-3 pe-2 text-sm tabular-nums text-g-text-2" data-testid="km-split-grade">{ltr(row.grade)}</td> : null}
-                    <td className="whitespace-nowrap py-3 text-end text-sm tabular-nums text-g-text-2">{row.elevation}</td>
+                  <tr key={row.key} className="border-b border-[var(--g-hair-soft)] last:border-b-0" data-fastest={row.fastest ? 'true' : undefined}>
+                    <th scope="row" className="py-3 pe-3 text-start text-sm font-semibold text-g-text">
+                      <span className="inline-flex items-center gap-2">
+                        {row.label}
+                        {row.fastest ? <span className="g-badge g-badge-good g-badge-plain">{t('fastest')}</span> : null}
+                      </span>
+                    </th>
+                    <td className="whitespace-nowrap py-3 ps-3 text-end text-sm tabular-nums text-g-text-2"><bdi dir="ltr">{row.time}</bdi></td>
+                    <td className="whitespace-nowrap py-3 ps-3 text-end text-sm font-semibold tabular-nums text-g-text"><bdi dir="ltr">{row.pace}</bdi></td>
+                    <td className="whitespace-nowrap py-3 ps-3 text-end text-sm tabular-nums text-g-text-2"><bdi dir="ltr">{row.hr}</bdi></td>
+                    {hasGrade ? <td className="whitespace-nowrap py-3 ps-3 text-end text-sm tabular-nums text-g-text-2" data-testid="km-split-grade">{ltr(row.grade)}</td> : null}
+                    <td className="whitespace-nowrap py-3 ps-3 text-end text-sm tabular-nums text-g-text-2"><bdi dir="ltr">{row.elevation}</bdi></td>
                   </tr>
                 ))}
               </tbody>
@@ -97,15 +101,7 @@ function StreamContent({ stream, plan }: { stream: WorkoutStreamDto; plan?: Plan
         <h2 id="zones-heading" className="g-label m-0">{t('Time in heart-rate zones')}</h2>
         {zoneMinutes ? (
           <>
-            <HrZoneBar minutes={zoneMinutes} />
-            {stream.zones && stream.zones.length > 0 ? (
-              <p className="g-small g-muted m-0">
-                {[1, 2, 3, 4, 5].map((zone) => {
-                  const range = formatZoneRange(stream, zone);
-                  return range ? `Z${zone} ${range}` : null;
-                }).filter(Boolean).join(' · ')}
-              </p>
-            ) : null}
+            <HrZoneBar minutes={zoneMinutes} ranges={[1, 2, 3, 4, 5].map((zone) => formatZoneRange(stream, zone))} />
           </>
         ) : (
           <p className="g-small g-muted m-0" data-testid="workout-no-zones">{t('No heart-rate data or zones for this run.')}</p>

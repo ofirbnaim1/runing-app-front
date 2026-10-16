@@ -90,10 +90,15 @@ export function CommentBubble({
       ) : null}
       <div
         className={cn(
-          'min-w-0 whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[14.5px] leading-relaxed',
+          // Messenger-style bubbles: mine on the accent gradient with a tail at the bottom-right, theirs on a
+          // light frosted surface with a tail at the bottom-left. The coach's surface carries the periwinkle
+          // "plan" tint so the two voices read apart even without the author line.
+          'min-w-0 whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[14.5px] leading-relaxed shadow-[0_1px_2px_rgba(0,0,0,0.35)]',
           mine
-            ? 'bg-[var(--g-grad)] text-[var(--g-on-accent)]'
-            : 'border border-[var(--g-hair)] bg-[var(--g-surface-tile)] text-g-text',
+            ? 'rounded-br-[6px] bg-[var(--g-grad)] text-[var(--g-on-accent)]'
+            : isCoach
+              ? 'rounded-bl-[6px] bg-[rgba(147,164,255,0.16)] text-g-text shadow-[inset_0_0_0_1px_rgba(147,164,255,0.28)]'
+              : 'rounded-bl-[6px] bg-[rgba(255,255,255,0.11)] text-g-text shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)]',
           sending && 'opacity-70',
           failed && 'ring-2 ring-missed',
         )}
