@@ -23,7 +23,7 @@ import {
   type ProfileParsedValues,
 } from '../utils/profileUpdatePayload';
 import { t, tk } from '../i18n/i18n.ts';
-import { formatVdotValue, hasHeartRateErrors, isTrainingProfileUnavailable, validateHeartRateInputs, type HeartRateField } from '../utils/trainingProfile';
+import { hasHeartRateErrors, isTrainingProfileUnavailable, validateHeartRateInputs, type HeartRateField } from '../utils/trainingProfile';
 
 const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -428,7 +428,6 @@ export function Profile() {
     ? formatUserRole(profile.role, '-')
     : resolveCoachOwnerRoleLabel(authContext, '/settings') || formatUserRole(authContext?.role);
   const avatarUrl = profile ? form.profileImageUrl : authContext?.user?.profileImageUrl || '';
-  const vdotValue = training?.status === 'ready' ? formatVdotValue(training.data.vdot) : null;
   const fieldErrors = {
     ...(targetTimeError ? { goalTargetTime: targetTimeError } : {}),
     ...heartRateErrors,
@@ -493,8 +492,7 @@ export function Profile() {
           </section>
 
           {athleteMode ? (
-            <div className="grid grid-cols-3 gap-3" aria-label={t('Training summary')}>
-              <StatTile label={t('VDOT')} value={vdotValue ?? '—'} size="sm" className="items-center text-center" />
+            <div className="grid grid-cols-2 gap-3" aria-label={t('Training summary')}>
               <StatTile label={t('Goal')} value={form.goalTargetTime.trim() || '—'} size="sm" className="items-center text-center" />
               <StatTile label={t('Max HR')} value={form.maxHr.trim() || '—'} size="sm" className="items-center text-center" />
             </div>
