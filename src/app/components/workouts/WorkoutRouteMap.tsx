@@ -78,6 +78,8 @@ class ViewToggleControl implements IControl {
     button.type = 'button';
     button.style.fontWeight = '700';
     button.style.fontSize = '13px';
+    // The app's dark theme makes plain buttons near-white; MapLibre's control group is a white pill.
+    button.style.color = '#1f1b24';
     button.addEventListener('click', this.onClick);
     container.appendChild(button);
     this.container = container;
