@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import type { ExecutionStatus } from '../api/execution-status';
@@ -253,6 +253,17 @@ export function TrainingCalendar() {
           </>
         )}
       />
+
+      {viewMode === 'week' ? (
+        <Link
+          to={`/week?week=${toDayKey(rangeGrid.rangeStart)}`}
+          className="g-link inline-flex min-h-[44px] items-center gap-1.5 self-start text-sm"
+          data-testid="calendar-week-link"
+        >
+          {t('See this week day by day')}
+          <ChevronLeft className="h-4 w-4 ltr:rotate-180" aria-hidden="true" />
+        </Link>
+      ) : null}
 
       {error ? (
         <div role="alert" className="g-glass g-card flex flex-wrap items-center justify-between gap-3 border-missed/40 p-4 text-[13.5px] text-missed">

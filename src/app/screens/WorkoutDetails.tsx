@@ -322,7 +322,7 @@ export function WorkoutDetails() {
   }, [location.hash, routeState?.focusFeedback, workout?.activityId]);
 
   const toggleExpandedStep = (stepIndex: number) => setExpandedStepIndexes((current) => current.includes(stepIndex) ? current.filter((value) => value !== stepIndex) : [...current, stepIndex]);
-  const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[{ to: '/', label: t('Home') }, { to: '/calendar', label: t('Calendar') }, { to: '/planning/athlete-view', label: t('Athlete') }, { to: '/planning/assignments', label: t('Scheduled workouts') }]} className="self-start" />;
+  const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[{ to: '/', label: t('Home') }, { to: '/calendar', label: t('Calendar') }, { to: '/week', label: t('My week') }, { to: '/planning/athlete-view', label: t('Athlete') }, { to: '/planning/assignments', label: t('Scheduled workouts') }]} className="self-start" />;
 
   if (!athleteEmail) return <div className="app-screen flex flex-col gap-4 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] lg:px-0 lg:pt-0">{backNavigation}<GlassEmptyState title={t('Missing athlete context.')} className="mx-auto w-full max-w-md" /></div>;
   if (loading) return <GlassLoadingState label={t('Loading workout...')} />;

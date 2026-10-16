@@ -44,6 +44,7 @@ const SEGMENT_CLASS: Record<StructureSegmentKind, string> = {
 const BACK_ORIGINS = [
   { to: '/', label: tk('Home') },
   { to: '/calendar', label: tk('Calendar') },
+  { to: '/week', label: tk('My week') },
   { to: '/planning/athlete-view', label: GLOSSARY.athlete },
   { to: '/planning/assignments', label: GLOSSARY.scheduledWorkouts },
 ];

@@ -29,6 +29,7 @@ import { Terms } from "./screens/legal/Terms";
 import { Privacy } from "./screens/legal/Privacy";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
 import { TrainingCalendar } from "./screens/TrainingCalendar";
+import { AthleteWeek } from "./screens/AthleteWeek";
 import { WorkoutComparisonTablePoc } from "./screens/WorkoutComparisonTablePoc";
 import { LoadingState } from "./components/LoadingState";
 import { GlassEmptyState } from "./components/glass";
@@ -296,6 +297,10 @@ export const router = createBrowserRouter([
       {
         path: "/workouts",
         element: <ProtectedRoute><Workouts /></ProtectedRoute>,
+      },
+      {
+        path: "/week",
+        element: <ProtectedRoute><AthleteWeek /></ProtectedRoute>,
       },
       {
         path: "/calendar",
