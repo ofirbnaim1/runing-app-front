@@ -361,6 +361,8 @@ export const coachHe: Dictionary = {
   "Missing planning permission": "חסרה הרשאת תכנון",
   "Could not upload image": "לא ניתן היה להעלות את התמונה",
   "An athlete with this email already exists in this club.": "ספורטאי/ת עם האימייל הזה כבר קיים/ת במועדון.",
+  "This athlete's login was not found under the current email. Set the email shown in Club Members, save, and then change it.": "חשבון הכניסה של המתאמן/ת לא נמצא תחת האימייל הנוכחי. קבעו את האימייל שמופיע ב\"חברי המועדון\", שמרו, ואז שנו אותו.",
+  "The email cannot change while Garmin is connected or has history. Disconnect Garmin first.": "אי אפשר לשנות את האימייל כל עוד Garmin מחובר או שיש לו היסטוריה. קודם מנתקים את Garmin.",
   "This user already belongs to another club and cannot be added here.": "המשתמש/ת כבר שייך/ת למועדון אחר ולא ניתן להוסיף אותו/ה כאן.",
   "This user has multiple active memberships. Please contact an admin to fix memberships first.": "למשתמש/ת יש כמה חברויות פעילות. יש לפנות למנהל/ת מערכת כדי לתקן קודם את החברויות.",
   "Your account does not have permission to add athletes.": "לחשבון שלך אין הרשאה להוסיף ספורטאים.",
