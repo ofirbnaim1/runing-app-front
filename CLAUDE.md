@@ -15,7 +15,7 @@ The rules in this file are mandatory. Consult `docs/agents.md` when a task needs
 2. Preserve all pre-existing local changes; never reset, discard, stage, or reformat them without explicit approval.
 3. Read the nearest implementation, API contract, tests, and relevant docs before proposing a change.
 4. Treat `.env` and all credentials/tokens as sensitive. Never print, copy, commit, or document their values.
-5. Commit every completed change locally (one focused commit per logical change, after `npm test` and `npm run build`). Do not push, deploy, change production/test data, add dependencies, or trigger external side effects without explicit approval — pushing `main` triggers a Netlify deploy.
+5. Commit every completed change locally (one focused commit per logical change, after `npm test` and `npm run build`). Do not push, deploy, change production/test data, add dependencies, or trigger external side effects without explicit approval — pushing `main` triggers a Cloudflare Pages production deploy (`.github/workflows/deploy-cloudflare.yml`).
 
 ## Architecture map
 
@@ -75,5 +75,5 @@ There is currently no package script for linting or a standalone TypeScript type
 ## Documentation discipline
 
 - `docs/HANDOFF.md` records current repository state and known gaps; refresh it at meaningful handoffs.
-- `docs/frontend-integration.md`, `AUTH_FLOW.md`, `README.md`, and `NETLIFY_DEPLOY.md` contain useful history but may lag implementation. Verify claims against code and the backend.
+- `docs/frontend-integration.md`, `AUTH_FLOW.md`, `README.md`, and `NETLIFY_DEPLOY.md` (superseded by `CLOUDFLARE_DEPLOY.md`) contain useful history but may lag implementation. Verify claims against code and the backend.
 - Never put secret values, access tokens, passwords, private URLs, or temporary credentials in documentation.

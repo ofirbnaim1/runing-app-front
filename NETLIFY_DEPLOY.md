@@ -1,5 +1,7 @@
 # Netlify Deploy
 
+> **Superseded (2026-10-16):** the frontend now deploys to Cloudflare Pages. See `CLOUDFLARE_DEPLOY.md`. This file is kept for history.
+
 ## 1. Purpose
 
 This is the first HTTPS deployment guide for testing RunCompare as a mobile-installable PWA on real Android and iPhone devices, without publishing to the App Store or Google Play.
