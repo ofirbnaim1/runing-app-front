@@ -164,7 +164,7 @@ The current frontend stores session-related values under these key names: `runco
 - The UI is intentionally dark and mobile-first. Tailwind/theme values live in `src/styles/`; icon semantic colors are centralized in `src/app/design/iconSemantics.ts`.
 - App-level CSS reserves bottom-navigation/safe-area space and contains horizontal overflow globally. Feature changes must still be checked at 390 px and 360 px.
 - `vite-plugin-pwa` generates `manifest.webmanifest`, auto-registers an updating service worker, claims clients, and checks registration for updates every minute while running.
-- Netlify SPA fallback and cache headers are in `public/_redirects` and `public/_headers`.
+- Hosting is Cloudflare Pages (see `CLOUDFLARE_DEPLOY.md`). Cache headers are in `public/_headers`; SPA fallback is built in (no top-level `404.html`), so there is no `_redirects` file.
 - `public/manifest.json` also exists, while `index.html` points to `/manifest.webmanifest` generated from `vite.config.ts`. Avoid editing only one manifest source without verifying the generated result.
 - PWA caching can make a stale client look like a code regression. During live QA, record the build version logged by `src/main.tsx`, verify service-worker refresh behavior, and retest after clearing/updating the installed app when appropriate.
 

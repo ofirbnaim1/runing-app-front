@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-const appVersion = process.env.COMMIT_REF ?? process.env.HEAD ?? 'dev'
+const appVersion = process.env.CF_PAGES_COMMIT_SHA ?? process.env.GITHUB_SHA ?? process.env.COMMIT_REF ?? process.env.HEAD ?? 'dev'
 
 function figmaAssetResolver() {
   return {
