@@ -8,6 +8,7 @@ import { readExecutionStatus } from '../api/execution-status';
 import { GlassCard, GlassEmptyState, GlassLoadingState, ProgressBar, Ring, StatusBadge, ToneBadge } from '../components/glass';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { compareHref } from '../navigation/compareSelection.ts';
+import { ShareRunButton } from '../components/share/ShareComposer';
 import { WorkoutStreamsSection } from '../components/workouts/WorkoutStreamsSection';
 import { PaceByStepChart } from '../components/workouts/PaceByStepChart';
 import { useWorkoutStream } from '../components/workouts/useWorkoutStream';
@@ -347,12 +348,15 @@ export function WorkoutDetails() {
             </div>
             <div className="g-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{formatAppDate(workout.localDate || workout.activityDate || workout.date)}{startTime ? ` · ${startTime}` : ''}</span><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{sportLabel(workout.sport)}</span>{workoutOrigin === 'garmin' ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{getRunOriginLabel(workoutOrigin)}</span></> : null}{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</div>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          <ShareRunButton workout={workout} athleteEmail={athleteEmail} title={displayWorkoutTitle} dateText={formatAppDate(workout.localDate || workout.activityDate || workout.date)} />
           {canCompare ? (
             <button type="button" className="g-btn g-btn-sm" onClick={() => navigate(compareHref([workout.activityId]))}>
               <GitCompareArrows aria-hidden="true" />
               {t('Add to compare')}
             </button>
           ) : null}
+          </div>
         </header>
 
         {complianceView?.percent != null ? (
