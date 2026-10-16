@@ -95,7 +95,8 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
     case '/workouts':
       return pathname === path || isWorkoutPage(pathname);
     case '/calendar':
-      return pathname === path;
+      // "My week" is the weekly view of the plan, so it lives under Calendar.
+      return pathname === path || pathname === '/week';
     case '/compare':
       return pathname === path || pathname === '/weekly';
     case '/settings':

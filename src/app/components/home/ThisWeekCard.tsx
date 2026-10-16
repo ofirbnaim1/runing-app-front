@@ -38,7 +38,7 @@ export function ThisWeekCard({ ring, scores, plannedTotal, countsText, totalRuns
     <GlassCard as="section" aria-labelledby="this-week-heading" className="flex min-w-0 flex-col gap-4" data-testid="this-week-card">
       <div className="flex min-w-0 items-center justify-between gap-3">
         <h2 id="this-week-heading" className="g-label m-0">{t('This week')}</h2>
-        <Link to="/weekly" className="g-link inline-flex min-h-[44px] items-center text-sm">{t('Weekly comparison')}</Link>
+        <Link to="/week" className="g-link inline-flex min-h-[44px] items-center text-sm" data-testid="this-week-all-link">{t('Full week')}</Link>
       </div>
 
       <div className="flex min-w-0 items-center gap-4">
@@ -94,7 +94,10 @@ export function ThisWeekCard({ ring, scores, plannedTotal, countsText, totalRuns
           ))}
         </p>
       ) : null}
-      {rangeLabel ? <p className="g-small g-muted m-0"><bdi>{rangeLabel}</bdi> · {t('Sunday-Saturday')}</p> : null}
+      <p className="g-small g-muted m-0 flex flex-wrap items-center justify-between gap-x-3">
+        {rangeLabel ? <span><bdi>{rangeLabel}</bdi> · {t('Sunday-Saturday')}</span> : <span />}
+        <Link to="/weekly" className="g-link">{t('Weekly comparison')}</Link>
+      </p>
     </GlassCard>
   );
 }
