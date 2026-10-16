@@ -758,3 +758,135 @@ export interface CoachRosterQuery {
 export interface UpdateAthleteHrZonesRequest {
   zones: Array<{ zone: number; lowBpm: number; highBpm: number }>;
 }
+
+// ---- Training plans (multi-week plans; stored by the backend beside library workouts) ----
+
+export type TrainingPlanPhase = 'base' | 'build' | 'peak' | 'taper' | 'recovery' | 'race';
+export type TrainingPlanLevel = 'beginner' | 'intermediate' | 'advanced';
+export type TrainingPlanAnchor = 'start' | 'end';
+
+/** A workout kept inside the plan itself (not in the library). */
+export interface TrainingPlanInlineWorkout {
+  name: string;
+  description?: string;
+  notes?: string;
+  workoutType?: WorkoutType;
+  code?: string;
+  steps: WorkoutStep[];
+}
+
+export interface TrainingPlanItem {
+  itemId: string;
+  /** 1-based week. */
+  week: number;
+  /** 0 = Sunday ... 6 = Saturday. */
+  dayOfWeek: number;
+  /** Library workout; the live template is used when the plan is applied. */
+  templateId?: string | null;
+  inline?: TrainingPlanInlineWorkout | null;
+  notes: string;
+  isKeySession: boolean;
+}
+
+export interface TrainingPlanWeek {
+  week: number;
+  phase: TrainingPlanPhase | '';
+  notes: string;
+}
+
+export interface TrainingPlan {
+  planId: string;
+  clubId: string;
+  name: string;
+  description: string;
+  goal: string;
+  raceDistanceMeters?: number | null;
+  level: TrainingPlanLevel | '';
+  weeks: number;
+  sessionCount: number;
+  keySessionCount: number;
+  items: TrainingPlanItem[];
+  weekDetails: TrainingPlanWeek[];
+  createdByCoachEmail: string;
+  updatedByCoachEmail: string;
+  createdAt: string;
+  updatedAt: string;
+  version: number;
+  /** from-calendar only: workouts that could not be copied. */
+  skippedCount?: number;
+}
+
+export interface SaveTrainingPlanRequest extends PlanningOwnershipInput {
+  name: string;
+  description: string;
+  goal: string;
+  raceDistanceMeters?: number | null;
+  level: TrainingPlanLevel | '';
+  weeks: number;
+  items: Array<{
+    itemId?: string;
+    week: number;
+    dayOfWeek: number;
+    templateId?: string | null;
+    inline?: TrainingPlanInlineWorkout | null;
+    notes: string;
+    isKeySession: boolean;
+  }>;
+  weekDetails: TrainingPlanWeek[];
+  /** Update only: a different stored version is a 409. */
+  expectedVersion?: number;
+}
+
+export interface CreateTrainingPlanFromCalendarRequest extends PlanningOwnershipInput {
+  name: string;
+  athleteId: string;
+  dateFrom: string;
+  dateTo: string;
+}
+
+export interface ApplyTrainingPlanRequest extends PlanningOwnershipInput {
+  athleteIds?: string[];
+  groupId?: string;
+  anchor: TrainingPlanAnchor;
+  /** yyyy-MM-dd: a day of week 1, or the race date. */
+  date: string;
+  skipPast: boolean;
+  dryRun: boolean;
+}
+
+export interface TrainingPlanConflict {
+  athleteId: string;
+  athleteName: string;
+  date: string;
+  existingWorkoutName: string;
+  existingAssignedWorkoutId: string;
+  planWorkoutName: string;
+}
+
+export interface TrainingPlanProblem {
+  code: string;
+  message: string;
+  athleteId?: string | null;
+  date?: string | null;
+  week?: number | null;
+  dayOfWeek?: number | null;
+}
+
+export interface TrainingPlanApplyResponse {
+  planId: string;
+  dryRun: boolean;
+  anchor: TrainingPlanAnchor;
+  planStartDate: string;
+  firstDate?: string | null;
+  lastDate?: string | null;
+  weekdaysShifted: boolean;
+  athleteCount: number;
+  sessionsPerAthlete: number;
+  skippedPastCount: number;
+  skippedDuplicateCount: number;
+  totalAssignments: number;
+  createdCount: number;
+  assignmentBatchId?: string | null;
+  conflicts: TrainingPlanConflict[];
+  problems: TrainingPlanProblem[];
+}

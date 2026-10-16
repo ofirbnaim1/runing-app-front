@@ -53,6 +53,7 @@ import {
   DialogTitle,
 } from '../components/ui/dialog';
 import { ScheduleWorkoutDialog } from '../components/planning/ScheduleWorkoutDialog';
+import { TrainingPlansSection } from '../components/planning/TrainingPlansSection';
 import { scheduleAthleteName, scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
 import { findPreselectedAthlete, readAssignAthleteId, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
 import { createClientId } from '../utils/clientId';
@@ -90,12 +91,21 @@ const librarySortOptions = (): ReadonlyArray<SegmentOption<LibrarySort>> => [
   { value: 'az', label: t('A–Z') },
 ];
 
+type LibraryTab = 'workouts' | 'plans';
+
+const libraryTabOptions = (): ReadonlyArray<SegmentOption<LibraryTab>> => [
+  { value: 'workouts', label: t('Workouts') },
+  { value: 'plans', label: t('Plans') },
+];
+
 type FolderDialogState = { mode: 'create' } | { mode: 'rename'; folder: WorkoutTemplateFolder };
 
 export function PlanningTemplates() {
   const location = useLocation();
   const navigate = useNavigate();
   const { clubId, coachEmail } = getPlanningSession();
+  // ?tab=plans opens the multi-week plans; the Workouts tab is the default.
+  const [tab, setTab] = useState<LibraryTab>(() => (new URLSearchParams(location.search).get('tab') === 'plans' ? 'plans' : 'workouts'));
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
   const [selectedFolder, setSelectedFolder] = useState(ALL_FOLDERS_ID);
@@ -449,6 +459,24 @@ export function PlanningTemplates() {
       {success ? <PlanningNotice tone="success">{success}</PlanningNotice> : null}
       {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
 
+      <SegmentedControl
+        ariaLabel={t('Library sections')}
+        value={tab}
+        onChange={setTab}
+        options={libraryTabOptions()}
+        className="g-seg-touch self-start"
+      />
+
+      {tab === 'plans' ? (
+        <TrainingPlansSection
+          templates={templates}
+          folders={folders}
+          athletes={athletes}
+          groups={groups}
+          onOpenWorkouts={() => setTab('workouts')}
+        />
+      ) : (
+        <>
       <LibraryFolderRail
         folders={folders}
         counts={folderCounts}
@@ -592,6 +620,8 @@ export function PlanningTemplates() {
             </button>
           </li>
         </ul>
+      )}
+        </>
       )}
 
       <WorkoutBuilderDialog
