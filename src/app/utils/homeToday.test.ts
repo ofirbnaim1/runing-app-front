@@ -146,13 +146,12 @@ test('Home leads with the Today card and drops the old next-workout and last-act
   assert.match(home, /buildTodayOverview\(\{ workouts: athleteWorkouts, runs: recentRuns \?\? \[\], todayKey, today: dashboard\?\.today \}\)/);
   assert.match(home, /resolveDeliveryStatusUi\(todayWorkoutDetail, \{ audience: 'athlete' \}\)/);
   assert.ok(home.indexOf('<TodayCard') < home.indexOf('<ThisWeekCard'), 'Today comes before This week');
-  assert.ok(home.indexOf('<ThisWeekCard') < home.indexOf('data-testid="home-insight"'), 'the insight follows the week');
-  assert.ok(home.indexOf('data-testid="home-insight"') < home.indexOf('data-testid="feedback-prompt"'));
+  assert.ok(home.indexOf('<ThisWeekCard') < home.indexOf('data-testid="feedback-prompt"'), 'the feedback prompt follows the week');
   assert.ok(home.indexOf('data-testid="feedback-prompt"') < home.indexOf('recent-workouts-heading'));
   assert.ok(home.indexOf('recent-workouts-heading') < home.indexOf('<GoalRecordsRow'), 'Goal & records sits at the bottom');
   assert.match(home, /RECENT_RUNS_ON_HOME = 3/);
   assert.doesNotMatch(home, /pickNextWorkout|Next planned workout|aria-label="Quick views"/);
-  assert.match(card, /t\('Open workout'\)/);
+  assert.match(card, /t\('Workout details'\)/);
   assert.match(card, /'Rest day'/);
   assert.match(card, /t\('Done'\)/);
   assert.match(card, /data-testid="today-runs"/);

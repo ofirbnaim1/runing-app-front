@@ -167,7 +167,7 @@ test('week headers read like a calendar, with the year only when it is not this 
 });
 
 test('a free run reads as neutral and every status has a bar colour', () => {
-  assert.equal(getFeedStatusLabel('unplanned'), 'Free run');
+  assert.equal(getFeedStatusLabel('unplanned'), 'Unplanned');
   assert.equal(getFeedStatusLabel('missed'), 'Missed');
   assert.equal(getFeedStatusLabel('partial', 'Partial · 4 of 6 steps'), 'Partial · 4 of 6 steps');
   assert.equal(getFeedStatusBarClass('completed'), 'bg-actual');

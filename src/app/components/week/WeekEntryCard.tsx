@@ -1,4 +1,4 @@
-import { Check, ChevronLeft, Flag } from 'lucide-react';
+import { Check, ChevronLeft } from 'lucide-react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
 import { StatusBadge, ToneBadge } from '../glass';
 import { KeySessionBadge } from '../planning/KeySessionBadge';
@@ -33,7 +33,7 @@ function StateBadge({ entry }: { entry: WeekEntry }) {
     case 'cancelled': return <StatusBadge status="cancelled" />;
     case 'today': return <ToneBadge tone="brand">{t('Today')}</ToneBadge>;
     case 'upcoming': return <StatusBadge status="planned" />;
-    case 'extra': return <ToneBadge tone="neutral" plain>{t('Free run')}</ToneBadge>;
+    case 'extra': return <ToneBadge tone="neutral" plain>{t('Unplanned')}</ToneBadge>;
     default: return <ToneBadge tone="neutral" plain>{t('Not recorded')}</ToneBadge>;
   }
 }
@@ -141,20 +141,21 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-wrap items-center gap-2 ps-1.5">
-        {actual ? (
-          <button type="button" className="g-btn g-btn-sm g-btn-accent min-h-[44px]" onClick={() => onOpenRun(entry)}>
-            <Flag aria-hidden="true" />
-            {t('See result')}
-          </button>
-        ) : null}
-        {isPlan ? (
-          <button type="button" className="g-btn g-btn-sm min-h-[44px]" onClick={() => onOpenPlan(entry)} aria-label={`${t('Workout details')}: ${entry.title}`}>
+      {/* One quiet link per card. A run page already shows the plan beside the result, so a plan with a
+          linked run opens the run; a plan that has not happened yet opens the plan. */}
+      {actual || isPlan ? (
+        <div className="flex min-w-0 items-center ps-1.5">
+          <button
+            type="button"
+            className="g-btn g-btn-sm min-h-[44px]"
+            onClick={() => (actual ? onOpenRun(entry) : onOpenPlan(entry))}
+            aria-label={`${t('Workout details')}: ${entry.title}`}
+          >
             {t('Workout details')}
             <ChevronLeft aria-hidden="true" className="ltr:rotate-180" />
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </article>
   );
 }

@@ -87,8 +87,8 @@ test('header summary remains one row and omits the planned origin subtitle', () 
   // The header pace is the whole-run Avg pace, under the shared label (utils/paceMetrics).
   assert.match(source, /<dt className="g-label">\{t\(AVG_PACE_LABEL\)\}<\/dt><dd className="m-0 g-mid g-num whitespace-nowrap">\{formatAvgPace\(workout\.avgPace\)\}<\/dd>/);
   assert.doesNotMatch(source, /Run Avg Pace/);
-  assert.match(source, /workoutOrigin === 'garmin' \? <>[\s\S]*?getRunOriginLabel\(workoutOrigin\)[\s\S]*?<\/\> : null/);
-  assert.doesNotMatch(source, /workoutOrigin === 'planned' \?[\s\S]*?getRunOriginLabel/);
+  // The sport word already says "Run"; the subtitle never repeats the origin after it.
+  assert.doesNotMatch(source, /getRunOriginLabel/);
 });
 
 test('Main Set summary explicitly labels distance-weighted planned and actual averages', () => {

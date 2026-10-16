@@ -17,7 +17,7 @@ test('a workout with a linked run opens the run detail with planned vs actual', 
   assert.ok(link);
   assert.equal(link.kind, 'result');
   assert.equal(link.to, '/workout/9876');
-  assert.equal(link.label, 'View result');
+  assert.equal(link.label, 'Workout details');
   assert.deepEqual(link.state, {
     workoutTitle: 'Tempo 3 x 2 km',
     comparisonAvailable: true,

@@ -585,7 +585,7 @@ export function Workouts() {
             {showMetrics && workout.activityId ? (
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => handleOpenPlannedVsActual(workout)}>
-                  {workout.assignedWorkoutId ? t('Planned vs actual') : t('Open run')}
+                  {workout.assignedWorkoutId ? t('Planned vs actual') : t('Workout details')}
                 </button>
               </div>
             ) : null}

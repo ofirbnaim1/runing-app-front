@@ -20,12 +20,11 @@ test('the sign-in page makes no AI claims', () => {
   assert.match(login, /Planned vs actual/);
 });
 
-test('Home shows the dashboard insight only through the plain one-sentence filter', () => {
+test('Home does not render the English dashboard insight sentence', () => {
   const home = read('src/app/screens/Home.tsx');
 
-  // utils/homeInsight keeps the first factual sentence and drops filler and the pre-run placeholder.
-  assert.match(home, /const insightText = buildHomeInsight\(dashboard\.insight\);/);
-  assert.doesNotMatch(home, /insight\.headline|insight\.body/);
+  // The backend writes the insight in English only; Home leaves it out rather than show untranslated copy.
+  assert.doesNotMatch(home, /home-insight|buildHomeInsight|insight\.headline|insight\.body/);
 });
 
 test('Garmin connection screens use plain user language', () => {

@@ -40,7 +40,6 @@ import { averageCompliance, buildStepBarSegments, formatWeekPlanCounts, isInWeek
 import { buildPlanScores, percentToScore } from '../utils/planScores';
 import { buildTodayOverview, toTodayKey } from '../utils/homeToday';
 import { buildGoalCountdown } from '../utils/homeGoal';
-import { buildHomeInsight } from '../utils/homeInsight';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { getFeedbackPromptTitle, pickFeedbackPromptRun } from '../utils/athleteFeedback';
@@ -357,7 +356,6 @@ export function Home() {
     plannedKm: sumWeekPlannedKm(athleteWorkouts, weeklyTotals.startDate, weeklyTotals.endDate),
   });
   const weekRangeLabel = [formatShortDay(weeklyTotals.startDate), formatShortDay(weeklyTotals.endDate)].filter(Boolean).join(' – ');
-  const insightText = buildHomeInsight(dashboard.insight);
   const stepSegments = buildStepBarSegments(todayWorkoutDetail?.resolvedSteps);
   const todayDelivery = todayAssignedWorkoutId && todayWorkoutDetail ? resolveDeliveryStatusUi(todayWorkoutDetail, { audience: 'athlete' }) : null;
   const recentWorkouts = dashboard.recentWorkouts.filter((workout) => Boolean(workout.activityId)).slice(0, RECENT_RUNS_ON_HOME);
@@ -518,9 +516,6 @@ export function Home() {
         </div>
       </div>
 
-      {insightText ? (
-        <p className="g-body g-sub m-0 px-1" data-testid="home-insight">{insightText}</p>
-      ) : null}
 
       {feedbackPromptRun ? (
         <GlassCard as="section" padding="sm" aria-labelledby="feedback-prompt-heading" className="flex min-w-0 items-center justify-between gap-3" data-testid="feedback-prompt">

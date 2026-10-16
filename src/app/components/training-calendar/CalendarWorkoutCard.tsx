@@ -80,8 +80,8 @@ export function CalendarWorkoutCard({ workout, onOpen, showSteps = true }: Calen
       ) : null}
 
       {canOpen ? (
-        <button type="button" className="g-btn g-btn-accent g-btn-block" onClick={() => onOpen?.(workout)}>
-          {workout.actionType === 'viewDetails' ? t('Open run') : t('Open workout')}
+        <button type="button" className="g-btn g-btn-sm g-btn-accent self-start" onClick={() => onOpen?.(workout)}>
+          {t('Workout details')}
           <ArrowRight aria-hidden="true" className="h-4 w-4 rtl:rotate-180" />
         </button>
       ) : null}

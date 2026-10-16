@@ -234,12 +234,12 @@ function PlanRow({ item, primary, stepSegments, delivery, onOpenWorkout, onOpenR
       {open && target ? <p className="g-small m-0 break-words"><span className="g-muted">{t('Target')} </span><span className="g-sub">{target}</span></p> : null}
       {open && primary && delivery ? <DeliveryLine delivery={delivery} /> : null}
       {open ? (
-        <button type="button" className="g-btn g-btn-accent self-start" onClick={() => onOpenWorkout(workout)} disabled={!canOpenWorkout}>
-          {t('Open workout')}
+        <button type="button" className="g-btn g-btn-sm g-btn-accent self-start" onClick={() => onOpenWorkout(workout)} disabled={!canOpenWorkout}>
+          {t('Workout details')}
         </button>
       ) : activityId ? (
         <button type="button" onClick={() => onOpenResult(activityId, title)} className="g-link inline-flex min-h-[44px] items-center gap-1 self-start bg-transparent p-0 text-sm">
-          {t('See result')}
+          {t('Workout details')}
           <ChevronRight aria-hidden="true" className="h-4 w-4 rtl:rotate-180" />
         </button>
       ) : null}

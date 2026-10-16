@@ -48,7 +48,7 @@ export function getAthleteWorkoutOrigin(workout: AthleteWorkoutListItemDto): Run
 }
 
 export function getRunOriginLabel(origin: RunOrigin) {
-  return origin === 'planned' ? t('Planned') : t('Garmin run');
+  return origin === 'planned' ? t('Planned') : t('Unplanned');
 }
 
 export function matchesWorkoutSource(origin: RunOrigin | undefined, source: WorkoutSourceFilter) {
