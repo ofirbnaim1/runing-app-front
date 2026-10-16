@@ -7,7 +7,7 @@ import type {
   SavePushSubscriptionRequestDto,
 } from './contracts';
 
-// Web Push for coaches. All routes are per signed-in user and need a coach / owner / admin role.
+// Web Push. All routes are per signed-in user, for any club role (coach, owner, admin or athlete).
 
 export async function fetchPushConfig() {
   const response = await apiClient.get<PushConfigDto>('/api/notifications/push/config');
@@ -34,7 +34,7 @@ export async function fetchNotificationPreferences() {
   return response.data;
 }
 
-export async function updateNotificationPreferences(request: NotificationPreferencesDto) {
+export async function updateNotificationPreferences(request: Partial<NotificationPreferencesDto>) {
   const response = await apiClient.put<NotificationPreferencesDto>('/api/notifications/preferences', request);
   return response.data;
 }
