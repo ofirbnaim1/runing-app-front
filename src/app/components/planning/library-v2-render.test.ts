@@ -60,7 +60,7 @@ test('the folder rail lists All, nine system folders and the custom ones with co
     assert.match(markup, /Track club/);
     assert.match(markup, /No folder/);
     // Phones scroll the rail sideways; chips are 44px tall.
-    assert.match(markup, /class="g-chips g-glass"/);
+    assert.match(markup, /class="g-chips g-glass[ "]/);
     assert.match(markup, /class="g-chip h-11 shrink-0"/);
     // System folders cannot be renamed or deleted.
     assert.doesNotMatch(markup, /Rename folder/);

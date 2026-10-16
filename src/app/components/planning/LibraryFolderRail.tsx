@@ -19,8 +19,8 @@ type LibraryFolderRailProps = {
 };
 
 /**
- * Folder chips with counts: All, the nine system folders (one per workout type), the coach's own folders and,
- * when something is unfiled, "No folder". Scrolls sideways on a phone. A custom folder offers rename / delete.
+ * Folder chips with counts: All, the coach's own folders (first, so they are not buried), the nine system folders (one per workout type) and,
+ * when something is unfiled, "No folder". Scrolls sideways on a phone and wraps on desktop. A custom folder offers rename / delete.
  */
 export function LibraryFolderRail({ folders, counts, selected, onSelect, onCreate, onRename, onDelete }: LibraryFolderRailProps) {
   const custom = customFolderOptions(folders);
@@ -41,10 +41,10 @@ export function LibraryFolderRail({ folders, counts, selected, onSelect, onCreat
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="library-folder-rail">
-      <div className="g-chips g-glass" role="group" aria-label={t('Library folders')}>
+      <div className="g-chips g-glass lg:flex-wrap lg:rounded-[var(--g-r-lg)]" role="group" aria-label={t('Library folders')}>
         {chip(ALL_FOLDERS_ID, t('All workouts'))}
-        {SYSTEM_FOLDERS.map((folder) => chip(folder.id, t(folder.label)))}
         {custom.map((folder) => chip(folder.id, folder.label))}
+        {SYSTEM_FOLDERS.map((folder) => chip(folder.id, t(folder.label)))}
         {(counts[UNFILED_FOLDER_ID] ?? 0) > 0 || selected === UNFILED_FOLDER_ID ? chip(UNFILED_FOLDER_ID, t('No folder')) : null}
         <button type="button" className="g-chip h-11 shrink-0" onClick={onCreate}>
           <FolderPlus className="h-4 w-4" aria-hidden="true" />
