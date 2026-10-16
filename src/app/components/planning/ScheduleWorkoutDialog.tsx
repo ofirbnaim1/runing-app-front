@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { KeyValueRow, SegmentedControl } from '../glass';
+import { WorkoutCodeChip } from './WorkoutCodeChip';
 import { PlanningNotice, StepsStructureBar, formatWorkoutMeta } from './WorkoutStructureBar';
 import { AthleteEstimateBreakdown } from './AthleteEstimateBreakdown';
 import { DayPicker } from './DayPicker';
@@ -122,7 +123,7 @@ export function ScheduleWorkoutPanel({
           >
             <option value="">{workoutOptions.length === 0 ? t('Your Library is empty') : t('Choose from your Library')}</option>
             {workoutOptions.map((option) => (
-              <option key={option.id} value={option.id}>{option.name}</option>
+              <option key={option.id} value={option.id}>{option.code ? `${option.name} · ${option.code}` : option.name}</option>
             ))}
           </select>
         </label>
@@ -225,7 +226,15 @@ export function ScheduleWorkoutPanel({
       <div className="g-tile flex min-w-0 flex-col gap-3" data-testid="schedule-preview">
         <span className="g-label">{t('Preview')}</span>
         <div className="flex min-w-0 flex-col gap-1">
-          <KeyValueRow label={t('Workout')} value={source?.name ?? t('Not chosen')} />
+          <KeyValueRow
+            label={t('Workout')}
+            value={source ? (
+              <span className="inline-flex min-w-0 max-w-[15rem] items-center gap-2 sm:max-w-xs">
+                <span className="min-w-0 truncate">{source.name}</span>
+                <WorkoutCodeChip code={source.code} />
+              </span>
+            ) : t('Not chosen')}
+          />
           <KeyValueRow label={t('Day')} value={form.scheduledDate ? formatDayLabel(form.scheduledDate) : t('Not chosen')} />
           <KeyValueRow label={t('For')} value={recipientSummary} />
         </div>

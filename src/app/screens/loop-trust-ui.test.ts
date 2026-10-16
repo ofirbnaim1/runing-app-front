@@ -60,7 +60,7 @@ test('scheduled workout rows open their detail through a real link, keeping the 
   const source = read('src/app/screens/PlanningAssignments.tsx');
 
   assert.match(source, /import \{[^}]*\bLink\b[^}]*\} from 'react-router'/);
-  assert.match(source, /const rowLink = resolveAssignmentRowLink\(assignment, clubId\)/);
+  assert.match(source, /const rowLink = resolveAssignmentRowLink\(assignment, clubId, undefined, athlete \? athleteDisplay\(athlete\) : undefined\)/);
   assert.match(source, /<Link\s+to=\{rowLink\.to\}\s+state=\{rowLink\.state\}/);
   assert.match(source, /after:absolute after:inset-0/);
   assert.match(source, /<span className="sr-only">, \{t\(rowLink\.label\)\.toLowerCase\(\)\}<\/span>/);

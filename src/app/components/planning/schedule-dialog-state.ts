@@ -23,6 +23,8 @@ export type ScheduleSource = {
   kind: ScheduleSourceKind;
   id: string;
   name: string;
+  /** Short workout code (e.g. "INT · 6×800"), shown as a chip next to the name. */
+  code?: string;
   steps: WorkoutStep[];
 };
 
@@ -56,12 +58,12 @@ type GroupLike = {
   memberAthleteIds?: string[] | null;
 };
 
-export function scheduleSourceFromTemplate(template: { templateId: string; name: string; steps: WorkoutStep[] }): ScheduleSource {
-  return { kind: 'template', id: template.templateId, name: template.name, steps: template.steps ?? [] };
+export function scheduleSourceFromTemplate(template: { templateId: string; name: string; code?: string; steps: WorkoutStep[] }): ScheduleSource {
+  return { kind: 'template', id: template.templateId, name: template.name, code: template.code ?? '', steps: template.steps ?? [] };
 }
 
-export function scheduleSourceFromPlanned(planned: { plannedWorkoutId: string; name: string; steps: WorkoutStep[] }): ScheduleSource {
-  return { kind: 'planned', id: planned.plannedWorkoutId, name: planned.name, steps: planned.steps ?? [] };
+export function scheduleSourceFromPlanned(planned: { plannedWorkoutId: string; name: string; code?: string; steps: WorkoutStep[] }): ScheduleSource {
+  return { kind: 'planned', id: planned.plannedWorkoutId, name: planned.name, code: planned.code ?? '', steps: planned.steps ?? [] };
 }
 
 export function scheduleAthleteName(athlete: AthleteLike): string {

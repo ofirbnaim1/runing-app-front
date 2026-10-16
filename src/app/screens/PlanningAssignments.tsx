@@ -46,6 +46,9 @@ import { resolveAssignmentRowLink } from '../components/planning/assignment-row-
 import { CoachBoard } from '../components/coach-board/CoachBoard';
 import { buildAssignmentsQuery, filterBoardAthletes, type AssignmentsView } from '../components/coach-board/board-grid';
 import { KeySessionBadge } from '../components/planning/KeySessionBadge';
+import { CustomizedBadge, WorkoutCodeChip } from '../components/planning/WorkoutCodeChip';
+import { AssignmentContentEditor, type AssignmentContentSaved } from '../components/planning/AssignmentContentEditor';
+import { canEditAssignmentContent, replaceAssignment } from '../components/planning/assignment-edit';
 import {
   applyKeySession,
   canToggleKeySession,
@@ -192,6 +195,8 @@ export function PlanningAssignments() {
   const [cancelBatchLoading, setCancelBatchLoading] = useState(false);
   const [sendingBatchId, setSendingBatchId] = useState<string | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
+  // "Edit for this workout": the builder opened on one athlete's copy.
+  const [editTarget, setEditTarget] = useState<AssignedWorkout | null>(null);
   // `?view=athletes` opens the coach board (athletes by day); `?view=list` the list.
   const [view, setView] = useState<AssignmentView>(() => (searchParams.get('view') === 'athletes' ? 'athletes' : searchParams.get('view') === 'list' ? 'list' : 'board'));
   // The cell "+" on the board opens the schedule dialog on that athlete and day.
@@ -545,6 +550,13 @@ export function PlanningAssignments() {
     }
   };
 
+  const handleContentSaved = (result: AssignmentContentSaved) => {
+    setAssignments((current) => replaceAssignment(current, result.assignment));
+    setSuccess(result.message);
+    setError(result.garminWarning);
+    if (result.libraryTemplate) void loadBase();
+  };
+
   const handleSendToGarmin = async (assignment: AssignedWorkout) => {
     try {
       setError('');
@@ -724,6 +736,12 @@ export function PlanningAssignments() {
           aria-label={t('{name}, {recipient}, {status}. Show in list', { name: group.name, recipient: recipientLabel(group), status: singleStatus ? t(EXECUTION_STATUS_LABELS[singleStatus]) : summary.label })}
         >
           <span className={`w-full break-words font-semibold leading-tight text-g-text ${compact ? 'text-[13px]' : 'text-sm'}`}>{group.name}</span>
+          {group.items[0]?.code || group.items.some((item) => item.isCustomized) ? (
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <WorkoutCodeChip code={group.items[0]?.code} />
+              {group.items.some((item) => item.isCustomized) ? <CustomizedBadge /> : null}
+            </span>
+          ) : null}
           <span className="g-small g-muted w-full truncate">{recipientLabel(group)}</span>
           <span className="flex min-w-0 flex-wrap items-center gap-1.5">
             {singleStatus ? (
@@ -1031,7 +1049,7 @@ export function PlanningAssignments() {
               const compliancePercent = assignment.compliance?.scorePercent;
               const deliveryBadge = resolveCoachDeliveryBadge(assignment);
               // The whole card opens the run (planned vs actual) or the planned workout; buttons sit above it.
-              const rowLink = resolveAssignmentRowLink(assignment, clubId);
+              const rowLink = resolveAssignmentRowLink(assignment, clubId, undefined, athlete ? athleteDisplay(athlete) : undefined);
 
               return (
                 <li key={actionMenuId} className="g-card g-glass relative min-w-0 p-[18px] transition-colors hover:border-g-hair-strong lg:p-5">
@@ -1046,6 +1064,8 @@ export function PlanningAssignments() {
                           </ToneBadge>
                         )}
                         {isKeySession(assignment) ? <KeySessionBadge /> : null}
+                        {assignment.isCustomized ? <CustomizedBadge /> : null}
+                        <WorkoutCodeChip code={assignment.code} />
                         <ToneBadge tone={deliveryBadge.tone} plain className="h-auto min-h-6 max-w-full whitespace-normal py-1 text-start">
                           {deliveryBadge.label}
                         </ToneBadge>
@@ -1131,6 +1151,11 @@ export function PlanningAssignments() {
                                 {getKeySessionMenuLabel(isKeySession(assignment))}
                               </DropdownMenuItem>
                             ) : null}
+                            {canEditAssignmentContent(assignment) ? (
+                              <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); setEditTarget(assignment); }}>
+                                {t('Edit for this workout')}
+                              </DropdownMenuItem>
+                            ) : null}
                             {isAssigned && !isUniformBatch ? (
                               <DropdownMenuItem onClick={() => { setOpenActionMenuId(null); openRescheduleDialog(assignment); }}>
                                 {t('Move to…')}
@@ -1172,6 +1197,15 @@ export function PlanningAssignments() {
           </ul>
         </div>
       )}
+
+      <AssignmentContentEditor
+        assignment={editTarget}
+        athleteName={editTarget ? (athleteMap.get(editTarget.athleteId) ? athleteDisplay(athleteMap.get(editTarget.athleteId) as Athlete) : editTarget.athleteEmail || editTarget.athleteId) : ''}
+        clubId={clubId}
+        coachEmail={coachEmail}
+        onClose={() => setEditTarget(null)}
+        onSaved={handleContentSaved}
+      />
 
       <ScheduleWorkoutDialog
         open={createOpen}

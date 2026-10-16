@@ -91,6 +91,8 @@ type AthleteWorkoutOverviewRow = {
   comparisonAvailable: boolean;
   origin?: RunOrigin;
   plannedDetails: AssignedWorkout | null;
+  /** The planned workout's short code, shown as a chip (coach view). */
+  code?: string;
   /** B14-lite: the athlete's feedback on the run (read-only for the coach). */
   athleteFeedback?: AthleteFeedbackDto | null;
 };
@@ -159,6 +161,7 @@ function toCompletedOverviewRow(
     comparisonAvailable: Boolean(assignment?.plannedWorkoutKey && workout.activityId),
     origin: assignment ? 'planned' : getRunOrigin(workout),
     plannedDetails: assignment,
+    code: assignment?.code ?? '',
     athleteFeedback: workout.athleteFeedback ?? null,
   };
 }
@@ -181,6 +184,7 @@ function toFallbackCompletedOverviewRow(assignment: AssignedWorkout): AthleteWor
     comparisonAvailable: Boolean(assignment.plannedWorkoutKey && assignment.garminActivityId),
     origin: 'planned',
     plannedDetails: assignment,
+    code: assignment?.code ?? '',
   };
 }
 
@@ -214,6 +218,7 @@ function toScheduledOverviewRow(assignment: AssignedWorkout): AthleteWorkoutOver
     comparisonAvailable: false,
     origin: 'planned',
     plannedDetails: assignment,
+    code: assignment?.code ?? '',
   };
 }
 
@@ -778,6 +783,7 @@ export function PlanningAthleteView() {
       comparisonAvailable: Boolean(plannedWorkoutKey && row.activityId),
       origin: 'planned',
       plannedDetails: assignment,
+    code: assignment?.code ?? '',
     });
   };
 

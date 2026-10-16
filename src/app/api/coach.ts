@@ -30,7 +30,12 @@ import type {
   RescheduleAssignmentBatchResponse,
   UpdatePlanningAthleteRequest,
   UpdatePlanningGroupRequest,
+  UpdateAssignmentContentRequest,
   UpdateWorkoutTemplateRequest,
+  WorkoutTemplateFolder,
+  WorkoutTemplateFolderDeleteResponse,
+  WorkoutTemplateFolderListResponse,
+  WorkoutTemplateFolderUpsertRequest,
   WorkoutTemplate,
   WorkoutTemplateAssignmentResponse,
   WorkoutAssignmentPreviewListResponse,
@@ -175,6 +180,36 @@ export async function duplicateWorkoutTemplate(templateId: string, payload: Dupl
   return response.data;
 }
 
+export async function getWorkoutTemplateFolders(clubId: string) {
+  const response = await cachedGet<WorkoutTemplateFolderListResponse>('/api/coach/workout-template-folders', {
+    params: { clubId },
+  });
+
+  return response.data;
+}
+
+export async function createWorkoutTemplateFolder(payload: WorkoutTemplateFolderUpsertRequest) {
+  const response = await apiClient.post<WorkoutTemplateFolder>('/api/coach/workout-template-folders', payload);
+  return response.data;
+}
+
+export async function renameWorkoutTemplateFolder(folderId: string, payload: WorkoutTemplateFolderUpsertRequest) {
+  const response = await apiClient.put<WorkoutTemplateFolder>(
+    `/api/coach/workout-template-folders/${encodeURIComponent(folderId)}`,
+    payload,
+  );
+  return response.data;
+}
+
+/** Templates in the folder move to "unfiled"; the response says how many. */
+export async function deleteWorkoutTemplateFolder(clubId: string, coachEmail: string, folderId: string) {
+  const response = await apiClient.delete<WorkoutTemplateFolderDeleteResponse>(
+    `/api/coach/workout-template-folders/${encodeURIComponent(folderId)}`,
+    { params: { clubId, coachEmail } },
+  );
+  return response.data;
+}
+
 export async function deleteWorkoutTemplate(clubId: string, coachEmail: string, templateId: string) {
   const response = await apiClient.delete<WorkoutTemplate>(`/api/coach/workout-templates/${templateId}`, {
     params: { clubId, coachEmail },
@@ -302,6 +337,19 @@ export async function sendAssignmentToGarmin(assignedWorkoutId: string) {
 export async function setKeySession(assignedWorkoutId: string, payload: SetKeySessionRequest) {
   const response = await apiClient.put<AssignedWorkout>(
     `/api/coach/assignments/${encodeURIComponent(assignedWorkoutId)}/key-session`,
+    payload,
+  );
+  return response.data;
+}
+
+/**
+ * Edits ONE athlete's scheduled workout (content only). The library workout is never changed. If it was
+ * already on the athlete's watch the server replaces it there; a Garmin failure keeps the edit and comes
+ * back as `deliveryStatus: 'failed'` on the returned assignment.
+ */
+export async function updateAssignmentContent(assignedWorkoutId: string, payload: UpdateAssignmentContentRequest) {
+  const response = await apiClient.put<AssignedWorkout>(
+    `/api/coach/assignments/${encodeURIComponent(assignedWorkoutId)}/content`,
     payload,
   );
   return response.data;
