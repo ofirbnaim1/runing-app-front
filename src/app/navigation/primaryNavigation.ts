@@ -105,7 +105,7 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
         // The athlete's single "Coach" entry covers the whole coach workspace.
         return pathname === path || pathname.startsWith('/planning/') || pathname === '/coach' || pathname.startsWith('/coach/');
       }
-      return pathname === path || pathname === '/' || pathname === '/dashboard' || pathname === '/coach';
+      return pathname === path || pathname === '/' || pathname === '/dashboard' || pathname === '/coach' || pathname === '/planning/day';
     case '/planning/athletes':
       return pathname === path
         || pathname === '/planning/athlete-view'

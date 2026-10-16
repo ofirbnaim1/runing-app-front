@@ -1,4 +1,5 @@
 import { apiClient, cachedGet } from './client';
+import type { CoachDayReportResponse } from './day-report-contracts';
 import type {
   AssignedWorkout,
   AssignmentBatchCancelResponse,
@@ -471,5 +472,13 @@ export async function getCoachAthleteFitness(athleteId: string, days?: number) {
 // Counts for the coach hub cards in one small request (instead of four full lists).
 export async function getCoachPlanningSummary() {
   const response = await cachedGet<CoachPlanningSummaryResponse>('/api/coach/planning-summary');
+  return response.data;
+}
+
+// Coach "Training Day": every athlete's plan and run for one local day (yyyy-MM-dd; omitted = today).
+export async function getCoachDayReport(date?: string) {
+  const response = await apiClient.get<CoachDayReportResponse>('/api/coach/day-report', {
+    params: date ? { date } : undefined,
+  });
   return response.data;
 }
