@@ -1,17 +1,19 @@
 import { t, tk, ltr } from '../../i18n/i18n.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { MoveHorizontal } from 'lucide-react';
 import type { WorkoutStreamPointDto } from '../../api/contracts';
 import {
   availableOverlayMetrics,
   buildOverlaySeries,
+  buildScrubTrack,
   formatOverlayValue,
   OVERLAY_STORAGE_KEY,
   overlayAreaPath,
   overlayPath,
   overlayUnit,
   pointerToX,
+  readoutAtX,
   resolveSelection,
-  sampleAtX,
   scaleY,
   sharedMaxX,
   timeXTicks,
@@ -19,11 +21,14 @@ import {
   type OverlaySeries,
   type OverlayXMode,
 } from '../../utils/streamOverlay';
-import { chartXTicks } from '../../utils/workoutStreams';
+import { chartXTicks, formatSplitTime, formatStreamPace } from '../../utils/workoutStreams';
+import { computeGradeSeries, formatGrade } from '../../utils/streamAnalysis';
+import { bandLabelDetail, placePlanBands, type PlanBand, type PlanStepSpan } from '../../utils/planOverlay';
 import { SegmentedControl } from '../glass';
 
-const LABELS: Record<OverlayMetric, string> = { pace: tk('Pace'), hr: tk('Heart rate'), elevation: tk('Elevation'), cadence: tk('Cadence') };
-const COLORS: Record<OverlayMetric, string> = { pace: 'var(--g-accent)', hr: 'var(--g-missed)', elevation: 'var(--g-z4)', cadence: 'var(--g-z1)' };
+const LABELS: Record<OverlayMetric, string> = { pace: tk('Pace'), hr: tk('Heart rate'), elevation: tk('Elevation'), grade: tk('Grade %'), cadence: tk('Cadence') };
+const COLORS: Record<OverlayMetric, string> = { pace: 'var(--g-accent)', hr: 'var(--g-missed)', elevation: 'var(--g-z4)', grade: 'var(--g-z3)', cadence: 'var(--g-z1)' };
+const PLAN_STORAGE_KEY = 'rc.streamChart.plan';
 
 /** Drawing width before the container is measured (server render, tests). */
 const DEFAULT_W = 640;
@@ -41,6 +46,22 @@ function readStoredSelection(): string | null {
     return window.localStorage.getItem(OVERLAY_STORAGE_KEY);
   } catch {
     return null;
+  }
+}
+
+function readPlanPreference(): boolean {
+  try {
+    return window.localStorage.getItem(PLAN_STORAGE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function storePlanPreference(on: boolean) {
+  try {
+    window.localStorage.setItem(PLAN_STORAGE_KEY, on ? 'on' : 'off');
+  } catch {
+    /* storage unavailable: the choice just is not remembered */
   }
 }
 
@@ -69,11 +90,13 @@ function rangeText(series: OverlaySeries): string {
  * Pace, heart rate, elevation and cadence over distance (or time) on one chart.
  * Each metric has its own scale; scrubbing reports the stream point index to the parent (map marker).
  */
-export function WorkoutStreamCharts({ points, onScrub }: { points: WorkoutStreamPointDto[]; onScrub?: (pointIndex: number | null) => void }) {
+export function WorkoutStreamCharts({ points, onScrub, plan }: { points: WorkoutStreamPointDto[]; onScrub?: (pointIndex: number | null) => void; plan?: PlanStepSpan[] }) {
   const available = useMemo(() => availableOverlayMetrics(points), [points]);
   const [stored, setStored] = useState<OverlayMetric[]>(() => resolveSelection(readStoredSelection(), available));
   const [mode, setMode] = useState<OverlayXMode>('distance');
   const [scrubX, setScrubX] = useState<number | null>(null);
+  const [planOn, setPlanOn] = useState<boolean>(() => readPlanPreference());
+  const [hasScrubbed, setHasScrubbed] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [W, setW] = useState(DEFAULT_W);
@@ -102,6 +125,10 @@ export function WorkoutStreamCharts({ points, onScrub }: { points: WorkoutStream
     [points, selection, mode],
   );
   const hasTime = useMemo(() => points.some((point) => point.t > 0), [points]);
+  const grades = useMemo(() => computeGradeSeries(points), [points]);
+  const track = useMemo(() => buildScrubTrack(points, mode), [points, mode]);
+  const bands = useMemo(() => (plan && plan.length > 0 ? placePlanBands(plan, mode, points) : []), [plan, mode, points]);
+  const showPlan = planOn && bands.length > 0;
 
   const toggle = useCallback(
     (metric: OverlayMetric) => {
@@ -118,10 +145,10 @@ export function WorkoutStreamCharts({ points, onScrub }: { points: WorkoutStream
     (x: number | null) => {
       setScrubX(x);
       if (!onScrub) return;
-      if (x === null || series.length === 0) onScrub(null);
-      else onScrub(sampleAtX(series[0], x).index);
+      if (x === null) onScrub(null);
+      else onScrub(readoutAtX(track, points, grades, x)?.index ?? null);
     },
-    [onScrub, series],
+    [onScrub, track, points, grades],
   );
 
   if (available.length === 0) return <p className="g-small g-muted m-0">{t('No pace, heart-rate or elevation samples for this run.')}</p>;
@@ -141,22 +168,45 @@ export function WorkoutStreamCharts({ points, onScrub }: { points: WorkoutStream
     const rect = svgRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0) return;
     const px = ((event.clientX - rect.left) / rect.width) * W;
+    if (!hasScrubbed) setHasScrubbed(true);
     emit(pointerToX(px, LEFT, plotW, maxX));
   };
+  const handleDown = (event: PointerEvent<SVGSVGElement>) => {
+    // Touch: keep following the finger even if it drifts off the chart. Vertical drags still scroll the page (touch-action: pan-y).
+    if (event.pointerType === 'touch') {
+      try {
+        svgRef.current?.setPointerCapture(event.pointerId);
+      } catch {
+        /* capture is a nicety */
+      }
+    }
+    handlePointer(event);
+  };
   const handleKey = (event: KeyboardEvent<SVGSVGElement>) => {
-    const step = maxX / 100;
+    const step = (event.shiftKey ? maxX / 10 : maxX / 100);
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
       const base = scrubX ?? 0;
+      setHasScrubbed(true);
       emit(Math.min(maxX, Math.max(0, base + (event.key === 'ArrowRight' ? step : -step))));
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      setHasScrubbed(true);
+      emit(event.key === 'Home' ? 0 : maxX);
     } else if (event.key === 'Escape') {
       emit(null);
     }
   };
 
   const crosshairX = scrubX === null ? null : LEFT + (scrubX / maxX) * plotW;
-  const readouts = scrubX === null ? [] : series.map((entry) => ({ entry, sample: sampleAtX(entry, scrubX) }));
-  const tooltipLeftPct = crosshairX === null ? 0 : Math.min(78, Math.max(22, (crosshairX / W) * 100));
+  // The readout is built from the raw stream, so it never depends on which chips are on.
+  const readout = scrubX === null ? null : readoutAtX(track, points, grades, scrubX);
+  const dots = readout ? series.map((entry) => {
+    const own = entry.metric === 'grade' ? readout.grade : entry.metric === 'pace' ? readout.pace : entry.metric === 'hr' ? readout.hr : entry.metric === 'elevation' ? readout.elevation : pickCadence(points, readout.index);
+    return own === null ? null : { entry, y: own, x: Math.min(maxX, mode === 'time' ? (readout.timeSeconds ?? 0) / 60 : (readout.distanceMeters ?? 0) / 1000) };
+  }).filter((dot): dot is { entry: OverlaySeries; y: number; x: number } => dot !== null) : [];
+  const paceSeries = series.find((entry) => entry.metric === 'pace') ?? null;
+  const gradeSeries = series.find((entry) => entry.metric === 'grade') ?? null;
   const summary = series.map((entry) => `${t(LABELS[entry.metric])} ${rangeText(entry)} ${t(overlayUnit(entry.metric))}`).join(', ');
 
   return (
@@ -181,6 +231,22 @@ export function WorkoutStreamCharts({ points, onScrub }: { points: WorkoutStream
             </button>
           );
         })}
+        {bands.length > 0 ? (
+          <button
+            type="button"
+            className="g-chip g-chip-sm"
+            aria-pressed={planOn}
+            onClick={() => {
+              setPlanOn(!planOn);
+              storePlanPreference(!planOn);
+            }}
+            data-testid="stream-chip-plan"
+            style={{ minHeight: 44 }}
+          >
+            <span aria-hidden="true" style={{ display: 'inline-block', width: 12, height: 10, borderRadius: 3, border: '1.5px dashed var(--g-planned)', opacity: planOn ? 1 : 0.4 }} />
+            <span>{t('Plan')}</span>
+          </button>
+        ) : null}
       </div>
       {hasTime ? (
         <SegmentedControl
@@ -193,24 +259,26 @@ export function WorkoutStreamCharts({ points, onScrub }: { points: WorkoutStream
           ]}
         />
       ) : null}
+      <ScrubReadout readout={readout} />
       <div ref={boxRef} className="relative min-w-0">
         <svg
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
           width="100%"
           height={H}
-          className="block w-full"
-          style={{ touchAction: 'pan-y', userSelect: 'none' }}
+          className="block w-full rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
+          style={{ touchAction: 'pan-y', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }}
           role="img"
           tabIndex={0}
           aria-label={t('Stream chart over {axis}: {summary}', { axis: xLabel, summary })}
-          onPointerDown={handlePointer}
+          onPointerDown={handleDown}
           onPointerMove={handlePointer}
           onPointerLeave={(event) => {
             if (event.pointerType === 'mouse') emit(null);
           }}
           onKeyDown={handleKey}
           onBlur={() => emit(null)}
+          onContextMenu={(event) => event.preventDefault()}
           data-testid="stream-chart-svg"
         >
           {[0, 0.5, 1].map((ratio) => (
@@ -233,6 +301,10 @@ export function WorkoutStreamCharts({ points, onScrub }: { points: WorkoutStream
           ))}
           <text x={LEFT + plotW / 2} y={H - 2} textAnchor="middle" fontSize="11" fill="var(--g-text-3, #9aa0b4)">{xLabel}</text>
           <g transform={`translate(${LEFT} ${TOP})`}>
+            {showPlan ? <PlanLayer bands={bands} maxX={maxX} plotW={plotW} plotH={plotH} paceSeries={paceSeries} /> : null}
+            {gradeSeries ? (
+              <line x1={0} x2={plotW} y1={scaleY(gradeSeries, 0, plotH)} y2={scaleY(gradeSeries, 0, plotH)} stroke={COLORS.grade} strokeOpacity="0.45" strokeDasharray="4 4" strokeWidth="1" data-testid="stream-grade-zero" />
+            ) : null}
             {series.filter((entry) => entry.metric === 'elevation').map((entry) => (
               <path key="area" d={overlayAreaPath(entry, maxX, plotW, plotH)} fill={COLORS.elevation} fillOpacity="0.16" stroke="none" data-testid="stream-elevation-area" />
             ))}
@@ -242,34 +314,32 @@ export function WorkoutStreamCharts({ points, onScrub }: { points: WorkoutStream
                 d={overlayPath(entry, maxX, plotW, plotH)}
                 fill="none"
                 stroke={COLORS[entry.metric]}
-                strokeWidth={entry.metric === 'elevation' ? 1.5 : 2.25}
-                strokeOpacity={entry.metric === 'elevation' ? 0.85 : 1}
+                strokeWidth={entry.metric === 'elevation' || entry.metric === 'grade' ? 1.5 : 2.25}
+                strokeOpacity={entry.metric === 'elevation' || entry.metric === 'grade' ? 0.85 : 1}
                 strokeLinejoin="round"
                 strokeLinecap="round"
               />
             ))}
-            {readouts.map(({ entry, sample }) => (
-              <circle key={entry.metric} cx={(sample.x / maxX) * plotW} cy={scaleY(entry, sample.y, plotH)} r="4" fill={COLORS[entry.metric]} stroke="var(--g-surface-popover, #1c1a24)" strokeWidth="1.5" />
+            {dots.map(({ entry, y, x }) => (
+              <circle key={entry.metric} cx={(x / maxX) * plotW} cy={scaleY(entry, y, plotH)} r="4.5" fill={COLORS[entry.metric]} stroke="var(--g-surface-popover, #1c1a24)" strokeWidth="1.5" />
             ))}
           </g>
-          {crosshairX !== null ? <line x1={crosshairX} x2={crosshairX} y1={TOP} y2={TOP + plotH} stroke="var(--g-text-3, #9aa0b4)" strokeWidth="1" strokeDasharray="3 3" /> : null}
+          {crosshairX !== null ? (
+            <g pointerEvents="none" data-testid="stream-crosshair">
+              <line x1={crosshairX} x2={crosshairX} y1={TOP} y2={TOP + plotH} stroke="var(--g-text-2, #c9cde0)" strokeWidth="1.25" />
+              <circle cx={crosshairX} cy={TOP} r="3" fill="var(--g-text-2, #c9cde0)" />
+            </g>
+          ) : null}
         </svg>
-        {scrubX !== null ? (
-          <div
-            className="pointer-events-none absolute top-1 rounded-xl border border-[var(--g-hair)] px-3 py-2 text-xs"
-            style={{ left: `${tooltipLeftPct}%`, transform: 'translateX(-50%)', background: 'var(--g-surface-popover, #1c1a24)' }}
-            role="status"
-            data-testid="stream-chart-tooltip"
+        {scrubX === null && !hasScrubbed ? (
+          <span
+            className="pointer-events-none absolute inset-x-0 bottom-9 mx-auto flex w-fit items-center gap-1.5 rounded-full border border-[var(--g-hair)] px-3 py-1 text-xs g-muted"
+            style={{ background: 'var(--g-surface-popover, #1c1a24)', opacity: 0.92 }}
+            data-testid="stream-scrub-hint"
           >
-            <div className="g-muted tabular-nums">{ltr(`${scrubX.toFixed(mode === 'time' ? 1 : 2)} ${xUnit}`)}</div>
-            {readouts.map(({ entry, sample }) => (
-              <div key={entry.metric} className="flex items-center gap-2 whitespace-nowrap tabular-nums">
-                <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: COLORS[entry.metric], display: 'inline-block' }} />
-                <span>{t(LABELS[entry.metric])}</span>
-                <strong>{ltr(`${formatOverlayValue(entry.metric, sample.y)} ${t(overlayUnit(entry.metric))}`)}</strong>
-              </div>
-            ))}
-          </div>
+            <MoveHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
+            {t('Drag across the chart')}
+          </span>
         ) : null}
       </div>
       <p className="g-small g-muted m-0">
@@ -277,5 +347,81 @@ export function WorkoutStreamCharts({ points, onScrub }: { points: WorkoutStream
         {t('Touch or hover the chart to see values and the point on the map.')}
       </p>
     </div>
+  );
+}
+
+function pickCadence(points: WorkoutStreamPointDto[], index: number): number | null {
+  const value = points[index]?.cad;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * Fixed-height readout above the chart (so it never covers the finger): time, distance, pace, HR,
+ * elevation and grade at the scrubbed point, whichever metrics are toggled on.
+ */
+function ScrubReadout({ readout }: { readout: ReturnType<typeof readoutAtX> }) {
+  const cells: Array<{ key: string; label: string; value: string; color: string }> = [
+    { key: 'time', label: t('Time'), value: readout?.timeSeconds != null ? formatSplitTime(readout.timeSeconds) : '—', color: 'var(--g-text)' },
+    { key: 'distance', label: t('Distance'), value: readout?.distanceMeters != null ? `${(readout.distanceMeters / 1000).toFixed(2)} ${t('km')}` : '—', color: 'var(--g-text)' },
+    { key: 'pace', label: t('Pace'), value: readout?.pace != null ? formatStreamPace(readout.pace) : '—', color: COLORS.pace },
+    { key: 'hr', label: t('HR'), value: readout?.hr != null ? String(Math.round(readout.hr)) : '—', color: COLORS.hr },
+    { key: 'elevation', label: t('Elevation'), value: readout?.elevation != null ? `${Math.round(readout.elevation)} ${t('m')}` : '—', color: COLORS.elevation },
+    { key: 'grade', label: t('Grade %'), value: readout?.grade != null ? formatGrade(readout.grade) : '—', color: COLORS.grade },
+  ];
+  return (
+    <div
+      className="grid grid-cols-3 gap-x-2 gap-y-1.5 rounded-xl border border-[var(--g-hair)] px-3 py-2 sm:grid-cols-6"
+      style={{ opacity: readout ? 1 : 0.6, transition: 'opacity 120ms' }}
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      data-testid="stream-chart-tooltip"
+    >
+      {cells.map((cell) => (
+        <div key={cell.key} className="flex min-w-0 flex-col items-center text-center" data-testid={`stream-readout-${cell.key}`}>
+          <span className="g-small g-muted flex items-center gap-1 whitespace-nowrap text-[11px] leading-tight">
+            <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 999, background: cell.color, display: 'inline-block' }} />
+            {cell.label}
+          </span>
+          <strong className="whitespace-nowrap text-sm tabular-nums leading-snug">{ltr(cell.value)}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const BAND_FILL: Record<PlanBand['kind'], number> = { work: 0.16, recovery: 0.05, warmup: 0.08, cooldown: 0.08 };
+
+/** Planned steps as background bands along x, plus the dashed target pace box on the pace scale. */
+function PlanLayer({ bands, maxX, plotW, plotH, paceSeries }: { bands: PlanBand[]; maxX: number; plotW: number; plotH: number; paceSeries: OverlaySeries | null }) {
+  return (
+    <g data-testid="stream-plan-layer">
+      {bands.map((band) => {
+        const startX = Math.max(0, Math.min(maxX, band.startX));
+        const endX = Math.max(0, Math.min(maxX, band.endX));
+        if (endX <= startX) return null;
+        const x = (startX / maxX) * plotW;
+        const width = ((endX - startX) / maxX) * plotW;
+        const detail = band.kind === 'work' ? bandLabelDetail(width) : 'none';
+        const mid = band.fastest != null && band.slowest != null ? (band.fastest + band.slowest) / 2 : null;
+        const labelText = detail === 'full' && mid != null ? `${band.label} ${formatStreamPace(mid)}` : detail === 'none' ? '' : band.label;
+        let targetTop = 0;
+        let targetHeight = 0;
+        if (paceSeries && band.fastest != null && band.slowest != null) {
+          targetTop = scaleY(paceSeries, band.fastest, plotH);
+          targetHeight = Math.max(4, scaleY(paceSeries, band.slowest, plotH) - targetTop);
+        }
+        return (
+          <g key={band.key} data-testid={`stream-plan-band-${band.stepIndex}`} data-kind={band.kind}>
+            <rect x={x} y={0} width={width} height={plotH} fill="var(--g-planned)" fillOpacity={BAND_FILL[band.kind]} />
+            <line x1={x} x2={x} y1={0} y2={plotH} stroke="var(--g-planned)" strokeOpacity="0.35" strokeWidth="1" />
+            {targetHeight > 0 ? (
+              <rect x={x + 1} y={targetTop} width={Math.max(0, width - 2)} height={targetHeight} rx="3" fill="none" stroke="var(--g-planned)" strokeWidth="1.25" strokeDasharray="4 3" />
+            ) : null}
+            {labelText ? <text x={x + width / 2} y={11} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--g-planned)">{labelText}</text> : null}
+          </g>
+        );
+      })}
+    </g>
   );
 }

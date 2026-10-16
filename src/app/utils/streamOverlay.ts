@@ -1,11 +1,12 @@
 // Pure helpers for the combined stream chart and the 3D route map (no React, no DOM).
 import type { WorkoutStreamDto, WorkoutStreamPointDto } from '../api/contracts.ts';
 import { formatStreamPace, thin } from './workoutStreams.ts';
+import { computeGradeSeries, formatGrade } from './streamAnalysis.ts';
 
-export type OverlayMetric = 'pace' | 'hr' | 'elevation' | 'cadence';
+export type OverlayMetric = 'pace' | 'hr' | 'elevation' | 'grade' | 'cadence';
 export type OverlayXMode = 'distance' | 'time';
 
-export const OVERLAY_METRICS: readonly OverlayMetric[] = ['pace', 'hr', 'elevation', 'cadence'];
+export const OVERLAY_METRICS: readonly OverlayMetric[] = ['pace', 'hr', 'elevation', 'grade', 'cadence'];
 export const DEFAULT_OVERLAY_SELECTION: readonly OverlayMetric[] = ['hr', 'elevation'];
 export const OVERLAY_STORAGE_KEY = 'rc.streamChart.metrics';
 const MAX_OVERLAY_POINTS = 300;
@@ -30,6 +31,8 @@ function finite(value: number | null | undefined): value is number {
 }
 
 export function pickOverlayValue(point: WorkoutStreamPointDto, metric: OverlayMetric): number | null {
+  // Grade is derived over a distance window, so it comes from buildOverlaySeries, not from one point.
+  if (metric === 'grade') return null;
   const value = metric === 'pace' ? point.pace : metric === 'hr' ? point.hr : metric === 'cadence' ? point.cad : point.alt;
   if (!finite(value)) return null;
   if (metric !== 'elevation' && value <= 0) return null;
@@ -44,8 +47,9 @@ function xOf(point: WorkoutStreamPointDto, mode: OverlayXMode): number | null {
 /** One metric over distance (km) or time (min); null when fewer than two samples carry it. */
 export function buildOverlaySeries(points: WorkoutStreamPointDto[], metric: OverlayMetric, mode: OverlayXMode = 'distance'): OverlaySeries | null {
   const usable: OverlayPoint[] = [];
+  const grades = metric === 'grade' ? computeGradeSeries(points) : null;
   points.forEach((point, index) => {
-    const y = pickOverlayValue(point, metric);
+    const y = grades ? grades[index] : pickOverlayValue(point, metric);
     const x = xOf(point, mode);
     if (y !== null && x !== null) usable.push({ x, y, index });
   });
@@ -63,6 +67,12 @@ export function buildOverlaySeries(points: WorkoutStreamPointDto[], metric: Over
     const sorted = sampled.map((point) => point.y).sort((a, b) => a - b);
     minY = sorted[Math.floor((sorted.length - 1) * 0.02)];
     maxY = sorted[Math.ceil((sorted.length - 1) * 0.98)];
+  }
+  if (metric === 'grade') {
+    // Symmetric around zero so flat is the middle line and up/down read the same size.
+    const sorted = sampled.map((point) => Math.abs(point.y)).sort((a, b) => a - b);
+    const reach = Math.max(4, Math.ceil(sorted[Math.ceil((sorted.length - 1) * 0.98)]));
+    return { metric, points: sampled, minY: -reach, maxY: reach };
   }
   if (maxY - minY < 1) {
     minY -= 1;
@@ -122,6 +132,67 @@ export function sampleAtX(series: OverlaySeries, x: number): OverlayPoint {
   return series.points[nearestIndex(series.points.map((point) => point.x), x)];
 }
 
+export interface ScrubTrack {
+  /** Chart x of each usable stream point (km or minutes), ascending. */
+  xs: number[];
+  /** Index into the original stream points for each x. */
+  indexes: number[];
+}
+
+/** Every stream point with an x position, so the scrub readout does not depend on which chips are on. */
+export function buildScrubTrack(points: ReadonlyArray<WorkoutStreamPointDto>, mode: OverlayXMode): ScrubTrack {
+  const xs: number[] = [];
+  const indexes: number[] = [];
+  points.forEach((point, index) => {
+    const x = xOf(point, mode);
+    if (x === null || (xs.length > 0 && x < xs[xs.length - 1])) return;
+    xs.push(x);
+    indexes.push(index);
+  });
+  return { xs, indexes };
+}
+
+export interface ScrubReadout {
+  /** Index into the original stream points (drives the map marker). */
+  index: number;
+  timeSeconds: number | null;
+  distanceMeters: number | null;
+  pace: number | null;
+  hr: number | null;
+  elevation: number | null;
+  grade: number | null;
+}
+
+function localAverage(points: ReadonlyArray<WorkoutStreamPointDto>, index: number, metric: 'pace' | 'hr', radius = 2): number | null {
+  let sum = 0;
+  let count = 0;
+  for (let i = Math.max(0, index - radius); i <= Math.min(points.length - 1, index + radius); i += 1) {
+    const value = pickOverlayValue(points[i], metric);
+    if (value !== null) {
+      sum += value;
+      count += 1;
+    }
+  }
+  return count > 0 ? sum / count : null;
+}
+
+/** Time, distance, pace, HR, elevation and grade at the point nearest to x; pace and HR are lightly averaged. */
+export function readoutAtX(track: ScrubTrack, points: ReadonlyArray<WorkoutStreamPointDto>, grades: ReadonlyArray<number | null>, x: number): ScrubReadout | null {
+  const at = nearestIndex(track.xs, x);
+  if (at < 0) return null;
+  const index = track.indexes[at];
+  const point = points[index];
+  return {
+    index,
+    timeSeconds: finite(point.t) ? point.t : null,
+    distanceMeters: finite(point.d) ? point.d : null,
+    pace: localAverage(points, index, 'pace'),
+    hr: localAverage(points, index, 'hr'),
+    elevation: finite(point.alt) ? point.alt : null,
+    grade: grades[index] ?? null,
+  };
+}
+
 /** Pointer position to a data x, clamped to the plot (all values in the same pixel space). */
 export function pointerToX(pointerPx: number, plotLeftPx: number, plotWidthPx: number, maxX: number): number {
   if (!(plotWidthPx > 0)) return 0;
@@ -131,11 +202,12 @@ export function pointerToX(pointerPx: number, plotLeftPx: number, plotWidthPx: n
 
 export function formatOverlayValue(metric: OverlayMetric, value: number): string {
   if (metric === 'pace') return formatStreamPace(value);
+  if (metric === 'grade') return formatGrade(value, false);
   return String(Math.round(value));
 }
 
 export function overlayUnit(metric: OverlayMetric): string {
-  return metric === 'pace' ? '/km' : metric === 'hr' ? 'bpm' : metric === 'cadence' ? 'spm' : 'm';
+  return metric === 'pace' ? '/km' : metric === 'hr' ? 'bpm' : metric === 'cadence' ? 'spm' : metric === 'grade' ? '%' : 'm';
 }
 
 /** Tick values for the time axis, in minutes. */
