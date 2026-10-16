@@ -64,6 +64,9 @@ import { athleteViewSearch, readAthleteViewParams } from '../navigation/athleteV
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
 import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard';
+import { AthleteEventsCard } from '../components/calendar-events/AthleteEventsCard';
+import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
+import { describeNextRace, nextRace } from '../components/calendar-events/calendar-events';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -381,6 +384,15 @@ export function PlanningAthleteView() {
     () => groups.find((group) => group.groupId === selectedGroupId) ?? null,
     [groups, selectedGroupId],
   );
+
+  // Races, notes and unavailable spans of the next half year: the card below and "Next race" in the header.
+  const eventsTo = useMemo(() => new Date(Date.parse(`${todayIso}T00:00:00Z`) + 180 * 86_400_000).toISOString().slice(0, 10), [todayIso]);
+  const athleteEvents = useCalendarEvents(
+    overviewMode === 'athlete' && selectedAthlete ? { role: 'coach', clubId: getPlanningSession().clubId, athleteId: selectedAthlete.athleteId } : null,
+    todayIso,
+    eventsTo,
+  );
+  const upcomingRace = nextRace(athleteEvents.events, todayIso);
 
   const sortedAthletes = useMemo(
     () => [...athletes].sort((a, b) => athleteDisplay(a).localeCompare(athleteDisplay(b))),
@@ -818,6 +830,9 @@ export function PlanningAthleteView() {
           subtitle={headerSubtitle}
           actions={(
             <>
+              {isAthleteMode && upcomingRace ? (
+                <ToneBadge tone="partial">{describeNextRace(upcomingRace)}</ToneBadge>
+              ) : null}
               {isAthleteMode && typeof garminConnected === 'boolean' ? (
                 <ToneBadge tone={garminConnected ? 'actual' : 'neutral'}>{garminConnected ? t('Garmin connected') : t('No Garmin')}</ToneBadge>
               ) : null}
@@ -900,6 +915,15 @@ export function PlanningAthleteView() {
                   onChange={setSummaryWeekStart}
                 />
               )}
+            />
+
+            <AthleteEventsCard
+              athlete={selectedAthlete}
+              groups={groups}
+              events={athleteEvents.events}
+              today={todayIso}
+              onSaved={athleteEvents.applySaved}
+              onDeleted={athleteEvents.applyDeleted}
             />
 
             <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">

@@ -32,6 +32,9 @@ import { useSession } from '../session-provider';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { t, tk } from '../i18n/i18n.ts';
 import { withCurrentSearch } from '../utils/urlState';
+import { CalendarEventsPanel } from '../components/calendar-events/CalendarEventsPanel';
+import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
+import { groupEventsByDay } from '../components/calendar-events/calendar-events';
 
 const VIEW_OPTIONS = [
   { value: 'week', label: tk('Week') },
@@ -137,6 +140,24 @@ export function TrainingCalendar() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [athleteEmail, isAthlete, todayKey, fetchKey, reloadToken]);
+
+  // Races, notes and days away: the visible range for the grid, the next months for "next race".
+  const eventSource = athleteEmail && isAthlete ? { role: 'athlete' as const } : null;
+  const rangeEvents = useCalendarEvents(eventSource, fetchWindow.dateFrom, fetchWindow.dateTo);
+  const upcomingTo = useMemo(() => toDayKey(addDays(new Date(), 180)), []);
+  const upcomingEvents = useCalendarEvents(eventSource, todayKey, upcomingTo);
+  const eventsByDay = useMemo(
+    () => groupEventsByDay(rangeEvents.events, fetchWindow.dateFrom, fetchWindow.dateTo),
+    [fetchWindow.dateFrom, fetchWindow.dateTo, rangeEvents.events],
+  );
+  const handleEventSaved = (saved: Parameters<typeof rangeEvents.applySaved>[0]) => {
+    rangeEvents.applySaved(saved);
+    upcomingEvents.applySaved(saved);
+  };
+  const handleEventDeleted = (eventId: string) => {
+    rangeEvents.applyDeleted(eventId);
+    upcomingEvents.applyDeleted(eventId);
+  };
 
   // Items of a previous range stay out of the grid while the new one loads.
   const visibleItems = loadedKey === fetchKey ? items : [];
@@ -294,6 +315,7 @@ export function TrainingCalendar() {
                 cells={rangeGrid.cells}
                 todayKey={todayKey}
                 showWeekSummaries={!loading && !error}
+                eventsByDay={eventsByDay}
                 onSelectDay={handleSelectDay}
                 onOpenWorkout={handleOpenWorkout}
               />
@@ -310,6 +332,14 @@ export function TrainingCalendar() {
             loading={loading}
             error={Boolean(error)}
             onOpenWorkout={handleOpenWorkout}
+          />
+          <CalendarEventsPanel
+            selectedDate={selectedDate}
+            todayKey={todayKey}
+            rangeEvents={rangeEvents.events}
+            upcomingEvents={upcomingEvents.events}
+            onSaved={handleEventSaved}
+            onDeleted={handleEventDeleted}
           />
         </div>
       </div>

@@ -2,6 +2,7 @@ import { t, tk } from '../../i18n/i18n.ts';
 import { chunkCalendarWeeks, formatCalendarWeekSummary, getWeekdayLabels, summarizeCalendarWeek } from './calendar-utils.ts';
 import { TrainingCalendarCell } from './TrainingCalendarCell';
 import type { CalendarDayCellModel, CalendarViewMode, CalendarWorkoutItem } from './types';
+import type { CalendarEvent } from '../../api/range-events-contracts';
 
 // Weeks start on Sunday (backend contract, same as the coach board).
 const WEEKDAYS = [tk('Sun'), tk('Mon'), tk('Tue'), tk('Wed'), tk('Thu'), tk('Fri'), tk('Sat')];
@@ -12,11 +13,13 @@ type TrainingCalendarGridProps = {
   todayKey: string;
   /** Week totals need the range loaded; hide them while it loads or failed. */
   showWeekSummaries?: boolean;
+  /** Races, notes and away days by day, shown as small markers on the cells. */
+  eventsByDay?: Record<string, CalendarEvent[]>;
   onSelectDay: (dayKey: string) => void;
   onOpenWorkout?: (workout: CalendarWorkoutItem) => void;
 };
 
-export function TrainingCalendarGrid({ viewMode, cells, todayKey, showWeekSummaries = true, onSelectDay, onOpenWorkout }: TrainingCalendarGridProps) {
+export function TrainingCalendarGrid({ viewMode, cells, todayKey, showWeekSummaries = true, eventsByDay, onSelectDay, onOpenWorkout }: TrainingCalendarGridProps) {
   const weeks = chunkCalendarWeeks(cells);
   const narrowWeekdays = getWeekdayLabels();
   return (
@@ -37,7 +40,7 @@ export function TrainingCalendarGrid({ viewMode, cells, todayKey, showWeekSummar
             <div className="grid grid-cols-7 gap-1 lg:gap-2">
               {week.map((cell) => (
                 <div key={cell.dayKey} className="min-w-0">
-                  <TrainingCalendarCell cell={cell} viewMode={viewMode} onSelectDay={onSelectDay} onOpenWorkout={onOpenWorkout} />
+                  <TrainingCalendarCell cell={cell} viewMode={viewMode} events={eventsByDay?.[cell.dayKey]} onSelectDay={onSelectDay} onOpenWorkout={onOpenWorkout} />
                 </div>
               ))}
             </div>
