@@ -218,7 +218,7 @@ export function Settings() {
         ) : null}
 
         <div className="flex min-w-0 flex-col gap-4">
-          {!isAthlete ? <PushNotificationsCard /> : null}
+          <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} />
           <section aria-labelledby="settings-app-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-1">
             <h2 id="settings-app-title" className="g-label m-0">{t('App')}</h2>
             <div className="g-list flex min-w-0 flex-col">

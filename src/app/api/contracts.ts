@@ -1087,7 +1087,13 @@ export interface PushTestResultDto {
   subscriptionCount: number;
 }
 
-/** GET/PUT /api/notifications/preferences. */
+/**
+ * GET/PUT /api/notifications/preferences. Every toggle defaults to on. Coaches use workoutCompleted and
+ * eveningReport; athletes use workoutChanges and tomorrowReminder. PUT takes any subset.
+ */
 export interface NotificationPreferencesDto {
   workoutCompleted: boolean;
+  eveningReport: boolean;
+  workoutChanges: boolean;
+  tomorrowReminder: boolean;
 }

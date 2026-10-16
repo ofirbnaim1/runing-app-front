@@ -14,8 +14,9 @@ test('the notifications card renders each support state with the right controls'
     const mod = await server.ssrLoadModule('/src/app/components/PushNotificationsCard.tsx');
     const noop = () => undefined;
     const render = (state: string, extra: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(mod.PushNotificationsCardView as never, {
-      state, busy: false, error: '', message: '', workoutCompleted: true,
-      onEnable: noop, onDisable: noop, onTest: noop, onToggleWorkoutCompleted: noop, ...extra,
+      state, audience: 'coach', busy: false, error: '', message: '',
+      preferences: { workoutCompleted: true, eveningReport: true, workoutChanges: true, tomorrowReminder: true },
+      onEnable: noop, onDisable: noop, onTest: noop, onTogglePreference: noop, ...extra,
     } as never));
 
     const can = render('can-enable');
@@ -28,8 +29,29 @@ test('the notifications card renders each support state with the right controls'
     assert.match(on, /שלח התראת בדיקה/);
     assert.match(on, /כיבוי במכשיר הזה/);
     assert.match(on, /כשמתאמן מסיים אימון מתוזמן/);
+    assert.match(on, /דו״ח ערב יומי/);
+    assert.match(on, /name="workoutCompleted"/);
+    assert.match(on, /name="eveningReport"/);
+    assert.doesNotMatch(on, /name="workoutChanges"/);
+    assert.doesNotMatch(on, /name="tomorrowReminder"/);
     assert.match(on, /role="switch"[^>]*checked=""/);
-    assert.doesNotMatch(render('enabled', { workoutCompleted: false }), /checked=""/);
+    const allOff = { workoutCompleted: false, eveningReport: false, workoutChanges: false, tomorrowReminder: false };
+    assert.doesNotMatch(render('enabled', { preferences: allOff }), /checked=""/);
+    // Each switch follows its own preference.
+    const onlyReport = render('enabled', { preferences: { ...allOff, eveningReport: true } });
+    assert.match(onlyReport, /name="eveningReport"[^>]*checked=""|checked=""[^>]*name="eveningReport"/);
+    assert.doesNotMatch(onlyReport, /name="workoutCompleted"[^>]*checked=""|checked=""[^>]*name="workoutCompleted"/);
+
+    // Athletes get their own toggles and copy.
+    const athlete = render('enabled', { audience: 'athlete' });
+    assert.match(athlete, /שינויים באימונים/);
+    assert.match(athlete, /תזכורת ערב לאימון של מחר/);
+    assert.match(athlete, /name="workoutChanges"/);
+    assert.match(athlete, /name="tomorrowReminder"/);
+    assert.doesNotMatch(athlete, /name="workoutCompleted"/);
+    assert.doesNotMatch(athlete, /כשמתאמן מסיים/);
+    assert.match(render('can-enable', { audience: 'athlete' }), /המאמן משנה את התוכנית/);
+    assert.match(athlete, /min-h-12/);
     assert.doesNotMatch(on, /הפעלת התראות/);
 
     const ios = render('ios-install');
@@ -51,7 +73,13 @@ test('the notifications card renders each support state with the right controls'
   }
 });
 
-test('Settings shows the card for coaches only', () => {
+test('Settings shows the card to coaches and athletes, each with their own toggles', () => {
   const settings = readFileSync('src/app/screens/Settings.tsx', 'utf8');
-  assert.match(settings, /\{!isAthlete \? <PushNotificationsCard \/> : null\}/);
+  assert.match(settings, /<PushNotificationsCard audience=\{isAthlete \? 'athlete' : 'coach'\} \/>/);
+  assert.doesNotMatch(settings, /!isAthlete \? <PushNotificationsCard/);
+});
+
+test('toggling sends only the changed preference', () => {
+  const card = readFileSync('src/app/components/PushNotificationsCard.tsx', 'utf8');
+  assert.match(card, /updateNotificationPreferences\(\{ \[key\]: next \}\)/);
 });

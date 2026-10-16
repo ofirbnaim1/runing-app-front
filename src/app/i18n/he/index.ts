@@ -10,6 +10,7 @@ import { accuracyHe } from './accuracy.ts';
 import { dayHe } from './day.ts';
 import { racecalcHe } from './racecalc.ts';
 import { weekHe } from './week.ts';
+import { notificationsHe } from './notifications.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -25,6 +26,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   day: dayHe,
   racecalc: racecalcHe,
   week: weekHe,
+  notifications: notificationsHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));

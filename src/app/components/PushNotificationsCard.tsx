@@ -11,6 +11,15 @@ import {
 } from '../api/notifications';
 import { t } from '../i18n/i18n.ts';
 import {
+  DEFAULT_PUSH_PREFERENCES,
+  normalizePushPreferences,
+  pushIntroText,
+  pushToggleItems,
+  type PushAudience,
+  type PushPreferenceKey,
+} from '../utils/pushPreferences';
+import type { NotificationPreferencesDto } from '../api/contracts';
+import {
   describeDevice,
   isIosDevice,
   resolvePushSupportState,
@@ -18,23 +27,25 @@ import {
   type PushSupportState,
 } from '../utils/pushSupport';
 
-// Settings card (coach side): turn Web Push on for this phone/browser and choose what to be told about.
+// Settings card (coach and athlete): turn Web Push on for this phone/browser and choose what to be told about.
 
 export interface PushNotificationsCardViewProps {
   state: PushSupportState;
+  /** Which toggles are offered: coaches and athletes hear about different things. */
+  audience: PushAudience;
   busy: boolean;
   /** Error from the last action; shown as an alert. */
   error: string;
   /** Positive feedback from the last action; shown as status. */
   message: string;
-  workoutCompleted: boolean;
+  preferences: NotificationPreferencesDto;
   onEnable: () => void;
   onDisable: () => void;
   onTest: () => void;
-  onToggleWorkoutCompleted: (next: boolean) => void;
+  onTogglePreference: (key: PushPreferenceKey, next: boolean) => void;
 }
 
-function statusText(state: PushSupportState) {
+function statusText(state: PushSupportState, audience: PushAudience) {
   switch (state) {
     case 'enabled':
       return t('Notifications are on for this device.');
@@ -49,27 +60,28 @@ function statusText(state: PushSupportState) {
     case 'ios-install':
       return t('On iPhone, notifications work only from the app installed on your Home Screen.');
     default:
-      return t('Get a notification on this device when an athlete finishes a scheduled workout.');
+      return pushIntroText(audience);
   }
 }
 
 export function PushNotificationsCardView({
   state,
+  audience,
   busy,
   error,
   message,
-  workoutCompleted,
+  preferences,
   onEnable,
   onDisable,
   onTest,
-  onToggleWorkoutCompleted,
+  onTogglePreference,
 }: PushNotificationsCardViewProps) {
   return (
     <section id="settings-notifications" aria-labelledby="settings-notifications-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-3">
       <h2 id="settings-notifications-title" className="g-label m-0">{t('Phone notifications')}</h2>
       <div className="flex min-w-0 items-start gap-3">
         <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
-        <p className="g-small g-sub m-0 min-w-0 flex-1 break-words leading-relaxed" data-push-state={state}>{statusText(state)}</p>
+        <p className="g-small g-sub m-0 min-w-0 flex-1 break-words leading-relaxed" data-push-state={state}>{statusText(state, audience)}</p>
       </div>
 
       {state === 'ios-install' ? (
@@ -89,17 +101,26 @@ export function PushNotificationsCardView({
 
       {state === 'enabled' ? (
         <>
-          <label className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 text-[14.5px] text-g-text">
-            <span className="min-w-0 flex-1">{t('When an athlete finishes a scheduled workout')}</span>
-            <input
-              type="checkbox"
-              role="switch"
-              className="h-6 w-6 shrink-0 cursor-pointer accent-[var(--g-accent)]"
-              checked={workoutCompleted}
-              disabled={busy}
-              onChange={(event) => onToggleWorkoutCompleted(event.target.checked)}
-            />
-          </label>
+          <fieldset className="m-0 flex min-w-0 flex-col border-0 p-0" data-push-audience={audience}>
+            <legend className="sr-only">{t('Choose what to hear about')}</legend>
+            {pushToggleItems(audience).map((item) => (
+              <label key={item.key} className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 py-1.5 text-[14.5px] text-g-text">
+                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <span className="break-words">{item.label}</span>
+                  <span className="g-small g-sub break-words leading-snug">{item.hint}</span>
+                </span>
+                <input
+                  type="checkbox"
+                  role="switch"
+                  name={item.key}
+                  className="h-6 w-6 shrink-0 cursor-pointer accent-[var(--g-accent)]"
+                  checked={preferences[item.key]}
+                  disabled={busy}
+                  onChange={(event) => onTogglePreference(item.key, event.target.checked)}
+                />
+              </label>
+            ))}
+          </fieldset>
           <div className="flex flex-col gap-2 sm:flex-row">
             <button type="button" className="g-btn min-h-11 sm:flex-1" disabled={busy} onClick={onTest}>
               {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
@@ -142,12 +163,12 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   }
 }
 
-export function PushNotificationsCard() {
+export function PushNotificationsCard({ audience }: { audience: PushAudience }) {
   const [serverEnabled, setServerEnabled] = useState<boolean | null>(null);
   const [publicKey, setPublicKey] = useState('');
   const [subscribed, setSubscribed] = useState(false);
   const [permission, setPermission] = useState(() => readEnvironment().permission);
-  const [workoutCompleted, setWorkoutCompleted] = useState(true);
+  const [preferences, setPreferences] = useState<NotificationPreferencesDto>(DEFAULT_PUSH_PREFERENCES);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -168,7 +189,7 @@ export function PushNotificationsCard() {
         if (config.enabled) {
           try {
             const prefs = await fetchNotificationPreferences();
-            if (!cancelled) setWorkoutCompleted(prefs.workoutCompleted);
+            if (!cancelled) setPreferences(normalizePushPreferences(prefs));
           } catch {
             // The default (on) stays; the toggle reports a real error when used.
           }
@@ -250,15 +271,16 @@ export function PushNotificationsCard() {
     });
   };
 
-  const handleToggle = (next: boolean) => {
-    const previous = workoutCompleted;
-    setWorkoutCompleted(next);
+  const handleToggle = (key: PushPreferenceKey, next: boolean) => {
+    const previous = preferences[key];
+    setPreferences((current) => ({ ...current, [key]: next }));
     void run(async () => {
       try {
-        const saved = await updateNotificationPreferences({ workoutCompleted: next });
-        setWorkoutCompleted(saved.workoutCompleted);
+        // Only the toggled key is sent, so a stale copy of the others can never overwrite them.
+        const saved = await updateNotificationPreferences({ [key]: next });
+        setPreferences(normalizePushPreferences(saved));
       } catch (err) {
-        setWorkoutCompleted(previous);
+        setPreferences((current) => ({ ...current, [key]: previous }));
         throw err;
       }
     });
@@ -268,14 +290,15 @@ export function PushNotificationsCard() {
   return (
     <PushNotificationsCardView
       state={state}
+      audience={audience}
       busy={busy}
       error={error}
       message={message}
-      workoutCompleted={workoutCompleted}
+      preferences={preferences}
       onEnable={handleEnable}
       onDisable={handleDisable}
       onTest={handleTest}
-      onToggleWorkoutCompleted={handleToggle}
+      onTogglePreference={handleToggle}
     />
   );
 }

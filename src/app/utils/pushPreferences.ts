@@ -1,0 +1,73 @@
+import { t } from '../i18n/i18n.ts';
+import type { NotificationPreferencesDto } from '../api/contracts.ts';
+
+// What a person can switch on or off in the "phone notifications" card. The set depends on the role:
+// coaches (and owners/admins) hear about finished workouts and get the evening report;
+// athletes hear about plan changes and get an evening reminder about tomorrow.
+
+export type PushAudience = 'coach' | 'athlete';
+export type PushPreferenceKey = keyof NotificationPreferencesDto;
+
+export interface PushToggleItem {
+  key: PushPreferenceKey;
+  label: string;
+  hint: string;
+}
+
+/** Every preference defaults to on on the server; this is what the card shows before (or without) a reply. */
+export const DEFAULT_PUSH_PREFERENCES: NotificationPreferencesDto = {
+  workoutCompleted: true,
+  eveningReport: true,
+  workoutChanges: true,
+  tomorrowReminder: true,
+};
+
+/** An older backend only knows `workoutCompleted`; anything it leaves out stays at its default (on). */
+export function normalizePushPreferences(value: Partial<NotificationPreferencesDto> | null | undefined): NotificationPreferencesDto {
+  return {
+    workoutCompleted: value?.workoutCompleted ?? DEFAULT_PUSH_PREFERENCES.workoutCompleted,
+    eveningReport: value?.eveningReport ?? DEFAULT_PUSH_PREFERENCES.eveningReport,
+    workoutChanges: value?.workoutChanges ?? DEFAULT_PUSH_PREFERENCES.workoutChanges,
+    tomorrowReminder: value?.tomorrowReminder ?? DEFAULT_PUSH_PREFERENCES.tomorrowReminder,
+  };
+}
+
+export function pushAudienceForRole(role: string | null | undefined): PushAudience {
+  return (role || '').trim().toLowerCase() === 'athlete' ? 'athlete' : 'coach';
+}
+
+export function pushToggleItems(audience: PushAudience): PushToggleItem[] {
+  if (audience === 'athlete') {
+    return [
+      {
+        key: 'workoutChanges',
+        label: t('Workout changes'),
+        hint: t('When your coach adds, moves, edits or cancels a workout.'),
+      },
+      {
+        key: 'tomorrowReminder',
+        label: t("Evening reminder for tomorrow's workout"),
+        hint: t('At 20:00, with the details of the workout.'),
+      },
+    ];
+  }
+
+  return [
+    {
+      key: 'workoutCompleted',
+      label: t('When an athlete finishes a scheduled workout'),
+      hint: t('A notification the moment a workout is synced.'),
+    },
+    {
+      key: 'eveningReport',
+      label: t('Daily evening report'),
+      hint: t('At 19:30: how many finished, how many partly and how many did not.'),
+    },
+  ];
+}
+
+export function pushIntroText(audience: PushAudience): string {
+  return audience === 'athlete'
+    ? t('Get a notification on this device when your coach changes your plan, and a reminder the evening before each workout.')
+    : t('Get a notification on this device when an athlete finishes a workout, plus a daily evening report.');
+}
