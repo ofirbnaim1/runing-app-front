@@ -562,4 +562,16 @@ export const shellHe: Dictionary = {
   "{percent}% on target": "{percent}% בטווח היעד",
   "Done runs {percent} percent on target": "{percent} אחוז עמידה ביעד בריצות שבוצעו",
   "{done} of {count} due workouts done": { one: "בוצע {done} מתוך אימון אחד שהגיע זמנו", other: "בוצעו {done} מתוך {count} אימונים שהגיע זמנם" },
+  // feat/today-card
+  'Time': 'זמן',
+  'Runs today': 'הריצות של היום',
+  'Open run {n}: {title}': 'פתיחת ריצה {n}: {title}',
+  'Linked to a planned workout': 'מקושרת לאימון מתוכנן',
+  'Workout missed': 'הוחמץ',
+  'One run done today': 'ריצה אחת הושלמה היום',
+  '{count} runs done today': { one: 'ריצה אחת הושלמה היום', two: 'שתי ריצות הושלמו היום', other: '{count} ריצות הושלמו היום' },
+  'Your workout is waiting': 'האימון שלך מחכה לך',
+  'Could not load today': 'לא הצלחנו לטעון את היום',
+  'Your runs and workouts for today are not available right now.': 'הריצות והאימונים של היום לא זמינים כרגע.',
+  'Recovery is part of the plan. Enjoy the rest.': 'התאוששות היא חלק מהתוכנית. תיהנו מהמנוחה.',
 };

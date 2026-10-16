@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { daysBetween, formatNextDayLabel, pickNextUp, readDayKey, selectTodayState } from './homeToday.ts';
+import { buildTodayOverview, buildTodayTotals, daysBetween, formatNextDayLabel, pickNextUp, readDayKey, selectTodayState } from './homeToday.ts';
 
 // Thursday 15 Oct 2026.
 const TODAY = '2026-10-15';
@@ -143,7 +143,7 @@ test('Home leads with the Today card and drops the old next-workout and last-act
   const home = readFileSync(resolve(import.meta.dirname, '../screens/Home.tsx'), 'utf8');
   const card = readFileSync(resolve(import.meta.dirname, '../components/home/TodayCard.tsx'), 'utf8');
 
-  assert.match(home, /selectTodayState\(\{ workouts: athleteWorkouts, runs: recentRuns \?\? \[\], todayKey \}\)/);
+  assert.match(home, /buildTodayOverview\(\{ workouts: athleteWorkouts, runs: recentRuns \?\? \[\], todayKey, today: dashboard\?\.today \}\)/);
   assert.match(home, /resolveDeliveryStatusUi\(todayWorkoutDetail, \{ audience: 'athlete' \}\)/);
   assert.ok(home.indexOf('<TodayCard') < home.indexOf('<ThisWeekCard'), 'Today comes before This week');
   assert.ok(home.indexOf('<ThisWeekCard') < home.indexOf('data-testid="home-insight"'), 'the insight follows the week');
@@ -154,5 +154,68 @@ test('Home leads with the Today card and drops the old next-workout and last-act
   assert.doesNotMatch(home, /pickNextWorkout|Next planned workout|aria-label="Quick views"/);
   assert.match(card, /t\('Open workout'\)/);
   assert.match(card, /'Rest day'/);
-  assert.match(card, /t\('Done'\)\}\s*<Check/);
+  assert.match(card, /t\('Done'\)/);
+  assert.match(card, /data-testid="today-runs"/);
+  assert.match(home, /lg:col-span-2/);
+});
+
+// ---- Today overview: every run of the local day ----
+
+function dashRun(activityId: string, startTime: string, km: number, seconds: number, extra: Record<string, unknown> = {}) {
+  return { activityId, name: `Run ${activityId}`, startTime, distanceKm: km, durationSeconds: seconds, avgHr: 150, isLinked: false, executionStatus: 'unplanned', ...extra };
+}
+
+test('a two-run day lists both runs oldest first with weighted totals', () => {
+  const overview = buildTodayOverview({
+    workouts: [],
+    runs: [],
+    todayKey: TODAY,
+    today: { date: TODAY, runs: [dashRun('am', '06:30', 5, 1500), dashRun('pm', '18:10', 10, 3300)] },
+  });
+  assert.deepEqual(overview.runs.map((row) => row.activityId), ['am', 'pm']);
+  assert.equal(overview.runs[0].startTime, '06:30');
+  assert.equal(overview.totals.count, 2);
+  assert.equal(overview.totals.distanceKm, 15);
+  assert.equal(overview.totals.movingSeconds, 4800);
+  assert.equal(overview.totals.paceSeconds, 320);
+  assert.equal(overview.runs[1].share, 1);
+  assert.equal(overview.runs[0].share, 0.5);
+  assert.equal(overview.state.kind, 'rest');
+});
+
+test('planned and done items mix: the open workout comes first and the done one links its run', () => {
+  const overview = buildTodayOverview({
+    workouts: [
+      plan('morning', TODAY, 'completed', { title: 'Easy' }),
+      plan('evening', TODAY, 'planned', { title: 'Intervals' }),
+      plan('missed', TODAY, 'missed'),
+    ],
+    runs: [],
+    todayKey: TODAY,
+    today: { date: TODAY, runs: [dashRun('run-morning', '07:00', 6, 1800, { isLinked: true, executionStatus: 'completed', complianceScore: 0.9 })] },
+  });
+  assert.deepEqual(overview.plans.map((item) => [item.workout.id, item.state]), [['evening', 'open'], ['missed', 'missed'], ['morning', 'done']]);
+  assert.equal(overview.runs[0].planTitle, 'Easy');
+  assert.equal(overview.runs[0].linked, true);
+  assert.equal(overview.runs[0].score, 0.9);
+  assert.equal(overview.state.kind, 'planned');
+});
+
+test("the local-day boundary: a today block of another day is ignored and recent runs of this day are used", () => {
+  const recent = [
+    { activityId: 'late', workoutName: 'Late', localDate: TODAY, startTimeUtc: null, totalDistanceKm: 4, totalTimeSeconds: 1200, avgHr: 0 },
+    { activityId: 'yesterday', workoutName: 'Old', localDate: '2026-10-14', totalDistanceKm: 9, totalTimeSeconds: 3000 },
+  ];
+  const stale = buildTodayOverview({ workouts: [], runs: recent, todayKey: TODAY, today: { date: '2026-10-14', runs: [dashRun('y', '23:50', 9, 3000)] } });
+  assert.deepEqual(stale.runs.map((row) => row.activityId), ['late']);
+  assert.equal(stale.runs[0].avgHr, null);
+  assert.equal(stale.totals.distanceKm, 4);
+  const missing = buildTodayOverview({ workouts: [], runs: [], todayKey: TODAY, today: null });
+  assert.equal(missing.runs.length, 0);
+  assert.equal(missing.totals.paceSeconds, null);
+});
+
+test('totals ignore empty runs and never divide by zero', () => {
+  assert.deepEqual(buildTodayTotals([]), { count: 0, distanceKm: 0, movingSeconds: 0, paceSeconds: null });
+  assert.equal(buildTodayTotals([{ distanceKm: 0, durationSeconds: 600 }]).paceSeconds, null);
 });

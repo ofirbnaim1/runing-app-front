@@ -206,3 +206,183 @@ export function selectTodayState<T extends TodayWorkout, R extends TodayRun>({ w
 
   return { kind: 'rest', next };
 }
+
+// ---- Today overview: every run of the local day, its totals and today's planned items ----
+
+/** `today` block of GET /api/dashboard/home (the athlete's local day, all runs). */
+export type TodayDashboardRun = {
+  activityId: string;
+  name?: string | null;
+  startTime?: string | null;
+  startTimeUtc?: string | null;
+  distanceKm?: number | null;
+  durationSeconds?: number | null;
+  avgPace?: string | null;
+  avgHr?: number | null;
+  isLinked?: boolean | null;
+  plannedWorkoutKey?: string | null;
+  executionStatus?: unknown;
+  complianceScore?: number | null;
+};
+
+export type TodayDashboardBlock = {
+  date?: string | null;
+  runs?: ReadonlyArray<TodayDashboardRun> | null;
+};
+
+/** A run row of the day, normalised from either the `today` block or a recent-workouts item. */
+export type TodayRunRow = {
+  activityId: string;
+  name: string;
+  /** Local "HH:mm"; null when the start time is unknown. */
+  startTime: string | null;
+  distanceKm: number;
+  durationSeconds: number;
+  /** Seconds per km; null without distance or time. */
+  paceSeconds: number | null;
+  avgHr: number | null;
+  linked: boolean;
+  /** Title of the planned workout this run is linked to, when the plan is in today's list. */
+  planTitle: string | null;
+  status: ExecutionStatus | null;
+  score: number | null;
+  /** distance / longest run of the day, 0..1, for the mini bar. */
+  share: number;
+};
+
+export type TodayTotals = {
+  count: number;
+  distanceKm: number;
+  movingSeconds: number;
+  /** Distance-weighted average pace, seconds per km. */
+  paceSeconds: number | null;
+};
+
+export type TodayPlanItem<T extends TodayWorkout> = {
+  workout: T;
+  state: 'open' | 'done' | 'missed';
+  status: ExecutionStatus | null;
+};
+
+export type TodayOverview<T extends TodayWorkout, R extends TodayRun> = {
+  state: TodayState<T, R>;
+  runs: TodayRunRow[];
+  totals: TodayTotals;
+  /** Today's planned items: still to run first, then done. */
+  plans: TodayPlanItem<T>[];
+  next: NextUp<T> | null;
+};
+
+type RunLike = TodayRun & {
+  workoutName?: string | null;
+  totalDistanceKm?: number | null;
+  totalTimeSeconds?: number | null;
+  avgHr?: number | null;
+  startTimeUtc?: string | null;
+  plannedWorkoutKey?: string | null;
+  assignedWorkoutId?: string | null;
+  isPlanned?: boolean | null;
+};
+
+function finitePositive(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+/** Local "HH:mm" of a UTC ISO start, in the device time zone; null when it cannot be read. */
+export function formatLocalClock(startTimeUtc: string | null | undefined): string | null {
+  const time = Date.parse((startTimeUtc ?? '').trim());
+  if (!Number.isFinite(time)) return null;
+  const date = new Date(time);
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function paceOf(distanceKm: number, seconds: number) {
+  return distanceKm > 0 && seconds > 0 ? seconds / distanceKm : null;
+}
+
+export function buildTodayTotals(runs: ReadonlyArray<Pick<TodayRunRow, 'distanceKm' | 'durationSeconds'>>): TodayTotals {
+  const distanceKm = runs.reduce((sum, run) => sum + run.distanceKm, 0);
+  const movingSeconds = runs.reduce((sum, run) => sum + run.durationSeconds, 0);
+  return { count: runs.length, distanceKm, movingSeconds, paceSeconds: paceOf(distanceKm, movingSeconds) };
+}
+
+/**
+ * Everything the Today card shows. The runs come from the backend `today` block when it describes this
+ * local day (all runs, oldest first); otherwise (older backend, or the device day differs) from the recent
+ * workouts of this day, which are capped at three. Planned items come from the athlete workout list.
+ */
+export function buildTodayOverview<T extends TodayWorkout, R extends RunLike>({
+  workouts,
+  runs,
+  todayKey,
+  today,
+}: TodayStateInput<T, R> & { today?: TodayDashboardBlock | null }): TodayOverview<T, R> {
+  const state = selectTodayState({ workouts, runs, todayKey });
+  const planItems = workouts.filter(isPlanItem).filter((item) => readDayKey(item.scheduledDate) === todayKey);
+  const plans: TodayPlanItem<T>[] = [
+    ...planItems.filter(isOpen).map((workout): TodayPlanItem<T> => {
+      const status = statusOf(workout);
+      return { workout, state: status === 'missed' ? 'missed' : 'open', status };
+    }),
+    ...planItems.filter(isDone).map((workout): TodayPlanItem<T> => ({ workout, state: 'done', status: statusOf(workout) })),
+  ];
+
+  const planByActivity = new Map<string, T>();
+  for (const item of workouts) {
+    if (isPlanItem(item) && item.activityId?.trim()) planByActivity.set(item.activityId.trim(), item);
+  }
+
+  type Source = { id: string; name: string; start: string | null; km: number; seconds: number; hr: number; linked: boolean; status: unknown; score: number | null | undefined };
+  let sources: Source[];
+  const block = today && readDayKey(today.date) === todayKey && Array.isArray(today.runs) ? today.runs : null;
+  if (block) {
+    sources = block.filter((run) => run.activityId).map((run) => ({
+      id: run.activityId,
+      name: run.name?.trim() ?? '',
+      start: run.startTime?.trim() || formatLocalClock(run.startTimeUtc),
+      km: finitePositive(run.distanceKm),
+      seconds: finitePositive(run.durationSeconds),
+      hr: finitePositive(run.avgHr),
+      linked: Boolean(run.isLinked),
+      status: run.executionStatus,
+      score: run.complianceScore,
+    }));
+  } else {
+    sources = runs
+      .filter((run) => run.activityId && readDayKey(run.localDate || run.activityDate || run.date) === todayKey)
+      .map((run) => ({
+        id: run.activityId,
+        name: run.workoutName?.trim() ?? '',
+        start: formatLocalClock(run.startTimeUtc),
+        km: finitePositive(run.totalDistanceKm),
+        seconds: finitePositive(run.totalTimeSeconds),
+        hr: finitePositive(run.avgHr),
+        linked: Boolean(run.assignedWorkoutId || run.plannedWorkoutKey || run.isPlanned),
+        status: run.executionStatus,
+        score: run.complianceScore,
+      }))
+      .sort((left, right) => (left.start ?? '99:99').localeCompare(right.start ?? '99:99'));
+  }
+
+  const longest = sources.reduce((max, run) => Math.max(max, run.km), 0);
+  const rows: TodayRunRow[] = sources.map((run) => {
+    const plan = planByActivity.get(run.id);
+    const status = normalizeExecutionStatus(run.status);
+    return {
+      activityId: run.id,
+      name: run.name,
+      startTime: run.start,
+      distanceKm: run.km,
+      durationSeconds: run.seconds,
+      paceSeconds: paceOf(run.km, run.seconds),
+      avgHr: run.hr > 0 ? Math.round(run.hr) : null,
+      linked: run.linked || Boolean(plan) || (status !== null && status !== 'unplanned'),
+      planTitle: plan?.title?.trim() || null,
+      status,
+      score: typeof run.score === 'number' && Number.isFinite(run.score) ? run.score : null,
+      share: longest > 0 ? run.km / longest : 0,
+    };
+  });
+
+  return { state, runs: rows, totals: buildTodayTotals(rows), plans, next: state.kind === 'planned' ? pickNextUp(workouts.filter(isPlanItem), todayKey) : state.next };
+}
