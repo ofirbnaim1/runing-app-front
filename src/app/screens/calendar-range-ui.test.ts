@@ -28,7 +28,7 @@ test('the empty message waits for loading to finish', () => {
   assert.match(day, /getSelectedDayEmptyMessage\(\{ loading, error, dayCount: workouts\.length, periodHasWorkouts \}\)/);
   assert.doesNotMatch(day, /'No workouts in this range yet\.'/);
   assert.match(agenda, /getAgendaEmptyMessage\(\{ loading, error, count: items\.length, emptyLabel \}\)/);
-  assert.equal(calendar.split('loading={loading}').length - 1, 3);
+  assert.equal(calendar.split('loading={loading}').length - 1, 2);
 });
 
 test('weeks show km and done / planned, and day pills open their workout with km', () => {

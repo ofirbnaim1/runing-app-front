@@ -34,21 +34,21 @@ test('a plain /calendar is the week of today; ?date= deep-links to a day', () =>
   assert.deepEqual(read('?date=2026-11-03'), { view: 'week', date: '2026-11-03' });
   assert.deepEqual(read('?date=2026-11-03&view=month'), { view: 'month', date: '2026-11-03' });
   assert.deepEqual(read('?date=2026-02-30&view=year'), { view: 'week', date: TODAY });
-  assert.equal(parseCalendarView(' LIST '), 'list');
+  assert.equal(parseCalendarView(' LIST '), 'month', 'old list links open the month');
 });
 
 test('writing leaves today and the week view out and keeps other params', () => {
   assert.equal(write('', { view: 'week', date: TODAY }), '');
   assert.equal(write('date=2026-11-03', { view: 'week', date: TODAY }), '');
   assert.equal(write('', { view: 'month', date: '2026-11-03' }), 'date=2026-11-03&view=month');
-  assert.equal(write('from=x', { view: 'list', date: TODAY }), 'from=x&view=list');
+  assert.equal(write('from=x', { view: 'month', date: TODAY }), 'from=x&view=month');
 });
 
 test('the selected day decides the anchor and the period', () => {
   assert.equal(toDayKey(getCalendarAnchor('week', '2026-10-15')), '2026-10-11');
   assert.equal(toDayKey(getCalendarAnchor('month', '2026-10-15')), '2026-10-01');
   assert.deepEqual(getCalendarPeriod('week', '2026-10-15'), { start: '2026-10-11', end: '2026-10-17' });
-  assert.deepEqual(getCalendarPeriod('list', '2026-02-10'), { start: '2026-02-01', end: '2026-02-28' });
+  assert.deepEqual(getCalendarPeriod('month', '2026-02-10'), { start: '2026-02-01', end: '2026-02-28' });
 });
 
 test('stepping lands on today inside the new period, else its first day', () => {

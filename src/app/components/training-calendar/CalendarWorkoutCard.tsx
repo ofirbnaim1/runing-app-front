@@ -3,7 +3,6 @@ import { ArrowRight } from 'lucide-react';
 import { StatusBadge, StatTile, ToneBadge } from '../glass';
 import { formatDistanceValue, formatDuration } from '../../utils/formatters';
 import { AVG_PACE_LABEL, formatAvgPace } from '../../utils/paceMetrics';
-import { getRunOriginLabel } from '../../utils/runningActivities';
 import type { CalendarWorkoutItem } from './types';
 
 type CalendarWorkoutCardProps = {
@@ -42,7 +41,8 @@ export function CalendarWorkoutCard({ workout, onOpen, showSteps = true }: Calen
         <h3 className="g-h2 break-words">{workout.title}</h3>
         <div className="flex flex-wrap items-center gap-2">
           {workout.executionStatus ? <StatusBadge status={workout.executionStatus} /> : null}
-          <ToneBadge tone="neutral" plain>{isPlan ? t('Coach plan') : getRunOriginLabel(workout.origin)}</ToneBadge>
+          {isPlan ? <ToneBadge tone="neutral" plain>{t('Coach plan')}</ToneBadge> : null}
+          {!isPlan && !workout.executionStatus ? <ToneBadge tone="neutral" plain>{t('Unplanned')}</ToneBadge> : null}
           {workout.compliancePercent !== null ? (
             <ToneBadge tone="neutral" plain title={t('How closely the run followed the plan')}>
               {t('{percent}% compliance', { percent: workout.compliancePercent })}

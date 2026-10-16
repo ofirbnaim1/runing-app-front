@@ -3,7 +3,7 @@ import { formatAppDate } from '../../utils/formatters';
 import { getSelectedDayEmptyMessage } from './calendar-utils.ts';
 import { CalendarWorkoutCard } from './CalendarWorkoutCard';
 import type { CalendarWorkoutItem } from './types';
-import { getLocale, t } from '../../i18n/i18n.ts';
+import { getLocale, t, tn } from '../../i18n/i18n.ts';
 
 type SelectedCalendarDayProps = {
   selectedDate: string;
@@ -38,9 +38,9 @@ export function SelectedCalendarDay({
   const emptyMessage = getSelectedDayEmptyMessage({ loading, error, dayCount: workouts.length, periodHasWorkouts });
   return (
     <section className="g-glass g-card flex min-w-0 flex-col gap-5 p-[18px] lg:p-[22px]" aria-labelledby="calendar-selected-day">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-baseline gap-2.5">
         <h2 className="g-label m-0" id="calendar-selected-day">{formatEyebrow(selectedDate, todayKey)}</h2>
-        {workouts.length > 1 ? <span className="g-small g-muted">{t('{count} workouts', { count: workouts.length })}</span> : null}
+        {workouts.length > 1 ? <span className="g-small g-muted">· {tn(workouts.length, '{count} workout', '{count} workouts')}</span> : null}
       </div>
 
       {workouts.length === 0 ? (
