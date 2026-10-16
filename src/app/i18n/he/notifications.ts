@@ -3,6 +3,10 @@ import type { Dictionary } from '../i18n.ts';
 // Hebrew strings for the phone-notifications card (coach and athlete toggles). Keys are the English source strings.
 export const notificationsHe: Dictionary = {
   "Workout changes": "שינויים באימונים",
+  "New comments from your coach": "תגובות חדשות מהמאמן",
+  "When your coach writes on one of your workouts.": "כשהמאמן כותב לך על אחד האימונים.",
+  "New comments from athletes": "תגובות חדשות ממתאמנים",
+  "When an athlete writes on one of their workouts.": "כשמתאמן כותב על אחד האימונים שלו.",
   "When your coach adds, moves, edits or cancels a workout.": "כשהמאמן מוסיף, מזיז, עורך או מבטל אימון.",
   "Evening reminder for tomorrow's workout": "תזכורת ערב לאימון של מחר",
   "At 20:00, with the details of the workout.": "ב־20:00, עם פרטי האימון.",
