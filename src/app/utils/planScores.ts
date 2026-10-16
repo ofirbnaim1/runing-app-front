@@ -1,4 +1,4 @@
-import { tk } from '../i18n/i18n.ts';
+import { t, tk, tn } from '../i18n/i18n.ts';
 // Two numbers for a week of planned workouts (one athlete, a group or the whole team), never
 // blended into one "compliance" percentage:
 //   - adherence: were the planned workouts done? done / due, e.g. "3 of 4 done";
@@ -18,6 +18,8 @@ export type AdherenceView = {
   label: string;
   /** "3 of 4", or "75%": for cells and tiles that already say "Done". */
   value: string;
+  /** The word that follows `value` in a sentence ("done"), agreeing with the number of done workouts. */
+  unit: string;
   tone: PlanScoreTone;
   /** Screen-reader text, e.g. "3 of 4 due workouts done". */
   ariaLabel: string;
@@ -30,6 +32,8 @@ export type ExecutionView = {
   label: string;
   /** "92%": for cells and tiles that already say "On target". */
   value: string;
+  /** The words that follow `value` in a sentence ("on target"). */
+  unit: string;
   tone: PlanScoreTone;
   /** Screen-reader text, e.g. "Done runs 92 percent on target". */
   ariaLabel: string;
@@ -58,6 +62,11 @@ export const ADHERENCE_LABEL = tk('Done');
 export const EXECUTION_LABEL = tk('On target');
 export const ADHERENCE_HINT = tk('Planned workouts done out of those due so far.');
 export const EXECUTION_HINT = tk('How well the runs that were done hit their targets.');
+
+/** "done" agreeing with how many were done (Hebrew: בוצע / בוצעו). Pass 2 for an unknown count. */
+export function doneWord(count: number): string {
+  return tn(count, 'done', 'done');
+}
 
 // Same thresholds as the backend: below 0.6 flags the athlete, 0.8 is a completed workout.
 const LOW_BELOW = 0.6;
@@ -104,10 +113,11 @@ export function buildAdherence(input: PlanScoresInput): AdherenceView | null {
       done,
       due,
       percent,
-      label: `${done} of ${due} done`,
-      value: `${done} of ${due}`,
+      label: tn(done, '{done} of {due} done', '{done} of {due} done', { done, due }),
+      value: t('{done} of {due}', { done, due }),
+      unit: doneWord(done),
       tone: toneFor(share),
-      ariaLabel: `${done} of ${due} due ${due === 1 ? 'workout' : 'workouts'} done`,
+      ariaLabel: tn(due, '{done} of {count} due workout done', '{done} of {count} due workouts done', { done }),
     };
   }
 
@@ -117,10 +127,11 @@ export function buildAdherence(input: PlanScoresInput): AdherenceView | null {
     done: null,
     due: null,
     percent,
-    label: `${percent}% done`,
+    label: t('{percent}% done', { percent }),
     value: `${percent}%`,
+    unit: doneWord(2),
     tone: toneFor(rate),
-    ariaLabel: `${percent} percent of due workouts done`,
+    ariaLabel: t('{percent} percent of due workouts done', { percent }),
   };
 }
 
@@ -131,10 +142,11 @@ export function buildExecution(score: number | null | undefined): ExecutionView 
   const percent = Math.round(share * 100);
   return {
     percent,
-    label: `${percent}% on target`,
+    label: t('{percent}% on target', { percent }),
     value: `${percent}%`,
+    unit: t('on target'),
     tone: toneFor(share),
-    ariaLabel: `Done runs ${percent} percent on target`,
+    ariaLabel: t('Done runs {percent} percent on target', { percent }),
   };
 }
 

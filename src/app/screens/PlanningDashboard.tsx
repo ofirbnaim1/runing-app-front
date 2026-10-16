@@ -28,7 +28,7 @@ import {
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { PlanScoresInline } from '../components/PlanScores';
-import { buildPlanScores } from '../utils/planScores';
+import { buildPlanScores, doneWord } from '../utils/planScores';
 import { getPlanningSession } from '../planning-session';
 import { withBackNavigation } from '../navigation/backNavigation';
 import {
@@ -293,7 +293,7 @@ export function PlanningDashboard() {
                       size={104}
                       strokeWidth={9}
                       label={`${teamScores.adherence.percent}%`}
-                      sub={t('done')}
+                      sub={doneWord(2)}
                       ariaLabel={t('Team: {label}', { label: teamScores.adherence.ariaLabel })}
                     />
                   ) : null}
@@ -311,7 +311,7 @@ export function PlanningDashboard() {
                 <span className="g-unit"> {t('planned')}</span>
               </span>
               <ul className="g-small m-0 flex list-none flex-col gap-1 p-0">
-                <li className="g-sub"><span className="g-num text-g-text">{data.doneCount ?? 0}</span> {t('done')}</li>
+                <li className="g-sub"><span className="g-num text-g-text">{data.doneCount ?? 0}</span> {doneWord(data.doneCount ?? 0)}</li>
                 <li className="text-partial"><span className="g-num">{data.partialCount ?? 0}</span> {t('partial')}</li>
                 <li className="text-missed"><span className="g-num">{data.missedCount ?? 0}</span> {t('missed')}</li>
                 <li className="g-sub"><span className="g-num">{data.upcomingCount ?? 0}</span> {t('still planned')}</li>
