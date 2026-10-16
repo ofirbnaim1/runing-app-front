@@ -179,7 +179,7 @@ export const workoutsHe: Dictionary = {
   'Extra KM': 'ק"מ נוסף',
   WU: 'חי',
   CD: 'שח',
-  'R{number}': 'ר{number}',
+  'R{number}': 'ח{number}',
   'Linked from watch workout': 'קושר מאימון השעון',
   'Linked manually': 'קושר ידנית',
   'Partial · {hit} of {total} steps': 'חלקי · {hit} מתוך {total} שלבים',
@@ -389,7 +389,7 @@ export const workoutsHe: Dictionary = {
   'You ran {km} km, {diff} km less than {base}': 'נרצו {km} ק"מ, {diff} ק"מ פחות מאשר {base}',
   'No runs yet this week': 'עדיין אין ריצות השבוע',
   'No runs this week': 'אין ריצות השבוע',
-  '({percent}% on target)': '({percent}% עמידה ביעדים)',
+  '({percent}% on target)': '({percent}% בטווח היעד)',
   '{done} of {count} planned workouts done': { one: 'בוצע {done} מתוך אימון מתוכנן אחד', other: 'בוצעו {done} מתוך {count} אימונים מתוכננים' },
   '{count} planned workouts to come': { one: 'אימון מתוכנן אחד בהמשך', two: 'שני אימונים מתוכננים בהמשך', other: '{count} אימונים מתוכננים בהמשך' },
 

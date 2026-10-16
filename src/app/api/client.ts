@@ -195,11 +195,12 @@ function getPreferredBusinessMessage(status: number, backendMessage: string) {
     }
   }
 
+  // A backend message with a Hebrew entry is shown in Hebrew; any other falls back to itself.
   if (status === 409 && /already exists/i.test(backendMessage)) {
-    return backendMessage;
+    return t(backendMessage);
   }
 
-  return backendMessage;
+  return t(backendMessage);
 }
 
 function buildSafeErrorMessage(status: number, backendMessage: string) {
