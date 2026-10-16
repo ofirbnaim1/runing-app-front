@@ -37,6 +37,10 @@ import {
 } from './board-drop';
 import { useBoardDrag, useTouchDragGuard } from './useBoardDrag';
 import { BoardToast, type BoardToastState } from './BoardToast';
+import type { CalendarEvent } from '../../api/range-events-contracts';
+import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
+import { eventsOnDate } from '../calendar-events/calendar-events';
+import { isDayInSelection, type RangeSelection } from '../planning/range-ops';
 
 // B15: the coach board in Scheduled workouts. Rows are athletes, columns the 7 days of a Sunday
 // week. Chips drag to another day of the same athlete (PUT assignments/{id}/schedule); Library
@@ -65,6 +69,12 @@ export type CoachBoardProps = {
   onReload: () => void;
   /** Extra toolbar buttons (the screen's "Copy this week to…"). */
   actions?: ReactNode;
+  /** Races, notes and unavailable spans of the week: an athlete's own show in their cells, club-wide and group ones in the day header. */
+  events?: ReadonlyArray<CalendarEvent>;
+  onEventClick?: (event: CalendarEvent) => void;
+  /** "Select days" mode: tapping a day header picks the range (first and last day). */
+  rangeSelection?: RangeSelection;
+  onToggleRangeDay?: (date: string) => void;
 };
 
 const TONE_DOT: Record<BoardChipTone, string> = {
@@ -102,6 +112,10 @@ export function CoachBoard({
   onScheduleCell,
   onReload,
   actions,
+  events = [],
+  onEventClick,
+  rangeSelection = null,
+  onToggleRangeDay,
 }: CoachBoardProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -252,11 +266,32 @@ export function CoachBoard({
                   </th>
                   {board.days.map((date) => {
                     const info = describeBoardDay(date);
+                    const picked = isDayInSelection(rangeSelection, date);
+                    const sharedEvents = eventsOnDate(events.filter((event) => !event.athleteId), date);
                     return (
-                      <th key={date} scope="col" className="min-w-[5.5rem] px-1.5 py-2 text-start">
-                        <span className={`g-label ${date === today ? 'text-g-accent' : ''}`}>
-                          {info?.weekday} {info?.day}
-                        </span>
+                      <th key={date} scope="col" className={`min-w-[5.5rem] px-1.5 py-2 text-start align-top ${picked ? 'bg-g-accent/15' : ''}`}>
+                        {onToggleRangeDay ? (
+                          <button
+                            type="button"
+                            className={`g-label inline-flex min-h-11 w-full items-center rounded-g-sm px-1 text-start hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${date === today ? 'text-g-accent' : ''}`}
+                            aria-pressed={picked}
+                            aria-label={t('{day}, select for range', { day: `${info?.weekday ?? ''} ${info?.day ?? ''}`.trim() })}
+                            onClick={() => onToggleRangeDay(date)}
+                          >
+                            {info?.weekday} {info?.day}
+                          </button>
+                        ) : (
+                          <span className={`g-label ${date === today ? 'text-g-accent' : ''}`}>
+                            {info?.weekday} {info?.day}
+                          </span>
+                        )}
+                        {sharedEvents.length > 0 ? (
+                          <span className="mt-1 flex min-w-0 flex-col gap-1">
+                            {sharedEvents.map((event) => (
+                              <CalendarEventChip key={event.eventId} event={event} today={today} onClick={onEventClick} />
+                            ))}
+                          </span>
+                        ) : null}
                       </th>
                     );
                   })}
@@ -272,6 +307,8 @@ export function CoachBoard({
                     {row.cells.map((cell) => {
                       const key = boardCellKey(cell.athleteId, cell.date);
                       const hovered = hoverKey === key;
+                      const cellEvents = eventsOnDate(events.filter((event) => event.athleteId === cell.athleteId), cell.date);
+                      const away = cellEvents.some((event) => event.type === 'unavailable');
                       const cellTone = hovered && preview
                         ? (preview.valid ? 'bg-actual/10 ring-2 ring-inset ring-g-accent' : 'bg-missed/10 ring-2 ring-inset ring-missed/60')
                         : '';
@@ -279,9 +316,12 @@ export function CoachBoard({
                         <td
                           key={key}
                           data-board-cell={key}
-                          className={`min-w-[5.5rem] border-t border-s border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${cellTone}`}
+                          className={`min-w-[5.5rem] border-t border-s border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${away ? 'bg-white/[0.05]' : ''} ${isDayInSelection(rangeSelection, cell.date) ? 'bg-g-accent/10' : ''} ${cellTone}`}
                         >
                           <div className="flex min-h-24 min-w-0 flex-col gap-1">
+                            {cellEvents.map((event) => (
+                              <CalendarEventChip key={event.eventId} event={event} today={today} onClick={onEventClick} />
+                            ))}
                             {cell.chips.map((chip) => (
                               <BoardChipButton
                                 key={chip.id}

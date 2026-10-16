@@ -5,6 +5,9 @@ import { getDayDistanceLabel, getPillDistanceLabel } from './calendar-utils.ts';
 import { canOpenCalendarWorkout } from './CalendarWorkoutCard';
 import type { CalendarDayCellModel, CalendarViewMode, CalendarWorkoutItem } from './types';
 import { getLocale, t } from '../../i18n/i18n.ts';
+import type { CalendarEvent } from '../../api/range-events-contracts';
+import { CalendarEventIcon } from '../calendar-events/CalendarEventChip';
+import { eventChipText } from '../calendar-events/calendar-events';
 
 /** Glass tone of a calendar item, from the backend executionStatus only (neutral when absent). */
 export function getCalendarItemTone(item: Pick<CalendarWorkoutItem, 'executionStatus'>): GlassTone {
@@ -20,7 +23,7 @@ function spokenKm(label: string, suffix: string) {
   return label.startsWith('~') ? t('about {km} planned', { km: `${label.slice(1)}${suffix}` }) : `${label}${suffix}`;
 }
 
-function describeCell(cell: CalendarDayCellModel) {
+function describeCell(cell: CalendarDayCellModel, events: CalendarEvent[] = []) {
   const [year, month, day] = cell.dayKey.split('-').map(Number);
   const date = new Date(year, month - 1, day);
   const parts = [new Intl.DateTimeFormat(getLocale(), { weekday: 'long', month: 'long', day: 'numeric' }).format(date)];
@@ -34,6 +37,7 @@ function describeCell(cell: CalendarDayCellModel) {
         .map((item) => (item.executionStatus ? `${item.title}, ${t(EXECUTION_STATUS_LABELS[item.executionStatus])}` : item.title))
         .join('; '),
   );
+  if (events.length > 0) parts.push(events.map((event) => `${t(event.type === 'race' ? 'Race' : event.type === 'unavailable' ? 'Unavailable' : 'Note')}: ${eventChipText(event)}`).join('; '));
   return parts.join(', ');
 }
 
@@ -52,6 +56,8 @@ type TrainingCalendarCellProps = {
   onSelectDay: (dayKey: string) => void;
   /** Opens a workout from its pill (desktop). Without it the pills only show. */
   onOpenWorkout?: (workout: CalendarWorkoutItem) => void;
+  /** Races, notes and away days that fall on this day. */
+  events?: CalendarEvent[];
 };
 
 /**
@@ -59,7 +65,7 @@ type TrainingCalendarCellProps = {
  * (number, km and status dots, like the mobile day strip); from `lg` it lists the day's workouts as
  * pills coloured by the backend executionStatus, each with its km, and a pill opens its workout.
  */
-export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkout }: TrainingCalendarCellProps) {
+export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkout, events = [] }: TrainingCalendarCellProps) {
   const isWeek = viewMode === 'week';
   const pills = cell.items.slice(0, isWeek ? 5 : 2);
   const hiddenCount = Math.max(cell.items.length - pills.length, 0);
@@ -87,7 +93,7 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
         type="button"
         onClick={() => onSelectDay(cell.dayKey)}
         aria-pressed={cell.isSelected}
-        aria-label={describeCell(cell)}
+        aria-label={describeCell(cell, events)}
         aria-current={cell.isToday ? 'date' : undefined}
         className="absolute inset-0 h-full w-full cursor-pointer rounded-g-md bg-transparent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-g-accent"
       />
@@ -102,6 +108,22 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
 
       {dayKm ? (
         <span className="g-num pointer-events-none relative text-[10.5px] leading-none text-g-sub lg:hidden" aria-hidden="true" data-day-km>{dayKm}</span>
+      ) : null}
+
+      {events.length > 0 ? (
+        <span className="pointer-events-none relative flex min-w-0 flex-col gap-0.5" data-day-events>
+          <span className="flex items-center justify-center gap-0.5 lg:hidden" aria-hidden="true">
+            {events.slice(0, 3).map((event) => <CalendarEventIcon key={event.eventId} type={event.type} className={event.type === 'race' ? 'text-partial' : 'text-g-sub'} />)}
+          </span>
+          <span className="hidden min-w-0 flex-col gap-0.5 lg:flex">
+            {events.slice(0, 2).map((event) => (
+              <span key={event.eventId} className="inline-flex min-w-0 items-center gap-1 rounded-g-sm border border-g-hair bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-g-text-2">
+                <CalendarEventIcon type={event.type} className={event.type === 'race' ? 'text-partial' : undefined} />
+                <span className="min-w-0 truncate">{eventChipText(event)}</span>
+              </span>
+            ))}
+          </span>
+        </span>
       ) : null}
 
       <span className="pointer-events-none relative flex h-2 items-center justify-center gap-0.5 lg:hidden" aria-hidden="true">

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { CalendarClock, CalendarDays, ChevronLeft, ChevronRight, CopyPlus, MoreHorizontal, Plus, RefreshCw, Undo2, X } from 'lucide-react';
+import { CalendarClock, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CopyPlus, Flag, MoreHorizontal, Plus, RefreshCw, Undo2, X } from 'lucide-react';
 import { DateRangeFields } from '../components/DateRangeFields';
 import { DayPicker } from '../components/planning/DayPicker';
 import { formatAssignmentStatusLabel } from '../components/planning/AssignedWorkoutPresentation';
@@ -44,6 +44,23 @@ import {
 } from '../components/planning/copy-week';
 import { resolveAssignmentRowLink } from '../components/planning/assignment-row-link';
 import { CoachBoard } from '../components/coach-board/CoachBoard';
+import { BoardToast, type BoardToastState } from '../components/coach-board/BoardToast';
+import { RangeOpsDialog, type RangeOpsOutcome } from '../components/planning/RangeOpsDialog';
+import {
+  buildUndoRequest,
+  describeRangeResult,
+  describeRangeSpan,
+  describeRangeUndo,
+  isDayInSelection,
+  toggleRangeDay,
+  type RangeSelection,
+} from '../components/planning/range-ops';
+import { undoAssignmentRange } from '../api/range-events';
+import type { CalendarEvent } from '../api/range-events-contracts';
+import { CalendarEventChip } from '../components/calendar-events/CalendarEventChip';
+import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
+import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
+import { eventsOnDate } from '../components/calendar-events/calendar-events';
 import { buildAssignmentsQuery, filterBoardAthletes, type AssignmentsView } from '../components/coach-board/board-grid';
 import { KeySessionBadge } from '../components/planning/KeySessionBadge';
 import { CustomizedBadge, WorkoutCodeChip } from '../components/planning/WorkoutCodeChip';
@@ -215,6 +232,14 @@ export function PlanningAssignments() {
   const [copying, setCopying] = useState(false);
   const [copyResult, setCopyResult] = useState<CopyWeekResultState | null>(null);
   const [undoingCopy, setUndoingCopy] = useState(false);
+
+  // "Select days": pick a range on the week views, then move or delete it. Events: races, notes, unavailable spans.
+  const [selectMode, setSelectMode] = useState(false);
+  const [selection, setSelection] = useState<RangeSelection>(null);
+  const [rangeOpen, setRangeOpen] = useState(false);
+  const [rangeToast, setRangeToast] = useState<BoardToastState | null>(null);
+  const rangeToastId = useRef(0);
+  const [eventDialog, setEventDialog] = useState<{ event: CalendarEvent | null; date: string; athleteId?: string } | null>(null);
 
   const loadBaseData = useCallback(async () => {
     const [athleteResponse, groupResponse, templateResponse, plannedResponse] = await Promise.all([
@@ -418,6 +443,59 @@ export function PlanningAssignments() {
     } finally {
       setUndoingCopy(false);
     }
+  };
+
+  const showRangeToast = (next: Omit<BoardToastState, 'id'>) => {
+    rangeToastId.current += 1;
+    setRangeToast({ ...next, id: rangeToastId.current });
+  };
+
+  const toggleSelectMode = () => {
+    setSelectMode((current) => !current);
+    setSelection(null);
+  };
+
+  const filterScopeLabel = copyFilterScope?.kind === 'athlete'
+    ? (athleteMap.get(copyFilterScope.id) ? athleteDisplay(athleteMap.get(copyFilterScope.id)!) : t('this athlete'))
+    : copyFilterScope?.kind === 'group'
+      ? (groupMap.get(copyFilterScope.id)?.name ?? t('this group'))
+      : '';
+
+  // The server answers with an "undo" body; Undo sends it back and reloads the week.
+  const handleRangeDone = ({ operation, days, response }: RangeOpsOutcome) => {
+    setSelection(null);
+    setSelectMode(false);
+    const undoBody = buildUndoRequest({ clubId, coachEmail }, response);
+    showRangeToast({
+      message: describeRangeResult(operation, days, response),
+      tone: response.failedCount > 0 && response.affectedCount === 0 ? 'error' : 'success',
+      onUndo: undoBody
+        ? () => {
+          setRangeToast((current) => (current ? { ...current, busy: true } : current));
+          undoAssignmentRange(undoBody)
+            .then((undone) => showRangeToast({ message: describeRangeUndo(undone), tone: undone.failedCount > 0 && undone.restoredCount === 0 ? 'error' : 'success' }))
+            .catch((err) => showRangeToast({ message: t('Could not undo: {message}', { message: toApiError(err).message }), tone: 'error' }))
+            .finally(() => void loadAssignments(filters));
+        }
+        : undefined,
+    });
+    void loadAssignments(filters);
+  };
+
+  const weekEnd = addDaysIso(weekStart, 6);
+  const { events: calendarEvents, applySaved: applyEventSaved, applyDeleted: applyEventDeleted } = useCalendarEvents(
+    { role: 'coach', clubId },
+    view !== 'list' ? weekStart : '',
+    weekEnd,
+  );
+  const openEventDialog = (event: CalendarEvent | null, date: string, athleteId?: string) => setEventDialog({ event, date, athleteId });
+  // Whose event it is, for the week view where every athlete's events share a day.
+  const eventAudienceLabel = (event: CalendarEvent) => {
+    if (event.athleteId) {
+      const athlete = athleteMap.get(event.athleteId);
+      return athlete ? athleteDisplay(athlete) : undefined;
+    }
+    return event.groupId ? groupMap.get(event.groupId)?.name : undefined;
   };
 
   const showWeek = (nextWeekStart: string) => {
@@ -831,6 +909,26 @@ export function PlanningAssignments() {
           </div>
         </div>
       ) : null}
+      {selectMode && activeView !== 'list' ? (
+        <div
+          className="sticky top-2 z-30 flex min-w-0 flex-col gap-2 rounded-g-md border border-g-accent/40 bg-g-bg/95 px-4 py-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between"
+          role="region"
+          aria-label={t('Selected days')}
+          data-testid="range-select-bar"
+        >
+          <span className="min-w-0 break-words text-sm text-g-text" aria-live="polite">
+            {selection
+              ? t('Selected: {span}', { span: describeRangeSpan(selection.start, selection.end) })
+              : t('Tap a day, then tap the last day of the range.')}
+          </span>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button type="button" className="g-btn g-btn-accent" disabled={!selection} onClick={() => setRangeOpen(true)}>
+              {t('Move or delete…')}
+            </button>
+            <button type="button" className="g-btn" onClick={toggleSelectMode}>{t('Done')}</button>
+          </div>
+        </div>
+      ) : null}
       {success ? <PlanningNotice tone="success">{success}</PlanningNotice> : null}
       {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
 
@@ -908,11 +1006,25 @@ export function PlanningAssignments() {
           onToggleKey={(assignment) => void handleToggleKeySession(assignment)}
           onScheduleCell={openCellSchedule}
           onReload={() => void loadAssignments(filters)}
+          events={calendarEvents}
+          onEventClick={(event) => openEventDialog(event, event.date)}
+          rangeSelection={selectMode ? selection : null}
+          onToggleRangeDay={selectMode ? (date) => setSelection((current) => toggleRangeDay(current, date)) : undefined}
           actions={(
-            <button type="button" className="g-btn" onClick={openCopyDialog} aria-label={t('Copy this week to another week')}>
-              <CopyPlus aria-hidden="true" />
-              {t('Copy week')}
-            </button>
+            <>
+              <button type="button" className={`g-btn ${selectMode ? 'g-btn-accent' : ''}`} onClick={toggleSelectMode} aria-pressed={selectMode}>
+                <CalendarRange aria-hidden="true" />
+                {t('Select days')}
+              </button>
+              <button type="button" className="g-btn" onClick={() => openEventDialog(null, selectedDate)}>
+                <Flag aria-hidden="true" />
+                {t('Add event')}
+              </button>
+              <button type="button" className="g-btn" onClick={openCopyDialog} aria-label={t('Copy this week to another week')}>
+                <CopyPlus aria-hidden="true" />
+                {t('Copy week')}
+              </button>
+            </>
           )}
         />
       ) : loading ? (
@@ -930,6 +1042,14 @@ export function PlanningAssignments() {
               <span className="g-h3 g-num">{formatWeekRange(weekStart)}</span>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <button type="button" className={`g-btn ${selectMode ? 'g-btn-accent' : ''}`} onClick={toggleSelectMode} aria-pressed={selectMode}>
+                <CalendarRange aria-hidden="true" />
+                {t('Select days')}
+              </button>
+              <button type="button" className="g-btn" onClick={() => openEventDialog(null, selectedDate)}>
+                <Flag aria-hidden="true" />
+                {t('Add event')}
+              </button>
               <button type="button" className="g-btn" onClick={openCopyDialog}>
                 <CopyPlus aria-hidden="true" />
                 {t('Copy this week to…')}
@@ -961,16 +1081,26 @@ export function PlanningAssignments() {
                         role="radio"
                         aria-checked={checked}
                         aria-label={tn(day.groups.length, '{weekday} {day}, {count} workout', '{weekday} {day}, {count} workouts', { weekday: info?.weekday ?? '', day: info?.day ?? '' })}
-                        onClick={() => setSelectedDate(day.date)}
-                        className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-g-md text-center ${checked ? 'bg-[image:var(--g-grad)] text-g-on-accent' : 'text-g-text-2 hover:bg-white/5'}`}
+                        onClick={() => {
+                          setSelectedDate(day.date);
+                          if (selectMode) setSelection((current) => toggleRangeDay(current, day.date));
+                        }}
+                        className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-g-md text-center ${checked ? 'bg-[image:var(--g-grad)] text-g-on-accent' : selectMode && isDayInSelection(selection, day.date) ? 'bg-g-accent/20 text-g-text' : 'text-g-text-2 hover:bg-white/5'}`}
                       >
                         <span className="text-[11px] font-semibold uppercase">{info?.weekday.charAt(0)}</span>
                         <span className={`g-num text-lg leading-none ${day.date === today && !checked ? 'text-g-accent' : ''}`}>{info?.day}</span>
-                        <span className={`h-1 w-1 rounded-full ${day.groups.length > 0 ? (checked ? 'bg-g-on-accent' : 'bg-g-accent') : 'bg-transparent'}`} aria-hidden="true" />
+                        <span className={`h-1 w-1 rounded-full ${day.groups.length > 0 || eventsOnDate(calendarEvents, day.date).length > 0 ? (checked ? 'bg-g-on-accent' : 'bg-g-accent') : 'bg-transparent'}`} aria-hidden="true" />
                       </button>
                     );
                   })}
                 </div>
+                {selectedDay ? (
+                  <div className="flex min-w-0 flex-col gap-1.5">
+                    {eventsOnDate(calendarEvents, selectedDay.date).map((event) => (
+                      <CalendarEventChip key={event.eventId} event={event} today={today} prefix={eventAudienceLabel(event)} onClick={(clicked) => openEventDialog(clicked, clicked.date)} />
+                    ))}
+                  </div>
+                ) : null}
                 {selectedDay && selectedDay.groups.length > 0 ? (
                   <div className="flex min-w-0 flex-col gap-2">
                     {selectedDay.groups.map((group) => renderBoardCard(group, false))}
@@ -987,8 +1117,23 @@ export function PlanningAssignments() {
                   const isToday = day.date === today;
                   return (
                     <div key={day.date} className="flex min-w-0 flex-col gap-2">
-                      <span className={`g-label ${isToday ? 'text-g-accent' : ''}`}>{info?.weekday} {info?.day}</span>
-                      <div className={`flex min-h-40 min-w-0 flex-col gap-2 rounded-g-md border p-1.5 ${isToday ? 'border-g-accent/40' : 'border-g-hair-soft'}`}>
+                      {selectMode ? (
+                        <button
+                          type="button"
+                          className={`g-label inline-flex min-h-11 items-center rounded-g-sm px-1 text-start hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${isToday ? 'text-g-accent' : ''} ${isDayInSelection(selection, day.date) ? 'bg-g-accent/20' : ''}`}
+                          aria-pressed={isDayInSelection(selection, day.date)}
+                          aria-label={t('{day}, select for range', { day: `${info?.weekday ?? ''} ${info?.day ?? ''}`.trim() })}
+                          onClick={() => setSelection((current) => toggleRangeDay(current, day.date))}
+                        >
+                          {info?.weekday} {info?.day}
+                        </button>
+                      ) : (
+                        <span className={`g-label ${isToday ? 'text-g-accent' : ''}`}>{info?.weekday} {info?.day}</span>
+                      )}
+                      <div className={`flex min-h-40 min-w-0 flex-col gap-2 rounded-g-md border p-1.5 ${isToday ? 'border-g-accent/40' : 'border-g-hair-soft'} ${selectMode && isDayInSelection(selection, day.date) ? 'bg-g-accent/10' : ''}`}>
+                        {eventsOnDate(calendarEvents, day.date).map((event) => (
+                          <CalendarEventChip key={event.eventId} event={event} today={today} prefix={eventAudienceLabel(event)} onClick={(clicked) => openEventDialog(clicked, clicked.date)} />
+                        ))}
                         {day.groups.length === 0 ? (
                           <span className="g-small g-muted px-1.5 py-2 text-center">—</span>
                         ) : (
@@ -1222,6 +1367,32 @@ export function PlanningAssignments() {
         }}
         onDelivered={() => void loadAssignments(filters)}
       />
+
+      <RangeOpsDialog
+        open={rangeOpen}
+        onOpenChange={setRangeOpen}
+        owner={{ clubId, coachEmail }}
+        initialFrom={selection?.start ?? weekStart}
+        initialTo={selection?.end ?? weekEnd}
+        filter={{ athleteId: filters.athleteId, groupId: filters.groupId }}
+        filterLabel={filterScopeLabel}
+        onDone={handleRangeDone}
+      />
+
+      <CalendarEventDialog
+        open={eventDialog !== null}
+        onOpenChange={(open) => { if (!open) setEventDialog(null); }}
+        mode="coach"
+        event={eventDialog?.event ?? null}
+        initialDate={eventDialog?.date ?? selectedDate}
+        initialAthleteId={eventDialog?.athleteId ?? (filters.athleteId || undefined)}
+        athletes={athletes}
+        groups={groups}
+        onSaved={(saved) => applyEventSaved(saved)}
+        onDeleted={applyEventDeleted}
+      />
+
+      <BoardToast key={rangeToast?.id ?? 0} toast={rangeToast} onDismiss={() => setRangeToast(null)} />
 
       <Dialog open={copyOpen} onOpenChange={setCopyOpen}>
         <DialogContent className="border-g-hair text-g-text sm:max-w-md">

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarCheck2 } from 'lucide-react';
+import { CalendarCheck2, Plane } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
 import {
   Dialog,
@@ -55,6 +55,8 @@ import type {
 import { getPlanningSession } from '../../planning-session';
 import { describeCoachDeliveryFailure } from '../../utils/garminDelivery';
 import { createAsyncActionGate } from '../../utils/asyncActionGate';
+import { useCalendarEvents } from '../calendar-events/useCalendarEvents';
+import { describeUnavailableWarning, findUnavailableConflicts } from '../calendar-events/calendar-events';
 
 // The one schedule dialog: day, athletes or a group, a per-athlete preview, confirm, and a done
 // step with "Send to Garmin". A Library workout (kind "template") goes through the
@@ -89,6 +91,8 @@ export type ScheduleWorkoutPanelProps = {
   expandedAthleteIds: ReadonlySet<string>;
   onToggleEstimate: (athleteId: string) => void;
   today: string;
+  /** Non-blocking: some of the athletes are marked unavailable on the chosen day. */
+  unavailableWarning?: string;
 };
 
 /** Form part of the dialog (no Dialog wrapper, so it renders on its own in tests). */
@@ -104,6 +108,7 @@ export function ScheduleWorkoutPanel({
   expandedAthleteIds,
   onToggleEstimate,
   today,
+  unavailableWarning = '',
 }: ScheduleWorkoutPanelProps) {
   const sortedAthletes = useMemo(
     () => [...athletes].sort((a, b) => scheduleAthleteName(a).localeCompare(scheduleAthleteName(b))),
@@ -142,6 +147,17 @@ export function ScheduleWorkoutPanel({
         onChange={(date) => onFormChange({ ...form, scheduledDate: date })}
         today={today}
       />
+
+      {unavailableWarning ? (
+        <div
+          className="flex min-w-0 items-start gap-2 rounded-g-md border border-partial/40 bg-partial/10 px-3 py-2.5 text-sm text-g-text"
+          role="status"
+          data-testid="schedule-unavailable-warning"
+        >
+          <Plane className="mt-0.5 h-4 w-4 shrink-0 text-partial" aria-hidden="true" />
+          <span className="min-w-0 break-words">{unavailableWarning}</span>
+        </div>
+      ) : null}
 
       <div className="flex min-w-0 flex-col gap-2">
         <span className="g-field-label">{t('Schedule for')}</span>
@@ -372,6 +388,18 @@ export function ScheduleWorkoutDialog({
   const recipientSummary = describeScheduleRecipients(form, recipients, groups);
   const previewKey = schedulePreviewKey(form, recipients.length);
 
+  // Scheduling on a day an athlete marked unavailable is allowed; the coach just gets a heads-up.
+  const { events: dayEvents } = useCalendarEvents(open ? { role: 'coach', clubId } : null, form.scheduledDate, form.scheduledDate);
+  const unavailableWarning = useMemo(
+    () => describeUnavailableWarning(findUnavailableConflicts(
+      dayEvents,
+      form.scheduledDate,
+      recipients.map((athlete) => ({ athleteId: athlete.athleteId, name: scheduleAthleteName(athlete) })),
+      groups,
+    )),
+    [dayEvents, form.scheduledDate, groups, recipients],
+  );
+
   useEffect(() => {
     if (!open || !previewKey || !selectedSource) {
       setPreviewItems([]);
@@ -480,6 +508,7 @@ export function ScheduleWorkoutDialog({
             athletes={athletes}
             groups={groups}
             recipientSummary={recipientSummary}
+            unavailableWarning={unavailableWarning}
             estimateRows={estimateRows}
             expandedAthleteIds={expanded}
             onToggleEstimate={(athleteId) => setExpanded((current) => {
