@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Dumbbell,
   Plus,
+  Timer,
   Users,
   UsersRound,
   Workflow,
@@ -44,6 +45,8 @@ type PlanningMetric = {
   path: string;
   icon: ComponentType<{ className?: string }>;
   count?: number;
+  /** Tool cards without a counter (hides the number). */
+  noCount?: boolean;
 };
 
 const baseCards: Omit<PlanningMetric, 'count'>[] = [
@@ -88,6 +91,14 @@ const baseCards: Omit<PlanningMetric, 'count'>[] = [
     description: tk('Scheduled and completed workouts, athlete by athlete.'),
     path: '/planning/athlete-view',
     icon: CalendarDays,
+  },
+  {
+    key: 'raceCalculator',
+    title: tk('Race calculator'),
+    description: tk('Predict race times and paces, and plan the race.'),
+    path: '/planning/race-calculator',
+    icon: Timer,
+    noCount: true,
   },
 ];
 
@@ -364,7 +375,7 @@ export function PlanningDashboard() {
                     <p className="g-small g-muted m-0 mt-1.5">{t(card.description)}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
-                    <span className="g-num text-lg text-g-text">{hasCount ? card.count : '-'}</span>
+                    {card.noCount ? null : <span className="g-num text-lg text-g-text">{hasCount ? card.count : '-'}</span>}
                     <ChevronRight className="h-4 w-4 text-g-muted rtl:rotate-180" aria-hidden="true" />
                   </div>
                 </GlassCard>

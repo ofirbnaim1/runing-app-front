@@ -2,9 +2,7 @@ import { Activity, Gauge, HeartPulse } from 'lucide-react';
 import type { AthleteTrainingProfileDto } from '../../api/contracts';
 import { GlassEmptyState, GlassLoadingState } from '../glass';
 import {
-  describeVdotSource,
   describeZoneMethod,
-  formatVdotValue,
   mapPaceTableForDisplay,
   mapZonesForDisplay,
 } from '../../utils/trainingProfile';
@@ -21,7 +19,7 @@ type TrainingProfileSectionProps = {
   inputsHref?: string;
 };
 
-/** D5 training section of the athlete Profile: HR zones card and the VDOT pace table. */
+/** D5 training section of the athlete Profile: HR zones card and the training pace table. */
 export function TrainingProfileSection({ state, inputsHref = '#running-details' }: TrainingProfileSectionProps) {
   return (
     <section id="training" aria-labelledby="training-title" className="flex min-w-0 flex-col gap-3 scroll-mt-24" tabIndex={-1}>
@@ -93,15 +91,14 @@ function HrZonesCard({ data, inputsHref }: { data: AthleteTrainingProfileDto; in
 }
 
 function PaceTableCard({ data, inputsHref }: { data: AthleteTrainingProfileDto; inputsHref: string }) {
-  const vdot = formatVdotValue(data.vdot);
+  // Athletes see their training paces only; the underlying fitness number is coach-only.
   const rows = mapPaceTableForDisplay(data);
-  const source = describeVdotSource(data.vdot);
 
-  if (!vdot) {
+  if (rows.length === 0) {
     return (
       <GlassEmptyState
         icon={<Gauge />}
-        title={t('No VDOT yet')}
+        title={t('No training paces yet')}
         description={t('Add a recent race result or your comfortable pace to get your training paces.')}
         action={<a className="g-btn g-btn-sm" href={inputsHref}>{t('Add running details')}</a>}
       />
@@ -109,55 +106,45 @@ function PaceTableCard({ data, inputsHref }: { data: AthleteTrainingProfileDto; 
   }
 
   return (
-    <article className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-4" aria-labelledby="vdot-title">
-      <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h3 id="vdot-title" className="g-h3 m-0 flex items-center gap-2">
-            <Activity className="h-4 w-4 text-g-accent" aria-hidden="true" />
-            {t('VDOT training paces')}
-          </h3>
-          {source ? <span className="g-small g-muted">{source}</span> : null}
-        </div>
-        <span className="flex items-baseline gap-1.5">
-          <span className="g-num g-mid text-g-text">{vdot}</span>
-          <span className="g-unit">VDOT{data.vdot?.isProvisional ? ` · ${t('estimate')}` : ''}</span>
-        </span>
+    <article className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-4" aria-labelledby="paces-title">
+      <div className="flex min-w-0 flex-col gap-1">
+        <h3 id="paces-title" className="g-h3 m-0 flex items-center gap-2">
+          <Activity className="h-4 w-4 text-g-accent" aria-hidden="true" />
+          {t('Training paces')}
+        </h3>
+        <span className="g-small g-muted">{t('Your paces for easy runs, tempo and intervals.')}</span>
       </div>
 
-      {rows.length > 0 ? (
-        <div className="g-table-scroll">
-          <table className="g-table w-full">
-            <caption className="sr-only">{t('Training paces from VDOT {vdot}', { vdot })}</caption>
-            <thead>
-              <tr>
-                <th scope="col">{t('Pace')}</th>
-                <th scope="col">{t('Target')}</th>
-                <th scope="col">{t('Zone')}</th>
+      <div className="g-table-scroll">
+        <table className="g-table w-full">
+          <caption className="sr-only">{t('Training paces')}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t('Pace')}</th>
+              <th scope="col">{t('Target')}</th>
+              <th scope="col">{t('Zone')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr key={`${row.code}-${row.name}`}>
+                <th scope="row" className="whitespace-nowrap border-g-hair-soft py-[13px] text-start text-[13.5px] font-medium normal-case tracking-normal text-g-text">
+                  <span className="g-num text-g-muted">{row.code}</span> {row.name}
+                </th>
+                <td dir="ltr" className="g-num whitespace-nowrap text-end">{row.pace}</td>
+                <td>
+                  {row.zoneLabel ? (
+                    <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-g-text-2">
+                      <span className={`g-dot ${row.zoneColorClass ?? ''}`} aria-hidden="true" />
+                      {row.zoneLabel}
+                    </span>
+                  ) : '—'}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={`${row.code}-${row.name}`}>
-                  <th scope="row" className="whitespace-nowrap border-g-hair-soft py-[13px] text-start text-[13.5px] font-medium normal-case tracking-normal text-g-text">
-                    <span className="g-num text-g-muted">{row.code}</span> {row.name}
-                  </th>
-                  <td dir="ltr" className="g-num whitespace-nowrap text-end">{row.pace}</td>
-                  <td>
-                    {row.zoneLabel ? (
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-g-text-2">
-                        <span className={`g-dot ${row.zoneColorClass ?? ''}`} aria-hidden="true" />
-                        {row.zoneLabel}
-                      </span>
-                    ) : '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <p className="g-small g-muted m-0">{t('No pace table for this VDOT.')}</p>
-      )}
+            ))}
+          </tbody>
+        </table>
+      </div>
     </article>
   );
 }
