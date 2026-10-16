@@ -860,6 +860,13 @@ export interface WorkoutComplianceStepDto {
    */
   oneSided?: boolean | null;
   tolerance?: number | null;
+  /**
+   * Rules v3: signed distance outside targetLow..targetHigh in the target's unit (s/km or bpm).
+   * Negative = faster / lower, positive = slower / higher, 0 inside the range. Compared with `tolerance`.
+   */
+  deviationSeconds?: number | null;
+  /** Rules v3: graded pace score of a pace-target step (1 within tolerance, 0 at twice the tolerance). */
+  paceAccuracy?: number | null;
   actualValue?: number | null;
   result?: ComplianceStepResult | null;
   plannedDistanceKm?: number | null;
@@ -881,6 +888,9 @@ export interface WorkoutComplianceDto extends ComplianceSummaryDto {
   stepsCount?: number | null;
   plannedDistanceKm?: number | null;
   actualDistanceKm?: number | null;
+  /** Rules v3: the laps tied to planned steps vs the planned distance of those steps (behind distanceAccuracy). */
+  accuracyPlannedDistanceKm?: number | null;
+  accuracyActualDistanceKm?: number | null;
   mappingReliable?: boolean | null;
   rulesVersion?: number | null;
   steps?: WorkoutComplianceStepDto[] | null;

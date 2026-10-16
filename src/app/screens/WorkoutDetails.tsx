@@ -25,6 +25,7 @@ import {
   buildPaceChartInputs,
   describeActivityMatchSource,
   describeComplianceResult,
+  describeComplianceStepDelta,
   formatEasyTargetLabel,
   getStatusBadgeDetail,
   indexComplianceSteps,
@@ -49,6 +50,7 @@ import {
   type PaceTargetStatus,
 } from '../utils/workoutDetailsPresentation';
 import { getTimeLocale, ltr, t, tk, tn } from '../i18n/i18n.ts';
+import { AccuracyInfoPopover } from '../components/workouts/AccuracyInfoPopover';
 
 const NO_PLANNED_STEPS_MESSAGE = tk('This workout does not contain planned steps.');
 
@@ -98,6 +100,13 @@ function getActualPaceLabel(group: WorkoutStepGroupDto) {
 function getPaceDeltaLabel(group: WorkoutStepGroupDto, isPlannedOnly: boolean): PaceTargetDeltaView {
   if (isPlannedOnly || !group.hasActualData || !group.hasReliableMapping) return describePaceTargetDelta(null);
   return describePaceTargetDelta(evaluatePaceAgainstTarget(getActualPaceSecondsForDisplay(group), getPlannedPaceRange(group)));
+}
+
+// The row delta comes from the backend's per-step result (same range and tolerance as the status badge);
+// the client-side comparison is only the fallback for older responses.
+function getStepDelta(group: WorkoutStepGroupDto, isPlannedOnly: boolean, easy: OneSidedPaceTarget | null, complianceStep: WorkoutComplianceStepDto | undefined): PaceTargetDeltaView {
+  return (!isPlannedOnly && group.hasActualData && group.hasReliableMapping ? describeComplianceStepDelta(complianceStep) : null)
+    ?? (easy ? getEasyPaceDeltaLabel(group, isPlannedOnly, easy) : getPaceDeltaLabel(group, isPlannedOnly));
 }
 
 // Easy steps are one-sided: only "too fast" is a problem, slower than the easy range reads as fine.
@@ -171,7 +180,7 @@ function MainSetStepCards({ groups, allGroups, easyTargets, complianceSteps, isP
         const expandable = !isPlannedOnly && group.actualLaps.length > 0;
         const expanded = expandable && expandedStepIndexes.includes(group.stepIndex);
         const easy = easyTargets.get(group.stepIndex) ?? null;
-        const delta = easy ? getEasyPaceDeltaLabel(group, isPlannedOnly, easy) : getPaceDeltaLabel(group, isPlannedOnly);
+        const delta = getStepDelta(group, isPlannedOnly, easy, complianceSteps.get(group.stepIndex));
         const complianceStep = complianceSteps.get(group.stepIndex);
         const result = describeComplianceResult(complianceStep);
         const rest = getPlannedRestLabel(allGroups, group);
@@ -370,6 +379,7 @@ export function WorkoutDetails() {
           <div className="flex flex-wrap items-center gap-2" aria-label={t('Compliance details')}>
             {complianceView.paceAccuracyPercent != null ? <ToneBadge tone="planned" plain>{t('Pace accuracy {percent}%', { percent: complianceView.paceAccuracyPercent })}</ToneBadge> : null}
             {complianceView.distanceAccuracyPercent != null ? <ToneBadge tone="planned" plain>{t('Distance accuracy {percent}%', { percent: complianceView.distanceAccuracyPercent })}</ToneBadge> : null}
+            {complianceView.paceAccuracyPercent != null || complianceView.distanceAccuracyPercent != null ? <AccuracyInfoPopover /> : null}
             {complianceView.tooFastSteps > 0 ? <ToneBadge tone="partial">{tn(complianceView.tooFastSteps, '{count} easy step run too fast', '{count} easy steps run too fast')}</ToneBadge> : null}
           </div>
         ) : null}
@@ -401,8 +411,8 @@ export function WorkoutDetails() {
               const expandable = !isPlannedOnly && group.actualLaps.length > 0;
               const expanded = expandable && expandedStepIndexes.includes(group.stepIndex);
               const easy = oneSidedTargets.get(group.stepIndex) ?? null;
-              const delta = easy ? getEasyPaceDeltaLabel(group, isPlannedOnly, easy) : getPaceDeltaLabel(group, isPlannedOnly);
               const complianceStep = complianceSteps.get(group.stepIndex);
+              const delta = getStepDelta(group, isPlannedOnly, easy, complianceStep);
               const result = describeComplianceResult(complianceStep);
               return <Fragment key={`group-${group.stepIndex}`}><tr className={`border-b border-[var(--g-hair-soft)] transition-colors hover:bg-white/[0.025]${expandable ? ' cursor-pointer' : ''}`} onClick={expandable ? () => toggleExpandedStep(group.stepIndex) : undefined} data-testid={`workout-step-row-${group.stepIndex}`}><td className="px-0.5 py-3 text-xs font-semibold text-g-text sm:px-1 sm:py-4 sm:text-base"><div className="flex items-center gap-1 sm:gap-2">{expandable ? <button type="button" onClick={(event) => { event.stopPropagation(); toggleExpandedStep(group.stepIndex); }} className="-my-2.5 inline-flex h-11 w-5 shrink-0 items-center justify-center rounded-md text-g-muted hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)] sm:-my-1.5 sm:w-8" aria-expanded={expanded} aria-controls={`workout-step-laps-${group.stepIndex}`} aria-label={expanded ? t('Collapse lap details for step {split}', { split: formatWorkoutSplit(group) }) : t('Expand lap details for step {split}', { split: formatWorkoutSplit(group) })} data-testid={`workout-step-expand-${group.stepIndex}`}><ChevronDown aria-hidden="true" className={`h-3 w-3 transition-transform sm:h-4 sm:w-4 ${expanded ? 'rotate-180' : ''}`} /></button> : <span className="w-5 shrink-0 sm:w-8" />}{result ? <span className="g-dot h-1.5 w-1.5 sm:hidden" style={{ background: TONE_COLOR[result.tone] }} title={result.label} aria-hidden="true" /> : null}<span className="whitespace-nowrap" data-testid={`workout-step-label-${group.stepIndex}`}>{formatWorkoutSplit(group)}</span>{result ? <span className="sr-only sm:hidden">, {result.label}</span> : null}</div></td><td className="whitespace-nowrap px-0.5 py-3 text-xs tabular-nums text-g-text-2 sm:px-4 sm:py-4 sm:text-base">{easy ? <EasyTargetLabel easy={easy} /> : getPlannedPaceLabel(group)}</td><td className="whitespace-nowrap px-0.5 py-3 text-xs tabular-nums text-g-muted sm:px-4 sm:py-4 sm:text-base">{getPlannedRestLabel(meaningfulStepGroups, group)}</td><td className="whitespace-nowrap px-0.5 py-3 text-xs font-semibold tabular-nums text-g-text sm:px-4 sm:py-4 sm:text-base">{getActualPaceLabel(group)}</td><td className={`whitespace-nowrap px-0.5 py-3 text-end text-xs font-semibold tabular-nums sm:px-1 sm:py-4 sm:text-base ${getPaceStatusClass(delta.status)}`}><PaceDeltaValue delta={delta} /></td>{hasComplianceSteps ? <td className={statusColumnClass}>{result ? <span className="inline-flex flex-col items-end gap-1"><ToneBadge tone={result.tone} title={result.description}>{result.label}</ToneBadge>{complianceStep?.tooFast ? <span className="g-small text-partial">{t('too fast')}</span> : null}</span> : null}</td> : null}</tr>{expanded ? <tr className="border-b border-[var(--g-hair-soft)] bg-white/[0.015]" id={`workout-step-laps-${group.stepIndex}`} data-testid={`workout-step-laps-${group.stepIndex}`}><td colSpan={hasComplianceSteps ? 6 : 5} className="px-3 py-3 sm:px-5"><LapDetails group={group} grades={lapGradeMap} /></td></tr> : null}</Fragment>;
             })}</tbody></table></div>

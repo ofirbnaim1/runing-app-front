@@ -165,7 +165,8 @@ test('delta status uses its own palette and never relies on color alone', () => 
 
 test('easy (one-sided) steps show their target as a range and never call slower a problem', () => {
   assert.match(source, /const oneSidedTargets = useMemo\(\(\) => indexOneSidedPaceTargets\(workout\?\.compliance\?\.steps\), \[workout\]\);/);
-  assert.match(source, /const delta = easy \? getEasyPaceDeltaLabel\(group, isPlannedOnly, easy\) : getPaceDeltaLabel\(group, isPlannedOnly\);/);
+  assert.match(source, /describeComplianceStepDelta(complianceStep)/);
+  assert.match(source, /?? (easy ? getEasyPaceDeltaLabel(group, isPlannedOnly, easy) : getPaceDeltaLabel(group, isPlannedOnly))/);
   assert.match(source, /describeOneSidedPaceDelta\(evaluateOneSidedPace\(getActualPaceSecondsForDisplay\(group\), easy\.range, easy\.tolerance\)\)/);
   assert.match(source, /\{easy \? <EasyTargetLabel easy=\{easy\} \/> : getPlannedPaceLabel\(group\)\}/);
   assert.match(source, /<PaceTargetLegend hasEasySteps=\{hasEasyMainSetSteps\} \/>/);

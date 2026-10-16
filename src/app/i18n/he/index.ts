@@ -6,6 +6,7 @@ import { coachHe } from './coach.ts';
 import { planningHe } from './planning.ts';
 import { builderHe } from './builder.ts';
 import { analysisHe } from './analysis.ts';
+import { accuracyHe } from './accuracy.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -17,6 +18,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   planning: planningHe,
   builder: builderHe,
   analysis: analysisHe,
+  accuracy: accuracyHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));
