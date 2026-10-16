@@ -1,0 +1,267 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { PointerEvent as ReactPointerEvent } from 'react';
+import { ChevronLeft, ChevronRight, Copy, Download, ImagePlus, Share2 } from 'lucide-react';
+import type { WorkoutDetailsDto, WorkoutStreamDto } from '../../api/contracts';
+import { fetchWorkoutStreams } from '../../api/runcompare';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
+import { extractRouteSamples } from '../../utils/streamOverlay';
+import { t } from '../../i18n/i18n.ts';
+import {
+  buildShareStats, DEFAULT_FRAMING, elevationGain, resolveShareSize, SHARE_SIZES,
+  type PhotoFraming, type ShareSizeId,
+} from './shareCardModel';
+import {
+  drawShareCard, ensureShareFonts, loadShareImage, renderShareBlob, SHARE_GRADIENTS, SHARE_TEMPLATE_COUNT,
+  type ShareBackground, type ShareCardData, type ShareImage,
+} from './shareCardRender';
+
+type BgKind = 'photo' | 'gradient' | 'transparent';
+
+interface ShareComposerProps {
+  workout: WorkoutDetailsDto;
+  athleteEmail: string | null | undefined;
+  title: string;
+  dateText: string;
+}
+
+/** Header action: opens the share composer sheet. */
+export function ShareRunButton(props: ShareComposerProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="g-btn g-btn-sm" onClick={() => setOpen(true)} data-testid="share-run-button">
+        <Share2 aria-hidden="true" />
+        {t('Share')}
+      </button>
+      {open ? <ShareComposer {...props} open={open} onOpenChange={setOpen} /> : null}
+    </>
+  );
+}
+
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenChange }: ShareComposerProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [sizeId, setSizeId] = useState<ShareSizeId>('story');
+  const [template, setTemplate] = useState(0);
+  const [bgKind, setBgKind] = useState<BgKind>('gradient');
+  const [gradient, setGradient] = useState(0);
+  const [image, setImage] = useState<ShareImage | null>(null);
+  const [framing, setFraming] = useState<PhotoFraming>(DEFAULT_FRAMING);
+  const [stream, setStream] = useState<WorkoutStreamDto | null>(null);
+  const [blob, setBlob] = useState<Blob | null>(null);
+  const [fontsReady, setFontsReady] = useState(false);
+  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const dragRef = useRef<{ x: number; y: number; pan: PhotoFraming; moved: boolean } | null>(null);
+  const swipeRef = useRef<number | null>(null);
+  const size = SHARE_SIZES[sizeId];
+
+  useEffect(() => { let alive = true; void ensureShareFonts().then(() => alive && setFontsReady(true)); return () => { alive = false; }; }, []);
+
+  useEffect(() => {
+    if (!athleteEmail || !workout.activityId) return undefined;
+    let cancelled = false;
+    fetchWorkoutStreams(athleteEmail, workout.activityId).then((next) => { if (!cancelled) setStream(next); }).catch(() => { /* the card still works without a trace */ });
+    return () => { cancelled = true; };
+  }, [athleteEmail, workout.activityId]);
+
+  const data = useMemo<ShareCardData>(() => {
+    const points = stream?.points ?? [];
+    const alts = points.map((p) => p.alt);
+    const gain = elevationGain(alts);
+    const routeSamples = extractRouteSamples(stream, 400);
+    let series: number[] = [];
+    if (routeSamples.length < 2) {
+      const altValues = alts.filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+      if (altValues.length >= 2 && Math.max(...altValues) - Math.min(...altValues) >= 3) series = altValues;
+      else series = points.filter((p) => typeof p.pace === 'number' && p.pace > 0).map((p) => -(p.pace as number));
+      if (series.length > 240) { const step = series.length / 240; series = Array.from({ length: 240 }, (_, i) => series[Math.floor(i * step)]); }
+    }
+    const percent = workout.compliance?.scorePercent;
+    return {
+      stats: buildShareStats({ distanceKm: workout.totalDistanceKm, timeSeconds: workout.totalTimeSeconds, avgPace: workout.avgPace, avgHr: workout.avgHr, elevationM: gain }),
+      title,
+      dateText,
+      badge: typeof percent === 'number' && Number.isFinite(percent) && percent > 0 ? t('{percent}% of plan', { percent: Math.round(percent) }) : '',
+      routeSamples,
+      series,
+      labels: {
+        distance: t('Distance'), time: t('Time'), pace: t('Avg pace'), hr: t('Avg HR'), elevation: t('Elevation'),
+        km: t('km'), perKm: t('/km'), bpm: t('bpm (short)'), meters: t('m (meters)'), appMark: 'RUNCOMPARE',
+      },
+    };
+  }, [stream, workout, title, dateText]);
+
+  const background = useMemo<ShareBackground>(() => {
+    if (bgKind === 'photo' && image) return { kind: 'photo', image, framing };
+    if (bgKind === 'transparent') return { kind: 'transparent' };
+    return { kind: 'gradient', index: gradient };
+  }, [bgKind, image, framing, gradient]);
+
+  // Live preview (cheap, synchronous).
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !fontsReady) return;
+    const cssWidth = canvas.clientWidth || 300;
+    const ratio = Math.min(1, (cssWidth * Math.min(window.devicePixelRatio || 1, 3)) / size.width);
+    canvas.width = Math.round(size.width * ratio);
+    canvas.height = Math.round(size.height * ratio);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    drawShareCard(ctx, { size, background, template, data });
+  }, [size, background, template, data, fontsReady, open]);
+
+  // Pre-render the PNG so the Share tap can call navigator.share synchronously (iOS needs the user gesture).
+  useEffect(() => {
+    if (!fontsReady) return undefined;
+    setBlob(null);
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      renderShareBlob({ size, background, template, data })
+        .then((next) => { if (!cancelled) setBlob(next); })
+        .catch(() => { if (!cancelled) setMessage({ kind: 'error', text: t('Could not create the image.') }); });
+    }, 220);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [size, background, template, data, fontsReady]);
+
+  const fileName = `runcompare-${(workout.localDate || workout.activityDate || workout.date || 'run').slice(0, 10)}.png`;
+  const file = useMemo(() => (blob ? new File([blob], fileName, { type: 'image/png' }) : null), [blob, fileName]);
+  const canNativeShare = Boolean(file && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] }));
+  const canCopy = typeof ClipboardItem !== 'undefined' && typeof navigator !== 'undefined' && Boolean(navigator.clipboard?.write);
+
+  const onShare = () => {
+    if (!file) return;
+    setMessage(null);
+    if (canNativeShare) {
+      navigator.share({ files: [file], title }).catch((err: unknown) => {
+        if ((err as { name?: string })?.name === 'AbortError') return;
+        setMessage({ kind: 'error', text: t('Could not share the image. Try saving it instead.') });
+      });
+      return;
+    }
+    saveBlob(file, fileName);
+    setMessage({ kind: 'ok', text: t('Image saved') });
+  };
+  const onSave = () => { if (!file) return; saveBlob(file, fileName); setMessage({ kind: 'ok', text: t('Image saved') }); };
+  const onCopy = () => {
+    if (!blob) return;
+    navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })])
+      .then(() => setMessage({ kind: 'ok', text: t('Image copied') }))
+      .catch(() => setMessage({ kind: 'error', text: t('Could not copy the image.') }));
+  };
+
+  const onPickFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = event.target.files?.[0];
+    event.target.value = '';
+    if (!picked) return;
+    if (!picked.type.startsWith('image/')) { setMessage({ kind: 'error', text: t('Choose an image file.') }); return; }
+    try {
+      const next = await loadShareImage(picked);
+      setImage(next); setFraming(DEFAULT_FRAMING); setBgKind('photo'); setMessage(null);
+    } catch {
+      setMessage({ kind: 'error', text: t('Could not open this photo.') });
+    }
+  };
+
+  const step = useCallback((delta: number) => setTemplate((v) => (v + delta + SHARE_TEMPLATE_COUNT) % SHARE_TEMPLATE_COUNT), []);
+
+  // Photo: drag pans. Other backgrounds: horizontal swipe changes the layout.
+  const onPointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    if (bgKind === 'photo') dragRef.current = { x: e.clientX, y: e.clientY, pan: framing, moved: false };
+    else swipeRef.current = e.clientX;
+  };
+  const onPointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    const drag = dragRef.current;
+    if (!drag || bgKind !== 'photo' || !image) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const full = Math.max(size.width / rect.width, 1);
+    const overflowX = Math.max(image.width * Math.max(size.width / image.width, size.height / image.height) * framing.zoom - size.width, 1);
+    const overflowY = Math.max(image.height * Math.max(size.width / image.width, size.height / image.height) * framing.zoom - size.height, 1);
+    const dx = (e.clientX - drag.x) * full; const dy = (e.clientY - drag.y) * full;
+    setFraming({ ...drag.pan, panX: Math.max(-1, Math.min(1, drag.pan.panX + (dx / overflowX) * 2)), panY: Math.max(-1, Math.min(1, drag.pan.panY + (dy / overflowY) * 2)) });
+  };
+  const onPointerUp = (e: ReactPointerEvent<HTMLCanvasElement>) => {
+    dragRef.current = null;
+    const start = swipeRef.current; swipeRef.current = null;
+    if (start !== null && Math.abs(e.clientX - start) > 40) step(e.clientX < start ? 1 : -1);
+  };
+
+  const shown = resolveShareSize(sizeId);
+  const aspect = shown.width / shown.height;
+  const swatch = 'h-11 w-11 shrink-0 rounded-full border-2 transition-transform focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2';
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[calc(100dvh-1rem)] gap-3 p-4 sm:max-w-md" data-testid="share-composer">
+        <DialogTitle>{t('Share run')}</DialogTitle>
+        <DialogDescription className="sr-only">{t('Create an image of your run to share')}</DialogDescription>
+
+        <div className="flex items-center justify-center gap-2">
+          <button type="button" className="g-btn g-btn-sm" aria-label={t('Previous layout')} onClick={() => step(-1)}><ChevronRight aria-hidden="true" /></button>
+          <div className="relative min-w-0 flex-1" style={{ maxWidth: `min(100%, calc(46dvh * ${aspect}))` }}>
+            <canvas
+              ref={canvasRef}
+              role="img"
+              aria-label={t('Share preview')}
+              className="block w-full touch-pan-y rounded-xl"
+              style={{ aspectRatio: `${shown.width} / ${shown.height}`, touchAction: bgKind === 'photo' ? 'none' : 'pan-y', backgroundImage: bgKind === 'transparent' ? 'repeating-conic-gradient(#8884 0% 25%, #fff2 0% 50%)' : undefined, backgroundSize: '20px 20px', backgroundColor: bgKind === 'transparent' ? '#444' : '#111' }}
+              onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
+            />
+          </div>
+          <button type="button" className="g-btn g-btn-sm" aria-label={t('Next layout')} onClick={() => step(1)}><ChevronLeft aria-hidden="true" /></button>
+        </div>
+        <div className="flex justify-center gap-1.5" role="group" aria-label={t('Layout')}>
+          {Array.from({ length: SHARE_TEMPLATE_COUNT }, (_, i) => (
+            <button key={i} type="button" aria-label={t('Layout {n} of {total}', { n: i + 1, total: SHARE_TEMPLATE_COUNT })} aria-pressed={template === i} onClick={() => setTemplate(i)} className="flex h-6 w-6 items-center justify-center">
+              <span className={`block h-2 rounded-full transition-all ${template === i ? 'w-5 bg-[var(--g-accent-strong)]' : 'w-2 bg-[var(--g-hair)]'}`} />
+            </button>
+          ))}
+        </div>
+
+        {bgKind === 'photo' && image ? (
+          <label className="flex items-center gap-3 text-sm">
+            <span className="shrink-0">{t('Zoom')}</span>
+            <input type="range" min={1} max={3} step={0.05} value={framing.zoom} onChange={(e) => setFraming((f) => ({ ...f, zoom: Number(e.target.value) }))} className="min-w-0 flex-1" aria-describedby="share-drag-hint" />
+          </label>
+        ) : null}
+        {bgKind === 'photo' && image ? <p id="share-drag-hint" className="m-0 text-center text-xs text-g-muted">{t('Drag the photo to reposition it')}</p> : null}
+
+        <div role="group" aria-label={t('Background')} className="flex items-center gap-2 overflow-x-auto py-1">
+          <button type="button" className={`${swatch} flex items-center justify-center border-[var(--g-hair)] ${bgKind === 'photo' ? 'ring-2 ring-[var(--g-accent-strong)]' : ''}`} aria-label={image ? t('Change photo') : t('Choose a photo')} title={image ? t('Change photo') : t('Choose a photo')} onClick={() => fileRef.current?.click()}>
+            <ImagePlus aria-hidden="true" className="h-5 w-5" />
+          </button>
+          <input ref={fileRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onPickFile} data-testid="share-photo-input" />
+          {SHARE_GRADIENTS.map((g, i) => (
+            <button key={g.id} type="button" aria-label={t('Gradient background {n}', { n: i + 1 })} aria-pressed={bgKind === 'gradient' && gradient === i} onClick={() => { setGradient(i); setBgKind('gradient'); }} className={`${swatch} ${bgKind === 'gradient' && gradient === i ? 'border-[var(--g-accent-strong)] scale-110' : 'border-transparent'}`} style={{ background: `linear-gradient(135deg, ${g.stops[0]}, ${g.stops[1]} 50%, ${g.stops[2]})` }} />
+          ))}
+          <button type="button" aria-label={t('Transparent sticker for stories')} title={t('Transparent sticker')} aria-pressed={bgKind === 'transparent'} onClick={() => setBgKind('transparent')} className={`${swatch} ${bgKind === 'transparent' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`} style={{ backgroundImage: 'repeating-conic-gradient(#999 0% 25%, #eee 0% 50%)', backgroundSize: '12px 12px' }} />
+        </div>
+
+        <div role="group" aria-label={t('Format')} className="grid grid-cols-2 gap-2">
+          {(['story', 'square'] as const).map((id) => (
+            <button key={id} type="button" aria-pressed={sizeId === id} onClick={() => setSizeId(id)} className={`g-btn g-btn-sm ${sizeId === id ? 'g-btn-accent' : ''}`}>{id === 'story' ? t('Story 9:16') : t('Square 1:1')}</button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="g-btn g-btn-accent min-w-0 flex-1" disabled={!file} onClick={onShare} data-testid="share-submit">
+            <Share2 aria-hidden="true" />
+            {file ? t('Share') : t('Preparing image...')}
+          </button>
+          <button type="button" className="g-btn" disabled={!file} onClick={onSave} aria-label={t('Save image')} title={t('Save image')}><Download aria-hidden="true" /></button>
+          {canCopy ? <button type="button" className="g-btn" disabled={!blob} onClick={onCopy} aria-label={t('Copy image')} title={t('Copy image')}><Copy aria-hidden="true" /></button> : null}
+        </div>
+        <p role="status" aria-live="polite" className={`m-0 min-h-5 text-center text-sm ${message?.kind === 'error' ? 'text-red-500' : 'text-g-muted'}`}>{message?.text ?? ''}</p>
+      </DialogContent>
+    </Dialog>
+  );
+}
