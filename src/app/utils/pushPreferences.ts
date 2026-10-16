@@ -20,6 +20,7 @@ export const DEFAULT_PUSH_PREFERENCES: NotificationPreferencesDto = {
   eveningReport: true,
   workoutChanges: true,
   tomorrowReminder: true,
+  workoutComments: true,
 };
 
 /** An older backend only knows `workoutCompleted`; anything it leaves out stays at its default (on). */
@@ -29,6 +30,7 @@ export function normalizePushPreferences(value: Partial<NotificationPreferencesD
     eveningReport: value?.eveningReport ?? DEFAULT_PUSH_PREFERENCES.eveningReport,
     workoutChanges: value?.workoutChanges ?? DEFAULT_PUSH_PREFERENCES.workoutChanges,
     tomorrowReminder: value?.tomorrowReminder ?? DEFAULT_PUSH_PREFERENCES.tomorrowReminder,
+    workoutComments: value?.workoutComments ?? DEFAULT_PUSH_PREFERENCES.workoutComments,
   };
 }
 
@@ -49,6 +51,11 @@ export function pushToggleItems(audience: PushAudience): PushToggleItem[] {
         label: t("Evening reminder for tomorrow's workout"),
         hint: t('At 20:00, with the details of the workout.'),
       },
+      {
+        key: 'workoutComments',
+        label: t('New comments from your coach'),
+        hint: t('When your coach writes on one of your workouts.'),
+      },
     ];
   }
 
@@ -62,6 +69,11 @@ export function pushToggleItems(audience: PushAudience): PushToggleItem[] {
       key: 'eveningReport',
       label: t('Daily evening report'),
       hint: t('At 19:30: how many finished, how many partly and how many did not.'),
+    },
+    {
+      key: 'workoutComments',
+      label: t('New comments from athletes'),
+      hint: t('When an athlete writes on one of their workouts.'),
     },
   ];
 }

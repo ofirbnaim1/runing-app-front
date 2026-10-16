@@ -18,11 +18,11 @@ test('role decides the audience: athletes are athletes, every staff role is coac
 });
 
 test('coach toggles: finished workouts and the daily evening report', () => {
-  assert.deepEqual(pushToggleItems('coach').map((item) => item.key), ['workoutCompleted', 'eveningReport']);
+  assert.deepEqual(pushToggleItems('coach').map((item) => item.key), ['workoutCompleted', 'eveningReport', 'workoutComments']);
 });
 
 test('athlete toggles: plan changes and the evening reminder', () => {
-  assert.deepEqual(pushToggleItems('athlete').map((item) => item.key), ['workoutChanges', 'tomorrowReminder']);
+  assert.deepEqual(pushToggleItems('athlete').map((item) => item.key), ['workoutChanges', 'tomorrowReminder', 'workoutComments']);
 });
 
 test('Hebrew copy of the toggles is natural and complete', () => {
@@ -52,5 +52,6 @@ test('an older backend that only returns workoutCompleted keeps the other toggle
     eveningReport: false,
     workoutChanges: true,
     tomorrowReminder: false,
+    workoutComments: true,
   });
 });
