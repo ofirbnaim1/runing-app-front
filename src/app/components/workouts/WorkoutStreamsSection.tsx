@@ -3,11 +3,13 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import type { WorkoutStreamDto } from '../../api/contracts';
 import { toApiError } from '../../api/client';
 import { fetchWorkoutStreams } from '../../api/runcompare';
-import { buildSplitRows, extractRoute, formatZoneRange, hasStreamContent, zoneSecondsToMinutes } from '../../utils/workoutStreams';
+import { buildSplitRows, formatZoneRange, hasStreamContent, zoneSecondsToMinutes } from '../../utils/workoutStreams';
+import { extractRouteSamples } from '../../utils/streamOverlay';
+import { extractRouteSamples } from '../../utils/streamOverlay';
 import { GlassCard, GlassEmptyState, GlassLoadingState, HrZoneBar } from '../glass';
 import { WorkoutStreamCharts } from './WorkoutStreamCharts';
 
-// Leaflet is big: it loads only when a run has a GPS route.
+// MapLibre GL is big: it loads only when a run has a GPS route.
 const WorkoutRouteMap = lazy(() => import('./WorkoutRouteMap'));
 
 type StreamState = { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; stream: WorkoutStreamDto };
@@ -51,7 +53,8 @@ export function WorkoutStreamsSection({ athleteEmail, activityId }: { athleteEma
 }
 
 function StreamContent({ stream }: { stream: WorkoutStreamDto }) {
-  const route = useMemo(() => extractRoute(stream), [stream]);
+  const samples = useMemo(() => extractRouteSamples(stream), [stream]);
+  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
   const splitRows = useMemo(() => buildSplitRows(stream.splits), [stream.splits]);
   const zoneMinutes = zoneSecondsToMinutes(stream.zoneSeconds);
 
@@ -59,9 +62,9 @@ function StreamContent({ stream }: { stream: WorkoutStreamDto }) {
     <div className="flex min-w-0 flex-col gap-4" data-testid="workout-streams">
       <GlassCard as="section" aria-labelledby="route-map-heading" className="flex min-w-0 flex-col gap-3">
         <h2 id="route-map-heading" className="g-label m-0">{t('Route')}</h2>
-        {route.length > 0 ? (
+        {samples.length > 0 ? (
           <Suspense fallback={<GlassLoadingState label={t('Loading map...')} />}>
-            <WorkoutRouteMap route={route} />
+            <WorkoutRouteMap samples={samples} scrubIndex={scrubIndex} />
           </Suspense>
         ) : (
           <p className="g-small g-muted m-0" data-testid="workout-no-gps">{t('No GPS route for this run, for example on a treadmill.')}</p>
@@ -70,7 +73,7 @@ function StreamContent({ stream }: { stream: WorkoutStreamDto }) {
 
       <GlassCard as="section" aria-labelledby="stream-chart-heading" className="flex min-w-0 flex-col gap-3">
         <h2 id="stream-chart-heading" className="g-label m-0">{t('Pace, heart rate and elevation')}</h2>
-        <WorkoutStreamCharts points={stream.points} />
+        <WorkoutStreamCharts points={stream.points} onScrub={setScrubIndex} />
       </GlassCard>
 
       {splitRows.length > 0 ? (
