@@ -15,7 +15,7 @@ import {
   StatusGlyph,
   ToneBadge,
 } from '../components/glass';
-import { getLocale, t } from '../i18n/i18n.ts';
+import { getLocale, t, tn } from '../i18n/i18n.ts';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { getPlanningSession } from '../planning-session';
 import { isEndpointUnavailable, toLocalIsoDay } from '../utils/coachGlass';
@@ -52,21 +52,29 @@ function formatFullDay(iso: string): string {
   return new Intl.DateTimeFormat(getLocale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(date);
 }
 
+/** Short form for the navigator pill, e.g. "Thu 16 Oct". */
+function formatShortDay(iso: string): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(getLocale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(date);
+}
+
 function formatClock(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return '';
   return new Intl.DateTimeFormat(getLocale(), { hour: '2-digit', minute: '2-digit', hour12: false }).format(date);
 }
 
-function CountStat({ label, value, tone }: { label: string; value: number; tone: 'good' | 'partial' | 'bad' | 'planned' }) {
+/** One "✓ Completed ........ 3" row next to the ring. Reads the same in LTR and RTL. */
+function CountRow({ label, value, tone }: { label: string; value: number; tone: 'good' | 'partial' | 'bad' | 'planned' }) {
   return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="g-num text-xl font-semibold text-g-text" dir="ltr" style={{ textAlign: 'start' }}>{value}</span>
-      <span className="g-small g-sub flex items-center gap-1.5">
+    <li className="flex min-w-0 items-center justify-between gap-3 py-1">
+      <span className="g-small g-sub flex min-w-0 items-center gap-2">
         <StatusGlyph tone={tone} size={10} />
-        {label}
+        <span className="truncate">{label}</span>
       </span>
-    </div>
+      <span className={`g-num text-base font-semibold ${value > 0 ? 'text-g-text' : 'text-g-muted'}`}>{value}</span>
+    </li>
   );
 }
 
@@ -165,6 +173,8 @@ export function PlanningDay() {
   const athleteLink = (athleteId: string) => `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}`;
   const plannedKm = summary?.plannedKm ?? 0;
   const deviationText = summary ? formatDeviation(summary.distanceDeviationPercent) : '';
+  const done = summary ? summary.completed + summary.partial : 0;
+  const hasGroups = (data?.groups.length ?? 0) > 0;
 
   return (
     <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-6 pt-4 lg:gap-5 lg:px-0 lg:pb-2 lg:pt-0">
@@ -178,24 +188,30 @@ export function PlanningDay() {
           </>
         )}
         actions={(
-          <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={`${t('Day')}: ${formatFullDay(date)}`}>
-            <button type="button" className="g-icon-btn" aria-label={t('Previous day')} onClick={() => goToDate(shiftDay(date, -1))}>
-              <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-            </button>
-            <button type="button" className="g-icon-btn" aria-label={t('Next day')} onClick={() => goToDate(shiftDay(date, 1))}>
-              <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-            </button>
+          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto" role="group" aria-label={`${t('Day')}: ${formatFullDay(date)}`}>
+            {/* One pill: previous · date · next. Full width on phones so the thumbs reach both arrows. */}
+            <div className="g-seg flex-1 items-center justify-between sm:flex-none">
+              <button type="button" className="g-seg-option h-9 px-2.5" aria-label={t('Previous day')} onClick={() => goToDate(shiftDay(date, -1))}>
+                <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+              </button>
+              <span className="g-small min-w-0 flex-1 truncate px-1 text-center font-semibold text-g-text-2" aria-live="polite">
+                {formatShortDay(date)}
+              </span>
+              <button type="button" className="g-seg-option h-9 px-2.5" aria-label={t('Next day')} onClick={() => goToDate(shiftDay(date, 1))}>
+                <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+              </button>
+            </div>
             {!isToday ? (
-              <button type="button" className="g-btn g-btn-sm" onClick={() => goToDate(todayIso)}>{t('Today')}</button>
+              <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => goToDate(todayIso)}>{t('Today')}</button>
             ) : null}
             <button
               type="button"
-              className="g-icon-btn"
+              className="g-icon-btn shrink-0"
               aria-label={t('Refresh')}
               disabled={state.status === 'loading'}
               onClick={() => setReloadKey((value) => value + 1)}
             >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <RefreshCw className={`h-4 w-4 ${state.status === 'loading' ? 'animate-spin' : ''}`} aria-hidden="true" />
             </button>
           </div>
         )}
@@ -217,100 +233,111 @@ export function PlanningDay() {
         />
       ) : data && summary ? (
         <>
-          <GlassCard as="section" aria-labelledby="day-hero" className="flex min-w-0 flex-col gap-4">
+          <GlassCard as="section" variant="solid" aria-labelledby="day-hero" className="flex min-w-0 flex-col gap-4">
             <h2 className="sr-only" id="day-hero">{t('Day totals')}</h2>
-            <div className="flex min-w-0 items-center gap-4">
+
+            {/* Ring on the start side, the four counts as rows beside it. Rows keep label and number aligned in RTL. */}
+            <div className="flex min-w-0 items-center gap-5">
               <Ring
-                value={summary.completed + summary.partial}
+                value={done}
                 max={Math.max(summary.athletesPlanned, 1)}
-                size={104}
+                size={108}
                 strokeWidth={9}
                 tone={summary.missed > 0 ? 'partial' : 'good'}
-                label={<span dir="ltr">{summary.completed + summary.partial}/{summary.athletesPlanned}</span>}
+                label={<span dir="ltr">{done}/{summary.athletesPlanned}</span>}
                 sub={completionPercent != null ? <span dir="ltr">{completionPercent}%</span> : undefined}
-                ariaLabel={t('{done} of {planned} athletes did their workout', { done: summary.completed + summary.partial, planned: summary.athletesPlanned })}
+                ariaLabel={t('{done} of {planned} athletes did their workout', { done, planned: summary.athletesPlanned })}
               />
-              <div className="grid min-w-0 flex-1 grid-cols-2 gap-x-4 gap-y-3">
-                <CountStat label={t('Completed')} value={summary.completed} tone="good" />
-                <CountStat label={t('Partial')} value={summary.partial} tone="partial" />
-                <CountStat label={t('Missed')} value={summary.missed} tone="bad" />
-                <CountStat label={t('Pending')} value={summary.pending} tone="planned" />
-              </div>
+              <ul className="m-0 flex min-w-0 flex-1 list-none flex-col divide-y divide-g-hair-soft p-0">
+                <CountRow label={t('Completed')} value={summary.completed} tone="good" />
+                <CountRow label={t('Partial')} value={summary.partial} tone="partial" />
+                <CountRow label={t('Missed')} value={summary.missed} tone="bad" />
+                <CountRow label={t('Pending')} value={summary.pending} tone="planned" />
+              </ul>
             </div>
 
-            <div className="flex min-w-0 flex-col gap-2 border-t border-g-hair-soft pt-3">
+            <div className="g-tile flex min-w-0 flex-col gap-3">
               <ProgressBar
                 label={t('Team distance')}
-                valueLabel={<span dir="ltr">{summary.actualKm.toFixed(1)} / {plannedKm.toFixed(1)} {t('km')}</span>}
+                valueLabel={(
+                  <span dir="ltr">
+                    <span className="text-g-text">{summary.actualKm.toFixed(1)}</span>
+                    <span className="g-muted"> / {plannedKm.toFixed(1)} {t('km')}</span>
+                  </span>
+                )}
                 value={summary.actualKm}
                 max={Math.max(plannedKm, summary.actualKm, 0.1)}
                 tone="accent"
               />
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                {deviationText ? (
-                  <ToneBadge tone={getDeviationTone(summary.distanceDeviationPercent)}>
-                    <span className="g-num" dir="ltr">{deviationText}</span> {t('vs plan on finished workouts')}
-                  </ToneBadge>
-                ) : null}
-                {summary.avgComplianceScore != null ? (
-                  <ToneBadge tone="neutral" plain>
-                    {t('Avg compliance')} <span className="g-num" dir="ltr">{Math.round(summary.avgComplianceScore * 100)}%</span>
-                  </ToneBadge>
-                ) : null}
-                {summary.unplannedRunCount > 0 ? (
-                  <ToneBadge tone="neutral" plain>
-                    {t('Unplanned runs')} <span className="g-num" dir="ltr">{summary.unplannedRunCount}</span>
-                  </ToneBadge>
-                ) : null}
-              </div>
-              <p className="g-small g-muted m-0">
-                {t('Updated {time}', { time: formatClock(data.generatedAt) })}
-                {summary.rest > 0 ? ` · ${t('{count} without a workout', { count: summary.rest })}` : ''}
-              </p>
+              {deviationText || summary.avgComplianceScore != null || summary.unplannedRunCount > 0 ? (
+                <div className="-mx-1 flex min-w-0 items-center gap-2 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {deviationText ? (
+                    <ToneBadge tone={getDeviationTone(summary.distanceDeviationPercent)} className="shrink-0">
+                      <span className="g-num" dir="ltr">{deviationText}</span> {t('vs plan on finished workouts')}
+                    </ToneBadge>
+                  ) : null}
+                  {summary.avgComplianceScore != null ? (
+                    <ToneBadge tone="neutral" plain className="shrink-0">
+                      {t('Avg compliance')} <span className="g-num" dir="ltr">{Math.round(summary.avgComplianceScore * 100)}%</span>
+                    </ToneBadge>
+                  ) : null}
+                  {summary.unplannedRunCount > 0 ? (
+                    <ToneBadge tone="neutral" plain className="shrink-0">
+                      {t('Unplanned runs')} <span className="g-num" dir="ltr">{summary.unplannedRunCount}</span>
+                    </ToneBadge>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
+
+            <p className="g-small g-muted m-0">
+              {t('Updated {time}', { time: formatClock(data.generatedAt) })}
+              {summary.rest > 0 ? ` · ${tn(summary.rest, '{count} without a workout', '{count} without a workout')}` : ''}
+            </p>
           </GlassCard>
 
           {rows.length > 0 ? (
             <section className="flex min-w-0 flex-col gap-3" aria-label={t('Athletes')}>
-              <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label={t('Filter by status')}>
+              {/* Status chips scroll in one pill instead of wrapping into a ragged block. */}
+              <div className="g-glass g-chips max-w-full" role="group" aria-label={t('Filter by status')}>
                 {DAY_FILTERS.map((key) => (
                   <button
                     key={key}
                     type="button"
-                    className="g-chip min-h-11"
+                    className="g-chip g-chip-sm"
                     aria-pressed={filter === key}
                     onClick={() => setFilter(key)}
                   >
                     {t(DAY_FILTER_LABELS[key])}
-                    <span className="g-num" dir="ltr">{counts[key]}</span>
+                    <span className="g-num opacity-70" dir="ltr">{counts[key]}</span>
                   </button>
                 ))}
               </div>
 
-              <div className="grid min-w-0 grid-cols-2 gap-2">
-                {data.groups.length > 0 ? (
-                  <label className="flex min-w-0 flex-col gap-1">
-                    <span className="g-small g-sub">{t('Group')}</span>
-                    <select className="g-input h-11 min-w-0 text-base md:text-[13.5px]" value={groupId} onChange={(event) => setGroupId(event.target.value)}>
-                      <option value="">{t('All groups')}</option>
-                      {data.groups.map((group) => (
-                        <option key={group.groupId} value={group.groupId}>{group.name}</option>
-                      ))}
-                    </select>
-                  </label>
-                ) : null}
-                <label className={`flex min-w-0 flex-col gap-1 ${data.groups.length > 0 ? '' : 'col-span-2'}`}>
-                  <span className="g-small g-sub">{t('Sort')}</span>
+              <div className={`grid min-w-0 gap-2 ${hasGroups ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                {hasGroups ? (
                   <select
                     className="g-input h-11 min-w-0 text-base md:text-[13.5px]"
-                    value={sort}
-                    onChange={(event) => { if (isDaySort(event.target.value)) setSort(event.target.value); }}
+                    aria-label={t('Group')}
+                    value={groupId}
+                    onChange={(event) => setGroupId(event.target.value)}
                   >
-                    {DAY_SORTS.map((option) => (
-                      <option key={option.value} value={option.value}>{t(option.label)}</option>
+                    <option value="">{t('All groups')}</option>
+                    {data.groups.map((group) => (
+                      <option key={group.groupId} value={group.groupId}>{group.name}</option>
                     ))}
                   </select>
-                </label>
+                ) : null}
+                <select
+                  className="g-input h-11 min-w-0 text-base md:text-[13.5px]"
+                  aria-label={t('Sort')}
+                  value={sort}
+                  onChange={(event) => { if (isDaySort(event.target.value)) setSort(event.target.value); }}
+                >
+                  {DAY_SORTS.map((option) => (
+                    <option key={option.value} value={option.value}>{t(option.label)}</option>
+                  ))}
+                </select>
               </div>
 
               {visible.length === 0 ? (
