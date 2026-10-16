@@ -490,4 +490,7 @@ export const workoutsHe: Dictionary = {
   'Selected point on chart': 'הנקודה שנבחרה בתרשים',
   'Color the route by': 'צביעת המסלול לפי',
   Plain: 'רגיל',
+  // feat/wave5 visual QA
+  Running: 'ריצה',
+  'Trail running': 'ריצת שטח',
 };

@@ -202,6 +202,14 @@ function formatStartTime(startTimeUtc: string | null | undefined) {
   return Number.isNaN(parsed.getTime()) ? '' : parsed.toLocaleTimeString(getTimeLocale(), { hour: '2-digit', minute: '2-digit' });
 }
 
+/** Garmin sends the sport as an upper-case code ("RUNNING"); show a localized label for the common ones. */
+function sportLabel(sport: string | null | undefined) {
+  const key = (sport ?? '').trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+  if (key === 'running' || key === 'run') return t('Running');
+  if (key === 'trail running') return t('Trail running');
+  return sport ?? '';
+}
+
 export function WorkoutDetails() {
   const { id } = useParams();
   const location = useLocation();
@@ -301,7 +309,7 @@ export function WorkoutDetails() {
               <h1 className="g-h1 m-0 break-words">{displayWorkoutTitle}</h1>
               {executionStatus ? <StatusBadge status={executionStatus} label={getStatusBadgeDetail(executionStatus, workout.compliance)} /> : null}
             </div>
-            <div className="g-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{formatAppDate(workout.localDate || workout.activityDate || workout.date)}{startTime ? ` · ${startTime}` : ''}</span><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{workout.sport}</span>{workoutOrigin === 'garmin' ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{getRunOriginLabel(workoutOrigin)}</span></> : null}{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</div>
+            <div className="g-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{formatAppDate(workout.localDate || workout.activityDate || workout.date)}{startTime ? ` · ${startTime}` : ''}</span><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{sportLabel(workout.sport)}</span>{workoutOrigin === 'garmin' ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{getRunOriginLabel(workoutOrigin)}</span></> : null}{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</div>
           </div>
           {canCompare ? (
             <button type="button" className="g-btn g-btn-sm" onClick={() => navigate(compareHref([workout.activityId]))}>
