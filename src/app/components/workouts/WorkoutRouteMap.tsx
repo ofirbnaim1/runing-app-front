@@ -186,9 +186,17 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null }: { sample
     map.addControl(toggle, 'top-right');
     map.addControl(new maplibregl.FullscreenControl({ container: container.parentElement ?? container }), 'top-right');
 
+    // The compact attribution opens itself whenever the source credits change, covering a fifth of a phone-sized map.
+    // Start it collapsed; the (i) button still opens it.
+    const collapseAttribution = () => {
+      container.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show');
+    };
+    map.once('idle', collapseAttribution);
+
     map.on('load', () => {
       if (disposed) return;
       loadedRef.current = true;
+      collapseAttribution();
       try {
         map.setTerrain({ source: 'terrain-dem', exaggeration: EXAGGERATION });
       } catch {

@@ -38,7 +38,7 @@ test('the per-athlete editor opens with the banner that names the athlete', asyn
   }
 });
 
-test('the folder rail lists All, nine system folders and the custom ones with counts', async () => {
+test('the folder rail lists All, the custom folders and the type folders that hold workouts, with counts', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { LibraryFolderRail } = await server.ssrLoadModule('/src/app/components/planning/LibraryFolderRail.tsx');
@@ -54,7 +54,11 @@ test('the folder rail lists All, nine system folders and the custom ones with co
 
     const markup = render('sys:intervals');
     assert.match(markup, /data-testid="library-folder-rail"/);
-    assert.equal((markup.match(/data-folder-id="/g) || []).length, 1 + 9 + 1 + 1);
+    // All + Track club + Intervals + No folder; the eight empty type folders sit behind the toggle.
+    assert.equal((markup.match(/data-folder-id="/g) || []).length, 1 + 1 + 1 + 1);
+    assert.match(markup, /data-testid="library-empty-types-toggle"[^>]*>\+8 empty types</);
+    // A selected empty type folder stays visible.
+    assert.match(render('sys:hills'), /data-folder-id="sys:hills"/);
     assert.match(markup, /aria-pressed="true" data-folder-id="sys:intervals"/);
     assert.match(markup, /Intervals/);
     assert.match(markup, /Track club/);

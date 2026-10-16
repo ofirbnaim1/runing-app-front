@@ -66,7 +66,8 @@ export const planningHe: Dictionary = {
   'Copy week': 'העתקת שבוע',
   'Loading scheduled workouts...': 'טוען אימונים מתוזמנים…',
   'Week board': 'לוח שבועי',
-  'Copy this week to…': 'העתקת השבוע הזה ל…',
+  // Not "…ל…": a trailing preposition before the ellipsis reads as a clipped label on a phone.
+  'Copy this week to…': 'העתקת השבוע…',
   'This week': 'השבוע',
   'No scheduled workouts found for current filters.': 'לא נמצאו אימונים מתוזמנים לפי המסננים הנוכחיים.',
   Day: 'יום',
@@ -282,6 +283,8 @@ export const planningHe: Dictionary = {
   'Library folders': 'תיקיות הספרייה',
   'No folder': 'ללא תיקייה',
   'New folder': 'תיקייה חדשה',
+  '+{count} empty types': '+{count} סוגים ריקים',
+  'Hide empty types': 'הסתר סוגים ריקים',
   'Folder: {name}': 'תיקייה: {name}',
   'Rename folder': 'שינוי שם תיקייה',
   'Delete folder': 'מחיקת תיקייה',

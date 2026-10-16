@@ -1,5 +1,5 @@
 import { t, tk, ltr } from '../../i18n/i18n.ts';
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { WorkoutStreamPointDto } from '../../api/contracts';
 import {
   availableOverlayMetrics,
@@ -25,8 +25,13 @@ import { SegmentedControl } from '../glass';
 const LABELS: Record<OverlayMetric, string> = { pace: tk('Pace'), hr: tk('Heart rate'), elevation: tk('Elevation'), cadence: tk('Cadence') };
 const COLORS: Record<OverlayMetric, string> = { pace: 'var(--g-accent)', hr: 'var(--g-missed)', elevation: 'var(--g-z4)', cadence: 'var(--g-z1)' };
 
-const W = 640;
-const H = 240;
+/** Drawing width before the container is measured (server render, tests). */
+const DEFAULT_W = 640;
+
+/** The chart is drawn in real CSS pixels at a fixed height, so labels stay 11px on every screen. */
+export function chartHeightFor(width: number): number {
+  return width < 480 ? 210 : 260;
+}
 const LEFT = 46;
 const TOP = 12;
 const BOTTOM = 34;
@@ -70,6 +75,22 @@ export function WorkoutStreamCharts({ points, onScrub }: { points: WorkoutStream
   const [mode, setMode] = useState<OverlayXMode>('distance');
   const [scrubX, setScrubX] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const [W, setW] = useState(DEFAULT_W);
+  const H = chartHeightFor(W);
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      const width = Math.round(box.getBoundingClientRect().width);
+      if (width > 0) setW(width);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [available.length]);
 
   const selection = useMemo(() => {
     const kept = stored.filter((metric) => available.includes(metric));
@@ -172,11 +193,13 @@ export function WorkoutStreamCharts({ points, onScrub }: { points: WorkoutStream
           ]}
         />
       ) : null}
-      <div className="relative min-w-0">
+      <div ref={boxRef} className="relative min-w-0">
         <svg
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
-          className="h-auto w-full"
+          width="100%"
+          height={H}
+          className="block w-full"
           style={{ touchAction: 'pan-y', userSelect: 'none' }}
           role="img"
           tabIndex={0}
