@@ -11,6 +11,9 @@ import type {
 import type { ExecutionStatus } from '../api/execution-status';
 import {
   EASY_SLOWER_IS_FINE,
+  describeOneSidedPaceDelta,
+  describePaceTargetDelta,
+  type PaceTargetDeltaView,
   evaluateOneSidedPace,
   evaluatePaceAgainstTarget,
   getActualPaceSecondsForDisplay,
@@ -138,6 +141,30 @@ export function getOneSidedPaceTarget(step: WorkoutComplianceStepDto | null | un
     range: { fastestSeconds: Math.min(first, second), slowestSeconds: Math.max(first, second) },
     tolerance: isFiniteNumber(step.tolerance) && step.tolerance > 0 ? step.tolerance : null,
   };
+}
+
+/**
+ * The row delta (✓ / +m:ss / −m:ss) from the backend's own per-step judgement, so the row, the status
+ * badge and pace accuracy always agree (same target range and tolerance). Null when the step has no
+ * comparable pace result; the caller then falls back to the client-side comparison.
+ */
+export function describeComplianceStepDelta(step: WorkoutComplianceStepDto | null | undefined): PaceTargetDeltaView | null {
+  if (!step || step.targetType !== 'pace') return null;
+  if (step.result !== 'in_range' && step.result !== 'fast' && step.result !== 'slow') return null;
+  let deviation = step.deviationSeconds;
+  if (!isFiniteNumber(deviation)) {
+    const low = positivePace(step.targetLow);
+    const high = positivePace(step.targetHigh) ?? low;
+    const actual = positivePace(step.actualValue);
+    if (low === null || high === null || actual === null) return null;
+    deviation = actual < low ? actual - low : actual > high && step.oneSided !== true ? actual - high : 0;
+  }
+  const rounded = Math.round(deviation);
+  if (step.result === 'in_range') {
+    return describeOneSidedPaceDelta({ status: 'on_target', deltaSeconds: step.oneSided === true && rounded > 0 ? rounded : 0 });
+  }
+  if (rounded === 0) return null;
+  return describePaceTargetDelta({ status: step.result === 'fast' ? 'fast' : 'slow', deltaSeconds: step.result === 'fast' ? -Math.abs(rounded) : Math.abs(rounded) });
 }
 
 /** One-sided targets by stepIndex (first entry wins), for the step table, the chart and the summary. */

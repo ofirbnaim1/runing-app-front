@@ -7,6 +7,7 @@ import {
   buildPaceChartInputs,
   describeActivityMatchSource,
   describeComplianceResult,
+  describeComplianceStepDelta,
   formatEasyTargetLabel,
   formatStepsFraction,
   getComplianceScorePercent,
@@ -213,4 +214,29 @@ test('the pace chart draws an easy step against its easy range', () => {
   assert.equal(easyBar.plannedFastest, 296);
   assert.equal(easyBar.plannedSlowest, 334);
   assert.equal(easyBar.tone, 'actual');
+});
+
+test('row delta follows the backend step result and tolerance, not a fixed client threshold', () => {
+  const base = { stepIndex: 1, targetType: 'pace', targetLow: 240, targetHigh: 240, tolerance: 6 };
+  // 5 s slower is in range for a 1 km rep (tolerance 6): a check, as the badge says.
+  assert.equal(describeComplianceStepDelta({ ...base, result: 'in_range', deviationSeconds: 5 })?.text, '✓');
+  // 8 s slower is outside the tolerance: the row shows the gap from the target range.
+  const slow = describeComplianceStepDelta({ ...base, result: 'slow', deviationSeconds: 8 });
+  assert.equal(slow?.status, 'slow');
+  assert.match(slow?.text ?? '', /0:08/);
+  const fast = describeComplianceStepDelta({ ...base, result: 'fast', deviationSeconds: -12 });
+  assert.equal(fast?.status, 'fast');
+  assert.match(fast?.text ?? '', /0:12/);
+  // Older responses without deviationSeconds derive it from the actual value.
+  assert.equal(describeComplianceStepDelta({ ...base, result: 'slow', actualValue: 250 })?.status, 'slow');
+  // Not a pace comparison: the caller falls back.
+  assert.equal(describeComplianceStepDelta({ ...base, targetType: 'heart_rate', result: 'in_range' }), null);
+  assert.equal(describeComplianceStepDelta({ ...base, result: 'missed' }), null);
+  assert.equal(describeComplianceStepDelta(undefined), null);
+});
+
+test('an easy step run slower than its range reads as fine on the row', () => {
+  const view = describeComplianceStepDelta({ stepIndex: 2, targetType: 'pace', targetLow: 300, targetHigh: 334, oneSided: true, tolerance: 8, result: 'in_range', deviationSeconds: 0 });
+  assert.equal(view?.status, 'on_target');
+  assert.equal(view?.text, '✓');
 });
