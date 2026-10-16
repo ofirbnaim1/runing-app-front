@@ -929,7 +929,7 @@ export interface CustomHrZonesDto {
 
 export interface VdotSummaryDto {
   value: number;
-  source?: 'recent_race' | 'base_pace' | string | null;
+  source?: 'recent_race' | 'threshold_pace' | 'base_pace' | string | null;
   isProvisional?: boolean;
   sourceDate?: string | null;
   updatedAt?: string | null;

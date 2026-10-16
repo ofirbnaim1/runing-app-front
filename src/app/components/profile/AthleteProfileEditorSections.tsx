@@ -255,7 +255,7 @@ export function AthleteProfileEditorSections({
         <>
           <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-2')} id={glass ? 'running-details' : undefined}>
             <p className={titleClass}>{t('Running Details')}</p>
-            <Label htmlFor={fieldId('basePace')}>{t('Base pace')}</Label>
+            <Label htmlFor={fieldId('basePace')}>{t('Threshold pace')}</Label>
             {basePaceInputMode === 'text' ? (
               <Input
                 {...field('basePace', basePaceError)}
@@ -271,7 +271,7 @@ export function AthleteProfileEditorSections({
                 onChange={(e) => onFieldChange('basePace', e.target.value)}
                 className="h-10 w-full rounded-md border border-g-hair bg-white/[0.04] px-3 text-base text-g-text md:text-sm"
               >
-                <option value="">{t('Select base pace')}</option>
+                <option value="">{t('Select threshold pace')}</option>
                 {basePaceOptions.map((seconds) => (
                   <option key={seconds} value={String(seconds)}>
                     {formatPaceOption(seconds)}

@@ -713,9 +713,9 @@ export function PlanningAthletes() {
       if (!firstName) throw new Error(t('First name is required.'));
       if (!lastName) throw new Error(t('Last name is required.'));
       if (!email) throw new Error(t('Email is required.'));
-      const base10kPaceSeconds = toNullableInt(form.base10kPaceSeconds, tk('Base pace'));
+      const base10kPaceSeconds = toNullableInt(form.base10kPaceSeconds, tk('Threshold pace'));
       if (base10kPaceSeconds == null || base10kPaceSeconds <= 0) {
-        setBasePaceError(t('Base pace is required.'));
+        setBasePaceError(t('Threshold pace is required.'));
         return;
       }
 
@@ -831,8 +831,8 @@ export function PlanningAthletes() {
           return;
         }
 
-        if (message.includes(t('Base pace is required.'))) {
-          setBasePaceError(t('Base pace is required.'));
+        if (message.includes(t('Threshold pace is required.'))) {
+          setBasePaceError(t('Threshold pace is required.'));
           setFormError('');
           return;
         }
@@ -1321,7 +1321,7 @@ export function PlanningAthletes() {
               basePaceOptions={basePaceOptions}
               showAthleteFields
               emailNote={t('This email must be the same email connected to Garmin.')}
-              basePaceNote={t("Average pace from the athlete's best representative run.")}
+              basePaceNote={t('The pace the athlete can hold for about 60 minutes at a controlled effort.')}
               imageNote={t('JPEG, PNG or WEBP, up to 2 MB. The photo is saved when you save the athlete.')}
               basePaceError={basePaceError}
               personalBestErrors={{

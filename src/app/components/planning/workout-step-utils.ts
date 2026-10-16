@@ -290,7 +290,7 @@ function accumulateSmartStep(step: WorkoutStep, context?: SmartWorkoutTotalsCont
 
   if (!paceSecondsPerKm && (isVdotTarget(step.plannedNotes) || /(pace\s*[+-]\s*\d+\s*s|pace\s*intensity\s*\d+(?:\.\d+)?%|\d+(?:\.\d+)?%\s*(faster|easier|slower|harder)|^(easy|medium|fast))$/i.test((step.plannedNotes || '').trim()))) {
     totals.partial = true;
-    totals.notes.push(t('Relative pace targets could not be resolved without athlete/base pace context.'));
+    totals.notes.push(t('Relative pace targets could not be resolved without athlete/threshold pace context.'));
     totals.unresolvedTargets.push(step.plannedNotes || 'relative pace target');
     totals.requiresAthleteContext = true;
   }

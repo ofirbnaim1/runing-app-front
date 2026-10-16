@@ -748,7 +748,7 @@ export function PlanningAssignments() {
     const base10kPaceSeconds = athlete.base10kPaceSeconds ?? null;
     if (!base10kPaceSeconds || base10kPaceSeconds <= 0) {
       return {
-        text: t('Missing base pace — estimate unavailable'),
+        text: t('Missing threshold pace — estimate unavailable'),
         warning: '',
       };
     }

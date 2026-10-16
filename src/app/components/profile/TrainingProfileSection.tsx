@@ -99,7 +99,7 @@ function PaceTableCard({ data, inputsHref }: { data: AthleteTrainingProfileDto; 
       <GlassEmptyState
         icon={<Gauge />}
         title={t('No training paces yet')}
-        description={t('Add a recent race result or your comfortable pace to get your training paces.')}
+        description={t('Add a recent race result or your threshold pace to get your training paces.')}
         action={<a className="g-btn g-btn-sm" href={inputsHref}>{t('Add running details')}</a>}
       />
     );

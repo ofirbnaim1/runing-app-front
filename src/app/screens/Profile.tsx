@@ -532,7 +532,7 @@ export function Profile() {
                 showDisplayNamePreview={false}
                 surface="glass"
                 emailNote={athleteMode ? t('This email must be the same email connected to Garmin.') : undefined}
-                basePaceNote={athleteMode ? t('Use mm:ss per km, for example 05:30.') : undefined}
+                basePaceNote={athleteMode ? `${t('The pace you can hold for about 60 minutes at a controlled effort.')} ${t('Use mm:ss per km, for example 05:30.')}` : undefined}
                 basePaceError={basePaceError}
                 personalBestErrors={personalBestErrors}
                 fieldErrors={Object.keys(fieldErrors).length ? fieldErrors : undefined}
