@@ -554,4 +554,16 @@ export const shellHe: Dictionary = {
   "Personal Bests": "שיאים אישיים",
   "Next Goal": "היעד הבא",
   "done": "בוצעו",
+  // feat/today-card
+  'Time': 'זמן',
+  'Runs today': 'הריצות של היום',
+  'Open run {n}: {title}': 'פתיחת ריצה {n}: {title}',
+  'Linked to a planned workout': 'מקושרת לאימון מתוכנן',
+  'Workout missed': 'הוחמץ',
+  'One run done today': 'ריצה אחת הושלמה היום',
+  '{count} runs done today': { one: 'ריצה אחת הושלמה היום', two: 'שתי ריצות הושלמו היום', other: '{count} ריצות הושלמו היום' },
+  'Your workout is waiting': 'האימון שלך מחכה לך',
+  'Could not load today': 'לא הצלחנו לטעון את היום',
+  'Your runs and workouts for today are not available right now.': 'הריצות והאימונים של היום לא זמינים כרגע.',
+  'Recovery is part of the plan. Enjoy the rest.': 'התאוששות היא חלק מהתוכנית. תיהנו מהמנוחה.',
 };
