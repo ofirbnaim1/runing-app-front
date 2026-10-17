@@ -69,6 +69,7 @@ import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
 import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard';
 import { AthleteEventsCard } from '../components/calendar-events/AthleteEventsCard';
+import { AthleteMetricsCard } from '../components/metrics/AthleteMetricsCard';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
 import { describeNextRace, nextRace } from '../components/calendar-events/calendar-events';
 import { AppSelect } from '../components/glass';
@@ -366,6 +367,7 @@ export function PlanningAthleteView() {
   const [trainingLoad, setTrainingLoad] = useState<Loadable<TrainingLoadResponseDto>>({ status: 'idle' });
   const [fitness, setFitness] = useState<FitnessLoad>({ status: 'idle' });
   const [fitnessReloadKey, setFitnessReloadKey] = useState(0);
+  const [profileReloadKey, setProfileReloadKey] = useState(0);
 
   // Write the view back without adding history entries, so Back from a workout returns to it.
   useEffect(() => {
@@ -669,7 +671,7 @@ export function PlanningAthleteView() {
     return () => {
       cancelled = true;
     };
-  }, [athleteInsightsId]);
+  }, [athleteInsightsId, profileReloadKey]);
 
   // B16: fitness, fatigue and form of the selected athlete, last 90 days.
   useEffect(() => {
@@ -959,6 +961,11 @@ export function PlanningAthleteView() {
               today={todayIso}
               onSaved={athleteEvents.applySaved}
               onDeleted={athleteEvents.applyDeleted}
+            />
+
+            <AthleteMetricsCard
+              athleteId={selectedAthlete.athleteId}
+              onApplied={() => setProfileReloadKey((value) => value + 1)}
             />
 
             <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">

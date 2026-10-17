@@ -16,6 +16,7 @@ import { commentsHe } from './comments.ts';
 import { plansHe } from './plans.ts';
 import { rangeEventsHe } from './rangeEvents.ts';
 import { selectHe } from './select.ts';
+import { metricsHe } from './metrics.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -37,6 +38,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   plans: plansHe,
   rangeEvents: rangeEventsHe,
   select: selectHe,
+  metrics: metricsHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));

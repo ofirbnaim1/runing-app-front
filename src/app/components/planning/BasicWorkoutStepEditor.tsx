@@ -672,7 +672,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
               onBlurValue={(nextValue) => Math.max(0, Math.floor(nextValue ?? 0))}
             />
           </Field>
-          <p className="g-small g-muted m-0">{t('Saved relative to the athlete’s base pace: 90% means 10% easier, 110% means 10% faster.')}</p>
+          <p className="g-small g-muted m-0">{t('Saved relative to the athlete’s threshold pace: 90% means 10% easier, 110% means 10% faster.')}</p>
         </div>
       ) : null}
 

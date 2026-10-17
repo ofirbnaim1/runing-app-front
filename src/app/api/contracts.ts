@@ -29,6 +29,9 @@ export interface GarminConnectionStatusDto {
   // Whether the athlete kept Garmin's "Workout import" permission on. Without it, workouts from the
   // coach can't be sent to the watch. null/absent = unknown (not connected, or an older server).
   workoutImportAllowed?: boolean | null;
+  // Whether Garmin shares daily health data (resting HR, VO2max) with the app. Without it the
+  // training metrics can't follow Garmin. null/absent = unknown (not connected, or an older server).
+  healthExportAllowed?: boolean | null;
 }
 
 export interface GarminAuthorizationStartResponseDto {
@@ -942,7 +945,7 @@ export interface CustomHrZonesDto {
 
 export interface VdotSummaryDto {
   value: number;
-  source?: 'recent_race' | 'base_pace' | string | null;
+  source?: 'recent_race' | 'threshold_pace' | 'base_pace' | string | null;
   isProvisional?: boolean;
   sourceDate?: string | null;
   updatedAt?: string | null;

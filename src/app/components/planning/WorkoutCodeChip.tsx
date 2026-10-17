@@ -1,6 +1,7 @@
 import { ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
+import { formatAppDate } from '../../utils/formatters';
 
 /**
  * The short workout code (`INT · 6×800 · 5K`) as a compact chip. The code is a fixed LTR token, so it is
@@ -25,6 +26,16 @@ export function CustomizedBadge({ className }: { className?: string }) {
   return (
     <ToneBadge tone="partial" plain className={className} title={t("Edited for this athlete; the library workout is unchanged")}>
       {t('Customized')}
+    </ToneBadge>
+  );
+}
+
+/** Marks a workout whose targets were recalculated after the coach approved a new profile value. */
+export function TargetsRefreshedBadge({ refreshedAt, className }: { refreshedAt?: string | null; className?: string }) {
+  if (!refreshedAt) return null;
+  return (
+    <ToneBadge tone="planned" plain className={className} title={t('Paces and heart rate were recalculated from the profile on {date}', { date: formatAppDate(refreshedAt) })}>
+      {t('Updated from the profile')}
     </ToneBadge>
   );
 }

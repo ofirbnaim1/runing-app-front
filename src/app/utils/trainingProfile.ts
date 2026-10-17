@@ -182,7 +182,7 @@ export function formatVdotValue(vdot: VdotSummaryDto | null | undefined) {
 
 export function describeVdotSource(vdot: VdotSummaryDto | null | undefined) {
   if (!vdot) return '';
-  if (vdot.isProvisional || vdot.source === 'base_pace') return t('Estimate from your comfortable pace');
+  if (vdot.isProvisional || vdot.source === 'threshold_pace' || vdot.source === 'base_pace') return t('Estimate from your threshold pace');
   if (vdot.source === 'recent_race') return vdot.sourceDate ? t('From your race on {date}', { date: vdot.sourceDate }) : t('From a recent race');
   return '';
 }

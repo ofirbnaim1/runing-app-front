@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { MetricProposalDto } from '../api/athlete-metrics';
+import {
+  buildMetricHistoryLines,
+  describeDecision,
+  describeMetricChange,
+  describeProposalReason,
+  formatMetricValue,
+  formatPaceSeconds,
+  metricInputValue,
+  metricRangeError,
+  parseMetricInput,
+  pendingByMetric,
+  sortPendingProposals,
+  splitCoreMetricChanges,
+} from './athleteMetrics.ts';
+import { isGarminHealthExportBlocked } from './garminConnectionUi.ts';
+
+function proposal(overrides: Partial<MetricProposalDto> = {}): MetricProposalDto {
+  return {
+    proposalId: 'p1',
+    athleteId: 'a1',
+    athleteName: 'Dana Levi',
+    metric: 'restingHr',
+    unit: 'bpm',
+    proposedValue: 52,
+    currentValue: 55,
+    source: 'garmin',
+    reason: 'garmin_resting_hr',
+    evidence: { date: '2026-10-15', restingHr7d: 52, days: 7 },
+    status: 'pending',
+    createdAt: '2026-10-15T06:00:00Z',
+    decidedAt: null,
+    appliedValue: null,
+    rejectReason: null,
+    ...overrides,
+  };
+}
+
+test('values read as bpm or as a pace without a leading zero', () => {
+  assert.equal(formatMetricValue('maxHr', 187), '187 bpm');
+  assert.equal(formatMetricValue('thresholdPaceSeconds', 275), '4:35 /km');
+  assert.equal(formatMetricValue('lthr', null), '—');
+  assert.equal(formatPaceSeconds(600), '10:00');
+  assert.equal(metricInputValue('thresholdPaceSeconds', 275), '4:35');
+  assert.equal(metricInputValue('restingHr', 52), '52');
+  assert.equal(metricInputValue('restingHr', null), '');
+});
+
+test('a change is signed the way a runner reads it', () => {
+  assert.deepEqual(describeMetricChange('thresholdPaceSeconds', 280, 275), { text: '0:05 faster per km', tone: 'good' });
+  assert.deepEqual(describeMetricChange('thresholdPaceSeconds', 275, 290), { text: '0:15 slower per km', tone: 'partial' });
+  assert.deepEqual(describeMetricChange('restingHr', 55, 52), { text: '−3', tone: 'neutral' });
+  assert.deepEqual(describeMetricChange('maxHr', 185, 190), { text: '+5', tone: 'neutral' });
+  assert.deepEqual(describeMetricChange('maxHr', 185, 185), { text: 'No change', tone: 'neutral' });
+  assert.equal(describeMetricChange('maxHr', null, 185), null);
+});
+
+test('the reason line comes from the evidence', () => {
+  assert.equal(describeProposalReason(proposal()), 'Garmin 7-day resting HR average');
+  assert.equal(
+    describeProposalReason(proposal({ metric: 'thresholdPaceSeconds', reason: 'garmin_vo2max', evidence: { vo2Max: 54, previousVo2Max: 52, vdot: 51.26 } })),
+    'Garmin VO2max 52 → 54, about VDOT 51.3',
+  );
+  assert.equal(describeProposalReason(proposal({ reason: 'garmin_vo2max', evidence: {} })), 'Garmin VO2max changed');
+  // DynamoDB doubles and stray strings still read cleanly.
+  assert.equal(
+    describeProposalReason(proposal({ reason: 'garmin_vo2max', evidence: { vo2Max: 54.000001, vdot: '50.96' as never } })),
+    'Garmin VO2max 54, about VDOT 51',
+  );
+  assert.equal(describeProposalReason(proposal({ evidence: { days: 'x' as never } })), 'Garmin resting HR average');
+  assert.equal(describeProposalReason(proposal({ metric: 'maxHr', reason: 'activity_max_hr', evidence: { date: '2026-10-12', maxHr: 191 } })), 'Measured in a run on 12/10/2026');
+  assert.equal(describeProposalReason(proposal({ source: 'athlete', reason: 'athlete_edit', evidence: null })), 'The athlete updated the profile');
+});
+
+test('entries are parsed within the server ranges', () => {
+  assert.deepEqual(parseMetricInput('restingHr', ' 48 '), { value: 48 });
+  assert.equal(parseMetricInput('restingHr', '24').error, 'Resting HR must be between 25 and 120 bpm.');
+  assert.equal(parseMetricInput('maxHr', '18.5').error, 'Enter a whole number.');
+  assert.deepEqual(parseMetricInput('thresholdPaceSeconds', '4:35'), { value: 275 });
+  assert.equal(parseMetricInput('thresholdPaceSeconds', 'fast').error, 'Use mm:ss per km, for example 05:30.');
+  assert.equal(parseMetricInput('thresholdPaceSeconds', '2:00').error, 'Pace must be between 2:30 and 10:00 per km.');
+  assert.equal(metricRangeError('lthr', 170), null);
+  assert.equal(metricRangeError('lthr', 240), 'LTHR must be between 80 and 230 bpm.');
+});
+
+test('pending proposals sort oldest first and the newest wins per metric', () => {
+  const older = proposal({ proposalId: 'old', createdAt: '2026-10-10T06:00:00Z', proposedValue: 53 });
+  const newer = proposal({ proposalId: 'new', createdAt: '2026-10-14T06:00:00Z', proposedValue: 51 });
+  const done = proposal({ proposalId: 'done', status: 'approved', createdAt: '2026-10-01T06:00:00Z' });
+  assert.deepEqual(sortPendingProposals([newer, done, older]).map((item) => item.proposalId), ['old', 'new']);
+  assert.equal(pendingByMetric([older, newer, done]).restingHr?.proposalId, 'new');
+  assert.equal(pendingByMetric([done]).restingHr, undefined);
+});
+
+test('history lines show approved changes with their source and rejections without values', () => {
+  const lines = buildMetricHistoryLines([
+    { at: '2026-10-15T08:00:00Z', metric: 'restingHr', oldValue: 55, newValue: 52, source: 'garmin', actor: 'coach@x', proposalId: 'p1' },
+    { at: '2026-10-14T08:00:00Z', metric: 'maxHr', oldValue: 185, newValue: null, source: 'derived', actor: 'coach@x', proposalId: 'p2' },
+    { at: '2026-10-13T08:00:00Z', metric: 'thresholdPaceSeconds', oldValue: 280, newValue: 275, source: 'coach', actor: 'coach@x', proposalId: null },
+  ]);
+  assert.deepEqual(lines.map(({ from, to, source, rejected }) => ({ from, to, source, rejected })), [
+    { from: '55 bpm', to: '52 bpm', source: 'Garmin, approved by the coach', rejected: false },
+    { from: null, to: null, source: 'Calculated', rejected: true },
+    { from: '4:40 /km', to: '4:35 /km', source: 'Coach', rejected: false },
+  ]);
+  assert.equal(lines[0].date, '15/10/2026');
+});
+
+test('profile changes split into proposals for the anchors and a direct save for the rest', () => {
+  const split = splitCoreMetricChanges({ phone: '050', lthr: 171, base10kPaceSeconds: 275, restingHr: null });
+  assert.deepEqual(split.rest, { phone: '050' });
+  assert.deepEqual(split.edits, [{ metric: 'thresholdPaceSeconds', value: 275 }, { metric: 'lthr', value: 171 }]);
+  assert.deepEqual(split.cleared, ['restingHr']);
+  assert.deepEqual(splitCoreMetricChanges({ goalName: 'Tel Aviv' }), { rest: { goalName: 'Tel Aviv' }, edits: [], cleared: [] });
+});
+
+test('the decision line names the athlete on the coach home and says workouts follow', () => {
+  const approved = {
+    kind: 'approved' as const,
+    proposal: proposal(),
+    result: { proposal: proposal({ status: 'approved' }), applied: { metric: 'restingHr' as const, value: 50, previousValue: 55 }, recomputeQueued: true },
+  };
+  assert.equal(describeDecision(approved, { withAthlete: true }), 'Approved. Dana Levi: Resting HR is now 50 bpm. Future workouts will be updated to match.');
+  assert.equal(
+    describeDecision({ ...approved, result: { ...approved.result, recomputeQueued: false } }),
+    'Approved. Resting HR is now 50 bpm.',
+  );
+  assert.equal(describeDecision({ kind: 'rejected', proposal: proposal() }), 'Rejected. Resting HR stays 55 bpm.');
+});
+
+test('the health warning shows only for a linked athlete whose health export is off', () => {
+  assert.equal(isGarminHealthExportBlocked({ connected: true, status: 'connected', healthExportAllowed: false }), true);
+  assert.equal(isGarminHealthExportBlocked({ connected: false, status: 'syncing', healthExportAllowed: false }), true);
+  assert.equal(isGarminHealthExportBlocked({ connected: true, status: 'connected', healthExportAllowed: true }), false);
+  assert.equal(isGarminHealthExportBlocked({ connected: true, status: 'connected', healthExportAllowed: null }), false);
+  assert.equal(isGarminHealthExportBlocked({ connected: true, status: 'connected' }), false);
+  assert.equal(isGarminHealthExportBlocked({ connected: false, status: 'disconnected', healthExportAllowed: false }), false);
+  assert.equal(isGarminHealthExportBlocked(null), false);
+});

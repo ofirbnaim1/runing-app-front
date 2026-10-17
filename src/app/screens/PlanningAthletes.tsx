@@ -723,10 +723,10 @@ export function PlanningAthletes() {
 
       // Every missing required field is marked at once, each under its own input.
       const missing = findMissingRequired({ firstName, lastName, email, basePace: form.base10kPaceSeconds });
-      const base10kPaceSeconds = toNullableInt(form.base10kPaceSeconds, tk('Base pace'));
+      const base10kPaceSeconds = toNullableInt(form.base10kPaceSeconds, tk('Threshold pace'));
       if (Object.keys(missing).length > 0 || base10kPaceSeconds == null || base10kPaceSeconds <= 0) {
         setIdentityErrors({ firstName: missing.firstName, lastName: missing.lastName, email: missing.email });
-        setBasePaceError(missing.basePace ?? (base10kPaceSeconds == null || base10kPaceSeconds <= 0 ? t('Base pace is required.') : ''));
+        setBasePaceError(missing.basePace ?? (base10kPaceSeconds == null || base10kPaceSeconds <= 0 ? t('Threshold pace is required.') : ''));
         window.requestAnimationFrame(() => formBodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
         return;
       }
@@ -844,8 +844,8 @@ export function PlanningAthletes() {
           return;
         }
 
-        if (message.includes(t('Base pace is required.'))) {
-          setBasePaceError(t('Base pace is required.'));
+        if (message.includes(t('Threshold pace is required.'))) {
+          setBasePaceError(t('Threshold pace is required.'));
           setFormError('');
           return;
         }
@@ -1363,7 +1363,7 @@ export function PlanningAthletes() {
               basePaceOptions={basePaceOptions}
               showAthleteFields
               emailNote={t('This email must be the same email connected to Garmin.')}
-              basePaceNote={t("Average pace from the athlete's best representative run.")}
+              basePaceNote={t('The pace the athlete can hold for about 60 minutes at a controlled effort.')}
               imageNote={t('JPEG, PNG or WEBP, up to 2 MB. The photo is saved when you save the athlete.')}
               basePaceError={basePaceError}
               personalBestErrors={{

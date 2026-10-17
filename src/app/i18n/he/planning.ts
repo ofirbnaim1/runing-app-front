@@ -44,7 +44,7 @@ export const planningHe: Dictionary = {
   'distance —': 'מרחק —',
   'avg pace —': 'קצב ממוצע —',
   'Partial estimate: some HR/Easy targets cannot infer distance.': 'הערכה חלקית: ביעדי דופק או קצב קל אי אפשר לחשב מרחק.',
-  'Missing base pace — estimate unavailable': 'חסר קצב בסיס — אין הערכה',
+  'Missing threshold pace — estimate unavailable': 'חסר קצב סף — אין הערכה',
   '{name}, {recipient}, {status}. Show in list': '{name}, {recipient}, {status}. להצגה ברשימה',
   'Average compliance': 'ציון עמידה ממוצע',
   'Move to…': 'העברה ל…',

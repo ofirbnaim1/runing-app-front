@@ -10,7 +10,7 @@ test('submitting an empty form reports every required field at once', () => {
   const missing = findMissingRequired({ firstName: '', lastName: '  ', email: '', basePace: '' });
   assert.deepEqual(Object.keys(missing).sort(), ['basePace', 'email', 'firstName', 'lastName']);
   assert.equal(missing.firstName, 'First name is required.');
-  assert.equal(missing.basePace, 'Base pace is required.');
+  assert.equal(missing.basePace, 'Threshold pace is required.');
 });
 
 test('only the missing fields are marked', () => {

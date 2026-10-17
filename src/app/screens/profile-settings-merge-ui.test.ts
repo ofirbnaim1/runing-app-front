@@ -53,7 +53,7 @@ test('Profile holds name, photo, running profile and goals', () => {
 test('the training section only loads for athletes and hides on 403 / 404 / 501', () => {
   const profile = read('src/app/screens/Profile.tsx');
 
-  assert.ok(profile.includes("if (isAthleteRole(current.role || '')) void loadTraining();"));
+  assert.match(profile, /if \(isAthleteRole\(current\.role \|\| ''\)\) \{\s*void loadTraining\(\);\s*void loadMetrics\(\);\s*\}/);
   assert.ok(profile.includes('isTrainingProfileUnavailable(err)'));
   assert.ok(profile.includes('{athleteMode && training ? <TrainingProfileSection'));
 });

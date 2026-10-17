@@ -13,6 +13,6 @@ export function findMissingRequired(input: { firstName: string; lastName: string
   if (!input.firstName.trim()) missing.firstName = t('First name is required.');
   if (!input.lastName.trim()) missing.lastName = t('Last name is required.');
   if (!input.email.trim()) missing.email = t('Email is required.');
-  if (!input.basePace.trim()) missing.basePace = t('Base pace is required.');
+  if (!input.basePace.trim()) missing.basePace = t('Threshold pace is required.');
   return missing;
 }

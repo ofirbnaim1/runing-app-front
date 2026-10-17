@@ -128,7 +128,7 @@ export function PlanningRaceCalculator() {
         if (typeof vdot !== 'number' || !Number.isFinite(vdot)) {
           if (active) {
             setPrediction(null);
-            setAthleteNote(t('No VDOT for this athlete yet. Add a recent race or a base pace to the athlete profile.'));
+            setAthleteNote(t('No VDOT for this athlete yet. Add a recent race or a threshold pace to the athlete profile.'));
           }
           return;
         }

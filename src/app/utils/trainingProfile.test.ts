@@ -110,7 +110,8 @@ test('VDOT value and source copy', () => {
   assert.equal(formatVdotValue({ value: 50 }), '50');
   assert.equal(formatVdotValue({ value: 48.24 }), '48.2');
   assert.equal(formatVdotValue(null), null);
-  assert.equal(describeVdotSource({ value: 41, source: 'base_pace', isProvisional: true }), 'Estimate from your comfortable pace');
+  assert.equal(describeVdotSource({ value: 41, source: 'threshold_pace', isProvisional: true }), 'Estimate from your threshold pace');
+  assert.equal(describeVdotSource({ value: 41, source: 'base_pace', isProvisional: true }), 'Estimate from your threshold pace');
   assert.equal(describeVdotSource({ value: 50, source: 'recent_race', sourceDate: '2026-09-01' }), 'From your race on 2026-09-01');
 });
 
