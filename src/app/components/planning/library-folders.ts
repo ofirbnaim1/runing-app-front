@@ -1,4 +1,4 @@
-// Library folders: nine system folders (one per workout type, always there, never stored) plus the
+// Library folders: thirteen system folders (one per workout type, always there, never stored) plus the
 // coach's own folders from the server. A template's folder is its `folderId`; templates made before
 // folders existed have none and are filed by their workout type, or under "No folder". Pure, no React.
 
@@ -12,13 +12,17 @@ export const SYSTEM_FOLDER_PREFIX = 'sys:';
 
 /** English source labels; render with t(). */
 export const WORKOUT_TYPE_LABELS: Record<WorkoutTypeValue, string> = {
-  easy: tk('Easy / Recovery'),
+  easy: tk('Easy'),
+  recovery: tk('Recovery'),
   threshold: tk('Threshold'),
   intervals: tk('Intervals'),
+  fartlek: tk('Fartlek'),
   progression: tk('Progression'),
   long: tk('Long run'),
   tempo: tk('Tempo'),
   hills: tk('Hills'),
+  strides: tk('Strides'),
+  test: tk('Test'),
   race: tk('Race'),
   other: tk('Release / Other'),
 };

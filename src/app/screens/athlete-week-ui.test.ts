@@ -25,7 +25,7 @@ test('the week screen loads plan, runs, target and goal, with skeleton, error, e
   assert.match(screen, /aria-current=\{day\.isToday/);
   assert.match(screen, /t\('Rest day'\)/);
   assert.match(screen, /\/workouts\/scheduled\/\$\{entry\.assignedWorkoutId\}/);
-  assert.match(screen, /\/workout\/\$\{entry\.actual\.activityId\}/);
+  assert.match(screen, //workout/${targetId}/);
 });
 
 test('the week never shows VDOT', () => {
@@ -39,7 +39,8 @@ test('the cards show structure, paces, notes and the run; numbers are LTR-isolat
   assert.match(card, /buildWorkoutStructureSegments/);
   assert.match(card, /findMainTargetPace/);
   assert.match(card, /data-testid="week-entry-notes"/);
-  assert.match(card, /data-testid="week-entry-actual"/);
+  assert.match(card, /week-entry-actual/);
+  assert.match(card, /week-entry-more-run/);
   assert.match(card, /dir="ltr"/);
   assert.match(card, /min-h-\[44px\]/);
 });

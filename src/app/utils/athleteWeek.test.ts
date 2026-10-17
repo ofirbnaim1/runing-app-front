@@ -153,3 +153,31 @@ test('workout types map to colour tokens with a neutral default', () => {
   assert.equal(typeAccentVar('race'), 'var(--g-missed)');
   assert.equal(typeAccentVar(undefined), 'var(--g-planned)');
 });
+
+test('a second run of a planned day goes on the same card instead of disappearing', () => {
+  const week = buildAthleteWeek({
+    weekStart: START,
+    todayKey: TODAY,
+    planned: [plan({ assignedWorkoutId: 'a1', plannedWorkoutKey: 'k1', scheduledDate: '2026-10-12', activityId: 'r1', executionStatus: 'completed' })],
+    runs: [
+      run({ activityId: 'r2', workoutName: 'Evening jog', totalDistanceKm: 4, plannedWorkoutKey: 'k1' }),
+      run({ activityId: 'r1', plannedWorkoutKey: 'k1', assignedWorkoutId: 'a1' }),
+    ],
+  });
+  const monday = week.days[1];
+  assert.equal(monday.entries.length, 1);
+  assert.equal(monday.entries[0].actual?.activityId, 'r1');
+  assert.deepEqual(monday.entries[0].moreRuns.map((item) => item.activityId), ['r2']);
+  assert.equal(week.totals.doneKm, 12.2, 'both runs count toward the week');
+});
+
+test('an unplanned run on a planned day still gets its own "not planned" card', () => {
+  const week = buildAthleteWeek({
+    weekStart: START,
+    todayKey: TODAY,
+    planned: [plan({ assignedWorkoutId: 'a1', scheduledDate: '2026-10-12', activityId: 'r1', executionStatus: 'completed' })],
+    runs: [run({ activityId: 'r1' }), run({ activityId: 'r2', totalDistanceKm: 3 })],
+  });
+  assert.equal(week.days[1].entries.length, 2);
+  assert.equal(week.days[1].entries[1].state, 'extra');
+});

@@ -105,7 +105,7 @@ export function WorkoutBuilderDialog({
   onSave,
   footerNote,
 }: WorkoutBuilderDialogProps) {
-  const suggestedCode = generateWorkoutCode(value.workoutType, value.steps);
+  const suggestedCode = generateWorkoutCode(value.workoutType, value.steps, value.name);
   const shownCode = value.codeManual ? value.code : suggestedCode;
 
   return (

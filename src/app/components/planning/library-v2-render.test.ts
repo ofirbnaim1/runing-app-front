@@ -56,7 +56,7 @@ test('the folder rail lists All, the custom folders and the type folders that ho
     assert.match(markup, /data-testid="library-folder-rail"/);
     // All + Track club + Intervals + No folder; the eight empty type folders sit behind the toggle.
     assert.equal((markup.match(/data-folder-id="/g) || []).length, 1 + 1 + 1 + 1);
-    assert.match(markup, /data-testid="library-empty-types-toggle"[^>]*>\+8 empty types</);
+    assert.match(markup, /data-testid="library-empty-types-toggle"[^>]*>\+12 empty types</);
     // A selected empty type folder stays visible.
     assert.match(render('sys:hills'), /data-folder-id="sys:hills"/);
     assert.match(markup, /aria-pressed="true" data-folder-id="sys:intervals"/);

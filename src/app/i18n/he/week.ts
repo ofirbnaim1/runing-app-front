@@ -39,5 +39,6 @@ export const weekHe: Dictionary = {
   'easy parts': 'חלקים קלים',
   'Estimated average pace': 'קצב ממוצע משוער',
   'You ran': 'רצת',
+  'Run {n} of {total}': 'ריצה {n} מתוך {total}',
   'Workout details': 'פרטי האימון',
 };

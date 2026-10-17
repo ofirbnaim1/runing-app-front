@@ -43,7 +43,7 @@ export type WeekEntryCardProps = {
   /** Planned-workout detail (steps, notes, paces); undefined until it loads or when it failed. */
   detail?: AssignedWorkout | null;
   onOpenPlan: (entry: WeekEntry) => void;
-  onOpenRun: (entry: WeekEntry) => void;
+  onOpenRun: (entry: WeekEntry, activityId?: string) => void;
 };
 
 /**
@@ -128,16 +128,39 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
       ) : null}
 
       {actual ? (
-        <div className="g-tile flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 ms-1.5 px-3 py-2" data-testid="week-entry-actual">
-          <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-actual" />
-          <span className="g-small font-medium text-g-text">{t('You ran')}</span>
-          <span className="g-small">
-            <Ltr>{`${formatDistanceValue(actual.km)} ${t('km')}`}</Ltr>
-            {actual.pace ? <span className="g-sub"> · {formatPaceText(actual.pace)}</span> : null}
-          </span>
-          {actual.compliancePercent !== null && isPlan ? (
-            <span className="g-small g-sub"><Ltr>{`${actual.compliancePercent}%`}</Ltr> {t('on target')}</span>
-          ) : null}
+        <div className="flex min-w-0 flex-col gap-1.5 ms-1.5" data-testid="week-entry-runs">
+          {[actual, ...entry.moreRuns].map((run, index, all) => (
+            <div
+              key={run.activityId}
+              className="g-tile flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
+              data-testid={index === 0 ? 'week-entry-actual' : 'week-entry-more-run'}
+              data-activity-id={run.activityId}
+            >
+              <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-actual" />
+              <span className="g-small font-medium text-g-text">
+                {all.length > 1 ? t('Run {n} of {total}', { n: index + 1, total: all.length }) : t('You ran')}
+              </span>
+              <span className="g-small">
+                <Ltr>{`${formatDistanceValue(run.km)} ${t('km')}`}</Ltr>
+                {run.pace ? <span className="g-sub"> · {formatPaceText(run.pace)}</span> : null}
+              </span>
+              {run.compliancePercent !== null && isPlan && index === 0 ? (
+                <span className="g-small g-sub"><Ltr>{`${run.compliancePercent}%`}</Ltr> {t('on target')}</span>
+              ) : null}
+              {all.length > 1 ? (
+                <button
+                  type="button"
+                  className="g-link ms-auto min-h-[44px] bg-transparent p-0 text-[13px]"
+                  onClick={() => onOpenRun(entry, run.activityId)}
+                  aria-label={`${t('Workout details')}: ${entry.title} (${index + 1}/${all.length})`}
+                >
+                  {t('Workout details')}
+                </button>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
         </div>
       ) : null}
 

@@ -86,7 +86,7 @@ function fromContent(source: Contentful): WorkoutBuilderValue {
     folderId: source.folderId ?? '',
     code,
     // A stored code that differs from what the steps would suggest was typed by the coach: keep it.
-    codeManual: code !== '' && code !== generateWorkoutCode(workoutType, source.steps),
+    codeManual: code !== '' && code !== generateWorkoutCode(workoutType, source.steps, source.name),
     description: source.description ?? '',
     notes: source.notes ?? '',
     steps: toPlanSteps(source.steps),
@@ -103,9 +103,9 @@ export function builderValueFromAssignment(assignment: AssignedWorkout): Workout
 }
 
 /** What gets saved: the typed code while overriding, otherwise the suggestion for the current steps. */
-export function resolveBuilderCode(value: Pick<WorkoutBuilderValue, 'workoutType' | 'steps' | 'code' | 'codeManual'>): string {
+export function resolveBuilderCode(value: Pick<WorkoutBuilderValue, 'workoutType' | 'steps' | 'code' | 'codeManual'> & { name?: string }): string {
   if (value.codeManual) return value.code.trim();
-  return generateWorkoutCode(value.workoutType, value.steps);
+  return generateWorkoutCode(value.workoutType, value.steps, value.name);
 }
 
 /** Changing the type moves a system (or missing) folder with it; a custom folder stays. */
