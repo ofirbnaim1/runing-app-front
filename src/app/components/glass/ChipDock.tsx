@@ -1,6 +1,7 @@
 import { useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { cn } from '../ui/utils';
 import { getRovingIndex } from './glass-utils.ts';
+import { FixedLayer } from '../shell/FixedLayer';
 
 export type ChipDockItem<T extends string> = {
   value: T;
@@ -52,7 +53,7 @@ export function ChipDock<T extends string>({
     onChange(items[next].value);
   };
 
-  return (
+  const dock = (
     <div
       className={cn('g-glass g-chips', placement === 'floating' ? 'g-dock-floating' : 'self-start', className)}
       data-glass="chip-dock"
@@ -84,4 +85,5 @@ export function ChipDock<T extends string>({
       {action ? <div className="flex shrink-0 items-center">{action}</div> : null}
     </div>
   );
+  return placement === 'floating' ? <FixedLayer>{dock}</FixedLayer> : dock;
 }

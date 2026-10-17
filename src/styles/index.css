@@ -4,15 +4,29 @@
 @import './glass.css';
 
 /* Mobile Fitness App Styles. Page colours and the background scene come from glass.css. */
+/* Page-level horizontal overflow is clipped, not hidden: `hidden` turns the element into a scroll container,
+   which breaks position: sticky/fixed (the toolbar and bottom nav drift on iOS). `clip` does not. */
+html,
+body {
+  overflow-x: hidden;
+}
+
+@supports (overflow: clip) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+}
+
 body {
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
   overscroll-behavior-y: none;
 }
 
 html {
   -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
 }
 
 #root {

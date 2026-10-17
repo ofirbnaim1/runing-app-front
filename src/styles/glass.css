@@ -109,7 +109,6 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-feature-settings: 'ss01', 'cv11';
-  overflow-x: hidden;
 }
 
 body::before,
@@ -1009,6 +1008,7 @@ body::after {
   /* Bottom nav dock (mobile / tablet) */
   .g-nav-dock {
     pointer-events: auto;
+    transition: opacity 0.15s ease, transform 0.2s ease;
     display: flex;
     gap: var(--g-dock-gap);
     padding: var(--g-dock-pad);
@@ -1051,12 +1051,25 @@ body::after {
 
     .g-topbar-title { font-size: 18px; }
 
+    /* The panel's glass lives on ::before. A backdrop-filter on the panel itself would make it the containing
+       block of every position: fixed descendant, so docks and toasts inside a page would scroll with it. */
     .g-shell-main {
+      position: relative;
+      isolation: isolate;
       display: flex;
       flex-direction: column;
       min-height: calc(100dvh - var(--g-shell-top) - var(--g-topbar-height) - 24px - 32px);
       padding: 22px;
       border-radius: var(--g-r-xl);
+    }
+
+    .g-shell-main::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      border-radius: inherit;
       border: 1px solid var(--g-hair);
       background: var(--g-surface-main);
       box-shadow: var(--g-hi), var(--g-lift);

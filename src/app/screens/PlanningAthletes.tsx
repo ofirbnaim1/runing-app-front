@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { t, tk, tn } from '../i18n/i18n.ts';
+import { FixedLayer } from '../components/shell/FixedLayer';
 import { ArrowDown, ArrowUp, CalendarPlus, Check, Pencil, Plus, RefreshCw, Search, Trash2, UserRound, Users, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { Card } from '../components/ui/card';
@@ -1208,6 +1209,7 @@ export function PlanningAthletes() {
       )}
 
       {selectedIds.size > 0 ? (
+        <FixedLayer>
         <div
           className="g-glass g-dock-floating flex min-w-0 flex-wrap items-center justify-center gap-2 rounded-g-lg border border-g-hair px-3 py-2"
           role="region"
@@ -1228,6 +1230,7 @@ export function PlanningAthletes() {
             {t('Clear')}
           </button>
         </div>
+        </FixedLayer>
       ) : groupChips.length > 0 ? (
         <ChipDock
           ariaLabel={t('Group')}

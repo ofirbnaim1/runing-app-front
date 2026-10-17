@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { FixedLayer } from '../shell/FixedLayer';
 import { Loader2 } from 'lucide-react';
 import { useBlocker } from 'react-router';
 import {
@@ -10,6 +11,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { shouldBlockLeave } from './unsavedChangesState';
+import { FixedLayer } from '../shell/FixedLayer';
 import { t } from '../../i18n/i18n.ts';
 
 type UnsavedChangesBarProps = {
@@ -30,6 +32,7 @@ export function UnsavedChangesBar({ dirty, saving = false, onDiscard, onSave, fo
   if (!dirty) return null;
 
   return (
+    <FixedLayer>
     <div
       role="region"
       aria-label={t('Unsaved changes')}
@@ -54,6 +57,7 @@ export function UnsavedChangesBar({ dirty, saving = false, onDiscard, onSave, fo
         ) : t('Save')}
       </button>
     </div>
+    </FixedLayer>
   );
 }
 
