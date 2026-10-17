@@ -41,6 +41,7 @@ The rules in this file are mandatory. Consult `docs/agents.md` when a task needs
 - Keep screen states explicit: loading, empty, error, disconnected/reconnect-required, and syncing/stale where applicable.
 - Keep server-owned aggregation, Garmin lifecycle decisions, authorization, and club isolation out of the browser.
 - Reuse existing components, Tailwind/theme tokens, date/pace formatters, navigation helpers, and workout-origin helpers.
+- UI wording, one milky Card, one dropdown, RTL, dvh/safe-area and process rules live in `docs/ui-conventions.md` (mandatory for any UI change).
 - Avoid unrelated cleanup, especially legacy-looking files, unless usage has been proved and cleanup is requested.
 - New dependencies require explicit approval and a clear reason.
 

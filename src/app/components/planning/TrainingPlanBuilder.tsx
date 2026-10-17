@@ -25,6 +25,7 @@ import { WorkoutCodeChip } from './WorkoutCodeChip';
 import { PlanningNotice } from './WorkoutStructureBar';
 import { PlanWorkoutPicker } from './PlanWorkoutPicker';
 import { describeBoardDay } from './assignment-board';
+import { AppSelect } from '../ui/app-select';
 import {
   PLAN_DAYS,
   PLAN_LEVELS,
@@ -201,14 +202,13 @@ export function TrainingPlanBuilder({
           </label>
           <label className="g-field">
             <span className="g-field-label">{t('Level')}</span>
-            <select
+            <AppSelect
               value={draft.level}
-              onChange={(event) => onChange({ ...draft, level: event.target.value as PlanDraft['level'] })}
-              className={INPUT_CLASS}
+              onChange={(selectedValue) => onChange({ ...draft, level: selectedValue as PlanDraft['level'] })}
             >
               <option value="">{levelLabel('')}</option>
               {PLAN_LEVELS.map((level) => <option key={level} value={level}>{levelLabel(level)}</option>)}
-            </select>
+            </AppSelect>
           </label>
           <label className="g-field">
             <span className="g-field-label">{t('Weeks')}</span>
@@ -276,15 +276,14 @@ export function TrainingPlanBuilder({
                     {week$.seconds > 0 ? <> · <bdi>{formatPlanHours(week$)}</bdi></> : null}
                   </span>
                 </button>
-                <select
+                <AppSelect
                   aria-label={t('Phase of week {number}', { number: week })}
                   value={detail.phase}
-                  onChange={(event) => onChange(setWeekDetail(draft, week, { phase: event.target.value as typeof detail.phase }))}
-                  className="g-input h-11 w-auto min-w-0 max-w-[10rem] text-base md:text-[13.5px]"
+                  onChange={(selectedValue) => onChange(setWeekDetail(draft, week, { phase: selectedValue as typeof detail.phase }))} className="w-auto min-w-0 max-w-[10rem]"
                 >
                   <option value="">{phaseLabel('')}</option>
                   {PLAN_PHASES.map((phase) => <option key={phase} value={phase}>{phaseLabel(phase)}</option>)}
-                </select>
+                </AppSelect>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button type="button" className="g-icon-btn shrink-0" aria-label={t('Actions for week {number}', { number: week })}>
@@ -430,11 +429,11 @@ export function TrainingPlanBuilder({
           </DialogHeader>
           <label className="g-field">
             <span className="g-field-label">{t('Copy to week')}</span>
-            <select value={copyWeekTo} onChange={(event) => setCopyWeekTo(Number(event.target.value))} className={INPUT_CLASS}>
+            <AppSelect value={String(copyWeekTo)} onChange={(selectedValue) => setCopyWeekTo(Number(selectedValue))}>
               {weeks.filter((week) => week !== copyWeekFrom).map((week) => (
                 <option key={week} value={week}>{t('Week {number}', { number: week })}</option>
               ))}
-            </select>
+            </AppSelect>
           </label>
           <DialogFooter className="gap-2">
             <button type="button" className="g-btn" onClick={() => setCopyWeekFrom(null)}>{t('Cancel')}</button>

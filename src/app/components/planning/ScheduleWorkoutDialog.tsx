@@ -57,13 +57,13 @@ import { describeCoachDeliveryFailure } from '../../utils/garminDelivery';
 import { createAsyncActionGate } from '../../utils/asyncActionGate';
 import { useCalendarEvents } from '../calendar-events/useCalendarEvents';
 import { describeUnavailableWarning, findUnavailableConflicts } from '../calendar-events/calendar-events';
+import { AppSelect } from '../ui/app-select';
 
 // The one schedule dialog: day, athletes or a group, a per-athlete preview, confirm, and a done
 // step with "Send to Garmin". A Library workout (kind "template") goes through the
 // workout-template endpoints, so the coach never sees a planned-workout copy; an old planned
 // workout (kind "planned") keeps its own endpoints.
 
-const SELECT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
 
 function scheduleEndpoints(source: ScheduleSource) {
   return source.kind === 'template'
@@ -121,16 +121,15 @@ export function ScheduleWorkoutPanel({
       {workoutOptions ? (
         <label className="g-field">
           <span className="g-field-label">{t('Workout')}</span>
-          <select
+          <AppSelect
             value={form.workoutId}
-            onChange={(event) => onFormChange({ ...form, workoutId: event.target.value })}
-            className={SELECT_CLASS}
+            onChange={(selectedValue) => onFormChange({ ...form, workoutId: selectedValue })}
           >
             <option value="">{workoutOptions.length === 0 ? t('Your Library is empty') : t('Choose from your Library')}</option>
             {workoutOptions.map((option) => (
               <option key={option.id} value={option.id}>{option.code ? `${option.name} · ${option.code}` : option.name}</option>
             ))}
-          </select>
+          </AppSelect>
         </label>
       ) : null}
 
@@ -177,16 +176,15 @@ export function ScheduleWorkoutPanel({
       {form.mode === 'single' && athletes.length > 0 ? (
         <label className="g-field">
           <span className="g-field-label">{t('Athlete')}</span>
-          <select
+          <AppSelect
             value={form.athleteId}
-            onChange={(event) => onFormChange({ ...form, athleteId: event.target.value })}
-            className={SELECT_CLASS}
+            onChange={(selectedValue) => onFormChange({ ...form, athleteId: selectedValue })}
           >
             <option value="">{t('Choose an athlete')}</option>
             {sortedAthletes.map((athlete) => (
               <option key={athlete.athleteId} value={athlete.athleteId}>{scheduleAthleteName(athlete)}</option>
             ))}
-          </select>
+          </AppSelect>
         </label>
       ) : null}
 

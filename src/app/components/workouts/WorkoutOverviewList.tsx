@@ -177,7 +177,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
 
   return (
       <div className="g-glass w-full min-w-0 max-w-full overflow-hidden rounded-g-lg">
-        <p className="border-b border-g-hair-soft px-3 py-2 text-[11px] text-g-muted sm:hidden">
+        <p className="border-b border-g-hair-soft px-3 py-2 text-[12px] text-g-muted sm:hidden">
           {t('Swipe horizontally to view all workout metrics.')}
         </p>
         <div className="relative w-full min-w-0 max-w-full overflow-hidden">
@@ -217,9 +217,9 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   <td className="whitespace-nowrap px-2.5 py-2.5 text-g-text-2 sm:px-4 sm:py-3" dir="ltr">{formatAppDateShortYear(row.date) || EMPTY_WORKOUT_METRIC}</td>
                   <td className="min-w-44 px-2.5 py-2.5 text-sm font-medium leading-5 text-g-text sm:px-4 sm:py-3">
                     <span className="block truncate">{row.title}</span>
-                    {row.code ? <WorkoutCodeChip code={row.code} className="mt-1 h-5 px-2 text-[10px]" /> : null}
+                    {row.code ? <WorkoutCodeChip code={row.code} className="mt-1 h-5 px-2 text-[12px]" /> : null}
                     {row.status === 'completed' && row.origin && row.showOrigin !== false ? (
-                      <span className="g-badge g-badge-neutral g-badge-plain mt-1 h-5 px-2 text-[10px]">
+                      <span className="g-badge g-badge-neutral g-badge-plain mt-1 h-5 px-2 text-[12px]">
                         {getRunOriginLabel(row.origin)}
                       </span>
                     ) : null}
@@ -234,7 +234,7 @@ export function WorkoutOverviewList<T extends WorkoutOverviewRow>({
                   </td>
                   <td className="px-2.5 py-2.5 sm:px-4 sm:py-3">
                     {row.showStatus !== false ? (
-                      <span className={`g-badge whitespace-nowrap text-[10px] sm:text-xs ${row.statusLabel ? 'g-badge-neutral' : getWorkoutOverviewStatusClass(row.status)}`}>
+                      <span className={`g-badge whitespace-nowrap text-[12px] sm:text-xs ${row.statusLabel ? 'g-badge-neutral' : getWorkoutOverviewStatusClass(row.status)}`}>
                         {row.statusLabel ?? getWorkoutOverviewStatusLabel(row.status)}
                       </span>
                     ) : null}

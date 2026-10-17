@@ -135,7 +135,7 @@ export function WorkoutSelector({
                     <div className="text-xs text-g-muted">
                       {formatDate(workout.date)} - {formatDistance(workout.distance)}
                     </div>
-                    {workout.origin ? <div className="mt-0.5 text-[10px] text-g-muted">{getRunOriginLabel(workout.origin)}</div> : null}
+                    {workout.origin ? <div className="mt-0.5 text-[12px] text-g-muted">{getRunOriginLabel(workout.origin)}</div> : null}
                   </div>
 
                   <button
@@ -214,7 +214,7 @@ export function WorkoutSelector({
                           <div className="mt-0.5 text-xs text-g-muted">
                             {formatDate(workout.date)} - {formatDistance(workout.distance)}
                           </div>
-                          {workout.origin ? <div className="mt-0.5 text-[10px] text-g-muted">{getRunOriginLabel(workout.origin)}</div> : null}
+                          {workout.origin ? <div className="mt-0.5 text-[12px] text-g-muted">{getRunOriginLabel(workout.origin)}</div> : null}
                         </div>
                       </button>
                     ))}

@@ -4,11 +4,12 @@ import { ImagePlus, Upload, X } from 'lucide-react';
 import { DateInputField } from '../DateRangeFields';
 import { DurationField } from '../DurationField';
 import { Button } from '../ui/button';
-import { Card } from '../ui/card';
+import { GlassCard } from '../glass';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { formatPace } from '../../utils/formatters';
 import { t } from '../../i18n/i18n.ts';
+import { AppSelect } from '../ui/app-select';
 
 export type AthleteProfileEditorValues = {
   firstName: string;
@@ -161,7 +162,7 @@ export function AthleteProfileEditorSections({
   return (
     <>
       {showImageSection ? (
-      <Card className="border-g-hair bg-white/[0.04] p-3 space-y-2">
+      <GlassCard variant="tile" padding="sm" className="space-y-2">
         <p className="text-sm font-semibold">{t('Profile Image')}</p>
         <div className="rounded-lg border border-dashed border-g-hair bg-white/[0.04] p-3">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -203,7 +204,7 @@ export function AthleteProfileEditorSections({
             </div>
           </div>
         </div>
-      </Card>
+      </GlassCard>
       ) : null}
 
       {showDisplayNamePreview ? (
@@ -281,11 +282,10 @@ export function AthleteProfileEditorSections({
                 className={inputClass}
               />
             ) : (
-              <select
+              <AppSelect
                 {...field('basePace', basePaceError)}
                 value={values.basePace}
-                onChange={(e) => onFieldChange('basePace', e.target.value)}
-                className="h-10 w-full rounded-md border border-g-hair bg-white/[0.04] px-3 text-base text-g-text aria-[invalid=true]:border-[var(--g-negative,#ff6b6b)] md:text-sm"
+                onChange={(selectedValue) => onFieldChange('basePace', selectedValue)} className="w-full"
               >
                 <option value="">{t('Select base pace')}</option>
                 {basePaceOptions.map((seconds) => (
@@ -293,7 +293,7 @@ export function AthleteProfileEditorSections({
                     {formatPaceOption(seconds)}
                   </option>
                 ))}
-              </select>
+              </AppSelect>
             )}
             {basePaceNote ? <p className="text-xs text-g-muted">{basePaceNote}</p> : null}
             {errorText('basePace', basePaceError)}

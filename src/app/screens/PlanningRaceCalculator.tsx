@@ -10,6 +10,7 @@ import { GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, SegmentedCon
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { getPlanningSession } from '../planning-session';
 import { mapPaceTableForDisplay } from '../utils/trainingProfile';
+import { AppSelect } from '../components/glass';
 import {
   GEL_INTERVAL_MINUTES,
   MARATHON_KM,
@@ -261,10 +262,10 @@ export function PlanningRaceCalculator() {
         {mode === 'result' ? (
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
             <Field id="rc-distance" label={t('Distance')}>
-              <select id="rc-distance" value={distanceKey} onChange={(event) => setDistanceKey(event.target.value as RaceDistanceKey | 'custom')}>
+              <AppSelect id="rc-distance" value={distanceKey} onChange={(selectedValue) => setDistanceKey(selectedValue as RaceDistanceKey | 'custom')}>
                 {RACE_DISTANCES.map((item) => <option key={item.key} value={item.key}>{t(item.label)}</option>)}
                 <option value="custom">{t('Custom distance')}</option>
-              </select>
+              </AppSelect>
             </Field>
             {distanceKey === 'custom' ? (
               <Field id="rc-custom-km" label={t('Distance (km)')}>
@@ -287,12 +288,12 @@ export function PlanningRaceCalculator() {
         ) : (
           <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
             <Field id="rc-athlete" label={t('Athlete')} hint={t("Uses the athlete's current VDOT from their training profile.")}>
-              <select id="rc-athlete" value={athleteId} onChange={(event) => { setAthleteId(event.target.value); goalTouched.current = false; }}>
+              <AppSelect id="rc-athlete" value={athleteId} onChange={(selectedValue) => { setAthleteId(selectedValue); goalTouched.current = false; }}>
                 <option value="">{t('Select athlete')}</option>
                 {(athletes ?? []).map((athlete) => (
                   <option key={athlete.athleteId} value={athlete.athleteId}>{athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email}</option>
                 ))}
-              </select>
+              </AppSelect>
             </Field>
             {!athletes && !athletesError ? <GlassLoadingState variant="inline" label={t('Loading...')} /> : null}
           </div>
@@ -403,10 +404,10 @@ export function PlanningRaceCalculator() {
 
         <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3">
           <Field id="plan-distance" label={t('Race distance')}>
-            <select
+            <AppSelect
               id="plan-distance"
               value={planDistance}
-              onChange={(event) => { setPlanDistance(event.target.value as PlanDistance); goalTouched.current = false; }}
+              onChange={(selectedValue) => { setPlanDistance(selectedValue as PlanDistance); goalTouched.current = false; }}
             >
               <option value="5k">{t('5K')}</option>
               <option value="10k">{t('10K')}</option>
@@ -414,7 +415,7 @@ export function PlanningRaceCalculator() {
               <option value="half">{t('Half marathon')}</option>
               <option value="marathon">{t('Marathon')}</option>
               <option value="custom">{t('Custom distance')}</option>
-            </select>
+            </AppSelect>
           </Field>
           {planDistance === 'custom' ? (
             <Field id="plan-custom-km" label={t('Distance (km)')}>
@@ -530,7 +531,7 @@ export function PlanningRaceCalculator() {
                       <th scope="row" className="py-[11px] text-start font-medium normal-case tracking-normal text-g-text">
                         <Num>{formatKm(row.endKm)}</Num>
                         {row.notes.length > 0 ? (
-                          <span className="mt-0.5 block text-[11.5px] font-normal leading-snug text-g-muted">
+                          <span className="mt-0.5 block text-[12px] font-normal leading-snug text-g-muted">
                             {row.notes.map((note) => noteText(note)).join(' · ')}
                           </span>
                         ) : null}

@@ -65,6 +65,7 @@ import { createAsyncActionGate } from '../utils/asyncActionGate';
 import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
 import { findPreselectedAthlete, readAssignAthleteId } from '../components/planning/assign-athlete-link';
 import { t } from '../i18n/i18n.ts';
+import { AppSelect } from '../components/glass';
 
 // Old planned workouts (before the Library could schedule directly). The route stays for old
 // links and old data; it is no longer in the coach navigation. Scheduling uses the same dialog
@@ -515,10 +516,10 @@ export function PlanningPlannedWorkouts() {
               {!editing ? (
                 <label className="g-field">
                   <span className="g-field-label">{t('Create mode')}</span>
-                  <select
+                  <AppSelect
                     value={form.mode}
-                    onChange={(e) => {
-                      const nextMode = e.target.value as PlannedWorkoutCreateMode;
+                    onChange={(selectedValue) => {
+                      const nextMode = selectedValue as PlannedWorkoutCreateMode;
                       setForm((current) => ({
                         ...current,
                         mode: nextMode,
@@ -527,12 +528,11 @@ export function PlanningPlannedWorkouts() {
                         setLibraryBehavior('use_as_is');
                       }
                     }}
-                    className={SELECT_CLASS}
                   >
                     <option value="library">{t('Use existing workout from library')}</option>
                     <option value="quick">{t('Create quick one-time workout')}</option>
                     <option value="save_to_library">{t('Create and save to the Library')}</option>
-                  </select>
+                  </AppSelect>
                 </label>
               ) : null}
 
@@ -540,10 +540,10 @@ export function PlanningPlannedWorkouts() {
                 <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="g-field">
                     <span className="g-field-label">{t('Workout library')}</span>
-                    <select
+                    <AppSelect
                       value={form.sourceTemplateId}
-                      onChange={(e) => {
-                        const selectedTemplateId = e.target.value;
+                      onChange={(selectedValue) => {
+                        const selectedTemplateId = selectedValue;
                         const selectedTemplate = activeTemplates.find((template) => template.templateId === selectedTemplateId);
                         setForm((current) => ({
                           ...current,
@@ -553,7 +553,6 @@ export function PlanningPlannedWorkouts() {
                           steps: selectedTemplate ? cloneStepsWithNewKeys(selectedTemplate.steps) : current.steps,
                         }));
                       }}
-                      className={SELECT_CLASS}
                     >
                       <option value="">{t('Select workout')}</option>
                       {activeTemplates.map((template) => (
@@ -561,18 +560,17 @@ export function PlanningPlannedWorkouts() {
                           {template.name}
                         </option>
                       ))}
-                    </select>
+                    </AppSelect>
                   </label>
                   <label className="g-field">
                     <span className="g-field-label">{t('Library copy behavior')}</span>
-                    <select
+                    <AppSelect
                       value={libraryBehavior}
-                      onChange={(e) => setLibraryBehavior(e.target.value as LibraryCreationBehavior)}
-                      className={SELECT_CLASS}
+                      onChange={(selectedValue) => setLibraryBehavior(selectedValue as LibraryCreationBehavior)}
                     >
                       <option value="use_as_is">{t('Use as-is')}</option>
                       <option value="customize_copy">{t('Customize copy')}</option>
-                    </select>
+                    </AppSelect>
                   </label>
                   <p className="g-small g-muted m-0 sm:col-span-2">
                     {t('This creates a copy. Editing the planned workout will not change the library workout.')}

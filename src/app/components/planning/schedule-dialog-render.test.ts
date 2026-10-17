@@ -47,7 +47,7 @@ test('the schedule panel: day, who, preview — with the athlete from the link a
     assert.match(markup, /class="-mx-2 grid min-w-0 grid-cols-7 gap-0\.5 sm:mx-0 sm:gap-1" role="radiogroup" aria-label="Day"/);
     assert.match(markup, /role="radiogroup" aria-label="Schedule for" class="g-seg g-seg-touch self-start"/);
     // Who: one athlete mode with the preselected athlete.
-    assert.match(markup, /<option value="a2" selected="">Noa Cohen<\/option>/);
+    assert.match(markup, /role="combobox"[^>]*>\s*<span class="[^"]*">Noa Cohen<\/span>/);
     // Preview tile.
     assert.match(markup, /data-testid="schedule-preview"/);
     assert.match(markup, /Fri, Oct 16/);
@@ -55,7 +55,7 @@ test('the schedule panel: day, who, preview — with the athlete from the link a
     // No workout picker when the workout is known; the Library picker when it is not.
     assert.doesNotMatch(markup, /Choose from your Library/);
     const picker = render({ source: null, workoutOptions: [source], form: createScheduleForm({ scheduledDate: '2026-10-16' }) });
-    assert.match(picker, /<option value=""[^>]*>Choose from your Library<\/option><option value="t1">6 × 800<\/option>/);
+    assert.match(picker, /role="combobox"[^>]*><span class="[^"]*">Choose from your Library<\/span>/);
     assert.match(render({ form: { ...createScheduleForm({ scheduledDate: '2026-10-16' }), mode: 'group' } }), /Track group/);
     assert.match(render({ athletes: [] }), /No athletes yet\./);
 
