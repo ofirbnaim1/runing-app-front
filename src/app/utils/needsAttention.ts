@@ -151,6 +151,9 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
       return { to: `/planning/assignments?athleteId=${id}&view=list`, label: t('Resend') };
     case 'no_upcoming_plan':
       return { to: `/planning/athlete-view?athleteId=${id}`, label: t('Schedule') };
+    case 'new_comment':
+      // The athlete page lists the workouts with unread messages and opens the conversation itself.
+      return { to: `/planning/athlete-view?athleteId=${id}&focus=conversation`, label: t('Open the conversation') };
     default:
       return { to: `/planning/athlete-view?athleteId=${id}`, label: t('Open') };
   }

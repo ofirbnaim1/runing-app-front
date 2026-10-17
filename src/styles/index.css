@@ -68,8 +68,18 @@ input[data-date-input='true']::-webkit-date-and-time-value,
 }
 
 /* Safe area for mobile devices */
+/* Top of a page that has no top bar (athlete screens on a phone): the status bar / notch plus the page's
+   own breathing room. This class is unlayered, so it beats Tailwind's layered `pt-*` on the same element;
+   it used to be only the inset (0 in a browser), which left the page title touching the device edge.
+   The room therefore lives here, once, and the desktop panel supplies its own padding. */
 .pt-safe {
-  padding-top: env(safe-area-inset-top);
+  padding-top: calc(env(safe-area-inset-top) + 1.5rem);
+}
+
+@media (min-width: 1024px) {
+  .pt-safe {
+    padding-top: 0;
+  }
 }
 
 .pb-safe {

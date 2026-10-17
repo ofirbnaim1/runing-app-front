@@ -36,6 +36,7 @@ export const commentsHe: Dictionary = {
   'New message from the athlete': 'הודעה חדשה מהספורטאי/ת',
   'Reply to the athlete': 'להשיב לספורטאי/ת',
   'New messages from your coach': 'הודעות חדשות מהמאמן/ת',
+  'New messages from the athlete': 'הודעות חדשות מהספורטאי/ת',
   'Open the conversation': 'פתיחת השיחה',
   'Unread messages': 'הודעות שלא נקראו',
   'A workout': 'אימון',

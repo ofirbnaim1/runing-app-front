@@ -5,13 +5,13 @@ import { GlassCard } from '../glass/GlassCard';
 
 export type UnreadThreadRow = { key: string; title: string };
 
-export function UnreadThreadsCard({ rows, onOpen }: { rows: UnreadThreadRow[]; onOpen: (key: string) => void }) {
+export function UnreadThreadsCard({ rows, onOpen, heading }: { rows: UnreadThreadRow[]; onOpen: (key: string) => void; /** Defaults to the athlete wording; the coach hub passes the coach wording. */ heading?: string }) {
   if (rows.length === 0) return null;
   return (
     <GlassCard as="section" padding="sm" aria-labelledby="unread-threads-heading" className="flex min-w-0 flex-col gap-1" data-testid="unread-threads">
       <h2 id="unread-threads-heading" className="g-label m-0 inline-flex items-center gap-2">
         <MessageCircle aria-hidden="true" className="h-4 w-4 text-g-accent" />
-        {t('New messages from your coach')}
+        {heading ?? t('New messages from your coach')}
       </h2>
       <ul className="g-list m-0 list-none p-0">
         {rows.map((row) => (
