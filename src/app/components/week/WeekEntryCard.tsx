@@ -163,8 +163,6 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
           ))}
         </div>
       ) : null}
-        </div>
-      ) : null}
 
       {/* One quiet link per card. A run page already shows the plan beside the result, so a plan with a
           linked run opens the run; a plan that has not happened yet opens the plan. */}

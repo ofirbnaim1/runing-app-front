@@ -348,6 +348,8 @@ export const coachHe: Dictionary = {
   "Could not upload profile image. Upload returned {status}.": "לא ניתן היה להעלות את תמונת הפרופיל. ההעלאה החזירה {status}.",
   "Image upload did not return objectKey.": "העלאת התמונה נכשלה: לא התקבל מזהה לתמונה.",
   "First name is required.": "יש להזין שם פרטי.",
+  "Required field": "שדה חובה",
+  "(required)": "(חובה)",
   "Last name is required.": "יש להזין שם משפחה.",
   "Email is required.": "יש להזין אימייל.",
   "Base pace is required.": "יש להזין קצב בסיס.",

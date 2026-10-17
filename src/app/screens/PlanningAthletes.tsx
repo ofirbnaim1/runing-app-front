@@ -73,6 +73,7 @@ import {
   type RosterView,
   type SortDirection,
 } from '../utils/coachGlass';
+import { REQUIRED_ATHLETE_FIELDS, findMissingRequired, type IdentityFieldErrors } from '../utils/athleteFormValidation';
 
 type AthleteFormState = {
   firstName: string;
@@ -387,6 +388,9 @@ export function PlanningAthletes() {
   const [selectedProfileImageFile, setSelectedProfileImageFile] = useState<File | null>(null);
   const [pbFieldErrors, setPbFieldErrors] = useState<PbFieldErrors>({});
   const [basePaceError, setBasePaceError] = useState('');
+  // Required-field errors shown under the field itself (the create / edit athlete form).
+  const [identityErrors, setIdentityErrors] = useState<IdentityFieldErrors>({});
+  const formBodyRef = useRef<HTMLDivElement>(null);
   const [actionErrorDialog, setActionErrorDialog] = useState<ActionErrorDialogState>({
     open: false,
     title: '',
@@ -620,6 +624,7 @@ export function PlanningAthletes() {
     setFormError('');
     setPbFieldErrors({});
     setBasePaceError('');
+    setIdentityErrors({});
     setSelectedProfileImageFile(null);
     setFormOpen(true);
   };
@@ -630,6 +635,7 @@ export function PlanningAthletes() {
     setFormError('');
     setPbFieldErrors({});
     setBasePaceError('');
+    setIdentityErrors({});
     setSelectedProfileImageFile(null);
     setFormOpen(true);
   };
@@ -714,14 +720,16 @@ export function PlanningAthletes() {
       const email = form.email.trim();
       const displayName = `${firstName} ${lastName}`.trim();
 
-      if (!firstName) throw new Error(t('First name is required.'));
-      if (!lastName) throw new Error(t('Last name is required.'));
-      if (!email) throw new Error(t('Email is required.'));
+      // Every missing required field is marked at once, each under its own input.
+      const missing = findMissingRequired({ firstName, lastName, email, basePace: form.base10kPaceSeconds });
       const base10kPaceSeconds = toNullableInt(form.base10kPaceSeconds, tk('Base pace'));
-      if (base10kPaceSeconds == null || base10kPaceSeconds <= 0) {
-        setBasePaceError(t('Base pace is required.'));
+      if (Object.keys(missing).length > 0 || base10kPaceSeconds == null || base10kPaceSeconds <= 0) {
+        setIdentityErrors({ firstName: missing.firstName, lastName: missing.lastName, email: missing.email });
+        setBasePaceError(missing.basePace ?? (base10kPaceSeconds == null || base10kPaceSeconds <= 0 ? t('Base pace is required.') : ''));
+        window.requestAnimationFrame(() => formBodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
         return;
       }
+      setIdentityErrors({});
 
       let profileImageUrl = (editing?.profileImageUrl ?? '').trim();
       const existingImageObjectKey = extractObjectKey(editing?.profileImageUrl ?? '');
@@ -1305,9 +1313,14 @@ export function PlanningAthletes() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
+          <div className="space-y-3" ref={formBodyRef}>
+            <p className="g-small g-muted m-0">
+              <span aria-hidden="true" className="text-[var(--g-negative,#ff6b6b)]">*</span> {t('Required field')}
+            </p>
             <AthleteProfileEditorSections
               values={editorValues}
+              requiredFields={REQUIRED_ATHLETE_FIELDS}
+              fieldErrors={identityErrors}
               onFieldChange={(key, value) => {
                 const mapping: Partial<Record<keyof AthleteProfileEditorValues, keyof AthleteFormState>> = {
                   firstName: 'firstName',
@@ -1331,6 +1344,9 @@ export function PlanningAthletes() {
                 const targetKey = mapping[key];
                 if (!targetKey) return;
                 setField(targetKey, value);
+                if (key === 'firstName' || key === 'lastName' || key === 'email') {
+                  setIdentityErrors((current) => (current[key] ? { ...current, [key]: undefined } : current));
+                }
                 if (key === 'basePace') setBasePaceError('');
                 if (key === 'pb5k') setPbFieldErrors((current) => ({ ...current, fiveKm: undefined }));
                 if (key === 'pb10k') setPbFieldErrors((current) => ({ ...current, tenKm: undefined }));

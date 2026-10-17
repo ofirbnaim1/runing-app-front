@@ -39,6 +39,7 @@ export type AthleteProfileEditorValues = {
 };
 
 type PersonalBestErrors = Partial<Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string>>;
+export type RequiredEditorField = 'firstName' | 'lastName' | 'email' | 'basePace';
 type FieldErrors = Partial<Record<'firstName' | 'lastName' | 'email' | 'phone' | 'address' | 'workplaceName' | 'maxHr' | 'restingHr' | 'lthr' | 'goalTargetTime', string>>;
 
 type AthleteProfileEditorSectionsProps = {
@@ -60,6 +61,8 @@ type AthleteProfileEditorSectionsProps = {
   basePaceError?: string;
   personalBestErrors?: PersonalBestErrors;
   fieldErrors?: FieldErrors;
+  /** Fields that must be filled: their label gets a red asterisk and `aria-required`. */
+  requiredFields?: ReadonlyArray<RequiredEditorField>;
   showDisplayNamePreview?: boolean;
   displayNameLabel?: string;
   displayNameFallback?: string;
@@ -109,6 +112,7 @@ export function AthleteProfileEditorSections({
   basePaceError,
   personalBestErrors,
   fieldErrors,
+  requiredFields = [],
   showDisplayNamePreview = true,
   displayNameLabel,
   displayNameFallback,
@@ -134,11 +138,22 @@ export function AthleteProfileEditorSections({
   const errorClass = glass ? 'text-xs text-[var(--g-negative)]' : 'text-xs text-red-300';
   const fieldId = (key: string) => `${uid}-${key}`;
   // id + error wiring for an input; the error paragraph uses `${id}-error`.
+  const isRequired = (key: string) => (requiredFields as ReadonlyArray<string>).includes(key);
   const field = (key: string, error?: string) => ({
     id: fieldId(key),
+    'aria-required': isRequired(key) ? true : undefined,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': error ? `${fieldId(key)}-error` : undefined,
   });
+  // Red asterisk after the label of a required field; the screen reader hears "required" instead of "star".
+  const requiredMark = (key: string) => (isRequired(key)
+    ? (
+      <>
+        <span aria-hidden="true" className="ms-0.5 text-[var(--g-negative,#ff6b6b)]" data-testid={`required-${key}`}>*</span>
+        <span className="sr-only">{t('(required)')}</span>
+      </>
+    )
+    : null);
   const errorText = (key: string, error?: string) => (error
     ? <p id={`${fieldId(key)}-error`} className={errorClass} role="alert">{error}</p>
     : null);
@@ -204,17 +219,17 @@ export function AthleteProfileEditorSections({
         <p className={titleClass}>{t('Personal Details')}</p>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId('firstName')}>{t('First name')}</Label>
+            <Label htmlFor={fieldId('firstName')}>{t('First name')}{requiredMark('firstName')}</Label>
             <Input {...field('firstName', fieldErrors?.firstName)} value={values.firstName} onChange={(e) => onFieldChange('firstName', e.target.value)} className={inputClass} />
             {errorText('firstName', fieldErrors?.firstName)}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId('lastName')}>{t('Last name')}</Label>
+            <Label htmlFor={fieldId('lastName')}>{t('Last name')}{requiredMark('lastName')}</Label>
             <Input {...field('lastName', fieldErrors?.lastName)} value={values.lastName} onChange={(e) => onFieldChange('lastName', e.target.value)} className={inputClass} />
             {errorText('lastName', fieldErrors?.lastName)}
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor={fieldId('email')}>{t('Email')}</Label>
+            <Label htmlFor={fieldId('email')}>{t('Email')}{requiredMark('email')}</Label>
             <Input type="email" autoComplete="email" {...field('email', fieldErrors?.email)} value={values.email} onChange={(e) => onFieldChange('email', e.target.value)} className={inputClass} />
             {emailNote ? <p className={glass ? 'text-xs text-[var(--g-warning)]' : 'text-xs text-red-300'}>{emailNote}</p> : null}
             {errorText('email', fieldErrors?.email)}
@@ -256,7 +271,7 @@ export function AthleteProfileEditorSections({
         <>
           <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-2')} id={glass ? 'running-details' : undefined}>
             <p className={titleClass}>{t('Running Details')}</p>
-            <Label htmlFor={fieldId('basePace')}>{t('Base pace')}</Label>
+            <Label htmlFor={fieldId('basePace')}>{t('Base pace')}{requiredMark('basePace')}</Label>
             {basePaceInputMode === 'text' ? (
               <Input
                 {...field('basePace', basePaceError)}
@@ -270,7 +285,7 @@ export function AthleteProfileEditorSections({
                 {...field('basePace', basePaceError)}
                 value={values.basePace}
                 onChange={(e) => onFieldChange('basePace', e.target.value)}
-                className="h-10 w-full rounded-md border border-g-hair bg-white/[0.04] px-3 text-base text-g-text md:text-sm"
+                className="h-10 w-full rounded-md border border-g-hair bg-white/[0.04] px-3 text-base text-g-text aria-[invalid=true]:border-[var(--g-negative,#ff6b6b)] md:text-sm"
               >
                 <option value="">{t('Select base pace')}</option>
                 {basePaceOptions.map((seconds) => (
