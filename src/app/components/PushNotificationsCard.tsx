@@ -10,6 +10,7 @@ import {
   updateNotificationPreferences,
 } from '../api/notifications';
 import { t } from '../i18n/i18n.ts';
+import { CollapsibleCard } from './glass';
 import {
   DEFAULT_PUSH_PREFERENCES,
   normalizePushPreferences,
@@ -43,6 +44,9 @@ export interface PushNotificationsCardViewProps {
   onDisable: () => void;
   onTest: () => void;
   onTogglePreference: (key: PushPreferenceKey, next: boolean) => void;
+  /** Settings: fold the card away (closed unless `defaultOpen`; the choice is remembered). Default off. */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
 }
 
 function statusText(state: PushSupportState, audience: PushAudience) {
@@ -75,10 +79,11 @@ export function PushNotificationsCardView({
   onDisable,
   onTest,
   onTogglePreference,
+  collapsible = false,
+  defaultOpen = false,
 }: PushNotificationsCardViewProps) {
-  return (
-    <section id="settings-notifications" aria-labelledby="settings-notifications-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-3">
-      <h2 id="settings-notifications-title" className="g-label m-0">{t('Phone notifications')}</h2>
+  const body = (
+    <>
       <div className="flex min-w-0 items-start gap-3">
         <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
         <p className="g-small g-sub m-0 min-w-0 flex-1 break-words leading-relaxed" data-push-state={state}>{statusText(state, audience)}</p>
@@ -135,6 +140,20 @@ export function PushNotificationsCardView({
 
       {error ? <p role="alert" className="m-0 text-sm text-[var(--g-negative)]">{error}</p> : null}
       {message ? <p role="status" className="m-0 text-sm text-g-text">{message}</p> : null}
+    </>
+  );
+
+  if (collapsible) {
+    return (
+      <CollapsibleCard cardId="settings-notifications" storageId="settings.notifications" title={t('Phone notifications')} defaultOpen={defaultOpen} forceOpen={Boolean(error)}>
+        {body}
+      </CollapsibleCard>
+    );
+  }
+  return (
+    <section id="settings-notifications" aria-labelledby="settings-notifications-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-3">
+      <h2 id="settings-notifications-title" className="g-label m-0">{t('Phone notifications')}</h2>
+      {body}
     </section>
   );
 }
@@ -163,7 +182,7 @@ async function currentSubscription(): Promise<PushSubscription | null> {
   }
 }
 
-export function PushNotificationsCard({ audience }: { audience: PushAudience }) {
+export function PushNotificationsCard({ audience, collapsible = false, defaultOpen = false }: { audience: PushAudience; collapsible?: boolean; defaultOpen?: boolean }) {
   const [serverEnabled, setServerEnabled] = useState<boolean | null>(null);
   const [publicKey, setPublicKey] = useState('');
   const [subscribed, setSubscribed] = useState(false);
@@ -299,6 +318,8 @@ export function PushNotificationsCard({ audience }: { audience: PushAudience }) 
       onDisable={handleDisable}
       onTest={handleTest}
       onTogglePreference={handleToggle}
+      collapsible={collapsible}
+      defaultOpen={defaultOpen}
     />
   );
 }

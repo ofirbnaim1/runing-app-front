@@ -35,6 +35,7 @@ import { formatAppDate, formatDistanceValue, formatDuration, formatPace, formatP
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 import { GLOSSARY } from '../copy/glossary';
+import { buildEnteredByLine } from '../utils/enteredBy';
 import { t, tn, tk } from '../i18n/i18n.ts';
 
 const SEGMENT_CLASS: Record<StructureSegmentKind, string> = {
@@ -285,7 +286,9 @@ export function ScheduledWorkoutDetails() {
   const canManageLink = isAthlete && executionStatus !== 'cancelled' && (workout.status || '').toLowerCase() !== 'cancelled';
   // Garmin delivery: athletes get their own wording and the Connect / Reconnect action; coaches never do.
   const delivery = resolveDeliveryStatusUi(workout, { audience: isAthlete ? 'athlete' : 'coach' });
-  const subtitle = [formatAppDate(scheduledDate) || t('Date not set'), coach ? t('assigned by {coach}', { coach }) : ''].filter(Boolean).join(' · ');
+  const subtitle = [formatAppDate(scheduledDate) || t('Date not set'), buildEnteredByLine(coach, workout.sentAt)].filter(Boolean).join(' · ');
+  // The athlete sees the sent time in the subtitle, so the separate "sent" card is hidden for them.
+  const showDeliveryCard = Boolean(delivery) && !(isAthlete && delivery?.state === 'sent');
 
   const openLinkedRun = () => {
     if (!linkedActivityId) return;
@@ -338,7 +341,7 @@ export function ScheduledWorkoutDetails() {
         </div>
       ) : null}
 
-      {delivery ? (
+      {delivery && showDeliveryCard ? (
         <GarminDeliveryStatus delivery={delivery} onAction={isAthlete ? (path) => navigate(path) : undefined} />
       ) : null}
 
@@ -430,6 +433,8 @@ export function ScheduledWorkoutDetails() {
             </div>
           </GlassCard>
 
+          {executionStatus !== 'cancelled' ? <WorkoutThreadSection kind="assignment" id={workout.assignedWorkoutId || assignedWorkoutId || ''} athleteEmail={athleteEmail} /> : null}
+
           <GlassCard as="section" aria-labelledby="linked-run-title" className="flex min-w-0 flex-col gap-3">
             <h2 className="g-label m-0" id="linked-run-title">{linkedActivityId ? t('Linked run') : t('Your run')}</h2>
             {linkedActivityId ? (
@@ -513,7 +518,6 @@ export function ScheduledWorkoutDetails() {
           </div>
         </div>
       </div>
-      {executionStatus !== 'cancelled' ? <WorkoutThreadSection kind="assignment" id={workout.assignedWorkoutId || assignedWorkoutId || ''} athleteEmail={athleteEmail} /> : null}
       {canEdit ? (
         <AssignmentContentEditor
           assignment={editOpen ? workout : null}

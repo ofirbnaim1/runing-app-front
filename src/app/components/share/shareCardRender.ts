@@ -1,11 +1,12 @@
 // Canvas 2D drawing of the run share card. Everything is drawn in a 1080-wide design space.
-import { coverRect, DEFAULT_FRAMING, projectRoute, projectSeries, type PhotoFraming, type ShareSize, type ShareStat, type XY } from './shareCardModel.ts';
+import { buildStructureBars, coverRect, DEFAULT_FRAMING, projectRoute, projectSeries, type PhotoFraming, type ShareSize, type StructureBarInput, type ShareStat, type XY } from './shareCardModel.ts';
 
 export type ShareImage = CanvasImageSource & { width: number; height: number };
 
 export type ShareBackground =
   | { kind: 'photo'; image: ShareImage; framing: PhotoFraming }
   | { kind: 'gradient'; index: number }
+  | { kind: 'structure'; index: number; bars: ReadonlyArray<StructureBarInput> }
   | { kind: 'transparent' };
 
 export interface ShareGradient { id: string; stops: [string, string, string]; angle: number; glow: string }
@@ -23,7 +24,13 @@ export const SHARE_TEMPLATE_COUNT = 3;
 export interface ShareLabels {
   distance: string; time: string; pace: string; hr: string; elevation: string;
   km: string; perKm: string; bpm: string; meters: string;
-  appMark: string;
+}
+
+/** Who the card is branded with: the sharer's club (name + optional logo), or just the athlete's name without a club. */
+export interface ShareBrand {
+  name: string;
+  /** Loaded with crossOrigin='anonymous'. Null when there is no logo or it could not be loaded safely. */
+  logo: ShareImage | null;
 }
 
 export interface ShareCardData {
@@ -36,6 +43,7 @@ export interface ShareCardData {
   /** Fallback trace values when there is no GPS (elevation or negated pace). */
   series: ReadonlyArray<number>;
   labels: ShareLabels;
+  brand: ShareBrand;
 }
 
 export interface ShareRenderOptions {
@@ -85,6 +93,12 @@ function drawBackground(ctx: CanvasRenderingContext2D, size: ShareSize, bg: Shar
     return;
   }
   const g = gradientAt(bg.index);
+  paintGradient(ctx, size, g);
+  if (bg.kind === 'structure') drawStructureChart(ctx, size, bg.bars, g.glow);
+}
+
+function paintGradient(ctx: CanvasRenderingContext2D, size: ShareSize, g: ShareGradient) {
+  const { width, height } = size;
   const rad = (g.angle * Math.PI) / 180;
   const dx = Math.sin(rad); const dy = -Math.cos(rad);
   const half = (Math.abs(dx) * width + Math.abs(dy) * height) / 2;
@@ -99,6 +113,31 @@ function drawBackground(ctx: CanvasRenderingContext2D, size: ShareSize, bg: Shar
   ctx.save();
   ctx.globalAlpha = 0.05; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
   for (let x = -height; x < width; x += 36) { ctx.beginPath(); ctx.moveTo(x, height); ctx.lineTo(x + height, 0); ctx.stroke(); }
+  ctx.restore();
+}
+
+/** The main set drawn large and faint behind the stats: bar width = time, bar height = intensity. */
+function drawStructureChart(ctx: CanvasRenderingContext2D, size: ShareSize, input: ReadonlyArray<StructureBarInput>, glow: string) {
+  const area = { x: 48, w: size.width - 96, h: Math.round(size.height * 0.34), y: Math.round(size.height * (size.height > 1300 ? 0.2 : 0.17)) };
+  const bars = buildStructureBars(input, 1, 0.016);
+  if (bars.length === 0) return;
+  ctx.save();
+  const radius = Math.min(18, (area.w * 0.016));
+  for (const bar of bars) {
+    const h = Math.max(10, bar.h * area.h);
+    const x = area.x + bar.x * area.w;
+    const w = Math.max(3, bar.w * area.w);
+    const y = area.y + area.h - h;
+    const grad = ctx.createLinearGradient(0, y, 0, y + h);
+    const alpha = bar.kind === 'work' ? 0.42 : bar.kind === 'recovery' ? 0.2 : 0.26;
+    grad.addColorStop(0, bar.kind === 'work' ? `${glow}` : '#ffffff');
+    grad.addColorStop(1, 'rgba(255,255,255,0.05)');
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.roundRect(x, y, w, h, Math.min(radius, w / 2)); ctx.fill();
+  }
+  ctx.globalAlpha = 0.25; ctx.fillStyle = '#fff';
+  ctx.fillRect(area.x, area.y + area.h + 10, area.w, 2);
   ctx.restore();
 }
 
@@ -175,8 +214,25 @@ function drawBadge(ctx: CanvasRenderingContext2D, data: ShareCardData, cx: numbe
   text(ctx, data.badge, cx, y + 41, { size: 30, weight: 600, align: 'center', dir: 'rtl' });
 }
 
-function drawAppMark(ctx: CanvasRenderingContext2D, data: ShareCardData, size: ShareSize, pad: number) {
-  text(ctx, data.labels.appMark, W / 2, size.height - pad + 16, { size: 26, weight: 600, align: 'center', dir: 'ltr', alpha: 0.6, spacing: 4 });
+/** Club logo + name (or just the athlete's name) centred at the bottom edge. */
+function drawBrand(ctx: CanvasRenderingContext2D, data: ShareCardData, size: ShareSize, pad: number) {
+  const { name, logo } = data.brand;
+  const baseline = size.height - pad + 16;
+  const logoH = 56; const gap = 16; const nameSize = 28;
+  const logoW = logo && logo.height > 0 ? Math.min(logoH * (logo.width / logo.height), 160) : 0;
+  const nameW = name ? measure(ctx, name, 600, nameSize) : 0;
+  const total = logoW + (logoW && nameW ? gap : 0) + nameW;
+  if (total <= 0) return;
+  const scale = total > W - pad * 2 ? (W - pad * 2) / total : 1;
+  let x = (W - total * scale) / 2;
+  if (logo && logoW > 0) {
+    ctx.save();
+    ctx.globalAlpha = 0.95;
+    try { ctx.drawImage(logo, x, baseline - logoH + 14, logoW * scale, logoH * scale); } catch { /* an undecodable logo is skipped */ }
+    ctx.restore();
+    x += (logoW + gap) * scale;
+  }
+  if (name) text(ctx, name, x, baseline, { size: nameSize, weight: 600, align: 'left', dir: 'rtl', alpha: 0.78, maxWidth: (W - pad * 2) * 0.8 });
 }
 
 function statBlock(ctx: CanvasRenderingContext2D, data: ShareCardData, s: ShareStat, cx: number, y: number, o: { value: number; align?: CanvasTextAlign; labelSize?: number }) {
@@ -207,7 +263,7 @@ function templateHero(ctx: CanvasRenderingContext2D, o: ShareRenderOptions, stro
   const rowY = base + (story ? 360 : 280);
   rest.forEach((s, i) => statBlock(ctx, data, s, (W / (rest.length * 2)) * (2 * i + 1), rowY, { value: story ? 76 : 64, labelSize: 28 }));
   drawBadge(ctx, data, W / 2, rowY + (story ? 170 : 130));
-  drawAppMark(ctx, data, size, pad);
+  drawBrand(ctx, data, size, pad);
 }
 
 function templateRoute(ctx: CanvasRenderingContext2D, o: ShareRenderOptions, strong: boolean, glow: string) {
@@ -221,7 +277,7 @@ function templateRoute(ctx: CanvasRenderingContext2D, o: ShareRenderOptions, str
   ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(pad, y - 50); ctx.lineTo(W - pad, y - 50); ctx.stroke(); ctx.restore();
   row.forEach((s, i) => statBlock(ctx, data, s, (W / (row.length * 2)) * (2 * i + 1), y, { value: story ? 92 : 80, labelSize: 28 }));
   drawBadge(ctx, data, W / 2, y + (story ? 170 : 150));
-  drawAppMark(ctx, data, size, pad);
+  drawBrand(ctx, data, size, pad);
 }
 
 function templateStack(ctx: CanvasRenderingContext2D, o: ShareRenderOptions, strong: boolean, glow: string) {
@@ -233,7 +289,7 @@ function templateStack(ctx: CanvasRenderingContext2D, o: ShareRenderOptions, str
   stats.forEach((s, i) => statBlock(ctx, data, s, W - pad, startY + i * step, { value: story ? 150 : 120, align: 'right', labelSize: 32 }));
   if (hasTrace(data)) { const sz = story ? 380 : 300; drawTrace(ctx, data, pad - 20, story ? startY - 20 : startY, sz, sz, glow, strong); }
   drawBadge(ctx, data, pad + 150, story ? startY - 110 : H - 150);
-  drawAppMark(ctx, data, size, 72);
+  drawBrand(ctx, data, size, 72);
 }
 
 /** Draws the whole card into a 1080-wide design space (caller sets the transform for other pixel ratios). */
@@ -243,7 +299,7 @@ export function drawShareCard(ctx: CanvasRenderingContext2D, o: ShareRenderOptio
   ctx.clearRect(0, 0, size.width, size.height);
   drawBackground(ctx, size, o.background);
   const strong = o.background.kind === 'transparent';
-  const glow = o.background.kind === 'gradient' ? gradientAt(o.background.index).glow : '#ffffff';
+  const glow = o.background.kind === 'gradient' || o.background.kind === 'structure' ? gradientAt(o.background.index).glow : '#ffffff';
   ctx.shadowColor = strong ? 'rgba(0,0,0,0.6)' : 'rgba(0,0,0,0.32)';
   ctx.shadowBlur = strong ? 18 : 10;
   ctx.shadowOffsetY = 2;

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Camera, Loader2, X } from 'lucide-react';
 import { LoadingState } from '../components/LoadingState';
 import { PageBackNavigation } from '../components/PageBackNavigation';
-import { GlassAvatar, PageHeader, StatTile, ToneBadge } from '../components/glass';
+import { CollapsibleCard, GlassAvatar, PageHeader, StatTile, ToneBadge } from '../components/glass';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
 import { TrainingProfileSection, type TrainingProfileState } from '../components/profile/TrainingProfileSection';
 import { UnsavedChangesBar, useUnsavedChangesGuard } from '../components/profile/UnsavedChanges';
@@ -444,7 +444,8 @@ export function Profile() {
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start">
         {/* Identity and quick stats. Account settings live on /settings. */}
         <div className="flex min-w-0 flex-col gap-4">
-          <section className="g-solid g-card g-pad-md flex min-w-0 flex-col items-center gap-3 text-center" aria-label={t('Account')}>
+          <CollapsibleCard cardId="profile-identity" storageId="profile.identity" title={displayName} defaultOpen className="items-stretch text-center">
+            <div className="flex min-w-0 flex-col items-center gap-3">
             <GlassAvatar
               name={displayName}
               email={displayEmail}
@@ -453,7 +454,6 @@ export function Profile() {
               className="h-24 w-24 text-[30px] lg:h-[104px] lg:w-[104px]"
             />
             <div className="flex min-w-0 max-w-full flex-col gap-1">
-              <p className="g-h2 m-0 break-words">{displayName}</p>
               {displayEmail ? <p className="g-small g-muted m-0 break-all">{displayEmail}</p> : null}
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2">
@@ -489,7 +489,8 @@ export function Profile() {
                 <p className="g-small g-muted m-0">{t('JPEG, PNG, or WEBP only. Maximum size: 2MB.')}</p>
               </div>
             ) : null}
-          </section>
+            </div>
+          </CollapsibleCard>
 
           {athleteMode ? (
             <div className="grid grid-cols-2 gap-3" aria-label={t('Training summary')}>
@@ -501,7 +502,7 @@ export function Profile() {
 
         {/* Training zones and the profile form */}
         <div className="flex min-w-0 flex-col gap-4">
-          {athleteMode && training ? <TrainingProfileSection state={training} /> : null}
+          {athleteMode && training ? <TrainingProfileSection state={training} collapsible /> : null}
 
           {profile ? (
             <form
@@ -531,6 +532,7 @@ export function Profile() {
                 showImageSection={false}
                 showDisplayNamePreview={false}
                 surface="glass"
+                collapsibleCards
                 emailNote={athleteMode ? t('This email must be the same email connected to Garmin.') : undefined}
                 basePaceNote={athleteMode ? t('Use mm:ss per km, for example 05:30.') : undefined}
                 basePaceError={basePaceError}

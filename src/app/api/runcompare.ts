@@ -11,6 +11,8 @@ import type {
   CreateOwnerClubRequestDto,
   CreateOwnerClubResponseDto,
   CreateProfileImageUploadUrlRequestDto,
+  ClubBrandingDto,
+  ClubLogoUploadUrlResponseDto,
   MyProfileDto,
   ProfileImageUploadUrlResponseDto,
   GarminAuthorizationStartResponseDto,
@@ -183,6 +185,27 @@ export async function createMyProfileImageUploadUrl(payload: CreateProfileImageU
 
 export async function removeMyProfileImage() {
   const response = await apiClient.delete<MyProfileDto>('/api/profile/image');
+  return response.data;
+}
+
+/** Not cached: the logo URL is presigned and expires after about 10 minutes. */
+export async function fetchClubBranding() {
+  const response = await apiClient.get<ClubBrandingDto>('/api/club/branding');
+  return response.data;
+}
+
+export async function createClubLogoUploadUrl(payload: CreateProfileImageUploadUrlRequestDto) {
+  const response = await apiClient.post<ClubLogoUploadUrlResponseDto>('/api/club/branding/logo/upload-url', payload);
+  return response.data;
+}
+
+export async function saveClubLogo(objectKey: string) {
+  const response = await apiClient.put<ClubBrandingDto>('/api/club/branding/logo', { objectKey });
+  return response.data;
+}
+
+export async function deleteClubLogo() {
+  const response = await apiClient.delete<ClubBrandingDto>('/api/club/branding/logo');
   return response.data;
 }
 
