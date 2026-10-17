@@ -17,6 +17,7 @@ import { NEW_LIBRARY_WORKOUT_STATE } from '../components/planning/assign-athlete
 import { toApiError } from '../api/client';
 import type { CoachDashboardResponse } from '../api/planning-contracts';
 import { CoachTodayInbox } from '../components/coach/CoachTodayInbox';
+import { CoachMetricProposalsCard } from '../components/metrics/CoachMetricProposalsCard';
 import { WeekNavigator } from '../components/coach/WeekNavigator';
 import {
   GlassCard,
@@ -275,6 +276,8 @@ export function PlanningDashboard() {
               <Link className="g-btn g-btn-accent g-btn-sm self-start" to={DAY_ROUTE}>{t('Open the training day')}</Link>
             </GlassCard>
           </div>
+
+          <CoachMetricProposalsCard back={hubBack()} />
 
           <div className="grid min-w-0 grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
             <GlassCard as="section" aria-labelledby="hub-plan" className="flex min-w-0 flex-col gap-3">

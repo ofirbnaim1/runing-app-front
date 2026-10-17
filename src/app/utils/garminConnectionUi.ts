@@ -74,7 +74,16 @@ export function resolveGarminConnectionUi(
 export const GARMIN_WORKOUT_PERMISSION_WARNING =
   tk("Your coach's workouts can't reach your watch. Reconnect Garmin and keep 'Workout import' turned on.");
 
+export const GARMIN_HEALTH_PERMISSION_WARNING =
+  tk("Garmin doesn't share your health data, so your resting HR and VO2max can't update your training values. Reconnect Garmin and keep 'Daily health stats' turned on.");
+
 type WorkoutPermissionSource = Pick<GarminConnectionStatusDto, 'connected' | 'status' | 'workoutImportAllowed'>;
+type HealthPermissionSource = Pick<GarminConnectionStatusDto, 'connected' | 'status' | 'healthExportAllowed'>;
+
+function isGarminLinked(garmin: Pick<GarminConnectionStatusDto, 'connected' | 'status'>): boolean {
+  const status = garmin.status?.trim().toLowerCase() || '';
+  return Boolean(garmin.connected || status === 'connected' || status === 'syncing');
+}
 
 /** Connected, but Garmin's "Workout import" permission is off. null/undefined means unknown: no warning. */
 export function isGarminWorkoutImportBlocked(garmin: WorkoutPermissionSource | null | undefined): boolean {
@@ -82,8 +91,16 @@ export function isGarminWorkoutImportBlocked(garmin: WorkoutPermissionSource | n
     return false;
   }
 
-  const status = garmin.status?.trim().toLowerCase() || '';
-  return Boolean(garmin.connected || status === 'connected' || status === 'syncing');
+  return isGarminLinked(garmin);
+}
+
+/** Connected, but Garmin does not share daily health data. null/undefined means unknown: no warning. */
+export function isGarminHealthExportBlocked(garmin: HealthPermissionSource | null | undefined): boolean {
+  if (!garmin || garmin.healthExportAllowed !== false) {
+    return false;
+  }
+
+  return isGarminLinked(garmin);
 }
 
 export function navigateToGarminConnection(navigate: (path: string) => void) {

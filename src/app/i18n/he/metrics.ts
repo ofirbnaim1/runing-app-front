@@ -1,0 +1,73 @@
+import type { Dictionary } from '../i18n.ts';
+
+// Hebrew strings for the training metrics synced from Garmin: their sources, the updates that wait
+// for the coach's approval, and the athlete's profile edits that become proposals.
+export const metricsHe: Dictionary = {
+  // Coach: proposals to approve
+  "Metric updates to approve": "עדכוני מדדים לאישור",
+  "{count} waiting": "{count} ממתינים",
+  "Nothing changes in the profile or in workouts until you approve.": "שום דבר לא משתנה בפרופיל או באימונים עד שתאשר/י.",
+  "Approve": "אישור",
+  "Approve {metric} {value}": "אישור {metric} {value}",
+  "Another value": "ערך אחר",
+  "Reject": "דחייה",
+  "Reject {metric} {value}": "דחיית {metric} {value}",
+  "to": "אל",
+  "Couldn't approve. {message}": "האישור לא נשמר. {message}",
+  "Couldn't reject. {message}": "הדחייה לא נשמרה. {message}",
+  "Approve with another value": "אישור עם ערך אחר",
+  "{metric}: proposed {value}. The value you approve goes to the profile and to future workouts.": "{metric}: הוצע {value}. הערך שתאשר/י ייכנס לפרופיל ולאימונים העתידיים.",
+  "{metric} (mm:ss per km)": "{metric} (דק':שנ' לק\"מ)",
+  "{metric} (bpm)": "{metric} (פעימות לדקה)",
+  "Reject the update?": "לדחות את העדכון?",
+  "{metric} stays {value}. Nothing changes in the profile or in workouts.": "{metric} נשאר {value}. שום דבר לא משתנה בפרופיל או באימונים.",
+  "Approved. {name}: {metric} is now {value}.": "אושר. {name}: {metric} עכשיו {value}.",
+  "Approved. {metric} is now {value}.": "אושר. {metric} עכשיו {value}.",
+  "Rejected. {name}: {metric} stays {value}.": "נדחה. {name}: {metric} נשאר {value}.",
+  "Rejected. {metric} stays {value}.": "נדחה. {metric} נשאר {value}.",
+  "Future workouts will be updated to match.": "האימונים העתידיים יעודכנו בהתאם.",
+
+  // Change and reason lines
+  "No change": "ללא שינוי",
+  "{amount} faster per km": "מהיר ב-{amount} לק\"מ",
+  "{amount} slower per km": "איטי ב-{amount} לק\"מ",
+  "Garmin {days}-day resting HR average": "ממוצע דופק מנוחה ל-{days} ימים מ-Garmin",
+  "Garmin resting HR average": "ממוצע דופק מנוחה מ-Garmin",
+  "Garmin VO2max changed": "ה-VO2max ב-Garmin השתנה",
+  "Garmin VO2max {from} → {to}, about VDOT {vdot}": "ה-VO2max ב-Garmin השתנה מ-{from} ל-{to}, בערך VDOT {vdot}",
+  "Garmin VO2max {from} → {to}": "ה-VO2max ב-Garmin השתנה מ-{from} ל-{to}",
+  "Garmin VO2max {to}, about VDOT {vdot}": "VO2max ב-Garmin: {to}, בערך VDOT {vdot}",
+  "Garmin VO2max {to}": "VO2max ב-Garmin: {to}",
+  "Measured in a run on {date}": "נמדד בריצה ב-{date}",
+  "Measured in a run": "נמדד בריצה",
+  "The athlete updated the profile": "הספורטאי/ת עדכן/ה את הפרופיל",
+
+  // Validation
+  "Pace must be between {min} and {max} per km.": "הקצב צריך להיות בין {min} ל-{max} לק\"מ.",
+  "{label} must be between {min} and {max} bpm.": "{label} צריך להיות בין {min} ל-{max} פעימות לדקה.",
+  "Enter a whole number.": "יש להזין מספר שלם.",
+
+  // Coach athlete view: metrics card
+  "Update waiting for approval": "עדכון ממתין לאישור",
+  "Latest from Garmin": "נתונים אחרונים מ-Garmin",
+  "Fitness age": "גיל כושר",
+  "Resting HR, 7-day average": "דופק מנוחה, ממוצע 7 ימים",
+  "Highest HR in a run": "הדופק הגבוה ביותר בריצה",
+  "Change history ({count})": "היסטוריית שינויים ({count})",
+  "Rejected": "נדחה",
+  "{source}, approved by the coach": "{source}, באישור המאמן/ת",
+
+  // Athlete profile
+  "Changes to the threshold pace and heart rate go to your coach for approval.": "שינויים בקצב הסף ובדופק נשלחים לאישור המאמן/ת.",
+  "Waiting for your coach: {value}": "ממתין לאישור המאמן/ת: {value}",
+  "Only your coach can clear this value.": "רק המאמן/ת יכול/ה למחוק את הערך הזה.",
+  "Your changes to the training values went to your coach for approval.": "השינויים בערכי האימון נשלחו לאישור המאמן/ת.",
+  "Couldn't send {fields} to your coach. {message}": "לא הצלחנו לשלוח את {fields} למאמן/ת. {message}",
+
+  // Workouts recalculated after an approval
+  "Updated from the profile": "עודכן לפי הפרופיל",
+  "Paces and heart rate were recalculated from the profile on {date}": "הקצבים והדופק חושבו מחדש לפי הפרופיל ב-{date}",
+
+  // Garmin health permission
+  "Garmin doesn't share your health data, so your resting HR and VO2max can't update your training values. Reconnect Garmin and keep 'Daily health stats' turned on.": "Garmin לא משתף את נתוני הבריאות שלך, ולכן דופק המנוחה וה-VO2max לא יכולים לעדכן את ערכי האימון. יש לחבר מחדש את Garmin ולהשאיר את 'Daily health stats' מופעל.",
+};

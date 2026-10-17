@@ -79,7 +79,7 @@ export function VdotPacesCard({ profile, athleteId }: { profile: Loadable<Athlet
     >
       {data ? (
         rows.length === 0 ? (
-          <p className="g-small g-muted m-0">{t('No VDOT yet. Add a recent race or a base pace to the athlete profile.')}</p>
+          <p className="g-small g-muted m-0">{t('No VDOT yet. Add a recent race or a threshold pace to the athlete profile.')}</p>
         ) : (
           <ul className="g-small m-0 flex list-none flex-col gap-2 p-0">
             {rows.map((row) => (

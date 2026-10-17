@@ -91,8 +91,8 @@ export const builderHe: Dictionary = {
   'VDOT {label}': 'VDOT {label}',
   'VDOT training pace': 'קצב אימון VDOT',
   "Resolved to the athlete's current training pace when assigned.": 'יתורגם לקצב האימון הנוכחי של הספורטאי/ת בעת התזמון.',
-  'Saved relative to the athlete’s base pace: 90% means 10% easier, 110% means 10% faster.': 'נשמר ביחס לקצב הבסיס של הספורטאי/ת: 90% הם 10% קל יותר, 110% הם 10% מהר יותר.',
-  'Relative pace targets could not be resolved without athlete/base pace context.': 'לא ניתן לחשב יעדי קצב יחסיים ללא נתוני הספורטאי/ת וקצב הבסיס.',
+  'Saved relative to the athlete’s threshold pace: 90% means 10% easier, 110% means 10% faster.': 'נשמר ביחס לקצב הסף של הספורטאי/ת: 90% הם 10% קל יותר, 110% הם 10% מהר יותר.',
+  'Relative pace targets could not be resolved without athlete/threshold pace context.': 'לא ניתן לחשב יעדי קצב יחסיים ללא נתוני הספורטאי/ת וקצב הסף.',
 
   // Step editor
   Steps: 'שלבים',

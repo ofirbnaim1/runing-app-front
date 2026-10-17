@@ -7,8 +7,9 @@ import { t } from '../i18n/i18n.ts';
  * Compact warning for a connected athlete whose Garmin "Workout import" permission is off.
  * Render it only when isGarminWorkoutImportBlocked(garmin) is true. Without onReconnect it shows no
  * button (the Connect Garmin screen already has a Reconnect Garmin button right below).
+ * `message` swaps the text for another missing permission (GARMIN_HEALTH_PERMISSION_WARNING).
  */
-export function GarminWorkoutPermissionWarning({ onReconnect, className }: { onReconnect?: () => void; className?: string }) {
+export function GarminWorkoutPermissionWarning({ onReconnect, className, message = GARMIN_WORKOUT_PERMISSION_WARNING }: { onReconnect?: () => void; className?: string; message?: string }) {
   return (
     <div
       role="status"
@@ -19,7 +20,7 @@ export function GarminWorkoutPermissionWarning({ onReconnect, className }: { onR
     >
       <p className="m-0 flex min-w-0 items-start gap-3 text-sm text-g-text">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--g-partial)]" aria-hidden="true" />
-        <span className="min-w-0">{t(GARMIN_WORKOUT_PERMISSION_WARNING)}</span>
+        <span className="min-w-0">{t(message)}</span>
       </p>
       {onReconnect ? (
         <button type="button" onClick={onReconnect} className="g-btn shrink-0">

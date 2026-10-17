@@ -33,7 +33,7 @@ import {
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 import { EMPTY_METRIC, formatAppDate, formatDistanceValue, formatDuration } from '../utils/formatters';
 import { AVG_PACE_LABEL, formatAvgPace } from '../utils/paceMetrics';
-import { isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildThisWeekRing, buildWeekChangeItems } from '../utils/homeWeek';
 import { averageCompliance, buildStepBarSegments, formatWeekPlanCounts, isInWeek, resolveGarminSyncChip, sumWeekPlannedKm, summarizeWeekPlan } from '../utils/homeGlass';
@@ -462,6 +462,9 @@ export function Home() {
 
       {isGarminWorkoutImportBlocked(garmin) ? (
         <GarminWorkoutPermissionWarning onReconnect={() => navigateToGarminReconnect(navigate)} />
+      ) : null}
+      {!isGarminWorkoutImportBlocked(garmin) && isGarminHealthExportBlocked(garmin) ? (
+        <GarminWorkoutPermissionWarning message={GARMIN_HEALTH_PERMISSION_WARNING} onReconnect={() => navigateToGarminReconnect(navigate)} />
       ) : null}
 
       {error && dashboard ? (

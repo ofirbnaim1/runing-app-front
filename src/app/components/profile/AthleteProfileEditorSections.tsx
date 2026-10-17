@@ -39,6 +39,8 @@ export type AthleteProfileEditorValues = {
 
 type PersonalBestErrors = Partial<Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string>>;
 type FieldErrors = Partial<Record<'firstName' | 'lastName' | 'email' | 'phone' | 'address' | 'workplaceName' | 'maxHr' | 'restingHr' | 'lthr' | 'goalTargetTime', string>>;
+/** Status lines under the training anchors, e.g. a value that waits for the coach. */
+type TrainingFieldNotes = Partial<Record<'basePace' | 'maxHr' | 'restingHr' | 'lthr', string>>;
 
 type AthleteProfileEditorSectionsProps = {
   values: AthleteProfileEditorValues;
@@ -68,6 +70,9 @@ type AthleteProfileEditorSectionsProps = {
   personalBestsNote?: string;
   personalBestPlaceholder?: string;
   showGoalFields?: boolean;
+  /** Line under the Running Details title (e.g. that these values go to the coach for approval). */
+  runningDetailsNote?: string;
+  trainingFieldNotes?: TrainingFieldNotes;
   showPersonalRecordDates?: boolean;
   /** D5: Resting HR and LTHR inputs next to Max HR (athlete Profile screen). Default off. */
   showHeartRateTrainingFields?: boolean;
@@ -117,6 +122,8 @@ export function AthleteProfileEditorSections({
   personalBestsNote,
   personalBestPlaceholder,
   showGoalFields = false,
+  runningDetailsNote,
+  trainingFieldNotes,
   showPersonalRecordDates = false,
   showHeartRateTrainingFields = false,
   showImageSection = true,
@@ -140,6 +147,9 @@ export function AthleteProfileEditorSections({
   });
   const errorText = (key: string, error?: string) => (error
     ? <p id={`${fieldId(key)}-error`} className={errorClass} role="alert">{error}</p>
+    : null);
+  const trainingNote = (key: keyof TrainingFieldNotes) => (trainingFieldNotes?.[key]
+    ? <p className="text-xs text-g-accent" role="status">{trainingFieldNotes[key]}</p>
     : null);
 
   return (
@@ -255,7 +265,8 @@ export function AthleteProfileEditorSections({
         <>
           <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-2')} id={glass ? 'running-details' : undefined}>
             <p className={titleClass}>{t('Running Details')}</p>
-            <Label htmlFor={fieldId('basePace')}>{t('Base pace')}</Label>
+            {runningDetailsNote ? <p className="text-xs text-g-muted">{runningDetailsNote}</p> : null}
+            <Label htmlFor={fieldId('basePace')}>{t('Threshold pace')}</Label>
             {basePaceInputMode === 'text' ? (
               <Input
                 {...field('basePace', basePaceError)}
@@ -271,7 +282,7 @@ export function AthleteProfileEditorSections({
                 onChange={(e) => onFieldChange('basePace', e.target.value)}
                 className="h-10 w-full rounded-md border border-g-hair bg-white/[0.04] px-3 text-base text-g-text md:text-sm"
               >
-                <option value="">{t('Select base pace')}</option>
+                <option value="">{t('Select threshold pace')}</option>
                 {basePaceOptions.map((seconds) => (
                   <option key={seconds} value={String(seconds)}>
                     {formatPaceOption(seconds)}
@@ -280,22 +291,26 @@ export function AthleteProfileEditorSections({
               </select>
             )}
             {basePaceNote ? <p className="text-xs text-g-muted">{basePaceNote}</p> : null}
+            {trainingNote('basePace')}
             {errorText('basePace', basePaceError)}
             {showHeartRateTrainingFields ? (
               <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-3">
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <Label htmlFor={fieldId('maxHr')}>{t('Max HR')}</Label>
                   <Input inputMode="numeric" {...field('maxHr', fieldErrors?.maxHr)} value={values.maxHr} onChange={(e) => onFieldChange('maxHr', e.target.value)} placeholder={maxHrPlaceholder ?? '188'} className={inputClass} />
+                  {trainingNote('maxHr')}
                   {errorText('maxHr', fieldErrors?.maxHr)}
                 </div>
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <Label htmlFor={fieldId('restingHr')}>{t('Resting HR')}</Label>
                   <Input inputMode="numeric" {...field('restingHr', fieldErrors?.restingHr)} value={values.restingHr ?? ''} onChange={(e) => onFieldChange('restingHr', e.target.value)} placeholder="50" className={inputClass} />
+                  {trainingNote('restingHr')}
                   {errorText('restingHr', fieldErrors?.restingHr)}
                 </div>
                 <div className="flex min-w-0 flex-col gap-1.5">
                   <Label htmlFor={fieldId('lthr')}>{t('LTHR')}</Label>
                   <Input inputMode="numeric" {...field('lthr', fieldErrors?.lthr)} value={values.lthr ?? ''} onChange={(e) => onFieldChange('lthr', e.target.value)} placeholder="170" className={inputClass} />
+                  {trainingNote('lthr')}
                   {errorText('lthr', fieldErrors?.lthr)}
                 </div>
                 <p className="text-xs text-g-muted sm:col-span-3">
@@ -306,6 +321,7 @@ export function AthleteProfileEditorSections({
               <>
                 <Label htmlFor={fieldId('maxHr')}>{t('Max HR')}</Label>
                 <Input {...field('maxHr', fieldErrors?.maxHr)} value={values.maxHr} onChange={(e) => onFieldChange('maxHr', e.target.value)} placeholder={maxHrPlaceholder} className={inputClass} />
+                {trainingNote('maxHr')}
                 {errorText('maxHr', fieldErrors?.maxHr)}
               </>
             )}

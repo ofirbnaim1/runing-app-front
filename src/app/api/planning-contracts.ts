@@ -182,6 +182,8 @@ export interface AssignedWorkout extends AuditMetadata {
   /** The coach edited this athlete's copy (PUT assignments/{id}/content); the library workout is unchanged. */
   isCustomized?: boolean;
   customizedAt?: string | null;
+  /** When an approved profile change recalculated this workout's paces or heart-rate targets. */
+  targetsRefreshedAt?: string | null;
   resolvedSteps: ResolvedWorkoutStep[];
   estimatedDurationSeconds?: number | null;
   estimatedDistanceMeters?: number | null;

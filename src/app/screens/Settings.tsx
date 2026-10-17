@@ -6,7 +6,7 @@ import { disconnectGarmin, fetchGarminConnectionStatus } from '../api/runcompare
 import { toApiError } from '../api/client';
 import type { GarminConnectionStatusDto } from '../api/contracts';
 import { useSession } from '../session-provider';
-import { isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { getLocale, t, tk } from '../i18n/i18n.ts';
 import { LanguageToggle } from '../i18n/LanguageToggle';
@@ -149,6 +149,9 @@ export function Settings() {
 
             {isGarminWorkoutImportBlocked(garmin) ? (
               <GarminWorkoutPermissionWarning onReconnect={() => navigateToGarminReconnect(navigate)} />
+            ) : null}
+            {!isGarminWorkoutImportBlocked(garmin) && isGarminHealthExportBlocked(garmin) ? (
+              <GarminWorkoutPermissionWarning message={GARMIN_HEALTH_PERMISSION_WARNING} onReconnect={() => navigateToGarminReconnect(navigate)} />
             ) : null}
 
             {garminConnectionUi.actionLabel ? (

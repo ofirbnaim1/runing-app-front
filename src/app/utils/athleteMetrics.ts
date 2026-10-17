@@ -1,0 +1,284 @@
+// Pure helpers for the training metrics, their sources and the proposals that wait for the coach
+// (api/athlete-metrics.ts). No React, so they run under `node --test`.
+import type {
+  ApproveMetricProposalResponseDto,
+  AthleteMetricHistoryEntryDto,
+  AthleteMetricKey,
+  AthleteMetricSource,
+  MetricProposalDto,
+} from '../api/athlete-metrics';
+import { t, tk } from '../i18n/i18n.ts';
+import type { GlassTone } from '../components/glass/glass-utils.ts';
+import { formatAppDate } from './formatters.ts';
+import { formatProfileTime, parseOptionalProfileTime } from './profileTimeValidation.ts';
+
+/** Display order: the pace first (it drives most targets), then the heart-rate anchors. */
+export const ATHLETE_METRIC_KEYS: readonly AthleteMetricKey[] = ['thresholdPaceSeconds', 'maxHr', 'restingHr', 'lthr'];
+
+const METRIC_LABELS: Readonly<Record<AthleteMetricKey, string>> = {
+  thresholdPaceSeconds: tk('Threshold pace'),
+  maxHr: tk('Max HR'),
+  restingHr: tk('Resting HR'),
+  lthr: tk('LTHR'),
+};
+
+/** The same bounds the server enforces (backend docs/garmin-metrics.md). */
+export const METRIC_RANGES: Readonly<Record<AthleteMetricKey, { min: number; max: number }>> = {
+  thresholdPaceSeconds: { min: 150, max: 600 },
+  maxHr: { min: 100, max: 230 },
+  restingHr: { min: 25, max: 120 },
+  lthr: { min: 80, max: 230 },
+};
+
+const SOURCE_LABELS: Readonly<Record<AthleteMetricSource, string>> = {
+  coach: tk('Coach'),
+  garmin: tk('Garmin'),
+  derived: tk('Calculated'),
+  athlete: tk('Athlete'),
+};
+
+const SOURCE_TONES: Readonly<Record<AthleteMetricSource, GlassTone>> = {
+  coach: 'brand',
+  garmin: 'planned',
+  derived: 'neutral',
+  athlete: 'neutral',
+};
+
+export function metricLabel(metric: AthleteMetricKey): string {
+  return t(METRIC_LABELS[metric] ?? metric);
+}
+
+export function metricSourceLabel(source: AthleteMetricSource | null | undefined): string {
+  return source ? t(SOURCE_LABELS[source] ?? source) : '';
+}
+
+export function metricSourceTone(source: AthleteMetricSource | null | undefined): GlassTone {
+  return (source && SOURCE_TONES[source]) || 'neutral';
+}
+
+export function isPaceMetric(metric: AthleteMetricKey): boolean {
+  return metric === 'thresholdPaceSeconds';
+}
+
+/** "172 bpm" / "4:35 /km"; an empty value is an em dash. */
+export function formatMetricValue(metric: AthleteMetricKey, value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(value)) return '—';
+  if (isPaceMetric(metric)) return `${formatPaceSeconds(value)} ${t('/km')}`;
+  return t('{bpm} bpm', { bpm: Math.round(value) });
+}
+
+/** Whole seconds per km -> "4:35" (no leading zero on the minutes). */
+export function formatPaceSeconds(seconds: number): string {
+  return formatProfileTime(Math.round(seconds), 'mm:ss').replace(/^0(\d:)/, '$1');
+}
+
+/**
+ * The change a proposal makes, signed the way a runner reads it: for heart rate the bpm
+ * difference; for pace faster or slower per km. `null` when there is no current value.
+ */
+export function describeMetricChange(metric: AthleteMetricKey, from: number | null | undefined, to: number): { text: string; tone: GlassTone } | null {
+  if (from == null || !Number.isFinite(from)) return null;
+  const diff = Math.round(to) - Math.round(from);
+  if (diff === 0) return { text: t('No change'), tone: 'neutral' };
+  if (isPaceMetric(metric)) {
+    const amount = formatPaceSeconds(Math.abs(diff));
+    return diff < 0
+      ? { text: t('{amount} faster per km', { amount }), tone: 'good' }
+      : { text: t('{amount} slower per km', { amount }), tone: 'partial' };
+  }
+  return { text: diff > 0 ? `+${diff}` : `−${Math.abs(diff)}`, tone: 'neutral' };
+}
+
+/** Evidence values come from DynamoDB as whole numbers or doubles; read each one defensively. */
+function evidenceNumber(value: unknown): number | null {
+  const parsed = typeof value === 'string' && value.trim() ? Number(value) : value;
+  return typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : null;
+}
+
+function formatEvidenceNumber(value: number): string {
+  return (Math.round(value * 10) / 10).toString();
+}
+
+/** One line on why the proposal exists, built from its evidence. */
+export function describeProposalReason(proposal: MetricProposalDto): string {
+  const evidence = (proposal.evidence ?? {}) as Record<string, unknown>;
+  const date = typeof evidence.date === 'string' && evidence.date ? formatAppDate(evidence.date) : '';
+  switch (proposal.reason) {
+    case 'garmin_resting_hr': {
+      const days = evidenceNumber(evidence.days);
+      return days
+        ? t('Garmin {days}-day resting HR average', { days: Math.round(days) })
+        : t('Garmin resting HR average');
+    }
+    case 'garmin_vo2max': {
+      const vo2Max = evidenceNumber(evidence.vo2Max);
+      const previous = evidenceNumber(evidence.previousVo2Max);
+      const vdot = evidenceNumber(evidence.vdot);
+      if (vo2Max == null) return t('Garmin VO2max changed');
+      const to = formatEvidenceNumber(vo2Max);
+      if (previous != null) {
+        const from = formatEvidenceNumber(previous);
+        return vdot != null
+          ? t('Garmin VO2max {from} → {to}, about VDOT {vdot}', { from, to, vdot: formatEvidenceNumber(vdot) })
+          : t('Garmin VO2max {from} → {to}', { from, to });
+      }
+      return vdot != null
+        ? t('Garmin VO2max {to}, about VDOT {vdot}', { to, vdot: formatEvidenceNumber(vdot) })
+        : t('Garmin VO2max {to}', { to });
+    }
+    case 'activity_max_hr':
+      return date
+        ? t('Measured in a run on {date}', { date })
+        : t('Measured in a run');
+    case 'athlete_edit':
+      return t('The athlete updated the profile');
+    default:
+      return '';
+  }
+}
+
+/** The server's range message for a value outside its bounds, or null when the value fits. */
+export function metricRangeError(metric: AthleteMetricKey, value: number): string | null {
+  const range = METRIC_RANGES[metric];
+  if (value >= range.min && value <= range.max) return null;
+  return isPaceMetric(metric)
+    ? t('Pace must be between {min} and {max} per km.', { min: formatPaceSeconds(range.min), max: formatPaceSeconds(range.max) })
+    : t('{label} must be between {min} and {max} bpm.', { label: metricLabel(metric), min: range.min, max: range.max });
+}
+
+export type MetricInputResult = { value: number; error?: undefined } | { value?: undefined; error: string };
+
+/** Parses a coach's or athlete's entry for one metric ("172", or "4:35" for pace) within the server range. */
+export function parseMetricInput(metric: AthleteMetricKey, raw: string): MetricInputResult {
+  const text = raw.trim();
+  if (isPaceMetric(metric)) {
+    let seconds: number | null = null;
+    try {
+      seconds = parseOptionalProfileTime(text, 'mm:ss');
+    } catch {
+      seconds = null;
+    }
+    if (seconds == null) return { error: t('Use mm:ss per km, for example 05:30.') };
+    const error = metricRangeError(metric, seconds);
+    return error ? { error } : { value: seconds };
+  }
+  if (!/^\d+$/.test(text)) return { error: t('Enter a whole number.') };
+  const value = Number(text);
+  const error = metricRangeError(metric, value);
+  return error ? { error } : { value };
+}
+
+/** The value as the edit field shows it ("172", "4:35"). */
+export function metricInputValue(metric: AthleteMetricKey, value: number | null | undefined): string {
+  if (value == null) return '';
+  return isPaceMetric(metric) ? formatPaceSeconds(value) : String(Math.round(value));
+}
+
+/** Pending proposals oldest first, so the coach decides in the order they arrived. */
+export function sortPendingProposals(items: readonly MetricProposalDto[]): MetricProposalDto[] {
+  return items
+    .filter((item) => item.status === 'pending')
+    .slice()
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.proposalId.localeCompare(b.proposalId));
+}
+
+/** The athlete's own pending proposal per metric (the newest wins). */
+export function pendingByMetric(items: readonly MetricProposalDto[]): Partial<Record<AthleteMetricKey, MetricProposalDto>> {
+  const out: Partial<Record<AthleteMetricKey, MetricProposalDto>> = {};
+  for (const item of items) {
+    if (item.status !== 'pending') continue;
+    const existing = out[item.metric];
+    if (!existing || existing.createdAt < item.createdAt) out[item.metric] = item;
+  }
+  return out;
+}
+
+export type MetricHistoryLine = {
+  key: string;
+  date: string;
+  metric: string;
+  /** Old and new value; both null on a rejected proposal (the server keeps no proposed value). */
+  from: string | null;
+  to: string | null;
+  source: string;
+  rejected: boolean;
+};
+
+/** History rows for display, newest first as the server sends them. */
+export function buildMetricHistoryLines(entries: readonly AthleteMetricHistoryEntryDto[]): MetricHistoryLine[] {
+  return entries.map((entry, index) => {
+    const rejected = entry.newValue == null;
+    return {
+      key: `${entry.at}-${entry.metric}-${entry.proposalId ?? index}`,
+      date: formatAppDate(entry.at),
+      metric: metricLabel(entry.metric),
+      from: rejected ? null : formatMetricValue(entry.metric, entry.oldValue),
+      to: rejected ? null : formatMetricValue(entry.metric, entry.newValue),
+      // A value from another source reached the profile only through the coach's approval.
+      source: rejected || entry.source === 'coach'
+        ? metricSourceLabel(entry.source)
+        : t('{source}, approved by the coach', { source: metricSourceLabel(entry.source) }),
+      rejected,
+    };
+  });
+}
+
+export type CoreMetricEdit = { metric: AthleteMetricKey; value: number };
+
+/** Profile form fields (PUT /api/profile/me) that are training anchors and now need the coach. */
+const PROFILE_FIELD_METRICS = {
+  base10kPaceSeconds: 'thresholdPaceSeconds',
+  maxHr: 'maxHr',
+  restingHr: 'restingHr',
+  lthr: 'lthr',
+} as const satisfies Record<string, AthleteMetricKey>;
+
+type CoreProfileField = keyof typeof PROFILE_FIELD_METRICS;
+
+/**
+ * Splits the athlete's changed profile fields: the training anchors become proposals for the
+ * coach, everything else still saves directly. A cleared anchor cannot be proposed (only the
+ * coach clears values), so it is reported in `cleared`.
+ */
+export function splitCoreMetricChanges<T extends Partial<Record<CoreProfileField, unknown>>>(changes: T): {
+  rest: Omit<T, CoreProfileField>;
+  edits: CoreMetricEdit[];
+  cleared: AthleteMetricKey[];
+} {
+  const rest: Record<string, unknown> = { ...changes };
+  const edits: CoreMetricEdit[] = [];
+  const cleared: AthleteMetricKey[] = [];
+  for (const field of Object.keys(PROFILE_FIELD_METRICS) as CoreProfileField[]) {
+    if (!(field in changes)) continue;
+    delete rest[field];
+    const metric = PROFILE_FIELD_METRICS[field];
+    const value = changes[field];
+    if (typeof value === 'number' && Number.isFinite(value)) edits.push({ metric, value: Math.round(value) });
+    else cleared.push(metric);
+  }
+  edits.sort((a, b) => ATHLETE_METRIC_KEYS.indexOf(a.metric) - ATHLETE_METRIC_KEYS.indexOf(b.metric));
+  return { rest: rest as Omit<T, CoreProfileField>, edits, cleared };
+}
+
+export type MetricProposalDecision =
+  | { kind: 'approved'; proposal: MetricProposalDto; result: ApproveMetricProposalResponseDto }
+  | { kind: 'rejected'; proposal: MetricProposalDto };
+
+/** The status line after the coach decides, e.g. "Approved: Dana's resting HR is now 52 bpm." */
+export function describeDecision(decision: MetricProposalDecision, options: { withAthlete?: boolean } = {}): string {
+  const { proposal } = decision;
+  const metric = metricLabel(proposal.metric);
+  const name = proposal.athleteName?.trim();
+  const named = Boolean(options.withAthlete && name);
+  if (decision.kind === 'rejected') {
+    const value = formatMetricValue(proposal.metric, proposal.currentValue);
+    return named
+      ? t('Rejected. {name}: {metric} stays {value}.', { name, metric, value })
+      : t('Rejected. {metric} stays {value}.', { metric, value });
+  }
+  const value = formatMetricValue(decision.result.applied.metric, decision.result.applied.value);
+  const base = named
+    ? t('Approved. {name}: {metric} is now {value}.', { name, metric, value })
+    : t('Approved. {metric} is now {value}.', { metric, value });
+  return decision.result.recomputeQueued ? `${base} ${t('Future workouts will be updated to match.')}` : base;
+}

@@ -24,7 +24,7 @@ export const racecalcHe: Dictionary = {
   Time: 'זמן',
   'mm:ss or h:mm:ss': 'דד:שש או ש:דד:שש',
   "Uses the athlete's current VDOT from their training profile.": 'לפי ה-VDOT הנוכחי של הספורטאי/ת בפרופיל האימון.',
-  'No VDOT for this athlete yet. Add a recent race or a base pace to the athlete profile.': 'עדיין אין VDOT לספורטאי/ת הזה/זו. כדאי להוסיף לפרופיל תחרות עדכנית או קצב בסיס.',
+  'No VDOT for this athlete yet. Add a recent race or a threshold pace to the athlete profile.': 'עדיין אין VDOT לספורטאי/ת הזה/זו. כדאי להוסיף לפרופיל תחרות עדכנית או קצב סף.',
   'Enter the time as mm:ss or h:mm:ss.': 'צריך להזין זמן בפורמט דד:שש או ש:דד:שש.',
   'Calculating...': 'מחשב...',
   'Outside the Daniels table range (30–85); values are capped.': 'מחוץ לטווח הטבלה של דניאלס (30–85); הערכים הוגבלו לקצה הטווח.',

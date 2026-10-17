@@ -8,6 +8,7 @@ import { TrainingProfileSection, type TrainingProfileState } from '../components
 import { UnsavedChangesBar, useUnsavedChangesGuard } from '../components/profile/UnsavedChanges';
 import { isFormDirty } from '../components/profile/unsavedChangesState';
 import { createMyProfileImageUploadUrl, fetchMyProfile, fetchMyTrainingProfile, removeMyProfileImage, updateMyGoal, updateMyProfile } from '../api/runcompare';
+import { fetchMyMetrics, proposeMyMetric, type AthleteMetricKey, type AthleteMetricsDto } from '../api/athlete-metrics';
 import { buildApiUrl } from '../api/client';
 import { toApiError } from '../api/client';
 import { resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
@@ -24,6 +25,8 @@ import {
 } from '../utils/profileUpdatePayload';
 import { t, tk } from '../i18n/i18n.ts';
 import { hasHeartRateErrors, isTrainingProfileUnavailable, validateHeartRateInputs, type HeartRateField } from '../utils/trainingProfile';
+import { formatMetricValue, metricLabel, metricRangeError, pendingByMetric, splitCoreMetricChanges } from '../utils/athleteMetrics';
+import { isEndpointUnavailable } from '../utils/coachGlass';
 
 const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
 const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -47,6 +50,20 @@ function parseOptionalInteger(value: string, label: string) {
   }
   return parsed;
 }
+
+// Where each training anchor shows its status on the form.
+const METRIC_FORM_FIELD = {
+  thresholdPaceSeconds: 'basePace',
+  maxHr: 'maxHr',
+  restingHr: 'restingHr',
+  lthr: 'lthr',
+} as const satisfies Record<AthleteMetricKey, string>;
+
+/**
+ * How the training anchors save. `proposals`: the server has the metrics endpoints, so an edit
+ * goes to the coach for approval. `legacy`: an older server, so they still save with the profile.
+ */
+type MetricsState = { mode: 'unknown' } | { mode: 'legacy' } | { mode: 'proposals'; data: AthleteMetricsDto | null };
 
 function toAbsoluteUrl(rawUrl: string) {
   const normalized = rawUrl.trim();
@@ -120,6 +137,7 @@ export function Profile() {
   const [baselinePayload, setBaselinePayload] = useState<EditableProfilePayload | null>(null);
   // null = hidden (not an athlete, or the endpoint is not available yet).
   const [training, setTraining] = useState<TrainingProfileState | null>(null);
+  const [metrics, setMetrics] = useState<MetricsState>({ mode: 'unknown' });
   const [form, setForm] = useState<ProfileFormValues>({
     firstName: '',
     lastName: '',
@@ -194,6 +212,16 @@ export function Profile() {
     }
   };
 
+  const loadMetrics = async () => {
+    try {
+      const data = await fetchMyMetrics();
+      setMetrics({ mode: 'proposals', data });
+    } catch (err) {
+      // Any other failure keeps edits on the approval path; only an older server saves them directly.
+      setMetrics(isEndpointUnavailable(err) ? { mode: 'legacy' } : { mode: 'proposals', data: null });
+    }
+  };
+
   useEffect(() => {
     const load = async () => {
       try {
@@ -201,7 +229,10 @@ export function Profile() {
         setError('');
         const current = await fetchMyProfile();
         hydrateFromProfile(current);
-        if (isAthleteRole(current.role || '')) void loadTraining();
+        if (isAthleteRole(current.role || '')) {
+          void loadTraining();
+          void loadMetrics();
+        }
       } catch (err) {
         setError(toApiError(err).message);
       } finally {
@@ -348,13 +379,46 @@ export function Profile() {
         return;
       }
 
+      // The training anchors need the coach's approval once the server supports it; check them
+      // against the server ranges before anything is uploaded or saved.
+      const viaCoach = athleteMode && metrics.mode === 'proposals';
+      const parsedMaxHr = athleteMode ? parseOptionalInteger(form.maxHr, tk('Max HR')) : null;
+      if (viaCoach) {
+        const coreDraft = {
+          base10kPaceSeconds,
+          maxHr: parsedMaxHr,
+          ...(heartRate ? { restingHr: heartRate.values.restingHr, lthr: heartRate.values.lthr } : {}),
+        };
+        const changedCore = Object.fromEntries(Object.entries(coreDraft)
+          .filter(([key, value]) => (baselinePayload?.[key as keyof EditableProfilePayload] ?? null) !== value));
+        const draft = splitCoreMetricChanges(changedCore);
+        const nextHrErrors: Partial<Record<HeartRateField, string>> = {};
+        let paceError = '';
+        for (const metric of draft.cleared) {
+          const message = t('Only your coach can clear this value.');
+          if (metric === 'thresholdPaceSeconds') paceError = message;
+          else nextHrErrors[metric] = message;
+        }
+        for (const edit of draft.edits) {
+          const message = metricRangeError(edit.metric, edit.value);
+          if (!message) continue;
+          if (edit.metric === 'thresholdPaceSeconds') paceError = message;
+          else nextHrErrors[edit.metric] = message;
+        }
+        if (paceError || Object.keys(nextHrErrors).length) {
+          setBasePaceError(paceError);
+          setHeartRateErrors(nextHrErrors);
+          return;
+        }
+      }
+
       const profileImageUrl = await uploadImageIfNeeded();
       // Send only what the user changed; the server keeps every field that is omitted.
       const changes = changedProfileFields(baselinePayload, buildEditableProfilePayload({
         values: form,
         parsed: {
           base10kPaceSeconds,
-          maxHr: athleteMode ? parseOptionalInteger(form.maxHr, tk('Max HR')) : null,
+          maxHr: parsedMaxHr,
           ...(heartRate ? { restingHr: heartRate.values.restingHr, lthr: heartRate.values.lthr } : {}),
           pb5k,
           pb10k,
@@ -366,10 +430,14 @@ export function Profile() {
         athleteMode,
         personalRecords: profile?.personalRecords,
       }));
+      const split = viaCoach ? splitCoreMetricChanges(changes) : null;
+      const directChanges = split ? split.rest : changes;
+      const hasDirectChanges = Object.keys(directChanges).length > 0;
       let updated: MyProfileDto;
       let updatedGoal: Awaited<ReturnType<typeof updateMyGoal>> | null;
       try {
-        updated = await updateMyProfile(changes);
+        if (hasDirectChanges || !profile) updated = await updateMyProfile(directChanges);
+        else updated = profile;
         updatedGoal = athleteMode && hasGoalChanges(changes)
           ? await updateMyGoal({
             goalName: form.goalName.trim(),
@@ -388,9 +456,33 @@ export function Profile() {
         goalTargetTime: updatedGoal?.goalTargetTime ?? updated.goalTargetTime,
       });
       setSelectedImageFile(null);
+
+      // One proposal per anchor; the profile keeps its value until the coach approves.
+      const failed: string[] = [];
+      let proposalError = '';
+      for (const edit of split?.edits ?? []) {
+        try {
+          await proposeMyMetric(edit.metric, edit.value);
+        } catch (err) {
+          failed.push(metricLabel(edit.metric));
+          proposalError = toApiError(err).message;
+        }
+      }
+      if (split?.edits.length) void loadMetrics();
+
       await refresh();
-      if (athleteMode && training) void loadTraining();
-      setSuccess(t('Profile updated.'));
+      if (athleteMode && training && hasDirectChanges) void loadTraining();
+      const sent = (split?.edits.length ?? 0) - failed.length;
+      if (failed.length) {
+        setError(t("Couldn't send {fields} to your coach. {message}", { fields: failed.join(', '), message: proposalError || t('Check your connection and try again.') }));
+      }
+      if (sent > 0) {
+        setSuccess(hasDirectChanges
+          ? `${t('Profile updated.')} ${t('Your changes to the training values went to your coach for approval.')}`
+          : t('Your changes to the training values went to your coach for approval.'));
+      } else if (!failed.length || hasDirectChanges) {
+        setSuccess(t('Profile updated.'));
+      }
     } catch (err) {
       setError(err instanceof ProfileSaveFailure ? err.message : toApiError(err).message);
     } finally {
@@ -428,6 +520,12 @@ export function Profile() {
     ? formatUserRole(profile.role, '-')
     : resolveCoachOwnerRoleLabel(authContext, '/settings') || formatUserRole(authContext?.role);
   const avatarUrl = profile ? form.profileImageUrl : authContext?.user?.profileImageUrl || '';
+  const pendingMetrics = metrics.mode === 'proposals' && metrics.data ? pendingByMetric(metrics.data.pending ?? []) : {};
+  const trainingFieldNotes: Partial<Record<(typeof METRIC_FORM_FIELD)[AthleteMetricKey], string>> = {};
+  for (const [metric, proposal] of Object.entries(pendingMetrics) as [AthleteMetricKey, (typeof pendingMetrics)[AthleteMetricKey]][]) {
+    if (!proposal) continue;
+    trainingFieldNotes[METRIC_FORM_FIELD[metric]] = t('Waiting for your coach: {value}', { value: formatMetricValue(metric, proposal.proposedValue) });
+  }
   const fieldErrors = {
     ...(targetTimeError ? { goalTargetTime: targetTimeError } : {}),
     ...heartRateErrors,
@@ -532,7 +630,9 @@ export function Profile() {
                 showDisplayNamePreview={false}
                 surface="glass"
                 emailNote={athleteMode ? t('This email must be the same email connected to Garmin.') : undefined}
-                basePaceNote={athleteMode ? t('Use mm:ss per km, for example 05:30.') : undefined}
+                basePaceNote={athleteMode ? `${t('The pace you can hold for about 60 minutes at a controlled effort.')} ${t('Use mm:ss per km, for example 05:30.')}` : undefined}
+                runningDetailsNote={athleteMode && metrics.mode === 'proposals' ? t('Changes to the threshold pace and heart rate go to your coach for approval.') : undefined}
+                trainingFieldNotes={Object.keys(trainingFieldNotes).length ? trainingFieldNotes : undefined}
                 basePaceError={basePaceError}
                 personalBestErrors={personalBestErrors}
                 fieldErrors={Object.keys(fieldErrors).length ? fieldErrors : undefined}
