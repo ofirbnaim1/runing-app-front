@@ -136,15 +136,25 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
       <span className="pointer-events-none relative hidden min-w-0 flex-col gap-1 lg:flex">
         {pills.map((item) => {
           const km = getPillDistanceLabel(item);
+          const title = item.title?.trim() && item.title.trim() !== '—' ? item.title.trim() : t('Unplanned');
           const pillClass = cn(
-            'g-badge g-badge-plain h-auto min-h-7 min-w-0 max-w-full shrink justify-start gap-1.5 px-2 py-1 text-[11px]',
+            'g-badge g-badge-plain h-auto min-h-7 min-w-0 max-w-full shrink gap-1.5 px-2 py-1 text-[11px]',
+            isWeek ? 'flex-col items-start gap-0.5 py-1.5' : 'justify-start',
             getBadgeToneClass(getCalendarItemTone(item)),
           );
-          const content = (
+          const content = isWeek ? (
+            <>
+              <span className="w-full min-w-0 truncate text-start font-semibold">{title}</span>
+              <span className="flex w-full min-w-0 items-center gap-1.5 opacity-80">
+                <StatusGlyph tone={getCalendarItemTone(item)} size={9} />
+                {km ? <span className="g-num">{km}</span> : null}
+              </span>
+            </>
+          ) : (
             <>
               <StatusGlyph tone={getCalendarItemTone(item)} size={9} />
-              <span className="min-w-0 flex-1 truncate text-start">{item.title}</span>
-              {km ? <span className="g-num shrink-0 opacity-80">{km}</span> : null}
+              <span className="min-w-0 flex-1 truncate text-start">{title}</span>
+              {km ? <span className="g-num hidden shrink-0 opacity-80 xl:inline">{km}</span> : null}
             </>
           );
           return onOpenWorkout && canOpenCalendarWorkout(item) ? (

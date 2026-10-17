@@ -39,7 +39,6 @@ import { groupEventsByDay } from '../components/calendar-events/calendar-events'
 const VIEW_OPTIONS = [
   { value: 'week', label: tk('Week') },
   { value: 'month', label: tk('Month') },
-  { value: 'list', label: tk('List') },
 ] as const;
 
 const LEGEND_STATUSES: ExecutionStatus[] = ['completed', 'partial', 'planned', 'missed', 'unplanned'];
@@ -175,7 +174,7 @@ export function TrainingCalendar() {
 
   // Items of the visible range in day order; the month list keeps to the month itself.
   const rangeItems = useMemo(() => {
-    const cells = viewMode === 'list' ? rangeGrid.cells.filter((cell) => cell.inCurrentMonth) : rangeGrid.cells;
+    const cells = viewMode === 'month' ? rangeGrid.cells.filter((cell) => cell.inCurrentMonth) : rangeGrid.cells;
     return cells.flatMap((cell) => cell.items);
   }, [rangeGrid.cells, viewMode]);
 
@@ -297,30 +296,17 @@ export function TrainingCalendar() {
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:items-start">
         <div className="flex min-w-0 flex-col gap-4">
-          {viewMode === 'list' ? (
-            <CalendarAgendaList
-              title={monthLabel}
-              items={rangeItems}
-              selectedDate={selectedDate}
-              emptyLabel={t('No planned workouts or runs this month.')}
-              loading={loading}
-              error={Boolean(error)}
+          <div className="g-glass g-card min-w-0 p-2.5 lg:p-[18px]">
+            <TrainingCalendarGrid
+              viewMode={gridMode}
+              cells={rangeGrid.cells}
+              todayKey={todayKey}
+              showWeekSummaries={false}
+              eventsByDay={eventsByDay}
               onSelectDay={handleSelectDay}
               onOpenWorkout={handleOpenWorkout}
             />
-          ) : (
-            <div className="g-glass g-card min-w-0 p-2.5 lg:p-[18px]">
-              <TrainingCalendarGrid
-                viewMode={gridMode}
-                cells={rangeGrid.cells}
-                todayKey={todayKey}
-                showWeekSummaries={!loading && !error}
-                eventsByDay={eventsByDay}
-                onSelectDay={handleSelectDay}
-                onOpenWorkout={handleOpenWorkout}
-              />
-            </div>
-          )}
+          </div>
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
@@ -344,19 +330,18 @@ export function TrainingCalendar() {
         </div>
       </div>
 
-      {viewMode === 'week' ? (
-        <CalendarAgendaList
-          className="lg:hidden"
-          title={rangeGrid.cells.some((cell) => cell.isToday) ? t('This week') : t('Week')}
-          items={rangeItems}
-          selectedDate={selectedDate}
-          emptyLabel={t('Nothing planned or recorded this week.')}
-          loading={loading}
-          error={Boolean(error)}
-          onSelectDay={handleSelectDay}
-          onOpenWorkout={handleOpenWorkout}
-        />
-      ) : null}
+      {/* Phones: the grid is a compact strip, so the period's workouts follow as a list in both views. */}
+      <CalendarAgendaList
+        className="lg:hidden"
+        title={viewMode === 'month' ? monthLabel : rangeGrid.cells.some((cell) => cell.isToday) ? t('This week') : t('Week')}
+        items={rangeItems}
+        selectedDate={selectedDate}
+        emptyLabel={viewMode === 'month' ? t('No planned workouts or runs this month.') : t('Nothing planned or recorded this week.')}
+        loading={loading}
+        error={Boolean(error)}
+        onSelectDay={handleSelectDay}
+        onOpenWorkout={handleOpenWorkout}
+      />
 
       <div className="flex flex-wrap items-center justify-center gap-2" aria-label={t('Status legend')} role="group">
         {LEGEND_STATUSES.map((status) => (
