@@ -157,9 +157,10 @@ function MetricWithChange({
   changeLabel: string;
   changeState: ChangeState;
 }) {
+  // Value and change share one end-aligned column so the digits line up down the table.
   return (
-    <div className="min-w-0 leading-tight">
-      <div className="truncate text-g-text">{value}</div>
+    <div className="flex min-w-0 flex-col items-end leading-tight">
+      <div className="g-num truncate text-g-text">{value}</div>
       <div className="mt-0.5 text-[10px] leading-tight sm:text-[11px]">
         <ChangeCell label={changeLabel} state={changeState} />
       </div>
@@ -322,10 +323,10 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
             <div className="g-table-scroll w-full overflow-x-auto" data-weekly-table-wrapper>
               <table className="w-full table-fixed text-start text-[10px] min-[380px]:text-[11px] sm:text-sm" data-weekly-table>
                 <colgroup>
-                  <col className="w-[40%]" />
+                  <col className="w-[36%]" />
                   <col className="w-[25%]" />
                   <col className="w-[25%]" />
-                  <col className="w-[10%]" />
+                  <col className="w-[14%]" />
                 </colgroup>
                 <thead className="bg-white/[0.03] text-[9px] tracking-[0.02em] text-g-muted min-[380px]:text-[10px] sm:text-xs sm:tracking-[0.04em]">
                   <tr>
@@ -333,7 +334,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       sortKey="week"
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
-                      className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
+                      className="px-2 py-2 text-start font-medium sm:px-4 sm:py-2.5"
                       buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
                     >
                       {t('Week')}
@@ -342,8 +343,8 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       sortKey="distance"
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
-                      className="px-1 py-2 text-[9px] font-medium min-[380px]:text-[10px] sm:px-2 sm:py-2.5 sm:text-xs"
-                      buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
+                      className="px-2 py-2 text-end text-[9px] font-medium min-[380px]:text-[10px] sm:px-4 sm:py-2.5 sm:text-xs"
+                      buttonClassName="inline-flex max-w-full items-center justify-end gap-1 text-end transition-colors hover:text-g-text"
                     >
                       {t('Distance')}
                     </SortableColumnHeader>
@@ -351,8 +352,8 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       sortKey="time"
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
-                      className="px-1 py-2 font-medium sm:px-2 sm:py-2.5"
-                      buttonClassName="inline-flex max-w-full items-center gap-1 text-start transition-colors hover:text-g-text"
+                      className="px-2 py-2 text-end font-medium sm:px-4 sm:py-2.5"
+                      buttonClassName="inline-flex max-w-full items-center justify-end gap-1 text-end transition-colors hover:text-g-text"
                     >
                       {t('Duration')}
                     </SortableColumnHeader>
@@ -360,8 +361,8 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       sortKey="runs"
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
-                      className="px-0.5 py-2 text-center font-medium sm:px-1 sm:py-2.5"
-                      buttonClassName="inline-flex max-w-full items-center justify-center gap-1 text-center transition-colors hover:text-g-text"
+                      className="px-2 py-2 text-end font-medium sm:px-4 sm:py-2.5"
+                      buttonClassName="inline-flex max-w-full items-center justify-end gap-1 text-end transition-colors hover:text-g-text"
                     >
                       {t('Runs')}
                     </SortableColumnHeader>
@@ -370,33 +371,31 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                 <tbody>
                   {sortedVisibleRows.map((row) => (
                     <tr key={`${row.dateFrom}:${row.dateTo}`} className="border-t border-g-hair-soft align-top">
-                      <td className="px-1 py-2 font-medium text-g-text sm:px-2 sm:py-2.5" dir="ltr">
-                        <div className="truncate">{row.weekLabel}</div>
+                      <td className="px-2 py-2 text-start font-medium text-g-text sm:px-4 sm:py-2.5">
+                        <bdi dir="ltr" className="g-num block truncate">{row.weekLabel}</bdi>
                       </td>
-                      <td className="px-1 py-2 sm:px-2 sm:py-2.5">
+                      <td className="px-2 py-2 text-end sm:px-4 sm:py-2.5">
                         <MetricWithChange
                           value={formatDistanceValue(row.totalDistanceKm)}
                           changeLabel={row.distanceChangeLabel}
                           changeState={row.distanceChangeState}
                         />
                       </td>
-                      <td className="px-1 py-2 sm:px-2 sm:py-2.5">
+                      <td className="px-2 py-2 text-end sm:px-4 sm:py-2.5">
                         <MetricWithChange
                           value={formatDuration(row.totalTimeSeconds > 0 ? row.totalTimeSeconds : 0)}
                           changeLabel={row.totalTimeChangeLabel}
                           changeState={row.totalTimeChangeState}
                         />
                       </td>
-                      <td className="px-0.5 py-2 text-center text-g-text sm:px-1 sm:py-2.5">
-                        <div>{row.workoutCount}</div>
-                      </td>
+                      <td className="g-num px-2 py-2 text-end text-g-text sm:px-4 sm:py-2.5">{row.workoutCount}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-            <div className="border-t border-g-hair px-3 py-2 text-xs text-g-muted">
-              Showing {visibleRows.length} of {tableRows.length} weeks
+            <div className="border-t border-g-hair px-3 py-2 text-xs text-g-muted sm:px-4">
+              {t('Showing {shown} of {total} weeks', { shown: visibleRows.length, total: tableRows.length })}
             </div>
           </div>
         </div>

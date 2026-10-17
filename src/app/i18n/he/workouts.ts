@@ -493,4 +493,7 @@ export const workoutsHe: Dictionary = {
   // feat/wave5 visual QA
   Running: 'ריצה',
   'Trail running': 'ריצת שטח',
+
+  // Week-by-week table footer
+  'Showing {shown} of {total} weeks': 'מוצגים {shown} מתוך {total} שבועות',
 };
