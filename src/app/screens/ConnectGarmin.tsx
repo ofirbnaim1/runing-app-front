@@ -118,43 +118,30 @@ export function ConnectGarmin() {
         </p>
       ) : null}
 
-      <section className="g-solid g-card g-pad-lg flex min-w-0 flex-col gap-6" aria-labelledby="connect-garmin-title">
-        <div className="flex min-w-0 flex-col items-center gap-4 text-center sm:flex-row sm:items-start sm:text-start">
-          <GarminStateIcon tone="accent" size={64}><Watch /></GarminStateIcon>
-          <div className="flex min-w-0 flex-col gap-2">
-            <h1 id="connect-garmin-title" className="g-h1">{t('Connect your Garmin account')}</h1>
-            <p className="g-sub m-0 leading-relaxed">
-              {t('Link Garmin to receive workouts from your coach and sync completed activities back to the app.')}
-            </p>
-          </div>
+      <section className="g-solid g-card g-pad-lg flex min-w-0 flex-col gap-4 [@media(max-height:700px)]:gap-3 [@media(max-height:700px)]:!p-3.5" aria-labelledby="connect-garmin-title">
+        <div className="flex min-w-0 flex-col items-center gap-3 text-center [@media(max-height:700px)]:gap-2">
+          <GarminStateIcon tone="accent" size={56} className="[@media(max-height:700px)]:!size-10"><Watch /></GarminStateIcon>
+          <h1 id="connect-garmin-title" className="g-h1 m-0">{t('Connect your Garmin account')}</h1>
         </div>
 
-        <div className="flex flex-col gap-3">
-          <h2 className="g-label m-0">{t("What we'll access")}</h2>
-          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-            {ACCESS_ITEMS.map(({ label, hint }) => (
-              <li key={label} className="g-tile flex min-w-0 items-start gap-3 px-4 py-3 text-sm text-g-text">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  {t(label)}
-                  {hint ? <span className="g-small g-muted">{t(hint)}</span> : null}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0 [@media(max-height:700px)]:gap-1.5">
+          {ACCESS_ITEMS.map(({ label, hint }) => (
+            <li key={label} className="flex min-w-0 items-start gap-3 text-sm text-g-text">
+              <Check className="mt-0.5 h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                {t(label)}
+                {hint ? <span className="g-small g-muted">{t(hint)}</span> : null}
+              </span>
+            </li>
+          ))}
+        </ul>
 
-        <div className="flex items-start gap-3 rounded-g-md border border-g-hair bg-[rgba(147,164,255,0.06)] p-4">
+        <p className="g-small g-sub m-0 flex items-start gap-2 leading-snug">
           <Shield className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
-          <div className="min-w-0">
-            <h3 className="m-0 text-sm font-semibold text-g-text">{t('Your data is secure')}</h3>
-            <p className="g-small g-sub m-0 mt-1 leading-relaxed">
-              {t('We use your Garmin data only for workout analysis and coaching insights.')}
-            </p>
-          </div>
-        </div>
+          {t('We use your Garmin data only for workout analysis and coaching insights.')}
+        </p>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-2.5">
           <button
             type="button"
             onClick={handleConnect}
@@ -165,7 +152,7 @@ export function ConnectGarmin() {
           </button>
 
           {connectError && (
-            <div className="flex items-start gap-3 rounded-g-md border border-[rgba(255,122,92,0.35)] bg-[rgba(255,122,92,0.08)] p-3.5" role="alert">
+            <div className="flex items-start gap-2.5 rounded-g-md border border-[rgba(255,122,92,0.35)] bg-[rgba(255,122,92,0.08)] p-2.5" role="alert">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--g-missed)]" aria-hidden="true" />
               <p className="m-0 min-w-0 text-sm text-[var(--g-negative)]">{connectError}</p>
             </div>

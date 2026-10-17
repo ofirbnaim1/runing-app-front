@@ -1,13 +1,15 @@
 import { CheckCircle2, Activity, TrendingUp, Sparkles, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScreenFrame';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { GarminSyncProgress } from '../components/auth/GarminSyncProgress';
 import { fetchGarminConnectionStatus } from '../api/runcompare';
 import type { GarminConnectionStatusDto } from '../api/contracts';
 import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
 import { useSession } from '../session-provider';
 import { t } from '../i18n/i18n.ts';
+import { GARMIN_SYNC_POLL_INTERVAL_MS, isGarminInitialSyncRunning, resolveGarminSyncPhase } from '../utils/garminSyncState';
 
 export function GarminSuccess() {
   const navigate = useNavigate();
@@ -64,6 +66,35 @@ export function GarminSuccess() {
     };
   }, [athleteEmail, navigate, sessionLoading, updateGarminStatus]);
 
+  const syncPhase = resolveGarminSyncPhase(status, elapsedMs);
+  const watchingSync = syncPhase === 'syncing';
+
+  // While the first sync runs, re-check the connection status until it reports a finished sync.
+  useEffect(() => {
+    if (!athleteEmail || !watchingSync) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setInterval(async () => {
+      setElapsedMs(Date.now() - shownAt.current);
+      try {
+        const next = await fetchGarminConnectionStatus(athleteEmail);
+        if (!cancelled) {
+          setStatus(next);
+          updateGarminStatus(next);
+        }
+      } catch {
+        // A failed check keeps the last known state; the next tick tries again.
+      }
+    }, GARMIN_SYNC_POLL_INTERVAL_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [athleteEmail, updateGarminStatus, watchingSync]);
+
   const handleStart = () => {
     navigate('/');
   };
@@ -94,7 +125,9 @@ export function GarminSuccess() {
           </div>
         </div>
 
-        <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+        <GarminSyncProgress phase={syncPhase} />
+
+        <ul className="m-0 flex list-none flex-col gap-2.5 p-0 [@media(max-height:760px)]:hidden">
           {features.map(({ title, body, icon: Icon, color }) => (
             <li key={title} className="g-tile flex min-w-0 items-start gap-3 p-4">
               <Icon className="mt-0.5 h-4 w-4 shrink-0" style={{ color }} aria-hidden="true" />
