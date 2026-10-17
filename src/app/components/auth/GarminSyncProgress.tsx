@@ -27,10 +27,10 @@ export function GarminSyncProgress({ phase }: { phase: GarminSyncPhase }) {
       )}
       <p className="g-small g-muted m-0 leading-relaxed">
         {done
-          ? t('Activities from the last 30 days are in the app.')
+          ? t('Your recent activities are in the app.')
           : background
             ? t('You can continue. Activities keep arriving in the background.')
-            : t('The first sync can take a few minutes. Activities from the last 30 days will appear in the app.')}
+            : t('The first sync can take a few minutes. Your recent activities will appear in the app.')}
       </p>
     </div>
   );

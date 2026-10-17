@@ -131,6 +131,27 @@ function extractBackendMessage(data: unknown) {
   );
 }
 
+// Backend error codes with their own user-facing wording. The code wins over the status-based message.
+const ERROR_CODE_MESSAGES: Record<string, () => string> = {
+  ATHLETE_DELETE_GARMIN_CLEANUP_FAILED: () => t("Couldn't delete the athlete's Garmin data. Please try again."),
+  ATHLETE_DELETE_MULTIPLE_MEMBERSHIPS: () => t("This athlete belongs to more than one club, so they can't be deleted here."),
+  ATHLETE_DELETE_OTHER_CLUB: () => t('This athlete belongs to another club, so they can not be deleted from this one.'),
+};
+
+function extractErrorCode(data: unknown) {
+  if (!data || typeof data !== 'object') {
+    return '';
+  }
+
+  const body = data as { errorCode?: unknown; code?: unknown; error?: { code?: unknown; errorCode?: unknown } };
+  return (
+    normalizeMessage(body.errorCode) ||
+    normalizeMessage(body.error?.errorCode) ||
+    normalizeMessage(body.code) ||
+    normalizeMessage(body.error?.code)
+  ).toUpperCase();
+}
+
 function extractRequestId(data: unknown, headers?: Record<string, unknown>) {
   if (data && typeof data === 'object') {
     const body = data as {
@@ -218,9 +239,10 @@ export function toApiError(error: unknown): ApiError {
     }
 
     const { status, data, headers } = error.response;
+    const codeMessage = ERROR_CODE_MESSAGES[extractErrorCode(data)];
     const backendMessage = extractBackendMessage(data);
     const requestId = extractRequestId(data, headers as Record<string, unknown> | undefined);
-    return createApiError(buildSafeErrorMessage(status, backendMessage), requestId);
+    return createApiError(codeMessage ? codeMessage() : buildSafeErrorMessage(status, backendMessage), requestId);
   }
 
   return new Error(genericErrorMessage());

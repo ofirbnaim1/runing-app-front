@@ -39,6 +39,7 @@ import {
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { PLAN_SCORE_TEXT_CLASS, PlanScoresInline } from '../components/PlanScores';
+import { isAthleteGarminLinked } from '../utils/athleteDelete';
 import { buildPlanScores, type PlanScores } from '../utils/planScores';
 import { getAttentionLink, getAttentionReasonInfo, getMostUrgentReason, sortReasonsByUrgency } from '../utils/needsAttention';
 import { buildWeekStrip } from '../utils/weekStrip';
@@ -488,6 +489,8 @@ export function PlanningAthletes() {
     () => buildRosterRows(athletes, rosterData?.athletes ?? null, groups),
     [athletes, groups, rosterData],
   );
+  // A connected or expired-but-linked Garmin has stored history that the delete also removes.
+  const deleteTargetHasGarmin = isAthleteGarminLinked(rosterRows.find((row) => row.athleteId === deleteTarget?.athleteId)?.garminStatus);
   const groupChips = useMemo(() => {
     const source = rosterData?.groups?.length
       ? rosterData.groups.map((group) => ({ groupId: group.groupId, name: group.name }))
@@ -1384,7 +1387,9 @@ export function PlanningAthletes() {
           <DialogHeader>
             <DialogTitle>{t('Delete athlete?')}</DialogTitle>
             <DialogDescription className="text-g-text-2">
-              {t('This will permanently remove this athlete from the current club.')}
+              {deleteTargetHasGarmin
+                ? t('This will permanently remove this athlete from the current club, disconnect their Garmin and delete their Garmin history.')
+                : t('This will permanently remove this athlete from the current club.')}
             </DialogDescription>
           </DialogHeader>
 

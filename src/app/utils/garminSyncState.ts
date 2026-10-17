@@ -1,11 +1,11 @@
 // What the "Garmin connected" screen shows about the first data sync, kept pure so it can be tested.
 //
-// The backend has no explicit "initial backfill" field yet. The signal used is the connection status
-// it already returns: `syncing`, or `connected` while `lastSyncAt` is still empty (nothing synced yet).
+// Signal: GET garmin/connection-status returns status `syncing` while the connection is up but the
+// initial backfill (InitialBackfillCompleted = false) has not finished. Any other status ends the wait.
 
 export const GARMIN_SYNC_POLL_INTERVAL_MS = 5000;
 /** After this long the screen stops watching and tells the athlete the sync continues in the background. */
-export const GARMIN_SYNC_WATCH_MAX_MS = 5 * 60_000;
+export const GARMIN_SYNC_WATCH_MAX_MS = 10 * 60_000;
 
 export type GarminSyncPhase = 'syncing' | 'done' | 'background';
 
@@ -19,12 +19,7 @@ export function isGarminInitialSyncRunning(status: SyncStatusLike | null | undef
     return false;
   }
 
-  const normalized = (status.status ?? '').trim().toLowerCase();
-  if (normalized === 'syncing') {
-    return true;
-  }
-
-  return normalized === 'connected' && !(status.lastSyncAt ?? '').trim();
+  return (status.status ?? '').trim().toLowerCase() === 'syncing';
 }
 
 export function resolveGarminSyncPhase(status: SyncStatusLike | null | undefined, elapsedMs: number): GarminSyncPhase {

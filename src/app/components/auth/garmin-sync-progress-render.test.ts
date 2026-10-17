@@ -13,7 +13,7 @@ test('the sync block shows the Hebrew progress copy while syncing and a calm con
     const syncing = renderToStaticMarkup(createElement(GarminSyncProgress, { phase: 'syncing' }));
     assert.match(syncing, /מתבצע סנכרון הנתונים…/);
     assert.match(syncing, /role="progressbar"/);
-    assert.match(syncing, /30 הימים האחרונים/);
+    assert.match(syncing, /האימונים האחרונים יופיעו/);
 
     const done = renderToStaticMarkup(createElement(GarminSyncProgress, { phase: 'done' }));
     assert.match(done, /הסנכרון הושלם/);
