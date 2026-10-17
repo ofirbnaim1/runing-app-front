@@ -90,6 +90,6 @@ test('API errors keep the request ID out of the message', () => {
   assert.match(client, /export type ApiError = Error & \{ requestId\?: string \};/);
   assert.match(client, /error\.requestId = trimmedRequestId;/);
   assert.match(client, /console\.warn\(`\[api\] \$\{error\.message\} \(request ID: \$\{trimmedRequestId\}\)`\);/);
-  assert.match(client, /return createApiError(codeMessage ? codeMessage() : buildSafeErrorMessage(status, backendMessage), requestId);/);
+  assert.match(client, /return createApiError\(codeMessage \? codeMessage\(\) : buildSafeErrorMessage\(status, backendMessage\), requestId\);/);
   assert.doesNotMatch(client, /'Validation failed\.'|'Request conflict\.'|'Requested resource was not found\.'/);
 });
