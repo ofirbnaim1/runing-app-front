@@ -1,3 +1,4 @@
+import { AppSelect } from '../glass';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
@@ -250,16 +251,16 @@ export function CalendarEventDialog({
                 </label>
               ))}
               {form.audience === 'athlete' ? (
-                <select aria-label={t('Athlete')} className="g-input mt-1 h-11 text-base md:text-[13.5px]" value={form.athleteId} onChange={(e) => patch({ athleteId: e.target.value })}>
+                <AppSelect aria-label={t('Athlete')} className="mt-1" value={form.athleteId} onChange={(next) => patch({ athleteId: next })}>
                   <option value="">{t('Choose an athlete')}</option>
                   {sortedAthletes.map((athlete) => <option key={athlete.athleteId} value={athlete.athleteId}>{scheduleAthleteName(athlete)}</option>)}
-                </select>
+                </AppSelect>
               ) : null}
               {form.audience === 'group' ? (
-                <select aria-label={t('Group')} className="g-input mt-1 h-11 text-base md:text-[13.5px]" value={form.groupId} onChange={(e) => patch({ groupId: e.target.value })}>
+                <AppSelect aria-label={t('Group')} className="mt-1" value={form.groupId} onChange={(next) => patch({ groupId: next })}>
                   <option value="">{t('Choose a group')}</option>
                   {sortedGroups.map((group) => <option key={group.groupId} value={group.groupId}>{group.name}</option>)}
-                </select>
+                </AppSelect>
               ) : null}
             </fieldset>
           ) : null}

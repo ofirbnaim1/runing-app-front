@@ -272,7 +272,6 @@ export function PlanningDashboard() {
                   </ul>
                 </>
               )}
-              <Link className="g-btn g-btn-accent g-btn-sm self-start" to={DAY_ROUTE}>{t('Open the training day')}</Link>
             </GlassCard>
           </div>
 

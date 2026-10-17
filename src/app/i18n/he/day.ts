@@ -77,5 +77,6 @@ export const dayHe: Dictionary = {
   'Workouts today': 'אימוני היום',
   'All workouts today': 'לכל אימוני היום',
   'No workouts scheduled for today.': 'אין אימונים מתוזמנים להיום.',
-  'Open the training day': 'פתיחת יום האימונים',
+  'Not seen': 'לא נצפה',
+  'No personal bests recorded yet.': 'עדיין לא הוזנו שיאים אישיים.',
 };

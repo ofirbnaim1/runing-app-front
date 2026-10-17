@@ -1,3 +1,4 @@
+import { AppSelect } from '../components/glass';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { t, tk, tn } from '../i18n/i18n.ts';
@@ -1025,11 +1026,12 @@ export function PlanningAthletes() {
           ) : null}
           <label className="flex min-w-0 items-center gap-2">
             <span className="g-small g-sub shrink-0">{t('Sort')}</span>
-            <select
-              className="g-input h-11 min-w-0 text-base md:text-[13.5px]"
+            <AppSelect
+              className="min-w-0"
+              aria-label={t('Sort')}
               value={sortKey}
-              onChange={(event) => {
-                const next = event.target.value as RosterSortKey;
+              onChange={(selected) => {
+                const next = selected as RosterSortKey;
                 setSortKey(next);
                 setSortDirection(defaultSortDirection(next));
               }}
@@ -1037,7 +1039,7 @@ export function PlanningAthletes() {
               {ROSTER_SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>{t(option.label)}</option>
               ))}
-            </select>
+            </AppSelect>
           </label>
         </div>
       </div>
@@ -1276,15 +1278,15 @@ export function PlanningAthletes() {
           </DialogHeader>
           <label className="g-field">
             <span className="g-field-label">{t('Group')}</span>
-            <select
-              className="g-input h-11 text-base md:text-[13.5px]"
+            <AppSelect
+              aria-label={t('Group')}
               value={groupTargetId}
-              onChange={(event) => { setGroupTargetId(event.target.value); setGroupError(''); }}
+              onChange={(selected) => { setGroupTargetId(selected); setGroupError(''); }}
             >
               {activeGroups.map((group) => (
                 <option key={group.groupId} value={group.groupId}>{group.name}</option>
               ))}
-            </select>
+            </AppSelect>
           </label>
           {groupPlan && describeAddToGroupPreview(groupPlan) ? (
             <p className="g-small g-sub m-0">{describeAddToGroupPreview(groupPlan)}</p>

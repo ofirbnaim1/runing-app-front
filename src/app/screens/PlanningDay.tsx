@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { getCoachDayReport } from '../api/coach';
+import { getCoachDayReport, markCoachWorkoutSeen } from '../api/coach';
 import { toApiError } from '../api/client';
 import type { CoachDayReportResponse } from '../api/day-report-contracts';
 import { DayAthleteCard, type DayCardAction } from '../components/coach/DayAthleteCard';
@@ -33,6 +33,9 @@ import {
   getDayTitle,
   getDeviationTone,
   isDaySort,
+  isRunUnseen,
+  isWorkoutUnseen,
+  markRowsSeen,
   isEveningSummary,
   normalizeDayParam,
   shiftDay,
@@ -131,7 +134,20 @@ export function PlanningDay() {
   const completionPercent = summary ? getCompletionPercent(summary) : null;
   const here = buildDayPath(date, todayIso);
 
+  // Opening a finished workout clears its dot at once; the server call is idempotent and best-effort.
+  const markSeen = (action: DayCardAction) => {
+    const target = action.kind === 'run'
+      ? (isRunUnseen(action.run) ? { kind: 'activity' as const, id: action.run.activityId } : null)
+      : (isWorkoutUnseen(action.workout) ? { kind: 'assignment' as const, id: action.workout.assignedWorkoutId } : null);
+    if (!target) return;
+    setState((current) => current.status === 'ready'
+      ? { status: 'ready', data: { ...current.data, athletes: markRowsSeen(current.data.athletes, action.athlete.athleteId, target) } }
+      : current);
+    markCoachWorkoutSeen({ athleteEmail: action.athlete.email, ...target }).catch(() => undefined);
+  };
+
   const openAction = (action: DayCardAction) => {
+    markSeen(action);
     const back = { to: here, label: t('Training day') };
     const common = { clubId, athleteEmail: action.athlete.email, source: 'coach-day-report' };
     if (action.kind === 'run') {

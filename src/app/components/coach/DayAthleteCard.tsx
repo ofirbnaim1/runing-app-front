@@ -10,6 +10,8 @@ import {
   formatDeviation,
   getDayStatusLabel,
   getDeviationTone,
+  isRunUnseen,
+  isWorkoutUnseen,
   toExecutionStatus,
 } from '../../utils/dayReport.ts';
 import { EMPTY_METRIC, formatDuration, formatPace } from '../../utils/formatters.ts';
@@ -56,6 +58,19 @@ function Metric({ label, value, sub }: { label: string; value: string; sub?: str
   );
 }
 
+/** Small dot: a finished run the coach has not opened yet. */
+function UnseenDot() {
+  return (
+    <span
+      role="img"
+      aria-label={t('Not seen')}
+      title={t('Not seen')}
+      data-unseen-dot
+      className="inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-g-accent"
+    />
+  );
+}
+
 function WorkoutBlock({ athlete, workout, onOpen }: { athlete: CoachDayAthlete; workout: CoachDayWorkout; onOpen: DayAthleteCardProps['onOpen'] }) {
   const done = workout.executionStatus === 'completed' || workout.executionStatus === 'partial';
   const missed = workout.executionStatus === 'missed';
@@ -76,6 +91,7 @@ function WorkoutBlock({ athlete, workout, onOpen }: { athlete: CoachDayAthlete; 
         <span className="flex min-w-0 items-center gap-1.5">
           {workout.isKeySession ? <Star className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--g-partial)' }} aria-label={t("Key session")} /> : null}
           <span className="truncate text-sm font-semibold text-g-text">{workout.name || t('Workout')}</span>
+          {isWorkoutUnseen(workout) ? <UnseenDot /> : null}
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {missed || workout.executionStatus === 'planned' ? (
@@ -142,7 +158,7 @@ function RunBlock({ athlete, run, onOpen }: { athlete: CoachDayAthlete; run: Coa
       aria-label={t('Open unplanned run of {athlete}', { athlete: athlete.displayName })}
     >
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="g-small g-sub">{t('Unplanned run')}</span>
+        <span className="g-small g-sub flex items-center gap-1.5">{t('Unplanned run')}{isRunUnseen(run) ? <UnseenDot /> : null}</span>
         <span className="g-num text-sm font-medium text-g-text">
           {km(run.distanceKm)} · {formatDuration(run.durationSeconds)}
           {run.avgPaceSecondsPerKm ? ` · ${formatPace(run.avgPaceSecondsPerKm)}` : ''}

@@ -74,3 +74,18 @@ test('the dock keeps its items; the hub is the entry to the training day', () =>
   assert.match(hub, /actions={<><Link className="g-btn g-btn-accent g-btn-sm" to=\{DAY_ROUTE\}/);
   assert.match(hub, /t\('Training day'\)/);
 });
+
+test('the hub has no duplicate "open the training day" button', () => {
+  const hub = read('src/app/screens/PlanningDashboard.tsx');
+  assert.doesNotMatch(hub, /Open the training day/);
+  assert.equal((hub.match(/className="g-btn[^"]*"\s+to=\{DAY_ROUTE\}/g) || []).length, 1);
+});
+
+test('the unseen dot, the seen call and the Hebrew label are wired', () => {
+  const coach = read('src/app/api/coach.ts');
+  assert.match(coach, /'\/api\/coach\/workout-seen'/);
+  assert.match(read('src/app/screens/PlanningDay.tsx'), /markCoachWorkoutSeen\(/);
+  assert.match(read('src/app/screens/WorkoutDetails.tsx'), /markCoachWorkoutSeen\(/);
+  assert.match(read('src/app/components/coach/DayAthleteCard.tsx'), /aria-label=\{t\('Not seen'\)\}/);
+  assert.match(read('src/app/i18n/he/day.ts'), /'Not seen': 'לא נצפה'/);
+});

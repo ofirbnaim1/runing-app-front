@@ -1,3 +1,4 @@
+import { AppSelect } from '../glass';
 import type { ReactNode } from 'react';
 import {
   Dialog,
@@ -73,14 +74,14 @@ function FolderSelect({
 }) {
   const options = folderSelectOptions(customFolders);
   return (
-    <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={INPUT_CLASS}>
+    <AppSelect id={id} value={value} onChange={onChange}>
       {allowNone ? <option value="">{t('No folder')}</option> : null}
       {options.map((option) => (
         <option key={option.id} value={option.id}>
           {option.kind === 'system' ? t(option.label) : option.label}
         </option>
       ))}
-    </select>
+    </AppSelect>
   );
 }
 
@@ -132,17 +133,17 @@ export function WorkoutBuilderDialog({
             <div className={`grid min-w-0 grid-cols-1 gap-3 ${showFolder ? 'sm:grid-cols-2' : ''}`}>
               <label className="g-field min-w-0">
                 <span className="g-field-label">{t('Workout type')}</span>
-                <select
+                <AppSelect
+                  aria-label={t('Workout type')}
                   value={value.workoutType}
-                  onChange={(event) => onChange(applyTypeChange(value, event.target.value))}
-                  className={INPUT_CLASS}
+                  onChange={(selected) => onChange(applyTypeChange(value, selected))}
                   data-testid="builder-type"
                 >
                   {value.workoutType === '' ? <option value="">{t('Not set')}</option> : null}
                   {WORKOUT_TYPE_VALUES.map((type: WorkoutTypeValue) => (
                     <option key={type} value={type}>{t(WORKOUT_TYPE_LABELS[type])}</option>
                   ))}
-                </select>
+                </AppSelect>
               </label>
               {showFolder ? (
                 <label className="g-field min-w-0" htmlFor="builder-folder">

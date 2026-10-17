@@ -15,6 +15,7 @@ import {
   listAthletePlannedWorkouts,
   listCoachAssignments,
   updateAthleteWeeklyRunningTarget,
+  markCoachWorkoutSeen,
 } from '../api/coach';
 import { toApiError } from '../api/client';
 import type { AssignedWorkout, Athlete, AthleteGroup, AthletePlannedWorkoutsQuery, AthleteWeeklySummaryResponse, CoachAssignmentsQuery, WorkoutStep } from '../api/planning-contracts';
@@ -63,6 +64,7 @@ import {
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { athleteViewSearch, readAthleteViewParams } from '../navigation/athleteViewUrl.ts';
+import { PersonalRecordsCard } from '../components/planning/PersonalRecordsCard';
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
 import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard';
@@ -734,6 +736,10 @@ export function PlanningAthleteView() {
     const athleteOverviewRoute = `/planning/athlete-view?athleteId=${encodeURIComponent(selectedAthleteId)}`;
 
     if (row.status === 'completed' && row.activityId) {
+      // A finished planned workout is tracked by its assignment; clear its dot on the training day.
+      if (row.assignedWorkoutId) {
+        markCoachWorkoutSeen({ athleteEmail, kind: 'assignment', id: row.assignedWorkoutId }).catch(() => undefined);
+      }
       navigate(`/workout/${row.activityId}`, {
         state: withBackNavigation({
           workoutTitle: row.title,
@@ -920,8 +926,9 @@ export function PlanningAthleteView() {
 
         {overviewMode === 'athlete' && selectedAthlete ? (
           <>
-            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 lg:gap-4">
               <AthleteGoalSummary athlete={selectedAthlete} />
+              <PersonalRecordsCard athlete={selectedAthlete} />
               <VdotPacesCard profile={trainingProfile} athleteId={selectedAthlete.athleteId} />
               <WeekTargetCard weekly={weeklySummary} />
               <WeekComplianceCard weekly={weeklySummary} />

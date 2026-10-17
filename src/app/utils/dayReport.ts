@@ -2,7 +2,7 @@
 // the evening framing. No React, so they run under `node --test`.
 
 import { ltr, t, tk, tn } from '../i18n/i18n.ts';
-import type { CoachDayAthlete, CoachDayFlag, CoachDayReportSummary, CoachDayStatus } from '../api/day-report-contracts';
+import type { CoachDayAthlete, CoachDayFlag, CoachDayUnplannedRun, CoachDayWorkout, CoachDayReportSummary, CoachDayStatus } from '../api/day-report-contracts';
 import type { ExecutionStatus } from '../api/execution-status';
 import { shiftIsoDate } from './coachGlass.ts';
 
@@ -243,4 +243,34 @@ export function summarizeTodayFromUpcoming(
     else teaser.pending += 1;
   }
   return teaser;
+}
+
+/** A finished planned workout (it has a run) that the coach has not opened. A missing flag means no dot. */
+export function isWorkoutUnseen(workout: Pick<CoachDayWorkout, 'activityId' | 'actualDistanceKm' | 'coachSeen'>): boolean {
+  return workout.coachSeen === false && Boolean(workout.activityId) && workout.actualDistanceKm != null;
+}
+
+/** An unplanned run always has a run, so only the flag matters. */
+export function isRunUnseen(run: Pick<CoachDayUnplannedRun, 'coachSeen'>): boolean {
+  return run.coachSeen === false;
+}
+
+export type SeenTarget = { kind: 'assignment' | 'activity'; id: string };
+
+/** Optimistic update: the same rows with that one workout or run flagged as seen. */
+export function markRowsSeen(rows: ReadonlyArray<CoachDayAthlete>, athleteId: string, target: SeenTarget): CoachDayAthlete[] {
+  return rows.map((athlete) => {
+    if (athlete.athleteId !== athleteId) return athlete;
+    const workouts = athlete.workouts.map((workout) =>
+      target.kind === 'assignment' && workout.assignedWorkoutId === target.id ? { ...workout, coachSeen: true } : workout);
+    const unplannedRuns = athlete.unplannedRuns.map((run) =>
+      target.kind === 'activity' && run.activityId === target.id ? { ...run, coachSeen: true } : run);
+    const unseen = workouts.filter(isWorkoutUnseen).length + unplannedRuns.filter(isRunUnseen).length;
+    return {
+      ...athlete,
+      workouts,
+      unplannedRuns,
+      ...(athlete.unseenCompletedCount != null ? { unseenCompletedCount: unseen } : {}),
+    };
+  });
 }

@@ -482,3 +482,10 @@ export async function getCoachDayReport(date?: string) {
   });
   return response.data;
 }
+
+export type CoachWorkoutSeenKind = 'assignment' | 'activity';
+
+// Marks a finished workout as opened by the coach (idempotent). Clears the dot on the training day.
+export async function markCoachWorkoutSeen(input: { athleteEmail: string; kind: CoachWorkoutSeenKind; id: string }) {
+  await apiClient.post('/api/coach/workout-seen', { athleteEmail: input.athleteEmail, kind: input.kind, id: input.id });
+}

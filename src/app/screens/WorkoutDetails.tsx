@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { markCoachWorkoutSeen } from '../api/coach';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { CalendarDays, ChevronDown, GitCompareArrows } from 'lucide-react';
 import type { WorkoutComplianceStepDto, WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
@@ -275,6 +276,12 @@ export function WorkoutDetails() {
     load();
     return () => { cancelled = true; };
   }, [athleteEmail, id]);
+
+  // A coach opening a run clears its "not seen" dot on the training day (idempotent, best-effort).
+  useEffect(() => {
+    if (isAthlete || !athleteEmail || !id || !routeState?.athleteEmail) return;
+    markCoachWorkoutSeen({ athleteEmail, kind: 'activity', id }).catch(() => undefined);
+  }, [isAthlete, athleteEmail, id, routeState?.athleteEmail]);
 
   const comparisonMode = workout?.plannedVsActual.mode ?? 'actual_only';
   const isLegacyFallback = comparisonMode === 'legacy_fallback';
