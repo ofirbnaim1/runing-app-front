@@ -7,6 +7,7 @@ import {
   formatDuration,
   formatDurationText,
   formatPace,
+  formatPaceClock,
   formatPaceRange,
   formatPaceText,
 } from './formatters.ts';
@@ -97,4 +98,10 @@ test('Hebrew isolates pace tokens so ranges and numbers keep their order', async
   } finally {
     setLang('en');
   }
+});
+
+test('the pace clock alone has no unit, so it fits the centre of a ring', () => {
+  assert.equal(formatPaceClock(645).replace(/[‎‏⁦-⁩]/g, ''), '10:45');
+  assert.equal(formatPaceClock(null), EMPTY_METRIC);
+  assert.equal(formatPaceClock(0), EMPTY_METRIC);
 });

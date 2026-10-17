@@ -60,6 +60,20 @@ export type RingGeometry = {
   dashArray: string;
 };
 
+/**
+ * Font size for the text in a ring's centre: the default (a fifth of the ring) unless the text would not
+ * fit inside the circle's stroke, in which case it shrinks so a long value such as "10:45" stays inside.
+ */
+export function ringLabelFontSize({ size, strokeWidth, label }: { size: number; strokeWidth: number; label: unknown }): number {
+  const base = Math.max(14, Math.round(size * 0.2));
+  if (typeof label !== 'string' && typeof label !== 'number') return base;
+  const length = String(label).replace(/[\u200e\u200f\u2066-\u2069]/g, '').length;
+  if (length === 0) return base;
+  const inner = Math.max(0, size - 2 * Math.max(0, strokeWidth) - 12);
+  // Digits are about 0.6em wide in the tabular face; keep a little air on both sides.
+  return Math.max(11, Math.min(base, Math.floor(inner / (length * 0.6))));
+}
+
 /** Geometry for an SVG progress ring drawn in a `size` x `size` viewBox. */
 export function computeRingGeometry({
   value,

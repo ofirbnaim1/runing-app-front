@@ -31,7 +31,7 @@ import { useSession } from '../session-provider';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
 import { withBackNavigation } from '../navigation/backNavigation';
-import { formatAppDate, formatDistanceValue, formatDuration, formatPace } from '../utils/formatters';
+import { formatAppDate, formatDistanceValue, formatDuration, formatPace, formatPaceClock } from '../utils/formatters';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 import { GLOSSARY } from '../copy/glossary';
@@ -410,7 +410,7 @@ export function ScheduledWorkoutDetails() {
                   size={176}
                   strokeWidth={8}
                   tone="partial"
-                  label={formatPace(mainPace.paceSecondsPerKm).replace(/\s*\/km$/, '')}
+                  label={formatPaceClock(mainPace.paceSecondsPerKm)}
                   sub={[mainPace.label, t('/km')].filter(Boolean).join(' · ')}
                   ariaLabel={t('Main target pace {pace}; {percent} percent of the session at this effort', { pace: `${formatPace(mainPace.paceSecondsPerKm)}${mainPace.label ? `, ${mainPace.label}` : ''}`, percent: mainPace.workSharePercent })}
                 />
