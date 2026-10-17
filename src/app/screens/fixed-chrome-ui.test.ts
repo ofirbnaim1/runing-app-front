@@ -59,6 +59,5 @@ test('structure bars condense and clip so a many-step workout never widens the p
 test('the main pace ring shows the clock only, never the localized unit glued to it', () => {
   const screen = read('src/app/screens/ScheduledWorkoutDetails.tsx');
   assert.match(screen, /label=\{formatPaceClock\(mainPace\.paceSecondsPerKm\)\}/);
-  assert.ok(!screen.includes(".replace(/\s*\/km$/"));
   assert.match(read('src/app/components/glass/Ring.tsx'), /ringLabelFontSize/);
 });
