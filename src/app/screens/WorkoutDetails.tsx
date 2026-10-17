@@ -195,7 +195,7 @@ function MainSetStepCards({ groups, allGroups, easyTargets, complianceSteps, isP
           </>
         );
         return (
-          <li key={`card-${group.stepIndex}`} className="min-w-0 rounded-2xl border border-[var(--g-hair-soft)] bg-white/[0.02] px-3 py-2" data-testid={`workout-step-card-${group.stepIndex}`}>
+          <GlassCard as="li" variant="tile" padding="none" key={`card-${group.stepIndex}`} className="px-3 py-2" data-testid={`workout-step-card-${group.stepIndex}`}>
             {expandable ? (
               <button
                 type="button"
@@ -218,7 +218,7 @@ function MainSetStepCards({ groups, allGroups, easyTargets, complianceSteps, isP
             </dl>
             {rest !== '—' ? <p className="g-small g-muted m-0 pb-1">{t('Rest')} <span className="g-num">{rest}</span></p> : null}
             {expanded ? <div id={`workout-step-card-laps-${group.stepIndex}`} className="pb-2" data-testid={`workout-step-card-laps-${group.stepIndex}`}><LapDetails group={group} grades={lapGrades} /></div> : null}
-          </li>
+          </GlassCard>
         );
       })}
     </ul>

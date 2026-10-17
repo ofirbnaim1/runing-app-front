@@ -28,6 +28,17 @@
   --g-inset: inset 0 1px 2px rgba(0, 0, 0, 0.4);
   --g-blur: blur(24px) saturate(160%);
 
+  /* Milky Orchid card (S4-02, docs/ui-conventions.md 5.1) */
+  --g-card-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.045) 100%);
+  --g-card-blur: blur(20px) saturate(150%);
+  --g-card-border: 1px solid rgba(255, 255, 255, 0.12);
+  --g-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 1px 2px rgba(0, 0, 0, 0.35), 0 18px 44px -20px rgba(0, 0, 0, 0.6);
+  --g-card-radius: 20px;
+  --g-tile-bg: rgba(255, 255, 255, 0.04);
+  --g-tile-border: 1px solid rgba(255, 255, 255, 0.07);
+  --g-tile-radius: 14px;
+  --g-card-fallback: rgba(34, 32, 44, 0.92);
+
   /* Text */
   --g-text: #f6f3fa;
   --g-text-2: #cbc4d8;
@@ -149,11 +160,15 @@ body::after {
   /* ---------------------------------------------------------------- */
 
   .g-glass {
-    background: var(--g-surface);
-    border: 1px solid var(--g-hair);
-    box-shadow: var(--g-hi), var(--g-lift);
-    -webkit-backdrop-filter: var(--g-blur);
-    backdrop-filter: var(--g-blur);
+    background: var(--g-card-bg);
+    border: var(--g-card-border);
+    box-shadow: var(--g-card-shadow);
+    -webkit-backdrop-filter: var(--g-card-blur);
+    backdrop-filter: var(--g-card-blur);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .g-glass { background: var(--g-card-fallback); }
   }
 
   .g-solid {
@@ -163,22 +178,17 @@ body::after {
   }
 
   .g-tile {
-    background: var(--g-surface-tile);
-    border: 1px solid var(--g-hair-soft);
-    box-shadow: var(--g-hi);
-    border-radius: var(--g-r-md);
+    background: var(--g-tile-bg);
+    border: var(--g-tile-border);
+    border-radius: var(--g-tile-radius);
     padding: 14px;
     min-width: 0;
   }
 
   .g-card {
-    border-radius: var(--g-r-lg);
+    border-radius: var(--g-card-radius);
     padding: 22px;
     min-width: 0;
-  }
-
-  .g-panel {
-    border-radius: var(--g-r-xl);
   }
 
   .g-pad-none { padding: 0; }
@@ -237,7 +247,7 @@ body::after {
   }
 
   .g-label {
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.4;
     color: var(--g-muted);
@@ -247,7 +257,7 @@ body::after {
 
   .g-muted { color: var(--g-muted); }
   .g-sub { color: var(--g-text-2); }
-  .g-small { font-size: 12.5px; line-height: 1.45; }
+  .g-small { font-size: 13px; line-height: 1.45; }
   .g-body { font-size: 14px; line-height: 1.45; }
 
   .g-num {
@@ -1199,4 +1209,76 @@ input[type='time'],
 input[type='date'] {
   direction: ltr;
   text-align: end;
+}
+
+
+/* ------------------------------------------------------------------ */
+/* S4-04 desktop type scale (docs/ui-conventions.md 5.3)               */
+/* Unlayered on purpose: it overrides Tailwind's theme-layer --text-*, */
+/* so every existing text-xs/sm/base grows without touching components. */
+/* Mobile (< 1024px) keeps the existing sizes.                         */
+/* ------------------------------------------------------------------ */
+
+@media (min-width: 1024px) {
+  :root {
+    --text-xs: 14px;
+    --text-xs--line-height: 1.45;
+    --text-sm: 16px;
+    --text-sm--line-height: 1.5;
+    --text-base: 17px;
+    --text-base--line-height: 1.5;
+    --text-lg: 19px;
+    --text-xl: 21px;
+    --text-2xl: 24px;
+    --text-3xl: 30px;
+  }
+
+  body { font-size: 16px; }
+  .g-small { font-size: 14px; }
+  .g-body { font-size: 16px; }
+  .g-label { font-size: 13px; }
+  .g-unit { font-size: 13px; }
+  .g-link { font-size: 14px; }
+  .g-h3 { font-size: 18px; }
+  .g-h2 { font-size: 24px; }
+  .g-input,
+  .g-field input,
+  .g-field select,
+  .g-field textarea { font-size: 16px; }
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --text-xs: 15px;
+    --text-sm: 17px;
+    --text-base: 18px;
+    --text-lg: 20px;
+    --text-xl: 22px;
+    --text-2xl: 26px;
+    --text-3xl: 32px;
+  }
+
+  body { font-size: 17px; }
+  .g-small { font-size: 15px; }
+  .g-body { font-size: 17px; }
+  .g-label { font-size: 14px; }
+  .g-unit { font-size: 14px; }
+  .g-link { font-size: 15px; }
+  .g-h3 { font-size: 20px; }
+  .g-h2 { font-size: 26px; }
+  .g-h1 { font-size: 36px; }
+  .g-input,
+  .g-field input,
+  .g-field select,
+  .g-field textarea { font-size: 17px; }
+}
+
+/* Hebrew has no letter case and must not be tracked out. */
+:is([dir='rtl'], :lang(he)) :is(.g-label, .uppercase) {
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+:is([dir='rtl'], :lang(he)) :is(.tracking-wide, .tracking-wider, .tracking-widest) {
+  letter-spacing: 0;
 }

@@ -8,7 +8,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from './ui/dialog';
-import { Card } from './ui/card';
+import { GlassCard } from './glass';
 import { isGlobalOwner, useSession } from '../session-provider';
 import { Button } from './ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
@@ -44,7 +44,7 @@ export function SettingsDialog() {
 
         <div className="space-y-3 mt-4">
           {/* Account Info */}
-          <Card className="p-4 bg-white/[0.03] border-g-hair">
+          <GlassCard variant="tile" padding="md">
             <div className="flex items-center gap-3">
               <Avatar className="w-10 h-10">
                 {authContext?.user?.profileImageUrl ? <AvatarImage src={authContext.user.profileImageUrl} alt={t('Profile')} /> : null}
@@ -56,10 +56,10 @@ export function SettingsDialog() {
                 <div className="text-xs text-g-muted mt-1">{t('Avatar: {initials}', { initials })}</div>
               </div>
             </div>
-          </Card>
+          </GlassCard>
 
           {/* Security */}
-          <Card className="p-4 bg-white/[0.03] border-g-hair">
+          <GlassCard variant="tile" padding="md">
             <div className="flex items-start gap-3">
               <Shield className="w-5 h-5 text-emerald-400 flex-shrink-0" />
               <div>
@@ -73,7 +73,7 @@ export function SettingsDialog() {
                 </p>
               </div>
             </div>
-          </Card>
+          </GlassCard>
 
           {!globalOwner ? (
             <Button type="button" variant="outline" className="w-full border-g-hair justify-start" onClick={() => navigate('/profile')}>
