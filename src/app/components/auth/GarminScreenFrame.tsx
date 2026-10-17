@@ -9,12 +9,13 @@ import { AuthBrand } from './AuthBrand';
 export function GarminScreenFrame({ children, topAction, className }: { children: ReactNode; topAction?: ReactNode; className?: string }) {
   return (
     <div className="app-screen flex flex-col text-g-text">
-      <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-6 px-4 pb-8 pt-6 sm:px-6 lg:pt-10">
+      {/* dvh (via .app-screen) and the safe-area insets keep the primary action on screen on phones. */}
+      <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-3 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-[max(env(safe-area-inset-top),12px)] sm:gap-6 sm:px-6 sm:pb-8 lg:pt-10 [@media(max-height:700px)]:gap-2">
         <div className="flex min-w-0 items-center justify-between gap-3">
-          <AuthBrand />
+          <AuthBrand className="[&_span:first-child]:size-10 [&_span:last-child]:text-lg" />
           {topAction}
         </div>
-        <main className={cn('flex min-w-0 flex-1 flex-col justify-center gap-5', className)}>
+        <main className={cn('flex min-w-0 flex-1 flex-col justify-center gap-3 sm:gap-5', className)}>
           {children}
         </main>
       </div>
@@ -32,11 +33,11 @@ const TONE_STYLE: Record<Tone, { color: string; background: string; ring: string
 };
 
 /** Round icon badge used as the hero mark of each Garmin state. */
-export function GarminStateIcon({ children, tone = 'accent', size = 72 }: { children: ReactNode; tone?: Tone; size?: number }) {
+export function GarminStateIcon({ children, tone = 'accent', size = 72, className }: { children: ReactNode; tone?: Tone; size?: number; className?: string }) {
   const style = TONE_STYLE[tone];
   return (
     <span
-      className="grid shrink-0 place-items-center rounded-full [&_svg]:h-[42%] [&_svg]:w-[42%]"
+      className={cn('grid shrink-0 place-items-center rounded-full [&_svg]:h-[42%] [&_svg]:w-[42%]', className)}
       style={{ width: size, height: size, color: style.color, background: style.background, boxShadow: `inset 0 0 0 1px ${style.ring}, 0 12px 36px -12px ${style.ring}` }}
       aria-hidden="true"
     >
