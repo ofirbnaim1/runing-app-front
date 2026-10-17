@@ -43,7 +43,10 @@ export const rangeEventsHe: Dictionary = {
   "Last day (optional)": "היום האחרון (לא חובה)",
   "Priority": "עדיפות",
   "A is the main race of the season, B an important one, C a training race.": "A הוא מרוץ המטרה של העונה, B מרוץ חשוב, C מרוץ אימון.",
-  "Goal time (optional)": "זמן יעד (לא חובה)",
+  "Goal time (optional)": "זמן מטרה (לא חובה)",
+  "Hours": "שעות",
+  "Choose {label}": "בחירת {label}",
+  "Clear {label}": "ניקוי {label}",
   "Notes (optional)": "הערות (לא חובה)",
   "Who is it for": "למי זה מיועד",
   "One athlete": "ספורטאי/ת אחד/ת",
@@ -60,7 +63,7 @@ export const rangeEventsHe: Dictionary = {
   "The note can have up to {count} characters.": "ההערה יכולה להכיל עד {count} תווים.",
   "A span can cover at most {count} days.": "טווח יכול לכלול עד {count} ימים.",
   "Enter the distance in km, for example 21.1.": "הזינו מרחק בק״מ, למשל 21.1.",
-  "Enter the goal time as h:mm:ss or mm:ss.": "הזינו זמן יעד בפורמט 1:45:00 או 45:00.",
+  "Enter the goal time as h:mm:ss or mm:ss.": "הזינו זמן מטרה בפורמט 1:45:00 או 45:00.",
 
   // Select days, move / delete a range
   "{day}, select for range": "{day}, בחירה לטווח",

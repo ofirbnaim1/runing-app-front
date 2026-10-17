@@ -14,6 +14,7 @@ import type { CalendarEvent, CalendarEventType, RacePriority } from '../../api/r
 import type { Athlete, AthleteGroup } from '../../api/planning-contracts';
 import { getPlanningSession } from '../../planning-session';
 import { DateInputField } from '../DateRangeFields';
+import { DurationField } from '../DurationField';
 import { SegmentedControl } from '../glass';
 import { PlanningNotice } from '../planning/WorkoutStructureBar';
 import { scheduleAthleteName } from '../planning/schedule-dialog-state';
@@ -212,17 +213,11 @@ export function CalendarEventDialog({
                     {DISTANCE_PRESETS.map((value) => <option key={value} value={value} />)}
                   </datalist>
                 </label>
-                <label className="g-field">
-                  <span className="g-field-label">{t('Goal time (optional)')}</span>
-                  <input
-                    className="g-input h-11 text-base md:text-[13.5px]"
-                    inputMode="numeric"
-                    value={form.goalTime}
-                    onChange={(e) => patch({ goalTime: e.target.value })}
-                    placeholder="1:45:00"
-                    dir="ltr"
-                  />
-                </label>
+                <DurationField
+                  label={t('Goal time (optional)')}
+                  value={form.goalTime}
+                  onChange={(goalTime) => patch({ goalTime })}
+                />
               </div>
             </>
           ) : null}

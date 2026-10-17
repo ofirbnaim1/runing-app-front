@@ -2,6 +2,7 @@ import { useId, type ComponentProps } from 'react';
 import { ImagePlus, Upload, X } from 'lucide-react';
 
 import { DateInputField } from '../DateRangeFields';
+import { DurationField } from '../DurationField';
 import { Button } from '../ui/button';
 import { Card } from '../ui/card';
 import { Input } from '../ui/input';
@@ -382,13 +383,12 @@ export function AthleteProfileEditorSections({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor={fieldId('goalTargetTime')}>{t('Target time')}</Label>
-                  <Input
-                    {...field('goalTargetTime', fieldErrors?.goalTargetTime)}
+                  <DurationField
+                    label={t('Target time')}
                     value={values.goalTargetTime ?? ''}
-                    onChange={(event) => onFieldChange('goalTargetTime', event.target.value)}
+                    onChange={(value) => onFieldChange('goalTargetTime', value)}
                     placeholder="1:55:00"
-                    className={inputClass}
+                    invalid={Boolean(fieldErrors?.goalTargetTime)}
                   />
                   <p className="text-xs text-g-muted">{t('Use h:mm:ss or mm:ss, for example 1:55:00. Leave empty if unknown.')}</p>
                   {errorText('goalTargetTime', fieldErrors?.goalTargetTime)}

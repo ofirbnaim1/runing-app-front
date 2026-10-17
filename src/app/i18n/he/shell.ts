@@ -123,7 +123,7 @@ export const shellHe: Dictionary = {
   "Goal name": "שם היעד",
   "Marathon Sevilla": "מרתון סביליה",
   "Goal date": "תאריך היעד",
-  "Target time": "זמן יעד",
+  "Target time": "זמן מטרה",
   "Use h:mm:ss or mm:ss, for example 1:55:00. Leave empty if unknown.": "יש להזין בפורמט h:mm:ss או mm:ss, למשל 1:55:00. אפשר להשאיר ריק אם לא ידוע.",
   "Training zones & paces": "אזורי אימון וקצבים",
   "Loading training zones...": "טוען אזורי אימון...",
