@@ -25,6 +25,8 @@ import { AssignedWorkoutInlineDetails } from '../components/planning/AssignedWor
 import { SortableColumnHeader, parseDateSortValue, useSortableRows, type SortValue } from '../components/table/sorting';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { CoachUnreadThreads } from '../components/coach/CoachUnreadThreads';
+import { WORKOUT_THREAD_ID } from '../components/workouts/WorkoutThread';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { AthleteFeedbackDetails } from '../components/workouts/AthleteFeedback';
 import {
@@ -332,6 +334,7 @@ export function PlanningAthleteView() {
   const { clubId } = getPlanningSession();
   // Who and how the coach is viewing lives in the URL (athleteId, view, groupId).
   const [initialView] = useState(() => readAthleteViewParams(searchParams.toString()));
+  const [focusConversation] = useState(() => searchParams.get('focus') === 'conversation');
   const [overviewMode, setOverviewMode] = useState<OverviewMode>(initialView.view);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
@@ -774,6 +777,21 @@ export function PlanningAthleteView() {
     setError(t('This workout cannot be opened yet because its details are not available.'));
   };
 
+  // Unread athlete messages: straight to the workout, scrolled to the conversation.
+  const openUnreadThread = (item: { kind: string; id: string }) => {
+    const athleteEmail = selectedAthlete?.email?.trim() || '';
+    if (!athleteEmail) return;
+    const back = { to: `/planning/athlete-view?athleteId=${encodeURIComponent(selectedAthleteId)}`, label: t('Athlete') };
+    const path = item.kind === 'assignment' ? `/workouts/scheduled/${encodeURIComponent(item.id)}` : `/workout/${encodeURIComponent(item.id)}`;
+    navigate({ pathname: path, hash: `#${WORKOUT_THREAD_ID}` }, {
+      state: withBackNavigation({ athleteEmail, clubId, source: 'coach-athlete-overview' }, back),
+    });
+  };
+  const unreadThreadTitle = (item: { kind: string; id: string }) => {
+    const row = overviewRows.find((entry) => (item.kind === 'assignment' ? entry.assignedWorkoutId === item.id : entry.activityId === item.id));
+    return row?.title;
+  };
+
   // Glass week view: the D3 weekly summary rows open through the same routes as the list rows.
   const openWeekRow = (row: WeekWorkoutRow) => {
     const assignment = assignments.find((item) => item.assignedWorkoutId === row.assignedWorkoutId) ?? null;
@@ -843,6 +861,15 @@ export function PlanningAthleteView() {
 
         {error ? (
           <GlassCard padding="sm" role="alert" className="g-small text-missed">{error}</GlassCard>
+        ) : null}
+
+        {isAthleteMode && selectedAthlete?.email ? (
+          <CoachUnreadThreads
+            athleteEmail={selectedAthlete.email.trim()}
+            autoOpenSingle={focusConversation}
+            titleFor={unreadThreadTitle}
+            onOpen={openUnreadThread}
+          />
         ) : null}
 
         <GlassCard padding="sm" className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end">

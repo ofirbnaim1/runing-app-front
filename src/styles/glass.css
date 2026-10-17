@@ -212,6 +212,12 @@ body::after {
     .g-h1 { font-size: 32px; }
   }
 
+  /* Tight tracking is a Latin display habit. Hebrew letters need their natural spacing: with a negative
+     value the last glyph of an RTL title overhangs its box and is shaved at the screen edge. */
+  :is([dir='rtl'], :lang(he)) :is(.g-h1, .g-h2, .g-h3) {
+    letter-spacing: 0;
+  }
+
   .g-h2 {
     margin: 0;
     font-size: 21px;
