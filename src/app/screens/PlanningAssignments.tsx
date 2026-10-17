@@ -63,7 +63,7 @@ import { useCalendarEvents } from '../components/calendar-events/useCalendarEven
 import { eventsOnDate } from '../components/calendar-events/calendar-events';
 import { buildAssignmentsQuery, filterBoardAthletes, type AssignmentsView } from '../components/coach-board/board-grid';
 import { KeySessionBadge } from '../components/planning/KeySessionBadge';
-import { CustomizedBadge, WorkoutCodeChip } from '../components/planning/WorkoutCodeChip';
+import { CustomizedBadge, TargetsRefreshedBadge, WorkoutCodeChip } from '../components/planning/WorkoutCodeChip';
 import { AssignmentContentEditor, type AssignmentContentSaved } from '../components/planning/AssignmentContentEditor';
 import { canEditAssignmentContent, replaceAssignment } from '../components/planning/assignment-edit';
 import {
@@ -1210,6 +1210,7 @@ export function PlanningAssignments() {
                         )}
                         {isKeySession(assignment) ? <KeySessionBadge /> : null}
                         {assignment.isCustomized ? <CustomizedBadge /> : null}
+                        <TargetsRefreshedBadge refreshedAt={assignment.targetsRefreshedAt} />
                         <WorkoutCodeChip code={assignment.code} />
                         <ToneBadge tone={deliveryBadge.tone} plain className="h-auto min-h-6 max-w-full whitespace-normal py-1 text-start">
                           {deliveryBadge.label}

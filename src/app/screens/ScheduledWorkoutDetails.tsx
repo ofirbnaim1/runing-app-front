@@ -18,7 +18,7 @@ import {
 import { GlassCard, GlassLoadingState, PageHeader, Ring, StatTile, StatusBadge, ToneBadge } from '../components/glass';
 import { GarminDeliveryStatus } from '../components/planning/GarminDeliveryStatus';
 import { KeySessionBadge } from '../components/planning/KeySessionBadge';
-import { CustomizedBadge, WorkoutCodeChip } from '../components/planning/WorkoutCodeChip';
+import { CustomizedBadge, TargetsRefreshedBadge, WorkoutCodeChip } from '../components/planning/WorkoutCodeChip';
 import { AssignmentContentEditor, type AssignmentContentSaved } from '../components/planning/AssignmentContentEditor';
 import { canEditAssignmentContent } from '../components/planning/assignment-edit';
 import { getPlanningSession } from '../planning-session';
@@ -313,6 +313,7 @@ export function ScheduledWorkoutDetails() {
             {executionStatus ? <StatusBadge status={executionStatus} /> : null}
             {isKeySession(workout) ? <KeySessionBadge /> : null}
             {!isAthlete && workout.isCustomized ? <CustomizedBadge /> : null}
+            <TargetsRefreshedBadge refreshedAt={workout.targetsRefreshedAt} />
             {!isAthlete ? <WorkoutCodeChip code={workout.code} /> : null}
             {canEdit ? (
               <button type="button" className="g-btn" onClick={() => setEditOpen(true)}>

@@ -37,7 +37,10 @@ test('profile submit stops before upload and save when time validation fails', (
   const guard = source.indexOf('if (hasTimeErrors) return;');
   const upload = source.indexOf('const profileImageUrl = await uploadImageIfNeeded();');
   const save = source.indexOf('updated = await updateMyProfile');
+  // The coach-approval range check on the training anchors also runs before the upload.
+  const metricRanges = source.indexOf('metricRangeError(edit.metric, edit.value)');
   assert.ok(guard > 0 && guard < upload && upload < save);
+  assert.ok(metricRanges > guard && metricRanges < upload);
 });
 
 test('profile editor includes field-specific examples and optional guidance', () => {
