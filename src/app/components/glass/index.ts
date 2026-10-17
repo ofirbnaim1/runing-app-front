@@ -41,3 +41,5 @@ export {
   toPercent,
 } from './glass-utils';
 export type { GlassTone, HrZoneShare, RingGeometry } from './glass-utils';
+export { AppSelect } from '../ui/app-select';
+export type { AppSelectOption, AppSelectProps } from '../ui/app-select';

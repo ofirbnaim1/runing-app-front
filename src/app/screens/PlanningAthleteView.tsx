@@ -69,6 +69,7 @@ import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard
 import { AthleteEventsCard } from '../components/calendar-events/AthleteEventsCard';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
 import { describeNextRace, nextRace } from '../components/calendar-events/calendar-events';
+import { AppSelect } from '../components/glass';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -886,10 +887,10 @@ export function PlanningAthleteView() {
           <div className="g-field min-w-0 lg:w-96">
             <label htmlFor="athlete-view-target">{overviewMode === 'athlete' ? t('Athlete') : t('Group')}</label>
             {overviewMode === 'athlete' ? (
-              <select
+              <AppSelect
                 id="athlete-view-target"
                 value={selectedAthleteId}
-                onChange={(event) => setSelectedAthleteId(event.target.value)}
+                onChange={(selectedValue) => setSelectedAthleteId(selectedValue)}
                 disabled={loadingTargets || sortedAthletes.length === 0}
               >
                 <option value="">{t('Select athlete')}</option>
@@ -898,12 +899,12 @@ export function PlanningAthleteView() {
                     {athleteDisplay(athlete)} ({athlete.email})
                   </option>
                 ))}
-              </select>
+              </AppSelect>
             ) : (
-              <select
+              <AppSelect
                 id="athlete-view-target"
                 value={selectedGroupId}
-                onChange={(event) => setSelectedGroupId(event.target.value)}
+                onChange={(selectedValue) => setSelectedGroupId(selectedValue)}
                 disabled={loadingTargets || sortedGroups.length === 0}
               >
                 <option value="">{t('Select group')}</option>
@@ -912,7 +913,7 @@ export function PlanningAthleteView() {
                     {groupDisplay(group)} ({tn(group.memberCount, '{count} athlete', '{count} athletes')})
                   </option>
                 ))}
-              </select>
+              </AppSelect>
             )}
           </div>
         </GlassCard>
@@ -1010,15 +1011,15 @@ export function PlanningAthleteView() {
             {overviewMode === 'athlete' ? (
               <div className="g-field min-w-0">
                 <label htmlFor="athlete-workout-source">{t('Source')}</label>
-                <select
+                <AppSelect
                   id="athlete-workout-source"
                   value={workoutSource}
-                  onChange={(event) => setWorkoutSource(event.target.value as WorkoutSourceFilter)}
+                  onChange={(selectedValue) => setWorkoutSource(selectedValue as WorkoutSourceFilter)}
                 >
                   <option value="coach">{t('Coach Workouts')}</option>
                   <option value="all">{t('All')}</option>
                   <option value="garmin">{t('Garmin Runs')}</option>
-                </select>
+                </AppSelect>
               </div>
             ) : null}
             <div className="g-field min-w-0">

@@ -1,6 +1,7 @@
 import { getLocale } from '../../i18n/i18n.ts';
 import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
+import { AppSelect } from '../ui/app-select';
 
 export type SortDirection = 'asc' | 'desc';
 export type SortValue = string | number | null | undefined;
@@ -143,16 +144,15 @@ export function MobileSortControl<TKey extends string>({
         <label htmlFor={id} className="g-label shrink-0">
           Sort by
         </label>
-        <select
+        <AppSelect
           id={id}
           value={sortState.key}
-          onChange={(event) => onSortKeyChange(event.target.value as TKey)}
-          className="g-input h-11 min-w-0 flex-1"
+          onChange={(selectedValue) => onSortKeyChange(selectedValue as TKey)} className="min-w-0 flex-1"
         >
           {options.map((option) => (
             <option key={option.key} value={option.key}>{option.label}</option>
           ))}
-        </select>
+        </AppSelect>
         <button
           type="button"
           onClick={onToggleDirection}

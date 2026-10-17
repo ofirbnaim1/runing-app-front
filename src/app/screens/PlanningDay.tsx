@@ -19,6 +19,7 @@ import { getLocale, t, tn } from '../i18n/i18n.ts';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { getPlanningSession } from '../planning-session';
 import { isEndpointUnavailable, toLocalIsoDay } from '../utils/coachGlass';
+import { AppSelect } from '../components/glass';
 import {
   DAY_FILTER_LABELS,
   DAY_FILTERS,
@@ -316,28 +317,26 @@ export function PlanningDay() {
 
               <div className={`grid min-w-0 gap-2 ${hasGroups ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 {hasGroups ? (
-                  <select
-                    className="g-input h-11 min-w-0 text-base md:text-[13.5px]"
+                  <AppSelect className="min-w-0"
                     aria-label={t('Group')}
                     value={groupId}
-                    onChange={(event) => setGroupId(event.target.value)}
+                    onChange={(selectedValue) => setGroupId(selectedValue)}
                   >
                     <option value="">{t('All groups')}</option>
                     {data.groups.map((group) => (
                       <option key={group.groupId} value={group.groupId}>{group.name}</option>
                     ))}
-                  </select>
+                  </AppSelect>
                 ) : null}
-                <select
-                  className="g-input h-11 min-w-0 text-base md:text-[13.5px]"
+                <AppSelect className="min-w-0"
                   aria-label={t('Sort')}
                   value={sort}
-                  onChange={(event) => { if (isDaySort(event.target.value)) setSort(event.target.value); }}
+                  onChange={(selectedValue) => { if (isDaySort(selectedValue)) setSort(selectedValue); }}
                 >
                   {DAY_SORTS.map((option) => (
                     <option key={option.value} value={option.value}>{t(option.label)}</option>
                   ))}
-                </select>
+                </AppSelect>
               </div>
 
               {visible.length === 0 ? (

@@ -43,6 +43,7 @@ import { TrainingPlanApplyDialog } from './TrainingPlanApplyDialog';
 import { addDaysIso, todayIsoDate } from './assignment-board';
 import { startOfWeek } from './schedule-weeks';
 import { scheduleAthleteName } from './schedule-dialog-state';
+import { AppSelect } from '../ui/app-select';
 import {
   describePlanApplyDone,
   draftFromPlan,
@@ -477,12 +478,12 @@ function FromCalendarDialog({ open, onOpenChange, athletes, onCreated }: FromCal
         <div className="flex min-w-0 flex-col gap-3">
           <label className="g-field">
             <span className="g-field-label">{t('Athlete')}</span>
-            <select value={athleteId} onChange={(event) => setAthleteId(event.target.value)} className={INPUT_CLASS}>
+            <AppSelect value={athleteId} onChange={(selectedValue) => setAthleteId(selectedValue)}>
               <option value="">{t('Choose an athlete')}</option>
               {sorted.map((athlete) => (
                 <option key={athlete.athleteId} value={athlete.athleteId}>{scheduleAthleteName(athlete)}</option>
               ))}
-            </select>
+            </AppSelect>
           </label>
           <label className="g-field">
             <span className="g-field-label">{t('Plan name')}</span>

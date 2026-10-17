@@ -13,6 +13,7 @@ import { WorkoutCodeChip } from './WorkoutCodeChip';
 import { formatWorkoutMeta } from './WorkoutStructureBar';
 import { filterAndSortLibrary } from './library-filters';
 import { ALL_FOLDERS_ID, SYSTEM_FOLDERS, UNFILED_FOLDER_ID, customFolderOptions } from './library-folders';
+import { AppSelect } from '../ui/app-select';
 
 type PlanWorkoutPickerProps = {
   open: boolean;
@@ -57,10 +58,9 @@ export function PlanWorkoutPicker({ open, onOpenChange, templates, folders, dest
           </label>
           <label className="g-field">
             <span className="g-field-label">{t('Folder')}</span>
-            <select
+            <AppSelect
               value={folderId}
-              onChange={(event) => setFolderId(event.target.value)}
-              className="g-input h-11 text-base md:text-[13.5px]"
+              onChange={(selectedValue) => setFolderId(selectedValue)}
             >
               <option value={ALL_FOLDERS_ID}>{t('All workouts')}</option>
               {customOptions.map((option) => (
@@ -70,7 +70,7 @@ export function PlanWorkoutPicker({ open, onOpenChange, templates, folders, dest
                 <option key={option.id} value={option.id}>{t(option.label)}</option>
               ))}
               <option value={UNFILED_FOLDER_ID}>{t('No folder')}</option>
-            </select>
+            </AppSelect>
           </label>
           {active.length === 0 ? (
             <p className="g-small g-muted m-0">{t('Your Library is empty. Create a workout in the Workouts tab first.')}</p>

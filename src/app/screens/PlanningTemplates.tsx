@@ -78,6 +78,7 @@ import { createAsyncActionGate } from '../utils/asyncActionGate';
 import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planning/workout-library-actions';
 import { GLOSSARY } from '../copy/glossary';
 import { t, tn } from '../i18n/i18n.ts';
+import { AppSelect } from '../components/glass';
 
 // The Library is where coaches build workouts and schedule them: Library → Schedule → done,
 // without changing screens. Saving stays here and offers "Schedule now"; nothing makes a
@@ -738,11 +739,10 @@ export function PlanningTemplates() {
           </DialogHeader>
           <label className="g-field" htmlFor="move-folder">
             <span className="g-field-label">{t('Folder')}</span>
-            <select
+            <AppSelect
               id="move-folder"
               value={moveFolderId}
-              onChange={(event) => setMoveFolderId(event.target.value)}
-              className={INPUT_CLASS}
+              onChange={(selectedValue) => setMoveFolderId(selectedValue)}
             >
               <option value="">{t('No folder')}</option>
               {folderSelectOptions(folders).map((option) => (
@@ -750,7 +750,7 @@ export function PlanningTemplates() {
                   {option.kind === 'system' ? t(option.label) : option.label}
                 </option>
               ))}
-            </select>
+            </AppSelect>
           </label>
           <DialogFooter className="gap-2">
             <button type="button" className="g-btn" onClick={() => setMoveTarget(null)}>{t('Cancel')}</button>
