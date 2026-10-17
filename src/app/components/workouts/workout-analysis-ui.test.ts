@@ -17,8 +17,8 @@ test('scrubbing is Garmin-grade: touch drag, crosshair, dots, keyboard, pinned r
   assert.match(charts, /event\.key === 'Home' \|\| event\.key === 'End'/);
   assert.match(charts, /event\.key === 'Escape'/);
   // The readout sits above the plot (never under the finger) and lists every value.
-  assert.match(charts, /<ScrubReadout readout=\{readout\} \/>/);
-  for (const key of ['time', 'distance', 'pace', 'hr', 'elevation', 'grade']) assert.ok(charts.includes(`key: '${key}'`), key);
+  assert.match(charts, /<ScrubReadout readout=\{readout\} points=\{points\} \/>/);
+  for (const key of ['time', 'distance', 'pace', 'hr', 'elevation', 'grade', 'cadence']) assert.ok(charts.includes(`key: '${key}'`), key);
   assert.match(charts, /data-testid="stream-scrub-hint"/);
   assert.match(charts, /t\('Drag across the chart'\)/);
   // The map marker stays in sync through the raw stream index.
