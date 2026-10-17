@@ -340,7 +340,7 @@ function RosterHandled({ row }: { row: RosterRow }) {
   return (
     <span className="g-small g-muted inline-flex min-w-0 items-center gap-1" data-handled="">
       <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span className="truncate">{t('Handled: {reasons}', { reasons: row.handledReasons.map(describeAttentionReason).join(' · ') })}</span>
+      <span className="break-words">{t('Handled: {reasons}', { reasons: row.handledReasons.map(describeAttentionReason).join(' · ') })}</span>
     </span>
   );
 }
@@ -888,6 +888,24 @@ export function PlanningAthletes() {
     pbMarathonDate: form.marathonDate,
   };
 
+  // The suggested next step under an athlete's name. When nothing is planned it is a link that opens the
+  // scheduling screen with this athlete selected; other steps stay descriptive text.
+  const renderAttentionAction = (row: RosterRow) => {
+    const reason = getMostUrgentReason(row.flags);
+    const text = getAttentionReasonInfo(sortReasonsByUrgency(row.flags)[0]).action;
+    if (reason !== 'no_upcoming_plan') return <span className="g-small break-words text-g-accent">{text}</span>;
+    return (
+      <Link
+        className="g-small inline-flex min-h-[44px] items-center break-words text-g-accent underline-offset-2 hover:underline lg:min-h-0"
+        to={getAttentionLink(reason, row.athleteId).to}
+        state={withBackNavigation({}, rosterBack())}
+        aria-label={`${text}: ${row.name}`}
+      >
+        {text}
+      </Link>
+    );
+  };
+
   const renderRowActions = (row: RosterRow) => {
     const athlete = athleteById.get(row.athleteId);
     // A workout that never reached Garmin gets a direct way to resend it.
@@ -1102,11 +1120,11 @@ export function PlanningAthletes() {
                           <div className="flex min-w-0 items-center gap-3">
                             <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
                             <div className="flex min-w-0 flex-col">
-                              <span className="truncate text-g-text">{row.name}</span>
+                              <span className="break-words text-g-text">{row.name}</span>
                               {row.flags.length > 0 ? (
                                 <>
-                                  <span className="g-small truncate text-partial">{sortReasonsByUrgency(row.flags).map(describeAttentionReason).join(' · ')}</span>
-                                  <span className="g-small truncate text-g-accent">{getAttentionReasonInfo(sortReasonsByUrgency(row.flags)[0]).action}</span>
+                                  <span className="g-small break-words text-partial">{sortReasonsByUrgency(row.flags).map(describeAttentionReason).join(' · ')}</span>
+                                  {renderAttentionAction(row)}
                                 </>
                               ) : null}
                               <RosterHandled row={row} />
@@ -1158,8 +1176,8 @@ export function PlanningAthletes() {
                     </label>
                     <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
                     <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="g-h3 truncate">{row.name}</span>
-                      <span className="g-small g-muted truncate">{meta || row.email}</span>
+                      <span className="g-h3 break-words">{row.name}</span>
+                      <span className="g-small g-muted break-words">{meta || row.email}</span>
                     </div>
                   </div>
                   <PlanScoresInline scores={scores} />
@@ -1177,7 +1195,7 @@ export function PlanningAthletes() {
                           <AttentionReasonBadge key={flag} reason={flag} />
                         ))}
                       </div>
-                      <span className="g-small text-g-accent">{getAttentionReasonInfo(sortReasonsByUrgency(row.flags)[0]).action}</span>
+                      {renderAttentionAction(row)}
                     </div>
                   ) : null}
                   <RosterHandled row={row} />

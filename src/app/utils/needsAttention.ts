@@ -141,8 +141,8 @@ export type AttentionLink = { to: string; label: string };
 
 /**
  * Where the coach acts on an athlete's most urgent reason: a failed delivery opens the athlete's
- * scheduled workouts (list view) to resend it; nothing planned opens the athlete, where "Assign
- * workout" schedules for them; anything else opens the athlete (their runs, feedback and load).
+ * scheduled workouts (list view) to resend it; nothing planned opens the scheduling screen
+ * with that athlete selected; anything else opens the athlete (their runs, feedback and load).
  */
 export function getAttentionLink(reason: string | null | undefined, athleteId: string): AttentionLink {
   const id = encodeURIComponent(athleteId);
@@ -150,7 +150,7 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
     case 'delivery_failed':
       return { to: `/planning/assignments?athleteId=${id}&view=list`, label: t('Resend') };
     case 'no_upcoming_plan':
-      return { to: `/planning/athlete-view?athleteId=${id}`, label: t('Schedule') };
+      return { to: `/planning/assignments?athleteId=${id}`, label: t('Schedule') };
     case 'new_comment':
       // The athlete page lists the workouts with unread messages and opens the conversation itself.
       return { to: `/planning/athlete-view?athleteId=${id}&focus=conversation`, label: t('Open the conversation') };

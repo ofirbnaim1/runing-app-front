@@ -25,7 +25,7 @@ test('the week screen loads plan, runs, target and goal, with skeleton, error, e
   assert.match(screen, /aria-current=\{day\.isToday/);
   assert.match(screen, /t\('Rest day'\)/);
   assert.match(screen, /\/workouts\/scheduled\/\$\{entry\.assignedWorkoutId\}/);
-  assert.match(screen, //workout/${targetId}/);
+  assert.match(screen, /\/workout\/\$\{targetId\}/);
 });
 
 test('the week never shows VDOT', () => {
