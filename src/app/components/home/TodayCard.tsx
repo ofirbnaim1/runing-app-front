@@ -58,11 +58,11 @@ function paceClock(secondsPerKm: number | null) {
 function StepBar({ segments }: { segments: StepBarSegment[] }) {
   if (segments.length === 0) return null;
   return (
-    <div className="flex h-9 w-full min-w-0 gap-1" role="img" aria-label={t('Workout structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })} data-testid="today-step-bar">
+    <div className="flex h-9 w-full min-w-0 max-w-full gap-1 overflow-hidden" role="img" aria-label={t('Workout structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })} data-testid="today-step-bar">
       {segments.map((segment) => (
         <span
           key={segment.key}
-          className="min-w-[4px] rounded-md"
+          className="min-w-[2px] rounded-md"
           style={{ flexGrow: segment.percent, flexBasis: 0, background: segment.kind === 'work' ? 'var(--g-partial)' : 'rgba(147,164,255,0.28)' }}
           title={segment.label}
         />

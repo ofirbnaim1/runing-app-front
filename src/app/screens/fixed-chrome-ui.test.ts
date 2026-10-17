@@ -46,3 +46,12 @@ test('the bottom nav steps aside while a text field has focus', () => {
   assert.equal(isKeyboardField(field('BUTTON')), false);
   assert.equal(isKeyboardField(null), false);
 });
+
+test('structure bars condense and clip so a many-step workout never widens the page', () => {
+  for (const file of ['src/app/screens/ScheduledWorkoutDetails.tsx', 'src/app/components/week/WeekEntryCard.tsx']) {
+    const source = read(file);
+    assert.match(source, /condenseStructureSegments\(/, file);
+    assert.match(source, /overflow-hidden/, file);
+    assert.doesNotMatch(source, /min-w-\[6px\]/, file);
+  }
+});

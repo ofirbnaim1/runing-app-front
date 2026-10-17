@@ -3,7 +3,7 @@ import type { AssignedWorkout } from '../../api/planning-contracts';
 import { StatusBadge, ToneBadge } from '../glass';
 import { KeySessionBadge } from '../planning/KeySessionBadge';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
-import { buildWorkoutStructureSegments, findMainTargetPace, type StructureSegmentKind } from '../planning/workout-structure';
+import { buildWorkoutStructureSegments, condenseStructureSegments, findMainTargetPace, structureBarGap, type StructureSegmentKind } from '../planning/workout-structure';
 import { isKeySession } from '../planning/key-session';
 import { cn } from '../ui/utils';
 import { formatDistanceValue, formatDuration, formatPace, formatPaceText } from '../../utils/formatters';
@@ -53,6 +53,7 @@ export type WeekEntryCardProps = {
 export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntryCardProps) {
   const steps = detail?.resolvedSteps ?? [];
   const segments = buildWorkoutStructureSegments(steps);
+  const barSegments = condenseStructureSegments(segments);
   const mainPace = findMainTargetPace(steps);
   const keySession = isKeySession(detail);
   const typeLabel = workoutTypeLabel(detail?.workoutType);
@@ -96,13 +97,14 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
 
       {segments.length > 0 ? (
         <div
-          className="flex h-3 min-w-0 gap-[3px] ps-1.5"
+          className="flex h-3 min-w-0 max-w-full overflow-hidden ps-1.5"
+          style={{ gap: structureBarGap(barSegments.length) }}
           role="img"
           aria-label={t('Structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })}
           data-testid="week-entry-structure"
         >
-          {segments.map((segment) => (
-            <span key={segment.key} className={cn('min-w-[4px] rounded-[4px]', SEGMENT_CLASS[segment.kind])} style={{ flexGrow: segment.weight, flexBasis: 0 }} />
+          {barSegments.map((segment) => (
+            <span key={segment.key} className={cn('min-w-[2px] rounded-[4px]', SEGMENT_CLASS[segment.kind])} style={{ flexGrow: segment.weight, flexBasis: 0 }} />
           ))}
         </div>
       ) : entry.targetSummary ? (

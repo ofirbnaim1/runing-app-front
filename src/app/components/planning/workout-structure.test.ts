@@ -1,11 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  MAX_STRUCTURE_BARS,
   buildWorkoutStructureSegments,
+  condenseStructureSegments,
   countExpandedSteps,
   estimateStepSeconds,
   findMainTargetPace,
   getStructureSegmentKind,
+  structureBarGap,
 } from './workout-structure.ts';
 
 type Step = Parameters<typeof countExpandedSteps>[0][number];
@@ -78,4 +81,26 @@ test('no main target pace without a paced work step', () => {
   assert.equal(findMainTargetPace([step({ stepType: 'warmup', resolvedPaceSecondsPerKm: 330 })]), null);
   assert.equal(findMainTargetPace([]), null);
   assert.deepEqual(buildWorkoutStructureSegments([]), []);
+});
+
+test('a workout with many steps condenses to a bar that fits a phone and keeps order and totals', () => {
+  const many = Array.from({ length: 4 }, (_, block) => ({
+    ...step({ stepKey: `rep${block}`, stepType: 'repeat', repeatCount: 20 }),
+    children: [step({ stepKey: 'w', stepType: 'run', durationKind: 'time', durationValue: 60, durationUnit: 'seconds' }), step({ stepKey: 'r', stepType: 'recover', durationKind: 'time', durationValue: 30, durationUnit: 'seconds' })],
+  }));
+  const segments = buildWorkoutStructureSegments(many);
+  assert.equal(segments.length, 160);
+  const bars = condenseStructureSegments(segments);
+  assert.ok(bars.length <= MAX_STRUCTURE_BARS, `got ${bars.length}`);
+  assert.equal(Math.round(bars.reduce((sum, bar) => sum + bar.weight, 0)), Math.round(segments.reduce((sum, segment) => sum + segment.weight, 0)));
+  assert.equal(new Set(bars.map((bar) => bar.key)).size, bars.length, 'keys stay unique');
+  // 40 bars at 2px each plus hairline gaps is far narrower than a 360px phone card.
+  assert.ok(bars.length * 2 + (bars.length - 1) * structureBarGap(bars.length) < 200);
+});
+
+test('short structures are left alone', () => {
+  const few = buildWorkoutStructureSegments([step({ stepType: 'warmup' }), step({ stepType: 'run' }), step({ stepType: 'cooldown' })]);
+  assert.deepEqual(condenseStructureSegments(few), few);
+  assert.equal(structureBarGap(8), 4);
+  assert.equal(structureBarGap(40), 1);
 });

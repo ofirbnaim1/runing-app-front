@@ -141,3 +141,37 @@ export function findMainTargetPace(steps: ReadonlyArray<StepLike>): MainTargetPa
     workSharePercent: totalSeconds > 0 ? Math.round((workSeconds / totalSeconds) * 100) : 0,
   };
 }
+
+/** Most blocks a structure bar draws. More than this and neighbours are merged so the bar fits any phone. */
+export const MAX_STRUCTURE_BARS = 40;
+
+/**
+ * Merges runs of neighbouring segments (never reorders) until there are at most `max`, so a workout
+ * with dozens of steps still fits its card. A merged block keeps the kind that holds most of its time.
+ */
+export function condenseStructureSegments(segments: ReadonlyArray<StructureSegment>, max = MAX_STRUCTURE_BARS): StructureSegment[] {
+  if (segments.length <= max || max < 1) return [...segments];
+  const group = Math.ceil(segments.length / max);
+  const merged: StructureSegment[] = [];
+  for (let start = 0; start < segments.length; start += group) {
+    const chunk = segments.slice(start, start + group);
+    const weightByKind = new Map<StructureSegmentKind, number>();
+    chunk.forEach((segment) => weightByKind.set(segment.kind, (weightByKind.get(segment.kind) ?? 0) + segment.weight));
+    const kind = [...weightByKind.entries()].sort((left, right) => right[1] - left[1])[0][0];
+    merged.push({
+      key: `${chunk[0].key}+${chunk.length}`,
+      kind,
+      weight: chunk.reduce((sum, segment) => sum + segment.weight, 0),
+      percent: Math.round(chunk.reduce((sum, segment) => sum + segment.percent, 0) * 10) / 10,
+      label: chunk.length === 1 ? chunk[0].label : `${chunk[0].label} … ${chunk[chunk.length - 1].label}`,
+    });
+  }
+  return merged;
+}
+
+/** Space between blocks in px: roomy for a few steps, hairline for many. */
+export function structureBarGap(count: number): number {
+  if (count <= 16) return 4;
+  if (count <= 28) return 2;
+  return 1;
+}

@@ -11,8 +11,10 @@ import { readExecutionStatus } from '../api/execution-status';
 import { buildAthleteWorkoutStepItems, type AthleteWorkoutStepItem } from '../components/planning/workout-preview';
 import {
   buildWorkoutStructureSegments,
+  condenseStructureSegments,
   countExpandedSteps,
   findMainTargetPace,
+  structureBarGap,
   type StructureSegmentKind,
 } from '../components/planning/workout-structure';
 import { GlassCard, GlassLoadingState, PageHeader, Ring, StatTile, StatusBadge, ToneBadge } from '../components/glass';
@@ -195,6 +197,8 @@ export function ScheduledWorkoutDetails() {
   const steps = workout?.resolvedSteps ?? [];
   const stepItems = useMemo(() => buildAthleteWorkoutStepItems(steps), [steps]);
   const segments = useMemo(() => buildWorkoutStructureSegments(steps), [steps]);
+  // Dozens of steps would be wider than a phone: neighbours merge until the bar fits its card.
+  const barSegments = useMemo(() => condenseStructureSegments(segments), [segments]);
   const mainPace = useMemo(() => findMainTargetPace(steps), [steps]);
   const stepCount = useMemo(() => countExpandedSteps(steps), [steps]);
 
@@ -367,11 +371,17 @@ export function ScheduledWorkoutDetails() {
             </div>
 
             {segments.length > 0 ? (
-              <div className="flex h-9 min-w-0 gap-1" role="img" aria-label={t('Structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })}>
-                {segments.map((segment) => (
+              <div
+                className="flex h-9 w-full min-w-0 max-w-full overflow-hidden"
+                style={{ gap: structureBarGap(barSegments.length) }}
+                role="img"
+                aria-label={t('Structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })}
+                data-testid="scheduled-structure-bar"
+              >
+                {barSegments.map((segment) => (
                   <span
                     key={segment.key}
-                    className={cn('min-w-[6px] rounded-[8px]', SEGMENT_CLASS[segment.kind])}
+                    className={cn('min-w-[2px] rounded-[6px]', SEGMENT_CLASS[segment.kind])}
                     style={{ flexGrow: segment.weight, flexBasis: 0 }}
                   />
                 ))}
