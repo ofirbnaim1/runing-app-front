@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronRight, FileText, KeyRound, Languages, Loader2, LogOut, Ruler, Satellite, ShieldCheck, Unplug } from 'lucide-react';
 import { Link, useNavigate } from 'react-router';
-import { GlassAvatar, PageHeader, ToneBadge } from '../components/glass';
+import { CollapsibleCard, GlassAvatar, PageHeader, ToneBadge } from '../components/glass';
 import { disconnectGarmin, fetchGarminConnectionStatus } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import type { GarminConnectionStatusDto } from '../api/contracts';
@@ -11,6 +11,7 @@ import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermi
 import { getLocale, t, tk } from '../i18n/i18n.ts';
 import { LanguageToggle } from '../i18n/LanguageToggle';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
+import { ClubLogoCard } from '../components/club/ClubLogoCard';
 
 // Settings answers "how does the app behave": units, Garmin, password, language, sign out.
 // Who the person is (name, photo, running profile, goals) lives on /profile, linked at the top.
@@ -127,8 +128,7 @@ export function Settings() {
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
         {isAthlete ? (
-          <section id="settings-garmin" aria-labelledby="settings-garmin-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-3">
-            <h2 id="settings-garmin-title" className="g-label m-0">{t('Garmin')}</h2>
+          <CollapsibleCard cardId="settings-garmin" storageId="settings.garmin" title={t('Garmin')} defaultOpen forceOpen={confirmingDisconnect || Boolean(disconnectError)}>
             <div className="flex min-w-0 items-start gap-3">
               <Satellite className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
               <div className="min-w-0 flex-1">
@@ -214,13 +214,14 @@ export function Settings() {
                 </button>
               )
             ) : null}
-          </section>
+          </CollapsibleCard>
         ) : null}
 
         <div className="flex min-w-0 flex-col gap-4">
-          <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} />
-          <section aria-labelledby="settings-app-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-1">
-            <h2 id="settings-app-title" className="g-label m-0">{t('App')}</h2>
+          {/* Only the first card of the page starts open: Garmin for athletes, notifications for coaches. */}
+          <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} collapsible defaultOpen={!isAthlete} />
+          {!isAthlete && authContext?.club?.clubId ? <ClubLogoCard /> : null}
+          <CollapsibleCard cardId="settings-app" storageId="settings.app" title={t('App')}>
             <div className="g-list flex min-w-0 flex-col">
               <div className={`${rowClass} text-g-text`}>
                 <Ruler className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
@@ -233,10 +234,9 @@ export function Settings() {
                 <LanguageToggle className="shrink-0" />
               </div>
             </div>
-          </section>
+          </CollapsibleCard>
 
-          <section id="settings" aria-labelledby="settings-account-title" className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-1">
-            <h2 id="settings-account-title" className="g-label m-0">{t('Account')}</h2>
+          <CollapsibleCard cardId="settings" storageId="settings.account" title={t('Account')}>
             <div className="g-list flex min-w-0 flex-col">
               <Link to="/change-password" className={`${rowClass} text-g-text hover:text-g-accent`}>
                 <KeyRound className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
@@ -261,7 +261,7 @@ export function Settings() {
                 <span className="min-w-0 flex-1">{t('Sign out')}</span>
               </button>
             </div>
-          </section>
+          </CollapsibleCard>
         </div>
       </div>
     </div>

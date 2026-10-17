@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { ChevronLeft, ChevronRight, Copy, Download, ImagePlus, Share2 } from 'lucide-react';
+import { BarChart3, ChevronLeft, ChevronRight, Copy, Download, ImagePlus, Share2 } from 'lucide-react';
 import type { WorkoutDetailsDto, WorkoutStreamDto } from '../../api/contracts';
-import { fetchWorkoutStreams } from '../../api/runcompare';
+import { fetchClubBranding, fetchWorkoutStreams } from '../../api/runcompare';
+import { getAthletePlannedWorkoutDetail } from '../../api/coach';
+import { useSession } from '../../session-provider';
+import { buildWorkoutStructureSegments, condenseStructureSegments } from '../planning/workout-structure';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { extractRouteSamples } from '../../utils/streamOverlay';
 import { t } from '../../i18n/i18n.ts';
 import {
-  buildShareStats, DEFAULT_FRAMING, elevationGain, resolveShareSize, SHARE_SIZES,
+  buildShareStats, DEFAULT_FRAMING, elevationGain, mainSetOf, resolveShareSize, SHARE_SIZES,
   type PhotoFraming, type ShareSizeId,
 } from './shareCardModel';
 import {
@@ -15,7 +18,9 @@ import {
   type ShareBackground, type ShareCardData, type ShareImage,
 } from './shareCardRender';
 
-type BgKind = 'photo' | 'gradient' | 'transparent';
+type BgKind = 'photo' | 'gradient' | 'structure' | 'transparent';
+
+const BRANDING_REFETCH_MS = 8 * 60 * 1000; // the logo URL is presigned for about 10 minutes
 
 interface ShareComposerProps {
   workout: WorkoutDetailsDto;
@@ -56,6 +61,13 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
   const [stream, setStream] = useState<WorkoutStreamDto | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [fontsReady, setFontsReady] = useState(false);
+  const { authContext } = useSession();
+  const clubId = authContext?.activeClub?.clubId?.trim() || authContext?.club?.clubId?.trim() || '';
+  const sharerName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || '';
+  const [brandName, setBrandName] = useState('');
+  const [logo, setLogo] = useState<ShareImage | null>(null);
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [structureBars, setStructureBars] = useState<Array<{ kind: 'easy' | 'work' | 'recovery'; weight: number }>>([]);
   const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -71,6 +83,46 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
     fetchWorkoutStreams(athleteEmail, workout.activityId).then((next) => { if (!cancelled) setStream(next); }).catch(() => { /* the card still works without a trace */ });
     return () => { cancelled = true; };
   }, [athleteEmail, workout.activityId]);
+
+  // Club branding: fetched fresh each time the composer opens and again before the presigned logo URL expires.
+  useEffect(() => {
+    if (!open) return undefined;
+    let cancelled = false;
+    const load = () => {
+      fetchClubBranding().then(async (branding) => {
+        if (cancelled) return;
+        setBrandName(branding.clubName?.trim() || '');
+        setLogoFailed(false);
+        const url = branding.clubLogoUrl?.trim();
+        if (!url) { setLogo(null); return; }
+        try {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.src = url;
+          await img.decode();
+          if (!cancelled) setLogo(img);
+        } catch { if (!cancelled) setLogo(null); /* no CORS-safe logo: the club name alone is shown */ }
+      }).catch(() => { if (!cancelled) { setBrandName(''); setLogo(null); } });
+    };
+    load();
+    const timer = window.setInterval(load, BRANDING_REFETCH_MS);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [open]);
+
+  // The planned structure of the workout this run was linked to (for the structure background).
+  useEffect(() => {
+    const assignedId = workout.assignedWorkoutId?.trim();
+    if (!assignedId || !athleteEmail || !clubId) return undefined;
+    let cancelled = false;
+    getAthletePlannedWorkoutDetail(assignedId, { clubId, athleteEmail })
+      .then((planned) => {
+        if (cancelled) return;
+        const segments = mainSetOf(condenseStructureSegments(buildWorkoutStructureSegments(planned.resolvedSteps ?? [])));
+        setStructureBars(segments.map((s) => ({ kind: s.kind, weight: s.weight })));
+      })
+      .catch(() => { /* the structure background just stays unavailable */ });
+    return () => { cancelled = true; };
+  }, [workout.assignedWorkoutId, athleteEmail, clubId]);
 
   const data = useMemo<ShareCardData>(() => {
     const points = stream?.points ?? [];
@@ -94,16 +146,19 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
       series,
       labels: {
         distance: t('Distance'), time: t('Time'), pace: t('Avg pace'), hr: t('Avg HR'), elevation: t('Elevation'),
-        km: t('km'), perKm: t('/km'), bpm: t('bpm (short)'), meters: t('m (meters)'), appMark: 'RUNCOMPARE',
+        km: t('km'), perKm: t('/km'), bpm: t('bpm (short)'), meters: t('m (meters)'),
       },
+      // A club shows its name and logo; an athlete without a club shows only their own name.
+      brand: { name: brandName || sharerName, logo: logoFailed ? null : logo },
     };
-  }, [stream, workout, title, dateText]);
+  }, [stream, workout, title, dateText, brandName, sharerName, logo, logoFailed]);
 
   const background = useMemo<ShareBackground>(() => {
     if (bgKind === 'photo' && image) return { kind: 'photo', image, framing };
     if (bgKind === 'transparent') return { kind: 'transparent' };
+    if (bgKind === 'structure' && structureBars.length > 0) return { kind: 'structure', index: gradient, bars: structureBars };
     return { kind: 'gradient', index: gradient };
-  }, [bgKind, image, framing, gradient]);
+  }, [bgKind, image, framing, gradient, structureBars]);
 
   // Live preview (cheap, synchronous).
   useEffect(() => {
@@ -127,12 +182,17 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
     const timer = window.setTimeout(() => {
       renderShareBlob({ size, background, template, data })
         .then((next) => { if (!cancelled) setBlob(next); })
-        .catch(() => { if (!cancelled) setMessage({ kind: 'error', text: t('Could not create the image.') }); });
+        .catch(() => {
+          if (cancelled) return;
+          // A logo from another origin without CORS taints the canvas and the export throws: retry with the club name only.
+          if (logo && !logoFailed) { setLogoFailed(true); return; }
+          setMessage({ kind: 'error', text: t('Could not create the image.') });
+        });
     }, 220);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [size, background, template, data, fontsReady]);
+  }, [size, background, template, data, fontsReady, logo, logoFailed]);
 
-  const fileName = `runcompare-${(workout.localDate || workout.activityDate || workout.date || 'run').slice(0, 10)}.png`;
+  const fileName = `run-${(workout.localDate || workout.activityDate || workout.date || 'run').slice(0, 10)}.png`;
   const file = useMemo(() => (blob ? new File([blob], fileName, { type: 'image/png' }) : null), [blob, fileName]);
   const canNativeShare = Boolean(file && typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] }));
   const canCopy = typeof ClipboardItem !== 'undefined' && typeof navigator !== 'undefined' && Boolean(navigator.clipboard?.write);
@@ -241,8 +301,11 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
           </button>
           <input ref={fileRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={onPickFile} data-testid="share-photo-input" />
           {SHARE_GRADIENTS.map((g, i) => (
-            <button key={g.id} type="button" aria-label={t('Gradient background {n}', { n: i + 1 })} aria-pressed={bgKind === 'gradient' && gradient === i} onClick={() => { setGradient(i); setBgKind('gradient'); }} className={`${swatch} ${bgKind === 'gradient' && gradient === i ? 'border-[var(--g-accent-strong)] scale-110' : 'border-transparent'}`} style={{ background: `linear-gradient(135deg, ${g.stops[0]}, ${g.stops[1]} 50%, ${g.stops[2]})` }} />
+            <button key={g.id} type="button" aria-label={t('Gradient background {n}', { n: i + 1 })} aria-pressed={bgKind === 'gradient' && gradient === i} onClick={() => { setGradient(i); setBgKind(bgKind === 'structure' ? 'structure' : 'gradient'); }} className={`${swatch} ${(bgKind === 'gradient' || bgKind === 'structure') && gradient === i ? 'border-[var(--g-accent-strong)] scale-110' : 'border-transparent'}`} style={{ background: `linear-gradient(135deg, ${g.stops[0]}, ${g.stops[1]} 50%, ${g.stops[2]})` }} />
           ))}
+          <button type="button" aria-label={t('Structure of the main set')} title={structureBars.length > 0 ? t('Structure of the main set') : t('No planned workout structure for this run')} aria-pressed={bgKind === 'structure'} disabled={structureBars.length === 0} onClick={() => setBgKind('structure')} className={`${swatch} flex items-center justify-center disabled:opacity-40 ${bgKind === 'structure' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`}>
+            <BarChart3 aria-hidden="true" className="h-5 w-5" />
+          </button>
           <button type="button" aria-label={t('Transparent sticker for stories')} title={t('Transparent sticker')} aria-pressed={bgKind === 'transparent'} onClick={() => setBgKind('transparent')} className={`${swatch} ${bgKind === 'transparent' ? 'border-[var(--g-accent-strong)] scale-110' : 'border-[var(--g-hair)]'}`} style={{ backgroundImage: 'repeating-conic-gradient(#999 0% 25%, #eee 0% 50%)', backgroundSize: '12px 12px' }} />
         </div>
 

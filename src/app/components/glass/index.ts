@@ -1,6 +1,8 @@
 // Glass design system components. Styling lives in src/styles/glass.css (g-* classes);
 // usage and layout rules are documented in docs/glass-design-system.md.
 export { GlassCard } from './GlassCard';
+export { CollapsibleCard } from './CollapsibleCard';
+export type { CollapsibleCardProps } from './CollapsibleCard';
 export type { GlassCardProps, GlassPadding, GlassSurface } from './GlassCard';
 export { PageHeader } from './PageHeader';
 export type { PageHeaderProps } from './PageHeader';

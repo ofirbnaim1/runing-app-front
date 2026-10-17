@@ -281,6 +281,19 @@ export interface ProfileImageUploadUrlResponseDto {
   profileImageUrl: string;
 }
 
+/** GET /api/club/branding. The logo URL is presigned (about 10 minutes): refetch, never cache it long. All null without a club. */
+export interface ClubBrandingDto {
+  clubId: string | null;
+  clubName: string | null;
+  clubLogoUrl: string | null;
+}
+
+export interface ClubLogoUploadUrlResponseDto {
+  uploadUrl: string;
+  objectKey: string;
+  contentType: string;
+}
+
 export interface ClubMemberItemDto {
   userId: string;
   athleteId: string;

@@ -1,4 +1,5 @@
-import { Activity, Gauge, HeartPulse } from 'lucide-react';
+import { useId, useState } from 'react';
+import { Activity, ChevronDown, Gauge, HeartPulse } from 'lucide-react';
 import type { AthleteTrainingProfileDto } from '../../api/contracts';
 import { GlassEmptyState, GlassLoadingState } from '../glass';
 import {
@@ -6,6 +7,7 @@ import {
   mapPaceTableForDisplay,
   mapZonesForDisplay,
 } from '../../utils/trainingProfile';
+import { readCardOpen, writeCardOpen } from '../../utils/collapsibleState';
 import { t } from '../../i18n/i18n.ts';
 
 export type TrainingProfileState =
@@ -17,13 +19,34 @@ type TrainingProfileSectionProps = {
   state: TrainingProfileState;
   /** Anchor of the heart-rate inputs, used by the empty-state link. */
   inputsHref?: string;
+  /** Profile screen: the section folds away (closed by default, remembered). Default off. */
+  collapsible?: boolean;
 };
 
 /** D5 training section of the athlete Profile: HR zones card and the training pace table. */
-export function TrainingProfileSection({ state, inputsHref = '#running-details' }: TrainingProfileSectionProps) {
+export function TrainingProfileSection({ state, inputsHref = '#running-details', collapsible = false }: TrainingProfileSectionProps) {
+  const uid = useId();
+  const bodyId = `${uid}-body`;
+  const [open, setOpen] = useState(() => !collapsible || readCardOpen('profile.training', false));
+  const expanded = !collapsible || open;
+  const toggle = () => { const next = !expanded; setOpen(next); writeCardOpen('profile.training', next); };
   return (
     <section id="training" aria-labelledby="training-title" className="flex min-w-0 flex-col gap-3 scroll-mt-24" tabIndex={-1}>
-      <h2 id="training-title" className="g-label m-0">{t('Training zones & paces')}</h2>
+      <h2 id="training-title" className="g-label m-0">
+        {collapsible ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={bodyId}
+            onClick={toggle}
+            className="g-label flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--g-accent)]"
+          >
+            <span>{t('Training zones & paces')}</span>
+            <ChevronDown aria-hidden="true" className={`h-5 w-5 shrink-0 text-g-muted transition-transform ${expanded ? 'rotate-180' : ''}`} />
+          </button>
+        ) : t('Training zones & paces')}
+      </h2>
+      <div id={bodyId} hidden={!expanded} className="flex min-w-0 flex-col gap-3">
       {state.status === 'loading' ? (
         <GlassLoadingState label={t('Loading training zones...')} variant="inline" />
       ) : state.status === 'error' ? (
@@ -34,6 +57,7 @@ export function TrainingProfileSection({ state, inputsHref = '#running-details' 
           <PaceTableCard data={state.data} inputsHref={inputsHref} />
         </div>
       )}
+      </div>
     </section>
   );
 }
