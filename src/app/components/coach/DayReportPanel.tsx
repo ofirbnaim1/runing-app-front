@@ -289,19 +289,19 @@ export function DayReportPanel({ onCountChange }: { onCountChange?: (count: numb
                 tone="accent"
               />
               {deviationText || summary.avgComplianceScore != null || summary.unplannedRunCount > 0 ? (
-                <div className="-mx-1 flex min-w-0 items-center gap-2 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   {deviationText ? (
-                    <ToneBadge tone={getDeviationTone(summary.distanceDeviationPercent)} className="shrink-0">
+                    <ToneBadge tone={getDeviationTone(summary.distanceDeviationPercent)} className="max-w-full">
                       <span className="g-num" dir="ltr">{deviationText}</span> {t('vs plan on finished workouts')}
                     </ToneBadge>
                   ) : null}
                   {summary.avgComplianceScore != null ? (
-                    <ToneBadge tone="neutral" plain className="shrink-0">
+                    <ToneBadge tone="neutral" plain className="max-w-full">
                       {t('Avg compliance')} <span className="g-num" dir="ltr">{Math.round(summary.avgComplianceScore * 100)}%</span>
                     </ToneBadge>
                   ) : null}
                   {summary.unplannedRunCount > 0 ? (
-                    <ToneBadge tone="neutral" plain className="shrink-0">
+                    <ToneBadge tone="neutral" plain className="max-w-full">
                       {t('Unplanned runs')} <span className="g-num" dir="ltr">{summary.unplannedRunCount}</span>
                     </ToneBadge>
                   ) : null}
@@ -363,7 +363,7 @@ export function DayReportPanel({ onCountChange }: { onCountChange?: (count: numb
                   action={<button type="button" className="g-btn g-btn-sm" onClick={() => { setFilter('all'); setGroupId(''); }}>{t('Show everyone')}</button>}
                 />
               ) : (
-                <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0 xl:grid-cols-2">
+                <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0">
                   {visible.map((athlete) => (
                     <DayAthleteCard key={athlete.athleteId} athlete={athlete} athleteLink={athleteLink(athlete.athleteId)} onOpen={openAction} />
                   ))}
