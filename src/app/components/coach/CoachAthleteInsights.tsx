@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link2, Plus, Unlink } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
+import { withBackNavigation } from '../../navigation/backNavigation';
 import type { AthleteTrainingProfileDto, TrainingLoadResponseDto } from '../../api/contracts';
 import type { AthleteWeeklySummaryResponse } from '../../api/planning-contracts';
 import {
@@ -67,6 +68,7 @@ function LoadableNote({ state, unavailable }: { state: Loadable<unknown>; unavai
 // VDOT pace table
 
 export function VdotPacesCard({ profile, athleteId }: { profile: Loadable<AthleteTrainingProfileDto>; athleteId?: string }) {
+  const location = useLocation();
   const data = profile.status === 'ready' ? profile.data : null;
   const vdot = formatVdotValue(data?.vdot);
   const rows = mapPaceTableForDisplay(data);
@@ -75,7 +77,7 @@ export function VdotPacesCard({ profile, athleteId }: { profile: Loadable<Athlet
     <CardShell
       labelId="athlete-vdot"
       action={athleteId ? (
-        <Link className="g-link g-small shrink-0" to={`/planning/race-calculator?athleteId=${encodeURIComponent(athleteId)}`}>{t('Race calculator')}</Link>
+        <Link className="g-link g-small shrink-0" to={`/planning/race-calculator?athleteId=${encodeURIComponent(athleteId)}`} state={withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: t('Athlete') })}>{t('Race calculator')}</Link>
       ) : undefined}
       title={vdot ? (data?.vdot?.isProvisional ? t('VDOT paces · {vdot} (estimate)', { vdot }) : t('VDOT paces · {vdot}', { vdot })) : t('VDOT paces')}
     >
