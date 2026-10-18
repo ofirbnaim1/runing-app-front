@@ -9,7 +9,7 @@ import { MeClubSection } from '../components/me/MeClubSection';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
 import { GarminSettingsCard } from '../components/me/GarminSettingsCard';
 import { ProfileEditor, type ProfileEditorScope } from '../components/me/ProfileEditor';
-import { MeAccountCard, MeAppCard, MeGuideCard, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
+import { MeAccountCard, MeAppCard, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
 import { fetchMyProfile, fetchMyTrainingProfile } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../api/contracts';
@@ -166,7 +166,6 @@ export function Me() {
       {isAthlete ? <GarminSettingsCard /> : null}
       <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} collapsible defaultOpen={false} />
       {!isAthlete && authContext?.club?.clubId ? <ClubLogoCard /> : null}
-      <MeGuideCard isAthlete={isAthlete} />
       <MeAppCard />
       <MeAccountCard onSignOut={() => void handleSignOut()} />
     </div>

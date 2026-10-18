@@ -59,7 +59,8 @@ test('S5-05 the folded rows of You are collapsible disclosures, all closed by de
   ].join(' ');
   assert.match(rows, /cardId="me-garmin"/);
   assert.match(rows, /cardId="me-zones"/);
-  assert.match(rows, /cardId="me-guide"/);
+  // The "What's new and guide" card was removed on request.
+  assert.doesNotMatch(rows, /cardId="me-guide"/);
   // The rows are folded (the spec): none opens by default.
   assert.doesNotMatch(rows, /defaultOpen(?!=\{false\})/);
 });

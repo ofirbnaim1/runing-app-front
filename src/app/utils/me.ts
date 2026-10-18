@@ -108,11 +108,7 @@ export function hasDerivedPaces(paces: DerivedPaces): boolean {
   return Boolean(paces.easy || paces.medium || paces.fast);
 }
 
-// ---- "What's new and guide": a marker that is shown until the person opens it once. ----
-
-/** Bump when the guide content changes in a way people should notice. */
-export const WHATS_NEW_VERSION = '2026-10-redesign';
-const WHATS_NEW_KEY = 'app.whatsNew.seen';
+// ---- The one-time gender question for a new athlete. ----
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -123,24 +119,6 @@ function defaultStorage(): StorageLike | null {
     return null;
   }
 }
-
-export function hasUnseenWhatsNew(storage: StorageLike | null = defaultStorage()): boolean {
-  try {
-    return storage?.getItem(WHATS_NEW_KEY) !== WHATS_NEW_VERSION;
-  } catch {
-    return true;
-  }
-}
-
-export function markWhatsNewSeen(storage: StorageLike | null = defaultStorage()): void {
-  try {
-    storage?.setItem(WHATS_NEW_KEY, WHATS_NEW_VERSION);
-  } catch {
-    // Private mode or blocked storage: the marker simply stays.
-  }
-}
-
-// ---- The one-time gender question for a new athlete. ----
 
 const GENDER_ASKED_PREFIX = 'app.genderAsked.';
 

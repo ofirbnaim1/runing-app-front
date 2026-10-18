@@ -328,11 +328,11 @@ function AthleteIdentity({ athlete, email }: { athlete: Athlete | null; email: s
   const name = athlete?.displayName?.trim() || `${athlete?.firstName ?? ''} ${athlete?.lastName ?? ''}`.trim() || email;
   const inner = (
     <>
-      <GlassAvatar name={name === email ? null : name} email={email} imageUrl={athlete?.profileImageUrl} size="sm" />
-      <span className="min-w-0 truncate t-small font-semibold text-g-text">{name}</span>
+      <GlassAvatar name={name === email ? null : name} email={email} imageUrl={athlete?.profileImageUrl} />
+      <span className="min-w-0 truncate text-base font-semibold text-g-text lg:text-lg">{name}</span>
     </>
   );
-  const cls = 'inline-flex min-w-0 max-w-full items-center gap-2 self-start no-underline';
+  const cls = 'inline-flex min-w-0 max-w-full items-center gap-3 self-start no-underline';
   return athlete?.athleteId
     ? <Link to={`/planning/athlete-view?athleteId=${encodeURIComponent(athlete.athleteId)}`} className={cls} data-testid="coach-athlete-identity">{inner}</Link>
     : <span className={cls} data-testid="coach-athlete-identity">{inner}</span>;

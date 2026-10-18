@@ -6,8 +6,9 @@ export type LoginRedirectState = { from: string };
 
 type LocationLike = { pathname: string; search?: string; hash?: string };
 
-// Never return to these: they would bounce straight back to sign-in.
-const SIGN_IN_PATHS = new Set(['/login', '/welcome']);
+// Never return to these: the sign-in pages would bounce straight back to sign-in, and You is where
+// people sign out, so returning there would open the app on You instead of Home.
+const SIGN_IN_PATHS = new Set(['/login', '/welcome', '/me']);
 
 export function loginRedirectState(location: LocationLike): LoginRedirectState {
   return { from: `${location.pathname}${location.search ?? ''}${location.hash ?? ''}` };
