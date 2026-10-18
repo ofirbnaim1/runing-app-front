@@ -66,6 +66,8 @@ test('editing opens in a sheet, one concern at a time, and the paces refresh aft
   assert.match(me, /setEditing\('identity'\)/);
   assert.match(me, /setEditing\('running'\)/);
   assert.match(me, /if \(isAthlete\) void loadTraining\(\);/);
+  // A link can open an editor directly.
+  assert.match(me, /searchParams\.get\('edit'\)/);
   const editor = read('src/app/components/me/ProfileEditor.tsx');
   assert.match(editor, /identity: \['personal'\]/);
   assert.match(editor, /running: \['running', 'bests'\]/);

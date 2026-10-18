@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { BottomSheet, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
@@ -31,6 +31,7 @@ type TrainingState = { status: 'loading' } | { status: 'ready'; data: AthleteTra
  */
 export function Me() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { authContext, logout } = useSession();
   const role = (authContext?.role || '').trim().toLowerCase();
   const isAthlete = role === 'athlete';
@@ -69,6 +70,18 @@ export function Me() {
   }, [loadProfile]);
 
   const profile = state.status === 'ready' ? state.profile : null;
+
+  // A link can open an editor directly: /me?edit=running (for example "add a personal best").
+  const editParam = searchParams.get('edit');
+  useEffect(() => {
+    if (!profile || (editParam !== 'identity' && editParam !== 'running')) return;
+    setEditing(editParam);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('edit');
+      return next;
+    }, { replace: true });
+  }, [profile, editParam, setSearchParams]);
   const sessionName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || '';
   const name = profile ? `${profile.firstName} ${profile.lastName}`.trim() || profile.email : sessionName || authContext?.user?.email || t('User');
   const email = profile?.email || authContext?.user?.email || '';
