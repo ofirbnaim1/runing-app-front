@@ -58,7 +58,7 @@ test('summary line: sent workouts, athletes and failures', () => {
     ...Array.from({ length: 3 }, (_, i) => ({ assignedWorkoutId: `s${i}`, athleteEmail: i < 2 ? 'a@x.com' : 'b@x.com', athleteName: 'x', date: '2026-10-20', ok: true })),
     { assignedWorkoutId: 'f', athleteEmail: 'c@x.com', athleteName: 'y', date: '2026-10-20', ok: false, errorCode: 'GARMIN_REJECTED' },
   ];
-  assert.equal(summarizeSend(results).text, 'נשלחו 3 אימונים לשני מתאמנים · אחד נכשל');
+  assert.equal(summarizeSend(results).text, 'נשלחו 3 אימונים לשני ספורטאים · אחד נכשל');
   assert.equal(summarizeSend([]).text, 'לא נשלח דבר');
 });
 
