@@ -27,7 +27,7 @@ const DOT_CLASS: Record<StripDayState, string> = {
  * Home's week at a glance: seven days (done = filled dot, planned = outline), one progress line and one
  * sentence ("21 of 48 km · 4 km more than last week"). Time runs right to left in Hebrew.
  */
-export function HomeWeekStrip({ days, progress, progressTo = '/weekly', className }: HomeWeekStripProps) {
+export function HomeWeekStrip({ days, progress, progressTo = '/progress', className }: HomeWeekStripProps) {
   return (
     <GlassCard as="section" aria-labelledby="home-week-heading" className={cn('flex min-w-0 flex-col gap-2', className)} data-testid="home-week-strip">
       <div className="-my-1 flex min-w-0 items-center justify-between gap-3">

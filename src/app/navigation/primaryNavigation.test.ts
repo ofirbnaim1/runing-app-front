@@ -7,7 +7,7 @@ const labels = (items: { label: string }[]) => items.map((item) => item.label);
 
 test('athletes get Home, Calendar, Workouts, Progress and You in that order', () => {
   const items = buildPrimaryNavItems({ isAthlete: true, showCoach: false, showOwner: false });
-  assert.deepEqual(paths(items), ['/', '/calendar', '/workouts', '/compare', '/settings']);
+  assert.deepEqual(paths(items), ['/', '/calendar', '/workouts', '/progress', '/settings']);
   assert.deepEqual(labels(items), ['Home', 'Calendar', 'Workouts', 'Progress', 'You']);
 });
 
@@ -62,8 +62,9 @@ test('athlete sections keep their nested routes highlighted', () => {
   assert.equal(isPrimaryNavItemActive('/settings', '/profile', true), true);
   assert.equal(isPrimaryNavItemActive('/settings', '/change-password', true), true);
   assert.equal(isPrimaryNavItemActive('/owner', '/owner/clubs', true), true);
-  assert.equal(isPrimaryNavItemActive('/compare', '/compare', true), true);
-  assert.equal(isPrimaryNavItemActive('/compare', '/weekly', true), true);
+  assert.equal(isPrimaryNavItemActive('/progress', '/progress', true), true);
+  assert.equal(isPrimaryNavItemActive('/progress', '/compare', true), true);
+  assert.equal(isPrimaryNavItemActive('/progress', '/weekly', true), true);
   assert.equal(isPrimaryNavItemActive('/planning', '/planning/templates', true), true);
   assert.equal(isPrimaryNavItemActive('/planning', '/', true), false);
 });
