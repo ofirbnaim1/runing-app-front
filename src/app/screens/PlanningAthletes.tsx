@@ -1095,7 +1095,7 @@ export function PlanningAthletes() {
     switch (id) {
       case 'group': return <td key={id} className="g-sub whitespace-nowrap">{row.groupName || '—'}</td>;
       case 'days': return <td key={id}><RosterWeekStrip row={row} todayIso={todayIso} /></td>;
-      case 'week': return <td key={id} className="min-w-[10rem]"><RosterWeek row={row} /></td>;
+      case 'week': return <td key={id} className="min-w-[8.5rem]"><RosterWeek row={row} /></td>;
       case 'goal': return <td key={id} className="g-sub g-num whitespace-nowrap">{formatNearestGoal(athlete?.goalName, athlete?.goalDate, todayIso) || '—'}</td>;
       case 'garmin': return <td key={id}><RosterGarmin row={row} /></td>;
       case 'payment': return <td key={id}><PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel /></td>;
@@ -1316,7 +1316,7 @@ export function PlanningAthletes() {
             <>
               <GlassCard padding="none" as="section" aria-label={t('Athletes')} className="hidden min-w-0 lg:block">
                 <div className="g-table-scroll">
-                  <table className="g-table">
+                  <table className="g-table [&_td]:px-2.5 [&_td]:py-2 [&_th]:px-2.5">
                     <thead>
                       <tr>
                         <th scope="col" className="w-12">
@@ -1390,7 +1390,7 @@ export function PlanningAthletes() {
                                 aria-label={t('Open {name}', { name: row.name })}
                               >
                                 <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
-                                <span className="break-words">{row.name}</span>
+                                <span className="whitespace-nowrap">{row.name}</span>
                               </Link>
                             </td>
                             {visibleColumnIds.map((id) => renderCell(id, row, athlete))}
