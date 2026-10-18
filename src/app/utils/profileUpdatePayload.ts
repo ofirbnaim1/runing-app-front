@@ -1,4 +1,4 @@
-import type { PersonalRecordEntryDto, PersonalRecordSetDto, UpdateMyProfileRequestDto } from '../api/contracts';
+import type { Gender, PersonalRecordEntryDto, PersonalRecordSetDto, UpdateMyProfileRequestDto } from '../api/contracts';
 
 // Fields the Profile screen edits. Other profile data (bio, preferredDistance, weeklyMileageKm,
 // notes, maxPaceSecondsPerKm, coach-owned fields) is never sent from this screen, and
@@ -8,7 +8,7 @@ export type EditableProfilePayload = Pick<
   'firstName' | 'lastName' | 'fullName' | 'email' | 'profileImageUrl' | 'dateOfBirth' | 'phone' | 'address'
 > & Partial<Pick<
   UpdateMyProfileRequestDto,
-  'workplaceName' | 'goalName' | 'goalDate' | 'goalTargetTime' | 'base10kPaceSeconds' | 'maxHr' | 'restingHr' | 'lthr' | 'personalRecords' | 'personalBests'
+  'workplaceName' | 'gender' | 'goalName' | 'goalDate' | 'goalTargetTime' | 'base10kPaceSeconds' | 'maxHr' | 'restingHr' | 'lthr' | 'personalRecords' | 'personalBests'
 >>;
 
 export type ProfileFormValues = {
@@ -21,6 +21,8 @@ export type ProfileFormValues = {
   dateOfBirth: string;
   goalName: string;
   goalDate: string;
+  /** Redesign API-1: male / female / '' (unset). Omitted keeps the stored value. */
+  gender?: Gender;
   /** Date of each personal record; omitted keeps the stored date. */
   pb5kDate?: string;
   pb10kDate?: string;
@@ -73,6 +75,7 @@ export function buildEditableProfilePayload(input: {
   return {
     ...payload,
     workplaceName: values.workplaceName.trim(),
+    ...(values.gender !== undefined ? { gender: values.gender } : {}),
     goalName: values.goalName.trim(),
     goalDate: values.goalDate.trim(),
     goalTargetTime: parsed.goalTargetTime,

@@ -23,14 +23,14 @@ export type LegacyRoute = {
   note: string;
 };
 
-/** The future canonical path of the "You" screen (profile + settings). Today the nav item still opens /settings. */
+/** The canonical path of the "You" screen (profile + settings); /profile and /settings redirect here. */
 export const ME_PATH = '/me';
 
 export const LEGACY_ROUTES: readonly LegacyRoute[] = [
   { from: '/week', to: '/calendar', status: 'wired', wave: '1', note: 'Calendar, week view (absorbs the "My week" screen); ?week=<day> still picks the week' },
   { from: '/weekly', to: '/progress', status: 'wired', wave: '2', note: 'Progress, "Weekly" tab (the old weekly comparison screen)' },
-  { from: '/profile', to: ME_PATH, status: 'pending', wave: '2', note: 'You (profile editing opens in a sheet)' },
-  { from: '/settings', to: ME_PATH, status: 'pending', wave: '2', note: 'You (profile + settings)' },
+  { from: '/profile', to: ME_PATH, status: 'wired', wave: '2', note: 'You (profile editing opens in a sheet)' },
+  { from: '/settings', to: ME_PATH, status: 'wired', wave: '2', note: 'You (profile + settings)' },
   { from: '/planning/day', to: '/planning?tab=day', status: 'pending', wave: '3', note: "Today, 'Today workouts' tab" },
   { from: '/planning/groups', to: '/planning/athletes?tab=groups', status: 'pending', wave: '3', note: 'Athletes, "Groups" tab' },
   { from: '/planning/members', to: `${ME_PATH}?section=club`, status: 'pending', wave: '3', note: 'Club coach management moves into You' },

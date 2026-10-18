@@ -184,6 +184,9 @@ export interface ChangePasswordRequestDto {
   newPassword: string;
 }
 
+/** Redesign API-1: athlete gender; "" = unset. */
+export type Gender = 'male' | 'female' | '';
+
 export interface PersonalRecordEntryDto {
   timeSeconds: number | null;
   date: string;
@@ -225,6 +228,8 @@ export interface MyProfileDto {
   maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
+  /** Redesign API-1: `male` | `female` | `""` (unset). Absent on an older backend. */
+  gender?: Gender;
   /** D5: resting heart rate (bpm). Absent before the D5 deploy. */
   restingHr?: number | null;
   /** D5: lactate-threshold heart rate (bpm). Absent before the D5 deploy. */
@@ -259,6 +264,8 @@ export interface UpdateMyProfileRequestDto {
   maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
+  /** Redesign API-1: omitted keeps the stored value, "" or null clears it; anything but male / female is a 400. */
+  gender?: Gender | null;
   /** D5: omitted keeps the stored value, null clears it. Valid range 25-120. */
   restingHr?: number | null;
   /** D5: omitted keeps the stored value, null clears it. Valid range 80-230. */

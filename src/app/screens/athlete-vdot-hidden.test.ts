@@ -13,11 +13,12 @@ test('the athlete training section never reads or prints VDOT', () => {
   assert.match(section, /mapPaceTableForDisplay/);
 });
 
-test('the athlete Profile has no VDOT tile and keeps goal and max HR', () => {
-  const profile = read('src/app/screens/Profile.tsx');
-  assert.doesNotMatch(profile, /vdot/i);
-  assert.match(profile, /t\('Goal'\)/);
-  assert.match(profile, /t\('Max HR'\)/);
+test('the athlete You screen has no VDOT, shows goals as a timeline and keeps max HR editable', () => {
+  for (const file of ['src/app/screens/Me.tsx', 'src/app/components/me/MeSections.tsx', 'src/app/components/me/ProfileEditor.tsx', 'src/app/utils/me.ts']) {
+    assert.doesNotMatch(read(file), /vdot/i, file);
+  }
+  assert.match(read('src/app/screens/Me.tsx'), /<GoalsTimelineCard/);
+  assert.match(read('src/app/components/profile/AthleteProfileEditorSections.tsx'), /t\('Max HR'\)/);
 });
 
 test('the race calculator is routed for coaches only and VDOT stays in coach screens', () => {

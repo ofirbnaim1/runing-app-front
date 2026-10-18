@@ -38,7 +38,7 @@ test('S5-03 no product name in UI strings; branding comes from the club', () => 
   assert.match(api, /'\/api\/club\/branding\/logo\/upload-url'/);
   assert.match(api, /apiClient\.put<ClubBrandingDto>\('\/api\/club\/branding\/logo', \{ objectKey \}\)/);
   assert.match(api, /apiClient\.delete<ClubBrandingDto>\('\/api\/club\/branding\/logo'\)/);
-  assert.match(read('src/app/screens/Settings.tsx'), /<ClubLogoCard \/>/);
+  assert.match(read('src/app/screens/Me.tsx'), /<ClubLogoCard \/>/);
 });
 
 test('S5-04 the background picker offers the main-set structure', () => {
@@ -48,13 +48,18 @@ test('S5-04 the background picker offers the main-set structure', () => {
   assert.match(read('src/app/components/share/shareCardRender.ts'), /drawStructureChart/);
 });
 
-test('S5-05 profile and settings cards are collapsible disclosures with only the first open', () => {
+test('S5-05 the folded rows of You are collapsible disclosures, all closed by default', () => {
   const card = read('src/app/components/glass/CollapsibleCard.tsx');
   assert.match(card, /aria-expanded=\{expanded\}/);
   assert.match(card, /aria-controls=\{bodyId\}/);
-  assert.match(read('src/app/screens/Profile.tsx'), /cardId="profile-identity"[^>]*defaultOpen/);
-  assert.match(read('src/app/screens/Profile.tsx'), /collapsibleCards/);
-  const settings = read('src/app/screens/Settings.tsx');
-  assert.match(settings, /cardId="settings-garmin"[^>]*defaultOpen/);
-  assert.equal((settings.match(/ defaultOpen/g) ?? []).length, 2, 'Garmin (athlete) and notifications (coach) are each the first card of their role');
+  const rows = [
+    read('src/app/components/me/GarminSettingsCard.tsx'),
+    read('src/app/components/me/MeSections.tsx'),
+    read('src/app/screens/Me.tsx'),
+  ].join(' ');
+  assert.match(rows, /cardId="me-garmin"/);
+  assert.match(rows, /cardId="me-zones"/);
+  assert.match(rows, /cardId="me-guide"/);
+  // The rows are folded (the spec): none opens by default.
+  assert.doesNotMatch(rows, /defaultOpen(?!=\{false\})/);
 });

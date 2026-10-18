@@ -117,10 +117,18 @@ test('without a loaded baseline everything editable is sent', () => {
 });
 
 test('Profile screen no longer blanks fields it does not edit', () => {
-  const source = readFileSync(resolve(import.meta.dirname, '../screens/Profile.tsx'), 'utf8');
+  const source = readFileSync(resolve(import.meta.dirname, '../components/me/ProfileEditor.tsx'), 'utf8');
 
   for (const blanked of ["bio: ''", "preferredDistance: ''", 'weeklyMileageKm: null', "notes: ''", 'maxPaceSecondsPerKm: null']) {
     assert.equal(source.includes(blanked), false, `${blanked} must not be sent`);
   }
   assert.ok(source.includes('changedProfileFields(baselinePayload'));
+});
+
+test('gender is part of the payload only when the form carries it, and only an athlete sends it', () => {
+  assert.equal('gender' in build(), false);
+  assert.deepEqual(changedProfileFields(build({ gender: '' }), build({ gender: 'female' })), { gender: 'female' });
+  assert.deepEqual(changedProfileFields(build({ gender: 'male' }), build({ gender: '' })), { gender: '' });
+  assert.deepEqual(changedProfileFields(build({ gender: 'male' }), build({ gender: 'male' })), {});
+  assert.equal('gender' in build({ gender: 'male' }, {}, false), false);
 });

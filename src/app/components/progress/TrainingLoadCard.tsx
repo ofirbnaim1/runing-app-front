@@ -26,7 +26,7 @@ export function TrainingLoadCard({ load, className }: { load: TrainingLoadRespon
     <GlassCard as="section" aria-labelledby="training-load-heading" className={`flex min-w-0 flex-col gap-3 ${className ?? ''}`}>
       <h2 id="training-load-heading" className="g-label m-0">{t('Training load')}</h2>
       {load.hrInputsAvailable === false ? (
-        <p className="g-small g-sub m-0">{t('Add resting HR and max HR in your profile to see training load.')} <Link to="/profile" className="g-link">{t('Open Profile')}</Link></p>
+        <p className="g-small g-sub m-0">{t('Add resting HR and max HR in your profile to see training load.')} <Link to="/me" className="g-link">{t('Open Profile')}</Link></p>
       ) : (
         <>
           <p className="m-0"><span className="g-mid g-num">{currentWeek ? Math.round(currentWeek.trimp) : EMPTY_METRIC}</span><span className="g-unit"> {t('TRIMP this week')}</span></p>

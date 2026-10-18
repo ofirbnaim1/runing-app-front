@@ -2,75 +2,91 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
+import { LEGACY_ROUTES, ME_PATH } from '../navigation/legacyRoutes.ts';
 
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
-// Profile and Settings were merged once and are split again: Profile is who you are, Settings is
-// how the app behaves. The nav "You" item still opens /settings, which leads with a Profile row.
+// Profile and Settings are one screen, "אני" (/me). The old URLs redirect there.
 
-test('/settings and /profile are separate screens, and Settings leads with a Profile row', () => {
+test('/profile and /settings redirect to You, and the old screens are gone from the router', () => {
   const routes = read('src/app/routes.tsx');
-  const settings = read('src/app/screens/Settings.tsx');
-  const profile = read('src/app/screens/Profile.tsx');
-
-  assert.ok(routes.includes('path: "/settings"'));
-  assert.ok(routes.includes('path: "/profile"'));
-  assert.doesNotMatch(settings, /<Navigate/);
-  assert.match(settings, /<PageHeader title=\{t\('You'\)\}/);
-  assert.ok(settings.indexOf('to="/profile"') < settings.indexOf('cardId="settings-garmin"'), 'the Profile row comes first');
-  assert.match(profile, /title=\{t\('You'\)\}/);
-  assert.doesNotMatch(profile, /SettingsPanel|Profile &amp; Settings|Profile & Settings/);
-  assert.match(profile, /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('You'\) \}\}/);
+  for (const from of ['/profile', '/settings']) {
+    const row = LEGACY_ROUTES.find((entry) => entry.from === from);
+    assert.equal(row?.status, 'wired', from);
+    assert.equal(row?.to, ME_PATH, from);
+    assert.doesNotMatch(routes, new RegExp(`path: "${from}"`), from);
+  }
+  assert.match(routes, /path: ME_PATH,\s*element: <ProtectedRoute><Me \/><\/ProtectedRoute>/);
+  assert.doesNotMatch(routes, /screens\/Profile"|screens\/Settings"/);
 });
 
-test('the nav "You" item still opens Settings and stays active on Profile', () => {
+test('the nav "You" item opens /me and every in-app link to the old paths is gone', () => {
   const nav = read('src/app/navigation/primaryNavigation.ts');
-  assert.match(nav, /key: 'you', label: t\('You'\).*path: '\/settings'/);
-  assert.match(nav, /pathname === '\/profile'/);
+  assert.match(nav, /key: 'you', label: t\('You'\).*path: '\/me'/);
+  for (const file of [
+    'src/app/screens/Home.tsx',
+    'src/app/screens/ChangePassword.tsx',
+    'src/app/screens/HealthDeclaration.tsx',
+    'src/app/components/shell/CoachTopBar.tsx',
+    'src/app/components/home/GoalRow.tsx',
+    'src/app/navigation/coachAccessCopy.ts',
+  ]) {
+    assert.doesNotMatch(read(file), /['"]\/(?:profile|settings)['"]/, file);
+  }
 });
 
-test('every account action stays reachable from Settings', () => {
-  const settings = read('src/app/screens/Settings.tsx');
-
-  assert.ok(settings.includes('to="/change-password"'));
-  assert.ok(settings.includes('await logout();'));
-  assert.ok(settings.includes("navigate('/login', { replace: true });"));
-  assert.ok(settings.includes('navigateToGarminConnection(navigate)'));
-  assert.ok(settings.includes('to="/terms"'));
-  assert.ok(settings.includes('to="/privacy"'));
-  assert.match(settings, /Units/);
-  assert.match(settings, /<LanguageToggle/);
+test('You is one screen: identity, goals timeline, the runner section, then folded rows', () => {
+  const me = read('src/app/screens/Me.tsx');
+  assert.match(me, /<PageHeader title=\{t\('You'\)\}/);
+  assert.ok(me.indexOf('<MeIdentityCard') < me.indexOf('<GoalsTimelineCard') && me.indexOf('<GoalsTimelineCard') < me.indexOf('<MeRunnerCard'));
+  for (const row of ['<MeZonesCard', '<GarminSettingsCard', '<PushNotificationsCard', '<MeGuideCard', '<MeAppCard', '<MeAccountCard']) {
+    assert.ok(me.includes(row), row);
+  }
+  // Two columns on a computer: identity, goals and the runner section in the main one.
+  assert.match(me, /lg:grid-cols-\[minmax\(0,3fr\)_minmax\(0,2fr\)\]/);
+  // One goal model: the timeline. The single-goal form is gone.
+  assert.doesNotMatch(read('src/app/components/me/ProfileEditor.tsx'), /showGoalFields=\{athleteMode\}/);
 });
 
-test('Profile holds name, photo, running profile and goals', () => {
-  const profile = read('src/app/screens/Profile.tsx');
-
-  assert.match(profile, /Change photo/);
-  assert.match(profile, /<TrainingProfileSection/);
-  assert.match(profile, /showGoalFields=\{athleteMode\}/);
+test('every account action stays reachable from You', () => {
+  const sections = read('src/app/components/me/MeSections.tsx');
+  assert.ok(sections.includes('to="/change-password"'));
+  assert.ok(sections.includes('to="/terms"'));
+  assert.ok(sections.includes('to="/privacy"'));
+  assert.match(sections, /Units/);
+  assert.match(sections, /<LanguageToggle/);
+  const me = read('src/app/screens/Me.tsx');
+  assert.ok(me.includes('await logout();'));
+  assert.ok(me.includes("navigate('/login', { replace: true });"));
 });
 
-test('the training section only loads for athletes and hides on 403 / 404 / 501', () => {
-  const profile = read('src/app/screens/Profile.tsx');
-
-  assert.match(profile, /if \(isAthleteRole\(current\.role \|\| ''\)\) \{\s*void loadTraining\(\);\s*void loadMetrics\(\);\s*\}/);
-  assert.ok(profile.includes('isTrainingProfileUnavailable(err)'));
-  assert.ok(profile.includes('{athleteMode && training ? <TrainingProfileSection'));
+test('editing opens in a sheet, one concern at a time, and the paces refresh after a save', () => {
+  const me = read('src/app/screens/Me.tsx');
+  assert.match(me, /<BottomSheet/);
+  assert.match(me, /setEditing\('identity'\)/);
+  assert.match(me, /setEditing\('running'\)/);
+  assert.match(me, /if \(isAthlete\) void loadTraining\(\);/);
+  // A link can open an editor directly.
+  assert.match(me, /searchParams\.get\('edit'\)/);
+  const editor = read('src/app/components/me/ProfileEditor.tsx');
+  assert.match(editor, /identity: \['personal'\]/);
+  assert.match(editor, /running: \['running', 'bests'\]/);
 });
 
-test('resting HR / LTHR are validated before any upload or save', () => {
-  const profile = read('src/app/screens/Profile.tsx');
-  const validate = profile.indexOf('validateHeartRateInputs(');
-  const upload = profile.indexOf('const profileImageUrl = await uploadImageIfNeeded();');
+test('the training section only loads for athletes and the editor validates before any upload or save', () => {
+  const me = read('src/app/screens/Me.tsx');
+  assert.match(me, /if \(\(profile\.role \|\| ''\)\.trim\(\)\.toLowerCase\(\) === 'athlete'\) void loadTraining\(\);/);
+  const editor = read('src/app/components/me/ProfileEditor.tsx');
+  const validate = editor.indexOf('validateHeartRateInputs(');
+  const upload = editor.indexOf('const profileImageUrl = await uploadImageIfNeeded();');
   assert.ok(validate > 0 && validate < upload);
 });
 
-test('Profile shows the sticky save bar while dirty and asks before leaving', () => {
-  const profile = read('src/app/screens/Profile.tsx');
-
-  assert.match(profile, /const dirty = isFormDirty\(baselineForm, form, selectedImageFile != null\);/);
-  assert.match(profile, /<UnsavedChangesBar dirty=\{dirty\} saving=\{saving\} formId="profile-form" onDiscard=\{discardChanges\} \/>/);
-  assert.match(profile, /id="profile-form"/);
-  assert.match(profile, /useUnsavedChangesGuard\(dirty && !saving\)/);
-  assert.match(profile, /setBaselineForm\(loadedForm\);/);
+test('the editor asks before discarding unsaved changes and keeps Save disabled until something changed', () => {
+  const editor = read('src/app/components/me/ProfileEditor.tsx');
+  assert.match(editor, /const dirty = isFormDirty\(baselineForm, form, selectedImageFile != null\);/);
+  assert.match(editor, /useUnsavedChangesGuard\(dirty && !saving\)/);
+  assert.match(editor, /disabled=\{saving \|\| !dirty\}/);
+  assert.match(editor, /confirmDiscard/);
+  assert.match(read('src/app/screens/Me.tsx'), /dismissible=\{!editorDirty\}/);
 });

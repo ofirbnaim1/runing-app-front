@@ -34,9 +34,9 @@ test('facts list the date, distance and target time', () => {
   assert.equal(describeGoalFacts(goal('x', '2027-05-10', 'B', { distanceKm: null, targetTime: null })).length, 1);
 });
 
-test('the goals card is on the athlete profile and the coach athlete view', () => {
+test('the goals card is on the athlete You screen and the coach athlete view', () => {
   const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
-  assert.match(read('../screens/Profile.tsx'), /<GoalsTimelineCard\s+source=\{\{ role: 'athlete' \}\}/);
+  assert.match(read('../screens/Me.tsx'), /<GoalsTimelineCard\s+source=\{\{ role: 'athlete' \}\}/);
   assert.match(read('../screens/PlanningAthleteView.tsx'), /<GoalsTimelineCard/);
   assert.match(read('../components/goals/GoalsTimelineCard.tsx'), /Training paces for goal A/);
 });

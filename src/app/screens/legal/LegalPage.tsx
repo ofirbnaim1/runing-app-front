@@ -36,7 +36,7 @@ export function LegalPage({ title, intro, sections, footer }: LegalPageProps) {
   const { authenticated } = useSession();
   // 'default' is the first entry of this tab (opened from a link or typed in): nothing to go back to.
   const canGoBack = location.key !== 'default';
-  const fallback = authenticated ? '/settings' : '/login';
+  const fallback = authenticated ? '/me' : '/login';
 
   return (
     <div className="app-screen flex flex-col text-g-text">

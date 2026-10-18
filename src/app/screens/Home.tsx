@@ -230,7 +230,7 @@ export function Home() {
                 {t('Open Owner Dashboard')}
               </Link>
             ) : null}
-            <Link to="/profile" className="g-btn">
+            <Link to="/me" className="g-btn">
               {t('Open Profile')}
             </Link>
           </div>
@@ -365,7 +365,7 @@ export function Home() {
         eyebrow={formatHomeDate(new Date())}
         title={buildGreeting(new Date(), firstName)}
         actions={(
-          <Link to="/profile" className="rounded-full lg:hidden" aria-label={t('Open profile')}>
+          <Link to="/me" className="rounded-full lg:hidden" aria-label={t('Open profile')}>
             <GlassAvatar name={userDisplayName} email={authContext?.user?.email} imageUrl={userProfileImageUrl} />
           </Link>
         )}
