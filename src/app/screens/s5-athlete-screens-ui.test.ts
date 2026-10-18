@@ -18,7 +18,7 @@ test('S5-01 coach first name comes from the address without exposing it', () => 
 
 test('S5-01/02 scheduled workout hides the sent card from athletes and puts the chat after the ring', () => {
   const source = read('src/app/screens/ScheduledWorkoutDetails.tsx');
-  assert.match(source, /showDeliveryCard = Boolean\(delivery\) && !\(isAthlete && delivery\?\.state === 'sent'\)/);
+  assert.match(source, /showDeliveryCard = Boolean\(delivery\) && delivery\?\.state !== 'sent'/);
   assert.equal(source.includes("t('assigned by {coach}'"), false);
   const ring = source.indexOf('<Ring');
   const chat = source.indexOf('<WorkoutThreadSection');
