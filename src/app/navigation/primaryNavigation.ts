@@ -51,7 +51,7 @@ const athleteItems = (): PrimaryNavItem[] => [
   { key: 'home', label: t('Home'), title: t('Home'), path: '/' },
   { key: 'calendar', label: t('Calendar'), title: t('Calendar'), path: '/calendar' },
   { key: 'workouts', label: t('Workouts'), title: t('Workouts'), path: '/workouts' },
-  { key: 'progress', label: t('Progress'), title: t('Progress: compare runs and weeks'), path: '/compare' },
+  { key: 'progress', label: t('Progress'), title: t('Progress: compare runs and weeks'), path: '/progress' },
 ];
 
 const coachItems = (): PrimaryNavItem[] => [
@@ -100,8 +100,9 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
     case '/calendar':
       // "My week" is the weekly view of the plan, so it lives under Calendar.
       return pathname === path || pathname === '/week';
-    case '/compare':
-      return pathname === path || pathname === '/weekly';
+    case '/progress':
+      // Progress holds Weekly, Compare runs and Fitness.
+      return pathname === path || pathname === '/compare' || pathname === '/weekly';
     case '/settings':
       return pathname === path || pathname === '/profile' || pathname === '/change-password';
     case '/planning':

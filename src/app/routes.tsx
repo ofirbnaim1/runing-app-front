@@ -16,7 +16,7 @@ import { PlanningDay } from "./screens/PlanningDay";
 import { PlanningAthleteView } from "./screens/PlanningAthleteView";
 import { PlanningRaceCalculator } from "./screens/PlanningRaceCalculator";
 import { PlanningPayments } from "./screens/PlanningPayments";
-import { WeeklyComparison } from "./screens/WeeklyComparison";
+import { Progress } from "./screens/Progress";
 import { Login } from "./screens/Login";
 import { Welcome } from "./screens/Welcome";
 import { ConnectGarmin } from "./screens/ConnectGarmin";
@@ -312,8 +312,8 @@ export const router = createBrowserRouter([
         element: <ProtectedRoute><WorkoutComparison /></ProtectedRoute>,
       },
       {
-        path: "/weekly",
-        element: <ProtectedRoute><WeeklyComparison /></ProtectedRoute>,
+        path: "/progress",
+        element: <ProtectedRoute><Progress /></ProtectedRoute>,
       },
       {
         path: "/workout/:id",

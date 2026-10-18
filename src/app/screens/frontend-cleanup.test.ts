@@ -69,7 +69,7 @@ test('converted screens and components use Glass tokens, not the legacy zinc / s
     'src/app/components/TemporaryPasswordDialog.tsx',
     'src/app/components/workouts/WorkoutOverviewList.tsx',
     'src/app/components/WorkoutSelector.tsx',
-    'src/app/screens/WeeklyComparison.tsx',
+    'src/app/components/progress/WeeklyTab.tsx',
     'src/app/screens/WorkoutComparison.tsx',
     'src/app/screens/WorkoutComparisonTablePoc.tsx',
     'src/app/screens/DevTools.tsx',
@@ -96,7 +96,7 @@ test('charts label axes with units and share the scale helper', () => {
   const compare = read('src/app/components/compare/CompareLineChart.tsx');
   assert.match(compare, /min\/km/);
   assert.match(compare, /bpm/);
-  for (const file of ['src/app/components/compare/CompareLineChart.tsx', 'src/app/components/weekly/WeeklyBarsChart.tsx']) {
+  for (const file of ['src/app/components/compare/CompareLineChart.tsx', 'src/app/components/progress/PlannedDoneChart.tsx']) {
     assert.match(read(file), /utils\/chartScale/, `${file} uses chartScale`);
   }
   assert.match(read('src/app/components/home/WeeklyMileageChart.tsx'), /Distance per day, km/);

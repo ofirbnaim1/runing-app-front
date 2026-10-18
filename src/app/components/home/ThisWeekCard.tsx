@@ -96,7 +96,7 @@ export function ThisWeekCard({ ring, scores, plannedTotal, countsText, totalRuns
       ) : null}
       <p className="g-small g-muted m-0 flex flex-wrap items-center justify-between gap-x-3">
         {rangeLabel ? <span><bdi>{rangeLabel}</bdi> · {t('Sunday-Saturday')}</span> : <span />}
-        <Link to="/weekly" className="g-link">{t('Weekly comparison')}</Link>
+        <Link to="/progress" className="g-link">{t('Weekly comparison')}</Link>
       </p>
     </GlassCard>
   );

@@ -1,16 +1,17 @@
 import { Link } from 'react-router';
 import { t, tk } from '../i18n/i18n.ts';
 
-type ProgressTab = 'runs' | 'weekly';
+export type ProgressTab = 'weekly' | 'runs' | 'fitness';
 
 const TABS: Array<{ id: ProgressTab; label: string; to: string }> = [
+  { id: 'weekly', label: tk('Weekly'), to: '/progress' },
   { id: 'runs', label: tk('Compare runs'), to: '/compare' },
-  { id: 'weekly', label: tk('Weekly'), to: '/weekly' },
+  { id: 'fitness', label: tk('Fitness'), to: '/progress?tab=fitness' },
 ];
 
 /**
- * The two views behind the "Progress" nav item: run-by-run comparison and weekly totals.
- * Links, not a radio group, so each view keeps its own URL and Back works between them.
+ * The three views behind the "Progress" nav item: Weekly, Compare runs, Fitness. Links, not a radio group,
+ * so each view keeps its own URL and Back works between them. In RTL the first tab is on the right.
  */
 export function ProgressTabs({ active }: { active: ProgressTab }) {
   return (
@@ -19,6 +20,7 @@ export function ProgressTabs({ active }: { active: ProgressTab }) {
         <Link
           key={tab.id}
           to={tab.to}
+          replace
           aria-current={tab.id === active ? 'page' : undefined}
           className={tab.id === active ? 'g-seg-option is-on' : 'g-seg-option'}
         >

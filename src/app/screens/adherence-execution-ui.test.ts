@@ -21,7 +21,7 @@ test('athlete Home shows done and on target as two numbers', () => {
 });
 
 test('athlete Weekly screen shows done of due and on target separately', () => {
-  const overview = read('src/app/components/weekly/WeeklyOverview.tsx');
+  const overview = read('src/app/components/progress/WeeklyTab.tsx');
   assert.match(overview, /buildPlanScores\(\{ doneCount: summary\.doneCount, dueCount: summary\.dueCount, executionScore: summary\.avgComplianceScore \}\)/);
   assert.match(overview, /<PlanScoresInline scores=\{weekScores\} \/>/);
   assert.doesNotMatch(overview, /planned workouts done/);
