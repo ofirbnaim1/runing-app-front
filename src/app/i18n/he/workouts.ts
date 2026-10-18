@@ -496,4 +496,20 @@ export const workoutsHe: Dictionary = {
 
   // Week-by-week table footer
   'Showing {shown} of {total} weeks': 'מוצגים {shown} מתוך {total} שבועות',
+  // Planned vs actual card (S9-01)
+  'Plan vs execution': 'תכנון מול ביצוע',
+  'In range': 'בטווח',
+  'Slight deviation': 'סטייה קלה',
+  'Large deviation': 'סטייה גדולה',
+  'Not run': 'לא בוצע',
+  'Rep {number}': 'חזרה {number}',
+  sec: 'שנ׳',
+  'Workout structure: dashed outline is the target, solid fill is what you ran. Each block opens its details.': 'מבנה האימון: מסגרת מקווקווה היא היעד, מילוי מלא הוא הביצוע. כל בלוק מציג פרטים.',
+  Deviation: 'סטייה',
+  'Hover or tap a block for target, actual and deviation.': 'רחפו או הקישו על בלוק כדי לראות יעד, ביצוע וסטייה.',
+  'Step breakdown': 'פירוט לפי צעדים',
+  'Deviation from target': 'סטייה מהיעד',
+  '{hit} of {total} reps in range': '{hit} מתוך {total} חזרות בטווח היעד',
+  'Pace in reps': 'קצב בחזרות',
+  'target {range}': 'יעד {range}',
 };
