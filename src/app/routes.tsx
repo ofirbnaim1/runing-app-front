@@ -15,6 +15,7 @@ import { PlanningAssignments } from "./screens/PlanningAssignments";
 import { PlanningDay } from "./screens/PlanningDay";
 import { PlanningAthleteView } from "./screens/PlanningAthleteView";
 import { PlanningRaceCalculator } from "./screens/PlanningRaceCalculator";
+import { PlanningPayments } from "./screens/PlanningPayments";
 import { WeeklyComparison } from "./screens/WeeklyComparison";
 import { Login } from "./screens/Login";
 import { Welcome } from "./screens/Welcome";
@@ -391,6 +392,10 @@ export const router = createBrowserRouter([
       {
         path: "/planning/athlete-view",
         element: <CoachRoute><PlanningAthleteView /></CoachRoute>,
+      },
+      {
+        path: "/planning/payments",
+        element: <CoachRoute><PlanningPayments /></CoachRoute>,
       },
       {
         path: "/planning/race-calculator",

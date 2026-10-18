@@ -11,6 +11,7 @@ import {
 } from '../../api/health-declaration';
 import { toApiError } from '../../api/client';
 import { t } from '../../i18n/i18n.ts';
+import { saveBlob } from '../../utils/download';
 import { formatAppDate } from '../../utils/formatters';
 import { GlassCard } from '../glass/GlassCard';
 import { HealthDeclarationChip } from './HealthDeclarationChip';
@@ -22,19 +23,6 @@ type CardState =
 
 function statusOfError(error: unknown): number | undefined {
   return (error as { response?: { status?: number } } | null)?.response?.status;
-}
-
-/** Saves a blob under a fixed ASCII name; the extension follows the Content-Type (PDF, or the printable HTML snapshot). */
-function saveBlob(blob: Blob, baseName: string) {
-  const extension = blob.type.includes('pdf') ? 'pdf' : 'html';
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${baseName}.${extension}`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
 export function HealthDeclarationCard({ athleteId }: { athleteId: string }) {
@@ -77,7 +65,9 @@ export function HealthDeclarationCard({ athleteId }: { athleteId: string }) {
     try {
       setDownloading(true);
       setDownloadError('');
-      saveBlob(await fetchAthleteHealthDeclarationDocument(athleteId), `health-declaration-${athleteId}`);
+      // PDF, or the printable HTML snapshot: the Content-Type decides the extension.
+      const blob = await fetchAthleteHealthDeclarationDocument(athleteId);
+      saveBlob(blob, `health-declaration-${athleteId}.${blob.type.includes('pdf') ? 'pdf' : 'html'}`);
     } catch (error) {
       setDownloadError(toApiError(error).message);
     } finally {
