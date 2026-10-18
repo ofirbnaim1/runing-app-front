@@ -1,6 +1,6 @@
-import { Check, ChevronLeft } from 'lucide-react';
+import { Check, ChevronLeft, Flag } from 'lucide-react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
-import { StatusBadge, ToneBadge } from '../glass';
+import { StatusChip } from '../glass';
 import { KeySessionBadge } from '../planning/KeySessionBadge';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { buildWorkoutStructureSegments, condenseStructureSegments, findMainTargetPace, structureBarGap, type StructureSegmentKind } from '../planning/workout-structure';
@@ -8,6 +8,8 @@ import { isKeySession } from '../planning/key-session';
 import { cn } from '../ui/utils';
 import { formatDistanceValue, formatDuration, formatPace, formatPaceText } from '../../utils/formatters';
 import { typeAccentVar, workoutTypeLabel, type WeekEntry } from '../../utils/athleteWeek';
+import { getEntryStatus } from '../training-calendar/calendar-week-model.ts';
+import { getEntryTitle } from '../training-calendar/TrainingCalendarCell';
 import { t } from '../../i18n/i18n.ts';
 
 const SEGMENT_CLASS: Record<StructureSegmentKind, string> = {
@@ -23,19 +25,6 @@ function cleanText(value: string | null | undefined) {
 
 function Ltr({ children }: { children: string }) {
   return <bdi dir="ltr" className="g-num">{children}</bdi>;
-}
-
-function StateBadge({ entry }: { entry: WeekEntry }) {
-  switch (entry.state) {
-    case 'done': return <StatusBadge status="completed" label={t('Done')} />;
-    case 'partial': return <StatusBadge status="partial" />;
-    case 'missed': return <StatusBadge status="missed" />;
-    case 'cancelled': return <StatusBadge status="cancelled" />;
-    case 'today': return <ToneBadge tone="brand">{t('Today')}</ToneBadge>;
-    case 'upcoming': return <StatusBadge status="planned" />;
-    case 'extra': return <ToneBadge tone="neutral" plain>{t('Unplanned')}</ToneBadge>;
-    default: return <ToneBadge tone="neutral" plain>{t('Not recorded')}</ToneBadge>;
-  }
 }
 
 export type WeekEntryCardProps = {
@@ -56,43 +45,69 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
   const barSegments = condenseStructureSegments(segments);
   const mainPace = findMainTargetPace(steps);
   const keySession = isKeySession(detail);
-  const typeLabel = workoutTypeLabel(detail?.workoutType);
+  const isRace = (detail?.workoutType || '').trim().toLowerCase() === 'race';
+  const typeLabel = isRace ? '' : workoutTypeLabel(detail?.workoutType);
   const notes = cleanText(detail?.description) || cleanText(detail?.notes);
   const plannedKm = entry.plannedKm ?? (detail?.estimatedDistanceMeters ? detail.estimatedDistanceMeters / 1000 : null);
   const plannedSeconds = entry.plannedSeconds ?? detail?.estimatedDurationSeconds ?? null;
   const planFacts = [
-    plannedKm && plannedKm > 0 ? `${formatDistanceValue(plannedKm)} ${t('km')}` : '',
-    plannedSeconds && plannedSeconds > 0 ? `~${formatDuration(plannedSeconds)}` : '',
+    plannedKm && plannedKm > 0 ? <span key="km"><Ltr>{formatDistanceValue(plannedKm)}</Ltr> {t('km')}</span> : null,
+    plannedSeconds && plannedSeconds > 0 ? <Ltr key="time">{`~${formatDuration(plannedSeconds)}`}</Ltr> : null,
   ].filter(Boolean);
   const muted = entry.state === 'cancelled';
   const isPlan = Boolean(entry.assignedWorkoutId);
   const actual = entry.actual;
+  const title = getEntryTitle(entry);
+  // An unnamed unplanned run is already named "Unplanned": no second tag.
+  const showChip = !(entry.state === 'extra' && title === t('Unplanned'));
+
+  const detailsButton = (
+    <button
+      type="button"
+      className="g-btn g-btn-sm ms-auto shrink-0"
+      onClick={() => (actual ? onOpenRun(entry) : onOpenPlan(entry))}
+      aria-label={`${t('Workout details')}: ${title}`}
+    >
+      {t('Workout details')}
+      <ChevronLeft aria-hidden="true" className="ltr:rotate-180" />
+    </button>
+  );
+  // One quiet button per card, on the line that already exists: with the plan's numbers, or with the single run.
+  // A run page already shows the plan beside the result, so a plan with a linked run opens the run.
+  const buttonOnPlanLine = isPlan && !actual && planFacts.length > 0;
+  const buttonOnRunLine = Boolean(actual) && entry.moreRuns.length === 0;
 
   return (
     <article
-      className={cn('g-glass g-card relative flex min-w-0 flex-col gap-3 overflow-hidden p-4', muted && 'opacity-60', entry.state === 'today' && 'ring-1 ring-[var(--g-accent)]')}
+      className={cn('g-tile relative flex min-w-0 flex-col gap-2.5 overflow-hidden p-3.5', muted && 'opacity-60')}
       data-testid="week-entry"
       data-state={entry.state}
-      aria-label={entry.title}
+      aria-label={title}
     >
       <span aria-hidden="true" className="absolute inset-y-0 start-0 w-1" style={{ background: typeAccentVar(detail?.workoutType) }} />
 
       <div className="flex min-w-0 items-start justify-between gap-3 ps-1.5">
         <div className="flex min-w-0 flex-col gap-1.5">
-          <h3 className={cn('g-h3 m-0 break-words', muted && 'line-through')}>{entry.title}</h3>
-          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {typeLabel ? <ToneBadge tone="neutral" plain>{typeLabel}</ToneBadge> : null}
+          <h3 className={cn('g-h3 m-0 flex min-w-0 items-center gap-1.5 break-words', muted && 'line-through')}>
+            {isRace ? <Flag aria-label={t('Race')} className="h-4 w-4 shrink-0 text-partial" /> : null}
+            <span className="min-w-0 break-words">{title}</span>
+          </h3>
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            {typeLabel ? <span className="g-small g-muted">{typeLabel}</span> : null}
             {keySession ? <KeySessionBadge /> : null}
             <WorkoutCodeChip code={detail?.code} />
           </div>
         </div>
-        <div className="shrink-0"><StateBadge entry={entry} /></div>
+        {showChip ? <div className="shrink-0"><StatusChip status={getEntryStatus(entry)} /></div> : null}
       </div>
 
       {isPlan && planFacts.length > 0 ? (
-        <p className="g-body m-0 ps-1.5 font-medium text-g-text" data-testid="week-entry-plan">
-          <Ltr>{planFacts.join(' · ')}</Ltr>
-        </p>
+        <div className="flex min-w-0 items-center justify-between gap-3 ps-1.5">
+          <p className="g-body m-0 font-medium text-g-text" data-testid="week-entry-plan">
+            {planFacts.map((fact, index) => <span key={index}>{index > 0 ? ' · ' : ''}{fact}</span>)}
+          </p>
+          {buttonOnPlanLine ? detailsButton : null}
+        </div>
       ) : null}
 
       {segments.length > 0 ? (
@@ -149,12 +164,13 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
               {run.compliancePercent !== null && isPlan && index === 0 ? (
                 <span className="g-small g-sub"><Ltr>{`${run.compliancePercent}%`}</Ltr> {t('on target')}</span>
               ) : null}
+              {all.length === 1 && buttonOnRunLine ? detailsButton : null}
               {all.length > 1 ? (
                 <button
                   type="button"
                   className="g-link ms-auto min-h-[44px] bg-transparent p-0 t-small"
                   onClick={() => onOpenRun(entry, run.activityId)}
-                  aria-label={`${t('Workout details')}: ${entry.title} (${index + 1}/${all.length})`}
+                  aria-label={`${t('Workout details')}: ${title} (${index + 1}/${all.length})`}
                 >
                   {t('Workout details')}
                 </button>
@@ -164,20 +180,8 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
         </div>
       ) : null}
 
-      {/* One quiet link per card. A run page already shows the plan beside the result, so a plan with a
-          linked run opens the run; a plan that has not happened yet opens the plan. */}
-      {actual || isPlan ? (
-        <div className="flex min-w-0 items-center ps-1.5">
-          <button
-            type="button"
-            className="g-btn g-btn-sm min-h-[44px]"
-            onClick={() => (actual ? onOpenRun(entry) : onOpenPlan(entry))}
-            aria-label={`${t('Workout details')}: ${entry.title}`}
-          >
-            {t('Workout details')}
-            <ChevronLeft aria-hidden="true" className="ltr:rotate-180" />
-          </button>
-        </div>
+      {(actual || isPlan) && !buttonOnPlanLine && !buttonOnRunLine ? (
+        <div className="flex min-w-0 items-center ps-1.5">{detailsButton}</div>
       ) : null}
     </article>
   );

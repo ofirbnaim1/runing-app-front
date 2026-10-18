@@ -9,7 +9,9 @@ test('Calendar keeps the view and the selected day in the URL and Back links car
   assert.match(calendar, /readCalendarUrlState\(searchParams, todayKey\)/);
   assert.match(calendar, /writeCalendarUrlState\(current, \{ \.\.\.readCalendarUrlState\(current, todayKey\), \.\.\.patch \}, todayKey\),\s*\{ replace: true \}/);
   assert.doesNotMatch(calendar, /useState<CalendarViewMode>|setAnchorDate|setSelectedDate/);
-  assert.equal(calendar.split("withCurrentSearch({ to: '/calendar', label: t('Calendar') }, location.search)").length - 1, 2);
+  assert.equal(calendar.split("withCurrentSearch({ to: '/calendar', label: t('Calendar') }, location.search)").length - 1, 1);
+  assert.match(calendar, /\/workouts\/scheduled\/\$\{entry\.assignedWorkoutId\}/);
+  assert.match(calendar, /\/workout\/\$\{targetId\}/);
 });
 
 test('Calendar loads only the visible range, with dateFrom / dateTo, and caches it', () => {
@@ -17,31 +19,53 @@ test('Calendar loads only the visible range, with dateFrom / dateTo, and caches 
   assert.match(calendar, /getCalendarFetchWindow\(emptyGrid\.rangeStart, emptyGrid\.rangeEnd\)/);
   assert.match(calendar, /fetchAthleteWorkouts\(fetchWindow\)/);
   assert.match(calendar, /fetchWorkouts\(\{ athleteEmail, \.\.\.fetchWindow \}\)/);
-  assert.match(calendar, /cacheRef\.current\.set\(fetchKey, normalized\)/);
+  assert.match(calendar, /cacheRef\.current\.set\(fetchKey, range\)/);
   assert.doesNotMatch(calendar, /fetchAthleteWorkouts\(\)/);
 });
 
-test('the empty message waits for loading to finish', () => {
+test('one screen, two views: a "week | month" switch, no list mode, no legend, no week/km description', () => {
   const calendar = read('src/app/screens/TrainingCalendar.tsx');
-  const day = read('src/app/components/training-calendar/SelectedCalendarDay.tsx');
-  const agenda = read('src/app/components/training-calendar/CalendarAgendaList.tsx');
-  assert.match(day, /getSelectedDayEmptyMessage\(\{ loading, error, dayCount: workouts\.length, periodHasWorkouts \}\)/);
-  assert.doesNotMatch(day, /'No workouts in this range yet\.'/);
-  assert.match(agenda, /getAgendaEmptyMessage\(\{ loading, error, count: items\.length, emptyLabel \}\)/);
-  assert.equal(calendar.split('loading={loading}').length - 1, 2);
+  assert.match(calendar, /<SegmentedControl/);
+  assert.match(calendar, /value: 'week'/);
+  assert.match(calendar, /value: 'month'/);
+  assert.doesNotMatch(calendar, /value: 'list'/);
+  assert.doesNotMatch(calendar, /CalendarAgendaList|Status legend|LEGEND_STATUSES|calendar-week-link|See this week day by day/);
+  // The old "week and km" line is gone; the one summary row is "21 of 48 km".
+  assert.match(calendar, /<WeekSummary/);
 });
 
-test('weeks show km and done / planned, and day pills open their workout with km', () => {
+test('the empty message waits for loading to finish', () => {
+  const day = read('src/app/components/training-calendar/CalendarDayPanel.tsx');
+  assert.match(day, /getSelectedDayEmptyMessage\(\{ loading, error, dayCount: 0, periodHasWorkouts \}\)/);
+  assert.doesNotMatch(day, /'No workouts in this range yet\.'/);
+});
+
+test('the month shows a dot per workout, a weekly summary column and readable text in the cell', () => {
   const grid = read('src/app/components/training-calendar/TrainingCalendarGrid.tsx');
   const cell = read('src/app/components/training-calendar/TrainingCalendarCell.tsx');
-  assert.match(grid, /chunkCalendarWeeks\(cells\)/);
-  assert.match(grid, /formatCalendarWeekSummary\(summarizeCalendarWeek\(week, todayKey\)\)/);
+  assert.match(grid, /formatWeekKm\(week\.totals\)/);
   assert.match(grid, /data-week-summary/);
-  assert.match(cell, /getDayDistanceLabel\(cell\.items\)/);
-  assert.match(cell, /getPillDistanceLabel\(item\)/);
-  assert.match(cell, /data-calendar-pill/);
-  assert.match(cell, /event\.stopPropagation\(\);\s*onOpenWorkout\(item\);/);
-  // No button nested inside the day button: the day button is a sibling under the pills.
-  assert.match(cell, /className="absolute inset-0 h-full w-full/);
   assert.match(grid, /Weeks start on Sunday/);
+  assert.match(grid, /lg:grid-cols-\[repeat\(7,minmax\(0,1fr\)\)_minmax\(104px,128px\)\]/);
+  assert.match(cell, /data-dot=\{filled \? 'filled' : 'outline'\}/);
+  assert.match(cell, /getDayDots\(day\)/);
+  // The 100%-zoom bug: the name and the km were truncated or hidden below xl. They wrap and always show from lg.
+  assert.doesNotMatch(cell, /truncate/);
+  assert.doesNotMatch(cell, /hidden[^"']*xl:inline/);
+  assert.match(cell, /overflow-wrap:break-word/);
+  assert.match(cell, /data-day-row/);
+  // No button nested inside the day button: the day button is a sibling under the content.
+  assert.match(cell, /className="absolute inset-0 h-full w-full/);
+});
+
+test('a day with several workouts has a Hebrew right-aligned heading and one tag per workout', () => {
+  const panel = read('src/app/components/training-calendar/CalendarDayPanel.tsx');
+  const card = read('src/app/components/week/WeekEntryCard.tsx');
+  assert.match(panel, /formatDayCount\(count\)/);
+  assert.match(panel, /text-start/);
+  assert.doesNotMatch(panel, /\{count\} workouts'/);
+  assert.match(card, /<StatusChip status=\{getEntryStatus\(entry\)\} \/>/);
+  assert.doesNotMatch(card, /ToneBadge|StateBadge/);
+  assert.match(card, /<Flag /);
+  assert.match(card, /t\('Workout details'\)/);
 });

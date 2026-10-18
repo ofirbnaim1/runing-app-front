@@ -5,31 +5,38 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
-test('/week is an athlete route in the protected shell and sits under Calendar in the nav', () => {
-  assert.match(read('src/app/routes.tsx'), /path: "\/week",\s*element: <ProtectedRoute><AthleteWeek \/><\/ProtectedRoute>/);
+test('/week is a legacy redirect to the calendar week view and no longer a screen of its own', () => {
+  const routes = read('src/app/routes.tsx');
+  assert.doesNotMatch(routes, /path: "\/week"/);
+  assert.doesNotMatch(routes, /AthleteWeek/);
+  assert.match(read('src/app/navigation/legacyRoutes.ts'), /from: '\/week', to: '\/calendar', status: 'wired'/);
   assert.match(read('src/app/navigation/primaryNavigation.ts'), /pathname === path \|\| pathname === '\/week'/);
 });
 
-test('the week screen loads plan, runs, target and goal, with skeleton, error, empty and anchor states', () => {
-  const screen = read('src/app/screens/AthleteWeek.tsx');
-  assert.match(screen, /fetchAthleteWorkouts\(range\)/);
-  assert.match(screen, /fetchWorkouts\(\{ athleteEmail, \.\.\.range \}\)/);
+test('the calendar week view keeps what "My week" showed: plan, runs, target, goal, details, states', () => {
+  const screen = read('src/app/screens/TrainingCalendar.tsx');
+  assert.match(screen, /fetchAthleteWorkouts\(fetchWindow\)/);
+  assert.match(screen, /fetchWorkouts\(\{ athleteEmail, \.\.\.fetchWindow \}\)/);
   assert.match(screen, /fetchMyWeeklyRunningTarget/);
   assert.match(screen, /fetchMyGoal/);
   assert.match(screen, /getAthletePlannedWorkoutDetail/);
-  assert.match(screen, /data-testid="week-skeleton"/);
   assert.match(screen, /GlassErrorState/);
-  assert.match(screen, /Your coach has not planned this week yet/);
+  assert.match(screen, /GlassLoadingState/);
   assert.match(screen, /scrollIntoView/);
-  assert.match(screen, /prefers-reduced-motion/);
-  assert.match(screen, /aria-current=\{day\.isToday/);
-  assert.match(screen, /t\('Rest day'\)/);
-  assert.match(screen, /\/workouts\/scheduled\/\$\{entry\.assignedWorkoutId\}/);
-  assert.match(screen, /\/workout\/\$\{targetId\}/);
+  const list = read('src/app/components/training-calendar/CalendarWeekList.tsx');
+  assert.match(list, /aria-current=\{day\.isToday/);
+  assert.match(list, /t\('Rest day'\)/);
+  assert.match(list, /<WorkoutRow/);
 });
 
 test('the week never shows VDOT', () => {
-  for (const file of ['src/app/screens/AthleteWeek.tsx', 'src/app/components/week/WeekEntryCard.tsx', 'src/app/components/week/WeekHero.tsx', 'src/app/utils/athleteWeek.ts']) {
+  for (const file of [
+    'src/app/screens/TrainingCalendar.tsx',
+    'src/app/components/week/WeekEntryCard.tsx',
+    'src/app/components/training-calendar/CalendarDayPanel.tsx',
+    'src/app/components/training-calendar/CalendarWeekList.tsx',
+    'src/app/utils/athleteWeek.ts',
+  ]) {
     assert.doesNotMatch(read(file), /vdot/i, file);
   }
 });
@@ -45,14 +52,8 @@ test('the cards show structure, paces, notes and the run; numbers are LTR-isolat
   assert.match(card, /min-h-\[44px\]/);
 });
 
-test('Home and the calendar link to the week without removing the old links', () => {
-  const home = read('src/app/components/home/ThisWeekCard.tsx');
-  assert.match(home, /to="\/week"/);
-  assert.match(home, /to="\/weekly"/);
-  assert.match(read('src/app/screens/TrainingCalendar.tsx'), /\/week\?week=\$\{toDayKey\(rangeGrid\.rangeStart\)\}/);
-});
-
-test('detail screens accept /week as a back origin', () => {
+test('Home keeps its link (the redirect carries it) and detail screens accept /week as a back origin', () => {
+  assert.match(read('src/app/components/home/ThisWeekCard.tsx'), /to="\/week"/);
   assert.match(read('src/app/screens/ScheduledWorkoutDetails.tsx'), /to: '\/week'/);
   assert.match(read('src/app/screens/WorkoutDetails.tsx'), /to: '\/week'/);
 });

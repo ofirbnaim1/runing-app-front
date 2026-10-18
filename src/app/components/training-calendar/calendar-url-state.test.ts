@@ -137,3 +137,9 @@ test('the empty message never shows while loading or on error', () => {
   assert.equal(getAgendaEmptyMessage({ loading: true, error: false, count: 0, emptyLabel: 'Empty' }), null);
   assert.equal(getAgendaEmptyMessage({ loading: false, error: false, count: 0, emptyLabel: 'Empty' }), 'Empty');
 });
+
+test('the old /week?week=<day> link selects that day (week view) and writing drops the old param', () => {
+  assert.deepEqual(read('?week=2026-11-01'), { view: 'week', date: '2026-11-01' });
+  assert.deepEqual(read('?week=2026-11-01&date=2026-11-03'), { view: 'week', date: '2026-11-03' });
+  assert.equal(write('week=2026-11-01', { view: 'week', date: '2026-11-01' }), 'date=2026-11-01');
+});

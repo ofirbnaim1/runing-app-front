@@ -28,13 +28,15 @@ export function parseCalendarView(value: string | null | undefined): CalendarVie
 export function readCalendarUrlState(params: URLSearchParams, todayKey: string): CalendarUrlState {
   return {
     view: parseCalendarView(params.get('view')),
-    date: parseIsoDayParam(params.get('date')) || todayKey,
+    // `week=` is the old /week link ("My week"): any day of that week selects it.
+    date: parseIsoDayParam(params.get('date')) || parseIsoDayParam(params.get('week')) || todayKey,
   };
 }
 
 /** Leaves the defaults (week, today) out, so the plain /calendar link stays clean. */
 export function writeCalendarUrlState(current: URLSearchParams, state: CalendarUrlState, todayKey: string): URLSearchParams {
   const next = new URLSearchParams(current);
+  next.delete('week');
   const date = parseIsoDayParam(state.date);
   if (date && date !== todayKey) next.set('date', date);
   else next.delete('date');
