@@ -32,7 +32,7 @@ export function ConfirmPasswordResetDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => (!next && !resetting ? onCancel() : null)}>
-      <DialogContent className="g-solid border-g-hair text-g-text sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('Reset password for {name}?', { name })}</DialogTitle>
           <DialogDescription className="text-g-muted">{t(RESET_PASSWORD_CONSEQUENCES)}</DialogDescription>

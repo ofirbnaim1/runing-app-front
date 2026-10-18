@@ -1291,7 +1291,7 @@ export function PlanningAthletes() {
       />
 
       <Dialog open={groupDialogOpen} onOpenChange={(open) => { if (!groupSaving) setGroupDialogOpen(open); }}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Add to group')}</DialogTitle>
             <DialogDescription className="text-g-muted">
@@ -1329,7 +1329,7 @@ export function PlanningAthletes() {
       </Dialog>
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair bg-[#17151D] text-white sm:max-w-2xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing ? t('Edit athlete') : t('Create athlete')}</DialogTitle>
             <DialogDescription className="text-g-text-2">
@@ -1418,7 +1418,7 @@ export function PlanningAthletes() {
         open={actionErrorDialog.open}
         onOpenChange={(open) => setActionErrorDialog((current) => ({ ...current, open }))}
       >
-        <DialogContent className="border-g-hair bg-[#17151D] text-white sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{actionErrorDialog.title}</DialogTitle>
             <DialogDescription className="text-g-text-2">
@@ -1444,7 +1444,7 @@ export function PlanningAthletes() {
           }
         }}
       >
-        <DialogContent className="border-g-hair bg-[#17151D] text-white sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Delete athlete?')}</DialogTitle>
             <DialogDescription className="text-g-text-2">

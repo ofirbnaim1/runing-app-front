@@ -167,7 +167,7 @@ export function RangeOpsDialog({ open, onOpenChange, owner, initialFrom, initial
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto border-g-hair text-g-text sm:max-w-md" data-testid="range-ops-dialog">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" data-testid="range-ops-dialog">
         <DialogHeader>
           <DialogTitle>{t('Selected days')}</DialogTitle>
           <DialogDescription className="text-g-muted">

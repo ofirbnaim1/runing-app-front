@@ -31,7 +31,7 @@ export function DuplicateWorkoutDialog({
   }, [open, fromDate]);
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) onCancel(); }}>
-      <DialogContent dir="rtl" className="border-g-hair text-g-text sm:max-w-md" data-testid="duplicate-dialog">
+      <DialogContent dir="rtl" className="sm:max-w-md" data-testid="duplicate-dialog">
         <DialogHeader>
           <DialogTitle className="break-words">{t('Copy {name}', { name })}</DialogTitle>
           <DialogDescription className="text-g-muted">{t('Pick the day for the copy. It goes to the same athlete.')}</DialogDescription>
@@ -76,7 +76,7 @@ export function RemoveWorkoutDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next && !busy) onCancel(); }}>
-      <DialogContent dir="rtl" className="border-g-hair text-g-text sm:max-w-md" data-testid="remove-dialog">
+      <DialogContent dir="rtl" className="sm:max-w-md" data-testid="remove-dialog">
         <DialogHeader>
           <DialogTitle className="break-words">{t('Remove {name}?', { name })}</DialogTitle>
           <DialogDescription className="text-g-muted">

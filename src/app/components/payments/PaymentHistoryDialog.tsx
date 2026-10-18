@@ -67,7 +67,7 @@ export function PaymentHistoryDialog({ open, onOpenChange, athlete, onChanged }:
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-1rem)] border-g-hair bg-[#17151D] text-g-text sm:max-w-xl" data-testid="payment-history-dialog">
+      <DialogContent className="max-h-[calc(100dvh-1rem)] sm:max-w-xl" data-testid="payment-history-dialog">
         <DialogHeader>
           <DialogTitle>{t('Payment history · {name}', { name: athlete?.athleteName ?? '' })}</DialogTitle>
           <DialogDescription className="text-g-text-2">{t('A voided payment stays in the history with its reason.')}</DialogDescription>

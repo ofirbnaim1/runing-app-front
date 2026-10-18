@@ -121,7 +121,7 @@ export function TrainingPlanApplyDialog({ open, onOpenChange, plan, athletes, gr
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto border-g-hair text-g-text sm:max-w-lg" data-testid="plan-apply-dialog">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg" data-testid="plan-apply-dialog">
         <DialogHeader>
           <DialogTitle>{t('Apply plan')}</DialogTitle>
           <DialogDescription className="text-g-muted break-words">{plan?.name ?? ''}</DialogDescription>

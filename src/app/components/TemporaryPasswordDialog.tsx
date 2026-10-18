@@ -69,7 +69,7 @@ export function TemporaryPasswordDialog({
 
   return (
     <Dialog open={Boolean(result)} onOpenChange={(open) => (!open ? close() : null)}>
-      <DialogContent className="g-solid border-g-hair text-g-text sm:max-w-md">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t(title)}</DialogTitle>
           <DialogDescription className="text-g-muted">
