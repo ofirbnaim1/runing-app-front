@@ -60,7 +60,7 @@ export function MeIdentityCard({
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="g-h3 m-0 break-words">{name}</p>
           {meta ? <p className="g-small g-sub m-0 break-words">{meta}</p> : null}
-          <p className="g-small g-muted m-0 break-all text-start"><bdi dir="ltr">{email}</bdi></p>
+          <p className="g-small g-muted m-0 truncate text-start" title={email}><bdi dir="ltr">{email}</bdi></p>
         </div>
         {onEdit ? (
           <button type="button" className={`${editButtonClass} shrink-0`} onClick={onEdit} data-testid="me-edit-identity">

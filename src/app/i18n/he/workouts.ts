@@ -328,6 +328,7 @@ export const workoutsHe: Dictionary = {
   'worse than the reference': 'גרוע יותר מהייחוס',
   'Improvement vs the reference run ({date}), seconds per km': 'שיפור לעומת ריצת הייחוס ({date}), שניות לק"מ',
   'Improvement vs the reference run, seconds per km': 'שיפור לעומת ריצת הייחוס, שניות לק"מ',
+  versus: 'מול',
   'Above the line is faster than the reference, below it is slower.': 'מעל הקו: מהיר מהייחוס. מתחת לקו: איטי ממנו.',
   'Difference from the reference run per step or lap': 'הפרש מריצת הייחוס לכל שלב או הקפה',
   'Difference chart, scrolls sideways when there are many runs': 'תרשים ההפרשים, נגלל הצידה כשיש הרבה ריצות',

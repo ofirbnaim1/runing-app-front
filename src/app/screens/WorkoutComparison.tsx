@@ -715,7 +715,7 @@ export function WorkoutComparison() {
               {suggestion.sameSession ? t('See how a repeated workout went') : t('Start with your last two runs')}
             </h2>
             <p className="g-small g-muted m-0">
-              {suggestedRuns.map((workout) => `${workout.title} · ${formatAppDateShortYear(workout.date)}`).join('  vs  ')}
+              {suggestedRuns.map((workout) => `${workout.title} · ${formatAppDateShortYear(workout.date)}`).join(` · ${t('versus')} · `)}
             </p>
           </div>
           <button type="button" className="g-btn g-btn-accent self-start" onClick={() => setSelectedWorkoutIds(suggestion.ids)}>
