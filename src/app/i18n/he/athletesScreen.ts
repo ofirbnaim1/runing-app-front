@@ -3,6 +3,8 @@ import type { Dictionary } from '../i18n.ts';
 // Hebrew strings of the coach Athletes screen (C3). Keys are the English source strings.
 export const athletesScreenHe: Dictionary = {
   "Roster": "סגל",
+  "Race to approve": "מרוץ לאישור",
+  "Approve the race": "אישור המרוץ",
   "To handle": "לטיפול",
   "Athletes sections": "אזורי מסך הספורטאים",
   "Columns": "עמודות",

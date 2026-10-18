@@ -719,6 +719,19 @@ export function PlanningAthletes() {
     setFormOpen(true);
   };
 
+  // The athlete view's "Edit" opens this screen with ?edit=<athleteId>: open that athlete's form once, then clear the param.
+  const editParam = searchParams.get('edit');
+  useEffect(() => {
+    if (!editParam) return;
+    const target = athletes.find((athlete) => athlete.athleteId === editParam);
+    if (!target) return;
+    openEdit(target);
+    const params = new URLSearchParams(searchParams);
+    params.delete('edit');
+    setSearchParams(params, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editParam, athletes]);
+
   const setField = (key: keyof AthleteFormState, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
   };
@@ -1253,7 +1266,7 @@ export function PlanningAthletes() {
             <div className="flex w-full min-w-0 items-center justify-between gap-2 lg:contents">
               {groupChips.length > 0 ? (
                 <AppSelect
-                  className="min-w-0 w-40"
+                  className="min-w-0 w-36"
                   aria-label={t('Group')}
                   value={activeGroupId}
                   onChange={setGroupFilter}

@@ -215,7 +215,7 @@ export function AthleteRosterRow(props: AthleteRosterRowProps) {
       </span>
     </>
   );
-  const rowClass = 'flex min-h-[88px] min-w-0 flex-1 select-none items-center gap-3 px-4 py-3 text-start [-webkit-touch-callout:none]';
+  const rowClass = 'flex min-h-[88px] min-w-0 flex-1 select-none items-center gap-3 px-4 py-2.5 text-start [-webkit-touch-callout:none]';
 
   return (
     <li className={cn('flex min-w-0 items-center border-b border-g-hair last:border-b-0', selected && 'bg-white/[0.06]')} data-athlete-row={props.athleteId}>

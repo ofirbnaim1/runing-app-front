@@ -19,7 +19,7 @@ export function WeekNavigator({ weekStart, currentWeekStart, onChange, label, cl
   const range = formatWeekRange(weekStart);
 
   return (
-    <div className={`flex min-w-0 flex-wrap items-center ${compact ? 'gap-1' : 'gap-2'} ${className ?? ''}`} role="group" aria-label={`${label ?? t('Week')}: ${range}`}>
+    <div className={`flex min-w-0 ${compact ? 'flex-nowrap gap-1' : 'flex-wrap gap-2'} items-center ${className ?? ''}`} role="group" aria-label={`${label ?? t('Week')}: ${range}`}>
       <button
         type="button"
         className="g-icon-btn disabled:cursor-not-allowed disabled:opacity-40"
