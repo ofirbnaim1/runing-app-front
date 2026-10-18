@@ -83,7 +83,7 @@ type PlannedWorkoutFormState = {
 };
 
 type LibraryCreationBehavior = 'use_as_is' | 'customize_copy';
-const SELECT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
+const SELECT_CLASS = 'g-input h-11 text-base';
 
 function createDefaultStep(): WorkoutStep {
   return {
@@ -503,7 +503,7 @@ export function PlanningPlannedWorkouts() {
       )}
 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-2xl lg:max-w-5xl">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-2xl lg:max-w-5xl">
           <DialogHeader>
             <DialogTitle>{editing ? t('Edit planned workout') : t('Create planned workout')}</DialogTitle>
             <DialogDescription className="text-g-muted">
@@ -602,7 +602,7 @@ export function PlanningPlannedWorkouts() {
                 <textarea
                   value={form.notes}
                   onChange={(e) => setForm((current) => ({ ...current, notes: e.target.value }))}
-                  className="g-input text-base md:text-[13.5px]"
+                  className="g-input text-base"
                   rows={4}
                 />
               </label>
@@ -629,7 +629,7 @@ export function PlanningPlannedWorkouts() {
       </Dialog>
 
       <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
-        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{t('Planned workout preview')}</DialogTitle>
             <DialogDescription className="text-g-muted">{t('Confirm before creating this planned workout.')}</DialogDescription>
@@ -695,7 +695,7 @@ export function PlanningPlannedWorkouts() {
       </Dialog>
 
       <Dialog open={Boolean(postCreate)} onOpenChange={(open) => (!open ? setPostCreate(null) : null)}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Planned workout created successfully.')}</DialogTitle>
             <DialogDescription className="text-g-muted">
@@ -741,7 +741,7 @@ export function PlanningPlannedWorkouts() {
       />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Delete planned workout?')}</DialogTitle>
             <DialogDescription className="text-g-muted">

@@ -139,7 +139,7 @@ test('the dock and the rail show a visible label under each icon', () => {
     assert.doesNotMatch(nav, /sr-only/, file);
   }
   assert.match(read('src/app/components/BottomNav.tsx'), /'--g-dock-count': navItems\.length/);
-  assert.match(css, /\.g-nav-label \{[\s\S]*?font: 600 11px/);
+  assert.match(css, /\.g-nav-label \{[\s\S]*?font: 600 12px/);
   assert.match(css, /var\(--g-dock-count, 5\)/);
   // The floating filter dock and the content padding follow the dock height.
   assert.match(css, /bottom: calc\(var\(--g-dock-bottom\) \+ var\(--g-dock-item\) \+ 2 \* var\(--g-dock-pad\) \+ 12px\)/);
@@ -163,7 +163,7 @@ test('touch screens get 44px small and icon buttons, and table text is at least 
   const coarse = css.slice(css.lastIndexOf('@media (pointer: coarse)'));
   assert.match(coarse, /\.g-btn-sm \{\s*min-height: 44px;/);
   assert.match(coarse, /\.g-icon-btn \{\s*min-width: 44px;\s*min-height: 44px;/);
-  assert.match(css, /\.g-table th \{\s*text-align: start;\s*font-size: 12px;/);
+  assert.match(css, /\.g-table th \{\s*text-align: start;\s*font-size: var\(--t-caption\);/);
 
   // The split row is the expand control; the chevron button is 44px tall for keyboard and touch.
   assert.match(details, /onClick=\{expandable \? \(\) => toggleExpandedStep\(group\.stepIndex\) : undefined\}/);

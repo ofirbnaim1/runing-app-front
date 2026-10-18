@@ -128,7 +128,7 @@ function EditorCard({ cardId, title, description, collapsible, hasError, classNa
 }
 
 // Glass look for the shadcn Input (its own utilities beat the layered g-input class).
-const GLASS_INPUT_CLASS = 'h-[46px] rounded-g-sm border-g-hair bg-black/30 px-3.5 text-[13.5px] text-g-text shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]';
+const GLASS_INPUT_CLASS = 'h-[46px] rounded-g-sm border-g-hair bg-black/30 px-3.5 t-cell text-g-text shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]';
 const LEGACY_INPUT_CLASS = 'border-g-hair bg-white/[0.04]';
 
 function GlassSurfaceDiv(props: ComponentProps<'div'>) {

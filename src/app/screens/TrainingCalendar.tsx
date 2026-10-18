@@ -286,7 +286,7 @@ export function TrainingCalendar() {
       ) : null}
 
       {error ? (
-        <div role="alert" className="g-glass g-card flex flex-wrap items-center justify-between gap-3 border-missed/40 p-4 text-[13.5px] text-missed">
+        <div role="alert" className="g-glass g-card flex flex-wrap items-center justify-between gap-3 border-missed/40 p-4 t-cell text-missed">
           <span className="min-w-0">{error}</span>
           <button type="button" className="g-btn g-btn-sm" onClick={handleRetry}>{t('Retry')}</button>
         </div>

@@ -87,7 +87,7 @@ export function DayPicker({ label, value, onChange, today = todayIsoDate(), init
                 !day.isSelected && day.isPast && 'opacity-70',
               )}
             >
-              <span className="text-[12px] font-semibold uppercase">{day.weekday}</span>
+              <span className="t-caption font-semibold uppercase">{day.weekday}</span>
               <span className={cn('g-num text-lg leading-none', day.isToday && !day.isSelected && 'text-g-accent')}>{day.day}</span>
             </button>
           );

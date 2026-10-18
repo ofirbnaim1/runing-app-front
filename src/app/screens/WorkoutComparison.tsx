@@ -672,7 +672,7 @@ export function WorkoutComparison() {
         {selectedWorkouts.map((workout) => {
           const style = getCompareColor(colorSlots, workout.id);
           return (
-            <span key={workout.id} className="g-glass inline-flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full ps-3.5 pe-0 text-[13px] font-semibold text-g-text">
+            <span key={workout.id} className="g-glass inline-flex h-11 min-w-0 max-w-full items-center gap-2 rounded-full ps-3.5 pe-0 t-small font-semibold text-g-text">
               <span aria-hidden="true" className={cn('h-2.5 w-2.5 shrink-0 rounded-full', style.dashed && 'ring-1 ring-white/60')} style={{ background: style.color }} />
               <span className="min-w-0 truncate">{workout.title} · {formatAppDateShortYear(workout.date)}</span>
               <button
@@ -759,7 +759,7 @@ export function WorkoutComparison() {
                     </div>
                     <div className="flex flex-wrap gap-x-4 gap-y-1.5" aria-hidden="true">
                       {series.map((entry) => (
-                        <span key={entry.activityId} className="inline-flex min-w-0 items-center gap-2 text-[12.5px] text-g-text-2">
+                        <span key={entry.activityId} className="inline-flex min-w-0 items-center gap-2 t-small text-g-text-2">
                           <span
                             className="h-0.5 w-4 shrink-0"
                             style={{ background: entry.dashed ? `repeating-linear-gradient(90deg, ${entry.color} 0 4px, transparent 4px 7px)` : entry.color }}

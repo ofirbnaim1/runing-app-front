@@ -311,7 +311,7 @@ export function WeeklyOverview({ renderHistory, footer }: WeeklyOverviewProps) {
         )}
       />
 
-      {error ? <div role="alert" className="g-glass g-card p-4 text-[13.5px] text-missed">{error}</div> : null}
+      {error ? <div role="alert" className="g-glass g-card p-4 t-cell text-missed">{error}</div> : null}
       {loading ? <GlassLoadingState variant="inline" label={t('Loading your weeks...')} /> : null}
 
       {!ready ? <WeeklySkeleton /> : (

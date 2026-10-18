@@ -61,7 +61,7 @@ function BodyFigure({
   return (
     <figure className={cn('m-0 flex min-w-0 flex-col items-center gap-1', size === 'sm' ? 'w-[132px]' : 'w-[168px] sm:w-[190px]')} data-body-view={view}>
       {/* dir=ltr so "left" really is the left of the screen; the Hebrew words still read right to left. */}
-      <div dir="ltr" className="flex w-full justify-between gap-1 text-[12px] font-medium leading-tight text-g-muted">
+      <div dir="ltr" className="flex w-full justify-between gap-1 t-caption font-medium leading-tight text-g-muted">
         <span>{leftCaption}</span>
         <span>{rightCaption}</span>
       </div>
@@ -104,7 +104,7 @@ function BodyFigure({
           );
         })}
       </svg>
-      <figcaption className="text-[13px] font-semibold text-g-text-2">{viewName(view)}</figcaption>
+      <figcaption className="t-small font-semibold text-g-text-2">{viewName(view)}</figcaption>
     </figure>
   );
 }

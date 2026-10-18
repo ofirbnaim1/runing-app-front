@@ -149,7 +149,7 @@ export function CalendarEventDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto border-g-hair text-g-text sm:max-w-md" data-testid="calendar-event-dialog">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" data-testid="calendar-event-dialog">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="text-g-muted">
@@ -171,7 +171,7 @@ export function CalendarEventDialog({
           <label className="g-field">
             <span className="g-field-label">{form.type === 'unavailable' ? t('Reason (optional)') : t('Name')}</span>
             <input
-              className="g-input h-11 text-base md:text-[13.5px]"
+              className="g-input h-11 text-base"
               value={form.title}
               maxLength={80}
               onChange={(e) => patch({ title: e.target.value })}
@@ -203,7 +203,7 @@ export function CalendarEventDialog({
                 <label className="g-field">
                   <span className="g-field-label">{t('Distance (km)')}</span>
                   <input
-                    className="g-input h-11 text-base md:text-[13.5px]"
+                    className="g-input h-11 text-base"
                     inputMode="decimal"
                     value={form.distanceKm}
                     list="calendar-event-distances"
@@ -225,7 +225,7 @@ export function CalendarEventDialog({
 
           <label className="g-field">
             <span className="g-field-label">{t('Notes (optional)')}</span>
-            <textarea className="g-input min-h-20 text-base md:text-[13.5px]" rows={3} maxLength={500} value={form.notes} onChange={(e) => patch({ notes: e.target.value })} />
+            <textarea className="g-input min-h-20 text-base" rows={3} maxLength={500} value={form.notes} onChange={(e) => patch({ notes: e.target.value })} />
           </label>
 
           {isCoach ? (

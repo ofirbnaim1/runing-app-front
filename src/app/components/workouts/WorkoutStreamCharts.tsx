@@ -304,15 +304,15 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
             return (
               <g key={entry.metric}>
                 {[0, 0.5, 1].map((ratio, i) => (
-                  <text key={ratio} x={x} y={TOP + ratio * plotH + 4} textAnchor={axisIndex === 0 ? 'end' : 'start'} fontSize="11" fill={COLORS[entry.metric]}>{ticks[i]}</text>
+                  <text key={ratio} x={x} y={TOP + ratio * plotH + 4} textAnchor={axisIndex === 0 ? 'end' : 'start'} fontSize="12" fill={COLORS[entry.metric]}>{ticks[i]}</text>
                 ))}
               </g>
             );
           })}
           {xTicks.map((value) => (
-            <text key={value} x={LEFT + (value / maxX) * plotW} y={H - 16} textAnchor={value === 0 ? 'start' : 'middle'} fontSize="11" fill="var(--g-text-3, #9aa0b4)">{value}</text>
+            <text key={value} x={LEFT + (value / maxX) * plotW} y={H - 16} textAnchor={value === 0 ? 'start' : 'middle'} fontSize="12" fill="var(--g-text-3, #9aa0b4)">{value}</text>
           ))}
-          <text x={LEFT + plotW / 2} y={H - 2} textAnchor="middle" fontSize="11" fill="var(--g-text-3, #9aa0b4)">{xLabel}</text>
+          <text x={LEFT + plotW / 2} y={H - 2} textAnchor="middle" fontSize="12" fill="var(--g-text-3, #9aa0b4)">{xLabel}</text>
           <g transform={`translate(${LEFT} ${TOP})`}>
             {showPlan ? <PlanLayer bands={bands} maxX={maxX} plotW={plotW} plotH={plotH} paceSeries={paceSeries} /> : null}
             {gradeSeries ? (
@@ -391,7 +391,7 @@ function ScrubReadout({ readout, points }: { readout: ReturnType<typeof readoutA
     >
       {cells.map((cell) => (
         <div key={cell.key} className="flex min-w-0 flex-col items-center text-center" data-testid={`stream-readout-${cell.key}`}>
-          <span className="g-small g-muted flex items-center gap-1 whitespace-nowrap text-[11px] leading-tight">
+          <span className="g-small g-muted flex items-center gap-1 whitespace-nowrap t-caption leading-tight">
             <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 999, background: cell.color, display: 'inline-block' }} />
             {cell.label}
           </span>
@@ -430,7 +430,7 @@ function PlanLayer({ bands, maxX, plotW, plotH, paceSeries }: { bands: PlanBand[
             {targetHeight > 0 ? (
               <rect x={x + 1} y={targetTop} width={Math.max(0, width - 2)} height={targetHeight} rx="3" fill="none" stroke="var(--g-planned)" strokeWidth="1.25" strokeDasharray="4 3" />
             ) : null}
-            {labelText ? <text x={x + width / 2} y={11} textAnchor="middle" fontSize="10" fontWeight="600" fill="var(--g-planned)">{labelText}</text> : null}
+            {labelText ? <text x={x + width / 2} y={11} textAnchor="middle" fontSize="12" fontWeight="600" fill="var(--g-planned)">{labelText}</text> : null}
           </g>
         );
       })}

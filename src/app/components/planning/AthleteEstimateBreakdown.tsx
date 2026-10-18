@@ -45,19 +45,19 @@ function line(step: WorkoutStep, summary: StepCalculatedSummary, depth = 0): Rea
       <div className="flex min-w-0 items-start justify-between gap-2 py-1">
         <div className="min-w-0">
           <p className="truncate text-g-text">{label(step, summary)}</p>
-          <p className="flex min-w-0 flex-wrap items-center gap-1 text-[12px] text-g-muted">
+          <p className="flex min-w-0 flex-wrap items-center gap-1 t-caption text-g-muted">
             <span className="truncate">{duration} · {target}</span>
-            {vdotTarget ? <span className="g-badge g-badge-planned g-badge-plain h-auto px-1.5 py-0.5 text-[12px]">VDOT</span> : null}
+            {vdotTarget ? <span className="g-badge g-badge-planned g-badge-plain h-auto px-1.5 py-0.5 t-caption">VDOT</span> : null}
           </p>
         </div>
-        <div className="shrink-0 text-end text-[12px] text-g-muted">
+        <div className="shrink-0 text-end t-caption text-g-muted">
           <p>{pace}</p>
           <p>{distance}</p>
         </div>
       </div>
       {children}
       {step.stepType === 'repeat' && (summary.finalDistanceMeters > 0 || summary.finalTimeSeconds > 0) ? (
-        <p className="pb-1 text-[12px] text-g-muted">{t('Subtotal · {duration} · {distance}', { duration: formatDuration(summary.finalTimeSeconds), distance: formatDistance(summary.finalDistanceMeters) })}</p>
+        <p className="pb-1 t-caption text-g-muted">{t('Subtotal · {duration} · {distance}', { duration: formatDuration(summary.finalTimeSeconds), distance: formatDistance(summary.finalDistanceMeters) })}</p>
       ) : null}
     </div>
   );
@@ -78,8 +78,8 @@ export function AthleteEstimateBreakdown({ steps, base10kPaceSeconds, expanded, 
       </button>
       {expanded ? (
         <div className="border-t border-g-hair px-2 pb-1 pt-1">
-          <p className="mb-1 text-[12px] font-medium text-g-muted">{t('Estimated step breakdown · pace · distance')}</p>
-          {unavailable ? <p className="py-1 text-[12px] text-g-muted">{unavailable}</p> : calculateStepSummaries(steps, { base10kPaceSeconds }).map((item, index) => line(steps[index], item))}
+          <p className="mb-1 t-caption font-medium text-g-muted">{t('Estimated step breakdown · pace · distance')}</p>
+          {unavailable ? <p className="py-1 t-caption text-g-muted">{unavailable}</p> : calculateStepSummaries(steps, { base10kPaceSeconds }).map((item, index) => line(steps[index], item))}
         </div>
       ) : null}
     </div>

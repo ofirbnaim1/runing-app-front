@@ -302,7 +302,7 @@ const DURATION_UNIT_LABELS: Record<string, string> = {
   km: tk('km'),
 };
 
-const FIELD_CONTROL_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
+const FIELD_CONTROL_CLASS = 'g-input h-11 text-base';
 
 function optionLabel(labels: Record<string, string>, value: string) {
   return labels[value] ? t(labels[value]) : value;
