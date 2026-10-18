@@ -136,12 +136,14 @@ test('the type chips filter by prefix and the card shows code, type tag, profile
     assert.match(chips, /data-testid="library-manage-types"/);
 
     const { LibraryWorkoutCard } = await server.ssrLoadModule('/src/app/components/planning/LibraryWorkoutCard.tsx');
-    const template = { templateId: 't1', name: 'Track Tue', code: 'INT · 5×(1.5K+90″)', notes: '', description: '', folderId: '', workoutType: 'intervals', updatedAt: '2026-10-01', steps: [] };
+    const template = { templateId: 't1', name: 'Track Tue', code: 'INTV·5×(1.5K+90s)·~8.9KM', notes: '', description: '', folderId: '', workoutType: 'intervals', updatedAt: '2026-10-01', steps: [] };
     const card = renderToStaticMarkup(createElement(LibraryWorkoutCard, {
       template, typeLabel: 'Intervals', actionsEnabled: true, onSchedule: () => {}, onEdit: () => {}, onMove: () => {}, onDuplicate: () => {}, onDelete: () => {},
     }));
     assert.match(card, /data-testid="library-card"/);
-    assert.match(card, /<bdi dir="ltr">INT · 5×\(1\.5K\+90″\)<\/bdi>/);
+    assert.match(card, /<bdi dir="ltr">INTV·5×\(1\.5K\+90s\)·~8\.9KM<\/bdi>/);
+    // The card action is the purple link in the corner, not a second accent button.
+    assert.match(card, /data-testid="library-card-details"/);
     assert.match(card, /data-testid="library-card-type">Intervals</);
     assert.equal((card.match(/g-btn-accent/g) || []).length, 1);
   } finally {

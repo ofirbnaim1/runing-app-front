@@ -162,6 +162,8 @@ export function WorkoutBuilderDialog({
                   data-testid="builder-type"
                 >
                   {value.workoutType === '' ? <option value="">{t('Not set')}</option> : null}
+                  {/* Legacy type of old workouts: shown so the select is not blank, never offered for a new one. */}
+                  {value.workoutType === 'other' ? <option value="other">{t(WORKOUT_TYPE_LABELS.other)}</option> : null}
                   {visibleWorkoutTypes(typeSettings, value.workoutType).map((type: WorkoutTypeValue) => (
                     <option key={type} value={type}>{`${t(WORKOUT_TYPE_LABELS[type])} · ${workoutTypePrefix(type)}`}</option>
                   ))}

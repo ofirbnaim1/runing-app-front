@@ -7,11 +7,14 @@ import { formatCoachTargetDisplay } from './workout-step-utils.ts';
 
 test('VDOT targets use distinct persisted identifiers and keep legacy Easy separate', () => {
   assert.deepEqual(VDOT_TARGET_OPTIONS.map((option) => option.value), [
-    'vdot_easy', 'vdot_marathon', 'vdot_threshold', 'vdot_interval', 'vdot_repetition',
+    'vdot_easy', 'vdot_marathon', 'vdot_half', 'vdot_threshold', 'vdot_10k', 'vdot_interval', 'vdot_repetition',
   ]);
   assert.equal(isVdotTarget('easy'), false);
   assert.equal(isVdotTarget('vdot_easy'), true);
   assert.equal(formatVdotTargetLabel('vdot_threshold'), 'Threshold');
+  assert.equal(formatVdotTargetLabel('vdot_10k'), '10K pace');
+  assert.equal(isVdotTarget('vdot_10k'), true);
+  assert.equal(isVdotTarget(' VDOT_10K '), true);
   assert.equal(formatCoachTargetDisplay('vdot_repetition'), 'VDOT Repetition');
 });
 

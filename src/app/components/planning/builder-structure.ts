@@ -55,13 +55,15 @@ const DEFAULT_SEGMENT_WEIGHT = 60;
 /** Weight per metre for distance steps (5:00 /km); only used for bar proportions. */
 const SECONDS_PER_METRE = 0.3;
 
-const HARD_VDOT_TARGETS = new Set<VdotTarget>(['vdot_marathon', 'vdot_threshold', 'vdot_interval', 'vdot_repetition']);
+const HARD_VDOT_TARGETS = new Set<VdotTarget>(['vdot_marathon', 'vdot_half', 'vdot_threshold', 'vdot_10k', 'vdot_interval', 'vdot_repetition']);
 
-/** VDOT training paces mapped to HR zones, as in the backend pace table (E=Z2, M=Z3, T=Z4, I/R=Z5). */
+/** VDOT training paces mapped to HR zones, as in the backend pace table (E=Z2, M/HM=Z3, T/10K=Z4, I/R=Z5). */
 export const VDOT_ZONE_BY_TARGET: Readonly<Record<VdotTarget, { code: string; zone: number }>> = {
   vdot_easy: { code: 'E', zone: 2 },
   vdot_marathon: { code: 'M', zone: 3 },
+  vdot_half: { code: 'HM', zone: 3 },
   vdot_threshold: { code: 'T', zone: 4 },
+  vdot_10k: { code: '10K', zone: 4 },
   vdot_interval: { code: 'I', zone: 5 },
   vdot_repetition: { code: 'R', zone: 5 },
 };

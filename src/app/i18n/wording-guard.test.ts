@@ -157,6 +157,8 @@ test('date fields get a translated label (every literal label has a Hebrew entry
 const ALLOWED_LATIN = new Set([
   'Garmin', 'VDOT', 'VO2max', 'LTHR', 'TRIMP', 'bpm', 'km', 'min', 'kcal', 'RPE', 'HR', 'JPEG', 'PNG', 'WEBP', 'WebP', 'MB',
   'mm', 'ss', 'h', 'm', 's', 'K', 'HH', 'MM', 'SS', 'RunningApp', 'ID', 'PDF', 'CSV', 'GDPR', 'AWS', 'GPS', 'Safari', 'Chrome', 'Android', 'iPhone', 'EU', 'UK', 'Ctrl', 'Z', 'A', 'B', 'C',
+  // Workout notation shown in the Library guide (units and intensity letters are written the same in every language).
+  'KM', 'N', 'E', 'M', 'HM', 'T', 'I', 'R', 'LONG',
 ]);
 // Quoted names from Garmin's own English screens, and the hosting region in the privacy policy.
 const QUOTED_EXTERNAL_NAMES = /Workout import|Daily health stats|Amazon Web Services|eu-central-\d/g;

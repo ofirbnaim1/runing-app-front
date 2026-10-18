@@ -44,7 +44,7 @@ test('step intensity follows step type and target', () => {
   assert.equal(classifyStepIntensity({ stepType: 'recover', plannedNotes: '' }), 'recovery');
   assert.equal(classifyStepIntensity({ stepType: 'run', plannedNotes: '' }), 'easy');
   assert.equal(classifyStepIntensity({ stepType: 'run', plannedNotes: 'vdot_easy' }), 'easy');
-  for (const target of ['vdot_marathon', 'vdot_threshold', 'vdot_interval', 'vdot_repetition']) {
+  for (const target of ['vdot_marathon', 'vdot_half', 'vdot_threshold', 'vdot_10k', 'vdot_interval', 'vdot_repetition']) {
     assert.equal(classifyStepIntensity({ stepType: 'run', plannedNotes: target }), 'hard', target);
   }
   assert.equal(classifyStepIntensity({ stepType: 'run', plannedNotes: 'fast' }), 'hard');
@@ -64,6 +64,8 @@ test('VDOT targets map to the backend pace-table zones', () => {
   assert.equal(formatVdotZoneChip('vdot_easy'), 'E · Z2');
   assert.equal(formatVdotZoneChip('vdot_marathon'), 'M · Z3');
   assert.equal(formatVdotZoneChip(' VDOT_THRESHOLD '), 'T · Z4');
+  assert.equal(formatVdotZoneChip('vdot_half'), 'HM · Z3');
+  assert.equal(formatVdotZoneChip('vdot_10k'), '10K · Z4');
   assert.equal(formatVdotZoneChip('vdot_interval'), 'I · Z5');
   assert.equal(formatVdotZoneChip('vdot_repetition'), 'R · Z5');
   assert.equal(formatVdotZoneChip('4:15'), null);
