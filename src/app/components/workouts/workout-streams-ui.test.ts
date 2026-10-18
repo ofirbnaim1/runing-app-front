@@ -79,3 +79,10 @@ test('the stream chart reads cleanly: values only in the readout, five distinct 
   assert.ok(section.includes('<th className="py-2 ps-3 text-end">{t(\'Pace (min/km)\')}</th>'), 'missing: end-aligned pace header');
   assert.ok(section.includes('ranges={[1, 2, 3, 4, 5].map((zone) => formatZoneRange(stream, zone))}'), 'missing: zone ranges on the legend');
 });
+
+test('a progression run keeps every km split and adds a summary row against the target', () => {
+  const section = read('./WorkoutStreamsSection.tsx');
+  assert.ok(section.includes('buildProgressionSummary(stream.splits, plan)'));
+  assert.ok(section.includes('data-testid="progression-summary-row"'));
+  assert.ok(section.includes('splitRows.map('), 'every km split row is still rendered');
+});

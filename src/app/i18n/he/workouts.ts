@@ -262,6 +262,7 @@ export const workoutsHe: Dictionary = {
   '{metric} · {from} to {to} km': '{metric} · {from} עד {to} ק"מ',
   'Splits per km': 'קטעים לפי ק"מ',
   Km: 'ק"מ',
+  'Average over {count} progression segments': { one: 'ממוצע בקטע ההתקדמות', two: 'ממוצע בשני קטעי ההתקדמות', other: 'ממוצע ב-{count} קטעי ההתקדמות' },
   'Time (min:sec)': `זמן (דק':שנ')`,
   'HR (bpm)': 'דופק (פעימות/דקה)',
   HR: 'דופק',

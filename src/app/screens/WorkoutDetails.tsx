@@ -10,6 +10,7 @@ import { GlassCard, GlassEmptyState, GlassLoadingState, ProgressBar, Ring, Statu
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { compareHref } from '../navigation/compareSelection.ts';
 import { ShareRunButton } from '../components/share/ShareComposer';
+import { inferWorkoutTypeFromName } from '../components/planning/workout-code';
 import { WorkoutStreamsSection } from '../components/workouts/WorkoutStreamsSection';
 import { PaceByStepChart } from '../components/workouts/PaceByStepChart';
 import { useWorkoutStream } from '../components/workouts/useWorkoutStream';
@@ -434,7 +435,7 @@ export function WorkoutDetails() {
           </section>
         </div>
 
-        {id ? <WorkoutStreamsSection state={streamState} onRetry={retryStream} plan={planSpans} /> : null}
+        {id ? <WorkoutStreamsSection state={streamState} onRetry={retryStream} plan={planSpans} progression={inferWorkoutTypeFromName(displayWorkoutTitle) === 'progression'} /> : null}
 
         {!isActualOnly && supportingPhases.length > 0 ? (
           <GlassCard as="section" aria-labelledby="supporting-phases-heading" data-testid="supporting-phases-summary">
