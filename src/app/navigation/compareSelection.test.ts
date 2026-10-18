@@ -5,6 +5,7 @@ import {
   compareSearchFor,
   MAX_COMPARE_IDS,
   parseCompareIds,
+  parseCompareRef,
   resolveCompareIds,
   sameIds,
   suggestComparison,
@@ -57,4 +58,16 @@ test('suggests the latest repeated session, else the two latest runs', () => {
   assert.deepEqual(suggestComparison(unique), { ids: ['4', '2'], sameSession: false });
 
   assert.equal(suggestComparison(runs.slice(0, 1)), null);
+});
+
+test('the reference run lives in ?ref= and only while it is selected', () => {
+  assert.equal(parseCompareRef('?ids=a,b&ref=b'), 'b');
+  assert.equal(parseCompareRef('?ids=a,b'), null);
+  assert.equal(parseCompareRef('?ref='), null);
+  assert.equal(compareSearchFor(['a', 'b'], '?tab=x', 'b'), '?tab=x&ids=a,b&ref=b');
+  // A reference that left the selection (or none) drops the parameter.
+  assert.equal(compareSearchFor(['a', 'b'], '?ids=a,b&ref=c', 'c'), '?ids=a,b');
+  assert.equal(compareSearchFor(['a', 'b'], '?ids=a,b&ref=b', null), '?ids=a,b');
+  assert.equal(compareSearchFor([], '?ids=a,b&ref=b', 'b'), '');
+  assert.equal(compareHref(['a', 'b']), '/compare?ids=a,b');
 });

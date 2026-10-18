@@ -4,6 +4,7 @@
 
 export const MAX_COMPARE_IDS = 8;
 export const COMPARE_IDS_PARAM = 'ids';
+export const COMPARE_REF_PARAM = 'ref';
 
 function cleanIds(values: unknown[]): string[] {
   const seen = new Set<string>();
@@ -25,6 +26,12 @@ function cleanIds(values: unknown[]): string[] {
 export function parseCompareIds(search: string): string[] {
   const raw = new URLSearchParams(search).get(COMPARE_IDS_PARAM);
   return raw ? cleanIds(raw.split(',')) : [];
+}
+
+/** The reference run asked for in the URL (?ref=<id>), or null. Whether it is in the selection is checked by pickReferenceId. */
+export function parseCompareRef(search: string): string | null {
+  const raw = new URLSearchParams(search).get(COMPARE_REF_PARAM)?.trim();
+  return raw ? raw : null;
 }
 
 function legacyStateIds(state: unknown): string[] {
@@ -53,14 +60,23 @@ export function withoutLegacySelection(state: unknown): unknown {
   return Object.keys(rest).length > 0 ? rest : null;
 }
 
-/** The query string for a selection, keeping any other parameters. Empty selection drops ?ids. */
-export function compareSearchFor(ids: string[], currentSearch = ''): string {
+/**
+ * The query string for a selection, keeping any other parameters. Empty selection drops ?ids.
+ * `referenceId` is written as ?ref= only while it is one of the selected runs; otherwise ?ref is dropped
+ * (the first run is the reference by default).
+ */
+export function compareSearchFor(ids: string[], currentSearch = '', referenceId: string | null = null): string {
   const params = new URLSearchParams(currentSearch);
   const clean = cleanIds(ids);
   if (clean.length > 0) {
     params.set(COMPARE_IDS_PARAM, clean.join(','));
   } else {
     params.delete(COMPARE_IDS_PARAM);
+  }
+  if (referenceId && clean.includes(referenceId)) {
+    params.set(COMPARE_REF_PARAM, referenceId);
+  } else {
+    params.delete(COMPARE_REF_PARAM);
   }
   // Commas stay readable in the address bar.
   const query = params.toString().replace(/%2C/gi, ',');
