@@ -187,7 +187,7 @@ export const coachHe: Dictionary = {
   "Move to {day}": "העברה ל{day}",
   "Schedule on {day}": "תזמון ל{day}",
   "Moved {name} to {day}.": "{name} הועבר ל{day}.",
-  "Scheduled {name} for {athlete}. Send it to Garmin from the list.": "{name} תוזמן עבור {athlete}. אפשר לשלוח אותו ל-Garmin מהרשימה.",
+  "Scheduled {name} for {athlete}. Send it to Garmin with the button above.": "{name} תוזמן עבור {athlete}. אפשר לשלוח אותו ל-Garmin בכפתור שלמעלה.",
   "{name} is back on {day}.": "{name} חזר ל{day}.",
   "{name} was removed.": "{name} הוסר.",
   "Cancelled": "בוטל",

@@ -123,7 +123,7 @@ export type BoardUndo =
 /** The toast after a successful drop. */
 export function describeBoardChange(undo: BoardUndo, athleteName: string): string {
   if (undo.kind === 'move') return t('Moved {name} to {day}.', { name: undo.name, day: formatDayLabel(undo.toDate) });
-  return t('Scheduled {name} for {athlete}. Send it to Garmin from the list.', { name: undo.name, athlete: athleteName });
+  return t('Scheduled {name} for {athlete}. Send it to Garmin with the button above.', { name: undo.name, athlete: athleteName });
 }
 
 /** The toast after Undo worked. */

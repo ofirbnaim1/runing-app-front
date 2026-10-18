@@ -31,7 +31,7 @@ test('the board drags with pointer events, no drag-and-drop library', () => {
   assert.match(board, /data-board-cell=\{key\}/);
   // Move: the reschedule endpoint; schedule: the Library template endpoint; Undo cancels or moves back.
   assert.match(board, /rescheduleAssignment\(result\.assignmentId, \{ \.\.\.owner, scheduledDate: result\.toDate \}\)/);
-  assert.match(board, /assignWorkoutTemplate\(result\.templateId, \{ \.\.\.owner, scheduledDate: result\.date, athleteId: result\.athleteId \}\)/);
+  assert.match(board, /assignWorkoutTemplate\(input\.templateId, \{ \.\.\.owner, scheduledDate: input\.date, athleteId: input\.athleteId \}\)/);
   assert.match(board, /rollbackMove\(current, result\.assignmentId, result\.fromDate\)/);
   assert.match(board, /resolvePending\(current, pending\.assignedWorkoutId, \[\]\)/);
   assert.match(board, /await cancelAssignment\(id, owner\)/);
@@ -39,7 +39,8 @@ test('the board drags with pointer events, no drag-and-drop library', () => {
 
 test('the board is keyboard reachable, scrolls inside itself and keeps the athlete column in view', () => {
   const board = read('src/app/components/coach-board/CoachBoard.tsx');
-  assert.match(board, /<DropdownMenuItem onClick=\{\(\) => \{ onOpenChange\(false\); onMoveTo\(\); \}\}>\s*\{t\('Move to…'\)\}/);
+  assert.match(board, /else if \(action === 'move'\) onMoveTo\(assignment\)/);
+  assert.match(board, /\{t\(ACTION_LABELS\[action\]\)\}/);
   assert.match(board, /aria-label=\{t\('Schedule a workout for \{name\} on \{day\}', \{ name: row\.name, day: formatDayLabel\(cell\.date\) \}\)\}/);
   assert.match(board, /overflow-x-auto/);
   assert.match(board, /scope="row" className="sticky start-0/);

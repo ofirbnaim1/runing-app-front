@@ -41,4 +41,25 @@ export const schedulingHe: Dictionary = {
   // Structure chart details (hover / tap)
   'Until the lap button is pressed': 'עד לחיצה על כפתור ההקפה',
   'Repetition {index} of {total}': 'חזרה {index} מתוך {total}',
+
+  // Board menu, picker sheet and Library panel
+  'Replaced {old} with {name}.': 'הוחלף {old} ב-{name}.',
+  'Copied {name} to {day}.': 'הועתק {name} ל-{day}.',
+  'Copy {name}': 'שכפול {name}',
+  'Pick the day for the copy. It goes to the same athlete.': 'בחרו את היום לעותק. הוא נשאר אצל אותו ספורטאי/ת.',
+  'Copy to {day}': 'שכפול ל-{day}',
+  'Remove {name}?': 'להסיר את {name}?',
+  'It is removed from {athlete} on {day}.': 'האימון יוסר אצל {athlete} ב{day}.',
+  'This workout cannot be copied.': 'אי אפשר לשכפל את האימון הזה.',
+  'Could not replace {name}: {message}': 'לא הצלחנו להחליף את {name}: {message}',
+  'Could not remove {name}: {message}': 'לא הצלחנו להסיר את {name}: {message}',
+  'Replace {name}': 'החלפת {name}',
+  Replace: 'החלפה',
+  'Move to another date': 'הזזה לתאריך אחר',
+  'Search name or code': 'חיפוש לפי שם או קוד',
+  Favorites: 'מועדפים',
+  Folders: 'תיקיות',
+  'Remove {name} from favorites': 'הסרת {name} מהמועדפים',
+  'Add {name} to favorites': 'הוספת {name} למועדפים',
+  'More scheduling options…': 'אפשרויות תזמון נוספות…',
 };
