@@ -25,13 +25,13 @@ test('planned workout screen shows Garmin delivery under the header, with the ac
   assert.equal(/on your watch/i.test(source), false);
 });
 
-test('planned workout screen shows the coach note above the steps', () => {
+test('planned workout screen shows the coach note once, in the side column after the steps', () => {
   const source = read('src/app/screens/ScheduledWorkoutDetails.tsx');
   const note = source.indexOf('id="coach-note-title"');
   const structure = source.indexOf('id="workout-structure-title"');
 
   assert.equal(source.split('id="coach-note-title"').length - 1, 1, 'one coach note');
-  assert.ok(note > -1 && note < structure, 'coach note comes before the workout structure');
+  assert.ok(note > structure, 'the note follows the profile and steps (side column on desktop)');
   assert.match(source, /const notes = normalizeBlockText\(workout\.notes\)/);
 });
 

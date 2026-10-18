@@ -48,12 +48,15 @@ test('the bottom nav steps aside while a text field has focus', () => {
 });
 
 test('structure bars condense and clip so a many-step workout never widens the page', () => {
-  for (const file of ['src/app/screens/ScheduledWorkoutDetails.tsx', 'src/app/components/week/WeekEntryCard.tsx']) {
-    const source = read(file);
-    assert.match(source, /condenseStructureSegments\(/, file);
-    assert.match(source, /overflow-hidden/, file);
-    assert.doesNotMatch(source, /min-w-\[6px\]/, file);
-  }
+  const card = read('src/app/components/week/WeekEntryCard.tsx');
+  assert.match(card, /condenseStructureSegments\(/);
+  assert.match(card, /overflow-hidden/);
+  assert.doesNotMatch(card, /min-w-\[6px\]/);
+  // The scheduled screen draws the interactive profile: blocks shrink to 2px with a tighter gap past 24 blocks.
+  assert.match(read('src/app/screens/ScheduledWorkoutDetails.tsx'), /<WorkoutStructureBar/);
+  const bar = read('src/app/components/planning/WorkoutStructureBar.tsx');
+  assert.match(bar, /segments\.length > 24/);
+  assert.doesNotMatch(bar, /min-w-\[6px\]/);
 });
 
 test('the main pace ring shows the clock only, never the localized unit glued to it', () => {
