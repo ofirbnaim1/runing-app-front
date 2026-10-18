@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import type { WorkoutThreadKind, WorkoutThreadUnreadItemDto } from '../../../api/contracts';
 import { t } from '../../../i18n/i18n.ts';
 import { formatAppDate } from '../../../utils/formatters';
-import { GlassCard, GlassEmptyState } from '../../glass';
+import { CardHeaderAction, GlassCard, GlassEmptyState } from '../../glass';
 import { WorkoutThreadSection } from '../../workouts/WorkoutThreadSection';
 
 export type ConversationRow = {
@@ -82,7 +82,7 @@ export function AthleteConversationsTab({ athleteEmail, rows, unread, autoOpenKe
                 {open ? (
                   <div className="flex min-w-0 flex-col gap-3 border-t border-g-hair p-3">
                     <WorkoutThreadSection kind={row.kind} id={row.id} athleteEmail={athleteEmail} onUnreadChange={(count) => { if (count === 0) onUnreadChange(); }} />
-                    <button type="button" className="g-btn g-btn-sm w-fit" onClick={() => onOpenWorkout(row)}>{t('Workout details')}</button>
+                    <CardHeaderAction className="self-start" onClick={() => onOpenWorkout(row)}>{t('Workout details')}</CardHeaderAction>
                   </div>
                 ) : null}
               </GlassCard>

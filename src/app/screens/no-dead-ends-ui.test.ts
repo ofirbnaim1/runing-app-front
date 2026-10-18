@@ -137,7 +137,8 @@ test('Home, You and Connect Garmin show the workout-permission warning when it a
   // Home: right under the Garmin connect prompt, above the dashboard content.
   assert.ok(home.indexOf('<GarminWorkoutPermissionWarning') < home.indexOf('Showing cached dashboard data'));
   assert.match(settings, withReconnect);
-  assert.match(read('src/app/screens/Me.tsx'), /\{isAthlete \? <GarminSettingsCard \/> : null\}/, 'athlete-only Garmin section');
+  assert.match(read('src/app/screens/Me.tsx'), /showGarmin=\{isAthlete\}/, 'athlete-only Garmin section');
+  assert.match(read('src/app/components/me/MeSections.tsx'), /\{showGarmin \? <GarminSettingsCard \/> : null\}/);
   // Connect Garmin: the warning, and the primary button reads "Reconnect Garmin".
   assert.match(connect, /const workoutImportBlocked = isGarminWorkoutImportBlocked\(garmin\);/);
   assert.match(connect, /\{workoutImportBlocked \? \(\s*<GarminWorkoutPermissionWarning \/>/);

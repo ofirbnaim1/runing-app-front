@@ -57,7 +57,8 @@ test('S5-05 the folded rows of You are collapsible disclosures, all closed by de
     read('src/app/components/me/MeSections.tsx'),
     read('src/app/screens/Me.tsx'),
   ].join(' ');
-  assert.match(rows, /cardId="me-garmin"/);
+  assert.match(rows, /id="me-garmin"/);
+  assert.match(rows, /cardId="me-account"/);
   assert.match(rows, /cardId="me-zones"/);
   // The "What's new and guide" card was removed on request.
   assert.doesNotMatch(rows, /cardId="me-guide"/);

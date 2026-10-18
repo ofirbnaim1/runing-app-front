@@ -1,6 +1,6 @@
-import { Check, ChevronLeft, Flag } from 'lucide-react';
+import { Check, Flag } from 'lucide-react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
-import { StatusChip } from '../glass';
+import { CardHeaderAction, StatusChip } from '../glass';
 import { KeySessionBadge } from '../planning/KeySessionBadge';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { buildWorkoutStructureSegments, condenseStructureSegments, findMainTargetPace, structureBarGap, type StructureSegmentKind } from '../planning/workout-structure';
@@ -61,21 +61,17 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
   // An unnamed unplanned run is already named "Unplanned": no second tag.
   const showChip = !(entry.state === 'extra' && title === t('Unplanned'));
 
-  const detailsButton = (
-    <button
-      type="button"
-      className="g-btn g-btn-sm ms-auto shrink-0"
+  // One corner link per card, in the header beside the status tag (the shared card-level action). A card with
+  // several runs gives each run its own corner link instead, so the header one would only repeat the first.
+  const multiRun = Boolean(actual) && entry.moreRuns.length > 0;
+  const headerLink = !multiRun && (actual || isPlan) ? (
+    <CardHeaderAction
       onClick={() => (actual ? onOpenRun(entry) : onOpenPlan(entry))}
       aria-label={`${t('Workout details')}: ${title}`}
     >
       {t('Workout details')}
-      <ChevronLeft aria-hidden="true" className="ltr:rotate-180" />
-    </button>
-  );
-  // One quiet button per card, on the line that already exists: with the plan's numbers, or with the single run.
-  // A run page already shows the plan beside the result, so a plan with a linked run opens the run.
-  const buttonOnPlanLine = isPlan && !actual && planFacts.length > 0;
-  const buttonOnRunLine = Boolean(actual) && entry.moreRuns.length === 0;
+    </CardHeaderAction>
+  ) : null;
 
   return (
     <article
@@ -98,15 +94,19 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
             <WorkoutCodeChip code={detail?.code} />
           </div>
         </div>
-        {showChip ? <div className="shrink-0"><StatusChip status={getEntryStatus(entry)} /></div> : null}
+        {showChip || headerLink ? (
+          <div className="-mt-2.5 -mb-2 flex shrink-0 items-center gap-2 self-start">
+            {showChip ? <StatusChip status={getEntryStatus(entry)} /> : null}
+            {headerLink}
+          </div>
+        ) : null}
       </div>
 
       {isPlan && planFacts.length > 0 ? (
-        <div className="flex min-w-0 items-center justify-between gap-3 ps-1.5">
+        <div className="flex min-w-0 items-center ps-1.5">
           <p className="g-body m-0 font-medium text-g-text" data-testid="week-entry-plan">
             {planFacts.map((fact, index) => <span key={index}>{index > 0 ? ' · ' : ''}{fact}</span>)}
           </p>
-          {buttonOnPlanLine ? detailsButton : null}
         </div>
       ) : null}
 
@@ -164,25 +164,20 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
               {run.compliancePercent !== null && isPlan && index === 0 ? (
                 <span className="g-small g-sub"><Ltr>{`${run.compliancePercent}%`}</Ltr> {t('on target')}</span>
               ) : null}
-              {all.length === 1 && buttonOnRunLine ? detailsButton : null}
               {all.length > 1 ? (
-                <button
-                  type="button"
-                  className="g-link ms-auto min-h-[44px] bg-transparent p-0 t-small"
+                <CardHeaderAction
+                  className="ms-auto"
                   onClick={() => onOpenRun(entry, run.activityId)}
                   aria-label={`${t('Workout details')}: ${title} (${index + 1}/${all.length})`}
                 >
                   {t('Workout details')}
-                </button>
+                </CardHeaderAction>
               ) : null}
             </div>
           ))}
         </div>
       ) : null}
 
-      {(actual || isPlan) && !buttonOnPlanLine && !buttonOnRunLine ? (
-        <div className="flex min-w-0 items-center ps-1.5">{detailsButton}</div>
-      ) : null}
     </article>
   );
 }

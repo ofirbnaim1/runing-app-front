@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2, Satellite, Unplug } from 'lucide-react';
 import { useNavigate } from 'react-router';
-import { CollapsibleCard, ToneBadge } from '../glass';
+import { ToneBadge } from '../glass';
 import { disconnectGarmin, fetchGarminConnectionStatus } from '../../api/runcompare';
 import { toApiError } from '../../api/client';
 import type { GarminConnectionStatusDto } from '../../api/contracts';
@@ -40,7 +40,7 @@ function disconnectedStatus(previous: GarminConnectionStatusDto | null, athleteE
 export const meRowClass = 'flex min-h-12 w-full min-w-0 items-center gap-3 rounded-g-sm text-start text-[14.5px] no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--g-accent)]';
 
 
-/** The Garmin connection card of the "You" screen: status, reconnect, disconnect with a confirmation. Athletes only. */
+/** The Garmin connection section of the Account card on the "You" screen: a compact status row, reconnect, disconnect with a confirmation. Athletes only. */
 export function GarminSettingsCard() {
   const navigate = useNavigate();
   const { authContext, athleteEmail, garmin, updateGarminStatus } = useSession();
@@ -94,18 +94,18 @@ export function GarminSettingsCard() {
   };
 
   return (
-    <CollapsibleCard cardId="me-garmin" storageId="me.garmin" title={<span className="inline-flex flex-wrap items-center gap-2">{t('Garmin')}<ToneBadge tone={badge.tone}>{t(badge.label)}</ToneBadge></span>} forceOpen={confirmingDisconnect || Boolean(disconnectError)}>
-      <div className="flex min-w-0 items-start gap-3">
-        <Satellite className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <h3 className="g-h3 m-0">{garminConnectionUi.settingsStatus}</h3>
-            <ToneBadge tone={badge.tone}>{t(badge.label)}</ToneBadge>
-          </div>
-          <p className="g-small g-sub m-0 mt-1 leading-relaxed">{garminConnectionUi.description}</p>
-          {lastSync ? <p className="g-small g-muted m-0 mt-1">{t('Last sync {time}', { time: lastSync })}</p> : null}
+    <section id="me-garmin" aria-label={t('Garmin')} className="flex min-w-0 scroll-mt-24 flex-col gap-3 py-1" data-testid="me-garmin-row">
+      <div className="flex min-h-12 min-w-0 items-center gap-3 text-[14.5px]">
+        <Satellite className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span className="text-g-text">{t('Garmin')}</span>
+          {lastSync ? <span className="g-small g-muted">{t('Last sync {time}', { time: lastSync })}</span> : null}
         </div>
+        <ToneBadge tone={badge.tone}>{t(badge.label)}</ToneBadge>
       </div>
+      {garminConnectionUi.kind !== 'connected' ? (
+        <p className="g-small g-sub m-0 leading-relaxed">{garminConnectionUi.description}</p>
+      ) : null}
 
       {disconnected && garminConnectionUi.kind === 'connect' ? (
         <p role="status" className="m-0 rounded-g-md border border-g-hair bg-[rgba(147,164,255,0.06)] p-3.5 text-sm text-g-text">
@@ -183,6 +183,6 @@ export function GarminSettingsCard() {
           </button>
         )
       ) : null}
-    </CollapsibleCard>
+    </section>
   );
 }

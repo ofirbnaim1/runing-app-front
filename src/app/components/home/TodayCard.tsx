@@ -6,7 +6,7 @@ import type { DeliveryStatusUi } from '../../utils/garminDelivery';
 import type { StepBarSegment } from '../../utils/homeGlass';
 import type { NextUp, TodayOverview, TodayPlanItem, TodayRunRow } from '../../utils/homeToday';
 import { buildExecution } from '../../utils/planScores';
-import { GlassCard, StatusChip } from '../glass';
+import { CardHeader, CardHeaderAction, GlassCard, StatusChip } from '../glass';
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
@@ -81,12 +81,13 @@ function NextUpLink({ next, onOpen }: { next: NextUp<AthleteWorkoutListItemDto>;
   );
 }
 
-function Header({ chip }: { chip?: ReactNode }) {
+/** "Today" at the top-right; at the top-left the status tag and, right after it, the shared "Workout details" corner link. */
+function Header({ chip, onOpen, disabled }: { chip?: ReactNode; onOpen?: () => void; disabled?: boolean }) {
   return (
-    <div className="flex min-w-0 items-center justify-between gap-3">
-      <h2 id="today-heading" className="g-label m-0">{t('Today')}</h2>
-      {chip ? <span className="shrink-0">{chip}</span> : null}
-    </div>
+    <CardHeader id="today-heading" title={t('Today')}>
+      {chip}
+      {onOpen ? <CardHeaderAction onClick={onOpen} disabled={disabled}>{t('Workout details')}</CardHeaderAction> : null}
+    </CardHeader>
   );
 }
 
@@ -213,16 +214,17 @@ function PlanRow({ item, primary, stepSegments, delivery, onOpenWorkout, canOpen
     <div className="flex min-w-0 flex-col gap-3" data-testid="today-plan" data-plan-state={item.state}>
       <div className="flex min-w-0 items-start justify-between gap-3">
         <h3 className={cn('m-0 min-w-0 break-words', primary ? 'g-h2' : 'g-h3')}>{title}</h3>
-        {item.state === 'missed' ? <StatusChip status="missed" className="shrink-0" /> : null}
+        {/* The first plan's tag and link live in the card header; further plans carry their own corner link. */}
+        {primary ? null : (
+          <div className="-my-1 flex shrink-0 items-center gap-2">
+            {item.state === 'missed' ? <StatusChip status="missed" className="shrink-0" /> : null}
+            <CardHeaderAction onClick={() => onOpenWorkout(workout)} disabled={!canOpenWorkout}>{t('Workout details')}</CardHeaderAction>
+          </div>
+        )}
       </div>
       <PlanNumbers workout={workout} />
       {primary ? <StepBar segments={stepSegments} /> : null}
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => onOpenWorkout(workout)} disabled={!canOpenWorkout}>
-          {t('Workout details')}
-        </button>
-        {primary && delivery ? <DeliveryChip delivery={delivery} /> : null}
-      </div>
+      {primary && delivery ? <div className="flex min-w-0 flex-wrap items-center gap-2"><DeliveryChip delivery={delivery} /></div> : null}
     </div>
   );
 }
@@ -267,7 +269,7 @@ function TodayCardError({ onRetry }: { onRetry?: () => void }) {
 /**
  * Home's one "Today" card; it changes with the day:
  *   - before the run: workout name, distance, estimated time, target pace, the structure bar, whether it
- *     reached the watch, and a small "Workout details" button;
+ *     reached the watch, and the "Workout details" corner link in the header;
  *   - after the run: the result (Done / Partial / Unplanned), the three numbers, "How was it?";
  *   - a rest day, or no plan at all, as a calm card with what comes next.
  */
@@ -302,7 +304,15 @@ export function TodayCard({
     <GlassCard as="section" aria-labelledby="today-heading" className="relative flex min-w-0 flex-col gap-4 overflow-hidden" data-today-state={kind} data-testid="today-card">
       <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundImage: HERO_GLOW }} />
       <div className="relative flex min-w-0 flex-col gap-4">
-        <Header chip={kind === 'done' ? <StatusChip status={result} /> : undefined} />
+        <Header
+          chip={kind === 'done' ? <StatusChip status={result} /> : kind === 'planned' && openPlans[0]?.state === 'missed' ? <StatusChip status="missed" /> : undefined}
+          onOpen={kind === 'planned' && openPlans[0]
+            ? () => onOpenWorkout(openPlans[0].workout)
+            : kind === 'done' && detailsRun
+              ? () => onOpenResult(detailsRun.activityId, resultTitle || detailsRun.name || t('Run'))
+              : undefined}
+          disabled={kind === 'planned' ? !canOpenWorkout : undefined}
+        />
 
         {kind === 'planned' ? (
           <div className="flex min-w-0 flex-col gap-4" data-testid="today-plans">
@@ -329,15 +339,14 @@ export function TodayCard({
             </h3>
             {hasRuns ? <Totals overview={overview} /> : null}
             {overview.runs.length > 1 ? <RunTimeline runs={overview.runs} onOpen={onOpenResult} /> : null}
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {rateId && onRate ? <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => onRate(rateId)}>{t('How was it?')}</button> : null}
-              {detailsRun ? (
-                <button type="button" className="g-btn g-btn-sm" onClick={() => onOpenResult(detailsRun.activityId, resultTitle || detailsRun.name || t('Run'))}>{t('Workout details')}</button>
-              ) : null}
-             </div>
-             {overview.next ? <NextUpLink next={overview.next} onOpen={onOpenWorkout} /> : null}
-            </div>
+            {(rateId && onRate) || overview.next ? (
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  {rateId && onRate ? <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => onRate(rateId)}>{t('How was it?')}</button> : null}
+                </div>
+                {overview.next ? <NextUpLink next={overview.next} onOpen={onOpenWorkout} /> : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
 

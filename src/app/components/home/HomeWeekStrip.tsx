@@ -1,7 +1,5 @@
-import { ChevronLeft } from 'lucide-react';
-import { Link } from 'react-router';
 import type { StripDay, StripDayState, WeekProgress } from '../../utils/homeStrip';
-import { GlassCard } from '../glass';
+import { CardHeader, CardHeaderAction, GlassCard } from '../glass';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
 
@@ -30,13 +28,9 @@ const DOT_CLASS: Record<StripDayState, string> = {
 export function HomeWeekStrip({ days, progress, progressTo = '/progress', className }: HomeWeekStripProps) {
   return (
     <GlassCard as="section" aria-labelledby="home-week-heading" className={cn('flex min-w-0 flex-col gap-2', className)} data-testid="home-week-strip">
-      <div className="-my-1 flex min-w-0 items-center justify-between gap-3">
-        <h2 id="home-week-heading" className="g-label m-0">{t('This week')}</h2>
-        <Link to={progressTo} className="g-link inline-flex min-h-[44px] items-center gap-0.5 t-small" data-testid="home-progress-link">
-          {t('Progress')}
-          <ChevronLeft aria-hidden="true" className="h-4 w-4 shrink-0 ltr:rotate-180" />
-        </Link>
-      </div>
+      <CardHeader id="home-week-heading" title={t('This week')}>
+        <CardHeaderAction to={progressTo} data-testid="home-progress-link">{t('Progress')}</CardHeaderAction>
+      </CardHeader>
 
       <ol className="m-0 grid list-none grid-cols-7 gap-1 p-0" data-testid="home-week-days">
         {days.map((day) => (

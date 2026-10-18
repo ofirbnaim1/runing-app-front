@@ -1,15 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Calculator, ChevronRight, Shield } from 'lucide-react';
-import { BottomSheet, GlassCard, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
+import { BottomSheet, CardHeaderAction, GlassCard, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { ClubLogoCard } from '../components/club/ClubLogoCard';
 import { MeClubSection } from '../components/me/MeClubSection';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
-import { GarminSettingsCard } from '../components/me/GarminSettingsCard';
 import { ProfileEditor, type ProfileEditorScope } from '../components/me/ProfileEditor';
-import { MeAccountCard, MeAppCard, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
+import { MeAccountCard, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
 import { fetchMyProfile, fetchMyTrainingProfile } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../api/contracts';
@@ -142,7 +141,7 @@ export function Me() {
             source={{ role: 'athlete' }}
             titleClassName="g-h3"
             reloadKey={goalsReload}
-            action={<button type="button" className="g-btn g-btn-sm" onClick={() => setGoalDialogOpen(true)} data-testid="me-add-goal">{t('Add goal')}</button>}
+            action={<CardHeaderAction onClick={() => setGoalDialogOpen(true)} data-testid="me-add-goal">{t('Add goal')}</CardHeaderAction>}
           />
           {profile ? <MeRunnerCard profile={profile} training={trainingData} trainingLoading={trainingLoading} onEdit={openRunning} /> : null}
         </>
@@ -163,11 +162,9 @@ export function Me() {
   const side = (
     <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
       {isAthlete ? <MeZonesCard training={trainingData} loading={trainingLoading} onEdit={openRunning} /> : null}
-      {isAthlete ? <GarminSettingsCard /> : null}
       <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} collapsible defaultOpen={false} />
       {!isAthlete && authContext?.club?.clubId ? <ClubLogoCard /> : null}
-      <MeAppCard />
-      <MeAccountCard onSignOut={() => void handleSignOut()} />
+      <MeAccountCard onSignOut={() => void handleSignOut()} showGarmin={isAthlete} />
     </div>
   );
 
