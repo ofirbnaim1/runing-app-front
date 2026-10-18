@@ -40,7 +40,7 @@ test('Home and the Workouts list show the same pace field: the whole-run Avg pac
   const home = read('src/app/components/home/RecentRunsCard.tsx');
   const workouts = read('src/app/screens/Workouts.tsx');
   assert.match(home, /formatAvgPace\(run\.avgPace\)/);
-  assert.match(workouts, /const pace = showMetrics \? formatAvgPace\(workout\.avgPace\) : EMPTY_METRIC;/);
+  assert.match(workouts, /const pace = showMetrics \? formatAvgPace\(workout\.avgPace\) : ''/);
   assert.doesNotMatch(workouts, /label=\{RUN_PACE_LABEL\} value=\{pace\}/);
 });
 

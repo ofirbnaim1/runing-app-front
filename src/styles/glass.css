@@ -489,6 +489,15 @@ body::after {
 
   .g-chip-sm { height: 36px; padding: 0 14px; }
 
+  /* Filter chip: a visible pill even when off (sheet options, removable active filters). */
+  .g-filter-chip {
+    border-color: var(--g-hair);
+    background: rgba(255, 255, 255, 0.06);
+    min-height: 40px;
+  }
+  .g-filter-chip:hover { background: rgba(255, 255, 255, 0.1); }
+  .g-filter-chip[aria-pressed='true'] { background: var(--g-grad); }
+
   .g-chips {
     display: flex;
     gap: 4px;

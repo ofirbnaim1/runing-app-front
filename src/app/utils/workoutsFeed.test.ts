@@ -130,7 +130,8 @@ test('filters keep to the loaded weeks and match tab, search and range', () => {
   ];
   const base = { tab: 'all' as const, query: '', range: { start: '', end: '' }, todayKey: TODAY, loadedFrom: '2026-08-23' };
   assert.deepEqual(filterFeedCards(cards, base).map((item) => item.id), ['a', 'b', 'c']);
-  assert.deepEqual(filterFeedCards(cards, { ...base, tab: 'done' }).map((item) => item.id), ['a', 'b']);
+  assert.deepEqual(filterFeedCards(cards, { ...base, tab: 'done' }).map((item) => item.id), ['a']);
+  assert.deepEqual(filterFeedCards(cards, { ...base, tab: 'partial' }).map((item) => item.id), ['b']);
   assert.deepEqual(filterFeedCards(cards, { ...base, tab: 'missed' }).map((item) => item.id), ['c']);
   assert.deepEqual(filterFeedCards(cards, { ...base, query: 'TEMPO' }).map((item) => item.id), ['a', 'b']);
   assert.deepEqual(filterFeedCards(cards, { ...base, range: { start: '2026-10-04', end: '2026-10-10' } }).map((item) => item.id), ['c']);

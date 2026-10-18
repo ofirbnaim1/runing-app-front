@@ -514,4 +514,14 @@ export const workoutsHe: Dictionary = {
   '{hit} of {total} reps in range': '{hit} מתוך {total} חזרות בטווח היעד',
   'Pace in reps': 'קצב בחזרות',
   'target {range}': 'יעד {range}',
+  // Workouts list redesign (A3)
+  'Search a run or a workout': 'חיפוש ריצה או אימון',
+  Filter: 'סינון',
+  'Filter · {count}': 'סינון · {count}',
+  Apply: 'החלה',
+  'Active filters': 'מסננים פעילים',
+  'Remove filter {label}': 'הסרת הסינון {label}',
+  'Threshold and tempo': 'סף וטמפו',
+  hr: 'שע׳',
+  'Long press a run to select runs for comparison.': 'לחיצה ארוכה על ריצה מתחילה בחירה להשוואה.',
 };
