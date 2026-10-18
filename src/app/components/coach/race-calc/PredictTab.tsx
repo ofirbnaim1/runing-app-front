@@ -96,6 +96,7 @@ export function PredictResults({ runners, target, onTargetChange }: Props) {
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <h2 className="g-h3 m-0" id="rc-result">{t('Predicted time')} · {label}</h2>
         <SegmentedControl
+          className="g-seg-fill"
           ariaLabel={t('Target distance')}
           value={target}
           onChange={onTargetChange}

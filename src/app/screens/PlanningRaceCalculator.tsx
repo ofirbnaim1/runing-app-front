@@ -45,7 +45,7 @@ export function PlanningRaceCalculator() {
   const [athletes, setAthletes] = useState<Athlete[] | null>(null);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [loadError, setLoadError] = useState('');
-  const [selected, setSelected] = useState<string[]>(presetAthlete ? [presetAthlete] : []);
+  const [selected, setSelected] = useState<string[]>(presetAthlete ? presetAthlete.split(',').filter(Boolean) : []);
 
   useEffect(() => {
     if (!clubId) { setAthletes([]); return undefined; }
