@@ -11,6 +11,8 @@ export const UNFILED_FOLDER_ID = 'unfiled';
 
 /** English source labels of the workout types; render with t(). */
 export const WORKOUT_TYPE_LABELS: Record<WorkoutTypeValue, string> = {
+  runwalk: tk('Run-walk'),
+  marathon_pace: tk('Marathon and half-marathon pace'),
   easy: tk('Easy'),
   recovery: tk('Recovery'),
   threshold: tk('Threshold'),
@@ -23,7 +25,7 @@ export const WORKOUT_TYPE_LABELS: Record<WorkoutTypeValue, string> = {
   strides: tk('Strides'),
   test: tk('Test'),
   race: tk('Race'),
-  other: tk('Release / Other'),
+  other: tk('Other'),
 };
 
 export type FolderOption = {

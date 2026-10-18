@@ -5,7 +5,6 @@ import type { AssignedWorkout, WorkoutStep, WorkoutTemplate } from '../../api/pl
 import { t } from '../../i18n/i18n.ts';
 import { generateStepKey } from './workout-step-utils.ts';
 import { generateWorkoutCode, isWorkoutType, resolveCodeType, workoutTypePrefix } from './workout-code.ts';
-import { WORKOUT_TYPE_LABELS } from './library-folders.ts';
 
 export type WorkoutBuilderValue = {
   name: string;
@@ -40,7 +39,7 @@ export function createDefaultStep(): WorkoutStep {
 export function emptyBuilderValue(folderId = ''): WorkoutBuilderValue {
   return {
     name: '',
-    workoutType: 'other',
+    workoutType: '',
     folderId,
     code: '',
     codeManual: false,
@@ -121,16 +120,15 @@ export function applyCodeInput(value: WorkoutBuilderValue, code: string): Workou
 }
 
 /**
- * Name offered while the name is empty: the type and the main block, e.g. "Intervals 5×(1.5K+90″)".
- * Empty when the main block can not be measured (then the coach names it).
+ * Name offered while the name is empty: the code itself, `TYPE·main block·total`, e.g. "INTV·5×(1.5K+90s)·~8.9KM".
+ * Empty when the type or the main block is unknown (then the coach names it).
  */
 export function suggestWorkoutName(value: Pick<WorkoutBuilderValue, 'workoutType' | 'steps'> & { name?: string }): string {
   const type = resolveCodeType(value.workoutType, value.name, value.steps);
   const code = generateWorkoutCode(value.workoutType, value.steps, value.name);
-  const structure = code.slice(workoutTypePrefix(type).length).replace(/^\s*·\s*/, '').trim();
-  // Without a known type there is nothing to name it by: the coach names it.
-  if (!structure || type === 'other') return '';
-  return `${t(WORKOUT_TYPE_LABELS[type])} ${structure}`;
+  // Without a known type, or with nothing after the prefix, there is nothing to name it by.
+  if (type === 'other' || code === workoutTypePrefix(type)) return '';
+  return code;
 }
 
 /** The typed name, else the suggestion from the main block. */

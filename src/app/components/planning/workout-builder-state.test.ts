@@ -26,26 +26,26 @@ const rep: WorkoutStep = {
 };
 
 const template = {
-  templateId: 't1', name: 'Track', notes: 'Be fresh', description: 'Speed work', workoutType: 'intervals', code: 'INT · 6×(800+200)', folderId: 'f-speed',
+  templateId: 't1', name: 'Track', notes: 'Be fresh', description: 'Speed work', workoutType: 'intervals', code: 'INTV·6×(800+200)·6.0KM', folderId: 'f-speed',
   steps: [rep], version: 1, status: 'active',
 } as unknown as WorkoutTemplate;
 
 test('a new workout files itself in the open folder, or nowhere', () => {
   const custom = emptyBuilderValue('f-track');
-  assert.equal(custom.workoutType, 'other');
+  assert.equal(custom.workoutType, '');
   assert.equal(custom.folderId, 'f-track');
   assert.equal(custom.codeManual, false);
   assert.equal(custom.steps.length, 1);
 
   const none = emptyBuilderValue();
-  assert.equal(none.workoutType, 'other');
+  assert.equal(none.workoutType, '');
   assert.equal(none.folderId, '');
 });
 
 test('the code follows the steps until the coach overrides it', () => {
   const value = builderValueFromTemplate({ ...template, code: '' } as WorkoutTemplate);
   assert.equal(value.codeManual, false);
-  assert.equal(resolveBuilderCode(value), 'INT · 6×(800+200)');
+  assert.equal(resolveBuilderCode(value), 'INTV·6×(800+200)·6.0KM');
 
   const typed = applyCodeInput(value, 'MY TRACK');
   assert.equal(typed.codeManual, true);
@@ -53,10 +53,10 @@ test('the code follows the steps until the coach overrides it', () => {
 
   const cleared = applyCodeInput(typed, '  ');
   assert.equal(cleared.codeManual, false);
-  assert.equal(resolveBuilderCode(cleared), 'INT · 6×(800+200)');
+  assert.equal(resolveBuilderCode(cleared), 'INTV·6×(800+200)·6.0KM');
 
   const changedSteps = { ...value, steps: [{ ...rep, repeatCount: 8 }] };
-  assert.equal(resolveBuilderCode(changedSteps), 'INT · 8×(800+200)');
+  assert.equal(resolveBuilderCode(changedSteps), 'INTV·8×(800+200)·8.0KM');
 });
 
 test('a stored code that differs from the suggestion is treated as typed by the coach', () => {
@@ -93,7 +93,7 @@ test('an assignment edit starts from its own content, with plan fields only', ()
   assert.equal(value.name, 'Track Tue');
   assert.equal(value.description, 'Why');
   assert.equal(value.folderId, '');
-  assert.equal(resolveBuilderCode(value), 'INT · 6×(800+200)');
+  assert.equal(resolveBuilderCode(value), 'INTV·6×(800+200)·6.0KM');
   const json = JSON.stringify(value.steps);
   assert.ok(!json.includes('stepEstimate'));
   assert.ok(!json.includes('resolvedPaceSecondsPerKm'));
@@ -126,9 +126,9 @@ test('an empty name is suggested from the type and the main block, never from wa
     ] },
     { ...rep, stepType: 'cooldown', durationKind: 'distance', durationValue: 1, durationUnit: 'km', children: [] },
   ] as never;
-  assert.equal(suggestWorkoutName({ workoutType: 'intervals', steps }), 'Intervals 5×(1.5K+90″)');
+  assert.equal(suggestWorkoutName({ workoutType: 'intervals', steps }), 'INTV·5×(1.5K+90s)·~11.9KM');
   // The type the coach picks drives the prefix and the label; a name that says "long" makes it a long run.
-  assert.equal(resolveBuilderCode({ workoutType: 'intervals', steps, code: '', codeManual: false }), 'INT · 5×(1.5K+90″)');
+  assert.equal(resolveBuilderCode({ workoutType: 'intervals', steps, code: '', codeManual: false }), 'INTV·5×(1.5K+90s)·~11.9KM');
   assert.equal(resolveBuilderName({ name: '  Track Tuesday ', workoutType: 'intervals', steps }), 'Track Tuesday');
-  assert.equal(resolveBuilderName({ name: '', workoutType: 'intervals', steps }), 'Intervals 5×(1.5K+90″)');
+  assert.equal(resolveBuilderName({ name: '', workoutType: 'intervals', steps }), 'INTV·5×(1.5K+90s)·~11.9KM');
 });

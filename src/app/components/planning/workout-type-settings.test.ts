@@ -25,19 +25,19 @@ test('a prefix is 2-4 upper case Latin letters or digits', () => {
   assert.equal(normalizePrefix(' ab-c1x '), 'ABC1');
   assert.equal(normalizePrefix('אב'), '');
   assert.equal(prefixProblem('intervals', 'A', EMPTY_TYPE_SETTINGS), 'too_short');
-  assert.equal(prefixProblem('intervals', 'THR', EMPTY_TYPE_SETTINGS), 'duplicate');
+  assert.equal(prefixProblem('intervals', 'THRS', EMPTY_TYPE_SETTINGS), 'duplicate');
   assert.equal(prefixProblem('intervals', 'SPD', EMPTY_TYPE_SETTINGS), null);
 });
 
 test('changing a prefix sticks; the built-in value or an empty one resets it; a taken one is refused', () => {
   const changed = withPrefix(EMPTY_TYPE_SETTINGS, 'intervals', 'spd');
   assert.equal(effectivePrefix('intervals', changed), 'SPD');
-  assert.equal(effectivePrefix('threshold', changed), 'THR');
-  assert.deepEqual(withPrefix(changed, 'intervals', 'INT').prefixes, {});
+  assert.equal(effectivePrefix('threshold', changed), 'THRS');
+  assert.deepEqual(withPrefix(changed, 'intervals', 'INTV').prefixes, {});
   assert.deepEqual(withPrefix(changed, 'intervals', '').prefixes, {});
   assert.equal(withPrefix(changed, 'threshold', 'SPD'), changed);
   // The old built-in prefix of a renamed type is free for another type.
-  assert.equal(effectivePrefix('tempo', withPrefix(changed, 'tempo', 'INT')), 'INT');
+  assert.equal(effectivePrefix('tempo', withPrefix(changed, 'tempo', 'INTV')), 'INTV');
 });
 
 test('hiding a type removes it from the pickers but keeps the one being edited', () => {
@@ -84,13 +84,30 @@ test('a library workout belongs to the type of its code prefix, whatever folder 
 test('the prefixes dialog accepts a swap, refuses duplicates and short codes, and keeps only real changes', async () => {
   const { settingsFromDraft } = await import('./workout-type-settings.ts');
   assert.deepEqual(settingsFromDraft({}, []).settings, { prefixes: {}, hidden: [] });
-  const swapped = settingsFromDraft({ intervals: 'THR', threshold: 'INT' }, ['race']);
-  assert.deepEqual(swapped.settings, { prefixes: { intervals: 'THR', threshold: 'INT' }, hidden: ['race'] });
-  const clash = settingsFromDraft({ intervals: 'THR' }, []);
+  const swapped = settingsFromDraft({ intervals: 'THRS', threshold: 'INTV' }, ['race']);
+  assert.deepEqual(swapped.settings, { prefixes: { intervals: 'THRS', threshold: 'INTV' }, hidden: ['race'] });
+  const clash = settingsFromDraft({ intervals: 'THRS' }, []);
   assert.equal(clash.settings, null);
   assert.equal(clash.errors.intervals, 'duplicate');
   assert.equal(clash.errors.threshold, 'duplicate');
   assert.equal(settingsFromDraft({ long: 'L' }, []).errors.long, 'too_short');
   // An emptied field falls back to the built-in prefix.
   assert.equal(settingsFromDraft({ long: '' }, []).settings?.prefixes.long, undefined);
+});
+
+test('the new types are listed, hideable and recognised by their prefix; old 3-letter codes keep their type', () => {
+  assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).length, 14);
+  assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).includes('runwalk'), true);
+  assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).includes('marathon_pace'), true);
+  assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).includes('other' as never), false);
+  assert.equal(templateWorkoutType({ name: 'x', code: 'MPCE·3×5K·15.0KM' }), 'marathon_pace');
+  assert.equal(templateWorkoutType({ name: 'x', code: 'RNWK·8×(1m+2mW)' }), 'runwalk');
+  assert.equal(templateWorkoutType({ name: 'x', code: 'THR · 3×10′' }), 'threshold');
+  assert.equal(templateWorkoutType({ name: 'x', code: 'TMP · 40′' }), 'tempo');
+});
+
+test('a stored 3-letter override still loads, and a 4-letter one is accepted', () => {
+  const settings = parseTypeSettings('{"prefixes":{"intervals":"SPD","long":"LNGR"},"hidden":[]}');
+  assert.deepEqual(settings.prefixes, { intervals: 'SPD', long: 'LNGR' });
+  assert.equal(prefixProblem('tempo', 'TMPX', settings), null);
 });

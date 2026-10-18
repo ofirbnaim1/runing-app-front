@@ -1,57 +1,85 @@
 // Workout types and the short "code" shown as a chip wherever a coach picks or reads a workout.
 // Pure, no React: the builder suggests a code live from the steps and the coach may override it.
 //
-//   INT · 6×800 · 5K    intervals: 6 reps of 800 m, ~5 km in the session
-//   INT · 5×(1.5K+90″)  intervals with a timed recovery: the whole repetition is shown, no session total
-//   THR · 3×10′         threshold: 3 reps of 10 min
-//   HIL · 8×60″         hills: 8 reps of 60 s
-//   PRG · 12K           progression, no repeat block: total distance
-//   LNG · 18K           long run
-//   EAS · 45′           easy, time based
+//   Format: TYPE·main block·total, no spaces around the dots.
+//   INTV·5×(1.5K+90s)·~8.9KM   intervals: 5 reps of 1.5 km with a 90 s recovery; ~ marks an estimated total
+//   THRS·3×(10m+2m)·~11.5KM    threshold: 3 reps of 10 min, 2 min recovery
+//   HILL·8×(60s+90s)·~3.3KM    hills
+//   LONG·18K                   long run (the total is left out when it repeats the block)
+//   EASY·45m·~8.2KM            easy, time based
 //
-// The prefix always follows the workout type. A workout with no specific type (unset or "other") takes
-// its type from its name (English or Hebrew), then from its structure (a repeat block means intervals).
+// Notation: K = km, a bare number = meters, m = minutes, s = seconds, N×(...) repeats, + recovery,
+// a W suffix marks a walk and S a standing rest. A total is exact (no ~) only when every step is distance based.
+//
+// The prefix always follows the workout type. A workout with no specific type takes its type from its name
+// (English or Hebrew), then from its structure (a repeat block means intervals).
 //
 // The type prefixes are fixed identifiers (never translated), like the type values themselves.
 
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 
+/** The types offered for new workouts, in the order of the pickers and chips. */
 export const WORKOUT_TYPE_VALUES = [
+  'runwalk',
   'easy',
   'recovery',
+  'long',
+  'marathon_pace',
+  'tempo',
   'threshold',
   'intervals',
   'fartlek',
   'progression',
-  'long',
-  'tempo',
   'hills',
   'strides',
   'test',
   'race',
-  'other',
 ] as const;
 
-export type WorkoutTypeValue = (typeof WORKOUT_TYPE_VALUES)[number];
+/** Kept only to read old data: never offered for a new workout. */
+export const LEGACY_WORKOUT_TYPE = 'other' as const;
+
+export type OfferedWorkoutType = (typeof WORKOUT_TYPE_VALUES)[number];
+export type WorkoutTypeValue = OfferedWorkoutType | typeof LEGACY_WORKOUT_TYPE;
 
 export const DEFAULT_WORKOUT_TYPE_PREFIX: Readonly<Record<WorkoutTypeValue, string>> = {
-  easy: 'EAS',
-  recovery: 'REC',
-  threshold: 'THR',
-  intervals: 'INT',
-  fartlek: 'FRT',
-  progression: 'PRG',
-  long: 'LNG',
-  tempo: 'TMP',
-  hills: 'HIL',
-  strides: 'STR',
-  test: 'TST',
-  race: 'RAC',
-  other: 'WRK',
+  runwalk: 'RNWK',
+  easy: 'EASY',
+  recovery: 'RCVR',
+  long: 'LONG',
+  marathon_pace: 'MPCE',
+  tempo: 'TMPO',
+  threshold: 'THRS',
+  intervals: 'INTV',
+  fartlek: 'FRTK',
+  progression: 'PROG',
+  hills: 'HILL',
+  strides: 'STRD',
+  test: 'TEST',
+  race: 'RACE',
+  other: '',
+};
+
+/** The 3-letter prefixes older codes were saved with, so a workout keeps its type. */
+export const LEGACY_TYPE_PREFIXES: Readonly<Record<string, OfferedWorkoutType>> = {
+  EAS: 'easy',
+  REC: 'recovery',
+  THR: 'threshold',
+  INT: 'intervals',
+  FRT: 'fartlek',
+  PRG: 'progression',
+  LNG: 'long',
+  TMP: 'tempo',
+  HIL: 'hills',
+  STR: 'strides',
+  TST: 'test',
+  RAC: 'race',
 };
 
 // Name keywords per type, most specific first.
-const NAME_KEYWORDS: ReadonlyArray<readonly [WorkoutTypeValue, RegExp]> = [
+const NAME_KEYWORDS: ReadonlyArray<readonly [OfferedWorkoutType, RegExp]> = [
+  ['runwalk', /\brun[\s/-]*walk\b|ריצה[\s-]*הליכה/i],
+  ['marathon_pace', /\bmarathon pace\b|\bhalf[\s-]*marathon pace\b|\bmp\b|קצב מרתון|קצב חצי/i],
   ['strides', /\bstrides?\b|\bdrills?\b|סטרייד|שיפורים|תרגילי ריצה/i],
   ['fartlek', /\bfartlek\b|פרטלק|פארטלק/i],
   ['hills', /\bhills?\b|\buphill\b|עליות|עלייה|גבעות/i],
@@ -67,7 +95,7 @@ const NAME_KEYWORDS: ReadonlyArray<readonly [WorkoutTypeValue, RegExp]> = [
 ];
 
 /** Workout type guessed from a workout's name (English or Hebrew); null when nothing matches. */
-export function inferWorkoutTypeFromName(name: string | null | undefined): WorkoutTypeValue | null {
+export function inferWorkoutTypeFromName(name: string | null | undefined): OfferedWorkoutType | null {
   const text = (name ?? '').trim();
   if (!text) return null;
   for (const [type, pattern] of NAME_KEYWORDS) if (pattern.test(text)) return type;
@@ -80,15 +108,15 @@ export function resolveCodeType(
   name?: string | null,
   steps?: ReadonlyArray<WorkoutStep> | null,
 ): WorkoutTypeValue {
-  if (isWorkoutType(type) && type !== 'other') return type;
+  if (isWorkoutType(type) && type !== LEGACY_WORKOUT_TYPE) return type;
   const fromName = inferWorkoutTypeFromName(name);
   if (fromName) return fromName;
   if ((steps ?? []).some((step) => step.stepType === 'repeat')) return 'intervals';
-  return 'other';
+  return LEGACY_WORKOUT_TYPE;
 }
 
 export function isWorkoutType(value: string | null | undefined): value is WorkoutTypeValue {
-  return typeof value === 'string' && (WORKOUT_TYPE_VALUES as readonly string[]).includes(value);
+  return typeof value === 'string' && (value === LEGACY_WORKOUT_TYPE || (WORKOUT_TYPE_VALUES as readonly string[]).includes(value));
 }
 
 /** Kept for callers that read the built-in table; the live prefix (with the coach's edits) is workoutTypePrefix(). */
@@ -103,11 +131,13 @@ export function setWorkoutTypePrefixOverrides(overrides: Readonly<Partial<Record
 }
 
 export function workoutTypePrefix(type: string | null | undefined): string {
-  const key: WorkoutTypeValue = isWorkoutType(type) ? type : 'other';
+  const key: WorkoutTypeValue = isWorkoutType(type) ? type : LEGACY_WORKOUT_TYPE;
   return prefixOverrides[key]?.trim() || DEFAULT_WORKOUT_TYPE_PREFIX[key];
 }
 
-const SEPARATOR = ' · ';
+const SEPARATOR = '·';
+/** Pace used only to turn timed steps into a distance for the estimated total (5:30 /km). */
+const ESTIMATE_SECONDS_PER_KM = 330;
 
 function positive(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -135,6 +165,10 @@ function isRecovery(step: WorkoutStep): boolean {
   return ['recover', 'recovery', 'rest'].includes((step.stepType || '').toLowerCase());
 }
 
+function isWarmupOrCooldown(step: WorkoutStep): boolean {
+  return ['warmup', 'cooldown'].includes((step.stepType || '').toLowerCase());
+}
+
 function repeatCountOf(step: WorkoutStep): number {
   return Math.max(1, Math.round(Number(step.repeatCount) || 1));
 }
@@ -160,15 +194,15 @@ function addTotals(steps: ReadonlyArray<WorkoutStep>, multiplier: number, totals
   }
 }
 
-/** Seconds as `10′`, `60″` or `1′30″`. */
+/** Seconds as `10m`, `60s` or `1m30s`. */
 export function formatCodeDuration(totalSeconds: number): string {
   const seconds = Math.round(totalSeconds);
-  if (seconds < 60) return `${seconds}″`;
+  if (seconds < 60) return `${seconds}s`;
   const minutes = Math.floor(seconds / 60);
   const rest = seconds % 60;
-  if (rest === 0) return `${minutes}′`;
-  if (minutes < 10) return `${minutes}′${String(rest).padStart(2, '0')}″`;
-  return `${Math.round(seconds / 60)}′`;
+  if (rest === 0) return `${minutes}m`;
+  if (minutes < 10) return `${minutes}m${rest}s`;
+  return `${Math.round(seconds / 60)}m`;
 }
 
 /** Meters as `800` (under 1 km) or `1K`, `1.6K`, `12K`. */
@@ -178,23 +212,37 @@ export function formatCodeDistance(totalMeters: number): string {
   return `${Number.isInteger(km) ? km : km.toFixed(1)}K`;
 }
 
-function formatWork(step: WorkoutStep): string {
-  const meters = stepMeters(step);
-  if (meters > 0) return formatCodeDistance(meters);
-  // Reps keep the unit the coach typed: 60 seconds stays 60″, 10 minutes stays 10′.
-  const value = Number(step.durationValue);
-  if (step.durationUnit === 'seconds' && Number.isInteger(value)) return `${value}″`;
-  if (step.durationUnit === 'minutes' && Number.isInteger(value)) return `${value}′`;
-  const seconds = stepSeconds(step);
-  // 1.5 minutes reads 90″, the way a coach says it.
-  if (seconds > 0 && seconds < 120 && Number.isInteger(Math.round(seconds))) return `${Math.round(seconds)}″`;
-  return formatCodeDuration(seconds);
+/** A session total in kilometers with one decimal: `12.5KM`, `~12.5KM` when estimated. */
+export function formatCodeTotal(totalMeters: number, estimated: boolean): string {
+  return `${estimated ? '~' : ''}${(Math.round(totalMeters / 100) / 10).toFixed(1)}KM`;
 }
 
-type MainSet = { count: number; work: string; distanceBased: boolean; withRecovery: boolean };
+/** `W` marks a walking step and `S` a standing rest, appended to the step's size. */
+function stepSuffix(step: WorkoutStep): string {
+  if ((step.stepType || '').toLowerCase() === 'rest') return 'S';
+  return (step.plannedNotes || '').trim().toLowerCase() === 'walk' ? 'W' : '';
+}
+
+function formatWork(step: WorkoutStep): string {
+  const meters = stepMeters(step);
+  if (meters > 0) return `${formatCodeDistance(meters)}${stepSuffix(step)}`;
+  // Reps keep the unit the coach typed: 60 seconds stays 60s, 10 minutes stays 10m.
+  const value = Number(step.durationValue);
+  let text: string;
+  if (step.durationUnit === 'seconds' && Number.isInteger(value)) text = `${value}s`;
+  else if (step.durationUnit === 'minutes' && Number.isInteger(value)) text = `${value}m`;
+  else {
+    const seconds = stepSeconds(step);
+    // 1.5 minutes reads 90s, the way a coach says it.
+    text = seconds > 0 && seconds < 120 && Number.isInteger(Math.round(seconds)) ? `${Math.round(seconds)}s` : formatCodeDuration(seconds);
+  }
+  return `${text}${stepSuffix(step)}`;
+}
+
+type MainSet = { count: number; work: string };
 
 // The main set is the repeat block with the most work in it; a repeat of a repeat multiplies the counts.
-// Its label lists every measured step of one repetition, recovery included: 5×(1.5K+90″).
+// Its label lists every measured step of one repetition, recovery included: 5×(1.5K+90s).
 function findMainSet(steps: ReadonlyArray<WorkoutStep>, outerCount = 1): { set: MainSet; weight: number } | null {
   let best: { set: MainSet; weight: number } | null = null;
   for (const step of steps) {
@@ -206,27 +254,36 @@ function findMainSet(steps: ReadonlyArray<WorkoutStep>, outerCount = 1): { set: 
     const workLeaves = measured.filter((child) => !isRecovery(child));
     let candidate: { set: MainSet; weight: number } | null = nested;
     if (!candidate && workLeaves.length > 0) {
-      const distanceBased = workLeaves.every((leaf) => stepMeters(leaf) > 0);
-      // Distance reps show the whole repetition, recovery included (5×(1.5K+90″)); time reps stay 3×10′.
-      const showRecovery = distanceBased && measured.length > workLeaves.length;
-      const parts = showRecovery ? measured.map(formatWork) : [...new Set(workLeaves.map(formatWork))];
+      const parts = measured.map(formatWork);
       const work = parts.length === 1 ? parts[0] : `(${parts.join('+')})`;
       const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
       addTotals(workLeaves, count, totals);
-      candidate = {
-        set: { count, work, distanceBased, withRecovery: showRecovery },
-        weight: totals.seconds + totals.meters / 3,
-      };
+      candidate = { set: { count, work }, weight: totals.seconds + totals.meters / 3 };
     }
     if (candidate && (!best || candidate.weight > best.weight)) best = candidate;
   }
   return best;
 }
 
+// Without a repeat block the main block is the running between the warm-up and the cool-down (all of it when
+// there is nothing else), shown as its total distance, or its total time when most of it is timed.
+function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>): { text: string; meters: number; exactDistance: boolean } | null {
+  const leaves = steps.filter((step) => !isRepeat(step) && (stepSeconds(step) > 0 || stepMeters(step) > 0));
+  const core = leaves.filter((step) => !isWarmupOrCooldown(step) && !isRecovery(step));
+  const used = core.length > 0 ? core : leaves;
+  if (used.length === 0) return null;
+  const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
+  addTotals(used, 1, totals);
+  const useDistance = totals.meters > 0 && (totals.seconds === 0 || totals.distanceLeaves >= totals.timeLeaves);
+  if (useDistance) return { text: formatCodeDistance(totals.meters), meters: totals.meters, exactDistance: totals.seconds === 0 };
+  return { text: formatCodeDuration(totals.seconds), meters: 0, exactDistance: false };
+}
+
 /**
- * Suggested code for a workout: `PREFIX · N×work [· total]` when there is a main repeat block, otherwise
- * `PREFIX · total distance` or `PREFIX · total time`. Distance-based repeat blocks also show the session's
- * distance when it is known. An empty or unmeasurable workout gives the bare prefix.
+ * Suggested code for a workout: `TYPE·main block·total`. The main block is the main repeat set (5×(1.5K+90s)),
+ * else the running between warm-up and cool-down. The total is the whole session in KM, with a leading `~` when
+ * any step is timed (its distance is estimated). A total that only repeats a plain distance block is left out.
+ * An empty or unmeasurable workout gives the bare prefix.
  */
 export function generateWorkoutCode(
   type: string | null | undefined,
@@ -237,18 +294,25 @@ export function generateWorkoutCode(
   const prefix = workoutTypePrefix(resolveCodeType(type, name, list));
   const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
   addTotals(list, 1, totals);
+  const estimated = totals.seconds > 0;
+  const totalMeters = totals.meters + (totals.seconds / ESTIMATE_SECONDS_PER_KM) * 1000;
 
   const main = findMainSet(list);
+  let block: string | null = null;
+  let repeatsTotal = false;
   if (main) {
-    const parts = [prefix, `${main.set.count}×${main.set.work}`];
-    if (main.set.distanceBased && !main.set.withRecovery && totals.meters >= 1000) parts.push(formatCodeDistance(totals.meters));
-    return parts.join(SEPARATOR);
+    block = `${main.set.count}×${main.set.work}`;
+  } else {
+    const plain = mainBlockOfPlainRun(list);
+    if (plain) {
+      block = plain.text;
+      // A plain distance block that is the whole session already says the total.
+      repeatsTotal = plain.exactDistance && !estimated && Math.round(plain.meters) === Math.round(totals.meters);
+    }
   }
-
-  const useDistance = totals.meters > 0 && (totals.seconds === 0 || totals.distanceLeaves >= totals.timeLeaves);
-  if (useDistance) return `${prefix}${SEPARATOR}${formatCodeDistance(totals.meters)}`;
-  if (totals.seconds > 0) return `${prefix}${SEPARATOR}${formatCodeDuration(totals.seconds)}`;
-  return prefix;
+  const parts = [prefix, block].filter((part): part is string => Boolean(part));
+  if (block && !repeatsTotal && totalMeters >= 100) parts.push(formatCodeTotal(totalMeters, estimated));
+  return parts.join(SEPARATOR);
 }
 
 /** Lowercase, with the code's typographic marks flattened so "6x800" finds "6×800". */

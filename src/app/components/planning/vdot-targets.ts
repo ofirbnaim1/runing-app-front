@@ -4,6 +4,7 @@ export const VDOT_TARGET_OPTIONS = [
   { value: 'vdot_easy', label: tk('Easy') },
   { value: 'vdot_marathon', label: tk('Marathon') },
   { value: 'vdot_threshold', label: tk('Threshold') },
+  { value: 'vdot_10k', label: tk('10K pace') },
   { value: 'vdot_interval', label: tk('Interval') },
   { value: 'vdot_repetition', label: tk('Repetition') },
 ] as const;

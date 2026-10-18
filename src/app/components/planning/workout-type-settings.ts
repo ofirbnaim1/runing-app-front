@@ -1,9 +1,10 @@
-// The coach's own setup of the workout types in the Library: the 3-letter code prefix of each type and
+// The coach's own setup of the workout types in the Library: the 4-letter code prefix of each type and
 // which types are shown in the pickers and filter chips. Kept in this browser (the API has no place for it
 // yet), applied to the code generator once per page. Pure helpers plus a thin storage layer, no React.
 
 import {
   DEFAULT_WORKOUT_TYPE_PREFIX,
+  LEGACY_TYPE_PREFIXES,
   WORKOUT_TYPE_VALUES,
   isWorkoutType,
   resolveCodeType,
@@ -135,6 +136,9 @@ export function templateWorkoutType(template: TypedTemplate): WorkoutTypeValue {
       (type) => type !== 'other' && (workoutTypePrefix(type) === head || DEFAULT_WORKOUT_TYPE_PREFIX[type] === head),
     );
     if (byPrefix) return byPrefix;
+    // Codes saved with the old 3-letter prefixes keep their type.
+    const byLegacy = LEGACY_TYPE_PREFIXES[head];
+    if (byLegacy) return byLegacy;
   }
   return resolveCodeType(template.workoutType, template.name, template.steps);
 }
