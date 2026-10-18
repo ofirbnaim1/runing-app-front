@@ -113,8 +113,9 @@ test('no athlete navigation item or athlete route links to payments', () => {
   assert.equal(coachItems.some((item) => item.path === '/planning/payments'), true);
 
   const routes = readFileSync('src/app/routes.tsx', 'utf8');
-  assert.match(routes, /path: "\/planning\/payments",\s*element: <CoachRoute><PlanningPayments \/><\/CoachRoute>/);
-  assert.doesNotMatch(routes, /<ProtectedRoute>\s*<PlanningPayments/);
+  // C3: payments is a tab of the coach-only Athletes screen; the old URL redirects there.
+  assert.match(routes, /path: "\/planning\/athletes",\s*element: <CoachRoute><PlanningAthletes \/><\/CoachRoute>/);
+  assert.doesNotMatch(routes, /PlanningPayments/);
 });
 
 test('only coach-side modules import the payments API, helpers and components', () => {
@@ -123,6 +124,7 @@ test('only coach-side modules import the payments API, helpers and components', 
     'src/app/utils/payments.ts',
     'src/app/utils/payments.test.ts',
     'src/app/screens/PlanningPayments.tsx',
+    'src/app/screens/PlanningAthletes.tsx', // coach route: Payments tab and the coach-only payment dot
     'src/app/screens/PlanningAthleteView.tsx', // coach route: payment plan section
     'src/app/components/payments/MarkPaymentDialog.tsx',
     'src/app/components/payments/PaymentHistoryDialog.tsx',

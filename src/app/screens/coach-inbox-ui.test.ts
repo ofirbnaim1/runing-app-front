@@ -84,14 +84,16 @@ test('every reason badge pairs its colour with an icon and words', () => {
 test('the roster shows a week strip per athlete, handled reasons muted, and a week selector', () => {
   const roster = read('src/app/screens/PlanningAthletes.tsx');
   assert.match(roster, /<WeekStrip days=\{buildWeekStrip\(row\.weekDays, todayIso\)\} name=\{row\.name\} \/>/);
-  // In the table (under the distance) and on the mobile cards.
-  assert.equal(roster.match(/<RosterWeekStrip row=\{row\} todayIso=\{todayIso\} \/>/g)?.length, 2);
-  assert.equal(roster.match(/<RosterHandled row=\{row\} \/>/g)?.length, 2);
+  // In the table's "7 days" column; the mobile row draws the same strip from buildWeekStrip.
+  assert.equal(roster.match(/<RosterWeekStrip row=\{row\} todayIso=\{todayIso\} \/>/g)?.length, 1);
+  assert.match(roster, /days=\{buildWeekStrip\(row\.weekDays, todayIso\)\}/);
+  assert.equal(roster.match(/<RosterHandled row=\{row\} \/>/g)?.length, 1);
   assert.match(roster, /t\('Handled: \{reasons\}', \{ reasons: row\.handledReasons\.map\(describeAttentionReason\)\.join\(' · '\) \}\)/);
   assert.match(roster, /<WeekNavigator label=\{t\('Roster week'\)\} weekStart=\{weekStart\} currentWeekStart=\{currentWeekStart\} onChange=\{setWeekStart\} \/>/);
   assert.match(roster, /\}, \[currentWeekStart, weekStart\]\);/);
   // Reason badges carry an icon as well as the colour.
-  assert.match(roster, /<AttentionReasonBadge key=\{flag\} reason=\{flag\} \/>/);
+  assert.match(roster, /<ReasonChipBadge flags=\{row\.flags\} \/>/);
+  assert.match(read('src/app/components/coach/AthleteRosterParts.tsx'), /<AttentionReasonBadge reason=\{chip\.reason\}/);
   assert.doesNotMatch(roster, /getAttentionReasonTone/);
 });
 

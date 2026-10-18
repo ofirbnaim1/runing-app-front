@@ -7,9 +7,11 @@ function read(relativePath: string) {
   return readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 }
 
-test('/planning/groups and /planning/members both open the merged Groups & Club screen behind CoachRoute', () => {
+test('/planning/members opens the merged Groups & Club screen behind CoachRoute; /planning/groups moved to the Athletes "Groups" tab', () => {
   const routes = read('src/app/routes.tsx');
-  assert.match(routes, /path: "\/planning\/groups",\s*element: <CoachRoute><GroupsAndClub \/><\/CoachRoute>/);
+  // C3: the groups tab lives in Athletes (CoachRoute); the old URL redirects there (legacyRoutes.ts).
+  assert.doesNotMatch(routes, /path: "\/planning\/groups"/);
+  assert.match(read('src/app/screens/PlanningAthletes.tsx'), /<PlanningGroupsPanel aside=\{<ClubMembersSummaryCard/);
   assert.match(routes, /path: "\/planning\/members",\s*element: <CoachRoute><GroupsAndClub \/><\/CoachRoute>/);
 });
 

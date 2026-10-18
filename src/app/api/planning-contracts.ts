@@ -406,6 +406,8 @@ export interface AthleteUpsertRequest extends PlanningOwnershipInput {
   personalRecords: PersonalRecordSet;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
+  /** Optional; sent when a coach creates an athlete (same field as the athlete's own profile). Backend support unverified. */
+  gender?: 'male' | 'female' | '';
 }
 
 export type CreatePlanningAthleteRequest = Omit<AthleteUpsertRequest, 'clubId' | 'coachEmail'> & Partial<PlanningOwnershipInput>;
