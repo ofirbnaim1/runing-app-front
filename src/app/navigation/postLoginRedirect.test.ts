@@ -34,6 +34,13 @@ test('never returns to the sign-in pages', () => {
   assert.equal(safeReturnPath('/login-help'), '/login-help');
 });
 
+test('signing out from You and back in opens the role default, not You', () => {
+  for (const from of ['/me', '/me/', '/ME', '/me#settings-notifications']) {
+    assert.equal(resolvePostLoginTarget({ from }, '/'), '/', from);
+  }
+  assert.equal(resolvePostLoginTarget({ from: '/menu' }, '/'), '/menu');
+});
+
 test('route guards save the full location, search and hash included', () => {
   assert.deepEqual(loginRedirectState({ pathname: '/compare', search: '?a=1', hash: '#b' }), { from: '/compare?a=1#b' });
   assert.deepEqual(loginRedirectState({ pathname: '/owner' }), { from: '/owner' });
