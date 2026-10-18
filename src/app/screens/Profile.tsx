@@ -117,6 +117,10 @@ type ProfileFormValues = {
   pb10k: string;
   pbHalf: string;
   pbMarathon: string;
+  pb5kDate: string;
+  pb10kDate: string;
+  pbHalfDate: string;
+  pbMarathonDate: string;
   goalName: string;
   goalDate: string;
   goalTargetTime: string;
@@ -155,6 +159,10 @@ export function Profile() {
     pb10k: '',
     pbHalf: '',
     pbMarathon: '',
+    pb5kDate: '',
+    pb10kDate: '',
+    pbHalfDate: '',
+    pbMarathonDate: '',
     goalName: '',
     goalDate: '',
     goalTargetTime: '',
@@ -182,6 +190,10 @@ export function Profile() {
       pb10k: formatProfileTime(current.personalBests.tenKm, 'mm:ss'),
       pbHalf: formatProfileTime(current.personalBests.halfMarathon, 'h:mm:ss'),
       pbMarathon: formatProfileTime(current.personalBests.marathon, 'h:mm:ss'),
+      pb5kDate: current.personalRecords?.fiveKm?.date || '',
+      pb10kDate: current.personalRecords?.tenKm?.date || '',
+      pbHalfDate: current.personalRecords?.halfMarathon?.date || '',
+      pbMarathonDate: current.personalRecords?.marathon?.date || '',
       goalName: current.goalName || '',
       goalDate: current.goalDate || '',
       goalTargetTime: current.goalTargetTime || '',
@@ -290,6 +302,10 @@ export function Profile() {
     pb10k: form.pb10k,
     pbHalf: form.pbHalf,
     pbMarathon: form.pbMarathon,
+    pb5kDate: form.pb5kDate,
+    pb10kDate: form.pb10kDate,
+    pbHalfDate: form.pbHalfDate,
+    pbMarathonDate: form.pbMarathonDate,
     goalName: form.goalName,
     goalDate: form.goalDate,
     goalTargetTime: form.goalTargetTime,
@@ -626,6 +642,7 @@ export function Profile() {
                 showAddress
                 showWorkplace={athleteMode}
                 showGoalFields={athleteMode}
+                showPersonalRecordDates={athleteMode}
                 showHeartRateTrainingFields={heartRateTraining}
                 showImageSection={false}
                 showDisplayNamePreview={false}

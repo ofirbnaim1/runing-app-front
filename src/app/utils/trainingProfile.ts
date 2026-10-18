@@ -1,5 +1,7 @@
 import type { AthleteTrainingProfileDto, HrZoneDto, VdotPaceRowDto, VdotSummaryDto } from '../api/contracts';
 import { ltr, t, tk } from '../i18n/i18n.ts';
+import { formatAppDate } from './formatters.ts';
+import { formatProfileTime } from './profileTimeValidation.ts';
 
 // D5 profile helpers: heart-rate input validation (mirrors the PUT /api/profile/me rules) and
 // display mapping for the HR zones card and the VDOT pace table. Pure, unit-tested.
@@ -180,11 +182,33 @@ export function formatVdotValue(vdot: VdotSummaryDto | null | undefined) {
   return Number.isInteger(vdot.value) ? String(vdot.value) : vdot.value.toFixed(1);
 }
 
+const SOURCE_DISTANCE_LABEL: Record<string, string> = {
+  '5k': tk('5K'),
+  '10k': tk('10K'),
+  half: tk('Half marathon'),
+  marathon: tk('Marathon'),
+};
+
+/** Which personal record the paces come from, e.g. "From a personal record · 10 km · 41:20 · 12.10.2026". */
 export function describeVdotSource(vdot: VdotSummaryDto | null | undefined) {
   if (!vdot) return '';
   if (vdot.isProvisional || vdot.source === 'threshold_pace' || vdot.source === 'base_pace') return t('Estimate from your threshold pace');
+  if (vdot.source === 'recent_race' && vdot.sourceDistance && vdot.sourceTimeSeconds) {
+    const distance = SOURCE_DISTANCE_LABEL[vdot.sourceDistance];
+    if (distance) {
+      const clock = formatProfileTime(vdot.sourceTimeSeconds, vdot.sourceTimeSeconds >= 3600 ? 'h:mm:ss' : 'mm:ss');
+      const parts = [t('From a personal record'), t(distance), ltr(clock)];
+      if (vdot.sourceDate) parts.push(formatAppDate(vdot.sourceDate));
+      return parts.join(' · ');
+    }
+  }
   if (vdot.source === 'recent_race') return vdot.sourceDate ? t('From your race on {date}', { date: vdot.sourceDate }) : t('From a recent race');
   return '';
+}
+
+/** The line under an athlete's paces: which personal record they come from (no fitness number). */
+export function describePaceSource(profile: AthleteTrainingProfileDto | null | undefined) {
+  return describeVdotSource(profile?.vdot);
 }
 
 /**

@@ -15,7 +15,7 @@ import { GlassCard, ProgressBar, Ring, StatTile, StatusBadge, ToneBadge } from '
 import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores } from '../../utils/planScores';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { FeedbackChips } from '../workouts/AthleteFeedback';
-import { formatVdotValue, mapPaceTableForDisplay, mapZonesForDisplay } from '../../utils/trainingProfile';
+import { describeVdotSource, formatVdotValue, mapPaceTableForDisplay, mapZonesForDisplay } from '../../utils/trainingProfile';
 import {
   buildTrainingLoadBars,
   buildWeekWorkoutRows,
@@ -69,6 +69,7 @@ export function VdotPacesCard({ profile, athleteId }: { profile: Loadable<Athlet
   const data = profile.status === 'ready' ? profile.data : null;
   const vdot = formatVdotValue(data?.vdot);
   const rows = mapPaceTableForDisplay(data);
+  const vdotSource = describeVdotSource(data?.vdot);
   return (
     <CardShell
       labelId="athlete-vdot"
@@ -81,6 +82,8 @@ export function VdotPacesCard({ profile, athleteId }: { profile: Loadable<Athlet
         rows.length === 0 ? (
           <p className="g-small g-muted m-0">{t('No VDOT yet. Add a recent race or a threshold pace to the athlete profile.')}</p>
         ) : (
+          <>
+          {vdotSource ? <p className="g-small g-muted m-0 mb-2" data-testid="vdot-source">{vdotSource}</p> : null}
           <ul className="g-small m-0 flex list-none flex-col gap-2 p-0">
             {rows.map((row) => (
               <li key={row.code} className="flex min-w-0 items-center justify-between gap-3">
@@ -92,6 +95,7 @@ export function VdotPacesCard({ profile, athleteId }: { profile: Loadable<Athlet
               </li>
             ))}
           </ul>
+          </>
         )
       ) : (
         <LoadableNote state={profile} unavailable={t('VDOT paces are not available yet.')} />

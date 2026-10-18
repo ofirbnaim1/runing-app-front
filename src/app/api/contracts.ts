@@ -967,6 +967,9 @@ export interface VdotSummaryDto {
   source?: 'recent_race' | 'threshold_pace' | 'base_pace' | string | null;
   isProvisional?: boolean;
   sourceDate?: string | null;
+  /** The personal record the VDOT comes from: its distance and time. */
+  sourceDistance?: '5k' | '10k' | 'half' | 'marathon' | null;
+  sourceTimeSeconds?: number | null;
   updatedAt?: string | null;
 }
 

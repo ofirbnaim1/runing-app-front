@@ -558,6 +558,7 @@ export const shellHe: Dictionary = {
   "Estimate from your threshold pace": "הערכה לפי קצב הסף שלך",
   "From your race on {date}": "לפי המרוץ בתאריך {date}",
   "From a recent race": "לפי מרוץ אחרון",
+  "From a personal record": "לפי שיא אישי",
   "Change Password": "שינוי סיסמה",
   "Personal Bests": "שיאים אישיים",
   "Next Goal": "היעד הבא",
