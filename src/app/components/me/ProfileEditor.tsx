@@ -10,6 +10,9 @@ import { fetchMyMetrics, proposeMyMetric, type AthleteMetricKey, type AthleteMet
 import { buildApiUrl, toApiError } from '../../api/client';
 import { useSession } from '../../session-provider';
 import type { Gender, MyProfileDto } from '../../api/contracts';
+import { ProfileImageCropper } from './ProfileImageCropper';
+import type { CroppedProfileImage } from './ProfileImageCropper';
+import { PROFILE_IMAGE_ACCEPT, validatePickedImage } from '../../utils/profileImage';
 import { ProfileSaveFailure, uploadProfileImageIfNeeded } from '../../utils/profileSave';
 import { formatProfileTime, parseOptionalProfileTime } from '../../utils/profileTimeValidation';
 import {
@@ -24,8 +27,6 @@ import { personalRecordStatuses, formatMetricValue, metricLabel, metricRangeErro
 import { isEndpointUnavailable } from '../../utils/coachGlass';
 import { normalizeGender } from '../../utils/me';
 
-const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
-const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 function isAthleteRole(role: string) {
   return role.trim().toLowerCase() === 'athlete';
@@ -180,6 +181,7 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
   const [profile, setProfile] = useState<MyProfileDto>(initialProfile);
   const [saving, setSaving] = useState(false);
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [error, setError] = useState('');
   const [basePaceError, setBasePaceError] = useState('');
   const [personalBestErrors, setPersonalBestErrors] = useState<Record<string, string>>({});
@@ -282,26 +284,22 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
     goalTargetTime: form.goalTargetTime,
   };
 
-  const handleImageSelect = async (file?: File) => {
+  // Picking a photo opens the crop sheet; only the cropped square (a small JPEG) is ever uploaded.
+  const handleImageSelect = (file?: File) => {
     if (!file) return;
-    if (!ALLOWED_PROFILE_IMAGE_TYPES.has(file.type)) {
-      setError(t('Please choose a JPEG, PNG, or WEBP image.'));
+    const problem = validatePickedImage(file);
+    if (problem) {
+      setError(problem);
       return;
     }
-    if (file.size > MAX_PROFILE_IMAGE_SIZE_BYTES) {
-      setError(t('Profile images must be 2MB or smaller.'));
-      return;
-    }
+    setError('');
+    setPendingCropFile(file);
+  };
 
-    const preview = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-      reader.onerror = () => reject(new Error(t('Could not read selected image.')));
-      reader.readAsDataURL(file);
-    });
-
+  const handleCropConfirmed = ({ file, previewUrl }: CroppedProfileImage) => {
+    setPendingCropFile(null);
     setSelectedImageFile(file);
-    setField('profileImageUrl', preview);
+    setField('profileImageUrl', previewUrl);
     setError('');
   };
 
@@ -514,7 +512,7 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
                 {t('Change photo')}
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept={PROFILE_IMAGE_ACCEPT}
                   className="sr-only"
                   disabled={saving}
                   onChange={(event) => {
@@ -530,7 +528,7 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
                 </button>
               ) : null}
             </div>
-            <p className="g-small g-muted m-0">{t('JPEG, PNG, or WEBP only. Maximum size: 2MB.')}</p>
+            <p className="g-small g-muted m-0">{t('Choose any photo from your phone. You can crop it next.')}</p>
           </div>
         </div>
       ) : null}
@@ -564,7 +562,7 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
         basePaceError={basePaceError}
         personalBestErrors={personalBestErrors}
         fieldErrors={Object.keys(heartRateErrors).length ? heartRateErrors : undefined}
-        imageNote={t('JPEG, PNG, or WEBP only. Maximum size: 2MB.')}
+        imageNote={t('Choose any photo from your phone. You can crop it next.')}
         saving={saving}
         personalExtra={scope === 'identity' && athleteMode ? (
           <div className="sm:col-span-2">
@@ -605,6 +603,7 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
         )}
       </div>
       {leaveGuard}
+      <ProfileImageCropper file={pendingCropFile} onCancel={() => setPendingCropFile(null)} onConfirm={handleCropConfirmed} />
     </form>
   );
 }

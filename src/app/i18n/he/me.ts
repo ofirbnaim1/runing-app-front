@@ -2,6 +2,17 @@ import type { Dictionary } from '../i18n.ts';
 
 // Hebrew strings of the "You" screen (sheet A8): profile and settings in one place.
 export const meHe: Dictionary = {
+  'Choose a photo (JPEG, PNG or WEBP).': 'צריך לבחור תמונה (JPEG, PNG או WEBP).',
+  'The photo is too large. Choose a photo under 40 MB.': 'התמונה גדולה מדי. כדאי לבחור תמונה קטנה מ-40MB.',
+  'This photo could not be opened. Choose a JPEG or PNG photo.': 'לא הצלחנו לפתוח את התמונה. כדאי לבחור תמונה בפורמט JPEG או PNG.',
+  'Could not prepare the photo. Try a different photo.': 'לא הצלחנו להכין את התמונה. כדאי לנסות תמונה אחרת.',
+  'Adjust your photo': 'התאמת התמונה',
+  'Drag to move the photo, pinch or use the slider to zoom.': 'גוררים כדי להזיז את התמונה, ומתקרבים בצביטה או בסרגל.',
+  'Use this photo': 'שימוש בתמונה',
+  'Loading photo...': 'טוענים את התמונה...',
+  'Photo zoom': 'התקרבות',
+  'Choose any photo from your phone. You can crop it next.': 'אפשר לבחור כל תמונה מהטלפון ולחתוך אותה בשלב הבא.',
+  'Choose any photo and crop it. The photo is saved when you save the athlete.': 'אפשר לבחור כל תמונה ולחתוך אותה. התמונה נשמרת עם שמירת הספורטאי.',
   'Me, male runner': 'אני כרץ',
   'Me, female runner': 'אני כרצה',
   'Me and running': 'אני והריצה',
