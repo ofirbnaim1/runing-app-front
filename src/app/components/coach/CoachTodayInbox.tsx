@@ -159,14 +159,15 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
     }
   };
 
-  const rowShell = 'flex min-w-0 items-center gap-3 py-2.5';
+  const rowShell = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2.5 sm:flex-nowrap';
+  const actionsShell = 'flex w-full shrink-0 items-center gap-1.5 ps-[3.25rem] sm:w-auto sm:ps-0';
 
   const renderHandledRow = (row: InboxRow) => {
     const time = formatRelativeTime(row.occurredAt, now);
     return (
       <li key={row.key} className={cn(rowShell, 'opacity-70')} data-handled="true">
         <GlassAvatar name={row.name} size="sm" />
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-0.5">
           <span className="t-body min-w-0 truncate text-g-text">{row.name}</span>
           <span className="g-small g-muted min-w-0 break-words">{row.label}{time ? ` · ${time}` : ''}</span>
         </div>
@@ -191,7 +192,7 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
         <li key={entry.key} className="flex min-w-0 flex-col gap-1" data-today-row data-kind="proposal" aria-busy={busy || undefined}>
           <div className={rowShell}>
             <GlassAvatar name={name} size="sm" />
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
               <Link className="t-body min-w-0 truncate text-g-text no-underline hover:underline" to={athleteViewLink(proposal.athleteId)} state={withBackNavigation({}, back)}>{name}</Link>
               <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                 <ToneBadge tone="partial" plain>{entry.proposalKind === 'race' ? t('Race to approve') : t('Metric to approve')}</ToneBadge>
@@ -204,7 +205,7 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
               </div>
               {reasonText ? <span className="g-small g-muted min-w-0 break-words">{reasonText}</span> : null}
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className={actionsShell}>
               <button
                 type="button"
                 className="g-btn g-btn-sm g-btn-accent"
@@ -230,7 +231,7 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
       <li key={row.key} className="flex min-w-0 flex-col gap-1" data-today-row data-kind="attention" data-reason={row.reason} data-row-key={row.key}>
         <div className={rowShell}>
           <GlassAvatar name={row.name} size="sm" />
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <Link className="t-body min-w-0 truncate text-g-text no-underline hover:underline" to={athleteViewLink(row.athleteId)} state={withBackNavigation({}, back)}>{row.name}</Link>
               {time && row.occurredAt ? <time className="g-small g-muted" dateTime={row.occurredAt}>{time}</time> : null}
@@ -238,7 +239,7 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
             <AttentionReasonBadge reason={row.reason} label={row.label} className="self-start" />
             {row.detail ? <p className="g-small g-sub m-0 break-words">{row.detail}</p> : null}
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className={actionsShell}>
             <Link
               className="g-btn g-btn-sm"
               data-today-action
@@ -281,10 +282,10 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
   return (
     <GlassCard as="section" aria-labelledby="hub-attention" className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="g-h3 m-0 outline-none" id="hub-attention" ref={headingRef} tabIndex={-1}>
+        <h2 className="g-h3 m-0 outline-none max-lg:sr-only" id="hub-attention" ref={headingRef} tabIndex={-1}>
           {canMarkHandled ? t('To handle') : t('Needs attention that week')}
         </h2>
-        {entries.length > 0 ? <ToneBadge tone="missed">{entries.length}</ToneBadge> : null}
+        {entries.length > 0 ? <ToneBadge tone="missed" className="max-lg:hidden">{entries.length}</ToneBadge> : null}
         <Link className="g-link g-small ms-auto" to="/planning/athletes">{t('All athletes')}</Link>
       </div>
       {entries.length > 0 ? <p className="g-small g-muted m-0">{tn(athleteCount, '{count} athlete', '{count} athletes')}</p> : null}

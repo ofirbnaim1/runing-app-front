@@ -18,7 +18,7 @@ import {
   SegmentedControl,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
-import { formatWeekRange, getWeekStart, isEndpointUnavailable, toLocalIsoDay } from '../utils/coachGlass';
+import { getWeekStart, isEndpointUnavailable, toLocalIsoDay } from '../utils/coachGlass';
 import type { MetricProposalDecision } from '../utils/athleteMetrics';
 
 type DashboardState =
@@ -98,9 +98,6 @@ export function PlanningDashboard() {
   };
 
   const data = dashboard.status === 'ready' ? dashboard.data : null;
-  const subtitle = [
-    t('Week of {range}', { range: formatWeekRange(weekStart) }),
-  ].join(' · ');
   const planned = data?.plannedCount ?? 0;
   const doneThisWeek = (data?.doneCount ?? 0) + (data?.partialCount ?? 0);
 
@@ -119,7 +116,6 @@ export function PlanningDashboard() {
 
       <PageHeader
         title={t('Today')}
-        subtitle={subtitle}
         actions={<WeekNavigator label={t('Team week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} />}
       />
 
