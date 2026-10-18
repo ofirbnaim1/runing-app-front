@@ -252,7 +252,7 @@ export function DayReportPanel({ onCountChange }: { onCountChange?: (count: numb
         />
       ) : data && summary ? (
         <>
-          <GlassCard as="section" variant="solid" aria-labelledby="day-hero" className="flex min-w-0 flex-col gap-4">
+          <GlassCard as="section" variant="tile" aria-labelledby="day-hero" className="flex min-w-0 flex-col gap-4">
             <h2 className="sr-only" id="day-hero">{t('Day totals')}</h2>
 
             {/* Ring on the start side, the four counts as rows beside it. Rows keep label and number aligned in RTL. */}
