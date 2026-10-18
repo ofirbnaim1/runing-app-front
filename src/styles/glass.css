@@ -1425,9 +1425,11 @@ input[type='date'] {
     flex-wrap: wrap;
     gap: 8px;
     justify-content: flex-end;
-    padding-top: 14px;
+    margin-top: 4px;
+    padding-top: 12px;
     padding-bottom: 2px;
-    background: linear-gradient(0deg, var(--g-surface-popover) 72%, transparent);
+    background: var(--g-surface-popover);
+    border-top: 1px solid var(--g-hair);
   }
 
   /* A segmented control that spans its container, options sharing the width (gender choice, short pickers). */

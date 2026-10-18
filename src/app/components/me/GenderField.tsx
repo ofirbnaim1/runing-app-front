@@ -29,7 +29,7 @@ export function GenderField({ value, onChange, disabled = false }: GenderFieldPr
         ]}
         className="g-seg-fill"
       />
-      <p className="g-hint m-0">{t('Only used to word the app for you. You can skip it.')}</p>
+      <p className="g-small g-muted m-0">{t('Only used to word the app for you. You can skip it.')}</p>
     </div>
   );
 }

@@ -179,9 +179,6 @@ export function Me() {
           dismissible={!editorDirty}
           size="lg"
           title={editing === 'running' ? t('Edit my running details') : t('Edit my details')}
-          description={editing === 'running'
-            ? t('A personal best with its date is the input. Your threshold pace and training paces are worked out from it.')
-            : undefined}
           data-testid="me-edit-sheet"
         >
           {editing ? (
