@@ -58,7 +58,7 @@ test('the Today inbox renders one row per reason with its action and Mark handle
     // One short action per row; the long wording stays in the title.
     assert.match(html, /href="\/planning\/assignments\?athleteId=a-ben"[^>]*>Schedule<\/a>/);
     assert.match(html, /title="Schedule workouts"/);
-    assert.match(html, /focus=conversation"[^>]*>Reply<\/a>/);
+    assert.match(html, /focus=pain"[^>]*>Pain report<\/a>/);
     assert.equal(html.match(/data-today-handle/g)?.length, 3);
     assert.match(html, /<time class="g-small g-muted" datetime="2026-10-14T06:30:00Z">/i);
     // The reason badge: tone class, an icon and the words.

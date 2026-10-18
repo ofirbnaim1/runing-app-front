@@ -143,7 +143,7 @@ export function summarizeAttention(reasons: ReadonlyArray<string> | null | undef
 export function getAttentionShortAction(reason: string | null | undefined): string {
   switch (normalize(reason)) {
     case 'delivery_failed': return t('Resend');
-    case 'pain_reported':
+    case 'pain_reported': return t('Pain report');
     case 'new_comment': return t('Reply');
     case 'missed_key_session':
     case 'missed_workouts': return t('Message');
@@ -180,8 +180,10 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
       return { to: `/planning/assignments?athleteId=${id}&view=list`, label: t('Resend') };
     case 'no_upcoming_plan':
       return { to: `/planning/assignments?athleteId=${id}`, label: t('Schedule') };
-    case 'new_comment':
     case 'pain_reported':
+      // The athlete page opens on the board with the pain card (body map, note) in view.
+      return { to: `/planning/athlete-view?athleteId=${id}&focus=pain`, label: t('See the pain report') };
+    case 'new_comment':
     case 'missed_key_session':
     case 'missed_workouts':
       // The athlete page lists the workouts with unread messages and opens the conversation itself.
