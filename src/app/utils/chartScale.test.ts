@@ -77,3 +77,15 @@ test('tick formatters', () => {
   assert.equal(formatPaceTick(270), '4:30');
   assert.equal(formatPaceTick(305), '5:05');
 });
+
+test('diverging ticks always include zero and cover bars on both sides', async () => {
+  const { divergingTicks } = await import('./chartScale.ts');
+  const axis = divergingTicks([12, -7, 3]);
+  assert.ok(axis.ticks.includes(0));
+  assert.ok(axis.min <= -7 && axis.max >= 12);
+  const onlyUp = divergingTicks([5, 9]);
+  assert.equal(onlyUp.min, 0);
+  assert.ok(onlyUp.max >= 9);
+  assert.deepEqual(divergingTicks([]).ticks, [-1, 0, 1]);
+  assert.deepEqual(divergingTicks([null, 0]).ticks, [-1, 0, 1]);
+});
