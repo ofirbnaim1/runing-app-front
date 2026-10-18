@@ -17,6 +17,8 @@ export function GarminSuccess() {
   const [showContent, setShowContent] = useState(false);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<GarminConnectionStatusDto | null>(null);
+  const shownAt = useRef(Date.now());
+  const [elapsedMs, setElapsedMs] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
