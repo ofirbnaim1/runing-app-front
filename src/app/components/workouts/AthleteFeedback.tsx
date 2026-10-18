@@ -7,6 +7,7 @@ import type { AthleteFeedbackDto } from '../../api/contracts';
 import { saveMyWorkoutFeedback } from '../../api/runcompare';
 import { toApiError } from '../../api/client';
 import { GlassCard } from '../glass/GlassCard';
+import { BottomSheet } from '../ui/bottom-sheet';
 import { ToneBadge } from '../glass/StatusBadge';
 import { getRovingIndex } from '../glass/glass-utils.ts';
 import { cn } from '../ui/utils';
@@ -235,10 +236,12 @@ export type AthleteFeedbackCardProps = {
   feedback: AthleteFeedbackDto | null | undefined;
   /** Called with the saved feedback so the screen can keep it. */
   onSaved: (feedback: AthleteFeedbackDto) => void;
+  /** Render without the card (inside a sheet that already has a title). */
+  bare?: boolean;
 };
 
 /** Athlete view on workout details: rate the run, then see it saved with an Edit button. */
-export function AthleteFeedbackCard({ activityId, feedback, onSaved }: AthleteFeedbackCardProps) {
+export function AthleteFeedbackCard({ activityId, feedback, onSaved, bare = false }: AthleteFeedbackCardProps) {
   const hasFeedback = Boolean(feedback && isValidRpe(feedback.rpe));
   const [editing, setEditing] = useState(!hasFeedback);
   const [draft, setDraft] = useState<FeedbackDraft>(() => draftFromFeedback(feedback));
@@ -278,10 +281,10 @@ export function AthleteFeedbackCard({ activityId, feedback, onSaved }: AthleteFe
     setEditing(true);
   };
 
-  return (
-    <GlassCard as="section" id={FEEDBACK_CARD_ID} aria-labelledby={`${FEEDBACK_CARD_ID}-heading`} className="flex min-w-0 scroll-mt-4 flex-col gap-3" data-testid="athlete-feedback-card">
+  const body = (
+    <>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 id={`${FEEDBACK_CARD_ID}-heading`} className="g-h3 m-0">{t('How did it feel?')}</h2>
+        {bare ? null : <h2 id={`${FEEDBACK_CARD_ID}-heading`} className="g-h3 m-0">{t('How did it feel?')}</h2>}
         {/* Always mounted so the "Saved" confirmation is announced when it appears. */}
         <span role="status" className="g-small inline-flex items-center gap-1 text-g-text-2">
           {!editing && hasFeedback ? (
@@ -319,6 +322,48 @@ export function AthleteFeedbackCard({ activityId, feedback, onSaved }: AthleteFe
           </button>
         </>
       )}
+    </>
+  );
+
+  if (bare) return <div className="flex min-w-0 flex-col gap-3" data-testid="athlete-feedback-card">{body}</div>;
+  return (
+    <GlassCard as="section" id={FEEDBACK_CARD_ID} aria-labelledby={`${FEEDBACK_CARD_ID}-heading`} className="flex min-w-0 scroll-mt-4 flex-col gap-3" data-testid="athlete-feedback-card">
+      {body}
     </GlassCard>
+  );
+}
+
+/**
+ * Activity details: the "How did it feel?" chip. It shows the saved rating (or invites one) and opens the
+ * feedback form in a bottom sheet. The element carries the #how-did-it-feel anchor that notifications link to.
+ */
+export function AthleteFeedbackChip({ activityId, feedback, onSaved, autoOpen = false }: AthleteFeedbackCardProps & { autoOpen?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const hasFeedback = Boolean(feedback && isValidRpe(feedback.rpe));
+
+  // Arriving from the Home prompt or a notification link opens the form once per run.
+  useEffect(() => {
+    if (autoOpen && !hasFeedback) setOpen(true);
+  }, [activityId, autoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div id={FEEDBACK_CARD_ID} className="scroll-mt-28" data-testid="athlete-feedback-chip">
+      <button type="button" className="g-btn g-btn-sm" onClick={() => setOpen(true)} aria-haspopup="dialog" data-testid="athlete-feedback-chip-button">
+        {hasFeedback && feedback ? <Check aria-hidden="true" className="h-4 w-4 text-actual" /> : <Pencil aria-hidden="true" className="h-4 w-4" />}
+        <span>{t('How did it feel?')}</span>
+        {hasFeedback && feedback ? <span className="g-num g-muted" aria-hidden="true">{formatRpeLabel(feedback.rpe)}</span> : null}
+      </button>
+      <BottomSheet open={open} onOpenChange={setOpen} title={t('How did it feel?')} size="md" data-testid="athlete-feedback-sheet">
+        <AthleteFeedbackCard
+          bare
+          activityId={activityId}
+          feedback={feedback}
+          onSaved={(saved) => {
+            onSaved(saved);
+            setOpen(false);
+          }}
+        />
+      </BottomSheet>
+    </div>
   );
 }

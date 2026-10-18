@@ -332,11 +332,13 @@ export type PlannedVsActualCardProps = {
   sectionRef?: Ref<HTMLElement>;
   /** Start with the step breakdown open. */
   defaultOpen?: boolean;
+  /** The page already shows distance, pace and heart rate above the card (activity details). */
+  hideTiles?: boolean;
 };
 
 // Planned-vs-actual summary (S9-01): score ring, three metric tiles and a strip with one block per
 // step (dashed = target, solid = actual), plus an expandable per-step table with a deviation graphic.
-export function PlannedVsActualCard({ workout, groups, complianceSteps, complianceView, title, dateText, tone, mode, renderStepLaps, sectionRef, defaultOpen = false }: PlannedVsActualCardProps) {
+export function PlannedVsActualCard({ workout, groups, complianceSteps, complianceView, title, dateText, tone, mode, renderStepLaps, sectionRef, defaultOpen = false, hideTiles = false }: PlannedVsActualCardProps) {
   const [open, setOpen] = useState(defaultOpen);
   const blocks = useMemo(() => buildStepBlocks(mode === 'full' ? groups : groups.map((group) => ({ ...group, hasActualData: false })), complianceSteps), [groups, complianceSteps, mode]);
   const reps = useMemo(() => summarizeReps(blocks), [blocks]);
@@ -386,7 +388,15 @@ export function PlannedVsActualCard({ workout, groups, complianceSteps, complian
           </div>
         )}
 
-        <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="planned-vs-actual-tiles">
+        {hideTiles ? (
+          recorded && repPace.actualSeconds != null ? (
+            <p className="g-small g-sub m-0 flex flex-wrap items-baseline gap-x-2" data-testid="pva-rep-pace-line">
+              <span>{t('Pace in reps')}</span>
+              <strong className="g-num text-g-text">{ltr(formatChartPace(repPace.actualSeconds))}</strong>
+              {paceTarget ? <span className="g-muted">{t('target {range}', { range: ltr(paceTarget) })}</span> : null}
+            </p>
+          ) : null
+        ) : <div className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="planned-vs-actual-tiles">
           <Tile
             testId="pva-tile-distance"
             label={t('Distance')}
@@ -405,7 +415,7 @@ export function PlannedVsActualCard({ workout, groups, complianceSteps, complian
             <Tile testId="pva-tile-rep-pace" label={t(AVG_PACE_LABEL)} value={recorded ? formatAvgPace(workout.avgPace) : '—'} />
           )}
           <Tile testId="pva-tile-hr" label={t('Avg HR')} value={hr ?? '—'} unit={hr ? t('bpm') : undefined} />
-        </div>
+        </div>}
 
         {mode === 'legacy_fallback' ? <p className="g-small mt-1 border-s-2 border-[var(--g-partial)] ps-4 leading-6 text-g-text-2">{t('Reliable step-to-lap linkage is missing for this saved workout. Available planned and recorded data remain separate where a match is uncertain.')}</p> : null}
         {mode === 'planned_only' ? <p className="g-small g-muted mt-1 border-s-2 border-[var(--g-hair-strong)] ps-4 leading-6">{t('Planned workout structure is available, but no recorded laps were saved for this session.')}</p> : null}

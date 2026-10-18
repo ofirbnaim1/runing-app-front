@@ -27,7 +27,8 @@ import { bandLabelDetail, placePlanBands, type PlanBand, type PlanStepSpan } fro
 import { SegmentedControl } from '../glass';
 
 const LABELS: Record<OverlayMetric, string> = { pace: tk('Pace'), hr: tk('Heart rate'), elevation: tk('Elevation'), grade: tk('Grade %'), cadence: tk('Cadence') };
-const COLORS: Record<OverlayMetric, string> = { pace: 'var(--g-accent)', hr: 'var(--g-bad-soft)', elevation: 'var(--g-partial)', grade: 'var(--g-good-soft)', cadence: 'var(--g-planned)' };
+// Five clearly different milky hues (orchid, coral, sand, mint, sky); the plan bands keep the periwinkle of --g-planned.
+const COLORS: Record<OverlayMetric, string> = { pace: '#c3a6ff', hr: '#ff9bab', elevation: '#f2cf8e', grade: '#93e6b8', cadence: '#86d6f2' };
 /** Legend chip tint while the metric is on: the same milky look as the status badges. */
 function chipTint(color: string) {
   return { background: `color-mix(in srgb, ${color} 14%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 32%, transparent)`, color: 'var(--g-text)' };
@@ -100,7 +101,7 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
   const [mode, setMode] = useState<OverlayXMode>('distance');
   const [scrubX, setScrubX] = useState<number | null>(null);
   const [planOn, setPlanOn] = useState<boolean>(() => readPlanPreference());
-  const [hasScrubbed, setHasScrubbed] = useState(false);
+  const dragPointerRef = useRef<number | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const [W, setW] = useState(DEFAULT_W);
@@ -136,17 +137,6 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
   const bands = useMemo(() => (plan && plan.length > 0 ? placePlanBands(plan, mode, points) : []), [plan, mode, points]);
   const showPlan = planOn && bands.length > 0;
 
-  const toggle = useCallback(
-    (metric: OverlayMetric) => {
-      const current = selection.includes(metric);
-      if (current && selection.length === 1) return; // always keep one metric visible
-      const next = available.filter((entry) => (entry === metric ? !current : selection.includes(entry)));
-      setStored(next);
-      storeSelection(next);
-    },
-    [available, selection],
-  );
-
   const emit = useCallback(
     (x: number | null) => {
       setScrubX(x);
@@ -155,6 +145,52 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
       else onScrub(readoutAtX(track, points, grades, x)?.index ?? null);
     },
     [onScrub, track, points, grades],
+  );
+
+  const releaseDrag = useCallback(() => {
+    const pointerId = dragPointerRef.current;
+    dragPointerRef.current = null;
+    if (pointerId === null) return;
+    try {
+      if (svgRef.current?.hasPointerCapture(pointerId)) svgRef.current.releasePointerCapture(pointerId);
+    } catch {
+      /* capture is a nicety */
+    }
+  }, []);
+
+  // A tap anywhere outside the chart clears a readout left on screen after the finger was lifted.
+  const scrubbing = scrubX !== null;
+  useEffect(() => {
+    if (!scrubbing) return undefined;
+    const onOutside = (event: Event) => {
+      if (svgRef.current && event.target instanceof Node && !svgRef.current.contains(event.target)) emit(null);
+    };
+    document.addEventListener('pointerdown', onOutside);
+    return () => document.removeEventListener('pointerdown', onOutside);
+  }, [scrubbing, emit]);
+
+  const changeMode = useCallback(
+    (next: OverlayXMode) => {
+      releaseDrag();
+      emit(null);
+      setMode(next);
+    },
+    [emit, releaseDrag],
+  );
+
+  const toggle = useCallback(
+    (metric: OverlayMetric) => {
+      const current = selection.includes(metric);
+      if (current && selection.length === 1) return; // always keep one metric visible
+      const next = available.filter((entry) => (entry === metric ? !current : selection.includes(entry)));
+      // The x range follows the chosen metrics, so a scrub position from before the change is dropped and any
+      // finger still held on the chart is released: the next touch starts a fresh scrub.
+      releaseDrag();
+      emit(null);
+      setStored(next);
+      storeSelection(next);
+    },
+    [available, selection, emit, releaseDrag],
   );
 
   if (available.length === 0 || series.length === 0) return <p className="g-small g-muted m-0">{t('No pace, heart-rate or elevation samples for this run.')}</p>;
@@ -169,42 +205,42 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
   const xLabel = mode === 'time' ? t('Time (min)') : t('Distance (km)');
   const xUnit = mode === 'time' ? t('min') : t('km');
 
-  const handlePointer = (event: PointerEvent<SVGSVGElement>) => {
+  const scrubTo = (event: PointerEvent<SVGSVGElement>) => {
     const rect = svgRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0) return;
     const px = ((event.clientX - rect.left) / rect.width) * W;
-    if (!hasScrubbed) setHasScrubbed(true);
     emit(pointerToX(px, LEFT, plotW, maxX));
   };
   const handleDown = (event: PointerEvent<SVGSVGElement>) => {
-    // Touch: keep following the finger even if it drifts off the chart. Vertical drags still scroll the page (touch-action: pan-y).
-    if (event.pointerType === 'touch') {
-      try {
-        svgRef.current?.setPointerCapture(event.pointerId);
-      } catch {
-        /* capture is a nicety */
-      }
-    }
-    handlePointer(event);
-  };
-  const handleUp = (event: PointerEvent<SVGSVGElement>) => {
-    if (event.pointerType !== 'touch') return;
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    // Any pointer is captured for the drag, so the scrub keeps following it even when it leaves the chart.
+    // Vertical drags still scroll the page (touch-action: pan-y); the browser then cancels the pointer.
+    dragPointerRef.current = event.pointerId;
     try {
-      if (svgRef.current?.hasPointerCapture(event.pointerId)) svgRef.current.releasePointerCapture(event.pointerId);
+      svgRef.current?.setPointerCapture(event.pointerId);
     } catch {
       /* capture is a nicety */
     }
+    scrubTo(event);
+  };
+  const handleMove = (event: PointerEvent<SVGSVGElement>) => {
+    // A mouse scrubs on hover; touch and pen only while that pointer is down on the chart.
+    if (event.pointerType === 'mouse' || dragPointerRef.current === event.pointerId) scrubTo(event);
+  };
+  // A lifted finger, a browser-initiated cancel or a lost capture ends the drag. The readout stays on the last
+  // point (so it can be read) and the next touch on the chart scrubs again; a tap outside clears it.
+  const handleUp = (event: PointerEvent<SVGSVGElement>) => {
+    if (dragPointerRef.current !== null && dragPointerRef.current !== event.pointerId) return;
+    releaseDrag();
   };
   const handleKey = (event: KeyboardEvent<SVGSVGElement>) => {
     const step = (event.shiftKey ? maxX / 10 : maxX / 100);
     if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
       event.preventDefault();
       const base = scrubX ?? 0;
-      setHasScrubbed(true);
       emit(Math.min(maxX, Math.max(0, base + (event.key === 'ArrowRight' ? step : -step))));
     } else if (event.key === 'Home' || event.key === 'End') {
       event.preventDefault();
-      setHasScrubbed(true);
       emit(event.key === 'Home' ? 0 : maxX);
     } else if (event.key === 'Escape') {
       emit(null);
@@ -223,7 +259,7 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
   const summary = series.map((entry) => `${t(LABELS[entry.metric])} ${rangeText(entry)} ${t(overlayUnit(entry.metric))}`).join(', ');
 
   return (
-    <div dir="ltr" className="flex min-w-0 flex-col gap-3" data-testid="workout-stream-chart">
+    <div className="flex min-w-0 flex-col gap-3" data-testid="workout-stream-chart">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Chart metrics')}>
         {available.map((metric) => {
           const on = selection.includes(metric);
@@ -263,15 +299,16 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
         <SegmentedControl
           ariaLabel={t('Chart x axis')}
           value={mode}
-          onChange={setMode}
+          onChange={changeMode}
           options={[
             { value: 'distance', label: t('Distance') },
             { value: 'time', label: t('Time') },
           ]}
         />
       ) : null}
-      <ScrubReadout readout={readout} points={points} />
-      <div ref={boxRef} className="relative min-w-0">
+      <ScrubReadout readout={readout} points={points} metrics={available} mode={mode} />
+      {/* The plot keeps the distance axis left to right whatever the page direction. */}
+      <div ref={boxRef} dir="ltr" className="relative min-w-0">
         <svg
           ref={svgRef}
           viewBox={`0 0 ${W} ${H}`}
@@ -283,9 +320,10 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
           tabIndex={0}
           aria-label={t('Stream chart over {axis}: {summary}', { axis: xLabel, summary })}
           onPointerDown={handleDown}
-          onPointerMove={handlePointer}
+          onPointerMove={handleMove}
           onPointerUp={handleUp}
           onPointerCancel={handleUp}
+          onLostPointerCapture={handleUp}
           onPointerLeave={(event) => {
             if (event.pointerType === 'mouse') emit(null);
           }}
@@ -344,18 +382,7 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
             </g>
           ) : null}
         </svg>
-        {scrubX === null && !hasScrubbed ? (
-          <span
-            className="pointer-events-none absolute inset-x-0 bottom-9 mx-auto flex w-fit items-center gap-1.5 rounded-full border border-[var(--g-hair)] px-3 py-1 text-xs g-muted"
-            style={{ background: 'var(--g-surface-popover, #1c1a24)', opacity: 0.92 }}
-            data-testid="stream-scrub-hint"
-          >
-            <MoveHorizontal aria-hidden="true" className="h-3.5 w-3.5" />
-            {t('Drag across the chart')}
-          </span>
-        ) : null}
       </div>
-      <p className="g-small g-muted m-0">{t('Touch or hover the chart to see values and the point on the map.')}</p>
     </div>
   );
 }
@@ -366,24 +393,32 @@ function pickCadence(points: WorkoutStreamPointDto[], index: number): number | n
 }
 
 /**
- * Fixed-height readout above the chart (so it never covers the finger): time, distance, pace, HR,
- * elevation and grade at the scrubbed point, whichever metrics are toggled on.
+ * Readout above the chart (so it never covers the finger). Numbers appear only while scrubbing, for the position
+ * and every metric the run has (cadence included), whichever chips are on. Idle, the same slot holds the one hint.
  */
-function ScrubReadout({ readout, points }: { readout: ReturnType<typeof readoutAtX>; points: WorkoutStreamPointDto[] }) {
-  const cadence = readout ? pickCadence(points, readout.index) : null;
+function ScrubReadout({ readout, points, metrics, mode }: { readout: ReturnType<typeof readoutAtX>; points: WorkoutStreamPointDto[]; metrics: ReadonlyArray<OverlayMetric>; mode: OverlayXMode }) {
+  if (!readout) {
+    return (
+      <div className="g-tile flex min-h-[60px] items-center justify-center gap-2 px-3 py-2.5 text-center" data-testid="stream-chart-tooltip" data-idle="true">
+        <MoveHorizontal aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted" />
+        <p className="g-small g-muted m-0">{t('Touch or hover the chart to see values and the point on the map.')}</p>
+      </div>
+    );
+  }
+  const cadence = pickCadence(points, readout.index);
   const cells: Array<{ key: string; label: string; value: string; color: string }> = [
-    { key: 'time', label: t('Time'), value: readout?.timeSeconds != null ? formatSplitTime(readout.timeSeconds) : '—', color: 'var(--g-text)' },
-    { key: 'distance', label: t('Distance'), value: readout?.distanceMeters != null ? `${(readout.distanceMeters / 1000).toFixed(2)} ${t('km')}` : '—', color: 'var(--g-text)' },
-    { key: 'pace', label: t('Pace'), value: readout?.pace != null ? formatStreamPace(readout.pace) : '—', color: COLORS.pace },
-    { key: 'hr', label: t('HR'), value: readout?.hr != null ? String(Math.round(readout.hr)) : '—', color: COLORS.hr },
-    { key: 'elevation', label: t('Elevation'), value: readout?.elevation != null ? `${Math.round(readout.elevation)} ${t('m')}` : '—', color: COLORS.elevation },
-    { key: 'grade', label: t('Grade %'), value: readout?.grade != null ? formatGrade(readout.grade) : '—', color: COLORS.grade },
-    { key: 'cadence', label: t('Cadence'), value: cadence != null ? String(Math.round(cadence)) : '—', color: COLORS.cadence },
+    mode === 'time'
+      ? { key: 'time', label: t('Time'), value: readout.timeSeconds != null ? formatSplitTime(readout.timeSeconds) : '—', color: 'var(--g-text)' }
+      : { key: 'distance', label: t('km'), value: readout.distanceMeters != null ? (readout.distanceMeters / 1000).toFixed(2) : '—', color: 'var(--g-text)' },
   ];
+  if (metrics.includes('pace')) cells.push({ key: 'pace', label: t('Pace'), value: readout.pace != null ? formatStreamPace(readout.pace) : '—', color: COLORS.pace });
+  if (metrics.includes('hr')) cells.push({ key: 'hr', label: t('HR'), value: readout.hr != null ? String(Math.round(readout.hr)) : '—', color: COLORS.hr });
+  if (metrics.includes('elevation')) cells.push({ key: 'elevation', label: t('Elevation'), value: readout.elevation != null ? String(Math.round(readout.elevation)) : '—', color: COLORS.elevation });
+  if (metrics.includes('grade')) cells.push({ key: 'grade', label: t('Grade %'), value: readout.grade != null ? formatGrade(readout.grade) : '—', color: COLORS.grade });
+  if (metrics.includes('cadence')) cells.push({ key: 'cadence', label: t('Cadence'), value: cadence != null ? String(Math.round(cadence)) : '—', color: COLORS.cadence });
   return (
     <div
-      className="g-tile grid grid-cols-4 gap-x-2 gap-y-2 px-3 py-2.5 sm:grid-cols-7"
-      style={{ opacity: readout ? 1 : 0.6, transition: 'opacity 120ms' }}
+      className="g-tile grid min-h-[60px] grid-flow-col auto-cols-fr items-center gap-x-1 px-2 py-2.5"
       role="status"
       aria-live="polite"
       aria-atomic="true"
@@ -391,11 +426,11 @@ function ScrubReadout({ readout, points }: { readout: ReturnType<typeof readoutA
     >
       {cells.map((cell) => (
         <div key={cell.key} className="flex min-w-0 flex-col items-center text-center" data-testid={`stream-readout-${cell.key}`}>
-          <span className="g-small g-muted flex items-center gap-1 whitespace-nowrap t-caption leading-tight">
+          <span className="t-caption g-muted flex items-center gap-1 whitespace-nowrap leading-tight">
             <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: 999, background: cell.color, display: 'inline-block' }} />
             {cell.label}
           </span>
-          <strong className="whitespace-nowrap text-sm tabular-nums leading-snug">{ltr(cell.value)}</strong>
+          <strong className="g-num whitespace-nowrap text-sm tabular-nums leading-snug">{ltr(cell.value)}</strong>
         </div>
       ))}
     </div>

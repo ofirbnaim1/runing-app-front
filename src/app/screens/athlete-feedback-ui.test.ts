@@ -18,7 +18,8 @@ test('the feedback wrapper PUTs the run feedback for the signed-in athlete only'
 test('workout details lets the athlete rate their run and shows coaches a read-only card', () => {
   const details = read('src/app/screens/WorkoutDetails.tsx');
   assert.match(details, /const canGiveFeedback = canEditFeedback\(authContext\?\.role\);/);
-  assert.match(details, /\{canGiveFeedback \? \(\s*<AthleteFeedbackCard\s+activityId=\{workout\.activityId\}\s+feedback=\{workout\.athleteFeedback\}/);
+  // The athlete rates through the "How did it feel?" chip, which opens the form in a bottom sheet.
+  assert.match(details, /\{canGiveFeedback \? \(\s*<AthleteFeedbackChip\s+activityId=\{workout\.activityId\}\s+feedback=\{workout\.athleteFeedback\}/);
   assert.match(details, /onSaved=\{\(saved\) => setWorkout\(\(current\) => \(current \? \{ \.\.\.current, athleteFeedback: saved \} : current\)\)\}/);
   assert.match(details, /<AthleteFeedbackReadOnlyCard feedback=\{workout\.athleteFeedback\} \/>/);
   // The Home prompt lands on the card.
