@@ -135,3 +135,21 @@ export function formatPaceTick(seconds: number): string {
   const total = Math.round(seconds);
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
+
+/**
+ * Axis for a chart that has a zero baseline with bars both above and below it (differences from a
+ * reference). The axis always contains zero; ticks are multiples of a nice step, from below the lowest
+ * bar to above the highest.
+ */
+export function divergingTicks(values: ReadonlyArray<number | null | undefined>, targetCount = 4): LinearTicks {
+  const data = values.filter(finite);
+  const low = Math.min(0, ...data);
+  const high = Math.max(0, ...data);
+  if (high === 0 && low === 0) return { min: -1, max: 1, step: 1, ticks: [-1, 0, 1] };
+  const step = niceStep((high - low) / Math.max(1, targetCount));
+  const min = round(Math.floor(low / step + 1e-9) * step);
+  const max = round(Math.ceil(high / step - 1e-9) * step);
+  const ticks: number[] = [];
+  for (let value = min; value <= max + step / 1000; value += step) ticks.push(round(value));
+  return { min, max, step, ticks };
+}

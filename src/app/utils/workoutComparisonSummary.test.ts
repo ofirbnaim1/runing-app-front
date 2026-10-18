@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   buildCompareMetricRows,
-  buildCompareVerdict,
+  buildMetricDelta,
+  buildReferenceDifferences,
+  buildReferenceMetricRows,
+  getItemDayMonth,
+  pickReferenceId,
   buildLapSeries,
   buildSeriesLabels,
   describeComparisonStructure,
@@ -50,13 +54,59 @@ test('compliance row appears only when a run has a compliance score; ties have n
   assert.equal(rows.find((row) => row.key === 'pace')?.best, null);
 });
 
-test('verdict compares the fastest and slowest run', () => {
-  const verdict = buildCompareVerdict(items);
-  assert.ok(verdict);
-  assert.equal(verdict.paceDeltaSeconds, -13);
-  assert.equal(verdict.hrDelta, -6);
-  assert.equal(verdict.headline, 'Oct 14 was 13 s/km faster than Sep 30 at 6 bpm lower average HR.');
-  assert.equal(buildCompareVerdict([items[0]]), null);
+test('deltas are run minus reference, with the right better direction per metric', () => {
+  // Pace: lower (faster) is better.
+  assert.deepEqual(buildMetricDelta('pace', 299, 312), { value: -13, display: '−13', tone: 'better' });
+  assert.deepEqual(buildMetricDelta('pace', 320, 312), { value: 8, display: '+8', tone: 'worse' });
+  // Heart rate: lower is better.
+  assert.equal(buildMetricDelta('hr', 140, 146)?.tone, 'better');
+  assert.equal(buildMetricDelta('hr', 150, 146)?.tone, 'worse');
+  // Compliance: higher is better.
+  assert.equal(buildMetricDelta('compliance', 90, 80)?.tone, 'better');
+  assert.equal(buildMetricDelta('compliance', 70, 80)?.tone, 'worse');
+  // Zero is neutral; distance and duration carry no judgement.
+  assert.deepEqual(buildMetricDelta('pace', 300, 300), { value: 0, display: '0', tone: 'neutral' });
+  assert.deepEqual(buildMetricDelta('distance', 10.2, 10), { value: 0.2, display: '+0.20', tone: null });
+  assert.deepEqual(buildMetricDelta('duration', 3080, 3110), { value: -30, display: '−0:30', tone: null });
+  // Missing data on either side: no delta.
+  assert.equal(buildMetricDelta('pace', null, 300), null);
+  assert.equal(buildMetricDelta('pace', 300, null), null);
+});
+
+test('reference rows carry deltas for every run except the reference', () => {
+  const rows = buildReferenceMetricRows(buildCompareMetricRows(items), 'b');
+  const pace = rows.find((row) => row.key === 'pace');
+  assert.ok(pace);
+  // b: 3090 / 10.0 = 309; a: 3080 / 10.2 = 302; c: 3181 / 10.1 = 315.
+  assert.equal(pace.cells.find((cell) => cell.activityId === 'b')?.delta, null);
+  assert.equal(pace.cells.find((cell) => cell.activityId === 'a')?.delta?.display, '−7');
+  assert.equal(pace.cells.find((cell) => cell.activityId === 'c')?.delta?.tone, 'worse');
+  // Without a reference there are no deltas at all.
+  assert.ok(buildReferenceMetricRows(buildCompareMetricRows(items), null).every((row) => row.cells.every((cell) => cell.delta === null)));
+});
+
+test('the reference is the requested run when selected, else the first', () => {
+  assert.equal(pickReferenceId(['a', 'b', 'c'], 'b'), 'b');
+  assert.equal(pickReferenceId(['a', 'b', 'c'], 'zzz'), 'a');
+  assert.equal(pickReferenceId(['a', 'b'], null), 'a');
+  assert.equal(pickReferenceId([], 'a'), null);
+});
+
+test('day.month label comes from the local day', () => {
+  assert.equal(getItemDayMonth(item('a', '2026-09-07', 1, 1, 1)), '07.09');
+  assert.equal(getItemDayMonth({ ...item('a', '2026-09-07T23:30:00Z', 1, 1, 1), localDate: '2026-09-08' }), '08.09');
+});
+
+test('differences per rep are reference pace minus run pace: positive is faster', () => {
+  const points = [
+    { label: 'Rep 1', values: { r: { paceSeconds: 300, hr: 150 }, a: { paceSeconds: 290, hr: 150 }, b: { paceSeconds: 310, hr: null } } },
+    { label: 'Rep 2', values: { r: { paceSeconds: 300, hr: 150 }, a: { paceSeconds: null, hr: null } } },
+  ];
+  const diffs = buildReferenceDifferences(points, 'r', ['r', 'a', 'b']);
+  assert.deepEqual(diffs[0].bars.map((bar) => [bar.activityId, bar.seconds]), [['a', 10], ['b', -10]]);
+  assert.deepEqual(diffs[1].bars.map((bar) => [bar.activityId, bar.seconds]), [['a', null], ['b', null]]);
+  // No reference pace: nothing to compare against.
+  assert.ok(buildReferenceDifferences([{ label: 'x', values: { a: { paceSeconds: 290, hr: null } } }], 'r', ['r', 'a']).every((point) => point.bars.every((bar) => bar.seconds === null)));
 });
 
 test('lap series prefers planned-step splits and falls back to laps', () => {

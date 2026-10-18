@@ -47,6 +47,7 @@ test('runs with different structures get a note and lose the per-segment chart a
   assert.match(source, /describeComparisonStructure\(comparison\)/);
   assert.match(source, /role="note" data-testid="comparison-structure-note"/);
   assert.match(source, /\{structure\.message\}/);
+  assert.match(source, /\{structure\.comparable \? \(\s*<GlassCard as="section" aria-labelledby="compare-difference-title"/);
   assert.match(source, /\{structure\.comparable \? \(\s*<GlassCard as="section" aria-labelledby="compare-chart-title"/);
   assert.match(source, /\{structure\.comparable && partRows\.length > 0 && \(/);
   // Totals stay: the Summary matrix is not gated on the structure.
@@ -57,7 +58,7 @@ test('the comparison selection lives in ?ids= with the legacy state as a fallbac
   const details = readFileSync(resolve(process.cwd(), 'src/app/screens/WorkoutDetails.tsx'), 'utf8');
 
   assert.match(source, /useState<string\[\]>\(\(\) => resolveCompareIds\(location\.search, location\.state\)\)/);
-  assert.match(source, /compareSearchFor\(selectedWorkoutIds, location\.search\)/);
+  assert.match(source, /compareSearchFor\(selectedWorkoutIds, location\.search, requestedReferenceId\)/);
   assert.match(source, /\{ replace: true, state: withoutLegacySelection\(location\.state\) \}/);
   assert.match(details, /navigate\(compareHref\(\[workout\.activityId\]\)\)/);
   assert.doesNotMatch(details, /state: \{ selectedWorkoutIds/);
@@ -67,4 +68,27 @@ test('Compare is the Progress screen: tabs to Weekly and a suggested pair when e
   assert.match(source, /<ProgressTabs active="runs" \/>/);
   assert.match(source, /suggestComparison\(availableWorkouts\)/);
   assert.match(source, /Compare these two/);
+});
+
+test('the first run is the reference by default and the verdict card is gone', () => {
+  assert.match(source, /pickReferenceId\(selectedWorkoutIds, requestedReferenceId\)/);
+  assert.match(source, /parseCompareRef\(location\.search\)/);
+  assert.match(source, /<CompareReferenceTable rows=\{metricRows\}/);
+  assert.match(source, /<CompareDifferenceChart points=\{differences\} series=\{otherSeries\}/);
+  assert.doesNotMatch(source, /compare-verdict-title|buildCompareVerdict|Quick verdict/);
+});
+
+test('the difference chart is hand-built, scrolls inside itself and uses the shared dropdown for the reference', () => {
+  const chart = readFileSync(resolve(process.cwd(), 'src/app/components/compare/CompareDifferenceChart.tsx'), 'utf8');
+  const table = readFileSync(resolve(process.cwd(), 'src/app/components/compare/CompareReferenceTable.tsx'), 'utf8');
+
+  assert.doesNotMatch(chart + table, /recharts/);
+  assert.match(chart, /<div dir="ltr"/);
+  assert.match(chart, /overflow-x-auto/);
+  assert.match(chart, /role="group" aria-label=\{t\('Difference from the reference run per step or lap'\)\}/);
+  assert.doesNotMatch(chart + table, /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/);
+  assert.match(table, /import \{ AppSelect \}/);
+  assert.doesNotMatch(table, /<select/);
+  assert.match(table, /g-pos/);
+  assert.match(table, /g-neg/);
 });
