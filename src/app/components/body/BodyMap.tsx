@@ -48,8 +48,8 @@ function BodyFigure({
   const interactive = Boolean(onToggle) && !disabled;
   const byRegion = new Map(points.map((point) => [point.region, point]));
   // The athlete's right is on the left of the screen in the front view and on the right in the back view.
-  const leftCaption = view === 'front' ? t("Athlete's right") : t("Athlete's left");
-  const rightCaption = view === 'front' ? t("Athlete's left") : t("Athlete's right");
+  const leftCaption = view === 'front' ? t('Right') : t('Left');
+  const rightCaption = view === 'front' ? t('Left') : t('Right');
 
   const onKeyDown = (event: KeyboardEvent<SVGGElement>, region: string) => {
     if (event.key === 'Enter' || event.key === ' ') {

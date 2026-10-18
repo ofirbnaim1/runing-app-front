@@ -59,28 +59,30 @@ export function PainPointsField({ points, onChange, disabled = false }: PainPoin
       {points.length > 0 ? (
         <ul className="m-0 flex list-none flex-col gap-2 p-0" aria-label={t('Marked areas')} data-testid="pain-point-chips">
           {points.map((point) => (
-            <li key={point.region} className="g-tile flex min-w-0 flex-wrap items-center gap-2 p-2.5">
-              <span className="g-chip is-on h-9 min-w-0 flex-1 cursor-default px-3.5 text-sm" data-testid="pain-point-chip">
-                <span className="truncate">{regionLabel(point.region)}</span>
+            <li key={point.region} className="g-tile flex min-w-0 flex-col gap-2 p-2.5">
+              <span className="g-chip is-on h-9 max-w-full cursor-default self-start px-3.5 text-sm" data-testid="pain-point-chip">
+                <span className="min-w-0 break-words">{regionLabel(point.region)}</span>
               </span>
-              <AppSelect
-                className="w-40 shrink-0"
-                aria-label={t('Intensity of {area}', { area: regionLabel(point.region) })}
-                placeholder={t('Intensity')}
-                value={point.level ? String(point.level) : ''}
-                options={buildLevelOptions()}
-                disabled={disabled}
-                onChange={(value) => onChange(setPainLevel(points, point.region, value ? Number(value) : null))}
-              />
-              <button
-                type="button"
-                className="g-btn g-btn-sm h-11 w-11 shrink-0 justify-center px-0"
-                aria-label={t('Remove {area}', { area: regionLabel(point.region) })}
-                disabled={disabled}
-                onClick={() => onChange(togglePainPoint(points, point.region))}
-              >
-                <X aria-hidden="true" />
-              </button>
+              <div className="flex min-w-0 items-center gap-2">
+                <AppSelect
+                  className="min-w-0 flex-1"
+                  aria-label={t('Intensity of {area}', { area: regionLabel(point.region) })}
+                  placeholder={t('Intensity')}
+                  value={point.level ? String(point.level) : ''}
+                  options={buildLevelOptions()}
+                  disabled={disabled}
+                  onChange={(value) => onChange(setPainLevel(points, point.region, value ? Number(value) : null))}
+                />
+                <button
+                  type="button"
+                  className="g-btn g-btn-sm h-11 w-11 shrink-0 justify-center px-0"
+                  aria-label={t('Remove {area}', { area: regionLabel(point.region) })}
+                  disabled={disabled}
+                  onClick={() => onChange(togglePainPoint(points, point.region))}
+                >
+                  <X aria-hidden="true" />
+                </button>
+              </div>
             </li>
           ))}
         </ul>

@@ -53,11 +53,11 @@ export const bodymapHe: Dictionary = {
   'Intensity of {area}': 'עוצמה: {area}',
   'Remove {area}': 'הסרת {area}',
 
+  Right: 'ימין',
+  Left: 'שמאל',
   'Front view': 'מבט קדמי',
   'Back view': 'מבט אחורי',
   'Body view': 'מבט על הגוף',
-  "Athlete's right": 'ימין הספורטאי',
-  "Athlete's left": 'שמאל הספורטאי',
   'Marked areas': 'אזורים מסומנים',
   'Marked areas: {areas}': 'אזורים מסומנים: {areas}',
   'No area marked': 'לא סומן אזור',

@@ -30,8 +30,8 @@ test('body map renders both views, marks regions and exposes keyboard/aria only 
     assert.match(interactive, /role="radiogroup" aria-label="Body view"/);
     assert.match(interactive, /class="[^"]*sm:hidden[^"]*" data-glass="segmented"|class="g-seg[^"]*sm:hidden[^"]*"/);
     // The captions say whose side is whose: in the front view the athlete's right is on the screen left.
-    assert.match(interactive, /dir="ltr"[^>]*><span>Athlete(&#x27;|')s right<\/span><span>Athlete(&#x27;|')s left<\/span>/);
-    assert.match(interactive, /dir="ltr"[^>]*><span>Athlete(&#x27;|')s left<\/span><span>Athlete(&#x27;|')s right<\/span>/);
+    assert.match(interactive, /dir="ltr"[^>]*><span>Right<\/span><span>Left<\/span>/);
+    assert.match(interactive, /dir="ltr"[^>]*><span>Left<\/span><span>Right<\/span>/);
 
     // The field: chips with intensity and a remove button, the dropdown fallback, and the max-5 message.
     const form = render(field.PainPointsField, { points, onChange: () => {} });
