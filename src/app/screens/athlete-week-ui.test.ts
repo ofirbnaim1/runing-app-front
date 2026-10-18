@@ -13,12 +13,12 @@ test('/week is a legacy redirect to the calendar week view and no longer a scree
   assert.match(read('src/app/navigation/primaryNavigation.ts'), /pathname === path \|\| pathname === '\/week'/);
 });
 
-test('the calendar week view keeps what "My week" showed: plan, runs, target, goal, details, states', () => {
+test('the calendar week view keeps what "My week" showed: plan, runs, target, details, states', () => {
   const screen = read('src/app/screens/TrainingCalendar.tsx');
   assert.match(screen, /fetchAthleteWorkouts\(fetchWindow\)/);
   assert.match(screen, /fetchWorkouts\(\{ athleteEmail, \.\.\.fetchWindow \}\)/);
   assert.match(screen, /fetchMyWeeklyRunningTarget/);
-  assert.match(screen, /fetchMyGoal/);
+  assert.doesNotMatch(screen, /fetchMyGoal/, 'the goal/race countdown lives on Me only');
   assert.match(screen, /getAthletePlannedWorkoutDetail/);
   assert.match(screen, /GlassErrorState/);
   assert.match(screen, /GlassLoadingState/);

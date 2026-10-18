@@ -1,7 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { CoachMessageRow } from '../components/home/CoachMessageRow';
-import { GoalRow } from '../components/home/GoalRow';
 import { HomeWeekStrip } from '../components/home/HomeWeekStrip';
 import { RecentRunsCard } from '../components/home/RecentRunsCard';
 import { TodayCard } from '../components/home/TodayCard';
@@ -12,12 +11,11 @@ import type {
   WorkoutThreadUnreadItemDto,
   DashboardRange,
   HomeDashboardDto, WeeklyRunningTargetDto,
-  MyGoalDto,
   MyProfileDto,
   WorkoutSummaryListItemDto,
 } from '../api/contracts';
 import type { AssignedWorkout } from '../api/planning-contracts';
-import { fetchAthleteWorkouts, fetchHomeDashboard, fetchMyGoal, fetchMyProfile, fetchMyWeeklyRunningTarget } from '../api/runcompare';
+import { fetchAthleteWorkouts, fetchHomeDashboard, fetchMyProfile, fetchMyWeeklyRunningTarget } from '../api/runcompare';
 import { getAthletePlannedWorkoutDetail } from '../api/coach';
 import { toApiError } from '../api/client';
 import {
@@ -36,26 +34,13 @@ import { buildThisWeekRing } from '../utils/homeWeek';
 import { buildStepBarSegments, sumWeekPlannedKm } from '../utils/homeGlass';
 import { buildGreeting, buildWeekProgress, buildWeekStrip, formatHomeDate } from '../utils/homeStrip';
 import { buildTodayOverview, toTodayKey } from '../utils/homeToday';
-import { buildGoalCountdown } from '../utils/homeGoal';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { getFeedbackPromptTitle, pickFeedbackPromptRun } from '../utils/athleteFeedback';
 import { getLocale, t } from '../i18n/i18n.ts';
 
-type AthleteGoal = {
-  name: string;
-  date: string;
-  targetTime: string;
-};
-
 // How many recent runs Home lists; the full history is one tap away in Workouts.
 const RECENT_RUNS_ON_HOME = 3;
-
-const EMPTY_GOAL: AthleteGoal = {
-  name: '',
-  date: '',
-  targetTime: '',
-};
 
 function toLocalDayKey(value: Date | string | null | undefined) {
   if (!value) return '';
@@ -92,27 +77,11 @@ function formatRelativeWorkoutDate(value: string) {
   return formatAppDate(value) || t('Date unavailable');
 }
 
-function normalizeGoal(profile: MyProfileDto | null | undefined): AthleteGoal {
-  return {
-    name: profile?.goalName?.trim() || '',
-    date: profile?.goalDate?.trim() || '',
-    targetTime: profile?.goalTargetTime?.trim() || '',
-  };
-}
-
-function normalizeGoalDto(goal: MyGoalDto | null | undefined): AthleteGoal {
-  return {
-    name: goal?.goalName?.trim() || '',
-    date: goal?.goalDate?.trim() || '',
-    targetTime: goal?.goalTargetTime?.trim() || '',
-  };
-}
-
 /**
  * Athlete Home answers two questions, top to bottom: what do I do today, and how is my week.
  * Garmin bar (only when disconnected), the Today card (before run / after run / rest / unplanned / no
  * plan), the 7-day strip with one progress line, a coach message row (only when unread), the last 3
- * runs, one goal row. Desktop: two columns 2:1, the whole screen in one view.
+ * runs. The goal lives on the Me screen only. Desktop: two columns 2:1, the whole screen in one view.
  */
 export function Home() {
   const navigate = useNavigate();
@@ -121,7 +90,7 @@ export function Home() {
   const [weeklyTarget, setWeeklyTarget] = useState<WeeklyRunningTargetDto | null>(null);
   const [athleteWorkouts, setAthleteWorkouts] = useState<AthleteWorkoutListItemDto[]>([]);
   const [todayWorkoutDetail, setTodayWorkoutDetail] = useState<AssignedWorkout | null>(null);
-  const [goal, setGoal] = useState<AthleteGoal>(EMPTY_GOAL);
+  const [profile, setProfile] = useState<MyProfileDto | null>(null);
   const [workoutsFailed, setWorkoutsFailed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -132,7 +101,8 @@ export function Home() {
   const isAthlete = normalizedRole === 'athlete';
   const canUseCoachWorkspace = hasCoachWorkspace(authContext);
   const canUseOwnerWorkspace = isGlobalOwner(authContext);
-  const userProfileImageUrl = authContext?.user?.profileImageUrl?.trim() || '';
+  // Same source as the Me screen: the stored profile photo first, the session's copy as fallback.
+  const userProfileImageUrl = profile?.profileImageUrl?.trim() || authContext?.user?.profileImageUrl?.trim() || '';
   const clubId = authContext?.club?.clubId?.trim() || '';
   const firstName = getFirstName(userDisplayName, authContext?.user?.email);
 
@@ -142,7 +112,7 @@ export function Home() {
     setAthleteWorkouts([]);
     setWorkoutsFailed(false);
     setTodayWorkoutDetail(null);
-    setGoal(EMPTY_GOAL);
+    setProfile(null);
     setError('');
   }, [athleteEmail]);
 
@@ -154,10 +124,9 @@ export function Home() {
     try {
       setLoading(true);
       setError('');
-      const [nextDashboard, athleteWorkoutResponse, goalResponse, profileResponse, targetResponse] = await Promise.all([
+      const [nextDashboard, athleteWorkoutResponse, profileResponse, targetResponse] = await Promise.all([
         fetchHomeDashboard(athleteEmail, 'this-week' as DashboardRange),
         fetchAthleteWorkouts().then((response) => ({ ...response, failed: false })).catch(() => ({ items: [] as AthleteWorkoutListItemDto[], failed: true })),
-        fetchMyGoal().catch(() => null),
         fetchMyProfile().catch(() => null),
         fetchMyWeeklyRunningTarget().catch(() => null),
       ]);
@@ -165,7 +134,7 @@ export function Home() {
       setAthleteWorkouts(athleteWorkoutResponse.items);
       setWorkoutsFailed(athleteWorkoutResponse.failed);
       setWeeklyTarget(targetResponse);
-      setGoal(goalResponse ? normalizeGoalDto(goalResponse) : normalizeGoal(profileResponse));
+      setProfile(profileResponse);
     } catch (err) {
       setError(toApiError(err).message);
     } finally {
@@ -273,7 +242,6 @@ export function Home() {
   const showGarminAction = garminConnectionUi.kind !== 'connected';
   const weeklyTotals = dashboard.currentPeriod;
   // Whole days only, worked out on render: nothing on Home ticks.
-  const goalCountdown = buildGoalCountdown(goal.date);
   const weekRing = buildThisWeekRing({
     completedKm: weeklyTarget?.completedKm ?? weeklyTotals.totalDistanceKm,
     targetKm: weeklyTarget?.hasTarget ? weeklyTarget.targetKm : null,
@@ -403,7 +371,7 @@ export function Home() {
         </GlassCard>
       ) : null}
 
-      {/* One column on a phone (Today, week, message, runs, goal). From 1024px: main column (Today, runs) and a side column (week, message, goal), 2:1. */}
+      {/* One column on a phone (Today, week, message, runs). From 1024px: main column (Today, runs) and a side column (week, message), 2:1. */}
       <div className="flex min-w-0 flex-col gap-[var(--g-space-section)] lg:grid lg:grid-cols-3 lg:items-start lg:gap-5" data-testid="home-layout">
         <div className="order-1 min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
           <TodayCard
@@ -436,7 +404,6 @@ export function Home() {
               });
             }}
           />
-          <GoalRow className="order-5" goal={goal} countdown={goalCountdown} />
         </div>
 
         <RecentRunsCard

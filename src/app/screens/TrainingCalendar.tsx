@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { getAthletePlannedWorkoutDetail } from '../api/coach';
 import { toApiError } from '../api/client';
-import type { AthleteWorkoutListItemDto, MyGoalDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto } from '../api/contracts';
+import type { AthleteWorkoutListItemDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import type { AssignedWorkout } from '../api/planning-contracts';
-import { fetchAthleteWorkouts, fetchMyGoal, fetchMyWeeklyRunningTarget, fetchWorkouts } from '../api/runcompare';
+import { fetchAthleteWorkouts, fetchMyWeeklyRunningTarget, fetchWorkouts } from '../api/runcompare';
 import { DateNavigator, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, SegmentedControl } from '../components/glass';
 import {
   addDays,
@@ -35,7 +35,7 @@ import { CalendarEventsPanel } from '../components/calendar-events/CalendarEvent
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
 import { groupEventsByDay } from '../components/calendar-events/calendar-events';
 import { GlassCard } from '../components/glass';
-import { buildWeekGoal, type WeekEntry } from '../utils/athleteWeek';
+import type { WeekEntry } from '../utils/athleteWeek';
 
 const VIEW_OPTIONS = [
   { value: 'week', label: tk('Week') },
@@ -74,7 +74,6 @@ export function TrainingCalendar() {
   const [error, setError] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
   const [target, setTarget] = useState<WeeklyRunningTargetDto | null>(null);
-  const [goal, setGoal] = useState<MyGoalDto | null>(null);
   const [details, setDetails] = useState<Record<string, AssignedWorkout>>({});
   const scrolledFor = useRef('');
 
@@ -146,12 +145,11 @@ export function TrainingCalendar() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [athleteEmail, isAthlete, todayKey, fetchKey, reloadToken]);
 
-  // The weekly target and the race countdown only decorate the week summary: a failure leaves them out.
+  // The weekly target only decorates the week summary: a failure leaves it out. The goal/race lives on Me only.
   useEffect(() => {
     if (!athleteEmail || !isAthlete) return undefined;
     let cancelled = false;
     fetchMyWeeklyRunningTarget().then((value) => { if (!cancelled) setTarget(value); }).catch(() => undefined);
-    fetchMyGoal().then((value) => { if (!cancelled) setGoal(value); }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [athleteEmail, isAthlete]);
 
@@ -286,7 +284,6 @@ export function TrainingCalendar() {
 
   const monthLabel = getMonthLabel(gridMode === 'month' ? anchorDate : addDays(emptyGrid.rangeStart, 3));
   const rangeLabel = gridMode === 'week' ? getRangeLabel(emptyGrid.rangeStart, emptyGrid.rangeEnd, 'week') : monthLabel;
-  const goalInfo = buildWeekGoal(goal?.goalName, goal?.goalDate, todayKey);
   const targetKm = target?.hasTarget ? target.targetKm : null;
   const isCurrentPeriod = gridMode === 'week'
     ? todayKey >= rangeStartKey && todayKey <= rangeEndKey
@@ -331,7 +328,7 @@ export function TrainingCalendar() {
         <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
           {viewMode === 'week' ? (
             <GlassCard className="flex min-w-0 flex-col gap-3 p-3 lg:p-[18px]" data-testid="calendar-week-view">
-              {selectedWeek && showSummaries ? <WeekSummary week={selectedWeek} targetKm={targetKm} goal={goalInfo} /> : null}
+              {selectedWeek && showSummaries ? <WeekSummary week={selectedWeek} targetKm={targetKm} /> : null}
               {selectedWeek ? (
                 <CalendarWeekList
                   week={selectedWeek}
