@@ -150,7 +150,7 @@ test('a schedule drop shows a pending chip, then the created ones, or nothing on
 
 test('the toast copy for a change and its undo', () => {
   assert.equal(describeBoardChange({ kind: 'move', assignmentId: '1', fromDate: WEEK, toDate: '2026-10-12', name: 'Tempo' }, 'Avi'), 'Moved Tempo to Mon, Oct 12.');
-  assert.equal(describeBoardChange({ kind: 'schedule', assignmentIds: ['x'], name: 'Tempo' }, 'Avi'), 'Scheduled Tempo for Avi. Send it to Garmin from the list.');
+  assert.equal(describeBoardChange({ kind: 'schedule', assignmentIds: ['x'], name: 'Tempo' }, 'Avi'), 'Scheduled Tempo for Avi. Send it to Garmin with the button above.');
   assert.equal(describeUndone({ kind: 'move', assignmentId: '1', fromDate: WEEK, toDate: '2026-10-12', name: 'Tempo' }), 'Tempo is back on Sun, Oct 11.');
   assert.equal(describeUndone({ kind: 'schedule', assignmentIds: ['x'], name: 'Tempo' }), 'Tempo was removed.');
 });
