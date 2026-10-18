@@ -135,44 +135,128 @@ export function buildCompareMetricRows(items: ReadonlyArray<ItemLike>): CompareM
   return rows;
 }
 
-export type CompareVerdict = {
-  headline: string;
-  /** Fastest minus slowest pace in s/km (negative or 0). */
-  paceDeltaSeconds: number;
-  /** Fastest run's avg HR minus the slowest run's; null without both. */
-  hrDelta: number | null;
-  fastestId: string;
-  slowestId: string;
+export type DeltaTone = 'better' | 'worse' | 'neutral';
+
+export type CompareDelta = {
+  /** Run minus reference, in the unit of the row (s/km, bpm, km, s, percentage points). */
+  value: number;
+  /** Signed text with a real minus sign: "−13", "+0.20", "+0:30"; "0" when equal. */
+  display: string;
+  /** null when the metric has no better direction (distance, duration). */
+  tone: DeltaTone | null;
 };
 
-/** Fastest vs slowest average pace among the selection; null with fewer than two paces or a tie. */
-export function buildCompareVerdict(items: ReadonlyArray<ItemLike>): CompareVerdict | null {
-  const labels = buildSeriesLabels(items);
-  const paced = items
-    .map((item, index) => ({ item, label: labels[index], pace: getItemPaceSeconds(item) }))
-    .filter((entry): entry is { item: ItemLike; label: string; pace: number } => entry.pace !== null);
-  if (paced.length < 2) return null;
+export type ReferenceMetricCell = CompareMetricCell & { delta: CompareDelta | null };
+export type ReferenceMetricRow = Omit<CompareMetricRow, 'cells'> & { cells: ReferenceMetricCell[] };
 
-  const fastest = paced.reduce((best, entry) => (entry.pace < best.pace ? entry : best));
-  const slowest = paced.reduce((worst, entry) => (entry.pace > worst.pace ? entry : worst));
-  const paceDelta = fastest.pace - slowest.pace;
-  if (paceDelta === 0) return null;
+/**
+ * Which way is better per metric: a lower pace (faster) and a lower heart rate are better, higher
+ * compliance is better. Distance and duration describe the workout, so they get no judgement.
+ */
+export const METRIC_BETTER_DIRECTION: Record<CompareMetricRow['key'], 'lower' | 'higher' | null> = {
+  distance: null,
+  duration: null,
+  pace: 'lower',
+  hr: 'lower',
+  compliance: 'higher',
+};
 
-  const hrDelta = positive(fastest.item.avgHr) && positive(slowest.item.avgHr) ? Math.round(fastest.item.avgHr - slowest.item.avgHr) : null;
-  const names = { fast: fastest.label, slow: slowest.label, pace: Math.abs(paceDelta), bpm: hrDelta === null ? 0 : Math.abs(hrDelta) };
-  let headline: string;
-  if (hrDelta === null) headline = t('{fast} was {pace} s/km faster than {slow}.', names);
-  else if (hrDelta === 0) headline = t('{fast} was {pace} s/km faster than {slow} at the same average HR.', names);
-  else if (hrDelta < 0) headline = t('{fast} was {pace} s/km faster than {slow} at {bpm} bpm lower average HR.', names);
-  else headline = t('{fast} was {pace} s/km faster than {slow} at {bpm} bpm higher average HR.', names);
+const MINUS = '−';
 
-  return {
-    headline,
-    paceDeltaSeconds: paceDelta,
-    hrDelta,
-    fastestId: fastest.item.activityId,
-    slowestId: slowest.item.activityId,
-  };
+function signed(value: number, text: string) {
+  return value < 0 ? `${MINUS}${text}` : value > 0 ? `+${text}` : text;
+}
+
+function formatDeltaValue(key: CompareMetricRow['key'], value: number) {
+  const abs = Math.abs(value);
+  switch (key) {
+    case 'distance':
+      return abs.toFixed(2);
+    case 'duration':
+      return formatTime(abs);
+    default:
+      return String(Math.round(abs));
+  }
+}
+
+function deltaTone(key: CompareMetricRow['key'], value: number): DeltaTone | null {
+  const direction = METRIC_BETTER_DIRECTION[key];
+  if (!direction) return null;
+  if (value === 0) return 'neutral';
+  return (direction === 'lower') === (value < 0) ? 'better' : 'worse';
+}
+
+/** One metric difference (run minus reference); null when either side has no value. */
+export function buildMetricDelta(key: CompareMetricRow['key'], runValue: number | null, referenceValue: number | null): CompareDelta | null {
+  if (runValue === null || referenceValue === null) return null;
+  const raw = key === 'distance' ? Math.round((runValue - referenceValue) * 100) / 100 : Math.round(runValue - referenceValue);
+  const value = raw === 0 ? 0 : raw;
+  return { value, display: signed(value, formatDeltaValue(key, value)), tone: deltaTone(key, value) };
+}
+
+/** The metric rows with, for every run except the reference, its difference from the reference run. */
+export function buildReferenceMetricRows(rows: ReadonlyArray<CompareMetricRow>, referenceId: string | null): ReferenceMetricRow[] {
+  return rows.map((row) => {
+    const reference = referenceId ? row.cells.find((cell) => cell.activityId === referenceId) : undefined;
+    return {
+      ...row,
+      cells: row.cells.map((cell) => ({
+        ...cell,
+        delta: reference && cell.activityId !== referenceId ? buildMetricDelta(row.key, cell.value, reference.value) : null,
+      })),
+    };
+  });
+}
+
+/** The reference run: the requested one when it is part of the selection, else the first run. */
+export function pickReferenceId(ids: ReadonlyArray<string>, requested: string | null | undefined): string | null {
+  if (requested && ids.includes(requested)) return requested;
+  return ids[0] ?? null;
+}
+
+/** Day and month of a run as "07.09", from its local day when known. */
+export function getItemDayMonth(item: ItemLike) {
+  const match = (item.localDate || item.activityDate || item.date || '').match(/^\d{4}-(\d{2})-(\d{2})/);
+  return match ? `${match[2]}.${match[1]}` : '';
+}
+
+export type ReferenceDiffBar = {
+  activityId: string;
+  /** Reference pace minus the run's pace in s/km: positive = faster than the reference. null without both paces. */
+  seconds: number | null;
+  paceSeconds: number | null;
+};
+
+export type ReferenceDiffPoint = {
+  label: string;
+  referencePaceSeconds: number | null;
+  /** One bar per run except the reference, in the order of `runIds`. */
+  bars: ReferenceDiffBar[];
+};
+
+/** Seconds per km faster (+) or slower (−) than the reference, per step or lap. */
+export function buildReferenceDifferences(
+  points: ReadonlyArray<LapSeriesPoint>,
+  referenceId: string,
+  runIds: ReadonlyArray<string>,
+): ReferenceDiffPoint[] {
+  return points.map((point) => {
+    const referencePace = point.values[referenceId]?.paceSeconds ?? null;
+    return {
+      label: point.label,
+      referencePaceSeconds: referencePace,
+      bars: runIds
+        .filter((id) => id !== referenceId)
+        .map((id) => {
+          const pace = point.values[id]?.paceSeconds ?? null;
+          return {
+            activityId: id,
+            paceSeconds: pace,
+            seconds: referencePace !== null && pace !== null ? Math.round(referencePace - pace) : null,
+          };
+        }),
+    };
+  });
 }
 
 export type LapSeriesPoint = {

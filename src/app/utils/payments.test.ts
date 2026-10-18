@@ -137,7 +137,7 @@ test('only coach-side modules import the payments API, helpers and components', 
   assert.deepEqual(offenders, []);
 
   // Athlete-facing screens never mention money amounts at all.
-  const athleteScreens = ['Home', 'Workouts', 'WorkoutDetails', 'AthleteWeek', 'TrainingCalendar', 'WeeklyComparison', 'WorkoutComparison', 'Profile', 'Settings', 'ScheduledWorkoutDetails', 'HealthDeclaration'];
+  const athleteScreens = ['Home', 'Workouts', 'WorkoutDetails', 'TrainingCalendar', 'WeeklyComparison', 'WorkoutComparison', 'Profile', 'Settings', 'ScheduledWorkoutDetails', 'HealthDeclaration'];
   for (const name of athleteScreens) {
     const text = readFileSync(`src/app/screens/${name}.tsx`, 'utf8');
     assert.doesNotMatch(text, /₪|monthlyFee|paymentExempt|api\/payments/, `${name} must not show payment data`);

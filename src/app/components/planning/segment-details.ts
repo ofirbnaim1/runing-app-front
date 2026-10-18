@@ -37,7 +37,7 @@ export function describeSegment(segment: StructureSegment): SegmentDetails {
     title: formatStepTypeTitle(segment.stepType),
     extent,
     // Warm-up, recovery and cool-down rarely carry a pace; "No target" would only add noise there.
-    target: notes ? formatCoachTargetDisplay(notes) : isRun ? t('No target') : '',
+    target: segment.targetText?.trim() || (notes ? formatCoachTargetDisplay(notes) : isRun ? t('No target') : ''),
     repetition: segment.repeat ? t('Repetition {index} of {total}', { index: segment.repeat.index, total: segment.repeat.total }) : '',
   };
 }

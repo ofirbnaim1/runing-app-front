@@ -11,8 +11,8 @@ test('Home uses authoritative dashboard period totals including run count', () =
   const source = read('src/app/screens/Home.tsx');
   assert.match(source, /const weeklyTotals = dashboard\.currentPeriod/);
   assert.match(source, /weeklyTotals\.totalDistanceKm/);
-  assert.match(source, /weeklyTotals\.totalTimeSeconds/);
-  assert.match(source, /weeklyTotals\.totalRuns/);
+  // Home shows the week's km only (strip + one progress line); time and run count live on Progress.
+  assert.match(source, /weeklyTotals\.startDate/);
   assert.doesNotMatch(source, /calculateWeeklyTotals/);
 });
 
@@ -24,7 +24,7 @@ test('athlete workout list uses the shared merge and renders origin metadata', (
 
 test('Garmin-only workout details render recorded laps instead of empty planned steps', () => {
   const source = read('src/app/screens/WorkoutDetails.tsx');
-  assert.match(source, /isActualOnly \? <RecordedLaps workout=\{workout\}/);
+  assert.match(source, /isActualOnly \? \([\s\S]*?<RecordedLaps workout=\{workout\}/);
   assert.match(source, /data-testid="recorded-laps-table"/);
   assert.match(source, /No recorded laps are available for this Garmin run/);
 });

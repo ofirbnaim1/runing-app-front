@@ -23,10 +23,14 @@ type WorkoutStructureBarProps = {
   height?: number;
   className?: string;
   ariaLabel?: string;
+  /** Profile look: blocks sit on a baseline and are taller the harder the step (hard 100%, easy 62%, recovery 38%). */
+  profile?: boolean;
 };
 
+const PROFILE_HEIGHT: Record<StepIntensity, string> = { hard: '100%', easy: '62%', recovery: '38%' };
+
 /** Coloured blocks, one per executed step (periwinkle = recovery, violet = easy, amber = hard). */
-export function WorkoutStructureBar({ segments, height = 22, className, ariaLabel }: WorkoutStructureBarProps) {
+export function WorkoutStructureBar({ segments, height = 22, className, ariaLabel, profile = false }: WorkoutStructureBarProps) {
   if (segments.length === 0) {
     return (
       <div
@@ -40,7 +44,7 @@ export function WorkoutStructureBar({ segments, height = 22, className, ariaLabe
 
   const hardCount = segments.filter((segment) => segment.intensity === 'hard').length;
   const label = ariaLabel ?? t('Workout structure: {steps} steps, {hard} hard', { steps: segments.length, hard: hardCount });
-  return <InteractiveStructureBar segments={segments} height={height} className={className} label={label} />;
+  return <InteractiveStructureBar segments={segments} height={height} className={className} label={label} profile={profile} />;
 }
 
 const TOOLTIP_HALF_WIDTH = 104;
@@ -49,7 +53,7 @@ const TOOLTIP_HALF_WIDTH = 104;
  * The bar with details on hover (mouse) and tap (touch): the block's step, distance or time, target and
  * repetition. Tap again, tap elsewhere or press Escape to close. Blocks are buttons, so the keyboard reaches them.
  */
-function InteractiveStructureBar({ segments, height, className, label }: { segments: StructureSegment[]; height: number; className?: string; label: string }) {
+function InteractiveStructureBar({ segments, height, className, label, profile }: { segments: StructureSegment[]; height: number; className?: string; label: string; profile: boolean }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [active, setActive] = useState<{ key: string; center: number } | null>(null);
   const [pinned, setPinned] = useState(false);
@@ -85,15 +89,15 @@ function InteractiveStructureBar({ segments, height, className, label }: { segme
 
   return (
     <div ref={wrapRef} className={cn('relative w-full min-w-0', className)} data-testid="structure-bar">
-      <div className="flex w-full min-w-0 gap-[3px]" style={{ height }} role="group" aria-label={label}>
+      <div className={cn('flex w-full min-w-0', segments.length > 24 ? 'gap-[2px]' : 'gap-[3px]')} style={{ height }} role="group" aria-label={label} data-profile={profile ? 'true' : undefined}>
         {segments.map((segment) => (
           <button
             key={segment.key}
             type="button"
             aria-label={segmentSummaryLine(describeSegment(segment))}
             data-intensity={segment.intensity}
-            className="block min-w-[4px] cursor-pointer rounded-[7px] border-0 p-0 outline-offset-2 transition-[filter] hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent"
-            style={{ flexGrow: Math.max(segment.weight, 1), flexBasis: 0, background: SEGMENT_BACKGROUND[segment.intensity] }}
+            className={cn('flex min-w-[4px] cursor-pointer items-end rounded-[7px] border-0 bg-transparent p-0 outline-offset-2 transition-[filter] hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent', active?.key === segment.key && 'brightness-125')}
+            style={{ flexGrow: Math.max(segment.weight, 1), flexBasis: 0 }}
             onPointerEnter={(event) => { if (event.pointerType === 'mouse' && !pinned) show(segment.key, event.currentTarget); }}
             onPointerLeave={(event) => { if (event.pointerType === 'mouse' && !pinned) setActive(null); }}
             onFocus={(event) => show(segment.key, event.currentTarget)}
@@ -108,7 +112,9 @@ function InteractiveStructureBar({ segments, height, className, label }: { segme
               setPinned(true);
               show(segment.key, event.currentTarget);
             }}
-          />
+          >
+            <span aria-hidden="true" className="block w-full rounded-[7px]" style={{ height: profile ? PROFILE_HEIGHT[segment.intensity] : '100%', background: SEGMENT_BACKGROUND[segment.intensity] }} />
+          </button>
         ))}
       </div>
       {active && details ? (

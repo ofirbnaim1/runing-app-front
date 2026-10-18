@@ -15,11 +15,10 @@ function sourceFiles(dir: string): string[] {
 
 // Screens that show a recorded run's pace (summary `avgPace` or `actualRunAvgPaceSecondsPerKm`).
 const RUN_PACE_SCREENS = [
-  'src/app/screens/Home.tsx',
+  'src/app/components/home/RecentRunsCard.tsx',
   'src/app/screens/Workouts.tsx',
   'src/app/screens/WorkoutDetails.tsx',
   'src/app/components/workouts/WorkoutOverviewList.tsx',
-  'src/app/components/training-calendar/CalendarWorkoutCard.tsx',
 ];
 
 test('no screen uses the old "Run Avg Pace" name', () => {
@@ -38,16 +37,16 @@ test("screens that show a run's pace use the shared labels, not literals", () =>
 });
 
 test('Home and the Workouts list show the same pace field: the whole-run Avg pace', () => {
-  const home = read('src/app/screens/Home.tsx');
+  const home = read('src/app/components/home/RecentRunsCard.tsx');
   const workouts = read('src/app/screens/Workouts.tsx');
-  assert.match(home, /formatAvgPace\(workout\.avgPace\)/);
+  assert.match(home, /formatAvgPace\(run\.avgPace\)/);
   assert.match(workouts, /const pace = showMetrics \? formatAvgPace\(workout\.avgPace\) : EMPTY_METRIC;/);
   assert.doesNotMatch(workouts, /label=\{RUN_PACE_LABEL\} value=\{pace\}/);
 });
 
 test('Details shows the whole-run pace as Avg pace', () => {
   const details = read('src/app/screens/WorkoutDetails.tsx');
-  assert.match(details, /\{t\(AVG_PACE_LABEL\)\}<\/dt><dd[^>]*>\{formatAvgPace\(workout\.avgPace\)\}/);
+  assert.match(details, /label=\{t\(AVG_PACE_LABEL\)\} \{\.\.\.splitPaceText\(formatAvgPace\(workout\.avgPace\)\)\}/);
 });
 
 test('the shared pace module defines one label per field', () => {

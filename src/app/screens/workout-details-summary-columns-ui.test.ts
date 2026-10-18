@@ -4,38 +4,62 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 
 const source = readFileSync(resolve(process.cwd(), 'src/app/screens/WorkoutDetails.tsx'), 'utf8');
+const card = readFileSync(resolve(process.cwd(), 'src/app/components/workouts/PlannedVsActualCard.tsx'), 'utf8');
+const summary = readFileSync(resolve(process.cwd(), 'src/app/utils/plannedVsActualSummary.ts'), 'utf8');
 const helper = readFileSync(resolve(process.cwd(), 'src/app/utils/workoutDetailsPresentation.ts'), 'utf8');
 const routes = readFileSync(resolve(process.cwd(), 'src/app/routes.tsx'), 'utf8');
-const mainTableSource = source.slice(source.indexOf('data-testid="main-set-table-scroll"'), source.indexOf('function RecordedLaps'));
+const tableSource = card.slice(card.indexOf('function StepTable'), card.indexOf('export type PlannedVsActualCardProps'));
 
 test('production Workout Details owns the approved V2 analysis surface', () => {
   assert.match(source, /data-testid="workout-details-v2"/);
   assert.match(source, /max-w-\[1520px\]/);
-  assert.match(source, /aria-labelledby="main-set-heading"/);
-  assert.match(source, /data-layout="v2-main-set"/);
+  assert.match(card, /aria-labelledby="planned-vs-actual-heading"/);
+  assert.match(card, /data-layout="v2-main-set"/);
   assert.doesNotMatch(source, /WorkoutDetailsV2Poc/);
 });
 
-test('Main Set uses the exact approved five-column comparison', () => {
-  const orderedLabels = ["{t('Step')}<", "{t('Planned pace')}<", "{t('Rest')}<", "{t('Actual pace')}<", '>Δ<'];
+test('the summary comes first: four numbers, then the one planned-vs-actual card, in the side column', () => {
+  assert.ok(source.indexOf('<PlannedVsActualCard') > source.indexOf('<PageHeader'));
+  assert.ok(source.indexOf('<PlannedVsActualCard') > source.indexOf('data-testid="workout-summary-metrics"'));
+  assert.match(source, /<PlannedVsActualCard[\s\S]*?hideTiles/);
+  assert.doesNotMatch(source, /MainSetStepCards|main-set-summary|main-set-step-cards|summarizeMainSetPaces|mainSetTitle|PaceTargetLegend/);
+  assert.match(source, /sectionRef=\{plannedVsActualRef\}/);
+  assert.match(card, /id="planned-vs-actual"/);
+});
+
+test('the score appears once: the header accuracy tags and the duplicate compliance tiles are gone from the screen', () => {
+  assert.doesNotMatch(source, /Pace accuracy|Distance accuracy|AccuracyInfoPopover|<Ring|<ProgressBar|Compliance details/);
+  assert.match(card, /<Ring value=\{percent\}/);
+  assert.match(card, /t\('Pace accuracy \{percent\}%'/);
+  assert.match(card, /<AccuracyInfoPopover \/>/);
+});
+
+test('the step table keeps the column order: step, target, actual, deviation, then HR and time on desktop', () => {
+  const orderedLabels = ["{t('Step')}<", "{t('Target')}<", "{t('Actual')}<", "{t('Deviation from target')}<", "{t('HR')}<", "{t('Duration')}<"];
   let previousIndex = -1;
   for (const label of orderedLabels) {
-    const nextIndex = mainTableSource.indexOf(label);
-    assert.ok(nextIndex > previousIndex, `${label} should appear in Main Set column order`);
+    const nextIndex = tableSource.indexOf(label);
+    assert.ok(nextIndex > previousIndex, `${label} should appear in column order`);
     previousIndex = nextIndex;
   }
-  assert.doesNotMatch(source, />Rep<\/th>|>Step<\/th>|>Target<\/th>/);
-  assert.match(source, /formatWorkoutSplit\(group\)/);
-  assert.match(source, /getPlannedRestLabel\(meaningfulStepGroups, group\)/);
-  assert.match(source, /getActualPaceLabel\(group\)/);
-  assert.match(source, /getPaceDeltaLabel\(group, isPlannedOnly\)/);
+  assert.match(tableSource, /hidden w-\[10%\] px-1 py-2 text-start md:table-cell/);
+  assert.match(tableSource, /<span>\{t\('Slow'\)\}<\/span><span>\{t\('Fast'\)\}<\/span>/);
+});
+
+test('the table is an expandable detail under the card, closed until asked for', () => {
+  assert.match(card, /defaultOpen = false/);
+  assert.match(card, /useState\(defaultOpen\)/);
+  assert.match(card, /aria-expanded=\{open\}/);
+  assert.match(card, /\{t\('Step breakdown'\)\}/);
+  assert.match(card, /data-testid="planned-vs-actual-steps-toggle"/);
 });
 
 test('real production groups drive repeat, non-repeat, pace, and actual mapping', () => {
   assert.match(source, /workout\?\.plannedVsActual\.groups/);
-  assert.match(source, /normalizeWorkoutStepType\(group\.intensity\) === 'Run'/);
-  assert.match(source, /allMainSetGroups\.map/);
   assert.match(source, /group\.actualLaps\.length > 0/);
+  assert.match(summary, /normalizeWorkoutStepType\(group\.intensity\)/);
+  assert.match(summary, /getActualPaceSecondsForDisplay\(group\)/);
+  assert.match(summary, /complianceSteps\.get\(group\.stepIndex\)/);
   assert.doesNotMatch(source, /formatWorkoutStepActualMetric\(group, '(?:time|hr)'\)/);
   assert.match(helper, /group\.plannedPace > 0/);
   assert.match(helper, /group\.actualSummary\.timeSeconds \/ group\.actualSummary\.distanceKm/);
@@ -43,14 +67,14 @@ test('real production groups drive repeat, non-repeat, pace, and actual mapping'
 
 test('missing pace and unreliable mapping degrade to an em dash', () => {
   assert.match(helper, /return '—'/);
-  assert.match(source, /!group\.hasActualData \|\| !group\.hasReliableMapping/);
-  assert.match(source, /isPlannedOnly \? '—' : <CompactPace label=\{mainSetSummary\.actualLabel\} \/>/);
-  assert.match(source, /isPlannedOnly \|\| isLegacyFallback \? '—' : mainSetSummary\.deltaLabel/);
+  assert.match(summary, /!group\.hasActualData \|\| group\.hasReliableMapping === false/);
+  assert.match(card, /actual \? ltr\(actual\) : '—'/);
+  assert.match(card, /target \? ltr\(target\) : '—'/);
 });
 
 test('planned workouts summarize warm-up, rests and cool-down separately', () => {
   assert.match(source, /data-testid="supporting-phases-summary"/);
-  assert.match(source, /summarizeSupportingPhases\(supportingStepGroups\)/);
+  assert.match(source, /summarizeSupportingPhases\(/);
   assert.match(source, /\{!isActualOnly && supportingPhases\.length > 0 \? \(/);
   for (const label of ["{t('Part')}<", "{t('Distance')}<", "{t('Duration')}<", "{t('Avg pace')}<"]) {
     assert.ok(source.includes(label), label);
@@ -59,19 +83,18 @@ test('planned workouts summarize warm-up, rests and cool-down separately', () =>
   assert.doesNotMatch(source, /<details|<summary/);
 });
 
-test('an unplanned run shows only the Activity detail table', () => {
-  assert.match(source, /\{isActualOnly \? <RecordedLaps workout=\{workout\} grades=\{lapGradeMap\} \/>/);
-  assert.match(source, /isActualOnly \? t\('Activity detail'\) : t\('Main set'\)/);
+test('an unplanned run shows only the Activity detail table and no planned-vs-actual card', () => {
+  assert.match(source, /const lapsSlot = isActualOnly \? \(\s*<section[^>]*data-testid="activity-detail-section"[\s\S]*?<RecordedLaps workout=\{workout\} grades=\{lapGradeMap\} \/>/);
+  assert.match(source, /t\('Activity detail'\)/);
+  assert.match(source, /\{isActualOnly \? null : meaningfulStepGroups\.length > 0 \? \(\s*<PlannedVsActualCard/);
 });
 
-test('Main Set is directly visible without section disclosures', () => {
-  assert.match(source, /<section ref=\{plannedVsActualRef\}[\s\S]*?aria-labelledby="main-set-heading"/);
-  assert.doesNotMatch(source, /Main Set[\s\S]*?<details|supporting-phases-summary[\s\S]*?<details/);
+test('the card is directly visible without a section disclosure around it', () => {
+  assert.match(card, /<section ref=\{sectionRef\} id="planned-vs-actual"/);
 });
 
-test('Main Set Actual pace cell contains pace only while lap detail metrics remain available', () => {
-  assert.match(mainTableSource, /<td className="whitespace-nowrap[^>]+>\{getActualPaceLabel\(group\)\}<\/td>/);
-  assert.doesNotMatch(mainTableSource, /formatWorkoutStepActualMetric\(group, '(?:distance|duration)'\)|getActualHeartRateLabel\(group\)/);
+test('the Actual cell contains pace only while lap detail metrics remain available', () => {
+  assert.doesNotMatch(tableSource, /formatWorkoutStepActualMetric\(group, '(?:distance|duration)'\)|getActualHeartRateLabel\(group\)/);
   assert.match(source, /function LapDetails/);
   assert.match(source, /formatWorkoutLapDuration\(lap\)/);
   assert.match(source, /formatDistanceValue\(lap\.distanceKm\)/);
@@ -80,32 +103,38 @@ test('Main Set Actual pace cell contains pace only while lap detail metrics rema
 
 test('header summary remains one row and omits the planned origin subtitle', () => {
   assert.match(source, /data-testid="workout-summary-metrics"/);
-  assert.match(source, /grid grid-cols-3/);
   for (const label of ['Distance', 'Duration']) {
     assert.match(source, new RegExp(`\\{t\\('${label}'\\)\\}<`));
   }
   // The header pace is the whole-run Avg pace, under the shared label (utils/paceMetrics).
-  assert.match(source, /<dt className="g-label">\{t\(AVG_PACE_LABEL\)\}<\/dt><dd className="m-0 g-mid g-num whitespace-nowrap">\{formatAvgPace\(workout\.avgPace\)\}<\/dd>/);
+  assert.match(source, /label=\{t\(AVG_PACE_LABEL\)\} \{\.\.\.splitPaceText\(formatAvgPace\(workout\.avgPace\)\)\}/);
   assert.doesNotMatch(source, /Run Avg Pace/);
   // The sport word already says "Run"; the subtitle never repeats the origin after it.
   assert.doesNotMatch(source, /getRunOriginLabel/);
 });
 
-test('Main Set summary explicitly labels distance-weighted planned and actual averages', () => {
-  assert.match(source, /\{t\('Planned avg'\)\}<\/dt>/);
-  assert.match(source, /\{t\('Actual avg'\)\}<\/dt>/);
-  assert.match(source, /summarizeMainSetPaces\(allMainSetGroups, \{ oneSided: oneSidedTargets \}\)/);
-  assert.match(helper, /plannedWeightedSeconds \+= plannedPace \* plannedDistance/);
-  assert.match(helper, /actualTimeSeconds \+= group\.actualSummary\.timeSeconds/);
-  assert.match(helper, /actualTimeSeconds \/ actualDistanceKm/);
+test('the card shows three metric tiles in one row: distance, pace in reps and average heart rate', () => {
+  assert.match(card, /className="grid grid-cols-3 gap-2 sm:gap-3" data-testid="planned-vs-actual-tiles"/);
+  for (const id of ['pva-tile-distance', 'pva-tile-rep-pace', 'pva-tile-hr']) assert.match(card, new RegExp(id));
+  assert.match(card, /t\('plan \{km\} km'/);
+  assert.match(card, /t\('target \{range\}'/);
+  assert.match(card, /summarizeRepPace\(blocks\)/);
+  assert.match(card, /summarizeReps\(blocks\)/);
+});
+
+test('the score comes from the backend and is never recomputed in the browser', () => {
+  assert.match(card, /complianceView\?\.percent/);
+  assert.doesNotMatch(card + summary, /computeCompliance|calculateScore/i);
+  assert.match(summary, /describeComplianceResult/);
 });
 
 test('lap expansion remains available while filters, chart, and pagination stay removed', () => {
   assert.doesNotMatch(source, /data-testid="workout-step-type-filter"/);
   assert.doesNotMatch(source, /<ViewToggle|<ChartPaginationControls|<BarChart/);
-  assert.match(source, /data-testid=\{`workout-step-expand-\$\{group\.stepIndex\}`\}/);
-  // D2 adds an optional Status column (compliance result per step), so the lap row spans it too.
-  assert.match(source, /<td colSpan=\{hasComplianceSteps \? 6 : 5\}/);
+  assert.match(tableSource, /data-testid=\{`workout-step-expand-\$\{block\.stepIndex\}`\}/);
+  assert.match(tableSource, /<td colSpan=\{6\}/);
+  assert.match(source, /renderStepLaps=\{\(stepIndex\) =>/);
+  assert.match(source, /<LapDetails group=\{group\} grades=\{lapGradeMap\} \/>/);
 });
 
 test('actual-only and legacy compatibility remain explicit', () => {
@@ -113,8 +142,9 @@ test('actual-only and legacy compatibility remain explicit', () => {
   assert.match(source, /<RecordedLaps workout=\{workout\}/);
   assert.match(source, /data-testid="recorded-laps-table"/);
   assert.match(source, /comparisonMode === 'legacy_fallback'/);
-  assert.match(source, /Reliable step-to-lap linkage is missing/);
+  assert.match(card, /Reliable step-to-lap linkage is missing/);
   assert.match(source, /comparisonMode === 'planned_only'/);
+  assert.match(source, /mode=\{isPlannedOnly \? 'planned_only' : isLegacyFallback \? 'legacy_fallback' : 'full'\}/);
 });
 
 test('approved removals stay absent from production analysis UI', () => {
@@ -127,14 +157,11 @@ test('approved removals stay absent from production analysis UI', () => {
 });
 
 test('mobile overflow is contained and the obsolete POC route is removed', () => {
-  assert.match(source, /overflow-x-hidden/);
-  assert.match(source, /data-testid="main-set-table-scroll"/);
-  assert.match(source, /hidden w-full overflow-x-hidden sm:block sm:overflow-x-auto/);
-  assert.match(source, /w-full table-fixed border-collapse sm:min-w-\[680px\]/);
-  assert.doesNotMatch(source, /className="w-full min-w-\[680px\]/);
-  assert.match(source, /sm:hidden">\{t\('Plan'\)\}<\/span>/);
-  assert.match(source, /sm:hidden">\{t\('Actual'\)\}<\/span>/);
-  assert.match(source, /py-3 text-xs [^\n]+sm:text-base/);
+  // overflow-x-clip (not hidden) so the sticky anchor bar still sticks.
+  assert.match(source, /overflow-x-clip/);
+  assert.match(card, /data-testid="main-set-table-scroll"/);
+  assert.match(card, /w-full table-fixed border-collapse/);
+  assert.doesNotMatch(card, /min-w-\[680px\]/);
   assert.doesNotMatch(routes, /\/dev\/workout-details-v2|WorkoutDetailsV2Poc/);
 });
 
@@ -144,19 +171,19 @@ test('one-minute lap durations retain the non-zero duration resolver', () => {
   assert.match(source, /source !== '00:00'/);
 });
 
-test('planned pace shows the target range and the delta is judged against that range', () => {
-  assert.match(source, /formatPaceRange\(target\.fastestSeconds, target\.slowestSeconds\)/);
-  assert.match(source, /evaluatePaceAgainstTarget\(getActualPaceSecondsForDisplay\(group\), getPlannedPaceRange\(group\)\)/);
-  assert.match(source, /<PaceDeltaValue delta=\{delta\} \/>/);
+test('targets show the range and the judgement comes from the backend step result', () => {
+  assert.match(summary, /getPlannedPaceRange\(group\)/);
+  assert.match(summary, /getOneSidedPaceTarget\(step\)/);
+  assert.match(summary, /nothing invents a threshold/i);
+  assert.match(card, /`\$\{fast\}–\$\{slow\}`/);
 });
 
-test('delta status uses its own palette and never relies on color alone', () => {
-  for (const token of ['text-status-on-target', 'text-status-slow', 'text-status-fast']) {
-    assert.match(source, new RegExp(token));
-  }
-  assert.doesNotMatch(mainTableSource, /text-(?:emerald|green|red|rose)-\d+/);
-  assert.match(source, /<span className="sr-only">\{delta\.description\}<\/span>/);
-  assert.match(source, /data-testid="pace-target-legend"/);
+test('status never relies on color alone: dashed vs solid, a dot, a spoken status and a signed value', () => {
+  assert.match(card, /border-dashed/);
+  assert.match(card, /<span className="sr-only">, \{statusWord\(block\.status\)\}<\/span>/);
+  assert.match(card, /aria-label=\{blockSpoken\(block\)\}/);
+  assert.match(card, /formatSignedSeconds\(block\.deviation\)/);
+  for (const token of ['--g-actual', '--g-partial', '--g-missed', '--g-planned']) assert.ok(card.includes(`var(${token})`), token);
   const theme = readFileSync(resolve(process.cwd(), 'src/styles/theme.css'), 'utf8');
   for (const token of ['--color-status-on-target', '--color-status-slow', '--color-status-fast']) {
     assert.match(theme, new RegExp(token));
@@ -164,32 +191,21 @@ test('delta status uses its own palette and never relies on color alone', () => 
 });
 
 test('easy (one-sided) steps show their target as a range and never call slower a problem', () => {
-  assert.match(source, /const oneSidedTargets = useMemo\(\(\) => indexOneSidedPaceTargets\(workout\?\.compliance\?\.steps\), \[workout\]\);/);
-  assert.match(source, /describeComplianceStepDelta\(complianceStep\)/);
-  assert.equal(source.match(/const delta = getStepDelta\(/g)?.length, 2); // desktop row and mobile card share the backend delta
-  assert.match(source, /\?\? \(easy \? getEasyPaceDeltaLabel\(group, isPlannedOnly, easy\) : getPaceDeltaLabel\(group, isPlannedOnly\)\)/);
-  assert.match(source, /describeOneSidedPaceDelta\(evaluateOneSidedPace\(getActualPaceSecondsForDisplay\(group\), easy\.range, easy\.tolerance\)\)/);
-  assert.match(source, /\{easy \? <EasyTargetLabel easy=\{easy\} \/> : getPlannedPaceLabel\(group\)\}/);
-  assert.match(source, /<PaceTargetLegend hasEasySteps=\{hasEasyMainSetSteps\} \/>/);
-  assert.match(source, /t\('Easy steps: \{text\}', \{ text: t\(EASY_SLOWER_IS_FINE\)\.toLowerCase\(\) \}\)/);
+  assert.match(source, /complianceSteps=\{complianceSteps\}/);
+  assert.match(summary, /oneSided: easy != null/);
+  assert.match(card, /block\.oneSided \? `\$\{t\('Easy'\)\} · \$\{withUnit\}`/);
+  assert.match(summary, /describeComplianceResult/);
 });
 
-test('phone portrait shows one stacked card per main-set step instead of the five-column table', () => {
-  assert.match(source, /<MainSetStepCards groups=\{allMainSetGroups\}/);
-  const cards = source.slice(source.indexOf('function MainSetStepCards'), source.indexOf('function formatStartTime'));
-  assert.match(cards, /className="m-0 mt-4 flex list-none flex-col gap-2\.5 p-0 sm:hidden" data-testid="main-set-step-cards"/);
-  // Plan, actual and delta are separate labelled cells; the rest shows on its own line; laps expand under the card.
-  assert.match(cards, /t\('Plan'\)[\s\S]*?t\('Actual'\)[\s\S]*?Δ/);
-  assert.match(cards, /getPlannedRestLabel\(allGroups, group\)/);
-  assert.match(cards, /<LapDetails group=\{group\} grades=\{lapGrades\} \/>/);
-  assert.match(cards, /aria-expanded=\{expanded\}/);
-  assert.match(cards, /min-h-11/);
-  // No fixed percentage widths or forced no-wrap on the narrow layout.
-  assert.doesNotMatch(cards, /table-fixed|w-\[\d+%\]|whitespace-nowrap/);
-  // The desktop table is hidden below sm and the summary row may wrap its labels.
-  assert.match(source, /className="mt-2 hidden w-full overflow-x-hidden sm:block sm:overflow-x-auto" data-testid="main-set-table-scroll"/);
-  assert.match(source, /data-testid="main-set-summary"/);
-  assert.doesNotMatch(source, /<dt className="g-label whitespace-nowrap">\{t\('(?:Planned|Actual) avg'\)/);
+test('the strip is accessible and keyboard operable, hand-built and RTL-safe', () => {
+  assert.match(card, /dir="ltr"[^>]*role="group" aria-label=\{t\('Workout structure:/);
+  assert.match(card, /onFocus=\{\(\) => setSelectedKey\(block\.key\)\}/);
+  assert.match(card, /onMouseEnter=\{\(\) => setSelectedKey\(block\.key\)\}/);
+  assert.match(card, /aria-live="polite"/);
+  assert.match(card, /data-testid="step-strip-legend"/);
+  assert.doesNotMatch(card, /recharts/);
+  assert.doesNotMatch(card, /text-\[(9|10|11)px\]/);
+  assert.doesNotMatch(card, /<select/);
 });
 
 test('lap tables add a grade column only when the stream gave one', () => {
@@ -202,4 +218,10 @@ test('lap tables add a grade column only when the stream gave one', () => {
 test('the stream chart gets the plan overlay built from lap boundaries', () => {
   assert.match(source, /buildPlanSpans\(workout\.laps, meaningfulStepGroups, inputs\)/);
   assert.match(source, /<WorkoutStreamsSection state=\{streamState\} onRetry=\{retryStream\} plan=\{planSpans\} progression=\{.*?\} \/>/);
+});
+
+test('planned vs actual is shown once: no second pace-by-step chart beside the card', () => {
+  assert.doesNotMatch(source, /<PaceByStepChart/);
+  assert.match(source, /<PlannedVsActualCard/);
+  assert.match(source, /data-testid="workout-details-main"/);
 });

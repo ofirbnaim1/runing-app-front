@@ -18,7 +18,8 @@ test('the feedback wrapper PUTs the run feedback for the signed-in athlete only'
 test('workout details lets the athlete rate their run and shows coaches a read-only card', () => {
   const details = read('src/app/screens/WorkoutDetails.tsx');
   assert.match(details, /const canGiveFeedback = canEditFeedback\(authContext\?\.role\);/);
-  assert.match(details, /\{canGiveFeedback \? \(\s*<AthleteFeedbackCard\s+activityId=\{workout\.activityId\}\s+feedback=\{workout\.athleteFeedback\}/);
+  // The athlete rates through the "How did it feel?" chip, which opens the form in a bottom sheet.
+  assert.match(details, /\{canGiveFeedback \? \(\s*<AthleteFeedbackChip\s+activityId=\{workout\.activityId\}\s+feedback=\{workout\.athleteFeedback\}/);
   assert.match(details, /onSaved=\{\(saved\) => setWorkout\(\(current\) => \(current \? \{ \.\.\.current, athleteFeedback: saved \} : current\)\)\}/);
   assert.match(details, /<AthleteFeedbackReadOnlyCard feedback=\{workout\.athleteFeedback\} \/>/);
   // The Home prompt lands on the card.
@@ -29,7 +30,9 @@ test('workout details lets the athlete rate their run and shows coaches a read-o
 test('athlete Home shows a small prompt for the newest unrated run of the last 48 hours', () => {
   const home = read('src/app/screens/Home.tsx');
   assert.match(home, /const feedbackPromptRun = pickFeedbackPromptRun\(dashboard\.recentWorkouts\);/);
-  assert.match(home, /\{feedbackPromptRun \? \(\s*<GlassCard as="section" padding="sm"/);
+  // A run of today is rated from the Today card ("How was it?"); an older one keeps the small prompt.
+  assert.match(home, /feedbackActivityId=\{feedbackInTodayCard \? feedbackPromptRun\?\.activityId : null\}/);
+  assert.match(home, /\{feedbackPromptRun && !feedbackInTodayCard \? \(\s*<GlassCard as="section" padding="sm"/);
   assert.match(home, /\{getFeedbackPromptTitle\(feedbackPromptRun\)\}/);
   assert.match(home, /onClick=\{\(\) => openFeedback\(feedbackPromptRun\)\}>\{t\('Rate it'\)\}<\/button>/);
   const openFeedback = home.slice(home.indexOf('const openFeedback'), home.indexOf('const handleOpenTodayResult'));

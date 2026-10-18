@@ -1,5 +1,5 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
-import { calculateSmartWorkoutTotals } from './workout-step-utils.ts';
+import { calculateSmartWorkoutTotals, formatPace } from './workout-step-utils.ts';
 import { normalizeCoachEffortLevel } from './effort-options.ts';
 import { isVdotTarget, type VdotTarget } from './vdot-targets.ts';
 
@@ -20,6 +20,8 @@ export type StructureSegment = {
   durationUnit?: string;
   advancementType?: string;
   plannedNotes?: string;
+  /** Resolved target for the athlete ("4:05 /km"); wins over the raw plannedNotes in the hover / tap details. */
+  targetText?: string;
   /** Which repetition of a repeat group this block belongs to. */
   repeat?: { index: number; total: number };
 };
@@ -100,11 +102,34 @@ function classifyRunTarget(plannedNotes: string): StepIntensity {
   return 'easy';
 }
 
+export type StructureOptions = {
+  /** Warm-up and cool-down count as easy running instead of recovery (the athlete's scheduled-workout profile). */
+  warmupCooldownAsEasy?: boolean;
+};
+
 /** warm-up / cool-down / recover / rest are recovery; a run is easy or hard depending on its target. */
-export function classifyStepIntensity(step: Pick<WorkoutStep, 'stepType' | 'plannedNotes'>): StepIntensity {
+export function classifyStepIntensity(step: Pick<WorkoutStep, 'stepType' | 'plannedNotes'>, options?: StructureOptions): StepIntensity {
   const type = (step.stepType || '').trim().toLowerCase();
-  if (type !== 'run') return 'recovery';
+  if (type !== 'run') return options?.warmupCooldownAsEasy && (type === 'warmup' || type === 'cooldown') ? 'easy' : 'recovery';
   return classifyRunTarget(step.plannedNotes);
+}
+
+type ResolvedStepFields = { resolvedPaceSecondsPerKm?: number | null; resolvedDisplayText?: string | null };
+
+/** Seconds per metre: the athlete's resolved pace when the step has one, else the fixed 5:00 /km used for proportions. */
+function resolvedSecondsPerMetre(step: WorkoutStep): number {
+  const pace = (step as WorkoutStep & ResolvedStepFields).resolvedPaceSecondsPerKm;
+  return typeof pace === 'number' && Number.isFinite(pace) && pace > 0 ? pace / 1000 : SECONDS_PER_METRE;
+}
+
+/** "4:05 /km" for a scheduled step that has a resolved pace (else its resolved text); '' for a plain builder step. */
+function resolvedTarget(step: WorkoutStep): string {
+  const resolved = step as WorkoutStep & ResolvedStepFields;
+  if (typeof resolved.resolvedPaceSecondsPerKm === 'number' && resolved.resolvedPaceSecondsPerKm > 0) {
+    return formatPace(resolved.resolvedPaceSecondsPerKm);
+  }
+  const text = (resolved.resolvedDisplayText || '').trim();
+  return ['unknown', 'empty', 'no target'].includes(text.toLowerCase()) ? '' : text;
 }
 
 function segmentWeight(step: WorkoutStep): number {
@@ -117,9 +142,9 @@ function segmentWeight(step: WorkoutStep): number {
     case 'minutes':
       return value * 60;
     case 'meters':
-      return value * SECONDS_PER_METRE;
+      return value * resolvedSecondsPerMetre(step);
     case 'km':
-      return value * 1000 * SECONDS_PER_METRE;
+      return value * 1000 * resolvedSecondsPerMetre(step);
     default:
       return DEFAULT_SEGMENT_WEIGHT;
   }
@@ -136,11 +161,12 @@ function stepDetail(step: WorkoutStep) {
     durationUnit: step.durationUnit,
     advancementType: step.advancementType,
     plannedNotes: step.plannedNotes,
+    targetText: resolvedTarget(step) || undefined,
   };
 }
 
 /** One segment per executed step; repeats are expanded (capped at MAX_EXPANDED_REPEATS in the bar). */
-export function buildStructureSegments(steps: WorkoutStep[]): StructureSegment[] {
+export function buildStructureSegments(steps: WorkoutStep[], options?: StructureOptions): StructureSegment[] {
   const segments: StructureSegment[] = [];
 
   (steps || []).forEach((step, index) => {
@@ -151,7 +177,7 @@ export function buildStructureSegments(steps: WorkoutStep[]): StructureSegment[]
         (step.children || []).forEach((child, childIndex) => {
           segments.push({
             key: `${baseKey}:${iteration}:${child.stepKey || childIndex}`,
-            intensity: classifyStepIntensity(child),
+            intensity: classifyStepIntensity(child, options),
             weight: segmentWeight(child),
             stepType: child.stepType,
             ...stepDetail(child),
@@ -164,7 +190,7 @@ export function buildStructureSegments(steps: WorkoutStep[]): StructureSegment[]
 
     segments.push({
       key: baseKey,
-      intensity: classifyStepIntensity(step),
+      intensity: classifyStepIntensity(step, options),
       weight: segmentWeight(step),
       stepType: step.stepType,
       ...stepDetail(step),
@@ -214,4 +240,39 @@ export function summarizeWorkoutStructure(steps: WorkoutStep[]): WorkoutStructur
     distancePartial: totals.totalMeters > 0 && totals.unresolvedDistanceContributions > 0,
     timePartial: totals.totalSeconds > 0 && totals.unresolvedTimeContributions > 0,
   };
+}
+
+export type IntensityShare = { intensity: StepIntensity; percent: number };
+
+/**
+ * Share of the session (by weight, repeats fully expanded) at each intensity, whole percents adding up to 100,
+ * in the order easy, hard, recovery; intensities with no weight are left out. Empty without steps.
+ */
+export function summarizeIntensityShares(steps: WorkoutStep[], options?: StructureOptions): IntensityShare[] {
+  const weights: Record<StepIntensity, number> = { easy: 0, hard: 0, recovery: 0 };
+  const visit = (nodes: WorkoutStep[], multiplier: number) => {
+    nodes.forEach((step) => {
+      if ((step.stepType || '').trim().toLowerCase() === 'repeat') {
+        visit(step.children || [], multiplier * repeatTimes(step));
+        return;
+      }
+      weights[classifyStepIntensity(step, options)] += segmentWeight(step) * multiplier;
+    });
+  };
+  visit(Array.isArray(steps) ? steps : [], 1);
+  const total = weights.easy + weights.hard + weights.recovery;
+  if (total <= 0) return [];
+  const shares = (['easy', 'hard', 'recovery'] as StepIntensity[])
+    .filter((intensity) => weights[intensity] > 0)
+    .map((intensity) => ({ intensity, raw: (weights[intensity] / total) * 100 }));
+  // Largest-remainder rounding so the whole percents always add up to 100.
+  const floors = shares.map((entry) => Math.floor(entry.raw));
+  let missing = 100 - floors.reduce((sum, value) => sum + value, 0);
+  const byRemainder = shares.map((entry, index) => ({ index, remainder: entry.raw - floors[index] })).sort((left, right) => right.remainder - left.remainder);
+  for (const { index } of byRemainder) {
+    if (missing <= 0) break;
+    floors[index] += 1;
+    missing -= 1;
+  }
+  return shares.map((entry, index) => ({ intensity: entry.intensity, percent: floors[index] }));
 }

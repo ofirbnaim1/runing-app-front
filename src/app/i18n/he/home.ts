@@ -1,0 +1,20 @@
+import type { Dictionary } from '../i18n.ts';
+
+// Hebrew strings of the redesigned athlete Home (sheet A1).
+export const homeHe: Dictionary = {
+  'All': 'הכול',
+  'About {time}': 'כ-{time}',
+  'How was it?': 'איך היה?',
+  'Message from the coach': 'הודעה מהמאמן/ת',
+  'Good morning': 'בוקר טוב',
+  'Good afternoon': 'צהריים טובים',
+  'Good evening': 'ערב טוב',
+  'Good night': 'לילה טוב',
+  '{greeting}, {name}': '{greeting}, {name}',
+  '{day}: {state}': '{day}: {state}',
+  'Same as last week': 'כמו בשבוע שעבר',
+  '{km} km more than last week': '{km} ק״מ יותר משבוע שעבר',
+  '{km} km less than last week': '{km} ק״מ פחות משבוע שעבר',
+  '{done} of {total} km': '{done} מתוך {total} ק״מ',
+  '{done} km this week': '{done} ק״מ השבוע',
+};

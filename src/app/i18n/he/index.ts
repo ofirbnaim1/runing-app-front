@@ -23,6 +23,8 @@ import { paymentsHe } from './payments.ts';
 import { goalsHe } from './goals.ts';
 import { schedulingHe } from './scheduling.ts';
 import { foundationHe } from './foundation.ts';
+import { homeHe } from './home.ts';
+import { activityDetailsHe } from './activityDetails.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -51,6 +53,8 @@ export const dictionaryParts: Record<string, Dictionary> = {
   goals: goalsHe,
   scheduling: schedulingHe,
   foundation: foundationHe,
+  home: homeHe,
+  activityDetails: activityDetailsHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));
