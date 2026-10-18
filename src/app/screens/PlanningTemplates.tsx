@@ -315,7 +315,7 @@ export function PlanningTemplates() {
       const duplicatedCopy = await updateWorkoutTemplate(duplicated.templateId, {
         clubId,
         coachEmail,
-        name: duplicated.name,
+        name: `${duplicated.name} ${t('(copy)')}`,
         notes: duplicated.notes,
         description: duplicated.description ?? '',
         workoutType: duplicated.workoutType ?? '',

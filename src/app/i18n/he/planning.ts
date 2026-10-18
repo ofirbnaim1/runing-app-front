@@ -188,6 +188,7 @@ export const planningHe: Dictionary = {
   'A–Z': 'א׳–ת׳',
   'Athletes or groups could not be loaded, so scheduling may not list everyone. Refresh to try again.': 'לא ניתן היה לטעון ספורטאים או קבוצות, ולכן ייתכן שבתזמון לא יופיעו כולם. אפשר לרענן ולנסות שוב.',
   'Workout name is required.': 'חובה למלא שם לאימון.',
+  '(copy)': '(עותק)',
   'Workout duplicated. Make your changes, then save.': 'האימון שוכפל. אפשר לבצע שינויים ואז לשמור.',
   'Workout deleted.': 'האימון נמחק.',
   'Create workout': 'יצירת אימון',
