@@ -265,24 +265,32 @@ export function PlanningPaymentsPanel() {
         <GlassCard padding="none" as="section" aria-label={t('Payments')} className="min-w-0 overflow-hidden" data-testid="payments-list">
           <ul className="m-0 list-none p-0">
             {visible.map((row) => {
-              const sub = [groupLabel(row), lastPaymentText(row)].filter(Boolean).join(' · ');
+              const group = groupLabel(row);
+              const last = lastPaymentText(row);
               const amount = row.status === 'exempt' || row.status === 'not_applicable' ? null : row.due;
               return (
                 <li
                   key={row.athleteId}
-                  className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-g-hair px-4 py-3 first:border-t-0 lg:grid-cols-[minmax(0,1.6fr)_7rem_8.5rem_minmax(0,auto)] lg:gap-x-4"
+                  className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-g-hair px-4 py-3 first:border-t-0 lg:grid-cols-[minmax(0,1fr)_7rem_7rem_auto] lg:gap-x-4"
                   data-testid="payment-row"
                 >
                   <div className="flex min-w-0 flex-col">
                     <Link to={athleteHref(row.athleteId)} className="g-link t-body min-w-0 break-words font-semibold text-g-text">{row.athleteName}</Link>
-                    {sub ? <span className="g-small g-muted break-words">{sub}</span> : null}
+                    {group || last ? (
+                      <span className="g-small g-muted break-words">
+                        {group}
+                        {last ? <span className="whitespace-nowrap">{group ? ' · ' : ''}{last}</span> : null}
+                      </span>
+                    ) : null}
                   </div>
                   <div className="flex min-w-0 flex-col items-end text-end lg:items-start lg:text-start">
                     <span className="g-num t-body font-semibold text-g-text">{amount === null ? '—' : money(amount)}</span>
                     {row.status === 'partial' ? <span className="g-small g-muted">{t('Paid')} {money(row.paid)}</span> : null}
                   </div>
-                  <div className="flex min-w-0 items-center max-lg:row-start-2">{renderStatus(row)}</div>
-                  <div className="flex min-w-0 justify-end max-lg:row-start-2">{renderActions(row)}</div>
+                  <div className="col-span-2 flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 lg:contents">
+                    <div className="flex min-w-0 items-center">{renderStatus(row)}</div>
+                    <div className="flex min-w-0 justify-end">{renderActions(row)}</div>
+                  </div>
                 </li>
               );
             })}
