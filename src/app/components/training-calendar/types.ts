@@ -31,8 +31,8 @@ export type CalendarWorkoutItem = {
   targetSummary: string;
 };
 
-/** Calendar view: week / month grids, or a chronological list of the month. */
-export type CalendarViewMode = 'week' | 'month';
+/** View of the athlete אימונים screen: the week, the month, or the history list. */
+export type CalendarViewMode = 'week' | 'month' | 'list';
 
 export type CalendarDayCellModel = {
   dayKey: string;

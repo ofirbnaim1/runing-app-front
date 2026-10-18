@@ -34,14 +34,18 @@ test('a plain /calendar is the week of today; ?date= deep-links to a day', () =>
   assert.deepEqual(read('?date=2026-11-03'), { view: 'week', date: '2026-11-03' });
   assert.deepEqual(read('?date=2026-11-03&view=month'), { view: 'month', date: '2026-11-03' });
   assert.deepEqual(read('?date=2026-02-30&view=year'), { view: 'week', date: TODAY });
-  assert.equal(parseCalendarView(' LIST '), 'month', 'old list links open the month');
+  assert.equal(parseCalendarView(' LIST '), 'list');
+  assert.equal(read('?type=long&range=90d').view, 'list', 'an old /workouts filter link opens the history list');
+  assert.equal(read('?type=long&view=month').view, 'month');
 });
 
 test('writing leaves today and the week view out and keeps other params', () => {
   assert.equal(write('', { view: 'week', date: TODAY }), '');
   assert.equal(write('date=2026-11-03', { view: 'week', date: TODAY }), '');
   assert.equal(write('', { view: 'month', date: '2026-11-03' }), 'date=2026-11-03&view=month');
-  assert.equal(write('from=x', { view: 'month', date: TODAY }), 'from=x&view=month');
+  assert.equal(write('utm=1', { view: 'month', date: TODAY }), 'utm=1&view=month');
+  assert.equal(write('type=long&q=x', { view: 'list', date: TODAY }), 'type=long&q=x&view=list');
+  assert.equal(write('view=list&type=long', { view: 'week', date: TODAY }), '', 'leaving the list drops its filters');
 });
 
 test('the selected day decides the anchor and the period', () => {

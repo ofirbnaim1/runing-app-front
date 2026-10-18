@@ -4,12 +4,12 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
-test('Calendar keeps the view and the selected day in the URL and Back links carry them', () => {
+test('Workouts keeps the view and the selected day in the URL and Back links carry them', () => {
   const calendar = read('src/app/screens/TrainingCalendar.tsx');
   assert.match(calendar, /readCalendarUrlState\(searchParams, todayKey\)/);
   assert.match(calendar, /writeCalendarUrlState\(current, \{ \.\.\.readCalendarUrlState\(current, todayKey\), \.\.\.patch \}, todayKey\),\s*\{ replace: true \}/);
   assert.doesNotMatch(calendar, /useState<CalendarViewMode>|setAnchorDate|setSelectedDate/);
-  assert.equal(calendar.split("withCurrentSearch({ to: '/calendar', label: t('Calendar') }, location.search)").length - 1, 1);
+  assert.equal(calendar.split("withCurrentSearch({ to: '/workouts', label: t('Workouts') }, location.search)").length - 1, 1);
   assert.match(calendar, /\/workouts\/scheduled\/\$\{entry\.assignedWorkoutId\}/);
   assert.match(calendar, /\/workout\/\$\{targetId\}/);
 });
@@ -23,15 +23,37 @@ test('Calendar loads only the visible range, with dateFrom / dateTo, and caches 
   assert.doesNotMatch(calendar, /fetchAthleteWorkouts\(\)/);
 });
 
-test('one screen, two views: a "week | month" switch, no list mode, no legend, no week/km description', () => {
+test('one screen, three views: a "week | month | list" switch, no legend, no week/km description', () => {
   const calendar = read('src/app/screens/TrainingCalendar.tsx');
   assert.match(calendar, /<SegmentedControl/);
   assert.match(calendar, /value: 'week'/);
   assert.match(calendar, /value: 'month'/);
-  assert.doesNotMatch(calendar, /value: 'list'/);
+  assert.match(calendar, /value: 'list'/);
+  assert.match(calendar, /<Workouts embedded \/>/);
+  assert.match(calendar, /<PageHeader title=\{t\('Workouts'\)\} \/>/);
   assert.doesNotMatch(calendar, /CalendarAgendaList|Status legend|LEGEND_STATUSES|calendar-week-link|See this week day by day/);
-  // The old "week and km" line is gone; the one summary row is "21 of 48 km".
-  assert.match(calendar, /<WeekSummary/);
+  assert.doesNotMatch(calendar, /<WeekSummary|<TrainingCalendarGrid|<CalendarWeekList/);
+});
+
+test('the month is a quiet grid: one empty circle per day, a dot for more, a flag on race days', () => {
+  const month = read('src/app/components/training-calendar/WorkoutsMonth.tsx');
+  assert.match(month, /getMonthCellNode\(day\)/);
+  assert.match(month, /className="g-mc-plus"/);
+  assert.match(month, /event\.type === 'race'/);
+  assert.match(month, /t\('Same day you also ran'\)/);
+  assert.match(month, /cn\('g-mc', day\.isToday && 'g-today-card'\)/);
+  assert.doesNotMatch(month, /StatusChip|ToneBadge|g-chip/);
+});
+
+test('the list is a quiet history of completed runs by month, filtered by period, type and distance', () => {
+  const workouts = read('src/app/screens/Workouts.tsx');
+  const sheet = read('src/app/components/workouts/WorkoutsFilterSheet.tsx');
+  assert.match(workouts, /&& \(!embedded \|\| hasActualMetrics\(card\)\)/);
+  assert.match(workouts, /matchesDistanceBand\(card\.distanceMeters, distance\)/);
+  assert.match(workouts, /className="g-lr-month"/);
+  assert.match(workouts, /showStatus=\{!embedded\}/);
+  assert.match(sheet, /DISTANCE_BANDS\.map/);
+  assert.match(read('src/app/routes.tsx'), /normalizeNavRole\(authContext\?\.role\) === 'athlete' \? <TrainingCalendar \/> : <Workouts \/>/);
 });
 
 test('the empty message waits for loading to finish', () => {

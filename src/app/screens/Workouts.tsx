@@ -60,6 +60,10 @@ import {
   type DayWindow,
 } from '../utils/workoutsFeed';
 import { getLocale, t, tn } from '../i18n/i18n.ts';
+import { DISTANCE_BANDS, matchesDistanceBand } from '../utils/workoutsUrlState';
+import { getMonthLabel } from '../components/training-calendar/calendar-utils';
+import { StatusNode, nodeLabel } from '../components/training-calendar/WorkoutsWeek';
+import { groupByMonth, nodeKindFromStatus } from '../components/training-calendar/workouts-screen-model';
 
 type UnifiedWorkoutCard = UnifiedWorkoutCardPreview;
 
@@ -217,7 +221,15 @@ function useLongPress(onLongPress: (id: string) => void) {
   });
 }
 
-export function Workouts() {
+type WorkoutsProps = {
+  /**
+   * The "רשימה" view of the athlete אימונים screen: a quiet history of completed runs only, grouped by
+   * month, with no page header and no status filter (the plan lives in the week and month views).
+   */
+  embedded?: boolean;
+};
+
+export function Workouts({ embedded = false }: WorkoutsProps = {}) {
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -225,7 +237,8 @@ export function Workouts() {
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   const clubId = authContext?.club?.clubId?.trim() || '';
   const urlState = readWorkoutsUrlState(searchParams);
-  const tab: WorkoutsTab = isAthlete ? urlState.tab : 'all';
+  const tab: WorkoutsTab = isAthlete && !embedded ? urlState.tab : 'all';
+  const distance = urlState.distance;
   const searchQuery = urlState.query;
   const rangePreset: WorkoutsRangePreset = urlState.range;
   const kinds = urlState.kinds;
@@ -356,8 +369,11 @@ export function Workouts() {
   // The list is the past through today; what is still ahead lives in the calendar.
   const filteredWorkouts = useMemo(
     () => filterFeedCards(cards, { tab, query: searchQuery, range: activeRange, todayKey, loadedFrom })
-      .filter((card) => getWorkoutDayKey(card) <= todayKey && matchesWorkoutKinds(card.title || card.targetSummary, kinds)),
-    [activeRange, cards, kinds, loadedFrom, searchQuery, tab, todayKey],
+      .filter((card) => getWorkoutDayKey(card) <= todayKey
+        && matchesWorkoutKinds(card.title || card.targetSummary, kinds)
+        && matchesDistanceBand(card.distanceMeters, distance)
+        && (!embedded || hasActualMetrics(card))),
+    [activeRange, cards, distance, embedded, kinds, loadedFrom, searchQuery, tab, todayKey],
   );
   const loadedCards = useMemo(
     () => filterFeedCards(cards, { tab: 'all', query: '', range: { start: '', end: '' }, todayKey, loadedFrom }),
@@ -390,8 +406,9 @@ export function Workouts() {
     to: value.range === 'custom' ? value.to : '',
     kinds: value.kinds,
     tab: value.tab,
+    distance: value.distance,
   });
-  const clearFilters = () => updateUrl({ query: '', range: 'all', from: '', to: '', kinds: [], tab: 'all' });
+  const clearFilters = () => updateUrl({ query: '', range: 'all', from: '', to: '', kinds: [], tab: 'all', distance: 'all' });
 
   const handleGoToCompare = () => {
     // Compare reads ?ids=; the state copy covers the transition until every Compare build reads the URL.
@@ -435,6 +452,11 @@ export function Workouts() {
     label: t(WORKOUT_KINDS.find((item) => item.value === kind)?.label ?? 'Other'),
     remove: () => updateUrl({ kinds: kinds.filter((item) => item !== kind) }),
   }));
+  if (distance !== 'all') filterChips.push({
+    key: 'distance',
+    label: t(DISTANCE_BANDS.find((band) => band.value === distance)?.label ?? 'Any distance'),
+    remove: () => updateUrl({ distance: 'all' }),
+  });
   if (tab !== 'all') filterChips.push({ key: 'status', label: t(WORKOUTS_TABS.find((item) => item.value === tab)?.label ?? 'All'), remove: () => updateUrl({ tab: 'all' }) });
   if (searchQuery) filterChips.push({ key: 'query', label: `“${searchQuery}”`, remove: () => updateUrl({ query: '' }) });
   const filterCount = filterChips.filter((chip) => chip.key !== 'query').length;
@@ -506,6 +528,54 @@ export function Workouts() {
       </li>
     );
   };
+
+  // Embedded history row: date | name with "km · pace" | the empty status circle. No card, no tags.
+  const renderQuietRow = (workout: UnifiedWorkoutCard) => {
+    const info = describe(workout);
+    const dayKey = getWorkoutDayKey(workout);
+    const date = new Date(`${dayKey}T12:00:00`);
+    const kind = nodeKindFromStatus(info.status);
+    const isSelected = Boolean(workout.activityId) && selectedWorkoutIds.includes(workout.activityId!);
+    const facts = [info.distanceText, info.paceText].filter(Boolean).join(' · ');
+    return (
+      <li
+        key={workout.id}
+        data-origin={workout.origin}
+        data-selected={isSelected ? 'true' : undefined}
+        className="min-w-0 touch-manipulation select-none [-webkit-touch-callout:none]"
+        {...longPress(workout.activityId ?? '', info.canCompare && !selectMode)}
+      >
+        <button
+          type="button"
+          className="g-lr"
+          aria-pressed={selectMode ? isSelected : undefined}
+          data-testid="history-row"
+          onClick={() => {
+            if (selectMode) {
+              if (info.canCompare) toggleCompare(workout.activityId!);
+              return;
+            }
+            handleOpenWorkout(workout);
+          }}
+        >
+          <span className="g-lr-date">
+            <b>{date.getDate()}</b>
+            <span>{date.toLocaleDateString(getLocale(), { weekday: 'short' })}</span>
+          </span>
+          <span className="g-lr-name">
+            <b>{workout.title || t('Run')}</b>
+            {facts ? <span dir="auto">{facts}</span> : null}
+          </span>
+          {selectMode && info.canCompare
+            ? <StatusNode kind={isSelected ? 'done' : 'planned'} label={isSelected ? t('Selected for compare') : t('Select for compare')} />
+            : <StatusNode kind={kind} label={nodeLabel(kind)} />}
+        </button>
+      </li>
+    );
+  };
+  const historyMonths = embedded
+    ? groupByMonth(filteredWorkouts, getWorkoutDayKey, (workout) => (hasActualMetrics(workout) ? (workout.distanceMeters ?? 0) / 1000 : 0))
+    : [];
 
   const statusOrder: Record<ExecutionStatus, number> = { completed: 0, partial: 1, missed: 2, planned: 3, unplanned: 4, cancelled: 5 };
   const tableRows = filteredWorkouts.map((workout) => {
@@ -584,12 +654,19 @@ export function Workouts() {
     : tn(shownCount, '{count} workout', '{count} workouts');
 
   return (
-    <div className="app-screen g-page-stack flex min-w-0 flex-col px-4 pb-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:px-0 lg:pb-2 lg:pt-0">
-      <PageHeader title={t('Workouts')} />
+    <div
+      className={embedded
+        ? 'flex min-w-0 flex-col gap-[var(--g-space-section)]'
+        : 'app-screen g-page-stack flex min-w-0 flex-col px-4 pb-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:px-0 lg:pb-2 lg:pt-0'}
+      data-testid={embedded ? 'workouts-history' : undefined}
+    >
+      {embedded ? null : <PageHeader title={t('Workouts')} />}
 
       {/* Search and the one Filter button stay in reach while the list scrolls. */}
       <div
-        className="sticky top-[calc(env(safe-area-inset-top)+4rem)] z-20 -mx-4 flex min-w-0 flex-col gap-3 border-b border-[var(--g-hair)] bg-[rgba(15,14,19,0.86)] px-4 py-3 backdrop-blur-md lg:top-0 lg:mx-0 lg:rounded-[var(--g-r-md)] lg:border lg:px-3"
+        className={embedded
+          ? 'flex min-w-0 flex-col gap-3'
+          : 'sticky top-[calc(env(safe-area-inset-top)+4rem)] z-20 -mx-4 flex min-w-0 flex-col gap-3 border-b border-[var(--g-hair)] bg-[rgba(15,14,19,0.86)] px-4 py-3 backdrop-blur-md lg:top-0 lg:mx-0 lg:rounded-[var(--g-r-md)] lg:border lg:px-3'}
         data-workouts-filters
       >
         <div className="flex min-w-0 items-center gap-2">
@@ -629,8 +706,9 @@ export function Workouts() {
         open={filterOpen}
         onOpenChange={setFilterOpen}
         today={today}
-        value={{ range: rangePreset, from: urlState.from, to: urlState.to, kinds, tab }}
+        value={{ range: rangePreset, from: urlState.from, to: urlState.to, kinds, tab, distance }}
         onApply={applyFilters}
+        showStatus={!embedded}
       />
 
       <div className="flex min-w-0 flex-col gap-4">
@@ -660,6 +738,24 @@ export function Workouts() {
               {!selectMode ? <p className="g-small g-muted m-0 lg:hidden">{t('Long press a run to select runs for comparison.')}</p> : null}
             </div>
 
+            {embedded ? (
+              <div className="flex min-w-0 flex-col lg:hidden" data-testid="workouts-months">
+                {historyMonths.map((group) => (
+                  <section key={group.monthKey} aria-label={getMonthLabel(new Date(`${group.monthKey}-01T12:00:00`))} className="min-w-0">
+                    <h2 className="g-lr-month">
+                      <b>{getMonthLabel(new Date(`${group.monthKey}-01T12:00:00`))}</b>
+                      <span className="g-num">
+                        {tn(group.items.length, '{count} run', '{count} runs')}
+                        {group.km > 0 ? ` · ${formatDistanceValue(group.km)} ${t('km')}` : ''}
+                      </span>
+                    </h2>
+                    <ul className="m-0 list-none p-0" aria-label={t('Workouts')}>
+                      {group.items.map(renderQuietRow)}
+                    </ul>
+                  </section>
+                ))}
+              </div>
+            ) : (
             <div className="flex min-w-0 flex-col gap-4 lg:hidden" data-testid="workouts-weeks">
               {historyWeeks.map((week) => (
                 <section key={week.weekStart} aria-label={week.header} className="flex min-w-0 flex-col gap-2">
@@ -677,6 +773,7 @@ export function Workouts() {
                 </section>
               ))}
             </div>
+            )}
 
             <GlassCard padding="none" className="hidden min-w-0 lg:block" data-testid="workouts-desktop">
               <WorkoutsTable
