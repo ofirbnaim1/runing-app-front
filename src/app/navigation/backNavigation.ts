@@ -7,6 +7,10 @@ export type BackNavigationState = {
   backNavigation?: BackNavigationTarget;
 };
 
+// The coach Today screen (/planning, day tab = ?tab=day). Detail screens a coach opens from it must list it
+// as an allowed origin, or Back falls to their fallback (the remembered athlete's page) instead.
+export const COACH_TODAY_ORIGIN: BackNavigationTarget = { to: '/planning', label: 'Today' };
+
 const APP_ORIGIN = 'https://runcompare.local';
 
 // The app's own-route check: a relative path on this origin, never "//host" or a backslash trick.
