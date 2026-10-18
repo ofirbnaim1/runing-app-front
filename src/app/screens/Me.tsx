@@ -115,6 +115,7 @@ export function Me() {
         <>
           <GoalsTimelineCard
             source={{ role: 'athlete' }}
+            titleClassName="g-h3"
             reloadKey={goalsReload}
             action={<button type="button" className="g-btn g-btn-sm" onClick={() => setGoalDialogOpen(true)} data-testid="me-add-goal">{t('Add goal')}</button>}
           />

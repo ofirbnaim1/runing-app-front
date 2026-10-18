@@ -71,6 +71,15 @@ export function buildPersonalBestTiles(
   });
 }
 
+/** "04:03-04:11/km" -> "4:03–4:11": the unit is shown once next to the threshold pace, and minutes carry no leading zero. */
+export function compactPace(text: string | null | undefined): string {
+  return (text ?? '')
+    .replace(/\s*\/\s*(?:km|ק"מ|ק״מ)\s*$/i, '')
+    .replace(/(^|[^\d])0(\d:)/g, '$1$2')
+    .replace(/(\d)\s*-\s*(\d)/, '$1–$2')
+    .trim();
+}
+
 export type DerivedPaces = {
   /** Threshold pace "4:12", or '' when unknown. The profile value wins; otherwise the T row of the table. */
   threshold: string;
@@ -85,7 +94,7 @@ export function deriveTrainingPaces(
   training: AthleteTrainingProfileDto | null | undefined,
 ): DerivedPaces {
   const rows = mapPaceTableForDisplay(training);
-  const pace = (code: string) => rows.find((row) => row.code.toUpperCase() === code)?.pace.replace(t('/km'), '') ?? '';
+  const pace = (code: string) => compactPace(rows.find((row) => row.code.toUpperCase() === code)?.pace);
   const fast = pace('T');
   return {
     threshold: thresholdPaceSeconds && thresholdPaceSeconds > 0 ? formatPaceSeconds(thresholdPaceSeconds) : fast,

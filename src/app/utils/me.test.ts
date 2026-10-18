@@ -4,6 +4,7 @@ import type { AthleteTrainingProfileDto, PersonalRecordSetDto } from '../api/con
 import * as i18n from '../i18n/i18n.ts';
 import {
   buildPersonalBestTiles,
+  compactPace,
   deriveTrainingPaces,
   formatMonthYear,
   formatRaceTime,
@@ -127,4 +128,12 @@ test('the gender question: athletes only, only when the server supports it and h
   assert.equal(shouldAskGender({ role: 'athlete', gender: '' }, storage, 'a@x.com'), false);
   // Another person on the same device is still asked.
   assert.equal(shouldAskGender({ role: 'athlete', gender: '' }, storage, 'b@x.com'), true);
+});
+
+test('compactPace drops the unit and the leading zero and keeps a range readable', () => {
+  assert.equal(compactPace('04:03-04:11/km'), '4:03–4:11');
+  assert.equal(compactPace('5:25/ק"מ'), '5:25');
+  assert.equal(compactPace('10:03'), '10:03');
+  assert.equal(compactPace('—'), '—');
+  assert.equal(compactPace(null), '');
 });

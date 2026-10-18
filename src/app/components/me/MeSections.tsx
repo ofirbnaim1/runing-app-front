@@ -25,7 +25,7 @@ const editButtonClass = 'g-btn g-btn-sm';
 function SectionHead({ id, title, action }: { id: string; title: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex min-w-0 items-center justify-between gap-3">
-      <h2 id={id} className="g-label m-0 min-w-0 break-words">{title}</h2>
+      <h2 id={id} className="g-h3 m-0 min-w-0 break-words">{title}</h2>
       {action}
     </div>
   );
@@ -52,7 +52,7 @@ export function MeIdentityCard({
   age?: number | null;
   onEdit?: () => void;
 }) {
-  const meta = [roleLabel, clubName].filter(Boolean).join(' · ');
+  const meta = [roleLabel, clubName, age != null ? t('Age {age}', { age }) : ''].filter(Boolean).join(' · ');
   return (
     <GlassCard as="section" padding="md" aria-label={t('My details')} data-testid="me-identity">
       <div className="flex min-w-0 items-center gap-4">
@@ -60,10 +60,7 @@ export function MeIdentityCard({
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="g-h3 m-0 break-words">{name}</p>
           {meta ? <p className="g-small g-sub m-0 break-words">{meta}</p> : null}
-          <p className="g-small g-muted m-0 break-all" dir="ltr" style={{ textAlign: 'start' }}>
-            {email}
-            {age != null ? <span dir="rtl"> · {t('Age {age}', { age })}</span> : null}
-          </p>
+          <p className="g-small g-muted m-0 break-all text-start" dir="ltr" style={{ unicodeBidi: 'isolate' }}>{email}</p>
         </div>
         {onEdit ? (
           <button type="button" className={`${editButtonClass} shrink-0`} onClick={onEdit} data-testid="me-edit-identity">
@@ -109,9 +106,9 @@ export function MeRunnerCard({
         </h3>
         <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4" data-testid="me-bests">
           {tiles.map((tile) => (
-            <li key={tile.key} className="g-tile flex min-w-0 flex-col gap-0.5 p-3" data-empty={tile.time ? undefined : 'true'}>
+            <li key={tile.key} className="g-tile flex min-w-0 flex-col gap-0.5 px-3 py-2.5" data-empty={tile.time ? undefined : 'true'}>
               <span className="g-label">{tile.label}</span>
-              <span dir="ltr" className={`g-num text-start text-[20px] font-semibold leading-tight ${tile.time ? 'text-g-text' : 'text-g-muted'}`}>{tile.time || '—'}</span>
+              <span dir="ltr" className={`g-num text-start text-[19px] font-semibold leading-tight ${tile.time ? 'text-g-text' : 'text-g-muted'}`}>{tile.time || '—'}</span>
               <span className="g-small g-muted">{tile.time ? (tile.date || t('No date')) : t('Not set')}</span>
               {tile.status ? <ToneBadge tone={tile.status === 'rejected' ? 'missed' : 'neutral'} plain>{personalRecordApprovalLabel(tile.status)}</ToneBadge> : null}
             </li>

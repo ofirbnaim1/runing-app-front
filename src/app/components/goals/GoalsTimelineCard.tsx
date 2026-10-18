@@ -20,7 +20,7 @@ type State =
  * The athlete's goals as a timeline (A, B, C races with date, distance and target time). Goal A drives
  * the paces: its pace table is shown as information and never replaces the athlete's real paces.
  */
-export function GoalsTimelineCard({ source, reloadKey = 0, action }: { source: GoalsSource; reloadKey?: number | string; action?: ReactNode }) {
+export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassName = 'g-label' }: { source: GoalsSource; reloadKey?: number | string; action?: ReactNode; titleClassName?: string }) {
   const [state, setState] = useState<State>({ status: 'loading' });
   const role = source.role;
   const athleteId = source.role === 'coach' ? source.athleteId : '';
@@ -46,7 +46,7 @@ export function GoalsTimelineCard({ source, reloadKey = 0, action }: { source: G
   return (
     <GlassCard as="section" aria-labelledby="goals-title" padding="md" className="flex min-w-0 flex-col gap-3" data-testid="goals-timeline-card">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <h2 id="goals-title" className="g-label m-0">{t('Goals')}</h2>
+        <h2 id="goals-title" className={`${titleClassName} m-0`}>{t('Goals')}</h2>
         {action}
       </div>
       {state.status === 'loading' ? <GlassLoadingState label={t('Loading goals...')} variant="inline" /> : null}
