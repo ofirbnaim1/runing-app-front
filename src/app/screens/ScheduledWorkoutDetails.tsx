@@ -58,6 +58,7 @@ const PROFILE_OPTIONS = { warmupCooldownAsEasy: true } as const;
 // Screens that may open this one and get Back to return to them.
 const BACK_ORIGINS = [
   { to: '/', label: tk('Home') },
+  { to: '/workouts', label: tk('Workouts') },
   { to: '/calendar', label: tk('Calendar') },
   { to: '/week', label: tk('My week') },
   { to: '/planning/athlete-view', label: GLOSSARY.athlete },

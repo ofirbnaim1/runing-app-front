@@ -27,7 +27,8 @@ export type LegacyRoute = {
 export const ME_PATH = '/me';
 
 export const LEGACY_ROUTES: readonly LegacyRoute[] = [
-  { from: '/week', to: '/calendar', status: 'wired', wave: '1', note: 'Calendar, week view (absorbs the "My week" screen); ?week=<day> still picks the week' },
+  { from: '/week', to: '/workouts', status: 'wired', wave: '1', note: 'Workouts, week view (absorbs the "My week" screen); ?week=<day> still picks the week' },
+  { from: '/calendar', to: '/workouts', status: 'wired', wave: '5', note: 'Workouts (the calendar and the history list are one athlete screen); ?date= and ?view= carry over' },
   { from: '/weekly', to: '/progress', status: 'wired', wave: '2', note: 'Progress, "Weekly" tab (the old weekly comparison screen)' },
   { from: '/profile', to: ME_PATH, status: 'wired', wave: '2', note: 'You (profile editing opens in a sheet)' },
   { from: '/settings', to: ME_PATH, status: 'wired', wave: '2', note: 'You (profile + settings)' },
