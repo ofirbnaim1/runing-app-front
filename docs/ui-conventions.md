@@ -107,3 +107,7 @@
 | `--t-stat` | 36px | 44px | 52px | מספרים גדולים (StatTile) |
 
 מימוש מומלץ: לעקוף ב-`@theme` של Tailwind v4 את `--text-xs/sm/base` בדסקטופ, כך ש-197 המופעים של `text-sm` ו-92 של `text-xs` גדלים בלי לגעת בכל רכיב, ואז להמיר את `text-[13.5px]` וחבריו (כ-135 מופעים) לטוקנים.
+
+### 5.4 רכיבי יסוד משותפים [קיים]
+
+`PageHeader` (כותרת גדולה שמתכווצת לסרגל דביק; השם = שם הפריט בתפריט), `CoachTopBar`, `StatusChip`, `WorkoutRow`, `DateNavigator`, `BottomSheet` (חלון קופץ אחד: גיליון תחתון במובייל, דיאלוג במרכז בדסקטופ; גם `DialogContent` לובש את אותו עור), טוקני טקסט `--t-*` ומחלקות `t-caption/t-small/t-cell/t-body/t-lead` במקום `text-[11.5px]`..`text-[13.5px]`, וכלל מרווחים (`.g-page-stack`, `--g-space-*`). תיעוד מלא: `docs/redesign-components.md`.
