@@ -13,6 +13,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../ui/dr
 import type { BoardMenuAction } from './board-actions';
 import type { BoardChip, BoardRow } from './board-grid';
 import { ChipMenuItems, GarminChipMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
+import { boardCellKey } from './board-grid';
+import { AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
+import { dayIndex } from './week-autofill.ts';
+import type { WeekAutofillApi } from './useWeekAutofill';
 
 // C5: the phone's board is day-first. A week strip picks the day; below it a row per athlete shows that
 // day's workout or a "+". The "+" opens the Library sheet and a pick places the workout at once (the
@@ -41,6 +45,10 @@ export type DayFirstViewProps = {
   onToggleKey: (assignment: AssignedWorkout) => void;
   /** The sticky bottom action: "Send to Garmin". */
   footer: ReactNode;
+  /** Week autofill: ghost suggestions, the week summary of each athlete, rest days. */
+  autofill: WeekAutofillApi;
+  onEditGhost: (athleteId: string, date: string) => void;
+  onToggleRestDay: (athleteId: string, date: string, rest: boolean) => void;
 };
 
 function weekDays(weekStart: string): string[] {
@@ -75,6 +83,9 @@ export function DayFirstView({
   onShowInList,
   onToggleKey,
   footer,
+  autofill,
+  onEditGhost,
+  onToggleRestDay,
 }: DayFirstViewProps) {
   const days = weekDays(weekStart);
   const sharedEvents = eventsOnDate(events.filter((event) => !event.athleteId), selectedDate);
@@ -138,12 +149,15 @@ export function DayFirstView({
               const cell = row.cells.find((item) => item.date === selectedDate);
               const chips = cell?.chips ?? [];
               const athleteEvents = eventsOnDate(events.filter((event) => event.athleteId === row.athleteId), selectedDate);
+              const ghosts = autofill.ghosts.get(boardCellKey(row.athleteId, selectedDate)) ?? [];
+              const isRest = chips.length === 0 && ghosts.length === 0 && autofill.restDaysFor(row.athleteId).includes(dayIndex(selectedDate));
               return (
                 <li
                   key={row.athleteId}
-                  className={`flex min-w-0 items-center gap-2.5 px-3.5 py-2.5 ${index > 0 ? 'border-t border-g-hair-soft' : ''}`}
+                  className={`flex min-w-0 flex-col gap-2 px-3.5 py-2.5 ${index > 0 ? 'border-t border-g-hair-soft' : ''}`}
                   data-day-row={row.athleteId}
                 >
+                  <div className="flex min-w-0 items-center gap-2.5">
                   <GlassAvatar name={row.name} size="sm" className="max-[380px]:hidden" />
                   <span className="min-w-0 flex-1 break-words text-start font-semibold text-g-text">{row.name}</span>
                   <div className="flex min-w-0 max-w-[58%] shrink-0 flex-col items-end gap-1.5">
@@ -163,8 +177,28 @@ export function DayFirstView({
                         />
                       </div>
                     ))}
+                    {ghosts.length > 0 ? (
+                      <div className="flex min-w-0 flex-col items-stretch gap-1.5" data-testid="day-ghosts">
+                        {ghosts.map((item) => (
+                          <GhostChip key={item.id} item={item} athleteName={row.name} onClick={() => onEditGhost(row.athleteId, selectedDate)} />
+                        ))}
+                      </div>
+                    ) : null}
+                    {isRest ? <RestBlock label={t('Cancel rest day on {day}', { day: formatDayLabel(selectedDate) })} onCancel={() => onToggleRestDay(row.athleteId, selectedDate, false)} /> : null}
                     {chips.length === 0 ? <AddButton name={row.name} date={selectedDate} onAdd={() => onAdd(row.athleteId, selectedDate)} /> : null}
                   </div>
+                  </div>
+                  <AthleteWeekSummary
+                    compact
+                    context={autofill.contextByAthlete.get(row.athleteId)}
+                    result={autofill.results.get(row.athleteId)}
+                    active={autofill.active}
+                    busy={autofill.busyIds.includes(row.athleteId)}
+                    rebalancing={Boolean(autofill.rebalancing[row.athleteId])}
+                    onSaveTarget={(km) => void autofill.saveTarget(row.athleteId, km)}
+                    onApprove={() => void autofill.approve([row.athleteId])}
+                    onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
+                  />
                 </li>
               );
             })}

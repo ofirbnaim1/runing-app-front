@@ -15,7 +15,7 @@ export type BoardToastState = {
 const AUTO_HIDE_MS = 8000;
 
 /** B15: the board's toast after a drop, with "Undo"; it hides itself after a few seconds. */
-export function BoardToast({ toast, onDismiss }: { toast: BoardToastState | null; onDismiss: () => void }) {
+export function BoardToast({ toast, onDismiss, raised = false }: { toast: BoardToastState | null; onDismiss: () => void; /** The sticky approval bar is showing: sit above it on desktop. */ raised?: boolean }) {
   useEffect(() => {
     if (!toast || toast.busy) return undefined;
     const timer = setTimeout(onDismiss, AUTO_HIDE_MS);
@@ -26,7 +26,7 @@ export function BoardToast({ toast, onDismiss }: { toast: BoardToastState | null
   return (
     <FixedLayer>
     <div
-      className="fixed inset-x-4 bottom-24 z-[70] mx-auto flex max-w-md min-w-0 items-center gap-2 rounded-g-md border border-g-hair bg-g-bg/95 px-4 py-2 shadow-lg backdrop-blur lg:bottom-6"
+      className={`fixed inset-x-4 bottom-24 z-[70] mx-auto flex max-w-md min-w-0 items-center gap-2 rounded-g-md border border-g-hair bg-g-bg/95 px-4 py-2 shadow-lg backdrop-blur ${raised ? 'lg:bottom-28' : 'lg:bottom-6'}`}
       role={toast.tone === 'error' ? 'alert' : 'status'}
       data-testid="board-toast"
     >

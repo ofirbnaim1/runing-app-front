@@ -48,6 +48,11 @@ import type {
   MarkAttentionHandledRequest,
   MarkAttentionHandledResponse,
   SetKeySessionRequest,
+  WeekAutofillApplyRequest,
+  WeekAutofillApplyResponse,
+  WeekAutofillContextQuery,
+  WeekAutofillContextResponse,
+  WeekAutofillSettingsRequest,
 } from './planning-contracts';
 import type {
   AthleteTrainingProfileDto,
@@ -65,13 +70,38 @@ import type {
   UpdateAthleteHrZonesRequest,
 } from './planning-contracts';
 
-export async function getAthleteWeeklyRunningTarget(athleteId: string) {
-  const response = await apiClient.get<WeeklyRunningTargetDto>(`/api/weekly-running-target/coach/athletes/${athleteId}`);
+/** `weekStart` (a Sunday, yyyy-MM-dd) is optional: without it the server uses the current week. */
+export async function getAthleteWeeklyRunningTarget(athleteId: string, weekStart?: string) {
+  const response = await apiClient.get<WeeklyRunningTargetDto>(`/api/weekly-running-target/coach/athletes/${athleteId}`, {
+    params: weekStart ? { weekStart } : undefined,
+  });
   return response.data;
 }
 
-export async function updateAthleteWeeklyRunningTarget(athleteId: string, targetKm: number) {
-  const response = await apiClient.put<WeeklyRunningTargetDto>(`/api/weekly-running-target/coach/athletes/${athleteId}`, { targetKm });
+export async function updateAthleteWeeklyRunningTarget(athleteId: string, targetKm: number, weekStart?: string) {
+  const response = await apiClient.put<WeeklyRunningTargetDto>(
+    `/api/weekly-running-target/coach/athletes/${athleteId}`,
+    { targetKm },
+    { params: weekStart ? { weekStart } : undefined },
+  );
+  return response.data;
+}
+
+/** A: everything the week-autofill engine needs for the club's athletes (or a group / list). */
+export async function getWeekAutofillContext(query: WeekAutofillContextQuery) {
+  const response = await apiClient.get<WeekAutofillContextResponse>('/api/coach/week-autofill/context', { params: query });
+  return response.data;
+}
+
+/** B: bulk save of weekly targets and the athletes' autofill settings (rest days, long-run day, easy target). */
+export async function saveWeekAutofillSettings(payload: WeekAutofillSettingsRequest) {
+  const response = await apiClient.put<WeekAutofillContextResponse>('/api/coach/week-autofill/settings', payload);
+  return response.data;
+}
+
+/** C: creates the approved runs in one assignment batch (one push per athlete, nothing sent to Garmin). */
+export async function applyWeekAutofill(payload: WeekAutofillApplyRequest) {
+  const response = await apiClient.post<WeekAutofillApplyResponse>('/api/coach/week-autofill/apply', payload);
   return response.data;
 }
 

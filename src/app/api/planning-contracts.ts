@@ -218,6 +218,8 @@ export interface AssignedWorkout extends AuditMetadata {
   compliance?: WorkoutComplianceSummaryDto | null;
   /** B5: a session the coach marked as key; missing one raises `missed_key_session`. Absent on older backends. */
   isKeySession?: boolean;
+  /** Where the assignment came from, e.g. "week_autofill" for an approved autofill run; null/absent otherwise. */
+  origin?: string | null;
 }
 
 export interface AssignmentGarminSendResponse {
@@ -955,4 +957,97 @@ export interface TrainingPlanApplyResponse {
   assignmentBatchId?: string | null;
   conflicts: TrainingPlanConflict[];
   problems: TrainingPlanProblem[];
+}
+
+// ---- Week autofill (A: context, B: settings, C: apply) -------------------------------------------------
+
+export type AutofillEasyMode = 'pace' | 'hr';
+export type AutofillBlockReason = 'unavailable' | 'race';
+
+export interface WeekAutofillEasyTarget {
+  mode: AutofillEasyMode;
+  /** Slow end of the Easy zone (sec/km); null when it cannot be resolved. */
+  easySlowPaceSeconds: number | null;
+  vdot: number | null;
+  hrLow: number;
+  hrHigh: number;
+  maxHr: number | null;
+}
+
+export interface WeekAutofillAthleteContext {
+  athleteId: string;
+  targetKm: number | null;
+  /** True when no history entry exists exactly for this week (the target continues from an earlier week). */
+  targetIsCarried: boolean;
+  previousWeekTargetKm: number | null;
+  previousWeekCompletedKm: number | null;
+  completedKm: number;
+  unplannedRuns: Array<{ date: string; distanceKm: number }>;
+  /** Standing default rest days, 0 = Sunday .. 6 = Saturday. */
+  restDays: number[];
+  /** Per-week override; null = use restDays. */
+  restDaysThisWeek: number[] | null;
+  /** 6 = Saturday (default) or 5 = Friday. */
+  longRunDay: number;
+  easyTarget: WeekAutofillEasyTarget;
+  blockedDates: Array<{ date: string; reason: AutofillBlockReason }>;
+}
+
+export interface WeekAutofillContextResponse {
+  weekStart: string;
+  today: string;
+  athletes: WeekAutofillAthleteContext[];
+}
+
+export interface WeekAutofillContextQuery {
+  clubId: string;
+  coachEmail: string;
+  weekStart: string;
+  groupId?: string;
+  athleteIds?: string;
+}
+
+export interface WeekAutofillSettingsItem {
+  athleteId: string;
+  targetKm?: number;
+  restDays?: number[];
+  restDaysThisWeek?: number[];
+  clearRestDaysThisWeek?: boolean;
+  longRunDay?: number;
+  easyTargetMode?: AutofillEasyMode;
+  easyHrLow?: number;
+  easyHrHigh?: number;
+}
+
+export interface WeekAutofillSettingsRequest extends PlanningOwnershipInput {
+  weekStart: string;
+  items: WeekAutofillSettingsItem[];
+}
+
+export type WeekAutofillRunTarget =
+  | { mode: 'pace'; paceSeconds: number }
+  | { mode: 'hr'; hrLow: number; hrHigh: number }
+  | { mode: 'none' };
+
+export interface WeekAutofillApplyRun {
+  date: string;
+  distanceKm: number;
+  kind: 'easy' | 'long';
+  slot: 'single' | 'morning' | 'evening';
+  name: string;
+  code: string;
+  target: WeekAutofillRunTarget;
+}
+
+export interface WeekAutofillApplyRequest extends PlanningOwnershipInput {
+  weekStart: string;
+  replaceAssignmentIds?: string[];
+  athletes: Array<{ athleteId: string; runs: WeekAutofillApplyRun[] }>;
+}
+
+export interface WeekAutofillApplyResponse {
+  assignmentBatchId: string;
+  createdCount: number;
+  cancelledCount: number;
+  items: AssignedWorkout[];
 }
