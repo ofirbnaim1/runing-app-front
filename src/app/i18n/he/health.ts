@@ -44,4 +44,8 @@ export const healthHe: Dictionary = {
   'Download the signed document': 'הורדת המסמך החתום',
   'Preparing…': 'מכינים…',
   'Only the assigned coach and the club owner can open the signed document.': 'רק המאמן המשויך ובעל המועדון יכולים לפתוח את המסמך החתום.',
+  // Three-step declaration (redesign A9)
+  Read: 'קריאה',
+  Questions: 'שאלון',
+  Sign: 'חתימה',
 };
