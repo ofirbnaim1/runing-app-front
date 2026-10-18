@@ -40,10 +40,9 @@ test('the Move to… picker opens on the workout’s week and cannot pick its cu
 test('every scheduled workout can be moved with the day picker, from the board and from the list', () => {
   const scheduled = read('src/app/screens/PlanningAssignments.tsx');
 
-  // Board cards: a 44px "Move to…" button above the card link.
-  assert.match(scheduled, /const move = resolveBoardCardMove\(group, uniformBatchIds\);/);
-  assert.match(scheduled, /className="g-icon-btn relative z-10 self-end"\s+title=\{t\('Move to…'\)\}\s+aria-label=\{t\('Move \{name\} \(\{recipient\}\) to another day'/);
-  assert.match(scheduled, /onClick=\{\(\) => openBoardCardMove\(move\)\}/);
+  // Board: a workout's menu has "Move to another date", which opens this same picker (desktop chips and phone day rows).
+  assert.match(scheduled, /onMoveTo=\{openRescheduleDialog\}/);
+  assert.match(read('src/app/components/coach-board/BoardChipParts.tsx'), /move: tk\('Move to another date'\)/);
   // List rows: the menu says "Move to…".
   for (const label of ['Move to…', 'Move this athlete to…', 'Move all athletes to…']) {
     assert.match(scheduled, new RegExp(`<DropdownMenuItem onClick=\\{[^\\n]*\\}>\\s*\\{t\\('${label}'\\)\\}\\s*</DropdownMenuItem>`), label);

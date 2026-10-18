@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate } from 'react-router';
 import * as HoverCard from '@radix-ui/react-hover-card';
-import { AlertTriangle, Check, ChevronLeft, ChevronRight, CloudUpload, GripVertical, Library, Plus, Star } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GripVertical, Library, MoreHorizontal, Plus, Search, Star, X } from 'lucide-react';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import {
   DropdownMenu,
@@ -11,7 +11,7 @@ import {
 } from '../ui/dropdown-menu';
 import { describeBoardDay, formatWeekRange } from '../planning/assignment-board';
 import { formatDayLabel, shiftWeeks, startOfWeek } from '../planning/schedule-weeks';
-import { canToggleKeySession, getKeySessionMenuLabel, isKeySession } from '../planning/key-session';
+import { countScheduledAthletes, filterRowsByName } from './day-first';
 import { t, tk, tn } from '../../i18n/i18n.ts';
 import {
   assignPlannedWorkout,
@@ -26,7 +26,6 @@ import type { AssignedWorkout, WorkoutTemplate, WorkoutTemplateFolder } from '..
 import {
   boardCellKey,
   buildCoachBoard,
-  isPendingId,
   type BoardChip,
   type BoardChipTone,
   type CoachBoardAthlete,
@@ -53,16 +52,17 @@ import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
 import { eventsOnDate } from '../calendar-events/calendar-events';
 import { isDayInSelection, type RangeSelection } from '../planning/range-ops';
 import { GarminBulkSend } from './GarminBulkSend';
-import { GlassCard } from '../glass';
+import { AppSelect, GlassAvatar, GlassCard } from '../glass';
 import { LibraryBrowser } from './LibraryBrowser';
 import { WorkoutPickerSheet } from './WorkoutPickerSheet';
 import { DuplicateWorkoutDialog, RemoveWorkoutDialog } from './BoardActionDialogs';
 import { BoardChipPreview } from './BoardChipPreview';
+import { ChipMenuItems, GarminChipMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
+import { DayFirstView } from './DayFirstView';
 import { useLibraryPrefs } from './useLibraryPrefs';
 import { useIsDesktopShell } from '../shell/ShellSlots';
 import {
   assignmentContentPayload,
-  availableBoardActions,
   describeDuplicated,
   describeRemoved,
   describeReplaced,
@@ -78,6 +78,14 @@ import { replaceAssignment as mergeAssignment } from '../planning/assignment-edi
 // workouts drag from the side panel onto any cell (POST workout-templates/{id}/assignments).
 // Both apply at once and roll back on an error; the toast offers Undo. Keyboard and screen
 // readers use each chip's menu ("Move to…") and each cell's "+" (the schedule dialog).
+
+export type BoardMenuEntry = {
+  key: string;
+  label: string;
+  icon?: ReactNode;
+  onSelect: () => void;
+  pressed?: boolean;
+};
 
 type AssignmentsUpdater = (updater: (current: AssignedWorkout[]) => AssignedWorkout[]) => void;
 
@@ -98,30 +106,24 @@ export type CoachBoardProps = {
   onScheduleCell: (athleteId: string, date: string) => void;
   /** Reloads the week after an Undo that could not be applied locally. */
   onReload: () => void;
-  /** Extra toolbar buttons (the screen's "Copy this week to…"). */
-  actions?: ReactNode;
+  /** The ⋯ menu: copy week, select days, add event, schedule dialog, list, refresh. */
+  menuActions?: ReadonlyArray<BoardMenuEntry>;
+  /** The one group filter (a chip on a phone, a select on desktop). */
+  groups?: ReadonlyArray<{ groupId: string; name: string }>;
+  groupId?: string;
+  onGroupChange?: (groupId: string) => void;
+  /** The day a phone shows (one day at a time). */
+  selectedDate: string;
+  onSelectedDateChange: (date: string) => void;
+  /** Set when the board is narrowed to one athlete (a deep link); the chip clears it. */
+  athleteFilterLabel?: string;
+  onClearAthleteFilter?: () => void;
   /** Races, notes and unavailable spans of the week: an athlete's own show in their cells, club-wide and group ones in the day header. */
   events?: ReadonlyArray<CalendarEvent>;
   onEventClick?: (event: CalendarEvent) => void;
   /** "Select days" mode: tapping a day header picks the range (first and last day). */
   rangeSelection?: RangeSelection;
   onToggleRangeDay?: (date: string) => void;
-};
-
-const TONE_DOT: Record<BoardChipTone, string> = {
-  actual: 'bg-actual',
-  partial: 'bg-partial',
-  missed: 'bg-missed',
-  planned: 'bg-planned',
-  neutral: 'bg-g-muted',
-};
-
-const TONE_TEXT: Record<BoardChipTone, string> = {
-  actual: 'text-actual',
-  partial: 'text-partial',
-  missed: 'text-missed',
-  planned: 'text-g-text-2',
-  neutral: 'text-g-muted',
 };
 
 let toastCounter = 0;
@@ -142,7 +144,14 @@ export function CoachBoard({
   onToggleKey,
   onScheduleCell,
   onReload,
-  actions,
+  menuActions = [],
+  groups = [],
+  groupId = '',
+  onGroupChange,
+  selectedDate,
+  onSelectedDateChange,
+  athleteFilterLabel = '',
+  onClearAthleteFilter,
   events = [],
   onEventClick,
   rangeSelection = null,
@@ -369,47 +378,119 @@ export function CoachBoard({
   const draggedId = drag?.payload.kind === 'chip' ? drag.payload.assignmentId : '';
 
   const thisWeek = startOfWeek(today);
+  const [search, setSearch] = useState('');
+  const visibleRows = useMemo(() => filterRowsByName(board.rows, search), [board.rows, search]);
+  const groupOptions = useMemo(
+    () => [{ value: '', label: t('All groups') }, ...groups.map((group) => ({ value: group.groupId, label: group.name }))],
+    [groups],
+  );
+  const dayCount = useMemo(() => countScheduledAthletes(visibleRows, selectedDate), [selectedDate, visibleRows]);
+  const rangeLabel = formatWeekRange(weekStart);
+  const weekNav = (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <button type="button" className="g-icon-btn shrink-0" aria-label={t('Previous week')} onClick={() => onWeekChange(shiftWeeks(weekStart, -1))}>
+        <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
+      </button>
+      <button type="button" className="g-icon-btn shrink-0" aria-label={t('Next week')} onClick={() => onWeekChange(shiftWeeks(weekStart, 1))}>
+        <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
+      </button>
+      <span className="g-h3 g-num min-w-0 whitespace-nowrap" aria-live="polite">{rangeLabel}</span>
+      {weekStart !== thisWeek ? (
+        <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => onWeekChange(thisWeek)}>{t('This week')}</button>
+      ) : null}
+    </div>
+  );
+  const moreMenu = menuActions.length > 0 ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" className="g-icon-btn shrink-0" aria-label={t('More actions')} title={t('More actions')} data-testid="board-more-menu">
+          <MoreHorizontal aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={8} className="z-[60] w-56">
+        {menuActions.map((entry) => (
+          <DropdownMenuItem key={entry.key} onClick={entry.onSelect} aria-pressed={entry.pressed}>
+            {entry.icon}
+            {entry.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : null;
+  const athleteChip = athleteFilterLabel ? (
+    <button type="button" className="g-btn g-btn-sm shrink-0" onClick={onClearAthleteFilter} aria-label={t('Clear the athlete filter')}>
+      {athleteFilterLabel}
+      <X aria-hidden="true" />
+    </button>
+  ) : null;
+  const groupSelect = onGroupChange && groups.length > 0 ? (
+    <AppSelect value={groupId} onChange={onGroupChange} options={groupOptions} aria-label={t('Group')} className="min-w-0 sm:w-48" data-testid="board-group-select" />
+  ) : null;
 
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t('Board')} data-testid="coach-board">
-      {/* Sticky strip: the week and the Garmin send button stay in view while the board scrolls (S7-09). */}
-      <div className="sticky top-2 z-30 flex min-w-0 items-center justify-between gap-2 rounded-g-md bg-g-bg/90 py-1 backdrop-blur" data-testid="coach-board-header">
-        <div className="flex min-w-0 items-center gap-2">
-          <button type="button" className="g-icon-btn shrink-0" aria-label={t('Previous week')} onClick={() => onWeekChange(shiftWeeks(weekStart, -1))}>
-            <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
+      {isDesktop ? (
+        /* One row: week, group, search, the ⋯ menu, the Library and the Garmin send (C5). */
+        <div className="sticky top-2 z-30 flex min-w-0 flex-wrap items-center gap-2 rounded-g-md bg-g-bg/90 py-1 backdrop-blur" data-testid="coach-board-header">
+          {weekNav}
+          {loading ? <span className="g-small g-muted">{t('Loading…')}</span> : null}
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {groupSelect}
+            <label className="g-search h-11 min-w-0 max-w-64 flex-1">
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="sr-only">{t('Search athletes')}</span>
+              <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t('Search athletes')} data-testid="board-search" />
+            </label>
+            {athleteChip}
+          </div>
+          {moreMenu}
+          <button
+            type="button"
+            className={`g-icon-btn shrink-0 ${libraryOpen ? 'g-btn-accent' : ''}`}
+            aria-expanded={libraryOpen}
+            aria-controls="coach-board-library"
+            aria-label={t('Library')}
+            title={t('Library')}
+            onClick={() => setLibraryOpen((open) => !open)}
+          >
+            <Library aria-hidden="true" />
           </button>
-          <button type="button" className="g-icon-btn shrink-0" aria-label={t('Next week')} onClick={() => onWeekChange(shiftWeeks(weekStart, 1))}>
-            <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
-          </button>
-          <span className="g-h3 g-num min-w-0 whitespace-nowrap max-sm:sr-only" aria-live="polite">{formatWeekRange(weekStart)}</span>
-          {loading ? <span className="g-small g-muted max-sm:hidden">{t('Loading…')}</span> : null}
+          <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} />
         </div>
-        <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} />
-      </div>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {actions}
-        {weekStart !== thisWeek ? (
-          <button type="button" className="g-btn" onClick={() => onWeekChange(thisWeek)}>{t('This week')}</button>
-        ) : null}
-        <button
-          type="button"
-          className={`g-btn ${libraryOpen ? 'g-btn-accent' : ''}`}
-          aria-expanded={libraryOpen}
-          aria-controls="coach-board-library"
-          onClick={() => setLibraryOpen((open) => !open)}
-        >
-          <Library aria-hidden="true" />
-          {t('Library')}
-        </button>
-      </div>
+      ) : (
+        <DayFirstView
+          weekStart={weekStart}
+          today={today}
+          rows={visibleRows}
+          selectedDate={selectedDate}
+          onSelectedDateChange={(date) => { onSelectedDateChange(date); onToggleRangeDay?.(date); }}
+          rangeSelection={rangeSelection}
+          events={events}
+          onEventClick={onEventClick}
+          weekNav={weekNav}
+          moreMenu={moreMenu}
+          groupSelect={groupSelect}
+          athleteChip={athleteChip}
+          loading={loading}
+          dayCount={dayCount}
+          openChipId={openChipId}
+          onOpenChipChange={setOpenChipId}
+          onAdd={(athleteId, date) => setPicker({ kind: 'place', athleteId, date })}
+          onAction={runMenuAction}
+          onShowInList={onShowInList}
+          onToggleKey={onToggleKey}
+          footer={<GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} className="w-full" />}
+        />
+      )}
 
+      {isDesktop ? (
       <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start">
         <div
           ref={scrollRef}
           className="g-glass min-w-0 flex-1 overflow-x-auto rounded-g-lg border border-g-hair-soft"
           data-testid="coach-board-scroll"
         >
-          {board.rows.length === 0 ? (
+          {visibleRows.length === 0 ? (
             <p className="g-small g-muted m-0 p-4">{t('No athletes match these filters.')}</p>
           ) : (
             <table className="w-full min-w-[46rem] border-separate border-spacing-0 text-start">
@@ -453,7 +534,7 @@ export function CoachBoard({
                 </tr>
               </thead>
               <tbody>
-                {board.rows.map((row) => (
+                {visibleRows.map((row) => (
                   <tr key={row.athleteId}>
                     <th scope="row" className="sticky start-0 z-10 w-36 min-w-36 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top">
                       <span className="block truncate text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
@@ -538,41 +619,28 @@ export function CoachBoard({
               <span className="g-h3">{t('Library')}</span>
               <button type="button" className="g-btn g-btn-sm" onClick={() => setLibraryOpen(false)}>{t('Collapse')}</button>
             </div>
-            <p className="g-small g-muted m-0">{t('Drag a workout onto a day. On a phone, press and hold first. Or use + in a day.')}</p>
-            {isDesktop ? (
-              <LibraryBrowser
-                mode="drag"
-                templates={activeTemplates}
-                folders={folders}
-                favorites={prefs.favorites}
-                recent={prefs.recent}
-                onToggleFavorite={prefs.toggleFavorite}
-                isDragging={isActive}
-                onBeginDrag={(template, event) => begin({ kind: 'template', templateId: template.templateId, name: template.name }, event)}
-                listClassName="lg:max-h-[calc(100dvh-14rem)]"
-              />
-            ) : activeTemplates.length === 0 ? (
-              <p className="g-small g-sub m-0">{t('Your Library is empty.')}</p>
-            ) : (
-              <ul className="m-0 flex min-w-0 list-none gap-1.5 overflow-x-auto p-0">
-                {activeTemplates.map((template) => (
-                  <li key={template.templateId} className="shrink-0">
-                    <LibraryItem
-                      name={template.name}
-                      isDragging={isActive}
-                      onPointerDown={(event) => begin({ kind: 'template', templateId: template.templateId, name: template.name }, event)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <p className="g-small g-muted m-0">{t('Drag a workout onto a day, or use + in a day.')}</p>
+            <LibraryBrowser
+              mode="drag"
+              templates={activeTemplates}
+              folders={folders}
+              favorites={prefs.favorites}
+              recent={prefs.recent}
+              onToggleFavorite={prefs.toggleFavorite}
+              isDragging={isActive}
+              onBeginDrag={(template, event) => begin({ kind: 'template', templateId: template.templateId, name: template.name }, event)}
+              listClassName="lg:max-h-[calc(100dvh-14rem)]"
+            />
           </GlassCard>
         ) : null}
       </div>
+      ) : null}
 
-      <p className="g-small g-muted m-0">
-        {t('Drag a workout to another day to move it. Or open it for “Move to…”, and use + to schedule on a day.')}
-      </p>
+      {isDesktop ? (
+        <p className="g-small g-muted m-0">
+          {t('Drag a workout to another day to move it. Or open it for “Move to…”, and use + to schedule on a day.')}
+        </p>
+      ) : null}
 
       {drag ? (
         <div
@@ -652,14 +720,6 @@ type BoardChipButtonProps = {
   previewEnabled: boolean;
 };
 
-const ACTION_LABELS: Record<BoardMenuAction, string> = {
-  open: tk('Open'),
-  replace: tk('Replace'),
-  move: tk('Move to another date'),
-  duplicate: tk('Duplicate'),
-  remove: tk('Remove'),
-};
-
 function BoardChipButton({
   chip,
   open,
@@ -675,10 +735,8 @@ function BoardChipButton({
   previewEnabled,
 }: BoardChipButtonProps) {
   const [hovered, setHovered] = useState(false);
-  const menuActions = availableBoardActions(chip.assignment, chip.pending);
   const ref = useTouchDragGuard<HTMLButtonElement>(isDragging);
   const assignment = chip.assignment;
-  const canToggleKey = !chip.pending && canToggleKeySession(assignment);
   // Enter and Space open the menu through the trigger's own key handling; a click that follows
   // such a key press is skipped. Screen-reader clicks (no key press) still open it.
   const keyToggledRef = useRef(false);
@@ -742,62 +800,14 @@ function BoardChipButton({
       </HoverCard.Portal>
      </HoverCard.Root>
       <DropdownMenuContent align="start" sideOffset={6} className="z-[60] w-56" data-testid="board-chip-menu">
-        {menuActions.map((action) => (
-          <DropdownMenuItem
-            key={action}
-            className={action === 'remove' ? 'text-missed focus:text-missed' : undefined}
-            onClick={() => { onOpenChange(false); onAction(action); }}
-          >
-            {t(ACTION_LABELS[action])}
-          </DropdownMenuItem>
-        ))}
-        {canToggleKey ? (
-          <DropdownMenuItem onClick={() => { onOpenChange(false); onToggleKey(); }}>
-            {getKeySessionMenuLabel(isKeySession(assignment))}
-          </DropdownMenuItem>
-        ) : null}
-        <DropdownMenuItem onClick={() => { onOpenChange(false); onShowInList(); }}>
-          {t('Show in list')}
-        </DropdownMenuItem>
+        <ChipMenuItems
+          assignment={assignment}
+          pending={chip.pending}
+          onAction={(action) => { onOpenChange(false); onAction(action); }}
+          onToggleKey={() => { onOpenChange(false); onToggleKey(); }}
+          onShowInList={() => { onOpenChange(false); onShowInList(); }}
+        />
       </DropdownMenuContent>
     </DropdownMenu>
   );
-}
-
-function LibraryItem({
-  name,
-  isDragging,
-  onPointerDown,
-}: {
-  name: string;
-  isDragging: () => boolean;
-  onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
-}) {
-  const ref = useTouchDragGuard<HTMLDivElement>(isDragging);
-  return (
-    <div
-      ref={ref}
-      className="flex min-h-11 min-w-36 cursor-grab select-none items-center gap-2 rounded-g-sm border border-g-hair bg-white/[0.04] px-2.5 py-2 text-sm text-g-text [-webkit-touch-callout:none] hover:border-g-hair-strong active:cursor-grabbing"
-      onPointerDown={onPointerDown}
-      onContextMenu={(event) => event.preventDefault()}
-    >
-      <GripVertical className="h-3.5 w-3.5 shrink-0 text-g-muted" aria-hidden="true" />
-      <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
-    </div>
-  );
-}
-
-/** Garmin delivery of a board chip: waiting to be sent, on Garmin, or failed. Nothing for cancelled or finished ones. */
-function GarminChipMark({ assignment }: { assignment: AssignedWorkout }) {
-  if ((assignment.status ?? 'assigned') !== 'assigned' || isPendingId(assignment.assignedWorkoutId)) return null;
-  if (assignment.deliveryStatus === 'not_sent') {
-    return <CloudUpload className="h-3.5 w-3.5 shrink-0 text-g-muted" aria-label={t('Waiting to be sent to Garmin')} data-garmin-mark="not_sent" />;
-  }
-  if (assignment.deliveryStatus === 'failed') {
-    return <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-missed" aria-label={t('Sending to Garmin failed')} data-garmin-mark="failed" />;
-  }
-  if (assignment.deliveryStatus === 'sent') {
-    return <Check className="h-3.5 w-3.5 shrink-0 text-actual" aria-label={t('Sent to Garmin')} data-garmin-mark="sent" />;
-  }
-  return null;
 }

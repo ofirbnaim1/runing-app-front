@@ -61,5 +61,9 @@ export const schedulingHe: Dictionary = {
   Folders: 'תיקיות',
   'Remove {name} from favorites': 'הסרת {name} מהמועדפים',
   'Add {name} to favorites': 'הוספת {name} למועדפים',
+  // C5: day-first board and the one-row toolbar
+  '{count} of {total} scheduled': '{count} מתוך {total} משובצים',
+  'Athletes on {day}': 'ספורטאים · {day}',
+  'Clear the athlete filter': 'ניקוי סינון הספורטאי/ת',
   'More scheduling options…': 'אפשרויות תזמון נוספות…',
 };

@@ -10,13 +10,14 @@ test('the week board uses Sunday-start weeks, like copy week and the coach hub',
 
   assert.equal(scheduled.includes('startOfIsoWeek'), false);
   assert.match(scheduled, /useState\(\(\) => startOfWeek\(todayIsoDate\(\)\)\)/);
-  assert.match(scheduled, /setWeekStart\(startOfWeek\(today\)\)/);
+  assert.match(scheduled, /onWeekChange=\{\(next\) => \{ setWeekStart\(next\); setSelectedDate\(pickSelectedDate\(next, today\)\); \}\}/);
 });
 
 test('"Copy this week to…" copies the visible week, next week by default, with the filter or the whole club', () => {
   const scheduled = read('src/app/screens/PlanningAssignments.tsx');
 
-  assert.match(scheduled, /onClick=\{openCopyDialog\}>\s*<CopyPlus aria-hidden="true" \/>\s*\{t\('Copy this week to…'\)\}/);
+  // The board's ⋯ menu carries "Copy week".
+  assert.match(scheduled, /key: 'copy', label: t\('Copy week'\), icon: <CopyPlus aria-hidden="true" \/>, onSelect: openCopyDialog/);
   assert.match(scheduled, /setCopyTargetWeek\(defaultCopyTarget\(weekStart\)\)/);
   assert.match(scheduled, /setCopyScope\(copyFilterScope \? 'filter' : 'club'\)/);
   assert.match(scheduled, /copyAssignmentWeek\(buildCopyWeekRequest\(\{\s*owner: \{ clubId, coachEmail \},\s*sourceWeekStart: weekStart,\s*targetWeekStart: copyTargetWeek,\s*scope: copyScope,\s*filter: \{ athleteId: filters\.athleteId, groupId: filters\.groupId \},/);

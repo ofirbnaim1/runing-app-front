@@ -13,7 +13,7 @@ test('Scheduled workouts: select days, the range sheet and the event sheet are w
   const page = read('src/app/screens/PlanningAssignments.tsx');
   assert.match(page, /<RangeOpsDialog/);
   assert.match(page, /<CalendarEventDialog/);
-  assert.match(page, /toggleRangeDay\(current, day\.date\)/);
+  assert.match(page, /toggleRangeDay\(current, date\)/);
   assert.match(page, /onToggleRangeDay=\{selectMode \?/);
   assert.match(page, /undoAssignmentRange\(undoBody\)/);
   assert.match(page, /data-testid="range-select-bar"/);

@@ -43,6 +43,7 @@ export type GarminBulkSendProps<T extends AssignmentLike> = {
   onAssignmentsChange: (updater: (current: T[]) => T[]) => void;
   /** Reloads the week from the server once a run is over. */
   onReload: () => void;
+  className?: string;
 };
 
 type Phase = 'review' | 'sending' | 'done';
@@ -54,6 +55,7 @@ export function GarminBulkSend<T extends AssignmentLike>({
   today,
   onAssignmentsChange,
   onReload,
+  className = '',
 }: GarminBulkSendProps<T>) {
   const local = useMemo(() => countPendingGarmin(assignments, today), [assignments, today]);
   const localRef = useRef(local);
@@ -152,7 +154,7 @@ export function GarminBulkSend<T extends AssignmentLike>({
     <>
       <button
         type="button"
-        className="g-btn g-btn-accent relative"
+        className={`g-btn g-btn-accent relative ${className}`}
         disabled={badge === 0}
         onClick={() => void openSheet()}
         data-testid="garmin-bulk-send"
