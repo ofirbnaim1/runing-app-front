@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router';
-import { BottomSheet, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { ChevronRight, Shield } from 'lucide-react';
+import { BottomSheet, GlassCard, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { ClubLogoCard } from '../components/club/ClubLogoCard';
@@ -11,7 +12,7 @@ import { MeAccountCard, MeAppCard, MeGuideCard, MeIdentityCard, MeRunnerCard, Me
 import { fetchMyProfile, fetchMyTrainingProfile } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../api/contracts';
-import { resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
+import { isGlobalOwner, resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
 import { formatUserRole } from '../utils/formatters';
 import { toLocalIsoDay } from '../utils/coachGlass';
 import { t } from '../i18n/i18n.ts';
@@ -124,6 +125,15 @@ export function Me() {
         age={isAthlete ? profile?.age : null}
         onEdit={profile ? () => setEditing('identity') : undefined}
       />
+      {isGlobalOwner(authContext) ? (
+        <GlassCard padding="sm">
+          <Link to="/owner" className="flex min-h-12 w-full min-w-0 items-center gap-3 text-start no-underline text-g-text hover:text-g-accent" data-testid="me-owner-row">
+            <Shield className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{t('System management')}</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+          </Link>
+        </GlassCard>
+      ) : null}
       {isAthlete ? (
         <>
           <GoalsTimelineCard

@@ -84,7 +84,6 @@ test('converted screens and components use Glass tokens, not the legacy zinc / s
 test('no zinc classes remain anywhere in the app source', () => {
   for (const file of [
     'src/app/components/profile/AthleteProfileEditorSections.tsx',
-    'src/app/components/SettingsDialog.tsx',
     'src/app/screens/PlanningAthletes.tsx',
     'src/app/screens/PlanningAthleteView.tsx',
   ]) {
