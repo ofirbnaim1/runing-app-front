@@ -11,7 +11,6 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { shouldBlockLeave } from './unsavedChangesState';
-import { FixedLayer } from '../shell/FixedLayer';
 import { t } from '../../i18n/i18n.ts';
 
 type UnsavedChangesBarProps = {
