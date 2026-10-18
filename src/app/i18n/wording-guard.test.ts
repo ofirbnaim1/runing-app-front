@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import test from 'node:test';
-import { heDictionary } from './he/index.ts';
+import { dictionaryParts, heDictionary } from './he/index.ts';
 
 // Wording guard (approved redesign, "one language"). The wording dictionary lives in docs/ui-conventions.md
 // section 1: one name per concept across the whole app. This test fails the build when an OLD variant comes
@@ -25,7 +25,7 @@ type Rule = {
 const WORDING_RULES: readonly Rule[] = [
   { id: 'unplanned-free-run', message: 'an unscheduled run is "לא מתוכנן", never "ריצה חופשית"', value: /ריצה חופשית/ },
   { id: 'unplanned-garmin-tag', message: 'no "ריצת Garmin" tag: an unscheduled run has one tag, "לא מתוכנן"', value: /ריצת\s*(?:Garmin|גרמין)/ },
-  { id: 'status-done', message: 'a done workout is "בוצע", not "הושלם"', value: /הושלמ/ },
+  { id: 'status-done', message: 'a done workout is "בוצע", not "הושלם"', value: /הושל[םמ]/ },
   { id: 'status-missed', message: 'a workout that did not happen is "לא בוצע", not "הוחמץ"', value: /הוחמ[צץ]/ },
   { id: 'english-workouts', message: 'counts are Hebrew ("3 אימונים"), never "3 workouts"', value: /\bworkouts?\b/i, ignore: /\{\w+\}|Workout import/g },
   { id: 'recorded-laps', message: 'the activity block title is "פרטי הפעילות", not "הקפות מוקלטות"', value: /הקפות מוקלטות|הקפה מוקלטת/ },
@@ -64,15 +64,18 @@ function forms(value: string | { one: string; two?: string; other: string }): st
   return typeof value === 'string' ? [value] : [value.one, value.two ?? '', value.other].filter(Boolean);
 }
 
+// Every entry of every dictionary FILE: the merged dictionary keeps only the last copy of a repeated key.
+const allEntries = Object.entries(dictionaryParts).flatMap(([part, dictionary]) => Object.entries(dictionary).map(([key, value]) => ({ part, key, value })));
+
 const allowedFor = (rule: string, key: string) => ALLOW.some((entry) => entry.rule === rule && entry.key === key);
 
 test('no old wording variant in the Hebrew dictionaries', () => {
   const found: string[] = [];
   for (const rule of WORDING_RULES) {
     if (!rule.value) continue;
-    for (const [key, value] of Object.entries(heDictionary)) {
+    for (const { part, key, value } of allEntries) {
       if (allowedFor(rule.id, key)) continue;
-      if (forms(value).some((form) => rule.value!.test(rule.ignore ? form.replace(rule.ignore, '') : form))) found.push(`[${rule.id}] ${rule.message}: ${key}`);
+      if (forms(value).some((form) => rule.value!.test(rule.ignore ? form.replace(rule.ignore, '') : form))) found.push(`[${rule.id}] ${rule.message}: ${part}.ts / ${key}`);
     }
   }
   assert.deepEqual(found, []);
@@ -99,12 +102,12 @@ test('every allow-list row still points at a real dictionary key (no stale excep
 
 test('the dictionary has no retired keys and no action label in the imperative', () => {
   const retiredKeys = ['Free run', 'Garmin run', 'Training Calendar', 'Scheduled workouts'];
-  assert.deepEqual(retiredKeys.filter((key) => key in heDictionary), []);
+  assert.deepEqual(allEntries.filter((entry) => retiredKeys.includes(entry.key)).map((entry) => `${entry.part}.ts / ${entry.key}`), []);
   // Buttons are nouns ("סימון כשולם", "מחיקה"), not commands to a masculine reader.
   const IMPERATIVE_FIRST_WORDS = new Set(['סמן', 'מחק', 'שמור', 'הוסף', 'ערוך', 'שלח', 'בטל', 'העתק', 'שכפל', 'הסר', 'פתח', 'צור', 'נקה', 'אשר', 'נתק', 'עדכן', 'הצג', 'סגור', 'העלה', 'שתף', 'אפס']);
-  const found = Object.entries(heDictionary)
-    .filter(([, value]) => forms(value).some((form) => IMPERATIVE_FIRST_WORDS.has(form.split(/\s+/)[0] ?? '')))
-    .map(([key]) => key);
+  const found = allEntries
+    .filter(({ value }) => forms(value).some((form) => IMPERATIVE_FIRST_WORDS.has(form.split(/\s+/)[0] ?? '')))
+    .map(({ part, key }) => `${part}.ts / ${key}`);
   assert.deepEqual(found, []);
 });
 
@@ -160,11 +163,11 @@ const QUOTED_EXTERNAL_NAMES = /Workout import|Daily health stats|Amazon Web Serv
 
 test('Hebrew dictionary values hold no untranslated English words', () => {
   const found: string[] = [];
-  for (const [key, value] of Object.entries(heDictionary)) {
+  for (const { part, key, value } of allEntries) {
     for (const form of forms(value)) {
       const text = form.replace(/\{\w+\}/g, '').replace(QUOTED_EXTERNAL_NAMES, '');
       const words = (text.match(/[A-Za-z][A-Za-z0-9]*/g) ?? []).filter((word) => !ALLOWED_LATIN.has(word));
-      if (words.length > 0) found.push(`${key} => ${words.join(', ')}`);
+      if (words.length > 0) found.push(`${part}.ts / ${key} => ${words.join(', ')}`);
     }
   }
   assert.deepEqual(found, []);
