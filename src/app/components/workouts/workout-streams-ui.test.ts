@@ -65,18 +65,27 @@ test('the stream chart reads cleanly: values only in the readout, five distinct 
   assert.doesNotMatch(charts, /\{ltr\(rangeText\(entry\)\)\}/);
   assert.ok(charts.includes("key: 'cadence', label: t('Cadence')"), 'missing: cadence readout cell');
   assert.doesNotMatch(charts, /Pace axis is inverted/);
-  // One hue per metric: orchid, coral, amber, mint, periwinkle.
+  // One hue per metric: orchid, coral, sand, mint, sky.
   const colours = /COLORS: Record<OverlayMetric, string> = \{ pace: '([^']+)', hr: '([^']+)', elevation: '([^']+)', grade: '([^']+)', cadence: '([^']+)' \}/.exec(charts);
   assert.ok(colours, 'missing: COLORS table');
   assert.equal(new Set(colours.slice(1)).size, 5, 'two metrics share a colour');
-  // A lifted finger or a browser-initiated cancel releases the capture so the next touch scrubs again.
+  // A lifted finger, a browser-initiated cancel or a lost capture releases the drag so the next touch scrubs again;
+  // switching a metric or the x axis drops the scrub and releases any held pointer, so the chart never sticks.
   assert.ok(charts.includes('onPointerUp={handleUp}'), 'missing: onPointerUp');
   assert.ok(charts.includes('onPointerCancel={handleUp}'), 'missing: onPointerCancel');
+  assert.ok(charts.includes('onLostPointerCapture={handleUp}'), 'missing: onLostPointerCapture');
   assert.ok(charts.includes('releasePointerCapture'), 'missing: releasePointerCapture');
+  assert.match(charts, /releaseDrag\(\);\s*emit\(null\);\s*setStored\(next\)/);
+  assert.match(charts, /releaseDrag\(\);\s*emit\(null\);\s*setMode\(next\)/);
+  // The distance axis stays left to right inside the right-to-left page.
+  assert.match(charts, /<div ref=\{boxRef\} dir="ltr"/);
   // The chart falls back to the default selection instead of disappearing.
   assert.ok(charts.includes('build(resolveSelection(null, available))'), 'missing: selection fallback');
-  // Splits: every number column is end-aligned under an end-aligned header; zones carry their bpm range per row.
-  assert.ok(section.includes('<th className="py-2 ps-3 text-end">{t(\'Pace (min/km)\')}</th>'), 'missing: end-aligned pace header');
+  // Splits: every column starts at the same edge (text-align: start, tabular digits); zones carry their bpm range per row.
+  assert.ok(section.includes('<th className={th}>{t(\'Pace\')}</th>'), 'missing: start-aligned pace header');
+  assert.ok(section.includes("const th = 'py-2 pe-2 text-start align-bottom';"), 'missing: start-aligned header class');
+  assert.ok(section.includes('text-start tabular-nums'), 'missing: tabular start-aligned cells');
+  assert.doesNotMatch(section, /text-end/);
   assert.ok(section.includes('ranges={[1, 2, 3, 4, 5].map((zone) => formatZoneRange(stream, zone))}'), 'missing: zone ranges on the legend');
 });
 
@@ -84,5 +93,6 @@ test('a progression run keeps every km split and adds a summary row against the 
   const section = read('./WorkoutStreamsSection.tsx');
   assert.ok(section.includes('buildProgressionSummary(stream.splits, plan)'));
   assert.ok(section.includes('data-testid="progression-summary-row"'));
-  assert.ok(section.includes('splitRows.map('), 'every km split row is still rendered');
+  assert.ok(section.includes('visibleRows.map('), 'km split rows are rendered (first five, then all)');
+  assert.ok(section.includes('SPLIT_PREVIEW_ROWS = 5'), 'five rows before "Show all"');
 });

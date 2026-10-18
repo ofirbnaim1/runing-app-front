@@ -18,9 +18,10 @@ test('production Workout Details owns the approved V2 analysis surface', () => {
   assert.doesNotMatch(source, /WorkoutDetailsV2Poc/);
 });
 
-test('the planned-vs-actual card sits right under the header and replaces the scattered main-set cards', () => {
-  assert.ok(source.indexOf('<PlannedVsActualCard') > source.indexOf('</header>'));
-  assert.ok(source.indexOf('<PlannedVsActualCard') < source.indexOf('data-testid="workout-summary-metrics"'));
+test('the summary comes first: four numbers, then the one planned-vs-actual card, in the side column', () => {
+  assert.ok(source.indexOf('<PlannedVsActualCard') > source.indexOf('<PageHeader'));
+  assert.ok(source.indexOf('<PlannedVsActualCard') > source.indexOf('data-testid="workout-summary-metrics"'));
+  assert.match(source, /<PlannedVsActualCard[\s\S]*?hideTiles/);
   assert.doesNotMatch(source, /MainSetStepCards|main-set-summary|main-set-step-cards|summarizeMainSetPaces|mainSetTitle|PaceTargetLegend/);
   assert.match(source, /sectionRef=\{plannedVsActualRef\}/);
   assert.match(card, /id="planned-vs-actual"/);
@@ -83,9 +84,9 @@ test('planned workouts summarize warm-up, rests and cool-down separately', () =>
 });
 
 test('an unplanned run shows only the Activity detail table and no planned-vs-actual card', () => {
-  assert.match(source, /\{isActualOnly \? \(\s*<section[^>]*data-testid="activity-detail-section"[\s\S]*?<RecordedLaps workout=\{workout\} grades=\{lapGradeMap\} \/>/);
+  assert.match(source, /const lapsSlot = isActualOnly \? \(\s*<section[^>]*data-testid="activity-detail-section"[\s\S]*?<RecordedLaps workout=\{workout\} grades=\{lapGradeMap\} \/>/);
   assert.match(source, /t\('Activity detail'\)/);
-  assert.ok(source.indexOf('{isActualOnly ? (') < source.indexOf('<PlannedVsActualCard'));
+  assert.match(source, /\{isActualOnly \? null : meaningfulStepGroups\.length > 0 \? \(\s*<PlannedVsActualCard/);
 });
 
 test('the card is directly visible without a section disclosure around it', () => {
@@ -106,7 +107,7 @@ test('header summary remains one row and omits the planned origin subtitle', () 
     assert.match(source, new RegExp(`\\{t\\('${label}'\\)\\}<`));
   }
   // The header pace is the whole-run Avg pace, under the shared label (utils/paceMetrics).
-  assert.match(source, /<dt className="g-label">\{t\(AVG_PACE_LABEL\)\}<\/dt><dd className="m-0 g-mid g-num whitespace-nowrap">\{formatAvgPace\(workout\.avgPace\)\}<\/dd>/);
+  assert.match(source, /label=\{t\(AVG_PACE_LABEL\)\} \{\.\.\.splitPaceText\(formatAvgPace\(workout\.avgPace\)\)\}/);
   assert.doesNotMatch(source, /Run Avg Pace/);
   // The sport word already says "Run"; the subtitle never repeats the origin after it.
   assert.doesNotMatch(source, /getRunOriginLabel/);
@@ -156,7 +157,8 @@ test('approved removals stay absent from production analysis UI', () => {
 });
 
 test('mobile overflow is contained and the obsolete POC route is removed', () => {
-  assert.match(source, /overflow-x-hidden/);
+  // overflow-x-clip (not hidden) so the sticky anchor bar still sticks.
+  assert.match(source, /overflow-x-clip/);
   assert.match(card, /data-testid="main-set-table-scroll"/);
   assert.match(card, /w-full table-fixed border-collapse/);
   assert.doesNotMatch(card, /min-w-\[680px\]/);
@@ -218,7 +220,8 @@ test('the stream chart gets the plan overlay built from lap boundaries', () => {
   assert.match(source, /<WorkoutStreamsSection state=\{streamState\} onRetry=\{retryStream\} plan=\{planSpans\} progression=\{.*?\} \/>/);
 });
 
-test('the pace-by-step chart stays beside the card', () => {
+test('the pace-by-step chart stays in the main column, above the route and charts', () => {
   assert.match(source, /<PaceByStepChart chart=\{paceChart\} \/>/);
-  assert.match(source, /xl:grid-cols-2/);
+  assert.ok(source.indexOf('<PaceByStepChart') < source.indexOf('<WorkoutStreamsSection'));
+  assert.match(source, /data-testid="workout-details-main"/);
 });

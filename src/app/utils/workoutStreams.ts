@@ -189,7 +189,7 @@ export function buildSplitRows(splits: WorkoutKmSplitDto[]) {
     time: formatSplitTime(split.timeSeconds),
     pace: formatStreamPace(split.paceSecondsPerKm),
     hr: finite(split.avgHr) && split.avgHr > 0 ? String(Math.round(split.avgHr)) : '—',
-    elevation: finite(split.elevationGainMeters) ? `+${Math.round(split.elevationGainMeters)}` : '—',
+    elevation: finite(split.elevationGainMeters) ? `${Math.round(split.elevationGainMeters) < 0 ? '−' : '+'}${Math.abs(Math.round(split.elevationGainMeters))}` : '—',
     fastest: fastest !== null && split.distanceMeters >= 995 && split.paceSecondsPerKm === fastest,
   }));
 }
