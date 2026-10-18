@@ -559,8 +559,8 @@ export function Profile() {
   return (
     <div className={`flex w-full min-w-0 flex-col gap-5 px-4 pt-safe pt-6 lg:px-0 lg:pt-0 ${dirty ? 'pb-40 lg:pb-28' : 'pb-24 lg:pb-0'}`}>
       <PageHeader
-        leading={<PageBackNavigation fallback={{ to: '/settings', label: t('Settings') }} />}
-        title={t('Profile')}
+        leading={<PageBackNavigation fallback={{ to: '/settings', label: t('You') }} />}
+        title={t('You')}
         subtitle={[roleLabel, displayEmail].filter(Boolean).join(' · ')}
       />
 

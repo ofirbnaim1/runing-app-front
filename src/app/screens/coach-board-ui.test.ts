@@ -16,7 +16,7 @@ test('Scheduled workouts has a Board view (athletes by day) next to the week and
   assert.match(scheduled, /initialDate=\{cellPreset\?\.date \?\?/);
   // Chips keep "Move to…" through the existing day-picker dialog.
   assert.match(scheduled, /onMoveTo=\{openRescheduleDialog\}/);
-  assert.match(scheduled, /title=\{t\(GLOSSARY\.scheduledWorkouts\)\}/);
+  assert.match(scheduled, /title=\{t\(GLOSSARY\.calendar\)\}/);
 });
 
 test('the board drags with pointer events, no drag-and-drop library', () => {

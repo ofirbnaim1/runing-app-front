@@ -15,7 +15,7 @@ export const plansHe: Dictionary = {
   'A plan arranges your Library workouts across weeks (base, build, peak, taper). Apply it from a start date or count back from race day, and every athlete gets their own paces. One tap undoes it.':
     'תוכנית מסדרת את אימוני הספרייה שלך לאורך שבועות (בסיס, בנייה, שיא, טייפר). אפשר להחיל אותה מתאריך התחלה או לספור אחורה מיום התחרות, וכל ספורטאי מקבל את הקצבים האישיים שלו. לחיצה אחת מבטלת הכול.',
   'Go to workouts': 'מעבר לאימונים',
-  'Save from an athlete’s calendar': 'שמירה מלוח האימונים של ספורטאי',
+  'Save from an athlete’s calendar': 'שמירה מהלוח של ספורטאי',
   'Turn the workouts you scheduled for one athlete into a reusable plan. Their personal paces are not copied.':
     'הופכים את האימונים ששיבצת לספורטאי אחד לתוכנית לשימוש חוזר. הקצבים האישיים שלו לא מועתקים.',
   'Week 1 is the Sunday-to-Saturday week that contains the first date. Up to 24 weeks.':
