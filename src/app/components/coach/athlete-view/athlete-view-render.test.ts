@@ -120,7 +120,7 @@ test('edit, password reset and delete live only in the header menu of the athlet
   assert.match(view, /<AthleteActionsMenu/);
   assert.doesNotMatch(view, /deletePlanningAthlete/);
   // The athletes list opens its edit form from ?edit=<athleteId>.
-  assert.match(read('src/app/screens/PlanningAthletes.tsx'), /editSearchParams\.get\('edit'\)/);
+  assert.match(read('src/app/screens/PlanningAthletes.tsx'), /searchParams\.get\('edit'\)/);
 });
 
 test('the screen is split into the four tabs and remembers the tab in the URL', () => {
