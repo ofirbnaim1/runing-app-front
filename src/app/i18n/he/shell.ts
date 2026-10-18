@@ -616,5 +616,5 @@ export const shellHe: Dictionary = {
   "VO2max and threshold, offered as a suggestion for your profile": "VO2max וסף, כהצעה לפרופיל",
   "Permissions to approve on the Garmin page": "הרשאות לאישור בדף של Garmin",
   "You can disconnect any time from": "אפשר לנתק בכל רגע דרך",
-  "You · Connections": "אני · חיבורים",
+  "You · Connections": "אני · חיבורים",
 };

@@ -293,18 +293,8 @@ export function HealthDeclaration() {
           ) : null}
           {submitError ? <p role="alert" className="g-small m-0 text-missed">{submitError}</p> : null}
 
+          {/* Secondary action first, primary last: the primary button sits at the end edge (left in Hebrew). */}
           <div className="flex flex-wrap items-center gap-2.5">
-            {isLastStep ? (
-              <button type="submit" className="g-btn g-btn-accent min-h-11" disabled={submitting}>
-                {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : <FileSignature aria-hidden="true" />}
-                {submitting ? t('Signing…') : t('Sign and continue')}
-              </button>
-            ) : (
-              <button type="submit" className="g-btn g-btn-accent min-h-11">
-                {t('Next')}
-                <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
-              </button>
-            )}
             {stepIndex > 0 ? (
               <button type="button" className="g-btn min-h-11" onClick={goBack} disabled={submitting}>
                 {t('Back')}
@@ -315,6 +305,17 @@ export function HealthDeclaration() {
                 {t('Sign out')}
               </button>
             ) : null}
+            {isLastStep ? (
+              <button type="submit" className="g-btn g-btn-accent ms-auto min-h-11" disabled={submitting}>
+                {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : <FileSignature aria-hidden="true" />}
+                {submitting ? t('Signing…') : t('Sign and continue')}
+              </button>
+            ) : (
+              <button type="submit" className="g-btn g-btn-accent ms-auto min-h-11">
+                {t('Next')}
+                <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
+              </button>
+            )}
           </div>
         </form>
       )}
