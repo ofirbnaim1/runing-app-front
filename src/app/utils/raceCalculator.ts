@@ -100,6 +100,8 @@ export type PlanInput = {
   /** Custom: the planned time of the first half. */
   firstHalfSeconds?: number;
   fuelling?: boolean;
+  /** Override the row size in km (default: planSegmentKm). The runner table asks for 1 and groups by 5 itself. */
+  segmentKm?: number;
 };
 
 export type PlanNote =
@@ -176,7 +178,7 @@ export function buildRacePlan(input: PlanInput): RacePlan | RacePlanError {
     ? km * firstPace
     : half * firstPace + (km - half) * secondPace);
 
-  const size = planSegmentKm(distanceKm);
+  const size = input.segmentKm && input.segmentKm > 0 ? input.segmentKm : planSegmentKm(distanceKm);
   const fuelling = Boolean(input.fuelling) && distanceKm >= GEL_MIN_DISTANCE_KM;
   const markers: number[] = [];
   for (let marker = size; marker < distanceKm - 0.0005; marker += size) markers.push(Number(marker.toFixed(4)));
