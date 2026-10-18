@@ -1,22 +1,24 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { Check, ChevronDown, RotateCcw, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, RotateCcw, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { markAttentionHandled } from '../../api/coach';
+import { approveMetricProposal, type MetricProposalDto } from '../../api/athlete-metrics';
 import { toApiError } from '../../api/client';
-import type { CoachNeedsAttentionItem, CoachUpcomingDay } from '../../api/planning-contracts';
-import { t } from '../../i18n/i18n.ts';
+import type { CoachNeedsAttentionItem } from '../../api/planning-contracts';
+import { t, tn } from '../../i18n/i18n.ts';
 import { getPlanningSession } from '../../planning-session';
 import { withBackNavigation } from '../../navigation/backNavigation';
-import { formatShortDay } from '../../utils/coachGlass';
 import {
   buildInboxRows,
   describeHandledToast,
   formatRelativeTime,
-  getNextSessions,
   splitInbox,
   type InboxRow,
 } from '../../utils/coachInbox';
+import { describeDecision, describeProposalReason, formatMetricValue, metricLabel, type MetricProposalDecision } from '../../utils/athleteMetrics';
+import { getAttentionShortAction } from '../../utils/needsAttention';
+import { countTodayAthletes, mergeTodayEntries, type TodayEntry } from '../../utils/todayList';
 import { GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { AttentionReasonBadge } from './AttentionReasonBadge';
@@ -25,7 +27,12 @@ type BackTarget = { to: string; label: string };
 
 type CoachTodayInboxProps = {
   needsAttention: CoachNeedsAttentionItem[] | null | undefined;
-  upcoming: CoachUpcomingDay[] | null | undefined;
+  /** Pending metric and race proposals (one endpoint, shown in the same list). */
+  proposals?: ReadonlyArray<MetricProposalDto>;
+  proposalsError?: boolean;
+  onProposalDecided?: (decision: MetricProposalDecision) => void;
+  /** Tells the screen how many rows wait (for the tab badge). */
+  onCountChange?: (count: number) => void;
   /** False on a past week: the list is read-only (handled state belongs to this week). */
   canMarkHandled: boolean;
   back: BackTarget;
@@ -43,10 +50,11 @@ function athleteViewLink(athleteId: string) {
  * Coach home "Today" (B5): one row per athlete × reason, most urgent first. "Mark handled" hides
  * the row at once and offers Undo; a failed request brings the row back with an error.
  */
-export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back }: CoachTodayInboxProps) {
+export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError = false, onProposalDecided, onCountChange, canMarkHandled, back }: CoachTodayInboxProps) {
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
+  const [approvedNotice, setApprovedNotice] = useState('');
   const [toast, setToast] = useState<Toast | null>(null);
   const [showHandled, setShowHandled] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -64,7 +72,11 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
 
   const rows = useMemo(() => buildInboxRows(needsAttention ?? [], overrides), [needsAttention, overrides]);
   const { open, handled } = useMemo(() => splitInbox(rows), [rows]);
-  const nextSessions = useMemo(() => getNextSessions(upcoming, 3), [upcoming]);
+  const entries = useMemo(() => mergeTodayEntries(open, canMarkHandled ? proposals : []), [open, proposals, canMarkHandled]);
+  const athleteCount = countTodayAthletes(entries);
+  useEffect(() => { onCountChange?.(entries.length); }, [entries.length, onCountChange]);
+  const [busyProposal, setBusyProposal] = useState<string | null>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const now = new Date();
 
   const closeToast = useCallback(() => {
@@ -130,98 +142,168 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
     });
   };
 
-  const renderRow = (row: InboxRow) => {
+  const approveProposal = async (proposal: MetricProposalDto) => {
+    setBusyProposal(proposal.proposalId);
+    setRowError(`proposal::${proposal.proposalId}`, '');
+    try {
+      const result = await approveMetricProposal(proposal.proposalId);
+      const decision: MetricProposalDecision = { kind: 'approved', proposal, result };
+      setNotice('');
+      setApprovedNotice(describeDecision(decision, { withAthlete: true }));
+      onProposalDecided?.(decision);
+    } catch (error) {
+      const message = toApiError(error).message || t('Check your connection and try again.');
+      setRowError(`proposal::${proposal.proposalId}`, t("Couldn't approve. {message}", { message }));
+    } finally {
+      setBusyProposal(null);
+    }
+  };
+
+  const rowShell = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2.5 sm:flex-nowrap';
+  const actionsShell = 'flex w-full shrink-0 items-center gap-1.5 ps-[3.25rem] sm:w-auto sm:ps-0';
+
+  const renderHandledRow = (row: InboxRow) => {
+    const time = formatRelativeTime(row.occurredAt, now);
+    return (
+      <li key={row.key} className={cn(rowShell, 'opacity-70')} data-handled="true">
+        <GlassAvatar name={row.name} size="sm" />
+        <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-0.5">
+          <span className="t-body min-w-0 truncate text-g-text">{row.name}</span>
+          <span className="g-small g-muted min-w-0 break-words">{row.label}{time ? ` · ${time}` : ''}</span>
+        </div>
+        {canMarkHandled ? (
+          <button type="button" className="g-btn g-btn-sm" onClick={() => reopen(row)} aria-label={t('Reopen {name}: {label}', { name: row.name, label: row.label })}>
+            <RotateCcw aria-hidden="true" />
+            {t('Reopen')}
+          </button>
+        ) : null}
+      </li>
+    );
+  };
+
+  const renderEntry = (entry: TodayEntry) => {
+    if (entry.kind === 'proposal') {
+      const { proposal } = entry;
+      const name = proposal.athleteName?.trim() || t('Athlete');
+      const busy = busyProposal === proposal.proposalId;
+      const error = rowErrors[entry.key];
+      const reasonText = describeProposalReason(proposal);
+      return (
+        <li key={entry.key} className="flex min-w-0 flex-col gap-1" data-today-row data-kind="proposal" aria-busy={busy || undefined}>
+          <div className={rowShell}>
+            <GlassAvatar name={name} size="sm" />
+            <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
+              <Link className="t-body min-w-0 truncate text-g-text no-underline hover:underline" to={athleteViewLink(proposal.athleteId)} state={withBackNavigation({}, back)}>{name}</Link>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                <ToneBadge tone="partial" plain>{entry.proposalKind === 'race' ? t('Race to approve') : t('Metric to approve')}</ToneBadge>
+                <span className="g-small g-sub flex min-w-0 items-center gap-1.5">
+                  <span>{metricLabel(proposal.metric)}</span>
+                  <span className="g-num" dir="ltr">{formatMetricValue(proposal.metric, proposal.currentValue)}</span>
+                  <ArrowRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
+                  <span className="g-num text-g-text" dir="ltr">{formatMetricValue(proposal.metric, proposal.proposedValue)}</span>
+                </span>
+              </div>
+              {reasonText ? <span className="g-small g-muted min-w-0 break-words">{reasonText}</span> : null}
+            </div>
+            <div className={actionsShell}>
+              <button
+                type="button"
+                className="g-btn g-btn-sm g-btn-accent"
+                data-today-action
+                disabled={busy}
+                onClick={() => void approveProposal(proposal)}
+                aria-label={t('Approve {metric} {value}', { metric: metricLabel(proposal.metric), value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
+              >
+                {t('Approve')}
+              </button>
+              <Link className="g-btn g-btn-sm" to={athleteViewLink(proposal.athleteId)} state={withBackNavigation({}, back)} aria-label={`${t('Details')}: ${name}`}>{t('Details')}</Link>
+            </div>
+          </div>
+          {error ? <p className="g-small m-0 break-words text-missed" role="alert">{error}</p> : null}
+        </li>
+      );
+    }
+
+    const { row } = entry;
     const time = formatRelativeTime(row.occurredAt, now);
     const error = rowErrors[row.key];
     return (
-      <li key={row.key} className={cn('flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start', row.handled && 'opacity-70')} data-handled={row.handled || undefined}>
-        <div className="flex min-w-0 flex-1 items-start gap-3">
+      <li key={row.key} className="flex min-w-0 flex-col gap-1" data-today-row data-kind="attention" data-reason={row.reason} data-row-key={row.key}>
+        <div className={rowShell}>
           <GlassAvatar name={row.name} size="sm" />
-          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <Link
-                className="truncate text-sm text-g-text no-underline hover:underline"
-                to={athleteViewLink(row.athleteId)}
-                state={withBackNavigation({}, back)}
-              >
-                {row.name}
-              </Link>
+              <Link className="t-body min-w-0 truncate text-g-text no-underline hover:underline" to={athleteViewLink(row.athleteId)} state={withBackNavigation({}, back)}>{row.name}</Link>
               {time && row.occurredAt ? <time className="g-small g-muted" dateTime={row.occurredAt}>{time}</time> : null}
-              {row.handled ? (
-                <span className="g-small g-muted inline-flex items-center gap-1"><Check className="h-3.5 w-3.5" aria-hidden="true" />{t('Handled')}</span>
-              ) : null}
             </div>
-            <AttentionReasonBadge reason={row.reason} label={row.label} muted={row.handled} className="self-start" />
+            <AttentionReasonBadge reason={row.reason} label={row.label} className="self-start" />
             {row.detail ? <p className="g-small g-sub m-0 break-words">{row.detail}</p> : null}
-            {error ? <p className="g-small m-0 break-words text-missed" role="alert">{error}</p> : null}
+          </div>
+          <div className={actionsShell}>
+            <Link
+              className="g-btn g-btn-sm"
+              data-today-action
+              to={row.link.to}
+              state={withBackNavigation({}, back)}
+              title={row.info.action}
+              aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
+            >
+              {getAttentionShortAction(row.reason)}
+            </Link>
+            {canMarkHandled ? (
+              <button type="button" className="g-icon-btn" data-today-handle onClick={() => markHandled(row)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
+                <Check aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2 ps-11 sm:shrink-0 sm:justify-end sm:ps-0">
-          {row.handled ? (
-            canMarkHandled ? (
-              <button type="button" className="g-btn" onClick={() => reopen(row)} aria-label={t('Reopen {name}: {label}', { name: row.name, label: row.label })}>
-                <RotateCcw aria-hidden="true" />
-                {t('Reopen')}
-              </button>
-            ) : null
-          ) : (
-            <>
-              <Link
-                className="g-btn h-auto min-h-11 whitespace-normal py-2 text-start"
-                to={row.link.to}
-                state={withBackNavigation({}, back)}
-                aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
-              >
-                {row.info.action}
-              </Link>
-              {canMarkHandled ? (
-                <button type="button" className="g-btn" onClick={() => markHandled(row)} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
-                  <Check aria-hidden="true" />
-                  {t('Mark handled')}
-                </button>
-              ) : null}
-            </>
-          )}
-        </div>
+        {error ? <p className="g-small m-0 break-words text-missed" role="alert">{error}</p> : null}
       </li>
     );
+  };
+
+  // J / K move between rows, E marks the focused row handled; Enter keeps its normal meaning on a button or link.
+  const onListKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'j' && key !== 'k' && key !== 'e') return;
+    const rowEls = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-today-row]') ?? []);
+    const current = rowEls.findIndex((el) => el.contains(document.activeElement));
+    if (key === 'e') {
+      if (current < 0 || !canMarkHandled) return;
+      rowEls[current].querySelector<HTMLButtonElement>('[data-today-handle]')?.click();
+      return;
+    }
+    event.preventDefault();
+    const next = Math.max(0, Math.min(rowEls.length - 1, current < 0 ? 0 : current + (key === 'j' ? 1 : -1)));
+    rowEls[next]?.querySelector<HTMLElement>('[data-today-action]')?.focus();
   };
 
   return (
     <GlassCard as="section" aria-labelledby="hub-attention" className="flex min-w-0 flex-col gap-2">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="g-label m-0 outline-none" id="hub-attention" ref={headingRef} tabIndex={-1}>
-          {canMarkHandled ? t('Today') : t('Needs attention that week')}
+        <h2 className="g-h3 m-0 outline-none max-lg:sr-only" id="hub-attention" ref={headingRef} tabIndex={-1}>
+          {canMarkHandled ? t('To handle') : t('Needs attention that week')}
         </h2>
-        {open.length > 0 ? <ToneBadge tone="missed">{t('{count} to handle', { count: open.length })}</ToneBadge> : null}
+        {entries.length > 0 ? <ToneBadge tone="missed" className="max-lg:hidden">{entries.length}</ToneBadge> : null}
         <Link className="g-link g-small ms-auto" to="/planning/athletes">{t('All athletes')}</Link>
       </div>
+      {entries.length > 0 ? <p className="g-small g-muted m-0">{tn(athleteCount, '{count} athlete', '{count} athletes')}</p> : null}
 
       {notice ? <p className="g-small m-0 text-missed" role="alert">{notice}</p> : null}
+      {approvedNotice ? <p className="g-small m-0 text-g-accent" role="status">{approvedNotice}</p> : null}
+      {proposalsError ? <p className="g-small g-warn m-0">{t('Metric updates could not be loaded.')}</p> : null}
 
-      {open.length === 0 ? (
-        <div className="flex min-w-0 flex-col gap-3 py-3">
-          <p className="g-body m-0 text-g-text">
+      {entries.length === 0 ? (
+        <div className="flex min-w-0 flex-col gap-1 py-3">
+          <p className="t-lead m-0 text-g-text">{t('Everything is handled')}</p>
+          <p className="g-small g-sub m-0">
             {canMarkHandled ? t('All clear. Nobody needs you right now.') : t('Nobody needed attention that week.')}
           </p>
-          {canMarkHandled && nextSessions.length > 0 ? (
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <span className="g-label">{t('Next up')}</span>
-              <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                {nextSessions.map((item) => (
-                  <li key={item.assignedWorkoutId} className="g-small flex min-w-0 items-baseline gap-2">
-                    <span className="g-sub w-14 shrink-0">{formatShortDay(item.scheduledDate)}</span>
-                    <span className="min-w-0 truncate text-g-text">{item.name}</span>
-                    <span className="g-muted min-w-0 truncate">{item.athleteName?.trim() || t('Athlete')}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
         </div>
       ) : (
-        <ul className="g-list m-0 list-none p-0" aria-label={t('Needs you')}>
-          {open.map(renderRow)}
+        <ul ref={listRef} onKeyDown={onListKeyDown} aria-keyshortcuts="J K E" className="g-list m-0 list-none p-0" aria-label={t('Needs you')}>
+          {entries.map(renderEntry)}
         </ul>
       )}
 
@@ -239,7 +321,7 @@ export function CoachTodayInbox({ needsAttention, upcoming, canMarkHandled, back
           </button>
           {showHandled ? (
             <ul className="g-list m-0 list-none p-0" id="hub-attention-handled" aria-label={t('Handled')}>
-              {handled.map(renderRow)}
+              {handled.map(renderHandledRow)}
             </ul>
           ) : null}
         </div>

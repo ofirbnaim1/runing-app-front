@@ -39,8 +39,9 @@ test('planning hub origin is retained for the coach athlete overview', () => {
   const dashboard = read('src/app/screens/PlanningDashboard.tsx');
   const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
 
-  assert.match(dashboard, /card\.key === 'athleteView'[\s\S]*?withBackNavigation\(\{\}, hubBack\(\)\)/);
-  assert.match(athleteView, /allowedOrigins=\{\[\{ to: '\/planning', label: t\('Planning'\) \}\]\}/);
+  assert.match(dashboard, /back=\{hubBack\(\)\}/);
+  assert.match(dashboard, /const hubBack = \(\) => \(\{ to: '\/planning', label: t\('Today'\) \}\);/);
+  assert.match(athleteView, /allowedOrigins=\{\[\{ to: '\/planning', label: t\('Today'\) \}\]\}/);
 });
 
 test('coach workout detail failure states retain deterministic Back navigation', () => {
