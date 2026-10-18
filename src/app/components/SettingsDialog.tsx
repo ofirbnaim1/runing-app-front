@@ -34,7 +34,7 @@ export function SettingsDialog() {
           <Settings aria-hidden="true" />
         </button>
       </DialogTrigger>
-      <DialogContent className="bg-[#17151D] border-g-hair text-g-text max-w-sm">
+      <DialogContent className="sm:max-w-sm">
         <DialogHeader>
           <DialogTitle>{t('Settings')}</DialogTitle>
           <DialogDescription className="text-g-text-2">

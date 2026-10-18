@@ -80,8 +80,8 @@ test('run and planned workout details accept Scheduled Workouts as a Back origin
   const details = read('src/app/screens/WorkoutDetails.tsx');
   const scheduled = read('src/app/screens/ScheduledWorkoutDetails.tsx');
 
-  assert.match(details, /allowedOrigins=\{\[[^\]]*\{ to: '\/planning\/assignments', label: t\('Scheduled workouts'\) \}\]\}/);
-  assert.match(scheduled, /const BACK_ORIGINS = \[[\s\S]*?\{ to: '\/planning\/assignments', label: GLOSSARY\.scheduledWorkouts \},[\s\S]*?\];/);
+  assert.match(details, /allowedOrigins=\{\[[^\]]*\{ to: '\/planning\/assignments', label: t\('Calendar'\) \}\]\}/);
+  assert.match(scheduled, /const BACK_ORIGINS = \[[\s\S]*?\{ to: '\/planning\/assignments', label: GLOSSARY\.calendar \},[\s\S]*?\];/);
   assert.equal(scheduled.split('allowedOrigins={BACK_ORIGINS}').length - 1, 3);
 });
 

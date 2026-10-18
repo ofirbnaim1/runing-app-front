@@ -6,7 +6,7 @@ import { GLOSSARY } from '../../copy/glossary.ts';
 // run's detail (planned vs actual); anything else opens the planned workout itself. The route state
 // carries the athlete and club because a coach has no athlete context of their own.
 
-export const SCHEDULED_WORKOUTS_ORIGIN: BackNavigationTarget = { to: '/planning/assignments', label: GLOSSARY.scheduledWorkouts };
+export const SCHEDULED_WORKOUTS_ORIGIN: BackNavigationTarget = { to: '/planning/assignments', label: GLOSSARY.calendar };
 
 export type AssignmentRowSource = {
   assignedWorkoutId?: string | null;

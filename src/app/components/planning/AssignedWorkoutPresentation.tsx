@@ -159,14 +159,14 @@ export function ScheduledWorkoutSummaryCard({
           ) : null}
         </div>
 
-        <div className="rounded-xl border border-g-hair bg-black/50 p-3">
-          <p className="mb-2 text-[12px] font-semibold tracking-[0.12em] text-g-muted">
+        <div className="g-tile">
+          <p className="mb-2 t-caption font-semibold tracking-[0.12em] text-g-muted">
             {t('Estimated workout')}
           </p>
           <div className={`grid grid-cols-1 gap-3 ${estimatedFields >= 3 ? 'min-[460px]:grid-cols-3' : 'min-[460px]:grid-cols-2'}`}>
             {estimatedDistanceMeters && estimatedDistanceMeters > 0 ? (
               <div className="min-w-0">
-                <div className="flex items-center gap-2 whitespace-nowrap text-[12px] font-medium tracking-[0.12em] text-g-muted">
+                <div className="flex items-center gap-2 whitespace-nowrap t-caption font-medium tracking-[0.12em] text-g-muted">
                   <Activity className={`h-4 w-4 shrink-0 ${getIconSemanticClass('distance')}`} />
                   <div>{t('Distance')}</div>
                 </div>
@@ -177,7 +177,7 @@ export function ScheduledWorkoutSummaryCard({
             ) : null}
             {estimatedDurationSeconds && estimatedDurationSeconds > 0 ? (
               <div className="min-w-0">
-                <div className="flex items-center gap-2 whitespace-nowrap text-[12px] font-medium tracking-[0.12em] text-g-muted">
+                <div className="flex items-center gap-2 whitespace-nowrap t-caption font-medium tracking-[0.12em] text-g-muted">
                   <Clock className={`h-4 w-4 shrink-0 ${getIconSemanticClass('duration')}`} />
                   <div>{t('Duration')}</div>
                 </div>
@@ -187,7 +187,7 @@ export function ScheduledWorkoutSummaryCard({
               </div>
             ) : null}
             <div className="min-w-0">
-              <div className="flex items-center gap-2 whitespace-nowrap text-[12px] font-medium tracking-[0.12em] text-g-muted">
+              <div className="flex items-center gap-2 whitespace-nowrap t-caption font-medium tracking-[0.12em] text-g-muted">
                 <Calendar className={`h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
                 <div>{t('Date')}</div>
               </div>
@@ -199,8 +199,8 @@ export function ScheduledWorkoutSummaryCard({
         </div>
 
         {normalizedSummary ? (
-          <div className="rounded-2xl border border-g-hair bg-black/50 px-4 py-3">
-            <p className="mb-1 text-[12px] font-semibold tracking-[0.12em] text-g-muted">
+          <div className="g-tile px-4 py-3">
+            <p className="mb-1 t-caption font-semibold tracking-[0.12em] text-g-muted">
               {t('Workout preview')}
             </p>
             <p className="break-words text-sm leading-6 text-g-text-2">{normalizedSummary}</p>
@@ -258,13 +258,13 @@ export function AssignedWorkoutInlineDetails({ workout }: { workout: AssignedWor
   return (
     <div className="space-y-3">
       {description ? (
-        <div className="rounded-xl border border-g-hair bg-black/50 p-3" data-testid="workout-description">
+        <div className="g-tile" data-testid="workout-description">
           <p className="mb-1 text-xs font-medium text-g-muted">{t('About this workout')}</p>
           <p className="whitespace-pre-line text-sm leading-6 text-g-text-2">{description}</p>
         </div>
       ) : null}
       {notes ? (
-        <div className="rounded-xl border border-g-hair bg-black/50 p-3">
+        <div className="g-tile">
           <p className="mb-1 text-xs font-medium text-g-muted">{t('Coach notes')}</p>
           <p className="whitespace-pre-line text-sm leading-6 text-g-text-2">{notes}</p>
         </div>
@@ -306,13 +306,13 @@ export function AssignedWorkoutPlanView({
           <h2 className="mb-1 text-lg font-semibold leading-tight text-g-text sm:text-xl">{workout.name}</h2>
           <p className="text-sm text-g-muted">{formatAppDate(workout.scheduledDate) || t('Date not set')}</p>
         </div>
-        <div className="rounded-xl border border-g-hair bg-black/50 p-3">
-          <p className="mb-2 text-[12px] font-semibold tracking-[0.12em] text-g-muted">
+        <div className="g-tile">
+          <p className="mb-2 t-caption font-semibold tracking-[0.12em] text-g-muted">
             {t('Estimated workout')}
           </p>
           <div className="grid grid-cols-1 gap-3 min-[460px]:grid-cols-3">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 whitespace-nowrap text-[12px] font-medium tracking-[0.12em] text-g-muted">
+              <div className="flex items-center gap-2 whitespace-nowrap t-caption font-medium tracking-[0.12em] text-g-muted">
                 <Activity className={`h-4 w-4 shrink-0 ${getIconSemanticClass('distance')}`} />
                 <div>{t('Distance')}</div>
               </div>
@@ -321,7 +321,7 @@ export function AssignedWorkoutPlanView({
               </div>
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 whitespace-nowrap text-[12px] font-medium tracking-[0.12em] text-g-muted">
+              <div className="flex items-center gap-2 whitespace-nowrap t-caption font-medium tracking-[0.12em] text-g-muted">
                 <Clock className={`h-4 w-4 shrink-0 ${getIconSemanticClass('duration')}`} />
                 <div>{t('Duration')}</div>
               </div>
@@ -330,7 +330,7 @@ export function AssignedWorkoutPlanView({
               </div>
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2 whitespace-nowrap text-[12px] font-medium tracking-[0.12em] text-g-muted">
+              <div className="flex items-center gap-2 whitespace-nowrap t-caption font-medium tracking-[0.12em] text-g-muted">
                 <Calendar className={`h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
                 <div>{t('Date')}</div>
               </div>
@@ -374,7 +374,7 @@ export function AssignedWorkoutPlanView({
             ))}
           </div>
         ) : (
-          <div className="rounded-xl border border-g-hair bg-black/50 px-3 py-4 text-sm text-g-muted">
+          <div className="g-tile px-3 py-4 text-sm text-g-muted">
             {t('No planned steps were returned for this scheduled workout.')}
           </div>
         )}
@@ -438,10 +438,10 @@ export function CompletedWorkoutActualView({
         <p className="mb-4 text-sm leading-6 text-g-muted">{summaryMessage}</p>
 
         {groups.length > 0 ? (
-          <div className="overflow-hidden rounded-xl border border-g-hair bg-black/50">
+          <div className="g-tile g-pad-none overflow-hidden">
             <table className="w-full table-fixed text-sm">
               <thead>
-                <tr className="border-b border-g-hair bg-white/[0.03] text-[12px] uppercase tracking-[0.14em] text-g-muted">
+                <tr className="border-b border-g-hair bg-white/[0.03] t-caption uppercase tracking-[0.14em] text-g-muted">
                   <th className="w-8 px-2 py-2 text-start font-medium">#</th>
                   <th className="w-[18%] px-2 py-2 text-start font-medium">{t('Type')}</th>
                   <th className="w-[22%] px-2.5 py-2 text-start font-medium">{t('Planned')}</th>
@@ -493,7 +493,7 @@ export function CompletedWorkoutActualView({
             </table>
           </div>
         ) : (
-          <div className="rounded-xl border border-g-hair bg-black/50 px-3 py-4 text-sm text-g-muted">
+          <div className="g-tile px-3 py-4 text-sm text-g-muted">
             {isPlannedOnly
               ? t('No recorded laps were saved for this workout yet.')
               : isLegacyFallback
@@ -505,7 +505,7 @@ export function CompletedWorkoutActualView({
 
       {unassignedLapCount > 0 ? (
         <div className="g-tile flex flex-col p-4">
-          <div className="text-[12px] font-medium tracking-[0.12em] text-g-muted">{t('Extra laps')}</div>
+          <div className="t-caption font-medium tracking-[0.12em] text-g-muted">{t('Extra laps')}</div>
           <p className="mt-1 text-sm text-g-text-2">
             {tn(unassignedLapCount, '{count} recorded lap was saved outside the planned step mapping.', '{count} recorded laps were saved outside the planned step mapping.')}
           </p>

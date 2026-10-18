@@ -153,7 +153,7 @@ function RunRow({ run, index, onOpen }: { run: TodayRunRow; index: number; onOpe
           {run.startTime ? <Ltr className="g-small g-muted shrink-0">{run.startTime}</Ltr> : null}
           <span className="min-w-0 truncate text-sm" dir="auto">{title}</span>
           {run.linked ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-[12px] g-tone-planned" title={t('Linked to a planned workout')}>
+            <span className="inline-flex shrink-0 items-center gap-1 t-caption g-tone-planned" title={t('Linked to a planned workout')}>
               <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
               {execution ? <span className={PLAN_SCORE_TEXT_CLASS[execution.tone]}><Ltr>{execution.value}</Ltr></span> : <span className="sr-only">{t('Linked to a planned workout')}</span>}
             </span>

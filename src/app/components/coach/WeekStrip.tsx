@@ -44,7 +44,7 @@ export function WeekStrip({ days, name, className }: WeekStripProps) {
         <li key={day.date} className="flex w-4 flex-col items-center gap-0.5" title={day.label}>
           <DayMark status={day.status} />
           <span
-            className={cn('text-[12px] leading-none', day.isToday ? 'font-semibold text-g-accent' : 'text-g-muted')}
+            className={cn('t-caption leading-none', day.isToday ? 'font-semibold text-g-accent' : 'text-g-muted')}
             aria-hidden="true"
           >
             {day.initial}

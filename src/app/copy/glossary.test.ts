@@ -33,7 +33,7 @@ test('every glossary word is in sentence case', () => {
   }
   assert.equal(GLOSSARY.today, 'Today');
   assert.equal(GLOSSARY.library, 'Library');
-  assert.equal(GLOSSARY.scheduledWorkouts, 'Scheduled workouts');
+  assert.equal(GLOSSARY.calendar, 'Calendar');
   assert.equal(GLOSSARY.signOut, 'Sign out');
   assert.equal(GLOSSARY.duration, 'Duration');
 });
@@ -55,7 +55,7 @@ test('the glossary screens no longer show retired names', () => {
 
 test('the coach nav, Back labels and stat tiles use the glossary', () => {
   const nav = read('src/app/navigation/primaryNavigation.ts');
-  assert.match(nav, /key: 'schedule', label: GLOSSARY\.schedule, title: GLOSSARY\.scheduledWorkouts/);
+  assert.match(nav, /key: 'schedule', label: GLOSSARY\.calendar, title: GLOSSARY\.calendar/);
   assert.match(nav, /key: 'library', label: GLOSSARY\.library/);
 
   const scheduled = read('src/app/screens/ScheduledWorkoutDetails.tsx');

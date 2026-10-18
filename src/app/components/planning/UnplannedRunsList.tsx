@@ -70,7 +70,7 @@ export function UnplannedRunsList({
     navigate(`/workout/${row.run.activityId}`, {
       state: withBackNavigation(
         { clubId, athleteEmail: row.athleteEmail, source: 'coach-day-report', workoutTitle: row.run.name },
-        { to: '/planning/assignments?view=list', label: t('Scheduled workouts') },
+        { to: '/planning/assignments?view=list', label: t('Calendar') },
       ),
     });
   };

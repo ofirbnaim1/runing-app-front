@@ -67,9 +67,9 @@ test('athlete overview direct entry returns to Athletes and settings child retur
 
   assert.match(athleteView, /fallback=\{\{ to: '\/planning\/athletes', label: t\('Athletes'\) \}\}/);
   assert.match(changePassword, /!mustChangePassword/);
-  assert.match(changePassword, /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('Settings'\) \}\}/);
+  assert.match(changePassword, /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('You'\) \}\}/);
   // Profile opens from Settings now, so it leads back there.
-  assert.match(read('src/app/screens/Profile.tsx'), /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('Settings'\) \}\}/);
+  assert.match(read('src/app/screens/Profile.tsx'), /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('You'\) \}\}/);
 });
 
 test('root screens do not render a page Back control', () => {
@@ -139,7 +139,7 @@ test('the dock and the rail show a visible label under each icon', () => {
     assert.doesNotMatch(nav, /sr-only/, file);
   }
   assert.match(read('src/app/components/BottomNav.tsx'), /'--g-dock-count': navItems\.length/);
-  assert.match(css, /\.g-nav-label \{[\s\S]*?font: 600 11px/);
+  assert.match(css, /\.g-nav-label \{[\s\S]*?font: 600 12px/);
   assert.match(css, /var\(--g-dock-count, 5\)/);
   // The floating filter dock and the content padding follow the dock height.
   assert.match(css, /bottom: calc\(var\(--g-dock-bottom\) \+ var\(--g-dock-item\) \+ 2 \* var\(--g-dock-pad\) \+ 12px\)/);
@@ -150,7 +150,9 @@ test('the old coach athletes list redirects into Planning and its session provid
   const routes = read('src/app/routes.tsx');
   const app = read('src/app/App.tsx');
 
-  assert.match(routes, /path: "\/coach\/athletes",[\s\S]*?element: <Navigate to="\/planning\/athletes" replace \/>/);
+  assert.match(routes, /wiredLegacyRoutes\(\)\.map/);
+  assert.doesNotMatch(routes, /path: "\/coach\/athletes"/);
+  assert.match(read('src/app/navigation/legacyRoutes.ts'), /from: '\/coach\/athletes', to: '\/planning\/athletes', status: 'wired'/);
   assert.doesNotMatch(routes, /CoachAthletes|PlanningPlaceholder/);
   assert.doesNotMatch(app, /CoachSessionProvider|coach-session/);
   assert.doesNotMatch(read('src/app/api/coach.ts'), /\b(fetchCoachAthletes?|createCoachAthlete|updateCoachAthlete|deleteCoachAthlete|requestCoachAthleteProfileImageUploadUrl)\(/);
@@ -163,7 +165,7 @@ test('touch screens get 44px small and icon buttons, and table text is at least 
   const coarse = css.slice(css.lastIndexOf('@media (pointer: coarse)'));
   assert.match(coarse, /\.g-btn-sm \{\s*min-height: 44px;/);
   assert.match(coarse, /\.g-icon-btn \{\s*min-width: 44px;\s*min-height: 44px;/);
-  assert.match(css, /\.g-table th \{\s*text-align: start;\s*font-size: 12px;/);
+  assert.match(css, /\.g-table th \{\s*text-align: start;\s*font-size: var\(--t-caption\);/);
 
   // The split row is the expand control; the chevron button is 44px tall for keyboard and touch.
   assert.match(details, /onClick=\{expandable \? \(\) => toggleExpandedStep\(group\.stepIndex\) : undefined\}/);

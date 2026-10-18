@@ -43,6 +43,8 @@ import { ShellTopbarSlotProvider } from "./components/shell/ShellSlots";
 import { normalizeNavRole } from "./navigation/primaryNavigation.ts";
 import { loginRedirectState } from "./navigation/postLoginRedirect.ts";
 import { NavigationMemory } from "./navigation/NavigationMemory";
+import { LegacyRedirect } from "./navigation/LegacyRedirect";
+import { wiredLegacyRoutes } from "./navigation/legacyRoutes.ts";
 import { isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
 import { HEALTH_DECLARATION_PATH, isOnForcedScreen, resolveGateRedirect } from "./utils/healthDeclaration.ts";
@@ -352,11 +354,9 @@ export const router = createBrowserRouter([
         path: "/coach",
         element: <CoachRoute><Coach /></CoachRoute>,
       },
-      {
-        path: "/coach/athletes",
-        // The old athletes list moved into Planning; keep old links working.
-        element: <Navigate to="/planning/athletes" replace />,
-      },
+      // Old URLs that already have a new home (navigation/legacyRoutes.ts): /coach/athletes today.
+      // The redirect keeps the old link's query and hash.
+      ...wiredLegacyRoutes().map((route) => ({ path: route.from, element: <LegacyRedirect to={route.to} /> })),
       {
         path: "/planning",
         element: <CoachRoute><PlanningDashboard /></CoachRoute>,

@@ -23,6 +23,7 @@ import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
 import {
   GlassAvatar,
+  PageHeader,
   GlassCard,
   GlassEmptyState,
   GlassLoadingState,
@@ -427,20 +428,18 @@ export function Home() {
 
   return (
     <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:gap-5 lg:px-0 lg:pb-2 lg:pt-0">
-      <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-3" data-glass="page-header">
-        <div className="flex min-w-0 flex-col gap-2">
-          <h1 className="g-h1 m-0 break-words">{firstName ? t('Hi {name}', { name: firstName }) : t('Hi there')}</h1>
-          {garminChip ? (
-            <ToneBadge tone={garminChip.tone} className="self-start">{garminChip.text}</ToneBadge>
-          ) : null}
-        </div>
-        <div className="flex min-w-0 items-center gap-2.5">
-          <Link to="/calendar" className="g-btn hidden lg:inline-flex">{t('Open calendar')}</Link>
-          <Link to="/profile" className="rounded-full lg:hidden" aria-label={t('Open profile')}>
-            <GlassAvatar name={userDisplayName} email={authContext?.user?.email} imageUrl={userProfileImageUrl} />
-          </Link>
-        </div>
-      </header>
+      <PageHeader
+        title={firstName ? t('Hi {name}', { name: firstName }) : t('Hi there')}
+        subtitle={garminChip ? <ToneBadge tone={garminChip.tone} className="self-start">{garminChip.text}</ToneBadge> : undefined}
+        actions={(
+          <>
+            <Link to="/calendar" className="g-btn hidden lg:inline-flex">{t('Open calendar')}</Link>
+            <Link to="/profile" className="rounded-full lg:hidden" aria-label={t('Open profile')}>
+              <GlassAvatar name={userDisplayName} email={authContext?.user?.email} imageUrl={userProfileImageUrl} />
+            </Link>
+          </>
+        )}
+      />
 
       {showGarminAction ? (
         <GlassCard className="flex flex-col gap-3 border-[rgba(255,122,92,0.3)] sm:flex-row sm:items-center sm:justify-between" role="region" aria-label={t('Garmin connection')}>

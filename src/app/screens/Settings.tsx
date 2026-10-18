@@ -109,7 +109,7 @@ export function Settings() {
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-5 px-4 pb-24 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0">
-      <PageHeader title={t('Settings')} subtitle={t('How the app works for you')} />
+      <PageHeader title={t('You')} subtitle={t('How the app works for you')} />
 
       {/* Prominent way into Profile (who you are). */}
       <Link

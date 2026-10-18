@@ -67,7 +67,7 @@ export function MarkPaymentDialog({ open, onOpenChange, row, period, onSaved }: 
 
   return (
     <Dialog open={open} onOpenChange={(next) => !saving && onOpenChange(next)}>
-      <DialogContent className="border-g-hair bg-[#17151D] text-g-text sm:max-w-md" data-testid="mark-payment-dialog">
+      <DialogContent className="sm:max-w-md" data-testid="mark-payment-dialog">
         <DialogHeader>
           <DialogTitle>{t('Mark a payment · {name}', { name: row.athleteName })}</DialogTitle>
           <DialogDescription className="text-g-text-2">

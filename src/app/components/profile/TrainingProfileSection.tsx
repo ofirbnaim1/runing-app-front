@@ -155,7 +155,7 @@ function PaceTableCard({ data, inputsHref }: { data: AthleteTrainingProfileDto; 
           <tbody>
             {rows.map((row) => (
               <tr key={`${row.code}-${row.name}`}>
-                <th scope="row" className="whitespace-nowrap border-g-hair-soft py-[13px] text-start text-[13.5px] font-medium normal-case tracking-normal text-g-text">
+                <th scope="row" className="whitespace-nowrap border-g-hair-soft py-[13px] text-start t-cell font-medium normal-case tracking-normal text-g-text">
                   <span className="g-num text-g-muted">{row.code}</span> {row.name}
                 </th>
                 <td dir="ltr" className="g-num whitespace-nowrap text-end">{row.pace}</td>

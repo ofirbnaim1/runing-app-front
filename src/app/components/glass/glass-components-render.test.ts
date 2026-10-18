@@ -112,7 +112,7 @@ test('Glass components render the design-system classes and accessible semantics
     // PageHeader renders a single h1 with optional subtitle and actions.
     const header = render(glass.PageHeader, { title: 'Workouts', subtitle: '142 synced', actions: 'A' });
     assert.equal((header.match(/<h1/g) || []).length, 1);
-    assert.match(header, /<h1 class="g-h1 break-words">Workouts<\/h1>/);
+    assert.match(header, /<h1 class="g-h1 g-page-title break-words">Workouts<\/h1>/);
     assert.match(header, />142 synced</);
   } finally {
     await server.close();

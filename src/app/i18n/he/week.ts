@@ -2,18 +2,18 @@ import type { Dictionary } from '../i18n.ts';
 
 // Hebrew strings for the athlete's week screen (/week). Keys are the English source strings.
 export const weekHe: Dictionary = {
-  'My week': 'השבוע שלי',
+  'My week': 'לוח',
   'What is waiting for you this week': 'מה מחכה לך השבוע',
   'Choose a week': 'בחירת שבוע',
   'Week of {date}': 'שבוע של {date}',
-  'My week is available for athlete accounts': 'השבוע שלי זמין לחשבונות מתאמנים',
+  'My week is available for athlete accounts': 'הלוח זמין לחשבונות מתאמנים',
   'Open this page from an athlete session to see your weekly plan.': 'פתחו את העמוד מחשבון מתאמן כדי לראות את תוכנית השבוע.',
   'Day by day': 'יום אחרי יום',
   'Full week': 'כל השבוע',
   'See this week day by day': 'השבוע יום אחרי יום',
-  'Open the calendar': 'פתיחת לוח האימונים',
+  'Open the calendar': 'פתיחת הלוח',
   'Your coach has not planned this week yet': 'המאמן/ת עוד לא תכנן/ה את השבוע',
-  'When a plan arrives it will show up here, day by day. Until then, any run you do is recorded in your calendar.': 'כשתגיע תוכנית היא תופיע כאן, יום אחרי יום. בינתיים, כל ריצה שתעשו תירשם בלוח האימונים.',
+  'When a plan arrives it will show up here, day by day. Until then, any run you do is recorded in your calendar.': 'כשתגיע תוכנית היא תופיע כאן, יום אחרי יום. בינתיים, כל ריצה שתעשו תירשם בלוח.',
   'Your coach has not planned this week yet, but your runs are here.': 'המאמן/ת עוד לא תכנן/ה את השבוע, אבל הריצות שלך כבר כאן.',
 
   // Hero

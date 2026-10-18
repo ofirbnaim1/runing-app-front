@@ -85,7 +85,7 @@ import { AppSelect } from '../components/glass';
 // planned-workout copy (the server keeps its own snapshot when a Library workout is scheduled).
 // Workouts are filed in folders (nine system folders by workout type, plus the coach's own).
 
-const INPUT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
+const INPUT_CLASS = 'g-input h-11 text-base';
 
 const librarySortOptions = (): ReadonlyArray<SegmentOption<LibrarySort>> => [
   { value: 'recent', label: t('Recent') },
@@ -497,7 +497,7 @@ export function PlanningTemplates() {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={t('Search name, code or description')}
-            className="text-base md:text-[13.5px]"
+            className="text-base"
           />
         </label>
         <SegmentedControl
@@ -650,7 +650,7 @@ export function PlanningTemplates() {
       />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Delete library workout?')}</DialogTitle>
             <DialogDescription className="text-g-muted">
@@ -682,7 +682,7 @@ export function PlanningTemplates() {
       </Dialog>
 
       <Dialog open={Boolean(folderDialog)} onOpenChange={(open) => (!open ? setFolderDialog(null) : null)}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{folderDialog?.mode === 'rename' ? t('Rename folder') : t('New folder')}</DialogTitle>
             <DialogDescription className="text-g-muted">
@@ -710,7 +710,7 @@ export function PlanningTemplates() {
       </Dialog>
 
       <Dialog open={Boolean(deleteFolderTarget)} onOpenChange={(open) => (!open ? setDeleteFolderTarget(null) : null)}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Delete folder?')}</DialogTitle>
             <DialogDescription className="text-g-muted">
@@ -732,7 +732,7 @@ export function PlanningTemplates() {
       </Dialog>
 
       <Dialog open={Boolean(moveTarget)} onOpenChange={(open) => (!open ? setMoveTarget(null) : null)}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Move to folder')}</DialogTitle>
             <DialogDescription className="text-g-muted break-words">{moveTarget?.name ?? ''}</DialogDescription>

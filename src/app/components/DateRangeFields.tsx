@@ -62,7 +62,7 @@ export function DateInputField({
             type="button"
             onClick={() => onChange('')}
             className="absolute end-1 top-1/2 z-10 inline-flex h-9 -translate-y-1/2 items-center gap-1 rounded-g-sm px-2 text-xs text-g-muted transition-colors hover:bg-white/[0.08] hover:text-g-text"
-            aria-label={t('Clear {label} date', { label: label.toLowerCase() })}
+            aria-label={t('Clear {label} date', { label: t(label) })}
           >
             <X aria-hidden="true" className="h-3 w-3" />
             {t('Clear')}

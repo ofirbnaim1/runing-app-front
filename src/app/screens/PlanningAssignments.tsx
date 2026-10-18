@@ -826,7 +826,7 @@ export function PlanningAssignments() {
           className="flex w-full min-w-0 flex-col items-start gap-1.5 text-start after:absolute after:inset-0 after:rounded-g-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-g-accent"
           aria-label={t('{name}, {recipient}, {status}. Show in list', { name: group.name, recipient: recipientLabel(group), status: singleStatus ? t(EXECUTION_STATUS_LABELS[singleStatus]) : summary.label })}
         >
-          <span className={`w-full break-words font-semibold leading-tight text-g-text ${compact ? 'text-[13px]' : 'text-sm'}`}>{group.name}</span>
+          <span className={`w-full break-words font-semibold leading-tight text-g-text ${compact ? 't-small' : 'text-sm'}`}>{group.name}</span>
           {group.items[0]?.code || group.items.some((item) => item.isCustomized) ? (
             <span className="flex min-w-0 flex-wrap items-center gap-1.5">
               <WorkoutCodeChip code={group.items[0]?.code} />
@@ -892,7 +892,7 @@ export function PlanningAssignments() {
     <div className="flex min-w-0 flex-col gap-4 px-4 pb-8 pt-4 text-g-text lg:p-0">
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
-        title={t(GLOSSARY.scheduledWorkouts)}
+        title={t(GLOSSARY.calendar)}
         subtitle={filters.status === 'unplanned' ? t('Runs nobody scheduled.') : activeView !== 'list' ? t('Week of {range}', { range: formatWeekRange(weekStart) }) : t('Latest changes first.')}
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
@@ -1102,7 +1102,7 @@ export function PlanningAssignments() {
                         }}
                         className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-g-md text-center ${checked ? 'bg-[image:var(--g-grad)] text-g-on-accent' : selectMode && isDayInSelection(selection, day.date) ? 'bg-g-accent/20 text-g-text' : 'text-g-text-2 hover:bg-white/5'}`}
                       >
-                        <span className="text-[12px] font-semibold uppercase">{info?.weekday.charAt(0)}</span>
+                        <span className="t-caption font-semibold uppercase">{info?.weekday.charAt(0)}</span>
                         <span className={`g-num text-lg leading-none ${day.date === today && !checked ? 'text-g-accent' : ''}`}>{info?.day}</span>
                         <span className={`h-1 w-1 rounded-full ${day.groups.length > 0 || eventsOnDate(calendarEvents, day.date).length > 0 ? (checked ? 'bg-g-on-accent' : 'bg-g-accent') : 'bg-transparent'}`} aria-hidden="true" />
                       </button>
@@ -1411,7 +1411,7 @@ export function PlanningAssignments() {
       <BoardToast key={rangeToast?.id ?? 0} toast={rangeToast} onDismiss={() => setRangeToast(null)} />
 
       <Dialog open={copyOpen} onOpenChange={setCopyOpen}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Copy this week')}</DialogTitle>
             <DialogDescription className="text-g-muted">
@@ -1499,7 +1499,7 @@ export function PlanningAssignments() {
           }
         }}
       >
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle className="break-words">
               {rescheduleBatchTarget ? t('Move {name} for all athletes', { name: rescheduleBatchTarget.name }) : t('Move {name}', { name: rescheduleTarget?.name ?? t('workout') })}
@@ -1549,7 +1549,7 @@ export function PlanningAssignments() {
       </Dialog>
 
       <Dialog open={cancelSingleOpen} onOpenChange={setCancelSingleOpen}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Cancel workout for this athlete?')}</DialogTitle>
             <DialogDescription className="text-g-muted">
@@ -1581,7 +1581,7 @@ export function PlanningAssignments() {
       </Dialog>
 
       <Dialog open={cancelBatchOpen} onOpenChange={setCancelBatchOpen}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Cancel workout for all athletes?')}</DialogTitle>
             <DialogDescription className="text-g-muted">

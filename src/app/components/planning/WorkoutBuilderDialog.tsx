@@ -23,8 +23,8 @@ import {
 import type { WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 
-const INPUT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
-const AREA_CLASS = 'g-input text-base md:text-[13.5px]';
+const INPUT_CLASS = 'g-input h-11 text-base';
+const AREA_CLASS = 'g-input text-base';
 
 /** "Also save as a new library workout" (shown when editing one athlete's workout). */
 export type LibraryCopyState = {
@@ -111,7 +111,7 @@ export function WorkoutBuilderDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto border-g-hair text-g-text sm:max-w-2xl lg:max-w-5xl">
+      <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-2xl lg:max-w-5xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="text-g-muted">{subtitle}</DialogDescription>

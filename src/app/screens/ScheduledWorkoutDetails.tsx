@@ -50,7 +50,7 @@ const BACK_ORIGINS = [
   { to: '/calendar', label: tk('Calendar') },
   { to: '/week', label: tk('My week') },
   { to: '/planning/athlete-view', label: GLOSSARY.athlete },
-  { to: '/planning/assignments', label: GLOSSARY.scheduledWorkouts },
+  { to: '/planning/assignments', label: GLOSSARY.calendar },
 ];
 
 function normalizeBlockText(value: string | null | undefined) {
@@ -502,13 +502,13 @@ export function ScheduledWorkoutDetails() {
                   <p className="g-small g-muted m-0">{t('No synced runs on this day yet.')}</p>
                 )}
                 {pickerOpen && !runsLoading ? (
-                  <button type="button" className="g-link self-start text-[13px]" onClick={() => setPickerOpen(false)}>{t('Cancel')}</button>
+                  <button type="button" className="g-link self-start t-small" onClick={() => setPickerOpen(false)}>{t('Cancel')}</button>
                 ) : null}
               </>
             ) : (
               <p className="g-small g-muted m-0">{t('No run is linked to this workout yet.')}</p>
             )}
-            {linkError ? <p role="alert" className="m-0 text-[13px] text-missed">{linkError}</p> : null}
+            {linkError ? <p role="alert" className="m-0 t-small text-missed">{linkError}</p> : null}
           </GlassCard>
 
           <div className="g-tile flex items-start gap-2.5 border-dashed p-3.5">

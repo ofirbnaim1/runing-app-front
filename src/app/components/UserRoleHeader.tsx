@@ -1,6 +1,7 @@
 import type { Ref } from 'react';
 import { GlassAvatar } from './glass/GlassAvatar';
 import { getFirstName } from './glass/glass-utils.ts';
+import { CoachTopBar } from './shell/CoachTopBar';
 import { t } from '../i18n/i18n.ts';
 
 type UserRoleHeaderProps = {
@@ -12,9 +13,24 @@ type UserRoleHeaderProps = {
   showOnMobile?: boolean;
   /** Desktop action slot, filled through <ShellTopbarActions>. */
   actionsRef?: Ref<HTMLDivElement>;
+  /** Coach / owner only: unread conversations for the inbox counter. */
+  unreadCount?: number;
 };
 
-export function UserRoleHeader({ name, email = '', profileImageUrl = '', role, showOnMobile = true, actionsRef }: UserRoleHeaderProps) {
+export function UserRoleHeader({ name, email = '', profileImageUrl = '', role, showOnMobile = true, actionsRef, unreadCount }: UserRoleHeaderProps) {
+  if (role !== 'Athlete') {
+    return (
+      <CoachTopBar
+        name={name}
+        email={email}
+        profileImageUrl={profileImageUrl}
+        fallbackTitle={t(role)}
+        unreadCount={unreadCount}
+        actionsRef={actionsRef}
+      />
+    );
+  }
+
   const firstName = getFirstName(name, email);
 
   return (

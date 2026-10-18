@@ -267,7 +267,7 @@ export function CoachBoard({
     navigate(`/workouts/scheduled/${assignment.assignedWorkoutId}`, {
       state: withBackNavigation(
         { clubId, athleteEmail: assignment.athleteEmail, source: 'coach-board', workoutTitle: assignment.name },
-        { to: '/planning/assignments?view=athletes', label: t('Scheduled workouts') },
+        { to: '/planning/assignments?view=athletes', label: t('Calendar') },
       ),
     });
   }, [clubId, navigate]);
@@ -716,10 +716,10 @@ function BoardChipButton({
         >
           <span className="flex w-full min-w-0 items-start gap-1">
             {chip.movable ? <GripVertical className="mt-0.5 h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
-            <span className="line-clamp-2 min-w-0 flex-1 break-words text-[12.5px] font-semibold leading-tight text-g-text">{chip.name}</span>
+            <span className="line-clamp-2 min-w-0 flex-1 break-words t-small font-semibold leading-tight text-g-text">{chip.name}</span>
             {chip.isKey ? <Star className="mt-0.5 h-3 w-3 shrink-0 fill-current text-partial" aria-hidden="true" /> : null}
           </span>
-          <span className={`inline-flex min-w-0 items-center gap-1 text-[12px] font-medium ${TONE_TEXT[chip.tone]}`}>
+          <span className={`inline-flex min-w-0 items-center gap-1 t-caption font-medium ${TONE_TEXT[chip.tone]}`}>
             <span className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT[chip.tone]}`} aria-hidden="true" />
             <span className="truncate">{chip.statusLabel}</span>
             <GarminChipMark assignment={assignment} />

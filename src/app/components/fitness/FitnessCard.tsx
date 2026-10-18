@@ -96,7 +96,7 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
       </div>
 
       <figure className="m-0 flex min-w-0 flex-col gap-2">
-        <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px] text-g-text-2">
+        <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 t-small text-g-text-2">
           <span className="inline-flex items-center gap-1.5"><LegendSwatch color={FITNESS_COLOR} />{t('Fitness')}</span>
           <span className="inline-flex items-center gap-1.5"><LegendSwatch color={FATIGUE_COLOR} dashed />{t('Fatigue')}</span>
           <span className="inline-flex items-center gap-1.5">
@@ -108,7 +108,7 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
           {/* Y axis, TRIMP points */}
           <div className="pointer-events-none absolute inset-y-0 start-0 w-8" aria-hidden="true" style={{ height: CHART_HEIGHT }}>
             {chart.yTicks.map((tick) => (
-              <span key={tick.value} className="absolute end-1 -translate-y-1/2 text-[12px] text-g-muted g-num" style={{ top: `${tick.percent}%` }}>
+              <span key={tick.value} className="absolute end-1 -translate-y-1/2 t-caption text-g-muted g-num" style={{ top: `${tick.percent}%` }}>
                 {tick.value}
               </span>
             ))}
@@ -142,7 +142,7 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
 
             {activePoint ? (
               <div
-                className="pointer-events-none absolute top-1 z-10 flex -translate-x-1/2 flex-col gap-0.5 whitespace-nowrap rounded-g-sm border border-g-hair bg-[var(--g-surface-popover)] px-2.5 py-1.5 text-[12px] text-g-text shadow-lg"
+                className="pointer-events-none absolute top-1 z-10 flex -translate-x-1/2 flex-col gap-0.5 whitespace-nowrap rounded-g-sm border border-g-hair bg-[var(--g-surface-popover)] px-2.5 py-1.5 t-caption text-g-text shadow-lg"
                 style={{ left: `${Math.min(82, Math.max(18, (activePoint.x / CHART_WIDTH) * 100))}%` }}
               >
                 <span className="g-sub">{activePoint.label}</span>
@@ -160,7 +160,7 @@ function FitnessChart({ data }: { data: FitnessResponseDto }) {
             {chart.xTicks.map((tick, index) => (
               <span
                 key={`${tick.label}-${tick.x}`}
-                className={`absolute whitespace-nowrap text-[12px] text-g-muted ${index === 0 ? '' : index === chart.xTicks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
+                className={`absolute whitespace-nowrap t-caption text-g-muted ${index === 0 ? '' : index === chart.xTicks.length - 1 ? '-translate-x-full' : '-translate-x-1/2'}`}
                 style={{ left: `${index === 0 ? 0 : index === chart.xTicks.length - 1 ? 100 : tick.percent}%` }}
               >
                 {tick.label}

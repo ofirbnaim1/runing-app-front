@@ -62,7 +62,7 @@ export function ChangePassword() {
     <div className="flex w-full min-w-0 flex-col gap-5 px-4 pb-24 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader
         leading={!mustChangePassword ? (
-          <PageBackNavigation fallback={{ to: '/settings', label: t('Settings') }} />
+          <PageBackNavigation fallback={{ to: '/settings', label: t('You') }} />
         ) : null}
         eyebrow={mustChangePassword ? t('Account security') : undefined}
         title={t('Change Password')}

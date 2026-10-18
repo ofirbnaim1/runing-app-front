@@ -95,6 +95,8 @@ test('the board wires the menu, hover preview, panel and picker sheet', () => {
   const dialogs = readFileSync(new URL('./BoardActionDialogs.tsx', import.meta.url), 'utf8');
   assert.match(dialogs, /data-testid="remove-confirm"/);
   const sheet = readFileSync(new URL('./WorkoutPickerSheet.tsx', import.meta.url), 'utf8');
-  assert.match(sheet, /max-h-\[85dvh\]/);
-  assert.match(sheet, /safe-area-inset-bottom/);
+  assert.match(sheet, /<BottomSheet/);
+  const bottomSheet = readFileSync(new URL('../ui/bottom-sheet.tsx', import.meta.url), 'utf8');
+  assert.match(bottomSheet, /85dvh/);
+  assert.match(bottomSheet, /safe-area-inset-bottom/);
 });

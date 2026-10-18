@@ -4,13 +4,12 @@ import type { Dictionary } from '../i18n.ts';
 export const planningHe: Dictionary = {
   // Glossary values rendered through t(GLOSSARY.x)
   Library: 'ספרייה',
-  'Scheduled workouts': 'אימונים מתוזמנים',
   Schedule: 'תזמון',
 
   // Scheduled workouts (assignments board and list)
   'All visible': 'כל המוצגים',
   Scheduled: 'מתוזמן',
-  Completed: 'הושלם',
+  Completed: 'בוצע',
   Cancelled: 'בוטל',
   Board: 'לוח',
   List: 'רשימה',
@@ -306,7 +305,7 @@ export const planningHe: Dictionary = {
   'Library name': 'שם בספרייה',
   'Edited for this athlete; the library workout is unchanged': 'נערך עבור הספורטאי/ת הזה; האימון בספרייה לא השתנה',
   Customized: 'מותאם',
-  'Edit for this workout': 'ערוך לאימון הזה',
+  'Edit for this workout': 'עריכה לאימון הזה',
   'Folder name is required.': 'נדרש שם לתיקייה.',
   'Folder deleted.': 'התיקייה נמחקה.',
   'Workout moved.': 'האימון הועבר.',

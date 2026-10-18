@@ -39,7 +39,7 @@ export function PlanWorkoutPicker({ open, onOpenChange, templates, folders, dest
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-g-hair text-g-text sm:max-w-lg" data-testid="plan-workout-picker">
+      <DialogContent className="sm:max-w-lg" data-testid="plan-workout-picker">
         <DialogHeader>
           <DialogTitle>{t('Add a workout')}</DialogTitle>
           <DialogDescription className="text-g-muted break-words">{destination}</DialogDescription>
@@ -53,7 +53,7 @@ export function PlanWorkoutPicker({ open, onOpenChange, templates, folders, dest
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('Search name, code or description')}
-              className="text-base md:text-[13.5px]"
+              className="text-base"
             />
           </label>
           <label className="g-field">

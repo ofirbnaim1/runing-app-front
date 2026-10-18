@@ -57,7 +57,7 @@ const athleteItems = (): PrimaryNavItem[] => [
 const coachItems = (): PrimaryNavItem[] => [
   { key: 'today', label: GLOSSARY.today, title: t('Today: who needs you'), path: '/planning' },
   { key: 'athletes', label: GLOSSARY.athletes, title: t('Athletes and groups'), path: '/planning/athletes' },
-  { key: 'schedule', label: GLOSSARY.schedule, title: GLOSSARY.scheduledWorkouts, path: '/planning/assignments' },
+  { key: 'schedule', label: GLOSSARY.calendar, title: GLOSSARY.calendar, path: '/planning/assignments' },
   { key: 'library', label: GLOSSARY.library, title: t('Library: your reusable workouts'), path: '/planning/templates' },
   // S10-01: coach side only. No athlete item ever links to payments.
   { key: 'payments', label: t('Payments'), title: t('Payments: who paid'), path: '/planning/payments' },

@@ -56,7 +56,7 @@ import {
 // one week at a time as an accordion with the days stacked. Moving or copying a session is two taps
 // (choose the session's action, then "Place here" on the target day), so it works without dragging.
 
-const INPUT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
+const INPUT_CLASS = 'g-input h-11 text-base';
 
 /** "Sun" / "א׳" for a 0-6 day index. */
 export function planDayLabel(dayOfWeek: number): string {
@@ -318,7 +318,7 @@ export function TrainingPlanBuilder({
                   maxLength={500}
                   aria-label={t('Notes for week {number}', { number: week })}
                   placeholder={t('Week note (optional)')}
-                  className="g-input h-10 text-base md:text-[13px]"
+                  className="g-input h-10 text-base"
                 />
                 <div className="grid min-w-0 grid-cols-1 gap-2 lg:grid-cols-7">
                   {PLAN_DAYS.map((dayOfWeek) => {
@@ -383,7 +383,7 @@ export function TrainingPlanBuilder({
       />
 
       <Dialog open={editItem !== null} onOpenChange={(open) => (!open ? setEditItemId(null) : null)}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Session details')}</DialogTitle>
             <DialogDescription className="text-g-muted break-words">
@@ -408,7 +408,7 @@ export function TrainingPlanBuilder({
                   onChange={(event) => onChange(updatePlanItem(draft, editItem.itemId, { notes: event.target.value }))}
                   maxLength={1000}
                   rows={4}
-                  className="g-input min-h-24 text-base md:text-[13.5px]"
+                  className="g-input min-h-24 text-base"
                 />
               </label>
             </div>
@@ -420,7 +420,7 @@ export function TrainingPlanBuilder({
       </Dialog>
 
       <Dialog open={copyWeekFrom !== null} onOpenChange={(open) => (!open ? setCopyWeekFrom(null) : null)}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Copy week {number}', { number: copyWeekFrom ?? 0 })}</DialogTitle>
             <DialogDescription className="text-g-muted">
@@ -476,7 +476,7 @@ function PlanItemChip({ item, templatesById, isMoving, onEdit, onMove, onCopy, o
       <button type="button" className="flex min-h-9 min-w-0 flex-1 flex-col items-start gap-0.5 text-start" onClick={onEdit}>
         <span className="flex min-w-0 max-w-full items-center gap-1">
           {item.isKeySession ? <Star className="h-3.5 w-3.5 shrink-0 text-partial" aria-label={t('Key session')} /> : null}
-          <span className="min-w-0 break-words text-[13px] font-medium leading-tight text-g-text">{resolved.name}</span>
+          <span className="min-w-0 break-words t-small font-medium leading-tight text-g-text">{resolved.name}</span>
         </span>
         <WorkoutCodeChip code={resolved.code} />
         {item.notes ? <span className="g-small g-muted line-clamp-2 break-words">{item.notes}</span> : null}

@@ -162,7 +162,7 @@ function MetricWithChange({
   return (
     <div className="flex min-w-0 flex-col items-end leading-tight">
       <div className="g-num truncate text-g-text">{value}</div>
-      <div className="mt-0.5 text-[12px] leading-tight sm:text-[12px]">
+      <div className="mt-0.5 t-caption leading-tight">
         <ChangeCell label={changeLabel} state={changeState} />
       </div>
     </div>
@@ -322,14 +322,14 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
 
           <div className="g-glass g-card overflow-hidden p-0">
             <div className="g-table-scroll w-full overflow-x-auto" data-weekly-table-wrapper>
-              <table className="w-full table-fixed text-start text-[12px] min-[380px]:text-[12px] sm:text-sm" data-weekly-table>
+              <table className="w-full table-fixed text-start text-xs sm:text-sm" data-weekly-table>
                 <colgroup>
                   <col className="w-[36%]" />
                   <col className="w-[25%]" />
                   <col className="w-[25%]" />
                   <col className="w-[14%]" />
                 </colgroup>
-                <thead className="bg-white/[0.03] text-[12px] tracking-[0.02em] text-g-muted min-[380px]:text-[12px] sm:text-xs sm:tracking-[0.04em]">
+                <thead className="bg-white/[0.03] text-xs tracking-[0.02em] text-g-muted sm:tracking-[0.04em]">
                   <tr>
                     <SortableColumnHeader
                       sortKey="week"
@@ -344,7 +344,7 @@ export function WeeklyComparisonPanel({ embedded = false, runs }: WeeklyComparis
                       sortKey="distance"
                       sortState={weeklySortState}
                       onSort={setWeeklySort}
-                      className="px-2 py-2 text-end text-[12px] font-medium min-[380px]:text-[12px] sm:px-4 sm:py-2.5 sm:text-xs"
+                      className="px-2 py-2 text-end text-xs font-medium sm:px-4 sm:py-2.5"
                       buttonClassName="inline-flex max-w-full items-center justify-end gap-1 text-end transition-colors hover:text-g-text"
                     >
                       {t('Distance')}

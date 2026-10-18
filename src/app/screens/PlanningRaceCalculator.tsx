@@ -362,7 +362,7 @@ export function PlanningRaceCalculator() {
                   <tbody>
                     {paceRows.map((row) => (
                       <tr key={row.code}>
-                        <th scope="row" className="whitespace-nowrap border-g-hair-soft py-[13px] text-start text-[13.5px] font-medium normal-case tracking-normal text-g-text">
+                        <th scope="row" className="whitespace-nowrap border-g-hair-soft py-[13px] text-start t-cell font-medium normal-case tracking-normal text-g-text">
                           <span className="g-num text-g-muted">{row.code}</span> {row.name}
                         </th>
                         <td dir="ltr" className="g-num whitespace-nowrap text-end">{row.pace}</td>
@@ -531,7 +531,7 @@ export function PlanningRaceCalculator() {
                       <th scope="row" className="py-[11px] text-start font-medium normal-case tracking-normal text-g-text">
                         <Num>{formatKm(row.endKm)}</Num>
                         {row.notes.length > 0 ? (
-                          <span className="mt-0.5 block text-[12px] font-normal leading-snug text-g-muted">
+                          <span className="mt-0.5 block t-caption font-normal leading-snug text-g-muted">
                             {row.notes.map((note) => noteText(note)).join(' · ')}
                           </span>
                         ) : null}

@@ -6,7 +6,7 @@ import type { WorkoutComplianceStepDto, WorkoutDetailsDto, WorkoutLapDto, Workou
 import { fetchWorkoutDetails } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
-import { GlassCard, GlassEmptyState, GlassLoadingState, ProgressBar, Ring, StatusBadge, ToneBadge } from '../components/glass';
+import { GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, ProgressBar, Ring, StatusBadge, ToneBadge } from '../components/glass';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { compareHref } from '../navigation/compareSelection.ts';
 import { ShareRunButton } from '../components/share/ShareComposer';
@@ -335,7 +335,7 @@ export function WorkoutDetails() {
   }, [location.hash, routeState?.focusFeedback, workout?.activityId]);
 
   const toggleExpandedStep = (stepIndex: number) => setExpandedStepIndexes((current) => current.includes(stepIndex) ? current.filter((value) => value !== stepIndex) : [...current, stepIndex]);
-  const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[{ to: '/', label: t('Home') }, { to: '/calendar', label: t('Calendar') }, { to: '/week', label: t('My week') }, { to: '/planning/athlete-view', label: t('Athlete') }, { to: '/planning/assignments', label: t('Scheduled workouts') }]} className="self-start" />;
+  const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[{ to: '/', label: t('Home') }, { to: '/calendar', label: t('Calendar') }, { to: '/week', label: t('My week') }, { to: '/planning/athlete-view', label: t('Athlete') }, { to: '/planning/assignments', label: t('Calendar') }]} className="self-start" />;
 
   if (!athleteEmail) return <div className="app-screen flex flex-col gap-4 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] lg:px-0 lg:pt-0">{backNavigation}<GlassEmptyState title={t('Missing athlete context.')} className="mx-auto w-full max-w-md" /></div>;
   if (loading) return <GlassLoadingState label={t('Loading workout...')} />;
@@ -352,15 +352,16 @@ export function WorkoutDetails() {
     <main className="app-screen min-w-0 overflow-x-hidden px-4 pb-10 pt-[calc(env(safe-area-inset-top)+1rem)] lg:px-0 lg:pb-2 lg:pt-0" data-testid="workout-details-v2">
       <div className="app-content mx-auto flex w-full max-w-[1520px] flex-col gap-4 lg:gap-5">
         {backNavigation}
-        <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-3">
-          <div className="flex min-w-0 flex-col gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-              <h1 className="g-h1 m-0 break-words">{displayWorkoutTitle}</h1>
-              {executionStatus ? <StatusBadge status={executionStatus} label={getStatusBadgeDetail(executionStatus, workout.compliance)} /> : null}
-            </div>
-            <div className="g-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{formatAppDate(workout.localDate || workout.activityDate || workout.date)}{startTime ? ` · ${startTime}` : ''}</span><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{sportLabel(workout.sport)}</span>{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
+        <PageHeader
+          title={displayWorkoutTitle}
+          subtitle={(
+            <span className="flex min-w-0 flex-col gap-2">
+              {executionStatus ? <StatusBadge status={executionStatus} label={getStatusBadgeDetail(executionStatus, workout.compliance)} className="self-start" /> : null}
+              <span className="t-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{formatAppDate(workout.localDate || workout.activityDate || workout.date)}{startTime ? ` · ${startTime}` : ''}</span><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{sportLabel(workout.sport)}</span>{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</span>
+            </span>
+          )}
+          actions={(
+            <>
           <ShareRunButton workout={workout} athleteEmail={athleteEmail} title={displayWorkoutTitle} dateText={formatAppDate(workout.localDate || workout.activityDate || workout.date)} />
           {canCompare ? (
             <button type="button" className="g-btn g-btn-sm" onClick={() => navigate(compareHref([workout.activityId]))}>
@@ -368,8 +369,9 @@ export function WorkoutDetails() {
               {t('Add to compare')}
             </button>
           ) : null}
-          </div>
-        </header>
+            </>
+          )}
+        />
 
         {complianceView?.percent != null ? (
           <GlassCard variant="solid" className="flex items-center gap-5 lg:hidden" role="group" aria-label={t('Plan compliance')}>

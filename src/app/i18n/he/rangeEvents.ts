@@ -91,10 +91,10 @@ export const rangeEventsHe: Dictionary = {
   "Workouts already on a watch are removed from it. You can undo this right after.": "אימונים שכבר בשעון יימחקו גם משם. אפשר לבטל מיד אחרי.",
   "Keep them": "להשאיר אותם",
   "Move workouts": "הזז אימונים",
-  "Delete workouts": "מחק אימונים",
+  "Delete workouts": "מחיקת אימונים",
   "Yes, delete {count}": "כן, מחק {count}",
   "Move {count} workouts": { one: "הזז אימון אחד", two: "הזז שני אימונים", other: "הזז {count} אימונים" },
-  "Delete {count} workouts": { one: "מחק אימון אחד", two: "מחק שני אימונים", other: "מחק {count} אימונים" },
+  "Delete {count} workouts": { one: "מחיקת אימון אחד", two: "מחיקת שני אימונים", other: "מחיקת {count} אימונים" },
   "Delete {count} workouts on {span}?": { one: "למחוק אימון אחד ב־{span}?", two: "למחוק שני אימונים ב־{span}?", other: "למחוק {count} אימונים ב־{span}?" },
 
   // Preview and result lines

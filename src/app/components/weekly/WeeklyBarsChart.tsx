@@ -45,7 +45,7 @@ export function WeeklyBarsChart({
 
   return (
     <figure className="m-0 flex min-w-0 flex-col gap-3" aria-label={ariaLabel}>
-      <div className="flex flex-wrap items-center justify-end gap-4 text-[12.5px] text-g-text-2" aria-hidden="true">
+      <div className="flex flex-wrap items-center justify-end gap-4 t-small text-g-text-2" aria-hidden="true">
         {showPlanned ? (
           <span className="inline-flex items-center gap-2">
             <span className="h-3 w-3 rounded-[3px] border border-dashed border-planned bg-planned/25" />
@@ -65,7 +65,7 @@ export function WeeklyBarsChart({
             style={{ bottom: `${toPlotPercent(value, axis)}%` }}
             aria-hidden="true"
           >
-            <span className="absolute -top-2.5 start-0 bg-transparent g-num text-[10px] text-g-text-2">{formatValue(value)}</span>
+            <span className="absolute -top-2.5 start-0 bg-transparent g-num t-caption text-g-text-2">{formatValue(value)}</span>
           </div>
         ))}
         <ul className="relative m-0 flex h-full list-none items-end gap-1.5 border-b border-g-hair p-0 ps-8 sm:gap-3">
@@ -93,7 +93,7 @@ export function WeeklyBarsChart({
                 {active ? (
                   <div
                     aria-hidden="true"
-                    className={cn('g-solid pointer-events-none absolute bottom-full z-10 mb-2 flex w-max max-w-[200px] flex-col gap-1 rounded-g-md px-3 py-2 text-[12px] leading-snug shadow-[var(--g-lift-solid)]', readoutPosition)}
+                    className={cn('g-solid pointer-events-none absolute bottom-full z-10 mb-2 flex w-max max-w-[200px] flex-col gap-1 rounded-g-md px-3 py-2 t-caption leading-snug shadow-[var(--g-lift-solid)]', readoutPosition)}
                     data-testid="weekly-bar-readout"
                   >
                     <span className="font-semibold text-g-text">{point.label}{point.isCurrent ? <span className="g-muted font-normal"> · {t('week in progress')}</span> : null}</span>
@@ -128,7 +128,7 @@ export function WeeklyBarsChart({
       </div>
       <div dir="ltr" className="flex gap-1.5 ps-8 sm:gap-3" aria-hidden="true">
         {points.map((point, index) => (
-          <span key={point.key} className={cn('min-w-0 flex-1 truncate text-center text-[10.5px]', point.isCurrent ? 'text-g-text' : 'text-g-text-2')}>
+          <span key={point.key} className={cn('min-w-0 flex-1 truncate text-center t-caption', point.isCurrent ? 'text-g-text' : 'text-g-text-2')}>
             {labelled.has(index) ? point.label : ''}
           </span>
         ))}

@@ -62,7 +62,7 @@ import {
 // athlete's calendar". Plans reuse Library workouts by reference; the server schedules them through the
 // same assignment path as a single workout, as one batch that Undo removes.
 
-const INPUT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
+const INPUT_CLASS = 'g-input h-11 text-base';
 
 type TrainingPlansSectionProps = {
   templates: ReadonlyArray<WorkoutTemplate>;
@@ -235,7 +235,7 @@ export function TrainingPlansSection({ templates, folders, athletes, groups, onO
           onApplied={handleApplied}
         />
         <Dialog open={discardOpen} onOpenChange={setDiscardOpen}>
-          <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+          <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>{t('Discard your changes?')}</DialogTitle>
               <DialogDescription className="text-g-muted">{t('The plan has changes that are not saved.')}</DialogDescription>
@@ -370,7 +370,7 @@ export function TrainingPlansSection({ templates, folders, athletes, groups, onO
       />
 
       <Dialog open={deleteTarget !== null} onOpenChange={(open) => (!open ? setDeleteTarget(null) : null)}>
-        <DialogContent className="border-g-hair text-g-text sm:max-w-md">
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{t('Delete plan?')}</DialogTitle>
             <DialogDescription className="text-g-muted break-words">
@@ -468,7 +468,7 @@ function FromCalendarDialog({ open, onOpenChange, athletes, onCreated }: FromCal
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="border-g-hair text-g-text sm:max-w-md" data-testid="plan-from-calendar">
+      <DialogContent className="sm:max-w-md" data-testid="plan-from-calendar">
         <DialogHeader>
           <DialogTitle>{t('Save from an athlete’s calendar')}</DialogTitle>
           <DialogDescription className="text-g-muted">

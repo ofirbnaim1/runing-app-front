@@ -85,7 +85,7 @@ export function LibraryBrowser({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('Search name or code')}
-          className="text-base md:text-[13.5px]"
+          className="text-base"
           data-testid="library-search"
         />
       </label>

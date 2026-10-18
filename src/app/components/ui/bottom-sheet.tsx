@@ -1,0 +1,151 @@
+"use client";
+
+import * as React from "react";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
+import { Drawer } from "vaul";
+import { XIcon } from "lucide-react";
+
+import { cn } from "./utils";
+import { t } from "../../i18n/i18n.ts";
+
+/**
+ * The one popup of the app. A phone (or any touch screen) gets a bottom sheet (vaul): handle, drag to close,
+ * max-height 85dvh, safe-area padding. Desktop (min-width 768px and a fine pointer) gets a centred dialog.
+ * Both share the `g-sheet` skin, the same header (title + optional description) and the same footer.
+ * Use it for forms, pickers and confirmations. Menus of actions stay DropdownMenu, choices stay AppSelect.
+ */
+export const BOTTOM_SHEET_DESKTOP_QUERY = "(min-width: 768px) and (pointer: fine)";
+
+export type BottomSheetSize = "sm" | "md" | "lg" | "xl";
+
+const DESKTOP_WIDTH: Record<BottomSheetSize, string> = {
+  sm: "max-w-sm",
+  md: "max-w-md",
+  lg: "max-w-lg",
+  xl: "max-w-3xl",
+};
+
+function subscribe(onChange: () => void) {
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => {};
+  const media = window.matchMedia(BOTTOM_SHEET_DESKTOP_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function getSnapshot() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    && window.matchMedia(BOTTOM_SHEET_DESKTOP_QUERY).matches;
+}
+
+export function useIsDesktopDialog(): boolean {
+  return React.useSyncExternalStore(subscribe, getSnapshot, () => false);
+}
+
+export type BottomSheetProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: React.ReactNode;
+  description?: React.ReactNode;
+  children?: React.ReactNode;
+  /** Buttons row under the body (primary action last in the DOM = leftmost in RTL). */
+  footer?: React.ReactNode;
+  size?: BottomSheetSize;
+  /** Block closing by drag / outside click / Esc (e.g. while saving). */
+  dismissible?: boolean;
+  className?: string;
+  "data-testid"?: string;
+};
+
+export function BottomSheet({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  footer,
+  size = "md",
+  dismissible = true,
+  className,
+  "data-testid": testId,
+}: BottomSheetProps) {
+  const isDesktop = useIsDesktopDialog();
+
+  const header = (
+    <div className="flex min-w-0 flex-col gap-1 pe-8 text-start">
+      {isDesktop ? (
+        <DialogPrimitive.Title className="g-h3 break-words">{title}</DialogPrimitive.Title>
+      ) : (
+        <Drawer.Title className="g-h3 break-words">{title}</Drawer.Title>
+      )}
+      {description ? (
+        isDesktop ? (
+          <DialogPrimitive.Description className="g-small g-muted m-0 break-words">{description}</DialogPrimitive.Description>
+        ) : (
+          <Drawer.Description className="g-small g-muted m-0 break-words">{description}</Drawer.Description>
+        )
+      ) : isDesktop ? (
+        <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>
+      ) : (
+        <Drawer.Description className="sr-only">{title}</Drawer.Description>
+      )}
+    </div>
+  );
+
+  const body = (
+    <>
+      {header}
+      {children ? <div className="g-sheet-body mt-3 min-w-0">{children}</div> : null}
+      {footer ? <div className="g-sheet-footer">{footer}</div> : null}
+    </>
+  );
+
+  if (isDesktop) {
+    return (
+      <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-[80] bg-black/60" />
+          <DialogPrimitive.Content
+            dir="rtl"
+            data-sheet="dialog"
+            data-testid={testId}
+            onInteractOutside={dismissible ? undefined : (event) => event.preventDefault()}
+            onEscapeKeyDown={dismissible ? undefined : (event) => event.preventDefault()}
+            className={cn(
+              "g-sheet data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed left-1/2 top-1/2 z-[80] flex max-h-[min(85dvh,52rem)] w-[calc(100vw-2rem)] min-w-0 -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-[var(--g-r-lg)] p-6 outline-none",
+              DESKTOP_WIDTH[size],
+              className,
+            )}
+          >
+            {body}
+            {dismissible ? (
+              <DialogPrimitive.Close className="g-icon-btn absolute end-3 top-3" aria-label={t("Close")}>
+                <XIcon aria-hidden="true" />
+              </DialogPrimitive.Close>
+            ) : null}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
+    );
+  }
+
+  return (
+    <Drawer.Root open={open} onOpenChange={onOpenChange} dismissible={dismissible}>
+      <Drawer.Portal>
+        <Drawer.Overlay className="fixed inset-0 z-[80] bg-black/60" />
+        <Drawer.Content
+          dir="rtl"
+          data-sheet="sheet"
+          data-testid={testId}
+          style={{ maxHeight: "85dvh", paddingBottom: "calc(env(safe-area-inset-bottom) + 16px)" }}
+          className={cn(
+            "g-sheet fixed inset-x-0 bottom-0 z-[80] flex min-w-0 flex-col overflow-hidden rounded-t-[var(--g-r-lg)] border-b-0 px-4 pt-2 outline-none",
+            className,
+          )}
+        >
+          <div aria-hidden="true" className="g-sheet-handle" />
+          {body}
+        </Drawer.Content>
+      </Drawer.Portal>
+    </Drawer.Root>
+  );
+}

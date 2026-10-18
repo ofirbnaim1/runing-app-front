@@ -47,7 +47,7 @@ export function CompareLineChart({ points, series, metric, height = 220 }: Compa
       <div dir="ltr" className="flex min-w-0 gap-2 overflow-x-clip">
         <div className="relative w-12 shrink-0" style={{ height }} aria-hidden="true">
           {ticks.map((tick) => (
-            <span key={tick} className="absolute end-0 -translate-y-1/2 g-num text-[10px] text-g-text-2" style={{ top: `${toY(tick)}%` }}>
+            <span key={tick} className="absolute end-0 -translate-y-1/2 g-num t-caption text-g-text-2" style={{ top: `${toY(tick)}%` }}>
               {metric === 'pace' ? formatPaceTick(tick) : formatTickNumber(tick)}
             </span>
           ))}
@@ -117,7 +117,7 @@ export function CompareLineChart({ points, series, metric, height = 220 }: Compa
           })}
         </div>
       </div>
-      <div className="flex ps-14 text-[10px] text-g-text-2" aria-hidden="true">
+      <div className="flex ps-14 t-caption text-g-text-2" aria-hidden="true">
         {points.map((point, index) => (
           <span key={`${point.label}-${index}`} className="min-w-0 flex-1 truncate text-center">{labelled.has(index) ? point.label : ''}</span>
         ))}

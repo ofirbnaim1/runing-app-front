@@ -152,7 +152,7 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
               {all.length > 1 ? (
                 <button
                   type="button"
-                  className="g-link ms-auto min-h-[44px] bg-transparent p-0 text-[13px]"
+                  className="g-link ms-auto min-h-[44px] bg-transparent p-0 t-small"
                   onClick={() => onOpenRun(entry, run.activityId)}
                   aria-label={`${t('Workout details')}: ${entry.title} (${index + 1}/${all.length})`}
                 >
