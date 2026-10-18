@@ -30,6 +30,7 @@ import { CoachUnreadThreads } from '../components/coach/CoachUnreadThreads';
 import { WORKOUT_THREAD_ID } from '../components/workouts/WorkoutThread';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { AthleteFeedbackDetails } from '../components/workouts/AthleteFeedback';
+import { HealthDeclarationCard } from '../components/health/HealthDeclarationCard';
 import {
   GlassCard,
   GlassEmptyState,
@@ -967,6 +968,10 @@ export function PlanningAthleteView() {
               athleteId={selectedAthlete.athleteId}
               onApplied={() => setProfileReloadKey((value) => value + 1)}
             />
+
+            <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
+              <HealthDeclarationCard athleteId={selectedAthlete.athleteId} />
+            </div>
 
             <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2 lg:gap-4">
               <HrZonesCard

@@ -75,9 +75,19 @@ export interface AuthActiveClubDto {
   permissions: string[];
 }
 
+/** S10-02: the health-declaration gate, athletes only (null for everyone else). */
+export interface HealthDeclarationGateDto {
+  required: boolean;
+  reason: 'missing' | 'expired' | 'new_version' | null;
+  currentVersion: string;
+  status: 'valid' | 'expired' | 'missing';
+}
+
 export interface AuthMeDto {
   isAuthenticated: boolean;
   mustChangePassword: boolean;
+  /** S10-02. Absent or null: no gate (coaches, or enforcement is off). */
+  healthDeclaration?: HealthDeclarationGateDto | null;
   isGlobalOwner?: boolean;
   user: AuthUserDto;
   role: string;

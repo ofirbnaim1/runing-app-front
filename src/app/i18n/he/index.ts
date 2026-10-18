@@ -18,6 +18,7 @@ import { rangeEventsHe } from './rangeEvents.ts';
 import { selectHe } from './select.ts';
 import { metricsHe } from './metrics.ts';
 import { bodymapHe } from './bodymap.ts';
+import { healthHe } from './health.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -41,6 +42,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   select: selectHe,
   metrics: metricsHe,
   bodymap: bodymapHe,
+  health: healthHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));

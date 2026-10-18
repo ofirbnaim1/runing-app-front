@@ -4,6 +4,7 @@ import { endsSession } from '../utils/sessionExpiry';
 import { APP_NAME } from '../brand';
 import { t } from '../i18n/i18n.ts';
 import { createApiCache, requestKey } from './cache';
+import { isHealthDeclarationRequiredError } from '../utils/healthDeclaration.ts';
 
 // Source of truth for the frontend API base URL:
 // VITE_API_URL from the active Vite environment files.
@@ -59,11 +60,23 @@ export function setSessionEndedHandler(handler: (() => void) | null) {
   sessionEndedHandler = handler;
 }
 
+let healthDeclarationRequiredHandler: (() => void) | null = null;
+
+// S10-02: the session provider registers this. A 428 health_declaration_required from any call closes the
+// gate again (the route guard then sends the athlete to /health-declaration) instead of every screen
+// showing its own error.
+export function setHealthDeclarationRequiredHandler(handler: (() => void) | null) {
+  healthDeclarationRequiredHandler = handler;
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (endsSession(error)) {
       sessionEndedHandler?.();
+    }
+    if (isHealthDeclarationRequiredError(error)) {
+      healthDeclarationRequiredHandler?.();
     }
 
     return Promise.reject(error);

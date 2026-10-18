@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { AuthMeDto, GarminConnectionStatusDto, MyProfileDto, SessionBootstrapDto } from './api/contracts';
 import { fetchAuthMe, fetchGarminConnectionStatus, fetchMyProfile, fetchSessionBootstrap, loginAuth, logoutSession } from './api/runcompare';
-import { setSessionEndedHandler, toApiError } from './api/client';
+import { setHealthDeclarationRequiredHandler, setSessionEndedHandler, toApiError } from './api/client';
+import { isHealthDeclarationRequired, withHealthDeclarationRequired } from './utils/healthDeclaration.ts';
 import { buildApiUrl } from './api/client';
 import { clearAccessToken, clearCoachEmail, clearFrontendSession, getAccessToken, setAccessToken, syncFrontendAthleteEmail } from './session';
 import { clearPlanningSession, setPlanningSession } from './planning-session';
@@ -185,7 +186,8 @@ function mergeAuthWithProfile(auth: AuthMeDto, profile: MyProfileDto): AuthMeDto
 }
 
 async function enrichAuthContext(auth: AuthMeDto) {
-  if (!auth.isAuthenticated || auth.mustChangePassword) {
+  // While a password change or a health declaration is required the server rejects every other call.
+  if (!auth.isAuthenticated || auth.mustChangePassword || isHealthDeclarationRequired(auth)) {
     return normalizeAuthProfileImageUrl(auth);
   }
 
@@ -201,6 +203,10 @@ async function enrichAuthContext(auth: AuthMeDto) {
 export function resolveAuthenticatedRoute(auth: AuthMeDto | null, _garmin: GarminConnectionStatusDto | null) {
   if (auth?.mustChangePassword) {
     return '/change-password';
+  }
+
+  if (isHealthDeclarationRequired(auth)) {
+    return '/health-declaration';
   }
 
   if (shouldUseOwnerDashboardAsDefault(auth)) {
@@ -258,7 +264,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // While a password change is required the server rejects everything except change-password,
       // me and logout, so skip the Garmin status until the password is changed.
       // The Garmin status is extra information; failing to load it must not sign the person out.
-      if (resolvedEmail && !enrichedAuth.mustChangePassword) {
+      if (resolvedEmail && !enrichedAuth.mustChangePassword && !isHealthDeclarationRequired(enrichedAuth)) {
         const status = await fetchGarminConnectionStatus(resolvedEmail).catch(() => null);
         setGarmin(status);
       } else {
@@ -296,6 +302,13 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     return () => setSessionEndedHandler(null);
   }, []);
 
+  useEffect(() => {
+    setHealthDeclarationRequiredHandler(() => {
+      setAuthContext((current) => (current ? withHealthDeclarationRequired(current) : current));
+    });
+    return () => setHealthDeclarationRequiredHandler(null);
+  }, []);
+
   const login = useCallback(async (email: string, password: string) => {
     clearAccessToken();
     clearCoachEmail();
@@ -318,7 +331,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     }
     syncPlanningContext(enrichedAuth);
 
-    if (resolvedEmail && !enrichedAuth.mustChangePassword) {
+    if (resolvedEmail && !enrichedAuth.mustChangePassword && !isHealthDeclarationRequired(enrichedAuth)) {
       const status = await fetchGarminConnectionStatus(resolvedEmail);
       setGarmin(status);
     } else {

@@ -8,6 +8,8 @@ import { Link } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { HealthDeclarationChip } from '../components/health/HealthDeclarationChip';
+import { fetchHealthDeclarationStatuses, type HealthDeclarationStatus } from '../api/health-declaration';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
 import { AttentionReasonBadge } from '../components/coach/AttentionReasonBadge';
 import { WeekNavigator } from '../components/coach/WeekNavigator';
@@ -487,6 +489,20 @@ export function PlanningAthletes() {
   useEffect(() => {
     void loadRoster();
   }, [loadRoster]);
+
+  // S10-02: signed / expired / missing per athlete. The chip is extra information, so a failed call hides it.
+  const [declarationStatus, setDeclarationStatus] = useState<Map<string, HealthDeclarationStatus>>(() => new Map());
+  useEffect(() => {
+    let cancelled = false;
+    fetchHealthDeclarationStatuses()
+      .then((rows) => {
+        if (!cancelled) setDeclarationStatus(new Map(rows.map((row) => [row.athleteId, row.status])));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const todayIso = useMemo(() => toLocalIsoDay(), []);
   const rosterData = roster.status === 'ready' ? roster.data : null;
@@ -1139,6 +1155,9 @@ export function PlanningAthletes() {
                                 </>
                               ) : null}
                               <RosterHandled row={row} />
+                              {declarationStatus.has(row.athleteId) ? (
+                                <HealthDeclarationChip status={declarationStatus.get(row.athleteId)} className="mt-1 self-start" />
+                              ) : null}
                             </div>
                           </div>
                         </td>
@@ -1189,6 +1208,9 @@ export function PlanningAthletes() {
                     <div className="flex min-w-0 flex-1 flex-col">
                       <span className="g-h3 break-words">{row.name}</span>
                       <span className="g-small g-muted break-words">{meta || row.email}</span>
+                      {declarationStatus.has(row.athleteId) ? (
+                        <HealthDeclarationChip status={declarationStatus.get(row.athleteId)} className="mt-1.5 self-start" />
+                      ) : null}
                     </div>
                   </div>
                   <PlanScoresInline scores={scores} />
