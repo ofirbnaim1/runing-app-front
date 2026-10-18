@@ -130,6 +130,8 @@ type GroupWorkoutOverviewRow = {
 };
 
 const EMPTY_METRIC = '\u2014';
+/** Rows of the previous-weeks list shown at first; "Show more" adds the same number. */
+const HISTORY_STEP = 15;
 function emptyFilters(): AthleteViewFilters {
   return {
     dateFrom: '',
