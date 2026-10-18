@@ -5,6 +5,7 @@ import { DateInputField } from '../DateRangeFields';
 import { DurationField } from '../DurationField';
 import { Button } from '../ui/button';
 import { CollapsibleCard, GlassCard, ToneBadge } from '../glass';
+import { Card } from '../ui/card';
 import { personalRecordApprovalLabel } from '../../utils/athleteMetrics';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
