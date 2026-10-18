@@ -1,0 +1,45 @@
+// Pure helpers for the goals timeline (api/goals.ts). No React, so they run under `node --test`.
+import type { GoalItemDto, GoalPriority } from '../api/goals';
+import type { GlassTone } from '../components/glass/glass-utils.ts';
+import { t } from '../i18n/i18n.ts';
+import { formatAppDate } from './formatters.ts';
+
+const PRIORITIES: readonly GoalPriority[] = ['A', 'B', 'C'];
+
+export function normalizeGoalPriority(value: unknown): GoalPriority {
+  return PRIORITIES.includes(value as GoalPriority) ? (value as GoalPriority) : 'C';
+}
+
+/** A drives the paces, B is an important race, C a training race. */
+export function goalPriorityTone(priority: GoalPriority): GlassTone {
+  return priority === 'A' ? 'brand' : priority === 'B' ? 'planned' : 'neutral';
+}
+
+export function goalPriorityHint(priority: GoalPriority): string {
+  if (priority === 'A') return t('Main goal: your paces are planned for it');
+  if (priority === 'B') return t('Important race');
+  return t('Training race');
+}
+
+/** Upcoming goals first by date, then the past ones, newest first. Items without a valid date go last. */
+export function sortGoalsForTimeline(items: readonly GoalItemDto[]): GoalItemDto[] {
+  const valid = (item: GoalItemDto) => /^\d{4}-\d{2}-\d{2}/.test(item.date ?? '');
+  const upcoming = items.filter((item) => valid(item) && !item.isPast).sort((a, b) => a.date.localeCompare(b.date));
+  const past = items.filter((item) => valid(item) && item.isPast).sort((a, b) => b.date.localeCompare(a.date));
+  return [...upcoming, ...past, ...items.filter((item) => !valid(item))];
+}
+
+/** "21.1 km"; null without a distance. */
+export function formatGoalDistance(distanceKm: number | null | undefined): string | null {
+  if (typeof distanceKm !== 'number' || !Number.isFinite(distanceKm) || distanceKm <= 0) return null;
+  return t('{km} km', { km: String(Math.round(distanceKm * 10) / 10) });
+}
+
+/** The facts under a goal's name, e.g. "12.10.2026 · 10 km · target 45:00". */
+export function describeGoalFacts(item: GoalItemDto): string[] {
+  const facts = [formatAppDate(item.date)];
+  const distance = formatGoalDistance(item.distanceKm);
+  if (distance) facts.push(distance);
+  if (item.targetTime) facts.push(t('Target {time}', { time: item.targetTime }));
+  return facts.filter(Boolean);
+}

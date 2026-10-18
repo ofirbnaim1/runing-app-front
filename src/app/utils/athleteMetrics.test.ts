@@ -6,6 +6,8 @@ import {
   describeDecision,
   describeMetricChange,
   describeProposalReason,
+  personalRecordApprovalLabel,
+  personalRecordStatuses,
   formatMetricValue,
   formatPaceSeconds,
   metricInputValue,
@@ -138,4 +140,36 @@ test('the health warning shows only for a linked athlete whose health export is 
   assert.equal(isGarminHealthExportBlocked({ connected: true, status: 'connected' }), false);
   assert.equal(isGarminHealthExportBlocked({ connected: false, status: 'disconnected', healthExportAllowed: false }), false);
   assert.equal(isGarminHealthExportBlocked(null), false);
+});
+
+test('a race proposal names its source, distance and date', () => {
+  const race = proposal({
+    metric: 'thresholdPaceSeconds',
+    source: 'derived',
+    reason: 'race_result',
+    evidence: { origin: 'activity', date: '2026-10-12', distanceKm: 10, timeSeconds: 2700, vdot: 52 },
+  });
+  assert.equal(describeProposalReason(race), 'From a race · 10 km · 12.10');
+  const record = proposal({ reason: 'race_result', evidence: { origin: 'personal_record', date: '2026-09-01', distanceKm: 21.0975 } });
+  assert.equal(describeProposalReason(record), 'From a race · 21.1 km · 01.09 · Personal record');
+});
+
+test('an athlete-entered personal record names the athlete, distance, time and date', () => {
+  const entered = proposal({
+    reason: 'race_result',
+    source: 'athlete',
+    evidence: { origin: 'personal_record', athleteEntered: true, date: '2026-10-12', distanceKm: 10, timeSeconds: 2480, vdot: 50 },
+  });
+  assert.equal(describeProposalReason(entered), 'Personal record entered by the athlete · 10 km · 41:20 · 12.10');
+  const half = proposal({ reason: 'race_result', evidence: { origin: 'personal_record', athleteEntered: true, date: '2026-09-01', distanceKm: 21.0975, timeSeconds: 5400 } });
+  assert.equal(describeProposalReason(half), 'Personal record entered by the athlete · 21.1 km · 1:30:00 · 01.09');
+});
+
+test('personal record approval status: pending and rejected get a label, confirmed or missing do not', () => {
+  assert.equal(personalRecordApprovalLabel('pending'), 'Waiting for coach approval');
+  assert.equal(personalRecordApprovalLabel('rejected'), 'Not approved by the coach');
+  assert.equal(personalRecordApprovalLabel(''), null);
+  assert.equal(personalRecordApprovalLabel(undefined), null);
+  assert.deepEqual(personalRecordStatuses({ fiveKm: { approvalStatus: 'pending' }, tenKm: {} }), { pb5k: 'pending', pb10k: '', pbHalf: '', pbMarathon: '' });
+  assert.deepEqual(personalRecordStatuses(null), { pb5k: '', pb10k: '', pbHalf: '', pbMarathon: '' });
 });

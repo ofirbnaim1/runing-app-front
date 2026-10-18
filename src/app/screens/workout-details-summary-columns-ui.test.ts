@@ -201,5 +201,5 @@ test('lap tables add a grade column only when the stream gave one', () => {
 
 test('the stream chart gets the plan overlay built from lap boundaries', () => {
   assert.match(source, /buildPlanSpans\(workout\.laps, meaningfulStepGroups, inputs\)/);
-  assert.match(source, /<WorkoutStreamsSection state=\{streamState\} onRetry=\{retryStream\} plan=\{planSpans\} \/>/);
+  assert.match(source, /<WorkoutStreamsSection state=\{streamState\} onRetry=\{retryStream\} plan=\{planSpans\} progression=\{.*?\} \/>/);
 });

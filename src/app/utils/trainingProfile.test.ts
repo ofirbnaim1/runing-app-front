@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { formatAppDate } from './formatters.ts';
 import {
   describeVdotSource,
   describeZoneMethod,
@@ -122,4 +123,15 @@ test('403, 404 and 501 hide the training section; other failures do not', () => 
   assert.equal(isTrainingProfileUnavailable({ response: { status: 500 } }), false);
   assert.equal(isTrainingProfileUnavailable(new Error('network')), false);
   assert.equal(isTrainingProfileUnavailable(null), false);
+});
+
+test('the paces name the personal record they come from', () => {
+  assert.equal(
+    describeVdotSource({ value: 50, source: 'recent_race', sourceDistance: '10k', sourceTimeSeconds: 2480, sourceDate: '2026-10-12' }),
+    `From a personal record · 10K · 41:20 · ${formatAppDate('2026-10-12')}`,
+  );
+  assert.match(
+    describeVdotSource({ value: 50, source: 'recent_race', sourceDistance: 'half', sourceTimeSeconds: 5400 }),
+    /^From a personal record · Half marathon · 1:30:00$/,
+  );
 });

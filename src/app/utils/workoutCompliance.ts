@@ -298,8 +298,9 @@ export function buildComplianceSummaryView(compliance: WorkoutComplianceDto | nu
   return hasAnything ? view : null;
 }
 
-function getChartLabel(group: WorkoutStepGroupDto, runNumber: number) {
+function getChartLabel(group: WorkoutStepGroupDto, runNumber: number, restNumber = 0) {
   const type = normalizeWorkoutStepType(group.intensity);
+  if (type === 'Recovery' || type === 'Rest') return t('M{number}', { number: restNumber });
   if (type === 'Warmup') return t('WU');
   if (type === 'Cooldown') return t('CD');
   return t('R{number}', { number: runNumber });
@@ -313,16 +314,19 @@ function getChartLabel(group: WorkoutStepGroupDto, runNumber: number) {
 export function buildPaceChartInputs(
   groups: ReadonlyArray<WorkoutStepGroupDto>,
   complianceSteps: ReadonlyMap<number, WorkoutComplianceStepDto>,
-  options: { includeActual: boolean },
+  options: { includeActual: boolean; /** Fartlek: draw every rest segment too, not only the work. */ includeRecovery?: boolean },
 ): PaceChartInput[] {
   let runNumber = 0;
+  let restNumber = 0;
   return groups
     .filter((group) => {
       const type = normalizeWorkoutStepType(group.intensity);
-      return type !== 'Recovery' && type !== 'Rest';
+      return options.includeRecovery || (type !== 'Recovery' && type !== 'Rest');
     })
     .map((group) => {
-      if (normalizeWorkoutStepType(group.intensity) === 'Run') runNumber += 1;
+      const stepType = normalizeWorkoutStepType(group.intensity);
+      if (stepType === 'Run') runNumber += 1;
+      if (stepType === 'Recovery' || stepType === 'Rest') restNumber += 1;
       const complianceStep = complianceSteps.get(group.stepIndex);
       // An easy step draws its easy range, so a slower bar still sits on target.
       const easy = getOneSidedPaceTarget(complianceStep);
@@ -338,7 +342,7 @@ export function buildPaceChartInputs(
       }
       return {
         key: `step-${group.stepIndex}`,
-        label: getChartLabel(group, runNumber),
+        label: getChartLabel(group, runNumber, restNumber),
         actualSeconds: actual,
         plannedFastest: range?.fastestSeconds ?? null,
         plannedSlowest: range?.slowestSeconds ?? null,

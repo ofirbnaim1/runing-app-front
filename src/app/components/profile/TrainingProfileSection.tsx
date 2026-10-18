@@ -3,6 +3,7 @@ import { Activity, ChevronDown, Gauge, HeartPulse } from 'lucide-react';
 import type { AthleteTrainingProfileDto } from '../../api/contracts';
 import { GlassEmptyState, GlassLoadingState } from '../glass';
 import {
+  describePaceSource,
   describeZoneMethod,
   mapPaceTableForDisplay,
   mapZonesForDisplay,
@@ -117,6 +118,7 @@ function HrZonesCard({ data, inputsHref }: { data: AthleteTrainingProfileDto; in
 function PaceTableCard({ data, inputsHref }: { data: AthleteTrainingProfileDto; inputsHref: string }) {
   // Athletes see their training paces only; the underlying fitness number is coach-only.
   const rows = mapPaceTableForDisplay(data);
+  const paceSource = describePaceSource(data);
 
   if (rows.length === 0) {
     return (
@@ -137,6 +139,7 @@ function PaceTableCard({ data, inputsHref }: { data: AthleteTrainingProfileDto; 
           {t('Training paces')}
         </h3>
         <span className="g-small g-muted">{t('Your paces for easy runs, tempo and intervals.')}</span>
+        {paceSource ? <span className="g-small g-muted" data-testid="pace-source">{paceSource}</span> : null}
       </div>
 
       <div className="g-table-scroll">

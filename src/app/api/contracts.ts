@@ -189,6 +189,8 @@ export interface PersonalRecordEntryDto {
   date: string;
   eventLocation: string;
   notes: string;
+  /** '' or missing = confirmed, 'pending' = waiting for the coach (not counted yet), 'rejected' = saved but not counted. */
+  approvalStatus?: '' | 'pending' | 'rejected' | null;
 }
 
 export interface PersonalRecordSetDto {
@@ -967,6 +969,9 @@ export interface VdotSummaryDto {
   source?: 'recent_race' | 'threshold_pace' | 'base_pace' | string | null;
   isProvisional?: boolean;
   sourceDate?: string | null;
+  /** The personal record the VDOT comes from: its distance and time. */
+  sourceDistance?: '5k' | '10k' | 'half' | 'marathon' | null;
+  sourceTimeSeconds?: number | null;
   updatedAt?: string | null;
 }
 

@@ -4,6 +4,9 @@ import { LoadingState } from '../components/LoadingState';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { CollapsibleCard, GlassAvatar, PageHeader, StatTile, ToneBadge } from '../components/glass';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
+import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
+import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
+import { toLocalIsoDay } from '../utils/coachGlass';
 import { TrainingProfileSection, type TrainingProfileState } from '../components/profile/TrainingProfileSection';
 import { UnsavedChangesBar, useUnsavedChangesGuard } from '../components/profile/UnsavedChanges';
 import { isFormDirty } from '../components/profile/unsavedChangesState';
@@ -25,6 +28,7 @@ import {
 } from '../utils/profileUpdatePayload';
 import { t, tk } from '../i18n/i18n.ts';
 import { hasHeartRateErrors, isTrainingProfileUnavailable, validateHeartRateInputs, type HeartRateField } from '../utils/trainingProfile';
+import { personalRecordStatuses } from '../utils/athleteMetrics';
 import { formatMetricValue, metricLabel, metricRangeError, pendingByMetric, splitCoreMetricChanges } from '../utils/athleteMetrics';
 import { isEndpointUnavailable } from '../utils/coachGlass';
 
@@ -117,6 +121,10 @@ type ProfileFormValues = {
   pb10k: string;
   pbHalf: string;
   pbMarathon: string;
+  pb5kDate: string;
+  pb10kDate: string;
+  pbHalfDate: string;
+  pbMarathonDate: string;
   goalName: string;
   goalDate: string;
   goalTargetTime: string;
@@ -136,6 +144,8 @@ export function Profile() {
   const [heartRateErrors, setHeartRateErrors] = useState<Partial<Record<HeartRateField, string>>>({});
   const [baselinePayload, setBaselinePayload] = useState<EditableProfilePayload | null>(null);
   // null = hidden (not an athlete, or the endpoint is not available yet).
+  const [goalDialogOpen, setGoalDialogOpen] = useState(false);
+  const [goalsReload, setGoalsReload] = useState(0);
   const [training, setTraining] = useState<TrainingProfileState | null>(null);
   const [metrics, setMetrics] = useState<MetricsState>({ mode: 'unknown' });
   const [form, setForm] = useState<ProfileFormValues>({
@@ -155,6 +165,10 @@ export function Profile() {
     pb10k: '',
     pbHalf: '',
     pbMarathon: '',
+    pb5kDate: '',
+    pb10kDate: '',
+    pbHalfDate: '',
+    pbMarathonDate: '',
     goalName: '',
     goalDate: '',
     goalTargetTime: '',
@@ -182,6 +196,10 @@ export function Profile() {
       pb10k: formatProfileTime(current.personalBests.tenKm, 'mm:ss'),
       pbHalf: formatProfileTime(current.personalBests.halfMarathon, 'h:mm:ss'),
       pbMarathon: formatProfileTime(current.personalBests.marathon, 'h:mm:ss'),
+      pb5kDate: current.personalRecords?.fiveKm?.date || '',
+      pb10kDate: current.personalRecords?.tenKm?.date || '',
+      pbHalfDate: current.personalRecords?.halfMarathon?.date || '',
+      pbMarathonDate: current.personalRecords?.marathon?.date || '',
       goalName: current.goalName || '',
       goalDate: current.goalDate || '',
       goalTargetTime: current.goalTargetTime || '',
@@ -290,6 +308,10 @@ export function Profile() {
     pb10k: form.pb10k,
     pbHalf: form.pbHalf,
     pbMarathon: form.pbMarathon,
+    pb5kDate: form.pb5kDate,
+    pb10kDate: form.pb10kDate,
+    pbHalfDate: form.pbHalfDate,
+    pbMarathonDate: form.pbMarathonDate,
     goalName: form.goalName,
     goalDate: form.goalDate,
     goalTargetTime: form.goalTargetTime,
@@ -473,10 +495,13 @@ export function Profile() {
       await refresh();
       if (athleteMode && training && hasDirectChanges) void loadTraining();
       const sent = (split?.edits.length ?? 0) - failed.length;
+      const recordSent = athleteMode && 'personalRecords' in directChanges && Object.values(personalRecordStatuses(updated.personalRecords)).includes('pending');
       if (failed.length) {
         setError(t("Couldn't send {fields} to your coach. {message}", { fields: failed.join(', '), message: proposalError || t('Check your connection and try again.') }));
       }
-      if (sent > 0) {
+      if (recordSent) {
+        setSuccess(`${t('Profile updated.')} ${t('Your personal record was sent to your coach for approval. Your training paces will update once it is approved.')}`);
+      } else if (sent > 0) {
         setSuccess(hasDirectChanges
           ? `${t('Profile updated.')} ${t('Your changes to the training values went to your coach for approval.')}`
           : t('Your changes to the training values went to your coach for approval.'));
@@ -600,6 +625,24 @@ export function Profile() {
 
         {/* Training zones and the profile form */}
         <div className="flex min-w-0 flex-col gap-4">
+          {athleteMode ? (
+            <GoalsTimelineCard
+              source={{ role: 'athlete' }}
+              reloadKey={goalsReload}
+              action={<button type="button" className="g-btn g-btn-sm" onClick={() => setGoalDialogOpen(true)}>{t('Add goal')}</button>}
+            />
+          ) : null}
+          {athleteMode ? (
+            <CalendarEventDialog
+              open={goalDialogOpen}
+              onOpenChange={setGoalDialogOpen}
+              mode="athlete"
+              event={null}
+              initialDate={toLocalIsoDay()}
+              onSaved={() => setGoalsReload((value) => value + 1)}
+              onDeleted={() => setGoalsReload((value) => value + 1)}
+            />
+          ) : null}
           {athleteMode && training ? <TrainingProfileSection state={training} collapsible /> : null}
 
           {profile ? (
@@ -626,6 +669,8 @@ export function Profile() {
                 showAddress
                 showWorkplace={athleteMode}
                 showGoalFields={athleteMode}
+                showPersonalRecordDates={athleteMode}
+                personalRecordStatuses={athleteMode ? personalRecordStatuses(profile?.personalRecords) : undefined}
                 showHeartRateTrainingFields={heartRateTraining}
                 showImageSection={false}
                 showDisplayNamePreview={false}
