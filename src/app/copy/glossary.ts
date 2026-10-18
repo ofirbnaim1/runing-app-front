@@ -4,7 +4,7 @@
 //
 //   Coach home ........ "Today"           (not Coach / Coach Planning Hub / Planning)
 //   Templates ......... "Library"         (not Workout Library / Templates)
-//   Scheduling ........ "Schedule", "Scheduled workouts" (not Assign / Assigned / Assignments)
+//   Calendar .......... "Calendar"       (coach and athlete alike; not Schedule / Scheduled workouts / My week / Training Calendar)
 //   One athlete page .. "Athlete"         (its title is the athlete's name)
 //   Roster ............ "Athletes"        (not Planning Athletes / Athletes Management)
 //   Workout parts ..... "Step" (structure), "Lap" (watch), "Split" (per km), never Section / Segment
@@ -16,8 +16,7 @@ import { t, tk } from '../i18n/i18n.ts';
 const ENGLISH = {
   today: tk('Today'),
   library: tk('Library'),
-  schedule: tk('Schedule'),
-  scheduledWorkouts: tk('Scheduled workouts'),
+  calendar: tk('Calendar'),
   athlete: tk('Athlete'),
   athletes: tk('Athletes'),
   groups: tk('Groups'),
@@ -36,8 +35,7 @@ const ENGLISH = {
 export const GLOSSARY = {
   get today() { return t(ENGLISH.today); },
   get library() { return t(ENGLISH.library); },
-  get schedule() { return t(ENGLISH.schedule); },
-  get scheduledWorkouts() { return t(ENGLISH.scheduledWorkouts); },
+  get calendar() { return t(ENGLISH.calendar); },
   get athlete() { return t(ENGLISH.athlete); },
   get athletes() { return t(ENGLISH.athletes); },
   get groups() { return t(ENGLISH.groups); },
@@ -64,7 +62,7 @@ export const RETIRED_TERMS: Readonly<Record<string, string>> = {
   'Athlete Planned View': ENGLISH.athlete,
   'Athlete Workouts Overview': ENGLISH.athlete,
   'Athlete Workouts': ENGLISH.athlete,
-  'Scheduled Workouts': ENGLISH.scheduledWorkouts,
+  'Scheduled Workouts': ENGLISH.calendar,
   'Log out': ENGLISH.signOut,
 };
 

@@ -65,6 +65,6 @@ test('the destination screens accept Scheduled Workouts as their Back origin', (
   const fallback = { to: '/planning/athlete-view', label: 'Athlete Workouts' };
   assert.deepEqual(
     resolveBackNavigation(link?.state, fallback, [SCHEDULED_WORKOUTS_ORIGIN]),
-    { to: '/planning/assignments', label: 'Scheduled workouts' },
+    { to: '/planning/assignments', label: 'Calendar' },
   );
 });

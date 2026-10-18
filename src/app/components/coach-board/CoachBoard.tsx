@@ -267,7 +267,7 @@ export function CoachBoard({
     navigate(`/workouts/scheduled/${assignment.assignedWorkoutId}`, {
       state: withBackNavigation(
         { clubId, athleteEmail: assignment.athleteEmail, source: 'coach-board', workoutTitle: assignment.name },
-        { to: '/planning/assignments?view=athletes', label: t('Scheduled workouts') },
+        { to: '/planning/assignments?view=athletes', label: t('Calendar') },
       ),
     });
   }, [clubId, navigate]);

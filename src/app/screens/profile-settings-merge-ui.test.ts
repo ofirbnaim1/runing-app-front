@@ -16,11 +16,11 @@ test('/settings and /profile are separate screens, and Settings leads with a Pro
   assert.ok(routes.includes('path: "/settings"'));
   assert.ok(routes.includes('path: "/profile"'));
   assert.doesNotMatch(settings, /<Navigate/);
-  assert.match(settings, /<PageHeader title=\{t\('Settings'\)\}/);
+  assert.match(settings, /<PageHeader title=\{t\('You'\)\}/);
   assert.ok(settings.indexOf('to="/profile"') < settings.indexOf('cardId="settings-garmin"'), 'the Profile row comes first');
-  assert.match(profile, /title=\{t\('Profile'\)\}/);
+  assert.match(profile, /title=\{t\('You'\)\}/);
   assert.doesNotMatch(profile, /SettingsPanel|Profile &amp; Settings|Profile & Settings/);
-  assert.match(profile, /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('Settings'\) \}\}/);
+  assert.match(profile, /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('You'\) \}\}/);
 });
 
 test('the nav "You" item still opens Settings and stays active on Profile', () => {

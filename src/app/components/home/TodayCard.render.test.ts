@@ -100,9 +100,9 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     try {
       const he = render(busy);
       assert.match(he, /מתוכנן/);
-      assert.match(he, /הוחמץ/);
+      assert.match(he, /לא בוצע/);
       assert.match(he, /בוצע/);
-      assert.match(he, /שתי ריצות הושלמו היום/);
+      assert.match(he, /שתי ריצות בוצעו היום/);
     } finally {
       i18n.setLang('en');
     }

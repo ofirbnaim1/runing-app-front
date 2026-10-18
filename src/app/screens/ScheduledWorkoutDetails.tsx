@@ -50,7 +50,7 @@ const BACK_ORIGINS = [
   { to: '/calendar', label: tk('Calendar') },
   { to: '/week', label: tk('My week') },
   { to: '/planning/athlete-view', label: GLOSSARY.athlete },
-  { to: '/planning/assignments', label: GLOSSARY.scheduledWorkouts },
+  { to: '/planning/assignments', label: GLOSSARY.calendar },
 ];
 
 function normalizeBlockText(value: string | null | undefined) {

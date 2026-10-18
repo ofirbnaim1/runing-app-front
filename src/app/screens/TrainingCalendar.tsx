@@ -256,7 +256,7 @@ export function TrainingCalendar() {
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:gap-5 lg:p-0" data-screen="training-calendar">
       <PageHeader
-        title={t('Training Calendar')}
+        title={t('Calendar')}
         subtitle={rangeLabel}
         actions={(
           <>

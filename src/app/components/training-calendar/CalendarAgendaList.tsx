@@ -72,7 +72,7 @@ export function CalendarAgendaList({ title, items, selectedDate, emptyLabel, loa
                   {item.executionStatus ? (
                     <StatusBadge status={item.executionStatus} label={label} />
                   ) : (
-                    <ToneBadge tone="neutral">{label ?? t('Run')}</ToneBadge>
+                    <ToneBadge tone="neutral">{label ?? t('Unplanned')}</ToneBadge>
                   )}
                   {canOpen ? <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" /> : null}
                 </button>
