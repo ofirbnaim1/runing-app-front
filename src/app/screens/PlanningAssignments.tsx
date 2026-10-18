@@ -893,7 +893,7 @@ export function PlanningAssignments() {
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
         title={t(GLOSSARY.scheduledWorkouts)}
-        subtitle={activeView !== 'list' ? t('Week of {range}', { range: formatWeekRange(weekStart) }) : t('Latest changes first.')}
+        subtitle={filters.status === 'unplanned' ? t('Runs nobody scheduled.') : activeView !== 'list' ? t('Week of {range}', { range: formatWeekRange(weekStart) }) : t('Latest changes first.')}
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 

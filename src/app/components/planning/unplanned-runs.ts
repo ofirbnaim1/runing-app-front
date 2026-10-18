@@ -41,10 +41,10 @@ export function flattenUnplannedRuns(
 ): UnplannedRunRow[] {
   const rows: UnplannedRunRow[] = [];
   reports.forEach((report) => {
-    report.athletes.forEach((athlete) => {
+    (report.athletes ?? []).forEach((athlete) => {
       if (filter.athleteId && athlete.athleteId !== filter.athleteId) return;
       if (filter.groupId && !(athlete.groupIds ?? []).includes(filter.groupId) && athlete.groupId !== filter.groupId) return;
-      athlete.unplannedRuns.forEach((run) => {
+      (athlete.unplannedRuns ?? []).forEach((run) => {
         rows.push({
           key: `${report.date}:${athlete.athleteId}:${run.activityId}`,
           date: report.date,

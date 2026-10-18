@@ -162,7 +162,7 @@ export function GarminBulkSend<T extends AssignmentLike>({
         <Send aria-hidden="true" />
         {t('Send to Garmin')}
         {badge > 0 ? (
-          <span className="g-num ms-1 inline-flex min-w-6 items-center justify-center rounded-full bg-g-on-accent px-1.5 text-[13px] font-bold leading-6 text-g-accent-soft" aria-hidden="true">
+          <span className="g-num ms-1 inline-flex min-w-6 items-center justify-center rounded-full bg-[var(--g-on-accent)] px-1.5 text-[13px] font-bold leading-6 text-[var(--g-accent-soft)]" aria-hidden="true">
             {badge}
           </span>
         ) : null}

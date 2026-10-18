@@ -93,7 +93,7 @@ export function formatShortDate(iso: string): string {
 export function formatDateList(dates: readonly string[]): string {
   const unique = [...new Set(dates.map((date) => date.slice(0, 10)))].filter(Boolean).sort();
   const labels = unique.map(formatShortDate).filter(Boolean);
-  if (labels.length <= 4) return labels.join(', ');
+  if (labels.length <= 4) return labels.join(' · ');
   return `${labels[0]} – ${labels[labels.length - 1]}`;
 }
 

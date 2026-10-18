@@ -48,7 +48,7 @@ test('confirmation groups by athlete with sorted dates', () => {
     { assignedWorkoutId: '3', athleteEmail: 'A@x.com', athleteName: 'אבי', date: '2026-10-20' },
   ]);
   assert.deepEqual(groups.map((g) => [g.name, g.count, g.dates]), [['אבי', 2, ['2026-10-20', '2026-10-22']], ['בני', 1, ['2026-10-21']]]);
-  assert.equal(formatDateList(['2026-10-20', '2026-10-22', '2026-10-20']), '20/10, 22/10');
+  assert.equal(formatDateList(['2026-10-20', '2026-10-22', '2026-10-20']), '20/10 · 22/10');
   const skipped = groupSkipped([{ assignedWorkoutId: '9', athleteEmail: 'c@x.com', athleteName: 'גיל', date: '2026-10-20', reason: 'garmin_not_connected' }]);
   assert.equal(skipped[0].label, 'לא מחובר ל-Garmin');
 });

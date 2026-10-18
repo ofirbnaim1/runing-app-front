@@ -41,7 +41,12 @@ export function LibraryBrowser({
   listClassName,
 }: LibraryBrowserProps) {
   const [query, setQuery] = useState('');
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  // One tap to place: with no favorites or recent workouts yet, the first folder starts open.
+  const [opened, setOpened] = useState<ReadonlySet<string>>(() => {
+    if (mode !== 'pick' || favorites.length > 0 || recent.length > 0) return new Set();
+    const first = buildLibrarySections(templates, folders, '')[0];
+    return new Set(first ? [first.id] : []);
+  });
   const searching = query.trim() !== '';
   const sections = useMemo(() => buildLibrarySections(templates, folders, query), [folders, query, templates]);
   const favoriteTemplates = useMemo(() => resolveTemplates(favorites, templates), [favorites, templates]);

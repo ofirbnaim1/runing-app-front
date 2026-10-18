@@ -372,34 +372,35 @@ export function CoachBoard({
 
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t('Board')} data-testid="coach-board">
-      <div className="sticky top-2 z-30 flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-g-md bg-g-bg/90 py-1 backdrop-blur" data-testid="coach-board-header">
-        <div className="flex items-center gap-2">
-          <button type="button" className="g-icon-btn" aria-label={t('Previous week')} onClick={() => onWeekChange(shiftWeeks(weekStart, -1))}>
+      {/* Sticky strip: the week and the Garmin send button stay in view while the board scrolls (S7-09). */}
+      <div className="sticky top-2 z-30 flex min-w-0 items-center justify-between gap-2 rounded-g-md bg-g-bg/90 py-1 backdrop-blur" data-testid="coach-board-header">
+        <div className="flex min-w-0 items-center gap-2">
+          <button type="button" className="g-icon-btn shrink-0" aria-label={t('Previous week')} onClick={() => onWeekChange(shiftWeeks(weekStart, -1))}>
             <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
           </button>
-          <button type="button" className="g-icon-btn" aria-label={t('Next week')} onClick={() => onWeekChange(shiftWeeks(weekStart, 1))}>
+          <button type="button" className="g-icon-btn shrink-0" aria-label={t('Next week')} onClick={() => onWeekChange(shiftWeeks(weekStart, 1))}>
             <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
           </button>
-          <span className="g-h3 g-num" aria-live="polite">{formatWeekRange(weekStart)}</span>
-          {loading ? <span className="g-small g-muted">{t('Loading…')}</span> : null}
+          <span className="g-h3 g-num min-w-0 whitespace-nowrap max-sm:sr-only" aria-live="polite">{formatWeekRange(weekStart)}</span>
+          {loading ? <span className="g-small g-muted max-sm:hidden">{t('Loading…')}</span> : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} />
-          {actions}
-          {weekStart !== thisWeek ? (
-            <button type="button" className="g-btn" onClick={() => onWeekChange(thisWeek)}>{t('This week')}</button>
-          ) : null}
-          <button
-            type="button"
-            className={`g-btn ${libraryOpen ? 'g-btn-accent' : ''}`}
-            aria-expanded={libraryOpen}
-            aria-controls="coach-board-library"
-            onClick={() => setLibraryOpen((open) => !open)}
-          >
-            <Library aria-hidden="true" />
-            {t('Library')}
-          </button>
-        </div>
+        <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} />
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {actions}
+        {weekStart !== thisWeek ? (
+          <button type="button" className="g-btn" onClick={() => onWeekChange(thisWeek)}>{t('This week')}</button>
+        ) : null}
+        <button
+          type="button"
+          className={`g-btn ${libraryOpen ? 'g-btn-accent' : ''}`}
+          aria-expanded={libraryOpen}
+          aria-controls="coach-board-library"
+          onClick={() => setLibraryOpen((open) => !open)}
+        >
+          <Library aria-hidden="true" />
+          {t('Library')}
+        </button>
       </div>
 
       <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-start">
@@ -693,6 +694,7 @@ function BoardChipButton({
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
      <HoverCard.Root open={hovered && previewEnabled && !open && !chip.pending} onOpenChange={setHovered} openDelay={350} closeDelay={80}>
       <HoverCard.Trigger asChild>
+      <div className="min-w-0">
       <DropdownMenuTrigger asChild>
         <button
           ref={ref}
@@ -724,6 +726,7 @@ function BoardChipButton({
           </span>
         </button>
       </DropdownMenuTrigger>
+      </div>
       </HoverCard.Trigger>
       <HoverCard.Portal>
         <HoverCard.Content
