@@ -1248,6 +1248,9 @@ export function PlanningAthletes() {
                   </button>
                 </>
               ) : null}
+            </div>
+
+            <div className="flex w-full min-w-0 items-center justify-between gap-2 lg:contents">
               {groupChips.length > 0 ? (
                 <AppSelect
                   className="min-w-0 w-40"
@@ -1257,12 +1260,11 @@ export function PlanningAthletes() {
                   options={groupSelectOptions}
                 />
               ) : null}
+              <span className="hidden flex-1 lg:block" />
+              {roster.status !== 'unavailable' ? (
+                <WeekNavigator label={t('Roster week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} compact />
+              ) : null}
             </div>
-
-            <span className="hidden flex-1 lg:block" />
-            {roster.status !== 'unavailable' ? (
-              <WeekNavigator label={t('Roster week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} />
-            ) : null}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" data-testid="roster-columns">
