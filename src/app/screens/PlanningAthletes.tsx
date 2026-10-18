@@ -25,6 +25,7 @@ import {
   DEFAULT_ROSTER_COLUMNS,
   ROSTER_COLUMNS_STORAGE_KEY,
   formatNearestGoal,
+  formatWeekKm,
   parseRosterColumns,
   paymentStatusByAthlete,
   resolveAthletesTab,
@@ -293,7 +294,7 @@ function RosterWeek({ row }: { row: RosterRow }) {
         value={distance}
         max={row.weekTargetKm}
         tone="accent"
-        label={<span className="g-num text-g-text">{distance.toFixed(1)} / {row.weekTargetKm.toFixed(0)} {t('km')}</span>}
+        label={<span className="g-num text-g-text">{formatWeekKm(distance, row.weekTargetKm)}</span>}
         ariaLabel={t('{distance} of {target} kilometres in the week', { distance: distance.toFixed(1), target: row.weekTargetKm.toFixed(0) })}
       />
     );
@@ -1092,16 +1093,16 @@ export function PlanningAthletes() {
 
   const renderCell = (id: RosterColumnId, row: RosterRow, athlete: Athlete | undefined) => {
     switch (id) {
-      case 'group': return <td key={id} className="g-sub">{row.groupName || '—'}</td>;
+      case 'group': return <td key={id} className="g-sub whitespace-nowrap">{row.groupName || '—'}</td>;
       case 'days': return <td key={id}><RosterWeekStrip row={row} todayIso={todayIso} /></td>;
       case 'week': return <td key={id} className="min-w-[10rem]"><RosterWeek row={row} /></td>;
-      case 'goal': return <td key={id} className="g-sub g-num">{formatNearestGoal(athlete?.goalName, athlete?.goalDate, todayIso) || '—'}</td>;
+      case 'goal': return <td key={id} className="g-sub g-num whitespace-nowrap">{formatNearestGoal(athlete?.goalName, athlete?.goalDate, todayIso) || '—'}</td>;
       case 'garmin': return <td key={id}><RosterGarmin row={row} /></td>;
       case 'payment': return <td key={id}><PaymentDotMark status={paymentStatus.get(row.athleteId)} withLabel /></td>;
       case 'reason': return (
         <td key={id}>
           <div className="flex min-w-0 flex-col items-start gap-1">
-            <ReasonChipBadge flags={row.flags} />
+            <ReasonChipBadge flags={row.flags} className="lg:whitespace-nowrap" />
             <RosterHandled row={row} />
           </div>
         </td>
@@ -1190,16 +1191,10 @@ export function PlanningAthletes() {
           attentionCount ? t('{count} need attention', { count: attentionCount }) : '',
         ].filter(Boolean).join(' · ') : undefined}
         actions={tab === 'roster' ? (
-          <>
-            <button type="button" className="g-btn g-btn-sm" onClick={refreshAll}>
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              {t('Refresh')}
-            </button>
-            <button type="button" className="g-btn g-btn-accent g-btn-sm lg:hidden" onClick={openCreate}>
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              {t('New athlete')}
-            </button>
-          </>
+          <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" onClick={refreshAll}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            {t('Refresh')}
+          </button>
         ) : undefined}
       />
 
@@ -1217,9 +1212,9 @@ export function PlanningAthletes() {
             <GlassCard padding="sm" role="alert" className="g-small text-missed">{error}</GlassCard>
           ) : null}
 
-          <div className="flex min-w-0 flex-col gap-3">
-            <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
-              <label className="g-search min-w-0 lg:w-96">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-3">
+            <div className="flex w-full min-w-0 items-center gap-2 lg:w-80">
+              <label className="g-search min-w-0 flex-1">
                 <Search className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
                 <span className="sr-only">{t('Search athletes')}</span>
                 <input
@@ -1229,12 +1224,15 @@ export function PlanningAthletes() {
                   placeholder={t('Search athletes')}
                 />
               </label>
-              {roster.status !== 'unavailable' ? (
-                <WeekNavigator label={t('Roster week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} />
-              ) : null}
+              <button type="button" className="g-icon-btn text-g-accent shrink-0 lg:hidden" onClick={openCreate} aria-label={t('New athlete')} title={t('New athlete')}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button type="button" className="g-icon-btn shrink-0 lg:hidden" onClick={refreshAll} aria-label={t('Refresh')} title={t('Refresh')}>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              </button>
             </div>
 
-            <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={t('Athlete filter')}>
+            <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto" role="group" aria-label={t('Athlete filter')}>
               <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'all'} onClick={() => setRosterView('all')}>
                 {t('All')}
               </button>
@@ -1252,36 +1250,40 @@ export function PlanningAthletes() {
               ) : null}
               {groupChips.length > 0 ? (
                 <AppSelect
-                  className="min-w-0 w-44"
+                  className="min-w-0 w-40"
                   aria-label={t('Group')}
                   value={activeGroupId}
                   onChange={setGroupFilter}
                   options={groupSelectOptions}
                 />
               ) : null}
-              <span className="flex-1" />
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" data-testid="roster-columns">
-                    <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-                    {t('Columns')}
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" sideOffset={6} className="z-[60] min-w-52">
-                  <DropdownMenuLabel>{t('Columns')}</DropdownMenuLabel>
-                  {(Object.keys(columnLabels) as RosterColumnId[]).map((id) => (
-                    <DropdownMenuCheckboxItem
-                      key={id}
-                      checked={show(id)}
-                      onSelect={(event) => event.preventDefault()}
-                      onCheckedChange={(checked) => changeColumn(id, Boolean(checked))}
-                    >
-                      {columnLabels[id]}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
             </div>
+
+            <span className="hidden flex-1 lg:block" />
+            {roster.status !== 'unavailable' ? (
+              <WeekNavigator label={t('Roster week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} />
+            ) : null}
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" data-testid="roster-columns">
+                  <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                  {t('Columns')}
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={6} className="z-[60] min-w-52">
+                <DropdownMenuLabel>{t('Columns')}</DropdownMenuLabel>
+                {(Object.keys(columnLabels) as RosterColumnId[]).map((id) => (
+                  <DropdownMenuCheckboxItem
+                    key={id}
+                    checked={show(id)}
+                    onSelect={(event) => event.preventDefault()}
+                    onCheckedChange={(checked) => changeColumn(id, Boolean(checked))}
+                  >
+                    {columnLabels[id]}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
           {roster.status === 'unavailable' ? (
@@ -1318,7 +1320,7 @@ export function PlanningAthletes() {
                     <thead>
                       <tr>
                         <th scope="col" className="w-12">
-                          <label className="inline-flex h-11 w-11 cursor-pointer items-center justify-center">
+                          <label className="inline-flex h-9 w-9 cursor-pointer items-center justify-center">
                             <input
                               type="checkbox"
                               className="h-4 w-4 accent-[var(--g-accent-strong)]"
@@ -1370,7 +1372,7 @@ export function PlanningAthletes() {
                             }}
                           >
                             <td>
-                              <label className="inline-flex h-11 w-11 cursor-pointer items-center justify-center">
+                              <label className="inline-flex h-9 w-9 cursor-pointer items-center justify-center">
                                 <input
                                   type="checkbox"
                                   className="h-4 w-4 accent-[var(--g-accent-strong)]"
