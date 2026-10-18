@@ -534,7 +534,8 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
     const info = describe(workout);
     const dayKey = getWorkoutDayKey(workout);
     const date = new Date(`${dayKey}T12:00:00`);
-    const kind = nodeKindFromStatus(info.status);
+    // History holds only completed runs, so a run that was not on the plan is still a done one (✓).
+    const kind = info.status === 'unplanned' ? 'done' : nodeKindFromStatus(info.status);
     const isSelected = Boolean(workout.activityId) && selectedWorkoutIds.includes(workout.activityId!);
     const facts = [info.distanceText, info.paceText].filter(Boolean).join(' · ');
     return (
@@ -746,7 +747,7 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
                       <b>{getMonthLabel(new Date(`${group.monthKey}-01T12:00:00`))}</b>
                       <span className="g-num">
                         {tn(group.items.length, '{count} run', '{count} runs')}
-                        {group.km > 0 ? ` · ${formatDistanceValue(group.km)} ${t('km')}` : ''}
+                        {group.km > 0 ? ` · ${Math.round(group.km * 10) / 10} ${t('km')}` : ''}
                       </span>
                     </h2>
                     <ul className="m-0 list-none p-0" aria-label={t('Workouts')}>
