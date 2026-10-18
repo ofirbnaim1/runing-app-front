@@ -4,7 +4,6 @@ import { t, tk, tn } from '../i18n/i18n.ts';
 import { KeyRound, Plus, RefreshCw, UsersRound } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, ToneBadge } from '../components/glass';
-import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { createCoach } from '../api/coach';
 import { toApiError } from '../api/client';
 import { fetchClubMembers, resetClubMemberPassword } from '../api/runcompare';
@@ -118,49 +117,7 @@ function MemberList({
   );
 }
 
-/** Compact read-only club list for the desktop Groups tab (right column of the mock). */
-export function ClubMembersSummaryCard({ state, onManage }: { state: ClubMembersState; onManage: () => void }) {
-  const { data, loading, error } = state;
-  const members = useMemo(
-    () => [...(data?.owners || []), ...(data?.coaches || []), ...(data?.athletes || [])],
-    [data],
-  );
-  const visible = members.slice(0, 8);
-
-  return (
-    <GlassCard as="aside" aria-labelledby="club-members-summary" className="flex min-w-0 flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="g-label m-0" id="club-members-summary">{t('Club members')}</h2>
-        {data ? <span className="g-small g-muted g-num">{members.length}</span> : null}
-      </div>
-      {loading && !data ? (
-        <GlassLoadingState variant="inline" />
-      ) : error && !data ? (
-        <p className="g-small text-missed m-0" role="alert">{error}</p>
-      ) : visible.length === 0 ? (
-        <p className="g-small g-muted m-0">{t('No club members yet.')}</p>
-      ) : (
-        <ul className="m-0 flex list-none flex-col p-0">
-          {visible.map((member) => (
-            <li key={`${member.userId}-${member.email}`} className="flex min-w-0 items-center gap-3 border-t border-g-hair py-2.5 first:border-t-0">
-              <GlassAvatar name={member.fullName} email={member.email} imageUrl={member.profileImageUrl} size="sm" />
-              <span className="min-w-0 flex-1 truncate text-sm">{memberName(member)}</span>
-              <ToneBadge tone={getMemberRoleTone(member.role)}>{formatUserRole(member.role, '-')}</ToneBadge>
-            </li>
-          ))}
-        </ul>
-      )}
-      {members.length > visible.length ? (
-        <p className="g-small g-muted m-0">{t('+{count} more', { count: members.length - visible.length })}</p>
-      ) : null}
-      <button type="button" className="g-btn g-btn-sm self-start" onClick={onManage}>
-        {t('Manage club members')}
-      </button>
-    </GlassCard>
-  );
-}
-
-/** Club members tab: hierarchy, add coach (owner / admin only) and member password resets. */
+/** Club members section of "You": hierarchy, add coach (owner / admin only) and member password resets. */
 export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
   const { authContext } = useSession();
   const { data, loading, error: loadError, reload } = state;
@@ -228,8 +185,6 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {addCoachButton ? <ShellTopbarActions>{addCoachButton}</ShellTopbarActions> : null}
-
       <GlassCard padding="sm" className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="g-small g-sub m-0">{tn(countClubMembers(data), '{count} member', '{count} members')}</p>
@@ -242,7 +197,7 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
             <RefreshCw className="h-4 w-4" aria-hidden="true" />
             {loading ? t('Refreshing...') : t('Refresh')}
           </button>
-          {addCoachButton ? <span className="lg:hidden">{addCoachButton}</span> : null}
+          {addCoachButton}
         </div>
       </GlassCard>
 

@@ -1,21 +1,27 @@
 // S10-01: coach "Payments" screen: who paid for a month, mark a payment, void it, history, CSV.
 // Coach / owner / admin only (CoachRoute). Athletes have no route here and never see amounts.
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, Search, Wallet } from 'lucide-react';
-import { fetchPaymentsMonth, exportPaymentsCsv, type PaymentRowDto, type PaymentsMonthDto } from '../api/payments';
+import { Link } from 'react-router';
+import { Download, MoreHorizontal, Search, Wallet } from 'lucide-react';
+import { fetchPaymentsMonth, exportPaymentsCsv, voidPayment, type PaymentRowDto, type PaymentsMonthDto } from '../api/payments';
 import { getPlanningGroups } from '../api/coach';
 import type { AthleteGroup } from '../api/planning-contracts';
 import { toApiError } from '../api/client';
-import { AppSelect, GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } from '../components/glass';
+import { AppSelect, DateNavigator, GlassCard, GlassEmptyState, GlassErrorState, GlassLoadingState, StatTile, ToneBadge } from '../components/glass';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
+import { athleteViewSearch } from '../navigation/athleteViewUrl';
 import { MarkPaymentDialog } from '../components/payments/MarkPaymentDialog';
 import { PaymentHistoryDialog } from '../components/payments/PaymentHistoryDialog';
 import { getPlanningSession } from '../planning-session';
-import { t } from '../i18n/i18n.ts';
+import { t, tn } from '../i18n/i18n.ts';
 import { saveBlob } from '../utils/download';
 import {
   STATUS_FILTERS,
   STATUS_TONES,
   countByStatus,
+  isLateRow,
+  latestActivePayment,
+  summarizeMonth,
   currentMonth,
   filterRows,
   formatMoney,
@@ -25,7 +31,6 @@ import {
   paymentStatusLabel,
   rowAction,
   shiftMonth,
-  sumRows,
   activePayments,
   type StatusFilter,
 } from '../utils/payments.ts';
@@ -44,18 +49,17 @@ const FILTER_LABELS: Record<StatusFilter, () => string> = {
   exempt: () => t('Exempt'),
 };
 
-function Money({ value, className }: { value: number; className?: string }) {
-  return <span className={`g-num ${className ?? ''}`} dir="ltr">{formatMoney(value)}</span>;
-}
-
 function lastPaymentText(row: PaymentRowDto): string {
   const latest = activePayments(row).sort((a, b) => (b.paidAt || '').localeCompare(a.paidAt || ''))[0];
   return latest ? `${methodLabel(latest.method)} · ${formatPaidDay(latest.paidAt)}` : '';
 }
 
+const athleteHref = (athleteId: string) => `/planning/athlete-view${athleteViewSearch({ view: 'athlete', athleteId, groupId: '' })}`;
+
 /**
- * Coach-only payments body. It renders inside the Athletes screen ("Payments" tab) and, for the old
- * /planning/payments URL, under its own header (PlanningPayments below).
+ * Coach-only payments body, the "Payments" tab of the Athletes screen: month summaries on top, one row per
+ * athlete (name links to the athlete view, amount, status, "Mark as paid" with undo), CSV in the menu.
+ * Amounts exist only here and in the coach athlete profile; no athlete screen imports this module.
  */
 export function PlanningPaymentsPanel() {
   const [month, setMonth] = useState(currentMonth());
@@ -66,8 +70,10 @@ export function PlanningPaymentsPanel() {
   const [query, setQuery] = useState('');
   const [markRow, setMarkRow] = useState<PaymentRowDto | null>(null);
   const [historyRow, setHistoryRow] = useState<PaymentRowDto | null>(null);
+  const [undoId, setUndoId] = useState('');
+  const [undoBusy, setUndoBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
-  const [exportError, setExportError] = useState('');
+  const [actionError, setActionError] = useState('');
   const thisMonth = currentMonth();
 
   const load = useCallback(async (target: string, showLoading = true) => {
@@ -82,6 +88,7 @@ export function PlanningPaymentsPanel() {
   }, []);
 
   useEffect(() => {
+    setUndoId('');
     void load(month);
   }, [load, month]);
 
@@ -95,8 +102,8 @@ export function PlanningPaymentsPanel() {
 
   const rows = state.kind === 'ready' ? state.data.rows : [];
   const counts = useMemo(() => countByStatus(rows), [rows]);
+  const summary = useMemo(() => summarizeMonth(rows, month), [rows, month]);
   const visible = useMemo(() => filterRows(rows, { status, groupId, query }), [rows, status, groupId, query]);
-  const totals = useMemo(() => sumRows(visible), [visible]);
   const groupName = useMemo(() => new Map(groups.map((group) => [group.groupId, group.name])), [groups]);
   const groupLabel = (row: PaymentRowDto) => (row.groupIds ?? []).map((id) => groupName.get(id)).filter(Boolean).join(', ');
 
@@ -105,77 +112,140 @@ export function PlanningPaymentsPanel() {
   const exportCsv = async () => {
     try {
       setExporting(true);
-      setExportError('');
+      setActionError('');
       saveBlob(await exportPaymentsCsv(month), `payments-${month}.csv`);
     } catch (err) {
-      setExportError(toApiError(err).message);
+      setActionError(toApiError(err).message);
     } finally {
       setExporting(false);
     }
   };
 
+  const undoPayment = async (row: PaymentRowDto) => {
+    const payment = latestActivePayment(row);
+    if (!payment) return;
+    try {
+      setUndoBusy(true);
+      setActionError('');
+      await voidPayment(payment.paymentId, t('Cancelled by the coach'));
+      setUndoId('');
+      await load(month, false);
+    } catch (err) {
+      setActionError(toApiError(err).message);
+    } finally {
+      setUndoBusy(false);
+    }
+  };
+
+  const renderStatus = (row: PaymentRowDto) => (
+    isLateRow(row, month)
+      ? <ToneBadge tone="bad">{t('Late')}</ToneBadge>
+      : <ToneBadge tone={STATUS_TONES[row.status] ?? 'neutral'}>{paymentStatusLabel(row.status)}</ToneBadge>
+  );
+
   const renderActions = (row: PaymentRowDto) => {
     const action = rowAction(row);
+    const canUndo = latestActivePayment(row) !== null;
+    if (undoId === row.athleteId) {
+      return (
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2" role="group" aria-label={t('Cancel this payment?')}>
+          <span className="g-small g-sub">{t('Cancel this payment?')}</span>
+          <button type="button" className="g-btn g-btn-danger g-btn-sm" disabled={undoBusy} onClick={() => void undoPayment(row)}>{undoBusy ? t('Saving…') : t('Confirm')}</button>
+          <button type="button" className="g-btn g-btn-sm" disabled={undoBusy} onClick={() => setUndoId('')}>{t('Back')}</button>
+        </div>
+      );
+    }
     return (
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
         {action !== 'details' ? (
-          <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => setMarkRow(row)}>
+          <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => setMarkRow(row)} data-testid="mark-paid">
             {action === 'mark' ? t('Mark as paid') : t('Add payment')}
           </button>
         ) : null}
-        <button type="button" className="g-btn g-btn-sm" onClick={() => setHistoryRow(row)}>{t('Details')}</button>
+        {canUndo ? (
+          <button type="button" className="g-btn g-btn-sm" onClick={() => setUndoId(row.athleteId)} data-testid="undo-payment">{t('Undo payment')}</button>
+        ) : null}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="g-icon-btn shrink-0" title={t('More actions')} aria-label={t('More actions for {name}', { name: row.athleteName })}>
+              <MoreHorizontal aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-52">
+            <DropdownMenuItem onClick={() => setHistoryRow(row)}>{t('Payment history')}</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     );
   };
 
+  const money = (value: number) => <span dir="ltr">{formatMoney(value)}</span>;
+  const tileClass = 'p-3 lg:p-4 lg:[&_.g-num]:text-[26px]';
+
   return (
-    <div className="flex min-w-0 flex-col gap-4 lg:gap-5" data-testid="planning-payments">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <p className="g-small g-muted m-0">{t('Who paid and when. Visible to coaches and club owners only.')}</p>
-        <button type="button" className="g-btn g-btn-sm" onClick={() => void exportCsv()} disabled={exporting || state.kind !== 'ready'}>
-          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-          {exporting ? t('Preparing…') : t('Export to CSV')}
-        </button>
+    <div className="g-page-stack flex min-w-0 flex-col" data-testid="planning-payments">
+      <div className="flex min-w-0 items-center justify-between gap-2">
+        <DateNavigator
+          label={formatMonthLabel(month)}
+          prevLabel={t('Previous month')}
+          nextLabel={t('Next month')}
+          onPrev={() => setMonth(shiftMonth(month, -1))}
+          onNext={() => setMonth(shiftMonth(month, 1))}
+          nextDisabled={month >= shiftMonth(thisMonth, 1)}
+          onToday={() => setMonth(thisMonth)}
+          isCurrent={month === thisMonth}
+        />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" className="g-icon-btn shrink-0" title={t('More actions')} aria-label={t('More actions')} data-testid="payments-menu">
+              <MoreHorizontal aria-hidden="true" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-52">
+            <DropdownMenuItem disabled={exporting || state.kind !== 'ready'} onClick={() => void exportCsv()}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              {exporting ? t('Preparing…') : t('Export to CSV')}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
-      {exportError ? <p role="alert" className="g-small m-0 text-missed">{exportError}</p> : null}
+      {actionError ? <p role="alert" className="g-small m-0 text-missed">{actionError}</p> : null}
 
-      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={`${t('Month')}: ${formatMonthLabel(month)}`}>
-          <button type="button" className="g-icon-btn" aria-label={t('Previous month')} onClick={() => setMonth(shiftMonth(month, -1))}>
-            <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-          </button>
-          <span className="g-small min-w-[8.5rem] text-center font-semibold text-g-text" aria-live="polite">{formatMonthLabel(month)}</span>
-          <button type="button" className="g-icon-btn disabled:cursor-not-allowed disabled:opacity-40" aria-label={t('Next month')} disabled={month >= shiftMonth(thisMonth, 1)} onClick={() => setMonth(shiftMonth(month, 1))}>
-            <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-          </button>
-          {month !== thisMonth ? <button type="button" className="g-btn g-btn-sm" onClick={() => setMonth(thisMonth)}>{t('This month')}</button> : null}
+      {state.kind === 'ready' && rows.length > 0 ? (
+        <div className="grid min-w-0 grid-cols-3 gap-2 lg:gap-3" data-testid="payments-summary">
+          <StatTile variant="glass" size="sm" tone="good" label={t('Paid')} value={money(summary.paid.amount)}
+            sub={tn(summary.paid.count, '{count} athlete', '{count} athletes')} className={tileClass} />
+          <StatTile variant="glass" size="sm" tone="partial" label={t('Still open')} value={money(summary.open.amount)}
+            sub={tn(summary.open.count, '{count} athlete', '{count} athletes')} className={tileClass} />
+          <StatTile variant="glass" size="sm" tone={summary.late.count > 0 ? 'bad' : 'default'} label={t('Late')} value={money(summary.late.amount)}
+            sub={tn(summary.late.count, '{count} athlete', '{count} athletes')} className={tileClass} />
         </div>
-        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
-          {groups.length > 0 ? (
-            <AppSelect className="min-w-0 sm:w-56" aria-label={t('Group')} value={groupId} onChange={setGroupId} options={groupOptions} />
-          ) : null}
-          <label className="g-search min-w-0 lg:w-72">
-            <Search className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-            <span className="sr-only">{t('Search athletes')}</span>
-            <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search athletes')} />
-          </label>
-        </div>
-      </div>
+      ) : null}
 
-      <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label={t('Payment status')}>
-        {STATUS_FILTERS.map((value) => (
-          <button
-            key={value}
-            type="button"
-            className="g-chip g-chip-sm g-glass"
-            aria-pressed={status === value}
-            onClick={() => setStatus(value)}
-            data-testid={`status-filter-${value}`}
-          >
-            {FILTER_LABELS[value]()}
-            <span className="g-num" dir="ltr">{counts[value]}</span>
-          </button>
-        ))}
+      <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center">
+        <label className="g-search min-w-0 lg:w-72">
+          <Search className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+          <span className="sr-only">{t('Search athletes')}</span>
+          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search athletes')} />
+        </label>
+        {groups.length > 0 ? (
+          <AppSelect className="min-w-0 lg:w-56" aria-label={t('Group')} value={groupId} onChange={setGroupId} options={groupOptions} />
+        ) : null}
+        <div className="flex min-w-0 flex-wrap gap-2" role="group" aria-label={t('Payment status')}>
+          {STATUS_FILTERS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              className="g-chip g-chip-sm g-glass"
+              aria-pressed={status === value}
+              onClick={() => setStatus(value)}
+              data-testid={`status-filter-${value}`}
+            >
+              {FILTER_LABELS[value]()}
+              <span className="g-num" dir="ltr">{counts[value]}</span>
+            </button>
+          ))}
+        </div>
       </div>
 
       {state.kind === 'loading' ? <GlassLoadingState label={t('Loading payments…')} /> : null}
@@ -192,71 +262,32 @@ export function PlanningPaymentsPanel() {
       ) : null}
 
       {state.kind === 'ready' && visible.length > 0 ? (
-        <>
-          <GlassCard padding="none" as="section" aria-label={t('Payments')} className="hidden min-w-0 lg:block">
-            <div className="g-table-scroll">
-              <table className="g-table" data-testid="payments-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('Athlete')}</th>
-                    <th scope="col">{t('Group')}</th>
-                    <th scope="col">{t('Due')}</th>
-                    <th scope="col">{t('Paid')}</th>
-                    <th scope="col">{t('Status')}</th>
-                    <th scope="col">{t('Last payment')}</th>
-                    <th scope="col"><span className="sr-only">{t('Actions')}</span></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visible.map((row) => (
-                    <tr key={row.athleteId}>
-                      <td><span className="break-words text-g-text">{row.athleteName}</span></td>
-                      <td className="g-sub">{groupLabel(row) || '—'}</td>
-                      <td><Money value={row.due} /></td>
-                      <td><Money value={row.paid} /></td>
-                      <td><ToneBadge tone={STATUS_TONES[row.status] ?? 'neutral'}>{paymentStatusLabel(row.status)}</ToneBadge></td>
-                      <td className="g-sub g-num"><span dir="ltr">{lastPaymentText(row) || '—'}</span></td>
-                      <td>{renderActions(row)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </GlassCard>
-
-          <ul className="m-0 flex min-w-0 list-none flex-col gap-3 p-0 lg:hidden" aria-label={t('Payments')} data-testid="payments-cards">
-            {visible.map((row) => (
-              <GlassCard key={row.athleteId} as="li" padding="sm" className="flex min-w-0 flex-col gap-3">
-                <div className="flex min-w-0 items-start justify-between gap-3">
+        <GlassCard padding="none" as="section" aria-label={t('Payments')} className="min-w-0 overflow-hidden" data-testid="payments-list">
+          <ul className="m-0 list-none p-0">
+            {visible.map((row) => {
+              const sub = [groupLabel(row), lastPaymentText(row)].filter(Boolean).join(' · ');
+              const amount = row.status === 'exempt' || row.status === 'not_applicable' ? null : row.due;
+              return (
+                <li
+                  key={row.athleteId}
+                  className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-g-hair px-4 py-3 first:border-t-0 lg:grid-cols-[minmax(0,1.6fr)_7rem_8.5rem_minmax(0,auto)] lg:gap-x-4"
+                  data-testid="payment-row"
+                >
                   <div className="flex min-w-0 flex-col">
-                    <span className="g-h3 break-words">{row.athleteName}</span>
-                    {groupLabel(row) ? <span className="g-small g-muted break-words">{groupLabel(row)}</span> : null}
+                    <Link to={athleteHref(row.athleteId)} className="g-link t-body min-w-0 break-words font-semibold text-g-text">{row.athleteName}</Link>
+                    {sub ? <span className="g-small g-muted break-words">{sub}</span> : null}
                   </div>
-                  <ToneBadge tone={STATUS_TONES[row.status] ?? 'neutral'} className="shrink-0">{paymentStatusLabel(row.status)}</ToneBadge>
-                </div>
-                <div className="grid min-w-0 grid-cols-2 gap-3">
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="g-small g-muted">{t('Due')}</span>
-                    <Money value={row.due} className="text-base font-semibold text-g-text" />
+                  <div className="flex min-w-0 flex-col items-end text-end lg:items-start lg:text-start">
+                    <span className="g-num t-body font-semibold text-g-text">{amount === null ? '—' : money(amount)}</span>
+                    {row.status === 'partial' ? <span className="g-small g-muted">{t('Paid')} {money(row.paid)}</span> : null}
                   </div>
-                  <div className="flex min-w-0 flex-col gap-0.5">
-                    <span className="g-small g-muted">{t('Paid')}</span>
-                    <Money value={row.paid} className="text-base font-semibold text-g-text" />
-                    {lastPaymentText(row) ? <span className="g-small g-muted g-num" dir="ltr">{lastPaymentText(row)}</span> : null}
-                  </div>
-                </div>
-                {renderActions(row)}
-              </GlassCard>
-            ))}
+                  <div className="flex min-w-0 items-center max-lg:row-start-2">{renderStatus(row)}</div>
+                  <div className="flex min-w-0 justify-end max-lg:row-start-2">{renderActions(row)}</div>
+                </li>
+              );
+            })}
           </ul>
-
-          <GlassCard padding="sm" className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="payments-totals">
-            <span className="g-small g-sub">{t('Total paid')}</span>
-            <Money value={totals.paid} className="text-base font-semibold text-g-text" />
-            <span className="g-small g-sub">{t('out of')}</span>
-            <Money value={totals.due} className="text-base font-semibold text-g-text" />
-          </GlassCard>
-        </>
+        </GlassCard>
       ) : null}
 
       <MarkPaymentDialog
@@ -272,16 +303,6 @@ export function PlanningPaymentsPanel() {
         athlete={historyRow}
         onChanged={() => void load(month, false)}
       />
-    </div>
-  );
-}
-
-/** The old /planning/payments screen: the same body under its own header. */
-export function PlanningPayments() {
-  return (
-    <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-24 pt-4 lg:gap-5 lg:px-0 lg:pb-6 lg:pt-0">
-      <PageHeader title={t('Payments')} />
-      <PlanningPaymentsPanel />
     </div>
   );
 }
