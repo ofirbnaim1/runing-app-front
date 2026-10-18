@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { t } from '../i18n/i18n.ts';
 import { getCoachDashboard } from '../api/coach';
@@ -8,7 +8,6 @@ import { toApiError } from '../api/client';
 import type { CoachDashboardResponse } from '../api/planning-contracts';
 import { CoachTodayInbox } from '../components/coach/CoachTodayInbox';
 import { DayReportPanel } from '../components/coach/DayReportPanel';
-import { WeekNavigator } from '../components/coach/WeekNavigator';
 import {
   GlassCard,
   GlassEmptyState,
@@ -18,7 +17,7 @@ import {
   SegmentedControl,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
-import { getWeekStart, isEndpointUnavailable, toLocalIsoDay } from '../utils/coachGlass';
+import { isEndpointUnavailable } from '../utils/coachGlass';
 import type { MetricProposalDecision } from '../utils/athleteMetrics';
 
 type DashboardState =
@@ -36,10 +35,8 @@ const hubBack = () => ({ to: '/planning', label: t('Today') });
  * Phone: two tabs. Desktop (1024px+): both columns together. /planning/day redirects here (?tab=day).
  */
 export function PlanningDashboard() {
-  const currentWeekStart = useMemo(() => getWeekStart(toLocalIsoDay()), []);
   const [searchParams, setSearchParams] = useSearchParams();
   const tab: TodayTab = searchParams.get('tab') === 'day' ? 'day' : 'attention';
-  const [weekStart, setWeekStart] = useState(currentWeekStart);
   const [reloadKey, setReloadKey] = useState(0);
   const [dashboard, setDashboard] = useState<DashboardState>({ status: 'loading' });
   const [proposals, setProposals] = useState<MetricProposalDto[]>([]);
@@ -50,8 +47,8 @@ export function PlanningDashboard() {
   useEffect(() => {
     let cancelled = false;
     setDashboard({ status: 'loading' });
-    // The current week is requested without weekStart so the backend uses the athlete-local week.
-    getCoachDashboard(weekStart === currentWeekStart ? undefined : weekStart)
+    // "Today" is always now: no weekStart, so the backend uses the athlete-local current week.
+    getCoachDashboard()
       .then((data) => {
         if (!cancelled) setDashboard({ status: 'ready', data });
       })
@@ -64,7 +61,7 @@ export function PlanningDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [currentWeekStart, weekStart, reloadKey]);
+  }, [reloadKey]);
 
   // Metric and race proposals wait in the same list as the attention rows.
   useEffect(() => {
@@ -114,10 +111,7 @@ export function PlanningDashboard() {
         <Link className="g-btn g-btn-accent g-btn-sm" to="/planning/templates" state={NEW_LIBRARY_WORKOUT_STATE}>{t('New workout')}</Link>
       </ShellTopbarActions>
 
-      <PageHeader
-        title={t('Today')}
-        actions={<WeekNavigator label={t('Team week')} weekStart={weekStart} currentWeekStart={currentWeekStart} onChange={setWeekStart} />}
-      />
+      <PageHeader title={t('Today')} />
 
       <SegmentedControl<TodayTab>
         className="lg:hidden"

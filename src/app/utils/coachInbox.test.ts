@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { setLang } from '../i18n/i18n.ts';
 import {
   buildInboxRows,
   compareInboxRows,
@@ -170,4 +171,18 @@ test('the empty state lists the next sessions still to run', () => {
   assert.deepEqual(next.map((item) => `${item.assignedWorkoutId}@${item.scheduledDate}`), ['w2@2026-10-15', 'w3@2026-10-16', 'w4@2026-10-16']);
   assert.deepEqual(getNextSessions(null), []);
   assert.deepEqual(getNextSessions([{ date: '2026-10-15', items: [] }]), []);
+});
+
+test('the server\'s English inbox detail lines are shown in Hebrew; run names pass through', async () => {
+  const { localizeAttentionDetail } = await import('./coachInbox.ts');
+  setLang('he');
+  assert.equal(localizeAttentionDetail('Last planned Sat 17 Oct'), 'אימון אחרון תוכנן ליום ש׳ 17.10');
+  assert.equal(localizeAttentionDetail('Last run Tue 6 Oct'), 'ריצה אחרונה: יום ג׳ 6.10');
+  assert.equal(localizeAttentionDetail('No run in 10 days'), 'אין ריצה ב־10 הימים האחרונים');
+  assert.equal(localizeAttentionDetail('2/4 done'), '2 מתוך 4 בוצעו');
+  assert.equal(localizeAttentionDetail('Sun ריצה קלה'), 'יום א׳ · ריצה קלה');
+  assert.equal(localizeAttentionDetail('Sun Easy, Tue Tempo +1 more'), 'יום א׳ · Easy, יום ג׳ · Tempo +1 נוספים');
+  assert.equal(localizeAttentionDetail('הרגשתי כאב בברך'), 'הרגשתי כאב בברך');
+  assert.equal(localizeAttentionDetail(null), null);
+  setLang('en');
 });

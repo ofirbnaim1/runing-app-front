@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { ArrowRight, Check, ChevronDown, RotateCcw, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { markAttentionHandled } from '../../api/coach';
-import { approveMetricProposal, type MetricProposalDto } from '../../api/athlete-metrics';
+import { approveMetricProposal, rejectMetricProposal, type MetricProposalDto } from '../../api/athlete-metrics';
 import { toApiError } from '../../api/client';
 import type { CoachNeedsAttentionItem } from '../../api/planning-contracts';
 import { t, tn } from '../../i18n/i18n.ts';
@@ -159,8 +159,26 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
     }
   };
 
-  const rowShell = 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2.5 sm:flex-nowrap';
-  const actionsShell = 'flex w-full shrink-0 items-center gap-1.5 ps-[3.25rem] sm:w-auto sm:ps-0';
+  const rejectProposal = async (proposal: MetricProposalDto) => {
+    setBusyProposal(proposal.proposalId);
+    setRowError(`proposal::${proposal.proposalId}`, '');
+    try {
+      const result = await rejectMetricProposal(proposal.proposalId);
+      const decision: MetricProposalDecision = { kind: 'rejected', proposal: result.proposal ?? proposal };
+      setNotice('');
+      setApprovedNotice(describeDecision(decision, { withAthlete: true }));
+      onProposalDecided?.(decision);
+    } catch (error) {
+      const message = toApiError(error).message || t('Check your connection and try again.');
+      setRowError(`proposal::${proposal.proposalId}`, t("Couldn't reject. {message}", { message }));
+    } finally {
+      setBusyProposal(null);
+    }
+  };
+
+  // Compact rows: the actions stay on the row's own line (trailing edge), never on a line of their own.
+  const rowShell = 'flex min-w-0 items-start gap-2.5 py-2';
+  const actionsShell = 'flex shrink-0 items-center gap-1 self-center';
 
   const renderHandledRow = (row: InboxRow) => {
     const time = formatRelativeTime(row.occurredAt, now);
@@ -216,7 +234,16 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
               >
                 {t('Approve')}
               </button>
-              <Link className="g-btn g-btn-sm" to={athleteViewLink(proposal.athleteId)} state={withBackNavigation({}, back)} aria-label={`${t('Details')}: ${name}`}>{t('Details')}</Link>
+              <button
+                type="button"
+                className="g-btn g-btn-sm"
+                data-today-reject
+                disabled={busy}
+                onClick={() => void rejectProposal(proposal)}
+                aria-label={t('Reject {metric} {value}', { metric: metricLabel(proposal.metric), value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
+              >
+                {t('Reject')}
+              </button>
             </div>
           </div>
           {error ? <p className="g-small m-0 break-words text-missed" role="alert">{error}</p> : null}
