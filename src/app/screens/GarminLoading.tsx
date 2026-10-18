@@ -6,6 +6,7 @@ import { toApiError } from '../api/client';
 import { fetchGarminConnectionStatus } from '../api/runcompare';
 import type { GarminConnectionStatusDto } from '../api/contracts';
 import { LoadingState } from '../components/LoadingState';
+import { GlassCard } from '../components/glass';
 import { useSession } from '../session-provider';
 import { APP_NAME } from '../brand';
 import { t, tk } from '../i18n/i18n.ts';
@@ -100,14 +101,14 @@ export function GarminLoading() {
   if (!athleteEmail) {
     return (
       <GarminScreenFrame>
-        <section className="g-solid g-card g-pad-lg flex min-w-0 flex-col items-center gap-4 text-center" role="alert">
+        <GlassCard as="section" padding="lg" className="flex min-w-0 flex-col items-center gap-4 text-center" role="alert">
           <GarminStateIcon tone="missed"><AlertCircle /></GarminStateIcon>
           <h1 className="g-h2 m-0">{t('Please sign in again')}</h1>
           <p className="g-sub m-0">{t('Sign in to {app}, then connect Garmin again.', { app: APP_NAME })}</p>
           <button type="button" onClick={() => navigate('/login')} className="g-btn g-btn-accent">
             {t('Back to login')}
           </button>
-        </section>
+        </GlassCard>
       </GarminScreenFrame>
     );
   }
@@ -115,8 +116,8 @@ export function GarminLoading() {
   const steps = [tk('Opening a secure connection'), tk('Checking your Garmin permissions'), tk('Saving your connection')];
 
   return (
-    <GarminScreenFrame>
-      <section className="g-solid g-card g-pad-lg flex min-w-0 flex-col items-center gap-5 text-center" aria-labelledby="garmin-loading-title" aria-busy="true">
+    <GarminScreenFrame step={2}>
+      <GlassCard as="section" padding="lg" className="flex min-w-0 flex-col items-center gap-5 text-center" aria-labelledby="garmin-loading-title" aria-busy="true">
         <GarminStateIcon tone="planned" size={80}><Loader2 className="animate-spin" /></GarminStateIcon>
         <div className="flex flex-col gap-2">
           <h1 id="garmin-loading-title" className="g-h1">{t('Connecting to Garmin')}</h1>
@@ -165,7 +166,7 @@ export function GarminLoading() {
           <Shield className="h-3 w-3 text-planned" aria-hidden="true" />
           {t('Secure Garmin connection')}
         </span>
-      </section>
+      </GlassCard>
     </GarminScreenFrame>
   );
 }

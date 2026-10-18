@@ -156,7 +156,9 @@ test('Connect Garmin lists sending the coach\'s workouts to the watch as a permi
   const connect = read('src/app/screens/ConnectGarmin.tsx');
 
   assert.match(connect, /\{ label: tk\("Your coach's workouts, sent to your watch"\), hint: tk\("Keep 'Workout import' turned on so they arrive\."\) \}/);
-  assert.match(connect, /\{hint \? <span className="g-small g-muted">\{t\(hint\)\}<\/span> : null\}/);
+  assert.match(connect, /\{hint \? <span className="t-caption g-muted">\{t\(hint\)\}<\/span> : null\}/);
+  // The Workout import reminder is also visible without opening the permissions list.
+  assert.match(connect, /hint: tk\("Keep 'Workout import' turned on so they arrive\."\), tone: 'plan'/);
 });
 
 test('/welcome is the signed-out landing page, linked from the Login logo; "/" still goes to sign-in', () => {

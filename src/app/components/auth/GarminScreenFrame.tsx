@@ -1,12 +1,16 @@
 import type { ReactNode } from 'react';
 import { cn } from '../ui/utils';
 import { AuthBrand } from './AuthBrand';
+import { AuthStepper } from './AuthStepper';
+import { t, tk } from '../../i18n/i18n.ts';
+
+const GARMIN_STEPS = [tk('Connect'), tk('Permissions'), tk('Finish')] as const;
 
 /**
  * Page frame for the standalone Garmin screens (connect / loading / success / error). These routes
  * render outside the app shell, so the frame supplies the brand row and a centred content column.
  */
-export function GarminScreenFrame({ children, topAction, className }: { children: ReactNode; topAction?: ReactNode; className?: string }) {
+export function GarminScreenFrame({ children, topAction, className, step }: { children: ReactNode; topAction?: ReactNode; className?: string; step?: 1 | 2 | 3 }) {
   return (
     <div className="app-screen flex flex-col text-g-text">
       {/* dvh (via .app-screen) and the safe-area insets keep the primary action on screen on phones. */}
@@ -15,6 +19,7 @@ export function GarminScreenFrame({ children, topAction, className }: { children
           <AuthBrand className="[&_span:first-child]:size-10 [&_span:last-child]:text-lg" />
           {topAction}
         </div>
+        {step ? <AuthStepper steps={GARMIN_STEPS.map((label) => t(label))} current={step} title={t('Garmin connection')} /> : null}
         <main className={cn('flex min-w-0 flex-1 flex-col justify-center gap-3 sm:gap-5', className)}>
           {children}
         </main>

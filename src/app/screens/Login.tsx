@@ -10,6 +10,7 @@ import { isRejectedLogin, LOGIN_FAILED_MESSAGE, loginThrottledMessage } from '..
 import { APP_NAME } from '../brand';
 import { findLoginProblem, readLoginCredentials } from '../utils/loginForm';
 import { t, tk } from '../i18n/i18n.ts';
+import { GlassCard } from '../components/glass';
 import { LanguageToggle } from '../i18n/LanguageToggle';
 
 // Self-service reset is disabled on the server until an emailed reset link exists.
@@ -100,13 +101,15 @@ export function Login() {
         </section>
 
         {/* Sign-in card */}
-        <section
-          className="g-solid g-card g-pad-lg flex w-full min-w-0 flex-col gap-5"
+        <GlassCard
+          as="section"
+          padding="lg"
+          className="flex w-full min-w-0 flex-col gap-5"
           aria-labelledby="login-title"
         >
           <div className="flex flex-col gap-1">
             <h1 id="login-title" className="g-h1">{t('Welcome back')}</h1>
-            <p className="g-sub m-0 text-sm">{t('Sign in to your club account')}</p>
+            <p className="g-sub t-small m-0">{t('Sign in to your club account')}</p>
           </div>
 
           <form onSubmit={handleContinue} className="flex flex-col gap-4" noValidate>
@@ -166,7 +169,7 @@ export function Login() {
               <p
                 id="login-error"
                 role="alert"
-                className="m-0 rounded-g-md border border-[rgba(255,122,92,0.35)] bg-[rgba(255,122,92,0.08)] p-3.5 text-sm text-[var(--g-negative)]"
+                className="t-small m-0 rounded-g-md border border-[rgba(255,122,92,0.35)] bg-[rgba(255,122,92,0.08)] p-3.5 text-[var(--g-negative)]"
               >
                 {error}
               </p>
@@ -176,7 +179,7 @@ export function Login() {
               type="submit"
               disabled={isLoading}
               aria-busy={isLoading || undefined}
-              className="g-btn g-btn-accent g-btn-block h-[52px] text-[15px]"
+              className="g-btn g-btn-accent g-btn-block h-[52px] t-lead"
             >
               {isLoading ? (
                 <>
@@ -189,9 +192,9 @@ export function Login() {
             </button>
           </form>
 
-          <p className="g-hint m-0">{t("Accounts are created by your club's coach or owner. Ask them for an invite.")}</p>
-          <p className="g-hint m-0 flex flex-wrap gap-x-4"><Link to="/terms" className="g-link inline-flex min-h-11 items-center">{t('Terms of Service')}</Link><Link to="/privacy" className="g-link inline-flex min-h-11 items-center">{t('Privacy Policy')}</Link></p>
-        </section>
+          <p className="g-small g-muted m-0">{t("Accounts are created by your club's coach or owner. Ask them for an invite.")}</p>
+          <p className="g-small m-0 flex flex-wrap gap-x-4"><Link to="/terms" className="g-link inline-flex min-h-11 items-center">{t('Terms of Service')}</Link><Link to="/privacy" className="g-link inline-flex min-h-11 items-center">{t('Privacy Policy')}</Link></p>
+        </GlassCard>
       </div>
     </div>
   );
