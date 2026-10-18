@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
-import { ChevronRight, Shield } from 'lucide-react';
+import { Calculator, ChevronRight, Shield } from 'lucide-react';
 import { BottomSheet, GlassCard, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
@@ -16,6 +16,7 @@ import type { AthleteTrainingProfileDto, MyProfileDto } from '../api/contracts';
 import { isGlobalOwner, resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
 import { formatUserRole } from '../utils/formatters';
 import { toLocalIsoDay } from '../utils/coachGlass';
+import { withBackNavigation } from '../navigation/backNavigation';
 import { t } from '../i18n/i18n.ts';
 
 type ProfileState =
@@ -145,6 +146,15 @@ export function Me() {
           />
           {profile ? <MeRunnerCard profile={profile} training={trainingData} trainingLoading={trainingLoading} onEdit={openRunning} /> : null}
         </>
+      ) : null}
+      {!isAthlete && authContext?.club?.clubId ? (
+        <GlassCard padding="sm">
+          <Link to="/planning/race-calculator" state={withBackNavigation({}, { to: '/me', label: t('You') })} className="flex min-h-12 w-full min-w-0 items-center gap-3 text-start no-underline text-g-text hover:text-g-accent" data-testid="me-race-calculator-row">
+            <Calculator className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{t('Race calculator')}</span>
+            <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+          </Link>
+        </GlassCard>
       ) : null}
       {!isAthlete && authContext?.club?.clubId ? <MeClubSection /> : null}
     </div>
