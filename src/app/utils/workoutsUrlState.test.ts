@@ -12,13 +12,14 @@ const write = (search: string, patch: Parameters<typeof writeWorkoutsUrlState>[1
   writeWorkoutsUrlState(new URLSearchParams(search), patch).toString();
 
 test('a plain /workouts is the default view', () => {
-  assert.deepEqual(read(''), { tab: 'all', query: '', range: 'all', from: '', to: '', selection: null });
+  assert.deepEqual(read(''), { tab: 'all', query: '', kinds: [], range: 'all', from: '', to: '', selection: null });
 });
 
 test('tab, search, preset and selection are read back from the URL', () => {
-  assert.deepEqual(read('?status=done&q=tempo&range=90d&select=1,2,1'), {
+  assert.deepEqual(read('?status=done&q=tempo&type=intervals,bogus,threshold&range=90d&select=1,2,1'), {
     tab: 'done',
     query: 'tempo',
+    kinds: ['intervals', 'threshold'],
     range: '90d',
     from: '',
     to: '',
@@ -30,7 +31,7 @@ test('tab, search, preset and selection are read back from the URL', () => {
 });
 
 test('from / to mean a custom range, swapped when reversed and ignored when invalid', () => {
-  assert.deepEqual(read('?from=2026-09-01&to=2026-09-30'), { tab: 'all', query: '', range: 'custom', from: '2026-09-01', to: '2026-09-30', selection: null });
+  assert.deepEqual(read('?from=2026-09-01&to=2026-09-30'), { tab: 'all', query: '', kinds: [], range: 'custom', from: '2026-09-01', to: '2026-09-30', selection: null });
   assert.equal(read('?from=2026-09-30&to=2026-09-01').from, '2026-09-01');
   assert.equal(read('?range=week&from=2026-09-01').range, 'custom');
   assert.equal(read('?from=2026-02-30').range, 'all');
@@ -65,4 +66,9 @@ test('selection toggles in pick order and stops at eight', () => {
   const full = ['1', '2', '3', '4', '5', '6', '7', '8'];
   assert.deepEqual(toggleCompareSelection(full, '9'), full);
   assert.deepEqual(toggleCompareSelection(full, '3'), ['1', '2', '4', '5', '6', '7', '8']);
+});
+
+test('workout kinds are written to ?type= and dropped when empty', () => {
+  assert.equal(write('', { kinds: ['intervals', 'long'] }), 'type=intervals%2Clong');
+  assert.equal(write('type=easy', { kinds: [] }), '');
 });

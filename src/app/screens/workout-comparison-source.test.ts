@@ -25,7 +25,7 @@ test('comparison insights are shown as plain text, never as raw server HTML', ()
   assert.doesNotMatch(source, /dangerouslySetInnerHTML/);
 });
 
-test('chips, chart, picker and the Workouts selection share one colour per activityId', () => {
+test('chips, chart, picker and the Workouts selection share one colour per activityId (Workouts only keeps the selection count)', () => {
   const selector = readFileSync(resolve(process.cwd(), 'src/app/components/WorkoutSelector.tsx'), 'utf8');
   const workouts = readFileSync(resolve(process.cwd(), 'src/app/screens/Workouts.tsx'), 'utf8');
 
@@ -39,7 +39,6 @@ test('chips, chart, picker and the Workouts selection share one colour per activ
   assert.match(selector, /borderColor: color\.color/);
   assert.doesNotMatch(selector, /colors\[/);
 
-  assert.match(workouts, /assignCompareColorSlots\(selectedWorkoutIds\)/);
   assert.doesNotMatch(workouts, /COMPARE_DOT_COLORS/);
 });
 

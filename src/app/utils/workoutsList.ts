@@ -3,13 +3,15 @@
 import { getLocale, t, tk } from '../i18n/i18n.ts';
 import { toExecutionStatusFilter, type ExecutionStatus } from '../api/execution-status.ts';
 
-export type WorkoutsTab = 'all' | 'done' | 'planned' | 'missed';
+export type WorkoutsTab = 'all' | 'done' | 'partial' | 'planned' | 'missed' | 'unplanned';
 
 export const WORKOUTS_TABS: ReadonlyArray<{ value: WorkoutsTab; label: string; statuses: readonly ExecutionStatus[] }> = [
   { value: 'all', label: tk('All'), statuses: [] },
-  { value: 'done', label: tk('Done'), statuses: ['completed', 'partial'] },
-  { value: 'planned', label: tk('Planned'), statuses: ['planned'] },
+  { value: 'done', label: tk('Done'), statuses: ['completed'] },
+  { value: 'partial', label: tk('Partial'), statuses: ['partial'] },
   { value: 'missed', label: tk('Missed'), statuses: ['missed'] },
+  { value: 'planned', label: tk('Planned'), statuses: ['planned'] },
+  { value: 'unplanned', label: tk('Unplanned'), statuses: ['unplanned'] },
 ];
 
 /** Reads the `?status=` query value; anything unknown is "all". */
