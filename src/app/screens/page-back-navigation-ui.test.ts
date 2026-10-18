@@ -67,9 +67,9 @@ test('athlete overview direct entry returns to Athletes and settings child retur
 
   assert.match(athleteView, /fallback=\{\{ to: '\/planning\/athletes', label: t\('Athletes'\) \}\}/);
   assert.match(changePassword, /!mustChangePassword/);
-  assert.match(changePassword, /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('Settings'\) \}\}/);
+  assert.match(changePassword, /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('You'\) \}\}/);
   // Profile opens from Settings now, so it leads back there.
-  assert.match(read('src/app/screens/Profile.tsx'), /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('Settings'\) \}\}/);
+  assert.match(read('src/app/screens/Profile.tsx'), /PageBackNavigation fallback=\{\{ to: '\/settings', label: t\('You'\) \}\}/);
 });
 
 test('root screens do not render a page Back control', () => {
@@ -150,7 +150,9 @@ test('the old coach athletes list redirects into Planning and its session provid
   const routes = read('src/app/routes.tsx');
   const app = read('src/app/App.tsx');
 
-  assert.match(routes, /path: "\/coach\/athletes",[\s\S]*?element: <Navigate to="\/planning\/athletes" replace \/>/);
+  assert.match(routes, /wiredLegacyRoutes\(\)\.map/);
+  assert.doesNotMatch(routes, /path: "\/coach\/athletes"/);
+  assert.match(read('src/app/navigation/legacyRoutes.ts'), /from: '\/coach\/athletes', to: '\/planning\/athletes', status: 'wired'/);
   assert.doesNotMatch(routes, /CoachAthletes|PlanningPlaceholder/);
   assert.doesNotMatch(app, /CoachSessionProvider|coach-session/);
   assert.doesNotMatch(read('src/app/api/coach.ts'), /\b(fetchCoachAthletes?|createCoachAthlete|updateCoachAthlete|deleteCoachAthlete|requestCoachAthleteProfileImageUploadUrl)\(/);
