@@ -12,10 +12,8 @@ import { GroupsAndClub } from "./screens/GroupsAndClub";
 import { PlanningTemplates } from "./screens/PlanningTemplates";
 import { PlanningPlannedWorkouts } from "./screens/PlanningPlannedWorkouts";
 import { PlanningAssignments } from "./screens/PlanningAssignments";
-import { PlanningDay } from "./screens/PlanningDay";
 import { PlanningAthleteView } from "./screens/PlanningAthleteView";
 import { PlanningRaceCalculator } from "./screens/PlanningRaceCalculator";
-import { PlanningPayments } from "./screens/PlanningPayments";
 import { Progress } from "./screens/Progress";
 import { Login } from "./screens/Login";
 import { Welcome } from "./screens/Welcome";
@@ -37,6 +35,8 @@ import { GlassEmptyState } from "./components/glass";
 import { describeCoachAccessProblem } from "./navigation/coachAccessCopy.ts";
 import { BottomNav } from "./components/BottomNav";
 import { UserRoleHeader } from "./components/UserRoleHeader";
+import { useCoachUnreadConversations } from "./components/shell/useCoachUnreadConversations";
+import { PlanningConversations } from "./screens/PlanningConversations";
 import { SideRail } from "./components/shell/SideRail";
 import { ShellTopbarSlotProvider } from "./components/shell/ShellSlots";
 import { normalizeNavRole } from "./navigation/primaryNavigation.ts";
@@ -71,6 +71,7 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
     || '';
   const headerEmail = authContext?.user?.email?.trim() || '';
   const headerImageUrl = authContext?.user?.profileImageUrl?.trim() || '';
+  const unreadConversations = useCoachUnreadConversations(Boolean(identityRole) && identityRole !== 'Athlete');
   const shellClassName = [
     'app-shell g-shell',
     showBottomNav ? 'app-shell-with-bottom-nav' : 'g-shell-no-rail',
@@ -87,6 +88,7 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
           role={identityRole}
           showOnMobile={Boolean(roleLabel)}
           actionsRef={setTopbarActions}
+          unreadCount={unreadConversations}
         />
       ) : null}
       {showBottomNav ? <SideRail /> : null}
@@ -352,15 +354,15 @@ export const router = createBrowserRouter([
         element: <CoachRoute><PlanningDashboard /></CoachRoute>,
       },
       {
+        path: "/planning/conversations",
+        element: <CoachRoute><PlanningConversations /></CoachRoute>,
+      },
+      {
         path: "/planning/athletes",
         element: <CoachRoute><PlanningAthletes /></CoachRoute>,
       },
       {
         path: "/planning/members",
-        element: <CoachRoute><GroupsAndClub /></CoachRoute>,
-      },
-      {
-        path: "/planning/groups",
         element: <CoachRoute><GroupsAndClub /></CoachRoute>,
       },
       {
@@ -376,16 +378,8 @@ export const router = createBrowserRouter([
         element: <CoachRoute><PlanningAssignments /></CoachRoute>,
       },
       {
-        path: "/planning/day",
-        element: <CoachRoute><PlanningDay /></CoachRoute>,
-      },
-      {
         path: "/planning/athlete-view",
         element: <CoachRoute><PlanningAthleteView /></CoachRoute>,
-      },
-      {
-        path: "/planning/payments",
-        element: <CoachRoute><PlanningPayments /></CoachRoute>,
       },
       {
         path: "/planning/race-calculator",

@@ -40,4 +40,23 @@ export const commentsHe: Dictionary = {
   'Open the conversation': 'פתיחת השיחה',
   'Unread messages': 'הודעות שלא נקראו',
   'A workout': 'אימון',
+  // Conversations inbox (C2)
+  'Conversations': 'שיחות',
+  'No unread conversations': 'אין שיחות שלא נקראו',
+  'One unread conversation': 'שיחה אחת שלא נקראה',
+  '{count} unread conversations': '{count} שיחות שלא נקראו',
+  '{count} unread': '{count} שלא נקראו',
+  'Unread ({count})': 'שלא נקראו ({count})',
+  'Unread': 'שלא נקראו',
+  'Filter conversations': 'סינון שיחות',
+  'Loading the conversations…': 'טוען את השיחות…',
+  'Could not load the conversations.': 'לא ניתן לטעון את השיחות כרגע.',
+  'No conversations yet': 'עדיין אין שיחות',
+  'When an athlete writes about a workout, the conversation appears here.': 'כשספורטאי/ת יכתבו על אימון, השיחה תופיע כאן.',
+  'Choose a conversation': 'בוחרים שיחה',
+  'The conversation opens here, next to the list.': 'השיחה נפתחת כאן, לצד הרשימה.',
+  'To the workout': 'לאימון',
+  'You wrote: {text}': 'את/ה: {text}',
+  // Backend permission message: never shown in English.
+  'Only the coach or the athlete can use workout comments.': 'אין הרשאה לכתוב בשיחה הזו. כדאי להתחבר מחדש ולנסות שוב.',
 };

@@ -6,7 +6,7 @@ import type { WorkoutThreadKind } from '../../api/contracts';
 import { useSession } from '../../session-provider';
 import { WORKOUT_THREAD_ID, WorkoutThread } from './WorkoutThread';
 
-export function WorkoutThreadSection({ kind, id, athleteEmail, onUnreadChange }: { kind: WorkoutThreadKind; id: string; athleteEmail: string; onUnreadChange?: (unreadCount: number) => void }) {
+export function WorkoutThreadSection({ kind, id, athleteEmail, onUnreadChange, embedded, onSent }: { kind: WorkoutThreadKind; id: string; athleteEmail: string; onUnreadChange?: (unreadCount: number) => void; embedded?: boolean; onSent?: () => void }) {
   const { authContext } = useSession();
   const role = (authContext?.role || '').trim().toLowerCase() === 'athlete' ? 'athlete' : 'coach';
   const user = authContext?.user;
@@ -29,5 +29,5 @@ export function WorkoutThreadSection({ kind, id, athleteEmail, onUnreadChange }:
   }, [wantsThread, id]);
 
   if (!id || !athleteEmail) return null;
-  return <WorkoutThread kind={kind} id={id} athleteEmail={athleteEmail} viewer={viewer} onUnreadChange={onUnreadChange} />;
+  return <WorkoutThread kind={kind} id={id} athleteEmail={athleteEmail} viewer={viewer} onUnreadChange={onUnreadChange} embedded={embedded} onSent={onSent} />;
 }

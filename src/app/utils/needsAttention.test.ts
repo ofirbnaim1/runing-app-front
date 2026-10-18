@@ -18,6 +18,7 @@ test('every backend reason has a human label and a short action', () => {
     'delivery_failed',
     'pain_reported',
     'new_comment',
+    'race_to_approve',
     'missed_key_session',
     'missed_workouts',
     'no_upcoming_plan',
@@ -106,11 +107,11 @@ test('reason lines carry the number behind them when known', () => {
 
 test('a failed delivery links to the athlete scheduled workouts so the coach can resend', () => {
   assert.deepEqual(getAttentionLink('delivery_failed', 'a 1'), { to: '/planning/assignments?athleteId=a%201&view=list', label: 'Resend' });
-  assert.deepEqual(getAttentionLink('missed_workouts', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
+  assert.deepEqual(getAttentionLink('missed_workouts', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=conversation', label: 'Open the conversation' });
   assert.deepEqual(getAttentionLink(null, 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
   // Nothing planned: the athlete page, where "Assign workout" schedules for them.
   assert.deepEqual(getAttentionLink('no_upcoming_plan', 'a1'), { to: '/planning/assignments?athleteId=a1', label: 'Schedule' });
-  assert.deepEqual(getAttentionLink('pain_reported', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
+  assert.deepEqual(getAttentionLink('pain_reported', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=conversation', label: 'Open the conversation' });
   assert.deepEqual(getAttentionLink('new_comment', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=conversation', label: 'Open the conversation' });
   assert.deepEqual(getAttentionLink('load_spike', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
 });

@@ -9,6 +9,7 @@ export const ATTENTION_REASON_ORDER = [
   'delivery_failed',
   'pain_reported',
   'new_comment',
+  'race_to_approve',
   'missed_key_session',
   'missed_workouts',
   'no_upcoming_plan',
@@ -35,6 +36,7 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   // Pain is the danger tone: the coral 'missed' colour, always with the words next to it.
   pain_reported: { label: tk('Reported pain'), action: tk('Check in about the pain'), tone: 'missed' },
   new_comment: { label: tk('New message from the athlete'), action: tk('Reply to the athlete'), tone: 'planned' },
+  race_to_approve: { label: tk('Race to approve'), action: tk('Approve the race'), tone: 'planned' },
   missed_key_session: { label: tk('Missed a key session'), action: tk('Check in'), tone: 'missed' },
   missed_workouts: { label: tk('Missed workouts'), action: tk('Check in about the missed runs'), tone: 'missed' },
   no_upcoming_plan: { label: tk('Nothing planned next week'), action: tk('Schedule workouts'), tone: 'planned' },
@@ -137,7 +139,34 @@ export function summarizeAttention(reasons: ReadonlyArray<string> | null | undef
   return sortReasonsByUrgency(reasons).map((reason) => formatAttentionReason(reason, facts)).join(' · ');
 }
 
+/** The one-word caption of a reason's primary action in the Today list ("Message", "Reply"). */
+export function getAttentionShortAction(reason: string | null | undefined): string {
+  switch (normalize(reason)) {
+    case 'delivery_failed': return t('Resend');
+    case 'pain_reported':
+    case 'new_comment': return t('Reply');
+    case 'missed_key_session':
+    case 'missed_workouts': return t('Message');
+    case 'no_upcoming_plan': return t('Schedule');
+    case 'garmin_reconnect': return t('Remind');
+    case 'load_spike':
+    case 'low_adherence':
+    case 'low_compliance':
+    case 'no_recent_run': return t('Check');
+    default: return t('Open');
+  }
+}
+
 export type AttentionLink = { to: string; label: string };
+
+/**
+ * Hook for the conversations inbox (C2): every "message" row of the Today list opens its thread
+ * through this one function. Today it is the athlete page, focused on the conversation; at
+ * integration point it at the inbox route and nothing else in Today changes.
+ */
+export function getConversationLink(athleteId: string): string {
+  return `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}&focus=conversation`;
+}
 
 /**
  * Where the coach acts on an athlete's most urgent reason: a failed delivery opens the athlete's
@@ -152,8 +181,11 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
     case 'no_upcoming_plan':
       return { to: `/planning/assignments?athleteId=${id}`, label: t('Schedule') };
     case 'new_comment':
+    case 'pain_reported':
+    case 'missed_key_session':
+    case 'missed_workouts':
       // The athlete page lists the workouts with unread messages and opens the conversation itself.
-      return { to: `/planning/athlete-view?athleteId=${id}&focus=conversation`, label: t('Open the conversation') };
+      return { to: getConversationLink(athleteId), label: t('Open the conversation') };
     default:
       return { to: `/planning/athlete-view?athleteId=${id}`, label: t('Open') };
   }

@@ -1190,3 +1190,42 @@ export interface WorkoutThreadUnreadItemDto {
 export interface WorkoutThreadUnreadDto {
   items: WorkoutThreadUnreadItemDto[];
 }
+
+// ---- Redesign API-2: coach conversations ("שיחות"); see the backend docs/api-contract.md ----
+
+export interface CoachConversationLastMessageDto {
+  /** At most 120 characters. */
+  preview: string;
+  authorRole: 'athlete' | 'coach' | string;
+  authorName: string;
+  createdAt: string;
+}
+
+/** One workout comment thread of one of the coach's athletes. Open it with /api/workout-threads/{kind}/{workoutId}. */
+export interface CoachConversationDto {
+  threadKey: string;
+  kind: WorkoutThreadKind;
+  workoutId: string;
+  athleteId: string;
+  athleteEmail: string;
+  athleteName: string;
+  /** null for an unnamed run (an unscheduled Garmin run): show the "Unplanned" label. */
+  workoutTitle: string | null;
+  /** yyyy-MM-dd or null. */
+  workoutDate: string | null;
+  lastMessage: CoachConversationLastMessageDto;
+  lastActivityAt: string;
+  commentCount: number;
+  unreadCount: number;
+}
+
+/** GET /api/coach/conversations?limit=30 (newest activity first). */
+export interface CoachConversationsResponseDto {
+  items: CoachConversationDto[];
+  unreadConversations: number;
+}
+
+/** GET /api/coach/conversations/unread-count */
+export interface CoachConversationsUnreadCountDto {
+  unreadConversations: number;
+}

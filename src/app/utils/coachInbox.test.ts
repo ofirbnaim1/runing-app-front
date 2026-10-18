@@ -82,7 +82,7 @@ test('one row per athlete and reason: urgency first, then the newest event, then
   assert.equal(pain.detail, 'Left knee sore after the tempo');
   assert.equal(pain.info.action, 'Check in about the pain');
   assert.equal(pain.info.tone, 'missed');
-  assert.deepEqual(pain.link, { to: '/planning/athlete-view?athleteId=a-dana', label: 'Open' });
+  assert.deepEqual(pain.link, { to: '/planning/athlete-view?athleteId=a-dana&focus=conversation', label: 'Open the conversation' });
   // The number behind the reason when the dashboard has it.
   assert.equal(rows[2].label, '2 missed workouts');
   assert.equal(rows[3].info.action, 'Schedule workouts');

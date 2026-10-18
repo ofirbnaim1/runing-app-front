@@ -22,11 +22,11 @@ test('the hub inbox lists every reason by urgency, each with its action and link
 test('the roster defaults to needs attention first and keeps the other sort options', () => {
   const roster = read('src/app/screens/PlanningAthletes.tsx');
   assert.match(roster, /useState<RosterSortKey>\(DEFAULT_ROSTER_SORT\)/);
-  assert.match(roster, /ROSTER_SORT_OPTIONS\.map\(\(option\) =>/);
-  assert.match(roster, /sortReasonsByUrgency\(row\.flags\)/);
-  assert.match(roster, /getAttentionLink\(getMostUrgentReason\(row\.flags\), row\.athleteId\)/);
+  // C3: one reason chip per row (the most urgent), the next step in the row's menu.
+  assert.match(readFileSync('src/app/utils/athletesScreen.ts', 'utf8'), /sortReasonsByUrgency\(flags\)/);
+  assert.match(roster, /getAttentionLink\(reason, row\.athleteId\)/);
   // Column headers still sort.
-  assert.match(roster, /onClick=\{\(\) => changeSort\(column\.key\)\}/);
+  assert.match(roster, /onClick=\{\(\) => changeSort\(key\)\}/);
 });
 
 test('scheduled workouts open one athlete as a list from a Resend link', () => {

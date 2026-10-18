@@ -27,17 +27,16 @@ test('athlete Weekly screen shows done of due and on target separately', () => {
   assert.doesNotMatch(overview, /planned workouts done/);
 });
 
-test('coach dashboard splits team compliance into done and on target', () => {
+test('coach Today no longer shows a blended team number; scores live in the athlete and roster views', () => {
   const hub = read('src/app/screens/PlanningDashboard.tsx');
-  assert.match(hub, /adherenceRate: data\?\.teamAdherence,\s*executionScore: data\?\.teamCompliance,/);
-  assert.match(hub, /<PlanScoresInline scores=\{teamScores\}/);
   assert.doesNotMatch(hub, /Team compliance/);
+  assert.doesNotMatch(hub, /teamCompliance/);
 });
 
 test('roster has separate Done and On target columns and group numbers', () => {
   const roster = read('src/app/screens/PlanningAthletes.tsx');
-  assert.match(roster, /\{ key: 'adherence', label: tk\('Done'\) \},\s*\{ key: 'compliance', label: tk\('On target'\) \},/);
-  assert.match(roster, /<td><RosterAdherence row=\{row\} \/><\/td>\s*<td><RosterExecution row=\{row\} \/><\/td>/);
+  assert.match(roster, /adherence: t\('Done'\),\s*compliance: t\('On target'\),/);
+  assert.match(roster, /case 'adherence': return <td key=\{id\}><RosterAdherence row=\{row\} \/><\/td>;\s*case 'compliance': return <td key=\{id\}><RosterExecution row=\{row\} \/><\/td>;/);
   assert.match(roster, /<PlanScoresInline scores=\{groupScores\(selectedRosterGroup\)\} \/>/);
   assert.doesNotMatch(roster, /RosterCompliance|formatCompliance\(selectedRosterGroup/);
 });

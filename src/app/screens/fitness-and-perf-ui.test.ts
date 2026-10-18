@@ -36,11 +36,11 @@ test('the card has a legend, axes with units, a one-line explanation and the for
   assert.match(card, /min-h-11/);
 });
 
-test('the coach hub loads its counts from one summary request', () => {
+test('the coach hub loads the dashboard and the pending proposals, and no longer the planning counts', () => {
   const hub = read('src/app/screens/PlanningDashboard.tsx');
-  assert.match(hub, /getCoachPlanningSummary\(\)/);
-  assert.doesNotMatch(hub, /getPlanningAthletes|getPlanningGroups|getWorkoutTemplates|listCoachAssignments/);
-  assert.match(hub, /assignments: summary\.scheduledThisWeek/);
+  assert.match(hub, /getCoachDashboard\(/);
+  assert.match(hub, /fetchCoachMetricProposals\(\{ status: 'pending' \}\)/);
+  assert.doesNotMatch(hub, /getPlanningAthletes|getPlanningGroups|getWorkoutTemplates|listCoachAssignments|getCoachPlanningSummary/);
   const coach = read('src/app/api/coach.ts');
   assert.match(coach, /cachedGet<CoachPlanningSummaryResponse>\('\/api\/coach\/planning-summary'\)/);
   assert.match(coach, /`\/api\/coach\/athletes\/\$\{encodeURIComponent\(athleteId\)\}\/fitness`/);
@@ -52,7 +52,6 @@ test('glossary: the hub is "Today" and the athlete view is titled with the athle
   const view = read('src/app/screens/PlanningAthleteView.tsx');
   assert.match(hub, /title=\{t\('Today'\)\}/);
   assert.doesNotMatch(hub, /Coach Planning Hub/);
-  assert.match(view, /eyebrow=\{isAthleteMode && selectedAthlete \? t\('Athlete'\)/);
-  assert.match(view, /\? athleteDisplay\(selectedAthlete\)/);
+  assert.match(view, /title=\{athleteDisplay\(selectedAthlete\)\}/);
   assert.doesNotMatch(view, /Athlete Workouts Overview/);
 });

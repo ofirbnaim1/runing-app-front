@@ -80,7 +80,8 @@ test('summary uses a neutral empty state when no goal is configured', () => {
 test('goal card stays above workout performance and supports long names on mobile', () => {
   const screen = readFileSync(new URL('../../screens/PlanningAthleteView.tsx', import.meta.url), 'utf8');
   const component = readFileSync(new URL('./AthleteGoalSummary.tsx', import.meta.url), 'utf8');
-  assert.ok(screen.indexOf('<AthleteGoalSummary') < screen.indexOf('{showAthleteSummary ?'));
+  // Profile tab: the goal opens it, before the goals timeline and the races.
+  assert.ok(screen.indexOf('<AthleteGoalSummary') > 0 && screen.indexOf('<AthleteGoalSummary') < screen.indexOf('<GoalsTimelineCard'));
   assert.match(component, /break-words/);
   assert.match(component, /min-w-0/);
   assert.match(component, /sm:grid-cols/);

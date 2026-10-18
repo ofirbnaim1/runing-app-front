@@ -106,8 +106,8 @@ test('date param: valid ISO days only, else today; today has no query string', (
   assert.equal(normalizeDayParam('2026-02-30', '2026-10-14'), '2026-10-14');
   assert.equal(normalizeDayParam('12/10/2026', '2026-10-14'), '2026-10-14');
   assert.equal(normalizeDayParam(null, '2026-10-14'), '2026-10-14');
-  assert.equal(buildDayPath('2026-10-14', '2026-10-14'), '/planning/day');
-  assert.equal(buildDayPath('2026-10-13', '2026-10-14'), '/planning/day?date=2026-10-13');
+  assert.equal(buildDayPath('2026-10-14', '2026-10-14'), '/planning?tab=day');
+  assert.equal(buildDayPath('2026-10-13', '2026-10-14'), '/planning?tab=day&date=2026-10-13');
   assert.equal(shiftDay('2026-10-31', 1), '2026-11-01');
   assert.equal(shiftDay('2026-01-01', -1), '2025-12-31');
 });

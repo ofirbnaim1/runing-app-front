@@ -30,12 +30,14 @@ test('attention handled and key session wrappers follow the B5 contract', () => 
   assert.equal(contracts.match(/handledReasons\?: CoachAttentionReason\[\] \| null;/g)?.length, 2);
 });
 
-test('the hub opens on the Today inbox, next to what is coming up', () => {
+test('the hub opens on the Today list; the day is the second tab on a phone and the side column on a desktop', () => {
   const hub = read('src/app/screens/PlanningDashboard.tsx');
   assert.match(hub, /canMarkHandled=\{data\.isCurrentWeek !== false\}/);
-  // Today comes before the team numbers.
-  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('id="hub-plan"'));
-  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('id="hub-day"'));
+  assert.match(hub, /<SegmentedControl<TodayTab>/);
+  assert.match(hub, /className="lg:hidden"/);
+  assert.match(hub, /lg:grid-cols-\[minmax\(0,3fr\)_minmax\(0,2fr\)\]/);
+  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('<DayReportPanel'));
+  assert.doesNotMatch(hub, /hub-tools|hub-actions|hub-devices|QUICK_ACTIONS|baseCards/);
   assert.doesNotMatch(hub, /Nobody needs attention this week/);
 });
 
@@ -57,19 +59,25 @@ test('mark handled hides the row at once, offers Undo and keeps the row with an 
   assert.match(inbox, /role="status"\s+aria-live="polite"/);
 });
 
-test('handled items sit behind a toggle, muted, with Reopen; the empty state says all clear', () => {
+test('handled items sit behind a toggle, muted, with Reopen; the empty state says everything is handled', () => {
   const inbox = read('src/app/components/coach/CoachTodayInbox.tsx');
   assert.match(inbox, /t\('Show handled \(\{count\}\)', \{ count: handled\.length \}\)/);
   assert.match(inbox, /aria-expanded=\{showHandled\}/);
-  assert.match(inbox, /muted=\{row\.handled\}/);
   assert.match(inbox, /\{t\('Reopen'\)\}/);
+  assert.match(inbox, /t\('Everything is handled'\)/);
   assert.match(inbox, /All clear\. Nobody needs you right now\./);
-  assert.match(inbox, /getNextSessions\(upcoming, 3\)/);
-  // Each row: name, reason (tone + icon + words), detail, relative time, action, Mark handled.
+  // Each row: name, reason (tone + icon + words), detail, relative time, one short action, Mark handled.
   assert.match(inbox, /<AttentionReasonBadge reason=\{row\.reason\} label=\{row\.label\}/);
   assert.match(inbox, /\{row\.detail \? <p/);
   assert.match(inbox, /<time className="g-small g-muted" dateTime=\{row\.occurredAt\}>\{time\}<\/time>/);
-  assert.match(inbox, /\{t\('Mark handled'\)\}\s*<\/button>/);
+  assert.match(inbox, /getAttentionShortAction\(row\.reason\)/);
+  assert.match(inbox, /data-today-handle/);
+});
+
+test('the list keeps its keyboard: J and K move, E marks handled', () => {
+  const inbox = read('src/app/components/coach/CoachTodayInbox.tsx');
+  assert.match(inbox, /key !== 'j' && key !== 'k' && key !== 'e'/);
+  assert.match(inbox, /aria-keyshortcuts="J K E"/);
 });
 
 test('every reason badge pairs its colour with an icon and words', () => {
@@ -84,14 +92,16 @@ test('every reason badge pairs its colour with an icon and words', () => {
 test('the roster shows a week strip per athlete, handled reasons muted, and a week selector', () => {
   const roster = read('src/app/screens/PlanningAthletes.tsx');
   assert.match(roster, /<WeekStrip days=\{buildWeekStrip\(row\.weekDays, todayIso\)\} name=\{row\.name\} \/>/);
-  // In the table (under the distance) and on the mobile cards.
-  assert.equal(roster.match(/<RosterWeekStrip row=\{row\} todayIso=\{todayIso\} \/>/g)?.length, 2);
-  assert.equal(roster.match(/<RosterHandled row=\{row\} \/>/g)?.length, 2);
+  // In the table's "7 days" column; the mobile row draws the same strip from buildWeekStrip.
+  assert.equal(roster.match(/<RosterWeekStrip row=\{row\} todayIso=\{todayIso\} \/>/g)?.length, 1);
+  assert.match(roster, /days=\{buildWeekStrip\(row\.weekDays, todayIso\)\}/);
+  assert.equal(roster.match(/<RosterHandled row=\{row\} \/>/g)?.length, 1);
   assert.match(roster, /t\('Handled: \{reasons\}', \{ reasons: row\.handledReasons\.map\(describeAttentionReason\)\.join\(' · '\) \}\)/);
-  assert.match(roster, /<WeekNavigator label=\{t\('Roster week'\)\} weekStart=\{weekStart\} currentWeekStart=\{currentWeekStart\} onChange=\{setWeekStart\} \/>/);
+  assert.match(roster, /<WeekNavigator label=\{t\('Roster week'\)\} weekStart=\{weekStart\} currentWeekStart=\{currentWeekStart\} onChange=\{setWeekStart\} compact \/>/);
   assert.match(roster, /\}, \[currentWeekStart, weekStart\]\);/);
   // Reason badges carry an icon as well as the colour.
-  assert.match(roster, /<AttentionReasonBadge key=\{flag\} reason=\{flag\} \/>/);
+  assert.match(roster, /<ReasonChipBadge flags=\{row\.flags\}/);
+  assert.match(read('src/app/components/coach/AthleteRosterParts.tsx'), /<AttentionReasonBadge reason=\{chip\.reason\}/);
   assert.doesNotMatch(roster, /getAttentionReasonTone/);
 });
 
