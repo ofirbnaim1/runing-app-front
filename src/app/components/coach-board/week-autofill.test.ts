@@ -1,0 +1,324 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { WeekAutofillAthleteContext } from '../../api/planning-contracts.ts';
+import { setLang } from '../../i18n/i18n.ts';
+import {
+  EMPTY_LOCKS,
+  addDays,
+  applySuggestionEdit,
+  computeWeekAutofill,
+  dayIndex,
+  describeRunCode,
+  describeRunName,
+  longRunCapKm,
+  moveSuggestionDay,
+  parsePaceInput,
+  removeSuggestionDay,
+  removableAutofillIds,
+  resolveEasyTarget,
+  splitByWeight,
+  toApplyRun,
+  type AutofillAssignment,
+  type AutofillResult,
+} from './week-autofill.ts';
+
+setLang('he');
+
+const WEEK = '2026-10-18'; // a Sunday
+const day = (index: number) => addDays(WEEK, index);
+
+const athlete = (extra: Partial<WeekAutofillAthleteContext> = {}): WeekAutofillAthleteContext => ({
+  athleteId: 'a1',
+  targetKm: 100,
+  targetIsCarried: false,
+  previousWeekTargetKm: 95,
+  previousWeekCompletedKm: 90,
+  completedKm: 0,
+  unplannedRuns: [],
+  restDays: [],
+  restDaysThisWeek: null,
+  longRunDay: 6,
+  easyTarget: { mode: 'pace', easySlowPaceSeconds: 335, vdot: 48, hrLow: 150, hrHigh: 155, maxHr: 190 },
+  blockedDates: [],
+  ...extra,
+});
+
+let counter = 0;
+const quality = (index: number, km: number, extra: Partial<AutofillAssignment> = {}): AutofillAssignment => {
+  counter += 1;
+  return {
+    assignedWorkoutId: `q${counter}`,
+    athleteId: 'a1',
+    scheduledDate: day(index),
+    status: 'assigned',
+    estimatedDistanceMeters: km * 1000,
+    workoutType: 'intervals',
+    ...extra,
+  };
+};
+
+type RunInput = {
+  athlete?: Partial<WeekAutofillAthleteContext>;
+  assignments?: AutofillAssignment[];
+  today?: string;
+  locks?: Parameters<typeof computeWeekAutofill>[0]['locks'];
+  removableIds?: string[];
+};
+
+const run = (input: RunInput): AutofillResult =>
+  computeWeekAutofill({
+    athlete: athlete(input.athlete),
+    assignments: input.assignments ?? [],
+    weekStart: WEEK,
+    today: input.today ?? WEEK,
+    locks: input.locks,
+    removableIds: input.removableIds,
+  });
+
+const total = (result: AutofillResult) => result.suggestions.reduce((sum, item) => sum + item.km, 0);
+const byDate = (result: AutofillResult, date: string) => result.suggestions.filter((item) => item.date === date);
+
+test('Dani: target 100 with 10 km quality Sun/Tue/Thu and no rest day sums exactly to 100 with a long run and doubles', () => {
+  const assignments = [quality(0, 10), quality(2, 10), quality(4, 10)];
+  const result = run({ assignments });
+  assert.equal(result.status, 'ok');
+  assert.equal(result.plannedQualityKm, 30);
+  assert.equal(total(result) + 30, 100);
+  assert.equal(result.suggestedKm, 70);
+  const long = result.suggestions.filter((item) => item.kind === 'long');
+  assert.equal(long.length, 1);
+  assert.equal(long[0].date, day(6));
+  assert.equal(long[0].km, 26);
+  const doubles = [...new Set(result.suggestions.map((item) => item.date))].filter((date) => byDate(result, date).length > 1);
+  assert.ok(doubles.length >= 1, 'a double is present');
+  const qualityDays = new Set([day(0), day(2), day(4)]);
+  for (const date of doubles) assert.ok(!qualityDays.has(addDays(date, 1)), `no double on ${date}`);
+  for (const item of result.suggestions) assert.ok(!qualityDays.has(item.date));
+  for (const item of result.suggestions) assert.ok(Number.isInteger(item.km) && item.km >= 5, `${item.id} ${item.km}`);
+  const evening = result.suggestions.find((item) => item.slot === 'evening');
+  assert.ok(evening && evening.km >= 6 && evening.km <= 8);
+});
+
+test('Michal: target 60, quality Mon 10 / Wed 8, Friday rest -> exactly 60, no doubles, long on Saturday', () => {
+  const assignments = [quality(1, 10), quality(3, 8)];
+  const result = run({ athlete: { targetKm: 60, restDays: [5] }, assignments });
+  assert.equal(total(result) + 18, 60);
+  assert.equal(result.suggestions.every((item) => item.slot === 'single'), true);
+  const long = result.suggestions.find((item) => item.kind === 'long');
+  assert.equal(long?.date, day(6));
+  assert.equal(long?.km, 16);
+  assert.deepEqual(result.suggestions.map((item) => dayIndex(item.date)), [0, 2, 4, 6]);
+  assert.equal(byDate(result, day(5)).length, 0);
+  for (const item of result.suggestions.filter((entry) => entry.kind === 'easy')) assert.ok(item.km <= 12);
+});
+
+test('R1: a gap of zero or less suggests nothing', () => {
+  const full = run({ athlete: { targetKm: 20 }, assignments: [quality(1, 20)] });
+  assert.equal(full.suggestions.length, 0);
+  assert.equal(full.status, 'no_gap');
+  const over = run({ athlete: { targetKm: 20 }, assignments: [quality(1, 30)] });
+  assert.equal(over.suggestions.length, 0);
+});
+
+test('R1: unplanned runs count and cancelled assignments do not', () => {
+  const cancelled = quality(1, 40, { status: 'cancelled' });
+  const result = run({ athlete: { targetKm: 60, unplannedRuns: [{ date: day(0), distanceKm: 10 }] }, assignments: [cancelled] });
+  assert.equal(total(result), 50);
+});
+
+test('no target means nothing is suggested', () => {
+  const result = run({ athlete: { targetKm: null } });
+  assert.equal(result.status, 'no_target');
+  assert.deepEqual(result.suggestions, []);
+});
+
+test('R2: past days never get runs', () => {
+  const result = run({ athlete: { targetKm: 60 }, today: day(3) });
+  assert.ok(result.suggestions.length > 0);
+  for (const item of result.suggestions) assert.ok(item.date >= day(3));
+  assert.equal(total(result), 60);
+});
+
+test('R2: blocked dates and rest days (also the per-week override) are skipped', () => {
+  const blocked = run({ athlete: { targetKm: 60, blockedDates: [{ date: day(2), reason: 'race' }, { date: day(6), reason: 'unavailable' }] } });
+  assert.ok(!blocked.suggestions.some((item) => item.date === day(2) || item.date === day(6)));
+  assert.equal(total(blocked), 60);
+  assert.equal(blocked.suggestions.find((item) => item.kind === 'long')?.date, day(5));
+  const override = run({ athlete: { targetKm: 60, restDays: [1], restDaysThisWeek: [3] } });
+  assert.ok(override.suggestions.some((item) => item.date === day(1)));
+  assert.ok(!override.suggestions.some((item) => item.date === day(3)));
+});
+
+test('R3: an existing long run is not duplicated; a Friday long-run day is honoured', () => {
+  const withLong = run({ athlete: { targetKm: 60 }, assignments: [quality(6, 20, { workoutType: 'long' })] });
+  assert.equal(withLong.suggestions.filter((item) => item.kind === 'long').length, 0);
+  assert.equal(total(withLong), 40);
+  const byCode = run({ athlete: { targetKm: 60 }, assignments: [quality(5, 20, { workoutType: 'easy', code: 'LNG · 20K' })] });
+  assert.equal(byCode.suggestions.filter((item) => item.kind === 'long').length, 0);
+  const friday = run({ athlete: { targetKm: 60, longRunDay: 5 } });
+  assert.equal(friday.suggestions.find((item) => item.kind === 'long')?.date, day(5));
+});
+
+test('R3: the long run is 26% of the target and capped by 165 minutes at the easy pace', () => {
+  assert.equal(longRunCapKm(335), 29);
+  assert.equal(longRunCapKm(null), 32);
+  assert.equal(longRunCapKm(240), 32);
+  assert.equal(longRunCapKm(420), 23);
+  const slow = run({ athlete: { targetKm: 100, easyTarget: { mode: 'pace', easySlowPaceSeconds: 420, vdot: 30, hrLow: 150, hrHigh: 155, maxHr: 190 } } });
+  assert.equal(slow.suggestions.find((item) => item.kind === 'long')?.km, 23);
+  assert.equal(total(slow), 100);
+});
+
+test('R4: the day after a quality day gets a lighter run', () => {
+  const result = run({ athlete: { targetKm: 60 }, assignments: [quality(0, 10)] });
+  const monday = byDate(result, day(1))[0];
+  const wednesday = byDate(result, day(3))[0];
+  assert.ok(monday.km < wednesday.km, `${monday.km} < ${wednesday.km}`);
+});
+
+test('R6: no run under 5 km; the lightest day is dropped and the rest redistributed', () => {
+  const result = run({ athlete: { targetKm: 30 }, today: day(2) });
+  for (const item of result.suggestions) assert.ok(item.km >= 5, `${item.id} ${item.km}`);
+  assert.equal(total(result), 30);
+});
+
+test('R6: a regular easy run stays within 20% of the target', () => {
+  const result = run({ athlete: { targetKm: 60 } });
+  for (const item of result.suggestions.filter((entry) => entry.kind === 'easy')) assert.ok(item.km <= 12, `${item.km}`);
+});
+
+test('R7: no doubles below a 100 km target', () => {
+  const result = run({ athlete: { targetKm: 80 }, assignments: [quality(1, 10)] });
+  assert.ok(result.suggestions.every((item) => item.slot === 'single'));
+});
+
+test('R7: a double never lands on the day before a quality day', () => {
+  const result = run({ athlete: { targetKm: 120 }, assignments: [quality(2, 10), quality(4, 10)] });
+  const dates = [...new Set(result.suggestions.map((item) => item.date))];
+  for (const date of dates.filter((entry) => byDate(result, entry).length > 1)) {
+    assert.notEqual(date, day(1));
+    assert.notEqual(date, day(3));
+  }
+  assert.equal(total(result) + 20, 120);
+});
+
+test('R7: when singles run out of room, a short evening run goes on a quality day', () => {
+  const result = run({
+    athlete: { targetKm: 100, restDays: [1, 2, 3, 4, 5] },
+    assignments: [quality(0, 12), quality(6, 12)],
+  });
+  const evenings = result.suggestions.filter((item) => item.slot === 'evening');
+  assert.ok(evenings.length >= 1);
+  for (const item of evenings) assert.ok(item.km >= 6 && item.km <= 8);
+});
+
+test('R8: pace, heart rate and missing-pace targets', () => {
+  assert.deepEqual(resolveEasyTarget(athlete()).target, { mode: 'pace', paceSeconds: 335 });
+  assert.deepEqual(resolveEasyTarget(athlete({ easyTarget: { mode: 'hr', easySlowPaceSeconds: 335, vdot: 48, hrLow: 150, hrHigh: 155, maxHr: 190 } })).target, { mode: 'hr', hrLow: 150, hrHigh: 155 });
+  const noPaceWithHr = resolveEasyTarget(athlete({ easyTarget: { mode: 'pace', easySlowPaceSeconds: null, vdot: null, hrLow: 150, hrHigh: 155, maxHr: 190 } }));
+  assert.deepEqual(noPaceWithHr.target, { mode: 'hr', hrLow: 150, hrHigh: 155 });
+  const nothing = resolveEasyTarget(athlete({ easyTarget: { mode: 'pace', easySlowPaceSeconds: null, vdot: null, hrLow: 150, hrHigh: 155, maxHr: null } }));
+  assert.deepEqual(nothing.target, { mode: 'none' });
+  assert.equal(nothing.missingPace, true);
+});
+
+test('R9: a missing pace warns but still suggests', () => {
+  const result = run({ athlete: { targetKm: 60, easyTarget: { mode: 'pace', easySlowPaceSeconds: null, vdot: null, hrLow: 150, hrHigh: 155, maxHr: null } } });
+  assert.ok(result.suggestions.length > 0);
+  assert.ok(result.suggestions.every((item) => item.target.mode === 'none'));
+  assert.ok(result.warnings.some((item) => item.code === 'missing_pace'));
+});
+
+test('R9: quality above 30% and a target jump above 110% warn', () => {
+  const heavy = run({ athlete: { targetKm: 50 }, assignments: [quality(1, 20)] });
+  assert.ok(heavy.warnings.some((item) => item.code === 'quality_over_30'));
+  const jump = run({ athlete: { targetKm: 100, previousWeekTargetKm: 80 } });
+  assert.ok(jump.warnings.some((item) => item.code === 'target_jump'));
+  const calm = run({ athlete: { targetKm: 100, previousWeekTargetKm: 95 }, assignments: [quality(1, 10)] });
+  assert.equal(calm.warnings.length, 0);
+});
+
+test('R9: no free day at all warns it cannot place', () => {
+  const result = run({ athlete: { targetKm: 60, restDays: [0, 1, 2, 3, 4, 5, 6] } });
+  assert.equal(result.suggestions.length, 0);
+  assert.equal(result.status, 'no_room');
+  assert.ok(result.warnings.some((item) => item.code === 'cannot_place'));
+});
+
+test('R10: a locked suggestion is kept and the rest rebalance around it', () => {
+  const first = run({ athlete: { targetKm: 60 } });
+  const locks = applySuggestionEdit(EMPTY_LOCKS, {
+    fromDate: day(0), toDate: day(0), kind: 'easy', split: 'single', km: 12, eveningKm: 0, target: { mode: 'pace', paceSeconds: 330 },
+  });
+  const after = run({ athlete: { targetKm: 60 }, locks });
+  const locked = byDate(after, day(0));
+  assert.equal(locked.length, 1);
+  assert.equal(locked[0].km, 12);
+  assert.equal(locked[0].locked, true);
+  assert.deepEqual(locked[0].target, { mode: 'pace', paceSeconds: 330 });
+  assert.equal(total(after), 60);
+  assert.notEqual(first.suggestions.find((item) => item.date === day(0))?.km, 12);
+});
+
+test('R10: a split edit gives a locked morning and evening pair; a stale lock on a taken day is dropped', () => {
+  const locks = applySuggestionEdit(EMPTY_LOCKS, {
+    fromDate: day(1), toDate: day(1), kind: 'easy', split: 'double', km: 8, eveningKm: 6, target: { mode: 'hr', hrLow: 150, hrHigh: 155 },
+  });
+  const result = run({ athlete: { targetKm: 60 }, locks });
+  assert.deepEqual(byDate(result, day(1)).map((item) => [item.slot, item.km, item.locked]), [['morning', 8, true], ['evening', 6, true]]);
+  const taken = run({ athlete: { targetKm: 60 }, locks, assignments: [quality(1, 10)] });
+  assert.ok(!taken.suggestions.some((item) => item.locked));
+});
+
+test('deleting a day keeps it empty; moving a day locks it on the new day', () => {
+  const first = run({ athlete: { targetKm: 60 } });
+  const removed = run({ athlete: { targetKm: 60 }, locks: removeSuggestionDay(EMPTY_LOCKS, day(0)) });
+  assert.equal(byDate(removed, day(0)).length, 0);
+  assert.equal(total(removed), 60);
+  const moved = moveSuggestionDay(EMPTY_LOCKS, first.suggestions, day(0), day(1));
+  const afterMove = run({ athlete: { targetKm: 60 }, locks: moved });
+  assert.equal(byDate(afterMove, day(1)).every((item) => item.locked), true);
+  assert.equal(byDate(afterMove, day(0)).length, 0);
+  assert.equal(total(afterMove), 60);
+});
+
+test('after approval: unbalanced only with replaceable autofill runs, and rebalance frees their days', () => {
+  const approved = (index: number, km: number, delivery = 'not_sent'): AutofillAssignment =>
+    quality(index, km, { origin: 'week_autofill', deliveryStatus: delivery, workoutType: 'easy' });
+  const runs = [approved(2, 10), approved(3, 10)];
+  const under = run({ athlete: { targetKm: 60 }, assignments: runs });
+  assert.equal(under.unbalanced, true);
+  assert.equal(under.removableIds.length, 2);
+  const rebalanced = run({ athlete: { targetKm: 60 }, assignments: runs, removableIds: under.removableIds });
+  assert.equal(total(rebalanced), 60);
+  const balanced = run({ athlete: { targetKm: 20 }, assignments: runs });
+  assert.equal(balanced.unbalanced, false);
+  const sent = run({ athlete: { targetKm: 60 }, assignments: [approved(2, 10, 'sent')] });
+  assert.equal(sent.unbalanced, false);
+  assert.deepEqual(removableAutofillIds([approved(0, 5)], day(2), WEEK), []);
+});
+
+test('splitByWeight sums exactly', () => {
+  assert.deepEqual(splitByWeight(44, [0.7, 0.7, 0.7]), [15, 15, 14]);
+  assert.equal(splitByWeight(26, [1, 0.7, 0.7]).reduce((a, b) => a + b, 0), 26);
+  assert.deepEqual(splitByWeight(0, [1, 1]), [0, 0]);
+});
+
+test('apply run: names, LTR codes, rounded km', () => {
+  const result = run({ athlete: { targetKm: 100 }, assignments: [quality(0, 10), quality(2, 10), quality(4, 10)] });
+  const long = toApplyRun(result.suggestions.find((item) => item.kind === 'long')!);
+  assert.equal(long.name, 'ריצה ארוכה קלה');
+  assert.equal(long.code, 'LNG · 26K');
+  assert.equal(long.distanceKm, 26);
+  assert.equal(describeRunName('easy', 'morning'), 'ריצה קלה · בוקר');
+  assert.equal(describeRunName('easy', 'evening'), 'ריצה קלה · ערב');
+  assert.equal(describeRunName('easy', 'single'), 'ריצה קלה');
+  assert.equal(describeRunCode('easy', 8), 'EAS · 8K');
+});
+
+test('pace text parses to seconds', () => {
+  assert.equal(parsePaceInput('5:35'), 335);
+  assert.equal(parsePaceInput(' 4:50 '), 290);
+  assert.equal(parsePaceInput('5:75'), null);
+  assert.equal(parsePaceInput('abc'), null);
+});
