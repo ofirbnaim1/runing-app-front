@@ -17,13 +17,14 @@ test('Home exposes the existing Garmin flow through a state-aware CTA', () => {
   assert.equal(home.includes('{garminConnectionUi.actionLabel}'), true);
 });
 
-test('Settings keeps Garmin entry points athlete-only', () => {
-  const settings = read('src/app/screens/Settings.tsx');
+test('You keeps Garmin entry points athlete-only', () => {
+  const me = read('src/app/screens/Me.tsx');
+  const card = read('src/app/components/me/GarminSettingsCard.tsx');
 
-  assert.equal(settings.includes("=== 'athlete'"), true);
-  assert.equal(settings.includes('{isAthlete ? ('), true);
-  assert.equal(settings.includes('navigateToGarminConnection(navigate)'), true);
-  assert.equal(settings.includes('{garminConnectionUi.actionLabel}'), true);
+  assert.equal(me.includes("=== 'athlete'"), true);
+  assert.equal(me.includes('{isAthlete ? <GarminSettingsCard /> : null}'), true);
+  assert.equal(card.includes('navigateToGarminConnection(navigate)'), true);
+  assert.equal(card.includes('{garminConnectionUi.actionLabel}'), true);
 });
 
 test('existing Garmin route and screen authorization behavior remain registered', () => {

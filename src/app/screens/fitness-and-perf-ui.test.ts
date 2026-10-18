@@ -4,12 +4,13 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
-test('the Weekly screen ends with the athlete Fitness & form card', () => {
-  const weekly = read('src/app/screens/WeeklyComparison.tsx');
-  const overview = read('src/app/components/weekly/WeeklyOverview.tsx');
-  assert.match(weekly, /footer=\{isAthlete \? <AthleteFitnessSection \/> : null\}/);
-  // The footer is the last thing on the screen, after the week-by-week history.
-  assert.ok(overview.indexOf('{footer}') > overview.indexOf('id="weekly-history-title"'));
+test('the Fitness tab of Progress holds the athlete Fitness & form card, the load card and the zones', () => {
+  const tab = read('src/app/components/progress/FitnessTab.tsx');
+  assert.match(tab, /<AthleteFitnessSection \/>/);
+  assert.match(tab, /<TrainingLoadCard load=\{load\} \/>/);
+  assert.match(tab, /<HrZoneBar minutes=\{zones\} \/>/);
+  const screen = read('src/app/screens/Progress.tsx');
+  assert.match(screen, /<FitnessTab \/>/);
   const section = read('src/app/components/fitness/AthleteFitnessSection.tsx');
   assert.match(section, /fetchMyFitness\(90\)/);
   assert.match(section, /audience="you"/);

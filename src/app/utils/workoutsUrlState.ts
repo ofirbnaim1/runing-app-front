@@ -2,6 +2,7 @@
 // The screen writes it with `replace`, so filtering never adds history entries.
 //
 //   ?status=done|planned|missed      status tab (absent = All)
+//   ?type=intervals,threshold        workout kinds (absent = all kinds)
 //   ?q=tempo                         search text
 //   ?range=week|month|last-month|90d preset date range (absent = All time)
 //   ?from=yyyy-MM-dd&to=yyyy-MM-dd   custom range (`range=custom` only while both dates are empty)
@@ -9,6 +10,7 @@
 //
 // Expanded rows stay out of the URL on purpose. Pure, no React.
 import { parseIsoDayParam } from './urlState.ts';
+import { parseWorkoutKinds, type WorkoutKind } from './workoutKinds.ts';
 import { parseWorkoutsTab, type WorkoutsRangePreset, type WorkoutsTab } from './workoutsList.ts';
 
 export const MAX_COMPARE_SELECTION = 8;
@@ -19,6 +21,7 @@ const MAX_QUERY_LENGTH = 100;
 export type WorkoutsUrlState = {
   tab: WorkoutsTab;
   query: string;
+  kinds: WorkoutKind[];
   range: WorkoutsRangePreset;
   /** Custom range bounds (yyyy-MM-dd or ''), only set when range is 'custom'. */
   from: string;
@@ -54,6 +57,7 @@ export function readWorkoutsUrlState(params: URLSearchParams): WorkoutsUrlState 
   return {
     tab: parseWorkoutsTab(params.get('status')),
     query: (params.get('q') || '').slice(0, MAX_QUERY_LENGTH),
+    kinds: parseWorkoutKinds(params.get('type')),
     range,
     from,
     to,
@@ -72,6 +76,9 @@ export function writeWorkoutsUrlState(current: URLSearchParams, patch: Partial<W
   const query = state.query.trim() ? state.query.slice(0, MAX_QUERY_LENGTH) : '';
   if (query) next.set('q', query);
   else next.delete('q');
+
+  if (state.kinds.length > 0) next.set('type', state.kinds.join(','));
+  else next.delete('type');
 
   next.delete('range');
   next.delete('from');

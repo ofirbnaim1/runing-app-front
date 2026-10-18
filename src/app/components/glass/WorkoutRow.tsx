@@ -23,6 +23,8 @@ export type WorkoutRowProps = {
   onClick?: () => void;
   /** Something at the end of the row, e.g. a menu button (not inside the link/button). */
   trailing?: ReactNode;
+  /** Show `meta` (e.g. the day) before the numbers instead of after them. */
+  metaFirst?: boolean;
   className?: string;
 };
 
@@ -30,7 +32,7 @@ export type WorkoutRowProps = {
  * One workout line, everywhere: status dot, name (or "Unplanned"), distance / time / pace, chip.
  * With `to` or `onClick` the whole row is the hit area (hover background, 56px tall).
  */
-export function WorkoutRow({ status, name, distanceText, durationText, paceText, meta, chip, to, onClick, trailing, className }: WorkoutRowProps) {
+export function WorkoutRow({ status, name, distanceText, durationText, paceText, meta, chip, to, onClick, trailing, metaFirst, className }: WorkoutRowProps) {
   const spec = getStatusChipSpec(status);
   const numbers = [distanceText, durationText, paceText].filter((value): value is string => Boolean(value && value.trim()));
   const showChip = chip === undefined ? shouldShowRowChip(name, status) : chip !== null;
@@ -42,8 +44,9 @@ export function WorkoutRow({ status, name, distanceText, durationText, paceText,
         <p className="g-workout-row-name">{getWorkoutRowName(name, status)}</p>
         {numbers.length > 0 || meta ? (
           <p className="g-workout-row-meta">
+            {metaFirst && meta ? <span>{meta}</span> : null}
             {numbers.map((value) => <span key={value} className="g-num">{value}</span>)}
-            {meta ? <span>{meta}</span> : null}
+            {!metaFirst && meta ? <span>{meta}</span> : null}
           </p>
         ) : null}
       </span>

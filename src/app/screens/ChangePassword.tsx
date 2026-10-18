@@ -62,7 +62,7 @@ export function ChangePassword() {
     <div className="flex w-full min-w-0 flex-col gap-5 px-4 pb-24 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader
         leading={!mustChangePassword ? (
-          <PageBackNavigation fallback={{ to: '/settings', label: t('You') }} />
+          <PageBackNavigation fallback={{ to: '/me', label: t('You') }} />
         ) : null}
         eyebrow={mustChangePassword ? t('Account security') : undefined}
         title={t('Change Password')}
@@ -87,8 +87,8 @@ export function ChangePassword() {
                 {t('Continue')}
               </button>
             ) : (
-              <button type="button" onClick={() => navigate('/settings')} className="g-btn g-btn-accent g-btn-block h-12">
-                {t('Back to Settings')}
+              <button type="button" onClick={() => navigate('/me')} className="g-btn g-btn-accent g-btn-block h-12">
+                {t('Back to You')}
               </button>
             )}
           </div>

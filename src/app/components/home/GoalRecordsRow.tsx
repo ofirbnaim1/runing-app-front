@@ -60,7 +60,7 @@ export function GoalRecordsRow({ goal, countdown, personalBests, valueClassName 
             ) : (
               <>
                 <p className="g-small g-sub m-0">{t('Set your next goal in Profile.')}</p>
-                <Link to="/profile" className="g-link inline-flex min-h-[44px] items-center self-start text-sm">{t('Open Profile')}</Link>
+                <Link to="/me" className="g-link inline-flex min-h-[44px] items-center self-start text-sm">{t('Open Profile')}</Link>
               </>
             )}
           </div>

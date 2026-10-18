@@ -5,8 +5,8 @@ import test from 'node:test';
 
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
-test('Settings can disconnect Garmin after an in-page confirmation that says what stops', () => {
-  const settings = read('src/app/screens/Settings.tsx');
+test('You can disconnect Garmin after an in-page confirmation that says what stops', () => {
+  const settings = read('src/app/components/me/GarminSettingsCard.tsx');
 
   assert.doesNotMatch(settings, /window\.confirm|confirm\(/);
   assert.match(settings, /t\('Disconnect Garmin'\)/);
@@ -43,8 +43,8 @@ test('the legal pages are marked as a dated draft and show the contact address a
   }
 });
 
-test('Login, Settings and Connect Garmin link to Terms and Privacy', () => {
-  for (const file of ['src/app/screens/Login.tsx', 'src/app/screens/Settings.tsx', 'src/app/screens/ConnectGarmin.tsx']) {
+test('Login, You and Connect Garmin link to Terms and Privacy', () => {
+  for (const file of ['src/app/screens/Login.tsx', 'src/app/components/me/MeSections.tsx', 'src/app/screens/ConnectGarmin.tsx']) {
     const source = read(file);
     assert.ok(source.includes('to="/terms"'), `${file} links Terms`);
     assert.ok(source.includes('to="/privacy"'), `${file} links Privacy`);

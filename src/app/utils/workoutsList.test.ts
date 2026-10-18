@@ -14,7 +14,7 @@ import {
 
 test('status tabs map to the backend executionStatus filter', () => {
   assert.equal(getWorkoutsTabFilter('all'), undefined);
-  assert.equal(getWorkoutsTabFilter('done'), 'completed,partial');
+  assert.equal(getWorkoutsTabFilter('done'), 'completed');
   assert.equal(getWorkoutsTabFilter('planned'), 'planned');
   assert.equal(getWorkoutsTabFilter('missed'), 'missed');
 });
@@ -22,7 +22,7 @@ test('status tabs map to the backend executionStatus filter', () => {
 test('activity search is skipped for tabs it cannot answer', () => {
   assert.deepEqual(getActivitySearchFilter('planned'), { skip: true });
   assert.deepEqual(getActivitySearchFilter('missed'), { skip: true });
-  assert.deepEqual(getActivitySearchFilter('done'), { skip: false, executionStatus: 'completed,partial' });
+  assert.deepEqual(getActivitySearchFilter('done'), { skip: false, executionStatus: 'completed' });
   assert.deepEqual(getActivitySearchFilter('all'), { skip: false, executionStatus: undefined });
 });
 

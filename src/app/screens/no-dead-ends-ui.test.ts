@@ -35,10 +35,10 @@ test('Change Password keeps the success message on screen until the person moves
   assert.doesNotMatch(submit, /navigate\(|refresh\(/);
   assert.match(submit, /setSuccess\(t\('Your password is updated\.'\)\)/);
   assert.match(screen, /\{success \? \([\s\S]*?role="status"[\s\S]*?\{success\}/);
-  // Forced flow: continue into the app after refreshing the session. Otherwise: back to Settings.
+  // Forced flow: continue into the app after refreshing the session. Otherwise: back to You.
   assert.match(screen, /const handleContinue = async \(\) => \{\s*await refresh\(\);\s*navigate\('\/', \{ replace: true \}\);/);
   assert.match(screen, /onClick=\{\(\) => void handleContinue\(\)\}[\s\S]*?Continue/);
-  assert.match(screen, /onClick=\{\(\) => navigate\('\/settings'\)\}[\s\S]*?Back to Settings/);
+  assert.match(screen, /onClick=\{\(\) => navigate\('\/me'\)\}[\s\S]*?Back to You/);
 });
 
 function routeGuard(routes: string, name: string) {
@@ -127,9 +127,9 @@ test('the Garmin status contract carries the optional workout-import permission'
   assert.match(contracts, /garmin: GarminConnectionStatusDto \| null;/);
 });
 
-test('Home, Settings and Connect Garmin show the workout-permission warning when it applies', () => {
+test('Home, You and Connect Garmin show the workout-permission warning when it applies', () => {
   const home = read('src/app/screens/Home.tsx');
-  const settings = read('src/app/screens/Settings.tsx');
+  const settings = read('src/app/components/me/GarminSettingsCard.tsx');
   const connect = read('src/app/screens/ConnectGarmin.tsx');
   const withReconnect = /\{isGarminWorkoutImportBlocked\(garmin\) \? \(\s*<GarminWorkoutPermissionWarning onReconnect=\{\(\) => navigateToGarminReconnect\(navigate\)\} \/>\s*\) : null\}/;
 
@@ -137,7 +137,7 @@ test('Home, Settings and Connect Garmin show the workout-permission warning when
   // Home: right under the Garmin connect prompt, above the dashboard content.
   assert.ok(home.indexOf('<GarminWorkoutPermissionWarning') < home.indexOf('Showing cached dashboard data'));
   assert.match(settings, withReconnect);
-  assert.ok(settings.indexOf('<GarminWorkoutPermissionWarning') > settings.indexOf('{isAthlete ? ('), 'athlete-only Garmin section');
+  assert.match(read('src/app/screens/Me.tsx'), /\{isAthlete \? <GarminSettingsCard \/> : null\}/, 'athlete-only Garmin section');
   // Connect Garmin: the warning, and the primary button reads "Reconnect Garmin".
   assert.match(connect, /const workoutImportBlocked = isGarminWorkoutImportBlocked\(garmin\);/);
   assert.match(connect, /\{workoutImportBlocked \? \(\s*<GarminWorkoutPermissionWarning \/>/);
@@ -156,7 +156,9 @@ test('Connect Garmin lists sending the coach\'s workouts to the watch as a permi
   const connect = read('src/app/screens/ConnectGarmin.tsx');
 
   assert.match(connect, /\{ label: tk\("Your coach's workouts, sent to your watch"\), hint: tk\("Keep 'Workout import' turned on so they arrive\."\) \}/);
-  assert.match(connect, /\{hint \? <span className="g-small g-muted">\{t\(hint\)\}<\/span> : null\}/);
+  assert.match(connect, /\{hint \? <span className="t-caption g-muted">\{t\(hint\)\}<\/span> : null\}/);
+  // The Workout import reminder is also visible without opening the permissions list.
+  assert.match(connect, /hint: tk\("Keep 'Workout import' turned on so they arrive\."\), tone: 'plan'/);
 });
 
 test('/welcome is the signed-out landing page, linked from the Login logo; "/" still goes to sign-in', () => {

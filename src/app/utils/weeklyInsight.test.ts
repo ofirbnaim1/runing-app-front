@@ -81,19 +81,12 @@ test('the Zones chip appears only with time-in-zone data', () => {
   assert.deepEqual(buildWeeklyMetricItems([10, 40, 0, 5, 0]).map((item) => item.value), ['distance', 'time', 'load', 'zones']);
 });
 
-test('Weekly opens with the sentence, shows the km change on mobile and skeletons while loading', () => {
-  const overview = readFileSync(resolve(import.meta.dirname, '../components/weekly/WeeklyOverview.tsx'), 'utf8');
-  assert.match(overview, /const ready = !loading && runs !== null;/);
-  assert.match(overview, /\{!ready \? <WeeklySkeleton \/> : \(/);
-  assert.ok(overview.indexOf('<WeeklySkeleton />') < overview.indexOf('data-testid="weekly-insight"'));
-  assert.ok(overview.indexOf('data-testid="weekly-insight"') < overview.indexOf('<StatTile'));
-  // The km change sits in the mobile ring card, not only on the desktop Distance tile.
-  const ringStart = overview.indexOf('<GlassCard variant="solid" className="flex flex-col items-center gap-2 lg:hidden">');
-  const ringCard = overview.slice(ringStart, overview.indexOf('</GlassCard>', ringStart));
-  assert.match(ringCard, /data-testid="weekly-distance-change"/);
-  assert.match(overview, /<DayRow key=\{day\.dayKey\} day=\{day\} onOpen=\{openDay\} \/>/);
-  assert.match(overview, /navigate\(`\/workout\/\$\{link\.activityId\}`/);
-  // No zone definitions or pace table on Weekly; zones live in the profile.
-  assert.doesNotMatch(overview, /fetchMyTrainingProfile|ZONE_METHOD_LABELS|Training paces/);
-  assert.match(overview, /items=\{metricItems\}/);
+test('Progress Weekly opens with the sentence, then three numbers, shows skeletons while loading and keeps the day list', () => {
+  const weekly = readFileSync(resolve(import.meta.dirname, '../components/progress/WeeklyTab.tsx'), 'utf8');
+  assert.match(weekly, /runs === null\) return <Skeleton \/>/);
+  assert.ok(weekly.indexOf('data-testid="progress-sentence"') < weekly.indexOf('<StatTile'));
+  assert.ok(weekly.indexOf('<StatTile') < weekly.indexOf('<PlannedDoneChart'));
+  assert.match(weekly, /<DayList days=\{summary\.days\} onOpen=\{openDay\} \/>/);
+  assert.match(weekly, /navigate\(`\/workout\/\$\{link\.activityId\}`/);
+  assert.doesNotMatch(weekly, /fetchMyTrainingProfile|ZONE_METHOD_LABELS|Training paces/);
 });

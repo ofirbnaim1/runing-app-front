@@ -3,33 +3,42 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 
-const source = readFileSync(resolve(process.cwd(), 'src/app/screens/WeeklyComparison.tsx'), 'utf8');
-const toneFunction = source.slice(source.indexOf('function getChangeTone'), source.indexOf('function ChangeCell'));
+const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+const table = read('src/app/components/progress/WeekTable.tsx');
+const weekly = read('src/app/components/progress/WeeklyTab.tsx');
 
 test('a week-over-week volume decrease is shown in a neutral color, not red', () => {
   // The colour comes from the shared status mapping (utils/statusTone): up = good, down / flat = neutral.
-  assert.match(toneFunction, /return getStatusTone\(getChangeMeaning\(state\)\)\.textClass;/);
-  assert.doesNotMatch(toneFunction, /text-red-\d+|g-tone-bad|text-emerald/);
+  assert.match(table, /getStatusTone\('good'\)\.textClass/);
+  assert.match(table, /getStatusTone\('neutral'\)\.textClass/);
+  assert.doesNotMatch(table, /text-red-\d+|g-tone-bad|text-emerald/);
 });
 
-test('the week-by-week table retries a failed load and shows skeletons while loading', () => {
-  assert.match(source, /<GlassErrorState[\s\S]*?onRetry=\{\(\) => setReloadKey\(\(key\) => key \+ 1\)\}/);
-  assert.match(source, /data-testid="weekly-table-skeleton"/);
-  assert.doesNotMatch(source, /zinc-|components\/ui\//);
+test('the week-by-week table is column-aligned: fixed layout, start-aligned cells, tabular digits, six rows then show more', () => {
+  assert.match(table, /table-fixed/);
+  assert.match(table, /<colgroup>/);
+  assert.match(table, /text-start/);
+  assert.doesNotMatch(table, /text-end|truncate/);
+  assert.match(table, /g-num/);
+  assert.match(table, /TABLE_PREVIEW_ROWS/);
+  assert.match(table, /t\('Show more'\)/);
+  assert.doesNotMatch(table, /zinc-|components\/ui\//);
+});
+
+test('the Weekly tab retries a failed load and shows skeletons while loading', () => {
+  assert.match(weekly, /<GlassErrorState[\s\S]*?onRetry=\{\(\) => setReloadKey\(\(key\) => key \+ 1\)\}/);
+  assert.match(weekly, /data-testid="progress-skeleton"/);
+  assert.match(weekly, /runs === null\) return <Skeleton \/>/);
 });
 
 test('change labels carry a sign so direction does not depend on color', () => {
-  assert.match(source, /\$\{raw > 0 \? '\+' : '−'\}\$\{Math\.abs\(raw\)\.toFixed\(1\)\}%`/);
-  assert.match(source, /<ArrowDown aria-hidden="true"/);
-  assert.match(source, /<ArrowUp aria-hidden="true"/);
+  assert.match(table, /\$\{up \? '\+' : '−'\}\$\{Math\.abs\(pct\)\.toFixed\(1\)\}%/);
+  assert.match(table, /<Arrow aria-hidden="true"/);
 });
 
-test('the week-by-week table has no "All weeks" option and asks the API for at most 12 weeks', () => {
-  const overview = readFileSync(resolve(process.cwd(), 'src/app/components/weekly/WeeklyOverview.tsx'), 'utf8');
-  assert.doesNotMatch(source, /All weeks|value="all"|visibleRange === 'all'/);
-  assert.match(source, /WEEKLY_RANGE_OPTIONS\.map\(\(option\) => \(/);
-  // The request and the table share the capped week list from utils/weeklyComparisonWeeks.
-  assert.match(source, /const weekOptions = buildWeekOptions\(runningWorkouts\);\s*if \(weekOptions\.length >= 2\) \{\s*const response = await compareWeekly\(/);
-  assert.doesNotMatch(source, /function buildWeekOptions/);
-  assert.doesNotMatch(overview, />All weeks</);
+test('the chart offers 4, 12 and 26 weeks, defaults to 12 and the old "Your average / נרצו" wording is gone', () => {
+  const util = read('src/app/utils/progressWeeks.ts');
+  assert.match(util, /PROGRESS_RANGES = \[4, 12, 26\]/);
+  assert.match(util, /DEFAULT_PROGRESS_RANGE: ProgressRange = 12/);
+  assert.doesNotMatch(read('src/app/i18n/he/week.ts'), /נרצו/);
 });

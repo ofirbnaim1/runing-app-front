@@ -15,7 +15,7 @@ export function describeCoachAccessProblem({ canReadPlanning, clubId }: { canRea
     return {
       title: t("Coach tools aren't turned on for you"),
       description: t('Ask your club owner to give you coach access. Your own settings still work in the meantime.'),
-      action: { label: t('Open settings'), to: '/settings' },
+      action: { label: t('Open You'), to: '/me' },
     };
   }
 
@@ -23,7 +23,7 @@ export function describeCoachAccessProblem({ canReadPlanning, clubId }: { canRea
     return {
       title: t("You're not in a club yet"),
       description: t('A club owner needs to add you before the coach tools open. Ask them to send you an invite.'),
-      action: { label: t('Open settings'), to: '/settings' },
+      action: { label: t('Open You'), to: '/me' },
     };
   }
 

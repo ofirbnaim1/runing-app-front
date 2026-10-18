@@ -73,9 +73,9 @@ test('the notifications card renders each support state with the right controls'
   }
 });
 
-test('Settings shows the card to coaches and athletes, each with their own toggles', () => {
-  const settings = readFileSync('src/app/screens/Settings.tsx', 'utf8');
-  assert.match(settings, /<PushNotificationsCard audience=\{isAthlete \? 'athlete' : 'coach'\} collapsible defaultOpen=\{!isAthlete\} \/>/);
+test('You shows the card to coaches and athletes, each with their own toggles', () => {
+  const settings = readFileSync('src/app/screens/Me.tsx', 'utf8');
+  assert.match(settings, /<PushNotificationsCard audience=\{isAthlete \? 'athlete' : 'coach'\} collapsible defaultOpen=\{false\} \/>/);
   assert.doesNotMatch(settings, /!isAthlete \? <PushNotificationsCard/);
 });
 

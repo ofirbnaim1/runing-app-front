@@ -15,10 +15,7 @@ function formatShortDay(value: string | null | undefined) {
   return new Date(year, month - 1, day).toLocaleDateString(getLocale(), { month: 'short', day: 'numeric' });
 }
 
-/**
- * Weekly training load (TRIMP). Not on Home any more: it moves to the Progress "Fitness" tab in a later
- * wave, so this component is kept intact and unused until then.
- */
+/** Weekly training load (TRIMP), shown in the Progress "Fitness" tab (it used to live on Home). */
 export function TrainingLoadCard({ load, className }: { load: TrainingLoadResponseDto; className?: string }) {
   const weeks = (load.weeks ?? []).slice(-6);
   const maxTrimp = Math.max(1, ...weeks.map((week) => (Number.isFinite(week.trimp) ? week.trimp : 0)));
@@ -29,7 +26,7 @@ export function TrainingLoadCard({ load, className }: { load: TrainingLoadRespon
     <GlassCard as="section" aria-labelledby="training-load-heading" className={`flex min-w-0 flex-col gap-3 ${className ?? ''}`}>
       <h2 id="training-load-heading" className="g-label m-0">{t('Training load')}</h2>
       {load.hrInputsAvailable === false ? (
-        <p className="g-small g-sub m-0">{t('Add resting HR and max HR in your profile to see training load.')} <Link to="/profile" className="g-link">{t('Open Profile')}</Link></p>
+        <p className="g-small g-sub m-0">{t('Add resting HR and max HR in your profile to see training load.')} <Link to="/me" className="g-link">{t('Open Profile')}</Link></p>
       ) : (
         <>
           <p className="m-0"><span className="g-mid g-num">{currentWeek ? Math.round(currentWeek.trimp) : EMPTY_METRIC}</span><span className="g-unit"> {t('TRIMP this week')}</span></p>
@@ -47,6 +44,7 @@ export function TrainingLoadCard({ load, className }: { load: TrainingLoadRespon
               ))}
             </div>
           </figure>
+          <p className="g-small g-sub m-0" data-testid="training-load-explanation">{t('Training load (TRIMP) combines how long you ran with how high your heart rate was: the higher the number, the harder the week.')}</p>
           {missingHr > 0 ? <p className="g-small g-muted m-0">{tn(missingHr, '{count} run without heart rate not counted.', '{count} runs without heart rate not counted.')}</p> : null}
         </>
       )}

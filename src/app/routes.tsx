@@ -16,15 +16,15 @@ import { PlanningDay } from "./screens/PlanningDay";
 import { PlanningAthleteView } from "./screens/PlanningAthleteView";
 import { PlanningRaceCalculator } from "./screens/PlanningRaceCalculator";
 import { PlanningPayments } from "./screens/PlanningPayments";
-import { WeeklyComparison } from "./screens/WeeklyComparison";
+import { Progress } from "./screens/Progress";
 import { Login } from "./screens/Login";
 import { Welcome } from "./screens/Welcome";
 import { ConnectGarmin } from "./screens/ConnectGarmin";
 import { GarminLoading } from "./screens/GarminLoading";
 import { GarminSuccess } from "./screens/GarminSuccess";
 import { GarminError } from "./screens/GarminError";
-import { Profile } from "./screens/Profile";
-import { Settings } from "./screens/Settings";
+import { Me } from "./screens/Me";
+import { GenderPrompt } from "./components/me/GenderPrompt";
 import { ChangePassword } from "./screens/ChangePassword";
 import { HealthDeclaration } from "./screens/HealthDeclaration";
 import { Terms } from "./screens/legal/Terms";
@@ -43,7 +43,7 @@ import { normalizeNavRole } from "./navigation/primaryNavigation.ts";
 import { loginRedirectState } from "./navigation/postLoginRedirect.ts";
 import { NavigationMemory } from "./navigation/NavigationMemory";
 import { LegacyRedirect } from "./navigation/LegacyRedirect";
-import { wiredLegacyRoutes } from "./navigation/legacyRoutes.ts";
+import { ME_PATH, wiredLegacyRoutes } from "./navigation/legacyRoutes.ts";
 import { isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
 import { HEALTH_DECLARATION_PATH, isOnForcedScreen, resolveGateRedirect } from "./utils/healthDeclaration.ts";
@@ -96,6 +96,7 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
         </div>
       </ShellTopbarSlotProvider>
       {showBottomNav ? <BottomNav /> : null}
+      {showBottomNav && normalizeNavRole(authContext?.role) === 'athlete' ? <GenderPrompt /> : null}
     </div>
   );
 }
@@ -121,7 +122,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
   const target = resolveAuthenticatedRoute(authContext, garmin);
   if (target !== "/" && location.pathname !== '/change-password' && location.pathname !== HEALTH_DECLARATION_PATH && location.pathname !== target) {
-    if (['/settings', '/profile'].includes(location.pathname)) {
+    if (location.pathname === ME_PATH) {
       return <AppShell>{children}</AppShell>;
     }
 
@@ -312,8 +313,8 @@ export const router = createBrowserRouter([
         element: <ProtectedRoute><WorkoutComparison /></ProtectedRoute>,
       },
       {
-        path: "/weekly",
-        element: <ProtectedRoute><WeeklyComparison /></ProtectedRoute>,
+        path: "/progress",
+        element: <ProtectedRoute><Progress /></ProtectedRoute>,
       },
       {
         path: "/workout/:id",
@@ -324,12 +325,8 @@ export const router = createBrowserRouter([
         element: <ProtectedRoute><ScheduledWorkoutDetails /></ProtectedRoute>,
       },
       {
-        path: "/profile",
-        element: <ProtectedRoute><Profile /></ProtectedRoute>,
-      },
-      {
-        path: "/settings",
-        element: <ProtectedRoute><Settings /></ProtectedRoute>,
+        path: ME_PATH,
+        element: <ProtectedRoute><Me /></ProtectedRoute>,
       },
       {
         path: "/change-password",

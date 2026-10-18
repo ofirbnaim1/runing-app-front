@@ -5,6 +5,8 @@ import {
   buildMetricDelta,
   buildReferenceDifferences,
   buildReferenceMetricRows,
+  buildReferenceSentences,
+  selectSummaryRows,
   getItemDayMonth,
   pickReferenceId,
   buildLapSeries,
@@ -173,4 +175,43 @@ test('planned runs with a different number or kind of steps compare totals only'
 test('a single run or an empty response never shows the note', () => {
   assert.deepEqual(structure('mixed', [], 1), { comparable: true, message: null });
   assert.deepEqual(structure('', [], 0), { comparable: true, message: null });
+});
+
+test('the reference sentence says faster/slower and the heart-rate difference in one line', () => {
+  const rows = buildReferenceMetricRows(buildCompareMetricRows([
+    item('a', '2026-10-15', 9.6, 2512, 162),
+    item('b', '2026-10-08', 9.6, 2570, 165),
+  ]), 'b');
+  const [sentence] = buildReferenceSentences(rows, 'b', '08.10', { a: '15.10' });
+  assert.equal(sentence.activityId, 'a');
+  assert.match(sentence.text, /Faster by 6 sec per km than the run of 08\.10/);
+  assert.match(sentence.text, /lower by 3/);
+  assert.ok(sentence.text.endsWith('.'));
+});
+
+test('the reference sentence handles slower, equal and missing data without inventing numbers', () => {
+  const slow = buildReferenceMetricRows(buildCompareMetricRows([
+    item('a', '2026-10-15', 10, 3100, 150),
+    item('b', '2026-10-08', 10, 3000, 150),
+  ]), 'b');
+  assert.match(buildReferenceSentences(slow, 'b', '08.10')[0].text, /Slower by 10 sec per km.*same heart rate/);
+  const noData = buildReferenceMetricRows(buildCompareMetricRows([
+    item('a', '2026-10-15', 0, 0, 0),
+    item('b', '2026-10-08', 10, 3000, 150),
+  ]), 'b');
+  assert.deepEqual(buildReferenceSentences(noData, 'b', '08.10'), []);
+  assert.deepEqual(buildReferenceSentences(slow, null, ''), []);
+});
+
+test('the short table keeps pace, heart rate, cadence and time, and cadence only when present', () => {
+  const without = buildCompareMetricRows([item('a', '2026-10-15', 10, 3000, 150), item('b', '2026-10-08', 10, 3010, 151)]);
+  assert.deepEqual(selectSummaryRows(without).map((row) => row.key), ['pace', 'hr', 'duration']);
+  const withCadence = buildCompareMetricRows([
+    item('a', '2026-10-15', 10, 3000, 150, { avgCadence: 182 }),
+    item('b', '2026-10-08', 10, 3010, 151, { avgCadence: 180 }),
+  ]);
+  assert.deepEqual(selectSummaryRows(withCadence).map((row) => row.key), ['pace', 'hr', 'cadence', 'duration']);
+  const cadence = buildReferenceMetricRows(withCadence, 'b').find((row) => row.key === 'cadence');
+  assert.equal(cadence?.cells[0].delta?.display, '+2');
+  assert.equal(cadence?.cells[0].delta?.tone, null);
 });

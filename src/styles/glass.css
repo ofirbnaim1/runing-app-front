@@ -489,6 +489,15 @@ body::after {
 
   .g-chip-sm { height: 36px; padding: 0 14px; }
 
+  /* Filter chip: a visible pill even when off (sheet options, removable active filters). */
+  .g-filter-chip {
+    border-color: var(--g-hair);
+    background: rgba(255, 255, 255, 0.06);
+    min-height: 40px;
+  }
+  .g-filter-chip:hover { background: rgba(255, 255, 255, 0.1); }
+  .g-filter-chip[aria-pressed='true'] { background: var(--g-grad); }
+
   .g-chips {
     display: flex;
     gap: 4px;
@@ -1415,6 +1424,26 @@ input[type='date'] {
     justify-content: flex-end;
     padding-top: 12px;
   }
+
+  /* Save / cancel row at the end of a form inside a sheet: stays in view while the form scrolls. */
+  .g-sheet-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 4px;
+    padding-top: 12px;
+    padding-bottom: 2px;
+    background: var(--g-surface-popover);
+    border-top: 1px solid var(--g-hair);
+  }
+
+  /* A segmented control that spans its container, options sharing the width (gender choice, short pickers). */
+  .g-seg-fill { display: flex; width: 100%; }
+  .g-seg-fill .g-seg-option { flex: 1 1 0; justify-content: center; height: 44px; }
 
   /* Page header. The large title stays in the page; once it scrolls out, a thin bar takes over (phones). */
   .g-page-title { scroll-margin-top: calc(env(safe-area-inset-top) + 56px); }

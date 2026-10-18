@@ -6,6 +6,7 @@ import type { GarminConnectionStatusDto } from '../api/contracts';
 import { fetchGarminConnectionStatus } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { LoadingState } from '../components/LoadingState';
+import { GlassCard } from '../components/glass';
 import { useSession } from '../session-provider';
 import { classifyGarminConnectionStatus } from '../utils/garminConnectWait';
 import { t } from '../i18n/i18n.ts';
@@ -95,7 +96,7 @@ export function GarminError() {
 
   return (
     <GarminScreenFrame>
-      <section className="g-solid g-card g-pad-lg flex min-w-0 flex-col gap-6" aria-labelledby="garmin-error-title">
+      <GlassCard as="section" padding="lg" className="flex min-w-0 flex-col gap-6" aria-labelledby="garmin-error-title">
         <div className="flex min-w-0 flex-col items-center gap-4 text-center" role="alert">
           <GarminStateIcon tone={content.tone} size={80}>
             {content.tone === 'partial' ? <RefreshCw /> : <XCircle />}
@@ -141,7 +142,7 @@ export function GarminError() {
         </div>
 
         {/* A "Contact support" action is intentionally not shown until a real support channel exists. */}
-      </section>
+      </GlassCard>
     </GarminScreenFrame>
   );
 }

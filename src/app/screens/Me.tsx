@@ -1,0 +1,211 @@
+import { useCallback, useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { BottomSheet, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
+import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
+import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
+import { ClubLogoCard } from '../components/club/ClubLogoCard';
+import { PushNotificationsCard } from '../components/PushNotificationsCard';
+import { GarminSettingsCard } from '../components/me/GarminSettingsCard';
+import { ProfileEditor, type ProfileEditorScope } from '../components/me/ProfileEditor';
+import { MeAccountCard, MeAppCard, MeGuideCard, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
+import { fetchMyProfile, fetchMyTrainingProfile } from '../api/runcompare';
+import { toApiError } from '../api/client';
+import type { AthleteTrainingProfileDto, MyProfileDto } from '../api/contracts';
+import { resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
+import { formatUserRole } from '../utils/formatters';
+import { toLocalIsoDay } from '../utils/coachGlass';
+import { t } from '../i18n/i18n.ts';
+
+type ProfileState =
+  | { status: 'loading' }
+  | { status: 'ready'; profile: MyProfileDto }
+  // The profile could not be read (for example an owner without an athlete profile): the screen still shows the session identity.
+  | { status: 'error'; message: string };
+
+type TrainingState = { status: 'loading' } | { status: 'ready'; data: AthleteTrainingProfileDto } | { status: 'unavailable' };
+
+/**
+ * "אני": the profile and the settings in one screen. Identity, goals, the runner section (personal bests are the
+ * input; the threshold pace and training paces are the result), then folded rows for heart-rate zones, Garmin,
+ * notifications, app, account and the guide. Editing happens in sheets, one concern at a time.
+ */
+export function Me() {
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { authContext, logout } = useSession();
+  const role = (authContext?.role || '').trim().toLowerCase();
+  const isAthlete = role === 'athlete';
+
+  const [state, setState] = useState<ProfileState>({ status: 'loading' });
+  const [training, setTraining] = useState<TrainingState>({ status: 'loading' });
+  const [editing, setEditing] = useState<ProfileEditorScope | null>(null);
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [notice, setNotice] = useState('');
+  const [goalDialogOpen, setGoalDialogOpen] = useState(false);
+  const [goalsReload, setGoalsReload] = useState(0);
+
+  const loadTraining = useCallback(async () => {
+    try {
+      const data = await fetchMyTrainingProfile();
+      setTraining({ status: 'ready', data });
+    } catch {
+      // No training profile on this server or account (or it failed to load): the rows explain what to add.
+      setTraining({ status: 'unavailable' });
+    }
+  }, []);
+
+  const loadProfile = useCallback(async () => {
+    setState((current) => (current.status === 'ready' ? current : { status: 'loading' }));
+    try {
+      const profile = await fetchMyProfile();
+      setState({ status: 'ready', profile });
+      if ((profile.role || '').trim().toLowerCase() === 'athlete') void loadTraining();
+    } catch (err) {
+      setState({ status: 'error', message: toApiError(err).message });
+    }
+  }, [loadTraining]);
+
+  useEffect(() => {
+    void loadProfile();
+  }, [loadProfile]);
+
+  const profile = state.status === 'ready' ? state.profile : null;
+
+  // A link can open an editor directly: /me?edit=running (for example "add a personal best").
+  const editParam = searchParams.get('edit');
+  useEffect(() => {
+    if (!profile || (editParam !== 'identity' && editParam !== 'running')) return;
+    setEditing(editParam);
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('edit');
+      return next;
+    }, { replace: true });
+  }, [profile, editParam, setSearchParams]);
+  const sessionName = authContext?.user?.fullName?.trim() || authContext?.user?.displayName?.trim() || '';
+  const name = profile ? `${profile.firstName} ${profile.lastName}`.trim() || profile.email : sessionName || authContext?.user?.email || t('User');
+  const email = profile?.email || authContext?.user?.email || '';
+  const imageUrl = profile?.profileImageUrl || authContext?.user?.profileImageUrl || '';
+  const roleLabel = profile
+    ? formatUserRole(profile.role, '-')
+    : resolveCoachOwnerRoleLabel(authContext, '/me') || formatUserRole(authContext?.role);
+  const clubName = authContext?.club?.clubName || '';
+
+  const handleSignOut = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
+  const closeEditor = () => {
+    setEditing(null);
+    setEditorDirty(false);
+  };
+
+  const handleSaved = (updated: MyProfileDto, message: string) => {
+    setState({ status: 'ready', profile: updated });
+    setNotice(message);
+    closeEditor();
+    // The paces follow the saved values at once.
+    if (isAthlete) void loadTraining();
+  };
+
+  const trainingData = training.status === 'ready' ? training.data : null;
+  const trainingLoading = training.status === 'loading';
+  const openRunning = () => setEditing('running');
+
+  const main = (
+    <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
+      <MeIdentityCard
+        name={name}
+        email={email}
+        imageUrl={imageUrl}
+        roleLabel={roleLabel}
+        clubName={clubName}
+        age={isAthlete ? profile?.age : null}
+        onEdit={profile ? () => setEditing('identity') : undefined}
+      />
+      {isAthlete ? (
+        <>
+          <GoalsTimelineCard
+            source={{ role: 'athlete' }}
+            titleClassName="g-h3"
+            reloadKey={goalsReload}
+            action={<button type="button" className="g-btn g-btn-sm" onClick={() => setGoalDialogOpen(true)} data-testid="me-add-goal">{t('Add goal')}</button>}
+          />
+          {profile ? <MeRunnerCard profile={profile} training={trainingData} trainingLoading={trainingLoading} onEdit={openRunning} /> : null}
+        </>
+      ) : null}
+    </div>
+  );
+
+  const side = (
+    <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
+      {isAthlete ? <MeZonesCard training={trainingData} loading={trainingLoading} onEdit={openRunning} /> : null}
+      {isAthlete ? <GarminSettingsCard /> : null}
+      <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} collapsible defaultOpen={false} />
+      {!isAthlete && authContext?.club?.clubId ? <ClubLogoCard /> : null}
+      <MeGuideCard isAthlete={isAthlete} />
+      <MeAppCard />
+      <MeAccountCard onSignOut={() => void handleSignOut()} />
+    </div>
+  );
+
+  return (
+    <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-24 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0">
+      <PageHeader title={t('You')} subtitle={t('My details, goals and settings')} />
+
+      {notice ? (
+        <p role="status" className="m-0 rounded-g-md border border-[rgba(227,160,255,0.3)] bg-[rgba(227,160,255,0.08)] p-3.5 text-sm text-g-accent" data-testid="me-notice">
+          {notice}
+        </p>
+      ) : null}
+
+      {state.status === 'loading' ? <GlassLoadingState label={t('Loading your profile...')} /> : null}
+      {state.status === 'error' && isAthlete ? (
+        <GlassErrorState title={t('Your profile could not be loaded')} description={state.message} onRetry={() => void loadProfile()} />
+      ) : null}
+
+      {state.status !== 'loading' && !(state.status === 'error' && isAthlete) ? (
+        <div className="grid min-w-0 grid-cols-1 gap-[var(--g-space-section)] lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+          {main}
+          {side}
+        </div>
+      ) : null}
+
+      {profile ? (
+        <BottomSheet
+          open={editing !== null}
+          onOpenChange={(open) => { if (!open) closeEditor(); }}
+          dismissible={!editorDirty}
+          size="lg"
+          title={editing === 'running' ? t('Edit my running details') : t('Edit my details')}
+          data-testid="me-edit-sheet"
+        >
+          {editing ? (
+            <ProfileEditor
+              key={editing}
+              profile={profile}
+              scope={editing}
+              onSaved={handleSaved}
+              onProfileUpdated={(updated) => setState({ status: 'ready', profile: updated })}
+              onCancel={closeEditor}
+              onDirtyChange={setEditorDirty}
+            />
+          ) : null}
+        </BottomSheet>
+      ) : null}
+
+      {isAthlete ? (
+        <CalendarEventDialog
+          open={goalDialogOpen}
+          onOpenChange={setGoalDialogOpen}
+          mode="athlete"
+          event={null}
+          initialDate={toLocalIsoDay()}
+          onSaved={() => setGoalsReload((value) => value + 1)}
+          onDeleted={() => setGoalsReload((value) => value + 1)}
+        />
+      ) : null}
+    </div>
+  );
+}
