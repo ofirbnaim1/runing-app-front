@@ -94,6 +94,22 @@ function StreamContent({ stream, plan, progression }: { stream: WorkoutStreamDto
                   </tr>
                 ))}
               </tbody>
+              {progressionSummary ? (
+                <tfoot>
+                  <tr className="border-t border-[var(--g-hair)]" data-testid="progression-summary-row">
+                    <th scope="row" className="py-3 pe-3 text-start text-sm font-semibold text-g-text">
+                      {t('Average over {count} progression segments', { count: progressionSummary.segments })}
+                    </th>
+                    <td className="whitespace-nowrap py-3 ps-3 text-end text-sm tabular-nums text-g-text-2" colSpan={hasGrade ? 3 : 2}>
+                      {progressionSummary.targetSeconds != null ? <>{t('Target')} <bdi dir="ltr">{formatStreamPace(progressionSummary.targetSeconds)}</bdi></> : null}
+                    </td>
+                    <td className="whitespace-nowrap py-3 ps-3 text-end text-sm font-semibold tabular-nums text-g-text" colSpan={2}>
+                      <bdi dir="ltr">{formatStreamPace(progressionSummary.actualSeconds)}</bdi>
+                      {progressionSummary.deltaSeconds != null ? <span className="ms-2 text-g-text-2"><bdi dir="ltr">{progressionSummary.deltaSeconds <= 0 ? '−' : '+'}{formatSplitTime(Math.abs(progressionSummary.deltaSeconds))}</bdi></span> : null}
+                    </td>
+                  </tr>
+                </tfoot>
+              ) : null}
             </table>
           </div>
         </GlassCard>
