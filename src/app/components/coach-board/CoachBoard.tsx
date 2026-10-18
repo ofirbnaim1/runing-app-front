@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { ChevronLeft, ChevronRight, GripVertical, Library, Plus, Star } from 'lucide-react';
+import { AlertTriangle, Check, ChevronLeft, ChevronRight, CloudUpload, GripVertical, Library, Plus, Star } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +16,7 @@ import type { AssignedWorkout, WorkoutTemplate } from '../../api/planning-contra
 import {
   boardCellKey,
   buildCoachBoard,
+  isPendingId,
   type BoardChip,
   type BoardChipTone,
   type CoachBoardAthlete,
@@ -41,6 +42,7 @@ import type { CalendarEvent } from '../../api/range-events-contracts';
 import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
 import { eventsOnDate } from '../calendar-events/calendar-events';
 import { isDayInSelection, type RangeSelection } from '../planning/range-ops';
+import { GarminBulkSend } from './GarminBulkSend';
 
 // B15: the coach board in Scheduled workouts. Rows are athletes, columns the 7 days of a Sunday
 // week. Chips drag to another day of the same athlete (PUT assignments/{id}/schedule); Library
@@ -219,7 +221,7 @@ export function CoachBoard({
 
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t('Board')} data-testid="coach-board">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+      <div className="sticky top-2 z-30 flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-g-md bg-g-bg/90 py-1 backdrop-blur" data-testid="coach-board-header">
         <div className="flex items-center gap-2">
           <button type="button" className="g-icon-btn" aria-label={t('Previous week')} onClick={() => onWeekChange(shiftWeeks(weekStart, -1))}>
             <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
@@ -231,6 +233,7 @@ export function CoachBoard({
           {loading ? <span className="g-small g-muted">{t('Loading…')}</span> : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} />
           {actions}
           {weekStart !== thisWeek ? (
             <button type="button" className="g-btn" onClick={() => onWeekChange(thisWeek)}>{t('This week')}</button>
@@ -484,6 +487,7 @@ function BoardChipButton({
           <span className={`inline-flex min-w-0 items-center gap-1 text-[12px] font-medium ${TONE_TEXT[chip.tone]}`}>
             <span className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT[chip.tone]}`} aria-hidden="true" />
             <span className="truncate">{chip.statusLabel}</span>
+            <GarminChipMark assignment={assignment} />
           </span>
         </button>
       </DropdownMenuTrigger>
@@ -527,4 +531,19 @@ function LibraryItem({
       <span className="min-w-0 flex-1 truncate" title={name}>{name}</span>
     </div>
   );
+}
+
+/** Garmin delivery of a board chip: waiting to be sent, on Garmin, or failed. Nothing for cancelled or finished ones. */
+function GarminChipMark({ assignment }: { assignment: AssignedWorkout }) {
+  if ((assignment.status ?? 'assigned') !== 'assigned' || isPendingId(assignment.assignedWorkoutId)) return null;
+  if (assignment.deliveryStatus === 'not_sent') {
+    return <CloudUpload className="h-3.5 w-3.5 shrink-0 text-g-muted" aria-label={t('Waiting to be sent to Garmin')} data-garmin-mark="not_sent" />;
+  }
+  if (assignment.deliveryStatus === 'failed') {
+    return <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-missed" aria-label={t('Sending to Garmin failed')} data-garmin-mark="failed" />;
+  }
+  if (assignment.deliveryStatus === 'sent') {
+    return <Check className="h-3.5 w-3.5 shrink-0 text-actual" aria-label={t('Sent to Garmin')} data-garmin-mark="sent" />;
+  }
+  return null;
 }

@@ -4,6 +4,9 @@ import type {
   AssignedWorkout,
   AssignmentBatchCancelResponse,
   AssignmentGarminSendResponse,
+  GarminSendPendingPreview,
+  GarminSendPendingRequest,
+  GarminSendPendingResponse,
   Athlete,
   AthleteGroup,
   AthletePlannedWorkoutDetailQuery,
@@ -331,6 +334,18 @@ export async function copyAssignmentWeek(payload: CopyAssignmentWeekRequest) {
 
 export async function sendAssignmentToGarmin(assignedWorkoutId: string) {
   const response = await apiClient.post<AssignmentGarminSendResponse>(`/api/coach/assignments/${assignedWorkoutId}/garmin-send`);
+  return response.data;
+}
+
+/** Bulk Garmin delivery: what "send all pending" would do, without sending anything. */
+export async function previewGarminSendPending(payload: GarminSendPendingRequest = {}) {
+  const response = await apiClient.post<GarminSendPendingPreview>('/api/coach/assignments/garmin-send-pending/preview', payload);
+  return response.data;
+}
+
+/** Bulk Garmin delivery: sends every pending workout to the athlete it is assigned to (capped per call; see `remaining`). */
+export async function sendGarminPending(payload: GarminSendPendingRequest = {}) {
+  const response = await apiClient.post<GarminSendPendingResponse>('/api/coach/assignments/garmin-send-pending', payload);
   return response.data;
 }
 
