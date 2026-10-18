@@ -24,6 +24,7 @@ import { isKeySession } from '../components/planning/key-session';
 import { cn } from '../components/ui/utils';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
 import { useSession } from '../session-provider';
+import { COACH_TODAY_ORIGIN } from '../navigation/backNavigation';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { PlanningNotice, WorkoutStructureBar } from '../components/planning/WorkoutStructureBar';
 import { ScheduledStepList } from '../components/planning/ScheduledStepList';
@@ -61,6 +62,7 @@ const BACK_ORIGINS = [
   { to: '/week', label: tk('My week') },
   { to: '/planning/athlete-view', label: GLOSSARY.athlete },
   { to: '/planning/assignments', label: GLOSSARY.calendar },
+  COACH_TODAY_ORIGIN,
 ];
 
 function normalizeBlockText(value: string | null | undefined) {
