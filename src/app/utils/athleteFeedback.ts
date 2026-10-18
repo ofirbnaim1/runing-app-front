@@ -1,7 +1,8 @@
 // B14-lite: pure helpers for athlete post-run feedback (RPE 1–10, note, pain flag).
 // No React imports, so they run under `node --test`.
 import { ltr, t, tk } from '../i18n/i18n.ts';
-import type { AthleteFeedbackDto, SaveAthleteFeedbackRequestDto } from '../api/contracts';
+import type { AthleteFeedbackDto, AthletePainPointDto, SaveAthleteFeedbackRequestDto } from '../api/contracts';
+import { normalizePainPoints } from './bodyMap.ts';
 
 export const RPE_MIN = 1;
 export const RPE_MAX = 10;
@@ -55,6 +56,8 @@ export type FeedbackDraft = {
   note: string;
   pain: boolean;
   painNote: string;
+  /** S10-03: marked body regions, only meaningful while `pain` is on. */
+  painPoints: AthletePainPointDto[];
 };
 
 export function draftFromFeedback(feedback: AthleteFeedbackDto | null | undefined): FeedbackDraft {
@@ -63,6 +66,7 @@ export function draftFromFeedback(feedback: AthleteFeedbackDto | null | undefine
     note: feedback?.note ?? '',
     pain: Boolean(feedback?.pain),
     painNote: feedback?.pain ? feedback.painNote ?? '' : '',
+    painPoints: feedback?.pain ? normalizePainPoints(feedback.painPoints) : [],
   };
 }
 
@@ -79,7 +83,13 @@ export function buildFeedbackPayload(draft: FeedbackDraft): FeedbackPayloadResul
   if (painNote.length > FEEDBACK_PAIN_NOTE_MAX) return { ok: false, error: t('Keep the pain note to {max} characters.', { max: FEEDBACK_PAIN_NOTE_MAX }) };
   return {
     ok: true,
-    payload: { rpe: draft.rpe, note: note || null, pain: draft.pain, painNote: painNote || null },
+    payload: {
+      rpe: draft.rpe,
+      note: note || null,
+      pain: draft.pain,
+      painNote: painNote || null,
+      painPoints: draft.pain ? normalizePainPoints(draft.painPoints) : [],
+    },
   };
 }
 
@@ -92,7 +102,8 @@ export function hasFeedbackChanged(draft: FeedbackDraft, saved: AthleteFeedbackD
   return payload.rpe !== saved.rpe
     || (payload.note ?? '') !== (saved.note ?? '')
     || payload.pain !== Boolean(saved.pain)
-    || (payload.painNote ?? '') !== (saved.pain ? saved.painNote ?? '' : '');
+    || (payload.painNote ?? '') !== (saved.pain ? saved.painNote ?? '' : '')
+    || JSON.stringify(payload.painPoints) !== JSON.stringify(saved.pain ? normalizePainPoints(saved.painPoints) : []);
 }
 
 export type FeedbackPromptRun = {

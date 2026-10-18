@@ -13,7 +13,7 @@ const feedback = {
   updatedAt: '2026-10-15T06:30:00Z',
 };
 
-const emptyDraft = { rpe: null, note: '', pain: false, painNote: '' };
+const emptyDraft = { rpe: null, note: '', pain: false, painNote: '', painPoints: [] };
 
 test('athlete feedback renders chips, a read-only coach card and a two-tap form', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
@@ -50,7 +50,8 @@ test('athlete feedback renders chips, a read-only coach card and a two-tap form'
     assert.match(empty, /<textarea[^>]*maxLength="500"/i);
     assert.match(empty, /role="switch" aria-checked="false"[^>]*min-h-11/);
     assert.match(empty, /Something hurts/);
-    assert.doesNotMatch(empty, /Where does it hurt/);
+    assert.doesNotMatch(empty, /More about the pain/);
+    assert.doesNotMatch(empty, /pain-points-field/);
     assert.match(empty, /<button type="submit" class="g-btn g-btn-accent" disabled="">Save<\/button>/);
 
     // Picked RPE with pain: the anchor shows, the pain note opens, Save is enabled.
@@ -58,7 +59,8 @@ test('athlete feedback renders chips, a read-only coach card and a two-tap form'
     assert.match(filled, /aria-checked="true" aria-label="Effort 7 out of 10, hard" tabindex="0"/);
     assert.match(filled, />7 · Hard</);
     assert.match(filled, /role="switch" aria-checked="true"/);
-    assert.match(filled, /Where does it hurt\? \(optional\)/);
+    assert.match(filled, /More about the pain \(optional\)/);
+    assert.match(filled, /data-testid="pain-points-field"/);
     assert.match(filled, /<input[^>]*maxLength="200"/i);
     assert.match(filled, /<button type="submit" class="g-btn g-btn-accent">Save<\/button>/);
 

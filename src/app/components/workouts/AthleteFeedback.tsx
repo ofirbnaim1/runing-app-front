@@ -10,6 +10,9 @@ import { GlassCard } from '../glass/GlassCard';
 import { ToneBadge } from '../glass/StatusBadge';
 import { getRovingIndex } from '../glass/glass-utils.ts';
 import { cn } from '../ui/utils';
+import { BodyMap } from '../body/BodyMap';
+import { PainPointsField } from '../body/PainPointsField';
+import { PainPointChips } from '../body/PainPointChips';
 import {
   FEEDBACK_NOTE_MAX,
   FEEDBACK_PAIN_NOTE_MAX,
@@ -57,6 +60,12 @@ export function AthleteFeedbackDetails({ feedback }: { feedback: AthleteFeedback
     <div className="flex min-w-0 flex-col gap-2" data-testid="athlete-feedback-details">
       <FeedbackChips feedback={feedback} />
       {feedback.note ? <p className="g-body m-0 whitespace-pre-wrap break-words text-g-text-2">{feedback.note}</p> : null}
+      {feedback.pain && feedback.painPoints?.length ? (
+        <div className="flex min-w-0 flex-col gap-2" data-testid="athlete-feedback-body-map">
+          <BodyMap points={feedback.painPoints} size="sm" />
+          <PainPointChips points={feedback.painPoints} />
+        </div>
+      ) : null}
       {feedback.pain && feedback.painNote ? (
         <p className="g-small m-0 whitespace-pre-wrap break-words text-missed"><span className="font-semibold">{t('Pain:')}</span> {feedback.painNote}</p>
       ) : null}
@@ -187,8 +196,16 @@ export function AthleteFeedbackForm({ draft, onChange, onSave, onCancel, saving 
       </button>
 
       {draft.pain ? (
+        <PainPointsField
+          points={draft.painPoints ?? []}
+          onChange={(painPoints) => onChange({ ...draft, painPoints })}
+          disabled={saving}
+        />
+      ) : null}
+
+      {draft.pain ? (
         <div className="g-field">
-          <label htmlFor={`${idPrefix}-pain`}>{t('Where does it hurt? (optional)')}</label>
+          <label htmlFor={`${idPrefix}-pain`}>{t('More about the pain (optional)')}</label>
           <input
             id={`${idPrefix}-pain`}
             type="text"

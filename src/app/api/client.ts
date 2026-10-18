@@ -4,6 +4,7 @@ import { endsSession } from '../utils/sessionExpiry';
 import { APP_NAME } from '../brand';
 import { t } from '../i18n/i18n.ts';
 import { createApiCache, requestKey } from './cache';
+import { isHealthDeclarationRequiredError } from '../utils/healthDeclaration.ts';
 
 // Source of truth for the frontend API base URL:
 // VITE_API_URL from the active Vite environment files.
@@ -59,11 +60,23 @@ export function setSessionEndedHandler(handler: (() => void) | null) {
   sessionEndedHandler = handler;
 }
 
+let healthDeclarationRequiredHandler: (() => void) | null = null;
+
+// S10-02: the session provider registers this. A 428 health_declaration_required from any call closes the
+// gate again (the route guard then sends the athlete to /health-declaration) instead of every screen
+// showing its own error.
+export function setHealthDeclarationRequiredHandler(handler: (() => void) | null) {
+  healthDeclarationRequiredHandler = handler;
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (endsSession(error)) {
       sessionEndedHandler?.();
+    }
+    if (isHealthDeclarationRequiredError(error)) {
+      healthDeclarationRequiredHandler?.();
     }
 
     return Promise.reject(error);
@@ -133,6 +146,8 @@ function extractBackendMessage(data: unknown) {
 
 // Backend error codes with their own user-facing wording. The code wins over the status-based message.
 const ERROR_CODE_MESSAGES: Record<string, () => string> = {
+  // S10 endpoints send lowercase codes in { error: { code } }; extractErrorCode upper-cases them.
+  GUARDIAN_REQUIRED: () => t('A parent or guardian must also sign because you are under 18.'),
   ATHLETE_DELETE_GARMIN_CLEANUP_FAILED: () => t("Couldn't delete the athlete's Garmin data. Please try again."),
   ATHLETE_DELETE_MULTIPLE_MEMBERSHIPS: () => t("This athlete belongs to more than one club, so they can't be deleted here."),
   ATHLETE_DELETE_OTHER_CLUB: () => t('This athlete belongs to another club, so they can not be deleted from this one.'),

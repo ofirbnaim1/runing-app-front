@@ -15,6 +15,7 @@ import { PlanningAssignments } from "./screens/PlanningAssignments";
 import { PlanningDay } from "./screens/PlanningDay";
 import { PlanningAthleteView } from "./screens/PlanningAthleteView";
 import { PlanningRaceCalculator } from "./screens/PlanningRaceCalculator";
+import { PlanningPayments } from "./screens/PlanningPayments";
 import { WeeklyComparison } from "./screens/WeeklyComparison";
 import { Login } from "./screens/Login";
 import { Welcome } from "./screens/Welcome";
@@ -25,6 +26,7 @@ import { GarminError } from "./screens/GarminError";
 import { Profile } from "./screens/Profile";
 import { Settings } from "./screens/Settings";
 import { ChangePassword } from "./screens/ChangePassword";
+import { HealthDeclaration } from "./screens/HealthDeclaration";
 import { Terms } from "./screens/legal/Terms";
 import { Privacy } from "./screens/legal/Privacy";
 import { OwnerDashboard } from "./screens/OwnerDashboard";
@@ -43,6 +45,7 @@ import { loginRedirectState } from "./navigation/postLoginRedirect.ts";
 import { NavigationMemory } from "./navigation/NavigationMemory";
 import { isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
+import { HEALTH_DECLARATION_PATH, isOnForcedScreen, resolveGateRedirect } from "./utils/healthDeclaration.ts";
 
 // Dev-only screen. The dynamic import sits behind import.meta.env.DEV, so production builds
 // drop it entirely (no DevTools chunk is emitted) and /dev redirects home.
@@ -61,7 +64,8 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
   const isAthlete = normalizeNavRole(authContext?.role) === 'athlete';
   // Coach / owner keep their header on every width; athletes get the top bar on desktop only
   // (their mobile screens carry their own greeting). Nobody gets it during a forced password change.
-  const identityRole = roleLabel ?? (isAthlete && !authContext?.mustChangePassword ? 'Athlete' as const : null);
+  const onForcedScreen = isOnForcedScreen(authContext, location.pathname);
+  const identityRole = roleLabel ?? (isAthlete && !authContext?.mustChangePassword && !onForcedScreen ? 'Athlete' as const : null);
   const headerName = authContext?.user?.fullName?.trim()
     || authContext?.user?.displayName?.trim()
     || authContext?.user?.email?.trim()
@@ -110,12 +114,14 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to="/login" replace state={loginRedirectState(location)} />;
   }
 
-  if (authContext?.mustChangePassword && location.pathname !== '/change-password') {
-    return <Navigate to="/change-password" replace />;
+  // Forced screens first: a temporary password, then (athletes, once enforcement is on) the health declaration.
+  const gateRedirect = resolveGateRedirect(authContext, location.pathname);
+  if (gateRedirect) {
+    return <Navigate to={gateRedirect} replace />;
   }
 
   const target = resolveAuthenticatedRoute(authContext, garmin);
-  if (target !== "/" && location.pathname !== '/change-password' && location.pathname !== target) {
+  if (target !== "/" && location.pathname !== '/change-password' && location.pathname !== HEALTH_DECLARATION_PATH && location.pathname !== target) {
     if (['/settings', '/profile'].includes(location.pathname)) {
       return <AppShell>{children}</AppShell>;
     }
@@ -131,9 +137,9 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
     return <Navigate to={target} replace />;
   }
 
-  const isForcedPasswordChange = location.pathname === '/change-password' && Boolean(authContext?.mustChangePassword);
+  const isForcedScreen = isOnForcedScreen(authContext, location.pathname);
 
-  return <AppShell showBottomNav={!isForcedPasswordChange}>{children}</AppShell>;
+  return <AppShell showBottomNav={!isForcedScreen}>{children}</AppShell>;
 }
 
 function PublicEntryRoute({ children }: { children: React.ReactNode }) {
@@ -335,6 +341,10 @@ export const router = createBrowserRouter([
         element: <ProtectedRoute><ChangePassword /></ProtectedRoute>,
       },
       {
+        path: HEALTH_DECLARATION_PATH,
+        element: <ProtectedRoute><HealthDeclaration /></ProtectedRoute>,
+      },
+      {
         path: "/owner",
         element: <OwnerRoute><OwnerDashboard /></OwnerRoute>,
       },
@@ -382,6 +392,10 @@ export const router = createBrowserRouter([
       {
         path: "/planning/athlete-view",
         element: <CoachRoute><PlanningAthleteView /></CoachRoute>,
+      },
+      {
+        path: "/planning/payments",
+        element: <CoachRoute><PlanningPayments /></CoachRoute>,
       },
       {
         path: "/planning/race-calculator",

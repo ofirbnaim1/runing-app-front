@@ -16,6 +16,7 @@ import {
 } from '../../utils/dayReport.ts';
 import { EMPTY_METRIC, formatDuration, formatPace } from '../../utils/formatters.ts';
 import { GlassAvatar, GlassCard, StatusBadge, StatusGlyph, ToneBadge } from '../glass';
+import { PainPointChips } from '../body/PainPointChips';
 
 export type DayCardAction =
   | { kind: 'workout'; athlete: CoachDayAthlete; workout: CoachDayWorkout }
@@ -143,6 +144,7 @@ function WorkoutBlock({ athlete, workout, onOpen }: { athlete: CoachDayAthlete; 
               {feedback.painNote ? `: ${feedback.painNote}` : ''}
             </ToneBadge>
           ) : null}
+          {feedback?.pain ? <PainPointChips points={feedback.painPoints} /> : null}
         </span>
       ) : null}
     </button>
