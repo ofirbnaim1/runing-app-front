@@ -1,4 +1,4 @@
-// Summary row for the km splits of a progression run: the average pace over the planned work
+// Summary row for the km splits of a planned workout: the average pace over the planned work
 // segments against their target. Pure, no React. Each km split is placed by cumulative distance and
 // weighted by how much of it falls inside a work segment.
 import type { WorkoutKmSplitDto } from '../api/contracts.ts';
@@ -62,4 +62,9 @@ export function buildProgressionSummary(
     targetSeconds,
     deltaSeconds: targetSeconds == null ? null : actualSeconds - targetSeconds,
   };
+}
+
+/** The row is shown only when the plan gives the work segments a target pace to compare against. */
+export function showableSummary(summary: ProgressionSummary | null): ProgressionSummary | null {
+  return summary && summary.targetSeconds != null ? summary : null;
 }

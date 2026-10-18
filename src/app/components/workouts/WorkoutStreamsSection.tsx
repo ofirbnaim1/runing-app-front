@@ -4,7 +4,7 @@ import type { WorkoutStreamDto } from '../../api/contracts';
 import { buildSplitRows, formatSplitTime, formatStreamPace, formatZoneRange, hasStreamContent, zoneSecondsToMinutes } from '../../utils/workoutStreams';
 import { extractRouteSamples } from '../../utils/streamOverlay';
 import { buildAltitudeProfile, formatGrade, splitGrades } from '../../utils/streamAnalysis';
-import { buildProgressionSummary } from '../../utils/progressionSummary';
+import { buildProgressionSummary, showableSummary } from '../../utils/progressionSummary';
 import type { PlanStepSpan } from '../../utils/planOverlay';
 import type { StreamState } from './useWorkoutStream';
 import { GlassCard, GlassEmptyState, GlassLoadingState, HrZoneBar } from '../glass';
@@ -38,7 +38,7 @@ function StreamContent({ stream, plan, progression }: { stream: WorkoutStreamDto
     const grades = splitGrades(stream.splits, buildAltitudeProfile(stream.points));
     return buildSplitRows(stream.splits).map((row, index) => ({ ...row, grade: formatGrade(grades[index]) }));
   }, [stream.splits, stream.points]);
-  const progressionSummary = useMemo(() => (progression ? buildProgressionSummary(stream.splits, plan) : null), [progression, stream.splits, plan]);
+  const progressionSummary = useMemo(() => showableSummary(buildProgressionSummary(stream.splits, plan)), [stream.splits, plan]);
   const hasGrade = splitRows.some((row) => row.grade !== '—');
   const zoneMinutes = zoneSecondsToMinutes(stream.zoneSeconds);
 
@@ -98,7 +98,7 @@ function StreamContent({ stream, plan, progression }: { stream: WorkoutStreamDto
                 <tfoot>
                   <tr className="border-t border-[var(--g-hair)]" data-testid="progression-summary-row">
                     <th scope="row" className="py-3 pe-3 text-start text-sm font-semibold text-g-text">
-                      {t('Average over {count} progression segments', { count: progressionSummary.segments })}
+                      {progression ? t('Average over {count} progression segments', { count: progressionSummary.segments }) : t('Average over {count} work segments', { count: progressionSummary.segments })}
                     </th>
                     <td className="whitespace-nowrap py-3 ps-3 text-end text-sm tabular-nums text-g-text-2" colSpan={hasGrade ? 3 : 2}>
                       {progressionSummary.targetSeconds != null ? <>{t('Target')} <bdi dir="ltr">{formatStreamPace(progressionSummary.targetSeconds)}</bdi></> : null}

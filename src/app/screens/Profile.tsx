@@ -28,6 +28,7 @@ import {
 } from '../utils/profileUpdatePayload';
 import { t, tk } from '../i18n/i18n.ts';
 import { hasHeartRateErrors, isTrainingProfileUnavailable, validateHeartRateInputs, type HeartRateField } from '../utils/trainingProfile';
+import { personalRecordStatuses } from '../utils/athleteMetrics';
 import { formatMetricValue, metricLabel, metricRangeError, pendingByMetric, splitCoreMetricChanges } from '../utils/athleteMetrics';
 import { isEndpointUnavailable } from '../utils/coachGlass';
 
@@ -494,10 +495,13 @@ export function Profile() {
       await refresh();
       if (athleteMode && training && hasDirectChanges) void loadTraining();
       const sent = (split?.edits.length ?? 0) - failed.length;
+      const recordSent = athleteMode && 'personalRecords' in directChanges && Object.values(personalRecordStatuses(updated.personalRecords)).includes('pending');
       if (failed.length) {
         setError(t("Couldn't send {fields} to your coach. {message}", { fields: failed.join(', '), message: proposalError || t('Check your connection and try again.') }));
       }
-      if (sent > 0) {
+      if (recordSent) {
+        setSuccess(`${t('Profile updated.')} ${t('Your personal record was sent to your coach for approval. Your training paces will update once it is approved.')}`);
+      } else if (sent > 0) {
         setSuccess(hasDirectChanges
           ? `${t('Profile updated.')} ${t('Your changes to the training values went to your coach for approval.')}`
           : t('Your changes to the training values went to your coach for approval.'));
@@ -666,6 +670,7 @@ export function Profile() {
                 showWorkplace={athleteMode}
                 showGoalFields={athleteMode}
                 showPersonalRecordDates={athleteMode}
+                personalRecordStatuses={athleteMode ? personalRecordStatuses(profile?.personalRecords) : undefined}
                 showHeartRateTrainingFields={heartRateTraining}
                 showImageSection={false}
                 showDisplayNamePreview={false}

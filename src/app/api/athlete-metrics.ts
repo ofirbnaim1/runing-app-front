@@ -28,6 +28,8 @@ export interface MetricProposalEvidenceDto {
   distanceKm?: number | null;
   timeSeconds?: number | null;
   raceName?: string | null;
+  /** race_result: the athlete typed the record in their own profile. */
+  athleteEntered?: boolean | null;
   assignedWorkoutId?: string | null;
 }
 

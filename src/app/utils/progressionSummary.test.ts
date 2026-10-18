@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildProgressionSummary } from './progressionSummary.ts';
+import { buildProgressionSummary, showableSummary } from './progressionSummary.ts';
 
 const span = (startMeters: number, endMeters: number, fastest: number | null, slowest: number | null, kind = 'work') =>
   ({ key: `${startMeters}`, stepIndex: 0, kind, label: '', fastest, slowest, startMeters, endMeters }) as never;
@@ -26,4 +26,10 @@ test('no work segments or no splits gives null; no target gives a null delta', (
   assert.equal(buildProgressionSummary([], [span(0, 1000, 300, 300)]), null);
   const noTarget = buildProgressionSummary([km(300)], [span(0, 1000, null, null)]);
   assert.equal(noTarget?.deltaSeconds, null);
+});
+
+test('showableSummary needs a target pace on the work segments; unplanned runs show nothing', () => {
+  assert.equal(showableSummary(buildProgressionSummary([km(300)], undefined)), null);
+  assert.equal(showableSummary(buildProgressionSummary([km(300)], [span(0, 1000, null, null)])), null);
+  assert.ok(showableSummary(buildProgressionSummary([km(300)], [span(0, 1000, 300, 300)])));
 });

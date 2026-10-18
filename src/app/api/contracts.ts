@@ -189,6 +189,8 @@ export interface PersonalRecordEntryDto {
   date: string;
   eventLocation: string;
   notes: string;
+  /** '' or missing = confirmed, 'pending' = waiting for the coach (not counted yet), 'rejected' = saved but not counted. */
+  approvalStatus?: '' | 'pending' | 'rejected' | null;
 }
 
 export interface PersonalRecordSetDto {

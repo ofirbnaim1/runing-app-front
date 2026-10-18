@@ -4,7 +4,8 @@ import { ImagePlus, Upload, X } from 'lucide-react';
 import { DateInputField } from '../DateRangeFields';
 import { DurationField } from '../DurationField';
 import { Button } from '../ui/button';
-import { CollapsibleCard, GlassCard } from '../glass';
+import { CollapsibleCard, GlassCard, ToneBadge } from '../glass';
+import { personalRecordApprovalLabel } from '../../utils/athleteMetrics';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { formatPace } from '../../utils/formatters';
@@ -79,6 +80,8 @@ type AthleteProfileEditorSectionsProps = {
   runningDetailsNote?: string;
   trainingFieldNotes?: TrainingFieldNotes;
   showPersonalRecordDates?: boolean;
+  /** Coach approval state of each saved personal record ('pending' / 'rejected'); missing = confirmed. */
+  personalRecordStatuses?: Partial<Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string | null>>;
   /** D5: Resting HR and LTHR inputs next to Max HR (athlete Profile screen). Default off. */
   showHeartRateTrainingFields?: boolean;
   /** Hide the image card when the screen renders its own photo controls. Default shown. */
@@ -168,6 +171,7 @@ export function AthleteProfileEditorSections({
   runningDetailsNote,
   trainingFieldNotes,
   showPersonalRecordDates = false,
+  personalRecordStatuses,
   showHeartRateTrainingFields = false,
   showImageSection = true,
   surface = 'legacy',
@@ -389,7 +393,10 @@ export function AthleteProfileEditorSections({
           <EditorCard cardId="bests" title={t('Personal Bests')} description={personalBestsNote ?? t('Use the format shown under each race. Leave optional results empty if unknown.')} collapsible={collapsible} hasError={bestsHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')} Surface={Surface} titleClass={titleClass}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('pb5k')}>{t('5K PB')}</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label htmlFor={fieldId('pb5k')}>{t('5K PB')}</Label>
+                  <ApprovalChip status={personalRecordStatuses?.pb5k} />
+                </div>
                 <Input {...field('pb5k', personalBestErrors?.pb5k)} value={values.pb5k} onChange={(e) => onFieldChange('pb5k', e.target.value)} placeholder="26:32" className={inputClass} />
                 {showPersonalRecordDates ? (
                   <DateInputField label={t('5K result date')} value={values.pb5kDate ?? ''} onChange={(value) => onFieldChange('pb5kDate', value)} />
@@ -398,7 +405,10 @@ export function AthleteProfileEditorSections({
                 {errorText('pb5k', personalBestErrors?.pb5k)}
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('pb10k')}>{t('10K PB')}</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label htmlFor={fieldId('pb10k')}>{t('10K PB')}</Label>
+                  <ApprovalChip status={personalRecordStatuses?.pb10k} />
+                </div>
                 <Input {...field('pb10k', personalBestErrors?.pb10k)} value={values.pb10k} onChange={(e) => onFieldChange('pb10k', e.target.value)} placeholder="54:28" className={inputClass} />
                 {showPersonalRecordDates ? (
                   <DateInputField label={t('10K result date')} value={values.pb10kDate ?? ''} onChange={(value) => onFieldChange('pb10kDate', value)} />
@@ -407,7 +417,10 @@ export function AthleteProfileEditorSections({
                 {errorText('pb10k', personalBestErrors?.pb10k)}
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('pbHalf')}>{t('Half Marathon PB')}</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label htmlFor={fieldId('pbHalf')}>{t('Half Marathon PB')}</Label>
+                  <ApprovalChip status={personalRecordStatuses?.pbHalf} />
+                </div>
                 <Input {...field('pbHalf', personalBestErrors?.pbHalf)} value={values.pbHalf} onChange={(e) => onFieldChange('pbHalf', e.target.value)} placeholder="2:05:56" className={inputClass} />
                 {showPersonalRecordDates ? (
                   <DateInputField label={t('Half Marathon result date')} value={values.pbHalfDate ?? ''} onChange={(value) => onFieldChange('pbHalfDate', value)} />
@@ -416,7 +429,10 @@ export function AthleteProfileEditorSections({
                 {errorText('pbHalf', personalBestErrors?.pbHalf)}
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor={fieldId('pbMarathon')}>{t('Marathon PB')}</Label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Label htmlFor={fieldId('pbMarathon')}>{t('Marathon PB')}</Label>
+                  <ApprovalChip status={personalRecordStatuses?.pbMarathon} />
+                </div>
                 <Input {...field('pbMarathon', personalBestErrors?.pbMarathon)} value={values.pbMarathon} onChange={(e) => onFieldChange('pbMarathon', e.target.value)} placeholder="4:30:00" className={inputClass} />
                 {showPersonalRecordDates ? (
                   <DateInputField label={t('Marathon result date')} value={values.pbMarathonDate ?? ''} onChange={(value) => onFieldChange('pbMarathonDate', value)} />
@@ -466,4 +482,11 @@ export function AthleteProfileEditorSections({
       ) : null}
     </>
   );
+}
+
+/** Small quiet chip next to a personal record the coach has not confirmed yet. */
+function ApprovalChip({ status }: { status?: string | null }) {
+  const label = personalRecordApprovalLabel(status);
+  if (!label) return null;
+  return <ToneBadge tone={status === 'rejected' ? 'missed' : 'neutral'} plain>{label}</ToneBadge>;
 }

@@ -137,6 +137,16 @@ export function describeProposalReason(proposal: MetricProposalDto): string {
         ? t('Measured in a run on {date}', { date })
         : t('Measured in a run');
     case 'race_result': {
+      if (evidence.origin === 'personal_record' && evidence.athleteEntered === true) {
+        const seconds = evidenceNumber(evidence.timeSeconds);
+        const km = evidenceNumber(evidence.distanceKm);
+        return [
+          t('Personal record entered by the athlete'),
+          km != null ? t('{km} km', { km: formatEvidenceNumber(km) }) : '',
+          seconds != null && seconds > 0 ? formatProfileTime(seconds, seconds >= 3600 ? 'h:mm:ss' : 'mm:ss') : '',
+          describeRaceDate(evidence.date),
+        ].filter(Boolean).join(' · ');
+      }
       const distanceKm = evidenceNumber(evidence.distanceKm);
       const day = describeRaceDate(evidence.date);
       const parts = [t('From a race')];
@@ -296,4 +306,23 @@ export function describeDecision(decision: MetricProposalDecision, options: { wi
     ? t('Approved. {name}: {metric} is now {value}.', { name, metric, value })
     : t('Approved. {metric} is now {value}.', { metric, value });
   return decision.result.recomputeQueued ? `${base} ${t('Future workouts will be updated to match.')}` : base;
+}
+
+/** Quiet status text next to an athlete's personal record that the coach has not confirmed; null when confirmed. */
+export function personalRecordApprovalLabel(status: string | null | undefined): string | null {
+  if (status === 'pending') return t('Waiting for coach approval');
+  if (status === 'rejected') return t('Not approved by the coach');
+  return null;
+}
+
+/** Approval status of the four saved personal records, keyed like the profile form fields. */
+export function personalRecordStatuses(
+  records: { fiveKm?: { approvalStatus?: string | null }; tenKm?: { approvalStatus?: string | null }; halfMarathon?: { approvalStatus?: string | null }; marathon?: { approvalStatus?: string | null } } | null | undefined,
+): Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string> {
+  return {
+    pb5k: records?.fiveKm?.approvalStatus || '',
+    pb10k: records?.tenKm?.approvalStatus || '',
+    pbHalf: records?.halfMarathon?.approvalStatus || '',
+    pbMarathon: records?.marathon?.approvalStatus || '',
+  };
 }

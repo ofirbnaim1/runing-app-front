@@ -1,4 +1,4 @@
-import type { PersonalRecordSetDto, UpdateMyProfileRequestDto } from '../api/contracts';
+import type { PersonalRecordEntryDto, PersonalRecordSetDto, UpdateMyProfileRequestDto } from '../api/contracts';
 
 // Fields the Profile screen edits. Other profile data (bio, preferredDistance, weeklyMileageKm,
 // notes, maxPaceSecondsPerKm, coach-owned fields) is never sent from this screen, and
@@ -43,6 +43,12 @@ export type ProfileParsedValues = {
 
 const EMPTY_RECORD = { date: '', eventLocation: '', notes: '' };
 
+// The approval status is decided by the server, so it is never sent back with an edit.
+function editableRecord(entry: Partial<PersonalRecordEntryDto> | undefined) {
+  const { approvalStatus: _approvalStatus, ...rest } = entry ?? EMPTY_RECORD;
+  return rest;
+}
+
 export function buildEditableProfilePayload(input: {
   values: ProfileFormValues;
   parsed: ProfileParsedValues;
@@ -75,10 +81,10 @@ export function buildEditableProfilePayload(input: {
     ...(parsed.restingHr !== undefined ? { restingHr: parsed.restingHr } : {}),
     ...(parsed.lthr !== undefined ? { lthr: parsed.lthr } : {}),
     personalRecords: {
-      fiveKm: { ...(personalRecords?.fiveKm ?? EMPTY_RECORD), timeSeconds: parsed.pb5k, ...(values.pb5kDate !== undefined ? { date: values.pb5kDate } : {}) },
-      tenKm: { ...(personalRecords?.tenKm ?? EMPTY_RECORD), timeSeconds: parsed.pb10k, ...(values.pb10kDate !== undefined ? { date: values.pb10kDate } : {}) },
-      halfMarathon: { ...(personalRecords?.halfMarathon ?? EMPTY_RECORD), timeSeconds: parsed.pbHalf, ...(values.pbHalfDate !== undefined ? { date: values.pbHalfDate } : {}) },
-      marathon: { ...(personalRecords?.marathon ?? EMPTY_RECORD), timeSeconds: parsed.pbMarathon, ...(values.pbMarathonDate !== undefined ? { date: values.pbMarathonDate } : {}) },
+      fiveKm: { ...editableRecord(personalRecords?.fiveKm), timeSeconds: parsed.pb5k, ...(values.pb5kDate !== undefined ? { date: values.pb5kDate } : {}) },
+      tenKm: { ...editableRecord(personalRecords?.tenKm), timeSeconds: parsed.pb10k, ...(values.pb10kDate !== undefined ? { date: values.pb10kDate } : {}) },
+      halfMarathon: { ...editableRecord(personalRecords?.halfMarathon), timeSeconds: parsed.pbHalf, ...(values.pbHalfDate !== undefined ? { date: values.pbHalfDate } : {}) },
+      marathon: { ...editableRecord(personalRecords?.marathon), timeSeconds: parsed.pbMarathon, ...(values.pbMarathonDate !== undefined ? { date: values.pbMarathonDate } : {}) },
     },
     personalBests: {
       fiveKm: parsed.pb5k,

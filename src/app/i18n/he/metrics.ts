@@ -60,6 +60,10 @@ export const metricsHe: Dictionary = {
   "{source}, approved by the coach": "{source}, באישור המאמן/ת",
 
   // Athlete profile
+  "Personal record entered by the athlete": "שיא אישי שהזין הספורטאי",
+  "Waiting for coach approval": "ממתין לאישור המאמן",
+  "Not approved by the coach": "לא אושר על ידי המאמן",
+  "Your personal record was sent to your coach for approval. Your training paces will update once it is approved.": "השיא האישי נשלח לאישור המאמן. קצבי האימון יתעדכנו לאחר האישור.",
   "Changes to the threshold pace and heart rate go to your coach for approval.": "שינויים בקצב הסף ובדופק נשלחים לאישור המאמן/ת.",
   "Waiting for your coach: {value}": "ממתין לאישור המאמן/ת: {value}",
   "Only your coach can clear this value.": "רק המאמן/ת יכול/ה למחוק את הערך הזה.",
