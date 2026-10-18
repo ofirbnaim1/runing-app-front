@@ -21,8 +21,10 @@ export function isHealthDeclarationRequiredError(error: unknown): boolean {
   const candidate = error as HttpErrorLike;
   if (candidate.response?.status !== 428) return false;
   const data = candidate.response.data;
-  const code = data && typeof data === 'object' ? (data as { code?: unknown }).code : undefined;
-  return code === HEALTH_DECLARATION_REQUIRED_CODE;
+  // The backend sends a flat `code` and also the usual envelope { error: { code } }; accept either.
+  const body = data && typeof data === 'object' ? (data as { code?: unknown; error?: { code?: unknown } }) : {};
+  const code = body.code ?? body.error?.code;
+  return typeof code === 'string' && code.toLowerCase() === HEALTH_DECLARATION_REQUIRED_CODE;
 }
 
 /** The auth context after a 428: the gate is closed again until the athlete signs. */

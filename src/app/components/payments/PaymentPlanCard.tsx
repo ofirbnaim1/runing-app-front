@@ -1,10 +1,11 @@
 // S10-01: payment plan inside the coach's athlete view: monthly fee, billing start month, exempt.
 // Coach, owner and admin only. A coach without access (403) simply does not get the card.
 import { useCallback, useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { fetchPaymentPlan, savePaymentPlan } from '../../api/payments';
 import { toApiError } from '../../api/client';
 import { t } from '../../i18n/i18n.ts';
-import { buildPlanRequest, currentMonth, planProblems, type PlanFormValues } from '../../utils/payments.ts';
+import { buildPlanRequest, currentMonth, formatMonthLabel, planProblems, shiftMonth, type PlanFormValues } from '../../utils/payments.ts';
 import { GlassCard } from '../glass/GlassCard';
 import { cn } from '../ui/utils';
 
@@ -28,7 +29,7 @@ export function PaymentPlanCard({ athleteId }: { athleteId: string }) {
     try {
       const plan = await fetchPaymentPlan(athleteId);
       setValues({
-        monthlyFee: plan.monthlyFee ? String(plan.monthlyFee) : '',
+        monthlyFee: typeof plan.monthlyFee === 'number' && plan.monthlyFee > 0 ? String(plan.monthlyFee) : '',
         billingStartMonth: plan.billingStartMonth || currentMonth(),
         paymentExempt: Boolean(plan.paymentExempt),
       });
@@ -106,17 +107,16 @@ export function PaymentPlanCard({ athleteId }: { athleteId: string }) {
             {touched && problems.includes('fee') ? <span role="alert" className="g-small text-missed">{t('Enter the monthly fee.')}</span> : null}
           </div>
           <div className="g-field">
-            <label htmlFor="plan-start">{t('Billing starts in')}</label>
-            <input
-              id="plan-start"
-              type="month"
-              dir="ltr"
-              className="text-start"
-              value={values.billingStartMonth}
-              disabled={saving}
-              aria-invalid={touched && problems.includes('month') ? true : undefined}
-              onChange={(event) => setValues({ ...values, billingStartMonth: event.target.value })}
-            />
+            <span className="g-field-label" id="plan-start-label">{t('Billing starts in')}</span>
+            <div className="flex min-w-0 items-center gap-2" role="group" aria-labelledby="plan-start-label" data-testid="plan-start-stepper">
+              <button type="button" className="g-icon-btn" aria-label={t('Previous month')} disabled={saving} onClick={() => setValues({ ...values, billingStartMonth: shiftMonth(values.billingStartMonth || currentMonth(), -1) })}>
+                <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+              </button>
+              <span className="g-small min-w-[8.5rem] text-center font-semibold text-g-text" aria-live="polite">{formatMonthLabel(values.billingStartMonth || currentMonth())}</span>
+              <button type="button" className="g-icon-btn" aria-label={t('Next month')} disabled={saving} onClick={() => setValues({ ...values, billingStartMonth: shiftMonth(values.billingStartMonth || currentMonth(), 1) })}>
+                <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+              </button>
+            </div>
             {touched && problems.includes('month') ? <span role="alert" className="g-small text-missed">{t('Pick the first month to bill.')}</span> : null}
           </div>
           <p className="g-small g-muted m-0">{t('A new fee applies from the next month. Past months do not change.')}</p>

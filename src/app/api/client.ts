@@ -146,6 +146,8 @@ function extractBackendMessage(data: unknown) {
 
 // Backend error codes with their own user-facing wording. The code wins over the status-based message.
 const ERROR_CODE_MESSAGES: Record<string, () => string> = {
+  // S10 endpoints send lowercase codes in { error: { code } }; extractErrorCode upper-cases them.
+  GUARDIAN_REQUIRED: () => t('A parent or guardian must also sign because you are under 18.'),
   ATHLETE_DELETE_GARMIN_CLEANUP_FAILED: () => t("Couldn't delete the athlete's Garmin data. Please try again."),
   ATHLETE_DELETE_MULTIPLE_MEMBERSHIPS: () => t("This athlete belongs to more than one club, so they can't be deleted here."),
   ATHLETE_DELETE_OTHER_CLUB: () => t('This athlete belongs to another club, so they can not be deleted from this one.'),

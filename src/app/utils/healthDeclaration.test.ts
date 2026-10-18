@@ -58,6 +58,9 @@ test('HTTP 428 health_declaration_required is handled globally and closes the ga
   assert.equal(isHealthDeclarationRequiredError(blocked), true);
   assert.equal(isHealthDeclarationRequiredError({ response: { status: 428, data: { code: 'other' } } }), false);
   assert.equal(isHealthDeclarationRequiredError({ response: { status: 403, data: { code: 'health_declaration_required' } } }), false);
+  // The backend body is a superset: flat code plus the error envelope. Either shape counts.
+  assert.equal(isHealthDeclarationRequiredError({ response: { status: 428, data: { code: 'health_declaration_required', message: 'm', error: { code: 'health_declaration_required' } } } }), true);
+  assert.equal(isHealthDeclarationRequiredError({ response: { status: 428, data: { error: { code: 'health_declaration_required' } } } }), true);
   assert.equal(isHealthDeclarationRequiredError(new Error('x')), false);
   assert.equal(isHealthDeclarationRequiredError(null), false);
 

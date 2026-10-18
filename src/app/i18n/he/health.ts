@@ -31,6 +31,7 @@ export const healthHe: Dictionary = {
   'Sign in the box, or choose to type your name instead.': 'חתמו בתיבה, או בחרו להקליד שם במקום.',
   'Tick the box to confirm you read the declaration.': 'סמנו את התיבה כדי לאשר שקראתם את ההצהרה.',
   'Fill in the parent or guardian details and signature.': 'יש להשלים את פרטי ההורה או האפוטרופוס ואת חתימתו.',
+  'A parent or guardian must also sign because you are under 18.': 'מכיוון שאתם מתחת לגיל 18, נדרשת גם חתימה של הורה או אפוטרופוס.',
   'Sign here with your finger or mouse': 'חתמו כאן באצבע או בעכבר',
   'Clear signature': 'ניקוי החתימה',
 

@@ -158,3 +158,10 @@ test('the payments screen uses the standard dropdown, cards on phones and a scro
   assert.match(screen, /exportPaymentsCsv\(month\)/);
   assert.doesNotMatch(screen, /RunCompare/);
 });
+
+test('no native month input remains (it shows English month names); error codes of the new endpoints have Hebrew text', () => {
+  const offenders = sourceFiles('src').filter((file) => /type=["']month["']/.test(readFileSync(file, 'utf8')));
+  assert.deepEqual(offenders, []);
+  assert.match(readFileSync('src/app/components/payments/PaymentPlanCard.tsx', 'utf8'), /data-testid="plan-start-stepper"/);
+  assert.match(readFileSync('src/app/api/client.ts', 'utf8'), /GUARDIAN_REQUIRED: \(\) => t\(/);
+});

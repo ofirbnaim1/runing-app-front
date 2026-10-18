@@ -47,7 +47,8 @@ export interface CreatePaymentRequestDto {
 }
 
 export interface PaymentPlanDto {
-  monthlyFee: number;
+  /** null (with an empty billingStartMonth) for an athlete without a plan yet. */
+  monthlyFee: number | null;
   /** YYYY-MM */
   billingStartMonth: string;
   paymentExempt: boolean;
