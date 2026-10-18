@@ -50,7 +50,7 @@ export function RunnerTable({ rows, caption, timeHeader, openAll = false }: { ro
                 </th>
                 {ready ? (
                   <>
-                    <td className="text-end"><Num className="g-mid">{seconds != null ? formatClock(seconds) : '—'}</Num></td>
+                    <td className="text-end"><Num className="t-lead font-semibold">{seconds != null ? formatClock(seconds) : '—'}</Num></td>
                     <td className="text-end"><Num>{pace != null ? formatPaceClock(pace) : '—'}</Num></td>
                     <td className="text-end"><Num>{runner.state.status === 'ready' ? runner.state.vdot.toFixed(1) : '—'}</Num></td>
                   </>
