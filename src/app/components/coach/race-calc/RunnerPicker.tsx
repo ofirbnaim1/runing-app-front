@@ -56,7 +56,7 @@ export function RunnerPicker({ athletes, groups, selected, onChange }: Props) {
           <button type="button" className="g-btn g-btn-sm" disabled={selected.length === 0} onClick={() => onChange([])}>{t('Clear selection')}</button>
         </span>
       </div>
-      <ul className="g-tile m-0 grid max-h-64 min-w-0 list-none grid-cols-1 gap-x-4 overflow-y-auto p-2 sm:grid-cols-2" aria-label={t('Athletes')}>
+      <ul className="g-tile m-0 grid max-h-48 min-w-0 lg:max-h-40 list-none grid-cols-1 gap-x-4 overflow-y-auto p-2 sm:grid-cols-2" aria-label={t('Athletes')}>
         {visible.map((athlete) => (
           <li key={athlete.athleteId} className="min-w-0">
             <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-lg px-2 hover:bg-white/[0.05]">
