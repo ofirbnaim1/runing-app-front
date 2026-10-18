@@ -15,6 +15,45 @@ import {
   type AttentionReasonInfo,
 } from './needsAttention.ts';
 
+const DAY_KEYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTH_KEYS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dayWord = (day: string) => t('Day {day}', { day: t(day) });
+
+/** "Sat 17 Oct" (the server's invariant-culture date) as "יום ש׳ 17.10". Unknown text is returned as is. */
+function localizeDayAndDate(text: string): string {
+  const match = /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/.exec(text.trim());
+  if (!match) return text;
+  return `${dayWord(match[1])} ${match[2]}.${MONTH_KEYS.indexOf(match[3]) + 1}`;
+}
+
+/**
+ * The backend writes the inbox detail line in English (CoachAttentionCalculator). Known patterns are
+ * shown in the app's language; anything else (a run name, the athlete's own note) passes through.
+ */
+export function localizeAttentionDetail(detail: string | null): string | null {
+  if (!detail) return detail;
+  let text = detail.trim();
+  let more = '';
+  const moreMatch = / \+(\d+) more$/.exec(text);
+  if (moreMatch) {
+    more = ` ${t('+{count} more', { count: moreMatch[1] })}`;
+    text = text.slice(0, moreMatch.index);
+  }
+  let m: RegExpExecArray | null;
+  if ((m = /^Last planned (.+)$/.exec(text))) return t('Last planned {date}', { date: localizeDayAndDate(m[1]) }) + more;
+  if ((m = /^Last run (.+)$/.exec(text))) return t('Last run {date}', { date: localizeDayAndDate(m[1]) }) + more;
+  if ((m = /^No run in (\d+) days$/.exec(text))) return t('No run in {count} days', { count: m[1] }) + more;
+  if ((m = /^(\d+)\/(\d+) done$/.exec(text))) return tn(Number(m[1]), '{done} of {due} done', '{done} of {due} done', { done: m[1], due: m[2] }) + more;
+  if ((m = /^(\d+)% avg execution$/.exec(text))) return t('{percent}% average execution', { percent: m[1] }) + more;
+  if ((m = /^([\d.]+) km in 7 days vs ([\d.]+) km\/wk avg$/.exec(text))) return t('{km} km in 7 days vs a {avg} km weekly average', { km: m[1], avg: m[2] }) + more;
+  // "Sun Easy run, Tue Tempo": day prefixes on each listed workout.
+  const listed = text.split(', ').map((part) => {
+    const day = /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (.+)$/.exec(part);
+    return day && DAY_KEYS.includes(day[1]) ? `${dayWord(day[1])} · ${day[2]}` : part;
+  });
+  return listed.join(', ') + more;
+}
+
 /** One reason of one athlete, normalised. */
 export type AttentionEntry = {
   reason: string;
@@ -58,7 +97,7 @@ export function readAttentionEntries(source: AttentionSource | null | undefined)
     add({
       reason: normalizeKey(item.reason),
       occurredAt: textOrNull(item.occurredAt),
-      detail: textOrNull(item.detail),
+      detail: localizeAttentionDetail(textOrNull(item.detail)),
       handled: item.handled === true,
     });
   });

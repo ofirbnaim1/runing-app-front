@@ -464,4 +464,11 @@ export const coachHe: Dictionary = {
   "Steps and notes of the selected group workout.": "שלבים והערות של אימון הקבוצה שנבחר.",
   "Date: {date}": "תאריך: {date}",
   "No workout steps available.": "אין שלבי אימון זמינים.",
+  // Coach Today: the server's English detail lines.
+  "Day {day}": "יום {day}",
+  "Last planned {date}": "אימון אחרון תוכנן ל{date}",
+  "Last run {date}": "ריצה אחרונה: {date}",
+  "No run in {count} days": "אין ריצה ב־{count} הימים האחרונים",
+  "{percent}% average execution": "ביצוע ממוצע {percent}%",
+  "{km} km in 7 days vs a {avg} km weekly average": "{km} ק\"מ ב־7 ימים, מול ממוצע שבועי של {avg} ק\"מ",
 };
