@@ -77,7 +77,9 @@ import { AthleteBasicsCard } from '../components/coach/athlete-view/AthleteBasic
 import { AthleteConversationsTab, conversationKey, type ConversationRow } from '../components/coach/athlete-view/AthleteConversationsTab';
 import { AthleteSideColumn } from '../components/coach/athlete-view/AthleteSideColumn';
 import { AthleteViewTabs, athletePanelId, athleteTabId } from '../components/coach/athlete-view/AthleteViewTabs';
+import { AthletePainCard } from '../components/coach/athlete-view/AthletePainCard';
 import { PlannedVsDoneCard } from '../components/coach/athlete-view/PlannedVsDoneCard';
+import { recentPainReports } from '../utils/painReports';
 import { PersonalRecordsCard } from '../components/planning/PersonalRecordsCard';
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
@@ -356,6 +358,7 @@ export function PlanningAthleteView() {
   // Who and how the coach is viewing lives in the URL (athleteId, view, groupId, tab).
   const [initialView] = useState(() => readAthleteViewParams(searchParams.toString()));
   const [focusConversation] = useState(() => searchParams.get('focus') === 'conversation');
+  const [focusPain, setFocusPain] = useState(() => searchParams.get('focus') === 'pain');
   const [overviewMode] = useState<OverviewMode>(initialView.view);
   const [tab, setTab] = useState<AthleteViewTab>(() => (
     searchParams.get('focus') === 'conversation' && !searchParams.get('tab') ? 'conversations' : readAthleteViewTab(searchParams.toString())
@@ -439,6 +442,14 @@ export function PlanningAthleteView() {
     () => buildOverviewRows(assignments, completedWorkouts),
     [assignments, completedWorkouts],
   );
+  // Pain the athlete reported lately, on any run (planned or not), always on top of the board.
+  const painReports = useMemo(() => recentPainReports(overviewRows, todayIso), [overviewRows, todayIso]);
+  useEffect(() => {
+    // From the Today list's "pain" row: bring the pain card into view once the runs are in.
+    if (!focusPain || !painReports.length) return;
+    document.getElementById('athlete-pain')?.scrollIntoView({ block: 'start' });
+    setFocusPain(false);
+  }, [focusPain, painReports.length]);
 
   const groupOverviewRows = useMemo(
     () => buildGroupOverviewRows(assignments),
@@ -1031,6 +1042,8 @@ export function PlanningAthleteView() {
 
   const boardPanel = selectedAthlete ? (
     <div className="g-page-stack flex min-w-0 flex-col">
+      <AthletePainCard reports={painReports} onOpen={openRow} />
+
       <WeekWorkoutsCard
         weekly={weeklySummary}
         todayIso={todayIso}

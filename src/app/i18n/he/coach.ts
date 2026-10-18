@@ -471,4 +471,6 @@ export const coachHe: Dictionary = {
   "No run in {count} days": "אין ריצה ב־{count} הימים האחרונים",
   "{percent}% average execution": "ביצוע ממוצע {percent}%",
   "{km} km in 7 days vs a {avg} km weekly average": "{km} ק\"מ ב־7 ימים, מול ממוצע שבועי של {avg} ק\"מ",
+  "Pain report": "דיווח הכאב",
+  "See the pain report": "לצפייה בדיווח הכאב",
 };
