@@ -96,7 +96,7 @@ test('the prefixes dialog accepts a swap, refuses duplicates and short codes, an
 });
 
 test('the new types are listed, hideable and recognised by their prefix; old 3-letter codes keep their type', () => {
-  assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).length, 14);
+  assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).length, 15);
   assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).includes('runwalk'), true);
   assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).includes('marathon_pace'), true);
   assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).includes('other' as never), false);

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { CalendarPlus, Library, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { CalendarPlus, Info, Library, Plus, RefreshCw, Search, X } from 'lucide-react';
 import {
   GlassEmptyState,
   GlassLoadingState,
@@ -17,6 +17,8 @@ import {
   WORKOUT_TYPE_LABELS,
   countByFolder,
 } from '../components/planning/library-folders';
+import { findDuplicateTemplateName } from '../components/planning/library-name-check';
+import { LibraryGuide } from '../components/planning/LibraryGuide';
 import { LibraryFolderRail } from '../components/planning/LibraryFolderRail';
 import { ALL_TYPES, LibraryTypeChips } from '../components/planning/LibraryTypeChips';
 import { LibraryWorkoutCard } from '../components/planning/LibraryWorkoutCard';
@@ -79,6 +81,7 @@ import { hasPersistedWorkoutId, workoutActionRowKey } from '../components/planni
 import { GLOSSARY } from '../copy/glossary';
 import { t, tn } from '../i18n/i18n.ts';
 import { AppSelect } from '../components/glass';
+import { BottomSheet } from '../components/ui/bottom-sheet';
 
 // The Library is where coaches build workouts and schedule them: Library → Schedule → done,
 // without changing screens. Saving stays here and offers "Schedule now"; nothing makes a
@@ -123,12 +126,15 @@ export function PlanningTemplates() {
   // Last saved workout: the confirmation with "Schedule now" stays until dismissed or used.
   const [savedTemplate, setSavedTemplate] = useState<WorkoutTemplate | null>(null);
   const [scheduleTemplate, setScheduleTemplate] = useState<WorkoutTemplate | null>(null);
+  // A save is held here while the coach decides whether a second workout with the same name is intended.
+  const [duplicateName, setDuplicateName] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WorkoutTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
   // The coach's own type prefixes and the types they offer (this browser); the type chips filter by them.
   const [typeSettings, setTypeSettings] = useState<WorkoutTypeSettings>(() => applyStoredTypeSettings());
   const [prefixesOpen, setPrefixesOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<WorkoutTypeValue | typeof ALL_TYPES>(ALL_TYPES);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
   const [folderName, setFolderName] = useState('');
@@ -248,7 +254,7 @@ export function PlanningTemplates() {
     setScheduleTemplate(template);
   };
 
-  const saveTemplate = async () => saveGateRef.current.run(async () => {
+  const saveTemplate = async (allowDuplicateName = false) => saveGateRef.current.run(async () => {
     try {
       setSaving(true);
       setFormError('');
@@ -260,10 +266,16 @@ export function PlanningTemplates() {
         throw new Error(invalid);
       }
 
+      const resolvedName = resolveBuilderName(form);
+      if (!allowDuplicateName && findDuplicateTemplateName(resolvedName, templates, editing?.templateId)) {
+        setDuplicateName(resolvedName);
+        return;
+      }
+
       const payload = {
         clubId,
         coachEmail,
-        name: resolveBuilderName(form),
+        name: resolvedName,
         notes: form.notes.trim(),
         description: form.description.trim(),
         workoutType: form.workoutType,
@@ -434,6 +446,16 @@ export function PlanningTemplates() {
       <button
         type="button"
         className="g-icon-btn"
+        title={t('Open the Library guide')}
+        aria-label={t('Open the Library guide')}
+        data-testid="library-guide-button"
+        onClick={() => setGuideOpen(true)}
+      >
+        <Info aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        className="g-icon-btn"
         title={t('Refresh')}
         aria-label={t('Refresh')}
         onClick={() => { void loadTemplates(); void loadFolders(); }}
@@ -599,6 +621,7 @@ export function PlanningTemplates() {
         </>
       )}
 
+      <LibraryGuide open={guideOpen} onOpenChange={setGuideOpen} />
       <TypePrefixesSheet open={prefixesOpen} onOpenChange={setPrefixesOpen} settings={typeSettings} onSave={saveTypeSetup} />
 
       <WorkoutBuilderDialog
@@ -624,6 +647,30 @@ export function PlanningTemplates() {
         groups={groups}
         initialAthleteId={preselectedAthlete?.athleteId}
         initialDate={readAssignDate(location.search) || undefined}
+      />
+
+      <BottomSheet
+        open={Boolean(duplicateName)}
+        onOpenChange={(open) => { if (!open) setDuplicateName(''); }}
+        title={t('A workout with this name already exists')}
+        description={t('“{name}” is already in your Library. Save another workout with the same name?', { name: duplicateName })}
+        size="sm"
+        data-testid="library-duplicate-name"
+        footer={(
+          <>
+            <button type="button" className="g-btn" onClick={() => setDuplicateName('')}>{t('Go back')}</button>
+            <button
+              type="button"
+              className="g-btn g-btn-accent"
+              onClick={() => {
+                setDuplicateName('');
+                void saveTemplate(true);
+              }}
+            >
+              {t('Save anyway')}
+            </button>
+          </>
+        )}
       />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>

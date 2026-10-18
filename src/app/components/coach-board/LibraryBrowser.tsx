@@ -1,10 +1,10 @@
 import { useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import * as HoverCard from '@radix-ui/react-hover-card';
 import { ChevronDown, GripVertical, Search, Star } from 'lucide-react';
 import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t, tn } from '../../i18n/i18n.ts';
+import { TemplateHoverPreview } from '../planning/TemplatePreview';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
-import { StepsStructureBar, formatWorkoutMeta } from '../planning/WorkoutStructureBar';
+import { formatWorkoutMeta } from '../planning/WorkoutStructureBar';
 import { cn } from '../ui/utils';
 import { buildLibrarySections, isSectionOpen, resolveTemplates } from './library-panel';
 import { useTouchDragGuard } from './useBoardDrag';
@@ -205,23 +205,9 @@ function LibraryRow({
   );
   // C5: on the desktop drawer, hovering a workout shows its structure and totals (like a workout on the board).
   if (!drag) return row;
-  const notes = (template.description || '').trim();
   return (
-    <HoverCard.Root openDelay={350} closeDelay={80}>
-      <HoverCard.Trigger asChild>{row}</HoverCard.Trigger>
-      <HoverCard.Portal>
-        <HoverCard.Content side="left" align="start" sideOffset={10} collisionPadding={12} dir="rtl" className="g-solid z-[65] w-72 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg" data-testid="library-row-preview">
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 break-words font-semibold text-g-text">{template.name}</span>
-              <WorkoutCodeChip code={template.code} />
-            </span>
-            {template.steps.length > 0 ? <StepsStructureBar steps={template.steps} height={18} /> : <p className="g-small g-muted m-0">{t('No steps yet')}</p>}
-            <span className="g-num text-sm text-g-text-2">{formatWorkoutMeta(template.steps)}</span>
-            {notes ? <p className="g-small g-muted m-0 line-clamp-3 break-words">{notes}</p> : null}
-          </div>
-        </HoverCard.Content>
-      </HoverCard.Portal>
-    </HoverCard.Root>
+    <TemplateHoverPreview template={template} side="left" align="start" data-testid="library-row-preview">
+      {row}
+    </TemplateHoverPreview>
   );
 }

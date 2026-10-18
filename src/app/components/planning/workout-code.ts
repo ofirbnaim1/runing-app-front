@@ -25,6 +25,7 @@ export const WORKOUT_TYPE_VALUES = [
   'recovery',
   'long',
   'marathon_pace',
+  'half_marathon',
   'tempo',
   'threshold',
   'intervals',
@@ -48,6 +49,7 @@ export const DEFAULT_WORKOUT_TYPE_PREFIX: Readonly<Record<WorkoutTypeValue, stri
   recovery: 'RCVR',
   long: 'LONG',
   marathon_pace: 'MPCE',
+  half_marathon: 'HALF',
   tempo: 'TMPO',
   threshold: 'THRS',
   intervals: 'INTV',
@@ -79,7 +81,8 @@ export const LEGACY_TYPE_PREFIXES: Readonly<Record<string, OfferedWorkoutType>> 
 // Name keywords per type, most specific first.
 const NAME_KEYWORDS: ReadonlyArray<readonly [OfferedWorkoutType, RegExp]> = [
   ['runwalk', /\brun[\s/-]*walk\b|ריצה[\s-]*הליכה/i],
-  ['marathon_pace', /\bmarathon pace\b|\bhalf[\s-]*marathon pace\b|\bmp\b|קצב מרתון|קצב חצי/i],
+  ['half_marathon', /\bhalf[\s-]*marathon pace\b|\bhmp\b|קצב חצי/i],
+  ['marathon_pace', /\bmarathon pace\b|\bmp\b|קצב מרתון/i],
   ['strides', /\bstrides?\b|\bdrills?\b|סטרייד|שיפורים|תרגילי ריצה/i],
   ['fartlek', /\bfartlek\b|פרטלק|פארטלק/i],
   ['hills', /\bhills?\b|\buphill\b|עליות|עלייה|גבעות/i],

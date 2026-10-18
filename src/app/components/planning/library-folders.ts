@@ -12,7 +12,8 @@ export const UNFILED_FOLDER_ID = 'unfiled';
 /** English source labels of the workout types; render with t(). */
 export const WORKOUT_TYPE_LABELS: Record<WorkoutTypeValue, string> = {
   runwalk: tk('Run-walk'),
-  marathon_pace: tk('Marathon and half-marathon pace'),
+  marathon_pace: tk('Marathon pace'),
+  half_marathon: tk('Half-marathon pace'),
   easy: tk('Easy'),
   recovery: tk('Recovery'),
   threshold: tk('Threshold'),
