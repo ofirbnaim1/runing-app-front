@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { markCoachWorkoutSeen } from '../api/coach';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { getPlanningAthletes } from '../api/coach';
+import { getPlanningSession } from '../planning-session';
+import type { Athlete } from '../api/planning-contracts';
 import { CalendarDays, GitCompareArrows } from 'lucide-react';
 import type { WorkoutComplianceStepDto, WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 import { fetchWorkoutDetails } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
-import { GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, StatusBadge } from '../components/glass';
+import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, StatusBadge } from '../components/glass';
 import { COACH_TODAY_ORIGIN } from '../navigation/backNavigation';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { compareHref } from '../navigation/compareSelection.ts';
@@ -16,6 +19,7 @@ import { inferWorkoutTypeFromName } from '../components/planning/workout-code';
 import { describeStreamSections, WorkoutStreamsSection } from '../components/workouts/WorkoutStreamsSection';
 import { ActivityAnchorBar, type ActivityAnchor } from '../components/workouts/ActivityAnchorBar';
 import { ACTIVITY_SECTION_IDS } from '../components/workouts/activity-anchors';
+import { lapsDuplicateKmSplits } from '../utils/lapsDuplicateSplits';
 import { buildActivityHeading } from '../utils/activityHeading';
 import { PlannedVsActualCard } from '../components/workouts/PlannedVsActualCard';
 import { useWorkoutStream } from '../components/workouts/useWorkoutStream';
@@ -155,6 +159,18 @@ export function WorkoutDetails() {
     const inputs = buildPaceChartInputs(meaningfulStepGroups, complianceSteps, { includeActual: true });
     return buildPlanSpans(workout.laps, meaningfulStepGroups, inputs);
   }, [workout, isActualOnly, isPlannedOnly, isLegacyFallback, meaningfulStepGroups, complianceSteps]);
+  // Coach view only: whose run this is (the athlete list is matched by e-mail; the e-mail itself is the fallback).
+  const [coachAthlete, setCoachAthlete] = useState<Athlete | null>(null);
+  useEffect(() => {
+    setCoachAthlete(null);
+    const clubId = getPlanningSession().clubId;
+    if (isAthlete || !athleteEmail || !clubId) return;
+    let cancelled = false;
+    getPlanningAthletes(clubId)
+      .then((res) => { if (!cancelled) setCoachAthlete(res.items.find((a) => a.email?.trim().toLowerCase() === athleteEmail.trim().toLowerCase()) ?? null); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [isAthlete, athleteEmail]);
   const displayWorkoutTitle = routeState?.workoutTitle?.trim() || workout?.displayTitle || workout?.workoutName || '';
 
   useEffect(() => {
@@ -187,7 +203,9 @@ export function WorkoutDetails() {
     ? null
     : <StatusBadge status={executionStatus} label={getStatusBadgeDetail(executionStatus, workout.compliance)} className="self-start" />;
 
-  const lapsSlot = isActualOnly ? (
+  // Garmin auto-laps every 1 km, so unlapped runs have laps identical to the km splits: show one table, not two.
+  const lapsRepeatSplits = isActualOnly && streamState.status === 'ready' && lapsDuplicateKmSplits(workout.laps, streamState.stream.splits);
+  const lapsSlot = isActualOnly && !lapsRepeatSplits ? (
     <section id="planned-vs-actual" ref={plannedVsActualRef} className="flex min-w-0 scroll-mt-28 flex-col gap-3" aria-labelledby="recorded-laps-heading" data-testid="activity-detail-section">
       <h2 id="recorded-laps-heading" className="g-label m-0">{t('Activity detail')}</h2>
       <RecordedLaps workout={workout} grades={lapGradeMap} />
@@ -195,10 +213,12 @@ export function WorkoutDetails() {
   ) : null;
 
   const streamSections = describeStreamSections(streamState);
+  const chartAnchor: ActivityAnchor[] = streamSections.analysis || streamState.status === 'loading' ? [{ key: 'analysis', id: ACTIVITY_SECTION_IDS.analysis, label: t('Chart') }] : [];
+  const segmentsAnchor: ActivityAnchor[] = streamSections.splits || (isActualOnly && workout.laps.length > 0) ? [{ key: 'segments', id: ACTIVITY_SECTION_IDS.segments, label: t('Segments') }] : [];
   const anchors: ActivityAnchor[] = [
     { key: 'summary', id: ACTIVITY_SECTION_IDS.summary, label: t('Summary') },
-    ...(streamSections.analysis || streamState.status === 'loading' ? [{ key: 'analysis', id: ACTIVITY_SECTION_IDS.analysis, label: t('Chart') }] : []),
-    ...(streamSections.splits || (isActualOnly && workout.laps.length > 0) ? [{ key: 'segments', id: ACTIVITY_SECTION_IDS.segments, label: t('Segments') }] : []),
+    // An unplanned run's activity detail sits ahead of the chart, so its tab does too.
+    ...(isActualOnly ? [...segmentsAnchor, ...chartAnchor] : [...chartAnchor, ...segmentsAnchor]),
     ...(streamSections.zones ? [{ key: 'zones', id: ACTIVITY_SECTION_IDS.zones, label: t('Zones') }] : []),
     ...(workout.activityId ? [{ key: 'chat', id: ACTIVITY_SECTION_IDS.chat, label: t('Chat'), badge: unreadMessages }] : []),
   ];
@@ -213,6 +233,7 @@ export function WorkoutDetails() {
           subtitle={(
             <span className="flex min-w-0 flex-col gap-2">
               {statusTag}
+              {isAthlete ? null : <AthleteIdentity athlete={coachAthlete} email={athleteEmail} />}
               <span className="t-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{dateText}{startTime ? ` · ${startTime}` : ''}</span>{sport ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{sport}</span></> : null}{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</span>
             </span>
           )}
@@ -284,7 +305,7 @@ export function WorkoutDetails() {
 
           <div className="order-2 flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1" data-testid="workout-details-main">
 
-            {id ? <WorkoutStreamsSection state={streamState} onRetry={retryStream} plan={planSpans} progression={inferWorkoutTypeFromName(heading.title) === 'progression'} lapsSlot={lapsSlot} /> : lapsSlot}
+            {id ? <WorkoutStreamsSection state={streamState} onRetry={retryStream} plan={planSpans} progression={inferWorkoutTypeFromName(heading.title) === 'progression'} lapsSlot={lapsSlot} splitsAsDetails={lapsRepeatSplits} /> : lapsSlot}
 
             {!isActualOnly && supportingPhases.length > 0 ? (
               <GlassCard as="section" aria-labelledby="supporting-phases-heading" data-testid="supporting-phases-summary">
@@ -300,6 +321,21 @@ export function WorkoutDetails() {
       </div>
     </main>
   );
+}
+
+/** Coach view: avatar + name of the athlete who ran this, linking to the athlete page when the id is known. */
+function AthleteIdentity({ athlete, email }: { athlete: Athlete | null; email: string }) {
+  const name = athlete?.displayName?.trim() || `${athlete?.firstName ?? ''} ${athlete?.lastName ?? ''}`.trim() || email;
+  const inner = (
+    <>
+      <GlassAvatar name={name === email ? null : name} email={email} imageUrl={athlete?.profileImageUrl} size="sm" />
+      <span className="min-w-0 truncate t-small font-semibold text-g-text">{name}</span>
+    </>
+  );
+  const cls = 'inline-flex min-w-0 max-w-full items-center gap-2 self-start no-underline';
+  return athlete?.athleteId
+    ? <Link to={`/planning/athlete-view?athleteId=${encodeURIComponent(athlete.athleteId)}`} className={cls} data-testid="coach-athlete-identity">{inner}</Link>
+    : <span className={cls} data-testid="coach-athlete-identity">{inner}</span>;
 }
 
 /** "4:22 דק'/ק"מ" -> the number and its unit, so the unit can sit small under the number. */

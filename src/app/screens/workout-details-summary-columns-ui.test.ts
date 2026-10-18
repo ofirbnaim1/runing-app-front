@@ -84,7 +84,7 @@ test('planned workouts summarize warm-up, rests and cool-down separately', () =>
 });
 
 test('an unplanned run shows only the Activity detail table and no planned-vs-actual card', () => {
-  assert.match(source, /const lapsSlot = isActualOnly \? \(\s*<section[^>]*data-testid="activity-detail-section"[\s\S]*?<RecordedLaps workout=\{workout\} grades=\{lapGradeMap\} \/>/);
+  assert.match(source, /const lapsSlot = isActualOnly && !lapsRepeatSplits \? \(\s*<section[^>]*data-testid="activity-detail-section"[\s\S]*?<RecordedLaps workout=\{workout\} grades=\{lapGradeMap\} \/>/);
   assert.match(source, /t\('Activity detail'\)/);
   assert.match(source, /\{isActualOnly \? null : meaningfulStepGroups\.length > 0 \? \(\s*<PlannedVsActualCard/);
 });
