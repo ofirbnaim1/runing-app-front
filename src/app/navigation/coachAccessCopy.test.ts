@@ -4,7 +4,7 @@ import { describeCoachAccessProblem } from './coachAccessCopy.ts';
 
 test('each coach access problem gets plain words and a way out', () => {
   const noAccess = describeCoachAccessProblem({ canReadPlanning: false, clubId: 'c1' });
-  assert.equal(noAccess.action.to, '/settings');
+  assert.equal(noAccess.action.to, '/me');
   assert.match(noAccess.description, /club owner/);
 
   const noClub = describeCoachAccessProblem({ canReadPlanning: true, clubId: ' ' });

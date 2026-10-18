@@ -30,13 +30,13 @@ export function SettingsDialog() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <button type="button" aria-label={t('Settings')} className="g-icon-btn">
+        <button type="button" aria-label={t('You')} className="g-icon-btn">
           <Settings aria-hidden="true" />
         </button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{t('Settings')}</DialogTitle>
+          <DialogTitle>{t('You')}</DialogTitle>
           <DialogDescription className="text-g-text-2">
             {t('Manage your account and preferences')}
           </DialogDescription>
@@ -76,9 +76,9 @@ export function SettingsDialog() {
           </GlassCard>
 
           {!globalOwner ? (
-            <Button type="button" variant="outline" className="w-full border-g-hair justify-start" onClick={() => navigate('/profile')}>
+            <Button type="button" variant="outline" className="w-full border-g-hair justify-start" onClick={() => navigate('/me')}>
               <User className="w-4 h-4 me-2" />
-              {t('Profile')}
+              {t('You')}
             </Button>
           ) : null}
           <Button type="button" variant="outline" className="w-full border-g-hair justify-start" onClick={() => navigate('/change-password')}>

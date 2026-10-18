@@ -20,7 +20,7 @@ type GoalRowProps = {
  * One goal row: "Half marathon TLV · 46 days to go". The row opens the profile where goals are set;
  * with no goal it invites setting one. Personal bests live in "Me", not on Home.
  */
-export function GoalRow({ goal, countdown, to = '/profile', className }: GoalRowProps) {
+export function GoalRow({ goal, countdown, to = '/me', className }: GoalRowProps) {
   const hasGoal = Boolean(goal.name || goal.date);
   const summary = hasGoal ? [goal.name || t('Untitled goal'), countdown.text].filter(Boolean).join(' · ') : t('Set a goal');
   const details = hasGoal ? [goal.date ? formatAppDate(goal.date) : '', goal.targetTime ? `${t('Target:')} ${goal.targetTime}` : ''].filter(Boolean).join(' · ') : '';

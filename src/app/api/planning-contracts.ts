@@ -112,6 +112,8 @@ export interface Athlete extends AuditMetadata {
   maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
   maxHr: number | null;
+  /** Redesign API-1: `male` | `female` | `""` (unset); read-only on the coach routes. */
+  gender?: 'male' | 'female' | '' | string;
   status: AthleteProfileStatus;
   temporaryPassword?: string;
   userCreated?: boolean;

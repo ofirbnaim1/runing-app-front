@@ -50,7 +50,7 @@ export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTi
         {count > 0 ? <span className="g-count-badge" aria-hidden="true">{count > 99 ? '99+' : count}</span> : null}
       </Link>
 
-      <Link to="/profile" className="flex-none rounded-full" aria-label={t('Open profile')}>
+      <Link to="/me" className="flex-none rounded-full" aria-label={t('Open profile')}>
         <GlassAvatar name={name} email={email} imageUrl={profileImageUrl} />
       </Link>
     </header>

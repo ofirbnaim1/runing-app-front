@@ -7,19 +7,19 @@ const labels = (items: { label: string }[]) => items.map((item) => item.label);
 
 test('athletes get Home, Calendar, Workouts, Progress and You in that order', () => {
   const items = buildPrimaryNavItems({ isAthlete: true, showCoach: false, showOwner: false });
-  assert.deepEqual(paths(items), ['/', '/calendar', '/workouts', '/compare', '/settings']);
+  assert.deepEqual(paths(items), ['/', '/calendar', '/workouts', '/compare', '/me']);
   assert.deepEqual(labels(items), ['Home', 'Calendar', 'Workouts', 'Progress', 'You']);
 });
 
 test('coaches get Today, Athletes, Calendar, Library, Payments and You', () => {
   const items = buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: false });
-  assert.deepEqual(paths(items), ['/planning', '/planning/athletes', '/planning/assignments', '/planning/templates', '/planning/payments', '/settings']);
+  assert.deepEqual(paths(items), ['/planning', '/planning/athletes', '/planning/assignments', '/planning/templates', '/planning/payments', '/me']);
   assert.deepEqual(labels(items), ['Today', 'Athletes', 'Calendar', 'Library', 'Payments', 'You']);
   assert.equal(items.find((item) => item.key === 'schedule')?.title, 'Calendar');
 });
 
 test('the global owner sees Owner, after the coach items when they also coach', () => {
-  assert.deepEqual(paths(buildPrimaryNavItems({ isAthlete: false, showCoach: false, showOwner: true })), ['/owner', '/settings']);
+  assert.deepEqual(paths(buildPrimaryNavItems({ isAthlete: false, showCoach: false, showOwner: true })), ['/owner', '/me']);
   assert.deepEqual(
     labels(buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: true })),
     ['Today', 'Athletes', 'Calendar', 'Library', 'Payments', 'Owner', 'You'],
@@ -34,7 +34,7 @@ test('an athlete with a coach workspace keeps one Coach entry', () => {
 });
 
 test('You is always present, even with no other access', () => {
-  assert.deepEqual(paths(buildPrimaryNavItems({ isAthlete: false, showCoach: false, showOwner: false })), ['/settings']);
+  assert.deepEqual(paths(buildPrimaryNavItems({ isAthlete: false, showCoach: false, showOwner: false })), ['/me']);
 });
 
 test('every visible label is short enough for the labelled dock', () => {
@@ -59,8 +59,10 @@ test('athlete sections keep their nested routes highlighted', () => {
   assert.equal(isPrimaryNavItemActive('/workouts', '/workout/123', true), true);
   assert.equal(isPrimaryNavItemActive('/workouts', '/workouts/scheduled/a1', true), true);
   assert.equal(isPrimaryNavItemActive('/calendar', '/calendar', true), true);
-  assert.equal(isPrimaryNavItemActive('/settings', '/profile', true), true);
-  assert.equal(isPrimaryNavItemActive('/settings', '/change-password', true), true);
+  assert.equal(isPrimaryNavItemActive('/me', '/profile', true), true);
+  assert.equal(isPrimaryNavItemActive('/me', '/settings', true), true);
+  assert.equal(isPrimaryNavItemActive('/me', '/me', true), true);
+  assert.equal(isPrimaryNavItemActive('/me', '/change-password', true), true);
   assert.equal(isPrimaryNavItemActive('/owner', '/owner/clubs', true), true);
   assert.equal(isPrimaryNavItemActive('/compare', '/compare', true), true);
   assert.equal(isPrimaryNavItemActive('/compare', '/weekly', true), true);

@@ -40,6 +40,8 @@ export type AthleteProfileEditorValues = {
   lthr?: string;
 };
 
+export type EditorSection = 'personal' | 'running' | 'bests' | 'goal';
+
 type PersonalBestErrors = Partial<Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string>>;
 export type RequiredEditorField = 'firstName' | 'lastName' | 'email' | 'basePace';
 type FieldErrors = Partial<Record<'firstName' | 'lastName' | 'email' | 'phone' | 'address' | 'workplaceName' | 'maxHr' | 'restingHr' | 'lthr' | 'goalTargetTime', string>>;
@@ -90,6 +92,12 @@ type AthleteProfileEditorSectionsProps = {
   surface?: 'legacy' | 'glass';
   /** Glass only: each card folds away (closed by default, the choice is remembered). Default off. */
   collapsibleCards?: boolean;
+  /** Which cards to render (default: all). The "You" screen edits identity and running details in separate sheets. */
+  sections?: ReadonlyArray<EditorSection>;
+  /** Cards render as inner tiles (no blur), for use inside a sheet. Default off. */
+  flat?: boolean;
+  /** Extra content at the end of the personal-details grid (e.g. the gender choice). */
+  personalExtra?: ReactNode;
 };
 
 type EditorCardProps = {
@@ -176,6 +184,9 @@ export function AthleteProfileEditorSections({
   showImageSection = true,
   surface = 'legacy',
   collapsibleCards = false,
+  sections,
+  flat = false,
+  personalExtra,
 }: AthleteProfileEditorSectionsProps) {
   const displayNamePreview = [values.firstName.trim(), values.lastName.trim()].filter(Boolean).join(' ').trim();
   const uid = useId();
@@ -190,7 +201,8 @@ export function AthleteProfileEditorSections({
   // Glass cards are plain divs: the shadcn Card utilities (bg-card, rounded-xl) would beat g-glass / g-card.
   const Surface = glass ? GlassSurfaceDiv : Card;
   const inputClass = glass ? GLASS_INPUT_CLASS : LEGACY_INPUT_CLASS;
-  const cardClass = (legacy: string) => (glass ? 'g-glass g-card g-pad-md flex min-w-0 flex-col gap-3' : legacy);
+  const cardClass = (legacy: string) => (glass ? (flat ? 'g-tile g-pad-md flex min-w-0 flex-col gap-3' : 'g-glass g-card g-pad-md flex min-w-0 flex-col gap-3') : legacy);
+  const showSection = (section: EditorSection) => !sections || sections.includes(section);
   const titleClass = glass ? 'g-h3' : 'text-sm font-semibold';
   const errorClass = glass ? 'text-xs text-[var(--g-negative)]' : 'text-xs text-red-300';
   const fieldId = (key: string) => `${uid}-${key}`;
@@ -275,6 +287,7 @@ export function AthleteProfileEditorSections({
         </Surface>
       ) : null}
 
+      {showSection('personal') ? (
       <EditorCard cardId="personal" title={t('Personal Details')} collapsible={collapsible} hasError={personalHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')} Surface={Surface} titleClass={titleClass}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -323,11 +336,14 @@ export function AthleteProfileEditorSections({
               />
             </div>
           ) : null}
+          {personalExtra}
         </div>
       </EditorCard>
+      ) : null}
 
       {showAthleteFields ? (
         <>
+          {showSection('running') ? (
           <EditorCard cardId="running" title={t('Running Details')} collapsible={collapsible} hasError={runningHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-2')} anchorId={glass ? 'running-details' : undefined} Surface={Surface} titleClass={titleClass}>
             {runningDetailsNote ? <p className="text-xs text-g-muted">{runningDetailsNote}</p> : null}
             <Label htmlFor={fieldId('basePace')}>{t('Threshold pace')}{requiredMark('basePace')}</Label>
@@ -389,7 +405,9 @@ export function AthleteProfileEditorSections({
               </>
             )}
           </EditorCard>
+          ) : null}
 
+          {showSection('bests') ? (
           <EditorCard cardId="bests" title={t('Personal Bests')} description={personalBestsNote ?? t('Use the format shown under each race. Leave optional results empty if unknown.')} collapsible={collapsible} hasError={bestsHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')} Surface={Surface} titleClass={titleClass}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
@@ -442,8 +460,9 @@ export function AthleteProfileEditorSections({
               </div>
             </div>
           </EditorCard>
+          ) : null}
 
-          {showGoalFields ? (
+          {showGoalFields && showSection('goal') ? (
             <EditorCard cardId="goal" title={t('Next Goal')} description={t('Set the race or target shown on your Dashboard.')} collapsible={collapsible} hasError={goalHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')} Surface={Surface} titleClass={titleClass}>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5 sm:col-span-2">

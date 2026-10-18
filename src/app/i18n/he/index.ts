@@ -25,6 +25,7 @@ import { schedulingHe } from './scheduling.ts';
 import { foundationHe } from './foundation.ts';
 import { homeHe } from './home.ts';
 import { activityDetailsHe } from './activityDetails.ts';
+import { meHe } from './me.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -55,6 +56,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   foundation: foundationHe,
   home: homeHe,
   activityDetails: activityDetailsHe,
+  me: meHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));

@@ -33,10 +33,10 @@ test('legacy zero values display as blank instead of a fake PB', () => {
 });
 
 test('profile submit stops before upload and save when time validation fails', () => {
-  const source = readFileSync(resolve(import.meta.dirname, '../screens/Profile.tsx'), 'utf8');
+  const source = readFileSync(resolve(import.meta.dirname, '../components/me/ProfileEditor.tsx'), 'utf8');
   const guard = source.indexOf('if (hasTimeErrors) return;');
   const upload = source.indexOf('const profileImageUrl = await uploadImageIfNeeded();');
-  const save = source.indexOf('updated = await updateMyProfile');
+  const save = source.indexOf('await updateMyProfile(directChanges)');
   // The coach-approval range check on the training anchors also runs before the upload.
   const metricRanges = source.indexOf('metricRangeError(edit.metric, edit.value)');
   assert.ok(guard > 0 && guard < upload && upload < save);
@@ -45,7 +45,7 @@ test('profile submit stops before upload and save when time validation fails', (
 
 test('profile editor includes field-specific examples and optional guidance', () => {
   const source = readFileSync(resolve(import.meta.dirname, '../components/profile/AthleteProfileEditorSections.tsx'), 'utf8');
-  const profileSource = readFileSync(resolve(import.meta.dirname, '../screens/Profile.tsx'), 'utf8');
+  const profileSource = readFileSync(resolve(import.meta.dirname, '../components/me/ProfileEditor.tsx'), 'utf8');
   assert.ok(profileSource.includes('05:30'));
   for (const example of ['26:32', '54:28', '2:05:56', '4:30:00', '1:55:00']) {
     assert.ok(source.includes(example));

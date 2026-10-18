@@ -16,6 +16,8 @@ export type CollapsibleCardProps = {
   /** Opens the card (without changing the remembered choice), e.g. when a field inside has an error. */
   forceOpen?: boolean;
   className?: string;
+  /** Called after the person opens or closes the card (not for forceOpen or the #hash opening). */
+  onToggle?: (open: boolean) => void;
   children: ReactNode;
 };
 
@@ -23,7 +25,7 @@ export type CollapsibleCardProps = {
  * A card whose body can be folded away. Disclosure pattern: the heading holds a real button with
  * aria-expanded and aria-controls. The body stays mounted (hidden) so form state is never lost.
  */
-export function CollapsibleCard({ cardId, storageId, title, description, defaultOpen = false, forceOpen = false, className, children }: CollapsibleCardProps) {
+export function CollapsibleCard({ cardId, storageId, title, description, defaultOpen = false, forceOpen = false, className, onToggle, children }: CollapsibleCardProps) {
   const uid = useId();
   const bodyId = `${uid}-body`;
   const [open, setOpen] = useState(() => readCardOpen(storageId ?? cardId, defaultOpen));
@@ -43,6 +45,7 @@ export function CollapsibleCard({ cardId, storageId, title, description, default
     const next = !expanded;
     setOpen(next);
     writeCardOpen(storageId ?? cardId, next);
+    onToggle?.(next);
   };
 
   return (

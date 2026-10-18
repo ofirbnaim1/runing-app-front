@@ -64,7 +64,7 @@ const coachItems = (): PrimaryNavItem[] => [
 ];
 
 const ownerItem = (): PrimaryNavItem => ({ key: 'owner', label: t('Owner'), title: t('Owner dashboard'), path: '/owner' });
-const youItem = (): PrimaryNavItem => ({ key: 'you', label: t('You'), title: t('Your profile and settings'), path: '/settings' });
+const youItem = (): PrimaryNavItem => ({ key: 'you', label: t('You'), title: t('Your profile and settings'), path: '/me' });
 // An athlete who also has a coach workspace keeps one way into it.
 const coachEntryItem = (): PrimaryNavItem => ({ key: 'coach', label: t('Coach'), title: t('Coach workspace'), path: '/planning' });
 
@@ -102,8 +102,8 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
       return pathname === path || pathname === '/week';
     case '/compare':
       return pathname === path || pathname === '/weekly';
-    case '/settings':
-      return pathname === path || pathname === '/profile' || pathname === '/change-password';
+    case '/me':
+      return pathname === path || pathname === '/settings' || pathname === '/profile' || pathname === '/change-password';
     case '/planning':
       if (showWorkouts) {
         // The athlete's single "Coach" entry covers the whole coach workspace.

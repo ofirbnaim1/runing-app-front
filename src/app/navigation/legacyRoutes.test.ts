@@ -44,7 +44,7 @@ test('only wired rows are mounted in routes.tsx; a wired path has no screen rout
 });
 
 test('the old athletes list keeps redirecting into Planning', () => {
-  assert.deepEqual(wiredLegacyRoutes().map((route) => [route.from, route.to]), [['/week', '/calendar'], ['/coach/athletes', '/planning/athletes']]);
+  assert.deepEqual(wiredLegacyRoutes().map((route) => [route.from, route.to]), [['/week', '/calendar'], ['/profile', '/me'], ['/settings', '/me'], ['/coach/athletes', '/planning/athletes']]);
 });
 
 test('resolveLegacyTarget keeps the old link query and hash', () => {

@@ -114,7 +114,7 @@ export function HealthDeclaration() {
   return (
     <div className="flex w-full min-w-0 flex-col gap-5 px-4 pb-10 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0" data-testid="health-declaration-screen">
       <PageHeader
-        leading={!required ? <PageBackNavigation fallback={{ to: '/settings', label: t('You') }} /> : null}
+        leading={!required ? <PageBackNavigation fallback={{ to: '/me', label: t('You') }} /> : null}
         eyebrow={clubName || undefined}
         title={t('Health declaration')}
         subtitle={t('Before you start, please read and sign the declaration.')}

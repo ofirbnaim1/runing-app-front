@@ -1416,6 +1416,24 @@ input[type='date'] {
     padding-top: 12px;
   }
 
+  /* Save / cancel row at the end of a form inside a sheet: stays in view while the form scrolls. */
+  .g-sheet-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+    padding-top: 14px;
+    padding-bottom: 2px;
+    background: linear-gradient(0deg, var(--g-surface-popover) 72%, transparent);
+  }
+
+  /* A segmented control that spans its container, options sharing the width (gender choice, short pickers). */
+  .g-seg-fill { display: flex; width: 100%; }
+  .g-seg-fill .g-seg-option { flex: 1 1 0; justify-content: center; height: 44px; }
+
   /* Page header. The large title stays in the page; once it scrolls out, a thin bar takes over (phones). */
   .g-page-title { scroll-margin-top: calc(env(safe-area-inset-top) + 56px); }
 
