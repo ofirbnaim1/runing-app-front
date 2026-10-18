@@ -36,11 +36,11 @@ test('the card has a legend, axes with units, a one-line explanation and the for
   assert.match(card, /min-h-11/);
 });
 
-test('the coach hub loads its counts from one summary request', () => {
+test('the coach hub loads the dashboard and the pending proposals, and no longer the planning counts', () => {
   const hub = read('src/app/screens/PlanningDashboard.tsx');
-  assert.match(hub, /getCoachPlanningSummary\(\)/);
-  assert.doesNotMatch(hub, /getPlanningAthletes|getPlanningGroups|getWorkoutTemplates|listCoachAssignments/);
-  assert.match(hub, /assignments: summary\.scheduledThisWeek/);
+  assert.match(hub, /getCoachDashboard\(/);
+  assert.match(hub, /fetchCoachMetricProposals\(\{ status: 'pending' \}\)/);
+  assert.doesNotMatch(hub, /getPlanningAthletes|getPlanningGroups|getWorkoutTemplates|listCoachAssignments|getCoachPlanningSummary/);
   const coach = read('src/app/api/coach.ts');
   assert.match(coach, /cachedGet<CoachPlanningSummaryResponse>\('\/api\/coach\/planning-summary'\)/);
   assert.match(coach, /`\/api\/coach\/athletes\/\$\{encodeURIComponent\(athleteId\)\}\/fitness`/);

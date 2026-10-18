@@ -12,7 +12,6 @@ import { GroupsAndClub } from "./screens/GroupsAndClub";
 import { PlanningTemplates } from "./screens/PlanningTemplates";
 import { PlanningPlannedWorkouts } from "./screens/PlanningPlannedWorkouts";
 import { PlanningAssignments } from "./screens/PlanningAssignments";
-import { PlanningDay } from "./screens/PlanningDay";
 import { PlanningAthleteView } from "./screens/PlanningAthleteView";
 import { PlanningRaceCalculator } from "./screens/PlanningRaceCalculator";
 import { PlanningPayments } from "./screens/PlanningPayments";
@@ -374,10 +373,6 @@ export const router = createBrowserRouter([
       {
         path: "/planning/assignments",
         element: <CoachRoute><PlanningAssignments /></CoachRoute>,
-      },
-      {
-        path: "/planning/day",
-        element: <CoachRoute><PlanningDay /></CoachRoute>,
       },
       {
         path: "/planning/athlete-view",

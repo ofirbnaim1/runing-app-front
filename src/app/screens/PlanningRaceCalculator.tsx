@@ -239,7 +239,7 @@ export function PlanningRaceCalculator() {
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pb-24 pt-6 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader
-        leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Planning') }} />}
+        leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />}
         title={t('Race calculator')}
         subtitle={t('Predict race times and training paces, then plan the race km by km.')}
       />

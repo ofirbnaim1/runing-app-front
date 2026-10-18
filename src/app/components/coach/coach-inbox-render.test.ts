@@ -43,9 +43,9 @@ test('the Today inbox renders one row per reason with its action and Mark handle
     const render = (props: Record<string, unknown>) =>
       renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ui.CoachTodayInbox as never, props as never)));
 
-    const html = render({ needsAttention, upcoming, canMarkHandled: true, back });
-    assert.match(html, />Today</);
-    assert.match(html, /3 to handle/);
+    const html = render({ needsAttention, canMarkHandled: true, back });
+    assert.match(html, />To handle</);
+    assert.match(html, /g-badge-bad">3</);
     // Pain first, then the missed workouts, then nothing planned; each with its action.
     const pain = html.indexOf('Reported pain');
     const missed = html.indexOf('2 missed workouts');
@@ -55,8 +55,11 @@ test('the Today inbox renders one row per reason with its action and Mark handle
     assert.match(html, /Tempo 6 km/);
     assert.match(html, /Check in about the pain/);
     assert.match(html, /Check in about the missed runs/);
-    assert.match(html, /href="\/planning\/assignments\?athleteId=a-ben"[^>]*>Schedule workouts</);
-    assert.equal(html.match(/Mark handled<\/button>/g)?.length, 3);
+    // One short action per row; the long wording stays in the title.
+    assert.match(html, /href="\/planning\/assignments\?athleteId=a-ben"[^>]*>Schedule<\/a>/);
+    assert.match(html, /title="Schedule workouts"/);
+    assert.match(html, /focus=conversation"[^>]*>Reply<\/a>/);
+    assert.equal(html.match(/data-today-handle/g)?.length, 3);
     assert.match(html, /<time class="g-small g-muted" datetime="2026-10-14T06:30:00Z">/i);
     // The reason badge: tone class, an icon and the words.
     assert.match(html, /g-badge-bad[^"]*"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>Reported pain<\/span>/);
@@ -66,16 +69,28 @@ test('the Today inbox renders one row per reason with its action and Mark handle
     assert.doesNotMatch(html, /All clear/);
 
     // Nothing open: all clear, with the next sessions.
-    const clear = render({ needsAttention: [needsAttention[0]].map((item) => ({ ...item, reasons: [], attentionItems: item.attentionItems.map((entry) => ({ ...entry, handled: true })) })), upcoming, canMarkHandled: true, back });
+    const clear = render({ needsAttention: [needsAttention[0]].map((item) => ({ ...item, reasons: [], attentionItems: item.attentionItems.map((entry) => ({ ...entry, handled: true })) })), canMarkHandled: true, back });
+    assert.match(clear, /Everything is handled/);
     assert.match(clear, /All clear\. Nobody needs you right now\./);
-    assert.match(clear, /Intervals 6×800/);
     assert.match(clear, /Show handled \(3\)/);
-    assert.doesNotMatch(clear, /to handle/);
+
+    // Metric and race proposals sit in the same list with one Approve action each.
+    const proposal = (id: string, reason: string) => ({
+      proposalId: id, athleteId: 'a-ben', athleteName: 'Ben Cohen', metric: 'maxHr', unit: 'bpm', proposedValue: 190, currentValue: 188,
+      source: 'garmin', reason, status: 'pending', createdAt: '2026-10-18T08:00:00Z', decidedAt: null, appliedValue: null, rejectReason: null,
+    });
+    const withProposals = render({ needsAttention, proposals: [proposal('p1', 'garmin_vo2max'), proposal('p2', 'race_result')], canMarkHandled: true, back });
+    assert.match(withProposals, /Metric to approve/);
+    assert.match(withProposals, /Race to approve/);
+    assert.equal(withProposals.match(/data-kind="proposal"/g)?.length, 2);
+    assert.match(withProposals, /g-badge-bad">5</);
+    // A past week never offers approvals.
+    assert.doesNotMatch(render({ needsAttention, proposals: [proposal('p1', 'garmin_vo2max')], canMarkHandled: false, back }), /Metric to approve/);
 
     // A past week is read-only.
-    const past = render({ needsAttention, upcoming, canMarkHandled: false, back });
+    const past = render({ needsAttention, canMarkHandled: false, back });
     assert.match(past, /Needs attention that week/);
-    assert.doesNotMatch(past, /Mark handled<\/button>/);
+    assert.doesNotMatch(past, /data-today-handle/);
     assert.match(past, /Check in about the pain/);
   } finally {
     await server.close();

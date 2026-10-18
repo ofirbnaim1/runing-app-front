@@ -1,25 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { getCoachDayReport, markCoachWorkoutSeen } from '../api/coach';
-import { toApiError } from '../api/client';
-import type { CoachDayReportResponse } from '../api/day-report-contracts';
-import { DayAthleteCard, type DayCardAction } from '../components/coach/DayAthleteCard';
+import { getCoachDayReport, markCoachWorkoutSeen } from '../../api/coach';
+import { toApiError } from '../../api/client';
+import type { CoachDayReportResponse } from '../../api/day-report-contracts';
+import { DayAthleteCard, type DayCardAction } from './DayAthleteCard';
 import {
   GlassCard,
   GlassEmptyState,
   GlassLoadingState,
-  PageHeader,
   ProgressBar,
   Ring,
   StatusGlyph,
   ToneBadge,
-} from '../components/glass';
-import { getLocale, t, tn } from '../i18n/i18n.ts';
-import { withBackNavigation } from '../navigation/backNavigation';
-import { getPlanningSession } from '../planning-session';
-import { isEndpointUnavailable, toLocalIsoDay } from '../utils/coachGlass';
-import { AppSelect } from '../components/glass';
+} from '../glass';
+import { getLocale, t, tn } from '../../i18n/i18n.ts';
+import { withBackNavigation } from '../../navigation/backNavigation';
+import { getPlanningSession } from '../../planning-session';
+import { isEndpointUnavailable, toLocalIsoDay } from '../../utils/coachGlass';
+import { AppSelect } from '../glass';
 import {
   DAY_FILTER_LABELS,
   DAY_FILTERS,
@@ -30,8 +29,7 @@ import {
   filterDayRows,
   formatDeviation,
   getCompletionPercent,
-  getDayTitle,
-  getDeviationTone,
+    getDeviationTone,
   isDaySort,
   isRunUnseen,
   isWorkoutUnseen,
@@ -42,7 +40,7 @@ import {
   sortDayRows,
   type DayFilter,
   type DaySort,
-} from '../utils/dayReport';
+} from '../../utils/dayReport';
 
 type LoadState =
   | { status: 'loading' }
@@ -82,7 +80,8 @@ function CountRow({ label, value, tone }: { label: string; value: number; tone: 
   );
 }
 
-export function PlanningDay() {
+/** The "Today's workouts" part of the coach Today screen: who runs on a day, what was planned, what was done. */
+export function DayReportPanel({ onCountChange }: { onCountChange?: (count: number | null) => void }) {
   const navigate = useNavigate();
   const { clubId } = getPlanningSession();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -121,7 +120,12 @@ export function PlanningDay() {
 
   const goToDate = useCallback((next: string) => {
     setFilter('all');
-    setSearchParams(next === todayIso ? {} : { date: next }, { replace: true });
+    setSearchParams((current) => {
+      const params = new URLSearchParams(current);
+      if (next === todayIso) params.delete('date');
+      else params.set('date', next);
+      return params;
+    }, { replace: true });
   }, [setSearchParams, todayIso]);
 
   const data = state.status === 'ready' ? state.data : null;
@@ -133,6 +137,8 @@ export function PlanningDay() {
   const summary = data?.summary;
   const completionPercent = summary ? getCompletionPercent(summary) : null;
   const here = buildDayPath(date, todayIso);
+  const plannedWorkouts = isToday ? (summary?.workoutsPlanned ?? null) : null;
+  useEffect(() => { onCountChange?.(plannedWorkouts); }, [plannedWorkouts, onCountChange]);
 
   // Opening a finished workout clears its dot at once; the server call is idempotent and best-effort.
   const markSeen = (action: DayCardAction) => {
@@ -148,7 +154,7 @@ export function PlanningDay() {
 
   const openAction = (action: DayCardAction) => {
     markSeen(action);
-    const back = { to: here, label: t('Training day') };
+    const back = { to: here, label: t('Today') };
     const common = { clubId, athleteEmail: action.athlete.email, source: 'coach-day-report' };
     if (action.kind === 'run') {
       navigate(`/workout/${action.run.activityId}`, {
@@ -194,45 +200,41 @@ export function PlanningDay() {
   const hasGroups = (data?.groups.length ?? 0) > 0;
 
   return (
-    <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-6 pt-4 lg:gap-5 lg:px-0 lg:pb-2 lg:pt-0">
-      <PageHeader
-        eyebrow={isToday ? t('Today') : undefined}
-        title={getDayTitle(evening)}
-        subtitle={(
-          <>
+    <div className="flex min-w-0 flex-col gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 flex-col">
+          <h2 className="g-h3 m-0">{evening ? t('Day summary') : t("Today's workouts")}</h2>
+          <p className="g-small g-sub m-0">
             {formatFullDay(date)}
             {data ? ` · ${describeDayHeadline(data.summary, data.isFuture)}` : ''}
-          </>
-        )}
-        actions={(
-          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto" role="group" aria-label={`${t('Day')}: ${formatFullDay(date)}`}>
-            {/* One pill: previous · date · next. Full width on phones so the thumbs reach both arrows. */}
-            <div className="g-seg flex-1 items-center justify-between sm:flex-none">
-              <button type="button" className="g-seg-option h-9 px-2.5" aria-label={t('Previous day')} onClick={() => goToDate(shiftDay(date, -1))}>
-                <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-              </button>
-              <span className="g-small min-w-0 flex-1 truncate px-1 text-center font-semibold text-g-text-2" aria-live="polite">
-                {formatShortDay(date)}
-              </span>
-              <button type="button" className="g-seg-option h-9 px-2.5" aria-label={t('Next day')} onClick={() => goToDate(shiftDay(date, 1))}>
-                <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
-              </button>
-            </div>
-            {!isToday ? (
-              <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => goToDate(todayIso)}>{t('Today')}</button>
-            ) : null}
-            <button
-              type="button"
-              className="g-icon-btn shrink-0"
-              aria-label={t('Refresh')}
-              disabled={state.status === 'loading'}
-              onClick={() => setReloadKey((value) => value + 1)}
-            >
-              <RefreshCw className={`h-4 w-4 ${state.status === 'loading' ? 'animate-spin' : ''}`} aria-hidden="true" />
+          </p>
+        </div>
+        <div className="flex min-w-0 items-center gap-2" role="group" aria-label={`${t('Day')}: ${formatFullDay(date)}`}>
+          <div className="g-seg flex-1 items-center justify-between sm:flex-none">
+            <button type="button" className="g-seg-option h-9 px-2.5" aria-label={t('Previous day')} onClick={() => goToDate(shiftDay(date, -1))}>
+              <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
+            </button>
+            <span className="g-small min-w-0 flex-1 truncate px-1 text-center font-semibold text-g-text-2" aria-live="polite">
+              {formatShortDay(date)}
+            </span>
+            <button type="button" className="g-seg-option h-9 px-2.5" aria-label={t('Next day')} onClick={() => goToDate(shiftDay(date, 1))}>
+              <ChevronRight className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
             </button>
           </div>
-        )}
-      />
+          {!isToday ? (
+            <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => goToDate(todayIso)}>{t('Today')}</button>
+          ) : null}
+          <button
+            type="button"
+            className="g-icon-btn shrink-0"
+            aria-label={t('Refresh')}
+            disabled={state.status === 'loading'}
+            onClick={() => setReloadKey((value) => value + 1)}
+          >
+            <RefreshCw className={`h-4 w-4 ${state.status === 'loading' ? 'animate-spin' : ''}`} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
 
       {state.status === 'loading' ? (
         <GlassLoadingState label={t('Loading the training day...')} />
@@ -361,7 +363,7 @@ export function PlanningDay() {
                   action={<button type="button" className="g-btn g-btn-sm" onClick={() => { setFilter('all'); setGroupId(''); }}>{t('Show everyone')}</button>}
                 />
               ) : (
-                <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0 lg:grid-cols-2 xl:grid-cols-3">
+                <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0 xl:grid-cols-2">
                   {visible.map((athlete) => (
                     <DayAthleteCard key={athlete.athleteId} athlete={athlete} athleteLink={athleteLink(athlete.athleteId)} onOpen={openAction} />
                   ))}

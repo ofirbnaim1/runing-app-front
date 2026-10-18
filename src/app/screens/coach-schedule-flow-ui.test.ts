@@ -12,14 +12,11 @@ test('the coach hub no longer sends coaches to Planned Workouts; the route stays
   assert.equal(hub.includes('/planning/planned-workouts'), false);
   assert.equal(hub.includes('Planned Workouts'), false);
   assert.equal(hub.includes('getPlannedWorkouts'), false);
-  // "New workout" opens the Library builder (topbar and quick action).
+  // "New workout" opens the Library builder from the top bar.
   assert.match(hub, /<Link className="g-btn g-btn-accent g-btn-sm" to="\/planning\/templates" state=\{NEW_LIBRARY_WORKOUT_STATE\}>\{t\('New workout'\)\}<\/Link>/);
-  assert.match(hub, /\{ key: 'new', label: tk\('New workout'\), path: '\/planning\/templates', state: NEW_LIBRARY_WORKOUT_STATE,/);
-  assert.match(hub, /<Link key=\{action\.key\} to=\{action\.path\} state=\{action\.state\}/);
-  // One glossary on the hub cards.
-  assert.match(hub, /title: tk\('Workout Library'\)/);
-  assert.match(hub, /title: tk\('Scheduled Workouts'\)/);
-  assert.equal(/planned workouts/i.test(hub.slice(hub.indexOf('const baseCards'), hub.indexOf('type DashboardState'))), false);
+  // The tool cards and quick actions are gone: the menu already leads to those screens.
+  assert.equal(hub.includes('Workout Library'), false);
+  assert.equal(hub.includes('Scheduled Workouts'), false);
 
   assert.match(routes, /path: "\/planning\/planned-workouts",\s*element: <CoachRoute><PlanningPlannedWorkouts \/><\/CoachRoute>/);
 });

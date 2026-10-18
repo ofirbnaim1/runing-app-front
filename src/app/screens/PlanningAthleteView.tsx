@@ -850,7 +850,7 @@ export function PlanningAthleteView() {
           leading={(
             <PageBackNavigation
               fallback={{ to: '/planning/athletes', label: t('Athletes') }}
-              allowedOrigins={[{ to: '/planning', label: t('Planning') }]}
+              allowedOrigins={[{ to: '/planning', label: t('Today') }]}
             />
           )}
           eyebrow={isAthleteMode && selectedAthlete ? t('Athlete') : overviewMode === 'group' && selectedGroup ? t('Group') : undefined}

@@ -6,7 +6,8 @@ import type { CoachDayAthlete, CoachDayFlag, CoachDayUnplannedRun, CoachDayWorko
 import type { ExecutionStatus } from '../api/execution-status';
 import { shiftIsoDate } from './coachGlass.ts';
 
-export const DAY_ROUTE = '/planning/day';
+/** The Today screen, "Today's workouts" tab (the old /planning/day redirects here). */
+export const DAY_ROUTE = '/planning?tab=day';
 
 /** Within this many percent of the plan is "on plan" (green). */
 export const DEVIATION_GOOD_PERCENT = 10;
@@ -181,9 +182,9 @@ export function normalizeDayParam(value: string | null | undefined, todayIso: st
   return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== text ? todayIso : text;
 }
 
-/** `/planning/day`, with `?date=` unless it is today. */
+/** `/planning?tab=day`, with `&date=` unless it is today. */
 export function buildDayPath(date: string, todayIso: string): string {
-  return date && date !== todayIso ? `${DAY_ROUTE}?date=${date}` : DAY_ROUTE;
+  return date && date !== todayIso ? `${DAY_ROUTE}&date=${date}` : DAY_ROUTE;
 }
 
 export function shiftDay(date: string, delta: number): string {
