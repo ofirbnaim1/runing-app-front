@@ -88,6 +88,7 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
     for (const row of rows) {
       const item = buildSettingsItems(row.athleteId, drafts[row.athleteId], contexts.get(row.athleteId));
       if (item === 'invalid') { setError(t('Enter a target between 1 and 300 km for {name}', { name: row.name })); return; }
+      if (item === 'invalid_hr') { setError(t('Enter a heart-rate range (low-high bpm) for {name}', { name: row.name })); return; }
       if (item) items.push(item);
     }
     if (items.length === 0) { onOpenChange(false); return; }
@@ -120,6 +121,7 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
       title={t('Weekly targets')}
       description={t('Target, rest days and easy-run target for every athlete.')}
       size="xl"
+      className="md:max-w-5xl"
       footer={footer}
       dismissible={!saving}
       data-testid="weekly-targets-sheet"
@@ -152,8 +154,9 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
           <button type="button" className="g-btn g-btn-sm" disabled={quickTargets.length === 0} onClick={() => applyQuick((_id, ctx, draft) => adjustTarget(draft, ctx, 1.05))}><span dir="ltr">+5%</span></button>
           <button type="button" className="g-btn g-btn-sm" disabled={quickTargets.length === 0} onClick={() => applyQuick((_id, ctx, draft) => adjustTarget(draft, ctx, 0.9))}><span dir="ltr">&#8206;-10%</span></button>
           <input
-            className="g-input !h-9 w-24 !px-2 text-[16px]"
+            className="g-input g-num !h-9 w-24 !px-2 text-[16px]"
             inputMode="decimal"
+            placeholder={t('km')}
             value={groupTarget}
             onChange={(event) => setGroupTarget(event.target.value)}
             aria-label={groupActive ? t('Group target (km)') : t('Target for the selected (km)')}
@@ -175,7 +178,7 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
         <div className="min-w-0 overflow-x-auto">
           <table className="w-full min-w-[44rem] border-separate border-spacing-0 text-start" data-testid="weekly-targets-table">
             <thead>
-              <tr className="t-caption text-g-muted">
+              <tr className="t-caption whitespace-nowrap text-g-muted">
                 <th scope="col" className="w-10 px-2 py-2 text-start">
                   <Checkbox checked={allSelected} onCheckedChange={(on) => setSelected(on === true ? rows.map((row) => row.athleteId) : [])} aria-label={t('Select all athletes')} />
                 </th>
@@ -244,6 +247,25 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
                           { value: 'hr', label: t('Heart rate') },
                         ]}
                       />
+                      {draft.easyMode === 'hr' ? (
+                        <div className="mt-1.5 flex items-center gap-1" dir="ltr">
+                          <input
+                            className="g-input g-num !h-9 w-16 !px-2 text-center text-[16px]"
+                            inputMode="numeric"
+                            value={draft.hrLow}
+                            onChange={(event) => patch(row.athleteId, { hrLow: event.target.value })}
+                            aria-label={t('Lowest heart rate of {name}', { name: row.name })}
+                          />
+                          <span className="text-g-muted" aria-hidden="true">–</span>
+                          <input
+                            className="g-input g-num !h-9 w-16 !px-2 text-center text-[16px]"
+                            inputMode="numeric"
+                            value={draft.hrHigh}
+                            onChange={(event) => patch(row.athleteId, { hrHigh: event.target.value })}
+                            aria-label={t('Highest heart rate of {name}', { name: row.name })}
+                          />
+                        </div>
+                      ) : null}
                     </td>
                   </tr>
                 );

@@ -466,13 +466,14 @@ export function CoachBoard({
 
   const editorGroup = (cell: { athleteId: string; date: string }) =>
     (autofill.results.get(cell.athleteId)?.suggestions ?? []).filter((item) => item.date === cell.date);
-  const renderEditor = (athleteId: string, date: string) => {
+  const renderEditor = (athleteId: string, date: string, inSheet = false) => {
     const group = editorGroup({ athleteId, date });
     if (group.length === 0) return null;
     return (
       <SuggestionEditor
         key={`${athleteId}|${date}|${group.map((item) => `${item.slot}${item.km}`).join(',')}`}
         athleteName={athleteName(athleteId)}
+        inSheet={inSheet}
         targetKm={autofill.results.get(athleteId)?.targetKm ?? null}
         date={date}
         group={group}
@@ -833,11 +834,11 @@ export function CoachBoard({
         <BottomSheet
           open={editing !== null && editorGroup(editing).length > 0}
           onOpenChange={(open) => { if (!open) setEditing(null); }}
-          title={t('Edit the suggested run')}
+          title={editing && editorGroup(editing)[0]?.kind === 'long' ? t('Edit the long run') : t('Edit the suggested run')}
           size="md"
           data-testid="suggestion-editor-sheet"
         >
-          {editing ? renderEditor(editing.athleteId, editing.date) : null}
+          {editing ? renderEditor(editing.athleteId, editing.date, true) : null}
         </BottomSheet>
       ) : null}
 

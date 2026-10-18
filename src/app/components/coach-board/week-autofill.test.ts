@@ -307,12 +307,13 @@ test('splitByWeight sums exactly', () => {
 test('apply run: names, LTR codes, rounded km', () => {
   const result = run({ athlete: { targetKm: 100 }, assignments: [quality(0, 10), quality(2, 10), quality(4, 10)] });
   const long = toApplyRun(result.suggestions.find((item) => item.kind === 'long')!);
-  assert.equal(long.name, 'ריצה ארוכה קלה');
+  assert.equal(long.name, 'ריצה ארוכה 26 ק"מ');
   assert.equal(long.code, 'LNG · 26K');
   assert.equal(long.distanceKm, 26);
-  assert.equal(describeRunName('easy', 'morning'), 'ריצה קלה · בוקר');
-  assert.equal(describeRunName('easy', 'evening'), 'ריצה קלה · ערב');
-  assert.equal(describeRunName('easy', 'single'), 'ריצה קלה');
+  assert.equal(describeRunName('easy', 'morning', 8), 'ריצה קלה 8 ק"מ · בוקר');
+  assert.equal(describeRunName('easy', 'evening', 6), 'ריצה קלה 6 ק"מ · ערב');
+  assert.equal(describeRunName('easy', 'single', 10), 'ריצה קלה 10 ק"מ');
+  assert.equal(describeRunName('long', 'single', 26), 'ריצה ארוכה 26 ק"מ');
   assert.equal(describeRunCode('easy', 8), 'EAS · 8K');
 });
 

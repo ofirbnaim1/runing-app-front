@@ -239,6 +239,8 @@ function KmStepper({ label, value, onChange }: { label: string; value: string; o
 
 export type SuggestionEditorProps = {
   athleteName: string;
+  /** Inside a bottom sheet, whose header already carries the title. */
+  inSheet?: boolean;
   targetKm: number | null;
   date: string;
   /** The suggestions of that athlete on that day (one run, or morning + evening). */
@@ -249,7 +251,7 @@ export type SuggestionEditorProps = {
   onDelete: () => void;
 };
 
-export function SuggestionEditor({ athleteName, targetKm, date, group, days, onSave, onDelete }: SuggestionEditorProps) {
+export function SuggestionEditor({ athleteName, inSheet = false, targetKm, date, group, days, onSave, onDelete }: SuggestionEditorProps) {
   const first = group[0];
   const evening = group.find((item) => item.slot === 'evening');
   const main = group.find((item) => item.slot !== 'evening') ?? first;
@@ -292,7 +294,7 @@ export function SuggestionEditor({ athleteName, targetKm, date, group, days, onS
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="suggestion-editor">
       <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="g-h3 break-words">{kind === 'long' ? t('Edit the long run') : t('Edit the suggested run')}</span>
+        {inSheet ? null : <span className="g-h3 break-words">{kind === 'long' ? t('Edit the long run') : t('Edit the suggested run')}</span>}
         <span className="g-small g-muted break-words">{athleteName} · {formatDayLabel(date)}</span>
       </div>
 

@@ -4,10 +4,10 @@ import type { Dictionary } from '../i18n.ts';
 // Keys are the English source strings.
 export const weekAutofillHe: Dictionary = {
   // Names of the runs the approval creates
-  'Easy run': 'ריצה קלה',
-  'Easy long run': 'ריצה ארוכה קלה',
-  'Easy run · morning': 'ריצה קלה · בוקר',
-  'Easy run · evening': 'ריצה קלה · ערב',
+  'Easy run {km} km': 'ריצה קלה {km} ק"מ',
+  'Long run {km} km': 'ריצה ארוכה {km} ק"מ',
+  'Easy run {km} km · morning': 'ריצה קלה {km} ק"מ · בוקר',
+  'Easy run {km} km · evening': 'ריצה קלה {km} ק"מ · ערב',
 
   // Board header and menu
   'Show suggestions': 'הצגת הצעות',
@@ -92,13 +92,16 @@ export const weekAutofillHe: Dictionary = {
   'Apply to the group': 'החלה על הקבוצה',
   'Apply to selected': 'החלה על המסומנים',
   'Select all athletes': 'בחירת כל המתאמנים',
-  'Last week target': 'יעד שבוע שעבר',
-  'Last week done': 'בוצע שבוע שעבר',
+  'Last week target': 'יעד קודם',
+  'Last week done': 'בוצע קודם',
   'Target (km)': 'יעד (ק"מ)',
   'Rest days': 'ימי מנוחה',
   'Easy-run target': 'יעד לריצה קלה',
   'Target for {name} (km)': 'יעד עבור {name} (ק"מ)',
   'Rest days of {name}': 'ימי מנוחה של {name}',
   'Easy-run target of {name}': 'יעד לריצה קלה של {name}',
+  'Lowest heart rate of {name}': 'דופק תחתון של {name}',
+  'Highest heart rate of {name}': 'דופק עליון של {name}',
+  'Enter a heart-rate range (low-high bpm) for {name}': 'יש להזין טווח דופק (נמוך–גבוה) עבור {name}',
   'Enter a target between 1 and 300 km for {name}': 'יש להזין יעד בין 1 ל-300 ק"מ עבור {name}',
 };

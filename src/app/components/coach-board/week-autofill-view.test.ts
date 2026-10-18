@@ -72,6 +72,9 @@ test('weekly targets: only changed fields are sent', () => {
   assert.deepEqual(buildSettingsItems('a1', { ...draft, restWeek: [2, 5] }, context), { athleteId: 'a1', restDaysThisWeek: [2, 5] });
   assert.deepEqual(buildSettingsItems('a1', { ...draft, restStanding: [] , easyMode: 'hr' }, context), { athleteId: 'a1', restDays: [], easyTargetMode: 'hr' });
   assert.equal(buildSettingsItems('a1', { ...draft, target: 'x' }, context), 'invalid');
+  assert.deepEqual(buildSettingsItems('a1', { ...draft, easyMode: 'hr', hrLow: '148', hrHigh: '156' }, context),
+    { athleteId: 'a1', easyTargetMode: 'hr', easyHrLow: 148, easyHrHigh: 156 });
+  assert.equal(buildSettingsItems('a1', { ...draft, easyMode: 'hr', hrLow: '160', hrHigh: '150' }, context), 'invalid_hr');
 });
 
 test('quick actions adjust from the typed target, else last week', () => {

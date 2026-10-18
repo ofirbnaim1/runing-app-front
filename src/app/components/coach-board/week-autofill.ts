@@ -543,11 +543,12 @@ export function moveSuggestionDay(locks: AthleteLocks, shown: readonly AutofillS
 
 // ---- naming and the apply payload -------------------------------------------------------------------
 
-export function describeRunName(kind: AutofillKind, slot: AutofillSlot): string {
-  if (kind === 'long') return t('Easy long run');
-  if (slot === 'morning') return t('Easy run · morning');
-  if (slot === 'evening') return t('Easy run · evening');
-  return t('Easy run');
+export function describeRunName(kind: AutofillKind, slot: AutofillSlot, km: number): string {
+  const rounded = Math.round(km);
+  if (kind === 'long') return t('Long run {km} km', { km: rounded });
+  if (slot === 'morning') return t('Easy run {km} km · morning', { km: rounded });
+  if (slot === 'evening') return t('Easy run {km} km · evening', { km: rounded });
+  return t('Easy run {km} km', { km: rounded });
 }
 
 /** LTR code such as "EAS · 8K" or "LNG · 26K". */
@@ -561,7 +562,7 @@ export function toApplyRun(item: AutofillSuggestion): WeekAutofillApplyRun {
     distanceKm: Math.round(item.km),
     kind: item.kind,
     slot: item.slot,
-    name: describeRunName(item.kind, item.slot),
+    name: describeRunName(item.kind, item.slot, item.km),
     code: describeRunCode(item.kind, item.km),
     target: item.target,
   };

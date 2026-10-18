@@ -9,6 +9,9 @@ export type TargetDraft = {
   restWeek: number[];
   restStanding: number[];
   easyMode: AutofillEasyMode;
+  /** The athlete's easy heart-rate band (bpm), edited when the mode is heart rate. */
+  hrLow: string;
+  hrHigh: string;
 };
 
 export function draftFromContext(ctx: WeekAutofillAthleteContext | undefined): TargetDraft {
@@ -17,18 +20,26 @@ export function draftFromContext(ctx: WeekAutofillAthleteContext | undefined): T
     restWeek: [...(ctx?.restDaysThisWeek ?? ctx?.restDays ?? [])].sort(),
     restStanding: [...(ctx?.restDays ?? [])].sort(),
     easyMode: ctx?.easyTarget?.mode ?? 'pace',
+    hrLow: String(ctx?.easyTarget?.hrLow ?? 150),
+    hrHigh: String(ctx?.easyTarget?.hrHigh ?? 155),
   };
 }
 
 const sameDays = (a: readonly number[], b: readonly number[]) =>
   a.length === b.length && [...a].sort().every((value, index) => value === [...b].sort()[index]);
 
-/** The changed fields of one athlete; null when nothing changed, 'invalid' when the target text is not a distance. */
+const parseBpm = (text: string) => {
+  const value = Number(text.trim());
+  return Number.isInteger(value) && value >= 80 && value <= 230 ? value : null;
+};
+
+/** The changed fields of one athlete; null when nothing changed, 'invalid' when the target is not a distance,
+ * 'invalid_hr' when the heart-rate band is not a low-high pair of beats per minute. */
 export function buildSettingsItems(
   athleteId: string,
   draft: TargetDraft | undefined,
   ctx: WeekAutofillAthleteContext | undefined,
-): WeekAutofillSettingsItem | null | 'invalid' {
+): WeekAutofillSettingsItem | null | 'invalid' | 'invalid_hr' {
   if (!draft || !ctx) return null;
   const item: WeekAutofillSettingsItem = { athleteId };
   let changed = false;
@@ -41,6 +52,12 @@ export function buildSettingsItems(
   if (!sameDays(draft.restWeek, weekBaseline)) { item.restDaysThisWeek = draft.restWeek; changed = true; }
   if (!sameDays(draft.restStanding, ctx.restDays ?? [])) { item.restDays = draft.restStanding; changed = true; }
   if (draft.easyMode !== ctx.easyTarget.mode) { item.easyTargetMode = draft.easyMode; changed = true; }
+  if (draft.easyMode === 'hr') {
+    const low = parseBpm(draft.hrLow);
+    const high = parseBpm(draft.hrHigh);
+    if (low == null || high == null || low >= high) return 'invalid_hr';
+    if (low !== ctx.easyTarget.hrLow || high !== ctx.easyTarget.hrHigh) { item.easyHrLow = low; item.easyHrHigh = high; changed = true; }
+  }
   return changed ? item : null;
 }
 
