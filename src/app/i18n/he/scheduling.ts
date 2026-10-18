@@ -37,4 +37,8 @@ export const schedulingHe: Dictionary = {
   'Runs nobody scheduled.': 'ריצות שאף אחד לא תיזמן.',
   '{count} runs': { one: 'ריצה אחת', two: 'שתי ריצות', other: '{count} ריצות' },
   'No unplanned runs in these dates.': 'אין ריצות לא מתוכננות בתאריכים האלה.',
+
+  // Structure chart details (hover / tap)
+  'Until the lap button is pressed': 'עד לחיצה על כפתור ההקפה',
+  'Repetition {index} of {total}': 'חזרה {index} מתוך {total}',
 };

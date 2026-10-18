@@ -1,7 +1,8 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
-import { t, tk, tn } from '../../i18n/i18n.ts';
+import { t, tn } from '../../i18n/i18n.ts';
+import { describeSegment, segmentSummaryLine } from './segment-details';
 import { formatDistance, formatDuration } from './workout-step-utils';
 import {
   formatApproxTotal,
@@ -14,12 +15,6 @@ const SEGMENT_BACKGROUND: Record<StepIntensity, string> = {
   recovery: 'rgba(147, 164, 255, 0.30)',
   easy: 'var(--g-z2)',
   hard: 'var(--g-partial)',
-};
-
-const INTENSITY_LABEL: Record<StepIntensity, string> = {
-  recovery: tk('Warm-up, recovery and cool-down'),
-  easy: tk('Easy running'),
-  hard: tk('Hard running'),
 };
 
 type WorkoutStructureBarProps = {
@@ -45,16 +40,90 @@ export function WorkoutStructureBar({ segments, height = 22, className, ariaLabe
 
   const hardCount = segments.filter((segment) => segment.intensity === 'hard').length;
   const label = ariaLabel ?? t('Workout structure: {steps} steps, {hard} hard', { steps: segments.length, hard: hardCount });
+  return <InteractiveStructureBar segments={segments} height={height} className={className} label={label} />;
+}
+
+const TOOLTIP_HALF_WIDTH = 104;
+
+/**
+ * The bar with details on hover (mouse) and tap (touch): the block's step, distance or time, target and
+ * repetition. Tap again, tap elsewhere or press Escape to close. Blocks are buttons, so the keyboard reaches them.
+ */
+function InteractiveStructureBar({ segments, height, className, label }: { segments: StructureSegment[]; height: number; className?: string; label: string }) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const [active, setActive] = useState<{ key: string; center: number } | null>(null);
+  const [pinned, setPinned] = useState(false);
+
+  const show = (key: string, element: HTMLElement) => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const box = element.getBoundingClientRect();
+    const wrapBox = wrap.getBoundingClientRect();
+    const half = Math.min(TOOLTIP_HALF_WIDTH, wrapBox.width / 2);
+    const center = Math.min(Math.max(box.left + box.width / 2 - wrapBox.left, half), Math.max(wrapBox.width - half, half));
+    setActive({ key, center });
+  };
+
+  useEffect(() => {
+    if (!active) return undefined;
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key !== 'Escape') return;
+      if (event.type === 'pointerdown' && wrapRef.current?.contains(event.target as Node)) return;
+      setActive(null);
+      setPinned(false);
+    };
+    document.addEventListener('pointerdown', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [active]);
+
+  const activeSegment = active ? segments.find((segment) => segment.key === active.key) : undefined;
+  const details = activeSegment ? describeSegment(activeSegment) : null;
+
   return (
-    <div className={cn('flex w-full min-w-0 gap-[3px] overflow-hidden', className)} style={{ height }} role="img" aria-label={label}>
-      {segments.map((segment) => (
-        <span
-          key={segment.key}
-          title={t(INTENSITY_LABEL[segment.intensity])}
-          className="block min-w-[4px] rounded-[7px]"
-          style={{ flexGrow: Math.max(segment.weight, 1), flexBasis: 0, background: SEGMENT_BACKGROUND[segment.intensity] }}
-        />
-      ))}
+    <div ref={wrapRef} className={cn('relative w-full min-w-0', className)} data-testid="structure-bar">
+      <div className="flex w-full min-w-0 gap-[3px]" style={{ height }} role="group" aria-label={label}>
+        {segments.map((segment) => (
+          <button
+            key={segment.key}
+            type="button"
+            aria-label={segmentSummaryLine(describeSegment(segment))}
+            data-intensity={segment.intensity}
+            className="block min-w-[4px] cursor-pointer rounded-[7px] border-0 p-0 outline-offset-2 transition-[filter] hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent"
+            style={{ flexGrow: Math.max(segment.weight, 1), flexBasis: 0, background: SEGMENT_BACKGROUND[segment.intensity] }}
+            onPointerEnter={(event) => { if (event.pointerType === 'mouse' && !pinned) show(segment.key, event.currentTarget); }}
+            onPointerLeave={(event) => { if (event.pointerType === 'mouse' && !pinned) setActive(null); }}
+            onFocus={(event) => show(segment.key, event.currentTarget)}
+            onBlur={() => { if (!pinned) setActive(null); }}
+            onClick={(event) => {
+              // A tap pins the details; a second tap on the same block closes them.
+              if (pinned && active?.key === segment.key) {
+                setActive(null);
+                setPinned(false);
+                return;
+              }
+              setPinned(true);
+              show(segment.key, event.currentTarget);
+            }}
+          />
+        ))}
+      </div>
+      {active && details ? (
+        <div
+          role="status"
+          data-testid="structure-tooltip"
+          className="pointer-events-none absolute bottom-full z-40 mb-2 w-max max-w-[13rem] -translate-x-1/2 rounded-g-md border border-g-hair bg-g-bg px-3 py-2 text-start shadow-lg"
+          style={{ left: active.center }}
+        >
+          <span className="block text-sm font-semibold text-g-text">{details.title}</span>
+          {details.extent ? <span className="g-num block text-sm text-g-text-2">{details.extent}</span> : null}
+          {details.target ? <span className="g-num block text-sm text-g-text-2">{details.target}</span> : null}
+          {details.repetition ? <span className="g-small block text-g-muted">{details.repetition}</span> : null}
+        </div>
+      ) : null}
     </div>
   );
 }

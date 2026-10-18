@@ -15,6 +15,13 @@ export type StructureSegment = {
   /** Relative width; roughly the step's duration in seconds. */
   weight: number;
   stepType: string;
+  /** The step behind the block, for the hover / tap details (S7-03). */
+  durationValue?: number | null;
+  durationUnit?: string;
+  advancementType?: string;
+  plannedNotes?: string;
+  /** Which repetition of a repeat group this block belongs to. */
+  repeat?: { index: number; total: number };
 };
 
 export type WorkoutStructureSummary = {
@@ -123,6 +130,15 @@ function repeatTimes(step: WorkoutStep) {
   return Number.isFinite(count) && count >= 1 ? Math.floor(count) : 1;
 }
 
+function stepDetail(step: WorkoutStep) {
+  return {
+    durationValue: step.durationValue,
+    durationUnit: step.durationUnit,
+    advancementType: step.advancementType,
+    plannedNotes: step.plannedNotes,
+  };
+}
+
 /** One segment per executed step; repeats are expanded (capped at MAX_EXPANDED_REPEATS in the bar). */
 export function buildStructureSegments(steps: WorkoutStep[]): StructureSegment[] {
   const segments: StructureSegment[] = [];
@@ -138,6 +154,8 @@ export function buildStructureSegments(steps: WorkoutStep[]): StructureSegment[]
             intensity: classifyStepIntensity(child),
             weight: segmentWeight(child),
             stepType: child.stepType,
+            ...stepDetail(child),
+            repeat: { index: iteration + 1, total: repeatTimes(step) },
           });
         });
       }
@@ -149,6 +167,7 @@ export function buildStructureSegments(steps: WorkoutStep[]): StructureSegment[]
       intensity: classifyStepIntensity(step),
       weight: segmentWeight(step),
       stepType: step.stepType,
+      ...stepDetail(step),
     });
   });
 
