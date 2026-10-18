@@ -47,11 +47,13 @@ test('club members keep the owner/admin-only Add coach action', () => {
   assert.doesNotMatch(members, /Athletes Management/);
 });
 
-test('the owner dashboard keeps clubs, coaches and the settings dialog', () => {
+test('the owner screen keeps clubs and coaches; the old settings dialog is gone', () => {
   const owner = read('src/app/screens/OwnerDashboard.tsx');
   assert.match(owner, /createOwnerClub\(\{ clubName: normalizedClubName \}\)/);
   assert.match(owner, /addOwnerClubCoach\(selectedClubId,/);
-  assert.match(owner, /<SettingsDialog \/>/);
+  assert.doesNotMatch(owner, /SettingsDialog/);
+  assert.match(owner, /<BottomSheet/);
+  assert.match(read('src/app/screens/Me.tsx'), /isGlobalOwner\(authContext\)[\s\S]*to="\/owner"/);
   assert.match(owner, /summarizeOwnerClubs\(clubs\)/);
   assert.match(owner, /\{clubsLoaded \? \(/);
 });

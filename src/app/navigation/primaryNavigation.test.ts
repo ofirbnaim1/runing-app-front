@@ -18,11 +18,11 @@ test('coaches get Today, Athletes, Calendar, Library, Payments and You', () => {
   assert.equal(items.find((item) => item.key === 'schedule')?.title, 'Calendar');
 });
 
-test('the global owner sees Owner, after the coach items when they also coach', () => {
-  assert.deepEqual(paths(buildPrimaryNavItems({ isAthlete: false, showCoach: false, showOwner: true })), ['/owner', '/me']);
+test('the global owner has no Owner nav item: system management is a row inside You', () => {
+  assert.deepEqual(paths(buildPrimaryNavItems({ isAthlete: false, showCoach: false, showOwner: true })), ['/me']);
   assert.deepEqual(
     labels(buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: true })),
-    ['Today', 'Athletes', 'Calendar', 'Library', 'Payments', 'Owner', 'You'],
+    ['Today', 'Athletes', 'Calendar', 'Library', 'Payments', 'You'],
   );
 });
 
@@ -63,7 +63,9 @@ test('athlete sections keep their nested routes highlighted', () => {
   assert.equal(isPrimaryNavItemActive('/me', '/settings', true), true);
   assert.equal(isPrimaryNavItemActive('/me', '/me', true), true);
   assert.equal(isPrimaryNavItemActive('/me', '/change-password', true), true);
-  assert.equal(isPrimaryNavItemActive('/owner', '/owner/clubs', true), true);
+  // The owner screen is entered from You, so You stays highlighted there.
+  assert.equal(isPrimaryNavItemActive('/me', '/owner', true), true);
+  assert.equal(isPrimaryNavItemActive('/me', '/owner/clubs', true), true);
   assert.equal(isPrimaryNavItemActive('/progress', '/progress', true), true);
   assert.equal(isPrimaryNavItemActive('/progress', '/compare', true), true);
   assert.equal(isPrimaryNavItemActive('/progress', '/weekly', true), true);

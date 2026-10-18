@@ -260,7 +260,7 @@ export const shellHe: Dictionary = {
   "Coach workspace ready": "מרחב המאמן מוכן",
   "Your home route is using coach context, so it will not request an athlete dashboard unless an athlete is selected explicitly.": "דף הבית פועל כרגע בהקשר של מאמן, ולכן לא יבקש לוח בקרה של ספורטאי אלא אם נבחר ספורטאי במפורש.",
   "Open Coach Workspace": "פתיחת מרחב המאמן",
-  "Open Owner Dashboard": "פתיחת לוח הבקרה לבעלים",
+  "Open Owner Dashboard": "ניהול מערכת",
   "No athlete email found": "לא נמצא אימייל של ספורטאי",
   "Complete the login flow first so the dashboard can load local workout data.": "יש להשלים קודם את תהליך הכניסה כדי שלוח הבקרה יוכל לטעון נתוני אימונים.",
   "Loading your week...": "טוען את השבוע...",
