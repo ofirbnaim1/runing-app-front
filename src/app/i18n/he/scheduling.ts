@@ -31,4 +31,10 @@ export const schedulingHe: Dictionary = {
   'Waiting to be sent to Garmin': 'ממתין לשליחה ל-Garmin',
   'Sending to Garmin failed': 'השליחה ל-Garmin נכשלה',
   'Sent to Garmin': 'נשלח ל-Garmin',
+
+  // Unplanned runs filter (scheduled workouts list)
+  'Showing the last 31 days.': 'מוצגים 31 הימים האחרונים.',
+  'Runs nobody scheduled.': 'ריצות שאף אחד לא תיזמן.',
+  '{count} runs': { one: 'ריצה אחת', two: 'שתי ריצות', other: '{count} ריצות' },
+  'No unplanned runs in these dates.': 'אין ריצות לא מתוכננות בתאריכים האלה.',
 };

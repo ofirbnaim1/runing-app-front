@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.m
 test('Scheduled workouts has a Board view (athletes by day) next to the week and the list', () => {
   const scheduled = read('src/app/screens/PlanningAssignments.tsx');
   assert.match(scheduled, /\{ value: 'athletes', label: tk\('Board'\) \}/);
-  assert.match(scheduled, /searchParams\.get\('view'\) === 'athletes' \? 'athletes'/);
+  assert.match(scheduled, /resolveInitialView\(searchParams\.get\('view'\), isDesktop\)/);
   assert.match(scheduled, /<CoachBoard\s/);
   // Rows follow the group filter by membership; the cell "+" opens the one schedule dialog on that athlete and day.
   assert.match(scheduled, /filterBoardAthletes\(/);
