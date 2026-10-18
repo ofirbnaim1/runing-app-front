@@ -38,7 +38,7 @@ export function PaymentDotMark({ status, withLabel = false }: { status: string |
           ? { border: `1.5px solid ${DOT_COLOR.neutral}` }
           : { background: DOT_COLOR[dot.tone] }}
       />
-      {withLabel ? <span className="g-small g-sub">{dot.label}</span> : null}
+      {withLabel ? <span className="g-small g-sub whitespace-nowrap">{dot.label}</span> : null}
     </span>
   );
 }
