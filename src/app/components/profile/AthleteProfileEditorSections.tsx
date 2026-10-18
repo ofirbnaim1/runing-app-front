@@ -9,6 +9,7 @@ import { personalRecordApprovalLabel } from '../../utils/athleteMetrics';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { formatPace } from '../../utils/formatters';
+import { PROFILE_IMAGE_ACCEPT } from '../../utils/profileImage';
 import { t } from '../../i18n/i18n.ts';
 import { AppSelect } from '../ui/app-select';
 
@@ -250,7 +251,7 @@ export function AthleteProfileEditorSections({
                 {t('Upload image')}
                 <input
                   type="file"
-                  accept="image/jpeg,image/png,image/webp"
+                  accept={PROFILE_IMAGE_ACCEPT}
                   className="hidden"
                   disabled={imageDisabled}
                   onChange={(event) => {
@@ -271,7 +272,7 @@ export function AthleteProfileEditorSections({
                   {t('Remove image')}
                 </Button>
               ) : null}
-              <p className="text-xs text-g-muted">{imageNote ?? t('JPEG, PNG, or WEBP only. Maximum size: 2MB.')}</p>
+              <p className="text-xs text-g-muted">{imageNote ?? t('Choose any photo from your phone. You can crop it next.')}</p>
             </div>
           </div>
         </div>

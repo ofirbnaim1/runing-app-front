@@ -10,6 +10,9 @@ import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { HealthDeclarationChip } from '../components/health/HealthDeclarationChip';
 import { fetchHealthDeclarationStatuses, type HealthDeclarationStatus } from '../api/health-declaration';
+import { ProfileImageCropper } from '../components/me/ProfileImageCropper';
+import type { CroppedProfileImage } from '../components/me/ProfileImageCropper';
+import { validatePickedImage } from '../utils/profileImage';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
 import { AthleteActionsMenu, AthleteRosterRow, PaymentDotMark, ReasonChipBadge, type AthleteMenuAction } from '../components/coach/AthleteRosterParts';
 import { NewAthleteSheet, type CreatedAthleteSummary, type NewAthleteStep } from '../components/coach/NewAthleteSheet';
@@ -133,8 +136,6 @@ type LoadAthletesOptions = {
   clearDataOnError?: boolean;
 };
 
-const MAX_PROFILE_IMAGE_SIZE_BYTES = 2 * 1024 * 1024;
-const ALLOWED_PROFILE_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 function toAbsoluteUrl(rawUrl: string) {
   const normalized = rawUrl.trim();
@@ -415,6 +416,7 @@ export function PlanningAthletes() {
   const [deletingAthleteId, setDeletingAthleteId] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Athlete | null>(null);
   const [selectedProfileImageFile, setSelectedProfileImageFile] = useState<File | null>(null);
+  const [pendingCropFile, setPendingCropFile] = useState<File | null>(null);
   const [pbFieldErrors, setPbFieldErrors] = useState<PbFieldErrors>({});
   const [basePaceError, setBasePaceError] = useState('');
   // Required-field errors shown under the field itself (the create / edit athlete form).
@@ -733,29 +735,23 @@ export function PlanningAthletes() {
     setForm((current) => ({ ...current, [key]: value }));
   };
 
-  const handleImageSelect = async (file: File | undefined) => {
+  // Picking a photo opens the crop sheet; only the cropped square (a small JPEG) is ever uploaded.
+  const handleImageSelect = (file: File | undefined) => {
     if (!file) return;
-
-    if (!ALLOWED_PROFILE_IMAGE_TYPES.has(file.type)) {
-      setFormError(t('Please choose a JPEG, PNG, or WEBP image.'));
+    const problem = validatePickedImage(file);
+    if (problem) {
+      setFormError(problem);
       return;
     }
+    setFormError('');
+    setPendingCropFile(file);
+  };
 
-    if (file.size > MAX_PROFILE_IMAGE_SIZE_BYTES) {
-      setFormError(t('Profile images must be 2MB or smaller.'));
-      return;
-    }
-
-    const reader = new FileReader();
-    const preview = await new Promise<string>((resolve, reject) => {
-      reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-      reader.onerror = () => reject(new Error(t('Could not read selected image.')));
-      reader.readAsDataURL(file);
-    });
-
+  const handleCropConfirmed = ({ file, previewUrl }: CroppedProfileImage) => {
+    setPendingCropFile(null);
     setFormError('');
     setSelectedProfileImageFile(file);
-    setField('profileImageDataUrl', preview);
+    setField('profileImageDataUrl', previewUrl);
   };
 
   const uploadSelectedProfileImage = async (file: File, targetAthleteId?: string, targetAthleteEmail?: string) => {
@@ -1146,6 +1142,8 @@ export function PlanningAthletes() {
   ];
 
   const renderEditor = (mode: 'create' | 'edit') => (
+    <>
+    <ProfileImageCropper file={pendingCropFile} onCancel={() => setPendingCropFile(null)} onConfirm={handleCropConfirmed} />
     <AthleteProfileEditorSections
       values={editorValues}
       requiredFields={REQUIRED_ATHLETE_FIELDS}
@@ -1160,7 +1158,7 @@ export function PlanningAthletes() {
       showAthleteFields
       emailNote={t('This email must be the same email connected to Garmin.')}
       basePaceNote={t('The pace the athlete can hold for about 60 minutes at a controlled effort.')}
-      imageNote={t('JPEG, PNG or WEBP, up to 2 MB. The photo is saved when you save the athlete.')}
+      imageNote={t('Choose any photo and crop it. The photo is saved when you save the athlete.')}
       basePaceError={basePaceError}
       personalBestErrors={{
         pb5k: pbFieldErrors.fiveKm,
@@ -1183,6 +1181,7 @@ export function PlanningAthletes() {
         }
         : {})}
     />
+    </>
   );
 
   return (
