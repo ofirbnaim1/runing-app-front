@@ -53,7 +53,11 @@ function lastPaymentText(row: PaymentRowDto): string {
   return latest ? `${methodLabel(latest.method)} · ${formatPaidDay(latest.paidAt)}` : '';
 }
 
-export function PlanningPayments() {
+/**
+ * Coach-only payments body. It renders inside the Athletes screen ("Payments" tab) and, for the old
+ * /planning/payments URL, under its own header (PlanningPayments below).
+ */
+export function PlanningPaymentsPanel() {
   const [month, setMonth] = useState(currentMonth());
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
@@ -125,17 +129,14 @@ export function PlanningPayments() {
   };
 
   return (
-    <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-24 pt-4 lg:gap-5 lg:px-0 lg:pb-6 lg:pt-0" data-testid="planning-payments">
-      <PageHeader
-        title={t('Payments')}
-        subtitle={t('Who paid and when. Visible to coaches and club owners only.')}
-        actions={(
-          <button type="button" className="g-btn g-btn-sm" onClick={() => void exportCsv()} disabled={exporting || state.kind !== 'ready'}>
-            <Download className="h-3.5 w-3.5" aria-hidden="true" />
-            {exporting ? t('Preparing…') : t('Export to CSV')}
-          </button>
-        )}
-      />
+    <div className="flex min-w-0 flex-col gap-4 lg:gap-5" data-testid="planning-payments">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <p className="g-small g-muted m-0">{t('Who paid and when. Visible to coaches and club owners only.')}</p>
+        <button type="button" className="g-btn g-btn-sm" onClick={() => void exportCsv()} disabled={exporting || state.kind !== 'ready'}>
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          {exporting ? t('Preparing…') : t('Export to CSV')}
+        </button>
+      </div>
       {exportError ? <p role="alert" className="g-small m-0 text-missed">{exportError}</p> : null}
 
       <div className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -271,6 +272,16 @@ export function PlanningPayments() {
         athlete={historyRow}
         onChanged={() => void load(month, false)}
       />
+    </div>
+  );
+}
+
+/** The old /planning/payments screen: the same body under its own header. */
+export function PlanningPayments() {
+  return (
+    <div className="app-screen flex min-w-0 flex-col gap-4 px-4 pb-24 pt-4 lg:gap-5 lg:px-0 lg:pb-6 lg:pt-0">
+      <PageHeader title={t('Payments')} />
+      <PlanningPaymentsPanel />
     </div>
   );
 }

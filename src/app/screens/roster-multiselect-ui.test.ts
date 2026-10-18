@@ -8,7 +8,10 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8'
 test('the roster selects athletes and acts on all of them from a bulk bar', () => {
   const roster = read('src/app/screens/PlanningAthletes.tsx');
   // A checkbox per row (table and cards) and one for everyone shown.
-  assert.equal(roster.match(/aria-label=\{t\('Select \{name\}', \{ name: row\.name \}\)\}/g)?.length, 2);
+  assert.equal(roster.match(/aria-label=\{t\('Select \{name\}', \{ name: row\.name \}\)\}/g)?.length, 1);
+  // On the phone a long press starts the selection and a tap then toggles the row.
+  assert.match(read('src/app/components/coach/AthleteRosterParts.tsx'), /useLongPress\(onStartSelect\)/);
+  assert.match(roster, /onStartSelect=\{\(\) => setSelectedIds/);
   assert.match(roster, /aria-label=\{t\('Select all athletes shown'\)\}/);
   assert.match(roster, /input\.indeterminate = headerSelection === 'some'/);
   // "n selected · Schedule workout · Add to group · Clear"
@@ -33,8 +36,7 @@ test('the text under an athlete name wraps instead of clipping, and "Schedule wo
   const roster = read('src/app/screens/PlanningAthletes.tsx');
   assert.doesNotMatch(roster, /<span className="g-small[^"]*truncate[^"]*">\{meta \|\| row\.email\}/);
   assert.doesNotMatch(roster, /className="g-small truncate text-partial"/);
-  assert.match(roster, /renderAttentionAction\(row\)/);
-  assert.match(roster, /reason !== 'no_upcoming_plan'/);
+  assert.match(roster, /attention\.label !== t\('Open'\)/);
   const attention = read('src/app/utils/needsAttention.ts');
   assert.match(attention, /\/planning\/assignments\?athleteId=\$\{id\}/);
 });

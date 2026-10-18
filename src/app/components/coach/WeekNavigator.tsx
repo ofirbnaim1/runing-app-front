@@ -9,15 +9,17 @@ type WeekNavigatorProps = {
   /** Accessible name prefix, e.g. "Team week". */
   label?: string;
   className?: string;
+  /** Narrower date label (phones, where it shares a row with a filter). */
+  compact?: boolean;
 };
 
 /** Previous / next week arrows (Sunday-first weeks) with a "This week" shortcut; next stops at the current week. */
-export function WeekNavigator({ weekStart, currentWeekStart, onChange, label, className }: WeekNavigatorProps) {
+export function WeekNavigator({ weekStart, currentWeekStart, onChange, label, className, compact = false }: WeekNavigatorProps) {
   const isCurrent = weekStart === currentWeekStart;
   const range = formatWeekRange(weekStart);
 
   return (
-    <div className={`flex min-w-0 flex-wrap items-center gap-2 ${className ?? ''}`} role="group" aria-label={`${label ?? t('Week')}: ${range}`}>
+    <div className={`flex min-w-0 ${compact ? 'flex-nowrap gap-1' : 'flex-wrap gap-2'} items-center ${className ?? ''}`} role="group" aria-label={`${label ?? t('Week')}: ${range}`}>
       <button
         type="button"
         className="g-icon-btn disabled:cursor-not-allowed disabled:opacity-40"
@@ -26,7 +28,7 @@ export function WeekNavigator({ weekStart, currentWeekStart, onChange, label, cl
       >
         <ChevronLeft className="h-4 w-4 rtl:rotate-180" aria-hidden="true" />
       </button>
-      <span className="g-small g-num min-w-[8.5rem] text-center" aria-live="polite">{range}</span>
+      <span className={`g-small g-num text-center ${compact ? 'min-w-[6.5rem]' : 'min-w-[8.5rem]'}`} aria-live="polite">{range}</span>
       <button
         type="button"
         className="g-icon-btn disabled:cursor-not-allowed disabled:opacity-40"

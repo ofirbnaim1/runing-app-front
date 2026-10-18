@@ -35,8 +35,10 @@ test('roster keeps athlete create, edit and delete and filters groups on the cli
   // One request for the chosen week (none for the current week, so the backend picks the local week).
   assert.match(roster, /getCoachRoster\(weekStart === currentWeekStart \? \{\} : \{ weekStart \}\)/);
   assert.match(roster, /filterRosterRows\(rosterRows, \{ search: rosterSearch, view: rosterView, groupId: activeGroupId \}\)/);
-  assert.match(roster, /aria-label=\{t\('Edit athlete \{name\}', \{ name: displayNameOf\(athlete\) \}\)\}/);
-  assert.match(roster, /aria-label=\{t\('Delete athlete \{name\}', \{ name: displayNameOf\(athlete\) \}\)\}/);
+  // C3: edit and delete moved into the row's menu; no row carries a delete button of its own.
+  assert.match(roster, /label: t\('Edit'\), onSelect: \(\) => openEdit\(athlete\)/);
+  assert.match(roster, /label: t\('Delete'\), onSelect: \(\) => setDeleteTarget\(athlete\), destructive: true/);
+  assert.doesNotMatch(roster, /Trash2/);
   assert.match(roster, /g-table-scroll/);
   assert.match(roster, /aria-sort=/);
 });

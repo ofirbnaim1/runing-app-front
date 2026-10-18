@@ -9,6 +9,7 @@ export const ATTENTION_REASON_ORDER = [
   'delivery_failed',
   'pain_reported',
   'new_comment',
+  'race_to_approve',
   'missed_key_session',
   'missed_workouts',
   'no_upcoming_plan',
@@ -35,6 +36,7 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   // Pain is the danger tone: the coral 'missed' colour, always with the words next to it.
   pain_reported: { label: tk('Reported pain'), action: tk('Check in about the pain'), tone: 'missed' },
   new_comment: { label: tk('New message from the athlete'), action: tk('Reply to the athlete'), tone: 'planned' },
+  race_to_approve: { label: tk('Race to approve'), action: tk('Approve the race'), tone: 'planned' },
   missed_key_session: { label: tk('Missed a key session'), action: tk('Check in'), tone: 'missed' },
   missed_workouts: { label: tk('Missed workouts'), action: tk('Check in about the missed runs'), tone: 'missed' },
   no_upcoming_plan: { label: tk('Nothing planned next week'), action: tk('Schedule workouts'), tone: 'planned' },

@@ -28,6 +28,7 @@ import { activityDetailsHe } from './activityDetails.ts';
 import { meHe } from './me.ts';
 import { todayHe } from './today.ts';
 import { athleteViewHe } from './athleteView.ts';
+import { athletesScreenHe } from './athletesScreen.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
 // only with the identical translation (dictionary-coverage.test.ts enforces that).
@@ -61,6 +62,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   me: meHe,
   today: todayHe,
   athleteView: athleteViewHe,
+  athletesScreen: athletesScreenHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));
