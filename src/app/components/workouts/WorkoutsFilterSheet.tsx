@@ -4,6 +4,7 @@ import { BottomSheet } from '../glass';
 import { t } from '../../i18n/i18n.ts';
 import { WORKOUT_KINDS, type WorkoutKind } from '../../utils/workoutKinds.ts';
 import { WORKOUTS_TABS, getRangePresetLabel, type WorkoutsRangePreset, type WorkoutsTab } from '../../utils/workoutsList.ts';
+import { DISTANCE_BANDS, type WorkoutDistanceBand } from '../../utils/workoutsUrlState.ts';
 
 const RANGE_PRESETS: WorkoutsRangePreset[] = ['all', 'week', 'month', 'last-month', '90d', 'custom'];
 
@@ -13,6 +14,7 @@ export type WorkoutsFilterValue = {
   to: string;
   kinds: WorkoutKind[];
   tab: WorkoutsTab;
+  distance: WorkoutDistanceBand;
 };
 
 type WorkoutsFilterSheetProps = {
@@ -21,9 +23,11 @@ type WorkoutsFilterSheetProps = {
   value: WorkoutsFilterValue;
   today: Date;
   onApply: (value: WorkoutsFilterValue) => void;
+  /** The athlete history list is completed runs only, so it has no status group. */
+  showStatus?: boolean;
 };
 
-const EMPTY: WorkoutsFilterValue = { range: 'all', from: '', to: '', kinds: [], tab: 'all' };
+const EMPTY: WorkoutsFilterValue = { range: 'all', from: '', to: '', kinds: [], tab: 'all', distance: 'all' };
 
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -34,8 +38,8 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-/** The one filter sheet: date range, workout kind, status. Applies on "Apply" so the list does not jump while choosing. */
-export function WorkoutsFilterSheet({ open, onOpenChange, value, today, onApply }: WorkoutsFilterSheetProps) {
+/** The one filter sheet: date range, workout kind, distance, status. Applies on "Apply" so the list does not jump while choosing. */
+export function WorkoutsFilterSheet({ open, onOpenChange, value, today, onApply, showStatus = true }: WorkoutsFilterSheetProps) {
   const [draft, setDraft] = useState<WorkoutsFilterValue>(value);
 
   useEffect(() => {
@@ -92,13 +96,22 @@ export function WorkoutsFilterSheet({ open, onOpenChange, value, today, onApply 
             </button>
           ))}
         </Group>
-        <Group title={t('Status')}>
-          {WORKOUTS_TABS.map((tab) => (
-            <button key={tab.value} type="button" className="g-chip g-chip-sm g-filter-chip" aria-pressed={draft.tab === tab.value} onClick={() => setDraft((current) => ({ ...current, tab: tab.value }))}>
-              {t(tab.label)}
+        <Group title={t('Distance')}>
+          {DISTANCE_BANDS.map((band) => (
+            <button key={band.value} type="button" className="g-chip g-chip-sm g-filter-chip" aria-pressed={draft.distance === band.value} onClick={() => setDraft((current) => ({ ...current, distance: band.value }))}>
+              {t(band.label)}
             </button>
           ))}
         </Group>
+        {showStatus ? (
+          <Group title={t('Status')}>
+            {WORKOUTS_TABS.map((tab) => (
+              <button key={tab.value} type="button" className="g-chip g-chip-sm g-filter-chip" aria-pressed={draft.tab === tab.value} onClick={() => setDraft((current) => ({ ...current, tab: tab.value }))}>
+                {t(tab.label)}
+              </button>
+            ))}
+          </Group>
+        ) : null}
       </div>
     </BottomSheet>
   );
