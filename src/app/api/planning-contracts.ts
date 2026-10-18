@@ -230,6 +230,64 @@ export interface AssignmentGarminSendResponse {
   updatedAt: string;
 }
 
+/** Body of the bulk "send pending workouts to Garmin" calls; the server defaults to today..today+28d. */
+export interface GarminSendPendingRequest {
+  fromDate?: string;
+  toDate?: string;
+  athleteEmails?: string[];
+}
+
+/** Why a pending workout is not sent (server codes; map them with describeGarminSkipReason). */
+export type GarminSendSkipReason =
+  | 'garmin_not_connected'
+  | 'garmin_reconnect_required'
+  | 'no_training_permission'
+  | 'past_date'
+  | 'athlete_archived'
+  | string;
+
+export interface GarminPendingItem {
+  assignedWorkoutId: string;
+  athleteEmail: string;
+  athleteName: string;
+  date: string;
+  title?: string;
+}
+
+export interface GarminPendingSkippedItem extends GarminPendingItem {
+  reason: GarminSendSkipReason;
+}
+
+export interface GarminSendPendingPreview {
+  from?: string;
+  to?: string;
+  total: number;
+  sendable: number;
+  skipped: GarminPendingSkippedItem[];
+  items: GarminPendingItem[];
+}
+
+export interface GarminSendPendingResultItem {
+  assignedWorkoutId: string;
+  athleteEmail: string;
+  athleteName: string;
+  date: string;
+  ok: boolean;
+  errorCode?: AssignmentDeliveryErrorCode | null;
+  message?: string;
+}
+
+export interface GarminSendPendingResponse {
+  sent: number;
+  failed: number;
+  /** Count of skipped workouts; the details are in `skippedItems`. */
+  skipped: number;
+  /** Not processed because of the per-call cap; call again to continue. */
+  remaining: number;
+  skippedItems?: GarminPendingSkippedItem[];
+  results: GarminSendPendingResultItem[];
+}
+
 export interface WorkoutAssignmentPreviewItem {
   athleteId: string;
   resolvedSteps: ResolvedWorkoutStep[];

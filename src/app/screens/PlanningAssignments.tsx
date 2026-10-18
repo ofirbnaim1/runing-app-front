@@ -13,7 +13,7 @@ import {
   ToneBadge,
   type SegmentOption,
 } from '../components/glass';
-import { ShellTopbarActions } from '../components/shell/ShellSlots';
+import { ShellTopbarActions, useIsDesktopShell } from '../components/shell/ShellSlots';
 import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
 import { ScheduleWorkoutDialog } from '../components/planning/ScheduleWorkoutDialog';
 import { scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
@@ -122,6 +122,8 @@ import { t, tn, tk } from '../i18n/i18n.ts';
 import { toApiError } from '../api/client';
 import { GLOSSARY } from '../copy/glossary';
 import { AppSelect } from '../components/glass';
+import { UnplannedRunsList } from '../components/planning/UnplannedRunsList';
+import { effectiveView, resolveInitialView, viewOptionsFor } from '../components/planning/scheduling-views';
 
 type FilterState = {
   status: string;
@@ -145,6 +147,8 @@ const ASSIGNMENT_STATUS_OPTIONS = [
   { value: 'assigned', label: tk('Scheduled') },
   { value: 'completed', label: tk('Completed') },
   { value: 'cancelled', label: tk('Cancelled') },
+  // S7-08: runs nobody scheduled; they are not assignments, so the list loads them from the day reports.
+  { value: 'unplanned', label: tk('Unplanned') },
 ] as const;
 
 function emptyFilters(): FilterState {
@@ -160,7 +164,7 @@ function emptyFilters(): FilterState {
 type AssignmentView = AssignmentsView;
 
 
-const VIEW_OPTIONS: ReadonlyArray<SegmentOption<AssignmentView>> = [
+const VIEW_OPTIONS_ALL: ReadonlyArray<SegmentOption<AssignmentView>> = [
   { value: 'board', label: tk('Week') },
   { value: 'athletes', label: tk('Board') },
   { value: 'list', label: tk('List') },
@@ -215,7 +219,10 @@ export function PlanningAssignments() {
   // "Edit for this workout": the builder opened on one athlete's copy.
   const [editTarget, setEditTarget] = useState<AssignedWorkout | null>(null);
   // `?view=athletes` opens the coach board (athletes by day); `?view=list` the list.
-  const [view, setView] = useState<AssignmentView>(() => (searchParams.get('view') === 'athletes' ? 'athletes' : searchParams.get('view') === 'list' ? 'list' : 'board'));
+  const isDesktop = useIsDesktopShell();
+  const [storedView, setView] = useState<AssignmentView>(() => resolveInitialView(searchParams.get('view'), isDesktop));
+  // Desktop has the board and the list only (S7-04); a week choice made on a narrower screen shows as the board.
+  const view = effectiveView(storedView, isDesktop);
   // The cell "+" on the board opens the schedule dialog on that athlete and day.
   const [cellPreset, setCellPreset] = useState<{ athleteId: string; date: string } | null>(null);
   const assignmentsRequest = useRef(0);
@@ -260,6 +267,12 @@ export function PlanningAssignments() {
   // Only the latest request lands, so quick week clicks never show an older week.
   const loadAssignments = useCallback(async (nextFilters: FilterState) => {
     const request = ++assignmentsRequest.current;
+    if (nextFilters.status === 'unplanned') {
+      // Unplanned runs are not assignments: UnplannedRunsList loads them.
+      setAssignments([]);
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
       setError('');
@@ -880,7 +893,7 @@ export function PlanningAssignments() {
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
         title={t(GLOSSARY.scheduledWorkouts)}
-        subtitle={activeView !== 'list' ? t('Week of {range}', { range: formatWeekRange(weekStart) }) : t('Latest changes first.')}
+        subtitle={filters.status === 'unplanned' ? t('Runs nobody scheduled.') : activeView !== 'list' ? t('Week of {range}', { range: formatWeekRange(weekStart) }) : t('Latest changes first.')}
         actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 
@@ -936,7 +949,7 @@ export function PlanningAssignments() {
         <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="g-field">
             <span className="g-field-label">{t('Status')}</span>
-            <AppSelect value={filters.status} onChange={(selectedValue) => setFilter('status', selectedValue)}>
+            <AppSelect value={filters.status} onChange={(selectedValue) => { setFilter('status', selectedValue); if (selectedValue === 'unplanned') { setView('list'); setFocusKey(null); } }}>
               {ASSIGNMENT_STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {t(option.label)}
@@ -982,14 +995,16 @@ export function PlanningAssignments() {
         </div>
 
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <SegmentedControl ariaLabel={t('View')} value={activeView} onChange={(next) => { setView(next); if (next === 'board') setFocusKey(null); }} options={VIEW_OPTIONS.map((option) => ({ ...option, label: t(option.label) }))} />
+          {filters.status === 'unplanned' ? <span /> : <SegmentedControl ariaLabel={t('View')} value={activeView} onChange={(next) => { setView(next); if (next === 'board') setFocusKey(null); }} options={VIEW_OPTIONS_ALL.filter((option) => viewOptionsFor(isDesktop).includes(option.value)).map((option) => ({ ...option, label: t(option.label) }))} />}
           <button type="button" className="g-btn" onClick={() => void resetFilters()}>
             {t('Reset filters')}
           </button>
         </div>
       </section>
 
-      {activeView === 'athletes' ? (
+      {filters.status === 'unplanned' ? (
+        <UnplannedRunsList clubId={clubId} today={today} dateFrom={filters.dateFrom} dateTo={filters.dateTo} athleteId={filters.athleteId} groupId={filters.groupId} />
+      ) : activeView === 'athletes' ? (
         <CoachBoard
           clubId={clubId}
           coachEmail={coachEmail}

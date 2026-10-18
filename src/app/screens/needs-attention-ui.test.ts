@@ -32,5 +32,5 @@ test('the roster defaults to needs attention first and keeps the other sort opti
 test('scheduled workouts open one athlete as a list from a Resend link', () => {
   const assignments = read('src/app/screens/PlanningAssignments.tsx');
   assert.match(assignments, /athleteId: searchParams\.get\('athleteId'\)\?\.trim\(\) \|\| ''/);
-  assert.match(assignments, /searchParams\.get\('view'\) === 'list' \? 'list' : 'board'/);
+  assert.match(assignments, /resolveInitialView\(searchParams\.get\('view'\), isDesktop\)/);
 });
