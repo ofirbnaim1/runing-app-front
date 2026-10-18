@@ -121,3 +121,30 @@ test('the editor saves the library copy first, idempotently, then the athlete ed
   assert.match(builder, /data-testid="library-copy"/);
   assert.match(builder, /t\('Also save as a new library workout'\)/);
 });
+
+test('the type chips filter by prefix and the card shows code, type tag, profile and one schedule action', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { LibraryTypeChips } = await server.ssrLoadModule('/src/app/components/planning/LibraryTypeChips.tsx');
+    const chips = renderToStaticMarkup(createElement(LibraryTypeChips, {
+      types: ['intervals', 'long', 'hills'], counts: { intervals: 2, long: 1 }, total: 3, selected: 'intervals', onSelect: () => {}, onManage: () => {},
+    }));
+    assert.match(chips, /aria-pressed="true" data-type="intervals"/);
+    assert.match(chips, /data-type="long"/);
+    // A type with no workouts is not offered; the gear opens the prefix setup.
+    assert.doesNotMatch(chips, /data-type="hills"/);
+    assert.match(chips, /data-testid="library-manage-types"/);
+
+    const { LibraryWorkoutCard } = await server.ssrLoadModule('/src/app/components/planning/LibraryWorkoutCard.tsx');
+    const template = { templateId: 't1', name: 'Track Tue', code: 'INT · 5×(1.5K+90″)', notes: '', description: '', folderId: '', workoutType: 'intervals', updatedAt: '2026-10-01', steps: [] };
+    const card = renderToStaticMarkup(createElement(LibraryWorkoutCard, {
+      template, typeLabel: 'Intervals', actionsEnabled: true, onSchedule: () => {}, onEdit: () => {}, onMove: () => {}, onDuplicate: () => {}, onDelete: () => {},
+    }));
+    assert.match(card, /data-testid="library-card"/);
+    assert.match(card, /<bdi dir="ltr">INT · 5×\(1\.5K\+90″\)<\/bdi>/);
+    assert.match(card, /data-testid="library-card-type">Intervals</);
+    assert.equal((card.match(/g-btn-accent/g) || []).length, 1);
+  } finally {
+    await server.close();
+  }
+});
