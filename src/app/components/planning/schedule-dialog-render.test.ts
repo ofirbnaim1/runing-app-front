@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
 import { createElement } from 'react';
@@ -89,14 +89,15 @@ test('the dialog routes Library workouts to the template endpoints and old ones 
   assert.equal(dialog.split('<Dialog ').length - 1, 1);
 });
 
-test('Planned Workouts keeps its route for old data and schedules through the same dialog', () => {
-  const planned = read('src/app/screens/PlanningPlannedWorkouts.tsx');
-  assert.match(planned, /<ScheduleWorkoutDialog\s+open=\{Boolean\(scheduleTarget\)\}/);
-  assert.match(planned, /source=\{scheduleTarget \? scheduleSourceFromPlanned\(scheduleTarget\) : null\}/);
-  assert.match(planned, /initialAthleteId=\{preselectedAthlete\?\.athleteId\}/);
+test('older planned workouts live at the bottom of the Library and schedule through the same dialog', () => {
+  const legacy = read('src/app/components/planning/LegacyPlannedSection.tsx');
+  assert.match(legacy, /<ScheduleWorkoutDialog\s+open=\{Boolean\(scheduleTarget\)\}/);
+  assert.match(legacy, /source=\{scheduleTarget \? scheduleSourceFromPlanned\(scheduleTarget\) : null\}/);
   // No second schedule form, no post-schedule dialog and no copy made from a Library workout.
-  assert.equal(planned.includes('previewPlannedWorkoutAssignments'), false);
-  assert.equal(planned.includes('postSchedule'), false);
-  assert.equal(planned.includes('scheduleTemplateId'), false);
-  assert.match(planned, /New workouts are scheduled straight from the Library\./);
+  assert.equal(legacy.includes('previewPlannedWorkoutAssignments'), false);
+  assert.equal(legacy.includes('postSchedule'), false);
+  assert.equal(legacy.includes('scheduleTemplateId'), false);
+  // The old screen and its route are gone: the path redirects to the Library.
+  assert.equal(existsSync(resolve('src/app/screens/PlanningPlannedWorkouts.tsx')), false);
+  assert.match(read('src/app/screens/PlanningTemplates.tsx'), /<LegacyPlannedSection/);
 });

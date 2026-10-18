@@ -38,7 +38,9 @@ test('a new Library workout saves in one step, with the summary as its preview',
 test('every Library card schedules in place through the one schedule dialog', () => {
   const library = read('src/app/screens/PlanningTemplates.tsx');
 
-  assert.match(library, /aria-label=\{t\('Schedule \{name\}', \{ name: template\.name \}\)\}\s*onClick=\{\(\) => \{ if \(hasTemplateId\) openSchedule\(template\); \}\}/);
+  const card = read('src/app/components/planning/LibraryWorkoutCard.tsx');
+  assert.match(card, /aria-label=\{t\('Schedule \{name\}', \{ name: template\.name \}\)\}\s*onClick=\{\(\) => \{ if \(actionsEnabled\) onSchedule\(template\); \}\}/);
+  assert.match(library, /onSchedule=\{openSchedule\}/);
   assert.equal(/>\s*Assign\s*</.test(library), false);
   assert.match(library, /<ScheduleWorkoutDialog\s+open=\{Boolean\(scheduleTemplate\)\}/);
   assert.match(library, /source=\{scheduleTemplate \? scheduleSourceFromTemplate\(scheduleTemplate\) : null\}/);

@@ -85,6 +85,7 @@ test('coach sections each own their planning pages', () => {
   }
   assert.equal(isPrimaryNavItemActive('/planning/athletes', '/workout/1', true), false);
   assert.equal(isPrimaryNavItemActive('/planning/assignments', '/planning/assignments', false), true);
-  assert.equal(isPrimaryNavItemActive('/planning/templates', '/planning/planned-workouts', false), true);
+  // The old planned-workouts path redirects to the Library, so it is never the current path itself.
+  assert.equal(isPrimaryNavItemActive('/planning/templates', '/planning/planned-workouts', false), false);
   assert.equal(isPrimaryNavItemActive('/planning/templates', '/settings', false), false);
 });

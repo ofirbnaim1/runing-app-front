@@ -61,10 +61,7 @@ test('coach preview and scheduled athlete summaries render Run-only pace', async
 
 test('both scheduling entry points and pre-scheduling previews use the shared metric', () => {
   const read = (name: string) => readFileSync(resolve('src/app/screens', name), 'utf8');
-  const planned = read('PlanningPlannedWorkouts.tsx');
   const templates = read('PlanningTemplates.tsx');
-  assert.match(planned, /<RunAveragePace steps=\{form.mode === 'library' && libraryBehavior === 'use_as_is'/);
-  assert.match(planned, /template\.templateId === form.sourceTemplateId\)\?\.steps \?\? \[\]/);
   // The Library builder (shared with the per-athlete edit) shows the same metric.
   const builder = readFileSync(resolve('src/app/components/planning/WorkoutBuilderDialog.tsx'), 'utf8');
   assert.match(builder, /<RunAveragePace steps=\{value.steps\}/);
@@ -76,7 +73,7 @@ test('both scheduling entry points and pre-scheduling previews use the shared me
   assert.match(dialog, /previewPlannedWorkoutAssignments/);
   assert.match(dialog, /previewWorkoutTemplateAssignments/);
   assert.match(dialog, /steps=\{row.steps\}/);
-  for (const source of [planned, templates, read('PlanningAssignments.tsx')]) {
+  for (const source of [templates, read('PlanningAssignments.tsx')]) {
     assert.match(source, /<ScheduleWorkoutDialog/);
     assert.doesNotMatch(source, /<AthleteEstimateBreakdown/);
   }

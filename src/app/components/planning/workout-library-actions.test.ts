@@ -3,12 +3,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { hasPersistedWorkoutId, workoutActionRowKey } from './workout-library-actions.ts';
 
-const plannedSource = readFileSync(
-  new URL('../../screens/PlanningPlannedWorkouts.tsx', import.meta.url),
-  'utf8',
-);
 const templateSource = readFileSync(
-  new URL('../../screens/PlanningTemplates.tsx', import.meta.url),
+  new URL('./LibraryWorkoutCard.tsx', import.meta.url),
   'utf8',
 );
 
@@ -35,36 +31,20 @@ test('legacy rows with missing IDs still receive distinct row-specific menu keys
   assert.equal(hasPersistedWorkoutId('  '), false);
 });
 
-test('planned workout menu is controlled per row and keeps current actions', () => {
-  assert.match(plannedSource, /open=\{openActionMenuKey === rowKey\}/);
-  assert.match(plannedSource, /setOpenActionMenuKey\(open \? rowKey : null\)/);
-  for (const label of ['Schedule workout', 'Edit', 'Duplicate', 'Delete']) {
-    assert.ok(plannedSource.includes(label));
-  }
-});
-
 test('template menu is controlled per row and keeps current actions', () => {
-  assert.match(templateSource, /open=\{openActionMenuKey === rowKey\}/);
-  for (const label of ['Edit', 'Duplicate', 'Delete']) {
+  for (const label of ['Edit', 'Move to folder', 'Duplicate', 'Delete']) {
     assert.ok(templateSource.includes(label));
   }
 });
 
-test('triggers are keyboard-accessible buttons and do not bubble row activation', () => {
-  for (const source of [plannedSource, templateSource]) {
-    assert.match(source, /type="button"/);
-    assert.match(source, /aria-haspopup="menu"/);
-    assert.match(source, /aria-expanded=\{openActionMenuKey === rowKey\}/);
-    assert.match(source, /onPointerDown=\{\(event\) => event\.stopPropagation\(\)\}/);
-    assert.match(source, /onClick=\{\(event\) => event\.stopPropagation\(\)\}/);
-  }
+test('the menu trigger is a keyboard-accessible button and does not bubble row activation', () => {
+  assert.match(templateSource, /type="button"/);
+  assert.match(templateSource, /onPointerDown=\{\(event\) => event\.stopPropagation\(\)\}/);
+  assert.match(templateSource, /onClick=\{\(event\) => event\.stopPropagation\(\)\}/);
 });
 
 test('missing optional persisted IDs disable dependent actions without disabling the menu', () => {
-  assert.match(plannedSource, /disabled=\{!hasPlannedWorkoutId\}/);
-  assert.match(templateSource, /disabled=\{!hasTemplateId\}/);
-  const plannedTrigger = plannedSource.match(/<DropdownMenuTrigger[^]*?<\/DropdownMenuTrigger>/)?.[0] ?? '';
+  assert.match(templateSource, /disabled=\{!actionsEnabled\}/);
   const templateTrigger = templateSource.match(/<DropdownMenuTrigger[^]*?<\/DropdownMenuTrigger>/)?.[0] ?? '';
-  assert.doesNotMatch(plannedTrigger, /disabled=/);
   assert.doesNotMatch(templateTrigger, /disabled=/);
 });

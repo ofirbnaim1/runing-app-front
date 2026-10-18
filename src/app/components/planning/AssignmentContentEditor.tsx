@@ -72,7 +72,7 @@ export function AssignmentContentEditor({ assignment, athleteName, clubId, coach
     }
     const next = builderValueFromAssignment(assignment);
     setValue(next);
-    setLibraryCopy({ enabled: false, name: suggestLibraryCopyName(next.name), folderId: next.workoutType ? `sys:${next.workoutType}` : '' });
+    setLibraryCopy({ enabled: false, name: suggestLibraryCopyName(next.name), folderId: '' });
     setError('');
     libraryRequestIdRef.current = createClientId();
     let cancelled = false;

@@ -32,18 +32,18 @@ const library = [
 ];
 const folders = [{ folderId: 'f1', name: 'My folder' }] as never;
 
-test('sections: own folders first, then types in order, then no folder; empty folders are left out', () => {
+test('sections: own folders first, then no folder; empty folders are left out', () => {
   const sections = buildLibrarySections(library, folders, '');
-  assert.deepEqual(sections.map((s) => s.id), ['f1', 'sys:easy', 'sys:intervals', 'sys:other']);
+  assert.deepEqual(sections.map((s) => s.id), ['f1', 'unfiled']);
   assert.equal(sections[0].label, 'My folder');
 });
 
 test('searching 1500 finds the workout and opens its closed folder', () => {
   const sections = buildLibrarySections(library, folders, '1500');
-  assert.deepEqual(sections.map((s) => [s.id, s.items.length]), [['sys:intervals', 1]]);
-  assert.equal(isSectionOpen('sys:intervals', '1500', new Set()), true);
-  assert.equal(isSectionOpen('sys:intervals', '', new Set()), false);
-  assert.equal(isSectionOpen('sys:intervals', '', new Set(['sys:intervals'])), true);
+  assert.deepEqual(sections.map((s) => [s.id, s.items.length]), [['unfiled', 1]]);
+  assert.equal(isSectionOpen('unfiled', '1500', new Set()), true);
+  assert.equal(isSectionOpen('unfiled', '', new Set()), false);
+  assert.equal(isSectionOpen('unfiled', '', new Set(['unfiled'])), true);
   assert.deepEqual(buildLibrarySections(library, folders, 'zzz'), []);
 });
 

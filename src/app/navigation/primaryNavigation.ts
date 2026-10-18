@@ -115,7 +115,7 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
     case '/planning/assignments':
       return pathname === path;
     case '/planning/templates':
-      return pathname === path || pathname === '/planning/planned-workouts';
+      return pathname === path;
     default:
       return pathname === path;
   }
