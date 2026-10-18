@@ -8,10 +8,8 @@ import {
   deriveTrainingPaces,
   formatMonthYear,
   formatRaceTime,
-  hasUnseenWhatsNew,
   joinLabels,
   markGenderAsked,
-  markWhatsNewSeen,
   normalizeGender,
   runnerSectionTitle,
   shouldAskGender,
@@ -100,17 +98,6 @@ test('joinLabels writes a list the Hebrew way', () => {
   } finally {
     i18n.setLang('en');
   }
-});
-
-test('the what-is-new marker shows until it is opened once', () => {
-  const storage = memoryStorage();
-  assert.equal(hasUnseenWhatsNew(storage), true);
-  markWhatsNewSeen(storage);
-  assert.equal(hasUnseenWhatsNew(storage), false);
-  // Blocked storage never throws; the marker just stays.
-  const blocked = { getItem: () => { throw new Error('blocked'); }, setItem: () => { throw new Error('blocked'); } };
-  assert.equal(hasUnseenWhatsNew(blocked), true);
-  assert.doesNotThrow(() => markWhatsNewSeen(blocked));
 });
 
 test('the gender question: athletes only, only when the server supports it and has no answer, once', () => {

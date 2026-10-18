@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { BellRing, ChevronRight, FileText, Footprints, KeyRound, Languages, LogOut, Ruler, ShieldCheck, Sparkles, Trophy } from 'lucide-react';
+import type { ReactNode } from 'react';
+import { ChevronRight, FileText, KeyRound, Languages, LogOut, Ruler, ShieldCheck, Trophy } from 'lucide-react';
 import { Link } from 'react-router';
 import { CollapsibleCard, GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { LanguageToggle } from '../../i18n/LanguageToggle';
@@ -11,12 +11,8 @@ import {
   buildPersonalBestTiles,
   deriveTrainingPaces,
   hasDerivedPaces,
-  hasUnseenWhatsNew,
-  joinLabels,
-  markWhatsNewSeen,
   runnerSectionTitle,
 } from '../../utils/me';
-import { usePrimaryNav } from '../shell/usePrimaryNav';
 import { meRowClass } from './GarminSettingsCard';
 
 const editButtonClass = 'g-btn g-btn-sm';
@@ -236,78 +232,6 @@ export function MeAccountCard({ onSignOut }: { onSignOut: () => void }) {
           <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
           <span className="min-w-0 flex-1">{t('Sign out')}</span>
         </button>
-      </div>
-    </CollapsibleCard>
-  );
-}
-
-// ---- What's new and guide ----
-
-function GuideBlock({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-2">
-      <h4 className="g-small m-0 inline-flex items-center gap-2 font-semibold text-g-text">
-        <span aria-hidden="true" className="text-g-accent [&_svg]:h-4 [&_svg]:w-4">{icon}</span>
-        {title}
-      </h4>
-      {children}
-    </section>
-  );
-}
-
-export function MeGuideCard({ isAthlete }: { isAthlete: boolean }) {
-  const nav = usePrimaryNav();
-  const [unseen, setUnseen] = useState(() => hasUnseenWhatsNew());
-  const labels = nav.map((item) => item.label);
-  const navSentence = t('Along the bottom of the screen (and the side on a computer): {places}. Your profile and settings moved into You.', { places: joinLabels(labels) });
-
-  return (
-    <CollapsibleCard
-      cardId="me-guide"
-      storageId="me.guide"
-      title={(
-        <span className="inline-flex flex-wrap items-center gap-2">
-          {t("What's new and guide")}
-          {unseen ? <ToneBadge tone="brand">{t('New')}</ToneBadge> : null}
-        </span>
-      )}
-      onToggle={(open) => {
-        if (open) {
-          markWhatsNewSeen();
-          setUnseen(false);
-        }
-      }}
-    >
-      <div className="flex min-w-0 flex-col gap-4" data-testid="me-guide">
-        <GuideBlock icon={<Footprints />} title={t('The new navigation')}>
-          <p className="g-small g-sub m-0">{navSentence}</p>
-        </GuideBlock>
-
-        <GuideBlock icon={<BellRing />} title={t('How to turn on notifications')}>
-          <ol className="g-small g-sub m-0 flex list-decimal flex-col gap-1 ps-5">
-            <li>{t('On an iPhone, first add the app to the home screen (Share, then Add to Home Screen) and open it from there.')}</li>
-            <li>{t('Open You, then Phone notifications, and press Turn on notifications.')}</li>
-            <li>{t('Allow the request from your device, then choose what to be told about.')}</li>
-          </ol>
-          <a href="#settings-notifications" className="g-btn g-btn-sm self-start">{t('Go to notifications')}</a>
-        </GuideBlock>
-
-        <GuideBlock icon={<Sparkles />} title={t('New capabilities')}>
-          <ul className="g-small g-sub m-0 flex list-disc flex-col gap-1 ps-5">
-            {(isAthlete
-              ? [
-                t('Several goals by date, each with a priority A, B or C, a race distance and a target time.'),
-                t('Personal bests with a date. The threshold pace and the easy, medium and fast paces are worked out from them.'),
-                t('The calendar holds the week and the month in one place.'),
-                t('A run shows what was planned and what you did together, and you can talk with your coach on each workout.'),
-              ]
-              : [
-                t('Profile and settings are one screen: You.'),
-                t('The calendar holds the week and the month in one place.'),
-                t('Phone notifications can be turned on from You.'),
-              ]).map((line) => <li key={line}>{line}</li>)}
-          </ul>
-        </GuideBlock>
       </div>
     </CollapsibleCard>
   );

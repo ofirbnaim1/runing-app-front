@@ -39,7 +39,7 @@ test('You is one screen: identity, goals timeline, the runner section, then fold
   const me = read('src/app/screens/Me.tsx');
   assert.match(me, /<PageHeader title=\{t\('You'\)\}/);
   assert.ok(me.indexOf('<MeIdentityCard') < me.indexOf('<GoalsTimelineCard') && me.indexOf('<GoalsTimelineCard') < me.indexOf('<MeRunnerCard'));
-  for (const row of ['<MeZonesCard', '<GarminSettingsCard', '<PushNotificationsCard', '<MeGuideCard', '<MeAppCard', '<MeAccountCard']) {
+  for (const row of ['<MeZonesCard', '<GarminSettingsCard', '<PushNotificationsCard', '<MeAppCard', '<MeAccountCard']) {
     assert.ok(me.includes(row), row);
   }
   // Two columns on a computer: identity, goals and the runner section in the main one.
