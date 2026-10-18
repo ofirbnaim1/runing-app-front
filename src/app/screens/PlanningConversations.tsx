@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ArrowUpLeft, MessageCircle } from 'lucide-react';
-import type { CoachConversationItemDto } from '../api/contracts';
+import type { CoachConversationDto } from '../api/contracts';
 import { toApiError } from '../api/client';
 import { fetchCoachConversations } from '../api/workout-threads';
 import {
@@ -60,7 +60,7 @@ function useWide(): boolean {
   return wide;
 }
 
-function ConversationRow({ item, selected, onOpen }: { item: CoachConversationItemDto; selected: boolean; onOpen: () => void }) {
+function ConversationRow({ item, selected, onOpen }: { item: CoachConversationDto; selected: boolean; onOpen: () => void }) {
   const unread = item.unreadCount > 0;
   const when = formatRelativeTime(item.lastActivityAt) || '';
   return (
@@ -107,14 +107,14 @@ function ConversationPanel({
   onSent,
 }: {
   conversationRef: ConversationRef;
-  item: CoachConversationItemDto | null;
+  item: CoachConversationDto | null;
   onRead: () => void;
   onSent: () => void;
 }) {
   const location = useLocation();
   const back = { to: `${location.pathname}${location.search}`, label: t('Conversations') };
   // A link may open a thread that is not in the list yet: the workout link still works from the ref alone.
-  const source: CoachConversationItemDto = item ?? {
+  const source: CoachConversationDto = item ?? {
     threadKey: '', kind: conversationRef.kind, workoutId: conversationRef.id, athleteId: '', athleteEmail: conversationRef.athleteEmail,
     athleteName: '', workoutTitle: null, workoutDate: null, lastMessage: { preview: '', authorRole: 'athlete', authorName: '', createdAt: '' },
     lastActivityAt: '', commentCount: 0, unreadCount: 0,
@@ -149,7 +149,7 @@ export function PlanningConversations() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const wide = useWide();
-  const [items, setItems] = useState<CoachConversationItemDto[]>([]);
+  const [items, setItems] = useState<CoachConversationDto[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
   const [filter, setFilter] = useState<Filter>('all');

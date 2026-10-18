@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import type { CoachConversationItemDto } from '../api/contracts';
+import type { CoachConversationDto } from '../api/contracts';
 import {
   CONVERSATIONS_PATH,
   buildConversationUrl,
@@ -16,7 +16,7 @@ import {
   workoutRouteFor,
 } from './conversations.ts';
 
-const row = (over: Partial<CoachConversationItemDto>): CoachConversationItemDto => ({
+const row = (over: Partial<CoachConversationDto>): CoachConversationDto => ({
   threadKey: 'w:aw-1', kind: 'assignment', workoutId: 'aw-1', athleteId: 'ath-1', athleteEmail: 'dana@example.com', athleteName: 'Dana',
   workoutTitle: 'Tempo 8K', workoutDate: '2026-10-16',
   lastMessage: { preview: 'Can we move it?', authorRole: 'athlete', authorName: 'Dana', createdAt: '2026-10-15T06:35:00Z' },
@@ -76,8 +76,8 @@ test('normalizeUnread is a safe badge number', () => {
 
 test('C2 wiring: API wrappers, route, top bar link and unread hook follow the backend contract', () => {
   const api = readFileSync('src/app/api/workout-threads.ts', 'utf8');
-  assert.match(api, /apiClient\.get<CoachConversationsDto>\('\/api\/coach\/conversations'/);
-  assert.match(api, /apiClient\.get<CoachConversationUnreadCountDto>\('\/api\/coach\/conversations\/unread-count'\)/);
+  assert.match(api, /apiClient\.get<CoachConversationsResponseDto>\('\/api\/coach\/conversations'/);
+  assert.match(api, /apiClient\.get<CoachConversationsUnreadCountDto>\('\/api\/coach\/conversations\/unread-count'\)/);
   const routes = readFileSync('src/app/routes.tsx', 'utf8');
   assert.match(routes, /path: "\/planning\/conversations",\s*element: <CoachRoute><PlanningConversations \/><\/CoachRoute>/);
   assert.match(routes, /useCoachUnreadConversations\(/);

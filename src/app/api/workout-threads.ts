@@ -1,7 +1,7 @@
 import { apiClient } from './client';
 import type {
-  CoachConversationUnreadCountDto,
-  CoachConversationsDto,
+  CoachConversationsUnreadCountDto,
+  CoachConversationsResponseDto,
   WorkoutCommentDto,
   WorkoutThreadDto,
   WorkoutThreadKind,
@@ -52,11 +52,11 @@ export async function fetchUnreadWorkoutThreads(athleteEmail: string) {
 // Opening a row, replying and marking it read use the thread functions above with the row's kind, workoutId
 // and athleteEmail.
 export async function fetchCoachConversations(limit?: number) {
-  const response = await apiClient.get<CoachConversationsDto>('/api/coach/conversations', { params: limit ? { limit } : undefined });
+  const response = await apiClient.get<CoachConversationsResponseDto>('/api/coach/conversations', { params: limit ? { limit } : undefined });
   return response.data;
 }
 
 export async function fetchCoachConversationUnreadCount() {
-  const response = await apiClient.get<CoachConversationUnreadCountDto>('/api/coach/conversations/unread-count');
+  const response = await apiClient.get<CoachConversationsUnreadCountDto>('/api/coach/conversations/unread-count');
   return response.data;
 }

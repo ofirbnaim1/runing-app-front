@@ -1191,42 +1191,41 @@ export interface WorkoutThreadUnreadDto {
   items: WorkoutThreadUnreadItemDto[];
 }
 
-/** GET /api/coach/conversations: the coach inbox of workout conversations (coach / owner / admin). */
+// ---- Redesign API-2: coach conversations ("שיחות"); see the backend docs/api-contract.md ----
+
 export interface CoachConversationLastMessageDto {
-  /** Up to 120 characters, whitespace flattened. */
+  /** At most 120 characters. */
   preview: string;
-  authorRole: 'coach' | 'athlete' | string;
+  authorRole: 'athlete' | 'coach' | string;
   authorName: string;
   createdAt: string;
 }
 
-export interface CoachConversationItemDto {
+/** One workout comment thread of one of the coach's athletes. Open it with /api/workout-threads/{kind}/{workoutId}. */
+export interface CoachConversationDto {
   threadKey: string;
   kind: WorkoutThreadKind;
-  /** assignedWorkoutId for `assignment`, activityId for `activity` (same ids as /api/workout-threads). */
   workoutId: string;
   athleteId: string;
   athleteEmail: string;
   athleteName: string;
-  /** Null for an unnamed / unscheduled run: show the "unplanned" label. */
-  workoutTitle?: string | null;
-  /** yyyy-MM-dd. */
-  workoutDate?: string | null;
+  /** null for an unnamed run (an unscheduled Garmin run): show the "Unplanned" label. */
+  workoutTitle: string | null;
+  /** yyyy-MM-dd or null. */
+  workoutDate: string | null;
   lastMessage: CoachConversationLastMessageDto;
-  /** ISO 8601 UTC; the sort key. */
   lastActivityAt: string;
   commentCount: number;
-  /** Athlete messages the coach side has not opened; 0 once read. */
   unreadCount: number;
 }
 
-export interface CoachConversationsDto {
-  items: CoachConversationItemDto[];
-  /** Conversations flagged unread (the top-bar badge). */
+/** GET /api/coach/conversations?limit=30 (newest activity first). */
+export interface CoachConversationsResponseDto {
+  items: CoachConversationDto[];
   unreadConversations: number;
 }
 
 /** GET /api/coach/conversations/unread-count */
-export interface CoachConversationUnreadCountDto {
+export interface CoachConversationsUnreadCountDto {
   unreadConversations: number;
 }

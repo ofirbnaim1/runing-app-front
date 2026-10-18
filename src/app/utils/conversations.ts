@@ -1,5 +1,5 @@
 // Pure helpers for the coach conversations inbox ("שיחות"). No React, so they run under `node --test`.
-import type { CoachConversationItemDto, WorkoutThreadKind } from '../api/contracts';
+import type { CoachConversationDto, WorkoutThreadKind } from '../api/contracts';
 import { withBackNavigation } from '../navigation/backNavigation.ts';
 import { t } from '../i18n/i18n.ts';
 
@@ -36,7 +36,7 @@ export function parseConversationRef(search: string | URLSearchParams): Conversa
   return { athleteEmail, kind, id };
 }
 
-export const refOf = (item: CoachConversationItemDto): ConversationRef => ({ athleteEmail: item.athleteEmail, kind: item.kind, id: item.workoutId });
+export const refOf = (item: CoachConversationDto): ConversationRef => ({ athleteEmail: item.athleteEmail, kind: item.kind, id: item.workoutId });
 
 export function sameConversation(left: ConversationRef | null | undefined, right: ConversationRef | null | undefined): boolean {
   if (!left || !right) return false;
@@ -44,7 +44,7 @@ export function sameConversation(left: ConversationRef | null | undefined, right
 }
 
 /** Unread first, then the newest activity first. Does not change the input. */
-export function sortConversations(items: ReadonlyArray<CoachConversationItemDto>): CoachConversationItemDto[] {
+export function sortConversations(items: ReadonlyArray<CoachConversationDto>): CoachConversationDto[] {
   return [...items].sort((left, right) => {
     const unread = Number(right.unreadCount > 0) - Number(left.unreadCount > 0);
     if (unread !== 0) return unread;
@@ -58,23 +58,23 @@ export function normalizeUnread(value: unknown): number {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
-export function countUnreadConversations(items: ReadonlyArray<CoachConversationItemDto>): number {
+export function countUnreadConversations(items: ReadonlyArray<CoachConversationDto>): number {
   return items.filter((item) => item.unreadCount > 0).length;
 }
 
 /** The workout the conversation is about; an unnamed run is "לא מתוכנן" (one label, no second tag). */
-export function conversationTitle(item: Pick<CoachConversationItemDto, 'workoutTitle'>): string {
+export function conversationTitle(item: Pick<CoachConversationDto, 'workoutTitle'>): string {
   return item.workoutTitle?.trim() || t('Unplanned');
 }
 
 /** What a row shows after the last message: "את/ה: " when the coach wrote it. */
-export function lastMessageText(item: Pick<CoachConversationItemDto, 'lastMessage'>): string {
+export function lastMessageText(item: Pick<CoachConversationDto, 'lastMessage'>): string {
   const preview = item.lastMessage?.preview?.trim() || '';
   return item.lastMessage?.authorRole === 'coach' ? t('You wrote: {text}', { text: preview }) : preview;
 }
 
 /** The route (path + state) of the run or planned workout a conversation is about. */
-export function workoutRouteFor(item: CoachConversationItemDto, back: { to: string; label: string }) {
+export function workoutRouteFor(item: CoachConversationDto, back: { to: string; label: string }) {
   const base = { athleteEmail: item.athleteEmail, workoutTitle: item.workoutTitle?.trim() || null };
   if (item.kind === 'activity') {
     return { to: `/workout/${encodeURIComponent(item.workoutId)}`, state: withBackNavigation({ ...base, source: 'coach-conversations' }, back) };
@@ -83,7 +83,7 @@ export function workoutRouteFor(item: CoachConversationItemDto, back: { to: stri
 }
 
 /** Marks one row read in a list (after the thread was opened). */
-export function markRowRead(items: ReadonlyArray<CoachConversationItemDto>, ref: ConversationRef): CoachConversationItemDto[] {
+export function markRowRead(items: ReadonlyArray<CoachConversationDto>, ref: ConversationRef): CoachConversationDto[] {
   return items.map((item) => (sameConversation(refOf(item), ref) && item.unreadCount > 0 ? { ...item, unreadCount: 0 } : item));
 }
 
