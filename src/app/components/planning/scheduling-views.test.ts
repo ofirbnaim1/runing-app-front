@@ -4,18 +4,19 @@ import test from 'node:test';
 import { effectiveView, resolveInitialView, viewOptionsFor } from './scheduling-views.ts';
 import { flattenUnplannedRuns, unplannedDays } from './unplanned-runs.ts';
 
-test('desktop has only the board and the list; phones keep the week', () => {
+test('both layouts have the board and the list; the old week view is gone', () => {
   assert.deepEqual(viewOptionsFor(true), ['athletes', 'list']);
-  assert.deepEqual(viewOptionsFor(false), ['board', 'athletes', 'list']);
+  assert.deepEqual(viewOptionsFor(false), ['athletes', 'list']);
 });
 
-test('the board is the default on desktop, the week on a phone', () => {
+test('the board is the default everywhere and a legacy week link opens it', () => {
   assert.equal(resolveInitialView(null, true), 'athletes');
-  assert.equal(resolveInitialView(null, false), 'board');
+  assert.equal(resolveInitialView(null, false), 'athletes');
+  assert.equal(resolveInitialView('board', false), 'athletes');
   assert.equal(resolveInitialView('list', true), 'list');
-  assert.equal(resolveInitialView('athletes', false), 'athletes');
   assert.equal(effectiveView('board', true), 'athletes');
-  assert.equal(effectiveView('board', false), 'board');
+  assert.equal(effectiveView('board', false), 'athletes');
+  assert.equal(effectiveView('list', false), 'list');
 });
 
 test('unplanned filter loads the last 14 days by default and never more than 31', () => {

@@ -204,7 +204,7 @@ export const coachHe: Dictionary = {
   "{count} workouts": { one: "אימון אחד", two: "שני אימונים", other: "{count} אימונים" },
   "Schedule a workout for {name} on {day}": "תזמון אימון עבור {name} ב{day}",
   "Schedule workout": "תזמון אימון",
-  "Drag a workout onto a day. On a phone, press and hold first. Or use + in a day.": "אפשר לגרור אימון ליום. בטלפון, קודם לוחצים לחיצה ארוכה. או להשתמש ב-+ בתוך היום.",
+  "Drag a workout onto a day, or use + in a day.": "אפשר לגרור אימון ליום, או להשתמש ב-+ בתוך היום.",
   "Your Library is empty.": "הספרייה ריקה.",
   "Drag a workout to another day to move it. Or open it for “Move to…”, and use + to schedule on a day.": "אפשר לגרור אימון ליום אחר כדי להעביר אותו. או לפתוח אותו ולבחור “העברה ל…”, ולהשתמש ב-+ כדי לתזמן ליום.",
   "{name}, {status}, key session. Open actions": "{name}, {status}, אימון מפתח. פתיחת פעולות",
