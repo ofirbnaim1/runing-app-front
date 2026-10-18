@@ -1,9 +1,8 @@
-import { Link } from 'react-router';
 import type { WorkoutSummaryListItemDto } from '../../api/contracts';
 import { readExecutionStatus } from '../../api/execution-status';
 import { formatDistanceValue } from '../../utils/formatters';
 import { formatAvgPace } from '../../utils/paceMetrics';
-import { GlassCard, WorkoutRow } from '../glass';
+import { CardHeader, CardHeaderAction, GlassCard, WorkoutRow } from '../glass';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
 
@@ -21,10 +20,9 @@ type RecentRunsCardProps = {
 export function RecentRunsCard({ runs, onOpen, formatDay, isUnread, className }: RecentRunsCardProps) {
   return (
     <GlassCard as="section" aria-labelledby="recent-workouts-heading" className={cn('flex min-w-0 flex-col gap-1', className)} data-testid="recent-runs">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="recent-workouts-heading" className="g-label m-0">{t('Recent runs')}</h2>
-        <Link to="/workouts" className="g-link inline-flex min-h-[44px] items-center t-small" data-testid="recent-runs-all">{t('All')}</Link>
-      </div>
+      <CardHeader id="recent-workouts-heading" title={t('Recent runs')}>
+        <CardHeaderAction to="/workouts" data-testid="recent-runs-all">{t('All')}</CardHeaderAction>
+      </CardHeader>
       {runs.length > 0 ? (
         <ul className="g-list m-0 list-none p-0">
           {runs.map((run) => {

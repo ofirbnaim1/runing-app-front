@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { ChevronRight, FileText, KeyRound, Languages, LogOut, Ruler, ShieldCheck, Trophy } from 'lucide-react';
 import { Link } from 'react-router';
-import { CollapsibleCard, GlassAvatar, GlassCard, ToneBadge } from '../glass';
+import { CardHeader, CardHeaderAction, CollapsibleCard, GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { LanguageToggle } from '../../i18n/LanguageToggle';
 import { t } from '../../i18n/i18n.ts';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../../api/contracts';
@@ -13,18 +13,11 @@ import {
   hasDerivedPaces,
   runnerSectionTitle,
 } from '../../utils/me';
-import { meRowClass } from './GarminSettingsCard';
+import { GarminSettingsCard, meRowClass } from './GarminSettingsCard';
 
-const editButtonClass = 'g-btn g-btn-sm';
-
-/** Section header: a title and, at the end, a quiet action (עריכה, + יעד). */
+/** Section header: a title and, at the corner, the shared card action (CardHeaderAction: Edit, Add goal). */
 function SectionHead({ id, title, action }: { id: string; title: ReactNode; action?: ReactNode }) {
-  return (
-    <div className="flex min-w-0 items-center justify-between gap-3">
-      <h2 id={id} className="g-h3 m-0 min-w-0 break-words">{title}</h2>
-      {action}
-    </div>
-  );
+  return <CardHeader id={id} title={title} titleClassName="g-h3">{action}</CardHeader>;
 }
 
 export { SectionHead };
@@ -59,9 +52,7 @@ export function MeIdentityCard({
           <p className="g-small g-muted m-0 truncate text-start" title={email}><bdi dir="ltr">{email}</bdi></p>
         </div>
         {onEdit ? (
-          <button type="button" className={`${editButtonClass} shrink-0`} onClick={onEdit} data-testid="me-edit-identity">
-            {t('Edit')}
-          </button>
+          <CardHeaderAction className="-mt-2.5 self-start" onClick={onEdit} data-testid="me-edit-identity">{t('Edit')}</CardHeaderAction>
         ) : null}
       </div>
     </GlassCard>
@@ -92,7 +83,7 @@ export function MeRunnerCard({
       <SectionHead
         id="me-runner-title"
         title={title}
-        action={<button type="button" className={editButtonClass} onClick={onEdit} data-testid="me-edit-runner">{t('Edit')}</button>}
+        action={<CardHeaderAction onClick={onEdit} data-testid="me-edit-runner">{t('Edit')}</CardHeaderAction>}
       />
 
       <div>
@@ -166,6 +157,7 @@ export function MeZonesCard({ training, loading, onEdit }: { training: AthleteTr
       storageId="me.zones"
       title={t('Heart-rate zones')}
       description={rows.length ? describeZoneMethod(training?.zones?.method) : undefined}
+      action={<CardHeaderAction onClick={onEdit}>{t('Edit heart-rate details')}</CardHeaderAction>}
     >
       {rows.length > 0 ? (
         <>
@@ -185,15 +177,15 @@ export function MeZonesCard({ training, loading, onEdit }: { training: AthleteTr
       ) : (
         <p className="g-small g-muted m-0">{loading ? t('Loading training zones...') : t('Add your max HR, resting HR or LTHR to see your five training zones.')}</p>
       )}
-      <button type="button" className={`${editButtonClass} self-start`} onClick={onEdit}>{t('Edit heart-rate details')}</button>
     </CollapsibleCard>
   );
 }
 
-export function MeAppCard() {
+export function MeAccountCard({ onSignOut, showGarmin = false }: { onSignOut: () => void; showGarmin?: boolean }) {
   return (
-    <CollapsibleCard cardId="me-app" storageId="me.app" title={t('App and display')}>
+    <CollapsibleCard cardId="me-account" storageId="me.account" title={t('Account')}>
       <div className="g-list flex min-w-0 flex-col">
+        {showGarmin ? <GarminSettingsCard /> : null}
         <div className={`${meRowClass} text-g-text`}>
           <Ruler className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
           <span className="min-w-0 flex-1">{t('Units')}</span>
@@ -204,15 +196,6 @@ export function MeAppCard() {
           <span className="min-w-0 flex-1">{t('Language')}</span>
           <LanguageToggle className="shrink-0" />
         </div>
-      </div>
-    </CollapsibleCard>
-  );
-}
-
-export function MeAccountCard({ onSignOut }: { onSignOut: () => void }) {
-  return (
-    <CollapsibleCard cardId="me-account" storageId="me.account" title={t('Account')}>
-      <div className="g-list flex min-w-0 flex-col">
         <Link to="/change-password" className={`${meRowClass} text-g-text hover:text-g-accent`}>
           <KeyRound className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
           <span className="min-w-0 flex-1">{t('Change password')}</span>

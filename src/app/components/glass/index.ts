@@ -4,6 +4,7 @@ export { GlassCard } from './GlassCard';
 export { CollapsibleCard } from './CollapsibleCard';
 export type { CollapsibleCardProps } from './CollapsibleCard';
 export type { GlassCardProps, GlassPadding, GlassSurface } from './GlassCard';
+export { CardHeader, CardHeaderAction } from './CardHeaderAction';
 export { PageHeader } from './PageHeader';
 export type { PageHeaderProps } from './PageHeader';
 export { StatusChip } from './StatusChip';

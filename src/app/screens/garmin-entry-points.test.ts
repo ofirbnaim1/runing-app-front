@@ -22,7 +22,8 @@ test('You keeps Garmin entry points athlete-only', () => {
   const card = read('src/app/components/me/GarminSettingsCard.tsx');
 
   assert.equal(me.includes("=== 'athlete'"), true);
-  assert.equal(me.includes('{isAthlete ? <GarminSettingsCard /> : null}'), true);
+  assert.equal(me.includes('showGarmin={isAthlete}'), true);
+  assert.equal(read('src/app/components/me/MeSections.tsx').includes('{showGarmin ? <GarminSettingsCard /> : null}'), true);
   assert.equal(card.includes('navigateToGarminConnection(navigate)'), true);
   assert.equal(card.includes('{garminConnectionUi.actionLabel}'), true);
 });

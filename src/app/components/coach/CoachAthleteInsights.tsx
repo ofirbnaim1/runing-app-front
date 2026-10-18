@@ -12,7 +12,7 @@ import {
 } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import { t, tn } from '../../i18n/i18n.ts';
-import { GlassCard, ProgressBar, Ring, StatTile, StatusBadge, ToneBadge } from '../glass';
+import { CardHeader, CardHeaderAction, GlassCard, ProgressBar, Ring, StatTile, StatusBadge, ToneBadge } from '../glass';
 import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores } from '../../utils/planScores';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { FeedbackChips } from '../workouts/AthleteFeedback';
@@ -48,10 +48,7 @@ export type Loadable<T> =
 function CardShell({ title, labelId, children, className = '', action }: { title: ReactNode; labelId: string; children: ReactNode; className?: string; action?: ReactNode }) {
   return (
     <GlassCard as="section" aria-labelledby={labelId} className={`flex min-w-0 flex-col gap-3 ${className}`}>
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <h2 className="g-label m-0 truncate" id={labelId}>{title}</h2>
-        {action}
-      </div>
+      <CardHeader id={labelId} title={title}>{action}</CardHeader>
       {children}
     </GlassCard>
   );
@@ -77,7 +74,7 @@ export function VdotPacesCard({ profile, athleteId }: { profile: Loadable<Athlet
     <CardShell
       labelId="athlete-vdot"
       action={athleteId ? (
-        <Link className="g-link g-small shrink-0" to={`/planning/race-calculator?athleteId=${encodeURIComponent(athleteId)}`} state={withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: t('Athlete') })}>{t('Race calculator')}</Link>
+        <CardHeaderAction to={`/planning/race-calculator?athleteId=${encodeURIComponent(athleteId)}`} state={withBackNavigation({}, { to: `${location.pathname}${location.search}`, label: t('Athlete') })}>{t('Race calculator')}</CardHeaderAction>
       ) : undefined}
       title={vdot ? (data?.vdot?.isProvisional ? t('VDOT paces · {vdot} (estimate)', { vdot }) : t('VDOT paces · {vdot}', { vdot })) : t('VDOT paces')}
     >
@@ -278,9 +275,9 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
 
   const rowActions = (row: WeekWorkoutRow) => (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
-      <button type="button" className="g-btn g-btn-sm" onClick={() => onOpen(row)} aria-label={t('Open {name}', { name: row.name })}>
+      <CardHeaderAction onClick={() => onOpen(row)} aria-label={t('Open {name}', { name: row.name })}>
         {t('Workout details')}
-      </button>
+      </CardHeaderAction>
       {row.activityId ? (
         <button type="button" className="g-icon-btn" onClick={() => setUnlinkTarget(row)} aria-label={t('Unlink run from {name}', { name: row.name })} title={t('Unlink run')}>
           <Unlink className="h-4 w-4" aria-hidden="true" />
@@ -527,7 +524,7 @@ export function HrZonesCard({ athleteId, profile, onProfileChange }: HrZonesCard
       labelId="athlete-hr-zones"
       title={t('Heart-rate zones')}
       action={data ? (
-        <button type="button" className="g-btn g-btn-sm" onClick={openEditor}>{t('Edit zones')}</button>
+        <CardHeaderAction onClick={openEditor}>{t('Edit zones')}</CardHeaderAction>
       ) : null}
     >
       {data ? (

@@ -18,6 +18,8 @@ export type CollapsibleCardProps = {
   className?: string;
   /** Called after the person opens or closes the card (not for forceOpen or the #hash opening). */
   onToggle?: (open: boolean) => void;
+  /** The shared card-level action (CardHeaderAction) shown at the header's top-left corner, beside the fold toggle. */
+  action?: ReactNode;
   children: ReactNode;
 };
 
@@ -25,7 +27,7 @@ export type CollapsibleCardProps = {
  * A card whose body can be folded away. Disclosure pattern: the heading holds a real button with
  * aria-expanded and aria-controls. The body stays mounted (hidden) so form state is never lost.
  */
-export function CollapsibleCard({ cardId, storageId, title, description, defaultOpen = false, forceOpen = false, className, onToggle, children }: CollapsibleCardProps) {
+export function CollapsibleCard({ cardId, storageId, title, description, defaultOpen = false, forceOpen = false, className, onToggle, action, children }: CollapsibleCardProps) {
   const uid = useId();
   const bodyId = `${uid}-body`;
   const [open, setOpen] = useState(() => readCardOpen(storageId ?? cardId, defaultOpen));
@@ -50,7 +52,8 @@ export function CollapsibleCard({ cardId, storageId, title, description, default
 
   return (
     <GlassCard as="section" id={cardId} data-collapsible-card data-open={expanded ? 'true' : 'false'} className={cn('flex min-w-0 scroll-mt-24 flex-col gap-3', className)}>
-      <h3 className="m-0">
+      <div className="flex min-w-0 items-center gap-3">
+      <h3 className="m-0 min-w-0 flex-1">
         <button
           type="button"
           aria-expanded={expanded}
@@ -65,6 +68,8 @@ export function CollapsibleCard({ cardId, storageId, title, description, default
           <ChevronDown aria-hidden="true" className={cn('h-5 w-5 shrink-0 text-g-muted transition-transform', expanded && 'rotate-180')} />
         </button>
       </h3>
+      {action ? <div className="flex shrink-0 items-center">{action}</div> : null}
+      </div>
       <div id={bodyId} hidden={!expanded} className="flex min-w-0 flex-col gap-3">
         {description && expanded ? <p className="g-small g-muted m-0">{description}</p> : null}
         {children}

@@ -4,7 +4,7 @@ import { t } from '../../../i18n/i18n.ts';
 import { formatMonthDay } from '../../../utils/coachGlass';
 import { BodyMap } from '../../body/BodyMap';
 import { PainPointChips } from '../../body/PainPointChips';
-import { GlassCard } from '../../glass';
+import { CardHeaderAction, GlassCard } from '../../glass';
 
 export type PainReport = { id: string; date: string; title: string; athleteFeedback?: AthleteFeedbackDto | null };
 
@@ -26,7 +26,7 @@ export function AthletePainCard<T extends PainReport>({ reports, onOpen }: { rep
           </h2>
           <p className="g-small g-muted m-0 break-words">{formatMonthDay(latest.date)} · {latest.title}</p>
         </div>
-        <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => onOpen(latest)}>{t('Workout details')}</button>
+        <CardHeaderAction className="-mt-2.5 self-start" onClick={() => onOpen(latest)}>{t('Workout details')}</CardHeaderAction>
       </div>
       {feedback.painPoints?.length ? (
         <div className="flex min-w-0 flex-col items-center gap-2 sm:flex-row sm:items-start">

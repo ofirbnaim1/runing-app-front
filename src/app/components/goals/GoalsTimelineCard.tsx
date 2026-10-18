@@ -6,7 +6,7 @@ import { t } from '../../i18n/i18n.ts';
 import { describeGoalFacts, goalPriorityHint, goalPriorityTone, normalizeGoalPriority, sortGoalsForTimeline } from '../../utils/goalsTimeline';
 import { mapPaceTableForDisplay } from '../../utils/trainingProfile';
 import { describeCountdown } from '../calendar-events/calendar-events';
-import { GlassCard, GlassLoadingState, ToneBadge } from '../glass';
+import { CardHeader, GlassCard, GlassLoadingState, ToneBadge } from '../glass';
 
 type GoalsSource = { role: 'athlete' } | { role: 'coach'; athleteId: string };
 
@@ -45,10 +45,7 @@ export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassNam
 
   return (
     <GlassCard as="section" aria-labelledby="goals-title" padding="md" className="flex min-w-0 flex-col gap-3" data-testid="goals-timeline-card">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <h2 id="goals-title" className={`${titleClassName} m-0`}>{t('Goals')}</h2>
-        {action}
-      </div>
+      <CardHeader id="goals-title" title={t('Goals')} titleClassName={titleClassName}>{action}</CardHeader>
       {state.status === 'loading' ? <GlassLoadingState label={t('Loading goals...')} variant="inline" /> : null}
       {state.status === 'error' ? <p className="g-small g-warn m-0" role="alert">{state.message}</p> : null}
       {state.status === 'ready' && items.length === 0 ? (
