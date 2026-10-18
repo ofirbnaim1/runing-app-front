@@ -49,6 +49,10 @@ export type WorkoutThreadProps = {
   viewer: ThreadViewer;
   /** Called when the thread's unread count is known (0 once it is read). */
   onUnreadChange?: (unreadCount: number) => void;
+  /** Inside the conversations inbox: no card and no heading (the inbox supplies both). */
+  embedded?: boolean;
+  /** A message of the viewer was saved. */
+  onSent?: () => void;
 };
 
 /** One bubble. Pure presentation, so it can be rendered on its own. */
@@ -93,12 +97,12 @@ export function CommentBubble({
           // Messenger-style bubbles: mine on the accent gradient with a tail at the bottom-right, theirs on a
           // light frosted surface with a tail at the bottom-left. The coach's surface carries the periwinkle
           // "plan" tint so the two voices read apart even without the author line.
-          'min-w-0 whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[14.5px] leading-relaxed shadow-[0_1px_2px_rgba(0,0,0,0.35)]',
+          'min-w-0 whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[15px] leading-relaxed shadow-[0_1px_2px_rgba(0,0,0,0.35)]',
           mine
             ? 'rounded-br-[6px] bg-[var(--g-grad)] text-[var(--g-on-accent)]'
             : isCoach
               ? 'rounded-bl-[6px] bg-[rgba(147,164,255,0.16)] text-g-text shadow-[inset_0_0_0_1px_rgba(147,164,255,0.28)]'
-              : 'rounded-bl-[6px] bg-[rgba(255,255,255,0.11)] text-g-text shadow-[inset_0_0_0_1px_rgba(255,255,255,0.14)]',
+              : 'rounded-bl-[6px] bg-[rgba(255,255,255,0.15)] text-g-text shadow-[inset_0_0_0_1px_rgba(255,255,255,0.20)]',
           sending && 'opacity-70',
           failed && 'ring-2 ring-missed',
         )}
@@ -169,7 +173,7 @@ export function QuickReplies({ onPick, disabled }: { onPick: (text: string) => v
   );
 }
 
-export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange }: WorkoutThreadProps) {
+export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, embedded = false, onSent }: WorkoutThreadProps) {
   const isAthlete = viewer.role === 'athlete';
   const headingId = useId();
   const composerId = useId();
@@ -260,11 +264,12 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange }
       const saved = await postWorkoutComment(kind, id, athleteEmail, text);
       if (activeKeyRef.current !== requested) return;
       setMessages((current) => resolveOptimistic(current, clientId, saved));
+      onSent?.();
     } catch (error) {
       if (activeKeyRef.current !== requested) return;
       setMessages((current) => failOptimistic(current, clientId, toApiError(error).message || t('Not sent')));
     }
-  }, [athleteEmail, id, kind]);
+  }, [athleteEmail, id, kind, onSent]);
 
   const submit = () => {
     const result = validateComment(draft);
@@ -335,17 +340,24 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange }
   const heading = isAthlete ? t('Conversation with your coach') : t('Conversation with the athlete');
   const emptyPrompt = isAthlete ? t('Ask your coach a question about this workout.') : t('Start the conversation: leave the athlete a note about this workout.');
 
+  const Shell = embedded ? 'div' : GlassCard;
+  const shellProps = embedded
+    ? { className: 'flex min-w-0 flex-col gap-3', 'data-testid': 'workout-thread' }
+    : { as: 'section' as const, id: WORKOUT_THREAD_ID, 'aria-labelledby': headingId, className: 'flex min-w-0 scroll-mt-4 flex-col gap-3', 'data-testid': 'workout-thread' };
+
   return (
-    <GlassCard as="section" id={WORKOUT_THREAD_ID} aria-labelledby={headingId} className="flex min-w-0 scroll-mt-4 flex-col gap-3" data-testid="workout-thread">
-      <div className="flex min-w-0 items-center gap-2">
-        <MessageCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-g-accent" />
-        <h2 id={headingId} className="g-h3 m-0 min-w-0">{heading}</h2>
-        {unreadCount > 0 ? (
-          <span className="g-small shrink-0 rounded-full bg-[var(--g-accent)] px-2 font-semibold text-[var(--g-on-accent)]" data-testid="thread-unread-badge">
-            {t('{count} new', { count: unreadCount })}
-          </span>
-        ) : null}
-      </div>
+    <Shell {...(shellProps as Record<string, unknown>)}>
+      {embedded ? null : (
+        <div className="flex min-w-0 items-center gap-2">
+          <MessageCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-g-accent" />
+          <h2 id={headingId} className="g-h3 m-0 min-w-0">{heading}</h2>
+          {unreadCount > 0 ? (
+            <span className="g-small shrink-0 rounded-full bg-[var(--g-accent)] px-2 font-semibold text-[var(--g-on-accent)]" data-testid="thread-unread-badge">
+              {t('{count} new', { count: unreadCount })}
+            </span>
+          ) : null}
+        </div>
+      )}
 
       {loading ? (
         <p role="status" className="g-small g-muted m-0">{t('Loading the conversation…')}</p>
@@ -364,7 +376,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange }
           ) : (
             <ul
               ref={listRef}
-              className="m-0 flex max-h-[min(60vh,32rem)] min-w-0 list-none flex-col gap-2.5 overflow-y-auto p-0 pe-1"
+              className={cn('m-0 flex min-w-0 list-none flex-col gap-2.5 overflow-y-auto p-0 pe-1', embedded ? 'max-h-[min(52dvh,30rem)] lg:max-h-[min(58dvh,36rem)]' : 'max-h-[min(60vh,32rem)]')}
               aria-label={t('Messages')}
               aria-live="polite"
               onScroll={(event) => {
@@ -474,6 +486,6 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange }
           </form>
         </>
       )}
-    </GlassCard>
+    </Shell>
   );
 }

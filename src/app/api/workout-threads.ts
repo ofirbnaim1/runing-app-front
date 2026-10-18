@@ -1,5 +1,7 @@
 import { apiClient } from './client';
 import type {
+  CoachConversationUnreadCountDto,
+  CoachConversationsDto,
   WorkoutCommentDto,
   WorkoutThreadDto,
   WorkoutThreadKind,
@@ -43,5 +45,18 @@ export async function markWorkoutThreadRead(kind: WorkoutThreadKind, id: string,
 
 export async function fetchUnreadWorkoutThreads(athleteEmail: string) {
   const response = await apiClient.get<WorkoutThreadUnreadDto>('/api/workout-threads/unread', { params: { athleteEmail } });
+  return response.data;
+}
+
+// Coach inbox (coach / owner / admin): every thread of the coach's athletes, and the cheap badge count.
+// Opening a row, replying and marking it read use the thread functions above with the row's kind, workoutId
+// and athleteEmail.
+export async function fetchCoachConversations(limit?: number) {
+  const response = await apiClient.get<CoachConversationsDto>('/api/coach/conversations', { params: limit ? { limit } : undefined });
+  return response.data;
+}
+
+export async function fetchCoachConversationUnreadCount() {
+  const response = await apiClient.get<CoachConversationUnreadCountDto>('/api/coach/conversations/unread-count');
   return response.data;
 }

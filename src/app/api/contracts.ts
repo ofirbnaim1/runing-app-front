@@ -1190,3 +1190,43 @@ export interface WorkoutThreadUnreadItemDto {
 export interface WorkoutThreadUnreadDto {
   items: WorkoutThreadUnreadItemDto[];
 }
+
+/** GET /api/coach/conversations: the coach inbox of workout conversations (coach / owner / admin). */
+export interface CoachConversationLastMessageDto {
+  /** Up to 120 characters, whitespace flattened. */
+  preview: string;
+  authorRole: 'coach' | 'athlete' | string;
+  authorName: string;
+  createdAt: string;
+}
+
+export interface CoachConversationItemDto {
+  threadKey: string;
+  kind: WorkoutThreadKind;
+  /** assignedWorkoutId for `assignment`, activityId for `activity` (same ids as /api/workout-threads). */
+  workoutId: string;
+  athleteId: string;
+  athleteEmail: string;
+  athleteName: string;
+  /** Null for an unnamed / unscheduled run: show the "unplanned" label. */
+  workoutTitle?: string | null;
+  /** yyyy-MM-dd. */
+  workoutDate?: string | null;
+  lastMessage: CoachConversationLastMessageDto;
+  /** ISO 8601 UTC; the sort key. */
+  lastActivityAt: string;
+  commentCount: number;
+  /** Athlete messages the coach side has not opened; 0 once read. */
+  unreadCount: number;
+}
+
+export interface CoachConversationsDto {
+  items: CoachConversationItemDto[];
+  /** Conversations flagged unread (the top-bar badge). */
+  unreadConversations: number;
+}
+
+/** GET /api/coach/conversations/unread-count */
+export interface CoachConversationUnreadCountDto {
+  unreadConversations: number;
+}

@@ -1,9 +1,10 @@
 import { useEffect, type Ref } from 'react';
 import { Link } from 'react-router';
-import { Mail } from 'lucide-react';
+import { MessageCircle } from 'lucide-react';
 import { GlassAvatar } from '../glass/GlassAvatar';
 import { usePageTitle } from './pageTitle';
 import { t } from '../../i18n/i18n.ts';
+import { CONVERSATIONS_PATH } from '../../utils/conversations.ts';
 
 export type CoachTopBarProps = {
   name: string;
@@ -11,9 +12,9 @@ export type CoachTopBarProps = {
   profileImageUrl?: string | null;
   /** Shown under the title when the screen has not published one yet, e.g. "Coach". */
   fallbackTitle: string;
-  /** Unread conversations. Hidden when 0 or missing. There is no cross-athlete unread endpoint yet. */
+  /** Unread conversations (useCoachUnreadConversations). Hidden when 0 or missing. */
   unreadCount?: number;
-  /** Where the inbox button goes (the coach "Today" inbox). */
+  /** Where the inbox button goes (the conversations screen). */
   inboxTo?: string;
   /** Desktop action slot, filled through <ShellTopbarActions>. */
   actionsRef?: Ref<HTMLDivElement>;
@@ -24,7 +25,7 @@ export type CoachTopBarProps = {
  * counter, profile avatar. Sticky on phones and desktop. While it is mounted, the large in-page title is
  * visually replaced by this bar on phones (html[data-coach-bar]).
  */
-export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTitle, unreadCount = 0, inboxTo = '/planning', actionsRef }: CoachTopBarProps) {
+export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTitle, unreadCount = 0, inboxTo = CONVERSATIONS_PATH, actionsRef }: CoachTopBarProps) {
   const title = usePageTitle();
 
   useEffect(() => {
@@ -46,7 +47,7 @@ export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTi
       <div ref={actionsRef} className="g-topbar-actions hidden lg:flex" />
 
       <Link to={inboxTo} className="g-topbar-icon-link" aria-label={inboxLabel} title={t('Coach inbox')} data-testid="coach-inbox-link">
-        <Mail aria-hidden="true" />
+        <MessageCircle aria-hidden="true" />
         {count > 0 ? <span className="g-count-badge" aria-hidden="true">{count > 99 ? '99+' : count}</span> : null}
       </Link>
 
