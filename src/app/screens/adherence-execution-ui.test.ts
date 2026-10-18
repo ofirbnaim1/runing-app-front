@@ -8,12 +8,11 @@ import test from 'node:test';
 const read = (path: string) => readFileSync(path, 'utf8');
 
 test('athlete Home shows done and on target as two numbers', () => {
+  // Home (sheet A1) shows only the week's km; the two scores moved to the week and Progress screens.
+  // The This week card keeps both numbers ("3 of 5 done · 92% on target") for its next home.
   const home = read('src/app/screens/Home.tsx');
-  assert.match(home, /buildPlanScores\(\{ doneCount: weekPlan\.done, missedCount: weekPlan\.missed, executionScore: percentToScore\(weekCompliance\.scorePercent\) \}\)/);
-  // One This week card carries both numbers ("3 of 5 done · 92% on target").
   const card = read('src/app/components/home/ThisWeekCard.tsx');
-  assert.match(home, /scores=\{weekScores\}/);
-  assert.doesNotMatch(home, />Plan compliance</);
+  assert.doesNotMatch(home, /ThisWeekCard|buildPlanScores/);
   assert.match(card, /const \{ adherence, execution \} = scores;/);
   assert.match(card, /\{adherence \?/);
   assert.match(card, /\{execution \?/);

@@ -38,44 +38,61 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     const render = (overview: unknown, extra: Record<string, unknown> = {}) =>
       renderToStaticMarkup(createElement(TodayCard as never, { ...base, overview, ...extra } as never));
 
-    // Two runs + a planned evening workout + a done one.
+    const todayBlock = {
+      date: TODAY,
+      runs: [
+        dashRun('run-morning', '06:30', 5, 1500, { isLinked: true, executionStatus: 'completed', complianceScore: 0.92 }),
+        dashRun('pm', '18:10', 10, 3300),
+      ],
+    };
+
+    // Before the evening run: the open workout leads (name, numbers, structure, small details button);
+    // the morning run stays listed underneath.
     const busy = buildTodayOverview({
       workouts: [plan('morning', 'completed'), plan('evening', 'planned'), plan('late', 'missed')],
       runs: [],
       todayKey: TODAY,
-      today: {
-        date: TODAY,
-        runs: [
-          dashRun('run-morning', '06:30', 5, 1500, { isLinked: true, executionStatus: 'completed', complianceScore: 0.92 }),
-          dashRun('pm', '18:10', 10, 3300),
-        ],
-      },
+      today: todayBlock,
     });
     const html = render(busy);
-    assert.match(html, /data-today-state="done"/);
+    assert.match(html, /data-today-state="planned"/);
     assert.equal((html.match(/data-testid="today-run"/g) ?? []).length, 2, 'every run of the day is listed');
-    assert.match(html, /data-testid="today-totals"/);
-    assert.match(html, />15\.00</, 'total distance');
-    assert.match(html, />1:20:00</, 'total time');
-    assert.match(html, />5:20</, 'weighted pace');
-    assert.match(html, /2 runs done today/);
     assert.match(html, />06:30</);
     assert.match(html, />18:10</);
     assert.match(html, /data-activity-id="pm"/);
     assert.match(html, /data-plan-state="open"/);
     assert.match(html, /data-plan-state="missed"/);
-    assert.match(html, /data-plan-state="done"/);
+    assert.doesNotMatch(html, /data-plan-state="done"/, 'a done plan is the run, not a second card');
     assert.match(html, /Workout details/);
     assert.match(html, /Plan morning/, 'the linked run shows its plan title');
     assert.match(html, /width:100%/, 'the longest run fills its bar');
     assert.match(html, /width:50%/, 'the shorter run is relative to it');
     assert.match(html, /dir="ltr"/, 'numbers are isolated');
     assert.match(html, /<h2 id="today-heading"/);
+    assert.match(html, /data-testid="today-plan-numbers"/);
+    assert.match(html, /About 40:00/, 'estimated time');
 
-    // Planned only: no totals, no run list.
+    // After the runs: the result, the day totals and every run; one status chip.
+    const done = render(buildTodayOverview({ workouts: [plan('morning', 'completed')], runs: [], todayKey: TODAY, today: todayBlock }));
+    assert.match(done, /data-today-state="done"/);
+    assert.match(done, /data-testid="today-totals"/);
+    assert.match(done, />15\.00</, 'total distance');
+    assert.match(done, />1:20:00</, 'total time');
+    assert.match(done, />5:20</, 'weighted pace');
+    assert.match(done, /2 runs done today/);
+    assert.equal((done.match(/data-glass="status-chip"/g) ?? []).length, 1, 'one status tag only');
+
+    // One unscheduled run: "Unplanned" once (name and tag are the same word), "How was it?" when asked.
+    const unplanned = buildTodayOverview({ workouts: [], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [dashRun('solo', '07:00', 6, 1800)] } });
+    const unplannedHtml = render(unplanned, { feedbackActivityId: 'solo', onRate: noop });
+    assert.match(unplannedHtml, /data-today-state="done"/);
+    assert.match(unplannedHtml, /data-status="unplanned"/);
+    assert.match(unplannedHtml, /How was it\?/);
+    assert.doesNotMatch(render(unplanned), /How was it\?/, 'no prompt unless the run is the one to rate');
+
+    // Planned only: the workout, no totals, no run list.
     const planned = render(buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }));
     assert.match(planned, /data-today-state="planned"/);
-    assert.match(planned, /Your workout is waiting/);
     assert.doesNotMatch(planned, /today-totals|today-runs/);
 
     // Rest day: a calm empty state, with what comes next.
@@ -87,6 +104,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(rest, /data-today-state="rest"/);
     assert.match(rest, /data-testid="today-empty"/);
     assert.match(rest, /Rest day/);
+    assert.doesNotMatch(rest, /Workout details/, 'a rest day has no workout button');
     assert.match(rest, /Next: Tomorrow, Tempo/);
 
     // Loading skeleton and error with a retry.
@@ -99,10 +117,15 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     i18n.setLang('he');
     try {
       const he = render(busy);
-      assert.match(he, /מתוכנן/);
       assert.match(he, /לא בוצע/);
-      assert.match(he, /בוצע/);
-      assert.match(he, /שתי ריצות בוצעו היום/);
+      assert.match(he, /פרטי האימון/);
+      assert.match(he, /כ-40:00/);
+      const heDone = render(buildTodayOverview({ workouts: [plan('morning', 'completed')], runs: [], todayKey: TODAY, today: todayBlock }));
+      assert.match(heDone, /בוצע/);
+      assert.match(heDone, /שתי ריצות בוצעו היום/);
+      const heUnplanned = render(unplanned, { feedbackActivityId: 'solo', onRate: noop });
+      assert.match(heUnplanned, /לא מתוכנן/);
+      assert.match(heUnplanned, /איך היה\?/);
     } finally {
       i18n.setLang('en');
     }
