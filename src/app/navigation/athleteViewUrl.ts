@@ -37,3 +37,45 @@ export function athleteViewSearch(state: AthleteViewUrlState, currentSearch = ''
   const query = params.toString();
   return query ? `?${query}` : '';
 }
+
+// ---------------------------------------------------------------------------------------------
+// Tabs of the athlete view: board · performance · conversations · profile. The URL remembers the tab
+// (?tab=…). Old links used other words for the same places, so they still land on the right tab.
+
+export type AthleteViewTab = 'board' | 'performance' | 'conversations' | 'profile';
+
+export const ATHLETE_VIEW_TABS: readonly AthleteViewTab[] = ['board', 'performance', 'conversations', 'profile'];
+export const DEFAULT_ATHLETE_VIEW_TAB: AthleteViewTab = 'board';
+
+const TAB_ALIASES: Record<string, AthleteViewTab> = {
+  board: 'board',
+  calendar: 'board',
+  week: 'board',
+  workouts: 'board',
+  performance: 'performance',
+  stats: 'performance',
+  load: 'performance',
+  fitness: 'performance',
+  conversations: 'conversations',
+  conversation: 'conversations',
+  messages: 'conversations',
+  threads: 'conversations',
+  chat: 'conversations',
+  profile: 'profile',
+  goals: 'profile',
+  details: 'profile',
+};
+
+/** The tab named by a query string; the board when absent or unknown. */
+export function readAthleteViewTab(search: string): AthleteViewTab {
+  const raw = new URLSearchParams(search).get('tab')?.trim().toLowerCase() ?? '';
+  return TAB_ALIASES[raw] ?? DEFAULT_ATHLETE_VIEW_TAB;
+}
+
+/** The query string with the tab set (the default tab is left out), keeping other parameters. */
+export function athleteViewTabSearch(tab: AthleteViewTab, currentSearch = ''): string {
+  const params = new URLSearchParams(currentSearch);
+  setOrDelete(params, 'tab', tab === DEFAULT_ATHLETE_VIEW_TAB ? '' : tab);
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}

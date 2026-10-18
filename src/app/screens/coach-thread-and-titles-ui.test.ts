@@ -12,8 +12,10 @@ test('a new athlete message leads the coach to the workout conversation', () => 
   const section = read('src/app/components/workouts/WorkoutThreadSection.tsx');
   assert.match(card, /fetchUnreadWorkoutThreads\(athleteEmail\)/);
   assert.match(card, /autoOpenSingle && next\.length === 1/);
-  assert.match(view, /<CoachUnreadThreads/);
-  assert.match(view, /hash: `#\$\{WORKOUT_THREAD_ID\}`/);
+  // The athlete view loads the unread threads itself (they feed the Conversations tab and its count).
+  assert.match(view, /fetchUnreadWorkoutThreads\(selectedAthleteEmail\)/);
+  assert.match(view, /focusConversation && items\.length === 1/);
+  assert.match(view, /<AthleteConversationsTab/);
   assert.match(view, /searchParams\.get\('focus'\) === 'conversation'/);
   assert.match(section, /scrollIntoView/);
 });

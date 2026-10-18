@@ -4,7 +4,7 @@ import axios from 'axios';
 import { t, tk, tn } from '../i18n/i18n.ts';
 import { FixedLayer } from '../components/shell/FixedLayer';
 import { ArrowDown, ArrowUp, CalendarPlus, Check, Pencil, Plus, RefreshCw, Search, Trash2, UserRound, Users, X } from 'lucide-react';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
@@ -656,6 +656,20 @@ export function PlanningAthletes() {
     setSelectedProfileImageFile(null);
     setFormOpen(true);
   };
+
+  // ?edit=<athleteId> (the ⋯ menu of the athlete view): open the edit form for that athlete once the list is loaded.
+  const [editSearchParams, setEditSearchParams] = useSearchParams();
+  const requestedEditId = editSearchParams.get('edit')?.trim() || '';
+  useEffect(() => {
+    if (!requestedEditId || athletes.length === 0) return;
+    const target = athletes.find((item) => item.athleteId === requestedEditId);
+    const next = new URLSearchParams(editSearchParams);
+    next.delete('edit');
+    setEditSearchParams(next, { replace: true });
+    if (target) openEdit(target);
+    // openEdit is recreated every render and only reads state setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestedEditId, athletes]);
 
   const setField = (key: keyof AthleteFormState, value: string) => {
     setForm((current) => ({ ...current, [key]: value }));
