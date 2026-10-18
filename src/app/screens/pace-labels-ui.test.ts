@@ -19,7 +19,6 @@ const RUN_PACE_SCREENS = [
   'src/app/screens/Workouts.tsx',
   'src/app/screens/WorkoutDetails.tsx',
   'src/app/components/workouts/WorkoutOverviewList.tsx',
-  'src/app/components/training-calendar/CalendarWorkoutCard.tsx',
 ];
 
 test('no screen uses the old "Run Avg Pace" name', () => {
