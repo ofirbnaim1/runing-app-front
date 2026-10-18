@@ -711,6 +711,8 @@ export interface ComparisonMetricValueDto {
 }
 
 export interface WorkoutComparisonItemDto extends WorkoutSummaryListItemDto {
+  /** Average cadence in steps per minute; absent until the backend sends it (frontend shows the row only when present). */
+  avgCadence?: number | null;
   splitCount: number;
   lapCount: number;
 }
