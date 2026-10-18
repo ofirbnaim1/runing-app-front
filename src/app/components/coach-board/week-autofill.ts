@@ -1,0 +1,680 @@
+import type {
+  WeekAutofillAthleteContext,
+  WeekAutofillApplyRun,
+  WeekAutofillRunTarget,
+  WorkoutStep,
+} from '../../api/planning-contracts.ts';
+import { t } from '../../i18n/i18n.ts';
+
+// Week autofill ("השלמת שבוע אוטומטית"): a pure engine that fills the gap between an athlete's weekly
+// target and what is already planned with easy runs (one long run, the rest spread over free days,
+// doubles only for big weeks). Rules R1-R10 follow the shared contract with the backend. Nothing here
+// is saved: the board shows the result as ghost chips until the coach approves.
+
+export const MIN_RUN_KM = 5;
+export const MAX_LONG_KM = 32;
+export const LONG_RUN_SHARE = 0.26;
+export const LONG_RUN_MAX_MINUTES = 165;
+export const EASY_RUN_CAP_SHARE = 0.2;
+export const DOUBLES_MIN_TARGET_KM = 100;
+export const QUALITY_WARN_SHARE = 0.3;
+export const TARGET_JUMP_WARN_RATIO = 1.1;
+export const AFTER_HARD_WEIGHT = 0.7;
+export const BALANCE_TOLERANCE_KM = 1;
+
+export type AutofillKind = 'easy' | 'long';
+export type AutofillSlot = 'single' | 'morning' | 'evening';
+export type AutofillTarget = WeekAutofillRunTarget;
+export type AutofillWarningCode = 'quality_over_30' | 'target_jump' | 'cannot_place' | 'missing_pace';
+
+export type AutofillWarning = { code: AutofillWarningCode };
+
+export type AutofillSuggestion = {
+  id: string;
+  date: string;
+  km: number;
+  kind: AutofillKind;
+  slot: AutofillSlot;
+  target: AutofillTarget;
+  /** The coach edited or dragged it: it stays and the rest rebalance around it (R10). */
+  locked: boolean;
+};
+
+/** The slice of an assignment the engine reads (an AssignedWorkout satisfies it). */
+export type AutofillAssignment = {
+  assignedWorkoutId: string;
+  athleteId?: string;
+  scheduledDate: string;
+  status?: string | null;
+  executionStatus?: unknown;
+  workoutType?: string | null;
+  code?: string | null;
+  origin?: string | null;
+  deliveryStatus?: string | null;
+  estimatedDistanceMeters?: number | null;
+};
+
+export type AthleteLocks = {
+  runs: AutofillSuggestion[];
+  /** Days the coach deleted a suggestion from: nothing is suggested there again. */
+  skipDates: string[];
+};
+
+export const EMPTY_LOCKS: AthleteLocks = { runs: [], skipDates: [] };
+
+export type AutofillStatus = 'ok' | 'no_target' | 'no_gap' | 'no_room';
+
+/** A gap under 5 km is closed by lengthening one approved autofill run (sent to the watch or not). */
+export type AutofillExtension = {
+  assignmentId: string;
+  date: string;
+  kind: AutofillKind;
+  fromKm: number;
+  toKm: number;
+  /** Already on the watch: saving it replaces the workout there too. */
+  sent: boolean;
+};
+
+export type AutofillResult = {
+  athleteId: string;
+  status: AutofillStatus;
+  targetKm: number | null;
+  /** Σ km of live assignments that are not autofill runs (the "quality" part of the week). */
+  plannedQualityKm: number;
+  /** Σ km of live assignments already approved from autofill (and not being replaced). */
+  plannedAutofillKm: number;
+  unplannedKm: number;
+  /** Σ km of the suggestions, locked ones included. */
+  suggestedKm: number;
+  gapKm: number;
+  suggestions: AutofillSuggestion[];
+  warnings: AutofillWarning[];
+  /** Approved autofill runs no longer matching the target (|Σ planned - target| >= 1) and still replaceable. */
+  unbalanced: boolean;
+  /** Future autofill runs that were not sent to Garmin: what "rebalance" cancels and recomputes. */
+  removableIds: string[];
+  /** Set when the gap is too small for a new run (under 5 km): the run to lengthen instead. */
+  extension: AutofillExtension | null;
+};
+
+// ---- dates ------------------------------------------------------------------------------------------
+
+function toDate(iso: string): Date {
+  return new Date(`${iso}T00:00:00Z`);
+}
+
+export function addDays(iso: string, days: number): string {
+  return new Date(toDate(iso).getTime() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** 0 = Sunday .. 6 = Saturday. */
+export function dayIndex(iso: string): number {
+  return toDate(iso).getUTCDay();
+}
+
+export function weekDates(weekStart: string): string[] {
+  return Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
+}
+
+const dateOf = (value: string) => (value || '').slice(0, 10);
+
+// ---- assignments ------------------------------------------------------------------------------------
+
+export function isLiveAssignment(assignment: AutofillAssignment): boolean {
+  if (assignment.status === 'cancelled') return false;
+  const execution = typeof assignment.executionStatus === 'string' ? assignment.executionStatus : '';
+  return execution !== 'cancelled' && !assignment.assignedWorkoutId.startsWith('pending:');
+}
+
+export function isAutofillOrigin(assignment: AutofillAssignment): boolean {
+  return assignment.origin === 'week_autofill';
+}
+
+export function isLongAssignment(assignment: AutofillAssignment): boolean {
+  return (assignment.workoutType ?? '').toLowerCase() === 'long' || (assignment.code ?? '').toUpperCase().startsWith('LNG');
+}
+
+function assignmentKm(assignment: AutofillAssignment): number {
+  const meters = assignment.estimatedDistanceMeters;
+  return typeof meters === 'number' && meters > 0 ? meters / 1000 : 0;
+}
+
+/** Future autofill runs not yet sent to Garmin: the ones "rebalance" may cancel (the server checks again). */
+export function removableAutofillIds(assignments: readonly AutofillAssignment[], today: string, weekStart: string): string[] {
+  const days = new Set(weekDates(weekStart));
+  return assignments
+    .filter((item) => isLiveAssignment(item) && isAutofillOrigin(item))
+    .filter((item) => (item.status ?? 'assigned') === 'assigned')
+    .filter((item) => item.deliveryStatus === 'not_sent' || item.deliveryStatus === 'failed')
+    .filter((item) => {
+      const date = dateOf(item.scheduledDate);
+      return date >= today && days.has(date);
+    })
+    .map((item) => item.assignedWorkoutId);
+}
+
+// ---- targets (R8) -----------------------------------------------------------------------------------
+
+export function resolveEasyTarget(context: WeekAutofillAthleteContext): { target: AutofillTarget; missingPace: boolean } {
+  const easy = context.easyTarget;
+  const hr: AutofillTarget = { mode: 'hr', hrLow: easy.hrLow, hrHigh: easy.hrHigh };
+  if (easy.mode === 'hr') return { target: hr, missingPace: false };
+  if (easy.easySlowPaceSeconds && easy.easySlowPaceSeconds > 0) {
+    return { target: { mode: 'pace', paceSeconds: Math.round(easy.easySlowPaceSeconds) }, missingPace: false };
+  }
+  if (easy.vdot == null && easy.maxHr == null) return { target: { mode: 'none' }, missingPace: true };
+  return { target: hr, missingPace: false };
+}
+
+/** Longest long run the athlete can do in 165 minutes at the easy pace, capped at 32 km. */
+export function longRunCapKm(easySlowPaceSeconds: number | null | undefined): number {
+  if (!easySlowPaceSeconds || easySlowPaceSeconds <= 0) return MAX_LONG_KM;
+  return Math.min(MAX_LONG_KM, Math.floor((LONG_RUN_MAX_MINUTES * 60) / easySlowPaceSeconds));
+}
+
+// ---- helpers ----------------------------------------------------------------------------------------
+
+/** Integer split of `total` by weight; the largest remainders get the extra km (earlier day wins a tie). */
+export function splitByWeight(total: number, weights: readonly number[]): number[] {
+  const sum = weights.reduce((acc, weight) => acc + weight, 0);
+  if (weights.length === 0 || sum <= 0 || total <= 0) return weights.map(() => 0);
+  const raw = weights.map((weight) => (total * weight) / sum);
+  const floors = raw.map((value) => Math.floor(value + 1e-9));
+  let left = total - floors.reduce((acc, value) => acc + value, 0);
+  const order = raw
+    .map((value, index) => ({ index, remainder: value - Math.floor(value + 1e-9) }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (const item of order) {
+    if (left <= 0) break;
+    floors[item.index] += 1;
+    left -= 1;
+  }
+  return floors;
+}
+
+export function suggestionId(date: string, kind: AutofillKind, slot: AutofillSlot): string {
+  return `sg:${date}:${kind}:${slot}`;
+}
+
+function makeSuggestion(date: string, km: number, kind: AutofillKind, slot: AutofillSlot, target: AutofillTarget, locked = false): AutofillSuggestion {
+  return { id: suggestionId(date, kind, slot), date, km, kind, slot, target, locked };
+}
+
+function eveningKm(km: number): number {
+  return Math.min(8, Math.max(6, Math.round(km * 0.4)));
+}
+
+export type AutofillInput = {
+  athlete: WeekAutofillAthleteContext;
+  assignments: readonly AutofillAssignment[];
+  weekStart: string;
+  today: string;
+  locks?: AthleteLocks;
+  /** Assignment ids treated as not there (rebalance): their km and days are free again. */
+  removableIds?: ReadonlySet<string> | readonly string[];
+};
+
+/** Free days of the week for new runs (R2): not past, not rest, not blocked, nothing live planned. */
+export function eligibleDates(input: Pick<AutofillInput, 'athlete' | 'assignments' | 'weekStart' | 'today'> & { ignore?: ReadonlySet<string> }): string[] {
+  const { athlete, assignments, weekStart, today, ignore } = input;
+  const rest = new Set(athlete.restDaysThisWeek ?? athlete.restDays ?? []);
+  const blocked = new Set((athlete.blockedDates ?? []).map((item) => dateOf(item.date)));
+  const busy = new Set(
+    assignments
+      .filter((item) => isLiveAssignment(item) && !ignore?.has(item.assignedWorkoutId))
+      .map((item) => dateOf(item.scheduledDate)),
+  );
+  return weekDates(weekStart).filter((date) => date >= today && !rest.has(dayIndex(date)) && !blocked.has(date) && !busy.has(date));
+}
+
+// ---- the engine -------------------------------------------------------------------------------------
+
+export function computeWeekAutofill(input: AutofillInput): AutofillResult {
+  const { athlete, assignments, weekStart, today } = input;
+  const locks = input.locks ?? EMPTY_LOCKS;
+  const ignore = new Set<string>(input.removableIds ? Array.from(input.removableIds) : []);
+  const days = new Set(weekDates(weekStart));
+  const targetKm = athlete.targetKm != null && athlete.targetKm > 0 ? athlete.targetKm : null;
+
+  const live = assignments.filter((item) => isLiveAssignment(item) && days.has(dateOf(item.scheduledDate)));
+  const kept = live.filter((item) => !ignore.has(item.assignedWorkoutId));
+  const quality = kept.filter((item) => !isAutofillOrigin(item));
+  const plannedQualityKm = quality.reduce((sum, item) => sum + assignmentKm(item), 0);
+  const plannedAutofillKm = kept.filter(isAutofillOrigin).reduce((sum, item) => sum + assignmentKm(item), 0);
+  const unplannedKm = (athlete.unplannedRuns ?? [])
+    .filter((run) => days.has(dateOf(run.date)))
+    .reduce((sum, run) => sum + (run.distanceKm || 0), 0);
+
+  const removableIds = removableAutofillIds(assignments, today, weekStart);
+  const allPlannedKm = live.reduce((sum, item) => sum + assignmentKm(item), 0) + unplannedKm;
+  const hasReplaceable = removableIds.length > 0;
+  const unbalanced = targetKm != null && hasReplaceable && Math.abs(allPlannedKm - targetKm) >= BALANCE_TOLERANCE_KM;
+
+  const base: AutofillResult = {
+    athleteId: athlete.athleteId,
+    status: 'ok',
+    targetKm,
+    plannedQualityKm: round1(plannedQualityKm),
+    plannedAutofillKm: round1(plannedAutofillKm),
+    unplannedKm: round1(unplannedKm),
+    suggestedKm: 0,
+    gapKm: 0,
+    suggestions: [],
+    warnings: [],
+    unbalanced,
+    removableIds,
+    extension: null,
+  };
+
+  if (targetKm == null) return { ...base, status: 'no_target' };
+
+  const warnings: AutofillWarning[] = [];
+  const warn = (code: AutofillWarningCode) => { if (!warnings.some((item) => item.code === code)) warnings.push({ code }); };
+  if (plannedQualityKm > QUALITY_WARN_SHARE * targetKm) warn('quality_over_30');
+  if (athlete.previousWeekTargetKm != null && athlete.previousWeekTargetKm > 0 && targetKm > TARGET_JUMP_WARN_RATIO * athlete.previousWeekTargetKm) warn('target_jump');
+
+  const eligible = eligibleDates({ athlete, assignments, weekStart, today, ignore });
+  const eligibleSet = new Set(eligible);
+  const skip = new Set(locks.skipDates);
+
+  // Locked suggestions that are still valid (a free day, no duplicate slot) stay as the coach left them (R10).
+  const seenSlots = new Set<string>();
+  const locked = locks.runs
+    .filter((run) => eligibleSet.has(run.date) && run.km > 0)
+    .filter((run) => {
+      const key = `${run.date}:${run.slot}`;
+      if (seenSlots.has(key)) return false;
+      seenSlots.add(key);
+      return true;
+    })
+    .map((run) => ({ ...run, locked: true }));
+  const lockedKm = locked.reduce((sum, run) => sum + run.km, 0);
+
+  const gap = round1(targetKm - sumKm(kept) - unplannedKm - lockedKm);
+  base.gapKm = Math.max(0, gap);
+
+  const { target, missingPace } = resolveEasyTarget(athlete);
+  const lockedDates = new Set(locked.map((run) => run.date));
+  const freeDates = eligible.filter((date) => !lockedDates.has(date) && !skip.has(date));
+
+  const generated: AutofillSuggestion[] = [];
+  if (gap >= MIN_RUN_KM) {
+    generated.push(...generate({
+      gap,
+      targetKm,
+      freeDates,
+      athlete,
+      target,
+      qualityDates: new Set(quality.map((item) => dateOf(item.scheduledDate))),
+      longDates: new Set([
+        ...kept.filter(isLongAssignment).map((item) => dateOf(item.scheduledDate)),
+        ...locked.filter((run) => run.kind === 'long').map((run) => run.date),
+      ]),
+      longPresent: kept.some(isLongAssignment) || locked.some((run) => run.kind === 'long'),
+      today,
+      weekStart,
+      warn,
+      athleteRest: new Set(athlete.restDaysThisWeek ?? athlete.restDays ?? []),
+      blocked: new Set((athlete.blockedDates ?? []).map((item) => dateOf(item.date))),
+    }));
+  }
+
+  const suggestions = [...locked, ...generated].sort(
+    (a, b) => a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot),
+  );
+  if (suggestions.length > 0 && missingPace && suggestions.some((item) => item.target.mode === 'none')) warn('missing_pace');
+
+  let status: AutofillStatus = 'ok';
+  if (suggestions.length === 0) status = gap >= MIN_RUN_KM ? 'no_room' : 'no_gap';
+  if (status === 'no_room') warn('cannot_place');
+
+  const extension = suggestions.length === 0 && gap > 0 && gap < MIN_RUN_KM
+    ? pickExtension({ candidates: kept.filter(isAutofillOrigin), addKm: Math.round(gap), targetKm, today, athlete })
+    : null;
+
+  return {
+    ...base,
+    // The extension closes the gap itself, so the week is not offered a rebalance on top of it.
+    unbalanced: extension ? false : base.unbalanced,
+    extension,
+    status,
+    suggestions,
+    suggestedKm: suggestions.reduce((sum, item) => sum + item.km, 0),
+    warnings,
+  };
+}
+
+function isSentAssignment(assignment: AutofillAssignment): boolean {
+  return assignment.deliveryStatus !== 'not_sent' && assignment.deliveryStatus !== 'failed' && assignment.deliveryStatus != null;
+}
+
+/**
+ * The run to lengthen: a future easy autofill run that stays under the 20% cap (one not on the watch yet first,
+ * then the shortest), else the long run while it stays under its cap. Completed runs are never touched.
+ */
+function pickExtension(input: {
+  candidates: readonly AutofillAssignment[];
+  addKm: number;
+  targetKm: number;
+  today: string;
+  athlete: WeekAutofillAthleteContext;
+}): AutofillExtension | null {
+  const { candidates, addKm, targetKm, today, athlete } = input;
+  if (addKm < 1) return null;
+  const open = candidates
+    .filter((item) => (item.status ?? 'assigned') === 'assigned' && item.deliveryStatus !== 'completed')
+    .filter((item) => dateOf(item.scheduledDate) >= today && assignmentKm(item) > 0)
+    .map((item) => ({ item, km: Math.round(assignmentKm(item)), long: isLongAssignment(item), sent: isSentAssignment(item) }));
+  const easyCap = Math.max(MIN_RUN_KM, Math.round(EASY_RUN_CAP_SHARE * targetKm));
+  const easy = open
+    .filter((entry) => !entry.long && entry.km + addKm <= easyCap)
+    .sort((a, b) => Number(a.sent) - Number(b.sent) || a.km - b.km || dateOf(a.item.scheduledDate).localeCompare(dateOf(b.item.scheduledDate)));
+  const longCap = longRunCapKm(athlete.easyTarget.easySlowPaceSeconds);
+  const long = open.filter((entry) => entry.long && entry.km + addKm <= longCap);
+  const chosen = easy[0] ?? long[0];
+  if (!chosen) return null;
+  return {
+    assignmentId: chosen.item.assignedWorkoutId,
+    date: dateOf(chosen.item.scheduledDate),
+    kind: chosen.long ? 'long' : 'easy',
+    fromKm: chosen.km,
+    toKm: chosen.km + addKm,
+    sent: chosen.sent,
+  };
+}
+
+function slotOrder(slot: AutofillSlot): number {
+  return slot === 'evening' ? 1 : 0;
+}
+
+function sumKm(items: readonly AutofillAssignment[]): number {
+  return items.reduce((sum, item) => sum + assignmentKm(item), 0);
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+type GenerateInput = {
+  gap: number;
+  targetKm: number;
+  freeDates: string[];
+  athlete: WeekAutofillAthleteContext;
+  target: AutofillTarget;
+  qualityDates: Set<string>;
+  longDates: Set<string>;
+  longPresent: boolean;
+  today: string;
+  weekStart: string;
+  warn: (code: AutofillWarningCode) => void;
+  athleteRest: Set<number>;
+  blocked: Set<string>;
+};
+
+function generate(input: GenerateInput): AutofillSuggestion[] {
+  const { targetKm, freeDates, athlete, target, qualityDates, warn } = input;
+  const total = Math.round(input.gap);
+  if (total < MIN_RUN_KM) return [];
+  const capKm = Math.max(MIN_RUN_KM, Math.round(EASY_RUN_CAP_SHARE * targetKm));
+  const doubles = targetKm >= DOUBLES_MIN_TARGET_KM;
+  const out: AutofillSuggestion[] = [];
+
+  // R3: one long run, when the week has none.
+  let remaining = total;
+  let days = [...freeDates];
+  let longDate: string | null = null;
+  let longKm = 0;
+  const longCap = longRunCapKm(athlete.easyTarget.easySlowPaceSeconds);
+  if (!input.longPresent) {
+    const preferred = athlete.longRunDay === 5 ? 5 : 6;
+    const other = preferred === 6 ? 5 : 6;
+    longDate = days.find((date) => dayIndex(date) === preferred) ?? days.find((date) => dayIndex(date) === other) ?? null;
+    if (longDate) {
+      const wanted = Math.max(MIN_RUN_KM, Math.min(longCap, Math.round(LONG_RUN_SHARE * targetKm)));
+      longKm = Math.min(wanted, remaining);
+      if (longKm < MIN_RUN_KM) {
+        // Too little left for a long run: no long run, the rest is handled below.
+        longDate = null;
+        longKm = 0;
+      } else {
+        remaining -= longKm;
+        if (remaining > 0 && remaining < MIN_RUN_KM) {
+          const room = longCap - longKm;
+          const add = Math.min(room, remaining);
+          longKm += add;
+          remaining -= add;
+        }
+        days = days.filter((date) => date !== longDate);
+      }
+    }
+  }
+
+  // The days a long run (existing or suggested) makes lighter.
+  const hardDates = new Set<string>([...qualityDates, ...input.longDates]);
+  if (longDate) hardDates.add(longDate);
+  const weightOf = (date: string) => (hardDates.has(addDays(date, -1)) ? AFTER_HARD_WEIGHT : 1);
+  const canDouble = (date: string) => doubles && !qualityDates.has(addDays(date, 1));
+
+  const placed = new Map<string, number>(); // date -> km
+  let leftover = 0;
+  if (remaining > 0 && days.length > 0) {
+    let pool = [...days];
+    // R6: no run under 5 km: drop the lightest day and spread again.
+    for (;;) {
+      const result = distribute(remaining, pool, weightOf, (date) => (canDouble(date) ? capKm + 8 : capKm));
+      const tooSmall = pool.filter((date) => (result.km.get(date) ?? 0) < MIN_RUN_KM);
+      if (tooSmall.length === 0 || pool.length === 1) {
+        result.km.forEach((km, date) => { if (km > 0) placed.set(date, km); });
+        leftover = result.leftover;
+        break;
+      }
+      const lightest = [...pool].sort((a, b) => weightOf(a) - weightOf(b) || (result.km.get(a) ?? 0) - (result.km.get(b) ?? 0) || b.localeCompare(a))[0];
+      pool = pool.filter((date) => date !== lightest);
+    }
+    remaining = 0;
+  } else {
+    leftover = remaining;
+  }
+
+  // R7 fallback: still not enough room -> a short evening run on a quality day (never the day before another).
+  const extraEvenings: AutofillSuggestion[] = [];
+  if (leftover > 0 && doubles) {
+    const candidates = Array.from(qualityDates)
+      .filter((date) => date >= input.today && !input.athleteRest.has(dayIndex(date)) && !input.blocked.has(date))
+      .filter((date) => !qualityDates.has(addDays(date, 1)))
+      .filter((date) => date >= input.weekStart && date <= addDays(input.weekStart, 6))
+      .sort();
+    for (const date of candidates) {
+      if (leftover < 6) break;
+      const km = Math.min(8, leftover);
+      extraEvenings.push(makeSuggestion(date, km, 'easy', 'evening', target));
+      leftover -= km;
+    }
+  }
+
+  // Whatever is still left goes to the long run up to its cap, then over the easy days with a warning.
+  if (leftover > 0 && longDate && longKm < longCap) {
+    const add = Math.min(longCap - longKm, leftover);
+    longKm += add;
+    leftover -= add;
+  }
+  if (leftover > 0) {
+    warn('cannot_place');
+    const dates = Array.from(placed.keys()).sort();
+    if (dates.length > 0) {
+      const extra = splitByWeight(leftover, dates.map(() => 1));
+      dates.forEach((date, index) => placed.set(date, (placed.get(date) ?? 0) + extra[index]));
+      leftover = 0;
+    } else if (longDate) {
+      longKm += leftover;
+      leftover = 0;
+    }
+  }
+
+  if (longDate && longKm > 0) out.push(makeSuggestion(longDate, longKm, 'long', 'single', target));
+  Array.from(placed.entries()).forEach(([date, km]) => {
+    if (doubles && canDouble(date) && (km >= 14 || km > capKm)) {
+      const evening = eveningKm(km);
+      out.push(makeSuggestion(date, km - evening, 'easy', 'morning', target));
+      out.push(makeSuggestion(date, evening, 'easy', 'evening', target));
+    } else {
+      out.push(makeSuggestion(date, km, 'easy', 'single', target));
+    }
+  });
+  out.push(...extraEvenings);
+  return out;
+}
+
+/** R5 with the caps of R6: split by weight, clamp to each day's cap, spread what the clamp frees. */
+function distribute(
+  total: number,
+  dates: readonly string[],
+  weightOf: (date: string) => number,
+  capOf: (date: string) => number,
+): { km: Map<string, number>; leftover: number } {
+  const km = new Map<string, number>(dates.map((date) => [date, 0]));
+  let open = [...dates];
+  let rest = total;
+  while (open.length > 0 && rest > 0) {
+    const shares = splitByWeight(rest, open.map(weightOf));
+    const capped = open.filter((date, index) => (km.get(date) ?? 0) + shares[index] > capOf(date));
+    if (capped.length === 0) {
+      open.forEach((date, index) => km.set(date, (km.get(date) ?? 0) + shares[index]));
+      rest = 0;
+      break;
+    }
+    capped.forEach((date) => {
+      rest -= capOf(date) - (km.get(date) ?? 0);
+      km.set(date, capOf(date));
+    });
+    open = open.filter((date) => !capped.includes(date));
+  }
+  return { km, leftover: Math.max(0, rest) };
+}
+
+// ---- editing a suggestion (R10) ---------------------------------------------------------------------
+
+export type SuggestionEdit = {
+  /** Day of the suggestions being edited (all runs of that athlete on that day). */
+  fromDate: string;
+  toDate: string;
+  kind: AutofillKind;
+  split: 'single' | 'double';
+  km: number;
+  /** Evening km when split is "double" (km is then the morning run). */
+  eveningKm: number;
+  target: AutofillTarget;
+};
+
+/** The locked runs a popover edit produces for the day; they replace any earlier lock on both days. */
+export function applySuggestionEdit(locks: AthleteLocks, edit: SuggestionEdit): AthleteLocks {
+  const keep = locks.runs.filter((run) => run.date !== edit.fromDate && run.date !== edit.toDate);
+  const km = Math.max(1, Math.round(edit.km));
+  const runs: AutofillSuggestion[] = edit.split === 'double' && edit.kind === 'easy'
+    ? [
+      makeSuggestion(edit.toDate, km, 'easy', 'morning', edit.target, true),
+      makeSuggestion(edit.toDate, Math.max(1, Math.round(edit.eveningKm)), 'easy', 'evening', edit.target, true),
+    ]
+    : [makeSuggestion(edit.toDate, km, edit.kind, 'single', edit.target, true)];
+  return {
+    runs: [...keep, ...runs],
+    skipDates: locks.skipDates.filter((date) => date !== edit.toDate),
+  };
+}
+
+/** Deleting a suggestion: the day stays empty and nothing is suggested there again. */
+export function removeSuggestionDay(locks: AthleteLocks, date: string): AthleteLocks {
+  return {
+    runs: locks.runs.filter((run) => run.date !== date),
+    skipDates: locks.skipDates.includes(date) ? locks.skipDates : [...locks.skipDates, date],
+  };
+}
+
+/** Moves a whole day of suggestions (drag): the runs keep their km and target and become locked. */
+export function moveSuggestionDay(locks: AthleteLocks, shown: readonly AutofillSuggestion[], fromDate: string, toDate: string): AthleteLocks {
+  const moving = shown.filter((item) => item.date === fromDate);
+  if (moving.length === 0 || fromDate === toDate) return locks;
+  const keep = locks.runs.filter((run) => run.date !== fromDate && run.date !== toDate);
+  const moved = moving.map((item) => makeSuggestion(toDate, item.km, item.kind, item.slot, item.target, true));
+  return {
+    runs: [...keep, ...moved],
+    skipDates: locks.skipDates.filter((date) => date !== toDate).concat(locks.skipDates.includes(fromDate) ? [] : [fromDate]),
+  };
+}
+
+// ---- naming and the apply payload -------------------------------------------------------------------
+
+export function describeRunName(kind: AutofillKind, slot: AutofillSlot, km: number): string {
+  const rounded = Math.round(km);
+  if (kind === 'long') return t('Long run {km} km', { km: rounded });
+  if (slot === 'morning') return t('Easy run {km} km · morning', { km: rounded });
+  if (slot === 'evening') return t('Easy run {km} km · evening', { km: rounded });
+  return t('Easy run {km} km', { km: rounded });
+}
+
+/** LTR code such as "EAS · 8K" or "LNG · 26K". */
+export function describeRunCode(kind: AutofillKind, km: number): string {
+  return `${kind === 'long' ? 'LNG' : 'EAS'} · ${Math.round(km)}K`;
+}
+
+export function toApplyRun(item: AutofillSuggestion): WeekAutofillApplyRun {
+  return {
+    date: item.date,
+    distanceKm: Math.round(item.km),
+    kind: item.kind,
+    slot: item.slot,
+    name: describeRunName(item.kind, item.slot, item.km),
+    code: describeRunCode(item.kind, item.km),
+    target: item.target,
+  };
+}
+
+export function formatTargetLine(target: AutofillTarget): string {
+  if (target.mode === 'pace') {
+    const minutes = Math.floor(target.paceSeconds / 60);
+    const seconds = Math.round(target.paceSeconds % 60);
+    return `${minutes}:${String(seconds).padStart(2, '0')}`;
+  }
+  if (target.mode === 'hr') return `${target.hrLow}-${target.hrHigh}`;
+  return '';
+}
+
+/** "5:35" -> 335; null when the text is not a pace. */
+export function parsePaceInput(text: string): number | null {
+  const match = /^\s*(\d{1,2}):([0-5]\d)\s*$/.exec(text);
+  if (!match) return null;
+  const seconds = Number(match[1]) * 60 + Number(match[2]);
+  return seconds >= 150 && seconds <= 900 ? seconds : null;
+}
+
+export function formatPaceInput(seconds: number | null | undefined): string {
+  if (!seconds || seconds <= 0) return '';
+  return formatTargetLine({ mode: 'pace', paceSeconds: seconds });
+}
+
+/** The run's name and code with the new distance ("ריצה קלה 8 ק"מ · בוקר" → 10); a renamed run keeps its name. */
+export function extendedRunName(name: string, fromKm: number, toKm: number): string {
+  let done = false;
+  return name.replace(/(?<![\d.])\d+(?![\d.])/g, (match) => {
+    if (done || match !== String(fromKm)) return match;
+    done = true;
+    return String(toKm);
+  });
+}
+
+/** Content edit for the extension: the same single distance step, longer. The server re-sends it to the watch. */
+export function extensionContentPayload<T extends { name: string; code: string; steps: WorkoutStep[] }>(base: T, extension: AutofillExtension): T {
+  let changed = false;
+  const steps = base.steps.map((step) => {
+    if (changed || step.durationKind !== 'distance' || (step.children?.length ?? 0) > 0) return step;
+    changed = true;
+    const meters = step.durationUnit === 'm';
+    return { ...step, durationValue: meters ? extension.toKm * 1000 : extension.toKm };
+  });
+  return {
+    ...base,
+    name: extendedRunName(base.name, extension.fromKm, extension.toKm),
+    code: describeRunCode(extension.kind, extension.toKm),
+    steps,
+  };
+}

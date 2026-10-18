@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate } from 'react-router';
 import * as HoverCard from '@radix-ui/react-hover-card';
+import * as Popover from '@radix-ui/react-popover';
 import { ChevronLeft, ChevronRight, GripVertical, Library, MoreHorizontal, Plus, Search, Star, X } from 'lucide-react';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import {
@@ -52,7 +53,7 @@ import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
 import { eventsOnDate } from '../calendar-events/calendar-events';
 import { isDayInSelection, type RangeSelection } from '../planning/range-ops';
 import { GarminBulkSend } from './GarminBulkSend';
-import { AppSelect, GlassAvatar, GlassCard } from '../glass';
+import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
 import { LibraryBrowser } from './LibraryBrowser';
 import { WorkoutPickerSheet } from './WorkoutPickerSheet';
 import { DuplicateWorkoutDialog, RemoveWorkoutDialog } from './BoardActionDialogs';
@@ -72,6 +73,11 @@ import {
   type BoardMenuAction,
 } from './board-actions';
 import { replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
+import { useWeekAutofill } from './useWeekAutofill';
+import { ApproveBar, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
+import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
+import { approvalBarText, ghostLabel, summarizeApproval } from './week-autofill-view.ts';
+import { dayIndex } from './week-autofill.ts';
 
 // B15: the coach board in Scheduled workouts. Rows are athletes, columns the 7 days of a Sunday
 // week. Chips drag to another day of the same athlete (PUT assignments/{id}/schedule); Library
@@ -173,6 +179,11 @@ export function CoachBoard({
   const [openChipId, setOpenChipId] = useState<string | null>(null);
   const [toast, setToast] = useState<BoardToastState | null>(null);
   const board = useMemo(() => buildCoachBoard(athletes, assignments, weekStart), [assignments, athletes, weekStart]);
+  const [search, setSearch] = useState('');
+  const visibleRows = useMemo(() => filterRowsByName(board.rows, search), [board.rows, search]);
+  // Week autofill: ghost suggestions, the week summary per athlete, approval. Only the coach's approval saves.
+  const [editing, setEditing] = useState<{ athleteId: string; date: string } | null>(null);
+  const [targetsOpen, setTargetsOpen] = useState(false);
   const athleteName = useCallback(
     (athleteId: string) => athletes.find((athlete) => athlete.athleteId === athleteId)?.name ?? t('the athlete'),
     [athletes],
@@ -196,6 +207,19 @@ export function CoachBoard({
     setToast({ ...next, id: toastCounter });
   }, []);
   const dismissToast = useCallback(() => setToast(null), []);
+  const autofill = useWeekAutofill({
+    clubId, coachEmail, weekStart, today, rows: visibleRows, assignments, onAssignmentsChange, showToast, onReload,
+  });
+  const autofillSummary = useMemo(
+    () => summarizeApproval(visibleRows.map((row) => autofill.results.get(row.athleteId)).filter((item): item is NonNullable<typeof item> => Boolean(item))),
+    [autofill.results, visibleRows],
+  );
+  const showApproveBar = autofill.active && autofillSummary.withSuggestions.length > 0;
+  const approveAll = () => void autofill.approve(autofillSummary.approvable.map((item) => item.athleteId));
+  const toggleRestDay = useCallback(async (athleteId: string, date: string, rest: boolean) => {
+    const ok = await autofill.setRestDay(athleteId, date, rest);
+    if (ok) showToast({ message: rest ? t('Added a rest day on {day}.', { day: formatDayLabel(date) }) : t('Cancelled the rest day on {day}.', { day: formatDayLabel(date) }), tone: 'success' });
+  }, [autofill.setRestDay, showToast]);
 
   const undoChange = useCallback(async (undo: BoardUndo) => {
     setToast((current) => (current ? { ...current, busy: true } : current));
@@ -254,6 +278,12 @@ export function CoachBoard({
       showToast({ message: t(result.reason), tone: 'error' });
       return;
     }
+    if (result.kind === 'ghost') {
+      if (!autofill.moveSuggestion(result.athleteId, result.fromDate, result.toDate)) {
+        showToast({ message: t('That day is not free for a run.'), tone: 'error' });
+      }
+      return;
+    }
     if (result.kind === 'move') {
       const name = payload.name;
       onAssignmentsChange((current) => applyMove(current, result.assignmentId, result.toDate));
@@ -269,7 +299,7 @@ export function CoachBoard({
       return;
     }
     await placeTemplate({ templateId: result.templateId, name: payload.name, athleteId: result.athleteId, date: result.date });
-  }, [assignments, onAssignmentsChange, owner, placeTemplate, showToast, undoChange]);
+  }, [assignments, autofill.moveSuggestion, onAssignmentsChange, owner, placeTemplate, showToast, undoChange]);
 
   // S7-06: the menu of a workout on the board.
   const openAssignment = useCallback((assignment: AssignedWorkout) => {
@@ -378,8 +408,6 @@ export function CoachBoard({
   const draggedId = drag?.payload.kind === 'chip' ? drag.payload.assignmentId : '';
 
   const thisWeek = startOfWeek(today);
-  const [search, setSearch] = useState('');
-  const visibleRows = useMemo(() => filterRowsByName(board.rows, search), [board.rows, search]);
   const groupOptions = useMemo(
     () => [{ value: '', label: t('All groups') }, ...groups.map((group) => ({ value: group.groupId, label: group.name }))],
     [groups],
@@ -400,7 +428,16 @@ export function CoachBoard({
       ) : null}
     </div>
   );
-  const moreMenu = menuActions.length > 0 ? (
+  const toggleSuggestions = () => {
+    if (autofill.hidden) autofill.setShow(true);
+    else autofill.setShow(!autofill.show);
+  };
+  const autofillMenuActions: BoardMenuEntry[] = [
+    { key: 'autofill-toggle', label: t('Show suggestions'), pressed: autofill.active, onSelect: toggleSuggestions },
+    { key: 'weekly-targets', label: t('Weekly targets'), onSelect: () => setTargetsOpen(true) },
+  ];
+  const allMenuActions = [...menuActions, ...autofillMenuActions];
+  const moreMenu = allMenuActions.length > 0 ? (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" className="g-icon-btn shrink-0" aria-label={t('More actions')} title={t('More actions')} data-testid="board-more-menu">
@@ -408,7 +445,7 @@ export function CoachBoard({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={8} className="z-[60] w-56">
-        {menuActions.map((entry) => (
+        {allMenuActions.map((entry) => (
           <DropdownMenuItem key={entry.key} onClick={entry.onSelect} aria-pressed={entry.pressed}>
             {entry.icon}
             {entry.label}
@@ -427,6 +464,26 @@ export function CoachBoard({
     <AppSelect value={groupId} onChange={onGroupChange} options={groupOptions} aria-label={t('Group')} className="min-w-0 sm:w-48" data-testid="board-group-select" />
   ) : null;
 
+  const editorGroup = (cell: { athleteId: string; date: string }) =>
+    (autofill.results.get(cell.athleteId)?.suggestions ?? []).filter((item) => item.date === cell.date);
+  const renderEditor = (athleteId: string, date: string, inSheet = false) => {
+    const group = editorGroup({ athleteId, date });
+    if (group.length === 0) return null;
+    return (
+      <SuggestionEditor
+        key={`${athleteId}|${date}|${group.map((item) => `${item.slot}${item.km}`).join(',')}`}
+        athleteName={athleteName(athleteId)}
+        inSheet={inSheet}
+        targetKm={autofill.results.get(athleteId)?.targetKm ?? null}
+        date={date}
+        group={group}
+        days={autofill.moveTargets(athleteId, date)}
+        onSave={(edit) => { autofill.editSuggestion(athleteId, edit); setEditing(null); }}
+        onDelete={() => { autofill.deleteSuggestionDay(athleteId, date); setEditing(null); }}
+      />
+    );
+  };
+
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t('Board')} data-testid="coach-board">
       {isDesktop ? (
@@ -443,6 +500,7 @@ export function CoachBoard({
             </label>
             {athleteChip}
           </div>
+          <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => setTargetsOpen(true)} data-testid="weekly-targets-button">{t('Weekly targets')}</button>
           {moreMenu}
           <button
             type="button"
@@ -479,7 +537,25 @@ export function CoachBoard({
           onAction={runMenuAction}
           onShowInList={onShowInList}
           onToggleKey={onToggleKey}
-          footer={<GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} className="w-full" />}
+          autofill={autofill}
+          onEditGhost={(athleteId, date) => setEditing({ athleteId, date })}
+          onToggleRestDay={(athleteId, date, rest) => void toggleRestDay(athleteId, date, rest)}
+          footer={(
+            <div className="flex w-full min-w-0 flex-col gap-2">
+              {showApproveBar ? (
+                <GlassCard padding="sm" className="flex min-w-0 flex-col gap-2" data-testid="approve-bar" role="region" aria-label={t('Approve suggestions')}>
+                  <span className="g-num min-w-0 break-words t-small font-semibold text-g-text">{approvalBarText(autofillSummary)}</span>
+                  <div className="flex min-w-0 items-center gap-2">
+                    <button type="button" className="g-btn flex-1" onClick={autofill.cancelSuggestions} data-testid="cancel-suggestions">{t('Cancel suggestions')}</button>
+                    <button type="button" className="g-btn g-btn-accent flex-1" disabled={autofillSummary.approvable.length === 0} onClick={approveAll} data-testid="approve-all">
+                      {groupId ? t('Approve group') : t('Approve all suggestions')}
+                    </button>
+                  </div>
+                </GlassCard>
+              ) : null}
+              <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} className="w-full" />
+            </div>
+          )}
         />
       )}
 
@@ -497,7 +573,7 @@ export function CoachBoard({
               <caption className="sr-only">{t('Scheduled workouts by athlete and day, {range}', { range: formatWeekRange(weekStart) })}</caption>
               <thead>
                 <tr>
-                  <th scope="col" className="sticky start-0 z-20 w-36 min-w-36 bg-g-bg px-3 py-2 text-start">
+                  <th scope="col" className="sticky start-0 z-20 w-48 min-w-48 bg-g-bg px-3 py-2 text-start">
                     <span className="g-label">{t('Athlete')}</span>
                   </th>
                   {board.days.map((date) => {
@@ -536,15 +612,28 @@ export function CoachBoard({
               <tbody>
                 {visibleRows.map((row) => (
                   <tr key={row.athleteId}>
-                    <th scope="row" className="sticky start-0 z-10 w-36 min-w-36 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top">
+                    <th scope="row" className="sticky start-0 z-10 w-48 min-w-48 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top">
                       <span className="block truncate text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
                       <span className="g-small g-muted g-num">{tn(row.count, '{count} workout', '{count} workouts')}</span>
+                      <AthleteWeekSummary
+                        context={autofill.contextByAthlete.get(row.athleteId)}
+                        result={autofill.results.get(row.athleteId)}
+                        active={autofill.active}
+                        busy={autofill.busyIds.includes(row.athleteId)}
+                        rebalancing={Boolean(autofill.rebalancing[row.athleteId])}
+                        onSaveTarget={(km) => void autofill.saveTarget(row.athleteId, km)}
+                        onApprove={() => void autofill.approve([row.athleteId])}
+                        onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
+                      />
                     </th>
                     {row.cells.map((cell) => {
                       const key = boardCellKey(cell.athleteId, cell.date);
                       const hovered = hoverKey === key;
                       const cellEvents = eventsOnDate(events.filter((event) => event.athleteId === cell.athleteId), cell.date);
                       const away = cellEvents.some((event) => event.type === 'unavailable');
+                      const cellGhosts = autofill.ghosts.get(key) ?? [];
+                      const isRest = cell.chips.length === 0 && cellGhosts.length === 0 && autofill.restDaysFor(cell.athleteId).includes(dayIndex(cell.date));
+                      const ghostDragged = drag?.payload.kind === 'ghost' && drag.payload.athleteId === cell.athleteId && drag.payload.fromDate === cell.date;
                       const cellTone = hovered && preview
                         ? (preview.valid ? 'bg-actual/10 ring-2 ring-inset ring-g-accent' : 'bg-missed/10 ring-2 ring-inset ring-missed/60')
                         : '';
@@ -564,7 +653,7 @@ export function CoachBoard({
                                 chip={chip}
                                 open={openChipId === chip.id}
                                 onOpenChange={(open) => setOpenChipId(open ? chip.id : null)}
-                                dimmed={draggedId === chip.id}
+                                dimmed={draggedId === chip.id || autofill.replacing.has(chip.id)}
                                 isDragging={isActive}
                                 onPointerDown={(event) => {
                                   if (!chip.movable) return;
@@ -586,6 +675,37 @@ export function CoachBoard({
                                 previewEnabled={isDesktop && !isActive() && !drag}
                               />
                             ))}
+                            {cellGhosts.length > 0 ? (
+                              <Popover.Root open={editing?.athleteId === cell.athleteId && editing.date === cell.date} onOpenChange={(open) => { if (!open) setEditing(null); }}>
+                                <Popover.Anchor asChild>
+                                  <div className="flex min-w-0 flex-col gap-1" data-ghost-cell={key}>
+                                    {cellGhosts.map((item) => (
+                                      <GhostChip
+                                        key={item.id}
+                                        item={item}
+                                        athleteName={row.name}
+                                        dimmed={ghostDragged}
+                                        onPointerDown={(event) => begin({ kind: 'ghost', athleteId: cell.athleteId, fromDate: cell.date, name: ghostLabel(item) }, event)}
+                                        onClick={() => { if (consumeDropClick()) return; setEditing({ athleteId: cell.athleteId, date: cell.date }); }}
+                                      />
+                                    ))}
+                                  </div>
+                                </Popover.Anchor>
+                                <Popover.Portal>
+                                  <Popover.Content
+                                    side="bottom"
+                                    align="center"
+                                    sideOffset={8}
+                                    collisionPadding={12}
+                                    dir="rtl"
+                                    className="g-solid z-[65] w-80 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
+                                  >
+                                    {renderEditor(cell.athleteId, cell.date)}
+                                  </Popover.Content>
+                                </Popover.Portal>
+                              </Popover.Root>
+                            ) : null}
+                            {isRest ? <RestBlock label={t('Cancel rest day on {day}', { day: formatDayLabel(cell.date) })} onCancel={() => void toggleRestDay(cell.athleteId, cell.date, false)} /> : null}
                             <button
                               type="button"
                               className="mt-auto inline-flex min-h-11 w-full items-center justify-center rounded-g-sm text-g-muted hover:bg-white/5 hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
@@ -636,6 +756,16 @@ export function CoachBoard({
       </div>
       ) : null}
 
+      {isDesktop && showApproveBar ? (
+        <ApproveBar
+          summary={autofillSummary}
+          groupScope={Boolean(groupId)}
+          busy={autofill.busyIds.length > 0}
+          onCancel={autofill.cancelSuggestions}
+          onApprove={approveAll}
+        />
+      ) : null}
+
       {isDesktop ? (
         <p className="g-small g-muted m-0">
           {t('Drag a workout to another day to move it. Or open it for “Move to…”, and use + to schedule on a day.')}
@@ -678,6 +808,7 @@ export function CoachBoard({
           void placeTemplate({ templateId: template.templateId, name: template.name, athleteId: target.athleteId, date: target.date });
         }}
         onMoreOptions={picker?.kind === 'place' ? () => { const target = picker; setPicker(null); onScheduleCell(target.athleteId, target.date); } : undefined}
+        onRestDay={picker?.kind === 'place' ? () => { const target = picker; setPicker(null); void toggleRestDay(target.athleteId, target.date, true); } : undefined}
       />
       <DuplicateWorkoutDialog
         open={duplicateTarget !== null}
@@ -699,7 +830,31 @@ export function CoachBoard({
         onConfirm={() => removeTarget && void removeWorkout(removeTarget)}
       />
 
-      <BoardToast key={toast?.id ?? 0} toast={toast} onDismiss={dismissToast} />
+      {!isDesktop ? (
+        <BottomSheet
+          open={editing !== null && editorGroup(editing).length > 0}
+          onOpenChange={(open) => { if (!open) setEditing(null); }}
+          title={editing && editorGroup(editing)[0]?.kind === 'long' ? t('Edit the long run') : t('Edit the suggested run')}
+          size="md"
+          data-testid="suggestion-editor-sheet"
+        >
+          {editing ? renderEditor(editing.athleteId, editing.date, true) : null}
+        </BottomSheet>
+      ) : null}
+
+      <WeeklyTargetsSheet
+        open={targetsOpen}
+        onOpenChange={setTargetsOpen}
+        clubId={clubId}
+        coachEmail={coachEmail}
+        weekStart={weekStart}
+        today={today}
+        rows={visibleRows.map((row) => ({ athleteId: row.athleteId, name: row.name }))}
+        groupActive={Boolean(groupId)}
+        onSaved={(savedWeek) => { if (savedWeek === weekStart) void autofill.reloadContext(); }}
+      />
+
+      <BoardToast key={toast?.id ?? 0} toast={toast} onDismiss={dismissToast} raised={isDesktop && showApproveBar} />
     </section>
   );
 }

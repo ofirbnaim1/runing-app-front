@@ -1161,6 +1161,32 @@ body::after {
     .g-toggle::after { transition: none; }
     .g-skeleton { animation: none; }
   }
+
+  /* Week autofill (coach board): a suggestion is a dashed green ghost, a coach-edited one is solid. */
+  .g-ghost-chip {
+    border: 1px dashed color-mix(in srgb, var(--g-good) 60%, transparent);
+    background: color-mix(in srgb, var(--g-good) 8%, transparent);
+    color: var(--g-text);
+  }
+
+  .g-ghost-chip:hover { background: color-mix(in srgb, var(--g-good) 14%, transparent); }
+
+  .g-ghost-chip[data-locked='true'] {
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--g-good) 75%, transparent);
+  }
+
+  /* Hatching: suggested km in the week meter, and a rest day. */
+  .g-hatch-good {
+    background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--g-good) 75%, transparent) 0 3px, transparent 3px 6px);
+    background-color: color-mix(in srgb, var(--g-good) 14%, transparent);
+  }
+
+  .g-rest-block {
+    background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0 4px, transparent 4px 9px);
+    border: 1px solid var(--g-hair-soft);
+    color: var(--g-text-2);
+  }
 }
 
 /* ------------------------------------------------------------------ */
