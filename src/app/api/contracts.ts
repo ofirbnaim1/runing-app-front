@@ -366,10 +366,18 @@ export interface AthleteFeedbackDto {
   pain: boolean;
   /** Only set when `pain` is true. */
   painNote: string | null;
+  /** S10-03: marked body regions (max 5). The API sends [] to coaches who may not see pain details. */
+  painPoints?: AthletePainPointDto[];
   /** ISO 8601 UTC of the first save. */
   submittedAt: string;
   /** ISO 8601 UTC of the latest save. */
   updatedAt: string;
+}
+
+/** S10-03: one marked body region. `region` is a closed-list code (left/right = the athlete's own side). */
+export interface AthletePainPointDto {
+  region: string;
+  level?: 1 | 2 | 3 | null;
 }
 
 /** Body of PUT /api/workouts/{activityId}/feedback (athlete, own run). Replaces the whole feedback. */
@@ -378,6 +386,7 @@ export interface SaveAthleteFeedbackRequestDto {
   note: string | null;
   pain: boolean;
   painNote: string | null;
+  painPoints: AthletePainPointDto[];
 }
 
 export interface WorkoutSearchResponseDto {

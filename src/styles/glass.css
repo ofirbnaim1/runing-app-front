@@ -1295,3 +1295,29 @@ input[type='date'] {
 :is([dir='rtl'], :lang(he)) :is(.tracking-wide, .tracking-wider, .tracking-widest) {
   letter-spacing: 0;
 }
+
+/* ---------------------------------------------------------------- */
+/* S10-03 body map: regions are tokens, never hard-coded colours       */
+/* ---------------------------------------------------------------- */
+.g-body-svg { width: 100%; height: auto; display: block; overflow: visible; touch-action: manipulation; }
+.g-body-svg .g-body-caption { fill: var(--g-muted); font: 600 11px/1 var(--g-font); }
+.g-body-region { cursor: pointer; outline: none; }
+.g-body-region .g-body-shape {
+  fill: rgba(255, 255, 255, 0.07);
+  stroke: rgba(255, 255, 255, 0.28);
+  stroke-width: 1;
+  transition: fill 120ms ease, stroke 120ms ease;
+}
+.g-body-region .g-body-hit { fill: transparent; stroke: transparent; stroke-width: 10; pointer-events: all; }
+.g-body-region:hover .g-body-shape { fill: rgba(255, 255, 255, 0.16); }
+.g-body-region:focus-visible .g-body-shape { stroke: var(--g-accent); stroke-width: 2.5; }
+.g-body-region.is-on .g-body-shape { fill: rgba(227, 160, 255, 0.5); stroke: var(--g-accent); stroke-width: 2; }
+.g-body-region.is-on.level-1 .g-body-shape { fill: rgba(245, 199, 107, 0.5); stroke: var(--g-partial); }
+.g-body-region.is-on.level-2 .g-body-shape { fill: rgba(255, 150, 90, 0.52); stroke: #ff9a5c; }
+.g-body-region.is-on.level-3 .g-body-shape { fill: rgba(255, 122, 92, 0.6); stroke: var(--g-missed); }
+.g-body-region.is-readonly { cursor: default; }
+.g-body-region.is-readonly:hover .g-body-shape { fill: rgba(255, 255, 255, 0.07); }
+.g-body-region.is-readonly.is-on:hover .g-body-shape { fill: rgba(227, 160, 255, 0.5); }
+.g-body-region.is-readonly.is-on.level-1:hover .g-body-shape { fill: rgba(245, 199, 107, 0.5); }
+.g-body-region.is-readonly.is-on.level-2:hover .g-body-shape { fill: rgba(255, 150, 90, 0.52); }
+.g-body-region.is-readonly.is-on.level-3:hover .g-body-shape { fill: rgba(255, 122, 92, 0.6); }

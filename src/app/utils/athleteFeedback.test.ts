@@ -40,8 +40,8 @@ test('the RPE scale is 1–10 with the five plain anchors', () => {
 });
 
 test('a draft starts empty, or from the saved feedback', () => {
-  assert.deepEqual(draftFromFeedback(null), { rpe: null, note: '', pain: false, painNote: '' });
-  assert.deepEqual(draftFromFeedback(saved), { rpe: 7, note: 'Windy on the way back', pain: true, painNote: 'Left Achilles' });
+  assert.deepEqual(draftFromFeedback(null), { rpe: null, note: '', pain: false, painNote: '', painPoints: [] });
+  assert.deepEqual(draftFromFeedback(saved), { rpe: 7, note: 'Windy on the way back', pain: true, painNote: 'Left Achilles', painPoints: [] });
   assert.equal(draftFromFeedback({ ...saved, pain: false }).painNote, '');
 });
 
@@ -49,15 +49,15 @@ test('the payload needs an RPE, trims text and drops the pain note without pain'
   assert.deepEqual(buildFeedbackPayload({ rpe: null, note: '', pain: false, painNote: '' }), { ok: false, error: 'Pick how hard it felt, from 1 to 10.' });
   assert.deepEqual(buildFeedbackPayload({ rpe: 6, note: '  ', pain: false, painNote: 'calf' }), {
     ok: true,
-    payload: { rpe: 6, note: null, pain: false, painNote: null },
+    payload: { rpe: 6, note: null, pain: false, painNote: null, painPoints: [] },
   });
   assert.deepEqual(buildFeedbackPayload({ rpe: 8, note: ' Strong finish ', pain: true, painNote: '  right knee ' }), {
     ok: true,
-    payload: { rpe: 8, note: 'Strong finish', pain: true, painNote: 'right knee' },
+    payload: { rpe: 8, note: 'Strong finish', pain: true, painNote: 'right knee', painPoints: [] },
   });
   assert.deepEqual(buildFeedbackPayload({ rpe: 8, note: '', pain: true, painNote: '' }), {
     ok: true,
-    payload: { rpe: 8, note: null, pain: true, painNote: null },
+    payload: { rpe: 8, note: null, pain: true, painNote: null, painPoints: [] },
   });
 });
 
