@@ -4,6 +4,9 @@ import { LoadingState } from '../components/LoadingState';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { CollapsibleCard, GlassAvatar, PageHeader, StatTile, ToneBadge } from '../components/glass';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
+import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
+import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
+import { toLocalIsoDay } from '../utils/coachGlass';
 import { TrainingProfileSection, type TrainingProfileState } from '../components/profile/TrainingProfileSection';
 import { UnsavedChangesBar, useUnsavedChangesGuard } from '../components/profile/UnsavedChanges';
 import { isFormDirty } from '../components/profile/unsavedChangesState';
@@ -140,6 +143,8 @@ export function Profile() {
   const [heartRateErrors, setHeartRateErrors] = useState<Partial<Record<HeartRateField, string>>>({});
   const [baselinePayload, setBaselinePayload] = useState<EditableProfilePayload | null>(null);
   // null = hidden (not an athlete, or the endpoint is not available yet).
+  const [goalDialogOpen, setGoalDialogOpen] = useState(false);
+  const [goalsReload, setGoalsReload] = useState(0);
   const [training, setTraining] = useState<TrainingProfileState | null>(null);
   const [metrics, setMetrics] = useState<MetricsState>({ mode: 'unknown' });
   const [form, setForm] = useState<ProfileFormValues>({
@@ -616,6 +621,24 @@ export function Profile() {
 
         {/* Training zones and the profile form */}
         <div className="flex min-w-0 flex-col gap-4">
+          {athleteMode ? (
+            <GoalsTimelineCard
+              source={{ role: 'athlete' }}
+              reloadKey={goalsReload}
+              action={<button type="button" className="g-btn g-btn-sm" onClick={() => setGoalDialogOpen(true)}>{t('Add goal')}</button>}
+            />
+          ) : null}
+          {athleteMode ? (
+            <CalendarEventDialog
+              open={goalDialogOpen}
+              onOpenChange={setGoalDialogOpen}
+              mode="athlete"
+              event={null}
+              initialDate={toLocalIsoDay()}
+              onSaved={() => setGoalsReload((value) => value + 1)}
+              onDeleted={() => setGoalsReload((value) => value + 1)}
+            />
+          ) : null}
           {athleteMode && training ? <TrainingProfileSection state={training} collapsible /> : null}
 
           {profile ? (

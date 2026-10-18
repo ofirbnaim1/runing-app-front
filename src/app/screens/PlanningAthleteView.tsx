@@ -70,6 +70,7 @@ import { PersonalRecordsCard } from '../components/planning/PersonalRecordsCard'
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
 import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard';
+import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
 import { AthleteEventsCard } from '../components/calendar-events/AthleteEventsCard';
 import { AthleteMetricsCard } from '../components/metrics/AthleteMetricsCard';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
@@ -963,6 +964,11 @@ export function PlanningAthleteView() {
               today={todayIso}
               onSaved={athleteEvents.applySaved}
               onDeleted={athleteEvents.applyDeleted}
+            />
+
+            <GoalsTimelineCard
+              source={{ role: 'coach', athleteId: selectedAthlete.athleteId }}
+              reloadKey={athleteEvents.events.map((event) => `${event.eventId}|${event.date}|${event.racePriority ?? ''}|${event.goalTime ?? ''}|${event.distanceKm ?? ''}|${event.status}`).join(',')}
             />
 
             <AthleteMetricsCard

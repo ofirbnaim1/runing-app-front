@@ -1,0 +1,102 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Flag } from 'lucide-react';
+import { fetchCoachAthleteGoals, fetchMyGoals, type GoalItemDto, type GoalsResponseDto } from '../../api/goals';
+import { toApiError } from '../../api/client';
+import { t } from '../../i18n/i18n.ts';
+import { describeGoalFacts, goalPriorityHint, goalPriorityTone, normalizeGoalPriority, sortGoalsForTimeline } from '../../utils/goalsTimeline';
+import { mapPaceTableForDisplay } from '../../utils/trainingProfile';
+import { describeCountdown } from '../calendar-events/calendar-events';
+import { GlassCard, GlassLoadingState, ToneBadge } from '../glass';
+
+type GoalsSource = { role: 'athlete' } | { role: 'coach'; athleteId: string };
+
+type State =
+  | { status: 'loading' }
+  | { status: 'ready'; data: GoalsResponseDto }
+  | { status: 'unavailable' }
+  | { status: 'error'; message: string };
+
+/**
+ * The athlete's goals as a timeline (A, B, C races with date, distance and target time). Goal A drives
+ * the paces: its pace table is shown as information and never replaces the athlete's real paces.
+ */
+export function GoalsTimelineCard({ source, reloadKey = 0, action }: { source: GoalsSource; reloadKey?: number | string; action?: ReactNode }) {
+  const [state, setState] = useState<State>({ status: 'loading' });
+  const role = source.role;
+  const athleteId = source.role === 'coach' ? source.athleteId : '';
+
+  useEffect(() => {
+    let cancelled = false;
+    setState((current) => (current.status === 'ready' ? current : { status: 'loading' }));
+    (role === 'coach' ? fetchCoachAthleteGoals(athleteId) : fetchMyGoals())
+      .then((data) => { if (!cancelled) setState({ status: 'ready', data: { items: data.items ?? [], goalA: data.goalA ?? null } }); })
+      .catch((error) => {
+        if (cancelled) return;
+        const status = (error as { response?: { status?: number } } | null)?.response?.status;
+        setState(status === 404 || status === 501 ? { status: 'unavailable' } : { status: 'error', message: toApiError(error).message });
+      });
+    return () => { cancelled = true; };
+  }, [role, athleteId, reloadKey]);
+
+  if (state.status === 'unavailable') return null;
+  const items = state.status === 'ready' ? sortGoalsForTimeline(state.data.items) : [];
+  const goalA = state.status === 'ready' ? state.data.goalA : null;
+  const paceRows = goalA ? mapPaceTableForDisplay({ paceTable: goalA.paceTable }) : [];
+
+  return (
+    <GlassCard as="section" aria-labelledby="goals-title" padding="md" className="flex min-w-0 flex-col gap-3" data-testid="goals-timeline-card">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <h2 id="goals-title" className="g-label m-0">{t('Goals')}</h2>
+        {action}
+      </div>
+      {state.status === 'loading' ? <GlassLoadingState label={t('Loading goals...')} variant="inline" /> : null}
+      {state.status === 'error' ? <p className="g-small g-warn m-0" role="alert">{state.message}</p> : null}
+      {state.status === 'ready' && items.length === 0 ? (
+        <p className="g-small g-muted m-0">{t('No goals yet. Add a race with its date, distance and target time.')}</p>
+      ) : null}
+      {items.length > 0 ? (
+        <ol className="m-0 flex min-w-0 list-none flex-col p-0" data-testid="goals-timeline">
+          {items.map((item) => <GoalRow key={item.goalId} item={item} isGoalA={goalA?.goalId === item.goalId} />)}
+        </ol>
+      ) : null}
+      {paceRows.length > 0 ? (
+        <details className="min-w-0" data-testid="goal-a-paces">
+          <summary className="g-small cursor-pointer text-g-text">{t('Training paces for goal A')}</summary>
+          <p className="g-small g-muted mt-2">{t('For information only. Your current paces do not change.')}</p>
+          <ul className="g-small m-0 mt-2 flex list-none flex-col gap-2 p-0">
+            {paceRows.map((row) => (
+              <li key={row.code} className="flex min-w-0 items-center justify-between gap-3">
+                <span className="min-w-0 break-words">{row.name}</span>
+                <span dir="ltr" className="g-num shrink-0">{row.pace}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </GlassCard>
+  );
+}
+
+function GoalRow({ item, isGoalA }: { item: GoalItemDto; isGoalA: boolean }) {
+  const priority = normalizeGoalPriority(item.priority);
+  const facts = describeGoalFacts(item);
+  return (
+    <li className={`relative flex min-w-0 gap-3 pb-4 last:pb-0 ${item.isPast ? 'opacity-60' : ''}`} data-priority={priority}>
+      <div className="flex shrink-0 flex-col items-center">
+        <span className={`flex h-8 w-8 items-center justify-center rounded-full border border-g-hair bg-white/[0.06] ${isGoalA ? 'text-g-accent' : 'text-g-text-2'}`} aria-hidden="true">
+          <Flag className="h-4 w-4" />
+        </span>
+        <span className="mt-1 w-px flex-1 bg-[var(--g-hair)]" aria-hidden="true" />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <ToneBadge tone={goalPriorityTone(priority)} title={goalPriorityHint(priority)}>{priority}</ToneBadge>
+          <span className="min-w-0 break-words text-sm font-semibold text-g-text">{item.name}</span>
+        </div>
+        <span className="g-small g-muted break-words">{facts.join(' · ')}</span>
+        <span className="g-small g-sub">{describeCountdown(item.daysUntil)}</span>
+        {item.status === 'suggested' ? <span className="g-small g-muted">{t('waiting for the coach to confirm')}</span> : null}
+      </div>
+    </li>
+  );
+}

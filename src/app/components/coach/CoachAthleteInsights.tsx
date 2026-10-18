@@ -91,7 +91,7 @@ export function VdotPacesCard({ profile, athleteId }: { profile: Loadable<Athlet
                   <span className={`g-dot ${row.zoneColorClass ?? ''}`} aria-hidden="true" />
                   <span className="truncate">{row.name}</span>
                 </span>
-                <span className="g-num shrink-0">{row.pace}</span>
+                <span dir="ltr" className="g-num shrink-0 [unicode-bidi:isolate]">{row.pace}</span>
               </li>
             ))}
           </ul>
