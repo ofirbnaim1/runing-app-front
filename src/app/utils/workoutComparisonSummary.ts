@@ -7,6 +7,8 @@ import { getLocale, t, tk } from '../i18n/i18n.ts';
 type ItemLike = Pick<WorkoutComparisonItemDto, 'activityId' | 'workoutName' | 'activityDate' | 'date' | 'totalDistanceKm' | 'totalTimeSeconds' | 'avgHr' | 'avgPace'> & {
   localDate?: string | null;
   complianceScore?: number | null;
+  /** Average cadence in steps per minute, when the backend sends it. */
+  avgCadence?: number | null;
 };
 
 function positive(value: number | null | undefined): value is number {
@@ -57,11 +59,14 @@ function formatTime(seconds: number) {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}` : `${minutes}:${String(secs).padStart(2, '0')}`;
 }
 
-export type CompareMetricCell = { activityId: string; value: number | null; display: string };
+/** `display` carries the unit ('5:14 /km'); `short` is the bare number for the compact table. */
+export type CompareMetricCell = { activityId: string; value: number | null; display: string; short: string };
 
 export type CompareMetricRow = {
-  key: 'distance' | 'duration' | 'pace' | 'hr' | 'compliance';
+  key: 'distance' | 'duration' | 'pace' | 'hr' | 'cadence' | 'compliance';
   label: string;
+  /** The unit shown once under the label in the compact table; '' when the numbers carry their own. */
+  unit: string;
   cells: CompareMetricCell[];
   /** Winner of the row, null when the row has no "better" direction, too little data, or a tie. */
   best: { activityId: string; label: string } | null;
@@ -87,47 +92,69 @@ export function buildCompareMetricRows(items: ReadonlyArray<ItemLike>): CompareM
     withBest({
       key: 'distance',
       label: t('Distance'),
+      unit: t('km'),
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.totalDistanceKm) ? item.totalDistanceKm : null,
         display: positive(item.totalDistanceKm) ? `${item.totalDistanceKm.toFixed(2)} ${t('km')}` : '—',
+        short: positive(item.totalDistanceKm) ? item.totalDistanceKm.toFixed(2) : '—',
       })),
     }, null),
     withBest({
       key: 'duration',
       label: t('Duration'),
+      unit: '',
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.totalTimeSeconds) ? item.totalTimeSeconds : null,
         display: positive(item.totalTimeSeconds) ? formatTime(item.totalTimeSeconds) : '—',
+        short: positive(item.totalTimeSeconds) ? formatTime(item.totalTimeSeconds) : '—',
       })),
     }, null),
     withBest({
       key: 'pace',
       label: t('Avg pace'),
+      unit: t('/km'),
       cells: items.map((item) => {
         const pace = getItemPaceSeconds(item);
-        return { activityId: item.activityId, value: pace, display: pace ? `${formatClock(pace)} ${t('/km')}` : '—' };
+        return { activityId: item.activityId, value: pace, display: pace ? `${formatClock(pace)} ${t('/km')}` : '—', short: pace ? formatClock(pace) : '—' };
       }),
     }, 'min'),
     withBest({
       key: 'hr',
       label: t('Avg heart rate'),
+      unit: t('bpm'),
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.avgHr) ? item.avgHr : null,
         display: positive(item.avgHr) ? `${Math.round(item.avgHr)} ${t('bpm')}` : '—',
+        short: positive(item.avgHr) ? String(Math.round(item.avgHr)) : '—',
       })),
     }, 'min'),
   ];
+
+  if (items.some((item) => positive(item.avgCadence))) {
+    rows.push(withBest({
+      key: 'cadence',
+      label: t('Cadence'),
+      unit: t('spm'),
+      cells: items.map((item) => ({
+        activityId: item.activityId,
+        value: positive(item.avgCadence) ? item.avgCadence : null,
+        display: positive(item.avgCadence) ? `${Math.round(item.avgCadence)} ${t('spm')}` : '—',
+        short: positive(item.avgCadence) ? String(Math.round(item.avgCadence)) : '—',
+      })),
+    }, null));
+  }
 
   if (items.some((item) => typeof item.complianceScore === 'number')) {
     rows.push(withBest({
       key: 'compliance',
       label: t('Compliance'),
+      unit: '',
       cells: items.map((item) => {
         const value = typeof item.complianceScore === 'number' && Number.isFinite(item.complianceScore) ? Math.round(item.complianceScore * 100) : null;
-        return { activityId: item.activityId, value, display: value !== null ? `${value}%` : '—' };
+        return { activityId: item.activityId, value, display: value !== null ? `${value}%` : '—', short: value !== null ? `${value}%` : '—' };
       }),
     }, 'max'));
   }
@@ -158,6 +185,7 @@ export const METRIC_BETTER_DIRECTION: Record<CompareMetricRow['key'], 'lower' | 
   duration: null,
   pace: 'lower',
   hr: 'lower',
+  cadence: null,
   compliance: 'higher',
 };
 
@@ -326,4 +354,66 @@ export function describeComparisonStructure(
   });
 
   return sameStructure ? { comparable: true, message: null } : { comparable: false, message: t(DIFFERENT_STRUCTURE_MESSAGE) };
+}
+
+/** The rows of the short reference table, in reading order: pace, heart rate, cadence, time. */
+export const SUMMARY_ROW_KEYS: ReadonlyArray<CompareMetricRow['key']> = ['pace', 'hr', 'cadence', 'duration'];
+
+export function selectSummaryRows<T extends { key: CompareMetricRow['key'] }>(rows: ReadonlyArray<T>): T[] {
+  return SUMMARY_ROW_KEYS.map((key) => rows.find((row) => row.key === key)).filter((row): row is T => Boolean(row));
+}
+
+export type ReferenceSentence = { activityId: string; label: string; text: string };
+
+/**
+ * One plain sentence per run except the reference: how its pace and heart rate differ from the reference
+ * run, e.g. "מהירה ב-6 שנ׳ לק"מ מהריצה של 08.10, בדופק נמוך ב-3". Nothing is made up: a missing pace or
+ * heart rate leaves that half out, and a run with neither gets no sentence.
+ */
+export function buildReferenceSentences(
+  rows: ReadonlyArray<ReferenceMetricRow>,
+  referenceId: string | null,
+  referenceDate: string,
+  labels: Record<string, string> = {},
+): ReferenceSentence[] {
+  if (!referenceId) return [];
+  const paceRow = rows.find((row) => row.key === 'pace');
+  const hrRow = rows.find((row) => row.key === 'hr');
+  const ids = (paceRow ?? hrRow)?.cells.map((cell) => cell.activityId) ?? [];
+  const sentences: ReferenceSentence[] = [];
+
+  for (const id of ids) {
+    if (id === referenceId) continue;
+    const pace = paceRow?.cells.find((cell) => cell.activityId === id)?.delta ?? null;
+    const hr = hrRow?.cells.find((cell) => cell.activityId === id)?.delta ?? null;
+    const date = referenceDate;
+    const withDate = Boolean(referenceDate);
+    let text = '';
+
+    if (pace) {
+      const secs = Math.abs(pace.value);
+      const base = pace.value === 0
+        ? (withDate ? t('At the same pace as the run of {date}', { date }) : t('At the same pace as the reference run'))
+        : pace.value < 0
+          ? (withDate ? t('Faster by {seconds} sec per km than the run of {date}', { seconds: secs, date }) : t('Faster by {seconds} sec per km than the reference run', { seconds: secs }))
+          : (withDate ? t('Slower by {seconds} sec per km than the run of {date}', { seconds: secs, date }) : t('Slower by {seconds} sec per km than the reference run', { seconds: secs }));
+      text = base;
+      if (hr) {
+        text += hr.value === 0
+          ? `, ${t('at the same heart rate')}`
+          : hr.value < 0
+            ? `, ${t('at a heart rate lower by {bpm}', { bpm: Math.abs(hr.value) })}`
+            : `, ${t('at a heart rate higher by {bpm}', { bpm: Math.abs(hr.value) })}`;
+      }
+    } else if (hr) {
+      text = hr.value === 0
+        ? (withDate ? t('At the same heart rate as the run of {date}', { date }) : t('At the same heart rate as the reference run'))
+        : hr.value < 0
+          ? (withDate ? t('At a heart rate lower by {bpm} than the run of {date}', { bpm: Math.abs(hr.value), date }) : t('At a heart rate lower by {bpm} than the reference run', { bpm: Math.abs(hr.value) }))
+          : (withDate ? t('At a heart rate higher by {bpm} than the run of {date}', { bpm: Math.abs(hr.value), date }) : t('At a heart rate higher by {bpm} than the reference run', { bpm: Math.abs(hr.value) }));
+    }
+
+    if (text) sentences.push({ activityId: id, label: labels[id] ?? '', text: `${text}.` });
+  }
+  return sentences;
 }

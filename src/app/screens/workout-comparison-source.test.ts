@@ -46,8 +46,8 @@ test('runs with different structures get a note and lose the per-segment chart a
   assert.match(source, /describeComparisonStructure\(comparison\)/);
   assert.match(source, /role="note" data-testid="comparison-structure-note"/);
   assert.match(source, /\{structure\.message\}/);
-  assert.match(source, /\{structure\.comparable \? \(\s*<GlassCard as="section" aria-labelledby="compare-difference-title"/);
-  assert.match(source, /\{structure\.comparable \? \(\s*<GlassCard as="section" aria-labelledby="compare-chart-title"/);
+  assert.match(source, /\{structure\.comparable && hasDifferenceData \? \(\s*<GlassCard as="section" aria-labelledby="compare-difference-title"/);
+  assert.match(source, /\{structure\.comparable \? \(\s*<section aria-labelledby="compare-chart-title"/);
   assert.match(source, /\{structure\.comparable && partRows\.length > 0 && \(/);
   // Totals stay: the Summary matrix is not gated on the structure.
   assert.match(source, /\{totalRow && \(\s*<ComparisonMatrix/);
@@ -72,12 +72,29 @@ test('Compare is the Progress screen: tabs to Weekly and a suggested pair when e
 test('the first run is the reference by default and the verdict card is gone', () => {
   assert.match(source, /pickReferenceId\(selectedWorkoutIds, requestedReferenceId\)/);
   assert.match(source, /parseCompareRef\(location\.search\)/);
-  assert.match(source, /<CompareReferenceTable rows=\{metricRows\}/);
+  assert.match(source, /<CompareReferenceTable rows=\{summaryRows\}/);
   assert.match(source, /<CompareDifferenceChart points=\{differences\} series=\{otherSeries\}/);
   assert.doesNotMatch(source, /compare-verdict-title|buildCompareVerdict|Quick verdict/);
 });
 
-test('the difference chart is hand-built, scrolls inside itself and uses the shared dropdown for the reference', () => {
+test('A7: one sentence, the difference chart and a short table first; the matrices are folded under "full breakdown"', () => {
+  assert.match(source, /buildReferenceSentences\(metricRows, referenceId, referenceDate/);
+  assert.match(source, /data-testid="compare-sentence"/);
+  assert.match(source, /<CollapsibleCard\s+cardId="compare-full-breakdown"/);
+  // The folded card is closed by default (no defaultOpen) and holds the line chart and both matrices.
+  assert.doesNotMatch(source, /cardId="compare-full-breakdown"[^>]*defaultOpen/);
+  assert.match(source, /<\/CollapsibleCard>/);
+  assert.ok(source.indexOf('<CompareDifferenceChart') < source.indexOf('<CollapsibleCard'));
+  assert.ok(source.indexOf('<CompareLineChart') > source.indexOf('<CollapsibleCard'));
+  assert.ok(source.indexOf('<ComparisonMatrix') > source.indexOf('<CollapsibleCard'));
+});
+
+test('A7: the "+" opens the picker as a bottom sheet once two runs are chosen', () => {
+  assert.match(source, /<BottomSheet open=\{pickerOpen\} onOpenChange=\{setPickerOpen\}/);
+  assert.match(source, /onClick=\{\(\) => setPickerOpen\(true\)\}/);
+});
+
+test('the difference chart is hand-built, scrolls inside itself and has a set-as-reference action per run', () => {
   const chart = readFileSync(resolve(process.cwd(), 'src/app/components/compare/CompareDifferenceChart.tsx'), 'utf8');
   const table = readFileSync(resolve(process.cwd(), 'src/app/components/compare/CompareReferenceTable.tsx'), 'utf8');
 
@@ -86,7 +103,6 @@ test('the difference chart is hand-built, scrolls inside itself and uses the sha
   assert.match(chart, /overflow-x-auto/);
   assert.match(chart, /role="group" aria-label=\{t\('Difference from the reference run per step or lap'\)\}/);
   assert.doesNotMatch(chart + table, /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/);
-  assert.match(table, /import \{ AppSelect \}/);
   assert.doesNotMatch(table, /<select/);
   assert.match(table, /g-pos/);
   assert.match(table, /g-neg/);
