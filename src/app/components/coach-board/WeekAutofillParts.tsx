@@ -172,13 +172,14 @@ export function AthleteWeekSummary({ context, result, active, busy, rebalancing,
   if (!context || !result) return null;
   const warnings = result.warnings.map((item) => warningText(item.code));
   const hasSuggestions = active && result.suggestions.length > 0;
+  const extension = active && !hasSuggestions ? result.extension : null;
   const solid = result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm;
   return (
     <div className="mt-1 flex min-w-0 flex-col gap-1" data-testid="athlete-week-summary">
       <TargetInline value={result.targetKm} carried={context.targetIsCarried} onSave={onSaveTarget} />
       {result.targetKm != null ? (
         <>
-          <WeekMeter targetKm={result.targetKm} solidKm={solid} suggestedKm={active ? result.suggestedKm : 0} />
+          <WeekMeter targetKm={result.targetKm} solidKm={solid} suggestedKm={active ? result.suggestedKm + (extension ? extension.toKm - extension.fromKm : 0) : 0} />
           <span className="g-num t-caption text-g-text-2">{qualityLine({ ...result, suggestedKm: active ? result.suggestedKm : 0 })}</span>
         </>
       ) : null}
@@ -205,6 +206,22 @@ export function AthleteWeekSummary({ context, result, active, busy, rebalancing,
           <ToneBadge tone="partial" plain>{t('The week is not balanced')}</ToneBadge>
           <button type="button" className="g-btn g-btn-sm" aria-pressed={rebalancing} onClick={onToggleRebalance} data-testid="rebalance">
             {rebalancing ? t('Cancel rebalance') : t('Rebalance')}
+          </button>
+        </div>
+      ) : null}
+      {extension ? (
+        <div className="flex min-w-0 flex-col gap-1" data-testid="extension-row">
+          <span className="g-num t-caption min-w-0 break-words text-g-text-2">
+            {t(extension.kind === 'long' ? 'Extend the long run of {day} from {from} to {to} km' : 'Extend the run of {day} from {from} to {to} km', {
+              day: formatDayLabel(extension.date),
+              from: extension.fromKm,
+              to: extension.toKm,
+            })}
+            {extension.sent ? ` · ${t('updated on the watch too')}` : ''}
+          </span>
+          <button type="button" className="g-btn g-btn-sm g-btn-accent self-start" disabled={busy} onClick={onApprove} data-testid="approve-extension">
+            <Check aria-hidden="true" />
+            {t('Extend the run')}
           </button>
         </div>
       ) : null}

@@ -62,10 +62,19 @@ test('approval: per row, per group or all, one call, a toast with Undo through t
   assert.match(hook, /await applyWeekAutofill\(\{/);
   assert.match(hook, /replaceAssignmentIds: replaceAssignmentIds\.length > 0 \? replaceAssignmentIds : undefined/);
   assert.match(hook, /await cancelAssignmentBatch\(\{ \.\.\.owner, assignmentBatchId: batchId \}\)/);
-  assert.match(hook, /onUndo: response\.assignmentBatchId/);
+  assert.match(hook, /if \(batchId\) await undoApproval\(batchId, createdIds\)/);
   // The bar is a GlassCard, and a warned athlete is left out of approve-all.
   assert.match(parts, /<GlassCard[\s\S]*data-testid="approve-bar"/);
   assert.match(read('src/app/components/coach-board/week-autofill-view.ts'), /warnings\.length === 0/);
+});
+
+test('a gap under 5 km: the row offers to lengthen one run, a content edit that also updates the watch, with Undo', () => {
+  assert.match(parts, /data-testid="extension-row"/);
+  assert.match(parts, /t\('updated on the watch too'\)/);
+  assert.match(hook, /updateAssignmentContent\(before\.assignedWorkoutId, extensionContentPayload\(assignmentContentPayload\(before, owner\), extension\)\)/);
+  assert.match(hook, /await restoreRuns\(extended\)/);
+  // Approve-all never touches a watch workout: extensions are approved on their own row.
+  assert.match(read('src/app/components/coach-board/week-autofill-view.ts'), /results\.filter\(\(item\) => item\.suggestions\.length > 0\)/);
 });
 
 test('the phone approves per athlete and for all next to the Garmin send', () => {

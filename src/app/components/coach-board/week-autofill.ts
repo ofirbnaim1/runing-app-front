@@ -2,6 +2,7 @@ import type {
   WeekAutofillAthleteContext,
   WeekAutofillApplyRun,
   WeekAutofillRunTarget,
+  WorkoutStep,
 } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
 
@@ -63,6 +64,17 @@ export const EMPTY_LOCKS: AthleteLocks = { runs: [], skipDates: [] };
 
 export type AutofillStatus = 'ok' | 'no_target' | 'no_gap' | 'no_room';
 
+/** A gap under 5 km is closed by lengthening one approved autofill run (sent to the watch or not). */
+export type AutofillExtension = {
+  assignmentId: string;
+  date: string;
+  kind: AutofillKind;
+  fromKm: number;
+  toKm: number;
+  /** Already on the watch: saving it replaces the workout there too. */
+  sent: boolean;
+};
+
 export type AutofillResult = {
   athleteId: string;
   status: AutofillStatus;
@@ -81,6 +93,8 @@ export type AutofillResult = {
   unbalanced: boolean;
   /** Future autofill runs that were not sent to Garmin: what "rebalance" cancels and recomputes. */
   removableIds: string[];
+  /** Set when the gap is too small for a new run (under 5 km): the run to lengthen instead. */
+  extension: AutofillExtension | null;
 };
 
 // ---- dates ------------------------------------------------------------------------------------------
@@ -249,6 +263,7 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
     warnings: [],
     unbalanced,
     removableIds,
+    extension: null,
   };
 
   if (targetKm == null) return { ...base, status: 'no_target' };
@@ -313,12 +328,58 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
   if (suggestions.length === 0) status = gap >= MIN_RUN_KM ? 'no_room' : 'no_gap';
   if (status === 'no_room') warn('cannot_place');
 
+  const extension = suggestions.length === 0 && gap > 0 && gap < MIN_RUN_KM
+    ? pickExtension({ candidates: kept.filter(isAutofillOrigin), addKm: Math.round(gap), targetKm, today, athlete })
+    : null;
+
   return {
     ...base,
+    // The extension closes the gap itself, so the week is not offered a rebalance on top of it.
+    unbalanced: extension ? false : base.unbalanced,
+    extension,
     status,
     suggestions,
     suggestedKm: suggestions.reduce((sum, item) => sum + item.km, 0),
     warnings,
+  };
+}
+
+function isSentAssignment(assignment: AutofillAssignment): boolean {
+  return assignment.deliveryStatus !== 'not_sent' && assignment.deliveryStatus !== 'failed' && assignment.deliveryStatus != null;
+}
+
+/**
+ * The run to lengthen: a future easy autofill run that stays under the 20% cap (one not on the watch yet first,
+ * then the shortest), else the long run while it stays under its cap. Completed runs are never touched.
+ */
+function pickExtension(input: {
+  candidates: readonly AutofillAssignment[];
+  addKm: number;
+  targetKm: number;
+  today: string;
+  athlete: WeekAutofillAthleteContext;
+}): AutofillExtension | null {
+  const { candidates, addKm, targetKm, today, athlete } = input;
+  if (addKm < 1) return null;
+  const open = candidates
+    .filter((item) => (item.status ?? 'assigned') === 'assigned' && item.deliveryStatus !== 'completed')
+    .filter((item) => dateOf(item.scheduledDate) >= today && assignmentKm(item) > 0)
+    .map((item) => ({ item, km: Math.round(assignmentKm(item)), long: isLongAssignment(item), sent: isSentAssignment(item) }));
+  const easyCap = Math.max(MIN_RUN_KM, Math.round(EASY_RUN_CAP_SHARE * targetKm));
+  const easy = open
+    .filter((entry) => !entry.long && entry.km + addKm <= easyCap)
+    .sort((a, b) => Number(a.sent) - Number(b.sent) || a.km - b.km || dateOf(a.item.scheduledDate).localeCompare(dateOf(b.item.scheduledDate)));
+  const longCap = longRunCapKm(athlete.easyTarget.easySlowPaceSeconds);
+  const long = open.filter((entry) => entry.long && entry.km + addKm <= longCap);
+  const chosen = easy[0] ?? long[0];
+  if (!chosen) return null;
+  return {
+    assignmentId: chosen.item.assignedWorkoutId,
+    date: dateOf(chosen.item.scheduledDate),
+    kind: chosen.long ? 'long' : 'easy',
+    fromKm: chosen.km,
+    toKm: chosen.km + addKm,
+    sent: chosen.sent,
   };
 }
 
@@ -589,4 +650,31 @@ export function parsePaceInput(text: string): number | null {
 export function formatPaceInput(seconds: number | null | undefined): string {
   if (!seconds || seconds <= 0) return '';
   return formatTargetLine({ mode: 'pace', paceSeconds: seconds });
+}
+
+/** The run's name and code with the new distance ("ריצה קלה 8 ק"מ · בוקר" → 10); a renamed run keeps its name. */
+export function extendedRunName(name: string, fromKm: number, toKm: number): string {
+  let done = false;
+  return name.replace(/(?<![\d.])\d+(?![\d.])/g, (match) => {
+    if (done || match !== String(fromKm)) return match;
+    done = true;
+    return String(toKm);
+  });
+}
+
+/** Content edit for the extension: the same single distance step, longer. The server re-sends it to the watch. */
+export function extensionContentPayload<T extends { name: string; code: string; steps: WorkoutStep[] }>(base: T, extension: AutofillExtension): T {
+  let changed = false;
+  const steps = base.steps.map((step) => {
+    if (changed || step.durationKind !== 'distance' || (step.children?.length ?? 0) > 0) return step;
+    changed = true;
+    const meters = step.durationUnit === 'm';
+    return { ...step, durationValue: meters ? extension.toKm * 1000 : extension.toKm };
+  });
+  return {
+    ...base,
+    name: extendedRunName(base.name, extension.fromKm, extension.toKm),
+    code: describeRunCode(extension.kind, extension.toKm),
+    steps,
+  };
 }

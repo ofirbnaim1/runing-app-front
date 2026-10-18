@@ -10,6 +10,8 @@ import {
   dayIndex,
   describeRunCode,
   describeRunName,
+  extendedRunName,
+  extensionContentPayload,
   longRunCapKm,
   moveSuggestionDay,
   parsePaceInput,
@@ -296,6 +298,47 @@ test('after approval: unbalanced only with replaceable autofill runs, and rebala
   const sent = run({ athlete: { targetKm: 60 }, assignments: [approved(2, 10, 'sent')] });
   assert.equal(sent.unbalanced, false);
   assert.deepEqual(removableAutofillIds([approved(0, 5)], day(2), WEEK), []);
+});
+
+test('a gap under 5 km lengthens one approved run: unsent first, sent ones too (updated on the watch)', () => {
+  const approved = (index: number, km: number, delivery = 'not_sent'): AutofillAssignment =>
+    quality(index, km, { origin: 'week_autofill', deliveryStatus: delivery, workoutType: 'easy' });
+  const mixed = run({ athlete: { targetKm: 60 }, assignments: [quality(1, 41), approved(2, 8, 'sent'), approved(4, 7)] });
+  assert.equal(mixed.suggestions.length, 0);
+  assert.equal(mixed.unbalanced, false);
+  assert.equal(mixed.extension?.date, day(4));
+  assert.equal(mixed.extension?.fromKm, 7);
+  assert.equal(mixed.extension?.toKm, 11);
+  assert.equal(mixed.extension?.sent, false);
+
+  const sentOnly = run({ athlete: { targetKm: 60 }, assignments: [quality(1, 48), approved(2, 8, 'sent')] });
+  assert.equal(sentOnly.extension?.toKm, 12);
+  assert.equal(sentOnly.extension?.sent, true);
+
+  // Over the 20% cap for an easy run: the long run takes it while it stays under its own cap.
+  const longOnly = run({ athlete: { targetKm: 60 }, assignments: [quality(1, 32), quality(6, 25, { origin: 'week_autofill', deliveryStatus: 'sent', workoutType: 'long' })] });
+  assert.equal(longOnly.extension?.kind, 'long');
+  assert.equal(longOnly.extension?.toKm, 28);
+
+  // Past, completed, or no gap: nothing to lengthen.
+  assert.equal(run({ athlete: { targetKm: 60 }, assignments: [quality(1, 48), approved(2, 8, 'sent')], today: day(3) }).extension, null);
+  assert.equal(run({ athlete: { targetKm: 60 }, assignments: [quality(1, 48), approved(2, 8, 'completed')] }).extension, null);
+  assert.equal(run({ athlete: { targetKm: 56 }, assignments: [quality(1, 48), approved(2, 8)] }).extension, null);
+});
+
+test('extension payload: the distance step, name and code get the new km', () => {
+  assert.equal(extendedRunName('ריצה קלה 8 ק"מ · בוקר', 8, 12), 'ריצה קלה 12 ק"מ · בוקר');
+  assert.equal(extendedRunName('ריצה ארוכה 18 ק"מ', 8, 12), 'ריצה ארוכה 18 ק"מ');
+  assert.equal(extendedRunName('Recovery', 8, 12), 'Recovery');
+  const step = { stepKey: 'step-1', stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 8, durationUnit: 'km', plannedNotes: '5:35', repeatCount: null, children: [] };
+  const payload = extensionContentPayload(
+    { name: 'ריצה קלה 8 ק"מ', code: 'EAS · 8K', steps: [step] },
+    { assignmentId: 'x', date: day(2), kind: 'easy', fromKm: 8, toKm: 12, sent: true },
+  );
+  assert.equal(payload.name, 'ריצה קלה 12 ק"מ');
+  assert.equal(payload.code, 'EAS · 12K');
+  assert.equal(payload.steps[0].durationValue, 12);
+  assert.equal(payload.steps[0].plannedNotes, '5:35');
 });
 
 test('splitByWeight sums exactly', () => {

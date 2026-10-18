@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toApiError } from '../../api/client';
-import { applyWeekAutofill, cancelAssignmentBatch, getWeekAutofillContext, saveWeekAutofillSettings } from '../../api/coach';
+import { applyWeekAutofill, cancelAssignmentBatch, getWeekAutofillContext, saveWeekAutofillSettings, updateAssignmentContent } from '../../api/coach';
 import type {
   AssignedWorkout,
   WeekAutofillAthleteContext,
@@ -8,6 +8,8 @@ import type {
   WeekAutofillSettingsItem,
 } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
+import { replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
+import { assignmentContentPayload } from './board-actions';
 import { boardCellKey } from './board-grid';
 import type { BoardToastState } from './BoardToast';
 import {
@@ -20,6 +22,7 @@ import {
   weekDates,
   dayIndex,
   eligibleDates,
+  extensionContentPayload,
   type AthleteLocks,
   type AutofillResult,
   type AutofillSuggestion,
@@ -266,43 +269,102 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     }
   }, [loadContext, onAssignmentsChange, onReload, owner, showToast]);
 
-  /** C: approves the given athletes' suggestions in one call. */
+  /** Puts the extended runs back as they were (undo). */
+  const restoreRuns = useCallback(async (before: readonly AssignedWorkout[]) => {
+    for (const item of before) {
+      const restored = await updateAssignmentContent(item.assignedWorkoutId, assignmentContentPayload(item, owner));
+      onAssignmentsChange((current) => (restored?.assignedWorkoutId ? mergeAssignment(current, restored) : current));
+    }
+  }, [onAssignmentsChange, owner]);
+
+  /**
+   * C: approves the given athletes' suggestions in one call. An athlete whose gap is under 5 km gets one of
+   * the approved runs lengthened instead (a content edit, which also replaces it on the watch when it was sent).
+   */
   const approve = useCallback(async (athleteIds: readonly string[]) => {
-    const included = athleteIds
+    const picked = athleteIds
       .map((id) => results.get(id))
-      .filter((item): item is AutofillResult => Boolean(item) && (item as AutofillResult).suggestions.length > 0);
-    if (included.length === 0) return false;
-    const ids = included.map((item) => item.athleteId);
-    const replaceAssignmentIds = ids.flatMap((id) => rebalance[id] ?? []);
+      .filter((item): item is AutofillResult => Boolean(item));
+    const included = picked.filter((item) => item.suggestions.length > 0);
+    const extensions = picked
+      .filter((item) => item.suggestions.length === 0 && item.extension)
+      .map((item) => ({ athleteId: item.athleteId, extension: item.extension!, before: assignments.find((row) => row.assignedWorkoutId === item.extension!.assignmentId) }))
+      .filter((item): item is typeof item & { before: AssignedWorkout } => Boolean(item.before));
+    if (included.length === 0 && extensions.length === 0) return false;
+    const ids = [...included.map((item) => item.athleteId), ...extensions.map((item) => item.athleteId)];
+    const replaceAssignmentIds = included.flatMap((item) => rebalance[item.athleteId] ?? []);
     setBusyIds((current) => [...current, ...ids]);
     try {
-      const response = await applyWeekAutofill({
-        ...owner,
-        weekStart,
-        replaceAssignmentIds: replaceAssignmentIds.length > 0 ? replaceAssignmentIds : undefined,
-        athletes: included.map((item) => ({ athleteId: item.athleteId, runs: item.suggestions.map(toApplyRun) })),
-      });
-      const created = response.items ?? [];
-      onAssignmentsChange((current) => {
-        const known = new Set(current.map((item) => item.assignedWorkoutId));
-        return [...current.filter((item) => !replaceAssignmentIds.includes(item.assignedWorkoutId)), ...created.filter((item) => !known.has(item.assignedWorkoutId))];
-      });
+      let batchId: string | null = null;
+      let createdCount = 0;
+      let createdIds: string[] = [];
+      if (included.length > 0) {
+        const response = await applyWeekAutofill({
+          ...owner,
+          weekStart,
+          replaceAssignmentIds: replaceAssignmentIds.length > 0 ? replaceAssignmentIds : undefined,
+          athletes: included.map((item) => ({ athleteId: item.athleteId, runs: item.suggestions.map(toApplyRun) })),
+        });
+        const created = response.items ?? [];
+        onAssignmentsChange((current) => {
+          const known = new Set(current.map((item) => item.assignedWorkoutId));
+          return [...current.filter((item) => !replaceAssignmentIds.includes(item.assignedWorkoutId)), ...created.filter((item) => !known.has(item.assignedWorkoutId))];
+        });
+        batchId = response.assignmentBatchId ?? null;
+        createdCount = response.createdCount;
+        createdIds = created.map((item) => item.assignedWorkoutId);
+      }
+
+      const extended: AssignedWorkout[] = [];
+      let watchFailed = false;
+      for (const { extension, before } of extensions) {
+        const updated = await updateAssignmentContent(before.assignedWorkoutId, extensionContentPayload(assignmentContentPayload(before, owner), extension));
+        onAssignmentsChange((current) => (updated?.assignedWorkoutId ? mergeAssignment(current, updated) : current));
+        extended.push(before);
+        if (extension.sent && updated?.deliveryStatus === 'failed') watchFailed = true;
+      }
+
       setLocks((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !ids.includes(id))));
       setRebalance((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !ids.includes(id))));
-      const createdIds = created.map((item) => item.assignedWorkoutId);
+      const parts: string[] = [];
+      if (included.length > 0) parts.push(t('Approved {count} runs for {athletes} athletes.', { count: createdCount, athletes: included.length }));
+      if (extended.length === 1) {
+        const only = extensions[0].extension;
+        parts.push(t('The run was extended to {km} km.', { km: only.toKm }));
+      } else if (extended.length > 1) {
+        parts.push(t('{count} runs were extended.', { count: extended.length }));
+      }
+      if (watchFailed) parts.push(t('The watch was not updated, try sending again.'));
+      const canUndo = Boolean(batchId) || extended.length > 0;
       showToast({
-        message: t('Approved {count} runs for {athletes} athletes.', { count: response.createdCount, athletes: ids.length }),
-        tone: 'success',
-        onUndo: response.assignmentBatchId ? () => void undoApproval(response.assignmentBatchId, createdIds) : undefined,
+        message: parts.join(' '),
+        tone: watchFailed ? 'error' : 'success',
+        onUndo: canUndo
+          ? () => {
+            void (async () => {
+              try {
+                if (batchId) await undoApproval(batchId, createdIds);
+                if (extended.length > 0) {
+                  await restoreRuns(extended);
+                  if (!batchId) showToast({ message: t('The run was restored.'), tone: 'success' });
+                }
+              } catch (err) {
+                showToast({ message: t('Could not undo: {message}', { message: toApiError(err).message }), tone: 'error' });
+                onReload();
+              }
+            })();
+          }
+          : undefined,
       });
       return true;
     } catch (err) {
       showToast({ message: t('Could not approve: {message}', { message: toApiError(err).message }), tone: 'error' });
+      onReload();
       return false;
     } finally {
       setBusyIds((current) => current.filter((id) => !ids.includes(id)));
     }
-  }, [onAssignmentsChange, owner, rebalance, results, showToast, undoApproval, weekStart]);
+  }, [assignments, onAssignmentsChange, onReload, owner, rebalance, restoreRuns, results, showToast, undoApproval, weekStart]);
 
   return {
     show,

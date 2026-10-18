@@ -104,4 +104,12 @@ export const weekAutofillHe: Dictionary = {
   'Highest heart rate of {name}': 'דופק עליון של {name}',
   'Enter a heart-rate range (low-high bpm) for {name}': 'יש להזין טווח דופק (נמוך–גבוה) עבור {name}',
   'Enter a target between 1 and 300 km for {name}': 'יש להזין יעד בין 1 ל-300 ק"מ עבור {name}',
+  'Extend the run of {day} from {from} to {to} km': 'להאריך את הריצה של {day} מ-{from} ל-{to} ק"מ',
+  'Extend the long run of {day} from {from} to {to} km': 'להאריך את הריצה הארוכה של {day} מ-{from} ל-{to} ק"מ',
+  'updated on the watch too': 'יתעדכן גם בשעון',
+  'Extend the run': 'הארכת הריצה',
+  'The run was extended to {km} km.': 'הריצה הוארכה ל-{km} ק"מ.',
+  '{count} runs were extended.': '{count} ריצות הוארכו.',
+  'The watch was not updated, try sending again.': 'השעון לא עודכן, כדאי לשלוח שוב.',
+  'The run was restored.': 'הריצה הוחזרה למצבה הקודם.',
 };
