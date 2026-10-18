@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
-test('the coach hub no longer sends coaches to Planned Workouts; the route stays for old links', () => {
+test('the coach hub no longer sends coaches to Planned Workouts; the old path redirects to the Library', () => {
   const hub = read('src/app/screens/PlanningDashboard.tsx');
   const routes = read('src/app/routes.tsx');
 
@@ -18,7 +18,8 @@ test('the coach hub no longer sends coaches to Planned Workouts; the route stays
   assert.equal(hub.includes('Workout Library'), false);
   assert.equal(hub.includes('Scheduled Workouts'), false);
 
-  assert.match(routes, /path: "\/planning\/planned-workouts",\s*element: <CoachRoute><PlanningPlannedWorkouts \/><\/CoachRoute>/);
+  assert.doesNotMatch(routes, /path: "\/planning\/planned-workouts"/);
+  assert.doesNotMatch(routes, /PlanningPlannedWorkouts/);
 });
 
 test('Scheduled Workouts schedules from the Library through the one dialog', () => {

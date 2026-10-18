@@ -38,13 +38,13 @@ test('the per-athlete editor opens with the banner that names the athlete', asyn
   }
 });
 
-test('the folder rail lists All, the custom folders and the type folders that hold workouts, with counts', async () => {
+test('the folder rail lists All, the coach\'s own folders and No folder, with counts', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { LibraryFolderRail } = await server.ssrLoadModule('/src/app/components/planning/LibraryFolderRail.tsx');
-    const render = (selected: string) => renderToStaticMarkup(createElement(LibraryFolderRail, {
-      folders: [{ folderId: 'f1', name: 'Track club' }],
-      counts: { all: 7, 'sys:intervals': 3, f1: 2, unfiled: 1 },
+    const render = (selected: string, counts: Record<string, number> = { all: 5, f1: 2, f2: 2, unfiled: 1 }) => renderToStaticMarkup(createElement(LibraryFolderRail, {
+      folders: [{ folderId: 'f1', name: 'Track club' }, { folderId: 'f2', name: 'Base' }],
+      counts,
       selected,
       onSelect: () => {},
       onCreate: () => {},
@@ -52,21 +52,25 @@ test('the folder rail lists All, the custom folders and the type folders that ho
       onDelete: () => {},
     }));
 
-    const markup = render('sys:intervals');
+    const markup = render('all');
     assert.match(markup, /data-testid="library-folder-rail"/);
-    // All + Track club + Intervals + No folder; the eight empty type folders sit behind the toggle.
-    assert.equal((markup.match(/data-folder-id="/g) || []).length, 1 + 1 + 1 + 1);
-    assert.match(markup, /data-testid="library-empty-types-toggle"[^>]*>\+12 empty types</);
-    // A selected empty type folder stays visible.
-    assert.match(render('sys:hills'), /data-folder-id="sys:hills"/);
-    assert.match(markup, /aria-pressed="true" data-folder-id="sys:intervals"/);
-    assert.match(markup, /Intervals/);
-    assert.match(markup, /Track club/);
+    // All + Base + Track club + No folder. No built-in type folders, no "empty types" toggle.
+    assert.equal((markup.match(/data-folder-id="/g) || []).length, 1 + 2 + 1);
+    assert.doesNotMatch(markup, /sys:/);
+    assert.doesNotMatch(markup, /empty types/);
+    assert.match(markup, /aria-pressed="true" data-folder-id="all"/);
+    // Custom folders are listed by name.
+    assert.match(markup, /data-folder-id="f2"[^>]*>[^]*?Base[^]*?data-folder-id="f1"[^>]*>[^]*?Track club/);
     assert.match(markup, /No folder/);
+    // "No folder" hides when nothing is unfiled, unless it is the open folder.
+    assert.doesNotMatch(render('all', { all: 4, f1: 2, f2: 2 }), /No folder/);
+    assert.match(render('unfiled', { all: 4, f1: 2, f2: 2 }), /aria-pressed="true" data-folder-id="unfiled"/);
     // Phones scroll the rail sideways; chips are 44px tall.
     assert.match(markup, /class="g-chips g-glass[ "]/);
-    assert.match(markup, /class="g-chip h-11 shrink-0"/);
-    // System folders cannot be renamed or deleted.
+    assert.match(markup, /class="g-chip h-11 shrink-0[ "]/);
+    // On desktop the same rail is a vertical list beside the cards.
+    assert.match(markup, /lg:flex-col/);
+    // Rename / delete only show for an open custom folder.
     assert.doesNotMatch(markup, /Rename folder/);
 
     const custom = render('f1');
@@ -96,7 +100,9 @@ test('the screens wire the chip, the customized badge and the edit action', () =
   assert.match(dialog, /<WorkoutCodeChip code=\{source\.code\} \/>/);
 
   const library = read('src/app/screens/PlanningTemplates.tsx');
-  assert.match(library, /<WorkoutCodeChip code=\{template\.code\} \/>/);
+  assert.match(read('src/app/components/planning/LibraryWorkoutCard.tsx'), /<WorkoutCodeChip code=\{template\.code\} \/>/);
+  assert.match(library, /<LibraryTypeChips/);
+  assert.match(library, /<TypePrefixesSheet/);
   assert.match(library, /<LibraryFolderRail/);
   assert.match(library, /filterAndSortLibrary\(sortedTemplates, query, sort, \{ folderId: activeFolder, customFolderIds \}\)/);
 

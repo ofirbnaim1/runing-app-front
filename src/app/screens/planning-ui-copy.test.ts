@@ -10,13 +10,10 @@ function read(relativePath: string) {
 }
 
 test('planning screens remove obsolete helper and footer copy', () => {
-  const planned = read('src/app/screens/PlanningPlannedWorkouts.tsx');
   const assignments = read('src/app/screens/PlanningAssignments.tsx');
   const templates = read('src/app/screens/PlanningTemplates.tsx');
 
-  assert.equal(planned.includes('Athlete-specific estimates are shown when scheduling this workout.'), false);
   assert.equal(templates.includes('Athlete-specific estimates are shown when scheduling this workout.'), false);
-  assert.equal(planned.includes('Estimated from planned duration and pace targets.'), false);
   assert.equal(assignments.includes('Estimated from planned duration and pace targets.'), false);
 });
 
@@ -33,20 +30,14 @@ test('the schedule done step keeps key actions while removing noisy success copy
 });
 
 test('planned workout creation is guarded, and scheduling no longer creates planned copies', () => {
-  const planned = read('src/app/screens/PlanningPlannedWorkouts.tsx');
   const templates = read('src/app/screens/PlanningTemplates.tsx');
   const dialog = read('src/app/components/planning/ScheduleWorkoutDialog.tsx');
 
-  // The Library hand-off that created a planned copy per schedule is gone.
-  assert.equal(planned.includes('autoScheduleGateRef'), false);
-  assert.equal(planned.includes('handledAutoScheduleRequestIdsRef'), false);
-  assert.equal(planned.includes('clientRequestId: createRequestIdRef.current'), true);
   assert.equal(dialog.includes('submitGateRef.current.run'), true);
   assert.equal(dialog.includes('createPlannedWorkout'), false);
   assert.equal(templates.includes('saveGateRef.current.run'), true);
   assert.equal(templates.includes('clientRequestId: createRequestIdRef.current'), true);
   assert.equal(templates.includes('globalThis.crypto.randomUUID()'), false);
-  assert.equal(planned.includes('globalThis.crypto.randomUUID()'), false);
 });
 
 test('athlete repeat cards use simple nesting without rails or numeric chips', () => {

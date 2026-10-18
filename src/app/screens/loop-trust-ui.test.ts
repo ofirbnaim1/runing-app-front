@@ -88,7 +88,6 @@ test('run and planned workout details accept Scheduled Workouts as a Back origin
 test('Schedule workout on an athlete page opens the Library with that athlete preselected', () => {
   const athleteView = read('src/app/screens/PlanningAthleteView.tsx');
   const library = read('src/app/screens/PlanningTemplates.tsx');
-  const planned = read('src/app/screens/PlanningPlannedWorkouts.tsx');
 
   assert.match(athleteView, /const assignWorkoutPath = buildAssignWorkoutPath\(isAthleteMode \? selectedAthleteId : ''\)/);
   assert.equal(athleteView.split("to={assignWorkoutPath}>{t('Schedule workout')}</Link>").length - 1, 2);
@@ -103,11 +102,5 @@ test('Schedule workout on an athlete page opens the Library with that athlete pr
   assert.match(library, /initialAthleteId=\{preselectedAthlete\?\.athleteId\}/);
   assert.match(library, /Choose a workout to schedule for \{name\}\./);
 
-  // Old ?athleteId= links to Planned Workouts still open the schedule dialog with the athlete chosen.
-  assert.match(planned, /const requestedAthleteId = readAssignAthleteId\(location\.search\)/);
-  assert.match(planned, /findPreselectedAthlete\(athletes, requestedAthleteId\)/);
-  assert.match(planned, /initialAthleteId=\{preselectedAthlete\?\.athleteId\}/);
-  assert.match(planned, /Choose a workout to schedule for \{name\}\./);
-  // Nothing rewrites the URL any more, so the athlete stays in it.
-  assert.equal(planned.includes('navigate('), false);
+  // Old ?athleteId= links to Planned Workouts redirect to the Library with the query kept (legacyRoutes.test.ts).
 });

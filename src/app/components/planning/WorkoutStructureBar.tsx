@@ -135,18 +135,18 @@ function InteractiveStructureBar({ segments, height, className, label, profile }
 }
 
 /** Structure bar for a step list (used on library and planned-workout cards). */
-export function StepsStructureBar({ steps, height, className }: { steps: WorkoutStep[]; height?: number; className?: string }) {
+export function StepsStructureBar({ steps, height, className, profile }: { steps: WorkoutStep[]; height?: number; className?: string; profile?: boolean }) {
   const summary = summarizeWorkoutStructure(steps);
-  return <WorkoutStructureBar segments={summary.segments} height={height} className={className} />;
+  return <WorkoutStructureBar segments={summary.segments} height={height} className={className} profile={profile} />;
 }
 
 /** "11.0 km · 54:00 · 8 steps" meta line for a step list; empty parts are skipped, partial totals get "≈". */
-export function formatWorkoutMeta(steps: WorkoutStep[]): string {
+export function formatWorkoutMeta(steps: WorkoutStep[], options: { withSteps?: boolean } = {}): string {
   const summary = summarizeWorkoutStructure(steps);
   const parts: string[] = [];
   if (summary.totalMeters > 0) parts.push(formatApproxTotal(formatDistance(summary.totalMeters), summary.distancePartial));
   if (summary.totalSeconds > 0) parts.push(formatApproxTotal(formatDuration(summary.totalSeconds), summary.timePartial));
-  parts.push(tn(summary.stepCount, '{count} step', '{count} steps'));
+  if (options.withSteps !== false) parts.push(tn(summary.stepCount, '{count} step', '{count} steps'));
   return parts.join(' · ');
 }
 
