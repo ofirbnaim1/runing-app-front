@@ -163,7 +163,7 @@ export function WeeklyTab() {
   const back = { to: '/progress', label: t('Progress') };
   const openDay = (link: WeekDayLink) => {
     if (link.kind === 'day') {
-      navigate(`/calendar?date=${link.dayKey}`, { state: withBackNavigation({ source: 'progress' }, back) });
+      navigate(`/workouts?date=${link.dayKey}`, { state: withBackNavigation({ source: 'progress' }, back) });
     } else if (link.kind === 'run') {
       navigate(`/workout/${link.activityId}`, { state: withBackNavigation({ workoutTitle: link.title, source: 'progress', focusPlannedVsActual: true }, back) });
     } else {

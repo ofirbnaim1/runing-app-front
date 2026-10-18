@@ -28,7 +28,6 @@ test('the nav "You" item opens /me and every in-app link to the old paths is gon
     'src/app/screens/ChangePassword.tsx',
     'src/app/screens/HealthDeclaration.tsx',
     'src/app/components/shell/CoachTopBar.tsx',
-    'src/app/components/home/GoalRow.tsx',
     'src/app/navigation/coachAccessCopy.ts',
   ]) {
     assert.doesNotMatch(read(file), /['"]\/(?:profile|settings)['"]/, file);

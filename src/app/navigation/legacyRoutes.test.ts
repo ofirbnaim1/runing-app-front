@@ -44,7 +44,7 @@ test('only wired rows are mounted in routes.tsx; a wired path has no screen rout
 });
 
 test('the old athletes list keeps redirecting into Planning', () => {
-  assert.deepEqual(wiredLegacyRoutes().map((route) => [route.from, route.to]), [['/week', '/calendar'], ['/weekly', '/progress'], ['/profile', '/me'], ['/settings', '/me'], ['/planning/day', '/planning?tab=day'], ['/planning/groups', '/planning/athletes?tab=groups'], ['/planning/members', '/me?section=club'], ['/planning/payments', '/planning/athletes?tab=payments'], ['/planning/planned-workouts', '/planning/templates'], ['/coach/athletes', '/planning/athletes']]);
+  assert.deepEqual(wiredLegacyRoutes().map((route) => [route.from, route.to]), [['/week', '/workouts'], ['/calendar', '/workouts'], ['/weekly', '/progress'], ['/profile', '/me'], ['/settings', '/me'], ['/planning/day', '/planning?tab=day'], ['/planning/groups', '/planning/athletes?tab=groups'], ['/planning/members', '/me?section=club'], ['/planning/payments', '/planning/athletes?tab=payments'], ['/planning/planned-workouts', '/planning/templates'], ['/coach/athletes', '/planning/athletes']]);
 });
 
 test('resolveLegacyTarget keeps the old link query and hash', () => {
@@ -61,6 +61,7 @@ test('resolveLegacyTarget lets the destination fix its own parameters and keeps 
 });
 
 test('findLegacyRoute matches like the router: case and trailing slash do not matter', () => {
-  assert.equal(findLegacyRoute('/Week/')?.to, '/calendar');
+  assert.equal(findLegacyRoute('/Week/')?.to, '/workouts');
+  assert.equal(findLegacyRoute('/calendar')?.to, '/workouts');
   assert.equal(findLegacyRoute('/nope'), null);
 });

@@ -73,4 +73,18 @@ export const weekHe: Dictionary = {
   'at the same point': 'באותה נקודה',
   '{diff} km more {base}': '{diff} ק"מ יותר {base}',
   '{diff} km less {base}': '{diff} ק"מ פחות {base}',
+  // אימונים screen: week rings, month summary, history list
+  'Week progress': 'התקדמות השבוע',
+  'of {planned} km': 'מתוך {planned} ק"מ',
+  'Key workouts': 'אימוני מפתח',
+  '+{km} km unplanned': '+{km} ק"מ לא מתוכנן',
+  '{km} km to go': 'נותרו {km} ק"מ',
+  'Your first workout is today': 'האימון הראשון היום',
+  'Same day you also ran': 'באותו יום רצת',
+  'So far {km} km of the plan': 'עד היום {km} ק"מ מהתוכנית',
+  '{done} of {total} workouts': '{done} מתוך {total} אימונים',
+  'Any distance': 'כל מרחק',
+  'Up to 8 km': 'עד 8 ק"מ',
+  '8–15 km': '8–15 ק"מ',
+  '15 km and more': '15 ק"מ ומעלה',
 };

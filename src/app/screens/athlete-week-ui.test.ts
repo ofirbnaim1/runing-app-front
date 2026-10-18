@@ -5,28 +5,35 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
-test('/week is a legacy redirect to the calendar week view and no longer a screen of its own', () => {
+test('/week is a legacy redirect to the Workouts week view and no longer a screen of its own', () => {
   const routes = read('src/app/routes.tsx');
   assert.doesNotMatch(routes, /path: "\/week"/);
   assert.doesNotMatch(routes, /AthleteWeek/);
-  assert.match(read('src/app/navigation/legacyRoutes.ts'), /from: '\/week', to: '\/calendar', status: 'wired'/);
-  assert.match(read('src/app/navigation/primaryNavigation.ts'), /pathname === path \|\| pathname === '\/week'/);
+  assert.match(read('src/app/navigation/legacyRoutes.ts'), /from: '\/week', to: '\/workouts', status: 'wired'/);
+  assert.match(read('src/app/navigation/legacyRoutes.ts'), /from: '\/calendar', to: '\/workouts', status: 'wired'/);
+  assert.doesNotMatch(routes, /path: "\/calendar"/);
+  assert.match(read('src/app/navigation/primaryNavigation.ts'), /pathname === '\/calendar' \|\| pathname === '\/week'/);
 });
 
-test('the calendar week view keeps what "My week" showed: plan, runs, target, goal, details, states', () => {
+test('the week view keeps what "My week" showed: plan, runs, progress, the note for today, states', () => {
   const screen = read('src/app/screens/TrainingCalendar.tsx');
   assert.match(screen, /fetchAthleteWorkouts\(fetchWindow\)/);
   assert.match(screen, /fetchWorkouts\(\{ athleteEmail, \.\.\.fetchWindow \}\)/);
-  assert.match(screen, /fetchMyWeeklyRunningTarget/);
-  assert.match(screen, /fetchMyGoal/);
+  assert.match(screen, /<WeekRings week=\{selectedWeek\} \/>/);
+  assert.match(screen, /<WeekTimeline /);
+  assert.doesNotMatch(screen, /fetchMyGoal/, 'the goal/race countdown lives on Me only');
   assert.match(screen, /getAthletePlannedWorkoutDetail/);
   assert.match(screen, /GlassErrorState/);
   assert.match(screen, /GlassLoadingState/);
   assert.match(screen, /scrollIntoView/);
-  const list = read('src/app/components/training-calendar/CalendarWeekList.tsx');
-  assert.match(list, /aria-current=\{day\.isToday/);
-  assert.match(list, /t\('Rest day'\)/);
-  assert.match(list, /<WorkoutRow/);
+  const week = read('src/app/components/training-calendar/WorkoutsWeek.tsx');
+  assert.match(week, /aria-current=\{today \? 'date'/);
+  assert.match(week, /t\('Rest'\)/);
+  assert.match(week, /t\('Workout details'\)/);
+  assert.match(week, /id=\{`week-day-\$\{day\.dayKey\}`\}/);
+  // Only today is a card; status circles are empty glyph nodes, never tags.
+  assert.match(week, /cn\('g-tli', today && 'g-today-card'\)/);
+  assert.doesNotMatch(week, /StatusChip|ToneBadge|g-chip/);
 });
 
 test('the week never shows VDOT', () => {
@@ -35,6 +42,8 @@ test('the week never shows VDOT', () => {
     'src/app/components/week/WeekEntryCard.tsx',
     'src/app/components/training-calendar/CalendarDayPanel.tsx',
     'src/app/components/training-calendar/CalendarWeekList.tsx',
+    'src/app/components/training-calendar/WorkoutsWeek.tsx',
+    'src/app/components/training-calendar/WorkoutsMonth.tsx',
     'src/app/utils/athleteWeek.ts',
   ]) {
     assert.doesNotMatch(read(file), /vdot/i, file);

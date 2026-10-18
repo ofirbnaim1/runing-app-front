@@ -1,0 +1,109 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { WeekDay, WeekEntry } from '../../utils/athleteWeek.ts';
+import { buildWeekRings, getMonthCellNode, getNodeKind, groupByMonth, isKeyWorkoutTitle, nodeKindFromStatus, ringFraction, splitDayEntries, summarizeMonth } from './workouts-screen-model.ts';
+
+function entry(patch: Partial<WeekEntry>): WeekEntry {
+  return {
+    id: patch.id ?? Math.random().toString(36).slice(2),
+    dayKey: '2026-10-11',
+    title: 'ריצה קלה',
+    assignedWorkoutId: 'a',
+    state: 'upcoming',
+    plannedKm: null,
+    plannedSeconds: null,
+    targetSummary: '',
+    actual: null,
+    moreRuns: [],
+    ...patch,
+  };
+}
+
+const run = (km: number) => ({ activityId: `r${km}`, km, seconds: km * 300, pace: '5:00', compliancePercent: null });
+
+function day(dayKey: string, entries: WeekEntry[], isToday = false): WeekDay {
+  return { dayKey, weekdayIndex: 0, isToday, isPast: false, entries, isRest: entries.length === 0 };
+}
+
+test('node kinds follow the five states; an open past plan reads missed', () => {
+  assert.equal(getNodeKind({ state: 'done' }), 'done');
+  assert.equal(getNodeKind({ state: 'partial' }), 'partial');
+  assert.equal(getNodeKind({ state: 'open' }), 'missed');
+  assert.equal(getNodeKind({ state: 'today' }), 'today');
+  assert.equal(getNodeKind({ state: 'extra' }), 'unplanned');
+  assert.equal(getNodeKind({ state: 'upcoming' }), 'planned');
+});
+
+test('key workouts are quality, long and race sessions by name', () => {
+  assert.equal(isKeyWorkoutTitle('אינטרוולים 4×2 ק"מ'), true);
+  assert.equal(isKeyWorkoutTitle('טמפו 40 דקות'), true);
+  assert.equal(isKeyWorkoutTitle('ריצה ארוכה 17 ק"מ'), true);
+  assert.equal(isKeyWorkoutTitle('ריצה קלה 8 ק"מ'), false);
+});
+
+test('rings count planned workouts only; unplanned km is apart and remaining never goes negative', () => {
+  const rings = buildWeekRings({
+    days: [
+      day('2026-10-11', [entry({ state: 'partial', plannedKm: 8, actual: run(5.1) })]),
+      day('2026-10-12', [entry({ title: 'אינטרוולים 4×2', state: 'done', plannedKm: 14, actual: run(14) })]),
+      day('2026-10-14', [
+        entry({ title: 'טמפו 40 דקות', state: 'missed', plannedKm: 9 }),
+        entry({ assignedWorkoutId: null, state: 'extra', actual: run(2.1) }),
+      ]),
+      day('2026-10-16', [entry({ title: 'ריצה ארוכה', state: 'upcoming', plannedKm: 17 })]),
+      day('2026-10-17', [entry({ state: 'cancelled', plannedKm: 30 })]),
+    ],
+  });
+  assert.equal(rings.doneKm, 19.1);
+  assert.equal(rings.plannedKm, 48);
+  assert.equal(rings.sessions, 4);
+  assert.equal(rings.doneSessions, 2);
+  assert.equal(rings.keySessions, 3);
+  assert.equal(rings.doneKey, 1);
+  assert.equal(rings.unplannedKm, 2.1);
+  assert.equal(rings.remainingKm, 28.9);
+  assert.equal(rings.firstWorkoutToday, false);
+  assert.equal(ringFraction(60, 50), 1);
+  assert.equal(ringFraction(1, 0), 0);
+});
+
+test('an empty start of the week whose first workout is today says so', () => {
+  const rings = buildWeekRings({ days: [day('2026-10-11', [entry({ state: 'today', plannedKm: 8 })], true)] });
+  assert.equal(rings.firstWorkoutToday, true);
+});
+
+test('a day splits into its plans and the runs of the same day; a month cell shows one node and a dot for more', () => {
+  const extra = entry({ assignedWorkoutId: null, state: 'extra', actual: run(3) });
+  const plan = entry({ state: 'missed' });
+  const split = splitDayEntries({ entries: [plan, extra] });
+  assert.deepEqual(split.planned, [plan]);
+  assert.deepEqual(split.extra, [extra]);
+  assert.deepEqual(getMonthCellNode({ entries: [plan, extra] }), { kind: 'missed', more: true });
+  assert.deepEqual(getMonthCellNode({ entries: [extra] }), { kind: 'unplanned', more: false });
+  assert.equal(getMonthCellNode({ entries: [] }), null);
+});
+
+test('the month summary counts planned km and workouts up to today, inside the month', () => {
+  const summary = summarizeMonth([{
+    days: [
+      day('2026-09-30', [entry({ state: 'done', actual: run(10) })]),
+      day('2026-10-01', [entry({ state: 'done', actual: run(8) })]),
+      day('2026-10-02', [entry({ state: 'missed' })]),
+      day('2026-10-20', [entry({ state: 'upcoming' })]),
+    ],
+  }], '2026-10-15', '2026-10-15');
+  assert.deepEqual(summary, { doneKm: 8, doneSessions: 1, sessions: 2 });
+});
+
+test('history rows group by month, newest first, with the month km', () => {
+  const rows = [
+    { day: '2026-09-28', km: 10 },
+    { day: '2026-10-02', km: 8.25 },
+    { day: '2026-10-11', km: 5 },
+  ];
+  const groups = groupByMonth(rows, (row) => row.day, (row) => row.km);
+  assert.deepEqual(groups.map((group) => [group.monthKey, group.items.length, group.km]), [['2026-10', 2, 13.3], ['2026-09', 1, 10]]);
+  assert.equal(groups[0].items[0].day, '2026-10-11');
+  assert.equal(nodeKindFromStatus('completed'), 'done');
+  assert.equal(nodeKindFromStatus('unplanned'), 'unplanned');
+});

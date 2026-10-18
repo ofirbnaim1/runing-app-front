@@ -78,7 +78,7 @@ export type WeekDayLink =
 /**
  * Where a tap on a day goes: the day's run (planned vs actual when it had a plan), else the planned
  * workout, else nowhere (a rest day is not a button). A day with several runs opens that day in the
- * calendar (`/calendar?date=`).
+ * calendar (`/workouts?date=`).
  */
 export function resolveWeekDayLink(day: Pick<WeekDaySummary, 'planned' | 'activityIds'> & { dayKey?: string }): WeekDayLink | null {
   const planTitle = day.planned.map((entry) => entry.title).filter(Boolean).join(' + ');
