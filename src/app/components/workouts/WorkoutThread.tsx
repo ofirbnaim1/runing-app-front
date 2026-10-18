@@ -99,7 +99,7 @@ export function CommentBubble({
           // "plan" tint so the two voices read apart even without the author line.
           'min-w-0 whitespace-pre-wrap break-words rounded-[18px] px-3.5 py-2.5 text-[15px] leading-relaxed shadow-[0_1px_2px_rgba(0,0,0,0.35)]',
           mine
-            ? 'rounded-br-[6px] bg-[var(--g-grad)] text-[var(--g-on-accent)]'
+            ? 'rounded-br-[6px] [background:var(--g-grad)] text-[var(--g-on-accent)]'
             : isCoach
               ? 'rounded-bl-[6px] bg-[rgba(147,164,255,0.16)] text-g-text shadow-[inset_0_0_0_1px_rgba(147,164,255,0.28)]'
               : 'rounded-bl-[6px] bg-[rgba(255,255,255,0.15)] text-g-text shadow-[inset_0_0_0_1px_rgba(255,255,255,0.20)]',
@@ -376,7 +376,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
           ) : (
             <ul
               ref={listRef}
-              className={cn('m-0 flex min-w-0 list-none flex-col gap-2.5 overflow-y-auto p-0 pe-1', embedded ? 'max-h-[min(52dvh,30rem)] lg:max-h-[min(58dvh,36rem)]' : 'max-h-[min(60vh,32rem)]')}
+              className={cn('m-0 flex min-w-0 list-none flex-col gap-2.5 overflow-y-auto p-0 pe-1', embedded ? 'max-h-[min(34dvh,22rem)] lg:max-h-[min(58dvh,36rem)]' : 'max-h-[min(60vh,32rem)]')}
               aria-label={t('Messages')}
               aria-live="polite"
               onScroll={(event) => {

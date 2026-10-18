@@ -87,7 +87,7 @@ function ConversationRow({ item, selected, onOpen }: { item: CoachConversationDt
             <span className={cn('t-small min-w-0 flex-1 truncate', unread ? 'text-g-text' : 'text-g-text-2')}>{lastMessageText(item)}</span>
             {unread ? (
               <span
-                className="inline-flex h-[20px] min-w-[20px] shrink-0 items-center justify-center rounded-full bg-[var(--g-grad)] px-1.5 t-caption font-bold leading-none text-[var(--g-on-accent)] tabular-nums"
+                className="inline-flex h-[20px] min-w-[20px] shrink-0 items-center justify-center rounded-full [background:var(--g-grad)] px-1.5 t-caption font-bold leading-none text-[var(--g-on-accent)] tabular-nums"
                 aria-label={t('{count} unread', { count: item.unreadCount })}
               >
                 {item.unreadCount}
@@ -105,7 +105,10 @@ function ConversationPanel({
   item,
   onRead,
   onSent,
+  compact = false,
 }: {
+  /** In the phone sheet the athlete is already the sheet title. */
+  compact?: boolean;
   conversationRef: ConversationRef;
   item: CoachConversationDto | null;
   onRead: () => void;
@@ -125,8 +128,8 @@ function ConversationPanel({
     <div className="flex min-w-0 flex-col gap-3" data-testid="conversation-panel">
       <div className="flex min-w-0 items-center justify-between gap-3">
         <div className="flex min-w-0 flex-col">
-          <span className="t-body min-w-0 truncate font-semibold text-g-text">{item?.athleteName || conversationRef.athleteEmail}</span>
-          {item ? <span className="t-small min-w-0 truncate text-g-muted">{conversationTitle(item)}</span> : null}
+          {compact ? null : <span className="t-body min-w-0 truncate font-semibold text-g-text">{item?.athleteName || conversationRef.athleteEmail}</span>}
+          {item ? <span className={cn('min-w-0 truncate', compact ? 't-body font-semibold text-g-text' : 't-small text-g-muted')}>{conversationTitle(item)}</span> : null}
         </div>
         <Link to={route.to} state={route.state} className="g-btn g-btn-sm shrink-0" data-testid="conversation-open-workout">
           {t('To the workout')}
@@ -223,7 +226,7 @@ export function PlanningConversations() {
   );
 
   const panel = selected ? (
-    <ConversationPanel key={`${selected.kind}:${selected.id}:${selected.athleteEmail}`} conversationRef={selected} item={selectedItem} onRead={handleRead} onSent={handleSent} />
+    <ConversationPanel key={`${selected.kind}:${selected.id}:${selected.athleteEmail}`} conversationRef={selected} item={selectedItem} onRead={handleRead} onSent={handleSent} compact={!wide} />
   ) : null;
 
   return (
