@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { WorkoutComplianceStepDto, WorkoutStepGroupDto } from '../api/contracts';
+import {
+  blockWeights,
+  buildStepBlocks,
+  deviationDirection,
+  deviationShare,
+  formatSignedSeconds,
+  maxAbsDeviation,
+  relativeWidths,
+  resolveStepStatus,
+  summarizeRepPace,
+  summarizeReps,
+  visibleRepLabels,
+} from './plannedVsActualSummary.ts';
+
+function group(stepIndex: number, intensity: string, over: Partial<WorkoutStepGroupDto> = {}): WorkoutStepGroupDto {
+  return {
+    stepIndex,
+    intensity,
+    durationType: 'distance',
+    plannedDistanceKm: 1,
+    plannedTimeSeconds: 0,
+    plannedNotes: '',
+    hasActualData: true,
+    hasReliableMapping: true,
+    actualSummary: { lapCount: 1, distanceKm: 1, timeSeconds: 260, time: '', avgPace: '', avgHr: 160 },
+    plannedPace: 255,
+    plannedPaceMin: 250,
+    plannedPaceMax: 260,
+    actualPace: 260,
+    plannedPaceCandidates: [],
+    actualLaps: [],
+    ...over,
+  } as unknown as WorkoutStepGroupDto;
+}
+
+function step(stepIndex: number, over: Partial<WorkoutComplianceStepDto> = {}): WorkoutComplianceStepDto {
+  return { stepIndex, targetType: 'pace', targetLow: 250, targetHigh: 260, tolerance: 5, result: 'in_range', ...over };
+}
+
+const noPace = { plannedPace: 0, plannedPaceMin: 0, plannedPaceMax: 0 };
+
+test('in range comes from the backend result, slight vs big from paceScore or tolerance', () => {
+  const g = group(0, 'active');
+  assert.equal(resolveStepStatus(g, step(0)), 'in_range');
+  assert.equal(resolveStepStatus(g, step(0, { result: 'slow', paceScore: 0.5, deviationSeconds: 4 })), 'slight');
+  assert.equal(resolveStepStatus(g, step(0, { result: 'slow', paceScore: 0, deviationSeconds: 14 })), 'big');
+  // No paceScore: the step's own tolerance decides.
+  assert.equal(resolveStepStatus(g, step(0, { result: 'fast', deviationSeconds: -4 })), 'slight');
+  assert.equal(resolveStepStatus(g, step(0, { result: 'fast', deviationSeconds: -9 })), 'big');
+  // Neither: never "big" without evidence.
+  assert.equal(resolveStepStatus(g, step(0, { result: 'slow', tolerance: null, deviationSeconds: null })), 'slight');
+});
+
+test('steps without a target or without recorded data are not judged', () => {
+  assert.equal(resolveStepStatus(group(0, 'active'), step(0, { result: 'no_target', targetType: 'none' })), 'none');
+  assert.equal(resolveStepStatus(group(0, 'active'), step(0, { result: 'completion_only', hit: true })), 'in_range');
+  assert.equal(resolveStepStatus(group(0, 'active'), step(0, { result: 'completion_only', hit: false })), 'slight');
+  assert.equal(resolveStepStatus(group(0, 'active', { hasActualData: false }), step(0)), 'not_run');
+  assert.equal(resolveStepStatus(group(0, 'active'), step(0, { result: 'missed' })), 'not_run');
+  assert.equal(resolveStepStatus(group(0, 'active', { hasReliableMapping: false }), step(0)), 'not_run');
+});
+
+test('an easy step run slower than its range is in range (one-sided)', () => {
+  assert.equal(resolveStepStatus(group(0, 'active'), step(0, { oneSided: true, result: 'slow', deviationSeconds: 30 })), 'in_range');
+});
+
+test('without compliance steps the client comparison is the fallback and never says big', () => {
+  const g = group(0, 'active');
+  assert.equal(resolveStepStatus(g, undefined, { actualPaceSeconds: 255, range: { fastestSeconds: 250, slowestSeconds: 260 } }), 'in_range');
+  assert.equal(resolveStepStatus(g, undefined, { actualPaceSeconds: 300, range: { fastestSeconds: 250, slowestSeconds: 260 } }), 'slight');
+  assert.equal(resolveStepStatus(g, undefined, { actualPaceSeconds: 300, range: null }), 'none');
+});
+
+test('relativeWidths sums to 100 and keeps thin steps visible', () => {
+  const widths = relativeWidths([1, 0.05, 1, 0.05, 1, 0.05, 1]);
+  assert.ok(Math.abs(widths.reduce((a, b) => a + b, 0) - 100) < 0.2);
+  assert.ok(widths.every((w) => w >= 2.49));
+  assert.ok(widths[0] > widths[1]);
+  assert.deepEqual(relativeWidths([]), []);
+  assert.deepEqual(relativeWidths([0, 0]), [50, 50]);
+});
+
+test('block weights use distance, else time, else a mix converted by pace', () => {
+  const full = { plannedDistanceKm: 1, plannedTimeSeconds: 300, actualDistanceKm: null, actualTimeSeconds: null };
+  assert.deepEqual(blockWeights([full, { ...full, plannedDistanceKm: 2 }]), [1, 2]);
+  const timeOnly = { plannedDistanceKm: null, plannedTimeSeconds: 90, actualDistanceKm: null, actualTimeSeconds: null };
+  assert.deepEqual(blockWeights([timeOnly, { ...timeOnly, plannedTimeSeconds: 180 }]), [90, 180]);
+  // Every step has a time here, so time is the basis.
+  assert.deepEqual(blockWeights([full, timeOnly]), [300, 90]);
+  const distanceOnly = { plannedDistanceKm: 1, plannedTimeSeconds: null, actualDistanceKm: null, actualTimeSeconds: null };
+  const both = { plannedDistanceKm: 2, plannedTimeSeconds: 600, actualDistanceKm: null, actualTimeSeconds: null };
+  const mixed = blockWeights([distanceOnly, both, timeOnly]);
+  assert.deepEqual(mixed, [1, 2, 90 / 300]);
+});
+
+test('blocks: rep numbers, kinds, statuses, deviation and widths', () => {
+  const groups = [
+    group(0, 'warmup', { ...noPace, plannedDistanceKm: 2 }),
+    group(1, 'active'),
+    group(2, 'recovery', { ...noPace, plannedDistanceKm: 0.2 }),
+    group(3, 'active', { actualPace: 275, actualSummary: { lapCount: 1, distanceKm: 1, timeSeconds: 275, time: '', avgPace: '', avgHr: 170 } }),
+    group(4, 'active', { hasActualData: false }),
+  ];
+  const steps = new Map<number, WorkoutComplianceStepDto>([
+    [1, step(1)],
+    [3, step(3, { result: 'slow', paceScore: 0, deviationSeconds: 15 })],
+  ]);
+  const blocks = buildStepBlocks(groups, steps);
+  assert.deepEqual(blocks.map((b) => b.kind), ['warmup', 'work', 'recovery', 'work', 'work']);
+  assert.deepEqual(blocks.map((b) => b.repNumber), [null, 1, null, 2, 3]);
+  assert.deepEqual(blocks.map((b) => b.status), ['none', 'in_range', 'none', 'big', 'not_run']);
+  assert.equal(blocks[1].deviation, 0);
+  assert.equal(blocks[3].deviation, 15);
+  assert.equal(blocks[4].deviation, null);
+  assert.ok(Math.abs(blocks.reduce((sum, b) => sum + b.widthPercent, 0) - 100) < 0.2);
+
+  assert.deepEqual(summarizeReps(blocks), { total: 3, judged: 3, inRange: 1 });
+
+  const pace = summarizeRepPace(blocks);
+  assert.equal(Math.round(pace.actualSeconds ?? 0), 268);
+  assert.equal(pace.targetFast, 250);
+  assert.equal(pace.targetSlow, 260);
+});
+
+test('a workout without pace targets still gets blocks and no rep judgement', () => {
+  const plain = [group(0, 'active', noPace), group(1, 'active', noPace)];
+  const blocks = buildStepBlocks(plain, new Map());
+  assert.deepEqual(blocks.map((b) => b.status), ['none', 'none']);
+  assert.equal(blocks[0].targetUnit, null);
+  assert.deepEqual(summarizeReps(blocks), { total: 2, judged: 0, inRange: 0 });
+  assert.equal(summarizeRepPace(blocks).targetFast, null);
+});
+
+test('rep labels thin out when the narrowest block is small', () => {
+  assert.deepEqual(visibleRepLabels(4, 60, 34), [true, true, true, true]);
+  assert.deepEqual(visibleRepLabels(5, 20, 34), [true, false, true, false, true]);
+  assert.deepEqual(visibleRepLabels(0, 50, 34), []);
+});
+
+test('deviation helpers: sign, direction (fast right, slow left) and bar share', () => {
+  assert.equal(formatSignedSeconds(8), '+8');
+  assert.equal(formatSignedSeconds(-12.4), '−12');
+  assert.equal(formatSignedSeconds(0), '');
+  assert.equal(formatSignedSeconds(null), '');
+  assert.equal(deviationDirection(-3), 'fast');
+  assert.equal(deviationDirection(3), 'slow');
+  assert.equal(deviationDirection(0), 'in');
+  assert.equal(deviationDirection(undefined), null);
+  assert.equal(deviationShare(0, 20), 0);
+  assert.equal(deviationShare(40, 20), 1);
+  assert.ok(deviationShare(1, 100) >= 0.12);
+  assert.equal(maxAbsDeviation([{ deviation: 4 }, { deviation: -25 }, { deviation: null }]), 25);
+  assert.equal(maxAbsDeviation([{ deviation: 2 }]), 10);
+});

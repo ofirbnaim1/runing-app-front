@@ -5,7 +5,7 @@ import test from 'node:test';
 
 const pocSource = readFileSync(resolve(process.cwd(), 'src/app/screens/WorkoutComparisonTablePoc.tsx'), 'utf8');
 const routesSource = readFileSync(resolve(process.cwd(), 'src/app/routes.tsx'), 'utf8');
-const productionSource = readFileSync(resolve(process.cwd(), 'src/app/screens/WorkoutDetails.tsx'), 'utf8');
+const productionSource = readFileSync(resolve(process.cwd(), 'src/app/screens/WorkoutDetails.tsx'), 'utf8') + readFileSync(resolve(process.cwd(), 'src/app/components/workouts/PlannedVsActualCard.tsx'), 'utf8');
 
 test('registers the comparison table POC as a development-only route', () => {
   assert.match(routesSource, /path: "\/dev\/workout-comparison-table-poc"/);
