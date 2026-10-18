@@ -16,7 +16,6 @@ import { describeStreamSections, WorkoutStreamsSection } from '../components/wor
 import { ActivityAnchorBar, type ActivityAnchor } from '../components/workouts/ActivityAnchorBar';
 import { ACTIVITY_SECTION_IDS } from '../components/workouts/activity-anchors';
 import { buildActivityHeading } from '../utils/activityHeading';
-import { PaceByStepChart } from '../components/workouts/PaceByStepChart';
 import { PlannedVsActualCard } from '../components/workouts/PlannedVsActualCard';
 import { useWorkoutStream } from '../components/workouts/useWorkoutStream';
 import { buildAltitudeProfile, formatGrade, lapGrades } from '../utils/streamAnalysis';
@@ -30,7 +29,6 @@ import { AVG_PACE_LABEL, formatAvgPace } from '../utils/paceMetrics';
 import { canEditFeedback } from '../utils/athleteFeedback';
 import {
   buildComplianceSummaryView,
-  buildPaceChart,
   buildPaceChartInputs,
   describeActivityMatchSource,
   getStatusBadgeDetail,
@@ -147,7 +145,6 @@ export function WorkoutDetails() {
   const fartlekTitle = routeState?.workoutTitle?.trim() || workout?.displayTitle || workout?.workoutName || '';
   // Fartlek: the chart shows every work and rest segment (10×1′/1′ = 10 + 10).
   const isFartlek = inferWorkoutTypeFromName(fartlekTitle) === 'fartlek' || parseIntervalPattern(fartlekTitle) != null;
-  const paceChart = useMemo(() => (isActualOnly ? null : buildPaceChart(buildPaceChartInputs(meaningfulStepGroups, complianceSteps, { includeActual: !isPlannedOnly && !isLegacyFallback, includeRecovery: isFartlek }))), [complianceSteps, isActualOnly, isFartlek, isLegacyFallback, isPlannedOnly, meaningfulStepGroups]);
   const { state: streamState, retry: retryStream } = useWorkoutStream(athleteEmail, id);
   // Lap grade % interpolates the stream altitude at the cumulative lap boundaries (empty without a stream).
   const lapGradeMap = useMemo(() => (streamState.status === 'ready' && workout ? lapGrades(workout.laps, buildAltitudeProfile(streamState.stream.points)) : undefined), [streamState, workout]);
@@ -285,12 +282,6 @@ export function WorkoutDetails() {
           </div>
 
           <div className="order-2 flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1" data-testid="workout-details-main">
-            {!isActualOnly && paceChart ? (
-              <GlassCard as="section" aria-labelledby="pace-chart-heading" className="flex min-w-0 flex-col gap-4">
-                <h2 id="pace-chart-heading" className="g-label m-0">{t('Pace by step · planned target vs actual')}</h2>
-                <PaceByStepChart chart={paceChart} />
-              </GlassCard>
-            ) : null}
 
             {id ? <WorkoutStreamsSection state={streamState} onRetry={retryStream} plan={planSpans} progression={inferWorkoutTypeFromName(heading.title) === 'progression'} lapsSlot={lapsSlot} /> : lapsSlot}
 

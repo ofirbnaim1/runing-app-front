@@ -62,11 +62,9 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
   const { authContext } = useSession();
   const [topbarActions, setTopbarActions] = useState<HTMLDivElement | null>(null);
   const roleLabel = resolveCoachOwnerRoleLabel(authContext, location.pathname);
-  const isAthlete = normalizeNavRole(authContext?.role) === 'athlete';
-  // Coach / owner keep their header on every width; athletes get the top bar on desktop only
-  // (their mobile screens carry their own greeting). Nobody gets it during a forced password change.
-  const onForcedScreen = isOnForcedScreen(authContext, location.pathname);
-  const identityRole = roleLabel ?? (isAthlete && !authContext?.mustChangePassword && !onForcedScreen ? 'Athlete' as const : null);
+  // Coach / owner keep their header on every width. Athletes get no top bar at any width: every
+  // athlete screen carries its own PageHeader (Home greets by name), so a shell greeting would repeat it.
+  const identityRole = roleLabel;
   const headerName = authContext?.user?.fullName?.trim()
     || authContext?.user?.displayName?.trim()
     || authContext?.user?.email?.trim()

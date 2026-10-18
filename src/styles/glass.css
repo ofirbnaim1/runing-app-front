@@ -1090,6 +1090,11 @@ body::after {
     .g-shell-no-topbar .g-shell-main {
       min-height: calc(100dvh - var(--g-shell-top) - 32px);
     }
+
+    .g-shell-no-topbar .g-rail {
+      top: calc(var(--g-shell-top) + 24px);
+      max-height: calc(100dvh - var(--g-shell-top) - 48px);
+    }
   }
 
   /* ---------------------------------------------------------------- */

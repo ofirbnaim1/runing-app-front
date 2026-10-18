@@ -220,8 +220,8 @@ test('the stream chart gets the plan overlay built from lap boundaries', () => {
   assert.match(source, /<WorkoutStreamsSection state=\{streamState\} onRetry=\{retryStream\} plan=\{planSpans\} progression=\{.*?\} \/>/);
 });
 
-test('the pace-by-step chart stays in the main column, above the route and charts', () => {
-  assert.match(source, /<PaceByStepChart chart=\{paceChart\} \/>/);
-  assert.ok(source.indexOf('<PaceByStepChart') < source.indexOf('<WorkoutStreamsSection'));
+test('planned vs actual is shown once: no second pace-by-step chart beside the card', () => {
+  assert.doesNotMatch(source, /<PaceByStepChart/);
+  assert.match(source, /<PlannedVsActualCard/);
   assert.match(source, /data-testid="workout-details-main"/);
 });
