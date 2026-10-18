@@ -409,7 +409,7 @@ export function AthleteProfileEditorSections({
 
           {showSection('bests') ? (
           <EditorCard cardId="bests" title={t('Personal Bests')} description={personalBestsNote ?? t('Use the format shown under each race. Leave optional results empty if unknown.')} collapsible={collapsible} hasError={bestsHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')} Surface={Surface} titleClass={titleClass}>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className={flat ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-1 gap-3 sm:grid-cols-2'}>
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <Label htmlFor={fieldId('pb5k')}>{t('5K PB')}</Label>
