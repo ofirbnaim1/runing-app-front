@@ -8,7 +8,7 @@ import { apiClient } from './client';
 export type AthleteMetricKey = 'maxHr' | 'restingHr' | 'lthr' | 'thresholdPaceSeconds';
 export type AthleteMetricSource = 'coach' | 'garmin' | 'derived' | 'athlete';
 export type MetricProposalStatus = 'pending' | 'approved' | 'rejected' | 'superseded';
-export type MetricProposalReason = 'garmin_resting_hr' | 'garmin_vo2max' | 'activity_max_hr' | 'athlete_edit';
+export type MetricProposalReason = 'garmin_resting_hr' | 'garmin_vo2max' | 'activity_max_hr' | 'athlete_edit' | 'race_result';
 export type AthleteMetricUnit = 'bpm' | 'sec_per_km';
 
 // Numbers come from DynamoDB as whole numbers or doubles; utils/athleteMetrics reads them defensively.
@@ -22,6 +22,13 @@ export interface MetricProposalEvidenceDto {
   activityId?: string | null;
   maxHr?: number | null;
   athleteEmail?: string | null;
+  /** race_result: where the race came from. */
+  origin?: 'activity' | 'personal_record' | null;
+  /** race_result: the standard distance in km (5, 10, 21.0975, 42.195). */
+  distanceKm?: number | null;
+  timeSeconds?: number | null;
+  raceName?: string | null;
+  assignedWorkoutId?: string | null;
 }
 
 export interface MetricProposalDto {

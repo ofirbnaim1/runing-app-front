@@ -40,6 +40,8 @@ export const metricsHe: Dictionary = {
   "Garmin VO2max {to}": "VO2max ב-Garmin: {to}",
   "Measured in a run on {date}": "נמדד בריצה ב-{date}",
   "Measured in a run": "נמדד בריצה",
+  "From a race": "מתחרות",
+  "Personal record": "שיא אישי",
   "The athlete updated the profile": "הספורטאי/ת עדכן/ה את הפרופיל",
 
   // Validation

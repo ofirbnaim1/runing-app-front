@@ -99,6 +99,12 @@ function formatEvidenceNumber(value: number): string {
   return (Math.round(value * 10) / 10).toString();
 }
 
+/** "12.10" from "2026-10-12"; empty when the date is missing or malformed. */
+function describeRaceDate(value: unknown): string {
+  const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
+  return match ? `${match[3]}.${match[2]}` : '';
+}
+
 /** One line on why the proposal exists, built from its evidence. */
 export function describeProposalReason(proposal: MetricProposalDto): string {
   const evidence = (proposal.evidence ?? {}) as Record<string, unknown>;
@@ -130,6 +136,15 @@ export function describeProposalReason(proposal: MetricProposalDto): string {
       return date
         ? t('Measured in a run on {date}', { date })
         : t('Measured in a run');
+    case 'race_result': {
+      const distanceKm = evidenceNumber(evidence.distanceKm);
+      const day = describeRaceDate(evidence.date);
+      const parts = [t('From a race')];
+      if (distanceKm != null) parts.push(t('{km} km', { km: formatEvidenceNumber(distanceKm) }));
+      if (day) parts.push(day);
+      const source = evidence.origin === 'personal_record' ? t('Personal record') : '';
+      return [...parts, source].filter(Boolean).join(' · ');
+    }
     case 'athlete_edit':
       return t('The athlete updated the profile');
     default:

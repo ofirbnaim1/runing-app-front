@@ -139,3 +139,15 @@ test('the health warning shows only for a linked athlete whose health export is 
   assert.equal(isGarminHealthExportBlocked({ connected: false, status: 'disconnected', healthExportAllowed: false }), false);
   assert.equal(isGarminHealthExportBlocked(null), false);
 });
+
+test('a race proposal names its source, distance and date', () => {
+  const race = proposal({
+    metric: 'thresholdPaceSeconds',
+    source: 'derived',
+    reason: 'race_result',
+    evidence: { origin: 'activity', date: '2026-10-12', distanceKm: 10, timeSeconds: 2700, vdot: 52 },
+  });
+  assert.equal(describeProposalReason(race), 'From a race · 10 km · 12.10');
+  const record = proposal({ reason: 'race_result', evidence: { origin: 'personal_record', date: '2026-09-01', distanceKm: 21.0975 } });
+  assert.equal(describeProposalReason(record), 'From a race · 21.1 km · 01.09 · Personal record');
+});
