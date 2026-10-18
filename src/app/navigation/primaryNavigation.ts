@@ -3,7 +3,7 @@
 //
 // Labels are shown under the icons, so each one is a short word (8 characters at most).
 //   Athlete: Home · Calendar · Workouts · Progress · You
-//   Coach:   Today · Athletes · Schedule · Library · Payments · You
+//   Coach:   Today · Athletes · Schedule · Library · You
 //   Owner:   You   (system management is a row inside You, not a nav item)
 
 import { GLOSSARY } from '../copy/glossary.ts';
@@ -19,7 +19,6 @@ export type PrimaryNavKey =
   | 'athletes'
   | 'schedule'
   | 'library'
-  | 'payments'
   | 'you';
 
 export type PrimaryNavItem = {
@@ -58,8 +57,7 @@ const coachItems = (): PrimaryNavItem[] => [
   { key: 'athletes', label: GLOSSARY.athletes, title: t('Athletes and groups'), path: '/planning/athletes' },
   { key: 'schedule', label: GLOSSARY.calendar, title: GLOSSARY.calendar, path: '/planning/assignments' },
   { key: 'library', label: GLOSSARY.library, title: t('Library: your reusable workouts'), path: '/planning/templates' },
-  // S10-01: coach side only. No athlete item ever links to payments.
-  { key: 'payments', label: t('Payments'), title: t('Payments: who paid'), path: '/planning/payments' },
+  // Payments live in the Athletes screen ("Payments" tab, coach only); no nav item and no athlete link.
 ];
 
 const youItem = (): PrimaryNavItem => ({ key: 'you', label: t('You'), title: t('Your profile and settings'), path: '/me' });

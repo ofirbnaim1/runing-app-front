@@ -11,10 +11,10 @@ test('athletes get Home, Calendar, Workouts, Progress and You in that order', ()
   assert.deepEqual(labels(items), ['Home', 'Calendar', 'Workouts', 'Progress', 'You']);
 });
 
-test('coaches get Today, Athletes, Calendar, Library, Payments and You', () => {
+test('coaches get Today, Athletes, Calendar, Library and You (no Payments item)', () => {
   const items = buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: false });
-  assert.deepEqual(paths(items), ['/planning', '/planning/athletes', '/planning/assignments', '/planning/templates', '/planning/payments', '/me']);
-  assert.deepEqual(labels(items), ['Today', 'Athletes', 'Calendar', 'Library', 'Payments', 'You']);
+  assert.deepEqual(paths(items), ['/planning', '/planning/athletes', '/planning/assignments', '/planning/templates', '/me']);
+  assert.deepEqual(labels(items), ['Today', 'Athletes', 'Calendar', 'Library', 'You']);
   assert.equal(items.find((item) => item.key === 'schedule')?.title, 'Calendar');
 });
 
@@ -22,7 +22,7 @@ test('the global owner has no Owner nav item: system management is a row inside 
   assert.deepEqual(paths(buildPrimaryNavItems({ isAthlete: false, showCoach: false, showOwner: true })), ['/me']);
   assert.deepEqual(
     labels(buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: true })),
-    ['Today', 'Athletes', 'Calendar', 'Library', 'Payments', 'You'],
+    ['Today', 'Athletes', 'Calendar', 'Library', 'You'],
   );
 });
 

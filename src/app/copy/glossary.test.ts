@@ -10,7 +10,6 @@ const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, 
 
 const GLOSSARY_SCREENS = [
   'src/app/screens/ClubMembers.tsx',
-  'src/app/screens/GroupsAndClub.tsx',
   'src/app/screens/PlanningGroups.tsx',
   'src/app/screens/PlanningTemplates.tsx',
   'src/app/screens/OwnerDashboard.tsx',
@@ -63,7 +62,6 @@ test('the coach nav, Back labels and stat tiles use the glossary', () => {
   assert.doesNotMatch(scheduled, /label="Time"/);
 
   assert.match(read('src/app/screens/PlanningTemplates.tsx'), /title=\{t\(GLOSSARY\.library\)\}/);
-  assert.match(read('src/app/screens/GroupsAndClub.tsx'), /label: t\(GLOSSARY\.groups\)/);
 });
 
 test('titles and buttons on the glossary screens are in sentence case', () => {

@@ -5,6 +5,7 @@ import { BottomSheet, GlassCard, GlassErrorState, GlassLoadingState, PageHeader 
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { ClubLogoCard } from '../components/club/ClubLogoCard';
+import { MeClubSection } from '../components/me/MeClubSection';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
 import { GarminSettingsCard } from '../components/me/GarminSettingsCard';
 import { ProfileEditor, type ProfileEditorScope } from '../components/me/ProfileEditor';
@@ -145,6 +146,7 @@ export function Me() {
           {profile ? <MeRunnerCard profile={profile} training={trainingData} trainingLoading={trainingLoading} onEdit={openRunning} /> : null}
         </>
       ) : null}
+      {!isAthlete && authContext?.club?.clubId ? <MeClubSection /> : null}
     </div>
   );
 
