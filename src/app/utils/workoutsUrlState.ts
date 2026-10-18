@@ -6,12 +6,38 @@
 //   ?q=tempo                         search text
 //   ?range=week|month|last-month|90d preset date range (absent = All time)
 //   ?from=yyyy-MM-dd&to=yyyy-MM-dd   custom range (`range=custom` only while both dates are empty)
+//   ?dist=short|mid|long             distance band of the run (absent = any distance)
 //   ?select=a,b                      Select mode for Compare and the picked runs (present = mode on)
 //
 // Expanded rows stay out of the URL on purpose. Pure, no React.
+import { tk } from '../i18n/i18n.ts';
 import { parseIsoDayParam } from './urlState.ts';
 import { parseWorkoutKinds, type WorkoutKind } from './workoutKinds.ts';
 import { parseWorkoutsTab, type WorkoutsRangePreset, type WorkoutsTab } from './workoutsList.ts';
+
+/** Distance bands of the history list: up to 8 km, 8–15 km, 15 km and more. */
+export type WorkoutDistanceBand = 'all' | 'short' | 'mid' | 'long';
+export const DISTANCE_BANDS: ReadonlyArray<{ value: WorkoutDistanceBand; label: string }> = [
+  { value: 'all', label: tk('Any distance') },
+  { value: 'short', label: tk('Up to 8 km') },
+  { value: 'mid', label: tk('8–15 km') },
+  { value: 'long', label: tk('15 km and more') },
+];
+
+export function parseDistanceBand(value: string | null | undefined): WorkoutDistanceBand {
+  const normalized = (value || '').trim().toLowerCase();
+  return DISTANCE_BANDS.some((band) => band.value === normalized) ? (normalized as WorkoutDistanceBand) : 'all';
+}
+
+/** Whether a run of `distanceMeters` falls in the band; a run without a distance only matches "any". */
+export function matchesDistanceBand(distanceMeters: number | null | undefined, band: WorkoutDistanceBand): boolean {
+  if (band === 'all') return true;
+  const km = (distanceMeters ?? 0) / 1000;
+  if (!(km > 0)) return false;
+  if (band === 'short') return km < 8;
+  if (band === 'mid') return km >= 8 && km < 15;
+  return km >= 15;
+}
 
 export const MAX_COMPARE_SELECTION = 8;
 
@@ -26,6 +52,7 @@ export type WorkoutsUrlState = {
   /** Custom range bounds (yyyy-MM-dd or ''), only set when range is 'custom'. */
   from: string;
   to: string;
+  distance: WorkoutDistanceBand;
   /** Runs picked for Compare, in pick order; null when Select mode is off. */
   selection: string[] | null;
 };
@@ -61,6 +88,7 @@ export function readWorkoutsUrlState(params: URLSearchParams): WorkoutsUrlState 
     range,
     from,
     to,
+    distance: parseDistanceBand(params.get('dist')),
     selection: parseSelection(params.get('select')),
   };
 }
@@ -92,6 +120,9 @@ export function writeWorkoutsUrlState(current: URLSearchParams, patch: Partial<W
   } else if (state.range !== 'all') {
     next.set('range', state.range);
   }
+
+  if (state.distance === 'all') next.delete('dist');
+  else next.set('dist', state.distance);
 
   if (state.selection === null) next.delete('select');
   else next.set('select', (parseSelection(state.selection.join(',')) ?? []).join(','));

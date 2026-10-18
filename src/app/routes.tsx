@@ -102,6 +102,12 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
 }
 
 // Protected route wrapper
+/** /workouts: the athlete's אימונים screen (week, month and history); other roles keep the runs list. */
+function WorkoutsRoute() {
+  const { authContext } = useSession();
+  return normalizeNavRole(authContext?.role) === 'athlete' ? <TrainingCalendar /> : <Workouts />;
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { loading, authenticated, garmin, authContext } = useSession();
   const location = useLocation();
@@ -130,7 +136,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
       return <AppShell>{children}</AppShell>;
     }
 
-    if (target === '/calendar' && location.pathname !== '/') {
+    if (target === '/workouts' && location.pathname !== '/') {
       return <AppShell>{children}</AppShell>;
     }
 
@@ -302,11 +308,7 @@ export const router = createBrowserRouter([
       },
       {
         path: "/workouts",
-        element: <ProtectedRoute><Workouts /></ProtectedRoute>,
-      },
-      {
-        path: "/calendar",
-        element: <ProtectedRoute><TrainingCalendar /></ProtectedRoute>,
+        element: <ProtectedRoute><WorkoutsRoute /></ProtectedRoute>,
       },
       {
         path: "/compare",

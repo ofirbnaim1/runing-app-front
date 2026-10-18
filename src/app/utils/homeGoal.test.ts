@@ -32,11 +32,11 @@ test('the collapsed row names the goal and the days left, or the records, or ask
   assert.equal(summarizeGoalRow({ goalName: '', countdown: none, personalBestCount: 0 }), 'Set a goal');
 });
 
-test('nothing on Home ticks: no interval and no seconds in the countdown', () => {
+test('nothing on Home ticks, and Home shows no goal countdown', () => {
   const home = readFileSync(resolve(import.meta.dirname, '../screens/Home.tsx'), 'utf8');
   const row = readFileSync(resolve(import.meta.dirname, '../components/home/GoalRecordsRow.tsx'), 'utf8');
   for (const source of [home, row]) {
     assert.doesNotMatch(source, /setInterval|goalNow|seconds:/);
   }
-  assert.match(home, /buildGoalCountdown\(goal\.date\)/);
+  assert.doesNotMatch(home, /buildGoalCountdown/, 'the goal countdown lives on Me only');
 });

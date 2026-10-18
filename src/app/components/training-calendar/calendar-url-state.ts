@@ -1,15 +1,20 @@
 // URL state of the athlete Training Calendar, so Back (and links from other screens) land on the same
 // week or month with the same day selected:
 //
-//   /calendar?date=2026-10-20            week view of that day, the day selected
-//   /calendar?date=2026-10-20&view=month month view (or view=list)
+//   /workouts?date=2026-10-20            week view of that day, the day selected
+//   /workouts?date=2026-10-20&view=month month view
+//   /workouts?view=list&type=long        history list (its filters are the Workouts params)
 //
+// Old /calendar and /week links redirect here with their query.
 // The selected day decides the visible range: its Sunday week, or its month. Pure, no React.
 import { parseIsoDayParam } from '../../utils/urlState.ts';
 import { addDays, addMonths, endOfMonth, endOfWeek, startOfMonth, startOfWeek, toDayKey } from './calendar-utils.ts';
 import type { CalendarViewMode } from './types';
 
-export const CALENDAR_VIEWS: readonly CalendarViewMode[] = ['week', 'month'];
+export const CALENDAR_VIEWS: readonly CalendarViewMode[] = ['week', 'month', 'list'];
+
+/** Params of the history list: a link that carries them (an old /workouts?type=… link) opens the list. */
+const LIST_PARAMS = ['q', 'type', 'range', 'from', 'to', 'status', 'dist', 'select'];
 
 export type CalendarUrlState = {
   view: CalendarViewMode;
@@ -19,15 +24,13 @@ export type CalendarUrlState = {
 
 export function parseCalendarView(value: string | null | undefined): CalendarViewMode {
   const normalized = (value || '').trim().toLowerCase();
-  // Old links to the removed "list" view land on the month, which now ends with the same list.
-  if (normalized === 'list') return 'month';
   return (CALENDAR_VIEWS as readonly string[]).includes(normalized) ? (normalized as CalendarViewMode) : 'week';
 }
 
 /** Defaults: week view, today selected. A bad `date` falls back to today. */
 export function readCalendarUrlState(params: URLSearchParams, todayKey: string): CalendarUrlState {
   return {
-    view: parseCalendarView(params.get('view')),
+    view: params.get('view') === null && LIST_PARAMS.some((key) => params.has(key)) ? 'list' : parseCalendarView(params.get('view')),
     // `week=` is the old /week link ("My week"): any day of that week selects it.
     date: parseIsoDayParam(params.get('date')) || parseIsoDayParam(params.get('week')) || todayKey,
   };
@@ -42,6 +45,8 @@ export function writeCalendarUrlState(current: URLSearchParams, state: CalendarU
   else next.delete('date');
   if (state.view === 'week') next.delete('view');
   else next.set('view', state.view);
+  // The list's filters belong to the list: leaving it drops them, so the week does not open as a list.
+  if (state.view !== 'list') LIST_PARAMS.forEach((key) => next.delete(key));
   return next;
 }
 

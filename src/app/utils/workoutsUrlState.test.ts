@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   MAX_COMPARE_SELECTION,
+  matchesDistanceBand,
   readWorkoutsUrlState,
   toggleCompareSelection,
   writeWorkoutsUrlState,
@@ -12,7 +13,7 @@ const write = (search: string, patch: Parameters<typeof writeWorkoutsUrlState>[1
   writeWorkoutsUrlState(new URLSearchParams(search), patch).toString();
 
 test('a plain /workouts is the default view', () => {
-  assert.deepEqual(read(''), { tab: 'all', query: '', kinds: [], range: 'all', from: '', to: '', selection: null });
+  assert.deepEqual(read(''), { tab: 'all', query: '', kinds: [], range: 'all', from: '', to: '', distance: 'all', selection: null });
 });
 
 test('tab, search, preset and selection are read back from the URL', () => {
@@ -23,6 +24,7 @@ test('tab, search, preset and selection are read back from the URL', () => {
     range: '90d',
     from: '',
     to: '',
+    distance: 'all',
     selection: ['1', '2'],
   });
   assert.equal(read('?status=cancelled').tab, 'all');
@@ -31,7 +33,7 @@ test('tab, search, preset and selection are read back from the URL', () => {
 });
 
 test('from / to mean a custom range, swapped when reversed and ignored when invalid', () => {
-  assert.deepEqual(read('?from=2026-09-01&to=2026-09-30'), { tab: 'all', query: '', kinds: [], range: 'custom', from: '2026-09-01', to: '2026-09-30', selection: null });
+  assert.deepEqual(read('?from=2026-09-01&to=2026-09-30'), { tab: 'all', query: '', kinds: [], range: 'custom', from: '2026-09-01', to: '2026-09-30', distance: 'all', selection: null });
   assert.equal(read('?from=2026-09-30&to=2026-09-01').from, '2026-09-01');
   assert.equal(read('?range=week&from=2026-09-01').range, 'custom');
   assert.equal(read('?from=2026-02-30').range, 'all');
@@ -50,6 +52,19 @@ test('writing leaves defaults out and keeps unrelated params', () => {
   assert.equal(write('range=custom', { range: 'custom', from: '2026-09-01' }), 'from=2026-09-01');
   assert.equal(write('from=2026-09-01&to=2026-09-30', { range: 'week' }), 'range=week');
   assert.equal(write('utm=1', { tab: 'done' }), 'utm=1&status=done');
+  assert.equal(write('', { distance: 'long' }), 'dist=long');
+  assert.equal(write('dist=mid', { distance: 'all' }), '');
+});
+
+test('distance bands: up to 8 km, 8–15 km, 15 km and more; a bad value is any distance', () => {
+  assert.equal(read('?dist=MID').distance, 'mid');
+  assert.equal(read('?dist=marathon').distance, 'all');
+  assert.equal(matchesDistanceBand(7990, 'short'), true);
+  assert.equal(matchesDistanceBand(8000, 'short'), false);
+  assert.equal(matchesDistanceBand(8000, 'mid'), true);
+  assert.equal(matchesDistanceBand(15000, 'long'), true);
+  assert.equal(matchesDistanceBand(null, 'long'), false);
+  assert.equal(matchesDistanceBand(null, 'all'), true);
 });
 
 test('Select mode and its picks round-trip through ?select=', () => {

@@ -2,7 +2,7 @@
 // Pure module (no React) so the role rules and active-route rules are unit-tested.
 //
 // Labels are shown under the icons, so each one is a short word (8 characters at most).
-//   Athlete: Home · Calendar · Workouts · Progress · You
+//   Athlete: Home · Workouts · Progress · You   (Workouts holds the week, the month and the history)
 //   Coach:   Today · Athletes · Schedule · Library · You
 //   Owner:   You   (system management is a row inside You, not a nav item)
 
@@ -11,7 +11,6 @@ import { t } from '../i18n/i18n.ts';
 
 export type PrimaryNavKey =
   | 'home'
-  | 'calendar'
   | 'workouts'
   | 'progress'
   | 'coach'
@@ -47,7 +46,6 @@ export function normalizeNavRole(role: string | null | undefined): string {
 // Functions, not constants: the labels are translated when read, so they follow the language.
 const athleteItems = (): PrimaryNavItem[] => [
   { key: 'home', label: t('Home'), title: t('Home'), path: '/' },
-  { key: 'calendar', label: t('Calendar'), title: t('Calendar'), path: '/calendar' },
   { key: 'workouts', label: t('Workouts'), title: t('Workouts'), path: '/workouts' },
   { key: 'progress', label: t('Progress'), title: t('Progress: compare runs and weeks'), path: '/progress' },
 ];
@@ -87,10 +85,8 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
     case '/':
       return pathname === path || pathname === '/dashboard';
     case '/workouts':
-      return pathname === path || isWorkoutPage(pathname);
-    case '/calendar':
-      // "My week" is the weekly view of the plan, so it lives under Calendar.
-      return pathname === path || pathname === '/week';
+      // The old Calendar and "My week" links redirect into Workouts.
+      return pathname === path || isWorkoutPage(pathname) || pathname === '/calendar' || pathname === '/week';
     case '/progress':
       // Progress holds Weekly, Compare runs and Fitness.
       return pathname === path || pathname === '/compare' || pathname === '/weekly';

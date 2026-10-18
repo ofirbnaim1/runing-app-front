@@ -15,7 +15,7 @@ test('athlete workout entry points retain Workouts and Calendar origins', () => 
 
   assert.match(workouts, /withBackNavigation\([\s\S]*?to: '\/workouts', label: t\('Workouts'\)/);
   assert.match(calendar, /withBackNavigation\(/);
-  assert.match(calendar, /to: '\/calendar', label: t\('Calendar'\)/);
+  assert.match(calendar, /to: '\/workouts', label: t\('Workouts'\)/);
 });
 
 test('workout details use a Workouts direct-entry fallback and allow Calendar origin', () => {

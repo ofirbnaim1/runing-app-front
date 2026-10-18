@@ -1,7 +1,7 @@
-import { CalendarDays, ChevronLeft, Flag, MoonStar, Timer } from 'lucide-react';
+import { CalendarDays, ChevronLeft, MoonStar, Timer } from 'lucide-react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
 import { getLocale, t } from '../../i18n/i18n.ts';
-import { formatGoalCountdown, type AthleteWeek, type WeekDay, type WeekEntry, type WeekGoal } from '../../utils/athleteWeek.ts';
+import { type AthleteWeek, type WeekDay, type WeekEntry } from '../../utils/athleteWeek.ts';
 import { ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { WeekEntryCard } from '../week/WeekEntryCard';
@@ -39,14 +39,13 @@ type WeekSummaryProps = {
   week: AthleteWeek;
   /** The athlete's weekly running target in km; null when none is set. */
   targetKm?: number | null;
-  goal?: WeekGoal | null;
   /** Month on a phone: a link to the week view ("Week details"). */
   onOpenWeek?: () => void;
   className?: string;
 };
 
-/** The week's one summary row: "21 of 48 km", a thin progress bar, and (when known) the target and race countdown. */
-export function WeekSummary({ week, targetKm = null, goal = null, onOpenWeek, className }: WeekSummaryProps) {
+/** The week's one summary row: "21 of 48 km", a thin progress bar, and (when known) the target. */
+export function WeekSummary({ week, targetKm = null, onOpenWeek, className }: WeekSummaryProps) {
   const km = formatWeekKm(week.totals);
   const fraction = weekProgressFraction(week.totals);
   return (
@@ -72,15 +71,6 @@ export function WeekSummary({ week, targetKm = null, goal = null, onOpenWeek, cl
         <p className="g-small g-sub m-0" data-testid="week-target-line">
           <Timer aria-hidden="true" className="me-1.5 inline h-3.5 w-3.5 align-[-2px]" />
           {t('Your weekly target is {km} km', { km: Math.round(targetKm * 10) / 10 })}
-        </p>
-      ) : null}
-      {goal ? (
-        <p className="g-small g-sub m-0 flex min-w-0 flex-wrap items-center gap-2" data-testid="week-goal">
-          <ToneBadge tone="brand">
-            <Flag aria-hidden="true" className="h-3 w-3" />
-            {formatGoalCountdown(goal.days)}
-          </ToneBadge>
-          {goal.name ? <span className="min-w-0 break-words">{goal.name}</span> : null}
         </p>
       ) : null}
     </div>
