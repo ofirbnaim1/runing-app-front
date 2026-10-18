@@ -45,7 +45,7 @@ test('the Today inbox renders one row per reason with its action and Mark handle
 
     const html = render({ needsAttention, canMarkHandled: true, back });
     assert.match(html, />To handle</);
-    assert.match(html, /g-badge-bad">3</);
+    assert.match(html, /g-badge-bad[^"]*">3</);
     // Pain first, then the missed workouts, then nothing planned; each with its action.
     const pain = html.indexOf('Reported pain');
     const missed = html.indexOf('2 missed workouts');
@@ -83,7 +83,7 @@ test('the Today inbox renders one row per reason with its action and Mark handle
     assert.match(withProposals, /Metric to approve/);
     assert.match(withProposals, /Race to approve/);
     assert.equal(withProposals.match(/data-kind="proposal"/g)?.length, 2);
-    assert.match(withProposals, /g-badge-bad">5</);
+    assert.match(withProposals, /g-badge-bad[^"]*">5</);
     // A past week never offers approvals.
     assert.doesNotMatch(render({ needsAttention, proposals: [proposal('p1', 'garmin_vo2max')], canMarkHandled: false, back }), /Metric to approve/);
 
