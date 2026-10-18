@@ -46,7 +46,8 @@ test('the step table keeps the column order: step, target, actual, deviation, th
 });
 
 test('the table is an expandable detail under the card, closed until asked for', () => {
-  assert.match(card, /const \[open, setOpen\] = useState\(false\)/);
+  assert.match(card, /defaultOpen = false/);
+  assert.match(card, /useState\(defaultOpen\)/);
   assert.match(card, /aria-expanded=\{open\}/);
   assert.match(card, /\{t\('Step breakdown'\)\}/);
   assert.match(card, /data-testid="planned-vs-actual-steps-toggle"/);
