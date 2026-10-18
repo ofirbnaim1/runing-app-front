@@ -59,11 +59,14 @@ function formatTime(seconds: number) {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}` : `${minutes}:${String(secs).padStart(2, '0')}`;
 }
 
-export type CompareMetricCell = { activityId: string; value: number | null; display: string };
+/** `display` carries the unit ('5:14 /km'); `short` is the bare number for the compact table. */
+export type CompareMetricCell = { activityId: string; value: number | null; display: string; short: string };
 
 export type CompareMetricRow = {
   key: 'distance' | 'duration' | 'pace' | 'hr' | 'cadence' | 'compliance';
   label: string;
+  /** The unit shown once under the label in the compact table; '' when the numbers carry their own. */
+  unit: string;
   cells: CompareMetricCell[];
   /** Winner of the row, null when the row has no "better" direction, too little data, or a tie. */
   best: { activityId: string; label: string } | null;
@@ -89,36 +92,43 @@ export function buildCompareMetricRows(items: ReadonlyArray<ItemLike>): CompareM
     withBest({
       key: 'distance',
       label: t('Distance'),
+      unit: t('km'),
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.totalDistanceKm) ? item.totalDistanceKm : null,
         display: positive(item.totalDistanceKm) ? `${item.totalDistanceKm.toFixed(2)} ${t('km')}` : '—',
+        short: positive(item.totalDistanceKm) ? item.totalDistanceKm.toFixed(2) : '—',
       })),
     }, null),
     withBest({
       key: 'duration',
       label: t('Duration'),
+      unit: '',
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.totalTimeSeconds) ? item.totalTimeSeconds : null,
         display: positive(item.totalTimeSeconds) ? formatTime(item.totalTimeSeconds) : '—',
+        short: positive(item.totalTimeSeconds) ? formatTime(item.totalTimeSeconds) : '—',
       })),
     }, null),
     withBest({
       key: 'pace',
       label: t('Avg pace'),
+      unit: t('/km'),
       cells: items.map((item) => {
         const pace = getItemPaceSeconds(item);
-        return { activityId: item.activityId, value: pace, display: pace ? `${formatClock(pace)} ${t('/km')}` : '—' };
+        return { activityId: item.activityId, value: pace, display: pace ? `${formatClock(pace)} ${t('/km')}` : '—', short: pace ? formatClock(pace) : '—' };
       }),
     }, 'min'),
     withBest({
       key: 'hr',
       label: t('Avg heart rate'),
+      unit: t('bpm'),
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.avgHr) ? item.avgHr : null,
         display: positive(item.avgHr) ? `${Math.round(item.avgHr)} ${t('bpm')}` : '—',
+        short: positive(item.avgHr) ? String(Math.round(item.avgHr)) : '—',
       })),
     }, 'min'),
   ];
@@ -127,10 +137,12 @@ export function buildCompareMetricRows(items: ReadonlyArray<ItemLike>): CompareM
     rows.push(withBest({
       key: 'cadence',
       label: t('Cadence'),
+      unit: t('spm'),
       cells: items.map((item) => ({
         activityId: item.activityId,
         value: positive(item.avgCadence) ? item.avgCadence : null,
         display: positive(item.avgCadence) ? `${Math.round(item.avgCadence)} ${t('spm')}` : '—',
+        short: positive(item.avgCadence) ? String(Math.round(item.avgCadence)) : '—',
       })),
     }, null));
   }
@@ -139,9 +151,10 @@ export function buildCompareMetricRows(items: ReadonlyArray<ItemLike>): CompareM
     rows.push(withBest({
       key: 'compliance',
       label: t('Compliance'),
+      unit: '',
       cells: items.map((item) => {
         const value = typeof item.complianceScore === 'number' && Number.isFinite(item.complianceScore) ? Math.round(item.complianceScore * 100) : null;
-        return { activityId: item.activityId, value, display: value !== null ? `${value}%` : '—' };
+        return { activityId: item.activityId, value, display: value !== null ? `${value}%` : '—', short: value !== null ? `${value}%` : '—' };
       }),
     }, 'max'));
   }

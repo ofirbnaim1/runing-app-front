@@ -43,10 +43,12 @@ export function CompareReferenceTable({ rows, series, referenceId, onSetReferenc
   const reference = series.find((entry) => entry.activityId === referenceId) ?? null;
   // The reference column first, then the other runs: the eye starts from the thing being compared against.
   const ordered = [...(reference ? [reference] : []), ...others];
+  // Two runs: a separate "difference" column. More runs: the difference sits under each value, so the table stays narrow.
+  const inline = others.length > 1;
 
   return (
     <div className="g-table-scroll" role="region" aria-label={t('The reference run and its difference from the other runs')} tabIndex={0}>
-      <table className="g-table w-full" data-testid="compare-reference-table">
+      <table className="g-table w-full [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-3 sm:[&_th]:px-3" data-testid="compare-reference-table">
         <thead>
           <tr>
             <th scope="col">{t('Metric')}</th>
@@ -71,26 +73,30 @@ export function CompareReferenceTable({ rows, series, referenceId, onSetReferenc
                 </span>
               </th>
             ))}
-            {others.map((entry) => (
-              <th scope="col" key={`${entry.activityId}-delta`}>
-                {others.length > 1 ? `${t('Difference')} · ${entry.label}` : t('Difference')}
-              </th>
+            {inline ? null : others.map((entry) => (
+              <th scope="col" key={`${entry.activityId}-delta`}>{t('Difference')}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
             <tr key={row.key}>
-              <td className="font-medium text-g-text-2">{row.label}</td>
+              <td className="font-medium text-g-text-2">
+                <span className="block">{row.label}</span>
+                {row.unit ? <span className="block t-caption font-normal text-g-muted" dir="auto">{row.unit}</span> : null}
+              </td>
               {ordered.map((entry) => {
                 const cell = row.cells.find((c) => c.activityId === entry.activityId);
                 return (
                   <td key={entry.activityId} className={cn(entry.activityId === referenceId && 'bg-white/[0.03]')}>
-                    <span className="g-num whitespace-nowrap text-g-text" dir="ltr">{cell?.display ?? '—'}</span>
+                    <span className="flex flex-col items-start gap-0.5">
+                      <span className="g-num whitespace-nowrap text-g-text" dir="ltr">{cell?.short ?? '—'}</span>
+                      {inline && cell?.delta ? <DeltaText delta={cell.delta} className="t-caption" /> : null}
+                    </span>
                   </td>
                 );
               })}
-              {others.map((entry) => {
+              {inline ? null : others.map((entry) => {
                 const cell = row.cells.find((c) => c.activityId === entry.activityId);
                 return (
                   <td key={`${entry.activityId}-delta`}>

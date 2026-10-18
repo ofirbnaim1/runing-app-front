@@ -652,6 +652,7 @@ export function WorkoutComparison() {
     () => (referenceId ? buildReferenceDifferences(lapSeries, referenceId, comparedItems.map((item) => item.activityId)) : []),
     [comparedItems, lapSeries, referenceId],
   );
+  const hasDifferenceData = differences.some((point) => point.bars.some((bar) => bar.seconds !== null));
   const chartUnit = (comparison?.splitSeries ?? []).length > 0 ? 'step' : 'lap';
   // Runs with different structures are compared on totals only: no per-step or per-lap chart or table.
   const structure = useMemo(
@@ -794,15 +795,15 @@ export function WorkoutComparison() {
                 <GlassCard as="section" aria-label={t('Compared with the reference run')} className="flex min-w-0 flex-col gap-2" data-testid="compare-sentence">
                   {sentences.map((sentence) => (
                     <p key={sentence.activityId} className="t-lead m-0 font-semibold text-g-text" aria-live="polite">
-                      {sentences.length > 1 && sentence.label ? <span className="font-normal text-g-text-2">{sentence.label}: </span> : null}
+                      {sentence.label ? <span className="font-normal text-g-text-2">{sentence.label}: </span> : null}
                       {sentence.text}
                     </p>
                   ))}
                 </GlassCard>
               ) : null}
 
-              <div className={cn('grid min-w-0 grid-cols-1 gap-4', structure.comparable && comparedItems.length <= 4 && 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
-                {structure.comparable ? (
+              <div className={cn('grid min-w-0 grid-cols-1 gap-4', structure.comparable && hasDifferenceData && comparedItems.length <= 4 && 'xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
+                {structure.comparable && hasDifferenceData ? (
                   <GlassCard as="section" aria-labelledby="compare-difference-title" className="flex min-w-0 flex-col gap-4" data-testid="compare-difference">
                     <div className="flex min-w-0 flex-col gap-1">
                       <h2 className="g-label m-0" id="compare-difference-title">
