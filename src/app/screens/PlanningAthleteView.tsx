@@ -15,6 +15,7 @@ import {
   listAthletePlannedWorkouts,
   listCoachAssignments,
   updateAthleteWeeklyRunningTarget,
+  markCoachWorkoutSeen,
 } from '../api/coach';
 import { toApiError } from '../api/client';
 import type { AssignedWorkout, Athlete, AthleteGroup, AthletePlannedWorkoutsQuery, AthleteWeeklySummaryResponse, CoachAssignmentsQuery, WorkoutStep } from '../api/planning-contracts';
@@ -25,6 +26,8 @@ import { AssignedWorkoutInlineDetails } from '../components/planning/AssignedWor
 import { SortableColumnHeader, parseDateSortValue, useSortableRows, type SortValue } from '../components/table/sorting';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '../components/ui/dialog';
+import { CoachUnreadThreads } from '../components/coach/CoachUnreadThreads';
+import { WORKOUT_THREAD_ID } from '../components/workouts/WorkoutThread';
 import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList';
 import { AthleteFeedbackDetails } from '../components/workouts/AthleteFeedback';
 import {
@@ -61,6 +64,7 @@ import {
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { athleteViewSearch, readAthleteViewParams } from '../navigation/athleteViewUrl.ts';
+import { PersonalRecordsCard } from '../components/planning/PersonalRecordsCard';
 import { AthleteGoalSummary } from '../components/planning/AthleteGoalSummary';
 import { buildAssignWorkoutPath } from '../components/planning/assign-athlete-link';
 import { FitnessCard, type FitnessLoad } from '../components/fitness/FitnessCard';
@@ -68,6 +72,7 @@ import { AthleteEventsCard } from '../components/calendar-events/AthleteEventsCa
 import { AthleteMetricsCard } from '../components/metrics/AthleteMetricsCard';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
 import { describeNextRace, nextRace } from '../components/calendar-events/calendar-events';
+import { AppSelect } from '../components/glass';
 
 type AthleteViewFilters = {
   dateFrom: string;
@@ -333,6 +338,7 @@ export function PlanningAthleteView() {
   const { clubId } = getPlanningSession();
   // Who and how the coach is viewing lives in the URL (athleteId, view, groupId).
   const [initialView] = useState(() => readAthleteViewParams(searchParams.toString()));
+  const [focusConversation] = useState(() => searchParams.get('focus') === 'conversation');
   const [overviewMode, setOverviewMode] = useState<OverviewMode>(initialView.view);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
@@ -732,6 +738,10 @@ export function PlanningAthleteView() {
     const athleteOverviewRoute = `/planning/athlete-view?athleteId=${encodeURIComponent(selectedAthleteId)}`;
 
     if (row.status === 'completed' && row.activityId) {
+      // A finished planned workout is tracked by its assignment; clear its dot on the training day.
+      if (row.assignedWorkoutId) {
+        markCoachWorkoutSeen({ athleteEmail, kind: 'assignment', id: row.assignedWorkoutId }).catch(() => undefined);
+      }
       navigate(`/workout/${row.activityId}`, {
         state: withBackNavigation({
           workoutTitle: row.title,
@@ -774,6 +784,21 @@ export function PlanningAthleteView() {
     }
 
     setError(t('This workout cannot be opened yet because its details are not available.'));
+  };
+
+  // Unread athlete messages: straight to the workout, scrolled to the conversation.
+  const openUnreadThread = (item: { kind: string; id: string }) => {
+    const athleteEmail = selectedAthlete?.email?.trim() || '';
+    if (!athleteEmail) return;
+    const back = { to: `/planning/athlete-view?athleteId=${encodeURIComponent(selectedAthleteId)}`, label: t('Athlete') };
+    const path = item.kind === 'assignment' ? `/workouts/scheduled/${encodeURIComponent(item.id)}` : `/workout/${encodeURIComponent(item.id)}`;
+    navigate({ pathname: path, hash: `#${WORKOUT_THREAD_ID}` }, {
+      state: withBackNavigation({ athleteEmail, clubId, source: 'coach-athlete-overview' }, back),
+    });
+  };
+  const unreadThreadTitle = (item: { kind: string; id: string }) => {
+    const row = overviewRows.find((entry) => (item.kind === 'assignment' ? entry.assignedWorkoutId === item.id : entry.activityId === item.id));
+    return row?.title;
   };
 
   // Glass week view: the D3 weekly summary rows open through the same routes as the list rows.
@@ -847,6 +872,15 @@ export function PlanningAthleteView() {
           <GlassCard padding="sm" role="alert" className="g-small text-missed">{error}</GlassCard>
         ) : null}
 
+        {isAthleteMode && selectedAthlete?.email ? (
+          <CoachUnreadThreads
+            athleteEmail={selectedAthlete.email.trim()}
+            autoOpenSingle={focusConversation}
+            titleFor={unreadThreadTitle}
+            onOpen={openUnreadThread}
+          />
+        ) : null}
+
         <GlassCard padding="sm" className="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-end">
           <div className="flex min-w-0 flex-col gap-1.5">
             <span className="g-field-label" id="athlete-view-mode">{t('View by')}</span>
@@ -861,10 +895,10 @@ export function PlanningAthleteView() {
           <div className="g-field min-w-0 lg:w-96">
             <label htmlFor="athlete-view-target">{overviewMode === 'athlete' ? t('Athlete') : t('Group')}</label>
             {overviewMode === 'athlete' ? (
-              <select
+              <AppSelect
                 id="athlete-view-target"
                 value={selectedAthleteId}
-                onChange={(event) => setSelectedAthleteId(event.target.value)}
+                onChange={(selectedValue) => setSelectedAthleteId(selectedValue)}
                 disabled={loadingTargets || sortedAthletes.length === 0}
               >
                 <option value="">{t('Select athlete')}</option>
@@ -873,12 +907,12 @@ export function PlanningAthleteView() {
                     {athleteDisplay(athlete)} ({athlete.email})
                   </option>
                 ))}
-              </select>
+              </AppSelect>
             ) : (
-              <select
+              <AppSelect
                 id="athlete-view-target"
                 value={selectedGroupId}
-                onChange={(event) => setSelectedGroupId(event.target.value)}
+                onChange={(selectedValue) => setSelectedGroupId(selectedValue)}
                 disabled={loadingTargets || sortedGroups.length === 0}
               >
                 <option value="">{t('Select group')}</option>
@@ -887,15 +921,16 @@ export function PlanningAthleteView() {
                     {groupDisplay(group)} ({tn(group.memberCount, '{count} athlete', '{count} athletes')})
                   </option>
                 ))}
-              </select>
+              </AppSelect>
             )}
           </div>
         </GlassCard>
 
         {overviewMode === 'athlete' && selectedAthlete ? (
           <>
-            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
+            <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 lg:gap-4">
               <AthleteGoalSummary athlete={selectedAthlete} />
+              <PersonalRecordsCard athlete={selectedAthlete} />
               <VdotPacesCard profile={trainingProfile} athleteId={selectedAthlete.athleteId} />
               <WeekTargetCard weekly={weeklySummary} />
               <WeekComplianceCard weekly={weeklySummary} />
@@ -990,15 +1025,15 @@ export function PlanningAthleteView() {
             {overviewMode === 'athlete' ? (
               <div className="g-field min-w-0">
                 <label htmlFor="athlete-workout-source">{t('Source')}</label>
-                <select
+                <AppSelect
                   id="athlete-workout-source"
                   value={workoutSource}
-                  onChange={(event) => setWorkoutSource(event.target.value as WorkoutSourceFilter)}
+                  onChange={(selectedValue) => setWorkoutSource(selectedValue as WorkoutSourceFilter)}
                 >
                   <option value="coach">{t('Coach Workouts')}</option>
                   <option value="all">{t('All')}</option>
                   <option value="garmin">{t('Garmin Runs')}</option>
-                </select>
+                </AppSelect>
               </div>
             ) : null}
             <div className="g-field min-w-0">

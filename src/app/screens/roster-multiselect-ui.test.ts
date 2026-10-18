@@ -28,3 +28,13 @@ test('the roster speaks plainly: no S3 or backend logs', () => {
   assert.match(roster, /title=\{t\('Athletes'\)\}/);
   assert.doesNotMatch(roster, /Planning Athletes/);
 });
+
+test('the text under an athlete name wraps instead of clipping, and "Schedule workouts" opens the scheduling screen on that athlete', () => {
+  const roster = read('src/app/screens/PlanningAthletes.tsx');
+  assert.doesNotMatch(roster, /<span className="g-small[^"]*truncate[^"]*">\{meta \|\| row\.email\}/);
+  assert.doesNotMatch(roster, /className="g-small truncate text-partial"/);
+  assert.match(roster, /renderAttentionAction\(row\)/);
+  assert.match(roster, /reason !== 'no_upcoming_plan'/);
+  const attention = read('src/app/utils/needsAttention.ts');
+  assert.match(attention, /\/planning\/assignments\?athleteId=\$\{id\}/);
+});

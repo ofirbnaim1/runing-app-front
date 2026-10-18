@@ -1,9 +1,9 @@
-import { Check, ChevronLeft, Flag } from 'lucide-react';
+import { Check, ChevronLeft } from 'lucide-react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
 import { StatusBadge, ToneBadge } from '../glass';
 import { KeySessionBadge } from '../planning/KeySessionBadge';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
-import { buildWorkoutStructureSegments, findMainTargetPace, type StructureSegmentKind } from '../planning/workout-structure';
+import { buildWorkoutStructureSegments, condenseStructureSegments, findMainTargetPace, structureBarGap, type StructureSegmentKind } from '../planning/workout-structure';
 import { isKeySession } from '../planning/key-session';
 import { cn } from '../ui/utils';
 import { formatDistanceValue, formatDuration, formatPace, formatPaceText } from '../../utils/formatters';
@@ -33,7 +33,7 @@ function StateBadge({ entry }: { entry: WeekEntry }) {
     case 'cancelled': return <StatusBadge status="cancelled" />;
     case 'today': return <ToneBadge tone="brand">{t('Today')}</ToneBadge>;
     case 'upcoming': return <StatusBadge status="planned" />;
-    case 'extra': return <ToneBadge tone="neutral" plain>{t('Free run')}</ToneBadge>;
+    case 'extra': return <ToneBadge tone="neutral" plain>{t('Unplanned')}</ToneBadge>;
     default: return <ToneBadge tone="neutral" plain>{t('Not recorded')}</ToneBadge>;
   }
 }
@@ -43,7 +43,7 @@ export type WeekEntryCardProps = {
   /** Planned-workout detail (steps, notes, paces); undefined until it loads or when it failed. */
   detail?: AssignedWorkout | null;
   onOpenPlan: (entry: WeekEntry) => void;
-  onOpenRun: (entry: WeekEntry) => void;
+  onOpenRun: (entry: WeekEntry, activityId?: string) => void;
 };
 
 /**
@@ -53,6 +53,7 @@ export type WeekEntryCardProps = {
 export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntryCardProps) {
   const steps = detail?.resolvedSteps ?? [];
   const segments = buildWorkoutStructureSegments(steps);
+  const barSegments = condenseStructureSegments(segments);
   const mainPace = findMainTargetPace(steps);
   const keySession = isKeySession(detail);
   const typeLabel = workoutTypeLabel(detail?.workoutType);
@@ -96,13 +97,14 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
 
       {segments.length > 0 ? (
         <div
-          className="flex h-3 min-w-0 gap-[3px] ps-1.5"
+          className="flex h-3 min-w-0 max-w-full overflow-hidden ps-1.5"
+          style={{ gap: structureBarGap(barSegments.length) }}
           role="img"
           aria-label={t('Structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })}
           data-testid="week-entry-structure"
         >
-          {segments.map((segment) => (
-            <span key={segment.key} className={cn('min-w-[4px] rounded-[4px]', SEGMENT_CLASS[segment.kind])} style={{ flexGrow: segment.weight, flexBasis: 0 }} />
+          {barSegments.map((segment) => (
+            <span key={segment.key} className={cn('min-w-[2px] rounded-[4px]', SEGMENT_CLASS[segment.kind])} style={{ flexGrow: segment.weight, flexBasis: 0 }} />
           ))}
         </div>
       ) : entry.targetSummary ? (
@@ -128,33 +130,55 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
       ) : null}
 
       {actual ? (
-        <div className="g-tile flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 ms-1.5 px-3 py-2" data-testid="week-entry-actual">
-          <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-actual" />
-          <span className="g-small font-medium text-g-text">{t('You ran')}</span>
-          <span className="g-small">
-            <Ltr>{`${formatDistanceValue(actual.km)} ${t('km')}`}</Ltr>
-            {actual.pace ? <span className="g-sub"> · {formatPaceText(actual.pace)}</span> : null}
-          </span>
-          {actual.compliancePercent !== null && isPlan ? (
-            <span className="g-small g-sub"><Ltr>{`${actual.compliancePercent}%`}</Ltr> {t('on target')}</span>
-          ) : null}
+        <div className="flex min-w-0 flex-col gap-1.5 ms-1.5" data-testid="week-entry-runs">
+          {[actual, ...entry.moreRuns].map((run, index, all) => (
+            <div
+              key={run.activityId}
+              className="g-tile flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2"
+              data-testid={index === 0 ? 'week-entry-actual' : 'week-entry-more-run'}
+              data-activity-id={run.activityId}
+            >
+              <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-actual" />
+              <span className="g-small font-medium text-g-text">
+                {all.length > 1 ? t('Run {n} of {total}', { n: index + 1, total: all.length }) : t('You ran')}
+              </span>
+              <span className="g-small">
+                <Ltr>{`${formatDistanceValue(run.km)} ${t('km')}`}</Ltr>
+                {run.pace ? <span className="g-sub"> · {formatPaceText(run.pace)}</span> : null}
+              </span>
+              {run.compliancePercent !== null && isPlan && index === 0 ? (
+                <span className="g-small g-sub"><Ltr>{`${run.compliancePercent}%`}</Ltr> {t('on target')}</span>
+              ) : null}
+              {all.length > 1 ? (
+                <button
+                  type="button"
+                  className="g-link ms-auto min-h-[44px] bg-transparent p-0 text-[13px]"
+                  onClick={() => onOpenRun(entry, run.activityId)}
+                  aria-label={`${t('Workout details')}: ${entry.title} (${index + 1}/${all.length})`}
+                >
+                  {t('Workout details')}
+                </button>
+              ) : null}
+            </div>
+          ))}
         </div>
       ) : null}
 
-      <div className="flex min-w-0 flex-wrap items-center gap-2 ps-1.5">
-        {actual ? (
-          <button type="button" className="g-btn g-btn-sm g-btn-accent min-h-[44px]" onClick={() => onOpenRun(entry)}>
-            <Flag aria-hidden="true" />
-            {t('See result')}
-          </button>
-        ) : null}
-        {isPlan ? (
-          <button type="button" className="g-btn g-btn-sm min-h-[44px]" onClick={() => onOpenPlan(entry)} aria-label={`${t('Workout details')}: ${entry.title}`}>
+      {/* One quiet link per card. A run page already shows the plan beside the result, so a plan with a
+          linked run opens the run; a plan that has not happened yet opens the plan. */}
+      {actual || isPlan ? (
+        <div className="flex min-w-0 items-center ps-1.5">
+          <button
+            type="button"
+            className="g-btn g-btn-sm min-h-[44px]"
+            onClick={() => (actual ? onOpenRun(entry) : onOpenPlan(entry))}
+            aria-label={`${t('Workout details')}: ${entry.title}`}
+          >
             {t('Workout details')}
             <ChevronLeft aria-hidden="true" className="ltr:rotate-180" />
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </article>
   );
 }

@@ -102,12 +102,12 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
         <span className={cn('g-num text-[13px] font-semibold', cell.isToday ? 'text-g-accent' : 'text-g-text')}>{cell.dayNumber}</span>
         {cell.isToday ? <span className="hidden text-[12px] font-semibold text-g-accent lg:inline">· {t('Today')}</span> : null}
         {cell.monthLabel && !cell.isToday ? (
-          <span className="hidden text-[10.5px] font-semibold uppercase tracking-[0.12em] text-g-muted lg:inline">{cell.monthLabel}</span>
+          <span className="hidden text-[12px] font-semibold uppercase tracking-[0.12em] text-g-muted lg:inline">{cell.monthLabel}</span>
         ) : null}
       </span>
 
       {dayKm ? (
-        <span className="g-num pointer-events-none relative text-[10.5px] leading-none text-g-sub lg:hidden" aria-hidden="true" data-day-km>{dayKm}</span>
+        <span className="g-num pointer-events-none relative text-[12px] leading-none text-g-sub lg:hidden" aria-hidden="true" data-day-km>{dayKm}</span>
       ) : null}
 
       {events.length > 0 ? (
@@ -117,7 +117,7 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
           </span>
           <span className="hidden min-w-0 flex-col gap-0.5 lg:flex">
             {events.slice(0, 2).map((event) => (
-              <span key={event.eventId} className="inline-flex min-w-0 items-center gap-1 rounded-g-sm border border-g-hair bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-g-text-2">
+              <span key={event.eventId} className="inline-flex min-w-0 items-center gap-1 rounded-g-sm border border-g-hair bg-white/[0.04] px-1.5 py-0.5 text-[12px] text-g-text-2">
                 <CalendarEventIcon type={event.type} className={event.type === 'race' ? 'text-partial' : undefined} />
                 <span className="min-w-0 truncate">{eventChipText(event)}</span>
               </span>
@@ -136,15 +136,25 @@ export function TrainingCalendarCell({ cell, viewMode, onSelectDay, onOpenWorkou
       <span className="pointer-events-none relative hidden min-w-0 flex-col gap-1 lg:flex">
         {pills.map((item) => {
           const km = getPillDistanceLabel(item);
+          const title = item.title?.trim() && item.title.trim() !== '—' ? item.title.trim() : t('Unplanned');
           const pillClass = cn(
-            'g-badge g-badge-plain h-auto min-h-7 min-w-0 max-w-full shrink justify-start gap-1.5 px-2 py-1 text-[11px]',
+            'g-badge g-badge-plain h-auto min-h-7 min-w-0 max-w-full shrink gap-1.5 px-2 py-1 text-[12px]',
+            isWeek ? 'flex-col items-start gap-0.5 py-1.5' : 'justify-start',
             getBadgeToneClass(getCalendarItemTone(item)),
           );
-          const content = (
+          const content = isWeek ? (
+            <>
+              <span className="w-full min-w-0 truncate text-start font-semibold">{title}</span>
+              <span className="flex w-full min-w-0 items-center gap-1.5 opacity-80">
+                <StatusGlyph tone={getCalendarItemTone(item)} size={9} />
+                {km ? <span className="g-num">{km}</span> : null}
+              </span>
+            </>
+          ) : (
             <>
               <StatusGlyph tone={getCalendarItemTone(item)} size={9} />
-              <span className="min-w-0 flex-1 truncate text-start">{item.title}</span>
-              {km ? <span className="g-num shrink-0 opacity-80">{km}</span> : null}
+              <span className="min-w-0 flex-1 truncate text-start">{title}</span>
+              {km ? <span className="g-num hidden shrink-0 opacity-80 xl:inline">{km}</span> : null}
             </>
           );
           return onOpenWorkout && canOpenCalendarWorkout(item) ? (

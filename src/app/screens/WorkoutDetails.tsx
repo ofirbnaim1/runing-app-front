@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { markCoachWorkoutSeen } from '../api/coach';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { CalendarDays, ChevronDown, GitCompareArrows } from 'lucide-react';
 import type { WorkoutComplianceStepDto, WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
@@ -19,7 +20,7 @@ import { AthleteFeedbackCard, AthleteFeedbackReadOnlyCard, FEEDBACK_CARD_ID } fr
 import { useSession } from '../session-provider';
 import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatDurationText, formatPace, formatPaceRange, formatPaceText } from '../utils/formatters';
 import { AVG_PACE_LABEL, formatAvgPace } from '../utils/paceMetrics';
-import { getRunOrigin, getRunOriginLabel } from '../utils/runningActivities';
+
 import { canEditFeedback } from '../utils/athleteFeedback';
 import {
   buildComplianceSummaryView,
@@ -195,7 +196,7 @@ function MainSetStepCards({ groups, allGroups, easyTargets, complianceSteps, isP
           </>
         );
         return (
-          <li key={`card-${group.stepIndex}`} className="min-w-0 rounded-2xl border border-[var(--g-hair-soft)] bg-white/[0.02] px-3 py-2" data-testid={`workout-step-card-${group.stepIndex}`}>
+          <GlassCard as="li" variant="tile" padding="none" key={`card-${group.stepIndex}`} className="px-3 py-2" data-testid={`workout-step-card-${group.stepIndex}`}>
             {expandable ? (
               <button
                 type="button"
@@ -218,7 +219,7 @@ function MainSetStepCards({ groups, allGroups, easyTargets, complianceSteps, isP
             </dl>
             {rest !== '—' ? <p className="g-small g-muted m-0 pb-1">{t('Rest')} <span className="g-num">{rest}</span></p> : null}
             {expanded ? <div id={`workout-step-card-laps-${group.stepIndex}`} className="pb-2" data-testid={`workout-step-card-laps-${group.stepIndex}`}><LapDetails group={group} grades={lapGrades} /></div> : null}
-          </li>
+          </GlassCard>
         );
       })}
     </ul>
@@ -276,6 +277,12 @@ export function WorkoutDetails() {
     return () => { cancelled = true; };
   }, [athleteEmail, id]);
 
+  // A coach opening a run clears its "not seen" dot on the training day (idempotent, best-effort).
+  useEffect(() => {
+    if (isAthlete || !athleteEmail || !id || !routeState?.athleteEmail) return;
+    markCoachWorkoutSeen({ athleteEmail, kind: 'activity', id }).catch(() => undefined);
+  }, [isAthlete, athleteEmail, id, routeState?.athleteEmail]);
+
   const comparisonMode = workout?.plannedVsActual.mode ?? 'actual_only';
   const isLegacyFallback = comparisonMode === 'legacy_fallback';
   const isPlannedOnly = comparisonMode === 'planned_only';
@@ -310,7 +317,6 @@ export function WorkoutDetails() {
     return t('Main set');
   }, [allMainSetGroups, isActualOnly]);
   const displayWorkoutTitle = routeState?.workoutTitle?.trim() || workout?.displayTitle || workout?.workoutName || '';
-  const workoutOrigin = workout ? getRunOrigin(workout) : 'garmin';
 
   useEffect(() => { setExpandedStepIndexes([]); }, [workout?.activityId]);
   useEffect(() => {
@@ -347,7 +353,7 @@ export function WorkoutDetails() {
               <h1 className="g-h1 m-0 break-words">{displayWorkoutTitle}</h1>
               {executionStatus ? <StatusBadge status={executionStatus} label={getStatusBadgeDetail(executionStatus, workout.compliance)} /> : null}
             </div>
-            <div className="g-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{formatAppDate(workout.localDate || workout.activityDate || workout.date)}{startTime ? ` · ${startTime}` : ''}</span><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{sportLabel(workout.sport)}</span>{workoutOrigin === 'garmin' ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{getRunOriginLabel(workoutOrigin)}</span></> : null}{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</div>
+            <div className="g-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{formatAppDate(workout.localDate || workout.activityDate || workout.date)}{startTime ? ` · ${startTime}` : ''}</span><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{sportLabel(workout.sport)}</span>{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
           <ShareRunButton workout={workout} athleteEmail={athleteEmail} title={displayWorkoutTitle} dateText={formatAppDate(workout.localDate || workout.activityDate || workout.date)} />
@@ -410,7 +416,7 @@ export function WorkoutDetails() {
           ) : null}
 
           <section ref={plannedVsActualRef} id="planned-vs-actual" className="g-glass g-card g-pad-md min-w-0" aria-labelledby="main-set-heading">
-            <div className="flex flex-col justify-between gap-5 border-b border-[var(--g-hair)] pb-5 lg:flex-row lg:items-end"><div><p className="g-label m-0">{isActualOnly ? t('Activity detail') : t('Main set')}</p><h2 id="main-set-heading" className="g-h2 mt-2">{mainSetTitle}</h2></div>{!isActualOnly && allMainSetGroups.length > 0 ? <dl className="m-0 grid min-w-0 grid-cols-3 gap-x-3 sm:gap-x-10" data-testid="main-set-summary"><div className="min-w-0"><dt className="g-label leading-tight">{t('Planned avg')}</dt><dd className="m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-g-text-2 sm:text-lg"><CompactPace label={mainSetSummary.plannedLabel} /></dd></div><div className="min-w-0"><dt className="g-label leading-tight">{t('Actual avg')}</dt><dd className="m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-g-text sm:text-lg">{isPlannedOnly ? '—' : <CompactPace label={mainSetSummary.actualLabel} />}</dd></div><div className="min-w-0"><dt className="g-label leading-tight">Δ</dt><dd className={`m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums sm:text-lg ${isPlannedOnly || isLegacyFallback ? 'text-g-muted' : getPaceStatusClass(mainSetSummary.delta.status)}`}>{isPlannedOnly || isLegacyFallback ? '—' : mainSetSummary.deltaLabel}{isPlannedOnly || isLegacyFallback ? null : <span className="sr-only"> {mainSetSummary.delta.description}</span>}</dd></div></dl> : null}</div>
+            <div className="flex flex-col justify-between gap-5 border-b border-[var(--g-hair)] pb-5 lg:flex-row lg:items-end"><div><p className="g-label m-0">{isActualOnly ? t('Activity detail') : t('Main set')}</p>{isActualOnly ? <h2 id="main-set-heading" className="sr-only">{mainSetTitle}</h2> : <h2 id="main-set-heading" className="g-h2 mt-2">{mainSetTitle}</h2>}</div>{!isActualOnly && allMainSetGroups.length > 0 ? <dl className="m-0 grid min-w-0 grid-cols-3 gap-x-3 sm:gap-x-10" data-testid="main-set-summary"><div className="min-w-0"><dt className="g-label leading-tight">{t('Planned avg')}</dt><dd className="m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-g-text-2 sm:text-lg"><CompactPace label={mainSetSummary.plannedLabel} /></dd></div><div className="min-w-0"><dt className="g-label leading-tight">{t('Actual avg')}</dt><dd className="m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums text-g-text sm:text-lg">{isPlannedOnly ? '—' : <CompactPace label={mainSetSummary.actualLabel} />}</dd></div><div className="min-w-0"><dt className="g-label leading-tight">Δ</dt><dd className={`m-0 mt-2 whitespace-nowrap text-sm font-semibold tabular-nums sm:text-lg ${isPlannedOnly || isLegacyFallback ? 'text-g-muted' : getPaceStatusClass(mainSetSummary.delta.status)}`}>{isPlannedOnly || isLegacyFallback ? '—' : mainSetSummary.deltaLabel}{isPlannedOnly || isLegacyFallback ? null : <span className="sr-only"> {mainSetSummary.delta.description}</span>}</dd></div></dl> : null}</div>
             {isLegacyFallback ? <p className="g-small mt-5 border-s-2 border-[var(--g-partial)] ps-4 leading-6 text-g-text-2">{t('Reliable step-to-lap linkage is missing for this saved workout. Available planned and recorded data remain separate where a match is uncertain.')}</p> : null}
             {isPlannedOnly ? <p className="g-small g-muted mt-5 border-s-2 border-[var(--g-hair-strong)] ps-4 leading-6">{t('Planned workout structure is available, but no recorded laps were saved for this session.')}</p> : null}
             {isActualOnly ? <RecordedLaps workout={workout} grades={lapGradeMap} /> : allMainSetGroups.length > 0 ? (

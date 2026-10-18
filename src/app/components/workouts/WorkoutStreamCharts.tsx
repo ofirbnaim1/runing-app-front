@@ -27,7 +27,11 @@ import { bandLabelDetail, placePlanBands, type PlanBand, type PlanStepSpan } fro
 import { SegmentedControl } from '../glass';
 
 const LABELS: Record<OverlayMetric, string> = { pace: tk('Pace'), hr: tk('Heart rate'), elevation: tk('Elevation'), grade: tk('Grade %'), cadence: tk('Cadence') };
-const COLORS: Record<OverlayMetric, string> = { pace: 'var(--g-accent)', hr: 'var(--g-missed)', elevation: 'var(--g-z4)', grade: 'var(--g-z3)', cadence: 'var(--g-z1)' };
+const COLORS: Record<OverlayMetric, string> = { pace: 'var(--g-accent)', hr: 'var(--g-bad-soft)', elevation: 'var(--g-partial)', grade: 'var(--g-good-soft)', cadence: 'var(--g-planned)' };
+/** Legend chip tint while the metric is on: the same milky look as the status badges. */
+function chipTint(color: string) {
+  return { background: `color-mix(in srgb, ${color} 14%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 32%, transparent)`, color: 'var(--g-text)' };
+}
 const PLAN_STORAGE_KEY = 'rc.streamChart.plan';
 
 /** Drawing width before the container is measured (server render, tests). */
@@ -120,10 +124,12 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
     return kept.length > 0 ? kept : resolveSelection(null, available);
   }, [stored, available]);
 
-  const series = useMemo(
-    () => selection.map((metric) => buildOverlaySeries(points, metric, mode)).filter((entry): entry is OverlaySeries => entry !== null),
-    [points, selection, mode],
-  );
+  const series = useMemo(() => {
+    const build = (metrics: ReadonlyArray<OverlayMetric>) =>
+      metrics.map((metric) => buildOverlaySeries(points, metric, mode)).filter((entry): entry is OverlaySeries => entry !== null);
+    const chosen = build(selection);
+    return chosen.length > 0 ? chosen : build(resolveSelection(null, available));
+  }, [points, selection, mode, available]);
   const hasTime = useMemo(() => points.some((point) => point.t > 0), [points]);
   const grades = useMemo(() => computeGradeSeries(points), [points]);
   const track = useMemo(() => buildScrubTrack(points, mode), [points, mode]);
@@ -151,8 +157,7 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
     [onScrub, track, points, grades],
   );
 
-  if (available.length === 0) return <p className="g-small g-muted m-0">{t('No pace, heart-rate or elevation samples for this run.')}</p>;
-  if (series.length === 0) return null;
+  if (available.length === 0 || series.length === 0) return <p className="g-small g-muted m-0">{t('No pace, heart-rate or elevation samples for this run.')}</p>;
 
   const maxX = sharedMaxX(series);
   const rightAxis = series.length > 1;
@@ -181,6 +186,14 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
       }
     }
     handlePointer(event);
+  };
+  const handleUp = (event: PointerEvent<SVGSVGElement>) => {
+    if (event.pointerType !== 'touch') return;
+    try {
+      if (svgRef.current?.hasPointerCapture(event.pointerId)) svgRef.current.releasePointerCapture(event.pointerId);
+    } catch {
+      /* capture is a nicety */
+    }
   };
   const handleKey = (event: KeyboardEvent<SVGSVGElement>) => {
     const step = (event.shiftKey ? maxX / 10 : maxX / 100);
@@ -214,7 +227,6 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Chart metrics')}>
         {available.map((metric) => {
           const on = selection.includes(metric);
-          const entry = series.find((candidate) => candidate.metric === metric);
           return (
             <button
               key={metric}
@@ -223,11 +235,10 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
               aria-pressed={on}
               onClick={() => toggle(metric)}
               data-testid={`stream-chip-${metric}`}
-              style={{ minHeight: 44 }}
+              style={{ minHeight: 44, ...(on ? chipTint(COLORS[metric]) : {}) }}
             >
               <span aria-hidden="true" style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 999, background: COLORS[metric], opacity: on ? 1 : 0.35 }} />
               <span>{t(LABELS[metric])}</span>
-              {on && entry ? <span className="g-small g-muted">{ltr(rangeText(entry))}</span> : null}
             </button>
           );
         })}
@@ -259,7 +270,7 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
           ]}
         />
       ) : null}
-      <ScrubReadout readout={readout} />
+      <ScrubReadout readout={readout} points={points} />
       <div ref={boxRef} className="relative min-w-0">
         <svg
           ref={svgRef}
@@ -273,6 +284,8 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
           aria-label={t('Stream chart over {axis}: {summary}', { axis: xLabel, summary })}
           onPointerDown={handleDown}
           onPointerMove={handlePointer}
+          onPointerUp={handleUp}
+          onPointerCancel={handleUp}
           onPointerLeave={(event) => {
             if (event.pointerType === 'mouse') emit(null);
           }}
@@ -342,10 +355,7 @@ export function WorkoutStreamCharts({ points, onScrub, plan }: { points: Workout
           </span>
         ) : null}
       </div>
-      <p className="g-small g-muted m-0">
-        {series.some((entry) => entry.metric === 'pace') ? `${t('Pace axis is inverted: faster is higher.')} ` : ''}
-        {t('Touch or hover the chart to see values and the point on the map.')}
-      </p>
+      <p className="g-small g-muted m-0">{t('Touch or hover the chart to see values and the point on the map.')}</p>
     </div>
   );
 }
@@ -359,7 +369,8 @@ function pickCadence(points: WorkoutStreamPointDto[], index: number): number | n
  * Fixed-height readout above the chart (so it never covers the finger): time, distance, pace, HR,
  * elevation and grade at the scrubbed point, whichever metrics are toggled on.
  */
-function ScrubReadout({ readout }: { readout: ReturnType<typeof readoutAtX> }) {
+function ScrubReadout({ readout, points }: { readout: ReturnType<typeof readoutAtX>; points: WorkoutStreamPointDto[] }) {
+  const cadence = readout ? pickCadence(points, readout.index) : null;
   const cells: Array<{ key: string; label: string; value: string; color: string }> = [
     { key: 'time', label: t('Time'), value: readout?.timeSeconds != null ? formatSplitTime(readout.timeSeconds) : '—', color: 'var(--g-text)' },
     { key: 'distance', label: t('Distance'), value: readout?.distanceMeters != null ? `${(readout.distanceMeters / 1000).toFixed(2)} ${t('km')}` : '—', color: 'var(--g-text)' },
@@ -367,10 +378,11 @@ function ScrubReadout({ readout }: { readout: ReturnType<typeof readoutAtX> }) {
     { key: 'hr', label: t('HR'), value: readout?.hr != null ? String(Math.round(readout.hr)) : '—', color: COLORS.hr },
     { key: 'elevation', label: t('Elevation'), value: readout?.elevation != null ? `${Math.round(readout.elevation)} ${t('m')}` : '—', color: COLORS.elevation },
     { key: 'grade', label: t('Grade %'), value: readout?.grade != null ? formatGrade(readout.grade) : '—', color: COLORS.grade },
+    { key: 'cadence', label: t('Cadence'), value: cadence != null ? String(Math.round(cadence)) : '—', color: COLORS.cadence },
   ];
   return (
     <div
-      className="grid grid-cols-3 gap-x-2 gap-y-1.5 rounded-xl border border-[var(--g-hair)] px-3 py-2 sm:grid-cols-6"
+      className="g-tile grid grid-cols-4 gap-x-2 gap-y-2 px-3 py-2.5 sm:grid-cols-7"
       style={{ opacity: readout ? 1 : 0.6, transition: 'opacity 120ms' }}
       role="status"
       aria-live="polite"

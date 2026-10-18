@@ -24,6 +24,11 @@ function toPaceClock(secondsPerKm: number) {
   return `${Math.floor(total / 60)}:${padTwo(total % 60)}`;
 }
 
+/** The clock alone ("10:45"), left-to-right isolated, without the unit; for tight spots such as a ring centre. */
+export function formatPaceClock(secondsPerKm: number | null | undefined) {
+  return isPositiveFinite(secondsPerKm) ? ltr(toPaceClock(secondsPerKm)) : EMPTY_METRIC;
+}
+
 export function formatPace(secondsPerKm: number | null | undefined) {
   return isPositiveFinite(secondsPerKm) ? `${ltr(toPaceClock(secondsPerKm))}${UNIT_SPACE}${t('/km')}` : EMPTY_METRIC;
 }

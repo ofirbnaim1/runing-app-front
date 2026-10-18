@@ -1,3 +1,4 @@
+import { AppSelect } from '../glass';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trash2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
@@ -14,6 +15,7 @@ import type { CalendarEvent, CalendarEventType, RacePriority } from '../../api/r
 import type { Athlete, AthleteGroup } from '../../api/planning-contracts';
 import { getPlanningSession } from '../../planning-session';
 import { DateInputField } from '../DateRangeFields';
+import { DurationField } from '../DurationField';
 import { SegmentedControl } from '../glass';
 import { PlanningNotice } from '../planning/WorkoutStructureBar';
 import { scheduleAthleteName } from '../planning/schedule-dialog-state';
@@ -212,17 +214,11 @@ export function CalendarEventDialog({
                     {DISTANCE_PRESETS.map((value) => <option key={value} value={value} />)}
                   </datalist>
                 </label>
-                <label className="g-field">
-                  <span className="g-field-label">{t('Goal time (optional)')}</span>
-                  <input
-                    className="g-input h-11 text-base md:text-[13.5px]"
-                    inputMode="numeric"
-                    value={form.goalTime}
-                    onChange={(e) => patch({ goalTime: e.target.value })}
-                    placeholder="1:45:00"
-                    dir="ltr"
-                  />
-                </label>
+                <DurationField
+                  label={t('Goal time (optional)')}
+                  value={form.goalTime}
+                  onChange={(goalTime) => patch({ goalTime })}
+                />
               </div>
             </>
           ) : null}
@@ -255,16 +251,16 @@ export function CalendarEventDialog({
                 </label>
               ))}
               {form.audience === 'athlete' ? (
-                <select aria-label={t('Athlete')} className="g-input mt-1 h-11 text-base md:text-[13.5px]" value={form.athleteId} onChange={(e) => patch({ athleteId: e.target.value })}>
+                <AppSelect aria-label={t('Athlete')} className="mt-1" value={form.athleteId} onChange={(next) => patch({ athleteId: next })}>
                   <option value="">{t('Choose an athlete')}</option>
                   {sortedAthletes.map((athlete) => <option key={athlete.athleteId} value={athlete.athleteId}>{scheduleAthleteName(athlete)}</option>)}
-                </select>
+                </AppSelect>
               ) : null}
               {form.audience === 'group' ? (
-                <select aria-label={t('Group')} className="g-input mt-1 h-11 text-base md:text-[13.5px]" value={form.groupId} onChange={(e) => patch({ groupId: e.target.value })}>
+                <AppSelect aria-label={t('Group')} className="mt-1" value={form.groupId} onChange={(next) => patch({ groupId: next })}>
                   <option value="">{t('Choose a group')}</option>
                   {sortedGroups.map((group) => <option key={group.groupId} value={group.groupId}>{group.name}</option>)}
-                </select>
+                </AppSelect>
               ) : null}
             </fieldset>
           ) : null}

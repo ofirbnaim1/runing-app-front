@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CalendarCheck, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { getCoachDayReport } from '../api/coach';
+import { getCoachDayReport, markCoachWorkoutSeen } from '../api/coach';
 import { toApiError } from '../api/client';
 import type { CoachDayReportResponse } from '../api/day-report-contracts';
 import { DayAthleteCard, type DayCardAction } from '../components/coach/DayAthleteCard';
@@ -19,6 +19,7 @@ import { getLocale, t, tn } from '../i18n/i18n.ts';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { getPlanningSession } from '../planning-session';
 import { isEndpointUnavailable, toLocalIsoDay } from '../utils/coachGlass';
+import { AppSelect } from '../components/glass';
 import {
   DAY_FILTER_LABELS,
   DAY_FILTERS,
@@ -32,6 +33,9 @@ import {
   getDayTitle,
   getDeviationTone,
   isDaySort,
+  isRunUnseen,
+  isWorkoutUnseen,
+  markRowsSeen,
   isEveningSummary,
   normalizeDayParam,
   shiftDay,
@@ -130,7 +134,20 @@ export function PlanningDay() {
   const completionPercent = summary ? getCompletionPercent(summary) : null;
   const here = buildDayPath(date, todayIso);
 
+  // Opening a finished workout clears its dot at once; the server call is idempotent and best-effort.
+  const markSeen = (action: DayCardAction) => {
+    const target = action.kind === 'run'
+      ? (isRunUnseen(action.run) ? { kind: 'activity' as const, id: action.run.activityId } : null)
+      : (isWorkoutUnseen(action.workout) ? { kind: 'assignment' as const, id: action.workout.assignedWorkoutId } : null);
+    if (!target) return;
+    setState((current) => current.status === 'ready'
+      ? { status: 'ready', data: { ...current.data, athletes: markRowsSeen(current.data.athletes, action.athlete.athleteId, target) } }
+      : current);
+    markCoachWorkoutSeen({ athleteEmail: action.athlete.email, ...target }).catch(() => undefined);
+  };
+
   const openAction = (action: DayCardAction) => {
+    markSeen(action);
     const back = { to: here, label: t('Training day') };
     const common = { clubId, athleteEmail: action.athlete.email, source: 'coach-day-report' };
     if (action.kind === 'run') {
@@ -316,28 +333,26 @@ export function PlanningDay() {
 
               <div className={`grid min-w-0 gap-2 ${hasGroups ? 'grid-cols-2' : 'grid-cols-1'}`}>
                 {hasGroups ? (
-                  <select
-                    className="g-input h-11 min-w-0 text-base md:text-[13.5px]"
+                  <AppSelect className="min-w-0"
                     aria-label={t('Group')}
                     value={groupId}
-                    onChange={(event) => setGroupId(event.target.value)}
+                    onChange={(selectedValue) => setGroupId(selectedValue)}
                   >
                     <option value="">{t('All groups')}</option>
                     {data.groups.map((group) => (
                       <option key={group.groupId} value={group.groupId}>{group.name}</option>
                     ))}
-                  </select>
+                  </AppSelect>
                 ) : null}
-                <select
-                  className="g-input h-11 min-w-0 text-base md:text-[13.5px]"
+                <AppSelect className="min-w-0"
                   aria-label={t('Sort')}
                   value={sort}
-                  onChange={(event) => { if (isDaySort(event.target.value)) setSort(event.target.value); }}
+                  onChange={(selectedValue) => { if (isDaySort(selectedValue)) setSort(selectedValue); }}
                 >
                   {DAY_SORTS.map((option) => (
                     <option key={option.value} value={option.value}>{t(option.label)}</option>
                   ))}
-                </select>
+                </AppSelect>
               </div>
 
               {visible.length === 0 ? (

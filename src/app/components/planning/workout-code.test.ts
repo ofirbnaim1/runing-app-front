@@ -6,6 +6,7 @@ import {
   generateWorkoutCode,
   isWorkoutType,
   normalizeCodeText,
+  inferWorkoutTypeFromName,
   workoutTypePrefix,
 } from './workout-code.ts';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
@@ -34,17 +35,21 @@ const seconds = (value: number, stepType = 'run') => step({ stepType, durationKi
 const repeat = (count: number, children: WorkoutStep[]) => step({ stepType: 'repeat', repeatCount: count, durationValue: null, durationKind: '', durationUnit: '', children });
 
 test('prefixes follow the agreed convention', () => {
-  assert.equal(workoutTypePrefix('easy'), 'EZ');
-  assert.equal(workoutTypePrefix('threshold'), 'TH');
+  assert.equal(workoutTypePrefix('easy'), 'EAS');
+  assert.equal(workoutTypePrefix('threshold'), 'THR');
   assert.equal(workoutTypePrefix('intervals'), 'INT');
   assert.equal(workoutTypePrefix('progression'), 'PRG');
-  assert.equal(workoutTypePrefix('long'), 'LR');
+  assert.equal(workoutTypePrefix('long'), 'LNG');
   assert.equal(workoutTypePrefix('tempo'), 'TMP');
-  assert.equal(workoutTypePrefix('hills'), 'HL');
-  assert.equal(workoutTypePrefix('race'), 'RC');
-  assert.equal(workoutTypePrefix('other'), 'OT');
-  assert.equal(workoutTypePrefix(''), 'OT');
-  assert.equal(workoutTypePrefix('swimming'), 'OT');
+  assert.equal(workoutTypePrefix('hills'), 'HIL');
+  assert.equal(workoutTypePrefix('race'), 'RAC');
+  assert.equal(workoutTypePrefix('recovery'), 'REC');
+  assert.equal(workoutTypePrefix('fartlek'), 'FRT');
+  assert.equal(workoutTypePrefix('strides'), 'STR');
+  assert.equal(workoutTypePrefix('test'), 'TST');
+  assert.equal(workoutTypePrefix('other'), 'WRK');
+  assert.equal(workoutTypePrefix(''), 'WRK');
+  assert.equal(workoutTypePrefix('swimming'), 'WRK');
   assert.equal(isWorkoutType('hills'), true);
   assert.equal(isWorkoutType('nope'), false);
 });
@@ -59,8 +64,8 @@ test('intervals: main repeat of distance reps adds the session distance', () => 
 });
 
 test('threshold and hills: time based reps show no total', () => {
-  assert.equal(generateWorkoutCode('threshold', [minutes(15, 'warmup'), repeat(3, [minutes(10), minutes(2, 'recover')])]), 'TH · 3×10′');
-  assert.equal(generateWorkoutCode('hills', [minutes(10, 'warmup'), repeat(8, [seconds(60), seconds(90, 'recover')])]), 'HL · 8×60″');
+  assert.equal(generateWorkoutCode('threshold', [minutes(15, 'warmup'), repeat(3, [minutes(10), minutes(2, 'recover')])]), 'THR · 3×10′');
+  assert.equal(generateWorkoutCode('hills', [minutes(10, 'warmup'), repeat(8, [seconds(60), seconds(90, 'recover')])]), 'HIL · 8×60″');
 });
 
 test('reps over a kilometre are written in K and mixed work legs are joined', () => {
@@ -71,23 +76,23 @@ test('reps over a kilometre are written in K and mixed work legs are joined', ()
 
 test('without a repeat block: total distance, else total time', () => {
   assert.equal(generateWorkoutCode('progression', [km(3), km(5), km(4)]), 'PRG · 12K');
-  assert.equal(generateWorkoutCode('long', [km(18)]), 'LR · 18K');
-  assert.equal(generateWorkoutCode('easy', [minutes(45)]), 'EZ · 45′');
-  assert.equal(generateWorkoutCode('easy', [km(8.5)]), 'EZ · 8.5K');
+  assert.equal(generateWorkoutCode('long', [km(18)]), 'LNG · 18K');
+  assert.equal(generateWorkoutCode('easy', [minutes(45)]), 'EAS · 45′');
+  assert.equal(generateWorkoutCode('easy', [km(8.5)]), 'EAS · 8.5K');
   assert.equal(generateWorkoutCode('tempo', [minutes(10, 'warmup'), minutes(20), minutes(10, 'cooldown')]), 'TMP · 40′');
 });
 
 test('nested repeats multiply the counts; the biggest block wins', () => {
   assert.equal(generateWorkoutCode('intervals', [repeat(3, [repeat(4, [meters(400), meters(200, 'recover')]), minutes(3, 'recover')])]), 'INT · 12×400 · 7.2K');
   const two = [repeat(2, [minutes(5), minutes(1, 'recover')]), repeat(6, [minutes(1), minutes(1, 'recover')])];
-  assert.equal(generateWorkoutCode('threshold', two), 'TH · 2×5′');
+  assert.equal(generateWorkoutCode('threshold', two), 'THR · 2×5′');
 });
 
 test('empty or unmeasurable workouts give the bare prefix', () => {
-  assert.equal(generateWorkoutCode('easy', []), 'EZ');
-  assert.equal(generateWorkoutCode('easy', null), 'EZ');
-  assert.equal(generateWorkoutCode('race', [step({ durationValue: null })]), 'RC');
-  assert.equal(generateWorkoutCode('', [km(5)]), 'OT · 5K');
+  assert.equal(generateWorkoutCode('easy', []), 'EAS');
+  assert.equal(generateWorkoutCode('easy', null), 'EAS');
+  assert.equal(generateWorkoutCode('race', [step({ durationValue: null })]), 'RAC');
+  assert.equal(generateWorkoutCode('', [km(5)]), 'WRK · 5K');
 });
 
 test('duration and distance formatting', () => {
@@ -105,4 +110,32 @@ test('search text flattens the typographic marks', () => {
   assert.equal(normalizeCodeText('INT · 6×800 · 5K'), 'int 6x800 5k');
   assert.equal(normalizeCodeText("TH · 3×10′"), "th 3x10'");
   assert.equal(normalizeCodeText(null), '');
+});
+
+test('an untyped or "other" workout takes its code prefix from its name, never "OT"', () => {
+  const steps = [meters(1500), meters(1500)];
+  assert.equal(generateWorkoutCode('other', steps, 'Intervals 1500*5'), 'INT · 3K');
+  assert.equal(generateWorkoutCode('', steps, 'Intervals 1500*5'), 'INT · 3K');
+  assert.equal(generateWorkoutCode('other', [km(18)], 'Sunday long run'), 'LNG · 18K');
+  assert.equal(generateWorkoutCode('other', [km(10)], 'ריצה ארוכה'), 'LNG · 10K');
+  assert.equal(generateWorkoutCode('other', [km(8)], 'אינטרוולים 6 על 800'), 'INT · 8K');
+  assert.equal(generateWorkoutCode('', [km(6)], 'Fartlek'), 'FRT · 6K');
+  assert.equal(generateWorkoutCode('', [km(6)], 'Recovery jog'), 'REC · 6K');
+  assert.equal(generateWorkoutCode('', [km(6)], 'בוחן 3000'), 'TST · 6K');
+  assert.equal(generateWorkoutCode('other', [repeat(5, [meters(1500), minutes(1.5, 'recover')])], 'Track'), 'INT · 5×1.5K · 7.5K');
+});
+
+test('a specific chosen type always wins over the name', () => {
+  assert.equal(generateWorkoutCode('tempo', [km(6)], 'Intervals 1500*5'), 'TMP · 6K');
+});
+
+test('names are recognised in English and Hebrew', () => {
+  assert.equal(inferWorkoutTypeFromName('Strides 6x100'), 'strides');
+  assert.equal(inferWorkoutTypeFromName('Hill repeats'), 'hills');
+  assert.equal(inferWorkoutTypeFromName('Threshold 3x10'), 'threshold');
+  assert.equal(inferWorkoutTypeFromName('ריצת סף'), 'threshold');
+  assert.equal(inferWorkoutTypeFromName('טמפו 40'), 'tempo');
+  assert.equal(inferWorkoutTypeFromName('Easy 45'), 'easy');
+  assert.equal(inferWorkoutTypeFromName('Morning'), null);
+  assert.equal(inferWorkoutTypeFromName(''), null);
 });

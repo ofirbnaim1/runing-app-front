@@ -11,8 +11,10 @@ import { readExecutionStatus } from '../api/execution-status';
 import { buildAthleteWorkoutStepItems, type AthleteWorkoutStepItem } from '../components/planning/workout-preview';
 import {
   buildWorkoutStructureSegments,
+  condenseStructureSegments,
   countExpandedSteps,
   findMainTargetPace,
+  structureBarGap,
   type StructureSegmentKind,
 } from '../components/planning/workout-structure';
 import { GlassCard, GlassLoadingState, PageHeader, Ring, StatTile, StatusBadge, ToneBadge } from '../components/glass';
@@ -29,10 +31,11 @@ import { useSession } from '../session-provider';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
 import { withBackNavigation } from '../navigation/backNavigation';
-import { formatAppDate, formatDistanceValue, formatDuration, formatPace } from '../utils/formatters';
+import { formatAppDate, formatDistanceValue, formatDuration, formatPace, formatPaceClock } from '../utils/formatters';
 import { isRunningWorkoutSummary } from '../utils/runningActivities';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 import { GLOSSARY } from '../copy/glossary';
+import { buildEnteredByLine } from '../utils/enteredBy';
 import { t, tn, tk } from '../i18n/i18n.ts';
 
 const SEGMENT_CLASS: Record<StructureSegmentKind, string> = {
@@ -195,6 +198,8 @@ export function ScheduledWorkoutDetails() {
   const steps = workout?.resolvedSteps ?? [];
   const stepItems = useMemo(() => buildAthleteWorkoutStepItems(steps), [steps]);
   const segments = useMemo(() => buildWorkoutStructureSegments(steps), [steps]);
+  // Dozens of steps would be wider than a phone: neighbours merge until the bar fits its card.
+  const barSegments = useMemo(() => condenseStructureSegments(segments), [segments]);
   const mainPace = useMemo(() => findMainTargetPace(steps), [steps]);
   const stepCount = useMemo(() => countExpandedSteps(steps), [steps]);
 
@@ -281,7 +286,9 @@ export function ScheduledWorkoutDetails() {
   const canManageLink = isAthlete && executionStatus !== 'cancelled' && (workout.status || '').toLowerCase() !== 'cancelled';
   // Garmin delivery: athletes get their own wording and the Connect / Reconnect action; coaches never do.
   const delivery = resolveDeliveryStatusUi(workout, { audience: isAthlete ? 'athlete' : 'coach' });
-  const subtitle = [formatAppDate(scheduledDate) || t('Date not set'), coach ? t('assigned by {coach}', { coach }) : ''].filter(Boolean).join(' · ');
+  const subtitle = [formatAppDate(scheduledDate) || t('Date not set'), buildEnteredByLine(coach, workout.sentAt)].filter(Boolean).join(' · ');
+  // The athlete sees the sent time in the subtitle, so the separate "sent" card is hidden for them.
+  const showDeliveryCard = Boolean(delivery) && !(isAthlete && delivery?.state === 'sent');
 
   const openLinkedRun = () => {
     if (!linkedActivityId) return;
@@ -335,7 +342,7 @@ export function ScheduledWorkoutDetails() {
         </div>
       ) : null}
 
-      {delivery ? (
+      {delivery && showDeliveryCard ? (
         <GarminDeliveryStatus delivery={delivery} onAction={isAthlete ? (path) => navigate(path) : undefined} />
       ) : null}
 
@@ -368,11 +375,17 @@ export function ScheduledWorkoutDetails() {
             </div>
 
             {segments.length > 0 ? (
-              <div className="flex h-9 min-w-0 gap-1" role="img" aria-label={t('Structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })}>
-                {segments.map((segment) => (
+              <div
+                className="flex h-9 w-full min-w-0 max-w-full overflow-hidden"
+                style={{ gap: structureBarGap(barSegments.length) }}
+                role="img"
+                aria-label={t('Structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })}
+                data-testid="scheduled-structure-bar"
+              >
+                {barSegments.map((segment) => (
                   <span
                     key={segment.key}
-                    className={cn('min-w-[6px] rounded-[8px]', SEGMENT_CLASS[segment.kind])}
+                    className={cn('min-w-[2px] rounded-[6px]', SEGMENT_CLASS[segment.kind])}
                     style={{ flexGrow: segment.weight, flexBasis: 0 }}
                   />
                 ))}
@@ -401,7 +414,7 @@ export function ScheduledWorkoutDetails() {
                   size={176}
                   strokeWidth={8}
                   tone="partial"
-                  label={formatPace(mainPace.paceSecondsPerKm).replace(/\s*\/km$/, '')}
+                  label={formatPaceClock(mainPace.paceSecondsPerKm)}
                   sub={[mainPace.label, t('/km')].filter(Boolean).join(' · ')}
                   ariaLabel={t('Main target pace {pace}; {percent} percent of the session at this effort', { pace: `${formatPace(mainPace.paceSecondsPerKm)}${mainPace.label ? `, ${mainPace.label}` : ''}`, percent: mainPace.workSharePercent })}
                 />
@@ -420,6 +433,8 @@ export function ScheduledWorkoutDetails() {
               <StatTile size="sm" label={t(GLOSSARY.steps)} value={stepCount > 0 ? String(stepCount) : '—'} />
             </div>
           </GlassCard>
+
+          {executionStatus !== 'cancelled' ? <WorkoutThreadSection kind="assignment" id={workout.assignedWorkoutId || assignedWorkoutId || ''} athleteEmail={athleteEmail} /> : null}
 
           <GlassCard as="section" aria-labelledby="linked-run-title" className="flex min-w-0 flex-col gap-3">
             <h2 className="g-label m-0" id="linked-run-title">{linkedActivityId ? t('Linked run') : t('Your run')}</h2>
@@ -504,7 +519,6 @@ export function ScheduledWorkoutDetails() {
           </div>
         </div>
       </div>
-      {executionStatus !== 'cancelled' ? <WorkoutThreadSection kind="assignment" id={workout.assignedWorkoutId || assignedWorkoutId || ''} athleteEmail={athleteEmail} /> : null}
       {canEdit ? (
         <AssignmentContentEditor
           assignment={editOpen ? workout : null}

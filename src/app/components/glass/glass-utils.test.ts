@@ -10,6 +10,7 @@ import {
   getFirstName,
   getInitials,
   getRovingIndex,
+  ringLabelFontSize,
   HR_ZONE_NAMES,
   toFraction,
   toPercent,
@@ -122,4 +123,22 @@ test('roving focus wraps with arrows, jumps with Home/End and skips disabled opt
   assert.equal(getRovingIndex(2, 'ArrowLeft', 3, disabled), 0);
   assert.equal(getRovingIndex(1, 'Home', 2, (index) => index === 0), 1);
   assert.equal(getRovingIndex(0, 'ArrowRight', 2, () => true), null);
+});
+
+test('a pace such as 10:45 keeps its natural size in the 176px main-pace ring and always fits inside it', () => {
+  const natural = Math.round(176 * 0.2);
+  assert.equal(ringLabelFontSize({ size: 176, strokeWidth: 8, label: '10:45' }), natural);
+  // A label with the unit glued on (what Hebrew produced) shrinks until it fits the inner circle.
+  const long = ringLabelFontSize({ size: 176, strokeWidth: 8, label: "10:45 דק'/ק\"מ" });
+  assert.ok(long < natural);
+  assert.ok(String("10:45 דק'/ק\"מ").length * long * 0.6 <= 176 - 16);
+  // Smaller rings shrink too, never below a readable 11px.
+  for (const size of [64, 80, 104, 128]) {
+    const font = ringLabelFontSize({ size, strokeWidth: 8, label: '10:45' });
+    assert.ok(font >= 11);
+    assert.ok(font === 11 || 5 * font * 0.6 <= size - 16, `size ${size} font ${font}`);
+  }
+  // Isolation marks around a clock do not count as characters; elements keep the default.
+  assert.equal(ringLabelFontSize({ size: 176, strokeWidth: 8, label: '⁦' + '10:45' + '⁩' }), natural);
+  assert.equal(ringLabelFontSize({ size: 120, strokeWidth: 10, label: {} }), 24);
 });

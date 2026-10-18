@@ -32,7 +32,7 @@ export type CalendarWorkoutItem = {
 };
 
 /** Calendar view: week / month grids, or a chronological list of the month. */
-export type CalendarViewMode = 'week' | 'month' | 'list';
+export type CalendarViewMode = 'week' | 'month';
 
 export type CalendarDayCellModel = {
   dayKey: string;

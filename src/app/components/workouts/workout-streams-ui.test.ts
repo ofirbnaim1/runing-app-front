@@ -56,3 +56,26 @@ test('the section shows loading, error with retry and empty states', () => {
   assert.match(section, /No GPS route for this run/);
   assert.match(section, /No route or charts for this run/);
 });
+
+test('the stream chart reads cleanly: values only in the readout, five distinct hues, touch capture released', () => {
+  const charts = read('./WorkoutStreamCharts.tsx');
+  const section = read('./WorkoutStreamsSection.tsx');
+  // The legend chips carry a colour tint, not numbers; the readout bar carries every value, cadence included.
+  assert.ok(charts.includes('chipTint(COLORS[metric])'), 'missing: chipTint on the active chip');
+  assert.doesNotMatch(charts, /\{ltr\(rangeText\(entry\)\)\}/);
+  assert.ok(charts.includes("key: 'cadence', label: t('Cadence')"), 'missing: cadence readout cell');
+  assert.doesNotMatch(charts, /Pace axis is inverted/);
+  // One hue per metric: orchid, coral, amber, mint, periwinkle.
+  const colours = /COLORS: Record<OverlayMetric, string> = \{ pace: '([^']+)', hr: '([^']+)', elevation: '([^']+)', grade: '([^']+)', cadence: '([^']+)' \}/.exec(charts);
+  assert.ok(colours, 'missing: COLORS table');
+  assert.equal(new Set(colours.slice(1)).size, 5, 'two metrics share a colour');
+  // A lifted finger or a browser-initiated cancel releases the capture so the next touch scrubs again.
+  assert.ok(charts.includes('onPointerUp={handleUp}'), 'missing: onPointerUp');
+  assert.ok(charts.includes('onPointerCancel={handleUp}'), 'missing: onPointerCancel');
+  assert.ok(charts.includes('releasePointerCapture'), 'missing: releasePointerCapture');
+  // The chart falls back to the default selection instead of disappearing.
+  assert.ok(charts.includes('build(resolveSelection(null, available))'), 'missing: selection fallback');
+  // Splits: every number column is end-aligned under an end-aligned header; zones carry their bpm range per row.
+  assert.ok(section.includes('<th className="py-2 ps-3 text-end">{t(\'Pace (min/km)\')}</th>'), 'missing: end-aligned pace header');
+  assert.ok(section.includes('ranges={[1, 2, 3, 4, 5].map((zone) => formatZoneRange(stream, zone))}'), 'missing: zone ranges on the legend');
+});

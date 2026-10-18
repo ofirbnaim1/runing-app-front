@@ -121,6 +121,7 @@ import { getPlanningSession } from '../planning-session';
 import { t, tn, tk } from '../i18n/i18n.ts';
 import { toApiError } from '../api/client';
 import { GLOSSARY } from '../copy/glossary';
+import { AppSelect } from '../components/glass';
 
 type FilterState = {
   status: string;
@@ -158,7 +159,6 @@ function emptyFilters(): FilterState {
 
 type AssignmentView = AssignmentsView;
 
-const SELECT_CLASS = 'g-input h-11 text-base md:text-[13.5px]';
 
 const VIEW_OPTIONS: ReadonlyArray<SegmentOption<AssignmentView>> = [
   { value: 'board', label: tk('Week') },
@@ -936,35 +936,35 @@ export function PlanningAssignments() {
         <div className="grid w-full min-w-0 max-w-full grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="g-field">
             <span className="g-field-label">{t('Status')}</span>
-            <select value={filters.status} onChange={(e) => setFilter('status', e.target.value)} className={SELECT_CLASS}>
+            <AppSelect value={filters.status} onChange={(selectedValue) => setFilter('status', selectedValue)}>
               {ASSIGNMENT_STATUS_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   {t(option.label)}
                 </option>
               ))}
-            </select>
+            </AppSelect>
           </label>
           <label className="g-field">
             <span className="g-field-label">{t('Athlete')}</span>
-            <select value={filters.athleteId} onChange={(e) => setFilter('athleteId', e.target.value)} className={SELECT_CLASS}>
+            <AppSelect value={filters.athleteId} onChange={(selectedValue) => setFilter('athleteId', selectedValue)}>
               <option value="">{t('All athletes')}</option>
               {sortedAthletes.map((athlete) => (
                 <option key={athlete.athleteId} value={athlete.athleteId}>
                   {athleteDisplay(athlete)}
                 </option>
               ))}
-            </select>
+            </AppSelect>
           </label>
           <label className="g-field">
             <span className="g-field-label">{t('Group')}</span>
-            <select value={filters.groupId} onChange={(e) => setFilter('groupId', e.target.value)} className={SELECT_CLASS}>
+            <AppSelect value={filters.groupId} onChange={(selectedValue) => setFilter('groupId', selectedValue)}>
               <option value="">{t('All groups')}</option>
               {sortedGroups.map((group) => (
                 <option key={group.groupId} value={group.groupId}>
                   {group.name}
                 </option>
               ))}
-            </select>
+            </AppSelect>
           </label>
           {activeView === 'list' ? (
           <div className="w-full min-w-0 max-w-full sm:col-span-2 lg:col-span-2">
@@ -1087,7 +1087,7 @@ export function PlanningAssignments() {
                         }}
                         className={`flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-g-md text-center ${checked ? 'bg-[image:var(--g-grad)] text-g-on-accent' : selectMode && isDayInSelection(selection, day.date) ? 'bg-g-accent/20 text-g-text' : 'text-g-text-2 hover:bg-white/5'}`}
                       >
-                        <span className="text-[11px] font-semibold uppercase">{info?.weekday.charAt(0)}</span>
+                        <span className="text-[12px] font-semibold uppercase">{info?.weekday.charAt(0)}</span>
                         <span className={`g-num text-lg leading-none ${day.date === today && !checked ? 'text-g-accent' : ''}`}>{info?.day}</span>
                         <span className={`h-1 w-1 rounded-full ${day.groups.length > 0 || eventsOnDate(calendarEvents, day.date).length > 0 ? (checked ? 'bg-g-on-accent' : 'bg-g-accent') : 'bg-transparent'}`} aria-hidden="true" />
                       </button>

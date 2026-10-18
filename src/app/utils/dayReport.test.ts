@@ -161,3 +161,31 @@ test('hub teaser counts today only, skips cancelled and treats unknown as pendin
   assert.deepEqual(summarizeTodayFromUpcoming(upcoming, '2026-10-14'), { total: 5, done: 1, partial: 1, missed: 1, pending: 2 });
   assert.deepEqual(summarizeTodayFromUpcoming(null, '2026-10-14'), { total: 0, done: 0, partial: 0, missed: 0, pending: 0 });
 });
+
+import { isRunUnseen, isWorkoutUnseen, markRowsSeen } from './dayReport.ts';
+
+test('a dot shows only for a run that is explicitly unseen; a missing flag shows nothing', () => {
+  const base = { activityId: 'a1', actualDistanceKm: 5 };
+  assert.equal(isWorkoutUnseen({ ...base, coachSeen: false }), true);
+  assert.equal(isWorkoutUnseen({ ...base, coachSeen: true }), false);
+  assert.equal(isWorkoutUnseen({ ...base }), false);
+  assert.equal(isWorkoutUnseen({ activityId: null, actualDistanceKm: null, coachSeen: false }), false);
+  assert.equal(isWorkoutUnseen({ activityId: 'a1', actualDistanceKm: null, coachSeen: false }), false);
+  assert.equal(isRunUnseen({ coachSeen: false }), true);
+  assert.equal(isRunUnseen({}), false);
+});
+
+test('markRowsSeen clears only the opened workout and recounts', () => {
+  const rows = [{
+    athleteId: 'x', unseenCompletedCount: 2,
+    workouts: [{ assignedWorkoutId: 'w1', activityId: 'a1', actualDistanceKm: 5, coachSeen: false }],
+    unplannedRuns: [{ activityId: 'r1', coachSeen: false }],
+  }] as unknown as CoachDayAthlete[];
+  const next = markRowsSeen(rows, 'x', { kind: 'assignment', id: 'w1' });
+  assert.equal(next[0].workouts[0].coachSeen, true);
+  assert.equal(next[0].unplannedRuns[0].coachSeen, false);
+  assert.equal(next[0].unseenCompletedCount, 1);
+  assert.equal(rows[0].workouts[0].coachSeen, false);
+  const after = markRowsSeen(next, 'x', { kind: 'activity', id: 'r1' });
+  assert.equal(after[0].unseenCompletedCount, 0);
+});

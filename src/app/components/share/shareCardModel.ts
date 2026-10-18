@@ -143,3 +143,33 @@ export function coverRect(imgW: number, imgH: number, cardW: number, cardH: numb
     h,
   };
 }
+
+export type StructureKind = 'easy' | 'work' | 'recovery';
+export interface StructureBarInput { kind: StructureKind; weight: number }
+export interface StructureBar { kind: StructureKind; /** 0..1 of the chart width */ x: number; w: number; /** 0..1 of the chart height */ h: number }
+
+/** Keeps the main set: drops warm-up and cool-down (easy bars before the first and after the last work bar). Without work, everything stays. */
+export function mainSetOf<T extends { kind: StructureKind }>(segments: ReadonlyArray<T>): T[] {
+  const first = segments.findIndex((s) => s.kind === 'work');
+  if (first < 0) return [...segments];
+  let last = first;
+  segments.forEach((s, i) => { if (s.kind === 'work') last = i; });
+  return segments.slice(first, last + 1);
+}
+
+const BAR_HEIGHT: Record<StructureKind, number> = { work: 1, easy: 0.55, recovery: 0.32 };
+
+/** Lays bars left to right across 0..width with a gap between them; widths follow `weight`. */
+export function buildStructureBars(segments: ReadonlyArray<StructureBarInput>, width = 1, gap = 0.012): StructureBar[] {
+  const valid = segments.filter((s) => Number.isFinite(s.weight) && s.weight > 0);
+  if (valid.length === 0) return [];
+  const totalWeight = valid.reduce((sum, s) => sum + s.weight, 0);
+  const usable = Math.max(0, width - gap * (valid.length - 1));
+  let x = 0;
+  return valid.map((s) => {
+    const w = (s.weight / totalWeight) * usable;
+    const bar = { kind: s.kind, x, w, h: BAR_HEIGHT[s.kind] };
+    x += w + gap;
+    return bar;
+  });
+}

@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import test from 'node:test';
+import { isKeyboardField } from '../components/shell/keyboard-field.ts';
+
+const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+
+test('the desktop main panel is not a containing block for fixed descendants', () => {
+  const css = read('src/styles/glass.css');
+  const panel = css.match(/\n\s+\.g-shell-main \{[^}]*\}/g)?.find((rule) => rule.includes('isolation')) ?? '';
+  assert.match(panel, /isolation: isolate/);
+  assert.doesNotMatch(panel, /backdrop-filter/);
+  assert.match(css, /\.g-shell-main::before \{[^}]*backdrop-filter/);
+});
+
+test('page overflow is clipped rather than hidden so sticky and fixed chrome keep their place', () => {
+  const css = read('src/styles/index.css');
+  assert.match(css, /@supports \(overflow: clip\)/);
+  assert.match(css, /html \{[^}]*overscroll-behavior-y: none/);
+  assert.doesNotMatch(read('src/styles/glass.css').match(/\nbody \{[^}]*\}/)?.[0] ?? '', /overflow-x/);
+  assert.match(read('index.html'), /viewport-fit=cover/);
+});
+
+test('floating docks, toasts and bars render in a portal to <body>', () => {
+  for (const file of [
+    'src/app/components/glass/ChipDock.tsx',
+    'src/app/components/profile/UnsavedChanges.tsx',
+    'src/app/components/coach-board/BoardToast.tsx',
+    'src/app/screens/PlanningAthletes.tsx',
+  ]) {
+    assert.match(read(file), /<FixedLayer>/, file);
+  }
+  assert.match(read('src/app/components/shell/FixedLayer.tsx'), /createPortal\(children, document\.body\)/);
+});
+
+test('the bottom nav steps aside while a text field has focus', () => {
+  const nav = read('src/app/components/BottomNav.tsx');
+  assert.match(nav, /focusin/);
+  assert.match(nav, /data-keyboard-open/);
+  const field = (tagName: string, extra: Record<string, unknown> = {}) => ({ tagName, ...extra }) as unknown as Element;
+  assert.equal(isKeyboardField(field('INPUT', { type: 'text' })), true);
+  assert.equal(isKeyboardField(field('INPUT', { type: 'tel' })), true);
+  assert.equal(isKeyboardField(field('INPUT', { type: 'checkbox' })), false);
+  assert.equal(isKeyboardField(field('TEXTAREA')), true);
+  assert.equal(isKeyboardField(field('BUTTON')), false);
+  assert.equal(isKeyboardField(null), false);
+});
+
+test('structure bars condense and clip so a many-step workout never widens the page', () => {
+  for (const file of ['src/app/screens/ScheduledWorkoutDetails.tsx', 'src/app/components/week/WeekEntryCard.tsx']) {
+    const source = read(file);
+    assert.match(source, /condenseStructureSegments\(/, file);
+    assert.match(source, /overflow-hidden/, file);
+    assert.doesNotMatch(source, /min-w-\[6px\]/, file);
+  }
+});
+
+test('the main pace ring shows the clock only, never the localized unit glued to it', () => {
+  const screen = read('src/app/screens/ScheduledWorkoutDetails.tsx');
+  assert.match(screen, /label=\{formatPaceClock\(mainPace\.paceSecondsPerKm\)\}/);
+  assert.match(read('src/app/components/glass/Ring.tsx'), /ringLabelFontSize/);
+});

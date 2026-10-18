@@ -15,6 +15,7 @@ import { shareHe } from './share.ts';
 import { commentsHe } from './comments.ts';
 import { plansHe } from './plans.ts';
 import { rangeEventsHe } from './rangeEvents.ts';
+import { selectHe } from './select.ts';
 import { metricsHe } from './metrics.ts';
 
 // One file per area so parallel work never collides. A key may appear in several files
@@ -36,6 +37,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   comments: commentsHe,
   plans: plansHe,
   rangeEvents: rangeEventsHe,
+  select: selectHe,
   metrics: metricsHe,
 };
 

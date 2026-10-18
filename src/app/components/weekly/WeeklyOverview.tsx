@@ -95,7 +95,7 @@ function DayRow({ day, onOpen }: { day: WeekDaySummary; onOpen: (link: WeekDayLi
           type="button"
           onClick={() => onOpen(link)}
           className="flex min-h-[48px] w-full min-w-0 items-center gap-3 bg-transparent py-2 text-start text-inherit"
-          aria-label={`${t(day.weekday)}: ${title}. ${link.kind === 'run' ? t('Open the run') : t('Open the planned workout')}`}
+          aria-label={`${t(day.weekday)}: ${title}. ${link.kind === 'run' ? t('Workout details') : t('Open the planned workout')}`}
         >
           {content}
         </button>

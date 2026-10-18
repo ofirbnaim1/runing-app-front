@@ -1,6 +1,8 @@
+import { AppSelect } from '../components/glass';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { t, tk, tn } from '../i18n/i18n.ts';
+import { FixedLayer } from '../components/shell/FixedLayer';
 import { ArrowDown, ArrowUp, CalendarPlus, Check, Pencil, Plus, RefreshCw, Search, Trash2, UserRound, Users, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { Card } from '../components/ui/card';
@@ -39,6 +41,7 @@ import {
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { PLAN_SCORE_TEXT_CLASS, PlanScoresInline } from '../components/PlanScores';
+import { isAthleteGarminLinked } from '../utils/athleteDelete';
 import { buildPlanScores, type PlanScores } from '../utils/planScores';
 import { getAttentionLink, getAttentionReasonInfo, getMostUrgentReason, sortReasonsByUrgency } from '../utils/needsAttention';
 import { buildWeekStrip } from '../utils/weekStrip';
@@ -71,6 +74,7 @@ import {
   type RosterView,
   type SortDirection,
 } from '../utils/coachGlass';
+import { REQUIRED_ATHLETE_FIELDS, findMissingRequired, type IdentityFieldErrors } from '../utils/athleteFormValidation';
 
 type AthleteFormState = {
   firstName: string;
@@ -339,7 +343,7 @@ function RosterHandled({ row }: { row: RosterRow }) {
   return (
     <span className="g-small g-muted inline-flex min-w-0 items-center gap-1" data-handled="">
       <Check className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span className="truncate">{t('Handled: {reasons}', { reasons: row.handledReasons.map(describeAttentionReason).join(' · ') })}</span>
+      <span className="break-words">{t('Handled: {reasons}', { reasons: row.handledReasons.map(describeAttentionReason).join(' · ') })}</span>
     </span>
   );
 }
@@ -385,6 +389,9 @@ export function PlanningAthletes() {
   const [selectedProfileImageFile, setSelectedProfileImageFile] = useState<File | null>(null);
   const [pbFieldErrors, setPbFieldErrors] = useState<PbFieldErrors>({});
   const [basePaceError, setBasePaceError] = useState('');
+  // Required-field errors shown under the field itself (the create / edit athlete form).
+  const [identityErrors, setIdentityErrors] = useState<IdentityFieldErrors>({});
+  const formBodyRef = useRef<HTMLDivElement>(null);
   const [actionErrorDialog, setActionErrorDialog] = useState<ActionErrorDialogState>({
     open: false,
     title: '',
@@ -488,6 +495,8 @@ export function PlanningAthletes() {
     () => buildRosterRows(athletes, rosterData?.athletes ?? null, groups),
     [athletes, groups, rosterData],
   );
+  // A connected or expired-but-linked Garmin has stored history that the delete also removes.
+  const deleteTargetHasGarmin = isAthleteGarminLinked(rosterRows.find((row) => row.athleteId === deleteTarget?.athleteId)?.garminStatus);
   const groupChips = useMemo(() => {
     const source = rosterData?.groups?.length
       ? rosterData.groups.map((group) => ({ groupId: group.groupId, name: group.name }))
@@ -616,6 +625,7 @@ export function PlanningAthletes() {
     setFormError('');
     setPbFieldErrors({});
     setBasePaceError('');
+    setIdentityErrors({});
     setSelectedProfileImageFile(null);
     setFormOpen(true);
   };
@@ -626,6 +636,7 @@ export function PlanningAthletes() {
     setFormError('');
     setPbFieldErrors({});
     setBasePaceError('');
+    setIdentityErrors({});
     setSelectedProfileImageFile(null);
     setFormOpen(true);
   };
@@ -710,14 +721,16 @@ export function PlanningAthletes() {
       const email = form.email.trim();
       const displayName = `${firstName} ${lastName}`.trim();
 
-      if (!firstName) throw new Error(t('First name is required.'));
-      if (!lastName) throw new Error(t('Last name is required.'));
-      if (!email) throw new Error(t('Email is required.'));
+      // Every missing required field is marked at once, each under its own input.
+      const missing = findMissingRequired({ firstName, lastName, email, basePace: form.base10kPaceSeconds });
       const base10kPaceSeconds = toNullableInt(form.base10kPaceSeconds, tk('Threshold pace'));
-      if (base10kPaceSeconds == null || base10kPaceSeconds <= 0) {
-        setBasePaceError(t('Threshold pace is required.'));
+      if (Object.keys(missing).length > 0 || base10kPaceSeconds == null || base10kPaceSeconds <= 0) {
+        setIdentityErrors({ firstName: missing.firstName, lastName: missing.lastName, email: missing.email });
+        setBasePaceError(missing.basePace ?? (base10kPaceSeconds == null || base10kPaceSeconds <= 0 ? t('Threshold pace is required.') : ''));
+        window.requestAnimationFrame(() => formBodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
         return;
       }
+      setIdentityErrors({});
 
       let profileImageUrl = (editing?.profileImageUrl ?? '').trim();
       const existingImageObjectKey = extractObjectKey(editing?.profileImageUrl ?? '');
@@ -885,6 +898,24 @@ export function PlanningAthletes() {
     pbMarathonDate: form.marathonDate,
   };
 
+  // The suggested next step under an athlete's name. When nothing is planned it is a link that opens the
+  // scheduling screen with this athlete selected; other steps stay descriptive text.
+  const renderAttentionAction = (row: RosterRow) => {
+    const reason = getMostUrgentReason(row.flags);
+    const text = getAttentionReasonInfo(sortReasonsByUrgency(row.flags)[0]).action;
+    if (reason !== 'no_upcoming_plan') return <span className="g-small break-words text-g-accent">{text}</span>;
+    return (
+      <Link
+        className="g-small inline-flex min-h-[44px] items-center break-words text-g-accent underline-offset-2 hover:underline lg:min-h-0"
+        to={getAttentionLink(reason, row.athleteId).to}
+        state={withBackNavigation({}, rosterBack())}
+        aria-label={`${text}: ${row.name}`}
+      >
+        {text}
+      </Link>
+    );
+  };
+
   const renderRowActions = (row: RosterRow) => {
     const athlete = athleteById.get(row.athleteId);
     // A workout that never reached Garmin gets a direct way to resend it.
@@ -995,11 +1026,12 @@ export function PlanningAthletes() {
           ) : null}
           <label className="flex min-w-0 items-center gap-2">
             <span className="g-small g-sub shrink-0">{t('Sort')}</span>
-            <select
-              className="g-input h-11 min-w-0 text-base md:text-[13.5px]"
+            <AppSelect
+              className="min-w-0"
+              aria-label={t('Sort')}
               value={sortKey}
-              onChange={(event) => {
-                const next = event.target.value as RosterSortKey;
+              onChange={(selected) => {
+                const next = selected as RosterSortKey;
                 setSortKey(next);
                 setSortDirection(defaultSortDirection(next));
               }}
@@ -1007,7 +1039,7 @@ export function PlanningAthletes() {
               {ROSTER_SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>{t(option.label)}</option>
               ))}
-            </select>
+            </AppSelect>
           </label>
         </div>
       </div>
@@ -1099,11 +1131,11 @@ export function PlanningAthletes() {
                           <div className="flex min-w-0 items-center gap-3">
                             <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
                             <div className="flex min-w-0 flex-col">
-                              <span className="truncate text-g-text">{row.name}</span>
+                              <span className="break-words text-g-text">{row.name}</span>
                               {row.flags.length > 0 ? (
                                 <>
-                                  <span className="g-small truncate text-partial">{sortReasonsByUrgency(row.flags).map(describeAttentionReason).join(' · ')}</span>
-                                  <span className="g-small truncate text-g-accent">{getAttentionReasonInfo(sortReasonsByUrgency(row.flags)[0]).action}</span>
+                                  <span className="g-small break-words text-partial">{sortReasonsByUrgency(row.flags).map(describeAttentionReason).join(' · ')}</span>
+                                  {renderAttentionAction(row)}
                                 </>
                               ) : null}
                               <RosterHandled row={row} />
@@ -1155,8 +1187,8 @@ export function PlanningAthletes() {
                     </label>
                     <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
                     <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="g-h3 truncate">{row.name}</span>
-                      <span className="g-small g-muted truncate">{meta || row.email}</span>
+                      <span className="g-h3 break-words">{row.name}</span>
+                      <span className="g-small g-muted break-words">{meta || row.email}</span>
                     </div>
                   </div>
                   <PlanScoresInline scores={scores} />
@@ -1174,7 +1206,7 @@ export function PlanningAthletes() {
                           <AttentionReasonBadge key={flag} reason={flag} />
                         ))}
                       </div>
-                      <span className="g-small text-g-accent">{getAttentionReasonInfo(sortReasonsByUrgency(row.flags)[0]).action}</span>
+                      {renderAttentionAction(row)}
                     </div>
                   ) : null}
                   <RosterHandled row={row} />
@@ -1187,6 +1219,7 @@ export function PlanningAthletes() {
       )}
 
       {selectedIds.size > 0 ? (
+        <FixedLayer>
         <div
           className="g-glass g-dock-floating flex min-w-0 flex-wrap items-center justify-center gap-2 rounded-g-lg border border-g-hair px-3 py-2"
           role="region"
@@ -1207,6 +1240,7 @@ export function PlanningAthletes() {
             {t('Clear')}
           </button>
         </div>
+        </FixedLayer>
       ) : groupChips.length > 0 ? (
         <ChipDock
           ariaLabel={t('Group')}
@@ -1244,15 +1278,15 @@ export function PlanningAthletes() {
           </DialogHeader>
           <label className="g-field">
             <span className="g-field-label">{t('Group')}</span>
-            <select
-              className="g-input h-11 text-base md:text-[13.5px]"
+            <AppSelect
+              aria-label={t('Group')}
               value={groupTargetId}
-              onChange={(event) => { setGroupTargetId(event.target.value); setGroupError(''); }}
+              onChange={(selected) => { setGroupTargetId(selected); setGroupError(''); }}
             >
               {activeGroups.map((group) => (
                 <option key={group.groupId} value={group.groupId}>{group.name}</option>
               ))}
-            </select>
+            </AppSelect>
           </label>
           {groupPlan && describeAddToGroupPreview(groupPlan) ? (
             <p className="g-small g-sub m-0">{describeAddToGroupPreview(groupPlan)}</p>
@@ -1281,9 +1315,14 @@ export function PlanningAthletes() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
+          <div className="space-y-3" ref={formBodyRef}>
+            <p className="g-small g-muted m-0">
+              <span aria-hidden="true" className="text-[var(--g-negative,#ff6b6b)]">*</span> {t('Required field')}
+            </p>
             <AthleteProfileEditorSections
               values={editorValues}
+              requiredFields={REQUIRED_ATHLETE_FIELDS}
+              fieldErrors={identityErrors}
               onFieldChange={(key, value) => {
                 const mapping: Partial<Record<keyof AthleteProfileEditorValues, keyof AthleteFormState>> = {
                   firstName: 'firstName',
@@ -1307,6 +1346,9 @@ export function PlanningAthletes() {
                 const targetKey = mapping[key];
                 if (!targetKey) return;
                 setField(targetKey, value);
+                if (key === 'firstName' || key === 'lastName' || key === 'email') {
+                  setIdentityErrors((current) => (current[key] ? { ...current, [key]: undefined } : current));
+                }
                 if (key === 'basePace') setBasePaceError('');
                 if (key === 'pb5k') setPbFieldErrors((current) => ({ ...current, fiveKm: undefined }));
                 if (key === 'pb10k') setPbFieldErrors((current) => ({ ...current, tenKm: undefined }));
@@ -1384,7 +1426,9 @@ export function PlanningAthletes() {
           <DialogHeader>
             <DialogTitle>{t('Delete athlete?')}</DialogTitle>
             <DialogDescription className="text-g-text-2">
-              {t('This will permanently remove this athlete from the current club.')}
+              {deleteTargetHasGarmin
+                ? t('This will permanently remove this athlete from the current club, disconnect their Garmin and delete their Garmin history.')
+                : t('This will permanently remove this athlete from the current club.')}
             </DialogDescription>
           </DialogHeader>
 

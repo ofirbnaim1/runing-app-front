@@ -65,7 +65,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(html, /data-plan-state="open"/);
     assert.match(html, /data-plan-state="missed"/);
     assert.match(html, /data-plan-state="done"/);
-    assert.match(html, /Open workout/);
+    assert.match(html, /Workout details/);
     assert.match(html, /Plan morning/, 'the linked run shows its plan title');
     assert.match(html, /width:100%/, 'the longest run fills its bar');
     assert.match(html, /width:50%/, 'the shorter run is relative to it');

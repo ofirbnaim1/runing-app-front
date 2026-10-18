@@ -26,7 +26,8 @@ const items = [
 
 test('there is one system folder per workout type, with ids sys:<type>', () => {
   assert.deepEqual(SYSTEM_FOLDERS.map((folder) => folder.id), [
-    'sys:easy', 'sys:threshold', 'sys:intervals', 'sys:progression', 'sys:long', 'sys:tempo', 'sys:hills', 'sys:race', 'sys:other',
+    'sys:easy', 'sys:recovery', 'sys:threshold', 'sys:intervals', 'sys:fartlek', 'sys:progression', 'sys:long', 'sys:tempo', 'sys:hills',
+    'sys:strides', 'sys:test', 'sys:race', 'sys:other',
   ]);
   assert.equal(isSystemFolderId('sys:hills'), true);
   assert.equal(isSystemFolderId('f-track'), false);

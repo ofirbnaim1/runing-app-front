@@ -1,13 +1,15 @@
-import { useId, type ComponentProps } from 'react';
+import { useId, type ComponentProps, type ElementType, type ReactNode } from 'react';
 import { ImagePlus, Upload, X } from 'lucide-react';
 
 import { DateInputField } from '../DateRangeFields';
+import { DurationField } from '../DurationField';
 import { Button } from '../ui/button';
-import { Card } from '../ui/card';
+import { CollapsibleCard, GlassCard } from '../glass';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { formatPace } from '../../utils/formatters';
 import { t } from '../../i18n/i18n.ts';
+import { AppSelect } from '../ui/app-select';
 
 export type AthleteProfileEditorValues = {
   firstName: string;
@@ -38,6 +40,7 @@ export type AthleteProfileEditorValues = {
 };
 
 type PersonalBestErrors = Partial<Record<'pb5k' | 'pb10k' | 'pbHalf' | 'pbMarathon', string>>;
+export type RequiredEditorField = 'firstName' | 'lastName' | 'email' | 'basePace';
 type FieldErrors = Partial<Record<'firstName' | 'lastName' | 'email' | 'phone' | 'address' | 'workplaceName' | 'maxHr' | 'restingHr' | 'lthr' | 'goalTargetTime', string>>;
 /** Status lines under the training anchors, e.g. a value that waits for the coach. */
 type TrainingFieldNotes = Partial<Record<'basePace' | 'maxHr' | 'restingHr' | 'lthr', string>>;
@@ -61,6 +64,8 @@ type AthleteProfileEditorSectionsProps = {
   basePaceError?: string;
   personalBestErrors?: PersonalBestErrors;
   fieldErrors?: FieldErrors;
+  /** Fields that must be filled: their label gets a red asterisk and `aria-required`. */
+  requiredFields?: ReadonlyArray<RequiredEditorField>;
   showDisplayNamePreview?: boolean;
   displayNameLabel?: string;
   displayNameFallback?: string;
@@ -80,7 +85,44 @@ type AthleteProfileEditorSectionsProps = {
   showImageSection?: boolean;
   /** `glass` renders the cards with the Glass surface classes (Profile screen). Default `legacy`. */
   surface?: 'legacy' | 'glass';
+  /** Glass only: each card folds away (closed by default, the choice is remembered). Default off. */
+  collapsibleCards?: boolean;
 };
+
+type EditorCardProps = {
+  cardId: string;
+  title: string;
+  description?: string;
+  collapsible: boolean;
+  hasError?: boolean;
+  className: string;
+  anchorId?: string;
+  Surface: ElementType;
+  titleClass: string;
+  children: ReactNode;
+};
+
+/** One titled card of the editor: a plain surface, or a collapsible glass card when asked. */
+function EditorCard({ cardId, title, description, collapsible, hasError, className, anchorId, Surface, titleClass, children }: EditorCardProps) {
+  if (collapsible) {
+    return (
+      <CollapsibleCard cardId={anchorId ?? `profile-card-${cardId}`} storageId={`profile.${cardId}`} title={title} description={description} forceOpen={hasError}>
+        {children}
+      </CollapsibleCard>
+    );
+  }
+  return (
+    <Surface className={className} id={anchorId}>
+      {description ? (
+        <div>
+          <p className={titleClass}>{title}</p>
+          <p className="text-xs text-g-muted">{description}</p>
+        </div>
+      ) : <p className={titleClass}>{title}</p>}
+      {children}
+    </Surface>
+  );
+}
 
 // Glass look for the shadcn Input (its own utilities beat the layered g-input class).
 const GLASS_INPUT_CLASS = 'h-[46px] rounded-g-sm border-g-hair bg-black/30 px-3.5 text-[13.5px] text-g-text shadow-[inset_0_1px_2px_rgba(0,0,0,0.45)]';
@@ -113,6 +155,7 @@ export function AthleteProfileEditorSections({
   basePaceError,
   personalBestErrors,
   fieldErrors,
+  requiredFields = [],
   showDisplayNamePreview = true,
   displayNameLabel,
   displayNameFallback,
@@ -128,10 +171,18 @@ export function AthleteProfileEditorSections({
   showHeartRateTrainingFields = false,
   showImageSection = true,
   surface = 'legacy',
+  collapsibleCards = false,
 }: AthleteProfileEditorSectionsProps) {
   const displayNamePreview = [values.firstName.trim(), values.lastName.trim()].filter(Boolean).join(' ').trim();
   const uid = useId();
   const glass = surface === 'glass';
+  const collapsible = glass && collapsibleCards;
+  const errorKeys = Object.keys(fieldErrors ?? {});
+  const runningErrorKeys = ['maxHr', 'restingHr', 'lthr'];
+  const personalHasError = errorKeys.some((k) => !runningErrorKeys.includes(k) && k !== 'goalTargetTime');
+  const runningHasError = Boolean(basePaceError) || errorKeys.some((k) => runningErrorKeys.includes(k));
+  const bestsHasError = Object.keys(personalBestErrors ?? {}).length > 0;
+  const goalHasError = Boolean(fieldErrors?.goalTargetTime);
   // Glass cards are plain divs: the shadcn Card utilities (bg-card, rounded-xl) would beat g-glass / g-card.
   const Surface = glass ? GlassSurfaceDiv : Card;
   const inputClass = glass ? GLASS_INPUT_CLASS : LEGACY_INPUT_CLASS;
@@ -140,11 +191,22 @@ export function AthleteProfileEditorSections({
   const errorClass = glass ? 'text-xs text-[var(--g-negative)]' : 'text-xs text-red-300';
   const fieldId = (key: string) => `${uid}-${key}`;
   // id + error wiring for an input; the error paragraph uses `${id}-error`.
+  const isRequired = (key: string) => (requiredFields as ReadonlyArray<string>).includes(key);
   const field = (key: string, error?: string) => ({
     id: fieldId(key),
+    'aria-required': isRequired(key) ? true : undefined,
     'aria-invalid': error ? true : undefined,
     'aria-describedby': error ? `${fieldId(key)}-error` : undefined,
   });
+  // Red asterisk after the label of a required field; the screen reader hears "required" instead of "star".
+  const requiredMark = (key: string) => (isRequired(key)
+    ? (
+      <>
+        <span aria-hidden="true" className="ms-0.5 text-[var(--g-negative,#ff6b6b)]" data-testid={`required-${key}`}>*</span>
+        <span className="sr-only">{t('(required)')}</span>
+      </>
+    )
+    : null);
   const errorText = (key: string, error?: string) => (error
     ? <p id={`${fieldId(key)}-error`} className={errorClass} role="alert">{error}</p>
     : null);
@@ -155,7 +217,7 @@ export function AthleteProfileEditorSections({
   return (
     <>
       {showImageSection ? (
-      <Card className="border-g-hair bg-white/[0.04] p-3 space-y-2">
+      <GlassCard variant="tile" padding="sm" className="space-y-2">
         <p className="text-sm font-semibold">{t('Profile Image')}</p>
         <div className="rounded-lg border border-dashed border-g-hair bg-white/[0.04] p-3">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
@@ -197,7 +259,7 @@ export function AthleteProfileEditorSections({
             </div>
           </div>
         </div>
-      </Card>
+      </GlassCard>
       ) : null}
 
       {showDisplayNamePreview ? (
@@ -209,21 +271,20 @@ export function AthleteProfileEditorSections({
         </Surface>
       ) : null}
 
-      <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')}>
-        <p className={titleClass}>{t('Personal Details')}</p>
+      <EditorCard cardId="personal" title={t('Personal Details')} collapsible={collapsible} hasError={personalHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')} Surface={Surface} titleClass={titleClass}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId('firstName')}>{t('First name')}</Label>
+            <Label htmlFor={fieldId('firstName')}>{t('First name')}{requiredMark('firstName')}</Label>
             <Input {...field('firstName', fieldErrors?.firstName)} value={values.firstName} onChange={(e) => onFieldChange('firstName', e.target.value)} className={inputClass} />
             {errorText('firstName', fieldErrors?.firstName)}
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor={fieldId('lastName')}>{t('Last name')}</Label>
+            <Label htmlFor={fieldId('lastName')}>{t('Last name')}{requiredMark('lastName')}</Label>
             <Input {...field('lastName', fieldErrors?.lastName)} value={values.lastName} onChange={(e) => onFieldChange('lastName', e.target.value)} className={inputClass} />
             {errorText('lastName', fieldErrors?.lastName)}
           </div>
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor={fieldId('email')}>{t('Email')}</Label>
+            <Label htmlFor={fieldId('email')}>{t('Email')}{requiredMark('email')}</Label>
             <Input type="email" autoComplete="email" {...field('email', fieldErrors?.email)} value={values.email} onChange={(e) => onFieldChange('email', e.target.value)} className={inputClass} />
             {emailNote ? <p className={glass ? 'text-xs text-[var(--g-warning)]' : 'text-xs text-red-300'}>{emailNote}</p> : null}
             {errorText('email', fieldErrors?.email)}
@@ -259,14 +320,13 @@ export function AthleteProfileEditorSections({
             </div>
           ) : null}
         </div>
-      </Surface>
+      </EditorCard>
 
       {showAthleteFields ? (
         <>
-          <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-2')} id={glass ? 'running-details' : undefined}>
-            <p className={titleClass}>{t('Running Details')}</p>
+          <EditorCard cardId="running" title={t('Running Details')} collapsible={collapsible} hasError={runningHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-2')} anchorId={glass ? 'running-details' : undefined} Surface={Surface} titleClass={titleClass}>
             {runningDetailsNote ? <p className="text-xs text-g-muted">{runningDetailsNote}</p> : null}
-            <Label htmlFor={fieldId('basePace')}>{t('Threshold pace')}</Label>
+            <Label htmlFor={fieldId('basePace')}>{t('Threshold pace')}{requiredMark('basePace')}</Label>
             {basePaceInputMode === 'text' ? (
               <Input
                 {...field('basePace', basePaceError)}
@@ -276,11 +336,10 @@ export function AthleteProfileEditorSections({
                 className={inputClass}
               />
             ) : (
-              <select
+              <AppSelect
                 {...field('basePace', basePaceError)}
                 value={values.basePace}
-                onChange={(e) => onFieldChange('basePace', e.target.value)}
-                className="h-10 w-full rounded-md border border-g-hair bg-white/[0.04] px-3 text-base text-g-text md:text-sm"
+                onChange={(selectedValue) => onFieldChange('basePace', selectedValue)} className="w-full"
               >
                 <option value="">{t('Select threshold pace')}</option>
                 {basePaceOptions.map((seconds) => (
@@ -288,7 +347,7 @@ export function AthleteProfileEditorSections({
                     {formatPaceOption(seconds)}
                   </option>
                 ))}
-              </select>
+              </AppSelect>
             )}
             {basePaceNote ? <p className="text-xs text-g-muted">{basePaceNote}</p> : null}
             {trainingNote('basePace')}
@@ -325,13 +384,9 @@ export function AthleteProfileEditorSections({
                 {errorText('maxHr', fieldErrors?.maxHr)}
               </>
             )}
-          </Surface>
+          </EditorCard>
 
-          <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')}>
-            <div>
-              <p className={titleClass}>{t('Personal Bests')}</p>
-              <p className="text-xs text-g-muted">{personalBestsNote ?? t('Use the format shown under each race. Leave optional results empty if unknown.')}</p>
-            </div>
+          <EditorCard cardId="bests" title={t('Personal Bests')} description={personalBestsNote ?? t('Use the format shown under each race. Leave optional results empty if unknown.')} collapsible={collapsible} hasError={bestsHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')} Surface={Surface} titleClass={titleClass}>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor={fieldId('pb5k')}>{t('5K PB')}</Label>
@@ -370,14 +425,10 @@ export function AthleteProfileEditorSections({
                 {errorText('pbMarathon', personalBestErrors?.pbMarathon)}
               </div>
             </div>
-          </Surface>
+          </EditorCard>
 
           {showGoalFields ? (
-            <Surface className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')}>
-              <div>
-                <p className={titleClass}>{t('Next Goal')}</p>
-                <p className="text-xs text-g-muted">{t('Set the race or target shown on your Dashboard.')}</p>
-              </div>
+            <EditorCard cardId="goal" title={t('Next Goal')} description={t('Set the race or target shown on your Dashboard.')} collapsible={collapsible} hasError={goalHasError} className={cardClass('border-g-hair bg-white/[0.04] p-3 space-y-3')} Surface={Surface} titleClass={titleClass}>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor={fieldId('goalName')}>{t('Goal name')}</Label>
@@ -398,19 +449,18 @@ export function AthleteProfileEditorSections({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label htmlFor={fieldId('goalTargetTime')}>{t('Target time')}</Label>
-                  <Input
-                    {...field('goalTargetTime', fieldErrors?.goalTargetTime)}
+                  <DurationField
+                    label={t('Target time')}
                     value={values.goalTargetTime ?? ''}
-                    onChange={(event) => onFieldChange('goalTargetTime', event.target.value)}
+                    onChange={(value) => onFieldChange('goalTargetTime', value)}
                     placeholder="1:55:00"
-                    className={inputClass}
+                    invalid={Boolean(fieldErrors?.goalTargetTime)}
                   />
                   <p className="text-xs text-g-muted">{t('Use h:mm:ss or mm:ss, for example 1:55:00. Leave empty if unknown.')}</p>
                   {errorText('goalTargetTime', fieldErrors?.goalTargetTime)}
                 </div>
               </div>
-            </Surface>
+            </EditorCard>
           ) : null}
         </>
       ) : null}

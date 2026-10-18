@@ -481,7 +481,7 @@ function BoardChipButton({
             <span className="line-clamp-2 min-w-0 flex-1 break-words text-[12.5px] font-semibold leading-tight text-g-text">{chip.name}</span>
             {chip.isKey ? <Star className="mt-0.5 h-3 w-3 shrink-0 fill-current text-partial" aria-hidden="true" /> : null}
           </span>
-          <span className={`inline-flex min-w-0 items-center gap-1 text-[11px] font-medium ${TONE_TEXT[chip.tone]}`}>
+          <span className={`inline-flex min-w-0 items-center gap-1 text-[12px] font-medium ${TONE_TEXT[chip.tone]}`}>
             <span className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT[chip.tone]}`} aria-hidden="true" />
             <span className="truncate">{chip.statusLabel}</span>
           </span>

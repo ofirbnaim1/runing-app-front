@@ -191,9 +191,10 @@ export function AthleteWeek() {
     });
   };
 
-  const openRun = (entry: WeekEntry) => {
-    if (!entry.actual) return;
-    navigate(`/workout/${entry.actual.activityId}`, {
+  const openRun = (entry: WeekEntry, activityId?: string) => {
+    const targetId = activityId || entry.actual?.activityId;
+    if (!targetId) return;
+    navigate(`/workout/${targetId}`, {
       state: withBackNavigation({
         workoutTitle: entry.title,
         comparisonAvailable: false,

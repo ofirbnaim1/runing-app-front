@@ -109,7 +109,8 @@ test('a failed delivery links to the athlete scheduled workouts so the coach can
   assert.deepEqual(getAttentionLink('missed_workouts', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
   assert.deepEqual(getAttentionLink(null, 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
   // Nothing planned: the athlete page, where "Assign workout" schedules for them.
-  assert.deepEqual(getAttentionLink('no_upcoming_plan', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Schedule' });
+  assert.deepEqual(getAttentionLink('no_upcoming_plan', 'a1'), { to: '/planning/assignments?athleteId=a1', label: 'Schedule' });
   assert.deepEqual(getAttentionLink('pain_reported', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
+  assert.deepEqual(getAttentionLink('new_comment', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=conversation', label: 'Open the conversation' });
   assert.deepEqual(getAttentionLink('load_spike', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
 });

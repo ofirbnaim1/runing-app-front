@@ -16,7 +16,7 @@ self.addEventListener('push', function (event) {
   var tag = typeof data.tag === 'string' && data.tag ? data.tag : undefined;
   // Browsers (and iOS in particular) require every push to show a notification.
   event.waitUntil(
-    self.registration.showNotification(data.title || 'RunCompare', {
+    self.registration.showNotification(data.title || 'RunningApp', {
       body: data.body || '',
       icon: PUSH_ICON,
       badge: PUSH_ICON,

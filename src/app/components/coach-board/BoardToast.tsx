@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { FixedLayer } from '../shell/FixedLayer';
 import { t } from '../../i18n/i18n.ts';
 import { Undo2, X } from 'lucide-react';
 
@@ -23,6 +24,7 @@ export function BoardToast({ toast, onDismiss }: { toast: BoardToastState | null
 
   if (!toast) return null;
   return (
+    <FixedLayer>
     <div
       className="fixed inset-x-4 bottom-24 z-[70] mx-auto flex max-w-md min-w-0 items-center gap-2 rounded-g-md border border-g-hair bg-g-bg/95 px-4 py-2 shadow-lg backdrop-blur lg:bottom-6"
       role={toast.tone === 'error' ? 'alert' : 'status'}
@@ -39,5 +41,6 @@ export function BoardToast({ toast, onDismiss }: { toast: BoardToastState | null
         <X aria-hidden="true" />
       </button>
     </div>
+    </FixedLayer>
   );
 }

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { cn } from '../ui/utils';
-import { computeRingGeometry } from './glass-utils.ts';
+import { computeRingGeometry, ringLabelFontSize } from './glass-utils.ts';
 
 /** `actual` is the orchid data series (km run); use good / partial / bad for a status. */
 export type RingTone = 'actual' | 'planned' | 'partial' | 'missed' | 'accent' | 'good' | 'bad';
@@ -34,7 +34,8 @@ const TONE_STROKE: Record<RingTone, string> = {
 
 export function Ring({ value, max = 100, size = 120, strokeWidth = 10, tone = 'actual', label, sub, ariaLabel, className }: RingProps) {
   const geometry = computeRingGeometry({ value, max, size, strokeWidth });
-  const labelSize = Math.max(14, Math.round(size * 0.2));
+  const labelSize = ringLabelFontSize({ size, strokeWidth, label });
+  const innerWidth = Math.max(0, size - 2 * strokeWidth - 12);
 
   return (
     <div className={cn('relative inline-grid shrink-0 place-items-center', className)} style={{ width: size, height: size }} data-glass="ring">
@@ -56,8 +57,8 @@ export function Ring({ value, max = 100, size = 120, strokeWidth = 10, tone = 'a
       </svg>
       {label || sub ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center" aria-hidden="true">
-          {label ? <span className="g-num leading-none" style={{ fontSize: labelSize }}>{label}</span> : null}
-          {sub ? <span className="g-small g-muted mt-1">{sub}</span> : null}
+          {label ? <span className="g-num whitespace-nowrap leading-none" style={{ fontSize: labelSize, maxWidth: innerWidth }}>{label}</span> : null}
+          {sub ? <span className="g-small g-muted mt-1 leading-tight" style={{ maxWidth: innerWidth, textWrap: 'balance' }}>{sub}</span> : null}
         </div>
       ) : null}
     </div>

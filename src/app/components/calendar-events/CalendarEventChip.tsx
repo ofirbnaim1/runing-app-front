@@ -39,19 +39,19 @@ export function CalendarEventChip({ event, today, compact = false, onClick, pref
     <>
       <CalendarEventIcon type={event.type} className={event.type === 'race' ? 'text-partial' : undefined} />
       {event.type === 'race' && event.racePriority ? (
-        <span className="g-num inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-[4px] bg-partial/25 px-1 text-[10px] font-bold leading-none text-g-text" aria-hidden="true">
+        <span className="g-num inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-[4px] bg-partial/25 px-1 text-[12px] font-bold leading-none text-g-text" aria-hidden="true">
           {event.racePriority}
         </span>
       ) : null}
       <span className={cn('min-w-0 flex-1 truncate text-start', compact && 'hidden sm:inline')}>
         {prefix ? `${prefix}: ` : ''}{eventChipText(event)}
       </span>
-      {countdown ? <span className="g-num hidden shrink-0 text-[10.5px] opacity-80 lg:inline">{countdown}</span> : null}
-      {pending ? <span className="shrink-0 text-[10.5px] font-semibold text-partial" aria-hidden="true">{t('Pending')}</span> : null}
+      {countdown ? <span className="g-num hidden shrink-0 text-[12px] opacity-80 lg:inline">{countdown}</span> : null}
+      {pending ? <span className="shrink-0 text-[12px] font-semibold text-partial" aria-hidden="true">{t('Pending')}</span> : null}
     </>
   );
   const baseClass = cn(
-    'inline-flex min-h-7 w-full min-w-0 max-w-full items-center gap-1.5 rounded-g-sm border px-1.5 py-1 text-[11.5px] font-medium leading-tight',
+    'inline-flex min-h-7 w-full min-w-0 max-w-full items-center gap-1.5 rounded-g-sm border px-1.5 py-1 text-[12px] font-medium leading-tight',
     TYPE_STYLE[event.type],
     pending && 'border-dashed',
     className,

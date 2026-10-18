@@ -41,7 +41,7 @@ export function resolveAssignmentRowLink(
     return {
       kind: 'result',
       to: `/workout/${encodeURIComponent(activityId)}`,
-      label: t('View result'),
+      label: t('Workout details'),
       state: withBackNavigation({
         workoutTitle: assignment.name?.trim() || null,
         comparisonAvailable: Boolean(plannedWorkoutKey),

@@ -24,6 +24,7 @@ import {
   type RepeatQuickField,
 } from './repeat-block';
 import { GLOSSARY } from '../../copy/glossary';
+import { AppSelect } from '../ui/app-select';
 
 const STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown', 'repeat'] as const;
 const CHILD_STEP_TYPES = ['warmup', 'run', 'recover', 'rest', 'cooldown'] as const;
@@ -548,10 +549,9 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-g-md border border-g-hair-soft bg-black/20 p-3">
       <Field label={t('Target')}>
-        <select
+        <AppSelect
           value={selectableMode}
-          onChange={(e) => updateMode(e.target.value)}
-          className={FIELD_CONTROL_CLASS}
+          onChange={(selectedValue) => updateMode(selectedValue)}
         >
           <option value="none">{t('No target')}</option>
           <option value="custom_pace">{t('Custom pace')}</option>
@@ -569,7 +569,7 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
               </option>
             ))}
           </optgroup>
-        </select>
+        </AppSelect>
       </Field>
 
       {target.mode === 'vdot' ? (
@@ -620,21 +620,20 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
       {target.mode === 'pace_offset' ? (
         <div className="grid grid-cols-2 gap-3">
           <Field label={t('Direction')}>
-            <select
+            <AppSelect
               value={target.paceDirection}
-              onChange={(e) =>
+              onChange={(selectedValue) =>
                 onChange(
                   formatTarget({
                     ...target,
-                    paceDirection: e.target.value as 'faster' | 'slower',
+                    paceDirection: selectedValue as 'faster' | 'slower',
                   }),
                 )
               }
-              className={FIELD_CONTROL_CLASS}
             >
               <option value="faster">{t('Faster')}</option>
               <option value="slower">{t('Slower')}</option>
-            </select>
+            </AppSelect>
           </Field>
           <Field label={t('Seconds')}>
             <BufferedNumberInput
@@ -699,21 +698,20 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
       {target.mode === 'heart_rate_bpm' ? (
         <div className="flex flex-col gap-3">
           <Field label={t('Target style')}>
-            <select
+            <AppSelect
               value={target.useHeartRateRange ? 'range' : 'single'}
-              onChange={(e) =>
+              onChange={(selectedValue) =>
                 onChange(
                   formatTarget({
                     ...target,
-                    useHeartRateRange: e.target.value === 'range',
+                    useHeartRateRange: selectedValue === 'range',
                   }),
                 )
               }
-              className={FIELD_CONTROL_CLASS}
             >
               <option value="single">{t('Single BPM')}</option>
               <option value="range">{t('BPM range')}</option>
-            </select>
+            </AppSelect>
           </Field>
 
           {target.useHeartRateRange ? (
@@ -774,24 +772,23 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
 
       {target.mode === 'effort' ? (
         <Field label={t('Effort level')}>
-          <select
+          <AppSelect
             value={target.effortLevel}
-            onChange={(e) =>
+            onChange={(selectedValue) =>
               onChange(
                 formatTarget({
                   ...target,
-                  effortLevel: e.target.value as CoachEffortLevel,
+                  effortLevel: selectedValue as CoachEffortLevel,
                 }),
               )
             }
-            className={FIELD_CONTROL_CLASS}
           >
             {COACH_EFFORT_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {t(option.label)}
               </option>
             ))}
-          </select>
+          </AppSelect>
         </Field>
       ) : null}
 
@@ -1096,74 +1093,71 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                   <>
                     <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                       <Field label={t('Step type')}>
-                        <select
+                        <AppSelect
                           value={step.stepType}
-                          onChange={(e) =>
+                          onChange={(selectedValue) =>
                             updateStep(index, (current) => {
-                              if (e.target.value === 'repeat' && (current.children ?? []).length === 0) {
+                              if (selectedValue === 'repeat' && (current.children ?? []).length === 0) {
                                 // Same starting block as "Add repeat block".
                                 const block = createDefaultRepeatBlock();
                                 return { ...current, stepType: 'repeat', repeatCount: block.repeatCount, children: block.children };
                               }
                               return {
                                 ...current,
-                                stepType: e.target.value,
-                                repeatCount: e.target.value === 'repeat' ? current.repeatCount ?? MIN_REPEAT_COUNT : null,
-                                children: e.target.value === 'repeat' ? current.children : [],
+                                stepType: selectedValue,
+                                repeatCount: selectedValue === 'repeat' ? current.repeatCount ?? MIN_REPEAT_COUNT : null,
+                                children: selectedValue === 'repeat' ? current.children : [],
                               };
                             })
                           }
-                          className={FIELD_CONTROL_CLASS}
                         >
                           {STEP_TYPES.map((value) => (
                             <option key={value} value={value}>
                               {optionLabel(STEP_TYPE_LABELS, value)}
                             </option>
                           ))}
-                        </select>
+                        </AppSelect>
                       </Field>
 
                       {!isRepeat ? (
                         <>
                           <Field label={t('Advancement')}>
-                            <select
+                            <AppSelect
                               value={step.advancementType}
-                              onChange={(e) =>
+                              onChange={(selectedValue) =>
                                 updateStep(index, (current) =>
-                                  e.target.value === 'lap_button_press'
+                                  selectedValue === 'lap_button_press'
                                     ? toLapButtonPressStep(current)
-                                    : { ...current, advancementType: e.target.value },
+                                    : { ...current, advancementType: selectedValue },
                                 )
                               }
-                              className={FIELD_CONTROL_CLASS}
                             >
                               {ADVANCEMENT_TYPES.map((value) => (
                                 <option key={value} value={value}>
                                   {optionLabel(ADVANCEMENT_LABELS, value)}
                                 </option>
                               ))}
-                            </select>
+                            </AppSelect>
                           </Field>
                           {isLapButtonPress ? null : (
                             <>
                               <Field label={t('Duration kind')}>
-                                <select
+                                <AppSelect
                                   value={step.durationKind}
-                                  onChange={(e) =>
+                                  onChange={(selectedValue) =>
                                     updateStep(index, (current) => ({
                                       ...current,
-                                      durationKind: e.target.value,
-                                      durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
+                                      durationKind: selectedValue,
+                                      durationUnit: normalizeDurationUnit(selectedValue, current.durationUnit),
                                     }))
                                   }
-                                  className={FIELD_CONTROL_CLASS}
                                 >
                                   {DURATION_KINDS.map((value) => (
                                     <option key={value} value={value}>
                                       {optionLabel(DURATION_KIND_LABELS, value)}
                                     </option>
                                   ))}
-                                </select>
+                                </AppSelect>
                               </Field>
                               <div className="grid min-w-0 grid-cols-2 gap-3">
                                 <Field label={t('Duration value')}>
@@ -1181,17 +1175,16 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                 </Field>
                                 <Field label={t('Duration unit')}>
                                   {stepDurationUnits.length > 0 ? (
-                                    <select
+                                    <AppSelect
                                       value={normalizeDurationUnit(step.durationKind, step.durationUnit)}
-                                      onChange={(e) => updateStep(index, (current) => ({ ...current, durationUnit: e.target.value }))}
-                                      className={FIELD_CONTROL_CLASS}
+                                      onChange={(selectedValue) => updateStep(index, (current) => ({ ...current, durationUnit: selectedValue }))}
                                     >
                                       {stepDurationUnits.map((value) => (
                                         <option key={value} value={value}>
                                           {optionLabel(DURATION_UNIT_LABELS, value)}
                                         </option>
                                       ))}
-                                    </select>
+                                    </AppSelect>
                                   ) : (
                                     <input
                                       value={step.durationUnit}
@@ -1274,62 +1267,59 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                     <>
                                       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
                                         <Field label={t('Step type')}>
-                                          <select
+                                          <AppSelect
                                             value={child.stepType}
-                                            onChange={(e) =>
+                                            onChange={(selectedValue) =>
                                               updateChildStep(index, childIndex, (current) => ({
                                                 ...current,
-                                                stepType: e.target.value,
+                                                stepType: selectedValue,
                                               }))
                                             }
-                                            className={FIELD_CONTROL_CLASS}
                                           >
                                             {CHILD_STEP_TYPES.map((value) => (
                                               <option key={value} value={value}>
                                                 {optionLabel(STEP_TYPE_LABELS, value)}
                                               </option>
                                             ))}
-                                          </select>
+                                          </AppSelect>
                                         </Field>
                                         <Field label={t('Advancement')}>
-                                          <select
+                                          <AppSelect
                                             value={child.advancementType}
-                                            onChange={(e) =>
+                                            onChange={(selectedValue) =>
                                               updateChildStep(index, childIndex, (current) => ({
-                                                ...(e.target.value === 'lap_button_press'
+                                                ...(selectedValue === 'lap_button_press'
                                                   ? toLapButtonPressStep(current)
-                                                  : { ...current, advancementType: e.target.value }),
+                                                  : { ...current, advancementType: selectedValue }),
                                               }))
                                             }
-                                            className={FIELD_CONTROL_CLASS}
                                           >
                                             {ADVANCEMENT_TYPES.map((value) => (
                                               <option key={value} value={value}>
                                                 {optionLabel(ADVANCEMENT_LABELS, value)}
                                               </option>
                                             ))}
-                                          </select>
+                                          </AppSelect>
                                         </Field>
                                         {isChildLapButtonPress ? null : (
                                           <>
                                             <Field label={t('Duration kind')}>
-                                              <select
+                                              <AppSelect
                                                 value={child.durationKind}
-                                                onChange={(e) =>
+                                                onChange={(selectedValue) =>
                                                   updateChildStep(index, childIndex, (current) => ({
                                                     ...current,
-                                                    durationKind: e.target.value,
-                                                    durationUnit: normalizeDurationUnit(e.target.value, current.durationUnit),
+                                                    durationKind: selectedValue,
+                                                    durationUnit: normalizeDurationUnit(selectedValue, current.durationUnit),
                                                   }))
                                                 }
-                                                className={FIELD_CONTROL_CLASS}
                                               >
                                                 {DURATION_KINDS.map((value) => (
                                                   <option key={value} value={value}>
                                                     {optionLabel(DURATION_KIND_LABELS, value)}
                                                   </option>
                                                 ))}
-                                              </select>
+                                              </AppSelect>
                                             </Field>
                                             <div className="grid min-w-0 grid-cols-2 gap-3">
                                               <Field label={t('Duration value')}>
@@ -1348,19 +1338,18 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
                                               </Field>
                                               <Field label={t('Duration unit')}>
                                                 {childDurationUnits.length > 0 ? (
-                                                  <select
+                                                  <AppSelect
                                                     value={normalizeDurationUnit(child.durationKind, child.durationUnit)}
-                                                    onChange={(e) =>
-                                                      updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: e.target.value }))
+                                                    onChange={(selectedValue) =>
+                                                      updateChildStep(index, childIndex, (current) => ({ ...current, durationUnit: selectedValue }))
                                                     }
-                                                    className={FIELD_CONTROL_CLASS}
                                                   >
                                                     {childDurationUnits.map((value) => (
                                                       <option key={value} value={value}>
                                                         {optionLabel(DURATION_UNIT_LABELS, value)}
                                                       </option>
                                                     ))}
-                                                  </select>
+                                                  </AppSelect>
                                                 ) : (
                                                   <input
                                                     value={child.durationUnit}

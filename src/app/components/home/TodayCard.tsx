@@ -58,11 +58,11 @@ function paceClock(secondsPerKm: number | null) {
 function StepBar({ segments }: { segments: StepBarSegment[] }) {
   if (segments.length === 0) return null;
   return (
-    <div className="flex h-9 w-full min-w-0 gap-1" role="img" aria-label={t('Workout structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })} data-testid="today-step-bar">
+    <div className="flex h-9 w-full min-w-0 max-w-full gap-1 overflow-hidden" role="img" aria-label={t('Workout structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })} data-testid="today-step-bar">
       {segments.map((segment) => (
         <span
           key={segment.key}
-          className="min-w-[4px] rounded-md"
+          className="min-w-[2px] rounded-md"
           style={{ flexGrow: segment.percent, flexBasis: 0, background: segment.kind === 'work' ? 'var(--g-partial)' : 'rgba(147,164,255,0.28)' }}
           title={segment.label}
         />
@@ -153,7 +153,7 @@ function RunRow({ run, index, onOpen }: { run: TodayRunRow; index: number; onOpe
           {run.startTime ? <Ltr className="g-small g-muted shrink-0">{run.startTime}</Ltr> : null}
           <span className="min-w-0 truncate text-sm" dir="auto">{title}</span>
           {run.linked ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] g-tone-planned" title={t('Linked to a planned workout')}>
+            <span className="inline-flex shrink-0 items-center gap-1 text-[12px] g-tone-planned" title={t('Linked to a planned workout')}>
               <Link2 aria-hidden="true" className="h-3.5 w-3.5" />
               {execution ? <span className={PLAN_SCORE_TEXT_CLASS[execution.tone]}><Ltr>{execution.value}</Ltr></span> : <span className="sr-only">{t('Linked to a planned workout')}</span>}
             </span>
@@ -234,12 +234,12 @@ function PlanRow({ item, primary, stepSegments, delivery, onOpenWorkout, onOpenR
       {open && target ? <p className="g-small m-0 break-words"><span className="g-muted">{t('Target')} </span><span className="g-sub">{target}</span></p> : null}
       {open && primary && delivery ? <DeliveryLine delivery={delivery} /> : null}
       {open ? (
-        <button type="button" className="g-btn g-btn-accent self-start" onClick={() => onOpenWorkout(workout)} disabled={!canOpenWorkout}>
-          {t('Open workout')}
+        <button type="button" className="g-btn g-btn-sm g-btn-accent self-start" onClick={() => onOpenWorkout(workout)} disabled={!canOpenWorkout}>
+          {t('Workout details')}
         </button>
       ) : activityId ? (
         <button type="button" onClick={() => onOpenResult(activityId, title)} className="g-link inline-flex min-h-[44px] items-center gap-1 self-start bg-transparent p-0 text-sm">
-          {t('See result')}
+          {t('Workout details')}
           <ChevronRight aria-hidden="true" className="h-4 w-4 rtl:rotate-180" />
         </button>
       ) : null}

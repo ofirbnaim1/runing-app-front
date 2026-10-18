@@ -32,6 +32,8 @@ export type WeekEntry = {
   /** The coach's short step summary ("2 km easy / 3 x 2 km"), '' when none. */
   targetSummary: string;
   actual: WeekEntryActual | null;
+  /** Further runs of the same planned day (an athlete who ran twice), in start order after `actual`. */
+  moreRuns: WeekEntryActual[];
 };
 
 export type WeekDay = {
@@ -177,6 +179,8 @@ export function buildAthleteWeek(input: {
   const usedRuns = new Set<string>();
 
   const byDay = new Map<string, WeekEntry[]>(keys.map((key) => [key, []]));
+  const entryByPlannedKey = new Map<string, WeekEntry>();
+  const entryById = new Map<string, WeekEntry>();
 
   for (const item of input.planned) {
     if (!item.assignedWorkoutId) continue;
@@ -186,7 +190,7 @@ export function buildAthleteWeek(input: {
     if (!inWeek(dayKey)) continue;
     if (linkedRun) usedRuns.add(linkedRun.activityId);
     const meters = positive(item.distanceMeters);
-    byDay.get(dayKey)?.push({
+    const entry: WeekEntry = {
       id: item.assignedWorkoutId,
       dayKey,
       title: item.title,
@@ -196,13 +200,27 @@ export function buildAthleteWeek(input: {
       plannedSeconds: positive(item.durationSeconds),
       targetSummary: (item.targetSummary || '').trim(),
       actual: linkedRun ? toActual(linkedRun) : null,
-    });
+      moreRuns: [],
+    };
+    byDay.get(dayKey)?.push(entry);
+    entryById.set(entry.id, entry);
+    if (item.plannedWorkoutKey) entryByPlannedKey.set(item.plannedWorkoutKey, entry);
   }
 
   for (const run of runs) {
     if (usedRuns.has(run.activityId)) continue;
     const dayKey = runDayKey(run);
     if (!inWeek(dayKey)) continue;
+    // A further run of a planned day (same plan, not the one the plan is linked to) goes on that plan's card.
+    const owner =
+      (run.assignedWorkoutId ? entryById.get(run.assignedWorkoutId) : undefined) ??
+      (run.plannedWorkoutKey ? entryByPlannedKey.get(run.plannedWorkoutKey) : undefined);
+    if (owner) {
+      usedRuns.add(run.activityId);
+      if (owner.actual) owner.moreRuns.push(toActual(run));
+      else owner.actual = toActual(run);
+      continue;
+    }
     // A run the backend linked to a plan outside this list is not a free run.
     if (run.assignedWorkoutId || run.plannedWorkoutKey) continue;
     byDay.get(dayKey)?.push({
@@ -215,6 +233,7 @@ export function buildAthleteWeek(input: {
       plannedSeconds: null,
       targetSummary: '',
       actual: toActual(run),
+      moreRuns: [],
     });
   }
 
@@ -231,14 +250,14 @@ export function buildAthleteWeek(input: {
   });
 
   const planned = days.flatMap((day) => day.entries).filter((entry) => entry.assignedWorkoutId && entry.state !== 'cancelled');
-  const allRuns = days.flatMap((day) => day.entries).filter((entry) => entry.actual);
+  const allRuns = days.flatMap((day) => day.entries).flatMap((entry) => (entry.actual ? [entry.actual, ...entry.moreRuns] : []));
   const totals: WeekTotals = {
     sessions: planned.length,
     doneSessions: planned.filter((entry) => entry.state === 'done' || entry.state === 'partial').length,
     plannedKm: Math.round(planned.reduce((sum, entry) => sum + (entry.plannedKm ?? 0), 0) * 10) / 10,
     plannedSeconds: planned.reduce((sum, entry) => sum + (entry.plannedSeconds ?? 0), 0),
-    doneKm: Math.round(allRuns.reduce((sum, entry) => sum + (entry.actual?.km ?? 0), 0) * 10) / 10,
-    doneSeconds: allRuns.reduce((sum, entry) => sum + (entry.actual?.seconds ?? 0), 0),
+    doneKm: Math.round(allRuns.reduce((sum, entry) => sum + entry.km, 0) * 10) / 10,
+    doneSeconds: allRuns.reduce((sum, entry) => sum + entry.seconds, 0),
   };
 
   return {

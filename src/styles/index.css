@@ -4,15 +4,29 @@
 @import './glass.css';
 
 /* Mobile Fitness App Styles. Page colours and the background scene come from glass.css. */
+/* Page-level horizontal overflow is clipped, not hidden: `hidden` turns the element into a scroll container,
+   which breaks position: sticky/fixed (the toolbar and bottom nav drift on iOS). `clip` does not. */
+html,
+body {
+  overflow-x: hidden;
+}
+
+@supports (overflow: clip) {
+  html,
+  body {
+    overflow-x: clip;
+  }
+}
+
 body {
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
   overscroll-behavior-y: none;
 }
 
 html {
   -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: none;
 }
 
 #root {
@@ -68,8 +82,18 @@ input[data-date-input='true']::-webkit-date-and-time-value,
 }
 
 /* Safe area for mobile devices */
+/* Top of a page that has no top bar (athlete screens on a phone): the status bar / notch plus the page's
+   own breathing room. This class is unlayered, so it beats Tailwind's layered `pt-*` on the same element;
+   it used to be only the inset (0 in a browser), which left the page title touching the device edge.
+   The room therefore lives here, once, and the desktop panel supplies its own padding. */
 .pt-safe {
-  padding-top: env(safe-area-inset-top);
+  padding-top: calc(env(safe-area-inset-top) + 1.5rem);
+}
+
+@media (min-width: 1024px) {
+  .pt-safe {
+    padding-top: 0;
+  }
 }
 
 .pb-safe {
@@ -141,5 +165,53 @@ input[data-date-input='true']::-webkit-date-and-time-value,
   .loading-pulse-line {
     animation: none;
     stroke-dashoffset: 0;
+  }
+}
+
+/* Indeterminate progress bar (Garmin first sync). Static when the user prefers reduced motion. */
+.g-indeterminate {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--g-hair-strong, rgba(255, 255, 255, 0.14));
+}
+
+.g-indeterminate::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--g-grad, var(--g-accent));
+  animation: g-indeterminate-slide 1.5s ease-in-out infinite;
+}
+
+.g-indeterminate[data-paused='true']::after {
+  animation: none;
+  width: 100%;
+  opacity: 0.45;
+}
+
+@keyframes g-indeterminate-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+
+[dir='rtl'] .g-indeterminate::after {
+  animation-name: g-indeterminate-slide-rtl;
+}
+
+@keyframes g-indeterminate-slide-rtl {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-indeterminate::after {
+    animation: none;
+    width: 100%;
+    opacity: 0.45;
   }
 }

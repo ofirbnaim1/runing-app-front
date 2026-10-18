@@ -321,9 +321,9 @@ export function buildHistoryWeeks<T extends FeedCard>(
     });
 }
 
-/** Row status word. A run without a plan is a neutral "Free run", not a problem. */
+/** Row status word. A run without a plan is a neutral "Unplanned", not a problem. */
 export function getFeedStatusLabel(status: ExecutionStatus, detail?: string | null): string {
-  if (status === 'unplanned') return t('Free run');
+  if (status === 'unplanned') return t('Unplanned');
   const trimmed = detail?.trim();
   return trimmed || t(EXECUTION_STATUS_LABELS[status]);
 }

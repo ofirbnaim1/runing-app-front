@@ -52,6 +52,9 @@ export interface CoachDayWorkout {
   durationDeviationPercent: number | null;
   compliance: WorkoutComplianceSummaryDto | null;
   feedback: AthleteFeedbackDto | null;
+  /** Whether the coach opened this finished workout. Absent on an older backend (treated as seen). */
+  coachSeen?: boolean;
+  coachSeenAt?: string | null;
 }
 
 export interface CoachDayUnplannedRun {
@@ -62,6 +65,8 @@ export interface CoachDayUnplannedRun {
   avgPaceSecondsPerKm: number | null;
   avgHr: number | null;
   feedback: AthleteFeedbackDto | null;
+  coachSeen?: boolean;
+  coachSeenAt?: string | null;
 }
 
 export interface CoachDayAthlete {
@@ -85,6 +90,7 @@ export interface CoachDayAthlete {
   flags: CoachDayFlag[];
   workouts: CoachDayWorkout[];
   unplannedRuns: CoachDayUnplannedRun[];
+  unseenCompletedCount?: number;
 }
 
 export interface CoachDayReportResponse {

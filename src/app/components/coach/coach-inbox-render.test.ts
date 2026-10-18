@@ -55,7 +55,7 @@ test('the Today inbox renders one row per reason with its action and Mark handle
     assert.match(html, /Tempo 6 km/);
     assert.match(html, /Check in about the pain/);
     assert.match(html, /Check in about the missed runs/);
-    assert.match(html, /href="\/planning\/athlete-view\?athleteId=a-ben"[^>]*>Schedule workouts</);
+    assert.match(html, /href="\/planning\/assignments\?athleteId=a-ben"[^>]*>Schedule workouts</);
     assert.equal(html.match(/Mark handled<\/button>/g)?.length, 3);
     assert.match(html, /<time class="g-small g-muted" datetime="2026-10-14T06:30:00Z">/i);
     // The reason badge: tone class, an icon and the words.

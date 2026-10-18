@@ -379,14 +379,14 @@ export const workoutsHe: Dictionary = {
   'same runs': 'אותו מספר ריצות',
   '{seconds} s faster': `{seconds} שנ' מהר יותר`,
   '{seconds} s slower': `{seconds} שנ' איטי יותר`,
-  'So far you ran {km} km': 'עד כה נרצו {km} ק"מ',
-  'You ran {km} km': 'נרצו {km} ק"מ',
-  'So far you ran {km} km, the same as {base}': 'עד כה נרצו {km} ק"מ, כמו {base}',
-  'You ran {km} km, the same as {base}': 'נרצו {km} ק"מ, כמו {base}',
-  'So far you ran {km} km, {diff} km more than {base}': 'עד כה נרצו {km} ק"מ, {diff} ק"מ יותר מאשר {base}',
-  'So far you ran {km} km, {diff} km less than {base}': 'עד כה נרצו {km} ק"מ, {diff} ק"מ פחות מאשר {base}',
-  'You ran {km} km, {diff} km more than {base}': 'נרצו {km} ק"מ, {diff} ק"מ יותר מאשר {base}',
-  'You ran {km} km, {diff} km less than {base}': 'נרצו {km} ק"מ, {diff} ק"מ פחות מאשר {base}',
+  'So far you ran {km} km': 'עד כה {km} ק"מ',
+  'You ran {km} km': '{km} ק"מ השבוע',
+  'So far you ran {km} km, the same as {base}': 'עד כה {km} ק"מ, כמו {base}',
+  'You ran {km} km, the same as {base}': '{km} ק"מ השבוע, כמו {base}',
+  'So far you ran {km} km, {diff} km more than {base}': 'עד כה {km} ק"מ, {diff} ק"מ יותר מאשר {base}',
+  'So far you ran {km} km, {diff} km less than {base}': 'עד כה {km} ק"מ, {diff} ק"מ פחות מאשר {base}',
+  'You ran {km} km, {diff} km more than {base}': '{km} ק"מ השבוע, {diff} ק"מ יותר מאשר {base}',
+  'You ran {km} km, {diff} km less than {base}': '{km} ק"מ השבוע, {diff} ק"מ פחות מאשר {base}',
   'No runs yet this week': 'עדיין אין ריצות השבוע',
   'No runs this week': 'אין ריצות השבוע',
   '({percent}% on target)': '({percent}% בטווח היעד)',
@@ -493,4 +493,7 @@ export const workoutsHe: Dictionary = {
   // feat/wave5 visual QA
   Running: 'ריצה',
   'Trail running': 'ריצת שטח',
+
+  // Week-by-week table footer
+  'Showing {shown} of {total} weeks': 'מוצגים {shown} מתוך {total} שבועות',
 };

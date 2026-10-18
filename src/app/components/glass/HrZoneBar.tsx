@@ -11,11 +11,13 @@ export type HrZoneBarProps = {
   height?: number;
   /** Accessible name for the bar, default "Time in heart-rate zones". */
   ariaLabel?: string;
+  /** Optional bpm range per zone (index 0 = Z1), shown muted next to the zone name. */
+  ranges?: ReadonlyArray<string | null | undefined>;
   className?: string;
 };
 
 /** Five-zone heart-rate bar (Recovery, Easy, Steady, Threshold, VO2max) with an optional legend. */
-export function HrZoneBar({ minutes, showLegend = true, height = 10, ariaLabel, className }: HrZoneBarProps) {
+export function HrZoneBar({ minutes, showLegend = true, height = 10, ariaLabel, ranges, className }: HrZoneBarProps) {
   const { totalMinutes, zones } = computeZoneShares(minutes);
   const label = ariaLabel ?? t('Time in heart-rate zones');
   const summary = zones.map((zone) => `Z${zone.zone} ${t(zone.name)} ${formatZoneDuration(zone.minutes)} (${zone.percent}%)`).join(', ');
@@ -34,6 +36,7 @@ export function HrZoneBar({ minutes, showLegend = true, height = 10, ariaLabel, 
               <span className="flex min-w-0 items-center gap-2">
                 <span className={`g-dot g-z${zone.zone}`} aria-hidden="true" />
                 <span className="truncate">Z{zone.zone} {t(zone.name)}</span>
+                {ranges?.[zone.zone - 1] ? <span className="g-muted shrink-0 whitespace-nowrap">{ranges[zone.zone - 1]}</span> : null}
               </span>
               <span className="g-num shrink-0">{formatZoneDuration(zone.minutes)}</span>
             </li>

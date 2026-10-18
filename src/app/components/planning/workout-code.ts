@@ -2,11 +2,14 @@
 // Pure, no React: the builder suggests a code live from the steps and the coach may override it.
 //
 //   INT · 6×800 · 5K    intervals: 6 reps of 800 m, ~5 km in the session
-//   TH  · 3×10′         threshold: 3 reps of 10 min
-//   HL  · 8×60″         hills: 8 reps of 60 s
+//   THR · 3×10′         threshold: 3 reps of 10 min
+//   HIL · 8×60″         hills: 8 reps of 60 s
 //   PRG · 12K           progression, no repeat block: total distance
-//   LR  · 18K           long run
-//   EZ  · 45′           easy, time based
+//   LNG · 18K           long run
+//   EAS · 45′           easy, time based
+//
+// The prefix always follows the workout type. A workout with no specific type (unset or "other") takes
+// its type from its name (English or Hebrew), then from its structure (a repeat block means intervals).
 //
 // The type prefixes are fixed identifiers (never translated), like the type values themselves.
 
@@ -14,12 +17,16 @@ import type { WorkoutStep } from '../../api/planning-contracts.ts';
 
 export const WORKOUT_TYPE_VALUES = [
   'easy',
+  'recovery',
   'threshold',
   'intervals',
+  'fartlek',
   'progression',
   'long',
   'tempo',
   'hills',
+  'strides',
+  'test',
   'race',
   'other',
 ] as const;
@@ -27,16 +34,57 @@ export const WORKOUT_TYPE_VALUES = [
 export type WorkoutTypeValue = (typeof WORKOUT_TYPE_VALUES)[number];
 
 export const WORKOUT_TYPE_PREFIX: Record<WorkoutTypeValue, string> = {
-  easy: 'EZ',
-  threshold: 'TH',
+  easy: 'EAS',
+  recovery: 'REC',
+  threshold: 'THR',
   intervals: 'INT',
+  fartlek: 'FRT',
   progression: 'PRG',
-  long: 'LR',
+  long: 'LNG',
   tempo: 'TMP',
-  hills: 'HL',
-  race: 'RC',
-  other: 'OT',
+  hills: 'HIL',
+  strides: 'STR',
+  test: 'TST',
+  race: 'RAC',
+  other: 'WRK',
 };
+
+// Name keywords per type, most specific first.
+const NAME_KEYWORDS: ReadonlyArray<readonly [WorkoutTypeValue, RegExp]> = [
+  ['strides', /\bstrides?\b|\bdrills?\b|סטרייד|שיפורים|תרגילי ריצה/i],
+  ['fartlek', /\bfartlek\b|פרטלק|פארטלק/i],
+  ['hills', /\bhills?\b|\buphill\b|עליות|עלייה|גבעות/i],
+  ['progression', /\bprogress|\bnegative split|פרוגרסי|מתגברת/i],
+  ['threshold', /\bthreshold\b|\bcruise\b|קצב סף|(^|\s)סף(\s|$)/i],
+  ['tempo', /\btempo\b|טמפו/i],
+  ['recovery', /\brecovery\b|\bshakeout\b|התאוששות|שחרור/i],
+  ['long', /\blong\b|\blsd\b|ריצה ארוכה|(^|\s)ארוכה(\s|$)/i],
+  ['race', /\brace\b|\bmarathon\b|תחרות|מירוץ|מרתון/i],
+  ['test', /\btest\b|\btime trial\b|\bvo2\b|מבחן|בוחן/i],
+  ['intervals', /\binterval|\brepeats?\b|\breps\b|אינטרוול|מקטעים|חזרות|\d\s*[x×*]\s*\d/i],
+  ['easy', /\beasy\b|\baerobic\b|ריצה קלה|אירובי|(^|\s)קלה?(\s|$)/i],
+];
+
+/** Workout type guessed from a workout's name (English or Hebrew); null when nothing matches. */
+export function inferWorkoutTypeFromName(name: string | null | undefined): WorkoutTypeValue | null {
+  const text = (name ?? '').trim();
+  if (!text) return null;
+  for (const [type, pattern] of NAME_KEYWORDS) if (pattern.test(text)) return type;
+  return null;
+}
+
+/** The type the code prefix follows: the chosen type when it is specific, else the name's, else the structure's. */
+export function resolveCodeType(
+  type: string | null | undefined,
+  name?: string | null,
+  steps?: ReadonlyArray<WorkoutStep> | null,
+): WorkoutTypeValue {
+  if (isWorkoutType(type) && type !== 'other') return type;
+  const fromName = inferWorkoutTypeFromName(name);
+  if (fromName) return fromName;
+  if ((steps ?? []).some((step) => step.stepType === 'repeat')) return 'intervals';
+  return 'other';
+}
 
 export function isWorkoutType(value: string | null | undefined): value is WorkoutTypeValue {
   return typeof value === 'string' && (WORKOUT_TYPE_VALUES as readonly string[]).includes(value);
@@ -159,9 +207,13 @@ function findMainSet(steps: ReadonlyArray<WorkoutStep>, outerCount = 1): { set: 
  * `PREFIX · total distance` or `PREFIX · total time`. Distance-based repeat blocks also show the session's
  * distance when it is known. An empty or unmeasurable workout gives the bare prefix.
  */
-export function generateWorkoutCode(type: string | null | undefined, steps: ReadonlyArray<WorkoutStep> | null | undefined): string {
-  const prefix = workoutTypePrefix(type);
+export function generateWorkoutCode(
+  type: string | null | undefined,
+  steps: ReadonlyArray<WorkoutStep> | null | undefined,
+  name?: string | null,
+): string {
   const list = steps ?? [];
+  const prefix = workoutTypePrefix(resolveCodeType(type, name, list));
   const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
   addTotals(list, 1, totals);
 

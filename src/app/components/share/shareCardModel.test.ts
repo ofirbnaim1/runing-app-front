@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { coverRect, buildShareStats, elevationGain, fitPreview, formatShareDuration, formatSharePace, projectRoute, projectSeries, resolveShareSize, SHARE_SIZES } from './shareCardModel.ts';
+import { buildStructureBars, mainSetOf, coverRect, buildShareStats, elevationGain, fitPreview, formatShareDuration, formatSharePace, projectRoute, projectSeries, resolveShareSize, SHARE_SIZES } from './shareCardModel.ts';
 
 test('size presets are story 1080x1920 and square 1080x1080', () => {
   assert.deepEqual([SHARE_SIZES.story.width, SHARE_SIZES.story.height], [1080, 1920]);
@@ -54,4 +54,22 @@ test('coverRect covers the card, centres by default and clamps pan', () => {
   assert.ok(Math.abs(r.x + (r.w - 1080) / 2) < 1e-6);
   const edge = coverRect(2000, 1000, 1080, 1920, { zoom: 1, panX: 5, panY: 0 });
   assert.ok(edge.x + edge.w >= 1080 - 1e-6 && edge.x <= 1e-6);
+});
+
+test('mainSetOf drops warm-up and cool-down but keeps recoveries between reps', () => {
+  const segs = [
+    { kind: 'easy' as const, weight: 10 }, { kind: 'work' as const, weight: 5 }, { kind: 'recovery' as const, weight: 2 },
+    { kind: 'work' as const, weight: 5 }, { kind: 'easy' as const, weight: 8 },
+  ];
+  assert.deepEqual(mainSetOf(segs).map((s) => s.kind), ['work', 'recovery', 'work']);
+  assert.equal(mainSetOf([{ kind: 'easy' as const, weight: 1 }]).length, 1);
+});
+
+test('buildStructureBars spans the width with gaps and scales by weight', () => {
+  const bars = buildStructureBars([{ kind: 'work', weight: 3 }, { kind: 'recovery', weight: 1 }], 1, 0.1);
+  assert.equal(bars.length, 2);
+  assert.ok(Math.abs(bars[1].x + bars[1].w - 1) < 1e-9);
+  assert.ok(Math.abs(bars[0].w / bars[1].w - 3) < 1e-9);
+  assert.ok(bars[0].h > bars[1].h);
+  assert.deepEqual(buildStructureBars([{ kind: 'work', weight: 0 }]), []);
 });

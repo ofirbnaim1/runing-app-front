@@ -9,7 +9,7 @@ import { parseIsoDayParam } from '../../utils/urlState.ts';
 import { addDays, addMonths, endOfMonth, endOfWeek, startOfMonth, startOfWeek, toDayKey } from './calendar-utils.ts';
 import type { CalendarViewMode } from './types';
 
-export const CALENDAR_VIEWS: readonly CalendarViewMode[] = ['week', 'month', 'list'];
+export const CALENDAR_VIEWS: readonly CalendarViewMode[] = ['week', 'month'];
 
 export type CalendarUrlState = {
   view: CalendarViewMode;
@@ -19,6 +19,8 @@ export type CalendarUrlState = {
 
 export function parseCalendarView(value: string | null | undefined): CalendarViewMode {
   const normalized = (value || '').trim().toLowerCase();
+  // Old links to the removed "list" view land on the month, which now ends with the same list.
+  if (normalized === 'list') return 'month';
   return (CALENDAR_VIEWS as readonly string[]).includes(normalized) ? (normalized as CalendarViewMode) : 'week';
 }
 
