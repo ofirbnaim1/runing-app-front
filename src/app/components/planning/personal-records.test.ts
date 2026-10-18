@@ -25,5 +25,5 @@ test('falls back to the bare personal best when the record has no time; no data 
 
 test('the coach athlete view shows the card in the top row', () => {
   const view = readFileSync('src/app/screens/PlanningAthleteView.tsx', 'utf8');
-  assert.ok(view.indexOf('<PersonalRecordsCard') > 0 && view.indexOf('<PersonalRecordsCard') < view.indexOf('<WeekWorkoutsCard'));
+  assert.ok(view.indexOf('<PersonalRecordsCard') > 0 && view.indexOf('<PersonalRecordsCard') < view.indexOf('<GoalsTimelineCard'));
 });

@@ -52,7 +52,6 @@ test('glossary: the hub is "Today" and the athlete view is titled with the athle
   const view = read('src/app/screens/PlanningAthleteView.tsx');
   assert.match(hub, /title=\{t\('Today'\)\}/);
   assert.doesNotMatch(hub, /Coach Planning Hub/);
-  assert.match(view, /eyebrow=\{isAthleteMode && selectedAthlete \? t\('Athlete'\)/);
-  assert.match(view, /\? athleteDisplay\(selectedAthlete\)/);
+  assert.match(view, /title=\{athleteDisplay\(selectedAthlete\)\}/);
   assert.doesNotMatch(view, /Athlete Workouts Overview/);
 });

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Link2, Unlink } from 'lucide-react';
+import { Link2, Plus, Unlink } from 'lucide-react';
 import { Link } from 'react-router';
 import type { AthleteTrainingProfileDto, TrainingLoadResponseDto } from '../../api/contracts';
 import type { AthleteWeeklySummaryResponse } from '../../api/planning-contracts';
@@ -23,6 +23,7 @@ import {
   describeCoachZoneMethod,
   formatShortDay,
   getUnplannedRuns,
+  groupWeekRowsByDay,
   hasAnyTrainingLoad,
   toZoneEditorRows,
   updateZoneEditorRow,
@@ -197,6 +198,11 @@ type WeekWorkoutsCardProps = {
   onOpen: (row: WeekWorkoutRow) => void;
   /** Called after a successful link / unlink so the screen can reload its data. */
   onChanged: () => void;
+  /**
+   * Day-by-day mode: when given, the week renders as seven days and an empty day shows a "+" that links here
+   * (the Library on that day). Without it the card keeps the planned-vs-actual table.
+   */
+  dayList?: { weekStart: string; addHref: (date: string) => string };
 };
 
 function formatPlanned(row: WeekWorkoutRow) {
@@ -223,7 +229,7 @@ function StepsHit({ row }: { row: WeekWorkoutRow }) {
   return <span className="g-muted">—</span>;
 }
 
-export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChanged }: WeekWorkoutsCardProps) {
+export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChanged, dayList }: WeekWorkoutsCardProps) {
   const data = weekly.status === 'ready' ? weekly.data : null;
   const rows = useMemo(() => buildWeekWorkoutRows(data), [data]);
   const extraRuns = useMemo(() => getUnplannedRuns(data), [data]);
@@ -271,7 +277,7 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
   const rowActions = (row: WeekWorkoutRow) => (
     <div className="flex flex-wrap items-center justify-end gap-1.5">
       <button type="button" className="g-btn g-btn-sm" onClick={() => onOpen(row)} aria-label={t('Open {name}', { name: row.name })}>
-        {row.activityId ? t('Details') : t('Open')}
+        {t('Workout details')}
       </button>
       {row.activityId ? (
         <button type="button" className="g-icon-btn" onClick={() => setUnlinkTarget(row)} aria-label={t('Unlink run from {name}', { name: row.name })} title={t('Unlink run')}>
@@ -294,6 +300,39 @@ export function WeekWorkoutsCard({ weekly, todayIso, navigator, onOpen, onChange
 
       {!data ? (
         <LoadableNote state={weekly} unavailable={t('The weekly planned-vs-actual view is not available yet. The full workout list below still works.')} />
+      ) : dayList ? (
+        <ul className="m-0 flex list-none flex-col gap-2 p-0" data-testid="athlete-week-days">
+          {groupWeekRowsByDay(dayList.weekStart, rows).map((day) => (
+            <li key={day.date} className={`g-tile flex min-w-0 items-stretch gap-3 p-3 ${day.date === todayIso ? 'ring-1 ring-[var(--g-hair-strong,var(--g-hair))]' : ''}`} data-today={day.date === todayIso ? 'true' : undefined}>
+              <span className="g-small g-sub w-14 shrink-0 pt-1 font-semibold">{formatShortDay(day.date)}</span>
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
+                {day.rows.length === 0 ? (
+                  <Link
+                    className="g-btn g-btn-sm w-fit"
+                    to={dayList.addHref(day.date)}
+                    aria-label={t('Schedule a workout on {day}', { day: formatShortDay(day.date) })}
+                    title={t('Schedule a workout on {day}', { day: formatShortDay(day.date) })}
+                  >
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                ) : day.rows.map((row) => (
+                  <div key={row.assignedWorkoutId} className="flex min-w-0 flex-col gap-1.5">
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                      <span className="t-body min-w-0 break-words font-medium text-g-text">{row.name}</span>
+                      {row.status ? <StatusBadge status={row.status} /> : null}
+                    </div>
+                    <div className="g-small flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="g-sub g-num">{t('Plan {distance}', { distance: formatPlanned(row) })}</span>
+                      {row.actualDistanceKm !== null ? <span className="g-num">{formatActual(row)}</span> : null}
+                    </div>
+                    {row.athleteFeedback ? <FeedbackChips feedback={row.athleteFeedback} /> : null}
+                    {rowActions(row)}
+                  </div>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
       ) : rows.length === 0 ? (
         <p className="g-small g-muted m-0 py-2">{t('No planned workouts this week.')}</p>
       ) : (

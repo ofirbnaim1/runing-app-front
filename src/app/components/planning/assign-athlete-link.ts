@@ -5,12 +5,26 @@
 export const LIBRARY_PATH = '/planning/templates';
 export const PLANNED_WORKOUTS_PATH = '/planning/planned-workouts';
 export const ASSIGN_ATHLETE_PARAM = 'athleteId';
+export const ASSIGN_DATE_PARAM = 'date';
 
-/** "/planning/templates?athleteId=a1", or the plain Library path without an athlete. */
-export function buildAssignWorkoutPath(athleteId: string | null | undefined): string {
+/**
+ * "/planning/templates?athleteId=a1", or the plain Library path without an athlete.
+ * With a day (YYYY-MM-DD) the schedule dialog also starts on that day ("+" on an empty day).
+ */
+export function buildAssignWorkoutPath(athleteId: string | null | undefined, date?: string | null): string {
   const id = athleteId?.trim() || '';
   if (!id) return LIBRARY_PATH;
-  return `${LIBRARY_PATH}?${new URLSearchParams({ [ASSIGN_ATHLETE_PARAM]: id }).toString()}`;
+  const params = new URLSearchParams({ [ASSIGN_ATHLETE_PARAM]: id });
+  const day = date?.trim() || '';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(day)) params.set(ASSIGN_DATE_PARAM, day);
+  return `${LIBRARY_PATH}?${params.toString()}`;
+}
+
+/** The requested day (YYYY-MM-DD) from a query string; '' when absent or malformed. */
+export function readAssignDate(search: string | URLSearchParams): string {
+  const params = typeof search === 'string' ? new URLSearchParams(search) : search;
+  const day = params.get(ASSIGN_DATE_PARAM)?.trim() || '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : '';
 }
 
 /** The requested athlete id from a query string or URLSearchParams; '' when absent. */

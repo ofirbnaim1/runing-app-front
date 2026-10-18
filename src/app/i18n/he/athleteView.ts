@@ -1,0 +1,30 @@
+import type { Dictionary } from '../i18n.ts';
+
+// Coach athlete view (/planning/athlete-view): header menu, tabs, conversations, performance chart, side column.
+export const athleteViewHe: Dictionary = {
+  'Athlete actions': 'פעולות על הספורטאי/ת',
+  'Could not reset the password': 'לא ניתן לאפס את הסיסמה',
+  'This athlete has no sign-in account yet.': 'לספורטאי/ת הזה/זו עדיין אין חשבון כניסה.',
+  'Athlete sections': 'אזורי תצוגת הספורטאי/ת',
+  'Performance': 'ביצועים',
+  'Conversations': 'שיחות',
+  '{count} unread': '{count} שלא נקראו',
+  'Training basis': 'בסיס האימון',
+  'No workouts to talk about yet.': 'עדיין אין אימונים לשיחה.',
+  'Each conversation belongs to a workout. Open a workout to read or write.': 'כל שיחה שייכת לאימון. אפשר לפתוח אימון כדי לקרוא או לכתוב.',
+  'New message': 'הודעה חדשה',
+  'Athlete summary': 'סיכום הספורטאי/ת',
+  'Latest conversation': 'השיחה האחרונה',
+  'No new messages.': 'אין הודעות חדשות.',
+  'No upcoming race.': 'אין מרוץ קרוב.',
+  'This week in numbers': 'השבוע במספרים',
+  'Planned vs done · 12 weeks': 'מתוכנן מול בוצע · 12 שבועות',
+  'Week of {label}: planned {planned}, done {done}': 'שבוע {label}: תוכננו {planned}, בוצעו {done}',
+  '{done} of {planned} km ({percent}%)': '{done} מתוך {planned} ק"מ ({percent}%)',
+  'The weekly history is not available yet.': 'היסטוריית השבועות עדיין לא זמינה.',
+  'No planned or completed kilometres in the last 12 weeks.': 'אין קילומטרים מתוכננים או שבוצעו ב־12 השבועות האחרונים.',
+  'Planned and done kilometres per week: {description}': 'קילומטרים מתוכננים ושבוצעו לפי שבוע: {description}',
+  'Schedule a workout on {day}': 'תזמון אימון ביום {day}',
+  'Previous weeks': 'שבועות קודמים',
+  'Search by workout name': 'חיפוש לפי שם אימון',
+};

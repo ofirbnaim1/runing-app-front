@@ -574,3 +574,12 @@ export function canLinkRun(row: WeekWorkoutRow, todayIso: string): boolean {
   if (row.status === 'cancelled') return false;
   return row.status === 'missed' || row.date <= todayIso;
 }
+
+/** The seven days of a week (Sunday first), each with the week rows that fall on it; empty days keep an empty list. */
+export function groupWeekRowsByDay<TRow extends { date: string }>(weekStart: string, rows: ReadonlyArray<TRow>): Array<{ date: string; rows: TRow[] }> {
+  const start = getWeekStart(weekStart);
+  return Array.from({ length: 7 }, (_, offset) => {
+    const date = shiftIsoDate(start, offset);
+    return { date, rows: rows.filter((row) => row.date === date) };
+  });
+}

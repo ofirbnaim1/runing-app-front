@@ -55,7 +55,7 @@ import {
 import { ScheduleWorkoutDialog } from '../components/planning/ScheduleWorkoutDialog';
 import { TrainingPlansSection } from '../components/planning/TrainingPlansSection';
 import { scheduleAthleteName, scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
-import { findPreselectedAthlete, readAssignAthleteId, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
+import { findPreselectedAthlete, readAssignAthleteId, readAssignDate, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
 import { createClientId } from '../utils/clientId';
 import {
   createWorkoutTemplate,
@@ -647,6 +647,7 @@ export function PlanningTemplates() {
         athletes={athletes}
         groups={groups}
         initialAthleteId={preselectedAthlete?.athleteId}
+        initialDate={readAssignDate(location.search) || undefined}
       />
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
