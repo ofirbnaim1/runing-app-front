@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { WeekAutofillAthleteContext } from '../../api/planning-contracts.ts';
+import { setLang } from '../../i18n/i18n.ts';
+import { approvalBarText, ghostDetail, ghostLabel, parseHrInput, parseKmInput, qualityLine, summarizeApproval, warningText } from './week-autofill-view.ts';
+import { adjustTarget, buildSettingsItems, draftFromContext } from './weekly-targets.ts';
+import type { AutofillResult } from './week-autofill.ts';
+
+setLang('he');
+
+const result = (id: string, suggestedKm: number, warnings: AutofillResult['warnings'] = []): AutofillResult => ({
+  athleteId: id,
+  status: 'ok',
+  targetKm: 100,
+  plannedQualityKm: 30,
+  plannedAutofillKm: 0,
+  unplannedKm: 0,
+  suggestedKm,
+  gapKm: suggestedKm,
+  suggestions: suggestedKm > 0 ? [{ id: 'sg', date: '2026-10-19', km: suggestedKm, kind: 'easy', slot: 'single', target: { mode: 'none' }, locked: false }] : [],
+  warnings,
+  unbalanced: false,
+  removableIds: [],
+});
+
+const ctx = (extra: Partial<WeekAutofillAthleteContext> = {}): WeekAutofillAthleteContext => ({
+  athleteId: 'a1', targetKm: 80, targetIsCarried: true, previousWeekTargetKm: 75, previousWeekCompletedKm: 70, completedKm: 0,
+  unplannedRuns: [], restDays: [5], restDaysThisWeek: null, longRunDay: 6,
+  easyTarget: { mode: 'pace', easySlowPaceSeconds: 335, vdot: 48, hrLow: 150, hrHigh: 155, maxHr: 190 }, blockedDates: [], ...extra,
+});
+
+test('the meter line reads "30 quality · 70 suggested"', () => {
+  assert.equal(qualityLine(result('a', 70)), '30 איכות · 70 מוצע');
+  assert.equal(qualityLine({ plannedQualityKm: 30, plannedAutofillKm: 12, suggestedKm: 0 }), '30 איכות · 12 אושרו');
+});
+
+test('ghost labels: kind and km, then slot and target', () => {
+  assert.equal(ghostLabel({ kind: 'easy', km: 8 }), 'קל · 8');
+  assert.equal(ghostLabel({ kind: 'long', km: 26 }), 'ארוכה · 26');
+  assert.deepEqual(ghostDetail({ slot: 'morning', target: { mode: 'pace', paceSeconds: 335 } }), { slot: 'בוקר', target: '5:35' });
+  assert.deepEqual(ghostDetail({ slot: 'single', target: { mode: 'hr', hrLow: 150, hrHigh: 155 } }), { slot: '', target: '150-155' });
+});
+
+test('approve-all excludes athletes with warnings until they are approved on their own row', () => {
+  const summary = summarizeApproval([result('a', 70), result('b', 40, [{ code: 'target_jump' }]), result('c', 0)]);
+  assert.equal(summary.withSuggestions.length, 2);
+  assert.deepEqual(summary.approvable.map((item) => item.athleteId), ['a']);
+  assert.equal(summary.km, 110);
+  assert.equal(summary.warned, 1);
+  assert.equal(approvalBarText(summary), '110 ק"מ מוצעים ל-2 מתאמנים · אחד עם אזהרה');
+  assert.equal(approvalBarText(summarizeApproval([result('a', 70)])), '70 ק"מ מוצעים למתאמן אחד');
+  assert.equal(approvalBarText(summarizeApproval([result('a', 70, [{ code: 'target_jump' }]), result('b', 20, [{ code: 'cannot_place' }])])), '90 ק"מ מוצעים ל-2 מתאמנים · 2 עם אזהרה');
+});
+
+test('warning texts are Hebrew', () => {
+  for (const code of ['quality_over_30', 'target_jump', 'cannot_place', 'missing_pace'] as const) assert.match(warningText(code), /[א-ת]/);
+});
+
+test('input parsing', () => {
+  assert.equal(parseKmInput('12,5'), 12.5);
+  assert.equal(parseKmInput('0'), null);
+  assert.equal(parseKmInput('abc'), null);
+  assert.equal(parseHrInput('150'), 150);
+  assert.equal(parseHrInput('15'), null);
+});
+
+test('weekly targets: only changed fields are sent', () => {
+  const context = ctx();
+  const draft = draftFromContext(context);
+  assert.equal(buildSettingsItems('a1', draft, context), null);
+  assert.deepEqual(buildSettingsItems('a1', { ...draft, target: '90' }, context), { athleteId: 'a1', targetKm: 90 });
+  assert.deepEqual(buildSettingsItems('a1', { ...draft, restWeek: [2, 5] }, context), { athleteId: 'a1', restDaysThisWeek: [2, 5] });
+  assert.deepEqual(buildSettingsItems('a1', { ...draft, restStanding: [] , easyMode: 'hr' }, context), { athleteId: 'a1', restDays: [], easyTargetMode: 'hr' });
+  assert.equal(buildSettingsItems('a1', { ...draft, target: 'x' }, context), 'invalid');
+});
+
+test('quick actions adjust from the typed target, else last week', () => {
+  const context = ctx();
+  assert.equal(adjustTarget({ ...draftFromContext(context), target: '100' }, context, 1.05), 105);
+  assert.equal(adjustTarget({ ...draftFromContext(context), target: '' }, context, 0.9), 68);
+  assert.equal(adjustTarget(undefined, undefined, 1.05), null);
+});

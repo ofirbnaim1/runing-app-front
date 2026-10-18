@@ -21,7 +21,7 @@ test('attention handled and key session wrappers follow the B5 contract', () => 
   assert.match(contracts, /export interface MarkAttentionHandledRequest extends PlanningOwnershipInput \{\s*athleteId: string;\s*reason: CoachAttentionReason;\s*handled: boolean;/);
   assert.match(contracts, /export interface MarkAttentionHandledResponse \{\s*athleteId: string;\s*reason: CoachAttentionReason;[\s\S]*?handledAt: string \| null;/);
   assert.match(contracts, /export interface SetKeySessionRequest extends PlanningOwnershipInput \{\s*isKeySession: boolean;/);
-  assert.match(contracts, /isKeySession\?: boolean;\s*\}\s*export interface AssignmentGarminSendResponse/);
+  assert.match(contracts, /isKeySession\?: boolean;\s*(?:\/\*\*[^*]*\*\/\s*origin\?: string \| null;\s*)?\}\s*export interface AssignmentGarminSendResponse/);
   assert.match(contracts, /export interface CoachAttentionItem \{\s*reason: CoachAttentionReason;[\s\S]*?occurredAt: string \| null;[\s\S]*?detail: string \| null;\s*handled: boolean;/);
   assert.match(contracts, /CoachRosterWeekDayStatus = 'done' \| 'partial' \| 'missed' \| 'planned' \| 'unplanned_run' \| 'rest'/);
   assert.match(contracts, /weekDays\?: CoachRosterWeekDay\[\] \| null;/);

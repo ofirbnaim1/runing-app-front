@@ -9,7 +9,9 @@ import { formatDayLabel } from '../planning/schedule-weeks.ts';
 
 export type DragPayload =
   | { kind: 'chip'; assignmentId: string; athleteId: string; fromDate: string; name: string; plannedWorkoutId?: string | null }
-  | { kind: 'template'; templateId: string; name: string };
+  | { kind: 'template'; templateId: string; name: string }
+  // A week-autofill ghost chip: not saved yet, moves to another free day of the same athlete.
+  | { kind: 'ghost'; athleteId: string; fromDate: string; name: string };
 
 export type DropTarget = { athleteId: string; date: string };
 
@@ -24,6 +26,7 @@ export type BoardDropAssignment = {
 export type BoardDropResult =
   | { kind: 'move'; assignmentId: string; fromDate: string; toDate: string }
   | { kind: 'schedule'; templateId: string; athleteId: string; date: string }
+  | { kind: 'ghost'; athleteId: string; fromDate: string; toDate: string }
   | { kind: 'none' }
   | { kind: 'invalid'; reason: string };
 
@@ -43,6 +46,7 @@ export function resolveBoardDrop(
   }
   if (target.athleteId !== payload.athleteId) return { kind: 'invalid', reason: OTHER_ATHLETE_REASON };
   if (target.date === payload.fromDate) return { kind: 'none' };
+  if (payload.kind === 'ghost') return { kind: 'ghost', athleteId: payload.athleteId, fromDate: payload.fromDate, toDate: target.date };
   // The backend refuses a second active copy of the same workout for the athlete on that day.
   const duplicate = Boolean(payload.plannedWorkoutId) && assignments.some((item) =>
     item.assignedWorkoutId !== payload.assignmentId
@@ -61,6 +65,8 @@ export function describeDropPreview(result: BoardDropResult): { valid: boolean; 
       return { valid: true, label: t('Move to {day}', { day: formatDayLabel(result.toDate) }) };
     case 'schedule':
       return { valid: true, label: t('Schedule on {day}', { day: formatDayLabel(result.date) }) };
+    case 'ghost':
+      return { valid: true, label: t('Move to {day}', { day: formatDayLabel(result.toDate) }) };
     case 'invalid':
       return { valid: false, label: t(result.reason) };
     default:

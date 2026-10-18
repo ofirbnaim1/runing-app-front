@@ -20,6 +20,8 @@ export type WorkoutPickerSheetProps = {
   onPick: (template: WorkoutTemplate) => void;
   /** Opens the full schedule dialog (several athletes, a group, a key session). */
   onMoreOptions?: () => void;
+  /** Makes the day a rest day for this week (week autofill skips it). */
+  onRestDay?: () => void;
 };
 
 export function WorkoutPickerSheet({
@@ -34,6 +36,7 @@ export function WorkoutPickerSheet({
   onToggleFavorite,
   onPick,
   onMoreOptions,
+  onRestDay,
 }: WorkoutPickerSheetProps) {
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title={title} description={description} size="lg" data-testid="workout-picker-sheet">
@@ -48,8 +51,11 @@ export function WorkoutPickerSheet({
         className="min-h-0"
         listClassName="max-h-[calc(85dvh-12rem)] sm:max-h-[50vh]"
       />
-      {onMoreOptions ? (
-        <button type="button" className="g-btn mt-3 justify-self-start" onClick={onMoreOptions}>{t('More scheduling options…')}</button>
+      {onMoreOptions || onRestDay ? (
+        <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2">
+          {onMoreOptions ? <button type="button" className="g-btn justify-self-start" onClick={onMoreOptions}>{t('More scheduling options…')}</button> : null}
+          {onRestDay ? <button type="button" className="g-btn" onClick={onRestDay} data-testid="picker-rest-day">{t('Rest day this week')}</button> : null}
+        </div>
       ) : null}
     </BottomSheet>
   );
