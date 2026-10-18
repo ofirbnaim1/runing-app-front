@@ -3,8 +3,8 @@
 //
 // Labels are shown under the icons, so each one is a short word (8 characters at most).
 //   Athlete: Home · Calendar · Workouts · Progress · You
-//   Coach:   Today · Athletes · Schedule · Library · Payments · You   (+ Owner for a global owner)
-//   Owner:   Owner · You
+//   Coach:   Today · Athletes · Schedule · Library · You
+//   Owner:   You   (system management is a row inside You, not a nav item)
 
 import { GLOSSARY } from '../copy/glossary.ts';
 import { t } from '../i18n/i18n.ts';
@@ -19,8 +19,6 @@ export type PrimaryNavKey =
   | 'athletes'
   | 'schedule'
   | 'library'
-  | 'payments'
-  | 'owner'
   | 'you';
 
 export type PrimaryNavItem = {
@@ -36,7 +34,7 @@ export type PrimaryNavAccess = {
   isAthlete: boolean;
   /** hasCoachWorkspace(authContext). */
   showCoach: boolean;
-  /** isGlobalOwner(authContext). */
+  /** isGlobalOwner(authContext). Kept for callers; the owner has no nav item (it is a row in "You"). */
   showOwner: boolean;
 };
 
@@ -59,17 +57,15 @@ const coachItems = (): PrimaryNavItem[] => [
   { key: 'athletes', label: GLOSSARY.athletes, title: t('Athletes and groups'), path: '/planning/athletes' },
   { key: 'schedule', label: GLOSSARY.calendar, title: GLOSSARY.calendar, path: '/planning/assignments' },
   { key: 'library', label: GLOSSARY.library, title: t('Library: your reusable workouts'), path: '/planning/templates' },
-  // S10-01: coach side only. No athlete item ever links to payments.
-  { key: 'payments', label: t('Payments'), title: t('Payments: who paid'), path: '/planning/payments' },
+  // Payments live in the Athletes screen ("Payments" tab, coach only); no nav item and no athlete link.
 ];
 
-const ownerItem = (): PrimaryNavItem => ({ key: 'owner', label: t('Owner'), title: t('Owner dashboard'), path: '/owner' });
 const youItem = (): PrimaryNavItem => ({ key: 'you', label: t('You'), title: t('Your profile and settings'), path: '/me' });
 // An athlete who also has a coach workspace keeps one way into it.
 const coachEntryItem = (): PrimaryNavItem => ({ key: 'coach', label: t('Coach'), title: t('Coach workspace'), path: '/planning' });
 
 /** Items in display order. "You" (settings and profile) is always last. */
-export function buildPrimaryNavItems({ isAthlete, showCoach, showOwner }: PrimaryNavAccess): PrimaryNavItem[] {
+export function buildPrimaryNavItems({ isAthlete, showCoach }: PrimaryNavAccess): PrimaryNavItem[] {
   const items: PrimaryNavItem[] = [];
   if (isAthlete) {
     items.push(...athleteItems());
@@ -78,9 +74,6 @@ export function buildPrimaryNavItems({ isAthlete, showCoach, showOwner }: Primar
     }
   } else if (showCoach) {
     items.push(...coachItems());
-  }
-  if (showOwner) {
-    items.push(ownerItem());
   }
   items.push(youItem());
   return items;
@@ -93,8 +86,6 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
   switch (path) {
     case '/':
       return pathname === path || pathname === '/dashboard';
-    case '/owner':
-      return pathname === path || pathname.startsWith('/owner/');
     case '/workouts':
       return pathname === path || isWorkoutPage(pathname);
     case '/calendar':
@@ -104,7 +95,7 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
       // Progress holds Weekly, Compare runs and Fitness.
       return pathname === path || pathname === '/compare' || pathname === '/weekly';
     case '/me':
-      return pathname === path || pathname === '/settings' || pathname === '/profile' || pathname === '/change-password';
+      return pathname === path || pathname === '/settings' || pathname === '/profile' || pathname === '/change-password' || pathname === '/owner' || pathname.startsWith('/owner/');
     case '/planning':
       if (showWorkouts) {
         // The athlete's single "Coach" entry covers the whole coach workspace.
@@ -122,7 +113,7 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
     case '/planning/assignments':
       return pathname === path;
     case '/planning/templates':
-      return pathname === path || pathname === '/planning/planned-workouts';
+      return pathname === path;
     default:
       return pathname === path;
   }

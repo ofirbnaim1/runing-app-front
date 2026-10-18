@@ -2,7 +2,7 @@
 
 import type { AssignedWorkout, UpdateAssignmentContentRequest, CreateWorkoutTemplateRequest } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
-import { resolveBuilderCode, toPlanSteps, type WorkoutBuilderValue } from './workout-builder-state.ts';
+import { resolveBuilderCode, resolveBuilderName, toPlanSteps, type WorkoutBuilderValue } from './workout-builder-state.ts';
 
 /** Only a scheduled workout can be edited: not completed (or linked to a run), not cancelled. */
 export function canEditAssignmentContent(assignment: Pick<AssignedWorkout, 'status' | 'deliveryStatus'> | null | undefined): boolean {
@@ -25,7 +25,7 @@ export function buildContentPayload(
   return {
     clubId: owner.clubId,
     coachEmail: owner.coachEmail,
-    name: value.name.trim(),
+    name: resolveBuilderName(value),
     code: resolveBuilderCode(value),
     workoutType: value.workoutType,
     description: value.description.trim(),

@@ -66,4 +66,16 @@ export const paymentsHe: Dictionary = {
   'Enter the monthly fee.': 'יש להזין סכום חודשי.',
   'Pick the first month to bill.': 'יש לבחור את החודש הראשון לחיוב.',
   'A new fee applies from the next month. Past months do not change.': 'סכום חדש חל מהחודש הבא. חודשים קודמים לא משתנים.',
+
+  // Wave 4 (C8): summaries, undo, history entry.
+  Late: 'באיחור',
+  'Still open': 'פתוח',
+  'Undo payment': 'ביטול תשלום',
+  'Cancel this payment?': 'לבטל את התשלום?',
+  'Cancelled by the coach': 'בוטל על ידי המאמן/ת',
+  'Payment history': 'היסטוריית תשלומים',
+
+  // Wave 4 (C9): group cards and the club section of You.
+  'Show {name} in the roster': 'הצגת {name} בסגל',
+  'Club coaches and members': 'מאמנים וחברי המועדון',
 };

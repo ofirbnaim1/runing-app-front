@@ -1,5 +1,5 @@
 import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
-import { effectiveFolderId, SYSTEM_FOLDERS, UNFILED_FOLDER_ID, customFolderOptions } from '../planning/library-folders.ts';
+import { effectiveFolderId, UNFILED_FOLDER_ID, customFolderOptions } from '../planning/library-folders.ts';
 import { matchesLibraryQuery } from '../planning/library-filters.ts';
 import { normalizeCodeText } from '../planning/workout-code.ts';
 
@@ -21,8 +21,7 @@ function byName<T extends { name: string }>(a: T, b: T) {
 }
 
 /**
- * Folders that hold at least one matching workout: the coach's own first, then the type folders in their
- * fixed order, then "No folder". An empty `query` keeps everything.
+ * Folders that hold at least one matching workout: the coach's own first, then "No folder". An empty `query` keeps everything.
  */
 export function buildLibrarySections<T extends SectionItem>(
   templates: readonly T[],
@@ -38,7 +37,6 @@ export function buildLibrarySections<T extends SectionItem>(
   });
   const sections: Array<LibrarySection<T>> = [];
   customFolderOptions(folders).forEach((folder) => sections.push({ id: folder.id, label: folder.label, kind: 'custom', items: [] }));
-  SYSTEM_FOLDERS.forEach((folder) => sections.push({ id: folder.id, label: folder.label, kind: 'system', items: [] }));
   sections.push({ id: UNFILED_FOLDER_ID, label: '', kind: 'unfiled', items: [] });
   return sections
     .map((section) => ({ ...section, items: (byFolder.get(section.id) ?? []).sort(byName) }))

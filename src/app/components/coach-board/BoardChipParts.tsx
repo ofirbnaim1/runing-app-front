@@ -1,0 +1,83 @@
+import { AlertTriangle, Check, CloudUpload } from 'lucide-react';
+import type { AssignedWorkout } from '../../api/planning-contracts';
+import { t, tk } from '../../i18n/i18n.ts';
+import { DropdownMenuItem } from '../ui/dropdown-menu';
+import { canToggleKeySession, getKeySessionMenuLabel, isKeySession } from '../planning/key-session';
+import { availableBoardActions, type BoardMenuAction } from './board-actions';
+import { isPendingId, type BoardChipTone } from './board-grid';
+
+// Shared by the desktop chip and the phone day rows: tone colours, the action menu and the Garmin mark.
+
+export const TONE_DOT: Record<BoardChipTone, string> = {
+  actual: 'bg-actual',
+  partial: 'bg-partial',
+  missed: 'bg-missed',
+  planned: 'bg-planned',
+  neutral: 'bg-g-muted',
+};
+
+export const TONE_TEXT: Record<BoardChipTone, string> = {
+  actual: 'text-actual',
+  partial: 'text-partial',
+  missed: 'text-missed',
+  planned: 'text-g-text-2',
+  neutral: 'text-g-muted',
+};
+
+const ACTION_LABELS: Record<BoardMenuAction, string> = {
+  open: tk('Workout details'),
+  replace: tk('Replace'),
+  move: tk('Move to another date'),
+  duplicate: tk('Duplicate'),
+  remove: tk('Remove'),
+};
+
+/** The items of a workout's menu: open, replace, move, duplicate, remove, key session, show in list. */
+export function ChipMenuItems({
+  assignment,
+  pending,
+  onAction,
+  onToggleKey,
+  onShowInList,
+}: {
+  assignment: AssignedWorkout;
+  pending: boolean;
+  onAction: (action: BoardMenuAction) => void;
+  onToggleKey: () => void;
+  onShowInList: () => void;
+}) {
+  const actions = availableBoardActions(assignment, pending);
+  const canToggleKey = !pending && canToggleKeySession(assignment);
+  return (
+    <>
+      {actions.map((action) => (
+        <DropdownMenuItem
+          key={action}
+          className={action === 'remove' ? 'text-missed focus:text-missed' : undefined}
+          onClick={() => onAction(action)}
+        >
+          {t(ACTION_LABELS[action])}
+        </DropdownMenuItem>
+      ))}
+      {canToggleKey ? (
+        <DropdownMenuItem onClick={onToggleKey}>{getKeySessionMenuLabel(isKeySession(assignment))}</DropdownMenuItem>
+      ) : null}
+      <DropdownMenuItem onClick={onShowInList}>{t('Show in list')}</DropdownMenuItem>
+    </>
+  );
+}
+
+/** Garmin delivery of a board chip: waiting to be sent, on Garmin, or failed. Nothing for cancelled or finished ones. */
+export function GarminChipMark({ assignment }: { assignment: AssignedWorkout }) {
+  if ((assignment.status ?? 'assigned') !== 'assigned' || isPendingId(assignment.assignedWorkoutId)) return null;
+  if (assignment.deliveryStatus === 'not_sent') {
+    return <CloudUpload className="h-3.5 w-3.5 shrink-0 text-g-muted" aria-label={t('Waiting to be sent to Garmin')} data-garmin-mark="not_sent" />;
+  }
+  if (assignment.deliveryStatus === 'failed') {
+    return <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-missed" aria-label={t('Sending to Garmin failed')} data-garmin-mark="failed" />;
+  }
+  if (assignment.deliveryStatus === 'sent') {
+    return <Check className="h-3.5 w-3.5 shrink-0 text-actual" aria-label={t('Sent to Garmin')} data-garmin-mark="sent" />;
+  }
+  return null;
+}

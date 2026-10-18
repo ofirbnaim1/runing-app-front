@@ -47,9 +47,8 @@ test('coach athlete view shows the week as done and on target', () => {
   assert.doesNotMatch(insights, /toCompliancePercent\(data\?\.avgComplianceScore\)/);
 });
 
-test('groups show done and on target for each group and member', () => {
+test('group cards show done and on target for each group (members are in the roster)', () => {
   const groups = read('src/app/screens/PlanningGroups.tsx');
   assert.match(groups, /adherenceRate: group\.adherence,\s*executionScore: group\.compliance,/);
-  assert.match(groups, /adherenceRate: athlete\.weekAdherence,\s*executionScore: athlete\.weekCompliance,/);
   assert.doesNotMatch(groups, /% compliance this week|label="Compliance"/);
 });

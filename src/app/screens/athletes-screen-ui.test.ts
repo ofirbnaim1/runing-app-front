@@ -8,7 +8,9 @@ test('Athletes has Roster, Groups and Payments tabs that reuse the existing pane
   const screen = read('src/app/screens/PlanningAthletes.tsx');
   assert.match(screen, /resolveAthletesTab\(/);
   assert.match(screen, /<PlanningPaymentsPanel \/>/);
-  assert.match(screen, /<PlanningGroupsPanel aside=/);
+  assert.match(screen, /<PlanningGroupsPanel \/>/);
+  // A tap on a group card opens the roster filtered to it.
+  assert.match(screen, /searchParams\.get\('group'\)/);
   assert.match(screen, /ChipDock|AppSelect/);
   assert.doesNotMatch(screen, /<select/);
 });

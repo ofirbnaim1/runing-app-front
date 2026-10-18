@@ -2,6 +2,7 @@
 // Pure, no React: the builder suggests a code live from the steps and the coach may override it.
 //
 //   INT · 6×800 · 5K    intervals: 6 reps of 800 m, ~5 km in the session
+//   INT · 5×(1.5K+90″)  intervals with a timed recovery: the whole repetition is shown, no session total
 //   THR · 3×10′         threshold: 3 reps of 10 min
 //   HIL · 8×60″         hills: 8 reps of 60 s
 //   PRG · 12K           progression, no repeat block: total distance
@@ -33,7 +34,7 @@ export const WORKOUT_TYPE_VALUES = [
 
 export type WorkoutTypeValue = (typeof WORKOUT_TYPE_VALUES)[number];
 
-export const WORKOUT_TYPE_PREFIX: Record<WorkoutTypeValue, string> = {
+export const DEFAULT_WORKOUT_TYPE_PREFIX: Readonly<Record<WorkoutTypeValue, string>> = {
   easy: 'EAS',
   recovery: 'REC',
   threshold: 'THR',
@@ -90,8 +91,20 @@ export function isWorkoutType(value: string | null | undefined): value is Workou
   return typeof value === 'string' && (WORKOUT_TYPE_VALUES as readonly string[]).includes(value);
 }
 
+/** Kept for callers that read the built-in table; the live prefix (with the coach's edits) is workoutTypePrefix(). */
+export const WORKOUT_TYPE_PREFIX = DEFAULT_WORKOUT_TYPE_PREFIX;
+
+// The coach's own prefixes (library "Type prefixes" dialog). Set once per page from workout-type-settings.ts;
+// an empty map means every type uses its built-in prefix.
+let prefixOverrides: Readonly<Partial<Record<WorkoutTypeValue, string>>> = {};
+
+export function setWorkoutTypePrefixOverrides(overrides: Readonly<Partial<Record<WorkoutTypeValue, string>>>) {
+  prefixOverrides = overrides;
+}
+
 export function workoutTypePrefix(type: string | null | undefined): string {
-  return isWorkoutType(type) ? WORKOUT_TYPE_PREFIX[type] : WORKOUT_TYPE_PREFIX.other;
+  const key: WorkoutTypeValue = isWorkoutType(type) ? type : 'other';
+  return prefixOverrides[key]?.trim() || DEFAULT_WORKOUT_TYPE_PREFIX[key];
 }
 
 const SEPARATOR = ' · ';
@@ -172,12 +185,16 @@ function formatWork(step: WorkoutStep): string {
   const value = Number(step.durationValue);
   if (step.durationUnit === 'seconds' && Number.isInteger(value)) return `${value}″`;
   if (step.durationUnit === 'minutes' && Number.isInteger(value)) return `${value}′`;
-  return formatCodeDuration(stepSeconds(step));
+  const seconds = stepSeconds(step);
+  // 1.5 minutes reads 90″, the way a coach says it.
+  if (seconds > 0 && seconds < 120 && Number.isInteger(Math.round(seconds))) return `${Math.round(seconds)}″`;
+  return formatCodeDuration(seconds);
 }
 
-type MainSet = { count: number; work: string; distanceBased: boolean };
+type MainSet = { count: number; work: string; distanceBased: boolean; withRecovery: boolean };
 
 // The main set is the repeat block with the most work in it; a repeat of a repeat multiplies the counts.
+// Its label lists every measured step of one repetition, recovery included: 5×(1.5K+90″).
 function findMainSet(steps: ReadonlyArray<WorkoutStep>, outerCount = 1): { set: MainSet; weight: number } | null {
   let best: { set: MainSet; weight: number } | null = null;
   for (const step of steps) {
@@ -185,15 +202,19 @@ function findMainSet(steps: ReadonlyArray<WorkoutStep>, outerCount = 1): { set: 
     const count = outerCount * repeatCountOf(step);
     const children = step.children ?? [];
     const nested = findMainSet(children, count);
-    const workLeaves = children.filter((child) => !isRepeat(child) && !isRecovery(child) && (stepSeconds(child) > 0 || stepMeters(child) > 0));
+    const measured = children.filter((child) => !isRepeat(child) && (stepSeconds(child) > 0 || stepMeters(child) > 0));
+    const workLeaves = measured.filter((child) => !isRecovery(child));
     let candidate: { set: MainSet; weight: number } | null = nested;
     if (!candidate && workLeaves.length > 0) {
-      const distinct = [...new Set(workLeaves.map(formatWork))];
-      const work = distinct.length === 1 ? distinct[0] : `(${distinct.join('+')})`;
+      const distanceBased = workLeaves.every((leaf) => stepMeters(leaf) > 0);
+      // Distance reps show the whole repetition, recovery included (5×(1.5K+90″)); time reps stay 3×10′.
+      const showRecovery = distanceBased && measured.length > workLeaves.length;
+      const parts = showRecovery ? measured.map(formatWork) : [...new Set(workLeaves.map(formatWork))];
+      const work = parts.length === 1 ? parts[0] : `(${parts.join('+')})`;
       const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
       addTotals(workLeaves, count, totals);
       candidate = {
-        set: { count, work, distanceBased: workLeaves.every((leaf) => stepMeters(leaf) > 0) },
+        set: { count, work, distanceBased, withRecovery: showRecovery },
         weight: totals.seconds + totals.meters / 3,
       };
     }
@@ -220,7 +241,7 @@ export function generateWorkoutCode(
   const main = findMainSet(list);
   if (main) {
     const parts = [prefix, `${main.set.count}×${main.set.work}`];
-    if (main.set.distanceBased && totals.meters >= 1000) parts.push(formatCodeDistance(totals.meters));
+    if (main.set.distanceBased && !main.set.withRecovery && totals.meters >= 1000) parts.push(formatCodeDistance(totals.meters));
     return parts.join(SEPARATOR);
   }
 

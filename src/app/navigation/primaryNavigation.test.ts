@@ -11,18 +11,18 @@ test('athletes get Home, Calendar, Workouts, Progress and You in that order', ()
   assert.deepEqual(labels(items), ['Home', 'Calendar', 'Workouts', 'Progress', 'You']);
 });
 
-test('coaches get Today, Athletes, Calendar, Library, Payments and You', () => {
+test('coaches get Today, Athletes, Calendar, Library and You (no Payments item)', () => {
   const items = buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: false });
-  assert.deepEqual(paths(items), ['/planning', '/planning/athletes', '/planning/assignments', '/planning/templates', '/planning/payments', '/me']);
-  assert.deepEqual(labels(items), ['Today', 'Athletes', 'Calendar', 'Library', 'Payments', 'You']);
+  assert.deepEqual(paths(items), ['/planning', '/planning/athletes', '/planning/assignments', '/planning/templates', '/me']);
+  assert.deepEqual(labels(items), ['Today', 'Athletes', 'Calendar', 'Library', 'You']);
   assert.equal(items.find((item) => item.key === 'schedule')?.title, 'Calendar');
 });
 
-test('the global owner sees Owner, after the coach items when they also coach', () => {
-  assert.deepEqual(paths(buildPrimaryNavItems({ isAthlete: false, showCoach: false, showOwner: true })), ['/owner', '/me']);
+test('the global owner has no Owner nav item: system management is a row inside You', () => {
+  assert.deepEqual(paths(buildPrimaryNavItems({ isAthlete: false, showCoach: false, showOwner: true })), ['/me']);
   assert.deepEqual(
     labels(buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: true })),
-    ['Today', 'Athletes', 'Calendar', 'Library', 'Payments', 'Owner', 'You'],
+    ['Today', 'Athletes', 'Calendar', 'Library', 'You'],
   );
 });
 
@@ -63,7 +63,9 @@ test('athlete sections keep their nested routes highlighted', () => {
   assert.equal(isPrimaryNavItemActive('/me', '/settings', true), true);
   assert.equal(isPrimaryNavItemActive('/me', '/me', true), true);
   assert.equal(isPrimaryNavItemActive('/me', '/change-password', true), true);
-  assert.equal(isPrimaryNavItemActive('/owner', '/owner/clubs', true), true);
+  // The owner screen is entered from You, so You stays highlighted there.
+  assert.equal(isPrimaryNavItemActive('/me', '/owner', true), true);
+  assert.equal(isPrimaryNavItemActive('/me', '/owner/clubs', true), true);
   assert.equal(isPrimaryNavItemActive('/progress', '/progress', true), true);
   assert.equal(isPrimaryNavItemActive('/progress', '/compare', true), true);
   assert.equal(isPrimaryNavItemActive('/progress', '/weekly', true), true);
@@ -83,6 +85,7 @@ test('coach sections each own their planning pages', () => {
   }
   assert.equal(isPrimaryNavItemActive('/planning/athletes', '/workout/1', true), false);
   assert.equal(isPrimaryNavItemActive('/planning/assignments', '/planning/assignments', false), true);
-  assert.equal(isPrimaryNavItemActive('/planning/templates', '/planning/planned-workouts', false), true);
+  // The old planned-workouts path redirects to the Library, so it is never the current path itself.
+  assert.equal(isPrimaryNavItemActive('/planning/templates', '/planning/planned-workouts', false), false);
   assert.equal(isPrimaryNavItemActive('/planning/templates', '/settings', false), false);
 });

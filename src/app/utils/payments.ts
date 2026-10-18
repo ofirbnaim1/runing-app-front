@@ -170,3 +170,46 @@ export function buildPlanRequest(values: PlanFormValues) {
     paymentExempt: values.paymentExempt,
   };
 }
+
+/** A month that already ended (YYYY-MM compares as text). */
+export function isPastMonth(month: string, now: Date = new Date()): boolean {
+  return MONTH_PATTERN.test(month) && month < currentMonth(now);
+}
+
+/**
+ * An open row (unpaid or partial) of a month that already ended is late. The API has no due day or
+ * cross-month balance, so a row of the current month is never late here.
+ */
+export function isLateRow(row: Pick<PaymentRowDto, 'status'>, month: string, now: Date = new Date()): boolean {
+  return (row.status === 'unpaid' || row.status === 'partial') && isPastMonth(month, now);
+}
+
+export type MonthSummary = {
+  paid: { amount: number; count: number };
+  open: { amount: number; count: number };
+  late: { amount: number; count: number };
+};
+
+/** The three tiles on top: paid, still open (late rows included in open), and late among them. */
+export function summarizeMonth(rows: readonly PaymentRowDto[], month: string, now: Date = new Date()): MonthSummary {
+  const summary: MonthSummary = { paid: { amount: 0, count: 0 }, open: { amount: 0, count: 0 }, late: { amount: 0, count: 0 } };
+  for (const row of rows) {
+    summary.paid.amount += row.paid || 0;
+    if (row.status === 'paid') summary.paid.count += 1;
+    if (row.status === 'unpaid' || row.status === 'partial') {
+      const remaining = remainingDue(row);
+      summary.open.amount += remaining;
+      summary.open.count += 1;
+      if (isLateRow(row, month, now)) {
+        summary.late.amount += remaining;
+        summary.late.count += 1;
+      }
+    }
+  }
+  return summary;
+}
+
+/** The newest payment that is not voided: what "undo" cancels. */
+export function latestActivePayment(row: Pick<PaymentRowDto, 'payments'>): PaymentRecordDto | null {
+  return [...activePayments(row)].sort((a, b) => (b.paidAt || '').localeCompare(a.paidAt || '') || (b.createdAt || '').localeCompare(a.createdAt || ''))[0] ?? null;
+}

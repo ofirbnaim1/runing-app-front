@@ -7,29 +7,37 @@ function read(relativePath: string) {
   return readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 }
 
-test('/planning/members opens the merged Groups & Club screen behind CoachRoute; /planning/groups moved to the Athletes "Groups" tab', () => {
+test('/planning/members and /planning/groups redirect; the screen route is gone', () => {
   const routes = read('src/app/routes.tsx');
-  // C3: the groups tab lives in Athletes (CoachRoute); the old URL redirects there (legacyRoutes.ts).
   assert.doesNotMatch(routes, /path: "\/planning\/groups"/);
-  assert.match(read('src/app/screens/PlanningAthletes.tsx'), /<PlanningGroupsPanel aside=\{<ClubMembersSummaryCard/);
-  assert.match(routes, /path: "\/planning\/members",\s*element: <CoachRoute><GroupsAndClub \/><\/CoachRoute>/);
+  assert.doesNotMatch(routes, /path: "\/planning\/members"/);
+  assert.doesNotMatch(routes, /GroupsAndClub/);
+  assert.match(read('src/app/screens/PlanningAthletes.tsx'), /<PlanningGroupsPanel \/>/);
 });
 
-test('the merged screen picks the tab from the route and navigates on tab change', () => {
-  const screen = read('src/app/screens/GroupsAndClub.tsx');
-  assert.match(screen, /resolveGroupsMembersTab\(location\.pathname\)/);
-  assert.match(screen, /navigate\(groupsMembersTabPath\(next\)\)/);
-  assert.match(screen, /<PlanningGroupsPanel/);
-  assert.match(screen, /<ClubMembersPanel state=\{clubMembers\} \/>/);
-});
-
-test('every group action stays reachable', () => {
+test('group cards link to the filtered roster and every member links to the athlete view', () => {
   const groups = read('src/app/screens/PlanningGroups.tsx');
-  for (const call of ['createPlanningGroup(payload)', 'updatePlanningGroup(editing.groupId, payload)', 'deletePlanningGroup(clubId, coachEmail, group.groupId)', 'updatePlanningGroup(group.groupId, payload)']) {
+  assert.match(groups, /\/planning\/athletes\?group=\$\{encodeURIComponent\(group\.groupId\)\}/);
+  assert.match(groups, /data-testid="group-card"/);
+  assert.match(groups, /athleteViewSearch\(\{ view: 'athlete', athleteId: athlete\.athleteId/);
+  assert.match(groups, /min-h-11 min-w-11/);
+});
+
+test('every group action stays reachable from the card menu and the edit dialog', () => {
+  const groups = read('src/app/screens/PlanningGroups.tsx');
+  for (const call of ['createPlanningGroup(payload)', 'updatePlanningGroup(editing.groupId, payload)', 'deletePlanningGroup(clubId, coachEmail, group.groupId)']) {
     assert.ok(groups.includes(call), call);
   }
   assert.match(groups, /Athletes can belong to only one active group\./);
-  assert.match(groups, /aria-label=\{t\('Delete group \{name\}', \{ name: selectedGroup\.name \}\)\}/);
+  assert.match(groups, /aria-label=\{t\('Delete group \{name\}', \{ name: group\.name \}\)\}/);
+});
+
+test('club members live in You as a section for coach workspaces, reached by /me?section=club', () => {
+  const me = read('src/app/screens/Me.tsx');
+  assert.match(me, /!isAthlete && authContext\?\.club\?\.clubId \? <MeClubSection \/> : null/);
+  const section = read('src/app/components/me/MeClubSection.tsx');
+  assert.match(section, /searchParams\.get\('section'\) === 'club'/);
+  assert.match(section, /<ClubMembersPanel state=\{state\} \/>/);
 });
 
 test('roster metrics are optional and never faked', () => {
@@ -47,11 +55,13 @@ test('club members keep the owner/admin-only Add coach action', () => {
   assert.doesNotMatch(members, /Athletes Management/);
 });
 
-test('the owner dashboard keeps clubs, coaches and the settings dialog', () => {
+test('the owner screen keeps clubs and coaches; the old settings dialog is gone', () => {
   const owner = read('src/app/screens/OwnerDashboard.tsx');
   assert.match(owner, /createOwnerClub\(\{ clubName: normalizedClubName \}\)/);
   assert.match(owner, /addOwnerClubCoach\(selectedClubId,/);
-  assert.match(owner, /<SettingsDialog \/>/);
+  assert.doesNotMatch(owner, /SettingsDialog/);
+  assert.match(owner, /<BottomSheet/);
+  assert.match(read('src/app/screens/Me.tsx'), /isGlobalOwner\(authContext\)[\s\S]*to="\/owner"/);
   assert.match(owner, /summarizeOwnerClubs\(clubs\)/);
   assert.match(owner, /\{clubsLoaded \? \(/);
 });

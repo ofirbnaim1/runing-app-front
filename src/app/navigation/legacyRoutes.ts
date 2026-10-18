@@ -33,9 +33,9 @@ export const LEGACY_ROUTES: readonly LegacyRoute[] = [
   { from: '/settings', to: ME_PATH, status: 'wired', wave: '2', note: 'You (profile + settings)' },
   { from: '/planning/day', to: '/planning?tab=day', status: 'wired', wave: '3', note: "Today, 'Today workouts' tab" },
   { from: '/planning/groups', to: '/planning/athletes?tab=groups', status: 'wired', wave: '3', note: 'Athletes, "Groups" tab' },
-  { from: '/planning/members', to: `${ME_PATH}?section=club`, status: 'pending', wave: '3', note: 'Club coach management moves into You' },
+  { from: '/planning/members', to: `${ME_PATH}?section=club`, status: 'wired', wave: '4', note: 'Club coach management moves into You' },
   { from: '/planning/payments', to: '/planning/athletes?tab=payments', status: 'wired', wave: '3', note: 'Athletes, "Payments" tab (coach only)' },
-  { from: '/planning/planned-workouts', to: '/planning/templates', status: 'pending', wave: '4', note: 'Library (the "Planned workouts" screen is removed)' },
+  { from: '/planning/planned-workouts', to: '/planning/templates', status: 'wired', wave: '4', note: 'Library (the "Planned workouts" screen is removed; older planned workouts sit at the bottom of the Library)' },
   { from: '/planning/race-calculator', to: '/planning/race-calculator', status: 'stays', wave: '-', note: 'Stays; also opened from an athlete profile and from You' },
   // Already live before the redesign: the old athletes list moved into Planning.
   { from: '/coach/athletes', to: '/planning/athletes', status: 'wired', wave: '0', note: 'The old athletes list moved into Planning' },

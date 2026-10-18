@@ -17,7 +17,6 @@ import { GenderField } from '../components/me/GenderField';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { PlanningGroupsPanel } from './PlanningGroups';
 import { PlanningPaymentsPanel } from './PlanningPayments';
-import { ClubMembersSummaryCard, useClubMembers } from './ClubMembers';
 import { GLOSSARY } from '../copy/glossary';
 import { fetchPaymentsMonth } from '../api/payments';
 import { currentMonth } from '../utils/payments.ts';
@@ -376,13 +375,6 @@ function upsertAthlete(athletes: Athlete[], athlete: Athlete) {
   return next;
 }
 
-/** Groups tab: the groups panel, with the club-members summary beside it (as on the old Groups & Club screen). */
-function GroupsTab() {
-  const navigate = useNavigate();
-  const clubMembers = useClubMembers();
-  return <PlanningGroupsPanel aside={<ClubMembersSummaryCard state={clubMembers} onManage={() => navigate('/planning/members')} />} />;
-}
-
 function readStoredColumns(): RosterColumnId[] {
   try {
     return parseRosterColumns(window.localStorage.getItem(ROSTER_COLUMNS_STORAGE_KEY));
@@ -440,7 +432,12 @@ export function PlanningAthletes() {
   const rosterRequest = useRef(0);
   const [rosterSearch, setRosterSearch] = useState('');
   const [rosterView, setRosterView] = useState<RosterView>('all');
-  const [groupFilter, setGroupFilter] = useState('');
+  // A tap on a group card opens the roster filtered to it: /planning/athletes?group=<id>.
+  const groupParam = searchParams.get('group') ?? '';
+  const [groupFilter, setGroupFilter] = useState(groupParam);
+  useEffect(() => {
+    if (groupParam) setGroupFilter(groupParam);
+  }, [groupParam]);
   // Default order: needs attention first (most urgent reason, then most reasons), then by name.
   const [sortKey, setSortKey] = useState<RosterSortKey>(DEFAULT_ROSTER_SORT);
   const [sortDirection, setSortDirection] = useState<SortDirection>(defaultSortDirection(DEFAULT_ROSTER_SORT));
@@ -1213,7 +1210,7 @@ export function PlanningAthletes() {
 
       <SegmentedControl<AthletesTab> ariaLabel={t('Athletes sections')} value={tab} onChange={selectTab} options={tabOptions} className="g-seg-fill self-start max-lg:self-stretch" />
 
-      {tab === 'groups' ? <GroupsTab /> : null}
+      {tab === 'groups' ? <PlanningGroupsPanel /> : null}
       {tab === 'payments' ? <PlanningPaymentsPanel /> : null}
 
       {tab === 'roster' ? (

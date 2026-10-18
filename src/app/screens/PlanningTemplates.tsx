@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { CalendarPlus, Library, MoreHorizontal, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { CalendarPlus, Library, Plus, RefreshCw, Search, X } from 'lucide-react';
 import {
   GlassEmptyState,
   GlassLoadingState,
@@ -9,23 +9,28 @@ import {
   type SegmentOption,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
-import {
-  PlanningNotice,
-  StepsStructureBar,
-  formatWorkoutMeta,
-} from '../components/planning/WorkoutStructureBar';
+import { PlanningNotice } from '../components/planning/WorkoutStructureBar';
 import { filterAndSortLibrary, type LibrarySort } from '../components/planning/library-filters';
 import {
   ALL_FOLDERS_ID,
   UNFILED_FOLDER_ID,
   WORKOUT_TYPE_LABELS,
   countByFolder,
-  isSystemFolderId,
-  typeForFolderChange,
 } from '../components/planning/library-folders';
-import { isWorkoutType } from '../components/planning/workout-code';
 import { LibraryFolderRail } from '../components/planning/LibraryFolderRail';
-import { WorkoutCodeChip } from '../components/planning/WorkoutCodeChip';
+import { ALL_TYPES, LibraryTypeChips } from '../components/planning/LibraryTypeChips';
+import { LibraryWorkoutCard } from '../components/planning/LibraryWorkoutCard';
+import { LegacyPlannedSection } from '../components/planning/LegacyPlannedSection';
+import { TypePrefixesSheet } from '../components/planning/TypePrefixesSheet';
+import {
+  applyStoredTypeSettings,
+  countByType,
+  saveTypeSettings,
+  templateWorkoutType,
+  visibleWorkoutTypes,
+  type WorkoutTypeSettings,
+} from '../components/planning/workout-type-settings';
+import type { WorkoutTypeValue } from '../components/planning/workout-code';
 import {
   WorkoutBuilderDialog,
   folderSelectOptions,
@@ -34,16 +39,11 @@ import {
   builderValueFromTemplate,
   emptyBuilderValue,
   resolveBuilderCode,
+  resolveBuilderName,
   toPlanSteps,
   validateBuilderValue,
   type WorkoutBuilderValue,
 } from '../components/planning/workout-builder-state';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../components/ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
@@ -83,7 +83,7 @@ import { AppSelect } from '../components/glass';
 // The Library is where coaches build workouts and schedule them: Library → Schedule → done,
 // without changing screens. Saving stays here and offers "Schedule now"; nothing makes a
 // planned-workout copy (the server keeps its own snapshot when a Library workout is scheduled).
-// Workouts are filed in folders (nine system folders by workout type, plus the coach's own).
+// Workouts are filed in the coach's own folders (created, renamed and deleted here); nothing is built in.
 
 const INPUT_CLASS = 'g-input h-11 text-base';
 
@@ -126,7 +126,10 @@ export function PlanningTemplates() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WorkoutTemplate | null>(null);
   const [deleting, setDeleting] = useState(false);
-  const [openActionMenuKey, setOpenActionMenuKey] = useState<string | null>(null);
+  // The coach's own type prefixes and the types they offer (this browser); the type chips filter by them.
+  const [typeSettings, setTypeSettings] = useState<WorkoutTypeSettings>(() => applyStoredTypeSettings());
+  const [prefixesOpen, setPrefixesOpen] = useState(false);
+  const [typeFilter, setTypeFilter] = useState<WorkoutTypeValue | typeof ALL_TYPES>(ALL_TYPES);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
   const [folderName, setFolderName] = useState('');
   const [folderBusy, setFolderBusy] = useState(false);
@@ -171,7 +174,7 @@ export function PlanningTemplates() {
     }
   }, [clubId]);
 
-  // Custom folders load beside the list; without them the system folders still work.
+  // Folders load beside the list; until they arrive every workout shows under "All" / "No folder".
   const loadFolders = useCallback(async () => {
     try {
       const response = await getWorkoutTemplateFolders(clubId);
@@ -194,15 +197,28 @@ export function PlanningTemplates() {
   const folderCounts = useMemo(() => countByFolder(sortedTemplates, customFolderIds), [sortedTemplates, customFolderIds]);
   // A deleted folder that was open falls back to "All".
   const activeFolder = selectedFolder === ALL_FOLDERS_ID || selectedFolder === UNFILED_FOLDER_ID
-    || isSystemFolderId(selectedFolder) || customFolderIds.has(selectedFolder)
+    || customFolderIds.has(selectedFolder)
     ? selectedFolder
     : ALL_FOLDERS_ID;
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<LibrarySort>('recent');
-  const visibleTemplates = useMemo(
+  // Type = an automatic filter by the code prefix, across every folder; the folder narrows it further.
+  const folderTemplates = useMemo(
     () => filterAndSortLibrary(sortedTemplates, query, sort, { folderId: activeFolder, customFolderIds }),
     [activeFolder, customFolderIds, query, sort, sortedTemplates],
   );
+  const typeCounts = useMemo(() => countByType(folderTemplates), [folderTemplates]);
+  const visibleTemplates = useMemo(
+    () => (typeFilter === ALL_TYPES ? folderTemplates : folderTemplates.filter((template) => templateWorkoutType(template) === typeFilter)),
+    [folderTemplates, typeFilter],
+  );
+  const typeChipTypes = useMemo(() => visibleWorkoutTypes(typeSettings, typeFilter === ALL_TYPES ? null : typeFilter), [typeSettings, typeFilter]);
+  const saveTypeSetup = (next: WorkoutTypeSettings) => {
+    saveTypeSettings(next);
+    setTypeSettings(next);
+    // A type that was removed while it was the open filter falls back to everything.
+    if (typeFilter !== ALL_TYPES && next.hidden.includes(typeFilter)) setTypeFilter(ALL_TYPES);
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -247,7 +263,7 @@ export function PlanningTemplates() {
       const payload = {
         clubId,
         coachEmail,
-        name: form.name.trim(),
+        name: resolveBuilderName(form),
         notes: form.notes.trim(),
         description: form.description.trim(),
         workoutType: form.workoutType,
@@ -383,7 +399,7 @@ export function PlanningTemplates() {
 
   const openMove = (template: WorkoutTemplate) => {
     setMoveTarget(template);
-    setMoveFolderId(template.folderId && (isSystemFolderId(template.folderId) || customFolderIds.has(template.folderId)) ? template.folderId : '');
+    setMoveFolderId(template.folderId && customFolderIds.has(template.folderId) ? template.folderId : '');
   };
 
   const saveMove = async () => moveGateRef.current.run(async () => {
@@ -391,14 +407,13 @@ export function PlanningTemplates() {
     try {
       setMoving(true);
       setError('');
-      const typeAfterMove = typeForFolderChange(moveFolderId, moveTarget.workoutType ?? '');
       await updateWorkoutTemplate(moveTarget.templateId, {
         clubId,
         coachEmail,
         name: moveTarget.name,
         notes: moveTarget.notes,
         description: moveTarget.description ?? '',
-        workoutType: typeAfterMove,
+        workoutType: moveTarget.workoutType ?? '',
         code: moveTarget.code ?? '',
         folderId: moveFolderId,
         steps: toPlanSteps(moveTarget.steps),
@@ -416,9 +431,14 @@ export function PlanningTemplates() {
 
   const headerActions = (
     <>
-      <button type="button" className="g-btn" onClick={() => { void loadTemplates(); void loadFolders(); }}>
+      <button
+        type="button"
+        className="g-icon-btn"
+        title={t('Refresh')}
+        aria-label={t('Refresh')}
+        onClick={() => { void loadTemplates(); void loadFolders(); }}
+      >
         <RefreshCw aria-hidden="true" />
-        {t('Refresh')}
       </button>
       <button type="button" className="g-btn g-btn-accent" onClick={openCreate}>
         <Plus aria-hidden="true" />
@@ -478,152 +498,108 @@ export function PlanningTemplates() {
         />
       ) : (
         <>
-      <LibraryFolderRail
-        folders={folders}
-        counts={folderCounts}
-        selected={activeFolder}
-        onSelect={setSelectedFolder}
-        onCreate={() => openFolderDialog({ mode: 'create' })}
-        onRename={(folder) => openFolderDialog({ mode: 'rename', folder })}
-        onDelete={setDeleteFolderTarget}
-      />
-
-      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
-        <label className="g-search min-w-0 flex-1">
-          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="sr-only">{t('Search library workouts')}</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={t('Search name, code or description')}
-            className="text-base"
+      <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-5 lg:gap-y-3">
+        <div className="flex min-w-0 flex-col gap-3 lg:col-start-2 lg:row-start-1">
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+            <label className="g-search min-w-0 flex-1">
+              <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span className="sr-only">{t('Search library workouts')}</span>
+              <input
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={t('Search name, code or description')}
+                className="text-base"
+              />
+            </label>
+            <SegmentedControl
+              ariaLabel={t('Sort library')}
+              value={sort}
+              onChange={setSort}
+              options={librarySortOptions()}
+              className="self-start sm:self-auto"
+            />
+          </div>
+          <LibraryTypeChips
+            types={typeChipTypes}
+            counts={typeCounts}
+            total={folderTemplates.length}
+            selected={typeFilter}
+            onSelect={setTypeFilter}
+            onManage={() => setPrefixesOpen(true)}
           />
-        </label>
-        <SegmentedControl
-          ariaLabel={t('Sort library')}
-          value={sort}
-          onChange={setSort}
-          options={librarySortOptions()}
-          className="self-start sm:self-auto"
-        />
-      </div>
+        </div>
 
-      {loading ? (
-        <GlassLoadingState label={t('Loading library workouts...')} />
-      ) : sortedTemplates.length === 0 ? (
-        <GlassEmptyState
-          icon={<Library />}
-          title={t('No library workouts yet.')}
-          description={t('Build a workout once and reuse it for any athlete or group.')}
-          action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>{t('Create workout')}</button>}
-        />
-      ) : visibleTemplates.length === 0 ? (
-        <GlassEmptyState
-          icon={<Search />}
-          title={query.trim() ? t('No workouts match your search.') : t('No workouts in this folder yet.')}
-          action={query.trim()
-            ? <button type="button" className="g-btn" onClick={() => setQuery('')}>{t('Clear search')}</button>
-            : <button type="button" className="g-btn g-btn-accent" onClick={openCreate}>{t('Create workout')}</button>}
-        />
-      ) : (
-        <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:gap-4 xl:grid-cols-4">
-          {visibleTemplates.map((template, index) => {
-            const rowKey = workoutActionRowKey('template', template.templateId, template.createdAt, index);
-            const hasTemplateId = hasPersistedWorkoutId(template.templateId);
-            const typeLabel = isWorkoutType(template.workoutType) ? t(WORKOUT_TYPE_LABELS[template.workoutType]) : '';
-            return (
-              <li key={rowKey} className="g-card g-glass flex min-w-0 flex-col gap-3 p-[18px] lg:p-5">
-                <div className="flex min-w-0 items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-col gap-1.5">
-                    <span className="g-small g-muted g-num"><bdi>v{template.version}</bdi> · {t('updated {date}', { date: formatAppDateTime(template.updatedAt) })}</span>
-                    <h2 className="g-h3 m-0 break-words">{template.name}</h2>
-                    {template.code || typeLabel ? (
-                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <WorkoutCodeChip code={template.code} />
-                        {typeLabel ? <span className="g-small g-muted">{typeLabel}</span> : null}
-                      </div>
-                    ) : null}
-                  </div>
-                  <DropdownMenu
-                    open={openActionMenuKey === rowKey}
-                    onOpenChange={(open) => setOpenActionMenuKey(open ? rowKey : null)}
-                  >
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        type="button"
-                        className="g-icon-btn shrink-0"
-                        title={t('More actions')}
-                        aria-label={t('More actions for {name}', { name: template.name })}
-                        aria-haspopup="menu"
-                        aria-expanded={openActionMenuKey === rowKey}
-                        onPointerDown={(event) => event.stopPropagation()}
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <MoreHorizontal aria-hidden="true" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" sideOffset={8} className="z-[60] w-44">
-                      <DropdownMenuItem onSelect={() => { setOpenActionMenuKey(null); openEdit(template); }}>
-                        {t('Edit')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        disabled={!hasTemplateId}
-                        onSelect={() => { setOpenActionMenuKey(null); if (hasTemplateId) openMove(template); }}
-                      >
-                        {t('Move to folder')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        disabled={!hasTemplateId}
-                        onSelect={() => { setOpenActionMenuKey(null); if (hasTemplateId) void handleDuplicate(template.templateId); }}
-                      >
-                        {t('Duplicate')}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        disabled={!hasTemplateId}
-                        onSelect={() => { setOpenActionMenuKey(null); if (hasTemplateId) openDeleteDialog(template); }}
-                        variant="destructive"
-                      >
-                        {t('Delete')}
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </div>
-                <StepsStructureBar steps={template.steps} height={20} />
-                <p className="g-small g-sub m-0 g-num">{formatWorkoutMeta(template.steps)}</p>
-                <p className="g-small g-muted m-0 line-clamp-2 break-words">{template.description || template.notes || t('No notes')}</p>
-                <div className="mt-auto flex min-w-0 flex-wrap gap-2 pt-1">
-                  <button
-                    type="button"
-                    className="g-btn g-btn-accent"
-                    disabled={!hasTemplateId}
-                    aria-label={t('Schedule {name}', { name: template.name })}
-                    onClick={() => { if (hasTemplateId) openSchedule(template); }}
-                  >
-                    <CalendarPlus aria-hidden="true" />
-                    {t('Schedule')}
-                  </button>
-                  <button type="button" className="g-btn" onClick={() => openEdit(template)}>
-                    {t('Edit')}
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-          <li className="hidden min-w-0 xl:flex">
-            <button
-              type="button"
-              onClick={openCreate}
-              className="g-card flex w-full min-w-0 flex-col items-center justify-center gap-3 border border-dashed border-g-hair-strong bg-transparent p-5 text-g-text-2 hover:text-g-text"
-            >
-              <span className="g-icon-btn g-btn-accent" aria-hidden="true"><Plus /></span>
-              <span className="g-h3">{t('New library workout')}</span>
-            </button>
-          </li>
-        </ul>
-      )}
+        <aside className="flex min-w-0 flex-col gap-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-start" aria-label={t('My folders')}>
+          <p className="g-label m-0">{t('My folders')}</p>
+          <LibraryFolderRail
+            folders={folders}
+            counts={folderCounts}
+            selected={activeFolder}
+            onSelect={setSelectedFolder}
+            onCreate={() => openFolderDialog({ mode: 'create' })}
+            onRename={(folder) => openFolderDialog({ mode: 'rename', folder })}
+            onDelete={setDeleteFolderTarget}
+          />
+        </aside>
+
+        <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-2">
+          {loading ? (
+            <GlassLoadingState label={t('Loading library workouts...')} />
+          ) : sortedTemplates.length === 0 ? (
+            <GlassEmptyState
+              icon={<Library />}
+              title={t('No library workouts yet.')}
+              description={t('Build a workout once and reuse it for any athlete or group.')}
+              action={<button type="button" className="g-btn g-btn-accent" onClick={openCreate}>{t('Create workout')}</button>}
+            />
+          ) : visibleTemplates.length === 0 ? (
+            <GlassEmptyState
+              icon={<Search />}
+              title={query.trim() ? t('No workouts match your search.') : typeFilter !== ALL_TYPES ? t('No workouts of this type here.') : t('No workouts in this folder yet.')}
+              action={query.trim()
+                ? <button type="button" className="g-btn" onClick={() => setQuery('')}>{t('Clear search')}</button>
+                : typeFilter !== ALL_TYPES
+                  ? <button type="button" className="g-btn" onClick={() => setTypeFilter(ALL_TYPES)}>{t('Show all types')}</button>
+                  : <button type="button" className="g-btn g-btn-accent" onClick={openCreate}>{t('Create workout')}</button>}
+            />
+          ) : (
+            <ul className="m-0 grid min-w-0 list-none grid-cols-1 gap-3 p-0 sm:grid-cols-2 lg:gap-4 2xl:grid-cols-3">
+              {visibleTemplates.map((template, index) => {
+                const rowKey = workoutActionRowKey('template', template.templateId, template.createdAt, index);
+                return (
+                  <LibraryWorkoutCard
+                    key={rowKey}
+                    template={template}
+                    typeLabel={t(WORKOUT_TYPE_LABELS[templateWorkoutType(template)])}
+                    actionsEnabled={hasPersistedWorkoutId(template.templateId)}
+                    onSchedule={openSchedule}
+                    onEdit={openEdit}
+                    onMove={openMove}
+                    onDuplicate={(item) => void handleDuplicate(item.templateId)}
+                    onDelete={openDeleteDialog}
+                  />
+                );
+              })}
+            </ul>
+          )}
+
+          <LegacyPlannedSection
+            clubId={clubId}
+            coachEmail={coachEmail}
+            athletes={athletes}
+            groups={groups}
+            onSavedToLibrary={(name) => {
+              setSuccess(t('Saved “{name}” to your Library.', { name }));
+              void loadTemplates();
+            }}
+          />
+        </div>
+      </div>
         </>
       )}
+
+      <TypePrefixesSheet open={prefixesOpen} onOpenChange={setPrefixesOpen} settings={typeSettings} onSave={saveTypeSetup} />
 
       <WorkoutBuilderDialog
         open={formOpen}
@@ -687,7 +663,7 @@ export function PlanningTemplates() {
           <DialogHeader>
             <DialogTitle>{folderDialog?.mode === 'rename' ? t('Rename folder') : t('New folder')}</DialogTitle>
             <DialogDescription className="text-g-muted">
-              {t('Folders help you find workouts fast. The default folders by workout type are always there.')}
+              {t('Folders help you find workouts fast. Name them any way you like; you can rename them at any time.')}
             </DialogDescription>
           </DialogHeader>
           <label className="g-field">
@@ -748,7 +724,7 @@ export function PlanningTemplates() {
               <option value="">{t('No folder')}</option>
               {folderSelectOptions(folders).map((option) => (
                 <option key={option.id} value={option.id}>
-                  {option.kind === 'system' ? t(option.label) : option.label}
+                  {option.label}
                 </option>
               ))}
             </AppSelect>

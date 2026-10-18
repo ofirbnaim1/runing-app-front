@@ -19,6 +19,9 @@ import {
   rowAction,
   shiftMonth,
   sumRows,
+  summarizeMonth,
+  isLateRow,
+  latestActivePayment,
 } from './payments.ts';
 
 const row = (athleteId: string, athleteName: string, status: PaymentRowDto['status'], due: number, paid: number, groupIds: string[] = []): PaymentRowDto => ({
@@ -110,7 +113,8 @@ test('no athlete navigation item or athlete route links to payments', () => {
     assert.equal(athleteItems.some((item) => /payment/i.test(item.path) || item.key === 'payments'), false);
   }
   const coachItems = buildPrimaryNavItems({ isAthlete: false, showCoach: true, showOwner: false });
-  assert.equal(coachItems.some((item) => item.path === '/planning/payments'), true);
+  // Payments is a tab of Athletes: the coach primary nav has no Payments item any more.
+  assert.equal(coachItems.some((item) => /payment/i.test(item.path) || item.key === ('payments' as string)), false);
 
   const routes = readFileSync('src/app/routes.tsx', 'utf8');
   // C3: payments is a tab of the coach-only Athletes screen; the old URL redirects there.
@@ -149,16 +153,38 @@ test('only coach-side modules import the payments API, helpers and components', 
   assert.match(planView, /<PaymentPlanCard athleteId=/);
 });
 
-test('the payments screen uses the standard dropdown, cards on phones and a scrolling table on desktop', () => {
+test('the payments tab: summaries on top, one row per athlete, undo, CSV in the menu, standard controls', () => {
   const screen = readFileSync('src/app/screens/PlanningPayments.tsx', 'utf8');
   assert.match(screen, /<AppSelect/);
   assert.doesNotMatch(screen, /<select/);
-  assert.match(screen, /className="g-table-scroll"/);
-  assert.match(screen, /lg:hidden" aria-label=\{t\('Payments'\)\} data-testid="payments-cards"/);
-  assert.match(screen, /hidden min-w-0 lg:block/);
-  assert.match(screen, /data-testid="payments-totals"/);
+  assert.match(screen, /data-testid="payments-summary"/);
+  assert.match(screen, /data-testid="payment-row"/);
+  assert.match(screen, /<Link to=\{athleteHref\(row\.athleteId\)\}/);
+  assert.match(screen, /t\('Mark as paid'\)/);
+  assert.match(screen, /voidPayment\(payment\.paymentId, t\('Cancelled by the coach'\)\)/);
+  assert.match(screen, /data-testid="payments-menu"/);
   assert.match(screen, /exportPaymentsCsv\(month\)/);
+  assert.match(screen, /<DateNavigator/);
   assert.doesNotMatch(screen, /RunCompare/);
+});
+
+test('month summary: paid, open and late (an open row of an ended month is late)', () => {
+  const october = new Date(2026, 9, 18);
+  const open = summarizeMonth(rows, '2026-10', october);
+  assert.deepEqual(open.paid, { amount: 550, count: 1 });
+  assert.deepEqual(open.open, { amount: 650, count: 2 });
+  assert.deepEqual(open.late, { amount: 0, count: 0 });
+  const past = summarizeMonth(rows, '2026-09', october);
+  assert.deepEqual(past.late, { amount: 650, count: 2 });
+  assert.equal(isLateRow({ status: 'paid' }, '2026-09', october), false);
+  assert.equal(isLateRow({ status: 'unpaid' }, '2026-10', october), false);
+  assert.equal(isLateRow({ status: 'unpaid' }, '2026-09', october), true);
+});
+
+test('undo cancels the newest payment that is not voided', () => {
+  const payment = (paymentId: string, paidAt: string, voidedAt: string | null = null) => ({ paymentId, athleteId: 'a', period: '2026-10', amount: 100, currency: 'ILS' as const, paidAt, method: 'cash' as const, voidedAt });
+  assert.equal(latestActivePayment({ payments: [] }), null);
+  assert.equal(latestActivePayment({ payments: [payment('p1', '2026-10-02'), payment('p2', '2026-10-09'), payment('p3', '2026-10-12', '2026-10-13')] })?.paymentId, 'p2');
 });
 
 test('no native month input remains (it shows English month names); error codes of the new endpoints have Hebrew text', () => {

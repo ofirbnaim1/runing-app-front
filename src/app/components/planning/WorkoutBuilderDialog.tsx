@@ -12,12 +12,14 @@ import { PlanningNotice, WorkoutSummaryPanel } from './WorkoutStructureBar';
 import { BasicWorkoutStepEditor } from './BasicWorkoutStepEditor';
 import { RunAveragePace } from './RunAveragePace';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
-import { SYSTEM_FOLDERS, WORKOUT_TYPE_LABELS, customFolderOptions, type FolderOption } from './library-folders';
-import { WORKOUT_TYPE_VALUES, generateWorkoutCode, type WorkoutTypeValue } from './workout-code';
+import { WORKOUT_TYPE_LABELS, customFolderOptions, type FolderOption } from './library-folders';
+import { generateWorkoutCode, workoutTypePrefix, type WorkoutTypeValue } from './workout-code';
+import { applyStoredTypeSettings, visibleWorkoutTypes } from './workout-type-settings';
 import {
   applyCodeInput,
   applyFolderChange,
   applyTypeChange,
+  suggestWorkoutName,
   type WorkoutBuilderValue,
 } from './workout-builder-state';
 import type { WorkoutTemplateFolder } from '../../api/planning-contracts';
@@ -56,7 +58,7 @@ type WorkoutBuilderDialogProps = {
 };
 
 export function folderSelectOptions(customFolders: ReadonlyArray<WorkoutTemplateFolder>): FolderOption[] {
-  return [...SYSTEM_FOLDERS, ...customFolderOptions(customFolders)];
+  return customFolderOptions(customFolders);
 }
 
 function FolderSelect({
@@ -77,9 +79,7 @@ function FolderSelect({
     <AppSelect id={id} value={value} onChange={onChange}>
       {allowNone ? <option value="">{t('No folder')}</option> : null}
       {options.map((option) => (
-        <option key={option.id} value={option.id}>
-          {option.kind === 'system' ? t(option.label) : option.label}
-        </option>
+        <option key={option.id} value={option.id}>{option.label}</option>
       ))}
     </AppSelect>
   );
@@ -106,7 +106,10 @@ export function WorkoutBuilderDialog({
   onSave,
   footerNote,
 }: WorkoutBuilderDialogProps) {
+  // The coach's own prefixes and hidden types (Library > Type prefixes) apply here too.
+  const typeSettings = applyStoredTypeSettings();
   const suggestedCode = generateWorkoutCode(value.workoutType, value.steps, value.name);
+  const suggestedName = suggestWorkoutName(value);
   const shownCode = value.codeManual ? value.code : suggestedCode;
 
   return (
@@ -126,8 +129,27 @@ export function WorkoutBuilderDialog({
               <input
                 value={value.name}
                 onChange={(event) => onChange({ ...value, name: event.target.value })}
+                placeholder={suggestedName}
                 className={INPUT_CLASS}
+                data-testid="builder-name"
               />
+              {suggestedName ? (
+                <span className="g-small g-muted flex min-w-0 flex-wrap items-center gap-2" data-testid="builder-name-hint">
+                  {value.name.trim() === ''
+                    ? t('Left empty, the name is “{name}” (from the main block).', { name: suggestedName })
+                    : value.name.trim() !== suggestedName
+                      ? (
+                        <button
+                          type="button"
+                          className="g-link inline-flex min-h-11 items-center"
+                          onClick={() => onChange({ ...value, name: suggestedName })}
+                        >
+                          {t('Use the suggested name “{name}”', { name: suggestedName })}
+                        </button>
+                      )
+                      : null}
+                </span>
+              ) : null}
             </label>
 
             <div className={`grid min-w-0 grid-cols-1 gap-3 ${showFolder ? 'sm:grid-cols-2' : ''}`}>
@@ -140,8 +162,8 @@ export function WorkoutBuilderDialog({
                   data-testid="builder-type"
                 >
                   {value.workoutType === '' ? <option value="">{t('Not set')}</option> : null}
-                  {WORKOUT_TYPE_VALUES.map((type: WorkoutTypeValue) => (
-                    <option key={type} value={type}>{t(WORKOUT_TYPE_LABELS[type])}</option>
+                  {visibleWorkoutTypes(typeSettings, value.workoutType).map((type: WorkoutTypeValue) => (
+                    <option key={type} value={type}>{`${t(WORKOUT_TYPE_LABELS[type])} · ${workoutTypePrefix(type)}`}</option>
                   ))}
                 </AppSelect>
               </label>

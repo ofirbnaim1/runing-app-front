@@ -10,10 +10,8 @@ const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, 
 
 const GLOSSARY_SCREENS = [
   'src/app/screens/ClubMembers.tsx',
-  'src/app/screens/GroupsAndClub.tsx',
   'src/app/screens/PlanningGroups.tsx',
   'src/app/screens/PlanningTemplates.tsx',
-  'src/app/screens/PlanningPlannedWorkouts.tsx',
   'src/app/screens/OwnerDashboard.tsx',
   'src/app/screens/ScheduledWorkoutDetails.tsx',
   'src/app/screens/GarminLoading.tsx',
@@ -64,14 +62,10 @@ test('the coach nav, Back labels and stat tiles use the glossary', () => {
   assert.doesNotMatch(scheduled, /label="Time"/);
 
   assert.match(read('src/app/screens/PlanningTemplates.tsx'), /title=\{t\(GLOSSARY\.library\)\}/);
-  assert.match(read('src/app/screens/GroupsAndClub.tsx'), /label: t\(GLOSSARY\.groups\)/);
 });
 
 test('titles and buttons on the glossary screens are in sentence case', () => {
-  const planned = read('src/app/screens/PlanningPlannedWorkouts.tsx');
-  assert.match(planned, /title=\{t\('Planned workouts'\)\}/);
-  assert.match(planned, /<DialogTitle>\{t\('Planned workout preview'\)\}<\/DialogTitle>/);
-  assert.match(read('src/app/screens/OwnerDashboard.tsx'), /title=\{t\('Owner dashboard'\)\}/);
+  assert.match(read('src/app/screens/OwnerDashboard.tsx'), /title=\{t\('System management'\)\}/);
   assert.doesNotMatch(read('src/app/components/planning/workout-preview.ts'), /Lap Button Press/);
   assert.doesNotMatch(read('src/app/screens/GarminSuccess.tsx'), /Workout Analysis|Progress Tracking/);
 });
