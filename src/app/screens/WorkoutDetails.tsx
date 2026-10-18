@@ -10,6 +10,7 @@ import { GlassCard, GlassEmptyState, GlassLoadingState, ProgressBar, Ring, Statu
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { compareHref } from '../navigation/compareSelection.ts';
 import { ShareRunButton } from '../components/share/ShareComposer';
+import { parseIntervalPattern } from '../utils/intervalPattern';
 import { inferWorkoutTypeFromName } from '../components/planning/workout-code';
 import { WorkoutStreamsSection } from '../components/workouts/WorkoutStreamsSection';
 import { PaceByStepChart } from '../components/workouts/PaceByStepChart';
@@ -299,7 +300,10 @@ export function WorkoutDetails() {
   const complianceView = useMemo(() => buildComplianceSummaryView(workout?.compliance), [workout]);
   const complianceSteps = useMemo(() => indexComplianceSteps(workout?.compliance?.steps), [workout]);
   const hasComplianceSteps = complianceSteps.size > 0;
-  const paceChart = useMemo(() => (isActualOnly ? null : buildPaceChart(buildPaceChartInputs(meaningfulStepGroups, complianceSteps, { includeActual: !isPlannedOnly && !isLegacyFallback }))), [complianceSteps, isActualOnly, isLegacyFallback, isPlannedOnly, meaningfulStepGroups]);
+  const fartlekTitle = routeState?.workoutTitle?.trim() || workout?.displayTitle || workout?.workoutName || '';
+  // Fartlek: the chart shows every work and rest segment (10×1′/1′ = 10 + 10).
+  const isFartlek = inferWorkoutTypeFromName(fartlekTitle) === 'fartlek' || parseIntervalPattern(fartlekTitle) != null;
+  const paceChart = useMemo(() => (isActualOnly ? null : buildPaceChart(buildPaceChartInputs(meaningfulStepGroups, complianceSteps, { includeActual: !isPlannedOnly && !isLegacyFallback, includeRecovery: isFartlek }))), [complianceSteps, isActualOnly, isFartlek, isLegacyFallback, isPlannedOnly, meaningfulStepGroups]);
   const { state: streamState, retry: retryStream } = useWorkoutStream(athleteEmail, id);
   // Lap grade % interpolates the stream altitude at the cumulative lap boundaries (empty without a stream).
   const lapGradeMap = useMemo(() => (streamState.status === 'ready' && workout ? lapGrades(workout.laps, buildAltitudeProfile(streamState.stream.points)) : undefined), [streamState, workout]);

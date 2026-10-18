@@ -240,3 +240,17 @@ test('an easy step run slower than its range reads as fine on the row', () => {
   assert.equal(view?.status, 'on_target');
   assert.equal(view?.text, '✓');
 });
+
+test('a fartlek chart keeps every work and rest segment: 10 + 10', () => {
+  const groups = [group(0, 'warmup', { plannedPace: 0, actualPace: 330 })];
+  for (let i = 0; i < 10; i += 1) {
+    groups.push(group(1 + i * 2, 'active', { actualPace: 250 }), group(2 + i * 2, 'recovery', { plannedPace: 0, actualPace: 360 }));
+  }
+  const inputs = buildPaceChartInputs(groups, new Map(), { includeActual: true, includeRecovery: true });
+  const work = inputs.filter((input) => input.label.startsWith('R'));
+  const rest = inputs.filter((input) => input.label.startsWith('M'));
+  assert.equal(work.length, 10);
+  assert.equal(rest.length, 10);
+  assert.equal(rest[9].label, 'M10');
+  assert.equal(buildPaceChartInputs(groups, new Map(), { includeActual: true }).length, 11, 'without the option rests stay out');
+});

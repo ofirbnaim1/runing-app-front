@@ -180,6 +180,7 @@ export const workoutsHe: Dictionary = {
   WU: 'חי',
   CD: 'שח',
   'R{number}': 'ח{number}',
+  'M{number}': 'מ{number}',
   'Linked from watch workout': 'קושר מאימון השעון',
   'Linked manually': 'קושר ידנית',
   'Partial · {hit} of {total} steps': 'חלקי · {hit} מתוך {total} שלבים',
