@@ -254,8 +254,7 @@ export function WorkoutDetails() {
   ) : null;
 
   const streamSections = describeStreamSections(streamState);
-  // The athlete's review page has no map and chart, so no chart tab either.
-  const chartAnchor: ActivityAnchor[] = !(reviewMode && isAthlete) && (streamSections.analysis || streamState.status === 'loading') ? [{ key: 'analysis', id: ACTIVITY_SECTION_IDS.analysis, label: t('Chart') }] : [];
+  const chartAnchor: ActivityAnchor[] = (streamSections.analysis || streamState.status === 'loading') ? [{ key: 'analysis', id: ACTIVITY_SECTION_IDS.analysis, label: t('Chart') }] : [];
   const segmentsAnchor: ActivityAnchor[] = streamSections.splits || (isActualOnly && workout.laps.length > 0) ? [{ key: 'segments', id: ACTIVITY_SECTION_IDS.segments, label: t('Segments') }] : [];
   const anchors: ActivityAnchor[] = [
     { key: 'summary', id: ACTIVITY_SECTION_IDS.summary, label: t('Summary') },

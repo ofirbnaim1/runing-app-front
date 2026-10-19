@@ -1712,6 +1712,116 @@ input[type='date'] {
   }
 }
 
+/* Route-and-data card (sketch A): per-metric strips on one x axis under the map. Sized for a phone first. */
+.g-rd-hint { font: 400 14px/1.45 var(--g-font); color: var(--g-muted); }
+.g-rd-strips {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  cursor: crosshair;
+  border-radius: 12px;
+  outline: none;
+}
+.g-rd-strips:focus-visible { box-shadow: 0 0 0 2px var(--g-accent); }
+.g-rd-strip { min-width: 0; }
+.g-rd-strip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  min-height: 24px;
+}
+.g-rd-strip-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 600 15px/1.3 var(--g-font);
+  color: var(--g-text-2);
+  white-space: nowrap;
+}
+.g-rd-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.g-rd-strip-value {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 2px 5px;
+  font: 600 17px/1.3 var(--g-font);
+  color: var(--g-text);
+  min-width: 0;
+}
+.g-rd-strip-value small,
+.g-rd-where small,
+.g-rd-summary-name small { font: 400 14px/1.3 var(--g-font); color: var(--g-muted); }
+.g-rd-tick { font: 400 12px var(--g-font); fill: var(--g-muted); }
+.g-rd-readout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+.g-rd-where {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font: 600 17px/1.3 var(--g-font);
+  color: var(--g-text);
+}
+.g-rd-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font: 600 14px/1.3 var(--g-font);
+  color: var(--g-text-2);
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--g-hair);
+  white-space: nowrap;
+}
+.g-rd-chip[data-kind='work'] { color: #d3d9ff; background: rgba(147, 164, 255, 0.16); border-color: rgba(147, 164, 255, 0.3); }
+.g-rd-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(227, 160, 255, 0.06);
+  border: 1px solid rgba(227, 160, 255, 0.22);
+}
+.g-rd-summary-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font: 600 16px/1.3 var(--g-font);
+  color: var(--g-text);
+}
+.g-rd-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 12px;
+}
+.g-rd-grid dt { font: 400 14px/1.3 var(--g-font); color: var(--g-muted); }
+.g-rd-grid dd { font: 600 18px/1.3 var(--g-font); color: var(--g-text); }
+
+@media (min-width: 1024px) {
+  .g-rd-hint { font-size: 15px; }
+  .g-rd-strip-name { font-size: 16px; }
+  .g-rd-strip-value,
+  .g-rd-where { font-size: 18px; }
+  .g-rd-strip-value small,
+  .g-rd-where small,
+  .g-rd-summary-name small,
+  .g-rd-grid dt { font-size: 15px; }
+  .g-rd-tick { font-size: 13px; }
+  .g-rd-summary-name { font-size: 17px; }
+  .g-rd-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .g-rd-grid dd { font-size: 20px; }
+}
+
 /* Athlete "Workouts" screen: week rings, the day timeline, the quiet month grid and the history list.
  * Status circles are always empty and neutral; the state is the outline style plus a small glyph. */
 @layer components {

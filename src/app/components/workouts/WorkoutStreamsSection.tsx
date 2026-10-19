@@ -9,7 +9,7 @@ import { buildProgressionSummary, showableSummary } from '../../utils/progressio
 import type { PlanStepSpan } from '../../utils/planOverlay';
 import type { StreamState } from './useWorkoutStream';
 import { GlassCard, GlassEmptyState, GlassLoadingState, HrZoneBar } from '../glass';
-import { WorkoutStreamCharts } from './WorkoutStreamCharts';
+import { WorkoutRouteData } from './WorkoutRouteData';
 import { ACTIVITY_SECTION_IDS } from './activity-anchors';
 
 // MapLibre GL is big: it loads only when a run has a GPS route.
@@ -25,13 +25,13 @@ export function describeStreamSections(state: StreamState): { analysis: boolean;
 }
 
 /**
- * B11: route map, chart, km splits and time in zones for one run. The stream is loaded by the page (useWorkoutStream).
+ * B11: route map with the run's strips, km splits and time in zones for one run. The stream is loaded by the page (useWorkoutStream).
  * `lapsSlot` is the recorded-laps table of an unplanned run; it sits ahead of the chart.
  * `splitsAsDetails`: the laps only repeat the km splits, so the splits table replaces them as "Activity detail" (ahead of the chart).
  * `hideSplits`: the review page shows the km inside its segments table instead.
- * `hideAnalysis`: no route map and chart (the athlete's review page, 2026-10-19).
+ * The route-and-data card shows for every completed run, athlete and coach alike (sketch A, 2026-10-19).
  */
-export function WorkoutStreamsSection({ state, onRetry, plan, progression = false, lapsSlot, splitsAsDetails = false, hideSplits = false, hideAnalysis = false }: { state: StreamState; onRetry: () => void; plan?: PlanStepSpan[]; progression?: boolean; lapsSlot?: ReactNode; splitsAsDetails?: boolean; hideSplits?: boolean; hideAnalysis?: boolean }) {
+export function WorkoutStreamsSection({ state, onRetry, plan, progression = false, lapsSlot, splitsAsDetails = false, hideSplits = false }: { state: StreamState; onRetry: () => void; plan?: PlanStepSpan[]; progression?: boolean; lapsSlot?: ReactNode; splitsAsDetails?: boolean; hideSplits?: boolean }) {
   if (state.status === 'loading') return <GlassLoadingState label={t('Loading route and charts...')} />;
   if (state.status === 'error') {
     return (
@@ -50,12 +50,11 @@ export function WorkoutStreamsSection({ state, onRetry, plan, progression = fals
       </div>
     );
   }
-  return <StreamContent stream={state.stream} plan={plan} progression={progression} lapsSlot={lapsSlot} splitsAsDetails={splitsAsDetails} hideSplits={hideSplits} hideAnalysis={hideAnalysis} />;
+  return <StreamContent stream={state.stream} plan={plan} progression={progression} lapsSlot={lapsSlot} splitsAsDetails={splitsAsDetails} hideSplits={hideSplits} />;
 }
 
-function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, hideSplits, hideAnalysis }: { stream: WorkoutStreamDto; plan?: PlanStepSpan[]; progression: boolean; lapsSlot?: ReactNode; splitsAsDetails: boolean; hideSplits: boolean; hideAnalysis: boolean }) {
+function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, hideSplits }: { stream: WorkoutStreamDto; plan?: PlanStepSpan[]; progression: boolean; lapsSlot?: ReactNode; splitsAsDetails: boolean; hideSplits: boolean }) {
   const samples = useMemo(() => extractRouteSamples(stream), [stream]);
-  const [scrubIndex, setScrubIndex] = useState<number | null>(null);
   const [showAllSplits, setShowAllSplits] = useState(false);
   const splitRows = useMemo(() => {
     const grades = splitGrades(stream.splits, buildAltitudeProfile(stream.points));
@@ -144,19 +143,23 @@ function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, h
 
       {splitsAsDetails ? splitsCard : null}
 
-      {hideAnalysis ? null : <GlassCard as="section" id={ACTIVITY_SECTION_IDS.analysis} aria-labelledby="stream-chart-heading" className="flex min-w-0 scroll-mt-28 flex-col gap-3">
-        <h2 id="stream-chart-heading" className="g-label m-0">{t('Pace, heart rate and elevation')}</h2>
-        {samples.length > 0 ? (
-          <div className="g-activity-map min-w-0">
-            <Suspense fallback={<GlassLoadingState label={t('Loading map...')} />}>
-              <WorkoutRouteMap samples={samples} scrubIndex={scrubIndex} />
-            </Suspense>
-          </div>
-        ) : (
-          <p className="g-small g-muted m-0" data-testid="workout-no-gps">{t('No GPS route for this run, for example on a treadmill.')}</p>
-        )}
-        <WorkoutStreamCharts points={stream.points} onScrub={setScrubIndex} plan={plan} />
-      </GlassCard>}
+      {/* One card: the map above the strips, both showing the same point, segment and zoom. */}
+      <GlassCard as="section" id={ACTIVITY_SECTION_IDS.analysis} aria-labelledby="stream-chart-heading" className="flex min-w-0 scroll-mt-28 flex-col gap-3">
+        <WorkoutRouteData
+          points={stream.points}
+          plan={plan}
+          progression={progression}
+          renderMap={(view) => (samples.length > 0 ? (
+            <div className="g-activity-map min-w-0">
+              <Suspense fallback={<GlassLoadingState label={t('Loading map...')} />}>
+                <WorkoutRouteMap samples={samples} scrubIndex={view.scrubIndex} range={view.range} focus={view.focus} />
+              </Suspense>
+            </div>
+          ) : (
+            <p className="g-small g-muted m-0" data-testid="workout-no-gps">{t('No GPS route for this run, for example on a treadmill.')}</p>
+          ))}
+        />
+      </GlassCard>
 
       {splitsAsDetails ? null : splitsCard}
 

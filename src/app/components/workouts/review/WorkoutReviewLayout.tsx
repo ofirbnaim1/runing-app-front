@@ -106,7 +106,7 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
         {isAthlete ? null : <ReviewDataTiles cadence={runStats.cadence} elevationGain={runStats.climb} />}
         <SegmentsTable blocks={blocks} spans={planSpans} stream={stream} sectionId={ACTIVITY_SECTION_IDS.segments} />
         {/* The athlete reads the run from the plan-vs-execution card; the map and the five-series chart stay for the coach. */}
-        <WorkoutStreamsSection state={streamState} onRetry={onRetryStream} plan={planSpans} progression={progression} hideSplits hideAnalysis={isAthlete} />
+        <WorkoutStreamsSection state={streamState} onRetry={onRetryStream} plan={planSpans} progression={progression} hideSplits />
       </div>
     </div>
   );
