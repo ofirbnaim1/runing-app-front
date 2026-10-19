@@ -310,3 +310,12 @@ test('the Library has a Plans tab that renders the plans section, and the sectio
   assert.match(dialog, /buildPlanApplyRequest\(form, \{ clubId, coachEmail \}, true\)/);
   assert.match(dialog, /buildPlanApplyRequest\(form, \{ clubId, coachEmail \}, false\)/);
 });
+
+test('a new plan session starts as a key session only for quality and long workouts', () => {
+  let draft = { ...emptyPlanDraft(), name: 'Plan', weeks: 4 };
+  draft = addPlanItem(draft, 1, 1, { kind: 'template', templateId: 'easy', workoutType: 'easy' });
+  draft = addPlanItem(draft, 1, 3, { kind: 'template', templateId: 'int', workoutType: 'intervals' });
+  draft = addPlanItem(draft, 1, 6, { kind: 'template', templateId: 'long', workoutType: 'long' });
+  draft = addPlanItem(draft, 2, 3, { kind: 'template', templateId: 'old', workoutType: '', code: 'THRS' });
+  assert.deepEqual(draft.items.map((item) => item.isKeySession), [false, true, true, true]);
+});

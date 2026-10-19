@@ -124,7 +124,7 @@ export function TrainingPlanBuilder({
 
   const pickWorkout = (template: WorkoutTemplate) => {
     if (!picker) return;
-    onChange(addPlanItem(draft, picker.week, picker.dayOfWeek, { kind: 'template', templateId: template.templateId }));
+    onChange(addPlanItem(draft, picker.week, picker.dayOfWeek, { kind: 'template', templateId: template.templateId, workoutType: template.workoutType, code: template.code }));
     setPicker(null);
   };
 
