@@ -6,7 +6,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../../../api/contracts';
-import type { StepBlock } from '../../../utils/plannedVsActualSummary';
+import { blockDirection, type StepBlock } from '../../../utils/plannedVsActualSummary';
 import type { PlanStepSpan } from '../../../utils/planOverlay';
 import { defaultSelectedStep, paceClock, segmentStreamStats, type SegmentStreamStats } from '../../../utils/workoutReview';
 import { formatDistanceValue, formatDuration } from '../../../utils/formatters';
@@ -29,12 +29,27 @@ const RECOVERY_COLOR = 'rgba(147, 164, 255, 0.42)';
 const EASY_COLOR = 'rgba(169, 139, 255, 0.55)';
 const PLAN_BORDER = 'rgba(203, 196, 216, 0.5)';
 
+/** The colour of a result: green in range, peach faster than the target, milky blue slower, red not run. */
+const DIRECTION_COLOR = { fast: 'var(--g-fast)', slow: 'var(--g-slow)' } as const;
+
 /** The fill takes the colour of its result (the same as the legend and the label); blocks without a verdict stay quiet. */
-export function blockColor(block: Pick<StepBlock, 'kind' | 'status'>): string {
+export function blockColor(block: Pick<StepBlock, 'kind' | 'status' | 'deviation' | 'targetUnit'>): string {
   if (block.status === 'in_range') return 'var(--g-good-soft)';
-  if (block.status === 'slight') return 'var(--g-partial)';
-  if (block.status === 'big' || block.status === 'not_run') return 'var(--g-bad)';
+  if (block.status === 'not_run') return 'var(--g-bad)';
+  const direction = blockDirection(block);
+  if (direction) return DIRECTION_COLOR[direction];
+  if (block.status === 'slight' || block.status === 'big') return 'var(--g-partial)';
   return block.kind === 'recovery' ? RECOVERY_COLOR : EASY_COLOR;
+}
+
+/** Text tone class of a result, the same colours as the fill. */
+export function blockToneClass(block: StepBlock): string {
+  if (block.status === 'not_run') return 'g-tone-bad';
+  const direction = blockDirection(block);
+  if (direction) return direction === 'fast' ? 'g-tone-fast' : 'g-tone-slow';
+  if (block.status === 'in_range') return block.partial ? 'g-tone-partial' : 'g-tone-good';
+  if (block.status === 'none') return 'text-g-muted';
+  return 'g-tone-partial';
 }
 
 function planHeight(block: StepBlock): number {
@@ -53,19 +68,20 @@ export function fillHeight(block: StepBlock): number {
   return Math.max(6, Math.min(BAR_HEIGHT - 4, plan + shift));
 }
 
-export type BlockMark = { glyph: string; tone: 'good' | 'partial' | 'bad' } | null;
+export type BlockMark = { glyph: string; tone: 'good' | 'fast' | 'slow' | 'partial' | 'bad' } | null;
 
 /** ✓ in range, ▲3″ faster / ▼4″ slower (pace), ▲/▼ bpm (HR), ✕ not run, "partial" for a step done in part. Easy and recovery blocks only when off. */
 export function blockMark(block: StepBlock): BlockMark {
   if (block.status === 'not_run') return block.kind === 'work' ? { glyph: '✕', tone: 'bad' } : null;
-  if (block.partial) return { glyph: t('Partial'), tone: 'partial' };
+  const direction = blockDirection(block);
+  if (block.partial) return { glyph: t('Partial'), tone: direction ?? 'partial' };
   if (block.status === 'none' || block.deviation == null) return null;
   const quiet = block.kind !== 'work' || block.oneSided;
   const rounded = Math.round(block.deviation);
   if (rounded === 0) return quiet ? null : { glyph: '✓', tone: 'good' };
   const up = block.targetUnit === 'pace' ? rounded < 0 : rounded > 0;
   const unit = block.targetUnit === 'pace' ? '″' : '';
-  return { glyph: `${up ? '▲' : '▼'}${Math.abs(rounded)}${unit}`, tone: block.status === 'big' ? 'bad' : 'partial' };
+  return { glyph: `${up ? '▲' : '▼'}${Math.abs(rounded)}${unit}`, tone: direction ?? 'partial' };
 }
 
 export function blockName(block: StepBlock): string {
@@ -107,27 +123,36 @@ export function formatBlockTarget(block: Pick<StepBlock, 'targetUnit' | 'targetF
   return Math.round(block.targetFast) === Math.round(block.targetSlow) ? paceClock(block.targetFast) : `${paceClock(block.targetFast)}–${paceClock(block.targetSlow)}`;
 }
 
-/** "✓ in range" / "3″ faster" / "not run" for a block. */
-export function describeBlockResult(block: StepBlock): string {
+/** "✓ in range" / "faster than the target by 3″" / "not run" for a block. */
+/** Compact: the short form for a table row that shows the target beside it ("Faster by 3″"). */
+export function describeBlockResult(block: StepBlock, compact = false): string {
   if (block.status === 'not_run') return t('Not done');
   if (block.partial) return describePartial(block);
   if (block.deviation == null) return '';
   const rounded = Math.round(block.deviation);
   if (rounded === 0) return t('✓ in range');
-  if (block.targetUnit === 'hr') return rounded > 0 ? t('{count} bpm above', { count: rounded }) : t('{count} bpm below', { count: Math.abs(rounded) });
-  return rounded < 0 ? t('{seconds}″ faster', { seconds: Math.abs(rounded) }) : t('{seconds}″ slower', { seconds: rounded });
+  if (block.targetUnit === 'hr') {
+    if (compact) return rounded > 0 ? t('HR above by {count}', { count: rounded }) : t('HR below by {count}', { count: Math.abs(rounded) });
+    return rounded > 0 ? t('HR above the target by {count}', { count: rounded }) : t('HR below the target by {count}', { count: Math.abs(rounded) });
+  }
+  if (compact) return rounded < 0 ? t('Faster by {seconds}″', { seconds: Math.abs(rounded) }) : t('Slower by {seconds}″', { seconds: rounded });
+  return rounded < 0 ? t('Faster than the target by {seconds}″', { seconds: Math.abs(rounded) }) : t('Slower than the target by {seconds}″', { seconds: rounded });
 }
 
-type LabelTone = 'good' | 'partial' | 'bad' | 'neutral';
+type LabelTone = 'good' | 'fast' | 'slow' | 'partial' | 'bad' | 'neutral';
 
 const LABEL_CLASS: Record<LabelTone, string> = {
   good: 'bg-[rgba(139,229,182,0.9)] text-[#0d2a1c] border-transparent',
+  fast: 'bg-[rgba(255,176,122,0.16)] text-[var(--g-fast)] border-[rgba(255,176,122,0.6)]',
+  slow: 'bg-[rgba(143,200,255,0.16)] text-[var(--g-slow)] border-[rgba(143,200,255,0.6)]',
   partial: 'bg-[rgba(245,199,107,0.16)] text-[var(--g-partial)] border-[rgba(245,199,107,0.6)]',
   bad: 'bg-[rgba(255,122,92,0.18)] text-[var(--g-bad)] border-[rgba(255,122,92,0.65)]',
   neutral: 'bg-[rgba(255,255,255,0.12)] text-g-text border-transparent',
 };
 const LABEL_SELECTED_CLASS: Record<LabelTone, string> = {
   good: '',
+  fast: 'bg-[var(--g-fast)] text-[#2e1606]',
+  slow: 'bg-[var(--g-slow)] text-[#071c2e]',
   partial: 'bg-[var(--g-partial)] text-[#2a1f05]',
   bad: 'bg-[var(--g-bad)] text-[#2a0d06]',
   neutral: '',
@@ -356,15 +381,15 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
 
 const KEY_SWATCH = 'inline-block h-2.5 w-3 shrink-0 rounded-[3px]';
 
-/** Two rows: the plan and the three results, then the HR zones with their names. */
+/** Two rows: the plan and the three results (red "not done" is marked by its ✕ only), then the HR zones with their names. */
 function ProfileKeys({ hasRibbon }: { hasRibbon: boolean }) {
   return (
     <div className="flex flex-col gap-1.5 t-small text-g-muted" aria-hidden="true" data-testid="execution-profile-keys">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
         <span className="inline-flex items-center gap-1"><i className={cn(KEY_SWATCH, 'border-[1.5px] border-dashed border-[rgba(203,196,216,0.6)]')} />{t('Plan')}</span>
         <span className="inline-flex items-center gap-1"><i className={cn(KEY_SWATCH, 'bg-[var(--g-good-soft)]')} />{t('In range')}</span>
-        <span className="inline-flex items-center gap-1"><i className={cn(KEY_SWATCH, 'bg-[var(--g-partial)]')} />{t('Slight deviation')}</span>
-        <span className="inline-flex items-center gap-1"><i className={cn(KEY_SWATCH, 'bg-[var(--g-bad)]')} />{t('Large deviation')}</span>
+        <span className="inline-flex items-center gap-1"><i className={cn(KEY_SWATCH, 'bg-[var(--g-fast)]')} />{t('Faster than the target')}</span>
+        <span className="inline-flex items-center gap-1"><i className={cn(KEY_SWATCH, 'bg-[var(--g-slow)]')} />{t('Slower than the target')}</span>
       </div>
       {hasRibbon ? (
         <div className="flex flex-wrap items-center gap-2">
@@ -402,7 +427,7 @@ function SegmentPanel({ block, stats, onPrevious, onNext }: { block: StepBlock; 
           <ChevronRight aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
         </button>
         <span className="min-w-0 text-lg font-bold text-g-text">{blockName(block)}</span>
-        <span className={cn('ms-auto t-small font-bold', block.partial ? 'g-tone-partial' : block.status === 'in_range' ? 'g-tone-good' : block.status === 'big' || block.status === 'not_run' ? 'g-tone-bad' : 'g-tone-partial')}><bdi>{result}</bdi></span>
+        <span className={cn('ms-auto t-small font-bold', blockToneClass(block))}><bdi>{result}</bdi></span>
         <button type="button" className={NAV_CLASS} aria-label={t('Previous segment')} disabled={!onPrevious} onClick={onPrevious}>
           <ChevronLeft aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
         </button>

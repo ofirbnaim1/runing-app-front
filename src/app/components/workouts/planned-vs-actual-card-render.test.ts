@@ -66,7 +66,7 @@ test('the planned-vs-actual card renders the ring, tiles, strip and legend in He
     assert.match(html, /data-status="in_range"/);
     assert.match(html, /data-status="big"/);
     assert.match(html, /data-status="not_run"/);
-    for (const word of ['בטווח', 'סטייה קלה', 'סטייה גדולה']) assert.ok(html.includes(word), word);
+    for (const word of ['בטווח', 'מהיר מהיעד', 'איטי מהיעד']) assert.ok(html.includes(word), word);
     assert.match(html, /פירוט לפי צעדים/);
     assert.match(html, /aria-expanded="false"/);
     // The table is closed until asked for.

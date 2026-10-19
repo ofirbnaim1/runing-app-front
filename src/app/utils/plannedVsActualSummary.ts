@@ -61,6 +61,20 @@ export type StepBlock = {
   workLabel: 'rep' | 'segment';
 };
 
+export type StepDirection = 'fast' | 'slow';
+
+/**
+ * Which side of its target a step missed: 'fast' (faster pace, or HR above the range) or 'slow' (slower pace,
+ * HR below). Null in range, without a judgement or without a signed deviation. The colour follows the direction,
+ * not the size: the score already tells how far.
+ */
+export function blockDirection(block: Pick<StepBlock, 'status' | 'deviation' | 'targetUnit'>): StepDirection | null {
+  if (block.status !== 'slight' && block.status !== 'big') return null;
+  if (!finite(block.deviation) || block.deviation === 0) return null;
+  const faster = block.targetUnit === 'hr' ? block.deviation > 0 : block.deviation < 0;
+  return faster ? 'fast' : 'slow';
+}
+
 /** Under this share of the planned length a step that has data is "done in part" (a lap pressed a little early is not). */
 export const PARTIAL_BELOW = 0.9;
 

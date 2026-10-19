@@ -9,6 +9,7 @@ import { formatDistanceValue, formatDuration } from '../../utils/formatters.ts';
 import { AVG_PACE_LABEL, formatAvgPace } from '../../utils/paceMetrics.ts';
 import type { ComplianceSummaryView } from '../../utils/workoutCompliance.ts';
 import {
+  blockDirection,
   buildStepBlocks,
   deviationDirection,
   deviationShare,
@@ -24,21 +25,32 @@ import {
 const STATUS_COLOR: Record<StepBlockStatus, string> = {
   in_range: 'var(--g-actual)',
   slight: 'var(--g-partial)',
-  big: 'var(--g-missed)',
+  big: 'var(--g-partial)',
   not_run: 'var(--g-missed)',
   none: 'var(--g-text-2)',
 };
+
+// Off-target colour says the direction (faster or HR above: peach; slower or HR below: blue); red is only "not run".
+function statusColor(block: StepBlock) {
+  const direction = blockDirection(block);
+  return direction === 'fast' ? 'var(--g-fast)' : direction === 'slow' ? 'var(--g-slow)' : STATUS_COLOR[block.status];
+}
 
 // Height of a block as a share of the strip: work reps are tallest, warm-up/cool-down medium, recoveries thin.
 const KIND_HEIGHT: Record<StepBlock['kind'], number> = { work: 100, warmup: 58, cooldown: 58, recovery: 30 };
 
 const LABEL_WIDTH_PX = 34;
 
-function statusWord(status: StepBlockStatus) {
-  switch (status) {
+function statusWord(block: StepBlock) {
+  const direction = blockDirection(block);
+  if (direction) {
+    if (block.targetUnit === 'hr') return direction === 'fast' ? t('Above the target heart-rate range') : t('Below the target heart-rate range');
+    return direction === 'fast' ? t('Faster than the target') : t('Slower than the target');
+  }
+  switch (block.status) {
     case 'in_range': return t('In range');
-    case 'slight': return t('Slight deviation');
-    case 'big': return t('Large deviation');
+    case 'slight':
+    case 'big': return t('Off target');
     case 'not_run': return t('Not run');
     default: return t('No target');
   }
@@ -86,7 +98,7 @@ function blockSpoken(block: StepBlock) {
   return [
     blockName(block),
     block.splitLabel !== '—' ? block.splitLabel : null,
-    statusWord(block.status),
+    statusWord(block),
     targetText(block) ? `${t('Target')} ${targetText(block)}` : null,
     actualText(block) ? `${t('Actual')} ${actualText(block)}` : null,
     deviationText(block),
@@ -135,7 +147,7 @@ function StepStrip({ blocks }: { blocks: StepBlock[] }) {
       <div ref={boxRef} dir="ltr" className="min-w-0" role="group" aria-label={t('Workout structure: dashed outline is the target, solid fill is what you ran. Each block opens its details.')}>
         <div className="flex h-24 items-end sm:h-28" style={{ gap: gapPx }}>
           {blocks.map((block) => {
-            const color = STATUS_COLOR[block.status];
+            const color = statusColor(block);
             const isActive = block.key === selectedKey;
             const filled = block.status !== 'not_run';
             return (
@@ -190,10 +202,10 @@ function StepStrip({ blocks }: { blocks: StepBlock[] }) {
         {active ? (
           <div className="flex flex-col gap-1">
             <p className="m-0 flex flex-wrap items-center gap-x-2 font-semibold text-g-text">
-              <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: STATUS_COLOR[active.status] }} />
+              <span aria-hidden="true" className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: statusColor(active) }} />
               {blockName(active)}
               {active.splitLabel !== '—' ? <span className="font-normal text-g-text-2">{active.splitLabel}</span> : null}
-              <span className="font-normal text-g-muted">· {statusWord(active.status)}</span>
+              <span className="font-normal text-g-muted">· {statusWord(active)}</span>
             </p>
             <dl className="m-0 flex flex-wrap gap-x-4 gap-y-0.5">
               <div className="flex gap-1.5"><dt className="g-muted">{t('Target')}</dt><dd className="g-num m-0 text-g-text-2">{targetText(active) ? ltr(targetText(active) as string) : '—'}</dd></div>
@@ -210,8 +222,8 @@ function StepStrip({ blocks }: { blocks: StepBlock[] }) {
       <div className="g-small g-muted flex flex-wrap gap-x-4 gap-y-1" data-testid="step-strip-legend">
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-4 rounded-sm border border-dashed" style={{ borderColor: 'var(--g-planned)' }} />{t('Target')}</span>
         <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-4 rounded-sm border" style={{ background: 'color-mix(in srgb, var(--g-actual) 62%, transparent)', borderColor: 'var(--g-actual)' }} />{t('In range')}</span>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-4 rounded-sm border" style={{ background: 'color-mix(in srgb, var(--g-partial) 62%, transparent)', borderColor: 'var(--g-partial)' }} />{t('Slight deviation')}</span>
-        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-4 rounded-sm border" style={{ background: 'color-mix(in srgb, var(--g-missed) 62%, transparent)', borderColor: 'var(--g-missed)' }} />{t('Large deviation')}</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-4 rounded-sm border" style={{ background: 'color-mix(in srgb, var(--g-fast) 62%, transparent)', borderColor: 'var(--g-fast)' }} />{t('Faster than the target')}</span>
+        <span className="inline-flex items-center gap-1.5"><span aria-hidden="true" className="inline-block h-3 w-4 rounded-sm border" style={{ background: 'color-mix(in srgb, var(--g-slow) 62%, transparent)', borderColor: 'var(--g-slow)' }} />{t('Slower than the target')}</span>
       </div>
     </div>
   );
@@ -221,8 +233,8 @@ function StepStrip({ blocks }: { blocks: StepBlock[] }) {
 function DeviationCell({ block, maxAbs }: { block: StepBlock; maxAbs: number }) {
   if (block.status === 'not_run') return <span className="g-muted">{t('Not run')}</span>;
   const direction = deviationDirection(block.deviation);
-  if (direction === null) return <span className="g-muted" aria-label={statusWord(block.status)}>—</span>;
-  const color = STATUS_COLOR[block.status];
+  if (direction === null) return <span className="g-muted" aria-label={statusWord(block)}>—</span>;
+  const color = statusColor(block);
   const share = deviationShare(block.deviation, maxAbs);
   const signed = formatSignedSeconds(block.deviation);
   return (
@@ -288,11 +300,11 @@ function StepTable({ blocks, renderStepLaps }: { blocks: StepBlock[]; renderStep
                           <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
                         </button>
                       ) : null}
-                      <span aria-hidden="true" className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATUS_COLOR[block.status] }} />
+                      <span aria-hidden="true" className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: statusColor(block) }} />
                       <span className="min-w-0">
                         <span className="g-small block font-semibold leading-tight text-g-text">{blockName(block)}</span>
                         {block.splitLabel !== '—' ? <span className="g-num block text-xs leading-tight text-g-muted" data-testid={`workout-step-label-${block.stepIndex}`}>{block.splitLabel}</span> : null}
-                        <span className="sr-only">, {statusWord(block.status)}</span>
+                        <span className="sr-only">, {statusWord(block)}</span>
                       </span>
                     </div>
                   </td>
