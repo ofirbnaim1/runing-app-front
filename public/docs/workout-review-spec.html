@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>הגדרות משוב האימון</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Geist:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: before/after true-size phones side by side on top, the spec below in one readable column. Phones keep the app's dark glass tokens. */
+:root{
+  --bg:#f6f4f9; --surface:#ffffff; --fg:#1d1a24; --muted:#675f75; --line:#e2dde9; --accent:#7d45b8; --accent-soft:#f1e8fb;
+  --ok:#1f8a62; --warn:#a8680f; --bad:#b94545;
+  --f-body:'Heebo',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --f-num:'Geist','Heebo',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#121017; --surface:#1a1721; --fg:#efeaf5; --muted:#a39cb3; --line:#2d2937; --accent:#d9a5ff; --accent-soft:#2a2135;
+  --ok:#8be5b6; --warn:#f7d184; --bad:#ff8e74; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#121017; --surface:#1a1721; --fg:#efeaf5; --muted:#a39cb3; --line:#2d2937; --accent:#d9a5ff; --accent-soft:#2a2135;
+  --ok:#8be5b6; --warn:#f7d184; --bad:#ff8e74; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.65}
+.wrap{max-width:1120px;margin:0 auto;padding-block:40px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:40px}
+header.top{display:flex;flex-direction:column;gap:10px;max-width:760px}
+.eyebrow{font-size:13px;letter-spacing:.06em;color:var(--accent);font-weight:600}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.15;margin:0;font-weight:800;text-wrap:balance}
+.lead{font-size:18px;color:var(--muted);margin:0;max-width:68ch}
+.decisions{display:flex;flex-wrap:wrap;gap:8px}
+.dec{font-size:14px;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:5px 14px}
+.dec b{color:var(--ok);font-weight:700}
+
+.phones{display:flex;flex-wrap:wrap;gap:28px 40px;justify-content:center;align-items:flex-start}
+.pcol{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:100%}
+.pcap{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+.pcap b{font-size:17px}
+.pcap span{font-size:14px;color:var(--muted)}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:99px;padding:4px;gap:4px}
+.seg button{font:inherit;font-size:14px;font-weight:600;border:0;border-radius:99px;padding:6px 16px;background:transparent;color:var(--muted);cursor:pointer;min-height:36px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--surface)}
+.seg button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hint{font-size:13px;color:var(--muted);text-align:center;max-width:390px;margin:0}
+
+.spec{max-width:820px;width:100%;margin:0 auto;display:flex;flex-direction:column;gap:44px}
+.spec section{display:flex;flex-direction:column;gap:12px;min-width:0}
+.spec h2{font-size:23px;margin:0;font-weight:700;display:flex;gap:10px;align-items:baseline;text-wrap:balance}
+.spec h2 .n{font-family:var(--f-num);font-size:14px;color:var(--accent);font-weight:600;min-width:22px}
+.spec h3{font-size:17px;margin:6px 0 0;font-weight:700}
+.spec p{margin:0;max-width:70ch}
+.spec ul{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:7px;max-width:72ch}
+.muted{color:var(--muted)}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:15px;min-width:560px}
+th,td{padding:10px 14px;text-align:right;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--muted);font-weight:600}
+tr:last-child td{border-bottom:0}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 9px;border-radius:99px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.pill.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.pill.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+.pill.bad{color:var(--bad);background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.callout{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:14px 18px;max-width:72ch}
+.qi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 18px;display:flex;flex-direction:column;gap:4px;max-width:72ch}
+.qi b{font-size:16.5px}
+.qi span{font-size:14.5px;color:var(--muted)}
+
+/* ===================== Phone: the app's glass tokens (fixed dark, as in the app) ===================== */
+.phone{
+  --g-bg:#0f0e13; --g-text:#f6f3fa; --g-text-2:#cbc4d8; --g-muted:#9e97ae; --g-hair:rgba(255,255,255,.08); --g-hair-strong:rgba(255,255,255,.16);
+  --g-accent:#e3a0ff; --g-on-accent:#16101c; --g-planned:#93a4ff; --g-partial:#f5c76b; --g-missed:#ff7a5c; --g-good:#5fd49a; --g-good-soft:#8be5b6; --g-warning:#f7d184; --g-bad-soft:#ff8e74;
+  --g-z1:#7c83ff; --g-z2:#a98bff; --g-z3:#e58bff; --g-z4:#f5c76b; --g-z5:#ff7a5c; --g-rec:rgba(147,164,255,.45);
+  --g-card-bg:linear-gradient(180deg,rgba(255,255,255,.085) 0%,rgba(255,255,255,.045) 100%);
+  width:390px;max-width:100%;border-radius:40px;background:var(--g-bg);color:var(--g-text);
+  border:8px solid #26222e;box-shadow:0 30px 60px -30px rgba(20,10,40,.55);overflow:hidden;position:relative;font-family:var(--f-num);color-scheme:dark;
+}
+.screen{height:800px;max-height:84vh;overflow-y:auto;overscroll-behavior:contain;position:relative;
+  background:radial-gradient(120% 45% at 85% 0%,rgba(227,160,255,.14),transparent 60%),radial-gradient(90% 40% at 0% 35%,rgba(147,164,255,.10),transparent 60%),var(--g-bg)}
+.screen::-webkit-scrollbar{width:0}
+.appbar{position:sticky;top:0;z-index:7;display:flex;align-items:center;gap:10px;padding:14px 16px 10px;background:linear-gradient(var(--g-bg) 70%,transparent)}
+.back{display:inline-flex;align-items:center;gap:4px;font-size:15px;color:var(--g-text-2)}
+.back i{font-style:normal;font-size:20px;line-height:1}
+.appbar .sp{flex:1}
+.appbar .lnk{font-size:15px;color:var(--g-accent);font-weight:600}
+.pbody{display:flex;flex-direction:column;gap:14px;padding:0 14px 120px;font-family:var(--f-body)}
+.whead{display:flex;flex-direction:column;gap:6px;padding:0 4px 2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:rgba(255,255,255,.07);color:var(--g-text-2);display:inline-flex;align-items:center;gap:5px}
+.chip.good{background:rgba(95,212,154,.14);color:var(--g-good-soft)}
+.chip.plan{background:rgba(147,164,255,.15);color:#c3ccff}
+.chip.wait{background:rgba(245,199,107,.13);color:var(--g-warning)}
+.chip.code{background:rgba(227,160,255,.12);color:var(--g-accent);direction:ltr;font-family:var(--f-num)}
+.whead h2{margin:0;font-size:25px;font-weight:800;line-height:1.2}
+.whead .meta{font-size:14px;color:var(--g-muted)}
+.card{background:var(--g-card-bg);border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:18px 16px;box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 18px 44px -20px rgba(0,0,0,.6);display:flex;flex-direction:column;gap:14px;min-width:0}
+.chead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.label{font-size:13px;font-weight:600;letter-spacing:.04em;color:var(--g-muted);margin:0}
+.clink{font-size:14px;color:var(--g-accent);font-weight:600;white-space:nowrap}
+.small{font-size:14px;color:var(--g-muted)}
+.n{font-family:var(--f-num);font-variant-numeric:tabular-nums;direction:ltr;unicode-bidi:isolate}
+/* summary (same frame as "קצב היעד העיקרי") */
+.sumrow{display:flex;align-items:center;gap:16px;min-width:0}
+.ring{position:relative;width:112px;height:112px;flex:none}
+.ring svg{width:112px;height:112px;display:block}
+.ring .c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.ring .c b{font-family:var(--f-num);font-size:32px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
+.ring .c span{font-size:13px;color:var(--g-muted);margin-top:4px}
+dl.facts{margin:0;flex:1;min-width:0;display:flex;flex-direction:column}
+dl.facts div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 0;border-bottom:1px solid var(--g-hair)}
+dl.facts div:last-child{border-bottom:0}
+dl.facts dt{font-size:14px;color:var(--g-muted)}
+dl.facts dd{margin:0;font-family:var(--f-num);font-size:19px;font-weight:500;font-variant-numeric:tabular-nums;text-align:left}
+dl.facts dd small{font-size:12.5px;color:var(--g-muted);font-weight:400;margin-inline-start:4px}
+.badges{display:flex;flex-wrap:wrap;gap:8px}
+.tb{font-size:14px;font-weight:600;padding:3px 11px;border-radius:99px}
+.tb.good{background:rgba(95,212,154,.15);color:var(--g-good-soft)}
+.tb.partial{background:rgba(245,199,107,.13);color:var(--g-partial)}
+.tb.planned{background:rgba(169,139,255,.15);color:#c9b8ff}
+.why{font-size:15.5px;line-height:1.5;color:var(--g-text-2);margin:0}
+.shares{display:flex;flex-direction:column;gap:6px}
+.sbar{display:flex;height:6px;border-radius:99px;overflow:hidden}
+.slegend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px;color:var(--g-muted)}
+.slegend span{display:inline-flex;align-items:center;gap:6px}
+.slegend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.pillars{display:flex;flex-direction:column;gap:10px}
+.pl{display:grid;grid-template-columns:92px minmax(0,1fr) 52px;gap:10px;align-items:center;font-size:14px}
+.pl .lb{color:var(--g-muted)}
+.pl .tr{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.pl .tr i{display:block;height:100%;border-radius:99px;width:var(--w)}
+.pl .v{font-family:var(--f-num);font-weight:600;text-align:left;direction:ltr;font-variant-numeric:tabular-nums}
+/* profile bar, before (= WorkoutStructureBar profile) */
+.prof0{display:flex;gap:3px;align-items:flex-end;height:56px}
+.prof0 span{flex-basis:0;min-width:4px;border-radius:7px}
+/* profile bar, after: ghost plan + filled execution */
+.pva{position:relative;display:flex;flex-direction:column;gap:6px}
+.prof{display:flex;gap:3px;align-items:flex-end;height:104px}
+.blk{flex-basis:0;min-width:4px;position:relative;height:100%;border:0;padding:0;background:none;cursor:pointer;border-radius:7px;color:inherit;font:inherit}
+.blk:focus-visible{outline:2px solid var(--g-accent);outline-offset:2px}
+.blk .ghost{position:absolute;bottom:0;left:0;right:0;border-radius:7px;border:1.5px dashed var(--gc);border-bottom:0;background:color-mix(in srgb,var(--gc) 14%,transparent)}
+.blk .band{position:absolute;left:0;right:0;border-block:1.5px dashed var(--gc);background:color-mix(in srgb,var(--gc) 22%,transparent)}
+.blk .fill{position:absolute;bottom:0;left:2px;right:2px;border-radius:6px;background:var(--gc);height:var(--h);transform-origin:bottom}
+.blk.sel .fill{filter:brightness(1.25)}
+.blk.sel{background:rgba(255,255,255,.05)}
+.blk .mk{position:absolute;left:50%;transform:translateX(-50%);font-family:var(--f-num);font-size:11.5px;font-weight:700;white-space:nowrap;padding:1px 5px;border-radius:6px;direction:ltr;line-height:1.35}
+.mk.hit{color:#0f2a1d;background:var(--g-good-soft)}
+.mk.close{color:var(--g-warning);background:rgba(247,209,132,.12);outline:1px solid rgba(247,209,132,.45)}
+.mk.far{color:#2a0f08;background:var(--g-bad-soft)}
+.ribbon,.nums{display:flex;gap:3px}
+.ribbon span{flex-basis:0;min-width:4px;height:8px;border-radius:3px}
+.nums span{flex-basis:0;min-width:4px;text-align:center;font-family:var(--f-num);font-size:12.5px;color:var(--g-text-2);font-weight:600}
+.keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--g-muted)}
+.keys span{display:inline-flex;align-items:center;gap:6px}
+.sw{display:inline-block;width:14px;height:9px;border-radius:3px}
+.zsw{display:inline-flex;gap:2px}
+.zsw i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.tip{border-radius:14px;background:#1c1a24;border:1px solid var(--g-hair-strong);padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.tip .h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:15.5px}
+.tip .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tip .g div{display:flex;flex-direction:column;min-width:0}
+.tip .g small{font-size:12.5px;color:var(--g-muted)}
+.tip .g b{font-family:var(--f-num);font-size:17px;font-weight:600;direction:ltr;text-align:right;font-variant-numeric:tabular-nums}
+/* step list (= ScheduledStepList) */
+ol.steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
+ol.steps li{display:flex;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid var(--g-hair);min-width:0}
+ol.steps li:last-child{border-bottom:0}
+ol.steps li.wrapcol{flex-wrap:wrap}
+.stripe{width:4px;height:38px;border-radius:99px;flex:none}
+.sx{flex:1;min-width:0}
+.sx p{margin:0}
+.sx .t{font-size:16.5px;font-weight:600}
+.sx .s{font-size:14px;color:var(--g-muted);margin-top:1px}
+.pace{text-align:left;flex:none}
+.pace b{display:block;font-family:var(--f-num);font-size:18px;font-weight:500;direction:ltr;font-variant-numeric:tabular-nums}
+.pace small{font-size:12.5px;color:var(--g-muted)}
+.reps{flex-basis:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding-inline-start:16px}
+.rep{border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);padding:7px 4px 6px;display:flex;flex-direction:column;align-items:center;gap:1px;position:relative;overflow:hidden}
+.rep small{font-size:11.5px;color:var(--g-muted)}
+.rep b{font-family:var(--f-num);font-size:15.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.rep em{font-style:normal;font-family:var(--f-num);font-size:11.5px;font-weight:700;direction:ltr}
+.rep::after{content:"";position:absolute;inset:auto 0 0 0;height:3px;background:var(--rc)}
+/* insights */
+.ins h4{margin:0;font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+.ins ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px}
+.ins li{font-size:15.5px;line-height:1.5;padding-inline-start:16px;position:relative;color:var(--g-text-2)}
+.ins li b{color:var(--g-text);font-weight:600}
+.ins li::before{content:"";position:absolute;inset-inline-start:2px;top:.62em;width:5px;height:5px;border-radius:50%;background:var(--dc)}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.sep{height:1px;background:var(--g-hair)}
+/* coach-only recommendation */
+.rec .txt{font-size:15.5px;line-height:1.5;margin:0}
+.rec .acts{display:flex;gap:8px}
+.b1,.b2{min-height:44px;border-radius:99px;padding:0 18px;font:inherit;font-size:15px;font-weight:700;border:0;cursor:pointer}
+.b1{background:var(--g-accent);color:var(--g-on-accent)}
+.b2{background:rgba(255,255,255,.07);color:var(--g-text-2);border:1px solid var(--g-hair)}
+.b1:focus-visible,.b2:focus-visible{outline:2px solid var(--g-accent);outline-offset:2px}
+.sugg{font-size:12.5px;font-weight:600;color:var(--g-muted);background:rgba(255,255,255,.06);border-radius:99px;padding:2px 9px}
+.cnote{flex-direction:row;gap:12px;align-items:flex-start;background:linear-gradient(180deg,rgba(227,160,255,.11),rgba(227,160,255,.05));border-color:rgba(227,160,255,.24)}
+.av{flex:none;width:34px;height:34px;border-radius:50%;background:var(--g-accent);color:var(--g-on-accent);display:grid;place-items:center;font-weight:800;font-size:15px}
+.cnote p{margin:0;font-size:15.5px;line-height:1.5}
+.cnote small{display:block;color:var(--g-muted);font-size:13px;margin-top:2px}
+/* tiles (= StatTile) */
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);border-radius:14px;padding:10px 10px 9px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.tile small{font-size:12.5px;color:var(--g-muted)}
+.tile b{font-family:var(--f-num);font-size:20px;font-weight:500;font-variant-numeric:tabular-nums;text-align:right;direction:ltr}
+.tile em{font-style:normal;font-size:12px;color:var(--g-muted)}
+.rows{padding:2px 16px}
+.rowi{display:flex;align-items:center;justify-content:space-between;min-height:52px;border-bottom:1px solid var(--g-hair);font-size:16px}
+.rowi:last-child{border-bottom:0}
+.rowi .r{display:flex;align-items:center;gap:8px;color:var(--g-muted);font-size:14px}
+.badge{min-width:22px;height:22px;border-radius:99px;background:var(--g-accent);color:var(--g-on-accent);font-weight:700;font-size:12.5px;display:grid;place-items:center;padding:0 6px;font-family:var(--f-num)}
+.chev{color:var(--g-muted);font-size:18px}
+.dock{position:absolute;inset:auto 0 0 0;padding:14px 14px 18px;background:linear-gradient(transparent,var(--g-bg) 32%);display:flex;gap:8px;align-items:center;z-index:8;font-family:var(--f-body)}
+.dock .inp{flex:1;min-height:46px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid var(--g-hair);display:flex;align-items:center;padding:0 16px;color:var(--g-muted);font-size:15px;min-width:0}
+.dock .b1{display:none;white-space:nowrap}
+.dock .b1.done{background:rgba(95,212,154,.16);color:var(--g-good-soft)}
+.phone[data-view="coach"] .dock .b1{display:block}
+.only-coach{display:none !important}
+.phone[data-view="coach"] .only-coach{display:flex !important}
+.phone[data-view="coach"] .only-athlete{display:none !important}
+@media (prefers-reduced-motion:no-preference){
+  .grow .fill{animation:grow .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i) * 45ms + 150ms)}
+  @keyframes grow{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+  .ringarc{transition:stroke-dasharray .9s cubic-bezier(.2,.8,.2,1)}
+}
+</style>
+</head>
+<body>
+
+<div class="wrap" dir="rtl" lang="he">
+  <header class="top">
+    <div class="eyebrow">RunCompare · אפיון מסך · גרסה 2</div>
+    <h1>דף אימון שבוצע: אותו אימון שראית לפני הריצה, עכשיו עם הביצוע</h1>
+    <p class="lead">הגרסה הזו משתמשת באותה שפה ויזואלית של מסך האימון המתוכנן: אותה טבעת, אותו גרף מבנה עם בלוקים לפי עצימות, ואותה רשימת שלבים. התכנון נשאר במקום כקו מקווקו, והביצוע ממלא אותו. כך מבינים את רמת הביצוע במבט אחד, בלי ללמוד מסך חדש.</p>
+    <div class="decisions" aria-label="החלטות שקיבלת">
+      <span class="dec"><b>✓</b> המתאמן רואה גם ציון וגם מילה</span>
+      <span class="dec"><b>✓</b> נוסף "סימון כנבדק"</span>
+      <span class="dec"><b>✓</b> ההמלצה לאימון הבא רק אצל המאמן, וניתן לדחות</span>
+      <span class="dec"><b>✓</b> נראות זהה למסך לפני הביצוע</span>
+    </div>
+  </header>
+
+  <!-- ===================== PHONES ===================== -->
+  <div class="phones">
+    <!-- BEFORE -->
+    <div class="pcol">
+      <div class="pcap"><b>לפני הביצוע</b><span>המסך הקיים היום, לשם השוואה</span></div>
+      <div class="phone" dir="rtl" lang="he">
+        <div class="screen">
+          <div class="appbar"><span class="back"><i>›</i>השבוע שלי</span><span class="sp"></span></div>
+          <div class="pbody">
+            <div class="whead">
+              <div class="chips"><span class="chip plan">מתוכנן</span><span class="chip">⌚ נשלח לשעון</span></div>
+              <h2>אינטרוולים 5×1500</h2>
+              <div class="meta">שלישי, 14 באוקטובר</div>
+            </div>
+            <div class="card">
+              <p class="label">קצב היעד העיקרי</p>
+              <div class="sumrow">
+                <div class="ring"><svg viewBox="0 0 112 112" aria-hidden="true"><circle cx="56" cy="56" r="52.5" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="7"/><circle cx="56" cy="56" r="52.5" fill="none" stroke="#f5c76b" stroke-width="7" stroke-linecap="round" stroke-dasharray="194.6 400" transform="rotate(-90 56 56)"/></svg><div class="c"><b>3:57</b><span>T · דק׳/ק״מ</span></div></div>
+                <dl class="facts">
+                  <div><dt>מרחק</dt><dd>12.6 <small>ק״מ</small></dd></div>
+                  <div><dt>משך</dt><dd>~59:30</dd></div>
+                  <div><dt>שלבים</dt><dd>11</dd></div>
+                </dl>
+              </div>
+              <div class="badges"><span class="tb planned">קל 5:15</span><span class="tb partial">חזרה 3:57</span></div>
+              <div class="shares">
+                <div class="sbar"><span style="width:31%;background:var(--g-z2)"></span><span style="width:59%;background:var(--g-partial)"></span><span style="width:10%;background:var(--g-rec)"></span></div>
+                <div class="slegend"><span><i style="background:var(--g-z2)"></i>קל <b class="n">31%</b></span><span><i style="background:var(--g-partial)"></i>עבודה <b class="n">59%</b></span><span><i style="background:var(--g-rec)"></i>התאוששות <b class="n">10%</b></span></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="chead"><p class="label">מבנה האימון · 11 שלבים</p><span class="small n">12.6 ק״מ · ~59:30</span></div>
+              <div class="prof0" id="prof0"></div>
+              <p class="small" style="margin:0">ריחוף או הקשה על מקטע מציגים את הפירוט שלו.</p>
+              <ol class="steps">
+                <li><span class="stripe" style="background:var(--g-z2)"></span><div class="sx"><p class="t">חימום</p><p class="s">2 ק״מ · קל</p></div><div class="pace"><b>5:15</b><small>דק׳/ק״מ</small></div></li>
+                <li><span class="stripe" style="background:var(--g-partial)"></span><div class="sx"><p class="t"><span class="n">5×</span> (1.5 ק״מ, 90″ התאוששות)</p><p class="s">קצב יעד · T</p></div><div class="pace"><b>3:57</b><small>דק׳/ק״מ</small></div></li>
+                <li><span class="stripe" style="background:var(--g-z2)"></span><div class="sx"><p class="t">שחרור</p><p class="s">2 ק״מ · קל</p></div><div class="pace"><b>5:15</b><small>דק׳/ק״מ</small></div></li>
+              </ol>
+            </div>
+            <div class="card"><p class="label">הערת המאמן</p><p style="margin:0;font-size:15.5px;line-height:1.5">שמור על קצב אחיד בכל החזרות. אל תצא מהר בראשונה.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- AFTER -->
+    <div class="pcol">
+      <div class="pcap"><b>אחרי הביצוע</b><span>ההצעה</span></div>
+      <div class="phone" id="phone" data-view="athlete" dir="rtl" lang="he">
+        <div class="screen">
+          <div class="appbar"><span class="back"><i>›</i>השבוע שלי</span><span class="sp"></span><span class="lnk">שיתוף</span></div>
+          <div class="pbody">
+            <div class="whead">
+              <div class="chips">
+                <span class="chip good">בוצע</span>
+                <span class="chip good only-athlete" id="chip-reviewed-a">✓ נבדק על ידי המאמן</span>
+                <span class="chip wait only-coach" id="chip-review-c">ממתין לבדיקה</span>
+                <span class="chip code only-coach">INT · 5×(1.5K+90″)</span>
+              </div>
+              <h2>אינטרוולים 5×1500</h2>
+              <div class="meta">שלישי, 14 באוקטובר · 07:12 · Garmin</div>
+            </div>
+
+            <!-- 1 · Summary: same frame as "קצב היעד העיקרי" -->
+            <div class="card" aria-labelledby="sum-l">
+              <p class="label" id="sum-l">סיכום ביצוע</p>
+              <div class="sumrow">
+                <div class="ring"><svg viewBox="0 0 112 112" role="img" aria-label="ציון ביצוע 88 מתוך 100, טוב מאוד"><circle cx="56" cy="56" r="52.5" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="7"/><circle class="ringarc" id="ringarc" cx="56" cy="56" r="52.5" fill="none" stroke="#5fd49a" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 400" transform="rotate(-90 56 56)"/></svg><div class="c"><b>88</b><span>מתוך 100</span></div></div>
+                <dl class="facts">
+                  <div><dt>מרחק</dt><dd>12.7 <small>/ 12.6</small></dd></div>
+                  <div><dt>משך</dt><dd>58:41 <small>/ ~59:30</small></dd></div>
+                  <div><dt>חזרות בטווח</dt><dd>3 <small>/ 5</small></dd></div>
+                </dl>
+              </div>
+              <div class="badges"><span class="tb good">טוב מאוד</span><span class="tb partial">חזרה 3:57 · יעד 3:55–4:00</span></div>
+              <p class="why">3 מתוך 5 חזרות בטווח היעד, ושתיים קרובות אליו. הנפח הושלם במלואו.</p>
+              <div class="pillars" aria-label="רכיבי הציון">
+                <div class="pl"><span class="lb">דיוק קצב</span><span class="tr"><i style="--w:95%;background:var(--g-good)"></i></span><span class="v">95%</span></div>
+                <div class="pl"><span class="lb">השלמת מבנה</span><span class="tr"><i style="--w:100%;background:var(--g-good)"></i></span><span class="v">100%</span></div>
+                <div class="pl"><span class="lb">עקביות</span><span class="tr"><i style="--w:50%;background:var(--g-partial)"></i></span><span class="v">±6″</span></div>
+              </div>
+            </div>
+
+            <!-- coach note (athlete sees only what the coach sent) -->
+            <div class="card cnote only-athlete"><span class="av">א</span><div><p>חזרות 2–4 היו בדיוק במקום. בפעם הבאה תפתח את הראשונה ב-3:58 ותשמור כוח לחמישית.</p><small>אופיר, המאמן · היום 09:40</small></div></div>
+
+            <!-- 2 · Plan vs execution: same profile bar + same step list -->
+            <div class="card">
+              <div class="chead"><p class="label">מבנה האימון · תכנון מול ביצוע</p><span class="small n">12.7 / 12.6 ק״מ</span></div>
+              <div class="pva">
+                <div class="prof grow" id="prof" role="group" aria-label="תכנון מול ביצוע לפי מקטע"></div>
+                <div class="ribbon" id="ribbon" aria-hidden="true"></div>
+                <div class="nums" id="nums" aria-hidden="true"></div>
+              </div>
+              <div class="keys">
+                <span><i class="sw" style="border:1.5px dashed #f5c76b;background:rgba(245,199,107,.18)"></i>תכנון</span>
+                <span><i class="sw" style="background:#f5c76b"></i>ביצוע</span>
+                <span><i class="sw" style="background:#8be5b6"></i>בטווח</span>
+                <span><span class="zsw"><i style="background:var(--g-z1)"></i><i style="background:var(--g-z2)"></i><i style="background:var(--g-z3)"></i><i style="background:var(--g-z4)"></i><i style="background:var(--g-z5)"></i></span>דופק Z1–Z5</span>
+              </div>
+              <div class="tip" id="tip" aria-live="polite"></div>
+              <ol class="steps">
+                <li><span class="stripe" style="background:var(--g-z2)"></span><div class="sx"><p class="t">חימום</p><p class="s">2.0 ק״מ · קל · ✓ בטווח</p></div><div class="pace"><b>5:10</b><small>יעד 5:15</small></div></li>
+                <li class="wrapcol"><span class="stripe" style="background:var(--g-partial)"></span><div class="sx"><p class="t"><span class="n">5×</span> (1.5 ק״מ, 90″ התאוששות)</p><p class="s">קצב יעד · T · 3 בטווח, 2 קרובות</p></div><div class="pace"><b>3:57</b><small>יעד 3:55–4:00</small></div>
+                  <div class="reps" id="reps"></div></li>
+                <li><span class="stripe" style="background:var(--g-z2)"></span><div class="sx"><p class="t">שחרור</p><p class="s">2.0 ק״מ · קל · ✓ בטווח</p></div><div class="pace"><b>5:25</b><small>יעד 5:15</small></div></li>
+              </ol>
+            </div>
+
+            <!-- 3 · Insights (both sides) -->
+            <div class="card ins">
+              <p class="label">מה למדנו מהאימון</p>
+              <h4><i class="dot" style="background:var(--g-good)"></i>מה היה מעולה</h4>
+              <ul style="--dc:var(--g-good)">
+                <li><b>חזרות 2–4 בטווח</b>, עם פער של 2″ בלבד ביניהן.</li>
+                <li><b>התאוששות טובה:</b> הדופק ירד מתחת ל-<span class="n">145</span> לפני כל חזרה.</li>
+              </ul>
+              <div class="sep"></div>
+              <h4><i class="dot" style="background:var(--g-partial)"></i>איפה להשתפר</h4>
+              <ul style="--dc:var(--g-partial)">
+                <li><b>פתיחה מהירה:</b> חזרה 1 הייתה מהירה מהטווח ב-3″.</li>
+                <li><b>דעיכה בסוף:</b> חזרה 5 איטית ב-4″, והדופק עלה לאזור 5 (<span class="n">186</span>).</li>
+              </ul>
+            </div>
+
+            <!-- coach-only: suggested recommendation -->
+            <div class="card rec only-coach" id="rec" style="flex-direction:column">
+              <div class="chead"><p class="label">המלצה לאימון הבא <span class="sugg">הצעה אוטומטית</span></p><span class="clink">עריכה ›</span></div>
+              <p class="txt">לפתוח את חזרה 1 ב-<span class="n">3:58</span> ולשמור כוח לחמישית. אם הדופק עובר את <span class="n">182</span> בחזרה האחרונה, לקצר אותה ל-1 ק״מ.</p>
+              <div class="acts"><button type="button" class="b1" id="rec-send">שליחה למתאמן</button><button type="button" class="b2" id="rec-skip">דחייה</button></div>
+            </div>
+
+            <!-- secondary metrics (StatTile style) -->
+            <div class="card">
+              <p class="label">נתוני האימון</p>
+              <div class="tiles">
+                <div class="tile"><small>קצב ממוצע</small><b>4:37</b><em>כל האימון</em></div>
+                <div class="tile"><small>דופק ממוצע</small><b>158</b><em>מקס׳ 186</em></div>
+                <div class="tile"><small>קדנס</small><b>181</b><em>צעדים לדקה</em></div>
+                <div class="tile"><small>טיפוס</small><b>64</b><em>מטר</em></div>
+                <div class="tile"><small>עומס</small><b>142</b><em>TRIMP</em></div>
+                <div class="tile"><small>זמן ב-Z4+</small><b>27:10</b><em>46% מהאימון</em></div>
+              </div>
+            </div>
+
+            <div class="card rows">
+              <div class="rowi"><span>גרף קצב, דופק, גובה וקדנס</span><span class="r"><span class="chev">‹</span></span></div>
+              <div class="rowi"><span>זמן באזורי דופק</span><span class="r"><span class="chev">‹</span></span></div>
+              <div class="rowi"><span>קטעים לפי ק״מ</span><span class="r"><span class="n">13</span><span class="chev">‹</span></span></div>
+              <div class="rowi"><span>מפה</span><span class="r"><span class="chev">‹</span></span></div>
+              <div class="rowi"><span>שיחה עם המאמן</span><span class="r"><span class="badge">2</span><span class="chev">‹</span></span></div>
+            </div>
+          </div>
+          <div class="dock">
+            <div class="inp" id="dock-inp">כתיבה למאמן…</div>
+            <button type="button" class="b1" id="mark">סימון כנבדק</button>
+          </div>
+        </div>
+      </div>
+      <div class="seg" role="group" aria-label="תצוגה">
+        <button type="button" id="v-athlete" aria-pressed="true">תצוגת מתאמן</button>
+        <button type="button" id="v-coach" aria-pressed="false">תצוגת מאמן</button>
+      </div>
+      <p class="hint">גודל אמיתי, 390 פיקסלים. אפשר לגלול בתוך המסך, להקיש על מקטע בגרף ולהחליף לתצוגת מאמן. בתצוגת המאמן "סימון כנבדק", "שליחה" ו"דחייה" עובדים.</p>
+    </div>
+  </div>
+
+  <!-- ===================== SPEC ===================== -->
+  <div class="spec">
+    <section>
+      <h2><span class="n">01</span>העיקרון: אותו מסך, עכשיו מלא</h2>
+      <p>המתאמן ראה את האימון לפני שיצא לרוץ. אחרי הריצה הוא צריך לזהות מיד את אותו אימון ולראות מה קרה בכל חלק. לכן כל רכיב במסך החדש הוא אותו רכיב של המסך המתוכנן, עם שכבת ביצוע מעליו. זה גם מקצר את העבודה: מרחיבים רכיבים קיימים ולא בונים מאפס.</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>לפני הביצוע (קיים)</th><th>אחרי הביצוע (מוצע)</th><th>רכיב בקוד</th></tr></thead>
+        <tbody>
+          <tr><td>טבעת 112 עם קצב היעד, הערך הוא חלק העבודה מהאימון</td><td>אותה טבעת עם ציון הביצוע (88), צבע לפי רמת הציון</td><td><span class="num">Ring</span></td></tr>
+          <tr><td>מרחק, משך ושלבים בשורות</td><td>אותן שורות: בפועל / תכנון. השורה השלישית היא חזרות בטווח</td><td>אותו <span class="num">dl</span></td></tr>
+          <tr><td>תגיות "קל 5:15" ו"חזרה 3:57"</td><td>תגית דירוג ("טוב מאוד") ותגית "חזרה 3:57 · יעד 3:55–4:00"</td><td><span class="num">ToneBadge</span></td></tr>
+          <tr><td>פס דק של חלוקת העצימות</td><td>שלושה פסים דקים באותו עובי: רכיבי הציון</td><td>אותו סגנון</td></tr>
+          <tr><td>גרף המבנה: בלוקים על קו בסיס, גובה לפי עצימות</td><td>אותו גרף: התכנון הופך לקו מקווקו, והביצוע ממלא אותו. מתחת יש רצועת דופק</td><td><span class="num">WorkoutStructureBar</span> + מצב ביצוע</td></tr>
+          <tr><td>רשימת שלבים עם פס צבע וקצב</td><td>אותה רשימה עם הקצב בפועל והיעד מתחתיו. לחזרות יש 5 אריחים קטנים</td><td><span class="num">ScheduledStepList</span> + מצב ביצוע</td></tr>
+          <tr><td>חלונית פירוט בריחוף או בהקשה</td><td>אותה חלונית עם תכנון מול ביצוע, דופק וקדנס</td><td><span class="num">describeSegment</span> מורחב</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section>
+      <h2><span class="n">02</span>שכבה 1: סיכום ביצוע, ב-5 שניות</h2>
+      <ul>
+        <li><b>טבעת:</b> 112 פיקסלים בעובי 7, כמו לפני הביצוע. במרכז הציון בגודל 32, ומתחתיו "מתוך 100". צבע הטבעת: ירוק מ-80, ענבר בין 60 ל-79, כתום־אדום מתחת ל-60. אלה צבעי האפליקציה הקיימים (good, partial, missed).</li>
+        <li><b>ציון ומילה, גם אצל המתאמן:</b> 90 ומעלה מצוין, 80–89 טוב מאוד, 70–79 טוב, 60–69 סביר, מתחת ל-60 דורש שיפור. המילה מופיעה כתגית ליד קצב החזרות.</li>
+        <li><b>משפט אחד:</b> נבנה מתבנית לפי סוג האימון, תמיד עם מספרים:
+          <ul>
+            <li>חזרות: "3 מתוך 5 חזרות בטווח היעד, ושתיים קרובות אליו. הנפח הושלם במלואו."</li>
+            <li>ריצה רציפה (סף או טמפו): "8 מתוך 10 ק״מ בטווח, עם האטה ב-2 הק״מ האחרונים."</li>
+            <li>ריצה קלה: "כל הריצה בטווח הקל. הדופק נשאר באזור 2."</li>
+          </ul>
+        </li>
+        <li><b>רכיבי הציון:</b> שלושה פסים דקים. דיוק קצב (50%), השלמת מבנה (30%) ועקביות (20%), שמוצגת כפיזור בשניות (±6″) כי שניות אומרות יותר מאחוז.</li>
+      </ul>
+      <div class="callout"><b>החישוב בדוגמה:</b> דיוק קצב 95, השלמה 100, עקביות 50 (פיזור של ±6″, כש-±2″ שווה 100 ו-±10″ שווה 0). התוצאה: <span class="num">0.5×95 + 0.3×100 + 0.2×50 = 87.5</span>, מעוגל ל-88. דיוק הקצב: מקטע בתוך הטווח, כולל הסבילות הקיימת בשרת, מקבל 100. מחוץ לטווח הציון יורד בהדרגה ומגיע ל-0 בסטייה של 15″. הממוצע משוקלל לפי אורך המקטע.</div>
+    </section>
+
+    <section>
+      <h2><span class="n">03</span>שכבה 2: הגרף שמתמלא, ב-15 שניות</h2>
+      <p>זה אותו גרף מבנה שהמתאמן הכיר לפני הריצה: אותם בלוקים, אותם רוחבים, אותם צבעים (סגול לקל, ענבר לעבודה, תכלת להתאוששות) ואותו סדר מימין לשמאל. מה שמשתנה:</p>
+      <ul>
+        <li><b>התכנון</b> נשאר כקו מתאר מקווקו, שקוף וחלבי, באותו צבע. בבלוק עבודה, הרצועה העליונה מסמנת את טווח היעד (3:55–4:00).</li>
+        <li><b>הביצוע</b> ממלא את הבלוק בצבע מלא. הגובה מראה את הקצב בפועל, כשמהיר יותר זה גבוה יותר. כל שנייה שווה 2.4 פיקסלים, והטווח של 5″ תופס 12 פיקסלים, כך שסטייה של 3″ רואים בעין. הגובה מוגבל ל-±15″ כדי שהבלוקים לא יברחו מהכרטיס.</li>
+        <li><b>תווית מעל כל חזרה:</b> ✓ על רקע ירוק כשהחזרה בטווח. כשהיא קרובה (עד 10″): ▲3″ או ▼4″ בטקסט ענבר עם מסגרת. כשהיא רחוקה (מעל 10″): רקע כתום־אדום. התווית נפרדת מהבלוק, כך שהענבר של "עבודה" לא מתבלבל עם הענבר של "קרוב", והחץ אומר את הכיוון גם בלי צבע.</li>
+        <li><b>מקטעים קלים ומקטעי התאוששות</b> הם חד־צדדיים: איטי זה בסדר. הבלוק מתמלא עד קו התכנון, ורק ריצה מהירה מדי מקבלת תווית.</li>
+        <li><b>רצועת דופק</b> של 8 פיקסלים מתחת לבסיס, באותם רוחבים. כל מקטע צבוע לפי אזור הדופק הממוצע שלו, בצבעי האזורים שכבר קיימים באפליקציה (Z1–Z5). בדוגמה רואים מיד שחזרה 5 עברה לאזור 5.</li>
+        <li><b>הקשה על מקטע</b> מדגישה אותו ומציגה חלונית: תכנון מול ביצוע, דופק ממוצע ומקסימלי, אזור, קדנס וזמן. החלונית מופיעה מתחת לגרף ולא מעליו, כדי לא להסתיר את התוויות. ברירת המחדל היא המקטע שהכי חרג, כי שם נמצא הסיפור.</li>
+        <li><b>אנימציה:</b> בפתיחת המסך הבלוקים מתמלאים מלמטה למעלה, אחד אחרי השני, בתוך 0.7 שנייה. כך רואים את התכנון "מתמלא". למי שביקש להפחית תנועה, הגרף מוצג מוכן.</li>
+        <li><b>רשימת השלבים</b> מתחת לגרף היא הרשימה הקיימת. בצד השמאלי הקצב בפועל, ומתחתיו "יעד…". שורת החזרות נפתחת ל-5 אריחים: מספר, קצב, סטייה וקו צבע בתחתית. כך היא מחליפה את טבלת "פירוט חזרות" בלי טבלה.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">04</span>שכבה 3: מה היה מעולה ואיפה להשתפר, ב-10 שניות</h2>
+      <p>גם המתאמן וגם המאמן רואים את הכרטיס הזה. מוצגים עד 2 ממצאים לכל צד, ממוינים לפי חומרה, וכל ממצא כולל מספר. כשאין מה לשפר, הכרטיס כותב "ביצוע נקי, אין הערות" ולא ממציא ממצא.</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>כלל</th><th>מתי הוא נדלק</th><th>צד</th></tr></thead>
+        <tbody>
+          <tr><td>פתיחה מהירה</td><td>החזרה הראשונה מהירה מהטווח, או מהממוצע של שאר החזרות, ב-3″ ומעלה</td><td><span class="pill warn">שיפור</span></td></tr>
+          <tr><td>דעיכה</td><td>אחת משתי החזרות האחרונות איטית ב-3″ ומעלה מהטווח</td><td><span class="pill warn">שיפור</span></td></tr>
+          <tr><td>מאמץ מעל הכוונה</td><td>מקטע עבודה באזור דופק גבוה מהמתוכנן</td><td><span class="pill warn">שיפור</span></td></tr>
+          <tr><td>ריצה קלה מהירה מדי</td><td>מקטע קל מהיר מטווח E (דניאלס) ביותר מ-10″</td><td><span class="pill warn">שיפור</span></td></tr>
+          <tr><td>התאוששות לא מספקת</td><td>הדופק בסוף ההתאוששות גבוה ב-10 פעימות ומעלה מבהתאוששות הראשונה</td><td><span class="pill warn">שיפור</span></td></tr>
+          <tr><td>סחיפת דופק</td><td>בקצב יציב, הדופק עולה ביותר מ-5% בין החצי הראשון לשני</td><td><span class="pill warn">שיפור</span></td></tr>
+          <tr><td>ירידת קדנס</td><td>הקדנס בשתי החזרות האחרונות נמוך ב-4 צעדים לדקה ומעלה מהראשונות</td><td><span class="pill warn">שיפור</span></td></tr>
+          <tr><td>עקביות גבוהה</td><td>פיזור של עד ±2″ בין החזרות או הק״מ</td><td><span class="pill ok">מעולה</span></td></tr>
+          <tr><td>Negative split</td><td>כל חזרה מהירה מקודמתה, וכולן בטווח</td><td><span class="pill ok">מעולה</span></td></tr>
+          <tr><td>השלמה מלאה</td><td>כל מקטעי העבודה בוצעו, והמרחק בטווח של ±3%</td><td><span class="pill ok">מעולה</span></td></tr>
+          <tr><td>התאוששות טובה</td><td>הדופק יורד מתחת לסף קבוע לפני כל חזרה</td><td><span class="pill ok">מעולה</span></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section>
+      <h2><span class="n">05</span>רק אצל המאמן: המלצה ו"סימון כנבדק"</h2>
+      <h3>המלצה לאימון הבא</h3>
+      <ul>
+        <li>נוצרת אוטומטית מהממצאים לשיפור, ומסומנת "הצעה אוטומטית". <b>המתאמן לא רואה אותה.</b></li>
+        <li>לבחירת המאמן: <b>שליחה למתאמן</b>, <b>עריכה ›</b> (קישור סגול בפינה, לפי הסגנון של פעולות בכרטיסים) או <b>דחייה</b>. אחרי דחייה הכרטיס נעלם ולא חוזר.</li>
+        <li>אחרי שליחה, המתאמן רואה אותה ככרטיס "הערת המאמן" מתחת לסיכום, עם שם ושעה. ההודעה נשמרת גם בשיחה.</li>
+      </ul>
+      <h3>סימון כנבדק</h3>
+      <ul>
+        <li>כפתור בשורה הקבועה בתחתית המסך, ליד "תגובה לדניאל…". אחרי לחיצה הוא הופך ל"✓ נבדק".</li>
+        <li>אצל המאמן התג משתנה מ"ממתין לבדיקה" ל"נבדק", והאימון יורד מרשימת "לבדיקה" במסך היום של המאמן.</li>
+        <li>המתאמן מקבל התראה, ובמסך מופיע התג "✓ נבדק על ידי המאמן".</li>
+        <li>אם המאמן שולח תגובה או המלצה, האימון מסומן כנבדק אוטומטית.</li>
+      </ul>
+      <h3>במחשב</h3>
+      <p>המאמן עובד בעיקר מהמחשב, ושם המסך מחולק לשתי עמודות, כמו במסך המתוכנן (<span class="num">1.45fr / 1fr</span>). בעמודה הימנית: סיכום הביצוע, הגרף שמתמלא ורשימת השלבים. בעמודה השמאלית: הממצאים, ההמלצה, נתוני האימון והשיחה, פתוחה. הכל נכנס במסך אחד בלי גלילה. החלונית של מקטע מופיעה בריחוף.</p>
+    </section>
+
+    <section>
+      <h2><span class="n">06</span>נתונים משניים ומה מקופל</h2>
+      <ul>
+        <li><b>נתוני האימון:</b> 6 אריחים בסגנון <span class="num">StatTile</span> הקיים: קצב ממוצע, דופק ממוצע, קדנס, טיפוס, עומס (TRIMP) וזמן ב-Z4 ומעלה. מרחק ומשך כבר מופיעים בסיכום, ולכן לא חוזרים כאן.</li>
+        <li><b>מקופל בשורות של 52 פיקסלים:</b> גרף קצב, דופק, גובה וקדנס, זמן באזורי דופק, מפה, ושיחה עם המאמן עם תג של הודעות שלא נקראו.</li>
+        <li><b>טבלת מקטעים אחת</b> מחליפה את "קטעים לפי ק״מ" ואת טבלת החימום והשחרור. ראו סעיף 11.</li>
+        <li><b>מה יורד:</b> הכותרת "הקפות מוקלטות", טבלת פירוט החזרות (האריחים מחליפים אותה), והכפילות בין "ריצה" ל"ריצת Garmin" בכותרת.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">07</span>מצבים מיוחדים</h2>
+      <ul>
+        <li><b>לא מתוכנן:</b> אין ציון ואין גרף מבנה. התג הוא "לא מתוכנן". הטבעת מציגה מרחק, כמו בדף הבית. הגרף מציג את הקק״מ כבלוקים באותו סגנון, מול רצועת E מטבלת דניאלס.</li>
+        <li><b>בוצע חלקית:</b> בלוק שלא בוצע נשאר קו מקווקו ריק, עם תווית "לא בוצע" בכתום־אדום. המשפט אומר "4 מתוך 6 חזרות בוצעו".</li>
+        <li><b>יעד דופק במקום קצב:</b> גובה המילוי מראה דופק ביחס לטווח. כל השאר זהה.</li>
+        <li><b>ריצת סף או טמפו רציפה:</b> בלוק העבודה מתחלק לפי ק״מ, כדי לראות דעיכה או האצה.</li>
+        <li><b>אין דופק או קדנס:</b> הרצועה או האריח לא מוצגים, בלי מקפים ובלי הודעות שגיאה.</li>
+        <li><b>הנתונים עוד מסתנכרנים:</b> שלד טעינה בצורת הכרטיסים, והגרף מוצג כתכנון בלבד עד שהנתונים מגיעים.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">08</span>קריאות ונגישות</h2>
+      <ul>
+        <li>טקסט רץ בגודל 15.5–16.5 פיקסלים, טקסט משני מ-14, ומספרי מפתח בגודל 18–32. מטרות הקשה בגובה 44 פיקסלים לפחות.</li>
+        <li>אף מידע לא מועבר רק בצבע: יש ✓, חצים ▲▼ וטקסט.</li>
+        <li>כל בלוק בגרף הוא כפתור עם תיאור קולי, למשל "חזרה 5, יעד 3:55–4:00, בפועל 4:04, איטי ב-4 שניות".</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2><span class="n">09</span>מה קיים, מה חדש ואיך נבנה</h2>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>נושא</th><th>מצב</th></tr></thead>
+        <tbody>
+          <tr><td>תוצאה לכל מקטע (בטווח, מהיר, איטי), יעד, סבילות וחד־צדדי</td><td><span class="pill ok">קיים בשרת</span></td></tr>
+          <tr><td>הקפות, זרמי נתונים ואזורי דופק</td><td><span class="pill ok">קיים</span></td></tr>
+          <tr><td>מצב ביצוע ל-<span class="num">WorkoutStructureBar</span> ול-<span class="num">ScheduledStepList</span></td><td><span class="pill warn">חדש בפרונט</span></td></tr>
+          <tr><td>עקביות, סחיפת דופק, ירידת קדנס ומנוע הממצאים</td><td><span class="pill warn">חדש בפרונט</span>: פונקציות טהורות עם בדיקות</td></tr>
+          <tr><td>ציון משוקלל 50/30/20</td><td><span class="pill bad">שינוי בשרת</span>, כדי שהציון יהיה אחיד ביומן, בשבוע ובמסך</td></tr>
+          <tr><td>"נבדק" והמלצה (טיוטה, נשלחה, נדחתה) עם התראה למתאמן</td><td><span class="pill bad">חדש בשרת</span></td></tr>
+        </tbody>
+      </table></div>
+      <p class="muted">סדר עבודה מוצע: PR אחד בשרת (ציון, נבדק, המלצה), ואחריו שני PR בפרונט: הרכיבים במצב ביצוע, ואז הממצאים, ההמלצה והנבדק. כל PR נבדק ברוחב 390 וברוחב 1440 לפני מיזוג.</p>
+    </section>
+
+    <section>
+      <h2><span class="n">10</span>משקלות הציון</h2>
+      <div class="qi"><b>הוחלט: 50% קצב, 30% השלמה, 20% עקביות.</b><span>כשחלק לא רלוונטי, למשל פחות משתי חזרות, המשקלות מתחלקים מחדש (62.5/37.5). הציון מחושב בשרת (כללים v4), ולכן הוא זהה ביומן, בשבוע ובמסך הזה.</span></div>
+    </section>
+
+    <section>
+      <h2><span class="n">11</span>עדכון 19.10: טבלת מקטעים אחת והקילומטר המהיר</h2>
+      <ul>
+        <li><b>טבלה אחת במקום שתיים.</b> כל שורה היא מקטע שהמאמן הגדיר באימון: חימום, חזרה 1, התאוששות, ועד השחרור. עמודות: מקטע, מרחק, זמן, קצב ודופק. מתחת לשם המקטע מופיעה התוצאה, למשל "✓ בטווח" או "איטי ב-4″".</li>
+        <li><b>כל מקטע נפתח לקילומטרים שבו.</b> חימום של 20 דקות שכלל 4 ק״מ נפתח ל-4 שורות: ק״מ 1 עד 4, וכל שורה עם מרחק, זמן, קצב ודופק. הקילומטרים נמדדים מתחילת המקטע, והשארית מוצגת כשורה אחרונה. מקטע קצר מ-2 ק״מ לא נפתח.</li>
+        <li><b>הקילומטר המהיר בפירוט.</b> מתחת לטבלה יש כרטיס ירוק "הקילומטר המהיר: ק״מ N", עם קצב, זמן, דופק ממוצע וטיפוס, וגם באיזה מקטע הוא נרשם. נלקח רק קילומטר מלא (995 מ׳ לפחות).</li>
+      </ul>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>מקטע</th><th>מרחק</th><th>זמן</th><th>קצב</th><th>דופק</th></tr></thead>
+        <tbody>
+          <tr><td><b>▾ חימום</b><br><span class="muted">✓ בטווח</span></td><td class="num">4.02</td><td class="num">20:00</td><td class="num">4:59</td><td class="num">134</td></tr>
+          <tr><td class="muted">&nbsp;&nbsp;ק״מ 1</td><td class="num muted">1.00</td><td class="num muted">5:08</td><td class="num">5:08</td><td class="num muted">128</td></tr>
+          <tr><td class="muted">&nbsp;&nbsp;ק״מ 2</td><td class="num muted">1.00</td><td class="num muted">4:58</td><td class="num">4:58</td><td class="num muted">133</td></tr>
+          <tr><td class="muted">&nbsp;&nbsp;ק״מ 3</td><td class="num muted">1.00</td><td class="num muted">4:55</td><td class="num">4:55</td><td class="num muted">136</td></tr>
+          <tr><td class="muted">&nbsp;&nbsp;ק״מ 4</td><td class="num muted">0.02</td><td class="num muted">0:06</td><td class="num">4:50</td><td class="num muted">138</td></tr>
+          <tr><td><b>חזרה 1</b><br><span class="muted">מהיר ב-3″</span></td><td class="num">1.50</td><td class="num">5:48</td><td class="num">3:52</td><td class="num">166</td></tr>
+        </tbody>
+      </table></div>
+      <p class="muted">במחשב: הקשה על כפתור ⓘ בראש הדף, אצל המאמן בלבד, פותחת את הדף הזה.</p>
+    </section>
+  </div>
+</div>
+
+<script>
+(function(){
+  var COL={easy:'#a98bff',hard:'#f5c76b',rec:'rgba(147,164,255,.45)'};
+  var Z=['','#7c83ff','#a98bff','#e58bff','#f5c76b','#ff7a5c'];
+  var PH={hard:72,easy:44,rec:27};           // plan heights (px) in a 104px bar
+  var LO=235,HI=240,TOL=2,PX=2.4;            // target 3:55–4:00, 2.4px per second
+  var steps=[
+    {kind:'easy',w:2.0,name:'חימום',p:310,tgt:'5:15',hr:132,mx:141,z:2,cad:172},
+    {kind:'hard',w:1.5,n:1,p:232,hr:166,mx:172,z:4,cad:184},
+    {kind:'rec',w:.3,name:'התאוששות',p:345,hr:142,z:3},
+    {kind:'hard',w:1.5,n:2,p:236,hr:169,mx:175,z:4,cad:183},
+    {kind:'rec',w:.3,name:'התאוששות',p:350,hr:143,z:3},
+    {kind:'hard',w:1.5,n:3,p:238,hr:171,mx:177,z:4,cad:182},
+    {kind:'rec',w:.3,name:'התאוששות',p:348,hr:144,z:3},
+    {kind:'hard',w:1.5,n:4,p:237,hr:173,mx:179,z:4,cad:181},
+    {kind:'rec',w:.3,name:'התאוששות',p:352,hr:145,z:3},
+    {kind:'hard',w:1.5,n:5,p:244,hr:178,mx:186,z:5,cad:178},
+    {kind:'easy',w:2.0,name:'שחרור',p:325,tgt:'5:15',hr:138,mx:146,z:2,cad:171}
+  ];
+  function fmt(s){var m=Math.floor(s/60),x=Math.round(s%60);return m+':'+(x<10?'0':'')+x}
+  function judge(p){if(p>=LO-TOL&&p<=HI+TOL)return{c:'hit',dev:0};var d=p<LO?p-LO:p-HI;return{c:Math.abs(d)>10?'far':'close',dev:d}}
+  function devText(d){return (d<0?'▲':'▼')+Math.abs(Math.round(d))+'″'}
+  var RC={hit:'#8be5b6',close:'#f7d184',far:'#ff8e74'};
+
+  // before: plain profile bar
+  var p0=document.getElementById('prof0');
+  steps.forEach(function(s){var e=document.createElement('span');e.style.flexGrow=s.w;e.style.height=(s.kind==='hard'?100:s.kind==='easy'?62:38)+'%';e.style.background=COL[s.kind];p0.appendChild(e)});
+
+  // after: ghost + fill
+  var prof=document.getElementById('prof'),rib=document.getElementById('ribbon'),nums=document.getElementById('nums'),tip=document.getElementById('tip'),btns=[];
+  steps.forEach(function(s,i){
+    var b=document.createElement('button');b.type='button';b.className='blk';b.style.flexGrow=s.w;b.style.setProperty('--gc',COL[s.kind]);b.style.setProperty('--i',i);
+    var ph=PH[s.kind],h=ph,mk='';
+    if(s.kind==='hard'){
+      h=Math.max(ph-36,Math.min(ph+36,ph-(s.p-LO)*PX));
+      var j=judge(s.p);s.j=j;
+      mk='<span class="mk '+j.c+'" style="bottom:'+(Math.max(h,ph)+4)+'px">'+(j.c==='hit'?'✓':devText(j.dev))+'</span>';
+      b.innerHTML='<span class="ghost" style="height:'+ph+'px"></span><span class="band" style="bottom:'+(ph-(HI-LO)*PX)+'px;height:'+((HI-LO)*PX)+'px"></span><span class="fill" style="--h:'+h+'px"></span>'+mk;
+      b.setAttribute('aria-label','חזרה '+s.n+', יעד '+fmt(LO)+'–'+fmt(HI)+', בפועל '+fmt(s.p)+(j.c==='hit'?', בטווח':(j.dev<0?', מהיר ב-':', איטי ב-')+Math.abs(j.dev)+' שניות'));
+    } else {
+      b.innerHTML='<span class="ghost" style="height:'+ph+'px"></span><span class="fill" style="--h:'+ph+'px"></span>';
+      b.setAttribute('aria-label',s.name+', קצב '+fmt(s.p)+', תקין');
+    }
+    b.addEventListener('click',function(){select(i)});
+    prof.appendChild(b);btns.push(b);
+    var r=document.createElement('span');r.style.flexGrow=s.w;r.style.background=Z[s.z];r.title='Z'+s.z;rib.appendChild(r);
+    var n=document.createElement('span');n.style.flexGrow=s.w;n.textContent=s.n||'';nums.appendChild(n);
+  });
+  function select(i){
+    btns.forEach(function(b,k){b.classList.toggle('sel',k===i)});
+    var s=steps[i],h,g;
+    if(s.kind==='hard'){var j=s.j,lab=j.c==='hit'?'✓ בטווח':(Math.abs(j.dev)+'″ '+(j.dev<0?'מהיר':'איטי'));
+      h='<div class="h"><span>חזרה '+s.n+' · 1.5 ק״מ</span><span class="mk '+j.c+'" style="position:static;transform:none;font-size:13px">'+lab+'</span></div>';
+      g='<div class="g"><div><small>תכנון</small><b>'+fmt(LO)+'–'+fmt(HI)+'</b></div><div><small>בפועל</small><b>'+fmt(s.p)+'</b></div><div><small>זמן</small><b>'+fmt(s.p*1.5)+'</b></div></div><div class="g"><div><small>דופק ממוצע/מקס׳</small><b>'+s.hr+'/'+s.mx+'</b></div><div><small>אזור</small><b>Z'+s.z+'</b></div><div><small>קדנס</small><b>'+s.cad+'</b></div></div>';
+    } else {
+      h='<div class="h"><span>'+s.name+' · '+s.w.toFixed(1)+' ק״מ</span><span class="mk hit" style="position:static;transform:none;font-size:13px">✓ תקין</span></div>';
+      g='<div class="g"><div><small>'+(s.tgt?'יעד':'סוג')+'</small><b>'+(s.tgt||'90″')+'</b></div><div><small>בפועל</small><b>'+fmt(s.p)+'</b></div><div><small>דופק ממוצע</small><b>'+s.hr+'</b></div></div>';
+    }
+    tip.innerHTML=h+g;
+  }
+  select(9);
+
+  // rep tiles in the step list
+  var reps=document.getElementById('reps');
+  steps.filter(function(s){return s.kind==='hard'}).forEach(function(s){
+    var j=s.j,d=document.createElement('div');d.className='rep';d.style.setProperty('--rc',RC[j.c]);
+    d.innerHTML='<small>'+s.n+'</small><b>'+fmt(s.p)+'</b><em style="color:'+RC[j.c]+'">'+(j.c==='hit'?'✓':devText(j.dev))+'</em>';reps.appendChild(d);
+  });
+
+  // ring fill
+  var arc=document.getElementById('ringarc'),C=2*Math.PI*52.5;
+  requestAnimationFrame(function(){requestAnimationFrame(function(){arc.setAttribute('stroke-dasharray',(C*.88).toFixed(1)+' 400')})});
+
+  // athlete / coach
+  var phone=document.getElementById('phone'),inp=document.getElementById('dock-inp'),ba=document.getElementById('v-athlete'),bc=document.getElementById('v-coach');
+  function view(v){phone.setAttribute('data-view',v);ba.setAttribute('aria-pressed',String(v==='athlete'));bc.setAttribute('aria-pressed',String(v==='coach'));inp.textContent=v==='coach'?'תגובה לדניאל…':'כתיבה למאמן…'}
+  ba.addEventListener('click',function(){view('athlete')});bc.addEventListener('click',function(){view('coach')});
+  var mark=document.getElementById('mark'),chip=document.getElementById('chip-review-c');
+  function reviewed(){mark.textContent='✓ נבדק';mark.classList.add('done');chip.textContent='✓ נבדק';chip.className='chip good only-coach'}
+  mark.addEventListener('click',reviewed);
+  var rec=document.getElementById('rec');
+  document.getElementById('rec-send').addEventListener('click',function(){rec.innerHTML='<p class="label">המלצה לאימון הבא</p><p class="txt" style="color:var(--g-good-soft)">✓ ההמלצה נשלחה למתאמן ונשמרה בשיחה.</p>';reviewed()});
+  document.getElementById('rec-skip').addEventListener('click',function(){rec.innerHTML='<p class="label">המלצה לאימון הבא</p><p class="txt small">ההמלצה נדחתה ולא תוצג שוב.</p>'});
+})();
+</script>
+
+</body>
+</html>

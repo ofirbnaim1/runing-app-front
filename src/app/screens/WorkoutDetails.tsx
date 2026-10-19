@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { markCoachWorkoutSeen } from '../api/coach';
+import { markCoachWorkoutSeen, setCoachWorkoutReviewed } from '../api/coach';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { getPlanningAthletes } from '../api/coach';
 import { getPlanningSession } from '../planning-session';
 import type { Athlete } from '../api/planning-contracts';
-import { CalendarDays, GitCompareArrows } from 'lucide-react';
+import { CalendarDays, CheckCircle2, GitCompareArrows, Info } from 'lucide-react';
 import type { WorkoutComplianceStepDto, WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 import { fetchWorkoutDetails } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import { readExecutionStatus } from '../api/execution-status';
-import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, StatusBadge } from '../components/glass';
+import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader, StatusBadge, ToneBadge } from '../components/glass';
+import { WorkoutReviewLayout } from '../components/workouts/review/WorkoutReviewLayout';
 import { COACH_TODAY_ORIGIN } from '../navigation/backNavigation';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { compareHref } from '../navigation/compareSelection.ts';
@@ -112,6 +113,10 @@ export function WorkoutDetails() {
   const [error, setError] = useState('');
   const plannedVsActualRef = useRef<HTMLElement | null>(null);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  // When a coach marked the run as reviewed (null = not yet); the coach toggles it from the header.
+  const [reviewedAt, setReviewedAt] = useState<string | null>(null);
+  const [reviewSaving, setReviewSaving] = useState(false);
+  useEffect(() => { setReviewedAt(workout?.coachReviewedAtUtc ?? null); }, [workout?.coachReviewedAtUtc]);
 
   useEffect(() => {
     setWorkout(null);
@@ -212,6 +217,37 @@ export function WorkoutDetails() {
     </section>
   ) : null;
 
+  // The review page (approved 2026-10-19) replaces the planned-vs-actual layout for a planned run with steps.
+  const reviewMode = comparisonMode === 'planned_vs_actual' && meaningfulStepGroups.length > 0 && Boolean(workout.activityId);
+  const canMarkReviewed = !isAthlete && reviewMode && Boolean(routeState?.athleteEmail || athleteEmail);
+  const toggleReviewed = async (reviewed: boolean) => {
+    if (reviewSaving) return;
+    setReviewSaving(true);
+    const previous = reviewedAt;
+    setReviewedAt(reviewed ? new Date().toISOString() : null);
+    try {
+      const result = await setCoachWorkoutReviewed({ athleteEmail, kind: 'activity', id: workout.activityId, reviewed });
+      setReviewedAt(result.coachReviewed ? result.coachReviewedAtUtc ?? new Date().toISOString() : null);
+    } catch {
+      setReviewedAt(previous);
+    } finally {
+      setReviewSaving(false);
+    }
+  };
+  const reviewChip = !reviewMode ? null : isAthlete
+    ? (reviewedAt ? <ToneBadge tone="good" className="self-start"><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />{t('Reviewed by the coach')}</ToneBadge> : null)
+    : <ToneBadge tone={reviewedAt ? 'good' : 'partial'} className="self-start">{reviewedAt ? t('Reviewed') : t('Waiting for review')}</ToneBadge>;
+  const feedbackSlot = canGiveFeedback ? (
+    <AthleteFeedbackChip
+      activityId={workout.activityId}
+      feedback={workout.athleteFeedback}
+      autoOpen={Boolean(routeState?.focusFeedback) || location.hash === `#${FEEDBACK_CARD_ID}`}
+      onSaved={(saved) => setWorkout((current) => (current ? { ...current, athleteFeedback: saved } : current))}
+    />
+  ) : (
+    <AthleteFeedbackReadOnlyCard feedback={workout.athleteFeedback} />
+  );
+
   const streamSections = describeStreamSections(streamState);
   const chartAnchor: ActivityAnchor[] = streamSections.analysis || streamState.status === 'loading' ? [{ key: 'analysis', id: ACTIVITY_SECTION_IDS.analysis, label: t('Chart') }] : [];
   const segmentsAnchor: ActivityAnchor[] = streamSections.splits || (isActualOnly && workout.laps.length > 0) ? [{ key: 'segments', id: ACTIVITY_SECTION_IDS.segments, label: t('Segments') }] : [];
@@ -232,13 +268,23 @@ export function WorkoutDetails() {
           title={heading.title}
           subtitle={(
             <span className="flex min-w-0 flex-col gap-2">
-              {statusTag}
+              {statusTag || reviewChip ? <span className="flex flex-wrap items-center gap-2">{statusTag}{reviewChip}</span> : null}
               {isAthlete ? null : <AthleteIdentity athlete={coachAthlete} email={athleteEmail} />}
               <span className="t-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{dateText}{startTime ? ` · ${startTime}` : ''}</span>{sport ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{sport}</span></> : null}{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</span>
             </span>
           )}
           actions={(
             <>
+              {canMarkReviewed ? (
+                <button type="button" className={reviewedAt ? 'g-btn g-btn-sm' : 'g-btn g-btn-accent g-btn-sm'} onClick={() => toggleReviewed(!reviewedAt)} disabled={reviewSaving} aria-pressed={Boolean(reviewedAt)} data-testid="mark-reviewed">
+                  {reviewedAt ? <><CheckCircle2 aria-hidden="true" />{t('✓ Reviewed')}</> : t('Mark as reviewed')}
+                </button>
+              ) : null}
+              {!isAthlete && reviewMode ? (
+                <a href="/docs/workout-review-spec.html" target="_blank" rel="noopener" className="g-btn g-btn-sm" aria-label={t('Workout review spec')} title={t('Workout review spec')} data-testid="review-spec-link">
+                  <Info aria-hidden="true" />
+                </a>
+              ) : null}
               <ShareRunButton workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
               {canCompare ? (
                 <button type="button" className="g-btn g-btn-sm" onClick={() => navigate(compareHref([workout.activityId]))}>
@@ -252,6 +298,22 @@ export function WorkoutDetails() {
 
         <ActivityAnchorBar anchors={anchors} />
 
+        {reviewMode ? (
+          <WorkoutReviewLayout
+            workout={workout}
+            groups={meaningfulStepGroups}
+            complianceSteps={complianceSteps}
+            planSpans={planSpans}
+            streamState={streamState}
+            onRetryStream={retryStream}
+            athleteEmail={athleteEmail}
+            isAthlete={isAthlete}
+            progression={inferWorkoutTypeFromName(heading.title) === 'progression'}
+            feedbackSlot={feedbackSlot}
+            onUnreadChange={setUnreadMessages}
+            onRecommendationSent={() => { if (!reviewedAt) toggleReviewed(true); }}
+          />
+        ) : (
         <div className="flex min-w-0 flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(340px,30%)] lg:items-start lg:gap-5" data-testid="workout-details-layout">
           {/* Summary and conversation: one column on a phone (summary first, conversation last); from 1024px a sticky side column. */}
           <div className="contents lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 lg:flex lg:max-h-[calc(100dvh-2rem)] lg:min-w-0 lg:flex-col lg:gap-4 lg:overflow-y-auto" data-testid="workout-details-side">
@@ -286,16 +348,7 @@ export function WorkoutDetails() {
                 <section ref={plannedVsActualRef} id="planned-vs-actual" className="g-glass g-card g-pad-md min-w-0"><p className="g-small g-muted m-0">{t(NO_PLANNED_STEPS_MESSAGE)}</p></section>
               )}
 
-              {canGiveFeedback ? (
-                <AthleteFeedbackChip
-                  activityId={workout.activityId}
-                  feedback={workout.athleteFeedback}
-                  autoOpen={Boolean(routeState?.focusFeedback) || location.hash === `#${FEEDBACK_CARD_ID}`}
-                  onSaved={(saved) => setWorkout((current) => (current ? { ...current, athleteFeedback: saved } : current))}
-                />
-              ) : (
-                <AthleteFeedbackReadOnlyCard feedback={workout.athleteFeedback} />
-              )}
+              {feedbackSlot}
             </section>
 
             <div className="order-3 min-w-0">
@@ -318,6 +371,7 @@ export function WorkoutDetails() {
             ) : null}
           </div>
         </div>
+        )}
       </div>
     </main>
   );

@@ -584,6 +584,8 @@ export interface WorkoutDetailsDto {
   athleteFeedback?: AthleteFeedbackDto | null;
   /** B14-lite: session-RPE load (RPE × moving minutes), null without feedback. Not shown yet. */
   sessionLoad?: number | null;
+  /** When a coach marked the run as reviewed (ISO 8601 UTC), null until then. Older servers omit it. */
+  coachReviewedAtUtc?: string | null;
 }
 
 export interface DashboardSyncStateDto {
@@ -939,6 +941,12 @@ export interface WorkoutComplianceDto extends ComplianceSummaryDto {
   accuracyActualDistanceKm?: number | null;
   mappingReliable?: boolean | null;
   rulesVersion?: number | null;
+  /** Rules v4 score parts (0-100); ScorePercent = 0.5 pace + 0.3 completion + 0.2 consistency. Null when a part does not apply. */
+  paceScore?: number | null;
+  completionScore?: number | null;
+  consistencyScore?: number | null;
+  /** Rules v4: half the spread of the rep paces in s/km (shown as ±6″); null with fewer than two reps. */
+  consistencySeconds?: number | null;
   steps?: WorkoutComplianceStepDto[] | null;
 }
 

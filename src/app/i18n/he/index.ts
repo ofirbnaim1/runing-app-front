@@ -12,6 +12,7 @@ import { racecalcHe } from './racecalc.ts';
 import { weekHe } from './week.ts';
 import { notificationsHe } from './notifications.ts';
 import { shareHe } from './share.ts';
+import { workoutReviewHe } from './workoutReview.ts';
 import { commentsHe } from './comments.ts';
 import { plansHe } from './plans.ts';
 import { rangeEventsHe } from './rangeEvents.ts';
@@ -48,6 +49,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   week: weekHe,
   notifications: notificationsHe,
   share: shareHe,
+  workoutReview: workoutReviewHe,
   comments: commentsHe,
   plans: plansHe,
   rangeEvents: rangeEventsHe,

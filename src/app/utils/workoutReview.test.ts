@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { StepBlock } from './plannedVsActualSummary.ts';
+import type { PlanStepSpan } from './planOverlay.ts';
+import {
+  buildInsights,
+  buildRecommendation,
+  buildReviewPillars,
+  buildReviewSentence,
+  consistencyScoreFromSeconds,
+  defaultSelectedStep,
+  findFastestKm,
+  hardZoneTime,
+  repPaceBadge,
+  reviewGrade,
+  splitSegmentKms,
+  zoneOfHr,
+} from './workoutReview.ts';
+
+function block(partial: Partial<StepBlock> & { stepIndex: number }): StepBlock {
+  return {
+    key: `step-${partial.stepIndex}`, kind: 'work', repNumber: null, status: 'in_range', splitLabel: '1.5 km',
+    plannedDistanceKm: 1.5, plannedTimeSeconds: null, actualDistanceKm: 1.5, actualTimeSeconds: 355,
+    targetUnit: 'pace', targetFast: 235, targetSlow: 240, oneSided: false, actualPaceSeconds: 237, avgHr: 168,
+    deviation: 0, widthPercent: 10, ...partial,
+  };
+}
+
+const reps = (devs: number[], paces: number[]) => devs.map((deviation, i) => block({
+  stepIndex: i * 2 + 1, repNumber: i + 1, deviation,
+  status: deviation === 0 ? 'in_range' : Math.abs(deviation) <= 10 ? 'slight' : 'big',
+  actualPaceSeconds: paces[i],
+}));
+
+test('grade words and ring tones follow the approved bands', () => {
+  assert.deepEqual(reviewGrade(88), { word: 'Very good', tone: 'good' });
+  assert.equal(reviewGrade(90)?.word, 'Excellent');
+  assert.deepEqual(reviewGrade(72), { word: 'Good', tone: 'partial' });
+  assert.equal(reviewGrade(60)?.word, 'Fair');
+  assert.deepEqual(reviewGrade(59), { word: 'Needs work', tone: 'missed' });
+  assert.equal(reviewGrade(null), null);
+});
+
+test('consistency: ±2″ is 100, ±10″ is 0, ±6″ is 50', () => {
+  assert.equal(consistencyScoreFromSeconds(2), 100);
+  assert.equal(consistencyScoreFromSeconds(6), 50);
+  assert.equal(consistencyScoreFromSeconds(12), 0);
+  assert.equal(consistencyScoreFromSeconds(null), null);
+});
+
+test('pillars prefer the server v4 fields and fall back to the older ones', () => {
+  const blocks = reps([-3, 0, 0, 0, 4], [232, 236, 238, 237, 244]);
+  const v4 = buildReviewPillars({ paceScore: 95, completionScore: 100, consistencyScore: 50, consistencySeconds: 6 } as never, blocks);
+  assert.deepEqual(v4, { pace: 95, completion: 100, consistency: 50, consistencySeconds: 6 });
+  const old = buildReviewPillars({ paceAccuracy: 0.91, stepsCompleted: 4, stepsCount: 5 }, blocks);
+  assert.deepEqual(old, { pace: 91, completion: 80, consistency: 50, consistencySeconds: 6 });
+});
+
+test('the sentence counts reps in range and close ones', () => {
+  const blocks = reps([-3, 0, 0, 0, 4], [232, 236, 238, 237, 244]);
+  const pillars = { pace: 95, completion: 100, consistency: 50, consistencySeconds: 6 };
+  assert.equal(buildReviewSentence(blocks, pillars), '3 of 5 reps in the target range, and 2 close to it. The volume was completed in full.');
+  const missed = [...blocks.slice(0, 3), block({ stepIndex: 9, repNumber: 4, status: 'not_run', deviation: null })];
+  assert.equal(buildReviewSentence(missed, pillars), '3 of 4 reps were run.');
+});
+
+test('a single main segment reports its pace against the range', () => {
+  const blocks = [block({ stepIndex: 1, repNumber: 1, deviation: 4, status: 'slight', actualPaceSeconds: 244 })];
+  assert.equal(buildReviewSentence(blocks, { pace: 80, completion: 90, consistency: null, consistencySeconds: null }), 'The main segment at 4:04, 4″ slower than the target range.');
+});
+
+test('rep badge shows the actual pace and the target range', () => {
+  assert.equal(repPaceBadge(237, 235, 240), 'Rep 3:57 · target 3:55–4:00');
+  assert.equal(repPaceBadge(null, 235, 240), null);
+});
+
+test('insights: fast start, fade, reps in range; at most two per side', () => {
+  const blocks = reps([-3, 0, 0, 0, 4], [232, 236, 238, 237, 244]);
+  const insights = buildInsights({ blocks, pillars: { pace: 95, completion: 100, consistency: 50, consistencySeconds: 6 }, plannedKm: 12.6, actualKm: 12.7 });
+  assert.deepEqual(insights.improve.map((i) => i.id), ['fast_start', 'fade']);
+  assert.deepEqual(insights.good.map((i) => i.id), ['reps_in_range', 'full_completion']);
+  assert.equal(insights.good[0].title, 'Reps 2–4:');
+  assert.match(buildRecommendation(insights, blocks), /^Open rep 1 at 3:58/);
+});
+
+test('insights never invent a finding on a clean run', () => {
+  const blocks = reps([0, 0, 0], [238, 237, 236]);
+  const insights = buildInsights({ blocks, pillars: { pace: 100, completion: 100, consistency: 100, consistencySeconds: 1 } });
+  assert.equal(insights.improve.length, 0);
+  assert.deepEqual(insights.good.map((i) => i.id), ['negative_split', 'reps_in_range']);
+  assert.equal(buildRecommendation(insights, blocks), 'A clean session. Keep the same progression next week.');
+});
+
+test('segment kms: full kms from the segment start, then the remainder', () => {
+  // 4:00/km steady, one sample every 10 m.
+  const points = Array.from({ length: 501 }, (_, i) => ({ t: i * 2.4, d: i * 10, hr: 150 }));
+  const kms = splitSegmentKms(points, { startMeters: 500, endMeters: 3200 });
+  assert.deepEqual(kms.map((k) => k.distanceMeters), [1000, 1000, 700]);
+  assert.ok(Math.abs(kms[0].paceSeconds - 240) < 0.01);
+  assert.equal(kms[2].avgHr, 150);
+});
+
+test('fastest km names the step it mostly fell in', () => {
+  const splits = [
+    { km: 1, distanceMeters: 1000, timeSeconds: 300, paceSecondsPerKm: 300 },
+    { km: 2, distanceMeters: 1000, timeSeconds: 232, paceSecondsPerKm: 232, avgHr: 171.4 },
+    { km: 3, distanceMeters: 400, timeSeconds: 80, paceSecondsPerKm: 200 },
+  ];
+  const spans = [
+    { stepIndex: 0, startMeters: 0, endMeters: 1200 },
+    { stepIndex: 1, startMeters: 1200, endMeters: 2400 },
+  ] as PlanStepSpan[];
+  assert.deepEqual(findFastestKm(splits, spans), { km: 2, timeSeconds: 232, paceSeconds: 232, avgHr: 171, elevationGainMeters: null, stepIndex: 1 });
+});
+
+test('zones, Z4+ time and default selection', () => {
+  const zones = [{ zone: 1, lowBpm: null, highBpm: 130 }, { zone: 2, lowBpm: 131, highBpm: 150 }, { zone: 5, lowBpm: 180, highBpm: null }];
+  assert.equal(zoneOfHr(186, zones), 5);
+  assert.equal(zoneOfHr(140, zones), 2);
+  assert.equal(zoneOfHr(100, zones), 1);
+  assert.deepEqual(hardZoneTime([60, 60, 80, 600, 200]), { seconds: 800, percent: 80 });
+  assert.equal(defaultSelectedStep(reps([-3, 0, 6], [232, 236, 246])), 5);
+});
