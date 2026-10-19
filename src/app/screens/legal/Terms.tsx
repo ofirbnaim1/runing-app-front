@@ -30,7 +30,7 @@ const SECTIONS: LegalSection[] = [
   {
     title: tk('Garmin'),
     paragraphs: [
-      tk('Sending workouts to your watch and bringing runs back needs a connected Garmin account. Garmin is a separate company with its own terms. If Garmin changes or stops its service, parts of RunningApp may not work. You can disconnect Garmin at any time in Settings.'),
+      tk('Sending workouts to your watch and bringing runs back needs a connected Garmin account. Garmin is a separate company with its own terms. If Garmin changes or stops its service, parts of RunningApp may not work. You can ask your coach to disconnect Garmin at any time, or remove RunningApp from the connected apps in your Garmin account.'),
     ],
   },
   {

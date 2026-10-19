@@ -1,6 +1,6 @@
 import { Fragment, createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
-import { applyDocumentLang, dirFor, getLang, getLocale, setLang, subscribeLang, t, tn } from './i18n.ts';
+import { applyDocumentLang, dirFor, getLang, getLocale, getViewerGender, setLang, subscribeLang, subscribeViewerGender, t, tn } from './i18n.ts';
 import type { Lang } from './i18n.ts';
 
 type I18nValue = {
@@ -20,16 +20,17 @@ function buildValue(lang: Lang): I18nValue {
 }
 
 /**
- * The tree is re-keyed on a language change, so plain t() calls anywhere (including
+ * The tree is re-keyed on a language or viewer-gender change, so plain t() calls anywhere (including
  * non-hook helpers) re-render in the new language.
  */
 export function I18nProvider({ children }: { children: ReactNode }) {
   const lang = useSyncExternalStore(subscribeLang, getLang, getLang);
+  const gender = useSyncExternalStore(subscribeViewerGender, getViewerGender, getViewerGender);
   useEffect(() => applyDocumentLang(lang), [lang]);
   const value = useMemo(() => buildValue(lang), [lang]);
   return (
     <I18nContext.Provider value={value}>
-      <Fragment key={lang}>{children}</Fragment>
+      <Fragment key={`${lang}:${gender}`}>{children}</Fragment>
     </I18nContext.Provider>
   );
 }

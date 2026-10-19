@@ -1,3 +1,4 @@
+import { gendered } from './gendered.ts';
 import type { Dictionary } from '../i18n.ts';
 
 // Hebrew strings for the shell area. Keys are the English source strings.
@@ -299,7 +300,7 @@ export const shellHe: Dictionary = {
   "Your Garmin data": "נתוני Garmin",
   "When you connect Garmin, you choose which permissions to give on Garmin's own screen. We use activity data to bring your runs in, and Workout import to send your coach's workouts to your watch. Keep Workout import turned on if you want the workouts on your watch.": "בעת חיבור Garmin בוחרים אילו הרשאות לתת במסך של Garmin עצמה. אנחנו משתמשים בנתוני הפעילות כדי להביא את הריצות, וב-Workout import כדי לשלוח את אימוני המאמן/ת לשעון. כדאי להשאיר את Workout import מופעל כדי שהאימונים יגיעו לשעון.",
   "Garmin data is used only to show your training to you and your coach and to compare it with the plan. It is not sold and not used for anything else.": "נתוני Garmin משמשים רק כדי להציג את האימונים לספורטאי/ת ולמאמן/ת ולהשוות אותם לתוכנית. הם לא נמכרים ולא משמשים לשום מטרה אחרת.",
-  "You can disconnect Garmin at any time in Settings. We then tell Garmin to stop sending data and delete our access keys. Runs that already synced stay in your account until you ask us to delete them. You can also remove RunningApp from the connected apps in your Garmin account.": "אפשר לנתק את Garmin בכל עת בהגדרות. אז נבקש מ-Garmin להפסיק לשלוח נתונים ונמחק את מפתחות הגישה שלנו. ריצות שכבר סונכרנו נשארות בחשבון עד שתתבקש מחיקה. אפשר גם להסיר את RunningApp מהאפליקציות המחוברות בחשבון Garmin.",
+  "You can ask your coach to disconnect Garmin at any time. We then tell Garmin to stop sending data and delete our access keys. Runs that already synced stay in your account until you ask us to delete them. You can also remove RunningApp from the connected apps in your Garmin account at any time.": "אפשר לבקש מהמאמן/ת לנתק את Garmin בכל עת. אז נבקש מ-Garmin להפסיק לשלוח נתונים ונמחק את מפתחות הגישה שלנו. ריצות שכבר סונכרנו נשארות בחשבון עד שתתבקש מחיקה. אפשר גם להסיר בכל עת את RunningApp מהאפליקציות המחוברות בחשבון Garmin.",
   "Where it is stored": "היכן הנתונים נשמרים",
   "Your data is stored on Amazon Web Services (AWS) in the EU, in the Frankfurt region (eu-central-1). It travels over encrypted connections and is stored encrypted. Passwords are stored as one-way hashes, never as plain text.": "הנתונים נשמרים ב-Amazon Web Services (AWS) באיחוד האירופי, באזור פרנקפורט (eu-central-1). הם עוברים בחיבורים מוצפנים ונשמרים מוצפנים. סיסמאות נשמרות כגיבוב חד-כיווני ולעולם לא כטקסט גלוי.",
   "How long we keep it": "כמה זמן אנחנו שומרים אותם",
@@ -308,8 +309,8 @@ export const shellHe: Dictionary = {
   "See and correct your details in Profile at any time.": "אפשר לראות ולתקן את הפרטים בפרופיל בכל עת.",
   "Ask for a copy of your data.": "אפשר לבקש עותק של הנתונים.",
   "Ask us to delete your account and all your data. Email us and we will confirm once it is done.": "אפשר לבקש מאיתנו למחוק את החשבון ואת כל הנתונים. שולחים לנו אימייל ונאשר כשהמחיקה הושלמה.",
-  "Disconnect Garmin in Settings to stop new data coming in.": "אפשר לנתק את Garmin בהגדרות כדי להפסיק את כניסת הנתונים החדשים.",
-  "If you are in the EU or UK you also have rights under the GDPR, including the right to complain to your local data protection authority.": "למי שנמצא/ת באיחוד האירופי או בבריטניה יש גם זכויות לפי ה-GDPR, כולל הזכות להגיש תלונה לרשות המקומית להגנת המידע.",
+  "Ask your coach to disconnect Garmin, or remove RunningApp from the connected apps in your Garmin account, to stop new data coming in.": "כדי להפסיק את כניסת הנתונים החדשים, אפשר לבקש מהמאמן/ת לנתק את Garmin או להסיר את RunningApp מהאפליקציות המחוברות בחשבון Garmin.",
+  "If you are in the EU or UK you also have rights under the GDPR, including the right to complain to your local data protection authority.": gendered('למי שנמצא באיחוד האירופי או בבריטניה יש גם זכויות לפי ה-GDPR, כולל הזכות להגיש תלונה לרשות המקומית להגנת המידע.', 'למי שנמצאת באיחוד האירופי או בבריטניה יש גם זכויות לפי ה-GDPR, כולל הזכות להגיש תלונה לרשות המקומית להגנת המידע.', 'למי שנמצא/ת באיחוד האירופי או בבריטניה יש גם זכויות לפי ה-GDPR, כולל הזכות להגיש תלונה לרשות המקומית להגנת המידע.'),
   "Changes": "שינויים",
   "If we change this policy we will update the date at the top and tell you in the app when the change matters.": "אם נשנה את המדיניות, נעדכן את התאריך בראש העמוד ונודיע באפליקציה כשהשינוי משמעותי.",
   "What we collect, why, where it is kept and how to have it deleted.": "מה אנחנו אוספים, למה, היכן זה נשמר ואיך מוחקים.",
@@ -326,7 +327,7 @@ export const shellHe: Dictionary = {
   "RunningApp is a training tool, not medical advice. Workouts, paces, zones and comparisons are guidance only. Listen to your body, stop if something feels wrong, and check with a doctor before you start or change a training plan, especially if you have a health condition.": "RunningApp היא כלי אימון ואינה ייעוץ רפואי. אימונים, קצבים, אזורים והשוואות הם הכוונה בלבד. יש להקשיב לגוף, להפסיק אם משהו מרגיש לא בסדר, ולהתייעץ עם רופא/ה לפני שמתחילים או משנים תוכנית אימונים, במיוחד אם יש מצב בריאותי.",
   "Your coach, not RunningApp, decides what goes into your plan.": "המאמן/ת, ולא RunningApp, מחליט/ה מה נכנס לתוכנית.",
   "Garmin": "Garmin",
-  "Sending workouts to your watch and bringing runs back needs a connected Garmin account. Garmin is a separate company with its own terms. If Garmin changes or stops its service, parts of RunningApp may not work. You can disconnect Garmin at any time in Settings.": "שליחת אימונים לשעון והבאת ריצות חזרה דורשות חשבון Garmin מחובר. Garmin היא חברה נפרדת עם תנאים משלה. אם Garmin משנה או מפסיקה את השירות שלה, חלקים מ-RunningApp עלולים לא לעבוד. אפשר לנתק את Garmin בכל עת בהגדרות.",
+  "Sending workouts to your watch and bringing runs back needs a connected Garmin account. Garmin is a separate company with its own terms. If Garmin changes or stops its service, parts of RunningApp may not work. You can ask your coach to disconnect Garmin at any time, or remove RunningApp from the connected apps in your Garmin account.": "שליחת אימונים לשעון והבאת ריצות חזרה דורשות חשבון Garmin מחובר. Garmin היא חברה נפרדת עם תנאים משלה. אם Garmin משנה או מפסיקה את השירות שלה, חלקים מ-RunningApp עלולים לא לעבוד. אפשר לבקש מהמאמן/ת לנתק את Garmin בכל עת, או להסיר את RunningApp מהאפליקציות המחוברות בחשבון Garmin.",
   "Fair use": "שימוש הוגן",
   "Use the app only for coaching and training.": "יש להשתמש באפליקציה רק לאימון ולהכוונה אימונית.",
   "Do not try to reach data you are not allowed to see, break the service, or overload it.": "אין לנסות לגשת למידע שאין הרשאה לראות, לשבש את השירות או להעמיס עליו.",
@@ -402,6 +403,11 @@ export const shellHe: Dictionary = {
   "Disconnecting...": "מנתק...",
   "Disconnect": "ניתוק",
   "Disconnect Garmin": "ניתוק Garmin",
+  "Disconnecting the Garmin of {name}:": "ניתוק ה-Garmin של {name}:",
+  "New workouts won't reach the watch.": "אימונים חדשים לא יגיעו לשעון.",
+  "The athlete can connect again from You.": "אפשר להתחבר מחדש בכל עת ממסך \"אני\".",
+  "Could not disconnect Garmin": "לא הצלחנו לנתק את Garmin",
+  "We could not disconnect Garmin. Please try again in a moment.": "לא הצלחנו לנתק את Garmin. כדאי לנסות שוב בעוד רגע.",
   "App": "אפליקציה",
   "Units": "יחידות",
   "Kilometres · min/km": "קילומטרים · דק'/ק\"מ",

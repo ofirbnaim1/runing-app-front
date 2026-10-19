@@ -1,5 +1,5 @@
 import type { StripDay, StripDayState, WeekProgress } from '../../utils/homeStrip';
-import { CardHeader, CardHeaderAction, GlassCard } from '../glass';
+import { CardFooter, CardHeader, CardHeaderAction, GlassCard } from '../glass';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
 
@@ -28,9 +28,7 @@ const DOT_CLASS: Record<StripDayState, string> = {
 export function HomeWeekStrip({ days, progress, progressTo = '/progress', className }: HomeWeekStripProps) {
   return (
     <GlassCard as="section" aria-labelledby="home-week-heading" className={cn('flex min-w-0 flex-col gap-2', className)} data-testid="home-week-strip">
-      <CardHeader id="home-week-heading" title={t('This week')}>
-        <CardHeaderAction to={progressTo} data-testid="home-progress-link">{t('Progress')}</CardHeaderAction>
-      </CardHeader>
+      <CardHeader id="home-week-heading" title={t('This week')} />
 
       <ol className="m-0 grid list-none grid-cols-7 gap-1 p-0" data-testid="home-week-days">
         {days.map((day) => (
@@ -59,6 +57,10 @@ export function HomeWeekStrip({ days, progress, progressTo = '/progress', classN
           {progress.compareText ? <><span className="g-muted" aria-hidden="true">·</span><span className="g-sub">{progress.compareText}</span></> : null}
         </p>
       </div>
+
+      <CardFooter>
+        <CardHeaderAction to={progressTo} data-testid="home-progress-link">{t('Progress')}</CardHeaderAction>
+      </CardFooter>
     </GlassCard>
   );
 }

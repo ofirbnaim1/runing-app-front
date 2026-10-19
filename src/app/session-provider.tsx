@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { AuthMeDto, GarminConnectionStatusDto, MyProfileDto, SessionBootstrapDto } from './api/contracts';
+import { applyViewerSession } from './utils/viewerGender';
 import { fetchAuthMe, fetchGarminConnectionStatus, fetchMyProfile, fetchSessionBootstrap, loginAuth, logoutSession } from './api/runcompare';
 import { setHealthDeclarationRequiredHandler, setSessionEndedHandler, toApiError } from './api/client';
 import { isHealthDeclarationRequired, withHealthDeclarationRequired } from './utils/healthDeclaration.ts';
@@ -10,6 +11,7 @@ import { isUnauthorizedResponse, SESSION_ENDED_MESSAGE } from './utils/sessionEx
 import { t } from './i18n/i18n.ts';
 
 function clearStoredSession() {
+  applyViewerSession(null);
   clearAccessToken();
   clearCoachEmail();
   clearPlanningSession();
@@ -186,6 +188,8 @@ function mergeAuthWithProfile(auth: AuthMeDto, profile: MyProfileDto): AuthMeDto
 }
 
 async function enrichAuthContext(auth: AuthMeDto) {
+  // Neutral wording until the athlete's own profile (and its gender) is read below.
+  applyViewerSession(auth.isAuthenticated ? auth.role : null);
   // While a password change or a health declaration is required the server rejects every other call.
   if (!auth.isAuthenticated || auth.mustChangePassword || isHealthDeclarationRequired(auth)) {
     return normalizeAuthProfileImageUrl(auth);
@@ -193,6 +197,7 @@ async function enrichAuthContext(auth: AuthMeDto) {
 
   try {
     const profile = await fetchMyProfile();
+    applyViewerSession(auth.role, profile.gender);
     return normalizeAuthProfileImageUrl(mergeAuthWithProfile(auth, profile));
   } catch {
     return normalizeAuthProfileImageUrl(auth);
@@ -352,6 +357,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     clearCoachEmail();
     clearPlanningSession();
     clearFrontendSession();
+    applyViewerSession(null);
     setAuthenticated(false);
     setAuthContext(null);
     setAthleteEmail('');

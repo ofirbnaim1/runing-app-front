@@ -65,7 +65,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.doesNotMatch(html, /data-plan-state="done"/, 'a done plan is the run, not a second card');
     assert.match(html, /Workout details/);
     assert.doesNotMatch(html, /g-btn[^"]*"[^>]*>Workout details/, 'the details action is the shared corner link, not a pill button');
-    assert.ok(html.indexOf('g-link') < html.indexOf('data-plan-state'), 'the link sits in the card header, above the plan');
+    assert.ok(html.indexOf('g-link') > html.indexOf('data-plan-state'), 'the link sits in the card footer, below the plan');
     assert.match(html, /Plan morning/, 'the linked run shows its plan title');
     assert.match(html, /width:100%/, 'the longest run fills its bar');
     assert.match(html, /width:50%/, 'the shorter run is relative to it');
@@ -90,9 +90,8 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(unplannedHtml, /data-today-state="done"/);
     assert.match(unplannedHtml, /data-status="unplanned"/);
     assert.match(unplannedHtml, /How was it\?/);
-    // The shared corner link (same markup as Progress on the week card), in the header right after the tag; no pill button.
-    const headerRow = unplannedHtml.slice(unplannedHtml.indexOf('data-card-header'), unplannedHtml.indexOf('</h2>') + 400);
-    assert.ok(headerRow.indexOf('data-status="unplanned"') > -1 && headerRow.indexOf('data-status="unplanned"') < headerRow.indexOf('g-link'), 'tag then link');
+    // The shared corner link (same markup as Progress on the week card) sits in the card footer, below the tag; no pill button.
+    assert.ok(unplannedHtml.indexOf('data-status="unplanned"') > -1 && unplannedHtml.indexOf('data-status="unplanned"') < unplannedHtml.indexOf('data-card-footer'), 'tag in the header, link in the footer');
     assert.match(unplannedHtml, /<button[^>]*class="g-link [^"]*"[^>]*>Workout details/);
     assert.doesNotMatch(unplannedHtml, /g-btn[^"]*"[^>]*>Workout details/, 'no pill button');
     assert.doesNotMatch(render(unplanned), /How was it\?/, 'no prompt unless the run is the one to rate');

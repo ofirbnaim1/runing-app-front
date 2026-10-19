@@ -177,7 +177,9 @@ test('the inbox row hides the handled check for a health review, the coach scree
   assert.match(screen, /maskNationalId/);
   assert.match(read('src/app/components/health/HealthDeclarationCard.tsx'), /coachHealthDeclarationLink\(athleteId\)/);
   assert.match(read('src/app/screens/Home.tsx'), /isRenewalDue\(authContext\?\.healthDeclaration\)/);
-  assert.match(read('src/app/screens/Me.tsx'), /data-testid="me-health-declaration-row"/);
+  // The athlete's declaration is a row in the Account card of You.
+  assert.match(read('src/app/components/me/MeSections.tsx'), /data-testid="me-health-declaration-row"/);
+  assert.match(read('src/app/screens/Me.tsx'), /healthDeclaration=\{isAthlete \?/);
 });
 
 test('the forced screens keep their order: password change, then the health declaration', () => {

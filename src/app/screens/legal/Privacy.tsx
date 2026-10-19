@@ -39,7 +39,7 @@ const SECTIONS: LegalSection[] = [
     paragraphs: [
       tk("When you connect Garmin, you choose which permissions to give on Garmin's own screen. We use activity data to bring your runs in, and Workout import to send your coach's workouts to your watch. Keep Workout import turned on if you want the workouts on your watch."),
       tk('Garmin data is used only to show your training to you and your coach and to compare it with the plan. It is not sold and not used for anything else.'),
-      tk('You can disconnect Garmin at any time in Settings. We then tell Garmin to stop sending data and delete our access keys. Runs that already synced stay in your account until you ask us to delete them. You can also remove RunningApp from the connected apps in your Garmin account.'),
+      tk('You can ask your coach to disconnect Garmin at any time. We then tell Garmin to stop sending data and delete our access keys. Runs that already synced stay in your account until you ask us to delete them. You can also remove RunningApp from the connected apps in your Garmin account at any time.'),
     ],
   },
   {
@@ -60,7 +60,7 @@ const SECTIONS: LegalSection[] = [
       tk('See and correct your details in Profile at any time.'),
       tk('Ask for a copy of your data.'),
       tk('Ask us to delete your account and all your data. Email us and we will confirm once it is done.'),
-      tk('Disconnect Garmin in Settings to stop new data coming in.'),
+      tk('Ask your coach to disconnect Garmin, or remove RunningApp from the connected apps in your Garmin account, to stop new data coming in.'),
     ],
     paragraphs: [
       tk('If you are in the EU or UK you also have rights under the GDPR, including the right to complain to your local data protection authority.'),

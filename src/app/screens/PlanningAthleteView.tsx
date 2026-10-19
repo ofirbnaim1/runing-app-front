@@ -1309,6 +1309,7 @@ export function PlanningAthleteView() {
               coachEmail={coachEmail}
               hasGarmin={garminConnected === true}
               onDeleted={() => navigate('/planning/athletes', { replace: true })}
+              onGarminDisconnected={() => setTrainingLoad((prev) => (prev.status === 'ready' ? { ...prev, data: { ...prev.data, garminConnected: false } } : prev))}
             />
           </div>
           <div className="flex min-w-0 items-start gap-3">

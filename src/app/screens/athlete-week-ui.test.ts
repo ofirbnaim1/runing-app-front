@@ -59,9 +59,12 @@ test('the cards show structure, paces, notes and the run; numbers are LTR-isolat
   assert.match(card, /week-entry-more-run/);
   assert.match(card, /dir="ltr"/);
   // The one card-level action: the shared corner link (44px target lives inside the component), no local g-btn.
+  assert.match(card, /<CardFooter>\{footerLink\}<\/CardFooter>/);
   assert.match(card, /<CardHeaderAction/);
   assert.doesNotMatch(card, /g-btn/);
   assert.match(read('src/app/components/glass/CardHeaderAction.tsx'), /min-h-\[44px\]/);
+  // The action sits in a footer row at the end side (bottom-left in RTL), never in the header.
+  assert.match(read('src/app/components/glass/CardHeaderAction.tsx'), /export function CardFooter[\s\S]*flex min-w-0 justify-end/);
 });
 
 test('Home keeps its link (the redirect carries it) and detail screens accept /week as a back origin', () => {

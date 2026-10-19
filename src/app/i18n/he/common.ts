@@ -1,3 +1,4 @@
+import { gendered } from './gendered.ts';
 import type { Dictionary } from '../i18n.ts';
 
 // Shared vocabulary. Other area files must REUSE these keys, not redefine them.
@@ -50,7 +51,7 @@ export const commonHe: Dictionary = {
   Workouts: 'אימונים',
   Run: 'ריצה',
   Runs: 'ריצות',
-  Athlete: 'ספורטאי/ת',
+  Athlete: gendered('ספורטאי', 'ספורטאית', 'ספורטאי/ת'),
   Athletes: 'ספורטאים',
   Coach: 'מאמן/ת',
   Planned: 'מתוכנן',

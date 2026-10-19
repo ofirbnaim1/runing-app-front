@@ -46,11 +46,10 @@ test('You is one screen: identity, goals timeline, the runner section, then fold
   const sections = read('src/app/components/me/MeSections.tsx');
   assert.ok(!sections.includes('export function MeAppCard'));
   const account = sections.slice(sections.indexOf('export function MeAccountCard'));
-  for (const part of ['<GarminSettingsCard />', '<LanguageToggle', "t('Units')"]) assert.ok(account.includes(part), part);
-  // Every edit-type action is the shared corner link.
+  for (const part of ['<GarminSettingsCard />', '<MeLanguageRow />', "t('Units')", 'data-testid="me-health-declaration-row"']) assert.ok(account.includes(part), part);
+  // Every edit-type action is the shared corner link, at the bottom of its card.
   assert.match(me, /<CardHeaderAction onClick=\{\(\) => setGoalDialogOpen\(true\)\}/);
-  for (const testId of ['me-edit-identity', 'me-edit-runner']) assert.match(sections, new RegExp(`<CardHeaderAction[^>]*data-testid="${testId}"`));
-  assert.match(sections, /action=\{<CardHeaderAction onClick=\{onEdit\}>\{t\('Edit heart-rate details'\)\}/);
+  for (const testId of ['me-edit-identity', 'me-edit-runner', 'me-edit-zones']) assert.match(sections, new RegExp(`<CardFooter><CardHeaderAction[^>]*data-testid="${testId}"`));
   assert.doesNotMatch(sections, /editButtonClass/);
   // Two columns on a computer: identity, goals and the runner section in the main one.
   assert.match(me, /lg:grid-cols-\[minmax\(0,3fr\)_minmax\(0,2fr\)\]/);
@@ -64,7 +63,8 @@ test('every account action stays reachable from You', () => {
   assert.ok(sections.includes('to="/terms"'));
   assert.ok(sections.includes('to="/privacy"'));
   assert.match(sections, /Units/);
-  assert.match(sections, /<LanguageToggle/);
+  assert.match(sections, /data-testid="me-language-sheet"/);
+  assert.match(sections, /setLang\(item\.lang\)/);
   const me = read('src/app/screens/Me.tsx');
   assert.ok(me.includes('await logout();'));
   assert.ok(me.includes("navigate('/login', { replace: true });"));
