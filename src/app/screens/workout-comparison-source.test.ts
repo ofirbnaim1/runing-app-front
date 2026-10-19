@@ -63,8 +63,9 @@ test('the comparison selection lives in ?ids= with the legacy state as a fallbac
   assert.doesNotMatch(details, /state: \{ selectedWorkoutIds/);
 });
 
-test('Compare is the Progress screen: tabs to Weekly and a suggested pair when empty', () => {
-  assert.match(source, /<ProgressTabs active="runs" \/>/);
+test('Compare opens from the Progress screen: a back button to Progress and a suggested pair when empty', () => {
+  assert.match(source, /leading=\{<PageBackNavigation fallback=\{\{ to: '\/progress', label: 'Progress' \}\} \/>\}/);
+  assert.doesNotMatch(source, /ProgressTabs/);
   assert.match(source, /suggestComparison\(availableWorkouts\)/);
   assert.match(source, /Compare these two/);
 });

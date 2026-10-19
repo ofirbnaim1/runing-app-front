@@ -20,11 +20,12 @@ test('athlete Home shows done and on target as two numbers', () => {
   assert.match(card, /execution\.unit/);
 });
 
-test('athlete Weekly screen shows done of due and on target separately', () => {
-  const overview = read('src/app/components/progress/WeeklyTab.tsx');
-  assert.match(overview, /buildPlanScores\(\{ doneCount: summary\.doneCount, dueCount: summary\.dueCount, executionScore: summary\.avgComplianceScore \}\)/);
-  assert.match(overview, /<PlanScoresInline scores=\{weekScores\} \/>/);
-  assert.doesNotMatch(overview, /planned workouts done/);
+test('athlete Progress shows planned workouts as done of due, never one blended percent', () => {
+  const hero = read('src/app/components/progress/PeriodHeroCard.tsx');
+  assert.match(hero, /adherence\.due > 0 \? ltr\(`\$\{adherence\.done\}\/\$\{adherence\.due\}`\) : '—'/);
+  assert.doesNotMatch(hero, /planned workouts done|avgComplianceScore/);
+  const volume = read('src/app/components/progress/VolumeCard.tsx');
+  assert.doesNotMatch(volume, /avgComplianceScore/);
 });
 
 test('coach Today no longer shows a blended team number; scores live in the athlete and roster views', () => {
