@@ -35,14 +35,16 @@ test('one screen, three views: a "week | month | list" switch, no legend, no wee
   assert.doesNotMatch(calendar, /<WeekSummary|<TrainingCalendarGrid|<CalendarWeekList/);
 });
 
-test('the month is a quiet grid: one empty circle per day, a dot for more, a flag on race days', () => {
+test('the month is a milky card per week: type chips, km, empty circles, a flag on race days', () => {
   const month = read('src/app/components/training-calendar/WorkoutsMonth.tsx');
-  assert.match(month, /getMonthCellNode\(day\)/);
-  assert.match(month, /className="g-mc-plus"/);
+  assert.match(month, /getMonthDayCell\(day\)/);
+  assert.match(month, /className=\{cn\('g-wcard', isCurrent && 'g-wcard-now'\)\}/);
+  assert.match(month, /className="g-wd-chip"/);
   assert.match(month, /event\.type === 'race'/);
   assert.match(month, /t\('Same day you also ran'\)/);
-  assert.match(month, /cn\('g-mc', day\.isToday && 'g-today-card'\)/);
+  assert.match(month, /<StatusNode kind=\{cell\.node\} size="sm" \/>/);
   assert.doesNotMatch(month, /StatusChip|ToneBadge|g-chip/);
+  assert.doesNotMatch(read('src/app/screens/TrainingCalendar.tsx'), /CalendarEventsPanel/);
 });
 
 test('the list is a quiet history of completed runs by month, filtered by period, type and distance', () => {
@@ -51,6 +53,8 @@ test('the list is a quiet history of completed runs by month, filtered by period
   assert.match(workouts, /&& \(!embedded \|\| hasActualMetrics\(card\)\)/);
   assert.match(workouts, /matchesDistanceBand\(card\.distanceMeters, distance\)/);
   assert.match(workouts, /className="g-lr-month"/);
+  assert.match(workouts, /'--mc': monthAccent\(group\.monthKey\)/);
+  assert.match(workouts, /className="g-lr-week"/);
   assert.match(workouts, /showStatus=\{!embedded\}/);
   assert.match(sheet, /DISTANCE_BANDS\.map/);
   assert.match(read('src/app/routes.tsx'), /normalizeNavRole\(authContext\?\.role\) === 'athlete' \? <TrainingCalendar \/> : <Workouts \/>/);

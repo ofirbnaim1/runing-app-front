@@ -52,7 +52,7 @@ test('range and event API paths match the backend', () => {
 
 test('the coach board and the athlete calendar show events', () => {
   assert.match(read('src/app/components/coach-board/CoachBoard.tsx'), /<CalendarEventChip/);
-  assert.match(read('src/app/screens/TrainingCalendar.tsx'), /<CalendarEventsPanel/);
+  assert.match(read('src/app/screens/TrainingCalendar.tsx'), /eventsByDay=\{eventsByDay\}/);
   assert.match(read('src/app/components/training-calendar/TrainingCalendarCell.tsx'), /data-day-events/);
   assert.match(read('src/app/screens/PlanningAthleteView.tsx'), /<AthleteEventsCard/);
   assert.match(read('src/app/screens/PlanningAthleteView.tsx'), /describeNextRace\(upcomingRace\)/);
