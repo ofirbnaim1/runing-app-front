@@ -139,6 +139,8 @@ export function pillarTone(value: number | null | undefined): ReviewTone {
 // ---- one-line summary ----------------------------------------------------------------------------------
 
 const DEVIATION_CLOSE_SECONDS = 10;
+// The last recovery ended this many beats above the first: the rests were too short.
+const POOR_RECOVERY_BPM = 15;
 
 function workBlocks(blocks: ReadonlyArray<StepBlock>) {
   return blocks.filter((block) => block.kind === 'work');
@@ -282,16 +284,6 @@ function spanOf(spans: ReadonlyArray<PlanStepSpan> | undefined, stepIndex: numbe
   return spans?.find((span) => span.stepIndex === stepIndex) ?? null;
 }
 
-/** "Reps 2–4" / "Rep 3" from rep numbers (consecutive runs only; otherwise a list). */
-function repRangeLabel(numbers: number[], segments = false): string {
-  if (numbers.length === 1) return segments ? t('Segment {number}', { number: numbers[0] }) : t('Rep {number}', { number: numbers[0] });
-  const consecutive = numbers.every((n, i) => i === 0 || n === numbers[i - 1] + 1);
-  if (segments) {
-    return consecutive ? t('Segments {from}–{to}', { from: numbers[0], to: numbers[numbers.length - 1] }) : t('Segments {list}', { list: numbers.join(', ') });
-  }
-  return consecutive ? t('Reps {from}–{to}', { from: numbers[0], to: numbers[numbers.length - 1] }) : t('Reps {list}', { list: numbers.join(', ') });
-}
-
 /** Rules from the spec (section 04), at most two per side, most severe first. Never invents a finding. */
 export function buildInsights(context: InsightContext): ReviewInsights {
   const { blocks, spans, points = [], zones, pillars } = context;
@@ -324,18 +316,20 @@ export function buildInsights(context: InsightContext): ReviewInsights {
   if (easyFast) {
     improve.push({ id: 'easy_too_fast', side: 'improve', title: t('Easy run too fast:'), text: t('{seconds}″ faster than the easy range.', { seconds: Math.abs(Math.round(easyFast.deviation as number)) }) });
   }
-  // Recovery HR (stream needed): the HR each recovery ended on.
-  const recoveries = blocks.filter((block) => block.kind === 'recovery' && block.status !== 'not_run');
+  // Recovery HR (stream needed): the HR each recovery ended on. Only recoveries followed by a rep count: a last
+  // recovery cut short when the run ended says nothing about readiness for the next rep.
+  const lastRunWork = blocks.reduce((last, block, index) => (block.kind === 'work' && block.status !== 'not_run' ? index : last), -1);
+  const recoveries = blocks.filter((block, index) => block.kind === 'recovery' && block.status !== 'not_run' && index < lastRunWork);
   const recoveryEnds = points.length && spans?.length
     ? recoveries.map((block) => spanOf(spans, block.stepIndex)).filter((span): span is PlanStepSpan => span != null).map((span) => endHr(points, span)).filter(finite)
     : [];
   if (recoveryEnds.length >= 2) {
     const firstEnd = recoveryEnds[0];
-    const worstEnd = Math.max(...recoveryEnds);
-    if (worstEnd - firstEnd >= 10) {
-      improve.push({ id: 'poor_recovery', side: 'improve', title: t('Short recovery:'), text: t('the heart rate ended the last recoveries at {bpm}, {delta} beats above the first.', { bpm: worstEnd, delta: worstEnd - firstEnd }) });
+    const lastEnd = recoveryEnds[recoveryEnds.length - 1];
+    if (lastEnd - firstEnd >= POOR_RECOVERY_BPM) {
+      improve.push({ id: 'poor_recovery', side: 'improve', title: t('Short recovery:'), text: t('the heart rate ended the last recovery at {bpm}, {delta} beats above the first.', { bpm: lastEnd, delta: lastEnd - firstEnd }) });
     } else {
-      const ceiling = Math.ceil(worstEnd / 5) * 5;
+      const ceiling = Math.ceil(Math.max(...recoveryEnds) / 5) * 5;
       const z3 = zones?.find((bound) => bound.zone === 3)?.lowBpm;
       if (!finite(z3) || ceiling <= z3 + 5) {
         good.push({ id: 'good_recovery', side: 'good', title: t('Good recovery:'), text: t('the heart rate dropped below {bpm} before every rep.', { bpm: ceiling }) });
@@ -373,16 +367,17 @@ export function buildInsights(context: InsightContext): ReviewInsights {
     }
   }
 
-  // Good: reps in range.
-  const inRangeReps = judged.filter((block) => block.status === 'in_range').map((block) => block.repNumber).filter(finite);
+  // Good: reps in range, as a count ("31/48 segments"), not a list of numbers.
+  const inRangeReps = judged.filter((block) => block.status === 'in_range').length;
   const spread = pillars.consistencySeconds;
   // Segments of a progression or a tempo run are "segments", not "reps".
   const segmentWords = judged.some((block) => block.workLabel === 'segment');
-  if (inRangeReps.length >= 2) {
-    const label = repRangeLabel(inRangeReps, segmentWords);
-    const all = inRangeReps.length === judged.length;
-    const text = all ? (segmentWords ? t('every segment inside its target range.') : t('every rep inside the target range.')) : t('inside the target range.');
-    good.push({ id: 'reps_in_range', side: 'good', title: all ? (segmentWords ? t('All segments in range:') : t('All reps in range:')) : `${label}:`, text });
+  if (inRangeReps >= 2) {
+    const all = inRangeReps === judged.length;
+    const count = { count: inRangeReps, total: judged.length };
+    const title = all ? (segmentWords ? t('All segments in range:') : t('All reps in range:')) : segmentWords ? t('{count}/{total} segments', count) : t('{count}/{total} reps', count);
+    const text = all ? (segmentWords ? t('every segment inside its target range.') : t('every rep inside the target range.')) : t('were inside the target range.');
+    good.push({ id: 'reps_in_range', side: 'good', title, text });
   }
   // Good: negative split (every rep faster than the one before, all in range; three reps at least).
   const paces = judged.map((block) => block.actualPaceSeconds);
@@ -464,6 +459,9 @@ export type FastestKm = {
   elevationGainMeters: number | null;
   /** The planned step the km mostly fell in, null when no span covers it. */
   stepIndex: number | null;
+  /** Where the km starts and ends, in metres from the start of the run. */
+  startMeters: number;
+  endMeters: number;
 };
 
 /** The fastest full km of the run (same rule as the km splits: 995 m at least) and the step it fell in. */
@@ -490,6 +488,8 @@ export function findFastestKm(splits: ReadonlyArray<WorkoutKmSplitDto>, spans?: 
     avgHr: finite(best.split.avgHr) && best.split.avgHr > 0 ? Math.round(best.split.avgHr) : null,
     elevationGainMeters: finite(best.split.elevationGainMeters) ? Math.round(best.split.elevationGainMeters) : null,
     stepIndex,
+    startMeters: from,
+    endMeters: to,
   };
 }
 

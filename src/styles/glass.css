@@ -71,6 +71,10 @@
   --g-positive: var(--g-good);
   --g-negative: var(--g-bad-soft);
   --g-warning: #f7d184;
+  /* Direction of a step off its target (rules v6): faster / higher HR = peach, slower / lower HR = milky blue.
+     Red stays for a step that was not run. */
+  --g-fast: #ffb07a;
+  --g-slow: #8fc8ff;
 
   /* Heart-rate zones */
   --g-z1: #7c83ff;
@@ -297,6 +301,8 @@ body::after {
   .g-tone-good { color: var(--g-good-soft); }
   .g-tone-partial { color: var(--g-warning); }
   .g-tone-bad { color: var(--g-bad-soft); }
+  .g-tone-fast { color: var(--g-fast); }
+  .g-tone-slow { color: var(--g-slow); }
   .g-tone-planned { color: var(--g-status-planned); }
   .g-tone-neutral { color: var(--g-text-2); }
   .g-tone-brand { color: var(--g-accent); }

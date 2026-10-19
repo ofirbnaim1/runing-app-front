@@ -180,10 +180,10 @@ test('targets show the range and the judgement comes from the backend step resul
 
 test('status never relies on color alone: dashed vs solid, a dot, a spoken status and a signed value', () => {
   assert.match(card, /border-dashed/);
-  assert.match(card, /<span className="sr-only">, \{statusWord\(block\.status\)\}<\/span>/);
+  assert.match(card, /<span className="sr-only">, \{statusWord\(block\)\}<\/span>/);
   assert.match(card, /aria-label=\{blockSpoken\(block\)\}/);
   assert.match(card, /formatSignedSeconds\(block\.deviation\)/);
-  for (const token of ['--g-actual', '--g-partial', '--g-missed', '--g-planned']) assert.ok(card.includes(`var(${token})`), token);
+  for (const token of ['--g-actual', '--g-partial', '--g-missed', '--g-planned', '--g-fast', '--g-slow']) assert.ok(card.includes(`var(${token})`), token);
   const theme = readFileSync(resolve(process.cwd(), 'src/styles/theme.css'), 'utf8');
   for (const token of ['--color-status-on-target', '--color-status-slow', '--color-status-fast']) {
     assert.match(theme, new RegExp(token));

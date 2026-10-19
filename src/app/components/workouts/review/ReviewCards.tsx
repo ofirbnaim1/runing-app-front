@@ -21,16 +21,9 @@ import {
 import { formatAppDate, formatDistanceValue, formatDuration } from '../../../utils/formatters';
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
-import { blockName, describeBlockResult } from './ExecutionProfile';
+import { blockName, blockToneClass, describeBlockResult } from './ExecutionProfile';
+import { ACTIVITY_ANCHOR_EVENT } from '../activity-anchors';
 import { t } from '../../../i18n/i18n.ts';
-
-const STATUS_CLASS: Record<StepBlock['status'], string> = {
-  in_range: 'g-tone-good',
-  slight: 'g-tone-partial',
-  big: 'g-tone-bad',
-  not_run: 'g-tone-bad',
-  none: 'text-g-muted',
-};
 
 /** Target in a table cell: "3:50", "3:35–3:50", "5:00+" for an easy step, "140–150" for heart rate. */
 function compactTarget(block: StepBlock): string | null {
@@ -219,8 +212,16 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
     return { block, kms, hr: block.avgHr != null ? Math.round(block.avgHr) : stats.avgHr };
   }), [blocks, spans, points, stream?.zones]);
   const fastest = useMemo(() => (stream ? findFastestKm(stream.splits, spans) : null), [stream, spans]);
-  const fastestBlock = fastest?.stepIndex != null ? blocks.find((block) => block.stepIndex === fastest.stepIndex) : null;
+  // Folded by default: the execution profile above already shows each segment on tap.
+  const [cardOpen, setCardOpen] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
+  useEffect(() => {
+    const onAnchor = (event: Event) => {
+      if (sectionId && (event as CustomEvent<string>).detail === sectionId) setCardOpen(true);
+    };
+    window.addEventListener(ACTIVITY_ANCHOR_EVENT, onAnchor);
+    return () => window.removeEventListener(ACTIVITY_ANCHOR_EVENT, onAnchor);
+  }, [sectionId]);
   const toggle = (stepIndex: number) => setOpen((current) => {
     const next = new Set(current);
     if (next.has(stepIndex)) next.delete(stepIndex); else next.add(stepIndex);
@@ -228,9 +229,42 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
   });
   if (blocks.length === 0) return null;
 
+  const inRange = blocks.filter((block) => block.status === 'in_range' && !block.partial).length;
+  const summary = [
+    t('{count} segments', { count: blocks.length }),
+    t('{count} in range', { count: inRange }),
+    fastest ? t('fastest km {pace}', { pace: paceClock(fastest.paceSeconds) }) : null,
+  ].filter(Boolean).join(' · ');
+  // The fastest km is marked on the segment it mostly fell in; when that segment is open, on its own km row.
+  const fastestKmRow = (stepIndex: number, kms: ReadonlyArray<{ index: number; distanceMeters: number }>) => {
+    if (!fastest || fastest.stepIndex !== stepIndex) return null;
+    const span = spans?.find((candidate) => candidate.stepIndex === stepIndex);
+    if (!span) return null;
+    let pick: number | null = null;
+    let overlap = 0;
+    for (const km of kms) {
+      const from = span.startMeters + (km.index - 1) * 1000;
+      const shared = Math.min(fastest.endMeters, from + km.distanceMeters) - Math.max(fastest.startMeters, from);
+      if (shared > overlap) { overlap = shared; pick = km.index; }
+    }
+    return pick;
+  };
+  const fastestTag = <span className="inline-block shrink-0 whitespace-nowrap rounded-[6px] bg-[var(--g-good)] px-1.5 align-[1px] t-caption font-extrabold leading-[1.45] text-[#0d2a1c]" data-testid="review-fastest-km">{t('Fastest km')}</span>;
+
   return (
     <GlassCard as="section" id={sectionId} padding="md" className="flex min-w-0 scroll-mt-28 flex-col gap-3" aria-labelledby="review-segments-heading" data-testid="review-segments">
-      <h2 id="review-segments-heading" className="g-h3 m-0">{t('Segments')}</h2>
+      <h2 id="review-segments-heading" className="m-0">
+        <button type="button" className="flex w-full min-w-0 items-center gap-3 border-0 bg-transparent p-0 text-start text-g-text" aria-expanded={cardOpen} aria-controls="review-segments-body" onClick={() => setCardOpen((value) => !value)} data-testid="review-segments-toggle">
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="g-h3">{t('Segments')}</span>
+            <span className="t-caption font-medium text-g-muted" data-testid="review-segments-summary">{summary}</span>
+          </span>
+          <span aria-hidden="true" className="ms-auto grid h-9 w-9 shrink-0 place-items-center rounded-g-sm border border-[var(--g-hair)] text-g-text-2">
+            <ChevronDown className={cn('h-4 w-4 transition-transform motion-reduce:transition-none', cardOpen && 'rotate-180')} />
+          </span>
+        </button>
+      </h2>
+      {cardOpen ? (<div id="review-segments-body" className="flex min-w-0 flex-col gap-3">
       {/* Desktop: a target-pace column beside the actual pace. Phone: the target as a small line under the pace,
           and no duration column, so the table never scrolls sideways. Numbers are centred under their headers so
           the segment column does not leave a wide gap before them. */}
@@ -254,10 +288,12 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
           const panelId = `segment-kms-${block.stepIndex}`;
           const pace = block.status === 'not_run' ? '—' : paceClock(block.actualPaceSeconds);
           const target = compactTarget(block);
-          const status = block.partial ? t('Partial') : block.status === 'none' ? null : describeBlockResult(block);
+          const status = block.partial ? t('Partial') : block.status === 'none' ? null : describeBlockResult(block, true);
+          const fastestKm = fastestKmRow(block.stepIndex, kms);
+          const markRow = fastest?.stepIndex === block.stepIndex && !(isOpen && fastestKm != null);
           return (
             <tbody key={block.key} className="border-b border-[var(--g-hair-soft)] last:border-b-0">
-              <tr className={cn(expandable && 'cursor-pointer hover:bg-[rgba(255,255,255,0.03)]')} onClick={expandable ? () => toggle(block.stepIndex) : undefined} data-testid={`review-segment-${block.stepIndex}`}>
+              <tr className={cn(expandable && 'cursor-pointer hover:bg-[rgba(255,255,255,0.03)]', markRow && 'bg-[rgba(95,212,154,0.12)]')} onClick={expandable ? () => toggle(block.stepIndex) : undefined} data-testid={`review-segment-${block.stepIndex}`} data-fastest-km={markRow ? 'true' : undefined}>
                 <th scope="row" className="py-3 pe-2 text-start align-middle font-normal">
                   {expandable ? (
                     <button type="button" className="inline-flex max-w-full items-center gap-1.5 border-0 bg-transparent p-0 text-start text-base font-semibold text-g-text" aria-expanded={isOpen} aria-controls={panelId} onClick={(event) => { event.stopPropagation(); toggle(block.stepIndex); }}>
@@ -265,7 +301,13 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
                       <span className="truncate">{blockName(block)}</span>
                     </button>
                   ) : <span className="block truncate ps-[1.375rem] text-base font-semibold text-g-text">{blockName(block)}</span>}
-                  <span className={cn('block truncate ps-[1.375rem] t-caption', block.partial ? 'g-tone-partial' : STATUS_CLASS[block.status])}>{status ?? <bdi dir="ltr">{block.splitLabel}</bdi>}</span>
+                  <span className={cn('block ps-[1.375rem] t-caption', blockToneClass(block))}>{status ?? <bdi dir="ltr">{block.splitLabel}</bdi>}</span>
+                  {markRow && fastest ? (
+                    <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 ps-[1.375rem] t-caption font-bold g-tone-good">
+                      {fastestTag}
+                      <span className="whitespace-nowrap">{t('Km {number}', { number: fastest.km })} · <bdi dir="ltr">{paceClock(fastest.paceSeconds)}</bdi></span>
+                    </span>
+                  ) : null}
                 </th>
                 <td className="whitespace-nowrap px-1 py-3 text-center align-middle t-cell tabular-nums text-g-text-2"><bdi dir="ltr">{block.actualDistanceKm != null ? formatDistanceValue(block.actualDistanceKm) : '—'}</bdi></td>
                 <td className="hidden whitespace-nowrap px-1 py-3 text-center align-middle t-cell tabular-nums text-g-text-2 sm:table-cell"><bdi dir="ltr">{block.actualTimeSeconds != null ? formatDuration(block.actualTimeSeconds) : '—'}</bdi></td>
@@ -277,8 +319,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
                 <td className="whitespace-nowrap ps-1 py-3 text-center align-middle t-cell tabular-nums text-g-text-2">{hr ?? '—'}</td>
               </tr>
               {isOpen ? kms.map((km) => (
-                <tr key={km.key} id={km.index === 1 ? panelId : undefined} className="bg-[rgba(255,255,255,0.025)]">
-                  <th scope="row" className="py-2 pe-2 ps-[1.375rem] text-start t-small font-normal text-g-muted">{t('Km {number}', { number: km.index })}</th>
+                <tr key={km.key} id={km.index === 1 ? panelId : undefined} className={km.index === fastestKm ? 'bg-[rgba(95,212,154,0.12)]' : 'bg-[rgba(255,255,255,0.025)]'} data-fastest-km={km.index === fastestKm ? 'true' : undefined}>
+                  <th scope="row" className="py-2 pe-2 ps-[1.375rem] text-start t-small font-normal text-g-muted"><span className="flex flex-wrap items-center gap-x-1.5 gap-y-1"><span className="whitespace-nowrap">{t('Km {number}', { number: km.index })}</span>{km.index === fastestKm ? fastestTag : null}</span></th>
                   <td className="whitespace-nowrap px-1 py-2 text-center t-small tabular-nums text-g-muted"><bdi dir="ltr">{formatDistanceValue(km.distanceMeters / 1000)}</bdi></td>
                   <td className="hidden whitespace-nowrap px-1 py-2 text-center t-small tabular-nums text-g-muted sm:table-cell"><bdi dir="ltr">{formatDuration(km.timeSeconds)}</bdi></td>
                   <td className="hidden px-1 py-2 sm:table-cell" />
@@ -290,31 +332,9 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
           );
         })}
       </table>
-      {fastest ? (
-        <div className="flex min-w-0 flex-col gap-2 rounded-g-md border border-[rgba(95,212,154,0.35)] bg-[rgba(95,212,154,0.07)] p-3" data-testid="review-fastest-km">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span className="text-base font-semibold g-tone-good">{t('Fastest km: km {number}', { number: fastest.km })}</span>
-            {fastestBlock ? <span className="t-caption text-g-muted">{t('during {segment}', { segment: blockName(fastestBlock) })}</span> : null}
-          </div>
-          <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-1.5 sm:grid-cols-4">
-            <Fact label={t('Pace')} value={paceClock(fastest.paceSeconds)} />
-            <Fact label={t('Duration')} value={formatDuration(fastest.timeSeconds)} />
-            {fastest.avgHr != null ? <Fact label={t('Avg HR')} value={String(fastest.avgHr)} /> : null}
-            {fastest.elevationGainMeters != null ? <Fact label={t('Climb')} value={`${fastest.elevationGainMeters} ${t('m')}`} /> : null}
-          </dl>
-        </div>
-      ) : null}
       {rows.some((row) => row.kms.length >= 2) ? <p className="m-0 t-caption text-g-muted">{t('Tap a segment to see its km.')}</p> : null}
+      </div>) : null}
     </GlassCard>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex min-w-0 flex-col">
-      <dt className="t-caption text-g-muted">{label}</dt>
-      <dd className="m-0 g-num text-[15px] font-semibold text-g-text"><bdi dir="ltr">{value}</bdi></dd>
-    </div>
   );
 }
 

@@ -130,7 +130,8 @@ test('insights: fast start, fade, reps in range; at most two per side', () => {
   const insights = buildInsights({ blocks, pillars: { pace: 95, completion: 100, consistency: 50, consistencySeconds: 6 }, plannedKm: 12.6, actualKm: 12.7 });
   assert.deepEqual(insights.improve.map((i) => i.id), ['fast_start', 'fade']);
   assert.deepEqual(insights.good.map((i) => i.id), ['reps_in_range', 'full_completion']);
-  assert.equal(insights.good[0].title, 'Reps 2–4:');
+  assert.equal(insights.good[0].title, '3/5 reps');
+  assert.equal(insights.good[0].text, 'were inside the target range.');
   assert.match(buildRecommendation(insights, blocks), /^Open rep 1 at 3:58/);
 });
 
@@ -161,7 +162,46 @@ test('fastest km names the step it mostly fell in', () => {
     { stepIndex: 0, startMeters: 0, endMeters: 1200 },
     { stepIndex: 1, startMeters: 1200, endMeters: 2400 },
   ] as PlanStepSpan[];
-  assert.deepEqual(findFastestKm(splits, spans), { km: 2, timeSeconds: 232, paceSeconds: 232, avgHr: 171, elevationGainMeters: null, stepIndex: 1 });
+  assert.deepEqual(findFastestKm(splits, spans), { km: 2, timeSeconds: 232, paceSeconds: 232, avgHr: 171, elevationGainMeters: null, stepIndex: 1, startMeters: 1000, endMeters: 2000 });
+});
+
+// Reps and recoveries of 400 m each, one point every 10 m (2 s); each recovery ends on its own HR.
+function recoveryRun(recoveryEndHr: number[], lastRepRun = true) {
+  const blocks: StepBlock[] = [];
+  const spans: PlanStepSpan[] = [];
+  const hrAt: number[] = [];
+  recoveryEndHr.forEach((hr, i) => {
+    const rep = i * 2;
+    blocks.push(block({ stepIndex: rep, repNumber: i + 1 }), block({ stepIndex: rep + 1, kind: 'recovery', targetUnit: null, deviation: null, status: 'none' }));
+    spans.push({ stepIndex: rep, startMeters: rep * 400, endMeters: rep * 400 + 400 }, { stepIndex: rep + 1, startMeters: rep * 400 + 400, endMeters: rep * 400 + 800 });
+    for (let k = 0; k < 40; k += 1) hrAt.push(170);
+    for (let k = 0; k < 40; k += 1) hrAt.push(hr);
+  });
+  const last = recoveryEndHr.length * 2;
+  blocks.push(block({ stepIndex: last, repNumber: recoveryEndHr.length + 1, ...(lastRepRun ? {} : { status: 'not_run' as const, deviation: null }) }));
+  spans.push({ stepIndex: last, startMeters: last * 400, endMeters: last * 400 + 400 });
+  for (let k = 0; k <= 40; k += 1) hrAt.push(170);
+  const points = hrAt.map((hr, i) => ({ t: i * 2, d: i * 10, hr }));
+  return { blocks, spans, points };
+}
+
+test('recovery: the last recovery before a rep vs the first, 15 beats or more is short', () => {
+  const pillars = { pace: 100, completion: 100, consistency: 100, consistencySeconds: 1 };
+  const poor = buildInsights({ ...recoveryRun([124, 128, 145]), pillars });
+  assert.deepEqual(poor.improve.map((i) => i.id), ['poor_recovery']);
+  assert.equal(poor.improve[0].text, 'the heart rate ended the last recovery at 148, 18 beats above the first.');
+
+  // 11 beats: not a short recovery (the old rule warned at 10, on the highest of all recoveries).
+  const fine = buildInsights({ ...recoveryRun([124, 140, 135]), pillars });
+  assert.ok(!fine.improve.some((i) => i.id === 'poor_recovery'));
+  assert.ok(fine.good.some((i) => i.id === 'good_recovery'));
+});
+
+test('recovery: a last recovery not followed by a rep is left out', () => {
+  const pillars = { pace: 100, completion: 100, consistency: 100, consistencySeconds: 1 };
+  // The last rep was not run, so the third recovery (157, cut short) does not count.
+  const insights = buildInsights({ ...recoveryRun([124, 130, 157], false), pillars });
+  assert.ok(!insights.improve.some((i) => i.id === 'poor_recovery'));
 });
 
 test('zones, Z4+ time and default selection', () => {
