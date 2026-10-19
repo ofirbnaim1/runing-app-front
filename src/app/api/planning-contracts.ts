@@ -666,8 +666,9 @@ export interface CoachAttentionItem {
   /** Short human text, e.g. the pain note or the missed workout name. */
   detail: string | null;
   handled: boolean;
-  /** workout_to_review: the latest workout waiting for the coach's review (assignment id) and how many wait. */
+  /** workout_to_review: the latest workout waiting for the coach's review (assignment id), its linked run and how many wait. */
   workoutId?: string | null;
+  activityId?: string | null;
   count?: number | null;
 }
 

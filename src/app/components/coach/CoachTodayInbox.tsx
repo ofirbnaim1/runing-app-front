@@ -271,7 +271,7 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
               className="g-btn g-btn-sm"
               data-today-action
               to={row.link.to}
-              state={withBackNavigation({}, back)}
+              state={withBackNavigation(row.link.state ?? {}, back)}
               title={row.info.action}
               aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
             >
