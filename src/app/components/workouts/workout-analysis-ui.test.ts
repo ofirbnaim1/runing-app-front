@@ -6,6 +6,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 const card = read('./WorkoutRouteData.tsx');
 const section = read('./WorkoutStreamsSection.tsx');
 const paceChart = read('./PaceByStepChart.tsx');
+const glass = read('../../../styles/glass.css');
 
 test('the strips follow a finger or a mouse: touch drag, crosshair, dots, keyboard, readout, one hint', () => {
   // Vertical page scroll still works; a horizontal press-and-drag keeps following the finger.
@@ -42,6 +43,8 @@ test('a stretch can be marked like a Grafana range, summarised and zoomed end to
   assert.match(card, /matchSegment\(planSegs, shownSelection\) \?\? matchSegment\(kmSegs, shownSelection\)/);
   for (const key of ['distance', 'time', 'pace', 'hr', 'cadence', 'climb']) assert.ok(card.includes(`key: '${key}'`), key);
   assert.match(card, /data-testid="route-data-summary"/);
+  // On a phone the pace label wraps; its value still lines up with the rest of the row.
+  assert.match(glass, /\.g-rd-grid > div \{ display: flex; flex-direction: column; justify-content: space-between;/);
   // Zoom fills the strips (and the map) with the stretch; "Whole run" and a double click undo it.
   assert.match(card, /onZoom=\{\(\) => setZoom\(shownSelection\)\}/);
   assert.match(card, /zoomed=\{sameRange\(zoom, shownSelection\)\}/);
