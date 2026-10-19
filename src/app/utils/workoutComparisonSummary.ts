@@ -326,7 +326,8 @@ export type ComparisonStructure = {
 export const MIXED_STRUCTURE_MESSAGE = tk('Only some of these runs follow a planned workout, so only totals are compared.');
 export const DIFFERENT_STRUCTURE_MESSAGE = tk('These runs have different structures, so only totals are compared.');
 
-function normalizeStepIntensity(value: string | null | undefined) {
+/** The kind of a planned step, with the work-step synonyms (active, interval, main) folded into "run". */
+export function normalizeStepIntensity(value: string | null | undefined) {
   const intensity = (value || '').trim().toLowerCase().replace(/[\s_-]+/g, '');
   return intensity === 'active' || intensity === 'interval' || intensity === 'main' || intensity === 'run' ? 'run' : intensity;
 }

@@ -4,16 +4,17 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(path, 'utf8');
 
-test('the Fitness tab of Progress holds the athlete Fitness & form card, the load card and the zones', () => {
-  const tab = read('src/app/components/progress/FitnessTab.tsx');
-  assert.match(tab, /<AthleteFitnessSection \/>/);
-  assert.match(tab, /<TrainingLoadCard load=\{load\} \/>/);
-  assert.match(tab, /<HrZoneBar minutes=\{zones\} \/>/);
+test('Progress shows the athlete their own fitness and freshness (90 days) with an "i" that explains it', () => {
   const screen = read('src/app/screens/Progress.tsx');
-  assert.match(screen, /<FitnessTab \/>/);
-  const section = read('src/app/components/fitness/AthleteFitnessSection.tsx');
-  assert.match(section, /fetchMyFitness\(90\)/);
-  assert.match(section, /audience="you"/);
+  assert.match(screen, /\{isAthlete \? <FormCard \/> : null\}/);
+  const card = read('src/app/components/progress/FormCard.tsx');
+  assert.match(card, /const FITNESS_DAYS = 90;/);
+  assert.match(card, /fetchMyFitness\(FITNESS_DAYS\)/);
+  assert.match(card, /aria-expanded=\{infoOpen\}/);
+  assert.match(card, /aria-controls=\{infoId\}/);
+  assert.match(card, /hidden=\{!open\}/);
+  assert.match(card, /isEndpointUnavailable\(error\)/);
+  assert.match(card, /toApiError\(error\)\.message/);
 });
 
 test('the coach athlete view shows the same card for the selected athlete', () => {

@@ -22,7 +22,6 @@ import { cn } from '../components/ui/utils';
 import type { Workout } from '../data/workouts';
 import { useSession } from '../session-provider';
 import { compareSearchFor, parseCompareRef, resolveCompareIds, sameIds, suggestComparison, withoutLegacySelection } from '../navigation/compareSelection.ts';
-import { ProgressTabs } from '../navigation/ProgressTabs';
 import { formatAppDateShortYear } from '../utils/formatters';
 import { toPlainText } from '../utils/plainText';
 import {
@@ -45,6 +44,7 @@ import {
 } from '../utils/workoutComparisonSummary';
 import { t, tk, tn } from '../i18n/i18n.ts';
 import { assignCompareColorSlots, getCompareColor, type CompareColorSlots } from '../utils/compareColors';
+import { PageBackNavigation } from '../components/PageBackNavigation';
 
 type CompareCell = WorkoutComparisonMetricCell;
 
@@ -700,13 +700,12 @@ export function WorkoutComparison() {
   return (
     <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:gap-5 lg:p-0" data-screen="workout-comparison">
       <PageHeader
+        leading={<PageBackNavigation fallback={{ to: '/progress', label: 'Progress' }} />}
         title={t('Workout Comparison')}
         subtitle={selectedWorkoutIds.length > 0
           ? tn(selectedWorkoutIds.length, '{count} workout selected', '{count} workouts selected')
           : t('Pick two or more runs to compare them side by side')}
       />
-
-      <ProgressTabs active="runs" />
 
       {suggestion && suggestedRuns.length === 2 ? (
         <GlassCard as="section" aria-labelledby="compare-suggestion-title" className="flex min-w-0 flex-col gap-3" data-testid="compare-suggestion">

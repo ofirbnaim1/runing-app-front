@@ -45,7 +45,7 @@ test('the streams endpoint and weekly zones are wired', () => {
   const api = read('../../api/runcompare.ts');
   assert.match(api, /\/api\/workouts\/\$\{encodeURIComponent\(activityId\)\}\/streams/);
   assert.match(api, /\/api\/athlete\/weekly-summary/);
-  assert.match(read('../progress/FitnessTab.tsx'), /summary\.zoneMinutes/);
+  assert.match(read('../../utils/progressPeriods.ts'), /zoneSplit\(run\.hrZoneSeconds\)/);
   assert.match(read('../../screens/WorkoutDetails.tsx'), /<WorkoutStreamsSection /);
 });
 
