@@ -1,6 +1,5 @@
 import { t, tn, ltr } from '../../i18n/i18n.ts';
-import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
 import type { WorkoutStreamDto } from '../../api/contracts';
 import { buildSplitRows, formatSplitTime, formatStreamPace, formatZoneRange, hasStreamContent, zoneSecondsToMinutes } from '../../utils/workoutStreams';
 import { extractRouteSamples } from '../../utils/streamOverlay';
@@ -11,7 +10,7 @@ import type { PlanStepSpan } from '../../utils/planOverlay';
 import type { StreamState } from './useWorkoutStream';
 import { GlassCard, GlassEmptyState, GlassLoadingState, HrZoneBar } from '../glass';
 import { WorkoutStreamCharts } from './WorkoutStreamCharts';
-import { ACTIVITY_ANCHOR_EVENT, ACTIVITY_SECTION_IDS } from './activity-anchors';
+import { ACTIVITY_SECTION_IDS } from './activity-anchors';
 
 // MapLibre GL is big: it loads only when a run has a GPS route.
 const WorkoutRouteMap = lazy(() => import('./WorkoutRouteMap'));
@@ -30,8 +29,9 @@ export function describeStreamSections(state: StreamState): { analysis: boolean;
  * `lapsSlot` is the recorded-laps table of an unplanned run; it sits ahead of the chart.
  * `splitsAsDetails`: the laps only repeat the km splits, so the splits table replaces them as "Activity detail" (ahead of the chart).
  * `hideSplits`: the review page shows the km inside its segments table instead.
+ * `hideAnalysis`: no route map and chart (the athlete's review page, 2026-10-19).
  */
-export function WorkoutStreamsSection({ state, onRetry, plan, progression = false, lapsSlot, splitsAsDetails = false, hideSplits = false }: { state: StreamState; onRetry: () => void; plan?: PlanStepSpan[]; progression?: boolean; lapsSlot?: ReactNode; splitsAsDetails?: boolean; hideSplits?: boolean }) {
+export function WorkoutStreamsSection({ state, onRetry, plan, progression = false, lapsSlot, splitsAsDetails = false, hideSplits = false, hideAnalysis = false }: { state: StreamState; onRetry: () => void; plan?: PlanStepSpan[]; progression?: boolean; lapsSlot?: ReactNode; splitsAsDetails?: boolean; hideSplits?: boolean; hideAnalysis?: boolean }) {
   if (state.status === 'loading') return <GlassLoadingState label={t('Loading route and charts...')} />;
   if (state.status === 'error') {
     return (
@@ -50,14 +50,13 @@ export function WorkoutStreamsSection({ state, onRetry, plan, progression = fals
       </div>
     );
   }
-  return <StreamContent stream={state.stream} plan={plan} progression={progression} lapsSlot={lapsSlot} splitsAsDetails={splitsAsDetails} hideSplits={hideSplits} />;
+  return <StreamContent stream={state.stream} plan={plan} progression={progression} lapsSlot={lapsSlot} splitsAsDetails={splitsAsDetails} hideSplits={hideSplits} hideAnalysis={hideAnalysis} />;
 }
 
-function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, hideSplits }: { stream: WorkoutStreamDto; plan?: PlanStepSpan[]; progression: boolean; lapsSlot?: ReactNode; splitsAsDetails: boolean; hideSplits: boolean }) {
+function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, hideSplits, hideAnalysis }: { stream: WorkoutStreamDto; plan?: PlanStepSpan[]; progression: boolean; lapsSlot?: ReactNode; splitsAsDetails: boolean; hideSplits: boolean; hideAnalysis: boolean }) {
   const samples = useMemo(() => extractRouteSamples(stream), [stream]);
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
   const [showAllSplits, setShowAllSplits] = useState(false);
-  const [zonesOpen, setZonesOpen] = useState(false);
   const splitRows = useMemo(() => {
     const grades = splitGrades(stream.splits, buildAltitudeProfile(stream.points));
     const cadences = splitCadences(stream.splits, stream.points);
@@ -68,15 +67,6 @@ function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, h
   const hasCadence = splitRows.some((row) => row.cadence !== '—');
   const zoneMinutes = zoneSecondsToMinutes(stream.zoneSeconds);
   const visibleRows = showAllSplits ? splitRows : splitRows.slice(0, SPLIT_PREVIEW_ROWS);
-
-  // The anchor bar asks for a section by id; the folded zones card opens when it is the target.
-  useEffect(() => {
-    const onAnchor = (event: Event) => {
-      if ((event as CustomEvent<string>).detail === ACTIVITY_SECTION_IDS.zones) setZonesOpen(true);
-    };
-    window.addEventListener(ACTIVITY_ANCHOR_EVENT, onAnchor);
-    return () => window.removeEventListener(ACTIVITY_ANCHOR_EVENT, onAnchor);
-  }, []);
 
   const labelCols = 1 + (hasCadence ? 1 : 0) + (hasGrade ? 1 : 0) + 1; // after km: pace, hr, optional cadence/grade, climb (time hides on phones)
   const targetSpan = Math.max(1, Math.floor(labelCols / 2));
@@ -154,7 +144,7 @@ function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, h
 
       {splitsAsDetails ? splitsCard : null}
 
-      <GlassCard as="section" id={ACTIVITY_SECTION_IDS.analysis} aria-labelledby="stream-chart-heading" className="flex min-w-0 scroll-mt-28 flex-col gap-3">
+      {hideAnalysis ? null : <GlassCard as="section" id={ACTIVITY_SECTION_IDS.analysis} aria-labelledby="stream-chart-heading" className="flex min-w-0 scroll-mt-28 flex-col gap-3">
         <h2 id="stream-chart-heading" className="g-label m-0">{t('Pace, heart rate and elevation')}</h2>
         {samples.length > 0 ? (
           <div className="g-activity-map min-w-0">
@@ -166,29 +156,16 @@ function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, h
           <p className="g-small g-muted m-0" data-testid="workout-no-gps">{t('No GPS route for this run, for example on a treadmill.')}</p>
         )}
         <WorkoutStreamCharts points={stream.points} onScrub={setScrubIndex} plan={plan} />
-      </GlassCard>
+      </GlassCard>}
 
       {splitsAsDetails ? null : splitsCard}
 
       <GlassCard as="section" id={ACTIVITY_SECTION_IDS.zones} aria-labelledby="zones-heading" className="flex min-w-0 scroll-mt-28 flex-col gap-3">
+        {/* Always open (2026-10-19); each zone also shows its share of the run. */}
         {zoneMinutes ? (
           <>
-            <h2 id="zones-heading" className="m-0">
-              <button
-                type="button"
-                className="flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-between gap-3 border-0 bg-transparent p-0 text-start text-inherit focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--g-accent)]"
-                aria-expanded={zonesOpen}
-                aria-controls="zones-body"
-                onClick={() => setZonesOpen((value) => !value)}
-                data-testid="hr-zones-toggle"
-              >
-                <span className="g-label">{t('Time in heart-rate zones')}</span>
-                <ChevronDown aria-hidden="true" className={`h-5 w-5 shrink-0 text-g-muted transition-transform ${zonesOpen ? 'rotate-180' : ''}`} />
-              </button>
-            </h2>
-            <div id="zones-body" hidden={!zonesOpen}>
-              <HrZoneBar minutes={zoneMinutes} ranges={[1, 2, 3, 4, 5].map((zone) => formatZoneRange(stream, zone))} />
-            </div>
+            <h2 id="zones-heading" className="g-label m-0">{t('Time in heart-rate zones')}</h2>
+            <HrZoneBar minutes={zoneMinutes} ranges={[1, 2, 3, 4, 5].map((zone) => formatZoneRange(stream, zone))} showPercent />
           </>
         ) : (
           <>

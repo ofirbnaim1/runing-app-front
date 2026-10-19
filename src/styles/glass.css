@@ -333,6 +333,26 @@ body::after {
 
   .g-link:hover { color: var(--g-accent-soft); }
 
+  /* An action that sits inside a line of meta text (the run's date row): same size and font, brand color, 44px tap area. */
+  .g-meta-action {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--g-accent);
+    font: inherit;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .g-meta-action::after { content: ""; position: absolute; inset: -12px -6px; }
+  .g-meta-action svg { width: 15px; height: 15px; flex: none; }
+  .g-meta-action:hover { color: var(--g-accent-soft); }
+  .g-meta-action:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 3px; border-radius: 4px; }
+
   /* ---------------------------------------------------------------- */
   /* Avatar & icon button                                              */
   /* ---------------------------------------------------------------- */

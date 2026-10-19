@@ -77,6 +77,9 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
             actualKm={workout.totalDistanceKm}
             planned={planned}
             actualSeconds={workout.totalTimeSeconds}
+            avgHr={workout.avgHr > 0 ? workout.avgHr : null}
+            maxHr={runStats.maxHr}
+            avgPaceSeconds={avgPaceSeconds}
           />
           {isAthlete ? <CoachNoteCard key={threadVersion} activityId={workout.activityId} athleteEmail={athleteEmail} /> : (
             <CoachRecommendationCard
@@ -99,16 +102,11 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
           <ExecutionProfile blocks={blocks} spans={planSpans} points={stream?.points} zones={stream?.zones} />
         </GlassCard>
         <InsightsCard insights={insights} />
-        <ReviewDataTiles
-          avgPaceSeconds={avgPaceSeconds}
-          avgHr={workout.avgHr > 0 ? workout.avgHr : null}
-          maxHr={runStats.maxHr}
-          cadence={runStats.cadence}
-          elevationGain={runStats.climb}
-          zoneSeconds={stream?.zoneSeconds}
-        />
+        {/* Pace and HR sit in the summary and the zones card has the time in each zone; the coach also gets cadence and climb. */}
+        {isAthlete ? null : <ReviewDataTiles cadence={runStats.cadence} elevationGain={runStats.climb} />}
         <SegmentsTable blocks={blocks} spans={planSpans} stream={stream} sectionId={ACTIVITY_SECTION_IDS.segments} />
-        <WorkoutStreamsSection state={streamState} onRetry={onRetryStream} plan={planSpans} progression={progression} hideSplits />
+        {/* The athlete reads the run from the plan-vs-execution card; the map and the five-series chart stay for the coach. */}
+        <WorkoutStreamsSection state={streamState} onRetry={onRetryStream} plan={planSpans} progression={progression} hideSplits hideAnalysis={isAthlete} />
       </div>
     </div>
   );

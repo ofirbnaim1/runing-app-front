@@ -337,7 +337,8 @@ export function AthleteFeedbackCard({ activityId, feedback, onSaved, bare = fals
  * Activity details: the "How did it feel?" chip. It shows the saved rating (or invites one) and opens the
  * feedback form in a bottom sheet. The element carries the #how-did-it-feel anchor that notifications link to.
  */
-export function AthleteFeedbackChip({ activityId, feedback, onSaved, autoOpen = false }: AthleteFeedbackCardProps & { autoOpen?: boolean }) {
+/** `variant="link"`: a purple text action inside the run's date row (approved 2026-10-19) instead of a button. */
+export function AthleteFeedbackChip({ activityId, feedback, onSaved, autoOpen = false, variant = 'button' }: AthleteFeedbackCardProps & { autoOpen?: boolean; variant?: 'button' | 'link' }) {
   const [open, setOpen] = useState(false);
   const hasFeedback = Boolean(feedback && isValidRpe(feedback.rpe));
 
@@ -347,11 +348,11 @@ export function AthleteFeedbackChip({ activityId, feedback, onSaved, autoOpen = 
   }, [activityId, autoOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div id={FEEDBACK_CARD_ID} className="scroll-mt-28" data-testid="athlete-feedback-chip">
-      <button type="button" className="g-btn g-btn-sm" onClick={() => setOpen(true)} aria-haspopup="dialog" data-testid="athlete-feedback-chip-button">
+    <span id={FEEDBACK_CARD_ID} className={variant === 'link' ? 'inline-flex scroll-mt-28' : 'block scroll-mt-28'} data-testid="athlete-feedback-chip">
+      <button type="button" className={variant === 'link' ? 'g-meta-action' : 'g-btn g-btn-sm'} onClick={() => setOpen(true)} aria-haspopup="dialog" data-testid="athlete-feedback-chip-button">
         {hasFeedback && feedback ? <Check aria-hidden="true" className="h-4 w-4 text-actual" /> : <Pencil aria-hidden="true" className="h-4 w-4" />}
         <span>{t('How did it feel?')}</span>
-        {hasFeedback && feedback ? <span className="g-num g-muted" aria-hidden="true">{formatRpeLabel(feedback.rpe)}</span> : null}
+        {hasFeedback && feedback ? <span className="g-num g-muted font-normal" aria-hidden="true">{formatRpeLabel(feedback.rpe)}</span> : null}
       </button>
       <BottomSheet open={open} onOpenChange={setOpen} title={t('How did it feel?')} size="md" data-testid="athlete-feedback-sheet">
         <AthleteFeedbackCard
@@ -364,6 +365,6 @@ export function AthleteFeedbackChip({ activityId, feedback, onSaved, autoOpen = 
           }}
         />
       </BottomSheet>
-    </div>
+    </span>
   );
 }

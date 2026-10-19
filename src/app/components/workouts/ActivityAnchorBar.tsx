@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
-import { ACTIVITY_ANCHOR_EVENT } from './activity-anchors';
+import { ACTIVITY_ANCHOR_EVENT, anchorLandingOffset } from './activity-anchors';
 
 export type ActivityAnchor = {
   key: string;
@@ -15,12 +15,14 @@ export type ActivityAnchor = {
 /** Pixels from the top of the viewport that count as "this section is on screen" (collapsed bar + anchor bar). */
 const SPY_OFFSET = 150;
 
+
 /**
  * Sticky anchor bar of the activity screen (phones only): one scroll, not tabs. Choosing an anchor scrolls to its
  * section; the current section follows the scroll. Hidden from 1024px, where the page has two columns.
  */
 export function ActivityAnchorBar({ anchors, className }: { anchors: ReadonlyArray<ActivityAnchor>; className?: string }) {
   const [activeId, setActiveId] = useState<string>(anchors[0]?.id ?? '');
+  const barRef = useRef<HTMLElement | null>(null);
   const idsKey = anchors.map((anchor) => anchor.id).join('|');
 
   useEffect(() => {
@@ -58,13 +60,19 @@ export function ActivityAnchorBar({ anchors, className }: { anchors: ReadonlyArr
     if (!node) return;
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Let a folded section open before measuring where it ends up.
-    window.requestAnimationFrame(() => node.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }));
+    window.requestAnimationFrame(() => {
+      const bar = barRef.current;
+      const stickyTop = bar ? parseFloat(window.getComputedStyle(bar).top) || 0 : 0;
+      const offset = anchorLandingOffset(stickyTop, bar?.offsetHeight ?? 0);
+      window.scrollTo({ top: Math.max(0, window.scrollY + node.getBoundingClientRect().top - offset), behavior: reduce ? 'auto' : 'smooth' });
+    });
     setActiveId(id);
   };
 
   if (anchors.length < 2) return null;
   return (
     <nav
+      ref={barRef}
       aria-label={t('Sections of this activity')}
       className={cn('g-anchor-bar lg:hidden', className)}
       data-testid="activity-anchor-bar"
