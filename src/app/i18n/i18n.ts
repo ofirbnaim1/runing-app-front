@@ -143,6 +143,7 @@ export function t(key: string, params?: TParams): string {
 export function tn(count: number, one: string, other: string, params?: TParams): string {
   const all = { count, ...params };
   const value = lookup(other);
+  if (isGenderForms(value)) return interpolate(resolveGender(value), all);
   if (value && typeof value === 'object') {
     const form = count === 1 ? value.one : count === 2 && value.two ? value.two : value.other;
     return interpolate(form, all);
