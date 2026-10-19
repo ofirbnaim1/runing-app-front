@@ -6,7 +6,7 @@ import type { DeliveryStatusUi } from '../../utils/garminDelivery';
 import type { StepBarSegment } from '../../utils/homeGlass';
 import type { NextUp, TodayOverview, TodayPlanItem, TodayRunRow } from '../../utils/homeToday';
 import { buildExecution } from '../../utils/planScores';
-import { CardHeader, CardHeaderAction, GlassCard, StatusChip } from '../glass';
+import { CardFooter, CardHeader, CardHeaderAction, GlassCard, StatusChip } from '../glass';
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
@@ -81,12 +81,11 @@ function NextUpLink({ next, onOpen }: { next: NextUp<AthleteWorkoutListItemDto>;
   );
 }
 
-/** "Today" at the top-right; at the top-left the status tag and, right after it, the shared "Workout details" corner link. */
-function Header({ chip, onOpen, disabled }: { chip?: ReactNode; onOpen?: () => void; disabled?: boolean }) {
+/** "Today" at the top-right; at the top-left the status tag. The "Workout details" link sits at the card's bottom-left. */
+function Header({ chip }: { chip?: ReactNode }) {
   return (
     <CardHeader id="today-heading" title={t('Today')}>
       {chip}
-      {onOpen ? <CardHeaderAction onClick={onOpen} disabled={disabled}>{t('Workout details')}</CardHeaderAction> : null}
     </CardHeader>
   );
 }
@@ -214,17 +213,21 @@ function PlanRow({ item, primary, stepSegments, delivery, onOpenWorkout, canOpen
     <div className="flex min-w-0 flex-col gap-3" data-testid="today-plan" data-plan-state={item.state}>
       <div className="flex min-w-0 items-start justify-between gap-3">
         <h3 className={cn('m-0 min-w-0 break-words', primary ? 'g-h2' : 'g-h3')}>{title}</h3>
-        {/* The first plan's tag and link live in the card header; further plans carry their own corner link. */}
-        {primary ? null : (
+        {/* The first plan's tag lives in the card header and its link in the card footer; further plans carry their own. */}
+        {primary || item.state !== 'missed' ? null : (
           <div className="-my-1 flex shrink-0 items-center gap-2">
-            {item.state === 'missed' ? <StatusChip status="missed" className="shrink-0" /> : null}
-            <CardHeaderAction onClick={() => onOpenWorkout(workout)} disabled={!canOpenWorkout}>{t('Workout details')}</CardHeaderAction>
+            <StatusChip status="missed" className="shrink-0" />
           </div>
         )}
       </div>
       <PlanNumbers workout={workout} />
       {primary ? <StepBar segments={stepSegments} /> : null}
       {primary && delivery ? <div className="flex min-w-0 flex-wrap items-center gap-2"><DeliveryChip delivery={delivery} /></div> : null}
+      {primary ? null : (
+        <CardFooter>
+          <CardHeaderAction onClick={() => onOpenWorkout(workout)} disabled={!canOpenWorkout}>{t('Workout details')}</CardHeaderAction>
+        </CardFooter>
+      )}
     </div>
   );
 }
@@ -299,6 +302,11 @@ export function TodayCard({
     : donePlans[0]?.workout.title?.trim() || '';
   const rateId = feedbackActivityId && overview.runs.some((run) => run.activityId === feedbackActivityId) ? feedbackActivityId : null;
   const detailsRun = singleRun ?? overview.runs[0] ?? null;
+  const onOpenCard = kind === 'planned' && openPlans[0]
+    ? () => onOpenWorkout(openPlans[0].workout)
+    : kind === 'done' && detailsRun
+      ? () => onOpenResult(detailsRun.activityId, resultTitle || detailsRun.name || t('Run'))
+      : undefined;
 
   return (
     <GlassCard as="section" aria-labelledby="today-heading" className="relative flex min-w-0 flex-col gap-4 overflow-hidden" data-today-state={kind} data-testid="today-card">
@@ -306,12 +314,6 @@ export function TodayCard({
       <div className="relative flex min-w-0 flex-col gap-4">
         <Header
           chip={kind === 'done' ? <StatusChip status={result} /> : kind === 'planned' && openPlans[0]?.state === 'missed' ? <StatusChip status="missed" /> : undefined}
-          onOpen={kind === 'planned' && openPlans[0]
-            ? () => onOpenWorkout(openPlans[0].workout)
-            : kind === 'done' && detailsRun
-              ? () => onOpenResult(detailsRun.activityId, resultTitle || detailsRun.name || t('Run'))
-              : undefined}
-          disabled={kind === 'planned' ? !canOpenWorkout : undefined}
         />
 
         {kind === 'planned' ? (
@@ -367,6 +369,12 @@ export function TodayCard({
         {kind === 'planned' && hasRuns ? <RunTimeline runs={overview.runs} onOpen={onOpenResult} /> : null}
 
         {kind === 'rest' && overview.next ? <NextUpLink next={overview.next} onOpen={onOpenWorkout} /> : null}
+
+        {onOpenCard ? (
+          <CardFooter>
+            <CardHeaderAction onClick={onOpenCard} disabled={kind === 'planned' ? !canOpenWorkout : undefined}>{t('Workout details')}</CardHeaderAction>
+          </CardFooter>
+        ) : null}
       </div>
     </GlassCard>
   );

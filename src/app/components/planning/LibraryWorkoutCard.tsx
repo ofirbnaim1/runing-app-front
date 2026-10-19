@@ -1,6 +1,6 @@
 import { useState, type MouseEvent } from 'react';
 import { CalendarPlus, MoreHorizontal } from 'lucide-react';
-import { CardHeaderAction, GlassCard } from '../glass';
+import { CardFooter, CardHeaderAction, GlassCard } from '../glass';
 import { useIsDesktopDialog } from '../ui/bottom-sheet';
 import { TemplateHoverPreview, TemplatePreviewSheet } from './TemplatePreview';
 import {
@@ -69,9 +69,6 @@ export function LibraryWorkoutCard({ template, typeLabel, actionsEnabled, onSche
                 </h2>
               </div>
               <div className="-my-1 flex shrink-0 items-center gap-1">
-                <CardHeaderAction onClick={() => onEdit(template)} aria-label={t('Workout details of {name}', { name: template.name })} data-testid="library-card-details">
-                  {t('Workout details')}
-                </CardHeaderAction>
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button
@@ -115,6 +112,11 @@ export function LibraryWorkoutCard({ template, typeLabel, actionsEnabled, onSche
                 {t('Schedule')}
               </button>
             </div>
+            <CardFooter>
+              <CardHeaderAction onClick={() => onEdit(template)} aria-label={t('Workout details of {name}', { name: template.name })} data-testid="library-card-details">
+                {t('Workout details')}
+              </CardHeaderAction>
+            </CardFooter>
           </GlassCard>
         </div>
       </TemplateHoverPreview>
