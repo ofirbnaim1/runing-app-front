@@ -1,6 +1,7 @@
 // S10-02: health declaration endpoints (athlete signs, coaches read status and documents).
 // v2: a medical questionnaire (part A), a declaration (part B), a national id and, after any "yes", a medical
 // certificate that the coach approves or sends back.
+import { repairBase64Blob } from '../utils/binaryBlob.ts';
 import { apiClient } from './client';
 
 export type HealthDeclarationStatus = 'valid' | 'pending_review' | 'rejected' | 'expired' | 'missing';
@@ -184,10 +185,17 @@ export async function fetchMyHealthDeclaration() {
   }
 }
 
+// API Gateway returns a binary body as base64 text unless the request's first Accept type is a binary media type.
+const BINARY_ACCEPT = 'application/pdf, image/png, image/jpeg, */*';
+
+async function fetchFile(url: string) {
+  const response = await apiClient.get<Blob>(url, { responseType: 'blob', headers: { Accept: BINARY_ACCEPT } });
+  return repairBase64Blob(response.data);
+}
+
 /** The athlete's own signed document (PDF, or the printable HTML snapshot). */
 export async function fetchMyHealthDeclarationDocument() {
-  const response = await apiClient.get<Blob>('/api/me/health-declaration/document', { responseType: 'blob' });
-  return response.data;
+  return fetchFile('/api/me/health-declaration/document');
 }
 
 export async function fetchHealthDeclarationStatuses() {
@@ -214,14 +222,12 @@ export async function fetchAthleteHealthDeclaration(athleteId: string) {
 
 /** The signed document: a PDF, or a printable HTML snapshot (the Content-Type tells which). */
 export async function fetchAthleteHealthDeclarationDocument(athleteId: string) {
-  const response = await apiClient.get<Blob>(`/api/coach/athletes/${encodeURIComponent(athleteId)}/health-declaration/document`, { responseType: 'blob' });
-  return response.data;
+  return fetchFile(`/api/coach/athletes/${encodeURIComponent(athleteId)}/health-declaration/document`);
 }
 
 /** The medical certificate file the athlete attached (image or PDF). */
 export async function fetchAthleteMedicalCertificate(athleteId: string) {
-  const response = await apiClient.get<Blob>(`/api/coach/athletes/${encodeURIComponent(athleteId)}/health-declaration/medical-certificate`, { responseType: 'blob' });
-  return response.data;
+  return fetchFile(`/api/coach/athletes/${encodeURIComponent(athleteId)}/health-declaration/medical-certificate`);
 }
 
 /** The coach approves the certificate, or asks for another one. Idempotent for the same decision. */
