@@ -25,7 +25,7 @@ export function columnGap(count: number): number {
   return count > 24 ? 2 : 3;
 }
 
-/** Wide (28px+): a label on every rep. Mid (14–28px): only the reps that deviated, while they fit. Dense: only the chosen one. */
+/** Wide (28px+): a label on every rep, ✓ included. Below that only the reps that deviated get one, as far as they fit. */
 export function profileDensity(narrowestRepWidth: number): ProfileDensity {
   if (narrowestRepWidth >= 28) return 'wide';
   if (narrowestRepWidth >= 14) return 'mid';
@@ -75,7 +75,6 @@ export function placeLabels(
   };
   const chosen = candidates.find((candidate) => candidate.index === selectedIndex);
   if (chosen) take(chosen, true);
-  if (density === 'dense') return out;
   const rest = candidates
     .filter((candidate) => candidate.index !== selectedIndex && (density === 'wide' || !candidate.good))
     .sort((a, b) => b.magnitude - a.magnitude || a.index - b.index);

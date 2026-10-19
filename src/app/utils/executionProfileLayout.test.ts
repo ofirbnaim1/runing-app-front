@@ -73,8 +73,8 @@ for (const [reps, withRecovery] of [[1, false], [5, true], [12, true], [20, fals
     assert.equal(labels.filter((label) => label.selected).length, 1);
     assert.equal(labels.find((label) => label.selected)?.index, selected);
     if (density === 'wide') assert.equal(labels.length, candidates.length);
-    if (density === 'dense') assert.equal(labels.length, 1);
-    if (density === 'mid') assert.ok(labels.every((label) => label.selected || !label.good));
+    if (density !== 'wide') assert.ok(labels.every((label) => label.selected || !label.good));
+    if (density !== 'wide') assert.ok(labels.length > 1, 'deviated reps keep labels at any width');
   });
 }
 
@@ -84,7 +84,7 @@ test('five 1500 m reps keep a label on every rep, as before', () => {
   assert.equal(profileDensity(Math.min(...repIndexes.map((index) => boxes[index].w))), 'wide');
 });
 
-test('forty reps on a phone show only the chosen label', () => {
+test('forty reps on a phone are the dense case (labels only where deviated)', () => {
   const { weights, repIndexes } = workout(40, false);
   const boxes = layoutColumns(weights, PHONE_CHART, columnGap(weights.length));
   assert.equal(profileDensity(Math.min(...repIndexes.map((index) => boxes[index].w))), 'dense');
