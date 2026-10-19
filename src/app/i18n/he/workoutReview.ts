@@ -42,6 +42,10 @@ export const workoutReviewHe: Dictionary = {
   Execution: 'ביצוע',
   'Heart rate Z1–Z5': 'דופק לפי אזורים 1–5',
   '{avg} · max {max}': '{avg} · מקס׳ {max}',
+  'max {value}': 'מקס׳ {value}',
+  'Heart rate by zone': 'דופק לפי אזורים',
+  'Next segment': 'המקטע הבא',
+  'Previous segment': 'המקטע הקודם',
 
   // insights
   Insights: 'תובנות',
