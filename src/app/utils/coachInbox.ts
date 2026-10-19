@@ -60,6 +60,8 @@ export type AttentionEntry = {
   occurredAt: string | null;
   detail: string | null;
   handled: boolean;
+  /** workout_to_review: the latest waiting workout. */
+  workoutId?: string | null;
 };
 
 /** What the dashboard (`needsAttention[]`) and the roster (`athletes[]`, with `flags` as reasons) send. */
@@ -94,11 +96,14 @@ export function readAttentionEntries(source: AttentionSource | null | undefined)
 
   (Array.isArray(source?.attentionItems) ? source.attentionItems : []).forEach((item) => {
     if (!item || typeof item !== 'object') return;
+    const workoutId = textOrNull(item.workoutId);
     add({
       reason: normalizeKey(item.reason),
       occurredAt: textOrNull(item.occurredAt),
       detail: localizeAttentionDetail(textOrNull(item.detail)),
       handled: item.handled === true,
+      // Only "workout to review" carries one: the latest workout waiting for the coach.
+      ...(workoutId ? { workoutId } : {}),
     });
   });
   (Array.isArray(source?.reasons) ? source.reasons : []).forEach((reason) => {
@@ -125,6 +130,7 @@ export function getHandledReasons(source: AttentionSource | null | undefined): s
 export type InboxAthlete = AttentionSource & AttentionFacts & {
   athleteId: string;
   displayName?: string | null;
+  email?: string | null;
 };
 
 export type InboxRow = {
@@ -188,7 +194,7 @@ export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | un
         detail: entry.detail,
         occurredAt: entry.occurredAt,
         handled: typeof overrides[key] === 'boolean' ? overrides[key] : entry.handled,
-        link: getAttentionLink(entry.reason, athlete.athleteId),
+        link: getAttentionLink(entry.reason, athlete.athleteId, { workoutId: entry.workoutId, athleteEmail: athlete.email }),
       });
     });
   });

@@ -1,6 +1,7 @@
-// The planned profile bar "filled" by the run (approved spec of 2026-10-19): the plan stays as a neutral dashed
-// ghost, the execution fills it (taller = faster) in the colour of its result, deviation labels sit in one row
-// above the columns as far as they fit, and a continuous HR-zone ribbon and rep numbers run below.
+// The planned profile bar "filled" by the run (approved spec of 2026-10-19): the plan is a neutral dashed outline
+// drawn over the fill (visible even when the run matched it), the execution fills it (taller = faster; a step done
+// in part fills only its share) in the colour of its result, deviation labels sit in one row above the columns as
+// far as they fit, and a continuous HR-zone ribbon and the block names run below.
 // Charts run left to right like the other charts on the screen; one drag or tap anywhere picks a column.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -54,9 +55,10 @@ export function fillHeight(block: StepBlock): number {
 
 export type BlockMark = { glyph: string; tone: 'good' | 'partial' | 'bad' } | null;
 
-/** ✓ in range, ▲3″ faster / ▼4″ slower (pace), ▲/▼ bpm (HR), ✕ not run. Easy and recovery blocks only when off. */
+/** ✓ in range, ▲3″ faster / ▼4″ slower (pace), ▲/▼ bpm (HR), ✕ not run, "partial" for a step done in part. Easy and recovery blocks only when off. */
 export function blockMark(block: StepBlock): BlockMark {
   if (block.status === 'not_run') return block.kind === 'work' ? { glyph: '✕', tone: 'bad' } : null;
+  if (block.partial) return { glyph: t('Partial'), tone: 'partial' };
   if (block.status === 'none' || block.deviation == null) return null;
   const quiet = block.kind !== 'work' || block.oneSided;
   const rounded = Math.round(block.deviation);
@@ -71,8 +73,31 @@ export function blockName(block: StepBlock): string {
     case 'warmup': return t('Warm-up');
     case 'cooldown': return t('Cool-down');
     case 'recovery': return t('Recovery');
-    default: return block.repNumber != null && !block.oneSided ? t('Rep {number}', { number: block.repNumber }) : t('Main segment');
+    default:
+      if (block.repNumber == null || block.oneSided) return t('Main segment');
+      return block.workLabel === 'segment' ? t('Segment {number}', { number: block.repNumber }) : t('Rep {number}', { number: block.repNumber });
   }
+}
+
+/** Short name under a block: "Warm-up", the rep or segment number, "Cool-down"; nothing for recoveries. */
+export function blockShortLabel(block: StepBlock): string {
+  switch (block.kind) {
+    case 'warmup': return t('Warm-up');
+    case 'cooldown': return t('Cool-down');
+    case 'recovery': return '';
+    default: return block.repNumber != null && !block.oneSided ? String(block.repNumber) : t('Main segment');
+  }
+}
+
+/** "Done in part · 1.9 of 5 km" (or by time for a timed step). */
+export function describePartial(block: StepBlock): string {
+  if (block.plannedDistanceKm != null && block.actualDistanceKm != null) {
+    return t('Done in part · {done} of {total} km', { done: formatDistanceValue(block.actualDistanceKm), total: formatDistanceValue(block.plannedDistanceKm) });
+  }
+  if (block.plannedTimeSeconds != null && block.actualTimeSeconds != null) {
+    return t('Done in part · {done} of {total}', { done: formatDuration(block.actualTimeSeconds), total: formatDuration(block.plannedTimeSeconds) });
+  }
+  return t('Done in part');
 }
 
 export function formatBlockTarget(block: Pick<StepBlock, 'targetUnit' | 'targetFast' | 'targetSlow' | 'oneSided'>): string | null {
@@ -85,6 +110,7 @@ export function formatBlockTarget(block: Pick<StepBlock, 'targetUnit' | 'targetF
 /** "✓ in range" / "3″ faster" / "not run" for a block. */
 export function describeBlockResult(block: StepBlock): string {
   if (block.status === 'not_run') return t('Not done');
+  if (block.partial) return describePartial(block);
   if (block.deviation == null) return '';
   const rounded = Math.round(block.deviation);
   if (rounded === 0) return t('✓ in range');
@@ -165,7 +191,7 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
     const candidates: LabelCandidate[] = [];
     blocks.forEach((block, index) => {
       const mark = blockMark(block);
-      if (mark) candidates.push({ index, text: mark.glyph, good: mark.tone === 'good', magnitude: block.status === 'not_run' ? 999 : Math.abs(block.deviation ?? 0) });
+      if (mark) candidates.push({ index, text: mark.glyph, good: mark.tone === 'good', magnitude: block.status === 'not_run' ? 999 : block.partial ? 500 : Math.abs(block.deviation ?? 0) });
     });
     return placeLabels(candidates, boxes, selectedIndex, density);
   }, [blocks, boxes, selectedIndex, density]);
@@ -173,11 +199,17 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
 
   const reps = blocks.flatMap((block, index) => (isRep(block) && block.repNumber != null ? [{ index, repNumber: block.repNumber }] : []));
   const ticks = repNumberTicks(reps, boxes, selectedIndex, density);
+  // Warm-up, cool-down and a single main segment are named in the same row, only where the name fits its column.
+  const names = blocks.flatMap((block, index) => {
+    const text = isRep(block) ? '' : blockShortLabel(block);
+    const box = boxes[index];
+    return text && box && box.w >= labelWidth(text) ? [{ index, text }] : [];
+  });
 
   const baseline = LABEL_ROW + BAR_HEIGHT;
   const ribbonTop = baseline + RIBBON_GAP;
   const ticksTop = (hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline) + 4;
-  const height = reps.length > 0 ? ticksTop + TICK_ROW : hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline;
+  const height = reps.length > 0 || names.length > 0 ? ticksTop + TICK_ROW : hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline;
 
   const pick = (index: number) => {
     const next = blocks[Math.max(0, Math.min(blocks.length - 1, index))];
@@ -209,6 +241,10 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="execution-profile">
+      <p className="m-0 flex items-center gap-2 t-small text-g-text-2" data-testid="execution-hint">
+        <span aria-hidden="true" className="grid size-5 flex-none place-content-center rounded-full border-[1.5px] border-g-accent t-caption font-bold leading-none text-g-accent">i</span>
+        {t('Tap a block to see its data')}
+      </p>
       <div
         ref={chartRef}
         dir="ltr"
@@ -235,13 +271,14 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
           const radius = columnRadius(box.w);
           return (
             <span key={block.key} aria-hidden="true" data-status={block.status} className="pointer-events-none absolute" style={{ left: box.x, width: box.w, top: LABEL_ROW, height: BAR_HEIGHT }}>
-              {/* plan ghost */}
-              <span className="absolute inset-x-0 bottom-0 border-[1.5px] border-dashed bg-[rgba(255,255,255,0.03)]" style={{ height: planHeight(block), borderColor: PLAN_BORDER, borderRadius: radius }} />
-              {/* execution fill */}
+              {/* plan area (tint under the fill) */}
+              <span className="absolute inset-x-0 bottom-0 bg-[rgba(255,255,255,0.03)]" style={{ height: planHeight(block), borderRadius: radius }} />
+              {/* execution fill; a step done in part fills only its share, from the start side */}
               <span
-                className="absolute inset-x-0 bottom-0 transition-[height] duration-500 ease-out motion-reduce:transition-none"
+                className="absolute bottom-0 left-0 transition-[height] duration-500 ease-out motion-reduce:transition-none"
                 style={{
                   height: grown ? fillHeight(block) : 0,
+                  width: block.partial && block.completionShare != null ? `${Math.max(8, Math.round(block.completionShare * 100))}%` : '100%',
                   background: blockColor(block),
                   borderRadius: radius,
                   transitionDelay: `${Math.min(index * 20, 400)}ms`,
@@ -249,6 +286,8 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
                   filter: index === selectedIndex ? 'brightness(1.18) saturate(1.1)' : undefined,
                 }}
               />
+              {/* plan outline, over the fill so the plan shows even where the run matched it */}
+              <span className="absolute inset-x-0 bottom-0 border-[1.5px] border-dashed" style={{ height: planHeight(block), borderColor: PLAN_BORDER, borderRadius: radius }} />
             </span>
           );
         })}
@@ -288,6 +327,17 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
             style={{ left: boxes[tick.index].c, top: ticksTop }}
           >
             {tick.repNumber}
+          </span>
+        ))}
+        {names.map((name) => (
+          <span
+            key={`name-${name.index}`}
+            aria-hidden="true"
+            data-testid="execution-block-name"
+            className={cn('pointer-events-none absolute -translate-x-1/2 whitespace-nowrap t-caption', name.index === selectedIndex ? 'font-bold text-g-text' : 'text-g-muted')}
+            style={{ left: boxes[name.index].c, top: ticksTop }}
+          >
+            {name.text}
           </span>
         ))}
       </div>
@@ -352,7 +402,7 @@ function SegmentPanel({ block, stats, onPrevious, onNext }: { block: StepBlock; 
           <ChevronRight aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
         </button>
         <span className="min-w-0 text-lg font-bold text-g-text">{blockName(block)}</span>
-        <span className={cn('ms-auto t-small font-bold', block.status === 'in_range' ? 'g-tone-good' : block.status === 'big' || block.status === 'not_run' ? 'g-tone-bad' : 'g-tone-partial')}>{result}</span>
+        <span className={cn('ms-auto t-small font-bold', block.partial ? 'g-tone-partial' : block.status === 'in_range' ? 'g-tone-good' : block.status === 'big' || block.status === 'not_run' ? 'g-tone-bad' : 'g-tone-partial')}><bdi>{result}</bdi></span>
         <button type="button" className={NAV_CLASS} aria-label={t('Previous segment')} disabled={!onPrevious} onClick={onPrevious}>
           <ChevronLeft aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
         </button>

@@ -5,6 +5,7 @@ import {
   compareAttention,
   formatAttentionReason,
   getAttentionLink,
+  getAttentionShortAction,
   getAttentionReasonInfo,
   getMostUrgentReason,
   getReasonUrgency,
@@ -18,6 +19,7 @@ test('every backend reason has a human label and a short action', () => {
     'delivery_failed',
     'pain_reported',
     'new_comment',
+    'workout_to_review',
     'race_to_approve',
     'missed_key_session',
     'missed_workouts',
@@ -114,4 +116,14 @@ test('a failed delivery links to the athlete scheduled workouts so the coach can
   assert.deepEqual(getAttentionLink('pain_reported', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=pain', label: 'See the pain report' });
   assert.deepEqual(getAttentionLink('new_comment', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=conversation', label: 'Open the conversation' });
   assert.deepEqual(getAttentionLink('load_spike', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
+});
+
+test('a workout to review opens its review page, with the athlete email the page needs', () => {
+  assert.equal(getAttentionShortAction('workout_to_review'), 'Session details');
+  assert.deepEqual(getAttentionLink('workout_to_review', 'a1', { workoutId: 'w 9', athleteEmail: 'dana@x.com' }), {
+    to: '/workouts/scheduled/w%209?athleteEmail=dana%40x.com',
+    label: 'Review the workout',
+  });
+  // Without a workout id (an older server) it falls back to the athlete page.
+  assert.deepEqual(getAttentionLink('workout_to_review', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Review the workout' });
 });

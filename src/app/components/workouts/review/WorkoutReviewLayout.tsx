@@ -6,14 +6,14 @@ import type { StreamState } from '../useWorkoutStream';
 import { buildStepBlocks } from '../../../utils/plannedVsActualSummary';
 import type { PlanStepSpan } from '../../../utils/planOverlay';
 import { getComplianceScorePercent } from '../../../utils/workoutCompliance';
-import { buildInsights, buildRecommendation, buildReviewPillars } from '../../../utils/workoutReview';
+import { buildInsights, buildRecommendation, buildReviewPillars, estimatePlannedSeconds, isProgressionRun } from '../../../utils/workoutReview';
 import { WorkoutStreamsSection } from '../WorkoutStreamsSection';
 import { WorkoutThreadSection } from '../WorkoutThreadSection';
 import { ACTIVITY_SECTION_IDS } from '../activity-anchors';
 import { GlassCard } from '../../glass';
 import { ExecutionProfile } from './ExecutionProfile';
 import { ReviewSummaryCard } from './ReviewSummaryCard';
-import { CoachNoteCard, CoachRecommendationCard, ExecutionStepList, InsightsCard, ReviewDataTiles, SegmentsTable } from './ReviewCards';
+import { CoachNoteCard, CoachRecommendationCard, InsightsCard, ReviewDataTiles, SegmentsTable } from './ReviewCards';
 import { t } from '../../../i18n/i18n.ts';
 
 type Props = {
@@ -41,9 +41,10 @@ function positiveSum(values: Array<number | null | undefined>) {
 export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpans, streamState, onRetryStream, athleteEmail, isAthlete, progression, feedbackSlot, onUnreadChange, onRecommendationSent }: Props) {
   const stream = streamState.status === 'ready' ? streamState.stream : null;
   const blocks = useMemo(() => buildStepBlocks(groups, complianceSteps), [groups, complianceSteps]);
-  const pillars = useMemo(() => buildReviewPillars(workout.compliance, blocks), [workout.compliance, blocks]);
+  const progressionRun = useMemo(() => isProgressionRun(blocks, progression), [blocks, progression]);
+  const pillars = useMemo(() => buildReviewPillars(workout.compliance, blocks, progressionRun), [workout.compliance, blocks, progressionRun]);
   const plannedKm = workout.compliance?.plannedDistanceKm ?? positiveSum(groups.map((group) => group.plannedDistanceKm));
-  const plannedSeconds = positiveSum(groups.map((group) => group.plannedTimeSeconds));
+  const planned = useMemo(() => estimatePlannedSeconds(blocks), [blocks]);
   const insights = useMemo(
     () => buildInsights({ blocks, spans: planSpans, points: stream?.points, zones: stream?.zones, pillars, plannedKm, actualKm: workout.totalDistanceKm }),
     [blocks, planSpans, stream, pillars, plannedKm, workout.totalDistanceKm],
@@ -74,7 +75,7 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
             pillars={pillars}
             plannedKm={plannedKm}
             actualKm={workout.totalDistanceKm}
-            plannedSeconds={plannedSeconds}
+            planned={planned}
             actualSeconds={workout.totalTimeSeconds}
           />
           {isAthlete ? <CoachNoteCard key={threadVersion} activityId={workout.activityId} athleteEmail={athleteEmail} /> : (
@@ -96,7 +97,6 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
         <GlassCard as="section" id="planned-vs-actual" padding="md" className="flex min-w-0 scroll-mt-28 flex-col gap-4" aria-labelledby="review-execution-heading" data-testid="review-execution">
           <h2 id="review-execution-heading" className="g-h3 m-0">{t('Plan vs execution')}</h2>
           <ExecutionProfile blocks={blocks} spans={planSpans} points={stream?.points} zones={stream?.zones} />
-          <ExecutionStepList blocks={blocks} />
         </GlassCard>
         <InsightsCard insights={insights} />
         <ReviewDataTiles
