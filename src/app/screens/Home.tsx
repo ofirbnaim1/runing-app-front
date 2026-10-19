@@ -38,6 +38,7 @@ import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { getFeedbackPromptTitle, pickFeedbackPromptRun } from '../utils/athleteFeedback';
 import { getLocale, t } from '../i18n/i18n.ts';
+import { HEALTH_DECLARATION_PATH, isRenewalDue } from '../utils/healthDeclaration.ts';
 
 // How many recent runs Home lists; the full history is one tap away in Workouts.
 const RECENT_RUNS_ON_HOME = 3;
@@ -338,6 +339,13 @@ export function Home() {
           </Link>
         )}
       />
+
+      {isRenewalDue(authContext?.healthDeclaration) ? (
+        <GlassCard padding="sm" className="flex items-center justify-between gap-3" role="status" data-testid="health-renewal-reminder">
+          <p className="m-0 min-w-0 text-[16px] text-g-text-2">{t('Your health declaration expires on {date}', { date: formatAppDate(authContext?.healthDeclaration?.validUntil) })}</p>
+          <Link to={`${HEALTH_DECLARATION_PATH}?renew=1`} className="g-link shrink-0 text-[16px]">{t('Renew')}</Link>
+        </GlassCard>
+      ) : null}
 
       {showGarminAction ? (
         <GlassCard padding="sm" className="flex flex-col gap-3 border-[rgba(255,122,92,0.3)] sm:flex-row sm:items-center sm:justify-between" role="region" aria-label={t('Garmin connection')} data-testid="garmin-status-bar">

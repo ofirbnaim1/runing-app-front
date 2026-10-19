@@ -102,6 +102,7 @@ export function isPrimaryNavItemActive(path: string, pathname: string, showWorko
       return pathname === path
         || pathname === '/planning/athlete-view'
         || pathname === '/planning/members'
+        || pathname === '/planning/health-declarations'
         || pathname === '/planning/groups'
         || pathname.startsWith('/coach/')
         // A coach opens a run from an athlete's overview.

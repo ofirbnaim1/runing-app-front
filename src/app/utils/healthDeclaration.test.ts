@@ -13,6 +13,8 @@ import {
   isOnForcedScreen,
   resolveGateRedirect,
   statusLabel,
+  athleteStatusLabel,
+  yesQuestions,
   stripDataUrlPrefix,
   withHealthDeclarationRequired,
 } from './healthDeclaration.ts';
@@ -98,28 +100,27 @@ const text = {
   questions: [{ id: 'heart', textHe: 'a' }, { id: 'dizzy', textHe: 'b' }],
 };
 
-test('the form needs every answer, a name, a signature and the consent; minors also need a guardian', () => {
+test('the form needs every answer, the consent, a name, a valid id and a signature; minors also need a guardian', () => {
   const form = emptyDeclarationForm();
-  assert.deepEqual(declarationProblems(text, form), ['answers', 'name', 'signature', 'consent']);
-  form.answers = { heart: false, dizzy: true };
+  assert.deepEqual(declarationProblems(text, form, '2026-10-19'), ['answers', 'consent', 'name', 'nationalId', 'signature']);
+  form.answers = { heart: false, dizzy: false };
   form.fullName = ' Dana Levi ';
+  form.nationalId = '123456782';
   form.signaturePng = 'AAAA';
   form.consent = true;
-  assert.deepEqual(declarationProblems(text, form), []);
-  // The typed-name alternative needs no drawing.
-  const typed = { ...form, signatureKind: 'typed' as const, signaturePng: '' };
-  assert.deepEqual(declarationProblems(text, typed), []);
+  assert.deepEqual(declarationProblems(text, form, '2026-10-19'), []);
 
   const minor = { ...text, isMinor: true };
-  assert.deepEqual(declarationProblems(minor, form), ['guardian']);
+  assert.deepEqual(declarationProblems(minor, form, '2026-10-19'), ['guardian']);
   form.guardian = { name: 'Rina', phone: '050', relation: 'mother', signaturePng: 'BBBB' };
-  assert.deepEqual(declarationProblems(minor, form), []);
+  assert.deepEqual(declarationProblems(minor, form, '2026-10-19'), []);
 
   const request = buildDeclarationRequest(minor, form, { deviceId: 'dev', clientRequestId: 'req', now: new Date('2026-10-18T08:00:00Z') });
   assert.deepEqual(request, {
     version: '1',
-    answers: [{ id: 'heart', answer: false }, { id: 'dizzy', answer: true }],
+    answers: [{ id: 'heart', answer: false }, { id: 'dizzy', answer: false }],
     fullName: 'Dana Levi',
+    nationalId: '123456782',
     signatureKind: 'drawn',
     signaturePng: 'AAAA',
     guardian: { name: 'Rina', phone: '050', relation: 'mother', signaturePng: 'BBBB' },
@@ -127,30 +128,62 @@ test('the form needs every answer, a name, a signature and the consent; minors a
     clientRequestId: 'req',
     clientTimeIso: '2026-10-18T08:00:00.000Z',
   });
-  assert.equal(buildDeclarationRequest(text, typed, { deviceId: 'd', clientRequestId: 'r' }).signaturePng, undefined);
   assert.equal(stripDataUrlPrefix('data:image/png;base64,QUJD'), 'QUJD');
 });
 
-test('roster status labels are Hebrew: signed, expired, missing', () => {
+test('a "yes" answer asks for the certificate and its date, and sends them; "no" answers never send one', () => {
+  const file = { contentBase64: 'QUJD', contentType: 'application/pdf' as const, fileName: 'c.pdf', sizeBytes: 3 };
+  const form = emptyDeclarationForm();
+  form.answers = { heart: false, dizzy: true };
+  form.fullName = 'Dana Levi';
+  form.nationalId = '123456782';
+  form.signaturePng = 'AAAA';
+  form.consent = true;
+  assert.deepEqual(declarationProblems(text, form, '2026-10-19'), ['certificate', 'certificateDate']);
+  form.certificate = { file, issuedOn: '2026-10-12' };
+  assert.deepEqual(declarationProblems(text, form, '2026-10-19'), []);
+  assert.deepEqual(buildDeclarationRequest(text, form, { deviceId: 'd', clientRequestId: 'r' }).medicalCertificate, {
+    contentBase64: 'QUJD',
+    contentType: 'application/pdf',
+    fileName: 'c.pdf',
+    issuedOn: '2026-10-12',
+  });
+  // Changing the answer back to "no": the file stays in the form but is neither required nor sent.
+  form.answers = { heart: false, dizzy: false };
+  assert.equal(buildDeclarationRequest(text, form, { deviceId: 'd', clientRequestId: 'r' }).medicalCertificate, undefined);
+  assert.deepEqual(yesQuestions(text.questions, { heart: true, dizzy: false }).map((q) => q.id), ['heart']);
+});
+
+test('status labels are Hebrew for all five statuses; an unknown status reads as not filled in', () => {
   setLang('he');
   try {
-    assert.equal(statusLabel('valid'), 'חתם');
+    assert.equal(statusLabel('valid'), 'בתוקף');
+    assert.equal(statusLabel('pending_review'), 'אישור רפואי לבדיקה');
+    assert.equal(statusLabel('rejected'), 'נדרש אישור אחר');
     assert.equal(statusLabel('expired'), 'פג תוקף');
-    assert.equal(statusLabel('missing'), 'חסר');
-    assert.equal(statusLabel('whatever'), 'חסר');
+    assert.equal(statusLabel('missing'), 'לא מילא');
+    assert.equal(statusLabel('whatever'), 'לא מילא');
+    assert.equal(athleteStatusLabel('pending_review'), 'ממתין לאישור המאמן');
   } finally {
     setLang('en');
   }
 });
 
-test('the declaration screen has the draft badge, the scroll box, the guardian step and no brand name', () => {
+test('the athlete screen has the questionnaire, the certificate step, the declaration, the details, the guardian and no brand name', () => {
   const screen = read('src/app/screens/HealthDeclaration.tsx');
-  assert.match(screen, /data-testid="draft-badge"/);
-  assert.match(screen, /data-testid="declaration-text"/);
+  assert.match(screen, /data-testid="yes-no-choice"/);
+  assert.match(screen, /data-testid="certificate-step"/);
+  assert.match(screen, /data-testid="declaration-step"/);
   assert.match(screen, /data-testid="guardian-step"/);
+  assert.match(screen, /data-testid="health-declaration-done"/);
+  assert.match(screen, /data-testid="health-declaration-view"/);
   assert.match(screen, /<SignaturePad/);
   assert.match(screen, /type="checkbox"/);
+  assert.match(screen, /type="file"/);
+  assert.match(screen, /capture="environment"/);
   assert.match(screen, /getDeviceId\(\)/);
   assert.doesNotMatch(screen, /RunCompare|APP_NAME/);
   assert.doesNotMatch(screen, /<select/);
+  // No default answer: the choice starts with neither side pressed.
+  assert.doesNotMatch(screen, /answers: \{[^}]*: (true|false)/);
 });

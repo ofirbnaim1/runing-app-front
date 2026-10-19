@@ -11,6 +11,7 @@ import { getPlanningSession } from '../../planning-session';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import {
   buildInboxRows,
+  canMarkReasonHandled,
   describeHandledToast,
   formatRelativeTime,
   splitInbox,
@@ -277,7 +278,7 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
             >
               {getAttentionShortAction(row.reason)}
             </Link>
-            {canMarkHandled ? (
+            {canMarkHandled && canMarkReasonHandled(row.reason) ? (
               <button type="button" className="g-icon-btn" data-today-handle onClick={() => markHandled(row)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
                 <Check aria-hidden="true" />
               </button>

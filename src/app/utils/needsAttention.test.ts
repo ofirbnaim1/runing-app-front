@@ -18,6 +18,7 @@ test('every backend reason has a human label and a short action', () => {
   assert.deepEqual([...ATTENTION_REASON_ORDER], [
     'delivery_failed',
     'pain_reported',
+    'health_review',
     'new_comment',
     'workout_to_review',
     'race_to_approve',

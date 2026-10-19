@@ -3,12 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { t, tk, tn } from '../i18n/i18n.ts';
 import { FixedLayer } from '../components/shell/FixedLayer';
-import { ArrowDown, ArrowUp, CalendarPlus, Check, Plus, RefreshCw, Search, SlidersHorizontal, UserRound, Users, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CalendarPlus, Check, HeartPulse, Plus, RefreshCw, Search, SlidersHorizontal, UserRound, Users, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 import { HealthDeclarationChip } from '../components/health/HealthDeclarationChip';
+import { COACH_HEALTH_DECLARATIONS_PATH } from '../utils/healthDeclaration.ts';
 import { fetchHealthDeclarationStatuses, type HealthDeclarationStatus } from '../api/health-declaration';
 import { ProfileImageCropper } from '../components/me/ProfileImageCropper';
 import type { CroppedProfileImage } from '../components/me/ProfileImageCropper';
@@ -1199,12 +1200,20 @@ export function PlanningAthletes() {
           groupChips.length ? tn(groupChips.length, '{count} group', '{count} groups') : '',
           attentionCount ? t('{count} need attention', { count: attentionCount }) : '',
         ].filter(Boolean).join(' · ') : undefined}
-        actions={tab === 'roster' ? (
-          <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" onClick={refreshAll}>
-            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            {t('Refresh')}
-          </button>
-        ) : undefined}
+        actions={(
+          <>
+            <Link className="g-btn g-btn-sm" to={COACH_HEALTH_DECLARATIONS_PATH} state={withBackNavigation({}, { to: '/planning/athletes', label: t('Athletes') })} data-testid="athletes-health-declarations-link">
+              <HeartPulse className="h-3.5 w-3.5" aria-hidden="true" />
+              {t('Health declarations')}
+            </Link>
+            {tab === 'roster' ? (
+              <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" onClick={refreshAll}>
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                {t('Refresh')}
+              </button>
+            ) : null}
+          </>
+        )}
       />
 
       <SegmentedControl<AthletesTab> ariaLabel={t('Athletes sections')} value={tab} onChange={selectTab} options={tabOptions} className="g-seg-fill self-start max-lg:self-stretch" />

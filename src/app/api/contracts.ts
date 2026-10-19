@@ -78,9 +78,11 @@ export interface AuthActiveClubDto {
 /** S10-02: the health-declaration gate, athletes only (null for everyone else). */
 export interface HealthDeclarationGateDto {
   required: boolean;
-  reason: 'missing' | 'expired' | 'new_version' | null;
+  reason: 'missing' | 'expired' | 'new_version' | 'certificate_rejected' | null;
   currentVersion: string;
-  status: 'valid' | 'expired' | 'missing';
+  status: 'valid' | 'pending_review' | 'rejected' | 'expired' | 'missing';
+  /** yyyy-MM-dd or an ISO time; the athlete's reminder counts down to it. */
+  validUntil?: string | null;
 }
 
 export interface AuthMeDto {
