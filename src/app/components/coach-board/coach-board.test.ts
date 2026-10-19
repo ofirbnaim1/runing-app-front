@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { AssignedWorkout } from '../../api/planning-contracts.ts';
 import {
   boardCellKey,
   boardWeekRange,
@@ -7,6 +8,7 @@ import {
   buildCoachBoard,
   describeChipStatus,
   filterBoardAthletes,
+  isAwaitingReview,
   isPendingId,
   parseBoardCellKey,
 } from './board-grid.ts';
@@ -183,4 +185,13 @@ test('week views load only the visible week; the list keeps its own filters', ()
     clubId: 'c1', status: 'assigned', groupId: 'g1', dateFrom: '2026-01-01', dateTo: '2026-12-31',
   });
   assert.deepEqual(buildAssignmentsQuery('c1', 'list', { status: '', athleteId: '', groupId: '', dateFrom: '', dateTo: '' }, WEEK), { clubId: 'c1' });
+});
+
+test('a linked run waits for the coach review from 2026-10-19 until it is marked reviewed', () => {
+  const base = { assignedWorkoutId: 'w1', status: 'assigned', scheduledDate: '2026-10-19', garminActivityId: 'g1' } as unknown as AssignedWorkout;
+  assert.equal(isAwaitingReview(base), true);
+  assert.equal(isAwaitingReview({ ...base, coachReviewedAtUtc: '2026-10-19T10:00:00Z' }), false);
+  assert.equal(isAwaitingReview({ ...base, garminActivityId: null }), false);
+  assert.equal(isAwaitingReview({ ...base, scheduledDate: '2026-10-18' }), false);
+  assert.equal(isAwaitingReview({ ...base, status: 'cancelled' } as AssignedWorkout), false);
 });

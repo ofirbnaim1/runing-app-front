@@ -213,6 +213,8 @@ export interface AssignedWorkout extends AuditMetadata {
   /** D1: how `garminActivityId` was linked (`fit_workout` | `manual`), null when nothing is linked. */
   activityMatchSource?: 'fit_workout' | 'manual' | string | null;
   activityMatchedAt?: string | null;
+  /** Coach list only: when the coach marked the linked run as reviewed (null while it waits for review). */
+  coachReviewedAtUtc?: string | null;
   activityMatchedBy?: string | null;
   /** D2: stored compliance summary, null when not linked or not evaluated. */
   compliance?: WorkoutComplianceSummaryDto | null;
@@ -644,6 +646,8 @@ export type CoachAttentionReason =
   | 'delivery_failed'
   | 'pain_reported'
   | 'new_comment'
+  | 'workout_to_review'
+  | 'race_to_approve'
   | 'missed_key_session'
   | 'missed_workouts'
   | 'no_upcoming_plan'
@@ -662,6 +666,9 @@ export interface CoachAttentionItem {
   /** Short human text, e.g. the pain note or the missed workout name. */
   detail: string | null;
   handled: boolean;
+  /** workout_to_review: the latest workout waiting for the coach's review (assignment id) and how many wait. */
+  workoutId?: string | null;
+  count?: number | null;
 }
 
 /** B5: POST /api/coach/attention/handled. `handled: false` reopens it. */
@@ -696,6 +703,8 @@ export interface CoachDashboardDevices {
 export interface CoachNeedsAttentionItem {
   athleteId: string;
   displayName?: string | null;
+  /** The athlete's sign-in email (opens a workout of the row). */
+  email?: string | null;
   /** Unhandled reasons only (B5). */
   reasons: CoachAttentionReason[];
   /** B5: every reason (handled or not) in urgency order. Absent on older backends. */

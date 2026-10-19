@@ -58,7 +58,7 @@ import { LibraryBrowser } from './LibraryBrowser';
 import { WorkoutPickerSheet } from './WorkoutPickerSheet';
 import { DuplicateWorkoutDialog, RemoveWorkoutDialog } from './BoardActionDialogs';
 import { BoardChipPreview } from './BoardChipPreview';
-import { ChipMenuItems, GarminChipMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
+import { ChipMenuItems, GarminChipMark, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
 import { DayFirstView } from './DayFirstView';
 import { useLibraryPrefs } from './useLibraryPrefs';
 import { useIsDesktopShell } from '../shell/ShellSlots';
@@ -936,6 +936,7 @@ function BoardChipButton({
             <span className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT[chip.tone]}`} aria-hidden="true" />
             <span className="truncate">{chip.statusLabel}</span>
             <GarminChipMark assignment={assignment} />
+            <ReviewPendingMark assignment={assignment} />
           </span>
         </button>
       </DropdownMenuTrigger>
