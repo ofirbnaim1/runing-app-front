@@ -87,4 +87,8 @@ export const weekHe: Dictionary = {
   'Up to 8 km': 'עד 8 ק"מ',
   '8–15 km': '8–15 ק"מ',
   '15 km and more': '15 ק"מ ומעלה',
+  'up to today': 'עד היום',
+  'Distance by workout type': 'הק״מ לפי סוג אימון',
+  Long: 'ארוכה',
+  Reps: 'אינט׳',
 };

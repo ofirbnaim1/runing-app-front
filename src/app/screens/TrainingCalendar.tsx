@@ -24,14 +24,13 @@ import {
 } from '../components/training-calendar/calendar-url-state';
 import { buildRangeWeeks, findDay, findWeekOfDay } from '../components/training-calendar/calendar-week-model';
 import { WeekRings, WeekTimeline } from '../components/training-calendar/WorkoutsWeek';
-import { MonthDayList, QuietMonthGrid } from '../components/training-calendar/WorkoutsMonth';
+import { MonthOverview, MonthWeekCards } from '../components/training-calendar/WorkoutsMonth';
 import { Workouts } from './Workouts';
 import type { CalendarViewMode } from '../components/training-calendar/types';
 import { useSession } from '../session-provider';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { t, tk } from '../i18n/i18n.ts';
 import { withCurrentSearch } from '../utils/urlState';
-import { CalendarEventsPanel } from '../components/calendar-events/CalendarEventsPanel';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
 import { groupEventsByDay } from '../components/calendar-events/calendar-events';
 import { GlassCard } from '../components/glass';
@@ -52,8 +51,9 @@ function getLocalTodayKey() {
 /**
  * "אימונים": the athlete's week, month and history in one screen (/workouts).
  * Week = three soft rings (planned km, workouts, key workouts) and a journal on a time axis; only today is
- * a card. Month = a quiet grid of small empty circles; the selected day is listed under it. List = the
- * history of completed runs by month, with filters for period, type and distance.
+ * a card. Month = the month's km by type, then a milky card per week (type chips, km, status circles); the
+ * selected day opens inside its week. List = the history of completed runs by month and week, with filters
+ * for period, type and distance. The nearest race lives on the Home screen, not here.
  */
 export function TrainingCalendar() {
   const navigate = useNavigate();
@@ -149,23 +149,13 @@ export function TrainingCalendar() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [athleteEmail, isAthlete, isList, todayKey, fetchKey, reloadToken]);
 
-  // Races, notes and days away: the visible range for the grid, the next months for "next race".
+  // Race days of the visible range get a flag on their month day.
   const eventSource = athleteEmail && isAthlete ? { role: 'athlete' as const } : null;
   const rangeEvents = useCalendarEvents(eventSource, fetchWindow.dateFrom, fetchWindow.dateTo);
-  const upcomingTo = useMemo(() => toDayKey(addDays(new Date(), 180)), []);
-  const upcomingEvents = useCalendarEvents(eventSource, todayKey, upcomingTo);
   const eventsByDay = useMemo(
     () => groupEventsByDay(rangeEvents.events, fetchWindow.dateFrom, fetchWindow.dateTo),
     [fetchWindow.dateFrom, fetchWindow.dateTo, rangeEvents.events],
   );
-  const handleEventSaved = (saved: Parameters<typeof rangeEvents.applySaved>[0]) => {
-    rangeEvents.applySaved(saved);
-    upcomingEvents.applySaved(saved);
-  };
-  const handleEventDeleted = (eventId: string) => {
-    rangeEvents.applyDeleted(eventId);
-    upcomingEvents.applyDeleted(eventId);
-  };
 
   // Items of a previous range stay out of the grid while the new one loads.
   const rangeData = loadedKey === fetchKey ? loaded : { planned: [], runs: [] };
@@ -176,7 +166,6 @@ export function TrainingCalendar() {
     [rangeStartKey, rangeEndKey, todayKey, rangeData.planned, rangeData.runs],
   );
   const selectedWeek = findWeekOfDay(weeks, selectedDate) ?? weeks[0];
-  const selectedDay = findDay(weeks, selectedDate);
   const todayDay = findDay(weeks, todayKey);
 
   // The coach's note on today's card needs the planned-workout detail: fetched for today, shown as it arrives.
@@ -317,46 +306,36 @@ export function TrainingCalendar() {
 
           {loading ? <GlassLoadingState variant="inline" label={t('Loading your calendar...')} /> : null}
 
-          <div className="grid min-w-0 grid-cols-1 gap-[var(--g-space-section)] lg:grid-cols-[minmax(0,1fr)_minmax(260px,300px)] lg:items-start">
-            <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
-              {viewMode === 'week' ? (
-                <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]" data-testid="calendar-week-view">
-                  {selectedWeek && showSummaries ? (
-                    <GlassCard className="min-w-0 p-4 lg:p-[18px]">
-                      <WeekRings week={selectedWeek} />
-                    </GlassCard>
-                  ) : null}
-                  {selectedWeek && !loading ? (
-                    <WeekTimeline week={selectedWeek} details={details} onOpenPlan={openPlan} onOpenRun={openRun} />
-                  ) : null}
-                </div>
-              ) : (
-                <GlassCard className="flex min-w-0 flex-col gap-3 p-3 lg:p-[18px]" data-testid="calendar-month-view">
-                  <QuietMonthGrid
-                    weeks={weeks}
-                    monthKey={toDayKey(anchorDate)}
-                    todayKey={todayKey}
-                    selectedDate={selectedDate}
-                    eventsByDay={eventsByDay}
-                    showSummary={showSummaries}
-                    onSelectDay={handleSelectDay}
-                  />
-                  {!loading ? <MonthDayList dayKey={selectedDate} day={selectedDay} onOpenPlan={openPlan} onOpenRun={openRun} /> : null}
+          {viewMode === 'week' ? (
+            <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]" data-testid="calendar-week-view">
+              {selectedWeek && showSummaries ? (
+                <GlassCard className="min-w-0 p-4 lg:p-[18px]">
+                  <WeekRings week={selectedWeek} />
                 </GlassCard>
-              )}
+              ) : null}
+              {selectedWeek && !loading ? (
+                <WeekTimeline week={selectedWeek} details={details} onOpenPlan={openPlan} onOpenRun={openRun} />
+              ) : null}
             </div>
-
-            <div className="flex min-w-0 flex-col gap-[var(--g-space-section)] lg:sticky lg:top-4">
-              <CalendarEventsPanel
+          ) : (
+            <div className="flex min-w-0 flex-col gap-3" data-testid="calendar-month-view">
+              {showSummaries ? (
+                <GlassCard className="min-w-0 p-4 lg:p-[18px] empty:hidden">
+                  <MonthOverview weeks={weeks} monthKey={toDayKey(anchorDate)} todayKey={todayKey} />
+                </GlassCard>
+              ) : null}
+              <MonthWeekCards
+                weeks={weeks}
+                monthKey={toDayKey(anchorDate)}
                 selectedDate={selectedDate}
-                todayKey={todayKey}
-                rangeEvents={rangeEvents.events}
-                upcomingEvents={upcomingEvents.events}
-                onSaved={handleEventSaved}
-                onDeleted={handleEventDeleted}
+                eventsByDay={eventsByDay}
+                loading={loading}
+                onSelectDay={handleSelectDay}
+                onOpenPlan={openPlan}
+                onOpenRun={openRun}
               />
             </div>
-          </div>
+          )}
         </>
       )}
     </div>

@@ -12,4 +12,9 @@ export const goalsHe: Dictionary = {
   'Training race': 'מירוץ אימון',
   'Target {time}': 'יעד {time}',
   'Add goal': 'הוספת יעד',
+  'The nearest goal': 'היעד הקרוב',
+  'All goals': 'כל היעדים',
+  'day left': 'יום נותר',
+  'days left': 'ימים נותרו',
+  'weeks left': 'שבועות נותרו',
 };

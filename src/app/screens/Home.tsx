@@ -2,6 +2,7 @@
 import { Link, useNavigate } from 'react-router';
 import { CoachMessageRow } from '../components/home/CoachMessageRow';
 import { HomeWeekStrip } from '../components/home/HomeWeekStrip';
+import { NearestGoalCard } from '../components/home/NearestGoalCard';
 import { RecentRunsCard } from '../components/home/RecentRunsCard';
 import { TodayCard } from '../components/home/TodayCard';
 import { fetchUnreadWorkoutThreads } from '../api/workout-threads';
@@ -82,7 +83,7 @@ function formatRelativeWorkoutDate(value: string) {
  * Athlete Home answers two questions, top to bottom: what do I do today, and how is my week.
  * Garmin bar (only when disconnected), the Today card (before run / after run / rest / unplanned / no
  * plan), the 7-day strip with one progress line, a coach message row (only when unread), the last 3
- * runs. The goal lives on the Me screen only. Desktop: two columns 2:1, the whole screen in one view.
+ * runs. The nearest goal gets a small countdown card; all goals live on the Me screen. Desktop: two columns 2:1, the whole screen in one view.
  */
 export function Home() {
   const navigate = useNavigate();
@@ -379,7 +380,7 @@ export function Home() {
         </GlassCard>
       ) : null}
 
-      {/* One column on a phone (Today, week, message, runs). From 1024px: main column (Today, runs) and a side column (week, message), 2:1. */}
+      {/* One column on a phone (Today, nearest goal, week, message, runs). From 1024px: main column (Today, runs) and a side column (week, message), 2:1. */}
       <div className="flex min-w-0 flex-col gap-[var(--g-space-section)] lg:grid lg:grid-cols-3 lg:items-start lg:gap-5" data-testid="home-layout">
         <div className="order-1 min-w-0 lg:col-span-2 lg:col-start-1 lg:row-start-1">
           <TodayCard
@@ -400,9 +401,10 @@ export function Home() {
         </div>
 
         <div className="contents lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
-          <HomeWeekStrip className="order-2" days={weekStrip} progress={weekProgress} />
+          <NearestGoalCard className="order-2" />
+          <HomeWeekStrip className="order-3" days={weekStrip} progress={weekProgress} />
           <CoachMessageRow
-            className="order-3"
+            className="order-4"
             items={coachMessages}
             onOpen={(key) => {
               const item = unreadThreads.find((entry) => entry.threadKey === key);
@@ -415,7 +417,7 @@ export function Home() {
         </div>
 
         <RecentRunsCard
-          className="order-4 lg:col-span-2 lg:col-start-1 lg:row-start-2"
+          className="order-5 lg:col-span-2 lg:col-start-1 lg:row-start-2"
           runs={recentWorkouts}
           onOpen={(workout) => openActivity(workout)}
           formatDay={(workout) => formatRelativeWorkoutDate(workout.localDate || workout.activityDate || workout.date)}

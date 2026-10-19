@@ -1,8 +1,8 @@
 // Pure helpers of the athlete "אימונים" screen (week rings, timeline nodes, month cells). No React, no
 // clock: callers pass `todayKey`. Status circles are always empty and neutral: the state is the outline
-// style plus a small glyph, never a colour.
-import { classifyWorkoutKind } from '../../utils/workoutKinds.ts';
-import type { AthleteWeek, WeekDay, WeekEntry } from '../../utils/athleteWeek.ts';
+// style plus a small glyph, never a colour. The month view colours a day by its workout type instead.
+import { classifyWorkoutKind, type WorkoutKind } from '../../utils/workoutKinds.ts';
+import { weekStartKey, type AthleteWeek, type WeekDay, type WeekEntry } from '../../utils/athleteWeek.ts';
 
 /** done ✓ · partial ½ · missed – (dashed) · planned (outline) · today (accent outline) · unplanned (small) · cancelled (faded). */
 export type NodeKind = 'done' | 'partial' | 'missed' | 'planned' | 'today' | 'unplanned' | 'cancelled';
@@ -91,6 +91,81 @@ export function getMonthCellNode(day: Pick<WeekDay, 'entries'>): { kind: NodeKin
   return { kind: getNodeKind(main), more: day.entries.length > 1 };
 }
 
+/** Workout type of a month day: the name decides; a run the coach did not plan is "unplanned". */
+export type DayKind = WorkoutKind | 'unplanned';
+
+/** Order of the types in the month's distance bar and its legend. */
+export const DAY_KIND_ORDER: readonly DayKind[] = ['easy', 'long', 'intervals', 'threshold', 'race', 'other', 'unplanned'];
+
+export function getDayKind(entry: Pick<WeekEntry, 'state' | 'title'>): DayKind {
+  return entry.state === 'extra' ? 'unplanned' : classifyWorkoutKind(entry.title);
+}
+
+export type MonthDayCell = {
+  kind: DayKind;
+  node: NodeKind;
+  /** Km run that day (all runs); the planned km while nothing is run yet. */
+  km: number;
+  /** True while the km is the plan, not a run. */
+  plannedOnly: boolean;
+  /** Share of the plan run on a partial day (0..1), else null. */
+  share: number | null;
+  /** An unplanned run next to the day's planned workout. */
+  extraRun: boolean;
+};
+
+/** One day of a month week card: its first live planned workout, else its first run. Null for a rest day. */
+export function getMonthDayCell(day: Pick<WeekDay, 'entries'>): MonthDayCell | null {
+  const { planned, extra } = splitDayEntries(day);
+  const main = planned.find((entry) => entry.state !== 'cancelled') ?? planned[0] ?? extra[0];
+  if (!main) return null;
+  const ranKm = round1(day.entries.reduce((sum, entry) => sum + runKm(entry), 0));
+  const share = main.state === 'partial' && main.plannedKm
+    ? Math.min(Math.max(runKm(main) / main.plannedKm, 0), 1)
+    : null;
+  return {
+    kind: getDayKind(main),
+    node: getNodeKind(main),
+    km: ranKm > 0 ? ranKm : round1(main.plannedKm ?? 0),
+    plannedOnly: !(ranKm > 0),
+    share,
+    extraRun: planned.length > 0 && extra.length > 0,
+  };
+}
+
+export type MonthOverview = {
+  /** Planned km run (planned workouts only). */
+  doneKm: number;
+  /** Planned km of the whole month. */
+  plannedKm: number;
+  /** Planned workouts done / planned workouts up to today. */
+  doneSessions: number;
+  sessions: number;
+  /** Km run in the month by type (unplanned runs included), largest types first in DAY_KIND_ORDER. */
+  byKind: Array<{ kind: DayKind; km: number }>;
+};
+
+/** The month card on top of the week cards: km against the whole plan and how the km split by type. */
+export function summarizeMonthPlan(weeks: ReadonlyArray<Pick<AthleteWeek, 'days'>>, monthKey: string, todayKey: string): MonthOverview {
+  const month = monthKey.slice(0, 7);
+  const days = weeks.flatMap((week) => week.days).filter((day) => day.dayKey.slice(0, 7) === month);
+  const entries = days.flatMap((day) => day.entries);
+  const planned = entries.filter((entry) => entry.assignedWorkoutId && entry.state !== 'cancelled');
+  const sofar = summarizeMonth(weeks, month, todayKey);
+  const totals = new Map<DayKind, number>();
+  for (const entry of entries) {
+    const km = runKm(entry);
+    if (km > 0) totals.set(getDayKind(entry), (totals.get(getDayKind(entry)) ?? 0) + km);
+  }
+  return {
+    doneKm: round1(planned.reduce((sum, entry) => sum + runKm(entry), 0)),
+    plannedKm: round1(planned.reduce((sum, entry) => sum + (entry.plannedKm ?? 0), 0)),
+    doneSessions: sofar.doneSessions,
+    sessions: sofar.sessions,
+    byKind: DAY_KIND_ORDER.filter((kind) => (totals.get(kind) ?? 0) > 0).map((kind) => ({ kind, km: round1(totals.get(kind) ?? 0) })),
+  };
+}
+
 /** Month summary: planned km run so far and planned workouts done, up to today. */
 export function summarizeMonth(weeks: ReadonlyArray<Pick<AthleteWeek, 'days'>>, monthKey: string, todayKey: string) {
   const month = monthKey.slice(0, 7);
@@ -108,9 +183,19 @@ export function nodeKindFromStatus(status: 'completed' | 'partial' | 'missed' | 
   return status === 'completed' ? 'done' : status;
 }
 
-export type MonthGroup<T> = { monthKey: string; items: T[]; km: number };
+// A milky pastel per calendar month (cycles every six months), so the month lines of the list read apart.
+const MONTH_ACCENTS = ['#9fe3c4', '#ffc39a', '#c9bff0', '#9ec5ff', '#f2a7e4', '#f5d58a'];
 
-/** History rows by calendar month, newest first ("אוקטובר 2026 · 9 ריצות · 86 ק"מ"). */
+/** "2026-10" -> its accent colour (October is pink, September blue). */
+export function monthAccent(monthKey: string): string {
+  const month = Number(monthKey.slice(5, 7));
+  return MONTH_ACCENTS[(Number.isFinite(month) ? month : 0) % MONTH_ACCENTS.length];
+}
+
+export type WeekGroup<T> = { weekStart: string; items: T[]; km: number };
+export type MonthGroup<T> = { monthKey: string; items: T[]; km: number; weeks: WeekGroup<T>[] };
+
+/** History rows by calendar month, newest first, and by week inside each month ("אוקטובר 2026 · 9 ריצות · 86 ק"מ"). */
 export function groupByMonth<T>(items: readonly T[], dayKeyOf: (item: T) => string, kmOf: (item: T) => number): MonthGroup<T>[] {
   const sorted = [...items].sort((a, b) => dayKeyOf(b).localeCompare(dayKeyOf(a)));
   const groups: MonthGroup<T>[] = [];
@@ -118,11 +203,21 @@ export function groupByMonth<T>(items: readonly T[], dayKeyOf: (item: T) => stri
     const monthKey = dayKeyOf(item).slice(0, 7);
     let group = groups[groups.length - 1];
     if (!group || group.monthKey !== monthKey) {
-      group = { monthKey, items: [], km: 0 };
+      group = { monthKey, items: [], km: 0, weeks: [] };
       groups.push(group);
     }
+    const km = Math.max(0, kmOf(item));
     group.items.push(item);
-    group.km = round1(group.km + Math.max(0, kmOf(item)));
+    group.km = round1(group.km + km);
+    // Weeks start on Sunday; a week across two months shows in both, each with its own runs.
+    const weekStart = weekStartKey(dayKeyOf(item));
+    let week = group.weeks[group.weeks.length - 1];
+    if (!week || week.weekStart !== weekStart) {
+      week = { weekStart, items: [], km: 0 };
+      group.weeks.push(week);
+    }
+    week.items.push(item);
+    week.km = round1(week.km + km);
   }
   return groups;
 }
