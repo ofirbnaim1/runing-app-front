@@ -10,6 +10,26 @@ export function isKeySession(assignment: KeySessionLike | null | undefined): boo
   return assignment?.isKeySession === true;
 }
 
+/**
+ * The ONE place for "quality and long workouts are key sessions by default" (mirrors the backend
+ * WorkoutTypes.IsKeyByDefault). Not key: easy, recovery, strides, runwalk, other.
+ */
+const KEY_WORKOUT_TYPES: ReadonlySet<string> = new Set([
+  'threshold', 'tempo', 'intervals', 'fartlek', 'progression', 'hills', 'marathon_pace', 'half_marathon', 'test', 'race', 'long',
+]);
+const KEY_CODE_PREFIXES: ReadonlySet<string> = new Set([
+  'THRS', 'TMPO', 'INTV', 'FRTK', 'PROG', 'HILL', 'MPCE', 'HALF', 'TEST', 'RACE', 'LONG',
+]);
+
+/** Default value of the key-session control for a workout type; an empty/other type falls back to the 4-letter code prefix. */
+export function isKeyByDefault(workoutType?: string | null, code?: string | null): boolean {
+  const type = (workoutType ?? '').trim();
+  if (type && type !== 'other') return KEY_WORKOUT_TYPES.has(type);
+  const prefix = (code ?? '').trim();
+  if (prefix.length < 4) return false;
+  return KEY_CODE_PREFIXES.has(prefix.slice(0, 4).toUpperCase()) && (prefix.length === 4 || !/\p{L}/u.test(prefix[4]));
+}
+
 /** The row-menu action for the current state. */
 export function getKeySessionMenuLabel(isKey: boolean): string {
   return isKey ? t('Unmark key session') : t('Mark as key session');

@@ -5,8 +5,29 @@ import {
   canToggleKeySession,
   describeKeySessionChange,
   getKeySessionMenuLabel,
+  isKeyByDefault,
   isKeySession,
 } from './key-session.ts';
+
+test('quality and long workouts are key by default, easy ones are not', () => {
+  for (const type of ['threshold', 'tempo', 'intervals', 'fartlek', 'progression', 'hills', 'marathon_pace', 'half_marathon', 'test', 'race', 'long']) {
+    assert.equal(isKeyByDefault(type), true, type);
+  }
+  for (const type of ['easy', 'recovery', 'strides', 'runwalk', 'other', '', null, undefined]) {
+    assert.equal(isKeyByDefault(type), false, String(type));
+  }
+  assert.equal(isKeyByDefault('easy', 'INTV'), false);
+});
+
+test('an empty or legacy type falls back to the code prefix', () => {
+  for (const code of ['THRS', 'TMPO', 'INTV', 'FRTK', 'PROG', 'HILL', 'MPCE', 'HALF', 'TEST', 'RACE', 'LONG', "INTV · 5×(1.5K+90')"]) {
+    assert.equal(isKeyByDefault('', code), true, code);
+    assert.equal(isKeyByDefault('other', code), true, code);
+  }
+  for (const code of ['EASY', 'RCVR', 'STRD', 'RNWK', 'LONGER', 'AB', '', null]) {
+    assert.equal(isKeyByDefault('', code), false, String(code));
+  }
+});
 
 test('only an explicit true is a key session', () => {
   assert.equal(isKeySession({ isKeySession: true }), true);

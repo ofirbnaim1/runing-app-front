@@ -1,4 +1,5 @@
 import { t, tn } from '../../i18n/i18n.ts';
+import { isKeyByDefault } from './key-session.ts';
 import type {
   ApplyTrainingPlanRequest,
   PlanningOwnershipInput,
@@ -100,7 +101,7 @@ export function newItemId(): string {
 }
 
 export type PlanWorkoutSource =
-  | { kind: 'template'; templateId: string }
+  | { kind: 'template'; templateId: string; workoutType?: string | null; code?: string | null }
   | { kind: 'inline'; inline: NonNullable<TrainingPlanItem['inline']> };
 
 export function addPlanItem(draft: PlanDraft, week: number, dayOfWeek: number, source: PlanWorkoutSource): PlanDraft {
@@ -113,7 +114,10 @@ export function addPlanItem(draft: PlanDraft, week: number, dayOfWeek: number, s
     templateId: source.kind === 'template' ? source.templateId : null,
     inline: source.kind === 'inline' ? source.inline : null,
     notes: '',
-    isKeySession: false,
+    // Quality and long workouts start as key sessions; the coach can untick it in the session details.
+    isKeySession: source.kind === 'template'
+      ? isKeyByDefault(source.workoutType, source.code)
+      : isKeyByDefault(source.inline.workoutType, source.inline.code),
   };
   return { ...draft, items: [...draft.items, item] };
 }
