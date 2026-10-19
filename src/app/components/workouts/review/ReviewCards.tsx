@@ -9,7 +9,6 @@ import type { StepBlock } from '../../../utils/plannedVsActualSummary';
 import type { PlanStepSpan } from '../../../utils/planOverlay';
 import {
   findFastestKm,
-  hardZoneTime,
   paceClock,
   readRecommendationDismissed,
   segmentStreamStats,
@@ -161,26 +160,19 @@ export function CoachNoteCard({ activityId, athleteEmail }: { activityId: string
 // ---- data tiles ----------------------------------------------------------------------------------------
 
 type TilesProps = {
-  avgPaceSeconds: number | null;
-  avgHr: number | null;
-  maxHr: number | null;
   cadence: number | null;
   elevationGain: number | null;
-  zoneSeconds?: number[] | null;
 };
 
-export function ReviewDataTiles({ avgPaceSeconds, avgHr, maxHr, cadence, elevationGain, zoneSeconds }: TilesProps) {
-  const hard = hardZoneTime(zoneSeconds);
+/** Coach only (2026-10-19): pace and HR moved to the summary card and the time in zones to the zones card. */
+export function ReviewDataTiles({ cadence, elevationGain }: TilesProps) {
   const tiles: Array<{ key: string; label: string; value: string; unit?: string }> = [];
-  if (avgPaceSeconds) tiles.push({ key: 'pace', label: t('Avg pace'), value: paceClock(avgPaceSeconds), unit: t('/km') });
-  if (avgHr) tiles.push({ key: 'hr', label: t('Avg / max HR'), value: maxHr ? `${Math.round(avgHr)} / ${Math.round(maxHr)}` : String(Math.round(avgHr)), unit: t('bpm') });
   if (cadence) tiles.push({ key: 'cad', label: t('Cadence'), value: String(Math.round(cadence)), unit: t('spm') });
   if (elevationGain != null) tiles.push({ key: 'climb', label: t('Climb'), value: String(Math.round(elevationGain)), unit: t('m') });
-  if (hard) tiles.push({ key: 'z4', label: t('Time in Z4+'), value: formatDuration(hard.seconds), unit: `${hard.percent}%` });
   if (tiles.length === 0) return null;
   return (
     <GlassCard as="section" padding="sm" className="min-w-0" aria-label={t('Run data')} data-testid="review-data-tiles">
-      <dl className="m-0 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+      <dl className="m-0 grid grid-cols-2 gap-3">
         {tiles.map((tile) => (
           <div key={tile.key} className="flex min-w-0 flex-col gap-0.5">
             <dt className="t-caption g-label">{tile.label}</dt>

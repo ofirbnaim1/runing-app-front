@@ -7,7 +7,6 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 test('the map is lazy-loaded MapLibre with OSM + terrain, no key, and a safe fallback', () => {
   const section = read('./WorkoutStreamsSection.tsx');
   const map = read('./WorkoutRouteMap.tsx');
-  const charts = read('./WorkoutStreamCharts.tsx');
   assert.ok(section.includes("lazy(() => import('./WorkoutRouteMap'))"), "missing: lazy(() => import('./WorkoutRouteMap'))");
   assert.doesNotMatch(section, /from 'maplibre-gl'|leaflet/i);
   assert.doesNotMatch(map, /leaflet/i);
@@ -19,8 +18,13 @@ test('the map is lazy-loaded MapLibre with OSM + terrain, no key, and a safe fal
   assert.ok(map.includes("Mapzen/AWS Open Data"), "missing: Mapzen/AWS Open Data");
   assert.ok(map.includes("setTerrain({ source: 'terrain-dem'"), "missing: setTerrain({ source: 'terrain-dem'");
   assert.ok(map.includes("type: 'hillshade'"), "missing: type: 'hillshade'");
-  assert.ok(map.includes("lineMetrics: true"), "missing: lineMetrics: true");
-  assert.ok(map.includes("line-gradient"), "missing: line-gradient");
+  // Sketch A: one plain route line; the run so far, the selected stretch and its two ends are drawn over it.
+  assert.doesNotMatch(map, /lineMetrics|line-gradient/);
+  assert.ok(map.includes("const PROGRESS_SOURCE = 'route-progress'"), "missing: progress line");
+  assert.ok(map.includes("const RANGE_SOURCE = 'route-range'"), "missing: range line");
+  assert.ok(map.includes("t('Segment start')") && map.includes("t('Segment end')"), "missing: range end markers");
+  // A zoom fits the map to the stretch and back to the whole route, keeping the 3D tilt.
+  assert.match(map, /fitBounds\(/);
   assert.ok(map.includes("cooperativeGestures: true"), "missing: cooperativeGestures: true");
   assert.ok(map.includes("NavigationControl({ visualizePitch: true"), "missing: NavigationControl({ visualizePitch: true");
   assert.ok(map.includes("FullscreenControl"), "missing: FullscreenControl");
@@ -29,16 +33,15 @@ test('the map is lazy-loaded MapLibre with OSM + terrain, no key, and a safe fal
   assert.doesNotMatch(map, /apikey|access_token|api_key/i);
 });
 
-test('the chart scrub drives the map marker through the section', () => {
+test('the strips drive the map through the section, for the athlete and the coach alike', () => {
   const section = read('./WorkoutStreamsSection.tsx');
-  const charts = read('./WorkoutStreamCharts.tsx');
-  assert.ok(section.includes("onScrub={setScrubIndex}"), "missing: onScrub={setScrubIndex}");
-  assert.ok(section.includes("scrubIndex={scrubIndex}"), "missing: scrubIndex={scrubIndex}");
-  assert.ok(charts.includes("onScrub"), "missing: onScrub");
-  assert.ok(charts.includes("OVERLAY_STORAGE_KEY"), "missing: OVERLAY_STORAGE_KEY");
-  assert.ok(charts.includes("stream-elevation-area"), "missing: stream-elevation-area");
-  assert.ok(charts.includes("aria-pressed={on}"), "missing: aria-pressed={on}");
-  assert.ok(charts.includes("localStorage"), "missing: localStorage");
+  const card = read('./WorkoutRouteData.tsx');
+  assert.ok(section.includes('<WorkoutRouteData'), 'missing: the route-and-data card');
+  assert.ok(section.includes('renderMap={(view) =>'), 'missing: the map render slot');
+  assert.doesNotMatch(section, /hideAnalysis|WorkoutStreamCharts|setScrubIndex/);
+  assert.ok(card.includes('{map}'), 'missing: the map inside the card');
+  assert.ok(card.includes('id="stream-chart-heading"'), 'missing: the card heading the section is labelled by');
+  assert.ok(card.includes("fill={COLORS.elevation} fillOpacity={0.16}"), 'missing: the elevation area');
 });
 
 test('the streams endpoint and weekly zones are wired', () => {
@@ -57,30 +60,28 @@ test('the section shows loading, error with retry and empty states', () => {
   assert.match(section, /No route or charts for this run/);
 });
 
-test('the stream chart reads cleanly: values only in the readout, five distinct hues, touch capture released', () => {
-  const charts = read('./WorkoutStreamCharts.tsx');
+test('the strips read cleanly: four distinct milky hues, touch capture released, a left-to-right axis', () => {
+  const card = read('./WorkoutRouteData.tsx');
   const section = read('./WorkoutStreamsSection.tsx');
-  // The legend chips carry a colour tint, not numbers; the readout bar carries every value, cadence included.
-  assert.ok(charts.includes('chipTint(COLORS[metric])'), 'missing: chipTint on the active chip');
-  assert.doesNotMatch(charts, /\{ltr\(rangeText\(entry\)\)\}/);
-  assert.ok(charts.includes("key: 'cadence', label: t('Cadence')"), 'missing: cadence readout cell');
-  assert.doesNotMatch(charts, /Pace axis is inverted/);
-  // One hue per metric: orchid, coral, sand, mint, sky.
-  const colours = /COLORS: Record<OverlayMetric, string> = \{ pace: '([^']+)', hr: '([^']+)', elevation: '([^']+)', grade: '([^']+)', cadence: '([^']+)' \}/.exec(charts);
+  // Values sit beside each strip name; there is no axis note to read.
+  assert.doesNotMatch(card, /Pace axis is inverted|faster is higher/i);
+  assert.ok(card.includes("cadence: tk('Cadence')"), 'missing: cadence strip');
+  // One hue per metric: orchid, coral, sand, sky; grade is mint.
+  const colours = /COLORS: Record<StripMetric \| 'grade', string> = \{ pace: '([^']+)', hr: '([^']+)', elevation: '([^']+)', cadence: '([^']+)', grade: '([^']+)' \}/.exec(card);
   assert.ok(colours, 'missing: COLORS table');
   assert.equal(new Set(colours.slice(1)).size, 5, 'two metrics share a colour');
-  // A lifted finger, a browser-initiated cancel or a lost capture releases the drag so the next touch scrubs again;
-  // switching a metric or the x axis drops the scrub and releases any held pointer, so the chart never sticks.
-  assert.ok(charts.includes('onPointerUp={handleUp}'), 'missing: onPointerUp');
-  assert.ok(charts.includes('onPointerCancel={handleUp}'), 'missing: onPointerCancel');
-  assert.ok(charts.includes('onLostPointerCapture={handleUp}'), 'missing: onLostPointerCapture');
-  assert.ok(charts.includes('releasePointerCapture'), 'missing: releasePointerCapture');
-  assert.match(charts, /releaseDrag\(\);\s*emit\(null\);\s*setStored\(next\)/);
-  assert.match(charts, /releaseDrag\(\);\s*emit\(null\);\s*setMode\(next\)/);
+  // A lifted finger, a browser-initiated cancel or a lost capture releases the drag so the next touch works again;
+  // switching the tool or the x axis releases any held pointer, so the strips never stick.
+  assert.ok(card.includes('onPointerUp={handleUp}'), 'missing: onPointerUp');
+  assert.ok(card.includes('onPointerCancel={handleCancel}'), 'missing: onPointerCancel');
+  assert.ok(card.includes('onLostPointerCapture={handleCancel}'), 'missing: onLostPointerCapture');
+  assert.ok(card.includes('releasePointerCapture'), 'missing: releasePointerCapture');
+  assert.match(card, /releaseDrag\(\);\s*setMode\(next\)/);
+  assert.match(card, /releaseDrag\(\);\s*setTool\(next\)/);
   // The distance axis stays left to right inside the right-to-left page.
-  assert.match(charts, /<div ref=\{boxRef\} dir="ltr"/);
-  // The chart falls back to the default selection instead of disappearing.
-  assert.ok(charts.includes('build(resolveSelection(null, available))'), 'missing: selection fallback');
+  assert.match(card, /ref=\{hostRef\}\s+dir="ltr"/);
+  // A run without stream samples says so instead of drawing empty strips.
+  assert.ok(card.includes("t('No pace, heart-rate or elevation samples for this run.')"), 'missing: empty strips message');
   // Splits: every column starts at the same edge (text-align: start, tabular digits); zones carry their bpm range per row.
   assert.ok(section.includes('<th className={th}>{t(\'Pace\')}</th>'), 'missing: start-aligned pace header');
   assert.ok(section.includes("const th = 'py-2 pe-2 text-start align-bottom';"), 'missing: start-aligned header class');

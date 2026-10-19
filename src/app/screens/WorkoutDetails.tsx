@@ -237,19 +237,24 @@ export function WorkoutDetails() {
   const reviewChip = !reviewMode ? null : isAthlete
     ? (reviewedAt ? <ToneBadge tone="good" className="self-start"><CheckCircle2 aria-hidden="true" className="h-3.5 w-3.5" />{t('Reviewed by the coach')}</ToneBadge> : null)
     : <ToneBadge tone={reviewedAt ? 'good' : 'partial'} className="self-start">{reviewedAt ? t('Reviewed') : t('Waiting for review')}</ToneBadge>;
-  const feedbackSlot = canGiveFeedback ? (
-    <AthleteFeedbackChip
-      activityId={workout.activityId}
-      feedback={workout.athleteFeedback}
-      autoOpen={Boolean(routeState?.focusFeedback) || location.hash === `#${FEEDBACK_CARD_ID}`}
-      onSaved={(saved) => setWorkout((current) => (current ? { ...current, athleteFeedback: saved } : current))}
-    />
-  ) : (
-    <AthleteFeedbackReadOnlyCard feedback={workout.athleteFeedback} />
-  );
+  // The athlete's "How did it feel?" and "Share" are links in the date row (approved 2026-10-19); the coach reads the feedback card.
+  const feedbackSlot = canGiveFeedback ? null : <AthleteFeedbackReadOnlyCard feedback={workout.athleteFeedback} />;
+  // Spaced, not dot-separated: when the pair wraps to its own line no separator is left hanging at a line end.
+  const metaActions = canGiveFeedback ? (
+    <span className="inline-flex flex-wrap items-center gap-x-4 gap-y-1 ms-1.5" data-testid="run-meta-actions">
+      <AthleteFeedbackChip
+        variant="link"
+        activityId={workout.activityId}
+        feedback={workout.athleteFeedback}
+        autoOpen={Boolean(routeState?.focusFeedback) || location.hash === `#${FEEDBACK_CARD_ID}`}
+        onSaved={(saved) => setWorkout((current) => (current ? { ...current, athleteFeedback: saved } : current))}
+      />
+      <ShareRunButton variant="link" workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
+    </span>
+  ) : null;
 
   const streamSections = describeStreamSections(streamState);
-  const chartAnchor: ActivityAnchor[] = streamSections.analysis || streamState.status === 'loading' ? [{ key: 'analysis', id: ACTIVITY_SECTION_IDS.analysis, label: t('Chart') }] : [];
+  const chartAnchor: ActivityAnchor[] = (streamSections.analysis || streamState.status === 'loading') ? [{ key: 'analysis', id: ACTIVITY_SECTION_IDS.analysis, label: t('Chart') }] : [];
   const segmentsAnchor: ActivityAnchor[] = streamSections.splits || (isActualOnly && workout.laps.length > 0) ? [{ key: 'segments', id: ACTIVITY_SECTION_IDS.segments, label: t('Segments') }] : [];
   const anchors: ActivityAnchor[] = [
     { key: 'summary', id: ACTIVITY_SECTION_IDS.summary, label: t('Summary') },
@@ -270,10 +275,10 @@ export function WorkoutDetails() {
             <span className="flex min-w-0 flex-col gap-2">
               {statusTag || reviewChip ? <span className="flex flex-wrap items-center gap-2">{statusTag}{reviewChip}</span> : null}
               {isAthlete ? null : <AthleteIdentity athlete={coachAthlete} email={athleteEmail} />}
-              <span className="t-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{dateText}{startTime ? ` · ${startTime}` : ''}</span>{sport ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{sport}</span></> : null}{matchSourceLabel ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}</span>
+              <span className="t-small g-sub flex flex-wrap items-center gap-x-2.5 gap-y-1"><span className="inline-flex items-center gap-1.5"><CalendarDays aria-hidden="true" className="h-4 w-4 text-g-muted" />{dateText}{startTime ? ` · ${startTime}` : ''}</span>{sport ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{sport}</span></> : null}{matchSourceLabel && !canGiveFeedback ? <><span aria-hidden="true" className="g-dot h-1 w-1" /><span>{matchSourceLabel}</span></> : null}{metaActions}</span>
             </span>
           )}
-          actions={(
+          actions={canGiveFeedback ? undefined : (
             <>
               {canMarkReviewed ? (
                 <button type="button" className={reviewedAt ? 'g-btn g-btn-sm' : 'g-btn g-btn-accent g-btn-sm'} onClick={() => toggleReviewed(!reviewedAt)} disabled={reviewSaving} aria-pressed={Boolean(reviewedAt)} data-testid="mark-reviewed">

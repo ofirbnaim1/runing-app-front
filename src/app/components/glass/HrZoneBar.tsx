@@ -13,11 +13,13 @@ export type HrZoneBarProps = {
   ariaLabel?: string;
   /** Optional bpm range per zone (index 0 = Z1), shown muted next to the zone name. */
   ranges?: ReadonlyArray<string | null | undefined>;
+  /** Add each zone's share of the total time (whole percents that sum to 100) after its duration. */
+  showPercent?: boolean;
   className?: string;
 };
 
 /** Five-zone heart-rate bar (Recovery, Easy, Steady, Threshold, VO2max) with an optional legend. */
-export function HrZoneBar({ minutes, showLegend = true, height = 10, ariaLabel, ranges, className }: HrZoneBarProps) {
+export function HrZoneBar({ minutes, showLegend = true, height = 10, ariaLabel, ranges, showPercent = false, className }: HrZoneBarProps) {
   const { totalMinutes, zones } = computeZoneShares(minutes);
   const label = ariaLabel ?? t('Time in heart-rate zones');
   const summary = zones.map((zone) => `Z${zone.zone} ${t(zone.name)} ${formatZoneDuration(zone.minutes)} (${zone.percent}%)`).join(', ');
@@ -38,7 +40,12 @@ export function HrZoneBar({ minutes, showLegend = true, height = 10, ariaLabel, 
                 <span className="truncate">Z{zone.zone} {t(zone.name)}</span>
                 {ranges?.[zone.zone - 1] ? <span className="g-muted shrink-0 whitespace-nowrap">{ranges[zone.zone - 1]}</span> : null}
               </span>
-              <span className="g-num shrink-0">{formatZoneDuration(zone.minutes)}</span>
+              {showPercent ? (
+                <span className="flex shrink-0 items-center">
+                  <span className="g-num min-w-[2.6rem] text-end">{formatZoneDuration(zone.minutes)}</span>
+                  <span className="g-num g-muted min-w-[3rem] text-end" data-testid={`hr-zone-percent-${zone.zone}`}><bdi dir="ltr">{zone.percent}%</bdi></span>
+                </span>
+              ) : <span className="g-num shrink-0">{formatZoneDuration(zone.minutes)}</span>}
             </li>
           ))}
         </ul>
