@@ -45,12 +45,51 @@ export type ReviewPillars = {
   consistency: number | null;
   /** Half the spread of the rep paces in seconds (shown as ±6″). */
   consistencySeconds: number | null;
+  /** Progression runs only (replaces consistency): segments faster than the one before and inside their own target. */
+  progression?: { done: number; total: number } | null;
 };
 
 /** ±2″ scores 100, ±10″ scores 0 (same rule as the server, rules v4). */
 export function consistencyScoreFromSeconds(seconds: number | null | undefined): number | null {
   if (!finite(seconds)) return null;
   return Math.round(clamp(((10 - seconds) / 8) * 100, 0, 100));
+}
+
+function pacedWork(blocks: ReadonlyArray<StepBlock>) {
+  return blocks.filter((block) => block.kind === 'work' && !block.oneSided && block.targetUnit === 'pace' && finite(block.targetFast) && finite(block.targetSlow));
+}
+
+function targetMid(block: StepBlock) {
+  return ((block.targetFast as number) + (block.targetSlow as number)) / 2;
+}
+
+/** True when every paced work segment has the same target (a plain repeat such as 5×1 km). */
+export function sameWorkTargets(blocks: ReadonlyArray<StepBlock>): boolean {
+  const work = pacedWork(blocks);
+  return work.every((block) => Math.abs(targetMid(block) - targetMid(work[0])) < 1);
+}
+
+/**
+ * A progression run: the workout type says so (PROG), or two paced work segments at least and every
+ * target faster than the one before (3:50, 3:45, 3:40, 3:35).
+ */
+export function isProgressionRun(blocks: ReadonlyArray<StepBlock>, typeIsProgression = false): boolean {
+  const work = pacedWork(blocks);
+  if (work.length < 2) return false;
+  if (typeIsProgression) return true;
+  return work.every((block, index) => index === 0 || targetMid(block) < targetMid(work[index - 1]) - 0.5);
+}
+
+/** Segments inside their own target and faster than the segment before (the first one: inside its target). */
+export function progressionSteps(blocks: ReadonlyArray<StepBlock>): { done: number; total: number } {
+  const work = blocks.filter((block) => block.kind === 'work' && !block.oneSided);
+  let done = 0;
+  work.forEach((block, index) => {
+    const previous = work[index - 1];
+    const faster = !previous || (finite(block.actualPaceSeconds) && finite(previous.actualPaceSeconds) && block.actualPaceSeconds < previous.actualPaceSeconds);
+    if (block.status === 'in_range' && faster) done += 1;
+  });
+  return { done, total: work.length };
 }
 
 /** Half the spread between the fastest and slowest work rep (two reps at least), in whole seconds. */
@@ -60,16 +99,37 @@ export function repSpreadSeconds(blocks: ReadonlyArray<StepBlock>): number | nul
   return Math.round((Math.max(...paces) - Math.min(...paces)) / 2);
 }
 
-/** Server v4 components when present; otherwise the older accuracy fields and a spread computed here. */
-export function buildReviewPillars(compliance: WorkoutComplianceDto | null | undefined, blocks: ReadonlyArray<StepBlock>): ReviewPillars {
+/**
+ * Server v4 components when present; otherwise the older accuracy fields and a spread computed here.
+ * A progression run has no consistency (the spread is the point of it): it gets the progression count instead.
+ * The client-side spread is only a fallback for reps that share one target.
+ */
+export function buildReviewPillars(compliance: WorkoutComplianceDto | null | undefined, blocks: ReadonlyArray<StepBlock>, progression = false): ReviewPillars {
   const c: WorkoutComplianceDto = compliance ?? {};
   const pace = finite(c.paceScore) ? Math.round(c.paceScore) : finite(c.paceAccuracy) ? Math.round(clamp(c.paceAccuracy * 100, 0, 100)) : null;
   const completion = finite(c.completionScore)
     ? Math.round(c.completionScore)
     : finite(c.stepsCompleted) && finite(c.stepsCount) && c.stepsCount > 0 ? Math.round(clamp((c.stepsCompleted / c.stepsCount) * 100, 0, 100)) : null;
-  const consistencySeconds = finite(c.consistencySeconds) ? Math.round(c.consistencySeconds) : repSpreadSeconds(blocks);
+  if (progression) return { pace, completion, consistency: null, consistencySeconds: null, progression: progressionSteps(blocks) };
+  const consistencySeconds = finite(c.consistencySeconds) ? Math.round(c.consistencySeconds) : sameWorkTargets(blocks) ? repSpreadSeconds(blocks) : null;
   const consistency = finite(c.consistencyScore) ? Math.round(c.consistencyScore) : consistencyScoreFromSeconds(consistencySeconds);
-  return { pace, completion, consistency, consistencySeconds };
+  return { pace, completion, consistency, consistencySeconds, progression: null };
+}
+
+/**
+ * Planned duration for "of ~1:31:00": timed steps as planned plus distance steps at their target pace
+ * (the middle of the range). Null when a distance step has no pace target; `approximate` when any step was estimated.
+ */
+export function estimatePlannedSeconds(blocks: ReadonlyArray<StepBlock>): { seconds: number; approximate: boolean } | null {
+  let seconds = 0;
+  let approximate = false;
+  for (const block of blocks) {
+    if (block.plannedTimeSeconds != null) { seconds += block.plannedTimeSeconds; continue; }
+    if (block.plannedDistanceKm == null || block.targetUnit !== 'pace' || !finite(block.targetFast) || !finite(block.targetSlow)) return null;
+    seconds += block.plannedDistanceKm * targetMid(block);
+    approximate = true;
+  }
+  return seconds > 0 ? { seconds: Math.round(seconds), approximate } : null;
 }
 
 export function pillarTone(value: number | null | undefined): ReviewTone {
@@ -85,10 +145,19 @@ function workBlocks(blocks: ReadonlyArray<StepBlock>) {
 }
 
 /** The sentence under the ring, always with numbers. */
-export function buildReviewSentence(blocks: ReadonlyArray<StepBlock>, pillars: ReviewPillars): string {
+export function buildReviewSentence(blocks: ReadonlyArray<StepBlock>, pillars: ReviewPillars, volume?: { plannedKm: number | null; actualKm: number | null }): string {
   const work = workBlocks(blocks);
   const notRun = work.filter((block) => block.status === 'not_run').length;
-  const volumeDone = pillars.completion != null && pillars.completion >= 100;
+  // Completion is scored on the work segments only, so "in full" also needs the distance (a short cool-down is not full).
+  const distanceShort = volume?.plannedKm != null && volume.actualKm != null && volume.actualKm < volume.plannedKm * 0.95;
+  const volumeDone = pillars.completion != null && pillars.completion >= 100 && !distanceShort;
+  if (pillars.progression && work.length >= 2) {
+    const inRange = work.filter((block) => block.status === 'in_range').length;
+    if (notRun > 0) return t('{done} of {total} segments were run.', { done: work.length - notRun, total: work.length });
+    return pillars.progression.done === work.length
+      ? t('{inRange} of {total} segments in range, each faster than the one before.', { inRange, total: work.length })
+      : t('{inRange} of {total} segments in the target range.', { inRange, total: work.length });
+  }
   const tail = volumeDone ? ` ${t('The volume was completed in full.')}` : '';
   if (work.length >= 2) {
     if (notRun > 0) return t('{done} of {total} reps were run.', { done: work.length - notRun, total: work.length });
@@ -118,11 +187,23 @@ export function buildReviewSentence(blocks: ReadonlyArray<StepBlock>, pillars: R
   return volumeDone ? t('The volume was completed in full.') : '';
 }
 
-/** "Rep 3:57 · target 3:55–4:00" badge text, null without a pace target on the reps. */
-export function repPaceBadge(actualSeconds: number | null, fast: number | null, slow: number | null): string | null {
-  if (!finite(actualSeconds) || !finite(fast) || !finite(slow)) return null;
-  const target = Math.round(fast) === Math.round(slow) ? paceClock(fast) : `${paceClock(fast)}–${paceClock(slow)}`;
-  return t('Rep {pace} · target {target}', { pace: paceClock(actualSeconds), target });
+/**
+ * Badge beside the grade: "Main segment 3:42 avg" (distance-weighted pace of the work segments), or the actual
+ * path of a progression, "Main segment 3:49 → 3:34". Null without paced work segments.
+ */
+export function mainSegmentBadge(blocks: ReadonlyArray<StepBlock>, progression: boolean): string | null {
+  const work = blocks.filter((block) => block.kind === 'work' && !block.oneSided && finite(block.actualPaceSeconds));
+  if (work.length === 0 || pacedWork(blocks).length === 0) return null;
+  if (progression && work.length >= 2) {
+    return t('Main segment {from} → {to}', { from: paceClock(work[0].actualPaceSeconds), to: paceClock(work[work.length - 1].actualPaceSeconds) });
+  }
+  let km = 0;
+  let seconds = 0;
+  for (const block of work) {
+    if (block.actualDistanceKm != null && block.actualTimeSeconds != null) { km += block.actualDistanceKm; seconds += block.actualTimeSeconds; }
+  }
+  const pace = km > 0 ? seconds / km : work[0].actualPaceSeconds;
+  return t('Main segment {pace} avg', { pace: paceClock(pace) });
 }
 
 // ---- stream helpers ------------------------------------------------------------------------------------
@@ -202,9 +283,12 @@ function spanOf(spans: ReadonlyArray<PlanStepSpan> | undefined, stepIndex: numbe
 }
 
 /** "Reps 2–4" / "Rep 3" from rep numbers (consecutive runs only; otherwise a list). */
-function repRangeLabel(numbers: number[]): string {
-  if (numbers.length === 1) return t('Rep {number}', { number: numbers[0] });
+function repRangeLabel(numbers: number[], segments = false): string {
+  if (numbers.length === 1) return segments ? t('Segment {number}', { number: numbers[0] }) : t('Rep {number}', { number: numbers[0] });
   const consecutive = numbers.every((n, i) => i === 0 || n === numbers[i - 1] + 1);
+  if (segments) {
+    return consecutive ? t('Segments {from}–{to}', { from: numbers[0], to: numbers[numbers.length - 1] }) : t('Segments {list}', { list: numbers.join(', ') });
+  }
   return consecutive ? t('Reps {from}–{to}', { from: numbers[0], to: numbers[numbers.length - 1] }) : t('Reps {list}', { list: numbers.join(', ') });
 }
 
@@ -292,15 +376,18 @@ export function buildInsights(context: InsightContext): ReviewInsights {
   // Good: reps in range.
   const inRangeReps = judged.filter((block) => block.status === 'in_range').map((block) => block.repNumber).filter(finite);
   const spread = pillars.consistencySeconds;
+  // Segments of a progression or a tempo run are "segments", not "reps".
+  const segmentWords = judged.some((block) => block.workLabel === 'segment');
   if (inRangeReps.length >= 2) {
-    const label = repRangeLabel(inRangeReps);
-    const text = inRangeReps.length === judged.length ? t('every rep inside the target range.') : t('inside the target range.');
-    good.push({ id: 'reps_in_range', side: 'good', title: inRangeReps.length === judged.length ? t('All reps in range:') : `${label}:`, text });
+    const label = repRangeLabel(inRangeReps, segmentWords);
+    const all = inRangeReps.length === judged.length;
+    const text = all ? (segmentWords ? t('every segment inside its target range.') : t('every rep inside the target range.')) : t('inside the target range.');
+    good.push({ id: 'reps_in_range', side: 'good', title: all ? (segmentWords ? t('All segments in range:') : t('All reps in range:')) : `${label}:`, text });
   }
   // Good: negative split (every rep faster than the one before, all in range; three reps at least).
   const paces = judged.map((block) => block.actualPaceSeconds);
   if (judged.length >= 3 && judged.every((block) => block.status === 'in_range') && paces.every((pace, i) => i === 0 || (finite(pace) && finite(paces[i - 1]) && pace < (paces[i - 1] as number)))) {
-    good.unshift({ id: 'negative_split', side: 'good', title: t('Negative split:'), text: t('every rep faster than the one before, all inside the range.') });
+    good.unshift({ id: 'negative_split', side: 'good', title: t('Negative split:'), text: segmentWords ? t('every segment faster than the one before, all inside their range.') : t('every rep faster than the one before, all inside the range.') });
   }
   // Good: high consistency.
   if (finite(spread) && spread <= 2 && work.length >= 2) {

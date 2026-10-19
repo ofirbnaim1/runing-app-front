@@ -11,6 +11,8 @@ export const todayHe: Dictionary = {
   "Remind": "תזכורת",
   "Metric to approve": "מדד לאישור",
   "Race to approve": "מרוץ לאישור",
+  "Workout to review": "אימון לבדיקה",
+  "Review the workout": "בדיקת האימון",
   "Everything is handled": "הכול מטופל",
   "Metric updates could not be loaded.": "לא ניתן היה לטעון עדכוני מדדים.",
   "Mark handled: {name}": "סימון כטופל: {name}",

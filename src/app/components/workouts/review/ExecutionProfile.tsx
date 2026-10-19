@@ -1,5 +1,7 @@
-// The planned profile bar "filled" by the run (approved sketch, section 03): the plan stays as a dashed ghost,
-// the execution fills it (taller = faster), a marker above each judged block and an HR-zone ribbon below.
+// The planned profile bar "filled" by the run (approved sketch, section 03; v3 fixes 2026-10-19): the plan is a
+// dashed outline drawn over the fill (visible even when the run matched it), the execution fills it (taller = faster;
+// a step done in part fills only its share), a marker above each judged block, names under the blocks and an
+// HR-zone ribbon below.
 import { useEffect, useMemo, useState } from 'react';
 import type { WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../../../api/contracts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary';
@@ -15,6 +17,7 @@ const PX_PER_SECOND = 2.4;
 const MAX_SHIFT_SECONDS = 15;
 
 const RECOVERY_COLOR = 'rgba(147, 164, 255, 0.45)';
+const PLAN_OUTLINE = 'color-mix(in srgb, var(--g-text) 62%, transparent)';
 
 export function blockColor(block: Pick<StepBlock, 'kind' | 'oneSided'>): string {
   if (block.kind === 'recovery') return RECOVERY_COLOR;
@@ -40,9 +43,10 @@ export function fillHeight(block: StepBlock): number {
 
 export type BlockMark = { glyph: string; tone: 'good' | 'partial' | 'bad' } | null;
 
-/** ✓ in range, ▲3″ faster / ▼4″ slower (pace), ▲/▼ bpm (HR), ✕ not run. Easy and recovery blocks only when off. */
+/** ✓ in range, ▲3″ faster / ▼4″ slower (pace), ▲/▼ bpm (HR), ✕ not run, "partial" for a step done in part. Easy and recovery blocks only when off. */
 export function blockMark(block: StepBlock): BlockMark {
   if (block.status === 'not_run') return block.kind === 'work' ? { glyph: '✕', tone: 'bad' } : null;
+  if (block.partial) return { glyph: t('Partial'), tone: 'partial' };
   if (block.status === 'none' || block.deviation == null) return null;
   const quiet = block.kind !== 'work' || block.oneSided;
   const rounded = Math.round(block.deviation);
@@ -57,8 +61,31 @@ export function blockName(block: StepBlock): string {
     case 'warmup': return t('Warm-up');
     case 'cooldown': return t('Cool-down');
     case 'recovery': return t('Recovery');
-    default: return block.repNumber != null && !block.oneSided ? t('Rep {number}', { number: block.repNumber }) : t('Main segment');
+    default:
+      if (block.repNumber == null || block.oneSided) return t('Main segment');
+      return block.workLabel === 'segment' ? t('Segment {number}', { number: block.repNumber }) : t('Rep {number}', { number: block.repNumber });
   }
+}
+
+/** Short name under a block: "Warm-up", the rep or segment number, "Cool-down"; nothing for recoveries. */
+export function blockShortLabel(block: StepBlock): string {
+  switch (block.kind) {
+    case 'warmup': return t('Warm-up');
+    case 'cooldown': return t('Cool-down');
+    case 'recovery': return '';
+    default: return block.repNumber != null && !block.oneSided ? String(block.repNumber) : t('Main segment');
+  }
+}
+
+/** "Done in part · 1.9 of 5 km" (or by time for a timed step). */
+export function describePartial(block: StepBlock): string {
+  if (block.plannedDistanceKm != null && block.actualDistanceKm != null) {
+    return t('Done in part · {done} of {total} km', { done: formatDistanceValue(block.actualDistanceKm), total: formatDistanceValue(block.plannedDistanceKm) });
+  }
+  if (block.plannedTimeSeconds != null && block.actualTimeSeconds != null) {
+    return t('Done in part · {done} of {total}', { done: formatDuration(block.actualTimeSeconds), total: formatDuration(block.plannedTimeSeconds) });
+  }
+  return t('Done in part');
 }
 
 export function formatBlockTarget(block: Pick<StepBlock, 'targetUnit' | 'targetFast' | 'targetSlow' | 'oneSided'>): string | null {
@@ -71,6 +98,7 @@ export function formatBlockTarget(block: Pick<StepBlock, 'targetUnit' | 'targetF
 /** "✓ in range" / "3″ faster" / "not run" for a block. */
 export function describeBlockResult(block: StepBlock): string {
   if (block.status === 'not_run') return t('Not done');
+  if (block.partial) return describePartial(block);
   if (block.deviation == null) return '';
   const rounded = Math.round(block.deviation);
   if (rounded === 0) return t('✓ in range');
@@ -111,8 +139,16 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
   const shown = blocks.find((block) => block.stepIndex === shownIndex) ?? null;
   const gap = blocks.length > 24 ? 2 : 3;
 
+  const workCount = blocks.filter((block) => block.kind === 'work').length;
+  const numberEvery = Math.max(1, Math.ceil(workCount / 12));
+  const anyPartial = blocks.some((block) => block.partial);
+
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="execution-profile">
+      <p className="m-0 flex items-center gap-2 t-small text-g-text-2" data-testid="execution-hint">
+        <span aria-hidden="true" className="grid size-5 flex-none place-content-center rounded-full border-[1.5px] border-g-accent t-caption font-bold leading-none text-g-accent">i</span>
+        {t('Tap a block to see its data')}
+      </p>
       <div className="flex w-full min-w-0 items-end" style={{ height: BAR_HEIGHT, gap }} role="group" aria-label={t('Plan vs execution by segment')}>
         {blocks.map((block, index) => {
           const color = blockColor(block);
@@ -136,14 +172,16 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
               onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(block.stepIndex); }}
               onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(null); }}
             >
-              {/* plan ghost */}
-              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 rounded-[7px] border-[1.5px] border-dashed" style={{ height: plan, borderColor: color, background: `color-mix(in srgb, ${color} 16%, transparent)` }} />
-              {/* execution fill */}
+              {/* plan area (tint under the fill) */}
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 rounded-[7px]" style={{ height: plan, background: `color-mix(in srgb, ${color} 16%, transparent)` }} />
+              {/* execution fill; a step done in part fills only its share, from the start side */}
               <span
                 aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 rounded-[7px] transition-[height] duration-500 ease-out motion-reduce:transition-none"
-                style={{ height: grown ? fill : 0, background: color, transitionDelay: `${Math.min(index * 30, 400)}ms`, opacity: active ? 1 : 0.92 }}
+                className="absolute bottom-0 start-0 rounded-[7px] transition-[height] duration-500 ease-out motion-reduce:transition-none"
+                style={{ height: grown ? fill : 0, width: block.partial && block.completionShare != null ? `${Math.max(8, Math.round(block.completionShare * 100))}%` : '100%', background: color, transitionDelay: `${Math.min(index * 30, 400)}ms`, opacity: active ? 1 : 0.92 }}
               />
+              {/* plan outline, over the fill so the plan shows even where the run matched it */}
+              <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 rounded-[7px] border-[1.5px] border-dashed" style={{ height: plan, borderColor: PLAN_OUTLINE }} />
               {mark ? (
                 <span
                   aria-hidden="true"
@@ -157,6 +195,21 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
           );
         })}
       </div>
+      <div className="flex w-full min-w-0" style={{ gap }} aria-hidden="true" data-testid="execution-block-labels">
+        {blocks.map((block) => {
+          const text = blockShortLabel(block);
+          const hideNumber = block.kind === 'work' && block.repNumber != null && (block.repNumber - 1) % numberEvery !== 0;
+          return (
+            <span
+              key={block.key}
+              className={cn('min-w-0 truncate text-center t-caption', block.stepIndex === shownIndex ? 'font-semibold text-g-text' : 'text-g-muted', block.kind === 'work' && 'g-num')}
+              style={{ flexGrow: Math.max(block.widthPercent, 0.5), flexBasis: 0 }}
+            >
+              {hideNumber ? '' : text}
+            </span>
+          );
+        })}
+      </div>
       {hasRibbon ? (
         <div className="flex w-full min-w-0" style={{ height: 8, gap }} aria-hidden="true" data-testid="execution-hr-ribbon">
           {blocks.map((block) => {
@@ -165,18 +218,19 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
           })}
         </div>
       ) : null}
-      <ProfileKeys hasRibbon={hasRibbon} />
+      <ProfileKeys hasRibbon={hasRibbon} hasPartial={anyPartial} />
       {shown ? <SegmentPanel block={shown} stats={stats.get(shown.stepIndex)} /> : null}
     </div>
   );
 }
 
-function ProfileKeys({ hasRibbon }: { hasRibbon: boolean }) {
+function ProfileKeys({ hasRibbon, hasPartial }: { hasRibbon: boolean; hasPartial: boolean }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 t-caption text-g-muted" aria-hidden="true">
-      <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3.5 rounded-[3px] border-[1.5px] border-dashed border-[var(--g-partial)] bg-[rgba(245,199,107,0.18)]" />{t('Plan')}</span>
+      <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3.5 rounded-[3px] border-[1.5px] border-dashed" style={{ borderColor: PLAN_OUTLINE }} />{t('Plan')}</span>
       <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3.5 rounded-[3px] bg-[var(--g-partial)]" />{t('Execution')}</span>
       <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3.5 rounded-[3px] bg-[var(--g-good-soft)]" />{t('In range')}</span>
+      {hasPartial ? <span className="inline-flex items-center gap-1.5"><i className={cn('inline-block h-2.5 w-3.5 rounded-[3px] border', MARK_CLASS.partial)} />{t('Partial')}</span> : null}
       {hasRibbon ? (
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-flex gap-[2px]">{[1, 2, 3, 4, 5].map((zone) => <i key={zone} className="inline-block h-2 w-1.5 rounded-sm" style={{ background: `var(--g-z${zone})` }} />)}</span>
@@ -207,7 +261,7 @@ function SegmentPanel({ block, stats }: { block: StepBlock; stats?: SegmentStrea
     <div className="rounded-g-md border border-g-hair bg-[rgba(255,255,255,0.04)] px-3 py-2.5" aria-live="polite" data-testid="execution-segment-panel">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="text-base font-semibold text-g-text">{blockName(block)}</span>
-        {result ? <span className={cn('t-small font-semibold', block.status === 'in_range' ? 'g-tone-good' : block.status === 'big' || block.status === 'not_run' ? 'g-tone-bad' : 'g-tone-partial')}>{result}</span> : null}
+        {result ? <span className={cn('t-small font-semibold', block.partial ? 'g-tone-partial' : block.status === 'in_range' ? 'g-tone-good' : block.status === 'big' || block.status === 'not_run' ? 'g-tone-bad' : 'g-tone-partial')}><bdi>{result}</bdi></span> : null}
       </div>
       {parts.length > 0 ? (
         <dl className="m-0 mt-1.5 grid grid-cols-3 gap-x-3 gap-y-1.5 sm:grid-cols-4">

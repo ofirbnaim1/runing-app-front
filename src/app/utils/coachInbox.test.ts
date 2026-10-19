@@ -186,3 +186,11 @@ test('the server\'s English inbox detail lines are shown in Hebrew; run names pa
   assert.equal(localizeAttentionDetail(null), null);
   setLang('en');
 });
+
+test('a workout to review links to the latest pending workout with the athlete email', () => {
+  const rows = buildInboxRows([
+    { athleteId: 'a-dana', displayName: 'Dana', email: 'dana@x.com', attentionItems: [{ reason: 'workout_to_review', occurredAt: '2026-10-19T07:10:00Z', detail: null, handled: false, workoutId: 'w-42', count: 2 }] },
+  ] as never);
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0].link, { to: '/workouts/scheduled/w-42?athleteEmail=dana%40x.com', label: 'Review the workout' });
+});

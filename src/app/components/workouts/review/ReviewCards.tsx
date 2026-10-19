@@ -1,5 +1,5 @@
-// Cards of the completed-workout review (approved sketch, sections 03-07): step list, insights, the coach's
-// suggested recommendation, the athlete's coach note, the data tiles and the one segments table.
+// Cards of the completed-workout review (approved sketch, sections 03-07): insights, the coach's suggested
+// recommendation, the athlete's coach note, the data tiles and the one segments table (with the target pace, v3).
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, Zap } from 'lucide-react';
 import type { WorkoutCommentDto, WorkoutStreamDto } from '../../../api/contracts';
@@ -21,7 +21,7 @@ import {
 import { formatAppDate, formatDistanceValue, formatDuration } from '../../../utils/formatters';
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
-import { blockName, describeBlockResult, formatBlockTarget } from './ExecutionProfile';
+import { blockName, describeBlockResult } from './ExecutionProfile';
 import { t } from '../../../i18n/i18n.ts';
 
 const STATUS_CLASS: Record<StepBlock['status'], string> = {
@@ -32,73 +32,12 @@ const STATUS_CLASS: Record<StepBlock['status'], string> = {
   none: 'text-g-muted',
 };
 
-function actualValue(block: StepBlock): string {
-  if (block.status === 'not_run') return '—';
-  if (block.targetUnit === 'hr') return block.avgHr != null ? String(Math.round(block.avgHr)) : '—';
-  return paceClock(block.actualPaceSeconds);
-}
-
-// ---- step list -----------------------------------------------------------------------------------------
-
-/** Warm-up row, one row for the reps (a tile per rep), cool-down row. Recoveries are folded into the reps row. */
-export function ExecutionStepList({ blocks }: { blocks: StepBlock[] }) {
-  const reps = blocks.filter((block) => block.kind === 'work' && !block.oneSided && block.repNumber != null);
-  const repeated = reps.length > 1;
-  const rows: Array<{ key: string; block?: StepBlock; reps?: StepBlock[] }> = [];
-  let repsPlaced = false;
-  for (const block of blocks) {
-    if (repeated && (block.kind === 'recovery' || reps.includes(block))) {
-      if (!repsPlaced) { rows.push({ key: 'reps', reps }); repsPlaced = true; }
-      continue;
-    }
-    rows.push({ key: block.key, block });
-  }
-  return (
-    <ul className="m-0 flex list-none flex-col p-0" data-testid="execution-step-list">
-      {rows.map((row) => (
-        <li key={row.key} className="flex min-w-0 items-start justify-between gap-3 border-b border-[var(--g-hair-soft)] py-3 last:border-b-0">
-          {row.reps ? <RepsRow reps={row.reps} /> : row.block ? <StepRow block={row.block} /> : null}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function StepRow({ block }: { block: StepBlock }) {
-  const target = formatBlockTarget(block);
-  const result = describeBlockResult(block);
-  return (
-    <>
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-base font-semibold text-g-text">{blockName(block)}</span>
-        <span className="t-small text-g-muted"><bdi dir="ltr">{block.splitLabel}</bdi>{result ? <> · <span className={STATUS_CLASS[block.status]}>{result}</span></> : null}</span>
-      </div>
-      <div className="flex shrink-0 flex-col items-end gap-0.5">
-        <span className="g-num text-base font-semibold text-g-text"><bdi dir="ltr">{actualValue(block)}</bdi></span>
-        {target ? <span className="t-caption text-g-muted">{t('target {target}', { target })}</span> : null}
-      </div>
-    </>
-  );
-}
-
-function RepsRow({ reps }: { reps: StepBlock[] }) {
-  const target = formatBlockTarget(reps[0]);
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-2">
-      <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <span className="text-base font-semibold text-g-text"><bdi dir="ltr">{`${reps.length}× ${reps[0].splitLabel}`}</bdi></span>
-        {target ? <span className="t-caption text-g-muted">{t('target {target}', { target })}</span> : null}
-      </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] gap-1.5">
-        {reps.map((block) => (
-          <div key={block.key} className="flex flex-col items-center rounded-g-sm border border-g-hair bg-[rgba(255,255,255,0.04)] px-1 py-1.5" aria-label={`${blockName(block)}: ${actualValue(block)}, ${describeBlockResult(block)}`}>
-            <span className="t-caption text-g-muted">{block.repNumber}</span>
-            <span className={cn('g-num text-[15px] font-semibold', STATUS_CLASS[block.status])}><bdi dir="ltr">{actualValue(block)}</bdi></span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+/** Target in a table cell: "3:50", "3:35–3:50", "5:00+" for an easy step, "140–150" for heart rate. */
+function compactTarget(block: StepBlock): string | null {
+  if (block.targetFast == null || block.targetSlow == null) return null;
+  if (block.targetUnit === 'hr') return `${Math.round(block.targetFast)}–${Math.round(block.targetSlow)}`;
+  if (block.oneSided) return `${paceClock(block.targetFast)}+`;
+  return Math.round(block.targetFast) === Math.round(block.targetSlow) ? paceClock(block.targetFast) : `${paceClock(block.targetFast)}–${paceClock(block.targetSlow)}`;
 }
 
 // ---- insights ------------------------------------------------------------------------------------------
@@ -292,53 +231,65 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
   return (
     <GlassCard as="section" id={sectionId} padding="md" className="flex min-w-0 scroll-mt-28 flex-col gap-3" aria-labelledby="review-segments-heading" data-testid="review-segments">
       <h2 id="review-segments-heading" className="g-h3 m-0">{t('Segments')}</h2>
-      <div className="g-table-scroll">
-        <table className="w-full table-fixed border-collapse" data-testid="review-segments-table">
-          <thead>
-            <tr className="border-b border-[var(--g-hair)] t-caption font-semibold text-g-muted">
-              <th className="w-[38%] py-2 pe-2 text-start sm:w-[34%]">{t('Segment')}</th>
-              <th className="py-2 pe-2 text-end">{t('Distance')}</th>
-              <th className="hidden py-2 pe-2 text-end sm:table-cell">{t('Duration')}</th>
-              <th className="py-2 pe-2 text-end">{t('Pace')}</th>
-              <th className="w-[16%] py-2 text-end sm:w-[14%]">{t('HR')}</th>
-            </tr>
-          </thead>
-          {rows.map(({ block, kms, hr }) => {
-            const expandable = kms.length >= 2;
-            const isOpen = expandable && open.has(block.stepIndex);
-            const panelId = `segment-kms-${block.stepIndex}`;
-            const pace = paceClock(block.actualPaceSeconds);
-            return (
-              <tbody key={block.key} className="border-b border-[var(--g-hair-soft)] last:border-b-0">
-                <tr className={cn(expandable && 'cursor-pointer hover:bg-[rgba(255,255,255,0.03)]')} onClick={expandable ? () => toggle(block.stepIndex) : undefined} data-testid={`review-segment-${block.stepIndex}`}>
-                  <th scope="row" className="py-3 pe-2 text-start font-normal">
-                    {expandable ? (
-                      <button type="button" className="inline-flex max-w-full items-center gap-1.5 border-0 bg-transparent p-0 text-start text-base font-semibold text-g-text" aria-expanded={isOpen} aria-controls={panelId} onClick={(event) => { event.stopPropagation(); toggle(block.stepIndex); }}>
-                        <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 text-g-muted transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
-                        <span className="truncate">{blockName(block)}</span>
-                      </button>
-                    ) : <span className="block truncate ps-[1.375rem] text-base font-semibold text-g-text">{blockName(block)}</span>}
-                    <span className={cn('block ps-[1.375rem] t-caption', STATUS_CLASS[block.status])}>{block.status === 'none' ? <bdi dir="ltr">{block.splitLabel}</bdi> : describeBlockResult(block)}</span>
-                  </th>
-                  <td className="whitespace-nowrap py-3 pe-2 text-end t-cell tabular-nums text-g-text-2"><bdi dir="ltr">{block.actualDistanceKm != null ? formatDistanceValue(block.actualDistanceKm) : '—'}</bdi></td>
-                  <td className="hidden whitespace-nowrap py-3 pe-2 text-end t-cell tabular-nums text-g-text-2 sm:table-cell"><bdi dir="ltr">{block.actualTimeSeconds != null ? formatDuration(block.actualTimeSeconds) : '—'}</bdi></td>
-                  <td className="whitespace-nowrap py-3 pe-2 text-end t-cell font-semibold tabular-nums text-g-text"><bdi dir="ltr">{pace}</bdi></td>
-                  <td className="whitespace-nowrap py-3 text-end t-cell tabular-nums text-g-text-2">{hr ?? '—'}</td>
+      {/* Desktop: a target-pace column beside the actual pace. Phone: the target as a small line under the pace,
+          and no duration column, so the table never scrolls sideways. Numbers are centred under their headers so
+          the segment column does not leave a wide gap before them. */}
+      <table className="w-full table-fixed border-collapse" data-testid="review-segments-table">
+        <thead>
+          <tr className="border-b border-[var(--g-hair)] t-caption font-semibold text-g-muted">
+            <th className="w-[36%] py-2 pe-2 text-start sm:w-[28%]">{t('Segment')}</th>
+            <th className="px-1 py-2 text-center">{t('Distance')}</th>
+            <th className="hidden px-1 py-2 text-center sm:table-cell">{t('Duration')}</th>
+            <th className="hidden px-1 py-2 text-center sm:table-cell">{t('Target pace')}</th>
+            <th className="px-1 py-2 text-center">
+              {t('Pace')}
+              <span className="block font-normal text-g-accent sm:hidden">{t('Target')}</span>
+            </th>
+            <th className="w-[17%] py-2 ps-1 text-center sm:w-[12%]">{t('HR')}</th>
+          </tr>
+        </thead>
+        {rows.map(({ block, kms, hr }) => {
+          const expandable = kms.length >= 2;
+          const isOpen = expandable && open.has(block.stepIndex);
+          const panelId = `segment-kms-${block.stepIndex}`;
+          const pace = block.status === 'not_run' ? '—' : paceClock(block.actualPaceSeconds);
+          const target = compactTarget(block);
+          const status = block.partial ? t('Partial') : block.status === 'none' ? null : describeBlockResult(block);
+          return (
+            <tbody key={block.key} className="border-b border-[var(--g-hair-soft)] last:border-b-0">
+              <tr className={cn(expandable && 'cursor-pointer hover:bg-[rgba(255,255,255,0.03)]')} onClick={expandable ? () => toggle(block.stepIndex) : undefined} data-testid={`review-segment-${block.stepIndex}`}>
+                <th scope="row" className="py-3 pe-2 text-start align-middle font-normal">
+                  {expandable ? (
+                    <button type="button" className="inline-flex max-w-full items-center gap-1.5 border-0 bg-transparent p-0 text-start text-base font-semibold text-g-text" aria-expanded={isOpen} aria-controls={panelId} onClick={(event) => { event.stopPropagation(); toggle(block.stepIndex); }}>
+                      <ChevronDown aria-hidden="true" className={cn('h-4 w-4 shrink-0 text-g-muted transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
+                      <span className="truncate">{blockName(block)}</span>
+                    </button>
+                  ) : <span className="block truncate ps-[1.375rem] text-base font-semibold text-g-text">{blockName(block)}</span>}
+                  <span className={cn('block truncate ps-[1.375rem] t-caption', block.partial ? 'g-tone-partial' : STATUS_CLASS[block.status])}>{status ?? <bdi dir="ltr">{block.splitLabel}</bdi>}</span>
+                </th>
+                <td className="whitespace-nowrap px-1 py-3 text-center align-middle t-cell tabular-nums text-g-text-2"><bdi dir="ltr">{block.actualDistanceKm != null ? formatDistanceValue(block.actualDistanceKm) : '—'}</bdi></td>
+                <td className="hidden whitespace-nowrap px-1 py-3 text-center align-middle t-cell tabular-nums text-g-text-2 sm:table-cell"><bdi dir="ltr">{block.actualTimeSeconds != null ? formatDuration(block.actualTimeSeconds) : '—'}</bdi></td>
+                <td className="hidden whitespace-nowrap px-1 py-3 text-center align-middle t-cell tabular-nums text-g-accent sm:table-cell" data-testid="review-segment-target"><bdi dir="ltr">{target ?? '—'}</bdi></td>
+                <td className="whitespace-nowrap px-1 py-3 text-center align-middle tabular-nums">
+                  <bdi dir="ltr" className="block t-cell font-semibold text-g-text">{pace}</bdi>
+                  {target ? <bdi dir="ltr" className="block t-caption text-g-accent sm:hidden">{target}</bdi> : null}
+                </td>
+                <td className="whitespace-nowrap ps-1 py-3 text-center align-middle t-cell tabular-nums text-g-text-2">{hr ?? '—'}</td>
+              </tr>
+              {isOpen ? kms.map((km) => (
+                <tr key={km.key} id={km.index === 1 ? panelId : undefined} className="bg-[rgba(255,255,255,0.025)]">
+                  <th scope="row" className="py-2 pe-2 ps-[1.375rem] text-start t-small font-normal text-g-muted">{t('Km {number}', { number: km.index })}</th>
+                  <td className="whitespace-nowrap px-1 py-2 text-center t-small tabular-nums text-g-muted"><bdi dir="ltr">{formatDistanceValue(km.distanceMeters / 1000)}</bdi></td>
+                  <td className="hidden whitespace-nowrap px-1 py-2 text-center t-small tabular-nums text-g-muted sm:table-cell"><bdi dir="ltr">{formatDuration(km.timeSeconds)}</bdi></td>
+                  <td className="hidden px-1 py-2 sm:table-cell" />
+                  <td className="whitespace-nowrap px-1 py-2 text-center t-small font-semibold tabular-nums text-g-text-2"><bdi dir="ltr">{paceClock(km.paceSeconds)}</bdi></td>
+                  <td className="whitespace-nowrap ps-1 py-2 text-center t-small tabular-nums text-g-muted">{km.avgHr ?? '—'}</td>
                 </tr>
-                {isOpen ? kms.map((km) => (
-                  <tr key={km.key} id={km.index === 1 ? panelId : undefined} className="bg-[rgba(255,255,255,0.025)]">
-                    <th scope="row" className="py-2 pe-2 ps-[1.375rem] text-start t-small font-normal text-g-muted">{t('Km {number}', { number: km.index })}</th>
-                    <td className="whitespace-nowrap py-2 pe-2 text-end t-small tabular-nums text-g-muted"><bdi dir="ltr">{formatDistanceValue(km.distanceMeters / 1000)}</bdi></td>
-                    <td className="hidden whitespace-nowrap py-2 pe-2 text-end t-small tabular-nums text-g-muted sm:table-cell"><bdi dir="ltr">{formatDuration(km.timeSeconds)}</bdi></td>
-                    <td className="whitespace-nowrap py-2 pe-2 text-end t-small font-semibold tabular-nums text-g-text-2"><bdi dir="ltr">{paceClock(km.paceSeconds)}</bdi></td>
-                    <td className="whitespace-nowrap py-2 text-end t-small tabular-nums text-g-muted">{km.avgHr ?? '—'}</td>
-                  </tr>
-                )) : null}
-              </tbody>
-            );
-          })}
-        </table>
-      </div>
+              )) : null}
+            </tbody>
+          );
+        })}
+      </table>
       {fastest ? (
         <div className="flex min-w-0 flex-col gap-2 rounded-g-md border border-[rgba(95,212,154,0.35)] bg-[rgba(95,212,154,0.07)] p-3" data-testid="review-fastest-km">
           <div className="flex flex-wrap items-baseline justify-between gap-2">

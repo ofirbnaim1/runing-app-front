@@ -4,9 +4,10 @@ import { t, tk } from '../../i18n/i18n.ts';
 import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { canToggleKeySession, getKeySessionMenuLabel, isKeySession } from '../planning/key-session';
 import { availableBoardActions, type BoardMenuAction } from './board-actions';
-import { isPendingId, type BoardChipTone } from './board-grid';
+import { isAwaitingReview, isPendingId, type BoardChipTone } from './board-grid';
 
-// Shared by the desktop chip and the phone day rows: tone colours, the action menu and the Garmin mark.
+// Shared by the desktop chip and the phone day rows: tone colours, the action menu, the Garmin mark and the
+// "waiting for review" dot.
 
 export const TONE_DOT: Record<BoardChipTone, string> = {
   actual: 'bg-actual',
@@ -80,4 +81,17 @@ export function GarminChipMark({ assignment }: { assignment: AssignedWorkout }) 
     return <Check className="h-3.5 w-3.5 shrink-0 text-actual" aria-label={t('Sent to Garmin')} data-garmin-mark="sent" />;
   }
   return null;
+}
+
+export function ReviewPendingMark({ assignment }: { assignment: AssignedWorkout }) {
+  if (!isAwaitingReview(assignment)) return null;
+  return (
+    <span
+      role="img"
+      className="ms-auto inline-block h-2 w-2 shrink-0 rounded-full bg-g-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--g-accent)_22%,transparent)]"
+      aria-label={t('Waiting for review')}
+      title={t('Waiting for review')}
+      data-review-pending="true"
+    />
+  );
 }

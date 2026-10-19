@@ -11,7 +11,9 @@ import {
   defaultSelectedStep,
   findFastestKm,
   hardZoneTime,
-  repPaceBadge,
+  estimatePlannedSeconds,
+  isProgressionRun,
+  mainSegmentBadge,
   reviewGrade,
   splitSegmentKms,
   zoneOfHr,
@@ -22,7 +24,7 @@ function block(partial: Partial<StepBlock> & { stepIndex: number }): StepBlock {
     key: `step-${partial.stepIndex}`, kind: 'work', repNumber: null, status: 'in_range', splitLabel: '1.5 km',
     plannedDistanceKm: 1.5, plannedTimeSeconds: null, actualDistanceKm: 1.5, actualTimeSeconds: 355,
     targetUnit: 'pace', targetFast: 235, targetSlow: 240, oneSided: false, actualPaceSeconds: 237, avgHr: 168,
-    deviation: 0, widthPercent: 10, ...partial,
+    deviation: 0, widthPercent: 10, completionShare: 1, partial: false, workLabel: 'rep', ...partial,
   };
 }
 
@@ -51,9 +53,9 @@ test('consistency: ±2″ is 100, ±10″ is 0, ±6″ is 50', () => {
 test('pillars prefer the server v4 fields and fall back to the older ones', () => {
   const blocks = reps([-3, 0, 0, 0, 4], [232, 236, 238, 237, 244]);
   const v4 = buildReviewPillars({ paceScore: 95, completionScore: 100, consistencyScore: 50, consistencySeconds: 6 } as never, blocks);
-  assert.deepEqual(v4, { pace: 95, completion: 100, consistency: 50, consistencySeconds: 6 });
+  assert.deepEqual(v4, { pace: 95, completion: 100, consistency: 50, consistencySeconds: 6, progression: null });
   const old = buildReviewPillars({ paceAccuracy: 0.91, stepsCompleted: 4, stepsCount: 5 }, blocks);
-  assert.deepEqual(old, { pace: 91, completion: 80, consistency: 50, consistencySeconds: 6 });
+  assert.deepEqual(old, { pace: 91, completion: 80, consistency: 50, consistencySeconds: 6, progression: null });
 });
 
 test('the sentence counts reps in range and close ones', () => {
@@ -69,9 +71,58 @@ test('a single main segment reports its pace against the range', () => {
   assert.equal(buildReviewSentence(blocks, { pace: 80, completion: 90, consistency: null, consistencySeconds: null }), 'The main segment at 4:04, 4″ slower than the target range.');
 });
 
-test('rep badge shows the actual pace and the target range', () => {
-  assert.equal(repPaceBadge(237, 235, 240), 'Rep 3:57 · target 3:55–4:00');
-  assert.equal(repPaceBadge(null, 235, 240), null);
+test('main-segment badge: the average of the reps, or the path of a progression', () => {
+  const blocks = reps([0, 0, 0], [236, 238, 237]);
+  assert.equal(mainSegmentBadge(blocks, false), 'Main segment 3:57 avg');
+  assert.equal(mainSegmentBadge([block({ stepIndex: 1, kind: 'warmup', oneSided: true })], false), null);
+  assert.equal(mainSegmentBadge(progressionRun(), true), 'Main segment 3:49 → 3:34');
+});
+
+// Ofir's run of 2026-10-19: warm-up 20 min, four 4 km segments at 3:50, 3:45, 3:40, 3:35, cool-down 5 km easy run in part.
+function progressionRun(): StepBlock[] {
+  const targets = [230, 225, 220, 215];
+  const actual = [229, 224, 219, 214];
+  return [
+    block({ stepIndex: 0, kind: 'warmup', oneSided: true, plannedDistanceKm: null, plannedTimeSeconds: 1200, targetFast: 264, targetSlow: 300, status: 'in_range', actualPaceSeconds: 285 }),
+    ...targets.map((target, i) => block({
+      stepIndex: i + 1, repNumber: i + 1, workLabel: 'segment', plannedDistanceKm: 4, actualDistanceKm: 4, actualTimeSeconds: actual[i] * 4,
+      targetFast: target, targetSlow: target, actualPaceSeconds: actual[i],
+    })),
+    block({ stepIndex: 5, kind: 'cooldown', oneSided: true, plannedDistanceKm: 5, actualDistanceKm: 1.9, targetFast: 264, targetSlow: 300, actualPaceSeconds: 292, partial: true, completionShare: 0.38 }),
+  ];
+}
+
+test('progression: targets faster step by step replace consistency with the progression count', () => {
+  const blocks = progressionRun();
+  assert.equal(isProgressionRun(blocks), true);
+  assert.equal(isProgressionRun(reps([0, 0, 0], [236, 238, 237])), false);
+  assert.equal(isProgressionRun(reps([0, 0, 0], [236, 238, 237]), true), true);
+  const pillars = buildReviewPillars({ paceScore: 100, completionScore: 100 } as never, blocks, true);
+  assert.equal(pillars.consistency, null);
+  assert.equal(pillars.consistencySeconds, null);
+  assert.deepEqual(pillars.progression, { done: 4, total: 4 });
+  assert.equal(buildReviewSentence(blocks, pillars, { plannedKm: 25.5, actualKm: 21.8 }), '4 of 4 segments in range, each faster than the one before.');
+});
+
+test('no client-side spread for segments with different targets', () => {
+  const pillars = buildReviewPillars({ paceScore: 100, completionScore: 100 } as never, progressionRun(), false);
+  assert.equal(pillars.consistencySeconds, null);
+  assert.equal(pillars.consistency, null);
+});
+
+test('"volume in full" also needs the distance', () => {
+  const blocks = reps([0, 0, 0], [236, 238, 237]);
+  const pillars = { pace: 100, completion: 100, consistency: 100, consistencySeconds: 1 };
+  assert.equal(buildReviewSentence(blocks, pillars, { plannedKm: 12, actualKm: 9 }), '3 of 3 reps in the target range.');
+  assert.equal(buildReviewSentence(blocks, pillars, { plannedKm: 12, actualKm: 12.1 }), '3 of 3 reps in the target range. The volume was completed in full.');
+});
+
+test('planned duration: timed steps plus distance at the target pace, approximate', () => {
+  const estimate = estimatePlannedSeconds(progressionRun());
+  // 1200 + 4 × (920 + 900 + 880 + 860) / 4 ... = 1200 + 3560 + 5 × 282
+  assert.deepEqual(estimate, { seconds: 1200 + 3560 + 1410, approximate: true });
+  assert.equal(estimatePlannedSeconds([block({ stepIndex: 1, targetUnit: null, targetFast: null, targetSlow: null })]), null);
+  assert.deepEqual(estimatePlannedSeconds([block({ stepIndex: 1, plannedDistanceKm: null, plannedTimeSeconds: 600 })]), { seconds: 600, approximate: false });
 });
 
 test('insights: fast start, fade, reps in range; at most two per side', () => {

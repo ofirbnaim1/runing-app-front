@@ -12,7 +12,7 @@ import { isDayInSelection, type RangeSelection } from '../planning/range-ops';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import type { BoardMenuAction } from './board-actions';
 import type { BoardChip, BoardRow } from './board-grid';
-import { ChipMenuItems, GarminChipMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
+import { ChipMenuItems, GarminChipMark, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
 import { boardCellKey } from './board-grid';
 import { AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { dayIndex } from './week-autofill.ts';
@@ -258,6 +258,7 @@ function DayChip({
             <span className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT[chip.tone]}`} aria-hidden="true" />
             <span className="truncate">{chip.statusLabel}</span>
             <GarminChipMark assignment={chip.assignment} />
+            <ReviewPendingMark assignment={chip.assignment} />
           </span>
         </button>
       </DropdownMenuTrigger>

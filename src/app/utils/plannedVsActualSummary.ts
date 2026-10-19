@@ -53,7 +53,23 @@ export type StepBlock = {
   deviation: number | null;
   /** Relative width of the block on the strip, in percent (sums to 100). */
   widthPercent: number;
+  /** Share of the planned length that was run (distance when planned in km, else time), null when unknown. */
+  completionShare: number | null;
+  /** Run, but less than PARTIAL_BELOW of the planned length ("done in part"). */
+  partial: boolean;
+  /** Work blocks: 'rep' when every work step shares one target (5×1 km), 'segment' when the targets differ (a progression). */
+  workLabel: 'rep' | 'segment';
 };
+
+/** Under this share of the planned length a step that has data is "done in part" (a lap pressed a little early is not). */
+export const PARTIAL_BELOW = 0.9;
+
+/** Actual over planned length: distance when the step is planned in km, else time; null without both sides. */
+export function completionShareOf(block: Pick<StepBlock, 'plannedDistanceKm' | 'plannedTimeSeconds' | 'actualDistanceKm' | 'actualTimeSeconds'>): number | null {
+  if (block.plannedDistanceKm != null && block.actualDistanceKm != null) return block.actualDistanceKm / block.plannedDistanceKm;
+  if (block.plannedTimeSeconds != null && block.actualTimeSeconds != null) return block.actualTimeSeconds / block.plannedTimeSeconds;
+  return null;
+}
 
 function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
@@ -145,6 +161,14 @@ export function blockWeights(blocks: ReadonlyArray<Pick<StepBlock, 'plannedDista
   return blocks.map((block, index) => distance[index] ?? ((time[index] ?? 0) / secondsPerKm));
 }
 
+/** Two work steps with different pace targets at least (more than a second apart): separate segments, not reps. */
+function workTargetsDiffer(blocks: ReadonlyArray<StepBlock>): boolean {
+  const mids = blocks
+    .filter((block) => block.kind === 'work' && !block.oneSided && block.targetUnit === 'pace' && block.targetFast != null && block.targetSlow != null)
+    .map((block) => ((block.targetFast as number) + (block.targetSlow as number)) / 2);
+  return mids.some((mid) => Math.abs(mid - mids[0]) > 1);
+}
+
 export function buildStepBlocks(
   groups: ReadonlyArray<WorkoutStepGroupDto>,
   complianceSteps: ReadonlyMap<number, WorkoutComplianceStepDto>,
@@ -174,12 +198,16 @@ export function buildStepBlocks(
       targetFast = Math.min(low, high);
       targetSlow = Math.max(low, high);
     }
-    const actualPace = group.hasActualData && group.hasReliableMapping !== false ? getActualPaceSecondsForDisplay(group) : null;
-    const status = resolveStepStatus(group, step, { actualPaceSeconds: actualPace, range: paceRange });
+    const hasActual = group.hasActualData && group.hasReliableMapping !== false;
+    const actualPace = hasActual ? getActualPaceSecondsForDisplay(group) : null;
+    // "Not done" only when nothing was recorded: a step the server called missed (older rule, under 50%)
+    // but that has data is judged here by its pace and shown as done in part.
+    const ranSome = hasActual && (positive(group.actualSummary?.distanceKm) != null || positive(group.actualSummary?.timeSeconds) != null);
+    const judgedStep = step?.result === 'missed' && ranSome ? null : step;
+    const status = resolveStepStatus(group, judgedStep, { actualPaceSeconds: actualPace, range: paceRange });
     const deviation = status === 'not_run' || targetUnit === null
       ? null
-      : status === 'in_range' ? 0 : finite(step?.deviationSeconds) ? step.deviationSeconds : null;
-    const hasActual = group.hasActualData && group.hasReliableMapping !== false;
+      : status === 'in_range' ? 0 : finite(judgedStep?.deviationSeconds) ? judgedStep.deviationSeconds : null;
     if (kind === 'work') repNumber += 1;
     return {
       key: `step-${group.stepIndex}`,
@@ -200,10 +228,17 @@ export function buildStepBlocks(
       avgHr: hasActual ? positive(group.actualSummary?.avgHr) : null,
       deviation,
       widthPercent: 0,
+      completionShare: null,
+      partial: false,
+      workLabel: 'rep' as const,
     };
   });
   const widths = relativeWidths(blockWeights(blocks));
-  return blocks.map((block, index) => ({ ...block, widthPercent: widths[index] }));
+  const workLabel = workTargetsDiffer(blocks) ? 'segment' : 'rep';
+  return blocks.map((block, index) => {
+    const share = block.status === 'not_run' ? null : completionShareOf(block);
+    return { ...block, widthPercent: widths[index], completionShare: share, partial: share != null && share < PARTIAL_BELOW, workLabel };
+  });
 }
 
 export type RepsSummary = {

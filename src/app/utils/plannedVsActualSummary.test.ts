@@ -155,3 +155,26 @@ test('deviation helpers: sign, direction (fast right, slow left) and bar share',
   assert.equal(maxAbsDeviation([{ deviation: 4 }, { deviation: -25 }, { deviation: null }]), 25);
   assert.equal(maxAbsDeviation([{ deviation: 2 }]), 10);
 });
+
+test('a step the server called missed but that has data is done in part, not "not done"', () => {
+  const cooldown = group(3, 'cooldown', {
+    plannedDistanceKm: 5,
+    actualSummary: { lapCount: 1, distanceKm: 1.9, timeSeconds: 555, time: '', avgPace: '', avgHr: 141 } as never,
+  });
+  const steps = new Map([[3, { stepIndex: 3, result: 'missed', missed: true } as never]]);
+  const [block] = buildStepBlocks([cooldown], steps);
+  assert.notEqual(block.status, 'not_run');
+  assert.equal(block.partial, true);
+  assert.equal(Math.round((block.completionShare ?? 0) * 100), 38);
+  const empty = group(4, 'cooldown', { hasActualData: false, actualSummary: null as never });
+  const [none] = buildStepBlocks([empty], new Map([[4, { stepIndex: 4, result: 'missed' } as never]]));
+  assert.equal(none.status, 'not_run');
+  assert.equal(none.partial, false);
+});
+
+test('work steps with different targets are segments, a repeat keeps reps', () => {
+  const segments = buildStepBlocks([group(1, 'active', { plannedPaceMin: 230, plannedPaceMax: 230 }), group(2, 'active', { plannedPaceMin: 225, plannedPaceMax: 225 })], new Map());
+  assert.deepEqual(segments.map((block) => block.workLabel), ['segment', 'segment']);
+  const repeat = buildStepBlocks([group(1, 'active'), group(2, 'active')], new Map());
+  assert.deepEqual(repeat.map((block) => block.workLabel), ['rep', 'rep']);
+});

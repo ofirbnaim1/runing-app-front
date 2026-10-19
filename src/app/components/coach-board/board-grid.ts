@@ -1,4 +1,5 @@
 import { t } from '../../i18n/i18n.ts';
+import type { AssignedWorkout } from '../../api/planning-contracts.ts';
 import { normalizeExecutionStatus, EXECUTION_STATUS_LABELS, type ExecutionStatus } from '../../api/execution-status.ts';
 import { addDaysIso, buildWeekDays } from '../planning/assignment-board.ts';
 
@@ -219,4 +220,15 @@ export function buildAssignmentsQuery(
   }
   if (view === 'board' && filters.groupId) query.groupId = filters.groupId;
   return { ...query, ...boardWeekRange(weekStart) };
+}
+
+/** Completed workouts count as "to review" from this day on (same date as the server's WorkoutReviewFromDate). */
+export const WORKOUT_REVIEW_FROM_DATE = '2026-10-19';
+
+/** A planned workout with a linked run that the coach has not marked as reviewed yet. */
+export function isAwaitingReview(assignment: AssignedWorkout): boolean {
+  return assignment.status !== 'cancelled'
+    && Boolean(assignment.garminActivityId)
+    && !assignment.coachReviewedAtUtc
+    && assignment.scheduledDate >= WORKOUT_REVIEW_FROM_DATE;
 }
