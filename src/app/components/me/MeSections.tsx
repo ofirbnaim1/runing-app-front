@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Check, ChevronRight, FileText, HeartPulse, KeyRound, Languages, LogOut, Ruler, ShieldCheck, Trophy } from 'lucide-react';
 import { Link } from 'react-router';
-import { BottomSheet, CardHeader, CardHeaderAction, CollapsibleCard, GlassAvatar, GlassCard, ToneBadge } from '../glass';
+import { BottomSheet, CardFooter, CardHeader, CardHeaderAction, CollapsibleCard, GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { useI18n } from '../../i18n/I18nProvider.tsx';
 import { t, type Lang } from '../../i18n/i18n.ts';
 import { withBackNavigation } from '../../navigation/backNavigation';
@@ -17,14 +17,9 @@ import {
 } from '../../utils/me';
 import { GarminSettingsCard, meRowClass } from './GarminSettingsCard';
 
-/** Section header: the card title. The card action (Edit, Add goal) sits in CardFoot at the bottom-left corner. */
+/** Section header: the card title. The card action (Edit, Add goal) sits in CardFooter at the bottom-left corner. */
 function SectionHead({ id, title }: { id: string; title: ReactNode }) {
   return <CardHeader id={id} title={title} titleClassName="g-h3" />;
-}
-
-/** The bottom row of a card: the shared card action at the end corner (bottom-left in RTL). */
-function CardFoot({ children }: { children: ReactNode }) {
-  return <div className="-my-1 flex min-w-0 justify-end">{children}</div>;
 }
 
 export { SectionHead };
@@ -60,7 +55,7 @@ export function MeIdentityCard({
         </div>
       </div>
       {onEdit ? (
-        <CardFoot><CardHeaderAction onClick={onEdit} data-testid="me-edit-identity">{t('Edit')}</CardHeaderAction></CardFoot>
+        <CardFooter><CardHeaderAction onClick={onEdit} data-testid="me-edit-identity">{t('Edit')}</CardHeaderAction></CardFooter>
       ) : null}
     </GlassCard>
   );
@@ -151,7 +146,7 @@ export function MeRunnerCard({
         {!anyBest ? <p className="g-small g-muted m-0 mt-1">{t('Add a personal best with its date to get your training paces.')}</p> : null}
       </div>
 
-      <CardFoot><CardHeaderAction onClick={onEdit} data-testid="me-edit-runner">{t('Edit')}</CardHeaderAction></CardFoot>
+      <CardFooter><CardHeaderAction onClick={onEdit} data-testid="me-edit-runner">{t('Edit')}</CardHeaderAction></CardFooter>
     </GlassCard>
   );
 }
@@ -185,7 +180,7 @@ export function MeZonesCard({ training, loading, onEdit }: { training: AthleteTr
       ) : (
         <p className="g-small g-muted m-0">{loading ? t('Loading training zones...') : t('Add your max HR, resting HR or LTHR to see your five training zones.')}</p>
       )}
-      <CardFoot><CardHeaderAction onClick={onEdit} data-testid="me-edit-zones">{t('Edit heart-rate details')}</CardHeaderAction></CardFoot>
+      <CardFooter><CardHeaderAction onClick={onEdit} data-testid="me-edit-zones">{t('Edit heart-rate details')}</CardHeaderAction></CardFooter>
     </GlassCard>
   );
 }
