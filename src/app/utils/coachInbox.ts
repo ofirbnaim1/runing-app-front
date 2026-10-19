@@ -155,6 +155,16 @@ export type InboxRow = {
 /** Local handled state by row key, applied on top of the server's (optimistic updates and undo). */
 export type HandledOverrides = Readonly<Record<string, boolean>>;
 
+/** A health declaration to approve closes when the coach reviews it, so "mark handled" is not offered for it. */
+export function canMarkReasonHandled(reason: string | null | undefined): boolean {
+  return normalizeKey(reason) !== 'health_review';
+}
+
+/** The backend sends no text for it, so the row says what is waiting. */
+function defaultDetail(reason: string): string | null {
+  return reason === 'health_review' ? t('A "yes" answer in the medical questionnaire') : null;
+}
+
 export function inboxKey(athleteId: string, reason: string): string {
   return `${athleteId}::${normalizeKey(reason)}`;
 }
@@ -194,7 +204,7 @@ export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | un
         reason: entry.reason,
         label: formatAttentionReason(entry.reason, athlete),
         info: getAttentionReasonInfo(entry.reason),
-        detail: entry.detail,
+        detail: entry.detail ?? defaultDetail(entry.reason),
         occurredAt: entry.occurredAt,
         handled: typeof overrides[key] === 'boolean' ? overrides[key] : entry.handled,
         link: getAttentionLink(entry.reason, athlete.athleteId, { workoutId: entry.workoutId, activityId: entry.activityId, athleteEmail: athlete.email }),

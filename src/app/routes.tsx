@@ -12,6 +12,7 @@ import { PlanningTemplates } from "./screens/PlanningTemplates";
 import { PlanningAssignments } from "./screens/PlanningAssignments";
 import { PlanningAthleteView } from "./screens/PlanningAthleteView";
 import { PlanningRaceCalculator } from "./screens/PlanningRaceCalculator";
+import { PlanningHealthDeclarations } from "./screens/PlanningHealthDeclarations";
 import { Progress } from "./screens/Progress";
 import { Login } from "./screens/Login";
 import { Welcome } from "./screens/Welcome";
@@ -44,7 +45,7 @@ import { LegacyRedirect } from "./navigation/LegacyRedirect";
 import { ME_PATH, wiredLegacyRoutes } from "./navigation/legacyRoutes.ts";
 import { isGlobalOwner, resolveAuthenticatedRoute, resolveCoachOwnerRoleLabel, shouldUseOwnerDashboardAsDefault, useSession } from "./session-provider";
 import { usePlanningAuth } from "./planning-auth-provider";
-import { HEALTH_DECLARATION_PATH, isOnForcedScreen, resolveGateRedirect } from "./utils/healthDeclaration.ts";
+import { COACH_HEALTH_DECLARATIONS_PATH, HEALTH_DECLARATION_PATH, isOnForcedScreen, resolveGateRedirect } from "./utils/healthDeclaration.ts";
 
 // Dev-only screen. The dynamic import sits behind import.meta.env.DEV, so production builds
 // drop it entirely (no DevTools chunk is emitted) and /dev redirects home.
@@ -376,6 +377,10 @@ export const router = createBrowserRouter([
       {
         path: "/planning/race-calculator",
         element: <CoachRoute><PlanningRaceCalculator /></CoachRoute>,
+      },
+      {
+        path: COACH_HEALTH_DECLARATIONS_PATH,
+        element: <CoachRoute><PlanningHealthDeclarations /></CoachRoute>,
       },
     ],
   },

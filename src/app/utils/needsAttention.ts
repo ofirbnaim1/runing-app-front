@@ -8,6 +8,8 @@ import { t, tk, tn } from '../i18n/i18n.ts';
 export const ATTENTION_REASON_ORDER = [
   'delivery_failed',
   'pain_reported',
+  // A "yes" in the health questionnaire waits for the coach: the same tier as pain.
+  'health_review',
   'new_comment',
   'workout_to_review',
   'race_to_approve',
@@ -36,6 +38,7 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   delivery_failed: { label: tk("Workout didn't reach Garmin"), action: tk('Resend the workout'), tone: 'missed' },
   // Pain is the danger tone: the coral 'missed' colour, always with the words next to it.
   pain_reported: { label: tk('Reported pain'), action: tk('Check in about the pain'), tone: 'missed' },
+  health_review: { label: tk('Health declaration to approve'), action: tk('To approve'), tone: 'partial' },
   new_comment: { label: tk('New message from the athlete'), action: tk('Reply to the athlete'), tone: 'planned' },
   // A planned workout the athlete ran (from 2026-10-19) that no coach marked reviewed yet.
   workout_to_review: { label: tk('Workout to review'), action: tk('Review the workout'), tone: 'planned' },
@@ -147,6 +150,7 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
   switch (normalize(reason)) {
     case 'delivery_failed': return t('Resend');
     case 'pain_reported': return t('Pain report');
+    case 'health_review': return t('To approve');
     case 'new_comment': return t('Reply');
     case 'workout_to_review': return t('Session details');
     case 'missed_key_session':
@@ -193,6 +197,9 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
       return target?.workoutId && target.athleteEmail
         ? { to: `/workouts/scheduled/${encodeURIComponent(target.workoutId)}?athleteEmail=${encodeURIComponent(target.athleteEmail)}`, label: t('Review the workout') }
         : { to: `/planning/athlete-view?athleteId=${id}`, label: t('Review the workout') };
+    case 'health_review':
+      // The health declarations screen opens that athlete's row, with the certificate and "Approved".
+      return { to: `/planning/health-declarations?athleteId=${id}`, label: t('To approve') };
     case 'delivery_failed':
       return { to: `/planning/assignments?athleteId=${id}&view=list`, label: t('Resend') };
     case 'no_upcoming_plan':

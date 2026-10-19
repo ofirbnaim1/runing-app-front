@@ -10,9 +10,11 @@ import {
   type HealthDeclarationStatus,
 } from '../../api/health-declaration';
 import { toApiError } from '../../api/client';
+import { Link } from 'react-router';
 import { t } from '../../i18n/i18n.ts';
 import { saveBlob } from '../../utils/download';
 import { formatAppDate } from '../../utils/formatters';
+import { coachHealthDeclarationLink } from '../../utils/healthDeclaration.ts';
 import { GlassCard } from '../glass/GlassCard';
 import { HealthDeclarationChip } from './HealthDeclarationChip';
 
@@ -79,7 +81,10 @@ export function HealthDeclarationCard({ athleteId }: { athleteId: string }) {
     <GlassCard as="section" aria-labelledby="hd-card-heading" className="flex min-w-0 flex-col gap-3" data-testid="health-declaration-card">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <h3 id="hd-card-heading" className="g-h3 m-0">{t('Health declaration')}</h3>
-        {state.kind === 'ready' ? <HealthDeclarationChip status={state.status} /> : null}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {state.kind === 'ready' ? <HealthDeclarationChip status={state.status} /> : null}
+          <Link className="g-link g-small" to={coachHealthDeclarationLink(athleteId)} data-testid="health-declarations-link">{t('All health declarations')}</Link>
+        </div>
       </div>
       {state.kind === 'loading' ? <p className="g-small g-muted m-0">{t('Loading…')}</p> : null}
       {state.kind === 'error' ? (
