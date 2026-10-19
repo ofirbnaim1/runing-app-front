@@ -58,10 +58,10 @@ import {
 } from '../utils/healthDeclaration.ts';
 
 const STEP_LABEL: Record<DeclarationStepId, string> = {
-  questions: tk('Part A'),
+  questions: tk('Step A'),
   certificate: tk('Medical certificate'),
-  declaration: tk('Part B'),
-  sign: tk('Details and signature'),
+  declaration: tk('Step B'),
+  sign: tk('Step C'),
 };
 
 const CERTIFICATE_DATE_TEXT: Record<CertificateDateError, () => string> = {
@@ -404,6 +404,7 @@ export function HealthDeclaration() {
             <AuthStepper
               steps={progressSteps(text).map((id) => t(STEP_LABEL[id]))}
               current={progressPosition(stepId, text)}
+              numbered={false}
             />
           </div>
 
