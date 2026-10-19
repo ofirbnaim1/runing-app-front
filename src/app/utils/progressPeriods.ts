@@ -453,19 +453,16 @@ export function buildPaceTrend(runs: ReadonlyArray<ProgressRun>, kind: PaceKind,
     };
   });
 
-  // Compare the first and last weeks with runs; with 4+ such weeks, the mean of the first two against the last two.
+  // Compare the first and last weeks with runs: the two values the chart labels, so the sentence matches them.
   const withPace = points.filter((point) => point.paceSeconds !== null);
   const spanWeeks = withPace.length >= 2 ? Math.round(daysBetween(withPace[0].weekStart, withPace[withPace.length - 1].weekStart) / 7) : 0;
   let gainSeconds: number | null = null;
   let hrChange: number | null = null;
   if (withPace.length >= 2) {
-    const take = withPace.length >= 4 ? 2 : 1;
-    const head = withPace.slice(0, take);
-    const tail = withPace.slice(-take);
-    gainSeconds = Math.round((mean(head.map((point) => point.paceSeconds as number)) ?? 0) - (mean(tail.map((point) => point.paceSeconds as number)) ?? 0));
-    const headHr = mean(head.map((point) => point.hr).filter((hr): hr is number => hr !== null));
-    const tailHr = mean(tail.map((point) => point.hr).filter((hr): hr is number => hr !== null));
-    hrChange = headHr !== null && tailHr !== null ? Math.round(tailHr - headHr) : null;
+    const head = withPace[0];
+    const tail = withPace[withPace.length - 1];
+    gainSeconds = (head.paceSeconds as number) - (tail.paceSeconds as number);
+    hrChange = head.hr !== null && tail.hr !== null ? tail.hr - head.hr : null;
   }
   return { points, gainSeconds, hrChange, spanWeeks, weeks };
 }

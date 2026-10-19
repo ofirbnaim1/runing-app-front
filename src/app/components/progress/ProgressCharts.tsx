@@ -19,6 +19,8 @@ export const CHART_COLORS = {
 
 const AXIS_STYLE = { fontSize: 'var(--t-caption)', fontWeight: 500, fill: 'var(--g-muted)', fontFamily: 'var(--g-font)' } as const;
 const FALLBACK_WIDTH = 326;
+/** About the width of a pace label such as "5:45", for keeping the line clear of it. */
+const END_LABEL_WIDTH = 34;
 
 /**
  * The plot is drawn left to right, so a Hebrew label is isolated with its own direction (first strong
@@ -255,6 +257,15 @@ export function LineChart({ length, series, domain, invert = false, formatTick, 
   const endSeries = endLabels ? series.find((line) => line.key === endLabels.seriesKey) : undefined;
   const endPoints = endSeries ? endSeries.values.filter((value): value is number => value !== null) : [];
   const endValue = endPoints.length > 1 ? endPoints[endPoints.length - 1] : null;
+  type Point = { value: number; index: number };
+  // An end value sits above its point, unless the segment to its neighbour climbs through that spot
+  // ("5:45" crossed by the line); then below it, when there is room above the base line.
+  const endLabelY = (point: Point, neighbour: Point | undefined) => {
+    const pointY = y(point.value);
+    const dx = neighbour ? Math.max(1, Math.abs(x(neighbour.index) - x(point.index))) : 1;
+    const rise = neighbour ? (pointY - y(neighbour.value)) * Math.min(1, END_LABEL_WIDTH / dx) : 0;
+    return rise > 6 && pointY + 20 <= baseY - 2 ? pointY + 20 : pointY - 10;
+  };
 
   return (
     <ChartFrame
@@ -306,7 +317,7 @@ export function LineChart({ length, series, domain, invert = false, formatTick, 
           {series.map((line) => {
             const path = linePath(line.values, x, y);
             if (!path) return null;
-            const points = line.values.map((value, index) => ({ value, index })).filter((point): point is { value: number; index: number } => point.value !== null);
+            const points = line.values.map((value, index) => ({ value, index })).filter((point): point is Point => point.value !== null);
             const last = points[points.length - 1];
             const first = points[0];
             return (
@@ -325,8 +336,8 @@ export function LineChart({ length, series, domain, invert = false, formatTick, 
                 ) : null}
                 {endLabels?.seriesKey === line.key && first && last && points.length > 1 ? (
                   <>
-                    <text x={x(first.index) + 2} y={y(first.value) + (invert ? -10 : 20)} textAnchor="start" style={{ ...AXIS_STYLE, fill: 'var(--g-text-2)' }}>{endLabels.format(first.value)}</text>
-                    <text x={x(last.index) - 10} y={y(last.value) + (invert ? -10 : 20)} textAnchor="end" style={{ ...AXIS_STYLE, fill: 'var(--g-text)', fontWeight: 600 }}>{endLabels.format(last.value)}</text>
+                    <text x={x(first.index) + 2} y={endLabelY(first, points[1])} textAnchor="start" style={{ ...AXIS_STYLE, fill: 'var(--g-text-2)' }}>{endLabels.format(first.value)}</text>
+                    <text x={x(last.index) - 10} y={endLabelY(last, points[points.length - 2])} textAnchor="end" style={{ ...AXIS_STYLE, fill: 'var(--g-text)', fontWeight: 600 }}>{endLabels.format(last.value)}</text>
                   </>
                 ) : null}
                 {active !== null && line.values[active] !== null && line.values[active] !== undefined ? (

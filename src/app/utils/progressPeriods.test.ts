@@ -156,7 +156,7 @@ test('paceKindOf: by the workout name, else easy when most of the time was in zo
   assert.equal(paceKindOf({ workoutName: '', hrZoneSeconds: null }), null);
 });
 
-test('buildPaceTrend averages pace by week and measures the gain from the first weeks to the last', () => {
+test('buildPaceTrend averages pace by week and measures the gain from the first week to the last', () => {
   const easy = (day: string, paceSeconds: number, hr: number) => run(day, 10, { workoutName: 'ריצה קלה', totalTimeSeconds: paceSeconds * 10, avgHr: hr });
   const runs = [
     easy('2026-08-03', 360, 145),
@@ -169,9 +169,9 @@ test('buildPaceTrend averages pace by week and measures the gain from the first 
   assert.equal(trend.points.length, 12);
   assert.equal(trend.points[11].weekStart, '2026-10-18');
   assert.equal(trend.points.filter((point) => point.paceSeconds !== null).length, 4);
-  // (360 + 358) / 2 - (348 + 346) / 2 = 12 seconds faster; HR (141.5 - 144.5) = -3.
-  assert.equal(trend.gainSeconds, 12);
-  assert.equal(trend.hrChange, -3);
+  // The first and last weeks, the values the chart labels: 360 - 346 = 14 seconds faster; HR 141 - 145 = -4.
+  assert.equal(trend.gainSeconds, 14);
+  assert.equal(trend.hrChange, -4);
   assert.equal(trend.spanWeeks, 10);
 });
 
