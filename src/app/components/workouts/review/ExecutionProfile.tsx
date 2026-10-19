@@ -1,28 +1,40 @@
-// The planned profile bar "filled" by the run (approved sketch, section 03; v3 fixes 2026-10-19): the plan is a
-// dashed outline drawn over the fill (visible even when the run matched it), the execution fills it (taller = faster;
-// a step done in part fills only its share), a marker above each judged block, names under the blocks and an
-// HR-zone ribbon below.
-import { useEffect, useMemo, useState } from 'react';
+// The planned profile bar "filled" by the run (approved spec of 2026-10-19): the plan is a neutral dashed outline
+// drawn over the fill (visible even when the run matched it), the execution fills it (taller = faster; a step done
+// in part fills only its share) in the colour of its result, deviation labels sit in one row above the columns as
+// far as they fit, and a continuous HR-zone ribbon and the block names run below.
+// Charts run left to right like the other charts on the screen; one drag or tap anywhere picks a column.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../../../api/contracts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary';
 import type { PlanStepSpan } from '../../../utils/planOverlay';
 import { defaultSelectedStep, paceClock, segmentStreamStats, type SegmentStreamStats } from '../../../utils/workoutReview';
 import { formatDistanceValue, formatDuration } from '../../../utils/formatters';
+import {
+  clampLabelCenter, columnGap, columnRadius, labelWidth, layoutColumns, nearestColumn, placeLabels, profileDensity, repNumberTicks,
+  type LabelCandidate,
+} from '../../../utils/executionProfileLayout';
 import { cn } from '../../ui/utils';
 import { t } from '../../../i18n/i18n.ts';
 
 const BAR_HEIGHT = 104;
-const MARKER_ROOM = 22;
+const LABEL_ROW = 26;
+const RIBBON_GAP = 8;
+const RIBBON_HEIGHT = 6;
+const TICK_ROW = 20;
 const PX_PER_SECOND = 2.4;
 const MAX_SHIFT_SECONDS = 15;
 
-const RECOVERY_COLOR = 'rgba(147, 164, 255, 0.45)';
-const PLAN_OUTLINE = 'color-mix(in srgb, var(--g-text) 62%, transparent)';
+const RECOVERY_COLOR = 'rgba(147, 164, 255, 0.42)';
+const EASY_COLOR = 'rgba(169, 139, 255, 0.55)';
+const PLAN_BORDER = 'rgba(203, 196, 216, 0.5)';
 
-export function blockColor(block: Pick<StepBlock, 'kind' | 'oneSided'>): string {
-  if (block.kind === 'recovery') return RECOVERY_COLOR;
-  if (block.kind === 'work' && !block.oneSided) return 'var(--g-partial)';
-  return 'var(--g-z2)';
+/** The fill takes the colour of its result (the same as the legend and the label); blocks without a verdict stay quiet. */
+export function blockColor(block: Pick<StepBlock, 'kind' | 'status'>): string {
+  if (block.status === 'in_range') return 'var(--g-good-soft)';
+  if (block.status === 'slight') return 'var(--g-partial)';
+  if (block.status === 'big' || block.status === 'not_run') return 'var(--g-bad)';
+  return block.kind === 'recovery' ? RECOVERY_COLOR : EASY_COLOR;
 }
 
 function planHeight(block: StepBlock): number {
@@ -38,7 +50,7 @@ export function fillHeight(block: StepBlock): number {
   if (block.deviation == null || block.targetUnit == null) return plan;
   const seconds = Math.max(-MAX_SHIFT_SECONDS, Math.min(MAX_SHIFT_SECONDS, block.deviation));
   const shift = (block.targetUnit === 'pace' ? -seconds : seconds) * PX_PER_SECOND;
-  return Math.max(6, Math.min(BAR_HEIGHT - MARKER_ROOM, plan + shift));
+  return Math.max(6, Math.min(BAR_HEIGHT - 4, plan + shift));
 }
 
 export type BlockMark = { glyph: string; tone: 'good' | 'partial' | 'bad' } | null;
@@ -106,11 +118,29 @@ export function describeBlockResult(block: StepBlock): string {
   return rounded < 0 ? t('{seconds}″ faster', { seconds: Math.abs(rounded) }) : t('{seconds}″ slower', { seconds: rounded });
 }
 
-const MARK_CLASS: Record<'good' | 'partial' | 'bad', string> = {
-  good: 'bg-[var(--g-good-soft)] text-[#0d2a1c] border-transparent',
-  partial: 'bg-[rgba(245,199,107,0.12)] text-[var(--g-warning)] border-[rgba(245,199,107,0.55)]',
-  bad: 'bg-[var(--g-bad)] text-[#2a0d06] border-transparent',
+type LabelTone = 'good' | 'partial' | 'bad' | 'neutral';
+
+const LABEL_CLASS: Record<LabelTone, string> = {
+  good: 'bg-[rgba(139,229,182,0.9)] text-[#0d2a1c] border-transparent',
+  partial: 'bg-[rgba(245,199,107,0.16)] text-[var(--g-partial)] border-[rgba(245,199,107,0.6)]',
+  bad: 'bg-[rgba(255,122,92,0.18)] text-[var(--g-bad)] border-[rgba(255,122,92,0.65)]',
+  neutral: 'bg-[rgba(255,255,255,0.12)] text-g-text border-transparent',
 };
+const LABEL_SELECTED_CLASS: Record<LabelTone, string> = {
+  good: '',
+  partial: 'bg-[var(--g-partial)] text-[#2a1f05]',
+  bad: 'bg-[var(--g-bad)] text-[#2a0d06]',
+  neutral: '',
+};
+const LABEL_BASE = 'pointer-events-none absolute -translate-x-1/2 whitespace-nowrap rounded-md border px-[5px] t-caption font-bold leading-[18px] tabular-nums';
+
+function blockLabel(block: StepBlock): string {
+  const target = formatBlockTarget(block);
+  const actual = block.targetUnit === 'hr' ? (block.avgHr != null ? `${Math.round(block.avgHr)} ${t('bpm')}` : '') : paceClock(block.actualPaceSeconds);
+  return [blockName(block), target ? t('target {target}', { target }) : '', actual && actual !== '—' ? t('actual {value}', { value: actual }) : '', describeBlockResult(block)].filter(Boolean).join(', ');
+}
+
+const isRep = (block: StepBlock) => block.kind === 'work' && !block.oneSided;
 
 type Props = {
   blocks: StepBlock[];
@@ -127,7 +157,6 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
   }, [blocks, spans, points, zones]);
   const hasRibbon = [...stats.values()].some((entry) => entry.zone != null);
   const [selected, setSelected] = useState<number | null>(() => defaultSelectedStep(blocks));
-  const [hovered, setHovered] = useState<number | null>(null);
   // The fill grows from the baseline when the screen opens (CSS transition; reduced motion shows it ready).
   const [grown, setGrown] = useState(false);
   useEffect(() => {
@@ -135,140 +164,262 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
     return () => window.cancelAnimationFrame(frame);
   }, []);
 
-  const shownIndex = hovered ?? selected;
-  const shown = blocks.find((block) => block.stepIndex === shownIndex) ?? null;
-  const gap = blocks.length > 24 ? 2 : 3;
+  const chartRef = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(320);
+  useLayoutEffect(() => {
+    const node = chartRef.current;
+    if (!node) return;
+    const measure = () => { if (node.clientWidth > 0) setWidth(node.clientWidth); };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
-  const workCount = blocks.filter((block) => block.kind === 'work').length;
-  const numberEvery = Math.max(1, Math.ceil(workCount / 12));
-  const anyPartial = blocks.some((block) => block.partial);
+  const gap = columnGap(blocks.length);
+  const boxes = useMemo(() => layoutColumns(blocks.map((block) => Math.max(block.widthPercent, 0.5)), width, gap), [blocks, width, gap]);
+  const selectedIndex = Math.max(0, blocks.findIndex((block) => block.stepIndex === selected));
+  const shown = blocks[selectedIndex] ?? null;
+  const selectedBox = boxes[selectedIndex];
+  const chartWidth = boxes.length > 0 ? boxes[boxes.length - 1].x + boxes[boxes.length - 1].w : width;
+
+  const repWidths = blocks.flatMap((block, index) => (isRep(block) ? [boxes[index]?.w ?? 0] : []));
+  const density = profileDensity(repWidths.length > 0 ? Math.min(...repWidths) : Math.min(...boxes.map((box) => box.w)));
+
+  const labels = useMemo(() => {
+    const candidates: LabelCandidate[] = [];
+    blocks.forEach((block, index) => {
+      const mark = blockMark(block);
+      if (mark) candidates.push({ index, text: mark.glyph, good: mark.tone === 'good', magnitude: block.status === 'not_run' ? 999 : block.partial ? 500 : Math.abs(block.deviation ?? 0) });
+    });
+    return placeLabels(candidates, boxes, selectedIndex, density);
+  }, [blocks, boxes, selectedIndex, density]);
+  const selectedHasLabel = labels.some((label) => label.selected);
+
+  const reps = blocks.flatMap((block, index) => (isRep(block) && block.repNumber != null ? [{ index, repNumber: block.repNumber }] : []));
+  const ticks = repNumberTicks(reps, boxes, selectedIndex, density);
+  // Warm-up, cool-down and a single main segment are named in the same row, only where the name fits its column.
+  const names = blocks.flatMap((block, index) => {
+    const text = isRep(block) ? '' : blockShortLabel(block);
+    const box = boxes[index];
+    return text && box && box.w >= labelWidth(text) ? [{ index, text }] : [];
+  });
+
+  const baseline = LABEL_ROW + BAR_HEIGHT;
+  const ribbonTop = baseline + RIBBON_GAP;
+  const ticksTop = (hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline) + 4;
+  const height = reps.length > 0 || names.length > 0 ? ticksTop + TICK_ROW : hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline;
+
+  const pick = (index: number) => {
+    const next = blocks[Math.max(0, Math.min(blocks.length - 1, index))];
+    if (next && next.stepIndex !== selected) setSelected(next.stepIndex);
+  };
+  // A drag or tap anywhere on the chart picks the nearest column; vertical swipes keep scrolling the page.
+  const dragging = useRef(false);
+  const pointAt = (event: PointerEvent<HTMLDivElement>) => nearestColumn(boxes, event.clientX - event.currentTarget.getBoundingClientRect().left);
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    dragging.current = true;
+    try { event.currentTarget.setPointerCapture(event.pointerId); } catch { /* plain tap */ }
+    pick(pointAt(event));
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (dragging.current || event.pointerType === 'mouse') pick(pointAt(event));
+  };
+  const endDrag = (event: PointerEvent<HTMLDivElement>) => {
+    dragging.current = false;
+    try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* already released */ }
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowRight') pick(selectedIndex + 1);
+    else if (event.key === 'ArrowLeft') pick(selectedIndex - 1);
+    else if (event.key === 'Home') pick(0);
+    else if (event.key === 'End') pick(blocks.length - 1);
+    else return;
+    event.preventDefault();
+  };
 
   return (
-    <div className="flex min-w-0 flex-col gap-2" data-testid="execution-profile">
+    <div className="flex min-w-0 flex-col gap-3" data-testid="execution-profile">
       <p className="m-0 flex items-center gap-2 t-small text-g-text-2" data-testid="execution-hint">
         <span aria-hidden="true" className="grid size-5 flex-none place-content-center rounded-full border-[1.5px] border-g-accent t-caption font-bold leading-none text-g-accent">i</span>
         {t('Tap a block to see its data')}
       </p>
-      <div className="flex w-full min-w-0 items-end" style={{ height: BAR_HEIGHT, gap }} role="group" aria-label={t('Plan vs execution by segment')}>
+      <div
+        ref={chartRef}
+        dir="ltr"
+        role="slider"
+        tabIndex={0}
+        aria-label={t('Plan vs execution by segment')}
+        aria-valuemin={1}
+        aria-valuemax={blocks.length}
+        aria-valuenow={selectedIndex + 1}
+        aria-valuetext={shown ? blockLabel(shown) : undefined}
+        className="relative w-full min-w-0 cursor-pointer select-none rounded-lg outline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent"
+        style={{ height, touchAction: 'pan-y', WebkitUserSelect: 'none' }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+        onLostPointerCapture={() => { dragging.current = false; }}
+        onKeyDown={onKeyDown}
+      >
+        {selectedBox ? <span aria-hidden="true" className="pointer-events-none absolute w-px bg-[rgba(255,255,255,0.35)]" style={{ left: selectedBox.c, top: 0, height: baseline + 2 }} /> : null}
         {blocks.map((block, index) => {
-          const color = blockColor(block);
-          const plan = planHeight(block);
-          const fill = fillHeight(block);
-          const mark = blockMark(block);
-          const active = block.stepIndex === shownIndex;
-          const target = formatBlockTarget(block);
-          const actual = block.targetUnit === 'hr' ? (block.avgHr != null ? `${Math.round(block.avgHr)} ${t('bpm')}` : '') : paceClock(block.actualPaceSeconds);
-          const label = [blockName(block), target ? t('target {target}', { target }) : '', actual && actual !== '—' ? t('actual {value}', { value: actual }) : '', describeBlockResult(block)].filter(Boolean).join(', ');
+          const box = boxes[index];
+          if (!box) return null;
+          const radius = columnRadius(box.w);
           return (
-            <button
-              key={block.key}
-              type="button"
-              aria-label={label}
-              aria-pressed={block.stepIndex === selected}
-              data-status={block.status}
-              className={cn('relative h-full min-w-[4px] cursor-pointer border-0 bg-transparent p-0 outline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent', active && 'brightness-125')}
-              style={{ flexGrow: Math.max(block.widthPercent, 0.5), flexBasis: 0 }}
-              onClick={() => setSelected(block.stepIndex)}
-              onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHovered(block.stepIndex); }}
-              onPointerLeave={(event) => { if (event.pointerType === 'mouse') setHovered(null); }}
-            >
+            <span key={block.key} aria-hidden="true" data-status={block.status} className="pointer-events-none absolute" style={{ left: box.x, width: box.w, top: LABEL_ROW, height: BAR_HEIGHT }}>
               {/* plan area (tint under the fill) */}
-              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 rounded-[7px]" style={{ height: plan, background: `color-mix(in srgb, ${color} 16%, transparent)` }} />
+              <span className="absolute inset-x-0 bottom-0 bg-[rgba(255,255,255,0.03)]" style={{ height: planHeight(block), borderRadius: radius }} />
               {/* execution fill; a step done in part fills only its share, from the start side */}
               <span
-                aria-hidden="true"
-                className="absolute bottom-0 start-0 rounded-[7px] transition-[height] duration-500 ease-out motion-reduce:transition-none"
-                style={{ height: grown ? fill : 0, width: block.partial && block.completionShare != null ? `${Math.max(8, Math.round(block.completionShare * 100))}%` : '100%', background: color, transitionDelay: `${Math.min(index * 30, 400)}ms`, opacity: active ? 1 : 0.92 }}
+                className="absolute bottom-0 left-0 transition-[height] duration-500 ease-out motion-reduce:transition-none"
+                style={{
+                  height: grown ? fillHeight(block) : 0,
+                  width: block.partial && block.completionShare != null ? `${Math.max(8, Math.round(block.completionShare * 100))}%` : '100%',
+                  background: blockColor(block),
+                  borderRadius: radius,
+                  transitionDelay: `${Math.min(index * 20, 400)}ms`,
+                  opacity: block.kind === 'work' ? 0.88 : 1,
+                  filter: index === selectedIndex ? 'brightness(1.18) saturate(1.1)' : undefined,
+                }}
               />
               {/* plan outline, over the fill so the plan shows even where the run matched it */}
-              <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 rounded-[7px] border-[1.5px] border-dashed" style={{ height: plan, borderColor: PLAN_OUTLINE }} />
-              {mark ? (
-                <span
-                  aria-hidden="true"
-                  className={cn('pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-md border px-1 t-caption font-bold leading-[16px] tabular-nums', MARK_CLASS[mark.tone])}
-                  style={{ bottom: Math.max(fill, plan) + 4 }}
-                >
-                  {mark.glyph}
-                </span>
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-      <div className="flex w-full min-w-0" style={{ gap }} aria-hidden="true" data-testid="execution-block-labels">
-        {blocks.map((block) => {
-          const text = blockShortLabel(block);
-          const hideNumber = block.kind === 'work' && block.repNumber != null && (block.repNumber - 1) % numberEvery !== 0;
-          return (
-            <span
-              key={block.key}
-              className={cn('min-w-0 truncate text-center t-caption', block.stepIndex === shownIndex ? 'font-semibold text-g-text' : 'text-g-muted', block.kind === 'work' && 'g-num')}
-              style={{ flexGrow: Math.max(block.widthPercent, 0.5), flexBasis: 0 }}
-            >
-              {hideNumber ? '' : text}
+              <span className="absolute inset-x-0 bottom-0 border-[1.5px] border-dashed" style={{ height: planHeight(block), borderColor: PLAN_BORDER, borderRadius: radius }} />
             </span>
           );
         })}
+        {labels.map((label) => {
+          const block = blocks[label.index];
+          const tone: LabelTone = blockMark(block)?.tone ?? 'neutral';
+          return (
+            <span
+              key={`label-${block.key}`}
+              aria-hidden="true"
+              data-testid="execution-label"
+              className={cn(LABEL_BASE, LABEL_CLASS[tone], label.selected && LABEL_SELECTED_CLASS[tone], label.selected && 'z-10 shadow-[0_0_0_2px_#121016,0_0_0_3.5px_var(--g-text)]')}
+              style={{ left: clampLabelCenter(boxes[label.index].c, labelWidth(label.text), chartWidth), top: 4 }}
+            >
+              {label.text}
+            </span>
+          );
+        })}
+        {!selectedHasLabel && shown && selectedBox ? (
+          <span aria-hidden="true" className={cn(LABEL_BASE, LABEL_CLASS.neutral, 'z-10')} style={{ left: clampLabelCenter(selectedBox.c, labelWidth(blockName(shown)) + 8, chartWidth), top: 4 }}>
+            {blockName(shown)}
+          </span>
+        ) : null}
+        {hasRibbon ? blocks.map((block, index) => {
+          const box = boxes[index];
+          if (!box) return null;
+          const zone = stats.get(block.stepIndex)?.zone;
+          const right = index < blocks.length - 1 ? boxes[index + 1].x : chartWidth;
+          const radius = blocks.length === 1 ? '999px' : index === 0 ? '999px 0 0 999px' : index === blocks.length - 1 ? '0 999px 999px 0' : undefined;
+          return <span key={`zone-${block.key}`} aria-hidden="true" data-testid="execution-hr-ribbon" className="pointer-events-none absolute" style={{ left: box.x, width: right - box.x, top: ribbonTop, height: RIBBON_HEIGHT, borderRadius: radius, background: zone ? `var(--g-z${zone})` : 'var(--g-hair)' }} />;
+        }) : null}
+        {ticks.map((tick) => (
+          <span
+            key={`rep-${tick.index}`}
+            aria-hidden="true"
+            className={cn('pointer-events-none absolute -translate-x-1/2 t-caption tabular-nums', tick.index === selectedIndex ? 'font-bold text-g-text' : 'text-g-muted')}
+            style={{ left: boxes[tick.index].c, top: ticksTop }}
+          >
+            {tick.repNumber}
+          </span>
+        ))}
+        {names.map((name) => (
+          <span
+            key={`name-${name.index}`}
+            aria-hidden="true"
+            data-testid="execution-block-name"
+            className={cn('pointer-events-none absolute -translate-x-1/2 whitespace-nowrap t-caption', name.index === selectedIndex ? 'font-bold text-g-text' : 'text-g-muted')}
+            style={{ left: boxes[name.index].c, top: ticksTop }}
+          >
+            {name.text}
+          </span>
+        ))}
+      </div>
+      <ProfileKeys hasRibbon={hasRibbon} />
+      {shown ? (
+        <SegmentPanel
+          block={shown}
+          stats={stats.get(shown.stepIndex)}
+          onPrevious={selectedIndex > 0 ? () => pick(selectedIndex - 1) : undefined}
+          onNext={selectedIndex < blocks.length - 1 ? () => pick(selectedIndex + 1) : undefined}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+const KEY_SWATCH = 'inline-block h-2.5 w-3 shrink-0 rounded-[3px]';
+
+/** Two rows: the plan and the three results, then the HR zones with their names. */
+function ProfileKeys({ hasRibbon }: { hasRibbon: boolean }) {
+  return (
+    <div className="flex flex-col gap-1.5 t-small text-g-muted" aria-hidden="true" data-testid="execution-profile-keys">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1"><i className={cn(KEY_SWATCH, 'border-[1.5px] border-dashed border-[rgba(203,196,216,0.6)]')} />{t('Plan')}</span>
+        <span className="inline-flex items-center gap-1"><i className={cn(KEY_SWATCH, 'bg-[var(--g-good-soft)]')} />{t('In range')}</span>
+        <span className="inline-flex items-center gap-1"><i className={cn(KEY_SWATCH, 'bg-[var(--g-partial)]')} />{t('Slight deviation')}</span>
+        <span className="inline-flex items-center gap-1"><i className={cn(KEY_SWATCH, 'bg-[var(--g-bad)]')} />{t('Large deviation')}</span>
       </div>
       {hasRibbon ? (
-        <div className="flex w-full min-w-0" style={{ height: 8, gap }} aria-hidden="true" data-testid="execution-hr-ribbon">
-          {blocks.map((block) => {
-            const zone = stats.get(block.stepIndex)?.zone;
-            return <span key={block.key} className="rounded-full" style={{ flexGrow: Math.max(block.widthPercent, 0.5), flexBasis: 0, background: zone ? `var(--g-z${zone})` : 'var(--g-hair)' }} />;
-          })}
+        <div className="flex flex-wrap items-center gap-2">
+          {t('Heart rate by zone')}
+          <span className="inline-flex gap-[3px]" dir="ltr">
+            {[1, 2, 3, 4, 5].map((zone) => <b key={zone} className="rounded-[5px] px-[5px] t-caption font-extrabold leading-4 text-[#1a1420]" style={{ background: `var(--g-z${zone})` }}>Z{zone}</b>)}
+          </span>
         </div>
       ) : null}
-      <ProfileKeys hasRibbon={hasRibbon} hasPartial={anyPartial} />
-      {shown ? <SegmentPanel block={shown} stats={stats.get(shown.stepIndex)} /> : null}
     </div>
   );
 }
 
-function ProfileKeys({ hasRibbon, hasPartial }: { hasRibbon: boolean; hasPartial: boolean }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 t-caption text-g-muted" aria-hidden="true">
-      <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3.5 rounded-[3px] border-[1.5px] border-dashed" style={{ borderColor: PLAN_OUTLINE }} />{t('Plan')}</span>
-      <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3.5 rounded-[3px] bg-[var(--g-partial)]" />{t('Execution')}</span>
-      <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-3.5 rounded-[3px] bg-[var(--g-good-soft)]" />{t('In range')}</span>
-      {hasPartial ? <span className="inline-flex items-center gap-1.5"><i className={cn('inline-block h-2.5 w-3.5 rounded-[3px] border', MARK_CLASS.partial)} />{t('Partial')}</span> : null}
-      {hasRibbon ? (
-        <span className="inline-flex items-center gap-1.5">
-          <span className="inline-flex gap-[2px]">{[1, 2, 3, 4, 5].map((zone) => <i key={zone} className="inline-block h-2 w-1.5 rounded-sm" style={{ background: `var(--g-z${zone})` }} />)}</span>
-          {t('Heart rate Z1–Z5')}
-        </span>
-      ) : null}
-    </div>
-  );
-}
+const NAV_CLASS = 'inline-grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-g-hair bg-[rgba(255,255,255,0.04)] text-g-text disabled:cursor-default disabled:opacity-30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-g-accent';
 
-/** Details of the chosen segment, under the bar (never over the markers). */
-function SegmentPanel({ block, stats }: { block: StepBlock; stats?: SegmentStreamStats }) {
+/** Details of the chosen segment, under the chart, with one-step navigation (next on the right, like the chart). */
+function SegmentPanel({ block, stats, onPrevious, onNext }: { block: StepBlock; stats?: SegmentStreamStats; onPrevious?: () => void; onNext?: () => void }) {
   const target = formatBlockTarget(block);
   const actualPace = paceClock(block.actualPaceSeconds);
-  const parts: Array<{ label: string; value: string }> = [];
+  const parts: Array<{ label: string; value: string; unit?: string; sub?: string; zone?: number }> = [];
+  if (block.status !== 'not_run' && actualPace !== '—') parts.push({ label: t('Pace'), value: actualPace });
   if (target) parts.push({ label: t('Target'), value: target });
   if (block.status !== 'not_run') {
-    if (actualPace !== '—') parts.push({ label: t('Pace'), value: actualPace });
-    if (block.actualDistanceKm != null) parts.push({ label: t('Distance'), value: `${formatDistanceValue(block.actualDistanceKm)} ${t('km')}` });
+    if (block.actualDistanceKm != null) parts.push({ label: t('Distance'), value: formatDistanceValue(block.actualDistanceKm), unit: t('km') });
     if (block.actualTimeSeconds != null) parts.push({ label: t('Duration'), value: formatDuration(block.actualTimeSeconds) });
     const hr = stats?.avgHr ?? (block.avgHr != null ? Math.round(block.avgHr) : null);
-    if (hr != null) parts.push({ label: t('HR'), value: stats?.maxHr != null ? t('{avg} · max {max}', { avg: hr, max: Math.round(stats.maxHr) }) : String(hr) });
-    if (stats?.zone != null) parts.push({ label: t('Zone'), value: `Z${stats.zone}` });
+    if (hr != null) parts.push({ label: t('HR'), value: String(hr), sub: stats?.maxHr != null ? t('max {value}', { value: Math.round(stats.maxHr) }) : undefined, zone: stats?.zone ?? undefined });
     if (stats?.cadence != null) parts.push({ label: t('Cadence'), value: String(stats.cadence) });
   }
   const result = describeBlockResult(block);
   return (
-    <div className="rounded-g-md border border-g-hair bg-[rgba(255,255,255,0.04)] px-3 py-2.5" aria-live="polite" data-testid="execution-segment-panel">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-base font-semibold text-g-text">{blockName(block)}</span>
-        {result ? <span className={cn('t-small font-semibold', block.partial ? 'g-tone-partial' : block.status === 'in_range' ? 'g-tone-good' : block.status === 'big' || block.status === 'not_run' ? 'g-tone-bad' : 'g-tone-partial')}><bdi>{result}</bdi></span> : null}
+    <div className="flex flex-col gap-2.5 rounded-g-md border border-g-hair bg-[rgba(255,255,255,0.04)] px-3 py-3" aria-live="polite" data-testid="execution-segment-panel">
+      <div className="flex items-center gap-2">
+        <button type="button" className={NAV_CLASS} aria-label={t('Next segment')} disabled={!onNext} onClick={onNext}>
+          <ChevronRight aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
+        </button>
+        <span className="min-w-0 text-lg font-bold text-g-text">{blockName(block)}</span>
+        <span className={cn('ms-auto t-small font-bold', block.partial ? 'g-tone-partial' : block.status === 'in_range' ? 'g-tone-good' : block.status === 'big' || block.status === 'not_run' ? 'g-tone-bad' : 'g-tone-partial')}><bdi>{result}</bdi></span>
+        <button type="button" className={NAV_CLASS} aria-label={t('Previous segment')} disabled={!onPrevious} onClick={onPrevious}>
+          <ChevronLeft aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
+        </button>
       </div>
       {parts.length > 0 ? (
-        <dl className="m-0 mt-1.5 grid grid-cols-3 gap-x-3 gap-y-1.5 sm:grid-cols-4">
+        <dl className="m-0 grid grid-cols-3 gap-2.5">
           {parts.map((part) => (
             <div key={part.label} className="flex min-w-0 flex-col">
-              <dt className="t-caption text-g-muted">{part.label}</dt>
-              <dd className="m-0 g-num text-[15px] font-semibold text-g-text"><bdi dir="ltr">{part.value}</bdi></dd>
+              <dt className="t-caption text-g-muted">
+                {part.label}
+                {part.zone != null ? <span className="ms-1.5 rounded-[5px] px-[5px] t-caption font-extrabold text-[#1a1420]" style={{ background: `var(--g-z${part.zone})` }}>Z{part.zone}</span> : null}
+              </dt>
+              <dd className="m-0 whitespace-nowrap g-num text-[18px] font-bold text-g-text">
+                <bdi dir="ltr">{part.value}</bdi>
+                {part.unit ? <small className="ms-[3px] t-small font-medium text-g-muted">{part.unit}</small> : null}
+              </dd>
+              {part.sub ? <span className="g-num t-small text-g-muted">{part.sub}</span> : null}
             </div>
           ))}
         </dl>
@@ -276,3 +427,4 @@ function SegmentPanel({ block, stats }: { block: StepBlock; stats?: SegmentStrea
     </div>
   );
 }
+
