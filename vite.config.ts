@@ -35,6 +35,8 @@ export default defineConfig({
         skipWaiting: true,
         // Web Push handlers live in public/push-sw.js (copied to the site root) and are pulled into the generated worker.
         importScripts: ['push-sw.js'],
+        // Static pages under /docs (e.g. the coach's workout-review spec) are not app routes.
+        navigateFallbackDenylist: [/^\/docs\//],
       },
       includeAssets: ['favicon.ico', 'robots.txt', 'icons/apple-touch-icon.png'],
       manifest: {

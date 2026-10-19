@@ -29,8 +29,9 @@ export function describeStreamSections(state: StreamState): { analysis: boolean;
  * B11: route map, chart, km splits and time in zones for one run. The stream is loaded by the page (useWorkoutStream).
  * `lapsSlot` is the recorded-laps table of an unplanned run; it sits ahead of the chart.
  * `splitsAsDetails`: the laps only repeat the km splits, so the splits table replaces them as "Activity detail" (ahead of the chart).
+ * `hideSplits`: the review page shows the km inside its segments table instead.
  */
-export function WorkoutStreamsSection({ state, onRetry, plan, progression = false, lapsSlot, splitsAsDetails = false }: { state: StreamState; onRetry: () => void; plan?: PlanStepSpan[]; progression?: boolean; lapsSlot?: ReactNode; splitsAsDetails?: boolean }) {
+export function WorkoutStreamsSection({ state, onRetry, plan, progression = false, lapsSlot, splitsAsDetails = false, hideSplits = false }: { state: StreamState; onRetry: () => void; plan?: PlanStepSpan[]; progression?: boolean; lapsSlot?: ReactNode; splitsAsDetails?: boolean; hideSplits?: boolean }) {
   if (state.status === 'loading') return <GlassLoadingState label={t('Loading route and charts...')} />;
   if (state.status === 'error') {
     return (
@@ -49,10 +50,10 @@ export function WorkoutStreamsSection({ state, onRetry, plan, progression = fals
       </div>
     );
   }
-  return <StreamContent stream={state.stream} plan={plan} progression={progression} lapsSlot={lapsSlot} splitsAsDetails={splitsAsDetails} />;
+  return <StreamContent stream={state.stream} plan={plan} progression={progression} lapsSlot={lapsSlot} splitsAsDetails={splitsAsDetails} hideSplits={hideSplits} />;
 }
 
-function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails }: { stream: WorkoutStreamDto; plan?: PlanStepSpan[]; progression: boolean; lapsSlot?: ReactNode; splitsAsDetails: boolean }) {
+function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, hideSplits }: { stream: WorkoutStreamDto; plan?: PlanStepSpan[]; progression: boolean; lapsSlot?: ReactNode; splitsAsDetails: boolean; hideSplits: boolean }) {
   const samples = useMemo(() => extractRouteSamples(stream), [stream]);
   const [scrubIndex, setScrubIndex] = useState<number | null>(null);
   const [showAllSplits, setShowAllSplits] = useState(false);
@@ -82,7 +83,7 @@ function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails }:
   const th = 'py-2 pe-2 text-start align-bottom';
   const td = 'whitespace-nowrap py-3 pe-2 text-start tabular-nums text-g-text-2 t-cell';
 
-  const splitsCard = splitRows.length > 0 ? (
+  const splitsCard = splitRows.length > 0 && !hideSplits ? (
       <GlassCard as="section" id={splitsAsDetails ? ACTIVITY_SECTION_IDS.segments : undefined} aria-labelledby="splits-heading" className="flex min-w-0 scroll-mt-28 flex-col gap-3">
         {splitRows.length > 0 ? (
           <>
