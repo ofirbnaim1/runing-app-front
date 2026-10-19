@@ -56,7 +56,7 @@ export const progressHe: Dictionary = {
   'Pace trend': 'מגמת קצב',
   'Easy runs': 'ריצות קלות',
   'The easy runs': 'הריצות הקלות',
-  'Long': 'ארוכות',
+  'Long runs': 'ארוכות',
   'The long runs': 'הריצות הארוכות',
   'The threshold runs': 'ריצות הסף',
   'Not enough runs of this kind yet to show a trend.': 'עדיין אין מספיק ריצות מהסוג הזה כדי להראות מגמה.',

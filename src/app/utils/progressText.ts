@@ -14,7 +14,7 @@ export const PERIOD_OPTIONS: ReadonlyArray<{ value: ProgressPeriod; label: strin
 
 export const PACE_KIND_OPTIONS: ReadonlyArray<{ value: PaceKind; label: string; runs: string }> = [
   { value: 'easy', label: tk('Easy runs'), runs: tk('The easy runs') },
-  { value: 'long', label: tk('Long'), runs: tk('The long runs') },
+  { value: 'long', label: tk('Long runs'), runs: tk('The long runs') },
   { value: 'threshold', label: tk('Threshold'), runs: tk('The threshold runs') },
 ];
 
