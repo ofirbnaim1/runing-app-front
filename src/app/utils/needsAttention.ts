@@ -161,10 +161,11 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
   }
 }
 
-export type AttentionLink = { to: string; label: string };
+/** `state`: route state the target page needs (the run page reads the athlete's email from it). */
+export type AttentionLink = { to: string; label: string; state?: Record<string, unknown> };
 
-/** The workout an item points at (workout_to_review): the assignment id and the athlete's email for the route. */
-export type AttentionTarget = { workoutId?: string | null; athleteEmail?: string | null };
+/** The workout an item points at (workout_to_review): the assignment id, its linked run and the athlete's email. */
+export type AttentionTarget = { workoutId?: string | null; activityId?: string | null; athleteEmail?: string | null };
 
 /**
  * Hook for the conversations inbox (C2): every "message" row of the Today list opens its thread
@@ -184,7 +185,11 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
   const id = encodeURIComponent(athleteId);
   switch (normalize(reason)) {
     case 'workout_to_review':
-      // The latest workout waiting for review opens its review page; without it (older backend), the athlete.
+      // The latest workout waiting for review opens the run's page (where the coach marks it reviewed); without the
+      // run id (older backend) its planned page; without either, the athlete.
+      if (target?.activityId && target.athleteEmail) {
+        return { to: `/workout/${encodeURIComponent(target.activityId)}`, label: t('Review the workout'), state: { athleteEmail: target.athleteEmail, source: 'coach-inbox' } };
+      }
       return target?.workoutId && target.athleteEmail
         ? { to: `/workouts/scheduled/${encodeURIComponent(target.workoutId)}?athleteEmail=${encodeURIComponent(target.athleteEmail)}`, label: t('Review the workout') }
         : { to: `/planning/athlete-view?athleteId=${id}`, label: t('Review the workout') };
