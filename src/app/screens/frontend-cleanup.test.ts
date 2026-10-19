@@ -69,7 +69,16 @@ test('converted screens and components use Glass tokens, not the legacy zinc / s
     'src/app/components/TemporaryPasswordDialog.tsx',
     'src/app/components/workouts/WorkoutOverviewList.tsx',
     'src/app/components/WorkoutSelector.tsx',
-    'src/app/components/progress/WeeklyTab.tsx',
+    'src/app/screens/Progress.tsx',
+    'src/app/components/progress/ProgressCharts.tsx',
+    'src/app/components/progress/ProgressCardParts.tsx',
+    'src/app/components/progress/PeriodHeroCard.tsx',
+    'src/app/components/progress/CumulativeCard.tsx',
+    'src/app/components/progress/VolumeCard.tsx',
+    'src/app/components/progress/PaceTrendCard.tsx',
+    'src/app/components/progress/IntensityCard.tsx',
+    'src/app/components/progress/FormCard.tsx',
+    'src/app/components/progress/CompareCard.tsx',
     'src/app/screens/WorkoutComparison.tsx',
     'src/app/screens/WorkoutComparisonTablePoc.tsx',
     'src/app/screens/DevTools.tsx',
@@ -95,8 +104,12 @@ test('charts label axes with units and share the scale helper', () => {
   const compare = read('src/app/components/compare/CompareLineChart.tsx');
   assert.match(compare, /min\/km/);
   assert.match(compare, /bpm/);
-  for (const file of ['src/app/components/compare/CompareLineChart.tsx', 'src/app/components/progress/PlannedDoneChart.tsx']) {
+  for (const file of ['src/app/components/compare/CompareLineChart.tsx', 'src/app/components/compare/CompareDifferenceChart.tsx']) {
     assert.match(read(file), /utils\/chartScale/, `${file} uses chartScale`);
+  }
+  // Progress km charts share one "nice" km axis (0, half, top).
+  for (const file of ['src/app/components/progress/VolumeCard.tsx', 'src/app/components/progress/CumulativeCard.tsx']) {
+    assert.match(read(file), /const axis = kmAxis\(top\);/, `${file} uses kmAxis`);
   }
   assert.match(read('src/app/components/home/WeeklyMileageChart.tsx'), /Distance per day, km/);
 });

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router';
 import { deletePlanningAthlete } from '../../../api/coach';
 import { toApiError } from '../../../api/client';
 import type { Athlete } from '../../../api/planning-contracts';
-import { fetchClubMembers, resetClubMemberPassword } from '../../../api/runcompare';
+import { disconnectGarmin, fetchClubMembers, resetClubMemberPassword } from '../../../api/runcompare';
 import { t } from '../../../i18n/i18n.ts';
 import { useSession } from '../../../session-provider';
 import { canResetMemberPassword } from '../../../utils/memberPasswordReset';
@@ -26,18 +26,23 @@ type Props = {
   hasGarmin: boolean;
   /** Called after the athlete was deleted. */
   onDeleted: () => void;
+  /** Called after the coach disconnected the athlete's Garmin. */
+  onGarminDisconnected?: () => void;
 };
 
 /**
- * The "⋯" menu of the athlete header: the only home of edit, password reset and delete.
+ * The "⋯" menu of the athlete header: the only home of edit, password reset, Garmin disconnect and delete.
  * Edit opens the existing edit form of the athletes list; reset and delete reuse the shared dialogs and handlers.
+ * Disconnecting Garmin is the coach's action (the athlete only connects, from You).
  */
-export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onDeleted }: Props) {
+export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onDeleted, onGarminDisconnected }: Props) {
   const navigate = useNavigate();
   const { authContext } = useSession();
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [disconnectOpen, setDisconnectOpen] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
   const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
   const displayName = athlete.displayName || `${athlete.firstName} ${athlete.lastName}`.trim() || athlete.email;
 
@@ -77,6 +82,20 @@ export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onD
     }
   };
 
+  const confirmDisconnect = async () => {
+    try {
+      setDisconnecting(true);
+      await disconnectGarmin(athlete.email);
+      setDisconnectOpen(false);
+      onGarminDisconnected?.();
+    } catch (err) {
+      setDisconnectOpen(false);
+      setNotice({ title: t('Could not disconnect Garmin'), message: toApiError(err).message || t('We could not disconnect Garmin. Please try again in a moment.') });
+    } finally {
+      setDisconnecting(false);
+    }
+  };
+
   return (
     <>
       <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
@@ -92,6 +111,11 @@ export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onD
           {canReset ? (
             <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => void requestReset()}>
               {t('Reset password')}
+            </DropdownMenuItem>
+          ) : null}
+          {hasGarmin ? (
+            <DropdownMenuItem className="min-h-11 cursor-pointer" onSelect={() => setDisconnectOpen(true)} data-testid="athlete-disconnect-garmin">
+              {t('Disconnect Garmin')}
             </DropdownMenuItem>
           ) : null}
           <DropdownMenuSeparator />
@@ -119,6 +143,29 @@ export function AthleteActionsMenu({ athlete, clubId, coachEmail, hasGarmin, onD
             </Button>
             <Button type="button" variant="destructive" onClick={() => void confirmDelete()} disabled={deleting}>
               {deleting ? t('Deleting...') : t('Delete athlete')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={disconnectOpen} onOpenChange={(open) => (!open && !disconnecting ? setDisconnectOpen(false) : undefined)}>
+        <DialogContent className="sm:max-w-md" data-testid="athlete-disconnect-garmin-dialog">
+          <DialogHeader>
+            <DialogTitle>{t('Disconnect Garmin?')}</DialogTitle>
+            <DialogDescription className="text-g-text-2">{t('Disconnecting the Garmin of {name}:', { name: displayName })}</DialogDescription>
+          </DialogHeader>
+          <ul className="t-body m-0 flex list-disc flex-col gap-1.5 ps-5 text-g-text-2">
+            <li>{t("New workouts won't reach the watch.")}</li>
+            <li>{t("New runs won't sync to the app.")}</li>
+            <li>{t('Runs that already synced stay here.')}</li>
+            <li>{t('The athlete can connect again from You.')}</li>
+          </ul>
+          <DialogFooter>
+            <Button type="button" variant="outline" className="border-g-hair" onClick={() => setDisconnectOpen(false)} disabled={disconnecting}>
+              {t('Cancel')}
+            </Button>
+            <Button type="button" variant="destructive" onClick={() => void confirmDisconnect()} disabled={disconnecting}>
+              {disconnecting ? t('Disconnecting...') : t('Disconnect')}
             </Button>
           </DialogFooter>
         </DialogContent>

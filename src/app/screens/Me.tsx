@@ -17,7 +17,7 @@ import { formatUserRole } from '../utils/formatters';
 import { toLocalIsoDay } from '../utils/coachGlass';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { t } from '../i18n/i18n.ts';
-import { COACH_HEALTH_DECLARATIONS_PATH, HEALTH_DECLARATION_PATH, athleteStatusLabel } from '../utils/healthDeclaration.ts';
+import { COACH_HEALTH_DECLARATIONS_PATH } from '../utils/healthDeclaration.ts';
 
 type ProfileState =
   | { status: 'loading' }
@@ -137,16 +137,6 @@ export function Me() {
         </GlassCard>
       ) : null}
       {isAthlete ? (
-        <GlassCard padding="sm">
-          <Link to={HEALTH_DECLARATION_PATH} state={withBackNavigation({}, { to: '/me', label: t('You') })} className="flex min-h-12 w-full min-w-0 items-center gap-3 text-start no-underline text-g-text hover:text-g-accent" data-testid="me-health-declaration-row">
-            <HeartPulse className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-            <span className="min-w-0 flex-1">{t('Health declaration')}</span>
-            {authContext?.healthDeclaration?.status ? <span className="g-small g-muted shrink-0" data-testid="me-health-declaration-status">{athleteStatusLabel(authContext.healthDeclaration.status)}</span> : null}
-            <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
-          </Link>
-        </GlassCard>
-      ) : null}
-      {isAthlete ? (
         <>
           <GoalsTimelineCard
             source={{ role: 'athlete' }}
@@ -180,7 +170,11 @@ export function Me() {
       {isAthlete ? <MeZonesCard training={trainingData} loading={trainingLoading} onEdit={openRunning} /> : null}
       <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} collapsible defaultOpen={false} />
       {!isAthlete && authContext?.club?.clubId ? <ClubLogoCard /> : null}
-      <MeAccountCard onSignOut={() => void handleSignOut()} showGarmin={isAthlete} />
+      <MeAccountCard
+        onSignOut={() => void handleSignOut()}
+        showGarmin={isAthlete}
+        healthDeclaration={isAthlete ? { status: authContext?.healthDeclaration?.status } : undefined}
+      />
     </div>
   );
 

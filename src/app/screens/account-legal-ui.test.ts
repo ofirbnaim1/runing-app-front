@@ -5,19 +5,16 @@ import test from 'node:test';
 
 const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
-test('You can disconnect Garmin after an in-page confirmation that says what stops', () => {
+test('Garmin disconnect is the coach action: You only connects, the athlete menu disconnects after a confirmation', () => {
   const settings = read('src/app/components/me/GarminSettingsCard.tsx');
+  assert.doesNotMatch(settings, /disconnectGarmin|Disconnect Garmin/);
 
-  assert.doesNotMatch(settings, /window\.confirm|confirm\(/);
-  assert.match(settings, /t\('Disconnect Garmin'\)/);
-  assert.match(settings, /setConfirmingDisconnect\(true\)/);
-  assert.match(settings, /Workouts from your coach won't reach your watch\./);
-  assert.match(settings, /New runs won't sync to the app\./);
-  assert.match(settings, /await disconnectGarmin\(garminEmail\);/);
-  // Only offered while there is a connection to drop; afterwards the screen shows the connect state.
-  assert.match(settings, /\{garminConnectionUi\.kind !== 'connect' \? \(/);
-  assert.match(settings, /updateGarminStatus\(next\.connected \? disconnectedStatus\(next, garminEmail\) : next\);/);
-  assert.match(settings, /status: 'disconnected',/);
+  const menu = read('src/app/components/coach/athlete-view/AthleteActionsMenu.tsx');
+  assert.doesNotMatch(menu, /window\.confirm|confirm\(/);
+  assert.match(menu, /t\('Disconnect Garmin'\)/);
+  assert.match(menu, /\{hasGarmin \? \(/);
+  assert.match(menu, /await disconnectGarmin\(athlete\.email\);/);
+  assert.match(menu, /onGarminDisconnected\?\.\(\)/);
 });
 
 test('/terms and /privacy are public routes outside the protected shell', () => {

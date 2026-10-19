@@ -18,8 +18,11 @@ test('the feedback wrapper PUTs the run feedback for the signed-in athlete only'
 test('workout details lets the athlete rate their run and shows coaches a read-only card', () => {
   const details = read('src/app/screens/WorkoutDetails.tsx');
   assert.match(details, /const canGiveFeedback = canEditFeedback\(authContext\?\.role\);/);
-  // The athlete rates through the "How did it feel?" chip, which opens the form in a bottom sheet.
-  assert.match(details, /const feedbackSlot = canGiveFeedback \? \(\s*<AthleteFeedbackChip\s+activityId=\{workout\.activityId\}\s+feedback=\{workout\.athleteFeedback\}/);
+  // The athlete rates through the "How did it feel?" link in the date row, which opens the form in a bottom sheet;
+  // "Share" sits next to it and the compare button is gone for the athlete.
+  assert.match(details, /const feedbackSlot = canGiveFeedback \? null : <AthleteFeedbackReadOnlyCard/);
+  assert.match(details, /const metaActions = canGiveFeedback \? \([\s\S]*?<AthleteFeedbackChip\s+variant="link"\s+activityId=\{workout\.activityId\}\s+feedback=\{workout\.athleteFeedback\}[\s\S]*?<ShareRunButton variant="link"/);
+  assert.match(details, /actions=\{canGiveFeedback \? undefined : \(/);
   assert.match(details, /onSaved=\{\(saved\) => setWorkout\(\(current\) => \(current \? \{ \.\.\.current, athleteFeedback: saved \} : current\)\)\}/);
   assert.match(details, /<AthleteFeedbackReadOnlyCard feedback=\{workout\.athleteFeedback\} \/>/);
   // The Home prompt lands on the card.

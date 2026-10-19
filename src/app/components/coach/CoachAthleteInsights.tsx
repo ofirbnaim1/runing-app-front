@@ -12,7 +12,7 @@ import {
 } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import { t, tn } from '../../i18n/i18n.ts';
-import { CardHeader, CardHeaderAction, GlassCard, ProgressBar, Ring, StatTile, StatusBadge, ToneBadge } from '../glass';
+import { CardFooter, CardHeader, CardHeaderAction, GlassCard, ProgressBar, Ring, StatTile, StatusBadge, ToneBadge } from '../glass';
 import { ADHERENCE_HINT, ADHERENCE_LABEL, EXECUTION_HINT, EXECUTION_LABEL, buildPlanScores } from '../../utils/planScores';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { FeedbackChips } from '../workouts/AthleteFeedback';
@@ -48,8 +48,9 @@ export type Loadable<T> =
 function CardShell({ title, labelId, children, className = '', action }: { title: ReactNode; labelId: string; children: ReactNode; className?: string; action?: ReactNode }) {
   return (
     <GlassCard as="section" aria-labelledby={labelId} className={`flex min-w-0 flex-col gap-3 ${className}`}>
-      <CardHeader id={labelId} title={title}>{action}</CardHeader>
+      <CardHeader id={labelId} title={title} />
       {children}
+      {action ? <CardFooter>{action}</CardFooter> : null}
     </GlassCard>
   );
 }

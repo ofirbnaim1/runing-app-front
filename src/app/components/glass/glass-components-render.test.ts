@@ -75,6 +75,13 @@ test('Glass components render the design-system classes and accessible semantics
     assert.match(zones, />2:05</);
     assert.match(zones, /aria-label="Time in heart-rate zones: Z1 Recovery 0:48 \(18%\)/);
     assert.match(render(glass.HrZoneBar, { minutes: [] }), /no data/);
+    // The run screen adds each zone's share of the run after its time; other screens keep the time only.
+    assert.doesNotMatch(zones, /hr-zone-percent/);
+    const withShare = render(glass.HrZoneBar, { minutes: [48, 125, 54, 33, 11], showPercent: true });
+    assert.match(withShare, /data-testid="hr-zone-percent-1"[^>]*><bdi dir="ltr">18%<\/bdi>/);
+    const shares = [...withShare.matchAll(/hr-zone-percent-\d"[^>]*><bdi dir="ltr">(\d+)%/g)].map((match) => Number(match[1]));
+    assert.equal(shares.length, 5);
+    assert.equal(shares.reduce((sum, value) => sum + value, 0), 100);
 
     // Avatar falls back to initials when there is no image.
     assert.match(render(glass.GlassAvatar, { name: 'Maya Katz' }), /class="g-avatar"[^>]*><span aria-hidden="true">MK<\/span>/);

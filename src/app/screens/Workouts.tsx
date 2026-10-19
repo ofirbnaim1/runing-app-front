@@ -1,6 +1,6 @@
 import { ArrowRight, Check, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { toApiError } from '../api/client';
@@ -63,7 +63,7 @@ import { getLocale, t, tn } from '../i18n/i18n.ts';
 import { DISTANCE_BANDS, matchesDistanceBand } from '../utils/workoutsUrlState';
 import { getMonthLabel } from '../components/training-calendar/calendar-utils';
 import { StatusNode, nodeLabel } from '../components/training-calendar/WorkoutsWeek';
-import { groupByMonth, nodeKindFromStatus } from '../components/training-calendar/workouts-screen-model';
+import { groupByMonth, monthAccent, nodeKindFromStatus } from '../components/training-calendar/workouts-screen-model';
 
 type UnifiedWorkoutCard = UnifiedWorkoutCardPreview;
 
@@ -742,7 +742,12 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
             {embedded ? (
               <div className="flex min-w-0 flex-col lg:hidden" data-testid="workouts-months">
                 {historyMonths.map((group) => (
-                  <section key={group.monthKey} aria-label={getMonthLabel(new Date(`${group.monthKey}-01T12:00:00`))} className="min-w-0">
+                  <section
+                    key={group.monthKey}
+                    aria-label={getMonthLabel(new Date(`${group.monthKey}-01T12:00:00`))}
+                    className="min-w-0"
+                    style={{ '--mc': monthAccent(group.monthKey) } as CSSProperties}
+                  >
                     <h2 className="g-lr-month">
                       <b>{getMonthLabel(new Date(`${group.monthKey}-01T12:00:00`))}</b>
                       <span className="g-num">
@@ -750,9 +755,20 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
                         {group.km > 0 ? ` · ${Math.round(group.km * 10) / 10} ${t('km')}` : ''}
                       </span>
                     </h2>
-                    <ul className="m-0 list-none p-0" aria-label={t('Workouts')}>
-                      {group.items.map(renderQuietRow)}
-                    </ul>
+                    {group.weeks.map((week) => (
+                      <div key={week.weekStart} className="min-w-0">
+                        <h3 className="g-lr-week">
+                          <span>
+                            {week.weekStart === thisWeekStart ? <><b>{t('This week')}</b> · </> : null}
+                            {formatWeekRange(week.weekStart, todayKey)}
+                            {week.km > 0 ? <> · <span className="g-num">{Math.round(week.km * 10) / 10}</span> {t('km')}</> : null}
+                          </span>
+                        </h3>
+                        <ul className="g-lr-weekrows m-0 list-none p-0" aria-label={t('Workouts')}>
+                          {week.items.map(renderQuietRow)}
+                        </ul>
+                      </div>
+                    ))}
                   </section>
                 ))}
               </div>

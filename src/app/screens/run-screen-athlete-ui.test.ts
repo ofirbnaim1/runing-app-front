@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { anchorLandingOffset, ANCHOR_LANDING_GAP } from '../components/workouts/activity-anchors.ts';
+
+// The athlete's completed-run screen, approved sketch 3 (2026-10-19).
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+test('an anchor lands just under the stuck bar, safe-area inset included', () => {
+  // 48px title bar + a 47px notch inset, a 56px bar: the section top sits 12px below the bar.
+  assert.equal(anchorLandingOffset(95, 56), 95 + 56 + ANCHOR_LANDING_GAP);
+  assert.equal(anchorLandingOffset(Number.NaN || 0, 0), ANCHOR_LANDING_GAP);
+  const bar = read('../components/workouts/ActivityAnchorBar.tsx');
+  assert.match(bar, /window\.getComputedStyle\(bar\)\.top/);
+  assert.doesNotMatch(bar, /scrollIntoView/);
+});
+
+test('the summary card keeps the sentence and shows distance, duration, average HR and pace', () => {
+  const card = read('../components/workouts/review/ReviewSummaryCard.tsx');
+  assert.match(card, /data-testid="review-sentence"/);
+  assert.match(card, /key: 'hr', label: t\('Avg HR'\)/);
+  assert.match(card, /key: 'pace', label: t\('Avg pace'\)/);
+  // The reps count is in the sentence only: no "segments in range" fact and no progression pillar.
+  assert.doesNotMatch(card, /Segments in range|Reps in range|Pace progression/);
+  // Facts size to their text and wrap rather than overlap.
+  assert.match(card, /className="m-0 flex flex-wrap items-start justify-between gap-x-3 gap-y-3" data-testid="review-facts"/);
+});
+
+test('the athlete review page drops the data tiles but keeps the map and charts card, as the coach does', () => {
+  const layout = read('../components/workouts/review/WorkoutReviewLayout.tsx');
+  assert.match(layout, /\{isAthlete \? null : <ReviewDataTiles cadence=\{runStats\.cadence\} elevationGain=\{runStats\.climb\} \/>\}/);
+  // The completed run's route and data card is for both (2026-10-19, sketch A).
+  assert.match(layout, /<WorkoutStreamsSection [^>]*hideSplits \/>/);
+  assert.doesNotMatch(layout, /hideAnalysis/);
+  const details = read('./WorkoutDetails.tsx');
+  assert.match(details, /const chartAnchor: ActivityAnchor\[\] = \(streamSections\.analysis \|\| streamState\.status === 'loading'\)/);
+  assert.doesNotMatch(details, /reviewMode && isAthlete\) &&/);
+  // "Matched from the watch workout" is for the coach only.
+  assert.match(details, /\{matchSourceLabel && !canGiveFeedback \?/);
+});
+
+test('the zones card is always open and shows each zone share', () => {
+  const section = read('../components/workouts/WorkoutStreamsSection.tsx');
+  assert.doesNotMatch(section, /zonesOpen|hr-zones-toggle|zones-body/);
+  assert.match(section, /<HrZoneBar minutes=\{zoneMinutes\} ranges=\{.*formatZoneRange\(stream, zone\)\)\} showPercent \/>/);
+});

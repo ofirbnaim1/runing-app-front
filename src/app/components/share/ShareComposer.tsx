@@ -30,11 +30,11 @@ interface ShareComposerProps {
 }
 
 /** Header action: opens the share composer sheet. */
-export function ShareRunButton(props: ShareComposerProps) {
+export function ShareRunButton({ variant = 'button', ...props }: ShareComposerProps & { variant?: 'button' | 'link' }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button type="button" className="g-btn g-btn-sm" onClick={() => setOpen(true)} data-testid="share-run-button">
+      <button type="button" className={variant === 'link' ? 'g-meta-action' : 'g-btn g-btn-sm'} onClick={() => setOpen(true)} data-testid="share-run-button">
         <Share2 aria-hidden="true" />
         {t('Share')}
       </button>

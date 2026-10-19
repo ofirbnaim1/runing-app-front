@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
-import { ChevronRight, FileText, KeyRound, Languages, LogOut, Ruler, ShieldCheck, Trophy } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Check, ChevronRight, FileText, HeartPulse, KeyRound, Languages, LogOut, Ruler, ShieldCheck, Trophy } from 'lucide-react';
 import { Link } from 'react-router';
-import { CardHeader, CardHeaderAction, CollapsibleCard, GlassAvatar, GlassCard, ToneBadge } from '../glass';
-import { LanguageToggle } from '../../i18n/LanguageToggle';
-import { t } from '../../i18n/i18n.ts';
+import { BottomSheet, CardFooter, CardHeader, CardHeaderAction, CollapsibleCard, GlassAvatar, GlassCard, ToneBadge } from '../glass';
+import { useI18n } from '../../i18n/I18nProvider.tsx';
+import { t, type Lang } from '../../i18n/i18n.ts';
+import { withBackNavigation } from '../../navigation/backNavigation';
+import { HEALTH_DECLARATION_PATH, athleteStatusLabel } from '../../utils/healthDeclaration.ts';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../../api/contracts';
 import { mapPaceTableForDisplay, mapZonesForDisplay, describeZoneMethod } from '../../utils/trainingProfile';
 import { personalRecordApprovalLabel } from '../../utils/athleteMetrics';
@@ -15,9 +17,9 @@ import {
 } from '../../utils/me';
 import { GarminSettingsCard, meRowClass } from './GarminSettingsCard';
 
-/** Section header: a title and, at the corner, the shared card action (CardHeaderAction: Edit, Add goal). */
-function SectionHead({ id, title, action }: { id: string; title: ReactNode; action?: ReactNode }) {
-  return <CardHeader id={id} title={title} titleClassName="g-h3">{action}</CardHeader>;
+/** Section header: the card title. The card action (Edit, Add goal) sits in CardFooter at the bottom-left corner. */
+function SectionHead({ id, title }: { id: string; title: ReactNode }) {
+  return <CardHeader id={id} title={title} titleClassName="g-h3" />;
 }
 
 export { SectionHead };
@@ -43,7 +45,7 @@ export function MeIdentityCard({
 }) {
   const meta = [roleLabel, clubName, age != null ? t('Age {age}', { age }) : ''].filter(Boolean).join(' · ');
   return (
-    <GlassCard as="section" padding="md" aria-label={t('My details')} data-testid="me-identity">
+    <GlassCard as="section" padding="md" aria-label={t('My details')} className="flex min-w-0 flex-col gap-3" data-testid="me-identity">
       <div className="flex min-w-0 items-center gap-4">
         <GlassAvatar name={name} email={email} imageUrl={imageUrl} size="lg" className="h-14 w-14 shrink-0 text-[20px]" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -51,10 +53,10 @@ export function MeIdentityCard({
           {meta ? <p className="g-small g-sub m-0 break-words">{meta}</p> : null}
           <p className="g-small g-muted m-0 truncate text-start" title={email}><bdi dir="ltr">{email}</bdi></p>
         </div>
-        {onEdit ? (
-          <CardHeaderAction className="-mt-2.5 self-start" onClick={onEdit} data-testid="me-edit-identity">{t('Edit')}</CardHeaderAction>
-        ) : null}
       </div>
+      {onEdit ? (
+        <CardFooter><CardHeaderAction onClick={onEdit} data-testid="me-edit-identity">{t('Edit')}</CardHeaderAction></CardFooter>
+      ) : null}
     </GlassCard>
   );
 }
@@ -80,44 +82,23 @@ export function MeRunnerCard({
 
   return (
     <GlassCard as="section" padding="md" aria-labelledby="me-runner-title" className="flex min-w-0 flex-col gap-4" data-testid="me-runner">
-      <SectionHead
-        id="me-runner-title"
-        title={title}
-        action={<CardHeaderAction onClick={onEdit} data-testid="me-edit-runner">{t('Edit')}</CardHeaderAction>}
-      />
+      <SectionHead id="me-runner-title" title={title} />
 
-      <div>
-        <h3 className="g-small g-sub m-0 mb-2 inline-flex items-center gap-1.5">
-          <Trophy aria-hidden="true" className="h-3.5 w-3.5 text-partial" />
-          {t('Personal bests')}
-        </h3>
-        <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4" data-testid="me-bests">
-          {tiles.map((tile) => (
-            <li key={tile.key} className="g-tile flex min-w-0 flex-col gap-0.5 px-3 py-2.5" data-empty={tile.time ? undefined : 'true'}>
-              <span className="g-label">{tile.label}</span>
-              <span className={`g-num block text-start text-[19px] font-semibold leading-tight ${tile.time ? 'text-g-text' : 'text-g-muted'}`}><bdi dir="ltr">{tile.time || '—'}</bdi></span>
-              <span className="g-small g-muted">{tile.time ? (tile.date || t('No date')) : t('Not set')}</span>
-              {tile.status ? <ToneBadge tone={tile.status === 'rejected' ? 'missed' : 'neutral'} plain>{personalRecordApprovalLabel(tile.status)}</ToneBadge> : null}
-            </li>
-          ))}
-        </ul>
-        {!anyBest ? <p className="g-small g-muted m-0 mt-2">{t('Add a personal best with its date to get your training paces.')}</p> : null}
-      </div>
-
-      <div className="g-tile flex min-w-0 flex-col gap-2 p-3" data-testid="me-paces">
-        <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <div className="flex min-w-0 flex-col gap-2" data-testid="me-paces">
+        <div className="g-tile me-pace-hero flex min-w-0 flex-col gap-1 px-4 py-3.5">
           <span className="g-small g-sub">{t('Threshold pace')}</span>
-          <span className="g-num">
-            <bdi dir="ltr" className="text-[22px] font-semibold text-g-text">{paces.threshold || '—'}</bdi>
+          <span className="g-num text-start">
+            <bdi dir="ltr" className="text-[40px] font-bold leading-[1.05] tracking-[-0.01em] text-g-text">{paces.threshold || '—'}</bdi>
             {paces.threshold ? <span className="g-small g-muted"> {t('/km')}</span> : null}
           </span>
         </div>
         {hasDerivedPaces(paces) ? (
           <dl className="m-0 grid grid-cols-3 gap-2" data-testid="me-derived-paces">
-            {([['Easy', paces.easy], ['Medium', paces.medium], ['Fast', paces.fast]] as const).map(([label, value]) => (
-              <div key={label} className="flex min-w-0 flex-col gap-0.5">
+            {([['Easy', paces.easy, 'g-z1'], ['Medium', paces.medium, 'g-z3'], ['Fast', paces.fast, 'g-z4']] as const).map(([label, value, zone]) => (
+              <div key={label} className="g-tile relative flex min-w-0 flex-col gap-0.5 overflow-hidden px-2.5 pb-2 pt-2.5">
+                <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-[3px] opacity-85 ${zone}`} />
                 <dt className="g-small g-muted">{t(label)}</dt>
-                <dd className="g-num m-0 text-start text-[16px] font-semibold text-g-text"><bdi dir="ltr">{value || '—'}</bdi></dd>
+                <dd className="g-num m-0 text-start text-[17px] font-semibold text-g-text"><bdi dir="ltr">{value || '—'}</bdi></dd>
               </div>
             ))}
           </dl>
@@ -127,8 +108,8 @@ export function MeRunnerCard({
           </p>
         )}
         {allPaces.length > 0 ? (
-          <details className="min-w-0">
-            <summary className="g-small inline-flex min-h-11 cursor-pointer items-center text-g-accent">{t('All training paces')}</summary>
+          <details className="min-w-0 border-t border-[var(--g-hair-soft)]">
+            <summary className="g-small inline-flex min-h-11 cursor-pointer items-center text-g-text-2">{t('All training paces')}</summary>
             <ul className="g-small m-0 flex list-none flex-col p-0" aria-label={t('Training paces')}>
               {allPaces.map((row) => (
                 <li key={`${row.code}-${row.name}`} className="flex min-w-0 items-center justify-between gap-3 border-t border-[var(--g-hair-soft)] py-2">
@@ -141,27 +122,49 @@ export function MeRunnerCard({
         ) : null}
       </div>
 
-      <p className="g-small g-muted m-0">{t('Personal bests with a date are the input. The threshold pace and training paces are worked out from them.')}</p>
+      <div className="min-w-0">
+        <h3 className="g-small g-sub m-0 mb-1 inline-flex items-center gap-1.5">
+          <Trophy aria-hidden="true" className="h-3.5 w-3.5 text-partial" />
+          {t('Personal bests')}
+        </h3>
+        <ul className="m-0 flex list-none flex-col p-0" data-testid="me-bests">
+          {tiles.map((tile) => (
+            <li key={tile.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-0.5 border-t border-[var(--g-hair-soft)] py-2.5 first:border-0" data-empty={tile.time ? undefined : 'true'}>
+              <span className="t-body min-w-0 break-words text-g-text">{tile.label}</span>
+              {tile.time
+                ? <span className="g-num text-[20px] font-semibold text-g-text"><bdi dir="ltr">{tile.time}</bdi></span>
+                : <span className="t-body text-g-muted">{t('Not set')}</span>}
+              {tile.time ? (
+                <span className="g-small g-muted col-span-2 flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="g-num">{tile.date || t('No date')}</span>
+                  {tile.status ? <ToneBadge tone={tile.status === 'rejected' ? 'missed' : 'partial'} plain>{personalRecordApprovalLabel(tile.status)}</ToneBadge> : null}
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {!anyBest ? <p className="g-small g-muted m-0 mt-1">{t('Add a personal best with its date to get your training paces.')}</p> : null}
+      </div>
+
+      <CardFooter><CardHeaderAction onClick={onEdit} data-testid="me-edit-runner">{t('Edit')}</CardHeaderAction></CardFooter>
     </GlassCard>
   );
 }
 
-// ---- Collapsed rows ----
+// ---- Heart-rate zones (always open), language and the account card ----
 
 export function MeZonesCard({ training, loading, onEdit }: { training: AthleteTrainingProfileDto | null; loading: boolean; onEdit: () => void }) {
   const rows = mapZonesForDisplay(training);
   const maxHrUsed = training?.zones?.maxHrUsed;
+  const basis = rows.length
+    ? [typeof maxHrUsed === 'number' ? t('Based on max HR {value} bpm', { value: maxHrUsed }) : '', describeZoneMethod(training?.zones?.method)].filter(Boolean).join(' · ')
+    : '';
   return (
-    <CollapsibleCard
-      cardId="me-zones"
-      storageId="me.zones"
-      title={t('Heart-rate zones')}
-      description={rows.length ? describeZoneMethod(training?.zones?.method) : undefined}
-      action={<CardHeaderAction onClick={onEdit}>{t('Edit heart-rate details')}</CardHeaderAction>}
-    >
+    <GlassCard as="section" padding="md" aria-labelledby="me-zones-title" className="flex min-w-0 flex-col gap-3" data-testid="me-zones">
+      <SectionHead id="me-zones-title" title={t('Heart-rate zones')} />
       {rows.length > 0 ? (
         <>
-          {typeof maxHrUsed === 'number' ? <p className="g-small g-muted m-0">{t('Based on max HR {value} bpm', { value: maxHrUsed })}</p> : null}
+          {basis ? <p className="g-small g-muted -mt-1.5 m-0">{basis}</p> : null}
           <ul className="m-0 flex list-none flex-col p-0" aria-label={t('Heart-rate zones')}>
             {rows.map((row) => (
               <li key={row.zone} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-t border-[var(--g-hair-soft)] py-2.5 first:border-0">
@@ -177,11 +180,62 @@ export function MeZonesCard({ training, loading, onEdit }: { training: AthleteTr
       ) : (
         <p className="g-small g-muted m-0">{loading ? t('Loading training zones...') : t('Add your max HR, resting HR or LTHR to see your five training zones.')}</p>
       )}
-    </CollapsibleCard>
+      <CardFooter><CardHeaderAction onClick={onEdit} data-testid="me-edit-zones">{t('Edit heart-rate details')}</CardHeaderAction></CardFooter>
+    </GlassCard>
   );
 }
 
-export function MeAccountCard({ onSignOut, showGarmin = false }: { onSignOut: () => void; showGarmin?: boolean }) {
+const LANGUAGES: ReadonlyArray<{ lang: Lang; label: string }> = [
+  { lang: 'he', label: 'עברית' },
+  { lang: 'en', label: 'English' },
+];
+
+/** Language as a settings row: the current language as plain value text (like Units) and a sheet to choose. */
+function MeLanguageRow() {
+  const { lang, setLang } = useI18n();
+  const [open, setOpen] = useState(false);
+  const current = LANGUAGES.find((item) => item.lang === lang) ?? LANGUAGES[0];
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className={`${meRowClass} cursor-pointer border-0 bg-transparent p-0 text-g-text hover:text-g-accent`} data-testid="me-language-row">
+        <Languages className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+        <span className="min-w-0 flex-1">{t('Language')}</span>
+        <span className="g-small g-sub shrink-0" lang={current.lang}>{current.label}</span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+      </button>
+      <BottomSheet open={open} onOpenChange={setOpen} title={t('Language')} size="sm" data-testid="me-language-sheet">
+        <ul className="g-list m-0 flex list-none flex-col p-0" role="radiogroup" aria-label={t('Language')}>
+          {LANGUAGES.map((item) => (
+            <li key={item.lang}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={item.lang === lang}
+                lang={item.lang}
+                onClick={() => { setLang(item.lang); setOpen(false); }}
+                className={`${meRowClass} cursor-pointer border-0 bg-transparent p-0 text-[16px] text-g-text hover:text-g-accent`}
+              >
+                <span className="min-w-0 flex-1">{item.label}</span>
+                {item.lang === lang ? <Check className="h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" /> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </BottomSheet>
+    </>
+  );
+}
+
+export function MeAccountCard({
+  onSignOut,
+  showGarmin = false,
+  healthDeclaration,
+}: {
+  onSignOut: () => void;
+  showGarmin?: boolean;
+  /** Athletes: the health declaration row, with its status when known. */
+  healthDeclaration?: { status?: string | null };
+}) {
   return (
     <CollapsibleCard cardId="me-account" storageId="me.account" title={t('Account')}>
       <div className="g-list flex min-w-0 flex-col">
@@ -191,11 +245,15 @@ export function MeAccountCard({ onSignOut, showGarmin = false }: { onSignOut: ()
           <span className="min-w-0 flex-1">{t('Units')}</span>
           <span className="g-small g-sub shrink-0">{t('Kilometres · min/km')}</span>
         </div>
-        <div className={`${meRowClass} text-g-text`}>
-          <Languages className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
-          <span className="min-w-0 flex-1">{t('Language')}</span>
-          <LanguageToggle className="shrink-0" />
-        </div>
+        <MeLanguageRow />
+        {healthDeclaration ? (
+          <Link to={HEALTH_DECLARATION_PATH} state={withBackNavigation({}, { to: '/me', label: t('You') })} className={`${meRowClass} text-g-text hover:text-g-accent`} data-testid="me-health-declaration-row">
+            <HeartPulse className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{t('Health declaration')}</span>
+            {healthDeclaration.status ? <span className="g-small g-sub shrink-0" data-testid="me-health-declaration-status">{athleteStatusLabel(healthDeclaration.status)}</span> : null}
+            <ChevronRight className="h-4 w-4 shrink-0 text-g-muted rtl:rotate-180" aria-hidden="true" />
+          </Link>
+        ) : null}
         <Link to="/change-password" className={`${meRowClass} text-g-text hover:text-g-accent`}>
           <KeyRound className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
           <span className="min-w-0 flex-1">{t('Change password')}</span>

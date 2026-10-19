@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { GoalItemDto } from '../api/goals';
-import { describeGoalFacts, goalPriorityTone, normalizeGoalPriority, sortGoalsForTimeline } from './goalsTimeline.ts';
+import { describeGoalFacts, goalCountdownParts, goalPriorityTone, goalTargetPace, normalizeGoalPriority, pickNearestGoal, sortGoalsForTimeline } from './goalsTimeline.ts';
 
 const goal = (id: string, date: string, priority: 'A' | 'B' | 'C', over: Partial<GoalItemDto> = {}): GoalItemDto => ({
   goalId: id, source: 'calendar_race', name: id, date, distanceKm: 10, targetTime: '45:00', targetTimeSeconds: 2700,
@@ -39,4 +39,28 @@ test('the goals card is on the athlete You screen and the coach athlete view', (
   assert.match(read('../screens/Me.tsx'), /<GoalsTimelineCard\s+source=\{\{ role: 'athlete' \}\}/);
   assert.match(read('../screens/PlanningAthleteView.tsx'), /<GoalsTimelineCard/);
   assert.match(read('../components/goals/GoalsTimelineCard.tsx'), /Training paces for goal A/);
+});
+
+test('the Home card picks the nearest goal still ahead, today included', () => {
+  assert.equal(pickNearestGoal([
+    goal('later', '2027-03-01', 'A', { daysUntil: 130 }),
+    goal('old', '2026-05-01', 'C', { isPast: true, daysUntil: -170 }),
+    goal('soon', '2026-11-01', 'C', { daysUntil: 13 }),
+  ])?.goalId, 'soon');
+  assert.equal(pickNearestGoal([goal('today', '2026-10-19', 'B', { daysUntil: 0 })])?.goalId, 'today');
+  assert.equal(pickNearestGoal([goal('old', '2026-05-01', 'A', { isPast: true, daysUntil: -170 })]), null);
+  assert.equal(pickNearestGoal([]), null);
+});
+
+test('the countdown shows days up to three weeks, then whole weeks, and Today on the day', () => {
+  assert.equal(goalCountdownParts(0).today, true);
+  assert.equal(goalCountdownParts(1).value, '1');
+  assert.equal(goalCountdownParts(21).value, '21');
+  assert.equal(goalCountdownParts(22).value, '3');
+  assert.equal(goalCountdownParts(130).value, '18');
+});
+
+test('the target pace comes from the target time over the distance', () => {
+  assert.match(goalTargetPace(goal('a', '2027-01-01', 'A')) ?? '', /4:30/);
+  assert.equal(goalTargetPace(goal('a', '2027-01-01', 'A', { targetTimeSeconds: null as unknown as number })), null);
 });

@@ -2,7 +2,7 @@
 import type { GoalItemDto, GoalPriority } from '../api/goals';
 import type { GlassTone } from '../components/glass/glass-utils.ts';
 import { t } from '../i18n/i18n.ts';
-import { formatAppDate } from './formatters.ts';
+import { formatAppDate, formatPace } from './formatters.ts';
 
 const PRIORITIES: readonly GoalPriority[] = ['A', 'B', 'C'];
 
@@ -42,4 +42,27 @@ export function describeGoalFacts(item: GoalItemDto): string[] {
   if (distance) facts.push(distance);
   if (item.targetTime) facts.push(t('Target {time}', { time: item.targetTime }));
   return facts.filter(Boolean);
+}
+
+/** The Home card shows one goal: the nearest one still ahead (today counts). Null when none is ahead. */
+export function pickNearestGoal(items: readonly GoalItemDto[]): GoalItemDto | null {
+  return sortGoalsForTimeline(items).find((item) => !item.isPast && typeof item.daysUntil === 'number' && item.daysUntil >= 0) ?? null;
+}
+
+export type GoalCountdownParts = { value: string; unit: string; today: boolean };
+
+/** The big number on the Home goal card: days up to three weeks, then whole weeks; "Today" on the day. */
+export function goalCountdownParts(daysUntil: number): GoalCountdownParts {
+  if (daysUntil <= 0) return { value: t('Today'), unit: '', today: true };
+  if (daysUntil === 1) return { value: '1', unit: t('day left'), today: false };
+  if (daysUntil <= 21) return { value: String(daysUntil), unit: t('days left'), today: false };
+  return { value: String(Math.floor(daysUntil / 7)), unit: t('weeks left'), today: false };
+}
+
+/** Target pace from the target time over the distance, e.g. "4:30 /km"; null without both. */
+export function goalTargetPace(item: GoalItemDto): string | null {
+  const seconds = item.targetTimeSeconds;
+  const km = item.distanceKm;
+  if (typeof seconds !== 'number' || seconds <= 0 || typeof km !== 'number' || km <= 0) return null;
+  return formatPace(seconds / km);
 }

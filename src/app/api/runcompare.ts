@@ -1,3 +1,4 @@
+import { applyProfileGender } from '../utils/viewerGender';
 import { apiClient, buildApiUrl, cachedGet } from './client';
 import type {
   DashboardRange,
@@ -159,12 +160,14 @@ export async function changePassword(payload: ChangePasswordRequestDto) {
 
 export async function fetchMyProfile() {
   const response = await apiClient.get<MyProfileDto>('/api/profile/me');
+  applyProfileGender(response.data);
   return response.data;
 }
 
 // Partial update: fields omitted from the payload keep their stored value on the server.
 export async function updateMyProfile(payload: Partial<UpdateMyProfileRequestDto>) {
   const response = await apiClient.put<MyProfileDto>('/api/profile/me', payload);
+  applyProfileGender(response.data);
   return response.data;
 }
 
