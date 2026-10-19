@@ -8,7 +8,10 @@ import { heDictionary } from './he/index.ts';
 
 export type Lang = 'he' | 'en';
 export type PluralForms = { one: string; two?: string; other: string };
-export type DictionaryValue = string | PluralForms;
+/** Wording that depends on the gender of the person reading it; `other` is the neutral (slash) form. */
+export type GenderForms = { male: string; female: string; other: string };
+export type DictionaryValue = string | PluralForms | GenderForms;
+export type ViewerGender = 'male' | 'female' | '';
 export type Dictionary = Record<string, DictionaryValue>;
 export type TParams = Record<string, string | number>;
 
@@ -69,6 +72,41 @@ export function setLang(lang: Lang): void {
   listeners.forEach((listener) => listener());
 }
 
+// The viewer gender: set only for athlete sessions (from the athlete's own profile), so every text the
+// athlete reads about themselves can use the matching Hebrew form. Coach and owner sessions stay ''.
+let viewerGender: ViewerGender = '';
+const genderListeners = new Set<() => void>();
+
+export function normalizeViewerGender(value: unknown): ViewerGender {
+  return value === 'male' || value === 'female' ? value : '';
+}
+
+export function getViewerGender(): ViewerGender {
+  return viewerGender;
+}
+
+export function setViewerGender(value: unknown): void {
+  const next = normalizeViewerGender(value);
+  if (next === viewerGender) return;
+  viewerGender = next;
+  genderListeners.forEach((listener) => listener());
+}
+
+export function subscribeViewerGender(listener: () => void): () => void {
+  genderListeners.add(listener);
+  return () => genderListeners.delete(listener);
+}
+
+function isGenderForms(value: DictionaryValue | undefined): value is GenderForms {
+  return typeof value === 'object' && value !== null && 'male' in value && 'female' in value;
+}
+
+function resolveGender(value: GenderForms): string {
+  if (viewerGender === 'male') return value.male;
+  if (viewerGender === 'female') return value.female;
+  return value.other;
+}
+
 export function subscribeLang(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
@@ -94,6 +132,7 @@ function lookup(key: string): DictionaryValue | undefined {
 /** Translate an English source string, with optional {name} interpolation. */
 export function t(key: string, params?: TParams): string {
   const value = lookup(key);
+  if (isGenderForms(value)) return interpolate(resolveGender(value), params);
   return interpolate(typeof value === 'string' ? value : key, params);
 }
 

@@ -1,3 +1,4 @@
+import { gendered } from './gendered.ts';
 import type { Dictionary } from '../i18n.ts';
 
 // S10-02: health declaration. Keys are the English source strings.
@@ -17,7 +18,7 @@ export const healthHe: Dictionary = {
   'Type my name': 'הקלדת שם',
   'Signature box': 'תיבת חתימה',
   'Your typed full name counts as your signature.': 'השם המלא שהקלדתם נחשב לחתימה שלכם.',
-  'I read and understood the declaration and I sign it.': 'קראתי והבנתי את ההצהרה ואני חותם/ת עליה.',
+  'I read and understood the declaration and I sign it.': gendered('קראתי והבנתי את ההצהרה ואני חותם עליה.', 'קראתי והבנתי את ההצהרה ואני חותמת עליה.', 'קראתי והבנתי את ההצהרה ואני חותם/ת עליה.'),
   'Parent or guardian': 'הורה או אפוטרופוס',
   'Because you are under 18, a parent or guardian must also sign.': 'מכיוון שאתם מתחת לגיל 18, נדרשת גם חתימה של הורה או אפוטרופוס.',
   'Parent or guardian name': 'שם ההורה או האפוטרופוס',
@@ -78,7 +79,7 @@ export const healthHe: Dictionary = {
   'The certificate must be from the last 3 months.': 'האישור חייב להיות מ-3 החודשים האחרונים.',
   'The certificate must be from the last 3 months. Your coach gets a notice to approve it.': 'האישור חייב להיות מ-3 החודשים האחרונים. המאמן יקבל התראה לאשר אותו.',
   'Attach the medical certificate to continue.': 'יש לצרף את האישור הרפואי כדי להמשיך.',
-  'I read the declaration and I confirm all of its clauses': 'קראתי את ההצהרה ואני מאשר את כל סעיפיה',
+  'I read the declaration and I confirm all of its clauses': gendered('קראתי את ההצהרה ואני מאשר את כל סעיפיה', 'קראתי את ההצהרה ואני מאשרת את כל סעיפיה', 'קראתי את ההצהרה ואני מאשר/ת את כל סעיפיה'),
   'ID number': 'ת"ז',
   '9 digits, including the check digit': '9 ספרות, כולל ספרת ביקורת',
   'Type your ID number.': 'יש להקליד מספר תעודת זהות.',

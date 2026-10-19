@@ -66,3 +66,47 @@ test('ltr isolates tokens in Hebrew only', () => {
   assert.equal(ltr(''), '');
   setLang('en');
 });
+
+test('gendered entries follow the viewer gender and fall back to the neutral form', async () => {
+  const { getViewerGender, setViewerGender, subscribeViewerGender } = await import('./i18n.ts');
+  heDictionary['__test athlete'] = { male: 'ספורטאי', female: 'ספורטאית', other: 'ספורטאי/ת' };
+  heDictionary['__test {name} added'] = { male: '{name} נוסף', female: '{name} נוספה', other: '{name} נוסף/ה' };
+  setLang('he');
+  let notified = 0;
+  const unsubscribe = subscribeViewerGender(() => { notified += 1; });
+  try {
+    assert.equal(getViewerGender(), '');
+    assert.equal(t('__test athlete'), 'ספורטאי/ת');
+    setViewerGender('female');
+    assert.equal(t('__test athlete'), 'ספורטאית');
+    assert.equal(t('__test {name} added', { name: 'דנה' }), 'דנה נוספה');
+    setViewerGender('male');
+    assert.equal(t('__test athlete'), 'ספורטאי');
+    setViewerGender('male');
+    assert.equal(notified, 2, 'an unchanged gender does not notify');
+    setViewerGender('unexpected');
+    assert.equal(getViewerGender(), '');
+    assert.equal(t('__test athlete'), 'ספורטאי/ת');
+    setLang('en');
+    setViewerGender('female');
+    assert.equal(t('__test athlete'), '__test athlete', 'English mode still returns the key');
+  } finally {
+    unsubscribe();
+    setViewerGender('');
+    delete heDictionary['__test athlete'];
+    delete heDictionary['__test {name} added'];
+    setLang('en');
+  }
+});
+
+test('plural forms keep working next to gendered entries', () => {
+  heDictionary['{count} runs'] = { one: 'ריצה אחת', two: 'שתי ריצות', other: '{count} ריצות' };
+  setLang('he');
+  try {
+    assert.equal(tn(1, '{count} run', '{count} runs'), 'ריצה אחת');
+    assert.equal(tn(5, '{count} run', '{count} runs'), '5 ריצות');
+  } finally {
+    delete heDictionary['{count} runs'];
+    setLang('en');
+  }
+});
