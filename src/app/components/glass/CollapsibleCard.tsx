@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { GlassCard } from './GlassCard';
+import { CardFooter } from './CardHeaderAction';
 import { cn } from '../ui/utils';
 import { readCardOpen, writeCardOpen } from '../../utils/collapsibleState';
 
@@ -18,7 +19,7 @@ export type CollapsibleCardProps = {
   className?: string;
   /** Called after the person opens or closes the card (not for forceOpen or the #hash opening). */
   onToggle?: (open: boolean) => void;
-  /** The shared card-level action (CardHeaderAction) shown at the header's top-left corner, beside the fold toggle. */
+  /** The shared card-level action (CardHeaderAction) shown at the bottom-left corner of the open body. */
   action?: ReactNode;
   children: ReactNode;
 };
@@ -68,11 +69,11 @@ export function CollapsibleCard({ cardId, storageId, title, description, default
           <ChevronDown aria-hidden="true" className={cn('h-5 w-5 shrink-0 text-g-muted transition-transform', expanded && 'rotate-180')} />
         </button>
       </h3>
-      {action ? <div className="flex shrink-0 items-center">{action}</div> : null}
       </div>
       <div id={bodyId} hidden={!expanded} className="flex min-w-0 flex-col gap-3">
         {description && expanded ? <p className="g-small g-muted m-0">{description}</p> : null}
         {children}
+        {action ? <CardFooter>{action}</CardFooter> : null}
       </div>
     </GlassCard>
   );

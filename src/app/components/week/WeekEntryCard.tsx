@@ -1,6 +1,6 @@
 import { Check, Flag } from 'lucide-react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
-import { CardHeaderAction, StatusChip } from '../glass';
+import { CardFooter, CardHeaderAction, StatusChip } from '../glass';
 import { KeySessionBadge } from '../planning/KeySessionBadge';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { buildWorkoutStructureSegments, condenseStructureSegments, findMainTargetPace, structureBarGap, type StructureSegmentKind } from '../planning/workout-structure';
@@ -61,10 +61,10 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
   // An unnamed unplanned run is already named "Unplanned": no second tag.
   const showChip = !(entry.state === 'extra' && title === t('Unplanned'));
 
-  // One corner link per card, in the header beside the status tag (the shared card-level action). A card with
+  // One corner link per card, in the card footer (the shared card-level action). A card with
   // several runs gives each run its own corner link instead, so the header one would only repeat the first.
   const multiRun = Boolean(actual) && entry.moreRuns.length > 0;
-  const headerLink = !multiRun && (actual || isPlan) ? (
+  const footerLink = !multiRun && (actual || isPlan) ? (
     <CardHeaderAction
       onClick={() => (actual ? onOpenRun(entry) : onOpenPlan(entry))}
       aria-label={`${t('Workout details')}: ${title}`}
@@ -94,10 +94,9 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
             <WorkoutCodeChip code={detail?.code} />
           </div>
         </div>
-        {showChip || headerLink ? (
+        {showChip ? (
           <div className="-mt-2.5 -mb-2 flex shrink-0 items-center gap-2 self-start">
-            {showChip ? <StatusChip status={getEntryStatus(entry)} /> : null}
-            {headerLink}
+            <StatusChip status={getEntryStatus(entry)} />
           </div>
         ) : null}
       </div>
@@ -165,19 +164,21 @@ export function WeekEntryCard({ entry, detail, onOpenPlan, onOpenRun }: WeekEntr
                 <span className="g-small g-sub"><Ltr>{`${run.compliancePercent}%`}</Ltr> {t('on target')}</span>
               ) : null}
               {all.length > 1 ? (
-                <CardHeaderAction
-                  className="ms-auto"
-                  onClick={() => onOpenRun(entry, run.activityId)}
-                  aria-label={`${t('Workout details')}: ${title} (${index + 1}/${all.length})`}
-                >
-                  {t('Workout details')}
-                </CardHeaderAction>
+                <CardFooter className="basis-full">
+                  <CardHeaderAction
+                    onClick={() => onOpenRun(entry, run.activityId)}
+                    aria-label={`${t('Workout details')}: ${title} (${index + 1}/${all.length})`}
+                  >
+                    {t('Workout details')}
+                  </CardHeaderAction>
+                </CardFooter>
               ) : null}
             </div>
           ))}
         </div>
       ) : null}
 
+      {footerLink ? <CardFooter>{footerLink}</CardFooter> : null}
     </article>
   );
 }
