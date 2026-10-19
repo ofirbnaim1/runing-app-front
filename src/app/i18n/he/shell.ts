@@ -1,3 +1,4 @@
+import { gendered } from './gendered.ts';
 import type { Dictionary } from '../i18n.ts';
 
 // Hebrew strings for the shell area. Keys are the English source strings.
@@ -309,7 +310,7 @@ export const shellHe: Dictionary = {
   "Ask for a copy of your data.": "אפשר לבקש עותק של הנתונים.",
   "Ask us to delete your account and all your data. Email us and we will confirm once it is done.": "אפשר לבקש מאיתנו למחוק את החשבון ואת כל הנתונים. שולחים לנו אימייל ונאשר כשהמחיקה הושלמה.",
   "Disconnect Garmin in Settings to stop new data coming in.": "אפשר לנתק את Garmin בהגדרות כדי להפסיק את כניסת הנתונים החדשים.",
-  "If you are in the EU or UK you also have rights under the GDPR, including the right to complain to your local data protection authority.": "למי שנמצא/ת באיחוד האירופי או בבריטניה יש גם זכויות לפי ה-GDPR, כולל הזכות להגיש תלונה לרשות המקומית להגנת המידע.",
+  "If you are in the EU or UK you also have rights under the GDPR, including the right to complain to your local data protection authority.": gendered('למי שנמצא באיחוד האירופי או בבריטניה יש גם זכויות לפי ה-GDPR, כולל הזכות להגיש תלונה לרשות המקומית להגנת המידע.', 'למי שנמצאת באיחוד האירופי או בבריטניה יש גם זכויות לפי ה-GDPR, כולל הזכות להגיש תלונה לרשות המקומית להגנת המידע.', 'למי שנמצא/ת באיחוד האירופי או בבריטניה יש גם זכויות לפי ה-GDPR, כולל הזכות להגיש תלונה לרשות המקומית להגנת המידע.'),
   "Changes": "שינויים",
   "If we change this policy we will update the date at the top and tell you in the app when the change matters.": "אם נשנה את המדיניות, נעדכן את התאריך בראש העמוד ונודיע באפליקציה כשהשינוי משמעותי.",
   "What we collect, why, where it is kept and how to have it deleted.": "מה אנחנו אוספים, למה, היכן זה נשמר ואיך מוחקים.",

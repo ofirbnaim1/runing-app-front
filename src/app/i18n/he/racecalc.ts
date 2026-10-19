@@ -17,7 +17,6 @@ export const racecalcHe: Dictionary = {
   'Race predictor': 'חיזוי תחרות',
   'Prediction source': 'מקור החיזוי',
   'Recent result': 'תוצאה אחרונה',
-  Athlete: 'ספורטאי/ת',
   Distance: 'מרחק',
   'Distance (km)': 'מרחק (ק"מ)',
   'Custom distance': 'מרחק אחר',

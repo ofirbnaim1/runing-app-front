@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import test from 'node:test';
 import { dictionaryParts, heDictionary } from './he/index.ts';
+import type { DictionaryValue } from './i18n.ts';
 
 // Wording guard (approved redesign, "one language"). The wording dictionary lives in docs/ui-conventions.md
 // section 1: one name per concept across the whole app. This test fails the build when an OLD variant comes
@@ -60,8 +61,10 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-function forms(value: string | { one: string; two?: string; other: string }): string[] {
-  return typeof value === 'string' ? [value] : [value.one, value.two ?? '', value.other].filter(Boolean);
+function forms(value: DictionaryValue): string[] {
+  if (typeof value === 'string') return [value];
+  if ('male' in value) return [value.male, value.female, value.other];
+  return [value.one, value.two ?? '', value.other].filter(Boolean);
 }
 
 // Every entry of every dictionary FILE: the merged dictionary keeps only the last copy of a repeated key.
@@ -113,7 +116,7 @@ test('the dictionary has no retired keys and no action label in the imperative',
 
 test('the Hebrew count of workouts follows the Hebrew plural rules', () => {
   const entry = heDictionary['{count} workouts'];
-  assert.ok(entry && typeof entry === 'object');
+  assert.ok(entry && typeof entry === 'object' && 'one' in entry);
   assert.equal(entry.one, 'אימון אחד');
   assert.equal(entry.two, 'שני אימונים');
   assert.equal(entry.other, '{count} אימונים');
