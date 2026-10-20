@@ -109,8 +109,10 @@ type MonthWeekCardsProps = {
 };
 
 /**
- * The month as one milky card per week: the dates, km against the plan, and seven days with the workout
- * type (a pastel chip), the km and the empty status circle. The selected day opens inside its week.
+ * The month as one milky card per week: the dates and km against the plan (two lines, so the km never
+ * leave the card), and seven days with the workout type as a pastel chip. The chip alone carries the
+ * state (solid = run, outline = planned, struck = missed); the km and the circles of a day are in the
+ * selected day, which opens inside its week, and in the cell's accessible label.
  */
 export function MonthWeekCards({ weeks, monthKey, selectedDate, eventsByDay, loading, onSelectDay, onOpenPlan, onOpenRun }: MonthWeekCardsProps) {
   const month = monthKey.slice(0, 7);
@@ -122,8 +124,8 @@ export function MonthWeekCards({ weeks, monthKey, selectedDate, eventsByDay, loa
         const isCurrent = week.days.some((day) => day.isToday);
         const selectedDay = week.days.find((day) => day.dayKey === selectedDate);
         const km = rings.plannedKm > 0
-          ? t('{done} of {planned} km', { done: kmText(rings.doneKm), planned: kmText(rings.plannedKm) })
-          : rings.unplannedKm > 0 ? `${kmText(rings.unplannedKm)} ${t('km')}` : '';
+          ? `${kmText(rings.doneKm)} / ${kmText(rings.plannedKm)}`
+          : rings.unplannedKm > 0 ? kmText(rings.unplannedKm) : '';
         return (
           <section
             key={week.weekStart}
@@ -132,16 +134,18 @@ export function MonthWeekCards({ weeks, monthKey, selectedDate, eventsByDay, loa
             data-testid="month-week"
           >
             <header className="g-wcard-head">
-              <h3>
-                {formatWeekRange(week.weekStart)}
-                {isCurrent ? <span className="g-wcard-tag">{t('This week')}</span> : null}
-              </h3>
+              <div className="g-wcard-row">
+                <h3>
+                  {formatWeekRange(week.weekStart)}
+                  {isCurrent ? <span className="g-wcard-tag">{t('This week')}</span> : null}
+                </h3>
+                {km ? <span className="g-wcard-km"><bdi dir="ltr" className="g-num">{km}</bdi> {t('km')}</span> : null}
+              </div>
               {rings.plannedKm > 0 ? (
                 <span className="g-wcard-bar" aria-hidden="true">
                   <i style={{ width: `${ringFraction(rings.doneKm, rings.plannedKm) * 100}%` }} />
                 </span>
-              ) : <span />}
-              {km ? <span className="g-wcard-km g-num">{km}</span> : null}
+              ) : null}
             </header>
             <div className="g-wdays" role="group" aria-label={formatWeekRange(week.weekStart)}>
               {week.days.map((day) => (
@@ -201,23 +205,14 @@ function WeekDayCell({ day, letter, outside, selected, race, onSelect }: {
       <small aria-hidden="true">{letter}</small>
       <b aria-hidden="true">{dayNumber}</b>
       {kind ? (
-        <>
-          <span
-            className="g-wd-chip"
-            data-node={cell?.node ?? 'planned'}
-            style={{ ...kindStyle(kind), '--p': `${Math.round((cell?.share ?? 0) * 100)}%` } as CSSProperties}
-            aria-hidden="true"
-          >
-            {race ? '🏁 ' : ''}{t(KIND_SHORT[kind])}
-          </span>
-          <span className="g-wd-km g-num" data-planned={cell?.plannedOnly ? 'true' : undefined} aria-hidden="true">
-            {cell && cell.km > 0 ? kmText(cell.km) : ''}
-          </span>
-          <span className="g-wd-nodes" aria-hidden="true">
-            {cell ? <StatusNode kind={cell.node} size="sm" /> : null}
-            {cell?.extraRun ? <StatusNode kind="unplanned" size="sm" /> : null}
-          </span>
-        </>
+        <span
+          className="g-wd-chip"
+          data-node={cell?.node ?? 'planned'}
+          style={{ ...kindStyle(kind), '--p': `${Math.round((cell?.share ?? 0) * 100)}%` } as CSSProperties}
+          aria-hidden="true"
+        >
+          {race ? '🏁 ' : ''}{t(KIND_SHORT[kind])}
+        </span>
       ) : (
         <span className="g-wd-rest" aria-hidden="true">{t('Rest')}</span>
       )}

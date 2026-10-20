@@ -35,14 +35,17 @@ test('one screen, three views: a "week | month | list" switch, no legend, no wee
   assert.doesNotMatch(calendar, /<WeekSummary|<TrainingCalendarGrid|<CalendarWeekList/);
 });
 
-test('the month is a milky card per week: type chips, km, empty circles, a flag on race days', () => {
+test('the month is a milky card per week: type chips only, km in the header, a flag on race days', () => {
   const month = read('src/app/components/training-calendar/WorkoutsMonth.tsx');
   assert.match(month, /getMonthDayCell\(day\)/);
   assert.match(month, /className=\{cn\('g-wcard', isCurrent && 'g-wcard-now'\)\}/);
   assert.match(month, /className="g-wd-chip"/);
+  // The chip alone carries the day: no km and no status circles in the cell.
+  assert.doesNotMatch(month, /g-wd-km|g-wd-nodes/);
+  assert.match(month, /className="g-wcard-row"/);
   assert.match(month, /event\.type === 'race'/);
   assert.match(month, /t\('Same day you also ran'\)/);
-  assert.match(month, /<StatusNode kind=\{cell\.node\} size="sm" \/>/);
+  assert.doesNotMatch(month, /<StatusNode kind=\{cell\.node\} size="sm" \/>/);
   assert.doesNotMatch(month, /StatusChip|ToneBadge|g-chip/);
   assert.doesNotMatch(read('src/app/screens/TrainingCalendar.tsx'), /CalendarEventsPanel/);
 });
