@@ -87,8 +87,10 @@ test('the strips read cleanly: four distinct milky hues, touch capture released,
   assert.ok(card.includes('releasePointerCapture'), 'missing: releasePointerCapture');
   assert.match(card, /releaseDrag\(\);\s*setMode\(next\)/);
   assert.match(card, /releaseDrag\(\);\s*setTool\(next\)/);
-  // The distance axis stays left to right inside the right-to-left page.
+  // The plot box stays ltr for plain maths; the drawing is mirrored so the run starts at the right edge.
   assert.match(card, /ref=\{hostRef\}\s+dir="ltr"/);
+  assert.ok(card.includes('matrix(-1 0 0 1 ${width} 0)'), 'missing: mirrored strips');
+  assert.ok(card.includes('(rect.right - clientX) / rect.width'), 'missing: right-to-left pointer');
   // A run without stream samples says so instead of drawing empty strips.
   assert.ok(card.includes("t('No pace, heart-rate or elevation samples for this run.')"), 'missing: empty strips message');
   // Splits: every column starts at the same edge (text-align: start, tabular digits); zones carry their bpm range per row.

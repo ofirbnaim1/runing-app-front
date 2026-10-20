@@ -70,10 +70,10 @@ export function PaceByStepChart({ chart }: { chart: PaceChart }) {
 
   return (
     <figure className="m-0 flex min-w-0 flex-col gap-3" data-testid="pace-by-step-chart">
-      <div ref={boxRef} dir="ltr" className="relative h-56 sm:h-64" role="group" aria-label={t('Pace by step: actual pace bars against the planned pace range. The step table lists the same values.')}>
+      <div ref={boxRef} className="relative h-56 sm:h-64" role="group" aria-label={t('Pace by step: actual pace bars against the planned pace range. The step table lists the same values.')}>
         {gridShares.map((share) => (
           <div key={share} className="absolute start-0 end-0 flex items-center gap-2" style={{ bottom: `${share}%` }} aria-hidden="true">
-            <span className="g-num w-9 shrink-0 text-end t-caption text-g-muted">{formatChartPace(chart.slowestSeconds - (share / 100) * span)}</span>
+            <span dir="ltr" className="g-num w-9 shrink-0 text-left t-caption text-g-muted">{formatChartPace(chart.slowestSeconds - (share / 100) * span)}</span>
             <span className="h-px flex-1 bg-[var(--g-hair)]" />
           </div>
         ))}
@@ -118,6 +118,7 @@ export function PaceByStepChart({ chart }: { chart: PaceChart }) {
                 )}
                 {showLabel ? (
                   <span
+                    dir="ltr"
                     className="g-num pointer-events-none absolute left-1/2 whitespace-nowrap t-caption font-semibold leading-none"
                     style={{ bottom: `calc(${labelBottom}% + 3px)`, transform: 'translateX(-50%)', color: 'var(--g-planned)' }}
                     data-testid={`pace-chart-label-${bar.key}`}
@@ -131,7 +132,7 @@ export function PaceByStepChart({ chart }: { chart: PaceChart }) {
           })}
         </div>
       </div>
-      <div dir="ltr" className="flex ps-11" style={{ gap }} aria-hidden="true">
+      <div className="flex ps-11" style={{ gap }} aria-hidden="true">
         {chart.bars.map((bar) => <span key={bar.key} className="g-num min-w-0 flex-1 truncate text-center t-caption text-g-muted">{bar.label}</span>)}
       </div>
       <div className="g-small min-h-[2.75rem] rounded-xl border border-[var(--g-hair)] px-3 py-2" aria-live="polite" data-testid="pace-chart-detail">
