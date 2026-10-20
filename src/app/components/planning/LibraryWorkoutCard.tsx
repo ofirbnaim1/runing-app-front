@@ -97,7 +97,7 @@ export function LibraryWorkoutCard({ template, typeLabel, actionsEnabled, onSche
                 </DropdownMenu>
               </div>
             </div>
-            <StepsStructureBar steps={template.steps} height={36} profile />
+            <StepsStructureBar steps={template.steps} height={36} />
             {summary ? <p className="g-small g-muted m-0 line-clamp-1 break-words">{summary}</p> : null}
             <div className="mt-auto flex min-w-0 items-center justify-between gap-2 pt-0.5">
               <span className="g-small g-sub g-num min-w-0 break-words">{meta}</span>

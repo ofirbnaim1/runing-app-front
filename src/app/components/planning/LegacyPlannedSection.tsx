@@ -108,7 +108,7 @@ export function LegacyPlannedSection({ clubId, coachEmail, athletes, groups, onS
           {items.map((planned) => (
             <li key={planned.plannedWorkoutId} className="g-tile flex min-w-0 flex-col gap-2 p-3">
               <h3 className="g-h3 m-0 break-words">{planned.name}</h3>
-              <StepsStructureBar steps={planned.steps} height={28} profile />
+              <StepsStructureBar steps={planned.steps} height={28} />
               <p className="g-small g-sub g-num m-0">{formatWorkoutMeta(planned.steps, { withSteps: false })}</p>
               <div className="flex min-w-0 flex-wrap gap-2">
                 <button

@@ -405,7 +405,6 @@ export function ScheduledWorkoutDetails() {
                 <WorkoutStructureBar
                   segments={profileSegments}
                   height={56}
-                  profile
                   ariaLabel={t('Structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })}
                 />
                 <p className="g-small g-muted m-0">{t('Hover or tap a block to see its details.')}</p>

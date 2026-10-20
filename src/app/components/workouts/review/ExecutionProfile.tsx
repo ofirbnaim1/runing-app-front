@@ -2,6 +2,8 @@
 // drawn over the fill (visible even when the run matched it), the execution fills it (taller = faster; a step done
 // in part fills only its share) in the colour of its result, deviation labels sit in one row above the columns as
 // far as they fit, and a continuous HR-zone ribbon and the block names run below.
+// Heights and quiet colours follow the Home wave (hard 100%, easy 40%, recovery 18% of the rep height), reps get the
+// wave's light-to-full gradient, and the fill rises column after column over the plan outline.
 // Charts run left to right like the other charts on the screen; one drag or tap anywhere picks a column.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -25,8 +27,9 @@ const TICK_ROW = 20;
 const PX_PER_SECOND = 2.4;
 const MAX_SHIFT_SECONDS = 15;
 
-const RECOVERY_COLOR = 'rgba(147, 164, 255, 0.42)';
-const EASY_COLOR = 'rgba(169, 139, 255, 0.55)';
+const RECOVERY_COLOR = 'rgba(147, 164, 255, 0.34)';
+const EASY_COLOR = 'rgba(196, 180, 255, 0.52)';
+const REP_HEIGHT = 72;
 const PLAN_BORDER = 'rgba(203, 196, 216, 0.5)';
 
 /** The colour of a result: green in range, peach faster than the target, milky blue slower, red not run. */
@@ -52,10 +55,17 @@ export function blockToneClass(block: StepBlock): string {
   return 'g-tone-partial';
 }
 
-function planHeight(block: StepBlock): number {
-  if (block.kind === 'recovery') return 27;
-  if (block.kind === 'work' && !block.oneSided) return 72;
-  return 44;
+export function planHeight(block: Pick<StepBlock, 'kind' | 'oneSided'>): number {
+  if (block.kind === 'recovery') return Math.round(REP_HEIGHT * 0.18);
+  if (block.kind === 'work' && !block.oneSided) return REP_HEIGHT;
+  return Math.round(REP_HEIGHT * 0.4);
+}
+
+/** Reps take the Home wave's gradient (lighter at the top); easy and recovery blocks stay flat. */
+export function fillBackground(block: Pick<StepBlock, 'kind' | 'status' | 'deviation' | 'targetUnit' | 'oneSided'>): string {
+  const color = blockColor(block);
+  if (block.kind !== 'work' || block.oneSided) return color;
+  return `linear-gradient(180deg, color-mix(in srgb, ${color} 55%, #fff) 0%, ${color} 100%)`;
 }
 
 /** Fill height: the plan height moved by the deviation (faster = taller for pace; higher HR = taller for HR). */
@@ -300,13 +310,15 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
               <span className="absolute inset-x-0 bottom-0 bg-[rgba(255,255,255,0.03)]" style={{ height: planHeight(block), borderRadius: radius }} />
               {/* execution fill; a step done in part fills only its share, from the start side */}
               <span
-                className="absolute bottom-0 left-0 transition-[height] duration-500 ease-out motion-reduce:transition-none"
+                className="absolute bottom-0 left-0 transition-[height] duration-700 motion-reduce:transition-none"
                 style={{
                   height: grown ? fillHeight(block) : 0,
                   width: block.partial && block.completionShare != null ? `${Math.max(8, Math.round(block.completionShare * 100))}%` : '100%',
-                  background: blockColor(block),
+                  background: fillBackground(block),
                   borderRadius: radius,
-                  transitionDelay: `${Math.min(index * 20, 400)}ms`,
+                  // A wave: column after column (the whole chart within about 1 s), with a small bounce at the top.
+                  transitionDelay: `${120 + Math.round(Math.min(70, 900 / blocks.length) * index)}ms`,
+                  transitionTimingFunction: 'cubic-bezier(0.34, 1.4, 0.64, 1)',
                   opacity: block.kind === 'work' ? 0.88 : 1,
                   filter: index === selectedIndex ? 'brightness(1.18) saturate(1.1)' : undefined,
                 }}

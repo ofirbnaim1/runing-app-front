@@ -194,6 +194,13 @@ the close button. Fields live in `GroupedSection` milky cards (`components/glass
 Used by the goal / calendar event sheet and the running and heart-rate sheets on You. Never show VDOT on
 the athlete side.
 
+### Workout charts: wave on Home, blocks elsewhere
+
+- Home "Today" keeps the wave (`.g-wave`): one thin bar a minute, a glance only.
+- Every other planned-workout chart (library, planning, week, scheduled workout) is `WorkoutStructureBar`: one block a step, in the wave's colours and heights (`.g-step-fill`: hard amber gradient 100%, easy lilac 40%, recovery periwinkle 18%). There is no flat mode.
+- The executed workout (`ExecutionProfile`) uses the same proportions of its rep height for the dashed plan outline, the wave gradient on reps, and result colours for the fill.
+- Both rise like the wave: block after block within about 0.9 s, with a small bounce. Under reduced motion they appear at rest.
+
 ## Execution status
 
 `executionStatus` is computed by the backend (see the backend `docs/api-contract.md`). Read it with `readExecutionStatus(item)` and render it with `<StatusBadge>`. Never derive it from `status` or dates.

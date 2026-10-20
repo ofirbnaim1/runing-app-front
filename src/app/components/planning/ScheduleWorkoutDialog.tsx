@@ -135,7 +135,7 @@ export function ScheduleWorkoutPanel({
 
       {source ? (
         <div className="flex min-w-0 flex-col gap-1.5">
-          <StepsStructureBar steps={source.steps} height={16} />
+          <StepsStructureBar steps={source.steps} height={24} />
           <span className="g-small g-muted g-num">{formatWorkoutMeta(source.steps)}</span>
         </div>
       ) : null}

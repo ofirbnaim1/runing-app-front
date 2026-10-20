@@ -26,7 +26,7 @@ export function BoardChipPreview({ assignment, athleteName, statusLabel }: { ass
         </span>
         <span className="g-small g-muted break-words">{athleteName} · {statusLabel}</span>
       </div>
-      {steps.length > 0 ? <StepsStructureBar steps={steps} height={18} /> : <p className="g-small g-muted m-0">{t('No steps yet')}</p>}
+      {steps.length > 0 ? <StepsStructureBar steps={steps} height={24} /> : <p className="g-small g-muted m-0">{t('No steps yet')}</p>}
       <span className="g-num text-sm text-g-text-2">{totals || formatWorkoutMeta(steps)}</span>
       {notes ? <p className="g-small g-muted m-0 line-clamp-3 break-words">{notes}</p> : null}
     </div>
