@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { getAthletePlannedWorkoutDetail } from '../api/coach';
 import { toApiError } from '../api/client';
@@ -76,7 +76,6 @@ export function TrainingCalendar() {
   const [error, setError] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
   const [details, setDetails] = useState<Record<string, AssignedWorkout>>({});
-  const scrolledFor = useRef('');
 
   const updateUrl = (patch: Partial<CalendarUrlState>) => {
     setSearchParams(
@@ -188,18 +187,6 @@ export function TrainingCalendar() {
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [athleteEmail, clubId, detailIds]);
-
-  // Week view: once per shown week, bring the selected day into view.
-  const jumpToDay = useCallback((dayKey: string) => {
-    const node = document.getElementById(`week-day-${dayKey}`);
-    if (!node) return;
-    node.scrollIntoView({ block: 'start', behavior: 'auto' });
-  }, []);
-  useEffect(() => {
-    if (viewMode !== 'week' || loadedKey !== fetchKey || scrolledFor.current === fetchKey) return;
-    scrolledFor.current = fetchKey;
-    if (selectedWeek?.hasAnything && selectedDate !== selectedWeek.days[0]?.dayKey) window.requestAnimationFrame(() => jumpToDay(selectedDate));
-  }, [viewMode, loadedKey, fetchKey, selectedWeek, selectedDate, jumpToDay]);
 
   const handleSelectDay = (dayKey: string) => updateUrl({ date: dayKey });
   const handleViewModeChange = (nextViewMode: CalendarViewMode) => updateUrl({ view: nextViewMode });

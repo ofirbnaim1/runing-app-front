@@ -221,3 +221,30 @@ export function groupByMonth<T>(items: readonly T[], dayKeyOf: (item: T) => stri
   }
   return groups;
 }
+
+export type WeekDayGroupKey = 'past' | 'today' | 'future';
+export type WeekDayGroup = { key: WeekDayGroupKey; days: WeekDay[]; restDays: WeekDay[]; km: number };
+
+/**
+ * The week view in three parts: the days before today (km actually run), today, and the days after it
+ * (km still planned, cancelled plans left out). Rest days leave the rows and are listed once per part.
+ * A past or future week has one part only. Empty parts are dropped.
+ */
+export function groupWeekDays(week: Pick<AthleteWeek, 'days'>): WeekDayGroup[] {
+  const groups: WeekDayGroup[] = [];
+  for (const day of week.days) {
+    const key: WeekDayGroupKey = day.isToday ? 'today' : day.isPast ? 'past' : 'future';
+    let group = groups[groups.length - 1];
+    if (!group || group.key !== key) {
+      group = { key, days: [], restDays: [], km: 0 };
+      groups.push(group);
+    }
+    if (day.entries.length === 0 && key !== 'today') group.restDays.push(day);
+    else group.days.push(day);
+    const km = key === 'future'
+      ? day.entries.reduce((sum, entry) => sum + (entry.state === 'cancelled' || entry.state === 'extra' ? 0 : entry.plannedKm ?? 0), 0)
+      : day.entries.reduce((sum, entry) => sum + (entry.actual ? entry.actual.km + entry.moreRuns.reduce((more, item) => more + item.km, 0) : 0), 0);
+    group.km = round1(group.km + km);
+  }
+  return groups;
+}

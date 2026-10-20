@@ -1932,18 +1932,48 @@ input[type='date'] {
   .g-tl-why { margin: 4px 0 0; padding: 6px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.18); color: #f0dcff; font-size: 15px; overflow-wrap: anywhere; }
   .g-tl-link { display: inline-flex; min-height: 44px; flex-shrink: 0; align-items: center; padding: 0; border: 0; background: none; color: var(--g-accent); font: 600 15px var(--g-font); white-space: nowrap; cursor: pointer; }
 
-  /* The one card of the week: today, wrapping the date, the node and the workout. */
+  /* Today in the month: the day cell in the accent colour. */
   .g-today-card {
     border: 1px solid rgba(227, 160, 255, 0.38);
     border-radius: 18px;
     background: linear-gradient(180deg, rgba(227, 160, 255, 0.13), rgba(227, 160, 255, 0.06));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
-  .g-tli.g-today-card { margin: 4px -6px; padding: 12px 0; padding-inline-end: 12px; }
-  .g-tli.g-today-card .g-tl-date b, .g-tli.g-today-card .g-tl-date span { color: #f3d4ff; }
-  .g-tli.g-today-card .g-tl-body { gap: 4px; padding-bottom: 0; }
-  .g-tli.g-today-card .g-tl-name { color: var(--g-text); font-size: 18px; font-weight: 700; }
-  .g-tli.g-today-card .g-tl-axis::before { display: none; }
+
+  /* Week: three parts (run so far · today · still planned) under quiet dividers like the list's weeks. */
+  .g-wg { display: flex; min-width: 0; flex-direction: column; }
+  .g-wg-head { padding-top: 14px; }
+  .g-wg-part:first-child .g-wg-head { padding-top: 0; }
+  .g-wg-head[data-part='today'] { color: var(--g-accent); font-weight: 600; }
+  .g-wg-head[data-part='today']::before, .g-wg-head[data-part='today']::after { background: color-mix(in srgb, var(--g-accent) 35%, transparent); }
+  .g-wg-rows { display: flex; min-width: 0; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+  .g-wr { display: grid; min-width: 0; grid-template-columns: 38px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .g-wr-date { padding-top: 10px; color: var(--g-text); line-height: 1.15; text-align: center; }
+  .g-wr-date b { display: block; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .g-wr-date span { color: var(--g-muted); font-size: 13px; }
+  .g-wr[data-today='true'] .g-wr-date b, .g-wr[data-today='true'] .g-wr-date span { color: #f3d4ff; }
+  .g-wr-body { display: flex; min-width: 0; flex-direction: column; }
+  .g-wr-body.g-tl-rest { min-height: 56px; justify-content: center; }
+  .g-wr-main {
+    display: flex;
+    min-width: 0;
+    min-height: 56px;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .g-wr-main:focus-visible { border-radius: 10px; outline: 2px solid var(--g-accent); outline-offset: 2px; }
+  .g-wr-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
+  .g-wr-name { min-width: 0; overflow: hidden; color: var(--g-text); font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+  .g-wr[data-future='true'] .g-wr-name { color: var(--g-text-2); }
+  .g-wr-note { overflow: hidden; color: #f0dcff; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+  .g-wg-rest { margin: 2px 0 0; padding-inline-start: 50px; color: var(--g-muted); font-size: 14px; }
 
   /* Month: the overview card, then one milky card per week; the selected day opens inside its week. */
   .g-mov { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
@@ -1974,8 +2004,10 @@ input[type='date'] {
     border-color: rgba(227, 160, 255, 0.4);
     background: radial-gradient(100% 80% at 100% 0%, rgba(227, 160, 255, 0.12), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
   }
-  .g-wcard-head { display: grid; grid-template-columns: auto minmax(24px, 1fr) auto; gap: 10px; align-items: center; padding: 0 4px; }
-  .g-wcard-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--g-text); font-size: 16px; font-weight: 700; white-space: nowrap; }
+  /* Two lines: dates + tag and the km, then the bar across the card. Nothing here can push past the card. */
+  .g-wcard-head { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding: 0 4px; }
+  .g-wcard-row { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+  .g-wcard-head h3 { display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0; color: var(--g-text); font-size: 16px; font-weight: 700; white-space: nowrap; }
   .g-wcard-tag { padding: 1px 9px; border: 1px solid rgba(227, 160, 255, 0.35); border-radius: 999px; background: rgba(227, 160, 255, 0.12); color: var(--g-accent); font-size: 13px; font-weight: 600; }
   .g-wcard-bar { position: relative; height: 6px; overflow: hidden; border-radius: 3px; background: rgba(255, 255, 255, 0.07); }
   .g-wcard-bar i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 3px; background: linear-gradient(270deg, #f2d6ff, #c9a3ff); }
@@ -1984,7 +2016,7 @@ input[type='date'] {
   .g-wd {
     display: flex;
     min-width: 0;
-    min-height: 104px;
+    min-height: 76px;
     flex-direction: column;
     align-items: center;
     gap: 5px;
@@ -2031,9 +2063,6 @@ input[type='date'] {
   .g-wd-chip[data-node='partial'] {
     background: linear-gradient(270deg, var(--c) 0 var(--p), color-mix(in srgb, var(--c) 30%, transparent) var(--p));
   }
-  .g-wd-km { min-height: 15px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
-  .g-wd-km[data-planned='true'] { color: var(--g-muted); font-weight: 500; }
-  .g-wd-nodes { display: flex; height: 16px; align-items: center; gap: 2px; }
   .g-wd-rest { padding-top: 4px; color: var(--g-muted); font-size: 13px; opacity: 0.6; }
 
   .g-mday { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 10px 4px 0; border-top: 1px solid var(--g-hair); }
