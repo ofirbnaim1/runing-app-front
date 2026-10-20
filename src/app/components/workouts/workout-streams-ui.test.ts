@@ -4,33 +4,42 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('the map is lazy-loaded MapLibre with OSM + terrain, no key, and a safe fallback', () => {
+test('the map is lazy-loaded MapLibre, milky-night vector tiles + relief, no key, and a safe fallback', () => {
   const section = read('./WorkoutStreamsSection.tsx');
   const map = read('./WorkoutRouteMap.tsx');
+  const style = read('./routeMapStyle.ts');
   assert.ok(section.includes("lazy(() => import('./WorkoutRouteMap'))"), "missing: lazy(() => import('./WorkoutRouteMap'))");
   assert.doesNotMatch(section, /from 'maplibre-gl'|leaflet/i);
   assert.doesNotMatch(map, /leaflet/i);
   assert.ok(map.includes("from 'maplibre-gl'"), "missing: from 'maplibre-gl'");
-  assert.ok(map.includes("https://tile.openstreetmap.org/{z}/{x}/{y}.png"), "missing: https://tile.openstreetmap.org/{z}/{x}/{y}.png");
-  assert.ok(map.includes("openstreetmap.org/copyright"), "missing: openstreetmap.org/copyright");
-  assert.ok(map.includes("elevation-tiles-prod/terrarium"), "missing: elevation-tiles-prod/terrarium");
-  assert.ok(map.includes("encoding: 'terrarium'"), "missing: encoding: 'terrarium'");
-  assert.ok(map.includes("Mapzen/AWS Open Data"), "missing: Mapzen/AWS Open Data");
-  assert.ok(map.includes("setTerrain({ source: 'terrain-dem'"), "missing: setTerrain({ source: 'terrain-dem'");
-  assert.ok(map.includes("type: 'hillshade'"), "missing: type: 'hillshade'");
-  // Sketch A: one plain route line; the run so far, the selected stretch and its two ends are drawn over it.
-  assert.doesNotMatch(map, /lineMetrics|line-gradient/);
+  // Base map: OpenFreeMap vector tiles (free, keyless), no raster OSM tiles, no shops or house numbers.
+  assert.ok(style.includes('https://tiles.openfreemap.org/planet'), 'missing: OpenFreeMap vector tiles');
+  assert.ok(style.includes('openstreetmap.org/copyright') && style.includes('openmaptiles.org'), 'missing: attribution');
+  assert.doesNotMatch(style + map, /tile\.openstreetmap\.org|'poi'|housenumber/);
+  assert.ok(style.includes("land: '#17151d'"), 'missing: the dark lilac-charcoal land colour');
+  assert.ok(style.includes('mapbox-gl-rtl-text@0.3.0') && map.includes('setRTLTextPlugin('), 'missing: RTL shaping for Hebrew labels');
+  // Relief: hillshade + 3D terrain on a toggle; hilly runs open in it.
+  assert.ok(style.includes('elevation-tiles-prod/terrarium'), 'missing: elevation-tiles-prod/terrarium');
+  assert.ok(style.includes("encoding: 'terrarium'"), "missing: encoding: 'terrarium'");
+  assert.ok(style.includes('Mapzen/AWS Open Data'), 'missing: Mapzen/AWS Open Data');
+  assert.ok(style.includes("type: 'hillshade'") && style.includes("layout: { visibility: 'none' }"), 'missing: hidden hillshade');
+  assert.ok(map.includes("source: 'terrain-dem', exaggeration"), 'missing: 3D terrain in relief');
+  assert.ok(map.includes('climbPerKm(samples) >= HILLY_CLIMB_PER_KM'), 'missing: hilly runs open in relief');
+  assert.ok(map.includes("t('Show terrain relief')") && map.includes("'aria-pressed'"), 'missing: relief toggle');
+  // The route is coloured by pace with a legend; the run so far, the selected stretch and its ends are drawn over it.
+  assert.ok(map.includes('lineMetrics: true') && map.includes("'line-gradient': gradient"), 'missing: pace gradient');
+  assert.ok(map.includes('g-map-legend') && map.includes("t('Slow')") && map.includes("t('Fast')"), 'missing: pace legend');
   assert.ok(map.includes("const PROGRESS_SOURCE = 'route-progress'"), "missing: progress line");
   assert.ok(map.includes("const RANGE_SOURCE = 'route-range'"), "missing: range line");
   assert.ok(map.includes("t('Segment start')") && map.includes("t('Segment end')"), "missing: range end markers");
-  // A zoom fits the map to the stretch and back to the whole route, keeping the 3D tilt.
+  // A zoom fits the map to the stretch and back to the whole route, keeping the current tilt.
   assert.match(map, /fitBounds\(/);
   assert.ok(map.includes("cooperativeGestures: true"), "missing: cooperativeGestures: true");
   assert.ok(map.includes("NavigationControl({ visualizePitch: true"), "missing: NavigationControl({ visualizePitch: true");
   assert.ok(map.includes("FullscreenControl"), "missing: FullscreenControl");
   assert.ok(map.includes("MapFallback"), "missing: MapFallback");
   assert.ok(map.includes("dir=\"ltr\""), "missing: dir=\"ltr\"");
-  assert.doesNotMatch(map, /apikey|access_token|api_key/i);
+  assert.doesNotMatch(map + style, /apikey|access_token|api_key/i);
 });
 
 test('the strips drive the map through the section, for the athlete and the coach alike', () => {

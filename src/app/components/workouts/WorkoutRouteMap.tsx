@@ -1,86 +1,78 @@
 import { t } from '../../i18n/i18n.ts';
-import maplibregl, { type GeoJSONSource, type IControl, type Map as MlMap, type Marker as MlMarker, type StyleSpecification } from 'maplibre-gl';
+import maplibregl, { type GeoJSONSource, type IControl, type Map as MlMap, type Marker as MlMarker } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { useEffect, useRef, useState } from 'react';
-import { mainBearing, routeBounds, ROUTE_PLAIN_COLOR, sampleForPointIndex, type RouteSample } from '../../utils/streamOverlay';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  buildLineGradient,
+  climbPerKm,
+  formatOverlayValue,
+  HILLY_CLIMB_PER_KM,
+  mainBearing,
+  PACE_RAMP,
+  routeBounds,
+  routeLegend,
+  ROUTE_PLAIN_COLOR,
+  sampleForPointIndex,
+  type RouteSample,
+} from '../../utils/streamOverlay';
 import type { IndexRange } from '../../utils/streamStrips';
+import { buildRouteMapStyle, HILLSHADE_LAYER, RTL_TEXT_PLUGIN } from './routeMapStyle';
 
-// B11/W5: 3D route map. This module (and MapLibre GL with it) is loaded lazily from WorkoutStreamsSection,
-// so it stays out of the main bundle. Tiles are OpenStreetMap raster (no API key, attribution required);
-// terrain is the free AWS Open Data Terrarium dataset.
-const OSM_TILES = ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'];
-const TERRAIN_TILES = ['https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'];
-const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors';
-const TERRAIN_ATTRIBUTION = 'Terrain: Mapzen/AWS Open Data';
+// B11/W5: route map. This module (and MapLibre GL with it) is loaded lazily from WorkoutStreamsSection,
+// so it stays out of the main bundle. The base map is the "milky night" vector style (routeMapStyle.ts);
+// the route is coloured by pace, and a relief button adds hillshade and 3D terrain (hilly runs open in it).
 const EXAGGERATION = 1.5;
 const PITCH_3D = 60;
 const ROUTE_SOURCE = 'route';
 const ROUTE_LINE = 'route-line';
-// Sketch A: the route is one plain colour; the stretch up to the chart point and the selected range are drawn over it.
+// The stretch up to the chart point and the selected range are drawn over the route.
 const PROGRESS_SOURCE = 'route-progress';
 const PROGRESS_LINE = 'route-progress-line';
-const PROGRESS_COLOR = '#c3a6ff';
+const PROGRESS_COLOR = '#f6f3fa';
 const RANGE_SOURCE = 'route-range';
 const RANGE_LINE = 'route-range-line';
 const RANGE_COLOR = '#e3a0ff';
 const FIT_PADDING = 44;
 
-function buildStyle(): StyleSpecification {
-  return {
-    version: 8,
-    sources: {
-      osm: { type: 'raster', tiles: OSM_TILES, tileSize: 256, maxzoom: 19, attribution: OSM_ATTRIBUTION },
-      'terrain-dem': { type: 'raster-dem', tiles: TERRAIN_TILES, tileSize: 256, maxzoom: 15, encoding: 'terrarium', attribution: TERRAIN_ATTRIBUTION },
-      'hillshade-dem': { type: 'raster-dem', tiles: TERRAIN_TILES, tileSize: 256, maxzoom: 15, encoding: 'terrarium' },
-    },
-    layers: [
-      { id: 'background', type: 'background', paint: { 'background-color': '#1a1722' } },
-      { id: 'osm', type: 'raster', source: 'osm', paint: { 'raster-brightness-max': 0.86, 'raster-saturation': -0.15 } },
-      {
-        id: 'hillshade',
-        type: 'hillshade',
-        source: 'hillshade-dem',
-        paint: { 'hillshade-exaggeration': 0.45, 'hillshade-shadow-color': '#1a1722', 'hillshade-highlight-color': '#ffffff' },
-      },
-    ],
-    sky: {
-      'sky-color': '#2b2540',
-      'horizon-color': '#a98bff',
-      'fog-color': '#1a1722',
-      'sky-horizon-blend': 0.6,
-      'horizon-fog-blend': 0.7,
-      'fog-ground-blend': 0.9,
-    },
-  };
+function ensureRtlTextPlugin() {
+  try {
+    if (maplibregl.getRTLTextPluginStatus() === 'unavailable') void maplibregl.setRTLTextPlugin(RTL_TEXT_PLUGIN, true).catch(() => {});
+  } catch {
+    /* labels in Hebrew are a nicety; the route map works without them */
+  }
 }
 
-function markerElement(color: string, label: string, size = 16): HTMLDivElement {
+/** Start / finish: a dark dot ringed in colour. The chart point is a solid white dot. */
+function markerElement(color: string, label: string, size = 16, ring = false): HTMLDivElement {
   const element = document.createElement('div');
-  element.style.cssText = `width:${size}px;height:${size}px;border-radius:999px;background:${color};border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.5);`;
+  element.style.cssText = ring
+    ? `width:${size}px;height:${size}px;border-radius:999px;background:#14121a;border:3px solid ${color};box-shadow:0 1px 6px rgba(0,0,0,.5);`
+    : `width:${size}px;height:${size}px;border-radius:999px;background:${color};border:2px solid #fff;box-shadow:0 1px 6px rgba(0,0,0,.5);`;
   element.setAttribute('role', 'img');
   element.setAttribute('aria-label', label);
   return element;
 }
 
-/** Toggle button control styled like the MapLibre control group. */
-class ViewToggleControl implements IControl {
+const MOUNTAIN_ICON =
+  '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 19 9.5 8l4 6.5L16 11l5 8Z"/><path d="m8 10.6 1.5 1.2 1.6-1.1"/></svg>';
+
+/** Relief toggle styled like the MapLibre control group; lit while relief (hillshade + 3D terrain) is on. */
+class ReliefToggleControl implements IControl {
   private container: HTMLDivElement | null = null;
   private button: HTMLButtonElement | null = null;
-  constructor(private readonly onClick: () => void) {}
+  constructor(private readonly onClick: () => void, private on: boolean) {}
   onAdd(): HTMLElement {
     const container = document.createElement('div');
     container.className = 'maplibregl-ctrl maplibregl-ctrl-group';
     const button = document.createElement('button');
     button.type = 'button';
-    button.style.fontWeight = '700';
-    button.style.fontSize = '13px';
-    // The app's dark theme makes plain buttons near-white; MapLibre's control group is a white pill.
-    button.style.color = '#1f1b24';
+    button.className = 'g-map-relief';
+    button.innerHTML = MOUNTAIN_ICON;
     button.addEventListener('click', this.onClick);
     container.appendChild(button);
     this.container = container;
     this.button = button;
-    this.setState(true);
+    this.setState(this.on);
     return container;
   }
   onRemove(): void {
@@ -88,13 +80,13 @@ class ViewToggleControl implements IControl {
     this.container = null;
     this.button = null;
   }
-  /** `is3d` is the current view; the button offers the other one. */
-  setState(is3d: boolean): void {
+  setState(on: boolean): void {
+    this.on = on;
     if (!this.button) return;
-    this.button.textContent = is3d ? '2D' : '3D';
-    const label = is3d ? t('Switch to flat 2D map') : t('Switch to 3D terrain map');
+    const label = on ? t('Hide terrain relief') : t('Show terrain relief');
     this.button.title = label;
     this.button.setAttribute('aria-label', label);
+    this.button.setAttribute('aria-pressed', String(on));
   }
 }
 
@@ -142,21 +134,26 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null, range = nu
   const fittedRef = useRef(false);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
+  const paceLegend = useMemo(() => (buildLineGradient(samples, 'pace') ? routeLegend(samples, 'pace') : null), [samples]);
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container || samples.length < 2) return;
     let disposed = false;
     loadedRef.current = false;
+    // Hilly runs open in relief; flat ones on the plain night map, north up.
+    let relief = climbPerKm(samples) >= HILLY_CLIMB_PER_KM;
     let map: MlMap;
     try {
-      const bearing = mainBearing(samples);
+      ensureRtlTextPlugin();
+      const bearing = relief ? mainBearing(samples) : 0;
+      const pitch = relief ? PITCH_3D : 0;
       map = new maplibregl.Map({
         container,
-        style: buildStyle(),
+        style: buildRouteMapStyle(),
         bounds: routeBounds(samples),
-        fitBoundsOptions: { padding: FIT_PADDING, pitch: PITCH_3D, bearing, maxZoom: 17 },
-        pitch: PITCH_3D,
+        fitBoundsOptions: { padding: FIT_PADDING, pitch, bearing, maxZoom: 17 },
+        pitch,
         bearing,
         maxPitch: 80,
         cooperativeGestures: true,
@@ -178,20 +175,20 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null, range = nu
     }
     mapRef.current = map;
 
-    let is3d = true;
-    const toggle = new ViewToggleControl(() => {
-      is3d = !is3d;
-      if (is3d) {
-        map.setTerrain({ source: 'terrain-dem', exaggeration: EXAGGERATION });
-        map.setLayoutProperty('hillshade', 'visibility', 'visible');
-        map.easeTo({ pitch: PITCH_3D, bearing: mainBearing(samples), duration: 700 });
-      } else {
-        map.setTerrain(null);
-        map.setLayoutProperty('hillshade', 'visibility', 'none');
-        map.easeTo({ pitch: 0, bearing: 0, duration: 700 });
+    const applyRelief = (animate: boolean) => {
+      try {
+        map.setTerrain(relief ? { source: 'terrain-dem', exaggeration: EXAGGERATION } : null);
+      } catch {
+        /* terrain is a nicety; the flat map still works */
       }
-      toggle.setState(is3d);
-    });
+      map.setLayoutProperty(HILLSHADE_LAYER, 'visibility', relief ? 'visible' : 'none');
+      if (animate) map.easeTo({ pitch: relief ? PITCH_3D : 0, bearing: relief ? mainBearing(samples) : 0, duration: 700 });
+    };
+    const toggle = new ReliefToggleControl(() => {
+      relief = !relief;
+      if (loadedRef.current) applyRelief(true);
+      toggle.setState(relief);
+    }, relief);
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showCompass: true, showZoom: true }), 'top-right');
     map.addControl(toggle, 'top-right');
     map.addControl(new maplibregl.FullscreenControl({ container: container.parentElement ?? container }), 'top-right');
@@ -207,14 +204,20 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null, range = nu
       if (disposed) return;
       loadedRef.current = true;
       collapseAttribution();
-      try {
-        map.setTerrain({ source: 'terrain-dem', exaggeration: EXAGGERATION });
-      } catch {
-        /* terrain is a nicety; the flat map still works */
-      }
+      applyRelief(false);
+      const gradient = buildLineGradient(samples, 'pace');
       map.addSource(ROUTE_SOURCE, {
         type: 'geojson',
+        lineMetrics: true,
         data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: samples.map((s) => [s.lon, s.lat]) } },
+      });
+      // A soft lilac glow under the route, then a dark casing, then the route coloured by pace.
+      map.addLayer({
+        id: `${ROUTE_LINE}-glow`,
+        type: 'line',
+        source: ROUTE_SOURCE,
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': RANGE_COLOR, 'line-width': 14, 'line-blur': 8, 'line-opacity': 0.32 },
       });
       map.addLayer({
         id: `${ROUTE_LINE}-casing`,
@@ -228,7 +231,9 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null, range = nu
         type: 'line',
         source: ROUTE_SOURCE,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': ROUTE_PLAIN_COLOR, 'line-width': 5, 'line-opacity': 0.98 },
+        paint: gradient
+          ? { 'line-gradient': gradient as never, 'line-width': 5, 'line-opacity': 0.98 }
+          : { 'line-color': ROUTE_PLAIN_COLOR, 'line-width': 5, 'line-opacity': 0.98 },
       });
       map.addSource(PROGRESS_SOURCE, { type: 'geojson', data: EMPTY_LINE });
       map.addLayer({
@@ -236,7 +241,8 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null, range = nu
         type: 'line',
         source: PROGRESS_SOURCE,
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': PROGRESS_COLOR, 'line-width': 5 },
+        // Thin, so the pace colours stay readable under the run so far.
+        paint: { 'line-color': PROGRESS_COLOR, 'line-width': 2.5, 'line-opacity': 0.9 },
       });
       map.addSource(RANGE_SOURCE, { type: 'geojson', data: EMPTY_LINE });
       map.addLayer({
@@ -255,8 +261,8 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null, range = nu
       });
       const first = samples[0];
       const last = samples[samples.length - 1];
-      new maplibregl.Marker({ element: markerElement('#4ade80', t('Start')) }).setLngLat([first.lon, first.lat]).addTo(map);
-      new maplibregl.Marker({ element: markerElement('#f87171', t('Finish')) }).setLngLat([last.lon, last.lat]).addTo(map);
+      new maplibregl.Marker({ element: markerElement('#9fe3c4', t('Start'), 16, true) }).setLngLat([first.lon, first.lat]).addTo(map);
+      new maplibregl.Marker({ element: markerElement('#f6f3fa', t('Finish'), 16, true) }).setLngLat([last.lon, last.lat]).addTo(map);
       scrubMarkerRef.current = new maplibregl.Marker({ element: markerElement('#ffffff', t('Selected point on chart'), 14) });
       rangeMarkersRef.current = [new maplibregl.Marker({ element: rangeEndElement(t('Segment start')) }), new maplibregl.Marker({ element: rangeEndElement(t('Segment end')) })];
       setReady(true);
@@ -297,6 +303,7 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null, range = nu
     const dim = hasRange ? 0.35 : sample ? 0.55 : 1;
     map.setPaintProperty(ROUTE_LINE, 'line-opacity', 0.98 * dim);
     map.setPaintProperty(`${ROUTE_LINE}-casing`, 'line-opacity', 0.55 * dim);
+    map.setPaintProperty(`${ROUTE_LINE}-glow`, 'line-opacity', 0.32 * dim);
     const ends = hasRange ? [sampleForPointIndex(samples, rangeStart), sampleForPointIndex(samples, rangeEnd)] : [null, null];
     rangeMarkersRef.current.forEach((end, at) => {
       const point = ends[at];
@@ -323,6 +330,15 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null, range = nu
   return (
     <div className="g-route-map-shell" dir="ltr">
       <div ref={containerRef} dir="ltr" className="g-route-map" role="region" aria-label={t('Route map')} data-testid="workout-route-map" />
+      {paceLegend ? (
+        <div className="g-map-legend" dir="rtl" role="img" aria-label={`${t('Pace along the route')}: ${t('Slow')} ${formatOverlayValue('pace', paceLegend.high)}, ${t('Fast')} ${formatOverlayValue('pace', paceLegend.low)}`}>
+          <span>{t('Slow')}</span>
+          <bdi dir="ltr" className="g-num">{formatOverlayValue('pace', paceLegend.high)}</bdi>
+          <i className="g-map-legend-bar" style={{ background: `linear-gradient(to left, ${PACE_RAMP.join(', ')})` }} />
+          <bdi dir="ltr" className="g-num">{formatOverlayValue('pace', paceLegend.low)}</bdi>
+          <span>{t('Fast')}</span>
+        </div>
+      ) : null}
     </div>
   );
 }
