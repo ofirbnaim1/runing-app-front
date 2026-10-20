@@ -40,8 +40,8 @@ function describePoint(point: ReferenceDiffPoint, series: CompareSeries[]) {
 
 /**
  * Seconds per km faster (up) or slower (down) than the reference run, one group of bars per step or
- * lap and one bar per other run. Hand-built HTML like the other Glass charts: geometry runs left to
- * right (dir="ltr"), while the legend and the readout are RTL. Groups have a minimum width, so with
+ * lap and one bar per other run. Hand-built HTML like the other Glass charts: steps run right to left
+ * (warm-up at the right edge) like the page; numbers are isolated ltr. Groups have a minimum width, so with
  * many runs the plot scrolls inside its own container instead of widening the page. A group is a
  * button: hover, focus or tap shows the exact values in the readout below the plot.
  */
@@ -74,7 +74,7 @@ export function CompareDifferenceChart({ points, series, height = 220 }: Compare
         ))}
       </div>
 
-      <div dir="ltr" className="flex min-w-0 gap-2">
+      <div className="flex min-w-0 gap-2">
         <div className="relative w-12 shrink-0" style={{ height: height + LABEL_ROOM * 2 }} aria-hidden="true">
           {axis.ticks.map((tick) => (
             <span
@@ -85,7 +85,7 @@ export function CompareDifferenceChart({ points, series, height = 220 }: Compare
                 transform: 'translateY(50%)',
               }}
             >
-              {tick === 0 ? <span dir="rtl">{t('Reference')}</span> : signedSeconds(tick)}
+              {tick === 0 ? t('Reference') : <span dir="ltr">{signedSeconds(tick)}</span>}
             </span>
           ))}
         </div>
@@ -138,6 +138,7 @@ export function CompareDifferenceChart({ points, series, height = 220 }: Compare
                             <span
                               aria-hidden="true"
                               className="g-num absolute inset-x-0 whitespace-nowrap text-center t-caption font-semibold leading-none text-g-text"
+                              dir="ltr"
                               style={bar.seconds >= 0
                                 ? { bottom: `calc(${zeroFromBottom + (bar.seconds / span) * 100}% + 3px)` }
                                 : { top: `calc(${100 - zeroFromBottom + (Math.abs(bar.seconds) / span) * 100}% + 3px)` }}

@@ -144,7 +144,7 @@ function StepStrip({ blocks }: { blocks: StepBlock[] }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="step-strip">
-      <div ref={boxRef} dir="ltr" className="min-w-0" role="group" aria-label={t('Workout structure: dashed outline is the target, solid fill is what you ran. Each block opens its details.')}>
+      <div ref={boxRef} className="min-w-0" role="group" aria-label={t('Workout structure: dashed outline is the target, solid fill is what you ran. Each block opens its details.')}>
         <div className="flex h-24 items-end sm:h-28" style={{ gap: gapPx }}>
           {blocks.map((block) => {
             const color = statusColor(block);

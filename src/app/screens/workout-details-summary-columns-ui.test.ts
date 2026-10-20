@@ -203,7 +203,8 @@ test('easy (one-sided) steps show their target as a range and never call slower 
 });
 
 test('the strip is accessible and keyboard operable, hand-built and RTL-safe', () => {
-  assert.match(card, /dir="ltr"[^>]*role="group" aria-label=\{t\('Workout structure:/);
+  // Blocks follow the page direction: warm-up at the right edge, cool-down at the left.
+  assert.match(card, /<div ref=\{boxRef\} className="min-w-0" role="group" aria-label=\{t\('Workout structure:/);
   assert.match(card, /onFocus=\{\(\) => setSelectedKey\(block\.key\)\}/);
   assert.match(card, /onMouseEnter=\{\(\) => setSelectedKey\(block\.key\)\}/);
   assert.match(card, /aria-live="polite"/);

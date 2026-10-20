@@ -100,7 +100,8 @@ test('the difference chart is hand-built, scrolls inside itself and has a set-as
   const table = readFileSync(resolve(process.cwd(), 'src/app/components/compare/CompareReferenceTable.tsx'), 'utf8');
 
   assert.doesNotMatch(chart + table, /recharts/);
-  assert.match(chart, /<div dir="ltr"/);
+  // Steps run right to left like the page (warm-up at the right edge); numbers are isolated ltr.
+  assert.doesNotMatch(chart, /<div dir="ltr"/);
   assert.match(chart, /overflow-x-auto/);
   assert.match(chart, /role="group" aria-label=\{t\('Difference from the reference run per step or lap'\)\}/);
   assert.doesNotMatch(chart + table, /text-\[(?:[0-9]|1[01])(?:\.\d+)?px\]/);

@@ -41,11 +41,11 @@ function plan(day: string, km: number, executionStatus: string, id = `p-${day}-$
   return { id, type: 'workout', title: 'Plan', scheduledDate: day, assignedWorkoutId: id, distanceMeters: km * 1000, executionStatus } as ProgressPlan;
 }
 
-test('parseProgressPeriod keeps the five periods and falls back to month', () => {
+test('parseProgressPeriod keeps the five periods and falls back to week', () => {
   assert.equal(parseProgressPeriod('quarter'), 'quarter');
   assert.equal(parseProgressPeriod('half'), 'half');
-  assert.equal(parseProgressPeriod('fitness'), 'month');
-  assert.equal(parseProgressPeriod(null), 'month');
+  assert.equal(parseProgressPeriod('fitness'), 'week');
+  assert.equal(parseProgressPeriod(null), 'week');
 });
 
 test('addMonthsToKey clamps to the last day of a shorter month', () => {

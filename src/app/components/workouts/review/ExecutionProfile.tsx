@@ -4,7 +4,7 @@
 // far as they fit, and a continuous HR-zone ribbon and the block names run below.
 // Heights and quiet colours follow the Home wave (hard 100%, easy 40%, recovery 18% of the rep height), reps get the
 // wave's light-to-full gradient, and the fill rises column after column over the plan outline.
-// Charts run left to right like the other charts on the screen; one drag or tap anywhere picks a column.
+// Charts run right to left (warm-up at the right edge, cool-down at the left); one drag or tap anywhere picks a column.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../../../api/contracts';
@@ -13,7 +13,7 @@ import type { PlanStepSpan } from '../../../utils/planOverlay';
 import { defaultSelectedStep, paceClock, segmentStreamStats, type SegmentStreamStats } from '../../../utils/workoutReview';
 import { formatDistanceValue, formatDuration } from '../../../utils/formatters';
 import {
-  clampLabelCenter, columnGap, columnRadius, labelWidth, layoutColumns, nearestColumn, placeLabels, profileDensity, repNumberTicks,
+  clampLabelCenter, columnGap, columnRadius, labelWidth, layoutColumns, mirrorColumns, nearestColumn, placeLabels, profileDensity, repNumberTicks,
   type LabelCandidate,
 } from '../../../utils/executionProfileLayout';
 import { cn } from '../../ui/utils';
@@ -213,11 +213,11 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
   }, []);
 
   const gap = columnGap(blocks.length);
-  const boxes = useMemo(() => layoutColumns(blocks.map((block) => Math.max(block.widthPercent, 0.5)), width, gap), [blocks, width, gap]);
+  const boxes = useMemo(() => mirrorColumns(layoutColumns(blocks.map((block) => Math.max(block.widthPercent, 0.5)), width, gap)), [blocks, width, gap]);
   const selectedIndex = Math.max(0, blocks.findIndex((block) => block.stepIndex === selected));
   const shown = blocks[selectedIndex] ?? null;
   const selectedBox = boxes[selectedIndex];
-  const chartWidth = boxes.length > 0 ? boxes[boxes.length - 1].x + boxes[boxes.length - 1].w : width;
+  const chartWidth = boxes.length > 0 ? boxes[0].x + boxes[0].w : width;
 
   const repWidths = blocks.flatMap((block, index) => (isRep(block) ? [boxes[index]?.w ?? 0] : []));
   const density = profileDensity(repWidths.length > 0 ? Math.min(...repWidths) : Math.min(...boxes.map((box) => box.w)));
@@ -266,8 +266,8 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
     try { if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId); } catch { /* already released */ }
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowRight') pick(selectedIndex + 1);
-    else if (event.key === 'ArrowLeft') pick(selectedIndex - 1);
+    if (event.key === 'ArrowLeft') pick(selectedIndex + 1);
+    else if (event.key === 'ArrowRight') pick(selectedIndex - 1);
     else if (event.key === 'Home') pick(0);
     else if (event.key === 'End') pick(blocks.length - 1);
     else return;
@@ -308,9 +308,9 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
             <span key={block.key} aria-hidden="true" data-status={block.status} className="pointer-events-none absolute" style={{ left: box.x, width: box.w, top: LABEL_ROW, height: BAR_HEIGHT }}>
               {/* plan area (tint under the fill) */}
               <span className="absolute inset-x-0 bottom-0 bg-[rgba(255,255,255,0.03)]" style={{ height: planHeight(block), borderRadius: radius }} />
-              {/* execution fill; a step done in part fills only its share, from the start side */}
+              {/* execution fill; a step done in part fills only its share, from the start (right) side */}
               <span
-                className="absolute bottom-0 left-0 transition-[height] duration-700 motion-reduce:transition-none"
+                className="absolute bottom-0 right-0 transition-[height] duration-700 motion-reduce:transition-none"
                 style={{
                   height: grown ? fillHeight(block) : 0,
                   width: block.partial && block.completionShare != null ? `${Math.max(8, Math.round(block.completionShare * 100))}%` : '100%',
@@ -352,9 +352,10 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
           const box = boxes[index];
           if (!box) return null;
           const zone = stats.get(block.stepIndex)?.zone;
-          const right = index < blocks.length - 1 ? boxes[index + 1].x : chartWidth;
-          const radius = blocks.length === 1 ? '999px' : index === 0 ? '999px 0 0 999px' : index === blocks.length - 1 ? '0 999px 999px 0' : undefined;
-          return <span key={`zone-${block.key}`} aria-hidden="true" data-testid="execution-hr-ribbon" className="pointer-events-none absolute" style={{ left: box.x, width: right - box.x, top: ribbonTop, height: RIBBON_HEIGHT, borderRadius: radius, background: zone ? `var(--g-z${zone})` : 'var(--g-hair)' }} />;
+          // Columns run right to left, so each ribbon piece reaches left to the next column and leaves no gap.
+          const left = index < blocks.length - 1 ? boxes[index + 1].x + boxes[index + 1].w : 0;
+          const radius = blocks.length === 1 ? '999px' : index === 0 ? '0 999px 999px 0' : index === blocks.length - 1 ? '999px 0 0 999px' : undefined;
+          return <span key={`zone-${block.key}`} aria-hidden="true" data-testid="execution-hr-ribbon" className="pointer-events-none absolute" style={{ left, width: box.x + box.w - left, top: ribbonTop, height: RIBBON_HEIGHT, borderRadius: radius, background: zone ? `var(--g-z${zone})` : 'var(--g-hair)' }} />;
         }) : null}
         {ticks.map((tick) => (
           <span
@@ -434,13 +435,14 @@ function SegmentPanel({ block, stats, onPrevious, onNext }: { block: StepBlock; 
   const result = describeBlockResult(block);
   return (
     <div className="flex flex-col gap-2.5 rounded-g-md border border-g-hair bg-[rgba(255,255,255,0.04)] px-3 py-3" aria-live="polite" data-testid="execution-segment-panel">
+      {/* Segments run right to left like the chart: previous on the right, next on the left. */}
       <div className="flex items-center gap-2">
-        <button type="button" className={NAV_CLASS} aria-label={t('Next segment')} disabled={!onNext} onClick={onNext}>
+        <button type="button" className={NAV_CLASS} aria-label={t('Previous segment')} disabled={!onPrevious} onClick={onPrevious}>
           <ChevronRight aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
         </button>
         <span className="min-w-0 text-lg font-bold text-g-text">{blockName(block)}</span>
         <span className={cn('ms-auto t-small font-bold', blockToneClass(block))}><bdi>{result}</bdi></span>
-        <button type="button" className={NAV_CLASS} aria-label={t('Previous segment')} disabled={!onPrevious} onClick={onPrevious}>
+        <button type="button" className={NAV_CLASS} aria-label={t('Next segment')} disabled={!onNext} onClick={onNext}>
           <ChevronLeft aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
         </button>
       </div>
