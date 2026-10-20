@@ -74,4 +74,11 @@ export const meHe: Dictionary = {
   '{count} changes': { one: 'שינוי אחד', two: '2 שינויים', other: '{count} שינויים' },
   'No changes': 'אין שינויים',
   'Optional': 'לא חובה',
+  'Accounts on this device': 'חשבונות במכשיר',
+  'Switch between your accounts without a password. Sign out removes an account from this device.': 'מעבר בין החשבונות שלך בלי סיסמה. יציאה מסירה את החשבון מהמכשיר.',
+  'Switch to {name}': 'מעבר לחשבון {name}',
+  'Current account': 'החשבון הנוכחי',
+  'Needs password': 'נדרשת סיסמה',
+  'Add account': 'הוספת חשבון',
+  'Continue as': 'המשך עם חשבון שמור',
 };

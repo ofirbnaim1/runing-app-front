@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { BarChart3, ClipboardCheck, Loader2, TrendingUp } from 'lucide-react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { resolvePostLoginTarget } from '../navigation/postLoginRedirect';
 import { AuthBrand, AuthHeadline } from '../components/auth/AuthBrand';
 import { GlassPasswordInput } from '../components/auth/GlassPasswordInput';
@@ -12,6 +12,8 @@ import { findLoginProblem, readLoginCredentials } from '../utils/loginForm';
 import { t, tk } from '../i18n/i18n.ts';
 import { GlassCard } from '../components/glass';
 import { LanguageToggle } from '../i18n/LanguageToggle';
+import { SavedAccountsList } from '../components/me/SavedAccountsList';
+import { listSavedAccounts } from '../saved-accounts';
 
 // Self-service reset is disabled on the server until an emailed reset link exists.
 export const PASSWORD_RESET_HELP_MESSAGE = tk('Ask your coach to reset your password. Coaches can ask their club owner.');
@@ -23,13 +25,16 @@ const FEATURES = [
 ] as const;
 
 export function Login() {
-  const [email, setEmail] = useState('');
+  const [searchParams] = useSearchParams();
+  const [email, setEmail] = useState(() => searchParams.get('email')?.trim() ?? '');
+  const [savedAccounts] = useState(() => listSavedAccounts());
+  const passwordRef = useRef<HTMLInputElement | null>(null);
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
   const [showResetHelp, setShowResetHelp] = useState(false);
   const navigate = useNavigate();
-  const { login } = useSession();
+  const { login, switchAccount } = useSession();
   const location = useLocation();
 
   const handleContinue = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -112,6 +117,20 @@ export function Login() {
             <p className="g-sub t-small m-0">{t('Sign in to your club account')}</p>
           </div>
 
+          {savedAccounts.length > 0 ? (
+            <section className="flex min-w-0 flex-col gap-2" aria-labelledby="login-saved-title">
+              <span id="login-saved-title" className="g-label">{t('Continue as')}</span>
+              <SavedAccountsList
+                accounts={savedAccounts}
+                onPick={(account) => {
+                  if (switchAccount(account.email)) return;
+                  setEmail(account.email);
+                  passwordRef.current?.focus();
+                }}
+              />
+            </section>
+          ) : null}
+
           <form onSubmit={handleContinue} className="flex flex-col gap-4" noValidate>
             <div className="g-field">
               <label htmlFor="login-email">{t('Email')}</label>
@@ -135,6 +154,7 @@ export function Login() {
             <div className="g-field">
               <label htmlFor="login-password">{t('Password')}</label>
               <GlassPasswordInput
+                ref={passwordRef}
                 id="login-password"
                 name="password"
                 autoComplete="current-password"
