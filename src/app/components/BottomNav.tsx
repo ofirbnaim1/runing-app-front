@@ -1,25 +1,42 @@
 import { useEffect, useState, type CSSProperties } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { usePrimaryNav } from './shell/usePrimaryNav';
-import { isKeyboardField } from './shell/keyboard-field';
+import { isKeyboardField, isKeyboardOpen } from './shell/keyboard-field';
 import { t } from '../i18n/i18n.ts';
 
 /**
  * While a field is focused the keyboard covers the bottom of the screen and iOS/Android re-flow fixed
- * elements around it, so the dock jumps over the form. The dock steps aside until the field loses focus.
+ * elements around it, so the dock jumps over the form. The dock steps aside while the keyboard is really up,
+ * and comes back when the keyboard closes, the field leaves the page, or the route changes.
  */
 function useKeyboardOpen(): boolean {
+  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    const sync = () => setOpen(isKeyboardField(document.activeElement));
+    const viewport = window.visualViewport ?? null;
+    let tallest = viewport?.height ?? 0;
+    let width = viewport?.width ?? 0;
+    const sync = () => {
+      if (viewport) {
+        // A rotation or resize starts a new baseline; otherwise remember the tallest (keyboard closed) height.
+        if (Math.abs(viewport.width - width) > 1) { width = viewport.width; tallest = viewport.height; }
+        tallest = Math.max(tallest, viewport.height);
+      }
+      const active = document.activeElement;
+      const fieldFocused = isKeyboardField(active) && Boolean(active?.isConnected);
+      setOpen(isKeyboardOpen(fieldFocused, viewport ? viewport.height : null, tallest));
+    };
     const onFocusOut = () => window.setTimeout(sync, 0);
+    sync();
     document.addEventListener('focusin', sync);
     document.addEventListener('focusout', onFocusOut);
+    viewport?.addEventListener('resize', sync);
     return () => {
       document.removeEventListener('focusin', sync);
       document.removeEventListener('focusout', onFocusOut);
+      viewport?.removeEventListener('resize', sync);
     };
-  }, []);
+  }, [pathname]);
   return open;
 }
 
