@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
-import { ACTIVITY_ANCHOR_EVENT, anchorLandingOffset } from './activity-anchors';
+import { ACTIVITY_ANCHOR_EVENT, anchorLandingOffset, pickCurrentSection } from './activity-anchors';
 
 export type ActivityAnchor = {
   key: string;
@@ -12,9 +12,8 @@ export type ActivityAnchor = {
   badge?: number;
 };
 
-/** Pixels from the top of the viewport that count as "this section is on screen" (collapsed bar + anchor bar). */
-const SPY_OFFSET = 150;
-
+/** What the user's own hand does to the page; any of it hands the bar back to the scroll spy. */
+const USER_SCROLL_EVENTS = ['wheel', 'touchstart', 'keydown', 'mousedown'] as const;
 
 /**
  * Sticky anchor bar of the activity screen (phones only): one scroll, not tabs. Choosing an anchor scrolls to its
@@ -23,7 +22,16 @@ const SPY_OFFSET = 150;
 export function ActivityAnchorBar({ anchors, className }: { anchors: ReadonlyArray<ActivityAnchor>; className?: string }) {
   const [activeId, setActiveId] = useState<string>(anchors[0]?.id ?? '');
   const barRef = useRef<HTMLElement | null>(null);
+  // The anchor the user chose stays marked while the page scrolls to it, and after: a section near the end can't
+  // reach the top, and the spy would otherwise hand the mark to whatever ends the page (the conversation).
+  const chosenRef = useRef<string | null>(null);
   const idsKey = anchors.map((anchor) => anchor.id).join('|');
+
+  const landingOffset = () => {
+    const bar = barRef.current;
+    const stickyTop = bar ? parseFloat(window.getComputedStyle(bar).top) || 0 : 0;
+    return anchorLandingOffset(stickyTop, bar?.offsetHeight ?? 0);
+  };
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -31,26 +39,27 @@ export function ActivityAnchorBar({ anchors, className }: { anchors: ReadonlyArr
     let frame = 0;
     const update = () => {
       frame = 0;
-      let current = ids[0] ?? '';
-      for (const id of ids) {
-        const node = document.getElementById(id);
-        if (node && node.getBoundingClientRect().top <= SPY_OFFSET) current = id;
-      }
-      // At the very bottom the last section wins even when it is too short to reach the offset.
+      if (chosenRef.current) return;
+      const tops = ids.map((id) => document.getElementById(id)?.getBoundingClientRect().top ?? null);
       const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-      if (atBottom && ids.length > 0) current = ids[ids.length - 1];
-      setActiveId(current);
+      const index = pickCurrentSection(tops, landingOffset(), atBottom);
+      if (index >= 0) setActiveId(ids[index]);
     };
     const onScroll = () => {
       if (!frame) frame = window.requestAnimationFrame(update);
     };
+    const release = () => {
+      chosenRef.current = null;
+    };
     update();
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
+    USER_SCROLL_EVENTS.forEach((name) => window.addEventListener(name, release, { passive: true }));
     return () => {
       if (frame) window.cancelAnimationFrame(frame);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
+      USER_SCROLL_EVENTS.forEach((name) => window.removeEventListener(name, release));
     };
   }, [idsKey]);
 
@@ -61,10 +70,8 @@ export function ActivityAnchorBar({ anchors, className }: { anchors: ReadonlyArr
     const reduce = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     // Let a folded section open before measuring where it ends up.
     window.requestAnimationFrame(() => {
-      const bar = barRef.current;
-      const stickyTop = bar ? parseFloat(window.getComputedStyle(bar).top) || 0 : 0;
-      const offset = anchorLandingOffset(stickyTop, bar?.offsetHeight ?? 0);
-      window.scrollTo({ top: Math.max(0, window.scrollY + node.getBoundingClientRect().top - offset), behavior: reduce ? 'auto' : 'smooth' });
+      chosenRef.current = id;
+      window.scrollTo({ top: Math.max(0, window.scrollY + node.getBoundingClientRect().top - landingOffset()), behavior: reduce ? 'auto' : 'smooth' });
     });
     setActiveId(id);
   };
