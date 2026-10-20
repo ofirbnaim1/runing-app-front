@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { usePrimaryNav } from './shell/usePrimaryNav';
 import { isKeyboardField, isKeyboardOpen } from './shell/keyboard-field';
@@ -41,7 +41,7 @@ function useKeyboardOpen(): boolean {
 }
 
 /**
- * Mobile / tablet primary navigation: a floating glass dock pinned to the bottom of the viewport.
+ * Mobile / tablet primary navigation: a milky glass tab bar pinned edge to edge to the bottom of the viewport.
  * Items and role rules come from navigation/primaryNavigation.ts (shared with the desktop SideRail).
  */
 export function BottomNav() {
@@ -51,12 +51,12 @@ export function BottomNav() {
   return (
     <nav
       aria-label={t('Primary')}
-      className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 flex justify-center px-3 pb-[var(--g-dock-bottom)] [transform:translateZ(0)] lg:hidden${keyboardOpen ? ' invisible opacity-0' : ''}`}
+      className={`fixed inset-x-0 bottom-0 z-40 [transform:translateZ(0)] lg:hidden${keyboardOpen ? ' invisible opacity-0' : ''}`}
       data-glass="nav-dock"
       data-keyboard-open={keyboardOpen ? 'true' : undefined}
     >
-      {/* The item count sizes the items so five or six labelled items fit a 360px phone. */}
-      <div className="g-glass g-nav-dock" style={{ '--g-dock-count': navItems.length } as CSSProperties}>
+      {/* Items share the width, so five or six labelled items fit a 360px phone. */}
+      <div className="g-glass g-tabbar">
         {navItems.map(({ icon: Icon, label, title, path, active }) => (
           <Link
             key={path}
