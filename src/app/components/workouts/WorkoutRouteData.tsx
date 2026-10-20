@@ -1,6 +1,6 @@
 import { dirFor, getLang, t, tk, ltr } from '../../i18n/i18n.ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
-import { X, ZoomIn, ZoomOut } from 'lucide-react';
+import { Brackets, Crosshair, RotateCcw, X, ZoomIn } from 'lucide-react';
 import type { WorkoutStreamPointDto } from '../../api/contracts';
 import { buildScrubTrack, type OverlayXMode } from '../../utils/streamOverlay';
 import { formatSplitTime, formatStreamPace } from '../../utils/workoutStreams';
@@ -248,21 +248,7 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="route-data">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="stream-chart-heading" className="g-label m-0">{t('Route and data')}</h2>
-        {hasTime ? (
-          <SegmentedControl
-            className="g-seg-touch"
-            ariaLabel={t('Chart x axis')}
-            value={mode}
-            onChange={changeMode}
-            options={[
-              { value: 'distance', label: t('km') },
-              { value: 'time', label: t('Time') },
-            ]}
-          />
-        ) : null}
-      </div>
+      <h2 id="stream-chart-heading" className="g-label m-0">{t('Route and data')}</h2>
 
       {map}
 
@@ -270,20 +256,33 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
         <p className="g-small g-muted m-0">{t('No pace, heart-rate or elevation samples for this run.')}</p>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* One quiet row (sketch A, 2026-10-20): axis and tool pills; "Whole run" only once zoomed in. */}
+          <div className="g-rd-controls" data-testid="route-data-controls">
+            {hasTime ? (
+              <SegmentedControl
+                className="g-seg-mini"
+                ariaLabel={t('Chart x axis')}
+                value={mode}
+                onChange={changeMode}
+                options={[
+                  { value: 'distance', label: t('km') },
+                  { value: 'time', label: t('Time') },
+                ]}
+              />
+            ) : null}
             <SegmentedControl
-              className="g-seg-touch"
+              className="g-seg-mini"
               ariaLabel={t('Chart tool')}
               value={tool}
               onChange={changeTool}
               options={[
-                { value: 'point', label: t('Position') },
-                { value: 'range', label: t('Select segment') },
+                { value: 'point', label: t('Position'), icon: <Crosshair /> },
+                { value: 'range', label: t('Segment'), icon: <Brackets /> },
               ]}
             />
             {zoom ? (
-              <button type="button" className="g-btn g-btn-sm" onClick={() => setZoom(null)} data-testid="route-data-unzoom">
-                <ZoomOut aria-hidden="true" className="h-4 w-4" />
+              <button type="button" className="g-rd-reset" onClick={() => setZoom(null)} data-testid="route-data-unzoom">
+                <RotateCcw aria-hidden="true" />
                 {t('Whole run')}
               </button>
             ) : null}
@@ -503,27 +502,27 @@ function PointReadout({ points, index, segment, progression, onClear }: { points
 }
 
 function SelectionSummary({ points, range, stats, name, zoomed, onZoom, onClear }: { points: WorkoutStreamPointDto[]; range: IndexRange; stats: RangeStats; name: string; zoomed: boolean; onZoom: () => void; onClear: () => void }) {
-  const tiles: Array<{ key: string; label: string; value: string; color?: string }> = [];
-  if (stats.distanceMeters !== null) tiles.push({ key: 'distance', label: t('Distance (km)'), value: kmText(stats.distanceMeters) });
-  if (stats.seconds !== null) tiles.push({ key: 'time', label: t('Time'), value: formatSplitTime(stats.seconds) });
-  if (stats.pace !== null) tiles.push({ key: 'pace', label: t('Pace (min/km)'), value: formatStreamPace(stats.pace), color: COLORS.pace });
-  if (stats.hr !== null) tiles.push({ key: 'hr', label: t('HR'), value: String(Math.round(stats.hr)), color: COLORS.hr });
-  if (stats.cadence !== null) tiles.push({ key: 'cadence', label: t('Cadence'), value: String(Math.round(stats.cadence)), color: COLORS.cadence });
-  if (stats.climb !== null) tiles.push({ key: 'climb', label: t('Climb (m)'), value: String(Math.round(stats.climb)), color: COLORS.elevation });
+  // S2 (2026-10-20): four main numbers in one row, pace first; cadence and climb on a quiet second line.
+  const main: Array<{ key: string; label: string; value: string }> = [];
+  if (stats.pace !== null) main.push({ key: 'pace', label: t('Pace'), value: formatStreamPace(stats.pace) });
+  if (stats.seconds !== null) main.push({ key: 'time', label: t('Time'), value: formatSplitTime(stats.seconds) });
+  if (stats.distanceMeters !== null) main.push({ key: 'distance', label: t('Distance (km)'), value: kmText(stats.distanceMeters) });
+  if (stats.hr !== null) main.push({ key: 'hr', label: t('HR'), value: String(Math.round(stats.hr)) });
+  const extra: Array<{ key: string; label: string; value: string }> = [];
+  if (stats.cadence !== null) extra.push({ key: 'cadence', label: t('Cadence'), value: String(Math.round(stats.cadence)) });
+  if (stats.climb !== null) extra.push({ key: 'climb', label: t('Climb (m)'), value: String(Math.round(stats.climb)) });
   return (
     <div className="g-rd-summary" data-testid="route-data-summary">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         <p className="g-rd-summary-name m-0">
-          <bdi>{name}</bdi>
-          <small>
-            {ltr(`${kmText(points[range.start]?.d)}–${kmText(points[range.end]?.d)}`)} {t('km')}
-          </small>
+          <span aria-hidden="true" className="g-rd-summary-mark" />
+          <bdi className="truncate">{name}</bdi>
+          <small>· {ltr(`${kmText(points[range.start]?.d)}–${kmText(points[range.end]?.d)}`)} {t('km')}</small>
         </p>
-        <span className="flex shrink-0 items-center gap-2">
+        <span className="ms-auto flex shrink-0 items-center gap-1.5">
           {zoomed ? null : (
-            <button type="button" className="g-btn g-btn-sm" onClick={onZoom} data-testid="route-data-zoom">
-              <ZoomIn aria-hidden="true" className="h-4 w-4" />
-              {t('Zoom to segment')}
+            <button type="button" className="g-icon-btn g-rd-clear" aria-label={t('Zoom to segment')} title={t('Zoom to segment')} onClick={onZoom} data-testid="route-data-zoom">
+              <ZoomIn aria-hidden="true" />
             </button>
           )}
           <button type="button" className="g-icon-btn g-rd-clear" aria-label={t('Clear selection')} title={t('Clear selection')} onClick={onClear}>
@@ -532,13 +531,23 @@ function SelectionSummary({ points, range, stats, name, zoomed, onZoom, onClear 
         </span>
       </div>
       <dl className="g-rd-grid m-0">
-        {tiles.map((tile) => (
+        {main.map((tile) => (
           <div key={tile.key} data-testid={`route-data-stat-${tile.key}`}>
-            <dt style={tile.color ? { color: tile.color } : undefined}>{tile.label}</dt>
+            <dt>{tile.label}</dt>
             <dd className="g-num m-0">{ltr(tile.value)}</dd>
           </div>
         ))}
       </dl>
+      {extra.length > 0 ? (
+        <dl className="g-rd-extra m-0">
+          {extra.map((tile) => (
+            <div key={tile.key} data-testid={`route-data-stat-${tile.key}`}>
+              <dt>{tile.label}</dt>
+              <dd className="g-num m-0">{ltr(tile.value)}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
     </div>
   );
 }
