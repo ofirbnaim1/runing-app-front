@@ -2084,12 +2084,71 @@ input[type='date'] {
   .g-lr-month b { display: inline-flex; align-items: center; gap: 8px; color: var(--mc); font-size: 17px; font-weight: 700; }
   .g-lr-month b::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 10px var(--mc); }
   /* A quiet line between the weeks of a month: dates and km in the middle, hairlines both sides. */
-  /* Home: nearest goal, a milky gold card with the countdown on the end side. */
-  .g-goal-card { border-color: color-mix(in srgb, var(--g-t-race) 30%, transparent); background: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--g-t-race) 13%, transparent), transparent 65%), linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03)); }
-  .g-goal-count { display: flex; min-width: 84px; flex-shrink: 0; flex-direction: column; align-items: center; gap: 4px; padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--g-t-race) 35%, transparent); border-radius: 18px; background: color-mix(in srgb, var(--g-t-race) 10%, transparent); text-align: center; }
-  .g-goal-count b { color: var(--g-t-race); font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -0.02em; }
-  .g-goal-count span { color: var(--g-text-2); font-size: 14px; line-height: 1.2; white-space: nowrap; }
-  .g-goal-count[data-today='true'] b { font-size: 24px; }
+  /* Home cards: milky glass (a soft white haze from the top corner, a 1px light edge on top). */
+  .g-milky {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--g-card-radius);
+    background:
+      radial-gradient(120% 90% at 100% 0%, rgba(255, 255, 255, 0.085), transparent 55%),
+      linear-gradient(180deg, rgba(255, 255, 255, 0.105), rgba(255, 255, 255, 0.048));
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.3), 0 22px 46px -26px rgba(0, 0, 0, 0.85);
+    transition: border-color 0.2s ease;
+  }
+  .g-milky:has(> .g-stretch:hover:not(:disabled)) { border-color: rgba(255, 255, 255, 0.22); }
+
+  /* A card that opens as a whole: an invisible button under the content; links and buttons inside stay on top. */
+  .g-stretch { position: absolute; inset: 0; z-index: 0; padding: 0; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+  .g-stretch:disabled { cursor: default; }
+  .g-stretch:focus-visible { outline: 2px solid var(--g-accent); outline-offset: -2px; }
+  .g-stretch-body { position: relative; z-index: 1; pointer-events: none; }
+  .g-stretch-body :is(a, button) { pointer-events: auto; }
+
+  /* Home: Today. */
+  .g-today-card { padding: 14px 16px; }
+  .g-today-title { margin: 0; min-width: 0; color: var(--g-text); font-size: 17px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
+  .g-today-big { display: inline-flex; flex-shrink: 0; align-items: baseline; gap: 3px; }
+  .g-today-big > bdi { font-size: 36px; font-weight: 300; line-height: 0.9; letter-spacing: -0.03em; }
+  .g-today-big-unit { color: var(--g-muted); font-size: 12px; margin-inline-start: 3px; }
+  .g-today-nums { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; }
+  .g-today-nums dd { display: inline-flex; align-items: baseline; margin: 0; font-size: 16px; }
+  .g-today-watch { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
+  .g-today-chev { display: inline-grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.07); color: var(--g-text-2); }
+
+  /* The workout as a voice-note wave: one bar a minute, taller when harder; lilac once it is "played". */
+  .g-wave { display: flex; height: 30px; align-items: flex-end; gap: 2px; }
+  .g-wave > span { min-width: 2px; flex: 1 1 0; border-radius: 2px; transform-origin: bottom; animation: g-wave-rise 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i) * 11ms); }
+  .g-wave > [data-intensity='hard'] { height: 100%; background: linear-gradient(180deg, #ffe4b3 0%, #f5c76b 100%); }
+  .g-wave > [data-intensity='easy'] { height: 40%; background: rgba(196, 180, 255, 0.52); }
+  .g-wave > [data-intensity='recovery'] { height: 18%; background: rgba(147, 164, 255, 0.26); }
+  .g-wave[data-played] > [data-intensity='hard'] { background: linear-gradient(180deg, #f9d6ff 0%, #c98bff 100%); }
+  .g-wave[data-played] > [data-intensity='easy'] { background: rgba(229, 160, 255, 0.48); }
+  .g-wave[data-played] > [data-intensity='recovery'] { background: rgba(229, 160, 255, 0.24); }
+  .g-wave-calm { height: 22px; align-items: center; }
+  .g-wave-calm > span { height: 3px; background: rgba(255, 255, 255, 0.12); animation: g-wave-breathe 3.6s ease-in-out infinite; animation-delay: calc(var(--i) * -62ms); }
+  @keyframes g-wave-rise { from { transform: scaleY(0.12); } }
+  @keyframes g-wave-breathe { 0%, 100% { height: 3px; background: rgba(255, 255, 255, 0.12); } 50% { height: 10px; background: rgba(147, 164, 255, 0.36); } }
+
+  /* Home: nearest goal, a horizon line from today (start side) to the race flag (end side). */
+  .g-goal-card { display: flex; flex-direction: column; padding: 14px 16px 12px; }
+  .g-goal-name { display: flex; min-width: 0; align-items: center; gap: 6px; margin: 0; color: var(--g-text); font-size: 15px; font-weight: 600; }
+  .g-goal-name > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-goal-when { flex-shrink: 0; color: var(--g-t-race); font-size: 13px; white-space: nowrap; }
+  .g-horizon { position: relative; height: 22px; }
+  .g-horizon-rail { position: absolute; inset-inline: 5px 10px; top: 50%; height: 1.5px; margin-top: -0.75px; border-radius: 2px; background: linear-gradient(270deg, rgba(174, 185, 255, 0.75), rgba(245, 213, 138, 0.9)); }
+  [dir='ltr'] .g-horizon-rail { background: linear-gradient(90deg, rgba(174, 185, 255, 0.75), rgba(245, 213, 138, 0.9)); }
+  .g-horizon-tick { position: absolute; top: 50%; width: 1px; height: 7px; margin-top: -3.5px; background: rgba(255, 255, 255, 0.3); }
+  .g-horizon-me { position: absolute; top: 50%; inset-inline-start: 0; width: 11px; height: 11px; margin-top: -5.5px; border-radius: 50%; background: #f7cbff; box-shadow: 0 0 0 4px rgba(227, 160, 255, 0.18), 0 0 14px rgba(227, 160, 255, 0.8); }
+  .g-horizon-flag { position: absolute; top: 50%; inset-inline-end: -2px; display: flex; color: var(--g-t-race); transform: translateY(-64%); }
+  .g-horizon[data-today='true'] .g-horizon-rail { background: rgba(245, 213, 138, 0.85); }
+  .g-horizon[data-today='true'] .g-horizon-me { inset-inline-start: auto; inset-inline-end: 16px; background: var(--g-t-race); box-shadow: 0 0 0 4px rgba(245, 213, 138, 0.2), 0 0 16px rgba(245, 213, 138, 0.9); }
+  .g-goal-facts { margin: 0; color: var(--g-text-2); font-size: 12.5px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .g-wave > span { animation: none; }
+    .g-milky { transition: none; }
+  }
   .g-lr-week { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 0 4px; color: var(--g-muted); font-size: 14px; font-weight: 400; }
   .g-lr-week::before, .g-lr-week::after { content: ''; height: 1px; flex: 1; background: var(--g-hair); }
   .g-lr-week span { white-space: nowrap; }
