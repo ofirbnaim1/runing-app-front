@@ -9,7 +9,7 @@ import { AppNameCard } from '../components/club/AppNameCard';
 import { MeClubSection } from '../components/me/MeClubSection';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
 import { ProfileEditor, type ProfileEditorScope } from '../components/me/ProfileEditor';
-import { MeAccountCard, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
+import { MeAccountCard, MeAccountsCard, MeIdentityCard, MeRunnerCard, MeZonesCard } from '../components/me/MeSections';
 import { fetchMyProfile, fetchMyTrainingProfile } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../api/contracts';
@@ -36,7 +36,7 @@ type TrainingState = { status: 'loading' } | { status: 'ready'; data: AthleteTra
 export function Me() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { authContext, logout } = useSession();
+  const { authContext, logout, switchAccount, addAccount } = useSession();
   const role = (authContext?.role || '').trim().toLowerCase();
   const isAthlete = role === 'athlete';
 
@@ -173,6 +173,7 @@ export function Me() {
       <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} collapsible defaultOpen={false} />
       {(role === 'owner' || role === 'admin') && authContext?.club?.clubId ? <AppNameCard /> : null}
       {!isAthlete && authContext?.club?.clubId ? <ClubLogoCard /> : null}
+      <MeAccountsCard currentEmail={authContext?.user?.email} onSwitch={switchAccount} onAdd={addAccount} />
       <MeAccountCard
         onSignOut={() => void handleSignOut()}
         showGarmin={isAthlete}

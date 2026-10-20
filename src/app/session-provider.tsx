@@ -7,6 +7,7 @@ import { isHealthDeclarationRequired, withHealthDeclarationRequired } from './ut
 import { buildApiUrl } from './api/client';
 import { clearAccessToken, clearCoachEmail, clearFrontendSession, getAccessToken, setAccessToken, syncFrontendAthleteEmail } from './session';
 import { clearPlanningSession, setPlanningSession } from './planning-session';
+import { dropSavedToken, findSavedAccount, forgetAccount, listSavedAccounts, rememberAccount, savedAccountRole } from './saved-accounts';
 import { isUnauthorizedResponse, SESSION_ENDED_MESSAGE } from './utils/sessionExpiry';
 import { t } from './i18n/i18n.ts';
 
@@ -28,6 +29,10 @@ type SessionContextValue = {
   refresh: () => Promise<void>;
   login: (email: string, password: string) => Promise<AuthMeDto>;
   logout: () => Promise<void>;
+  /** Signs this device into another saved account without its password; false when it needs one. */
+  switchAccount: (email: string) => boolean;
+  /** Keeps the current account saved and opens the sign-in screen, for another account or one whose sign-in ended. */
+  addAccount: (email?: string) => void;
   updateGarminStatus: (status: GarminConnectionStatusDto | null) => void;
 };
 
@@ -129,6 +134,22 @@ export function resolveCoachOwnerRoleLabel(auth: AuthMeDto | null | undefined, p
   }
 
   return null;
+}
+
+function rememberSignedInAccount(auth: AuthMeDto) {
+  if (!auth.isAuthenticated) return;
+  rememberAccount({
+    email: auth.user?.email || resolveAuthenticatedEmail(auth),
+    name: auth.user?.displayName || auth.user?.fullName || '',
+    role: savedAccountRole(auth.role, isOwnerOnly(auth)),
+    imageUrl: auth.user?.profileImageUrl,
+    token: getAccessToken(),
+  });
+}
+
+/** A full reload, so nothing cached for the previous account survives the switch. */
+function reloadInto(path: string) {
+  window.location.assign(path);
 }
 
 function syncPlanningContext(auth: AuthMeDto) {
@@ -265,6 +286,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
         syncFrontendAthleteEmail(resolvedEmail);
       }
       syncPlanningContext(enrichedAuth);
+      rememberSignedInAccount(enrichedAuth);
 
       // While a password change is required the server rejects everything except change-password,
       // me and logout, so skip the Garmin status until the password is changed.
@@ -284,6 +306,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       // Only a rejected token ends the session. A network error or a request cut off when the
       // app goes to the background keeps the token, so the next refresh can sign straight back in.
       if (isUnauthorizedResponse(err)) {
+        dropSavedToken(getAccessToken());
         clearStoredSession();
       }
     } finally {
@@ -297,6 +320,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setSessionEndedHandler(() => {
+      dropSavedToken(getAccessToken());
       clearStoredSession();
       setAuthenticated(false);
       setAuthContext(null);
@@ -335,6 +359,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       syncFrontendAthleteEmail(resolvedEmail);
     }
     syncPlanningContext(enrichedAuth);
+    rememberSignedInAccount(enrichedAuth);
 
     if (resolvedEmail && !enrichedAuth.mustChangePassword && !isHealthDeclarationRequired(enrichedAuth)) {
       const status = await fetchGarminConnectionStatus(resolvedEmail);
@@ -348,6 +373,9 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = useCallback(async () => {
+    const currentToken = getAccessToken();
+    const current = listSavedAccounts().find((account) => account.token === currentToken);
+    if (current) forgetAccount(current.email);
     try {
       await logoutSession();
     } catch {
@@ -363,6 +391,20 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     setAthleteEmail('');
     setGarmin(null);
     setError('');
+  }, []);
+
+  const switchAccount = useCallback((email: string) => {
+    const account = findSavedAccount(email);
+    if (!account?.token) return false;
+    clearStoredSession();
+    setAccessToken(account.token);
+    reloadInto('/');
+    return true;
+  }, []);
+
+  const addAccount = useCallback((email?: string) => {
+    clearStoredSession();
+    reloadInto(email ? `/login?email=${encodeURIComponent(email)}` : '/login');
   }, []);
 
   const updateGarminStatus = useCallback((status: GarminConnectionStatusDto | null) => {
@@ -384,8 +426,10 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     refresh,
     login,
     logout,
+    switchAccount,
+    addAccount,
     updateGarminStatus,
-  }), [authContext, authenticated, athleteEmail, error, garmin, loading, login, logout, refresh, updateGarminStatus]);
+  }), [addAccount, authContext, authenticated, athleteEmail, error, garmin, loading, login, logout, refresh, switchAccount, updateGarminStatus]);
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

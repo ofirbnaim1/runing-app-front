@@ -16,6 +16,8 @@ import {
   runnerSectionTitle,
 } from '../../utils/me';
 import { GarminSettingsCard, meRowClass } from './GarminSettingsCard';
+import { SavedAccountsList } from './SavedAccountsList';
+import { listSavedAccounts } from '../../saved-accounts';
 
 /** Section header: the card title. The card action (Edit, Add goal) sits in CardFooter at the bottom-left corner. */
 function SectionHead({ id, title }: { id: string; title: ReactNode }) {
@@ -274,6 +276,29 @@ export function MeAccountCard({
           <span className="min-w-0 flex-1">{t('Sign out')}</span>
         </button>
       </div>
+    </CollapsibleCard>
+  );
+}
+
+/**
+ * Accounts signed in on this device (e.g. an athlete account and a coach account): one tap switches,
+ * no password while that account's sign-in lasts. "Sign out" removes only the current account.
+ */
+export function MeAccountsCard({ currentEmail, onSwitch, onAdd }: { currentEmail?: string; onSwitch: (email: string) => boolean; onAdd: (email?: string) => void }) {
+  const [accounts] = useState(() => listSavedAccounts());
+  return (
+    <CollapsibleCard
+      cardId="me-accounts"
+      storageId="me.accounts"
+      title={t('Accounts on this device')}
+      description={t('Switch between your accounts without a password. Sign out removes an account from this device.')}
+    >
+      <SavedAccountsList
+        accounts={accounts}
+        currentEmail={currentEmail}
+        onPick={(account) => { if (!onSwitch(account.email)) onAdd(account.email); }}
+        onAdd={() => onAdd()}
+      />
     </CollapsibleCard>
   );
 }
