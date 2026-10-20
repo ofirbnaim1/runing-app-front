@@ -2266,6 +2266,16 @@ input[type='date'] {
   .g-step-fill[data-intensity='hard'] { height: 100%; background: linear-gradient(180deg, #ffe4b3 0%, #f5c76b 100%); }
   .g-step-fill[data-intensity='easy'] { height: 40%; background: rgba(196, 180, 255, 0.52); }
   .g-step-fill[data-intensity='recovery'] { height: 18%; background: rgba(147, 164, 255, 0.3); }
+  /* A repeat set drawn once (the motif): an amber capsule holding one repetition, "×N" in its corner. */
+  .g-motif { position: relative; display: flex; align-items: stretch; gap: 2px; min-width: 14px; padding: 4px 4px 0; border-radius: 11px; background: rgba(246, 200, 106, 0.1); border: 1px solid rgba(246, 200, 106, 0.32); }
+  .g-motif[data-compact='true'] { padding: 2px 2px 0; border-radius: 8px; }
+  .g-motif-times { position: absolute; top: 5px; inset-inline-start: 6px; z-index: 2; direction: ltr; padding: 0 7px; border-radius: 999px; background: rgba(255, 236, 190, 0.88); color: #2a1f08; font-size: 12px; font-weight: 800; line-height: 1.5; font-variant-numeric: tabular-nums; pointer-events: none; }
+  .g-motif[data-compact='true'] .g-motif-times { top: 2px; inset-inline-start: 3px; padding: 0 4px; font-size: 12px; line-height: 1.35; }
+  .g-step-label { position: absolute; bottom: 4px; inset-inline: 0; overflow: hidden; direction: ltr; text-align: center; white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--g-text, #f3f0fa); pointer-events: none; }
+  .g-step-label[data-intensity='hard'] { color: #2a1f08; }
+  .g-step-label small { display: block; font-size: 12px; font-weight: 600; opacity: 0.75; }
+  .g-structure-ruler > span { min-width: 0; overflow: hidden; padding-top: 4px; border-top: 1px solid var(--g-hair, rgba(255, 255, 255, 0.12)); text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--g-muted, #a39cb5); }
+  .g-structure-ruler > span[data-main='true'] { border-top: 2px solid rgba(246, 200, 106, 0.7); color: var(--g-warning); font-weight: 700; }
   @keyframes g-step-rise { 0% { transform: scaleY(0); opacity: 0.2; } 60% { transform: scaleY(1.08); opacity: 1; } 80% { transform: scaleY(0.97); } 100% { transform: scaleY(1); } }
   @keyframes g-wave-breathe { 0%, 100% { height: 3px; background: rgba(255, 255, 255, 0.12); } 50% { height: 10px; background: rgba(147, 164, 255, 0.36); } }
 

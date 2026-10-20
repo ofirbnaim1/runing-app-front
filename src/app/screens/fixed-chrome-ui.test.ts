@@ -66,7 +66,7 @@ test('structure bars condense and clip so a many-step workout never widens the p
   // The scheduled screen draws the interactive profile: blocks shrink to 2px with a tighter gap past 24 blocks.
   assert.match(read('src/app/screens/ScheduledWorkoutDetails.tsx'), /<WorkoutStructureBar/);
   const bar = read('src/app/components/planning/WorkoutStructureBar.tsx');
-  assert.match(bar, /segments\.length > 24/);
+  assert.match(bar, /blockCount > 24/);
   assert.doesNotMatch(bar, /min-w-\[6px\]/);
 });
 

@@ -41,6 +41,8 @@ export const schedulingHe: Dictionary = {
   // Structure chart details (hover / tap)
   'Until the lap button is pressed': 'עד לחיצה על כפתור ההקפה',
   'Repetition {index} of {total}': 'חזרה {index} מתוך {total}',
+  'In each of the {total} repetitions': 'בכל אחת מ-{total} החזרות',
+  '{count} repetitions': { one: 'חזרה אחת', two: 'שתי חזרות', other: '{count} חזרות' },
 
   // Board menu, picker sheet and Library panel
   'Replaced {old} with {name}.': 'הוחלף {old} ב-{name}.',

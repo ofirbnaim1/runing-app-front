@@ -8,7 +8,7 @@ const read = (relativePath: string) => readFileSync(resolve(process.cwd(), relat
 test('planned step blocks use the Home wave colours and heights and rise in a wave', () => {
   const bar = read('src/app/components/planning/WorkoutStructureBar.tsx');
   assert.match(bar, /className="g-step-fill" data-intensity=\{segment\.intensity\}/);
-  assert.match(bar, /blockRiseDelay\(index, segments\.length\)/);
+  assert.match(bar, /blockRiseDelay\(index, blockCount\)/);
   assert.doesNotMatch(bar, /SEGMENT_BACKGROUND|PROFILE_HEIGHT|profile\?/, 'one look everywhere, no flat mode');
 
   const css = read('src/styles/glass.css');
