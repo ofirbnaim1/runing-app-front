@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
+import type { ResolvedWorkoutStep } from '../../api/planning-contracts.ts';
+import { buildStepChapters } from './scheduled-step-rows.ts';
+import { buildStructureSegments } from './builder-structure.ts';
+
+const step = (o: Partial<ResolvedWorkoutStep> & { stepKey: string; stepType: string }): ResolvedWorkoutStep => ({
+  durationKind: 'time', durationValue: 1, durationUnit: 'minutes', repeatCount: null, plannedNotes: '', advancementType: '',
+  targetKind: '', resolvedDisplayText: '', resolvedPaceSecondsPerKm: null, resolvedHeartRateBpm: null, effortLabel: '',
+  isNumericComparable: true, children: [], ...o,
+} as unknown as ResolvedWorkoutStep);
+
+// Aviv's fartlek: four steps per round, each with its own pace, one of them short.
+const fartlek = [
+  step({ stepKey: 'w', stepType: 'warmup', durationValue: 15, resolvedPaceSecondsPerKm: 340 }),
+  step({ stepKey: 'f', stepType: 'repeat', repeatCount: 10, children: [
+    step({ stepKey: 'a', stepType: 'run', durationValue: 2, resolvedPaceSecondsPerKm: 280 }),
+    step({ stepKey: 'b', stepType: 'run', durationValue: 1, resolvedPaceSecondsPerKm: 290 }),
+    step({ stepKey: 'c', stepType: 'run', durationValue: 27, durationUnit: 'seconds', resolvedPaceSecondsPerKm: 260 }),
+    step({ stepKey: 'd', stepType: 'recover', durationValue: 1, resolvedPaceSecondsPerKm: 310 }),
+  ] }),
+  step({ stepKey: 'c2', stepType: 'cooldown', durationValue: 10, resolvedPaceSecondsPerKm: 345 }),
+];
+
+test('every step of a set gets its own line and pace, the set is the main chapter', () => {
+  const chapters = buildStepChapters(fartlek);
+  assert.equal(chapters.length, 3);
+  const set = chapters[1];
+  assert.equal(set.main, true);
+  assert.equal(set.repeatCount, 10);
+  assert.deepEqual(set.items.map((item) => item.pace), ['4:40', '4:50', '4:20', '5:10']);
+  assert.equal(set.items[3].intensity, 'recovery');
+  assert.match(set.items[2].text, /27/);
+  assert.equal(chapters[0].main, false);
+  assert.equal(chapters[0].repeatCount, null);
+  assert.equal(chapters[0].items[0].pace, '5:40');
+});
+
+test('a set duration covers all rounds', () => {
+  const set = buildStepChapters(fartlek)[1];
+  // (2′ + 1′ + 27″ + 1′) × 10 = 44:30
+  assert.match(set.duration, /44:30/);
+});
+
+test('timeline lines share their link keys with the chart blocks', () => {
+  const chapterKeys = buildStepChapters(fartlek).flatMap((chapter) => chapter.items.map((item) => item.linkKey));
+  const segmentKeys = new Set(buildStructureSegments(fartlek).map((segment) => segment.linkKey));
+  for (const key of chapterKeys) assert.ok(segmentKeys.has(key), key);
+});
+
+test('the step list renders chapters, linked lines and the hint', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { ScheduledStepList } = await server.ssrLoadModule('/src/app/components/planning/ScheduledStepList.tsx');
+    const html = renderToStaticMarkup(createElement(ScheduledStepList, { steps: fartlek, activeKey: 'f/c', onSelect: () => {} }));
+    assert.equal((html.match(/class="g-step-chapter"/g) ?? []).length, 3);
+    assert.match(html, /data-main="true"/);
+    assert.equal((html.match(/class="g-step-line"/g) ?? []).length, 6);
+    assert.equal((html.match(/data-linked="true"/g) ?? []).length, 1);
+    assert.match(html, /4:20/);
+    assert.match(html, /Tap a line/);
+    const still = renderToStaticMarkup(createElement(ScheduledStepList, { steps: fartlek }));
+    assert.match(still, /disabled/);
+  } finally {
+    await server.close();
+  }
+});

@@ -41,6 +41,8 @@ export const schedulingHe: Dictionary = {
   // Structure chart details (hover / tap)
   'Until the lap button is pressed': 'עד לחיצה על כפתור ההקפה',
   'Repetition {index} of {total}': 'חזרה {index} מתוך {total}',
+  'In each of the {total} repetitions': 'בכל אחת מ-{total} החזרות',
+  '{count} repetitions': { one: 'חזרה אחת', two: 'שתי חזרות', other: '{count} חזרות' },
 
   // Board menu, picker sheet and Library panel
   'Replaced {old} with {name}.': 'הוחלף {old} ב-{name}.',
@@ -66,4 +68,8 @@ export const schedulingHe: Dictionary = {
   'Athletes on {day}': 'ספורטאים · {day}',
   'Clear the athlete filter': 'ניקוי סינון הספורטאי/ת',
   'More scheduling options…': 'אפשרויות תזמון נוספות…',
+  'Set': 'סט',
+  'Pace per kilometre. Tap a line to find it in the chart.': 'הקצב לק"מ. הקישו על שורה כדי למצוא אותה בגרף.',
+  '{count} time': { one: 'פעם אחת', two: 'פעמיים', other: '{count} פעמים' },
+  '{count} times': { one: 'פעם אחת', two: 'פעמיים', other: '{count} פעמים' },
 };

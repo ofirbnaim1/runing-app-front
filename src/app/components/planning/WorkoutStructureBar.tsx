@@ -4,6 +4,8 @@ import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
 import { describeSegment, segmentSummaryLine } from './segment-details';
 import { formatDistance, formatDuration } from './workout-step-utils';
+import { buildStructureChapters, compactExtent, layoutStructure } from './structure-motif';
+import { formatPaceClock } from '../../utils/formatters';
 import {
   formatApproxTotal,
   summarizeWorkoutStructure,
@@ -16,6 +18,10 @@ type WorkoutStructureBarProps = {
   height?: number;
   className?: string;
   ariaLabel?: string;
+  /** Lights the blocks of this step (a structureLinkKey), e.g. the line tapped in the step list. */
+  linkedKey?: string | null;
+  /** Called with the hovered / tapped block's link key, or null when its details close. */
+  onLinkChange?: (linkKey: string | null) => void;
 };
 
 /** The entrance delay of block `index`: one after another, the whole bar within about 0.9 s. */
@@ -27,7 +33,7 @@ export function blockRiseDelay(index: number, count: number): number {
  * One block per step in the Home wave's language (`.g-step-fill`): amber and tall when hard, lilac at 40% when easy,
  * periwinkle at 18% for recovery; the blocks rise one after another when the bar appears.
  */
-export function WorkoutStructureBar({ segments, height = 28, className, ariaLabel }: WorkoutStructureBarProps) {
+export function WorkoutStructureBar({ segments, height = 28, className, ariaLabel, linkedKey, onLinkChange }: WorkoutStructureBarProps) {
   if (segments.length === 0) {
     return (
       <div
@@ -41,19 +47,40 @@ export function WorkoutStructureBar({ segments, height = 28, className, ariaLabe
 
   const hardCount = segments.filter((segment) => segment.intensity === 'hard').length;
   const label = ariaLabel ?? t('Workout structure: {steps} steps, {hard} hard', { steps: segments.length, hard: hardCount });
-  return <InteractiveStructureBar segments={segments} height={height} className={className} label={label} />;
+  return <InteractiveStructureBar segments={segments} height={height} className={className} label={label} linkedKey={linkedKey ?? null} onLinkChange={onLinkChange} />;
 }
 
 const TOOLTIP_HALF_WIDTH = 104;
+/** Pace and length are written inside a block only when the bar is tall enough and the block this wide. */
+const LABEL_MIN_HEIGHT = 44;
+const LABEL_MIN_WIDTH = 32;
+
+/** The bar's width in px once mounted (0 on the server and before the first measure). */
+function useElementWidth(ref: { current: HTMLElement | null }) {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return undefined;
+    setWidth(element.getBoundingClientRect().width);
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver((entries) => setWidth(entries[0]?.contentRect.width ?? 0));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
 
 /**
  * The bar with details on hover (mouse) and tap (touch): the block's step, distance or time, target and
  * repetition. Tap again, tap elsewhere or press Escape to close. Blocks are buttons, so the keyboard reaches them.
+ * A set of three or more repetitions is drawn once inside a capsule with "×N" (the motif), and a chapter ruler under
+ * the bar names warm-up, cool-down and the main set.
  */
-function InteractiveStructureBar({ segments, height, className, label }: { segments: StructureSegment[]; height: number; className?: string; label: string }) {
+function InteractiveStructureBar({ segments, height, className, label, linkedKey, onLinkChange }: { segments: StructureSegment[]; height: number; className?: string; label: string; linkedKey: string | null; onLinkChange?: (linkKey: string | null) => void }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [active, setActive] = useState<{ key: string; center: number } | null>(null);
   const [pinned, setPinned] = useState(false);
+  const width = useElementWidth(wrapRef);
 
   const show = (key: string, element: HTMLElement) => {
     const wrap = wrapRef.current;
@@ -81,39 +108,101 @@ function InteractiveStructureBar({ segments, height, className, label }: { segme
     };
   }, [active]);
 
-  const activeSegment = active ? segments.find((segment) => segment.key === active.key) : undefined;
+  const items = layoutStructure(segments);
+  const chapters = buildStructureChapters(segments);
+  const drawn = items.flatMap((item) => (item.kind === 'motif' ? item.steps.map((step) => step.segment) : [item.segment]));
+  const blockCount = drawn.length;
+  const totalWeight = items.reduce((total, item) => total + Math.max(item.weight, 1), 0) || 1;
+  const compact = height < LABEL_MIN_HEIGHT;
+  const gapClass = blockCount > 24 ? 'gap-[2px]' : 'gap-[3px]';
+
+  const activeSegment = active ? drawn.find((segment) => segment.key === active.key) : undefined;
   const details = activeSegment ? describeSegment(activeSegment) : null;
+
+  // Tell the step list which step is open here, only when that changes (not on mount).
+  const activeLink = activeSegment?.linkKey ?? null;
+  const onLinkChangeRef = useRef(onLinkChange);
+  onLinkChangeRef.current = onLinkChange;
+  const reportedLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (reportedLink.current === activeLink) return;
+    reportedLink.current = activeLink;
+    onLinkChangeRef.current?.(activeLink);
+  }, [activeLink]);
+
+  let blockIndex = 0;
+  const block = (segment: StructureSegment, widthPx: number, heightPercent?: number) => {
+    const index = blockIndex;
+    blockIndex += 1;
+    const pace = segment.paceSecondsPerKm ? formatPaceClock(segment.paceSecondsPerKm) : '';
+    const extent = compactExtent(segment);
+    const showText = !compact && widthPx >= LABEL_MIN_WIDTH && Boolean(pace || extent);
+    return (
+      <button
+        key={segment.key}
+        type="button"
+        aria-label={segmentSummaryLine(describeSegment(segment))}
+        data-intensity={segment.intensity}
+        data-linked={linkedKey && segment.linkKey === linkedKey ? 'true' : undefined}
+        className={cn('g-structure-block relative flex min-w-[4px] cursor-pointer items-end rounded-[7px] border-0 bg-transparent p-0 outline-offset-2 transition-[filter] hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent', active?.key === segment.key && 'brightness-125')}
+        style={{ flexGrow: Math.max(segment.weight, 1), flexBasis: 0 }}
+        onPointerEnter={(event) => { if (event.pointerType === 'mouse' && !pinned) show(segment.key, event.currentTarget); }}
+        onPointerLeave={(event) => { if (event.pointerType === 'mouse' && !pinned) setActive(null); }}
+        onFocus={(event) => show(segment.key, event.currentTarget)}
+        onBlur={() => { if (!pinned) setActive(null); }}
+        onClick={(event) => {
+          // A tap pins the details; a second tap on the same block closes them.
+          if (pinned && active?.key === segment.key) {
+            setActive(null);
+            setPinned(false);
+            return;
+          }
+          setPinned(true);
+          show(segment.key, event.currentTarget);
+        }}
+      >
+        <span aria-hidden="true" className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, blockCount)}ms`, ...(heightPercent ? { height: `${heightPercent}%` } : {}) } as CSSProperties} />
+        {showText ? (
+          <span aria-hidden="true" className="g-step-label" data-intensity={segment.intensity}>
+            {pace || extent}
+            {pace && extent ? <small>{extent}</small> : null}
+          </span>
+        ) : null}
+      </button>
+    );
+  };
 
   return (
     <div ref={wrapRef} className={cn('relative w-full min-w-0', className)} data-testid="structure-bar">
-      <div className={cn('flex w-full min-w-0', segments.length > 24 ? 'gap-[2px]' : 'gap-[3px]')} style={{ height }} role="group" aria-label={label}>
-        {segments.map((segment, index) => (
-          <button
-            key={segment.key}
-            type="button"
-            aria-label={segmentSummaryLine(describeSegment(segment))}
-            data-intensity={segment.intensity}
-            className={cn('flex min-w-[4px] cursor-pointer items-end rounded-[7px] border-0 bg-transparent p-0 outline-offset-2 transition-[filter] hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent', active?.key === segment.key && 'brightness-125')}
-            style={{ flexGrow: Math.max(segment.weight, 1), flexBasis: 0 }}
-            onPointerEnter={(event) => { if (event.pointerType === 'mouse' && !pinned) show(segment.key, event.currentTarget); }}
-            onPointerLeave={(event) => { if (event.pointerType === 'mouse' && !pinned) setActive(null); }}
-            onFocus={(event) => show(segment.key, event.currentTarget)}
-            onBlur={() => { if (!pinned) setActive(null); }}
-            onClick={(event) => {
-              // A tap pins the details; a second tap on the same block closes them.
-              if (pinned && active?.key === segment.key) {
-                setActive(null);
-                setPinned(false);
-                return;
-              }
-              setPinned(true);
-              show(segment.key, event.currentTarget);
-            }}
-          >
-            <span aria-hidden="true" className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, segments.length)}ms` } as CSSProperties} />
-          </button>
-        ))}
+      <div className={cn('flex w-full min-w-0', gapClass)} style={{ height }} role="group" aria-label={label}>
+        {items.map((item) => {
+          const itemWidth = (width * Math.max(item.weight, 1)) / totalWeight;
+          if (item.kind === 'step') return block(item.segment, itemWidth);
+          const repetitionWeight = item.steps.reduce((total, step) => total + Math.max(step.segment.weight, 1), 0) || 1;
+          return (
+            <div
+              key={item.key}
+              className="g-motif"
+              data-compact={compact ? 'true' : undefined}
+              style={{ flexGrow: Math.max(item.weight, 1), flexBasis: 0 }}
+              role="group"
+              aria-label={tn(item.repeats, '{count} repetition', '{count} repetitions')}
+            >
+              <span className="g-motif-times" aria-hidden="true">×{item.repeats}</span>
+              {item.steps.map((step) => block(step.segment, (itemWidth * Math.max(step.segment.weight, 1)) / repetitionWeight, step.heightPercent))}
+            </div>
+          );
+        })}
       </div>
+      {chapters.length > 0 ? (
+        <div className={cn('g-structure-ruler mt-1.5 flex w-full min-w-0', gapClass)} data-testid="structure-ruler">
+          {chapters.map((chapter) => (
+            <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} title={chapter.label || undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
+              {chapter.label}
+            </span>
+          ))}
+        </div>
+      ) : null}
       {active && details ? (
         <div
           role="status"

@@ -24,6 +24,14 @@ export type StructureSegment = {
   targetText?: string;
   /** Which repetition of a repeat group this block belongs to. */
   repeat?: { index: number; total: number };
+  /** The step behind the block, the same for every repetition ("r" or "r/a"); links the chart to the step list. */
+  linkKey?: string;
+  /** The repeat step behind the block (its key), so a set can be drawn as one motif. */
+  groupKey?: string;
+  /** Planned pace in seconds per km (the resolved pace, else a fixed coach pace); sets the step's height in a motif. */
+  paceSecondsPerKm?: number;
+  /** Drawn once for the whole set (a motif): the details describe every repetition, not one. */
+  folded?: boolean;
 };
 
 export type WorkoutStructureSummary = {
@@ -157,14 +165,28 @@ function repeatTimes(step: WorkoutStep) {
   return Number.isFinite(count) && count >= 1 ? Math.floor(count) : 1;
 }
 
+/** The resolved pace, else a fixed "4:15" or "4:15 /km" coach pace; undefined for VDOT, effort or HR targets. */
+function plannedPaceSeconds(step: WorkoutStep): number | undefined {
+  const resolved = (step as WorkoutStep & ResolvedStepFields).resolvedPaceSecondsPerKm;
+  if (typeof resolved === 'number' && Number.isFinite(resolved) && resolved > 0) return resolved;
+  const fixed = (step.plannedNotes || '').trim().toLowerCase().match(/^(\d{1,2}):([0-5]\d)(?:\s*\/km)?$/);
+  return fixed ? Number(fixed[1]) * 60 + Number(fixed[2]) : undefined;
+}
+
 function stepDetail(step: WorkoutStep) {
   return {
+    paceSecondsPerKm: plannedPaceSeconds(step),
     durationValue: step.durationValue,
     durationUnit: step.durationUnit,
     advancementType: step.advancementType,
     plannedNotes: step.plannedNotes,
     targetText: resolvedTarget(step) || undefined,
   };
+}
+
+/** Key of a step inside a repeat, shared by its chart blocks and its row in the step list. */
+export function structureLinkKey(repeatKey: string, childKey: string): string {
+  return `${repeatKey}/${childKey}`;
 }
 
 /** One segment per executed step; repeats are expanded (capped at MAX_EXPANDED_REPEATS in the bar). */
@@ -184,6 +206,8 @@ export function buildStructureSegments(steps: WorkoutStep[], options?: Structure
             stepType: child.stepType,
             ...stepDetail(child),
             repeat: { index: iteration + 1, total: repeatTimes(step) },
+            groupKey: baseKey,
+            linkKey: structureLinkKey(baseKey, child.stepKey || String(childIndex)),
           });
         });
       }
@@ -192,6 +216,7 @@ export function buildStructureSegments(steps: WorkoutStep[], options?: Structure
 
     segments.push({
       key: baseKey,
+      linkKey: baseKey,
       intensity: classifyStepIntensity(step, options),
       weight: segmentWeight(step),
       stepType: step.stepType,

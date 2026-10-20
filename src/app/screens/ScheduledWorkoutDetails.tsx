@@ -179,6 +179,8 @@ export function ScheduledWorkoutDetails() {
   const segments = useMemo(() => buildWorkoutStructureSegments(steps), [steps]);
   // The interactive profile: hover or tap a block for its time or distance and target pace.
   const profileSegments = useMemo(() => buildStructureSegments(steps, PROFILE_OPTIONS), [steps]);
+  // The step lit in both the chart and the step timeline (tap either one).
+  const [linkedStep, setLinkedStep] = useState<string | null>(null);
   const shares = useMemo(() => summarizeIntensityShares(steps, PROFILE_OPTIONS), [steps]);
   const mainPace = useMemo(() => findMainTargetPace(steps), [steps]);
   const stepCount = useMemo(() => countExpandedSteps(steps), [steps]);
@@ -405,6 +407,8 @@ export function ScheduledWorkoutDetails() {
                 <WorkoutStructureBar
                   segments={profileSegments}
                   height={56}
+                  linkedKey={linkedStep}
+                  onLinkChange={setLinkedStep}
                   ariaLabel={t('Structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })}
                 />
                 <p className="g-small g-muted m-0">{t('Hover or tap a block to see its details.')}</p>
@@ -412,7 +416,7 @@ export function ScheduledWorkoutDetails() {
             ) : null}
 
             {steps.length > 0 ? (
-              <ScheduledStepList steps={steps} />
+              <ScheduledStepList steps={steps} activeKey={linkedStep} onSelect={setLinkedStep} />
             ) : (
               <p className="g-small g-muted m-0">{t('No planned steps were returned for this scheduled workout.')}</p>
             )}

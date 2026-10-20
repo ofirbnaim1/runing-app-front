@@ -7,6 +7,9 @@ import { normalizeDeliveryStatus } from '../../utils/garminDelivery.ts';
 import { normalizeExecutionStatus } from '../../api/execution-status.ts';
 import { formatStepTypeTitle } from './step-labels.ts';
 import { getStructureSegmentKind, type StructureSegmentKind } from './workout-structure.ts';
+import { buildStructureSegments, classifyStepIntensity, structureLinkKey, type StepIntensity } from './builder-structure.ts';
+import { buildStructureChapters } from './structure-motif.ts';
+import { formatDuration } from './workout-step-utils.ts';
 
 export type ScheduledStepRow = {
   key: string;
@@ -107,6 +110,98 @@ export function buildScheduledStepRows(steps: ReadonlyArray<ResolvedWorkoutStep>
       pace: paceOf(step),
       repeatCount: null,
       repeatParts: '',
+    };
+  });
+}
+
+/** One line of the timeline: a step as the athlete runs it. */
+export type StepChapterItem = {
+  /** Shared with the step's blocks in the structure chart (see structureLinkKey). */
+  linkKey: string;
+  intensity: StepIntensity;
+  /** "2 min", "35 sec rest", "1.5 km"; the step type when the step has no length. */
+  text: string;
+  /** "4:40" (the pace clock); '' without a resolved pace. */
+  pace: string;
+  /** The effort word ("fast") shown in place of a missing pace; '' when there is a pace or no effort. */
+  effort: string;
+};
+
+/** A chapter of the workout: a single step (warm-up, cool-down) or a repeat set with one line per step of a round. */
+export type StepChapter = {
+  key: string;
+  /** "Warmup", "Main set", "Set". */
+  title: string;
+  /** Sets only: how many rounds. */
+  repeatCount: number | null;
+  /** The set the chart's ruler calls the main set. */
+  main: boolean;
+  /** "50:00" for the whole chapter, "≈" when part of it has no pace; '' when unknown. */
+  duration: string;
+  items: StepChapterItem[];
+};
+
+/** Seconds of one step with the athlete's resolved pace; null when a distance step has no pace. */
+function stepSeconds(step: ResolvedWorkoutStep): number | null {
+  if (step.advancementType === 'lap_button_press') return null;
+  const value = Number(step.durationValue);
+  if (!positive(value)) return null;
+  switch (step.durationUnit) {
+    case 'seconds': return value;
+    case 'minutes': return value * 60;
+    case 'meters': return positive(step.resolvedPaceSecondsPerKm) ? (value / 1000) * step.resolvedPaceSecondsPerKm : null;
+    case 'km': return positive(step.resolvedPaceSecondsPerKm) ? value * step.resolvedPaceSecondsPerKm : null;
+    default: return null;
+  }
+}
+
+function chapterDuration(steps: ResolvedWorkoutStep[], rounds: number): string {
+  const seconds = steps.map(stepSeconds);
+  const known = seconds.reduce<number>((total, value) => total + (value ?? 0), 0) * rounds;
+  if (known <= 0) return '';
+  const text = formatDuration(known);
+  return seconds.some((value) => value === null) ? `≈ ${text}` : text;
+}
+
+function chapterItem(step: ResolvedWorkoutStep, linkKey: string): StepChapterItem {
+  const pace = paceOf(step);
+  return {
+    linkKey,
+    intensity: classifyStepIntensity(step, { warmupCooldownAsEasy: true }),
+    text: isRepeat(step) ? repeatTitle(step) : groupPart(step),
+    pace,
+    effort: pace ? '' : effortOf(step),
+  };
+}
+
+/**
+ * The workout as chapters for the step timeline (L2): every step of a set gets its own line with its own pace,
+ * so a fartlek's 4:40 / 4:50 / 4:20 / 5:10 and a 27-second stride are all visible. Keys match the structure chart.
+ */
+export function buildStepChapters(steps: ReadonlyArray<ResolvedWorkoutStep>): StepChapter[] {
+  const list = [...steps];
+  const mainKey = buildStructureChapters(buildStructureSegments(list)).find((chapter) => chapter.main)?.key;
+  return list.map((step, index) => {
+    const key = step.stepKey || `step-${index}`;
+    if (isRepeat(step)) {
+      const children = step.children ?? [];
+      const rounds = Math.max(1, Math.round(Number(step.repeatCount) || 1));
+      return {
+        key,
+        title: key === mainKey ? t('Main set') : t('Set'),
+        repeatCount: rounds,
+        main: key === mainKey,
+        duration: chapterDuration(children, rounds),
+        items: children.map((child, childIndex) => chapterItem(child, structureLinkKey(key, child.stepKey || String(childIndex)))),
+      };
+    }
+    return {
+      key,
+      title: formatStepTypeTitle(step.stepType),
+      repeatCount: null,
+      main: false,
+      duration: chapterDuration([step], 1),
+      items: [chapterItem(step, key)],
     };
   });
 }
