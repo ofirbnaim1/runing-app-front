@@ -73,13 +73,15 @@ test('periodWindow: 3 months and half a year end today and compare with the same
 test('buildPeriodHero compares the month to date with the same date of last month', () => {
   const runs = [run('2026-10-05', 10), run('2026-10-15', 8), run('2026-09-10', 5), run('2026-09-25', 20)];
   const plans = [plan('2026-10-05', 10, 'completed'), plan('2026-10-12', 12, 'missed'), plan('2026-10-26', 30, 'planned')];
+  plans[0].title = 'טמפו 10 ק"מ';
+  plans[1].title = 'ריצה קלה';
   const hero = buildPeriodHero(periodWindow('month', TODAY), runs, plans);
   assert.deepEqual(hero.current, { km: 18, seconds: 18 * 330, runs: 2 });
   assert.equal(hero.previous?.km, 5);
   assert.equal(hero.deltaKm, 13);
   assert.equal(hero.deltaPercent, 260);
   assert.equal(hero.plannedKm, 52);
-  assert.deepEqual(hero.adherence, { done: 1, due: 2, percent: 50 });
+  assert.deepEqual(hero.keyWorkouts, { done: 1, due: 1, percent: 100 });
 });
 
 test('buildPeriodHero has no previous total before the first run, and no plan bar for long periods', () => {
