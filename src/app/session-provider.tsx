@@ -138,6 +138,11 @@ export function resolveCoachOwnerRoleLabel(auth: AuthMeDto | null | undefined, p
 
 function rememberSignedInAccount(auth: AuthMeDto) {
   if (!auth.isAuthenticated) return;
+  // The switcher is off unless the global owner turned it on for this user: keep nothing on the device.
+  if (!auth.canSwitchAccounts) {
+    forgetAccount(auth.user?.email || resolveAuthenticatedEmail(auth));
+    return;
+  }
   rememberAccount({
     email: auth.user?.email || resolveAuthenticatedEmail(auth),
     name: auth.user?.displayName || auth.user?.fullName || '',
