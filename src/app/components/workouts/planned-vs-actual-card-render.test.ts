@@ -66,6 +66,11 @@ test('the planned-vs-actual card renders the ring, tiles, strip and legend in He
     assert.match(html, /data-status="in_range"/);
     assert.match(html, /data-status="big"/);
     assert.match(html, /data-status="not_run"/);
+    // Pace axis with round ticks, fills rise to the pace run, the rep's pace written above it.
+    assert.match(html, /data-testid="step-strip-axis"/);
+    assert.match(html, /דק&#x27;\/ק&quot;מ/);
+    assert.match(html, /data-testid="step-strip-fill-3"/);
+    assert.match(html, /data-testid="step-strip-pace-3"[^>]*>4:35</);
     for (const word of ['בטווח', 'מהיר מהיעד', 'איטי מהיעד']) assert.ok(html.includes(word), word);
     assert.match(html, /פירוט לפי צעדים/);
     assert.match(html, /aria-expanded="false"/);

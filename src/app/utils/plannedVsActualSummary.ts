@@ -326,3 +326,46 @@ export function deviationDirection(deviation: number | null | undefined): 'in' |
   const rounded = Math.round(deviation);
   return rounded === 0 ? 'in' : rounded < 0 ? 'fast' : 'slow';
 }
+
+export type PaceScale = {
+  /** Fastest pace on the axis (top), s/km. */
+  fast: number;
+  /** Slowest pace on the axis (bottom), s/km. */
+  slow: number;
+  /** Grid paces from fast to slow, s/km. */
+  ticks: number[];
+};
+
+/**
+ * Pace axis for the planned-vs-actual strip: spans the pace targets and the paces run on steps with a target, on round
+ * 15/30/60-second ticks. Steps without a target (a walk recovery) do not stretch it; they clamp to the floor. Null
+ * when no step has a pace to show.
+ */
+export function buildPaceScale(blocks: ReadonlyArray<Pick<StepBlock, 'targetUnit' | 'targetFast' | 'targetSlow' | 'actualPaceSeconds' | 'status'>>): PaceScale | null {
+  const values: number[] = [];
+  for (const block of blocks) {
+    const paced = block.targetUnit === 'pace';
+    if (paced && finite(block.targetFast)) values.push(block.targetFast);
+    if (paced && finite(block.targetSlow)) values.push(block.targetSlow);
+    if (block.targetUnit && block.status !== 'not_run' && finite(block.actualPaceSeconds) && block.actualPaceSeconds > 0) values.push(block.actualPaceSeconds);
+  }
+  if (values.length === 0) {
+    for (const block of blocks) if (finite(block.actualPaceSeconds) && block.actualPaceSeconds > 0) values.push(block.actualPaceSeconds);
+  }
+  if (values.length === 0) return null;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min;
+  const step = span <= 60 ? 15 : span <= 150 ? 30 : 60;
+  const fast = Math.floor((min - 5) / step) * step;
+  const slow = Math.ceil((max + 5) / step) * step;
+  const ticks: number[] = [];
+  for (let pace = fast; pace <= slow; pace += step) ticks.push(pace);
+  return { fast, slow, ticks };
+}
+
+/** Height of a pace on the strip in percent: faster is taller, the slowest axis pace is the floor (never below 4). */
+export function paceHeightPercent(scale: PaceScale, paceSeconds: number): number {
+  const share = (scale.slow - paceSeconds) / (scale.slow - scale.fast);
+  return Math.max(4, Math.min(100, share * 100));
+}
