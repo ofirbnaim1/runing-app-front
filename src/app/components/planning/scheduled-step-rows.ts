@@ -8,7 +8,7 @@ import { normalizeExecutionStatus } from '../../api/execution-status.ts';
 import { formatStepTypeTitle } from './step-labels.ts';
 import { getStructureSegmentKind, type StructureSegmentKind } from './workout-structure.ts';
 import { buildStructureSegments, classifyStepIntensity, structureLinkKey, type StepIntensity } from './builder-structure.ts';
-import { buildStructureChapters } from './structure-motif.ts';
+import { buildStructureChapters, isStrideRepetition } from './structure-motif.ts';
 import { formatDuration } from './workout-step-utils.ts';
 
 export type ScheduledStepRow = {
@@ -188,7 +188,7 @@ export function buildStepChapters(steps: ReadonlyArray<ResolvedWorkoutStep>): St
       const rounds = Math.max(1, Math.round(Number(step.repeatCount) || 1));
       return {
         key,
-        title: key === mainKey ? t('Main set') : t('Set'),
+        title: key === mainKey ? t('Main set') : isStrideRepetition(children) ? t('Strides') : t('Set'),
         repeatCount: rounds,
         main: key === mainKey,
         duration: chapterDuration(children, rounds),

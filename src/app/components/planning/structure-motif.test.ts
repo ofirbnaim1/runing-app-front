@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { buildStructureSegments } from './builder-structure.ts';
-import { MOTIF_MIN_REPEATS, buildStructureChapters, compactExtent, describeSet, layoutStructure } from './structure-motif.ts';
+import { MOTIF_MIN_REPEATS, buildStructureChapters, compactExtent, describeSet, isStrideRepetition, layoutStructure } from './structure-motif.ts';
 import { describeSegment } from './segment-details.ts';
 
 function step(partial: Partial<WorkoutStep>): WorkoutStep {
@@ -78,14 +78,14 @@ test('compact lengths and the main-set formula', () => {
   assert.equal(describeSet([a, c], 5), '5 × (2′ + 1:30)');
 });
 
-test('chapters name warm-up, cool-down and the longest set as the main set', () => {
+test('chapters name warm-up, cool-down and every set, the longest as the main set', () => {
   const chapters = buildStructureChapters(buildStructureSegments(fartlek));
   assert.equal(chapters.length, 4);
   assert.deepEqual(chapters.map((chapter) => chapter.main), [false, false, true, false]);
   assert.equal(chapters[2].label, '10 × (2′ + 1′ + 1′ + 1′)');
   assert.equal(chapters[2].weight, 3000);
   assert.match(chapters[0].label, / 20′$/);
-  assert.equal(chapters[1].label, '');
+  assert.equal(chapters[1].label, '2 × (27″ + 35″)');
   // The ruler lines up with the chart: chapter weights add up to the items' weights.
   const segments = buildStructureSegments(fartlek);
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -116,6 +116,33 @@ test('the bar draws the motif with ×N and the ruler, without repeat signs', asy
     assert.match(markup, /data-main="true"[^>]*>10 × \(2′ \+ 1′ \+ 1′ \+ 1′\)</);
     assert.match(markup, /height:100%/);
     assert.doesNotMatch(markup, /‖|𝄆|𝄇/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('a set of 100 m or less is named strides, on the ruler and in the step list', async () => {
+  const workout: WorkoutStep[] = [
+    step({ stepKey: 'wu', stepType: 'warmup', durationValue: 15, durationUnit: 'minutes' }),
+    step({ stepKey: 'main', stepType: 'repeat', repeatCount: 6, children: [
+      step({ stepKey: 'on', durationKind: 'distance', durationValue: 1000, durationUnit: 'meters' }),
+      step({ stepKey: 'off', stepType: 'recovery', durationValue: 90 }),
+    ] }),
+    step({ stepKey: 'st', stepType: 'repeat', repeatCount: 3, children: [
+      step({ stepKey: 'fast', durationKind: 'distance', durationValue: 100, durationUnit: 'meters' }),
+      step({ stepKey: 'walk', stepType: 'rest', durationValue: 30 }),
+    ] }),
+  ];
+  const chapters = buildStructureChapters(buildStructureSegments(workout));
+  assert.equal(chapters[2].main, false);
+  assert.match(chapters[2].label, /^3 × 100 m strides$/);
+  assert.match(chapters[1].label, /^6 × \(1\.00\s*km \+ 1:30\)$/);
+  assert.equal(isStrideRepetition([{ durationUnit: 'meters', durationValue: 101 }]), false);
+  assert.equal(isStrideRepetition([{ durationUnit: 'km', durationValue: 0.1 }]), true);
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { buildStepChapters } = await server.ssrLoadModule('/src/app/components/planning/scheduled-step-rows.ts');
+    assert.deepEqual(buildStepChapters(workout).map((chapter: { title: string }) => chapter.title).slice(1), ['Main set', 'Strides']);
   } finally {
     await server.close();
   }

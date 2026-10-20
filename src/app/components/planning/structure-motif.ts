@@ -5,7 +5,7 @@ import type { StructureSegment } from './builder-structure.ts';
 
 // How the structure chart draws a workout: a repeat set of MOTIF_MIN_REPEATS or more becomes one capsule that
 // shows a single repetition at full size with "×N" (the motif), so a 10 × 4-step fartlek reads as four blocks,
-// not a comb of forty. Under the chart, a chapter ruler names warm-up, cool-down and the main set.
+// not a comb of forty. Under the chart, a chapter ruler names warm-up, cool-down and every set.
 
 /** Repeat sets with at least this many repetitions fold into one motif. */
 export const MOTIF_MIN_REPEATS = 3;
@@ -104,8 +104,34 @@ export function compactExtent(segment: StructureSegment): string {
   }
 }
 
-/** "10 × (2′ + 1′ + 1′ + 1′)", "6 × 400 m"; falls back to the step names when the steps have no length. */
+/** A set run hard over 100 m or less is strides. */
+export const STRIDE_MAX_METERS = 100;
+
+type StrideStep = { stepType?: string | null; durationUnit?: string | null; durationValue?: number | string | null };
+
+function stepMeters(step: StrideStep): number | null {
+  const value = Number(step.durationValue);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  if (step.durationUnit === 'meters') return value;
+  if (step.durationUnit === 'km') return value * 1000;
+  return null;
+}
+
+/** One repetition of a set whose every running step (not rest or recovery) is a distance of up to 100 m. */
+export function isStrideRepetition(repetition: ReadonlyArray<StrideStep>): boolean {
+  const running = repetition.filter((step) => !/^(recover|rest)/.test((step.stepType || '').trim().toLowerCase()));
+  return running.length > 0 && running.every((step) => {
+    const meters = stepMeters(step);
+    return meters != null && meters <= STRIDE_MAX_METERS;
+  });
+}
+
+/** "10 × (2′ + 1′ + 1′ + 1′)", "6 × 400 m", "3 × 100 m strides"; falls back to the step names when the steps have no length. */
 export function describeSet(repetition: StructureSegment[], repeats: number): string {
+  if (isStrideRepetition(repetition)) {
+    const run = repetition.find((segment) => stepMeters(segment) != null) as StructureSegment;
+    return t('{count} × {distance} strides', { count: repeats, distance: compactExtent(run) });
+  }
   const parts = repetition.map((segment) => compactExtent(segment) || formatStepTypeTitle(segment.stepType));
   const body = parts.length === 1 ? parts[0] : `(${parts.join(' + ')})`;
   return `${repeats} × ${body}`;
@@ -143,7 +169,7 @@ export function buildStructureChapters(segments: StructureSegment[]): StructureC
     const first = chapter.segments[0];
     const type = (first.stepType || '').trim().toLowerCase();
     let label = '';
-    if (chapter === main) {
+    if (first.groupKey && first.repeat) {
       label = describeSet(chapter.segments.filter((member) => member.repeat?.index === 1), first.repeat?.total ?? 1);
     } else if (!first.groupKey && (type === 'warmup' || type === 'cooldown')) {
       label = [formatStepTypeTitle(first.stepType), compactExtent(first)].filter(Boolean).join(' ');
