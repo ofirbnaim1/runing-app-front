@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { t, tk, tn } from '../../i18n/i18n';
 import { buildPaceTrend, paceTrendWeeks, type PaceKind, type ProgressPeriod, type ProgressRun } from '../../utils/progressPeriods';
 import { formatPace, formatPaceClock } from '../../utils/formatters';
-import { PACE_KIND_OPTIONS, byGender, dayMonth, formatPaceGap, paceAxis } from '../../utils/progressText';
+import { PACE_KIND_OPTIONS, byGender, dayMonth, formatPaceGap, paceAxis, weekRange } from '../../utils/progressText';
 import { CHART_COLORS, LineChart, ReadoutRow, ReadoutTitle, type AxisLabel } from './ProgressCharts';
 import { ProgressCard, ProgressLead, ProgressNote } from './ProgressCardParts';
 
@@ -71,7 +71,7 @@ export function PaceTrendCard({ runs, period, gender, today }: PaceTrendCardProp
     if (!point) return null;
     return (
       <>
-        <ReadoutTitle>{index === last ? t('This week') : t('Week of {date}', { date: dayMonth(point.weekStart) })}</ReadoutTitle>
+        <ReadoutTitle>{index === last ? t('This week') : t('Week {range}', { range: weekRange(point.weekStart) })}</ReadoutTitle>
         {point.paceSeconds !== null ? (
           <>
             <ReadoutRow label={t('Avg pace')} value={formatPace(point.paceSeconds)} />

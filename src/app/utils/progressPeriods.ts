@@ -9,7 +9,7 @@ import type { AthleteWorkoutListItemDto, WorkoutComparisonResponseDto, WorkoutSu
 import { readExecutionStatus } from '../api/execution-status.ts';
 import { getRunOrigin } from './runningActivities.ts';
 import { normalizeStepIntensity } from './workoutComparisonSummary.ts';
-import { classifyWorkoutKind } from './workoutKinds.ts';
+import { classifyWorkoutKind, isKeyWorkoutTitle } from './workoutKinds.ts';
 import { addDaysToKey, getRunDay, getWeekStartKey, toDayKeyFromApi, toLocalDayKey } from './weeklySummary.ts';
 
 export const PROGRESS_PERIODS = ['week', 'month', 'quarter', 'half', 'year'] as const;
@@ -173,11 +173,16 @@ function isPlanItem(plan: ProgressPlan) {
 export type Adherence = { done: number; due: number; percent: number | null };
 
 /** Planned workouts done (completed or partial) out of those already due (done + missed), between two days. */
-export function adherenceBetween(plans: ReadonlyArray<ProgressPlan>, from: string, to: string): Adherence {
+export function adherenceBetween(
+  plans: ReadonlyArray<ProgressPlan>,
+  from: string,
+  to: string,
+  include: (plan: ProgressPlan) => boolean = () => true,
+): Adherence {
   let done = 0;
   let missed = 0;
   for (const plan of plans) {
-    if (!isPlanItem(plan)) continue;
+    if (!isPlanItem(plan) || !include(plan)) continue;
     const day = toDayKeyFromApi(plan.scheduledDate);
     if (!day || day < from || day > to) continue;
     const status = readExecutionStatus(plan);
@@ -207,7 +212,8 @@ export type PeriodHero = {
   deltaPercent: number | null;
   /** Planned km of the whole week / month; null for longer periods or without a plan. */
   plannedKm: number | null;
-  adherence: Adherence;
+  /** Key workouts (quality, long, race) done of those already due. */
+  keyWorkouts: Adherence;
 };
 
 export function buildPeriodHero(
@@ -228,7 +234,7 @@ export function buildPeriodHero(
     const planned = plannedKmBetween(plans, window.start, window.end);
     plannedKm = planned > 0 ? planned : window.period === 'week' && weeklyTargetKm && weeklyTargetKm > 0 ? weeklyTargetKm : null;
   }
-  return { current, previous, deltaKm, deltaPercent, plannedKm, adherence: adherenceBetween(plans, window.start, window.today) };
+  return { current, previous, deltaKm, deltaPercent, plannedKm, keyWorkouts: adherenceBetween(plans, window.start, window.today, (plan) => isKeyWorkoutTitle(plan.title)) };
 }
 
 function minKey(a: string, b: string) {

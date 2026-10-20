@@ -1,5 +1,5 @@
 // The top card of Progress: km of the chosen period so far, against the same point of the period before,
-// how much of the plan is done, and three small numbers (runs, running time, planned workouts as done of due).
+// how much of the plan is done, and three small numbers (runs, running time, key workouts as done of due).
 import { useId } from 'react';
 import { t, ltr } from '../../i18n/i18n';
 import type { PeriodHero, PeriodWindow } from '../../utils/progressPeriods';
@@ -12,7 +12,7 @@ const SHOWN_PERCENT = 3;
 
 export function PeriodHeroCard({ window, hero }: { window: PeriodWindow; hero: PeriodHero }) {
   const titleId = useId();
-  const { current, previous, deltaKm, deltaPercent, plannedKm, adherence } = hero;
+  const { current, previous, deltaKm, deltaPercent, plannedKm, keyWorkouts } = hero;
   const same = sameTimeText(window);
   const planShare = plannedKm ? Math.min(100, Math.round((current.km / plannedKm) * 100)) : 0;
 
@@ -54,8 +54,11 @@ export function PeriodHeroCard({ window, hero }: { window: PeriodWindow; hero: P
       {plannedKm ? (
         <ProgressBar
           value={planShare}
-          label={window.period === 'week' ? t('Of the plan for the week') : t('Of the plan for the month')}
-          valueLabel={t('{done} of {total} km', { done: formatKm(current.km), total: formatKm(plannedKm) })}
+          label={t(window.period === 'week' ? '{done} of {total} km planned for the week' : '{done} of {total} km planned for the month', {
+            done: formatKm(current.km),
+            total: formatKm(plannedKm),
+          })}
+          valueLabel={ltr(`${planShare}%`)}
           className="[&_.g-progress]:h-2.5 [&_.g-small]:text-[14px] lg:[&_.g-small]:text-[15px]"
         />
       ) : null}
@@ -66,7 +69,7 @@ export function PeriodHeroCard({ window, hero }: { window: PeriodWindow; hero: P
           {formatHoursMinutes(current.seconds)}
           <TileUnit>{t('hr')}</TileUnit>
         </ProgressTile>
-        <ProgressTile label={t('Execution')}>{adherence.due > 0 ? ltr(`${adherence.done}/${adherence.due}`) : '—'}</ProgressTile>
+        <ProgressTile label={t('Key workouts')}>{keyWorkouts.due > 0 ? ltr(`${keyWorkouts.done}/${keyWorkouts.due}`) : '—'}</ProgressTile>
       </div>
     </GlassCard>
   );

@@ -1,7 +1,7 @@
 // Km per week (or month) against the plan: planned workouts done, unplanned runs on top, the plan as a mark.
 import { ltr, t, tk } from '../../i18n/i18n';
 import type { VolumeModel } from '../../utils/progressPeriods';
-import { byGender, dayMonth, formatKm, kmAxis, monthName, shortMonthName } from '../../utils/progressText';
+import { byGender, dayMonth, formatKm, kmAxis, monthName, shortMonthName, weekRange } from '../../utils/progressText';
 import { CHART_COLORS, ChartLegend, LegendItem, ReadoutRow, ReadoutTitle, Swatch, VolumeChart, type AxisLabel } from './ProgressCharts';
 import { ProgressCard, ProgressCardLink, ProgressTile, TileUnit } from './ProgressCardParts';
 
@@ -25,7 +25,7 @@ export function VolumeCard({ model, gender }: { model: VolumeModel; gender: unkn
     const bucket = buckets[index];
     if (!bucket) return null;
     const title = weekly
-      ? bucket.isCurrent ? t('This week (to date)') : t('Week of {date}', { date: dayMonth(bucket.key) })
+      ? bucket.isCurrent ? t('This week (to date)') : t('Week {range}', { range: weekRange(bucket.key) })
       : bucket.isCurrent ? t('{month} (to date)', { month: monthName(bucket.key) }) : `${monthName(bucket.key)} ${bucket.key.slice(0, 4)}`;
     const percent = bucket.plannedKm > 0 ? Math.round((bucket.plannedDoneKm / bucket.plannedKm) * 100) : null;
     return (

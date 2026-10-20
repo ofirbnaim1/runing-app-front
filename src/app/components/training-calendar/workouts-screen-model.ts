@@ -1,7 +1,7 @@
 // Pure helpers of the athlete "אימונים" screen (week rings, timeline nodes, month cells). No React, no
 // clock: callers pass `todayKey`. Status circles are always empty and neutral: the state is the outline
 // style plus a small glyph, never a colour. The month view colours a day by its workout type instead.
-import { classifyWorkoutKind, type WorkoutKind } from '../../utils/workoutKinds.ts';
+import { classifyWorkoutKind, isKeyWorkoutTitle, type WorkoutKind } from '../../utils/workoutKinds.ts';
 import { weekStartKey, type AthleteWeek, type WeekDay, type WeekEntry } from '../../utils/athleteWeek.ts';
 
 /** done ✓ · partial ½ · missed – (dashed) · planned (outline) · today (accent outline) · unplanned (small) · cancelled (faded). */
@@ -20,11 +20,7 @@ export function getNodeKind(entry: Pick<WeekEntry, 'state'>): NodeKind {
   }
 }
 
-/** A key workout is a quality, long or race session; the API has no type on the list, so the name decides. */
-export function isKeyWorkoutTitle(title: string | null | undefined): boolean {
-  const kind = classifyWorkoutKind(title);
-  return kind === 'intervals' || kind === 'threshold' || kind === 'long' || kind === 'race';
-}
+export { isKeyWorkoutTitle };
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 

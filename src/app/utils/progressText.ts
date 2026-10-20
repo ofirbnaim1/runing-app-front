@@ -60,6 +60,13 @@ export function dayMonth(key: string): string {
   return `${date.getDate()}.${date.getMonth() + 1}`;
 }
 
+/** "4.10–10.10": the seven days of the week starting on `key`, kept left to right. */
+export function weekRange(key: string): string {
+  const end = dateOf(key);
+  end.setDate(end.getDate() + 6);
+  return ltr(`${dayMonth(key)}–${end.getDate()}.${end.getMonth() + 1}`);
+}
+
 function yearOf(key: string) {
   return key.slice(0, 4);
 }
