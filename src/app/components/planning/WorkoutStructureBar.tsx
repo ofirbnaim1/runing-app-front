@@ -18,6 +18,10 @@ type WorkoutStructureBarProps = {
   height?: number;
   className?: string;
   ariaLabel?: string;
+  /** Lights the blocks of this step (a structureLinkKey), e.g. the line tapped in the step list. */
+  linkedKey?: string | null;
+  /** Called with the hovered / tapped block's link key, or null when its details close. */
+  onLinkChange?: (linkKey: string | null) => void;
 };
 
 /** The entrance delay of block `index`: one after another, the whole bar within about 0.9 s. */
@@ -29,7 +33,7 @@ export function blockRiseDelay(index: number, count: number): number {
  * One block per step in the Home wave's language (`.g-step-fill`): amber and tall when hard, lilac at 40% when easy,
  * periwinkle at 18% for recovery; the blocks rise one after another when the bar appears.
  */
-export function WorkoutStructureBar({ segments, height = 28, className, ariaLabel }: WorkoutStructureBarProps) {
+export function WorkoutStructureBar({ segments, height = 28, className, ariaLabel, linkedKey, onLinkChange }: WorkoutStructureBarProps) {
   if (segments.length === 0) {
     return (
       <div
@@ -43,7 +47,7 @@ export function WorkoutStructureBar({ segments, height = 28, className, ariaLabe
 
   const hardCount = segments.filter((segment) => segment.intensity === 'hard').length;
   const label = ariaLabel ?? t('Workout structure: {steps} steps, {hard} hard', { steps: segments.length, hard: hardCount });
-  return <InteractiveStructureBar segments={segments} height={height} className={className} label={label} />;
+  return <InteractiveStructureBar segments={segments} height={height} className={className} label={label} linkedKey={linkedKey ?? null} onLinkChange={onLinkChange} />;
 }
 
 const TOOLTIP_HALF_WIDTH = 104;
@@ -72,7 +76,7 @@ function useElementWidth(ref: { current: HTMLElement | null }) {
  * A set of three or more repetitions is drawn once inside a capsule with "×N" (the motif), and a chapter ruler under
  * the bar names warm-up, cool-down and the main set.
  */
-function InteractiveStructureBar({ segments, height, className, label }: { segments: StructureSegment[]; height: number; className?: string; label: string }) {
+function InteractiveStructureBar({ segments, height, className, label, linkedKey, onLinkChange }: { segments: StructureSegment[]; height: number; className?: string; label: string; linkedKey: string | null; onLinkChange?: (linkKey: string | null) => void }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [active, setActive] = useState<{ key: string; center: number } | null>(null);
   const [pinned, setPinned] = useState(false);
@@ -115,6 +119,17 @@ function InteractiveStructureBar({ segments, height, className, label }: { segme
   const activeSegment = active ? drawn.find((segment) => segment.key === active.key) : undefined;
   const details = activeSegment ? describeSegment(activeSegment) : null;
 
+  // Tell the step list which step is open here, only when that changes (not on mount).
+  const activeLink = activeSegment?.linkKey ?? null;
+  const onLinkChangeRef = useRef(onLinkChange);
+  onLinkChangeRef.current = onLinkChange;
+  const reportedLink = useRef<string | null>(null);
+  useEffect(() => {
+    if (reportedLink.current === activeLink) return;
+    reportedLink.current = activeLink;
+    onLinkChangeRef.current?.(activeLink);
+  }, [activeLink]);
+
   let blockIndex = 0;
   const block = (segment: StructureSegment, widthPx: number, heightPercent?: number) => {
     const index = blockIndex;
@@ -128,7 +143,8 @@ function InteractiveStructureBar({ segments, height, className, label }: { segme
         type="button"
         aria-label={segmentSummaryLine(describeSegment(segment))}
         data-intensity={segment.intensity}
-        className={cn('relative flex min-w-[4px] cursor-pointer items-end rounded-[7px] border-0 bg-transparent p-0 outline-offset-2 transition-[filter] hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent', active?.key === segment.key && 'brightness-125')}
+        data-linked={linkedKey && segment.linkKey === linkedKey ? 'true' : undefined}
+        className={cn('g-structure-block relative flex min-w-[4px] cursor-pointer items-end rounded-[7px] border-0 bg-transparent p-0 outline-offset-2 transition-[filter] hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent', active?.key === segment.key && 'brightness-125')}
         style={{ flexGrow: Math.max(segment.weight, 1), flexBasis: 0 }}
         onPointerEnter={(event) => { if (event.pointerType === 'mouse' && !pinned) show(segment.key, event.currentTarget); }}
         onPointerLeave={(event) => { if (event.pointerType === 'mouse' && !pinned) setActive(null); }}

@@ -24,6 +24,8 @@ export type StructureSegment = {
   targetText?: string;
   /** Which repetition of a repeat group this block belongs to. */
   repeat?: { index: number; total: number };
+  /** The step behind the block, the same for every repetition ("r" or "r/a"); links the chart to the step list. */
+  linkKey?: string;
   /** The repeat step behind the block (its key), so a set can be drawn as one motif. */
   groupKey?: string;
   /** Planned pace in seconds per km (the resolved pace, else a fixed coach pace); sets the step's height in a motif. */
@@ -182,6 +184,11 @@ function stepDetail(step: WorkoutStep) {
   };
 }
 
+/** Key of a step inside a repeat, shared by its chart blocks and its row in the step list. */
+export function structureLinkKey(repeatKey: string, childKey: string): string {
+  return `${repeatKey}/${childKey}`;
+}
+
 /** One segment per executed step; repeats are expanded (capped at MAX_EXPANDED_REPEATS in the bar). */
 export function buildStructureSegments(steps: WorkoutStep[], options?: StructureOptions): StructureSegment[] {
   const segments: StructureSegment[] = [];
@@ -200,6 +207,7 @@ export function buildStructureSegments(steps: WorkoutStep[], options?: Structure
             ...stepDetail(child),
             repeat: { index: iteration + 1, total: repeatTimes(step) },
             groupKey: baseKey,
+            linkKey: structureLinkKey(baseKey, child.stepKey || String(childIndex)),
           });
         });
       }
@@ -208,6 +216,7 @@ export function buildStructureSegments(steps: WorkoutStep[], options?: Structure
 
     segments.push({
       key: baseKey,
+      linkKey: baseKey,
       intensity: classifyStepIntensity(step, options),
       weight: segmentWeight(step),
       stepType: step.stepType,
