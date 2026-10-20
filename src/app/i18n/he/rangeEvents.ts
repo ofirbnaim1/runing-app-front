@@ -112,4 +112,13 @@ export const rangeEventsHe: Dictionary = {
   "Moved {count} workouts back": { one: "הוחזר אימון אחד למקומו", two: "הוחזרו שני אימונים למקומם", other: "הוחזרו {count} אימונים למקומם" },
   "Restored {count} workouts": { one: "שוחזר אימון אחד", two: "שוחזרו שני אימונים", other: "שוחזרו {count} אימונים" },
   "{done} · {failed} could not be changed": "{done} · {failed} לא עודכנו",
+  // Add goal / event sheet (grouped list).
+  "A new race waits for your coach to confirm it.": "מרוץ חדש ממתין לאישור המאמן/ת.",
+  "Race of the season": "מרוץ העונה",
+  "The race": "המרוץ",
+  "Missing: {field}": "חסר: {field}",
+  "In one day": "בעוד יום",
+  "{count} days ahead": { one: "בעוד יום", two: "בעוד יומיים", other: "בעוד {count} ימים" },
+  "In one week": "בעוד שבוע",
+  "{count} weeks ahead": { one: "בעוד שבוע", two: "בעוד שבועיים", other: "בעוד {count} שבועות" },
 };

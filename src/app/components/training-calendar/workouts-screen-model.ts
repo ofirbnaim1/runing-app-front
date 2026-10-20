@@ -1,7 +1,7 @@
 // Pure helpers of the athlete "אימונים" screen (week rings, timeline nodes, month cells). No React, no
 // clock: callers pass `todayKey`. Status circles are always empty and neutral: the state is the outline
 // style plus a small glyph, never a colour. The month view colours a day by its workout type instead.
-import { classifyWorkoutKind, type WorkoutKind } from '../../utils/workoutKinds.ts';
+import { classifyWorkoutKind, isKeyWorkoutTitle, type WorkoutKind } from '../../utils/workoutKinds.ts';
 import { weekStartKey, type AthleteWeek, type WeekDay, type WeekEntry } from '../../utils/athleteWeek.ts';
 
 /** done ✓ · partial ½ · missed – (dashed) · planned (outline) · today (accent outline) · unplanned (small) · cancelled (faded). */
@@ -20,11 +20,7 @@ export function getNodeKind(entry: Pick<WeekEntry, 'state'>): NodeKind {
   }
 }
 
-/** A key workout is a quality, long or race session; the API has no type on the list, so the name decides. */
-export function isKeyWorkoutTitle(title: string | null | undefined): boolean {
-  const kind = classifyWorkoutKind(title);
-  return kind === 'intervals' || kind === 'threshold' || kind === 'long' || kind === 'race';
-}
+export { isKeyWorkoutTitle };
 
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
@@ -218,6 +214,33 @@ export function groupByMonth<T>(items: readonly T[], dayKeyOf: (item: T) => stri
     }
     week.items.push(item);
     week.km = round1(week.km + km);
+  }
+  return groups;
+}
+
+export type WeekDayGroupKey = 'past' | 'today' | 'future';
+export type WeekDayGroup = { key: WeekDayGroupKey; days: WeekDay[]; restDays: WeekDay[]; km: number };
+
+/**
+ * The week view in three parts: the days before today (km actually run), today, and the days after it
+ * (km still planned, cancelled plans left out). Rest days leave the rows and are listed once per part.
+ * A past or future week has one part only. Empty parts are dropped.
+ */
+export function groupWeekDays(week: Pick<AthleteWeek, 'days'>): WeekDayGroup[] {
+  const groups: WeekDayGroup[] = [];
+  for (const day of week.days) {
+    const key: WeekDayGroupKey = day.isToday ? 'today' : day.isPast ? 'past' : 'future';
+    let group = groups[groups.length - 1];
+    if (!group || group.key !== key) {
+      group = { key, days: [], restDays: [], km: 0 };
+      groups.push(group);
+    }
+    if (day.entries.length === 0 && key !== 'today') group.restDays.push(day);
+    else group.days.push(day);
+    const km = key === 'future'
+      ? day.entries.reduce((sum, entry) => sum + (entry.state === 'cancelled' || entry.state === 'extra' ? 0 : entry.plannedKm ?? 0), 0)
+      : day.entries.reduce((sum, entry) => sum + (entry.actual ? entry.actual.km + entry.moreRuns.reduce((more, item) => more + item.km, 0) : 0), 0);
+    group.km = round1(group.km + km);
   }
   return groups;
 }

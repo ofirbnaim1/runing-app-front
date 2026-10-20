@@ -140,9 +140,14 @@ test('the dock and the rail show a visible label under each icon', () => {
     assert.match(nav, /<span className="g-nav-label">\{label\}<\/span>/, file);
     assert.doesNotMatch(nav, /sr-only/, file);
   }
-  assert.match(read('src/app/components/BottomNav.tsx'), /'--g-dock-count': navItems\.length/);
   assert.match(css, /\.g-nav-label \{[\s\S]*?font: 600 12px/);
-  assert.match(css, /var\(--g-dock-count, 5\)/);
+  // A milky glass tab bar edge to edge (option B, approved 2026-10-20): items share the width, no floating dock.
+  const nav = read('src/app/components/BottomNav.tsx');
+  assert.match(nav, /className="g-glass g-tabbar"/);
+  assert.doesNotMatch(nav, /px-3|g-nav-dock/);
+  assert.match(css, /\.g-tabbar \.g-nav-link \{\s*flex: 1 1 0;/);
+  assert.match(css, /--g-dock-bottom: env\(safe-area-inset-bottom\);/);
+  assert.match(css, /\.g-tabbar \.g-nav-link\[aria-current='page'\]::before/);
   // The floating filter dock and the content padding follow the dock height.
   assert.match(css, /bottom: calc\(var\(--g-dock-bottom\) \+ var\(--g-dock-item\) \+ 2 \* var\(--g-dock-pad\) \+ 12px\)/);
   assert.match(css, /\.g-shell\.app-shell-with-bottom-nav \{\s*padding-bottom: calc\(var\(--g-dock-bottom\) \+ var\(--g-dock-item\)/);

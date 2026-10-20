@@ -167,9 +167,10 @@ export function Home() {
     () => buildTodayOverview({ workouts: athleteWorkouts, runs: recentRuns ?? [], todayKey, today: dashboard?.today }),
     [athleteWorkouts, recentRuns, todayKey, dashboard?.today],
   );
-  const todayAssignedWorkoutId = todayOverview.plans.find((item) => item.state !== 'done')?.workout.assignedWorkoutId ?? null;
+  // The open workout of the day; once it is run, the done one (its wave is drawn "played").
+  const todayAssignedWorkoutId = (todayOverview.plans.find((item) => item.state !== 'done') ?? todayOverview.plans.find((item) => item.state === 'done'))?.workout.assignedWorkoutId ?? null;
 
-  // The step bar and the Garmin delivery chip need the planned-workout detail.
+  // The wave and the Garmin delivery note need the planned-workout detail.
   useEffect(() => {
     setTodayWorkoutDetail(null);
     if (!todayAssignedWorkoutId || !clubId || !athleteEmail) return undefined;

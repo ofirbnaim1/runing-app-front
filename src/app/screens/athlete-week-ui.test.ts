@@ -25,14 +25,17 @@ test('the week view keeps what "My week" showed: plan, runs, progress, the note 
   assert.match(screen, /getAthletePlannedWorkoutDetail/);
   assert.match(screen, /GlassErrorState/);
   assert.match(screen, /GlassLoadingState/);
-  assert.match(screen, /scrollIntoView/);
+  assert.doesNotMatch(screen, /scrollIntoView/, 'the screen always opens at the top: header, view switch and rings in sight');
   const week = read('src/app/components/training-calendar/WorkoutsWeek.tsx');
   assert.match(week, /aria-current=\{today \? 'date'/);
   assert.match(week, /t\('Rest'\)/);
   assert.match(week, /t\('Workout details'\)/);
   assert.match(week, /id=\{`week-day-\$\{day\.dayKey\}`\}/);
-  // Only today is a card; status circles are empty glyph nodes, never tags.
-  assert.match(week, /cn\('g-tli', today && 'g-today-card'\)/);
+  // Three parts under quiet dividers (run so far · today · still planned); today is a divider, not a card.
+  assert.match(week, /groupWeekDays\(week\)/);
+  assert.match(week, /className="g-lr-week g-wg-head" data-part=\{group\.key\}/);
+  assert.doesNotMatch(week, /g-today-card/);
+  // Status circles are empty glyph nodes, never tags.
   assert.doesNotMatch(week, /StatusChip|ToneBadge|g-chip/);
 });
 

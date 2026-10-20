@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { anchorLandingOffset, ANCHOR_LANDING_GAP } from '../components/workouts/activity-anchors.ts';
+import { anchorLandingOffset, ANCHOR_LANDING_GAP, ANCHOR_SPY_TOLERANCE, pickCurrentSection } from '../components/workouts/activity-anchors.ts';
 
 // The athlete's completed-run screen, approved sketch 3 (2026-10-19).
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -13,6 +13,20 @@ test('an anchor lands just under the stuck bar, safe-area inset included', () =>
   const bar = read('../components/workouts/ActivityAnchorBar.tsx');
   assert.match(bar, /window\.getComputedStyle\(bar\)\.top/);
   assert.doesNotMatch(bar, /scrollIntoView/);
+});
+
+test('the spy marks the section that landed under the bar, not the one ending the page', () => {
+  const landing = anchorLandingOffset(95, 56); // 163px: more than the old fixed 150px line
+  // summary, chart, segments, zones (just landed), chat below it
+  assert.equal(pickCurrentSection([-1200, -700, -300, landing, landing + 400], landing, false), 3);
+  assert.equal(pickCurrentSection([-1200, -700, -300, landing + ANCHOR_SPY_TOLERANCE + 1, 600], landing, false), 2);
+  assert.equal(pickCurrentSection([0, 400, null, 900], landing, false), 0);
+  assert.equal(pickCurrentSection([-900, -400, 200, 500], landing, true), 3);
+  assert.equal(pickCurrentSection([], landing, false), -1);
+  // A chosen anchor holds its mark until the user's own scroll, so a section near the end isn't overtaken by the chat.
+  const bar = read('../components/workouts/ActivityAnchorBar.tsx');
+  assert.match(bar, /if \(chosenRef\.current\) return;/);
+  assert.doesNotMatch(bar, /SPY_OFFSET/);
 });
 
 test('the summary card keeps the sentence and shows distance, duration, average HR and pace', () => {

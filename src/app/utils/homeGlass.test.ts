@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { averageCompliance, buildStepBarSegments, formatSyncWhen, formatWeekPlanCounts, isInWeek, sumWeekPlannedKm, resolveGarminSyncChip, summarizeWeekPlan } from './homeGlass.ts';
+import { averageCompliance, buildStepBarSegments, buildWaveBars, formatSyncWhen, formatWeekPlanCounts, isInWeek, sumWeekPlannedKm, resolveGarminSyncChip, summarizeWeekPlan } from './homeGlass.ts';
 
 test('week plan counts planned workouts by backend status only', () => {
   const summary = summarizeWeekPlan([
@@ -100,4 +100,36 @@ test("the week's planned km leave out cancelled workouts, runs without a plan an
     { scheduledDate: '2026-10-15', assignedWorkoutId: 'e', executionStatus: 'planned', distanceMeters: null },
   ], '2026-10-11', '2026-10-17'), 20.3);
   assert.equal(sumWeekPlannedKm([], '2026-10-11', '2026-10-17'), 0);
+});
+
+test('step segments carry three intensity levels for the Home wave', () => {
+  const segments = buildStepBarSegments([
+    { stepType: 'warmup', durationKind: 'time', durationValue: 10, durationUnit: 'minutes' },
+    { stepType: 'repeat', repeatCount: 2, children: [
+      { stepType: 'run', durationKind: 'distance', durationValue: 1500, durationUnit: 'm' },
+      { stepType: 'recover', durationKind: 'time', durationValue: 90, durationUnit: 'seconds' },
+    ] },
+    { stepType: 'run', durationKind: 'time', durationValue: 20, durationUnit: 'minutes', plannedNotes: 'E' },
+    { stepType: 'cooldown', durationKind: 'time', durationValue: 8, durationUnit: 'minutes' },
+  ]);
+  assert.deepEqual(segments.map((segment) => segment.intensity), ['easy', 'hard', 'recovery', 'hard', 'recovery', 'easy', 'easy']);
+  assert.equal(segments[0].seconds, 600);
+});
+
+test('the wave has about one bar a minute and never loses a short hard rep', () => {
+  const bars = buildWaveBars([
+    { intensity: 'easy', seconds: 660 },
+    { intensity: 'hard', seconds: 368 },
+    { intensity: 'recovery', seconds: 90 },
+    { intensity: 'hard', seconds: 368 },
+    { intensity: 'easy', seconds: 540 },
+  ]);
+  assert.equal(bars.length, 34);
+  assert.equal(bars[0], 'easy');
+  assert.ok(bars.filter((bar) => bar === 'hard').length >= 10);
+  assert.equal(buildWaveBars([{ intensity: 'easy', seconds: 600 }]).length, 24, 'a short run still draws a full wave');
+  assert.equal(buildWaveBars([{ intensity: 'easy', seconds: 3600 * 3 }]).length, 64);
+  const short = buildWaveBars([{ intensity: 'easy', seconds: 3000 }, { intensity: 'hard', seconds: 20 }, { intensity: 'easy', seconds: 3000 }]);
+  assert.equal(short.filter((bar) => bar === 'hard').length, 1, 'a 20 s stride keeps its bar');
+  assert.deepEqual(buildWaveBars([]), []);
 });

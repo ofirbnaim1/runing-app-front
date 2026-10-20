@@ -20,9 +20,9 @@ test('athlete Home shows done and on target as two numbers', () => {
   assert.match(card, /execution\.unit/);
 });
 
-test('athlete Progress shows planned workouts as done of due, never one blended percent', () => {
+test('athlete Progress shows key workouts as done of due, never one blended percent', () => {
   const hero = read('src/app/components/progress/PeriodHeroCard.tsx');
-  assert.match(hero, /adherence\.due > 0 \? ltr\(`\$\{adherence\.done\}\/\$\{adherence\.due\}`\) : '—'/);
+  assert.match(hero, /keyWorkouts\.due > 0 \? ltr\(`\$\{keyWorkouts\.done\}\/\$\{keyWorkouts\.due\}`\) : '—'/);
   assert.doesNotMatch(hero, /planned workouts done|avgComplianceScore/);
   const volume = read('src/app/components/progress/VolumeCard.tsx');
   assert.doesNotMatch(volume, /avgComplianceScore/);

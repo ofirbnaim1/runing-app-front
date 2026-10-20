@@ -63,9 +63,9 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(html, /data-plan-state="open"/);
     assert.match(html, /data-plan-state="missed"/);
     assert.doesNotMatch(html, /data-plan-state="done"/, 'a done plan is the run, not a second card');
-    assert.match(html, /Workout details/);
-    assert.doesNotMatch(html, /g-btn[^"]*"[^>]*>Workout details/, 'the details action is the shared corner link, not a pill button');
-    assert.ok(html.indexOf('g-link') > html.indexOf('data-plan-state'), 'the link sits in the card footer, below the plan');
+    assert.match(html, /<button type="button" class="g-stretch"[^>]*aria-label="Workout details"/, 'the whole card opens the workout');
+    assert.doesNotMatch(html, /data-card-footer/, 'no footer link row any more');
+    assert.match(html, /g-milky/, 'milky glass');
     assert.match(html, /Plan morning/, 'the linked run shows its plan title');
     assert.match(html, /width:100%/, 'the longest run fills its bar');
     assert.match(html, /width:50%/, 'the shorter run is relative to it');
@@ -82,6 +82,17 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(done, />1:20:00</, 'total time');
     assert.match(done, />5:20</, 'weighted pace');
     assert.match(done, /2 runs done today/);
+    assert.doesNotMatch(done, /today-big-number/, 'no score for a day of several runs');
+
+    // One linked run: the score is the big number and the wave is "played".
+    const linkedDone = render(buildTodayOverview({
+      workouts: [plan('morning', 'completed')],
+      runs: [],
+      todayKey: TODAY,
+      today: { date: TODAY, runs: [dashRun('run-morning', '06:30', 5, 1500, { isLinked: true, executionStatus: 'completed', complianceScore: 0.92 })] },
+    }), { stepSegments: [{ key: 'r', kind: 'work', intensity: 'hard', seconds: 1500, percent: 100, label: 'Run' }] });
+    assert.match(linkedDone, /today-big-number"><bdi dir="ltr" class="g-num[^"]*">92%</);
+    assert.match(linkedDone, /class="g-wave" data-played="true"/);
     assert.equal((done.match(/data-glass="status-chip"/g) ?? []).length, 1, 'one status tag only');
 
     // One unscheduled run: "Unplanned" once (name and tag are the same word), "How was it?" when asked.
@@ -91,8 +102,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(unplannedHtml, /data-status="unplanned"/);
     assert.match(unplannedHtml, /How was it\?/);
     // The shared corner link (same markup as Progress on the week card) sits in the card footer, below the tag; no pill button.
-    assert.ok(unplannedHtml.indexOf('data-status="unplanned"') > -1 && unplannedHtml.indexOf('data-status="unplanned"') < unplannedHtml.indexOf('data-card-footer'), 'tag in the header, link in the footer');
-    assert.match(unplannedHtml, /<button[^>]*class="g-link [^"]*"[^>]*>Workout details/);
+    assert.match(unplannedHtml, /class="g-stretch"[^>]*aria-label="Workout details"/, 'the whole card opens the run');
     assert.doesNotMatch(unplannedHtml, /g-btn[^"]*"[^>]*>Workout details/, 'no pill button');
     assert.doesNotMatch(render(unplanned), /How was it\?/, 'no prompt unless the run is the one to rate');
 
@@ -100,6 +110,23 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     const planned = render(buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }));
     assert.match(planned, /data-today-state="planned"/);
     assert.doesNotMatch(planned, /today-totals|today-runs/);
+    assert.match(planned, /data-testid="today-big-number"><bdi dir="ltr" class="g-num">8\.00</, 'the distance is the one big number');
+    assert.doesNotMatch(planned, /today-step-bar/, 'no wave until the structure loads');
+
+    // With the structure: the wave, one bar a minute, taller when harder; the watch is a word in the header.
+    const segments = [
+      { key: 'w', kind: 'easy', intensity: 'easy', seconds: 600, percent: 30, label: 'Warm-up' },
+      { key: 'r', kind: 'work', intensity: 'hard', seconds: 900, percent: 45, label: 'Run' },
+      { key: 'c', kind: 'easy', intensity: 'easy', seconds: 600, percent: 25, label: 'Cool-down' },
+    ];
+    const waved = render(buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }), {
+      stepSegments: segments,
+      delivery: { state: 'sent', tone: 'planned', title: 'On your watch', hint: '' },
+    });
+    assert.match(waved, /class="g-wave"[^>]*role="img"[^>]*aria-label="Workout structure: 1 hard parts in 35 min"/);
+    assert.equal((waved.match(/data-intensity="hard"/g) ?? []).length, 15);
+    assert.match(waved, /class="g-today-watch[^"]*"[^>]*>.*On your watch/);
+    assert.doesNotMatch(waved, /g-badge/, 'no chip row for the watch');
 
     // Rest day: a calm empty state, with what comes next.
     const rest = render(buildTodayOverview({
@@ -112,6 +139,8 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(rest, /Rest day/);
     assert.doesNotMatch(rest, /Workout details/, 'a rest day has no workout button');
     assert.match(rest, /Next: Tomorrow, Tempo/);
+    assert.match(rest, /g-wave-calm/, 'a calm line instead of a structure');
+    assert.doesNotMatch(rest, /g-stretch"/, 'a rest day card is not one big button');
 
     // Loading skeleton and error with a retry.
     assert.match(render(busy, { loadState: 'loading' }), /data-testid="today-card-skeleton"[^>]*|aria-busy="true"/);

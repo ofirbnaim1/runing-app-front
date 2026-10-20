@@ -75,4 +75,18 @@ export default defineConfig({
     },
   },
   assetsInclude: ['**/*.svg', '**/*.csv'],
+  build: {
+    rollupOptions: {
+      output: {
+        // Libraries in their own chunks: the app chunk stays under the 2 MiB precache limit and
+        // library chunks stay cached across releases. Lazily imported libraries (maplibre-gl) keep their own chunk.
+        manualChunks(id) {
+          if (!id.includes('node_modules') || id.includes('maplibre-gl')) return undefined
+          if (/node_modules[\\/](recharts|d3-|victory-vendor)/.test(id)) return 'vendor-charts'
+          if (/node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/.test(id)) return 'vendor-react'
+          return 'vendor'
+        },
+      },
+    },
+  },
 })

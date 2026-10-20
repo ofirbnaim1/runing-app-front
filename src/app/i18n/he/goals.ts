@@ -17,4 +17,8 @@ export const goalsHe: Dictionary = {
   'day left': 'יום נותר',
   'days left': 'ימים נותרו',
   'weeks left': 'שבועות נותרו',
+  '{count} days to the race': { one: 'עוד יום אחד', two: 'עוד יומיים', other: 'עוד {count} ימים' },
+  '{count} weeks to the race': { one: 'עוד שבוע', two: 'עוד שבועיים', other: 'עוד {count} שבועות' },
+  'Race day. Good luck!': 'היום · בהצלחה!',
+  'Open goals: {name}': 'פתיחת היעדים: {name}',
 };

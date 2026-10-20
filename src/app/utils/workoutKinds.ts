@@ -32,6 +32,12 @@ export function classifyWorkoutKind(title: string | null | undefined): WorkoutKi
   return 'other';
 }
 
+/** A key workout is a quality, long or race session; the list has no type, so the name decides. */
+export function isKeyWorkoutTitle(title: string | null | undefined): boolean {
+  const kind = classifyWorkoutKind(title);
+  return kind === 'intervals' || kind === 'threshold' || kind === 'long' || kind === 'race';
+}
+
 const KIND_VALUES = WORKOUT_KINDS.map((kind) => kind.value as string);
 
 /** `?type=a,b` -> known kinds only, de-duplicated. */

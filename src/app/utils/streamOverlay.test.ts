@@ -4,6 +4,7 @@ import {
   availableOverlayMetrics,
   bearingDegrees,
   buildLineGradient,
+  climbPerKm,
   buildOverlaySeries,
   extractRouteSamples,
   formatOverlayValue,
@@ -122,4 +123,13 @@ test('line gradient: strictly increasing stops from 0 to 1, null without data', 
   assert.equal(buildLineGradient(samples, 'plain'), null);
   assert.equal(buildLineGradient(samples.map((s) => ({ ...s, pace: null })), 'pace'), null);
   assert.equal(rampColor(['#000000', '#ffffff'], 0.5), 'rgb(128,128,128)');
+});
+
+test('climb per km: metres gained per kilometre, ignoring small noise', () => {
+  // 11 samples ~111 m apart northwards (~1.1 km), climbing 3 m each step = 30 m.
+  const hill = Array.from({ length: 11 }, (_, i) => ({ lat: 32 + i * 0.001, lon: 34.8, index: i, pace: 300, hr: 150, elevation: 10 + i * 3 }));
+  assert.ok(Math.abs(climbPerKm(hill) - 30 / 1.112) < 1);
+  const flat = hill.map((s, i) => ({ ...s, elevation: 10 + (i % 2) }));
+  assert.equal(climbPerKm(flat), 0);
+  assert.equal(climbPerKm(hill.map((s) => ({ ...s, elevation: null }))), 0);
 });

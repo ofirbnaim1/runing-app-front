@@ -1,7 +1,7 @@
 // Pure helpers for the goals timeline (api/goals.ts). No React, so they run under `node --test`.
 import type { GoalItemDto, GoalPriority } from '../api/goals';
 import type { GlassTone } from '../components/glass/glass-utils.ts';
-import { t } from '../i18n/i18n.ts';
+import { t, tn } from '../i18n/i18n.ts';
 import { formatAppDate, formatPace } from './formatters.ts';
 
 const PRIORITIES: readonly GoalPriority[] = ['A', 'B', 'C'];
@@ -65,4 +65,24 @@ export function goalTargetPace(item: GoalItemDto): string | null {
   const km = item.distanceKm;
   if (typeof seconds !== 'number' || seconds <= 0 || typeof km !== 'number' || km <= 0) return null;
   return formatPace(seconds / km);
+}
+
+export type GoalHorizon = {
+  /** "11 weeks to the race", "12 days to the race", "Race day. Good luck!" */
+  text: string;
+  /** One tick per week (or per day in the last three weeks) still ahead, capped so the line stays calm. */
+  ticks: number;
+  today: boolean;
+};
+
+const HORIZON_MAX_TICKS = 26;
+
+/** The Home goal card's horizon line: days up to three weeks, then whole weeks, like the countdown. */
+export function goalHorizon(daysUntil: number): GoalHorizon {
+  if (daysUntil <= 0) return { text: t('Race day. Good luck!'), ticks: 0, today: true };
+  if (daysUntil <= 21) {
+    return { text: tn(daysUntil, 'One day to the race', '{count} days to the race'), ticks: Math.min(HORIZON_MAX_TICKS, daysUntil), today: false };
+  }
+  const weeks = Math.floor(daysUntil / 7);
+  return { text: tn(weeks, 'One week to the race', '{count} weeks to the race'), ticks: Math.min(HORIZON_MAX_TICKS, weeks), today: false };
 }

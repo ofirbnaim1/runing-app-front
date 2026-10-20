@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Camera, Loader2, X } from 'lucide-react';
-import { GlassAvatar } from '../glass';
+import { GlassAvatar, SheetFooterStatus } from '../glass';
+import { HeartRows, RunningRows } from './ProfileEditorRows';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues, type EditorSection } from '../profile/AthleteProfileEditorSections';
 import { useUnsavedChangesGuard } from '../profile/UnsavedChanges';
 import { isFormDirty } from '../profile/unsavedChangesState';
@@ -26,6 +27,7 @@ import { hasHeartRateErrors, validateHeartRateInputs, type HeartRateField } from
 import { personalRecordStatuses, formatMetricValue, metricLabel, metricRangeError, pendingByMetric, splitCoreMetricChanges } from '../../utils/athleteMetrics';
 import { isEndpointUnavailable } from '../../utils/coachGlass';
 import { normalizeGender } from '../../utils/me';
+import { changeCountLabel, countChangedFields } from '../../utils/editSheets.ts';
 
 
 function isAthleteRole(role: string) {
@@ -122,17 +124,25 @@ function parseLoadedTimes(form: ProfileFormValues, heartRateTraining: boolean): 
   };
 }
 
-export type ProfileEditorScope = 'identity' | 'running';
+export type ProfileEditorScope = 'identity' | 'running' | 'heart';
 
 const SCOPE_SECTIONS: Record<ProfileEditorScope, ReadonlyArray<EditorSection>> = {
   identity: ['personal'],
   running: ['running', 'bests'],
+  heart: ['running'],
+};
+
+// The fields each sheet edits, for the change counter in the footer.
+const SCOPE_FIELDS: Record<ProfileEditorScope, ReadonlyArray<keyof ProfileFormValues>> = {
+  identity: ['firstName', 'lastName', 'email', 'phone', 'address', 'workplaceName', 'dateOfBirth', 'gender', 'profileImageUrl'],
+  running: ['basePace', 'pb5k', 'pb10k', 'pbHalf', 'pbMarathon', 'pb5kDate', 'pb10kDate', 'pbHalfDate', 'pbMarathonDate'],
+  heart: ['maxHr', 'restingHr', 'lthr'],
 };
 
 export type ProfileEditorProps = {
   /** The profile as loaded; the editor edits a copy and reports the saved one. */
   profile: MyProfileDto;
-  /** identity: photo, personal details, gender. running: threshold pace, heart rate, personal bests. */
+  /** identity: photo, personal details, gender. running: threshold pace and personal bests. heart: max, resting and threshold HR. */
   scope: ProfileEditorScope;
   /** After a successful save. `notice` is the sentence to show on the screen (may mention the coach's approval). */
   onSaved: (profile: MyProfileDto, notice: string) => void;
@@ -492,6 +502,8 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
     trainingFieldNotes[METRIC_FORM_FIELD[metric]] = t('Waiting for your coach: {value}', { value: formatMetricValue(metric, proposal.proposedValue) });
   }
   const displayName = `${form.firstName} ${form.lastName}`.trim() || form.email;
+  const editsViaCoach = athleteMode && metrics.mode === 'proposals';
+  const changeCount = countChangedFields(baselineForm, form, SCOPE_FIELDS[scope]) + (selectedImageFile ? 1 : 0);
 
   return (
     <form
@@ -533,43 +545,67 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
         </div>
       ) : null}
 
-      <AthleteProfileEditorSections
-        values={editorValues}
-        onFieldChange={(key, value) => setField(key as keyof ProfileFormValues, value)}
-        onImageSelect={(file) => void handleImageSelect(file)}
-        onRemoveImage={() => void removeImage()}
-        basePaceOptions={basePaceOptions}
-        basePaceInputMode="text"
-        basePacePlaceholder="05:30"
-        sections={SCOPE_SECTIONS[scope]}
-        flat
-        showAthleteFields={athleteMode}
-        showDateOfBirth={athleteMode}
-        showAddress
-        showWorkplace={athleteMode}
-        showGoalFields={false}
-        showPersonalRecordDates={athleteMode}
-        personalRecordStatuses={athleteMode ? personalRecordStatuses(profile.personalRecords) : undefined}
-        showHeartRateTrainingFields={heartRateTraining}
-        showImageSection={false}
-        showDisplayNamePreview={false}
-        surface="glass"
-        emailNote={athleteMode ? t('This email must be the same email connected to Garmin.') : undefined}
-        basePaceNote={athleteMode ? `${t('The pace you can hold for about 60 minutes at a controlled effort.')} ${t('Use mm:ss per km, for example 05:30.')}` : undefined}
-        personalBestsNote={t('A personal best with its date is the input. Your threshold pace and training paces are worked out from it.')}
-        runningDetailsNote={athleteMode && metrics.mode === 'proposals' ? t('Changes to the threshold pace and heart rate go to your coach for approval.') : undefined}
-        trainingFieldNotes={Object.keys(trainingFieldNotes).length ? trainingFieldNotes : undefined}
-        basePaceError={basePaceError}
-        personalBestErrors={personalBestErrors}
-        fieldErrors={Object.keys(heartRateErrors).length ? heartRateErrors : undefined}
-        imageNote={t('Choose any photo from your phone. You can crop it next.')}
-        saving={saving}
-        personalExtra={scope === 'identity' && athleteMode ? (
-          <div className="sm:col-span-2">
-            <GenderField value={form.gender} onChange={(value) => setField('gender', value)} disabled={saving} />
-          </div>
-        ) : undefined}
-      />
+      {scope === 'running' ? (
+        <RunningRows
+          values={form}
+          onChange={(key, value) => setField(key, value)}
+          basePaceError={basePaceError}
+          personalBestErrors={personalBestErrors}
+          basePaceNote={trainingFieldNotes.basePace}
+          viaCoach={editsViaCoach}
+          showDates={athleteMode}
+          statuses={athleteMode ? personalRecordStatuses(profile.personalRecords) : undefined}
+          disabled={saving}
+        />
+      ) : scope === 'heart' ? (
+        <HeartRows
+          values={form}
+          onChange={(key, value) => setField(key, value)}
+          full={heartRateTraining}
+          errors={heartRateErrors}
+          notes={trainingFieldNotes}
+          viaCoach={editsViaCoach}
+          disabled={saving}
+        />
+      ) : (
+        <AthleteProfileEditorSections
+          values={editorValues}
+          onFieldChange={(key, value) => setField(key as keyof ProfileFormValues, value)}
+          onImageSelect={(file) => void handleImageSelect(file)}
+          onRemoveImage={() => void removeImage()}
+          basePaceOptions={basePaceOptions}
+          basePaceInputMode="text"
+          basePacePlaceholder="05:30"
+          sections={SCOPE_SECTIONS[scope]}
+          flat
+          showAthleteFields={athleteMode}
+          showDateOfBirth={athleteMode}
+          showAddress
+          showWorkplace={athleteMode}
+          showGoalFields={false}
+          showPersonalRecordDates={athleteMode}
+          personalRecordStatuses={athleteMode ? personalRecordStatuses(profile.personalRecords) : undefined}
+          showHeartRateTrainingFields={heartRateTraining}
+          showImageSection={false}
+          showDisplayNamePreview={false}
+          surface="glass"
+          emailNote={athleteMode ? t('This email must be the same email connected to Garmin.') : undefined}
+          basePaceNote={athleteMode ? `${t('The pace you can hold for about 60 minutes at a controlled effort.')} ${t('Use mm:ss per km, for example 05:30.')}` : undefined}
+          personalBestsNote={t('A personal best with its date is the input. Your threshold pace and training paces are worked out from it.')}
+          runningDetailsNote={athleteMode && metrics.mode === 'proposals' ? t('Changes to the threshold pace and heart rate go to your coach for approval.') : undefined}
+          trainingFieldNotes={Object.keys(trainingFieldNotes).length ? trainingFieldNotes : undefined}
+          basePaceError={basePaceError}
+          personalBestErrors={personalBestErrors}
+          fieldErrors={Object.keys(heartRateErrors).length ? heartRateErrors : undefined}
+          imageNote={t('Choose any photo from your phone. You can crop it next.')}
+          saving={saving}
+          personalExtra={scope === 'identity' && athleteMode ? (
+            <div className="sm:col-span-2">
+              <GenderField value={form.gender} onChange={(value) => setField('gender', value)} disabled={saving} />
+            </div>
+          ) : undefined}
+        />
+      )}
 
       <div aria-live="polite" className="flex flex-col gap-3">
         {error ? (
@@ -590,6 +626,7 @@ export function ProfileEditor({ profile: initialProfile, scope, onSaved, onProfi
           </>
         ) : (
           <>
+            <SheetFooterStatus>{changeCountLabel(changeCount)}</SheetFooterStatus>
             <button type="button" className="g-btn" disabled={saving} onClick={requestCancel}>{t('Cancel')}</button>
             <button type="submit" disabled={saving || !dirty} className="g-btn g-btn-accent">
               {saving ? (

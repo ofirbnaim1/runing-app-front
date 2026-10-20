@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import type { GoalItemDto } from '../api/goals';
-import { describeGoalFacts, goalCountdownParts, goalPriorityTone, goalTargetPace, normalizeGoalPriority, pickNearestGoal, sortGoalsForTimeline } from './goalsTimeline.ts';
+import { describeGoalFacts, goalCountdownParts, goalHorizon, goalPriorityTone, goalTargetPace, normalizeGoalPriority, pickNearestGoal, sortGoalsForTimeline } from './goalsTimeline.ts';
 
 const goal = (id: string, date: string, priority: 'A' | 'B' | 'C', over: Partial<GoalItemDto> = {}): GoalItemDto => ({
   goalId: id, source: 'calendar_race', name: id, date, distanceKm: 10, targetTime: '45:00', targetTimeSeconds: 2700,
@@ -63,4 +63,16 @@ test('the countdown shows days up to three weeks, then whole weeks, and Today on
 test('the target pace comes from the target time over the distance', () => {
   assert.match(goalTargetPace(goal('a', '2027-01-01', 'A')) ?? '', /4:30/);
   assert.equal(goalTargetPace(goal('a', '2027-01-01', 'A', { targetTimeSeconds: null as unknown as number })), null);
+});
+
+test('the horizon line counts weeks, then days in the last three weeks, and stops at the flag on race day', () => {
+  assert.deepEqual(goalHorizon(80), { text: '11 weeks to the race', ticks: 11, today: false });
+  assert.deepEqual(goalHorizon(12), { text: '12 days to the race', ticks: 12, today: false });
+  assert.equal(goalHorizon(1).text, 'One day to the race');
+  assert.equal(goalHorizon(7 * 40).ticks, 26, 'a far race keeps the line calm');
+  assert.deepEqual(goalHorizon(0), { text: 'Race day. Good luck!', ticks: 0, today: true });
+});
+
+test('the goal facts read date · distance · target', () => {
+  assert.deepEqual(describeGoalFacts(goal('m', '2027-01-08', 'A', { distanceKm: 42.2, targetTime: '3:15:00' })), ['08/01/2027', '42.2 km', 'Target 3:15:00']);
 });

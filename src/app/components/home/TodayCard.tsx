@@ -1,12 +1,12 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { AlertCircle, ChevronRight, Footprints, Heart, Link2, Loader2, MoonStar, Watch } from 'lucide-react';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../../api/contracts';
 import { EMPTY_METRIC, formatDistanceValue, formatDuration, formatPace } from '../../utils/formatters';
 import type { DeliveryStatusUi } from '../../utils/garminDelivery';
-import type { StepBarSegment } from '../../utils/homeGlass';
+import { buildWaveBars, type StepBarSegment } from '../../utils/homeGlass';
 import type { NextUp, TodayOverview, TodayPlanItem, TodayRunRow } from '../../utils/homeToday';
 import { buildExecution } from '../../utils/planScores';
-import { CardFooter, CardHeader, CardHeaderAction, GlassCard, StatusChip } from '../glass';
+import { CardHeader, CardHeaderAction, GlassCard, StatusChip } from '../glass';
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
@@ -36,11 +36,6 @@ type TodayCardProps = {
   onRate?: (activityId: string) => void;
 };
 
-// Soft accent glow behind the hero; decorative only, so it never carries meaning or text.
-const HERO_GLOW = 'radial-gradient(120% 90% at 100% 0%, rgba(193,119,255,0.20) 0%, rgba(193,119,255,0) 60%), radial-gradient(90% 70% at 0% 100%, rgba(147,164,255,0.12) 0%, rgba(147,164,255,0) 65%)';
-
-const TILE_STYLE = { background: 'var(--g-surface-tile)', boxShadow: 'inset 0 0 0 1px var(--g-hair-soft)' } as const;
-
 /** Numbers and clocks stay left-to-right and isolated inside RTL text. */
 function Ltr({ children, className }: { children: ReactNode; className?: string }) {
   return <bdi dir="ltr" className={cn('g-num', className)}>{children}</bdi>;
@@ -52,19 +47,43 @@ function paceClock(secondsPerKm: number | null) {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
-function StepBar({ segments }: { segments: StepBarSegment[] }) {
-  if (segments.length === 0) return null;
+function waveLabel(segments: StepBarSegment[]) {
+  const minutes = Math.round(segments.reduce((sum, segment) => sum + segment.seconds, 0) / 60);
+  const hard = segments.filter((segment) => segment.intensity === 'hard').length;
+  return hard > 0
+    ? t('Workout structure: {hard} hard parts in {minutes} min', { hard, minutes })
+    : t('Workout structure: an easy run of {minutes} min', { minutes });
+}
+
+/**
+ * The workout as a voice-note wave: about one bar per minute, taller when harder. After the run the
+ * same wave is "played" (lilac). A rest day gets a calm, breathing line instead.
+ */
+function Wave({ segments, played = false }: { segments: StepBarSegment[]; played?: boolean }) {
+  const bars = buildWaveBars(segments);
+  if (bars.length === 0) return null;
   return (
-    <div className="flex h-10 w-full min-w-0 max-w-full gap-1 overflow-hidden" role="img" aria-label={t('Workout structure: {steps}', { steps: segments.map((segment) => segment.label).join(', ') })} data-testid="today-step-bar">
-      {segments.map((segment) => (
-        <span
-          key={segment.key}
-          className="min-w-[2px] rounded-md"
-          style={{ flexGrow: segment.percent, flexBasis: 0, background: segment.kind === 'work' ? 'var(--g-partial)' : 'rgba(147,164,255,0.28)' }}
-          title={segment.label}
-        />
-      ))}
+    <div className="g-wave" data-played={played ? 'true' : undefined} role="img" aria-label={waveLabel(segments)} data-testid="today-step-bar">
+      {bars.map((intensity, index) => <span key={index} data-intensity={intensity} style={{ '--i': index } as CSSProperties} />)}
     </div>
+  );
+}
+
+function CalmWave() {
+  return (
+    <div className="g-wave g-wave-calm" aria-hidden="true">
+      {Array.from({ length: 48 }, (_, index) => <span key={index} style={{ '--i': index } as CSSProperties} />)}
+    </div>
+  );
+}
+
+/** One big light number on the end side: the distance before the run, the score after it. */
+function BigNumber({ value, unit, className }: { value: string; unit?: string; className?: string }) {
+  return (
+    <span className="g-today-big" data-testid="today-big-number">
+      <Ltr className={className}>{value}</Ltr>
+      {unit ? <span className="g-today-big-unit">{unit}</span> : null}
+    </span>
   );
 }
 
@@ -81,34 +100,28 @@ function NextUpLink({ next, onOpen }: { next: NextUp<AthleteWorkoutListItemDto>;
   );
 }
 
-/** "Today" at the top-right; at the top-left the status tag. The "Workout details" link sits at the card's bottom-left. */
-function Header({ chip }: { chip?: ReactNode }) {
+/** "Today" at the top-right; at the top-left the status (or the watch) and the chevron of a tappable card. */
+function Header({ chip, tappable }: { chip?: ReactNode; tappable: boolean }) {
   return (
     <CardHeader id="today-heading" title={t('Today')}>
       {chip}
+      {tappable ? (
+        <span aria-hidden="true" className="g-today-chev">
+          <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
+        </span>
+      ) : null}
     </CardHeader>
   );
 }
 
-function Kpi({ label, value, unit }: { label: string; value: string; unit?: string }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-[var(--g-r-md)] px-2.5 py-2 sm:px-3" style={TILE_STYLE}>
-      <dt className="g-label truncate" style={{ letterSpacing: '0.08em' }}>{label}</dt>
-      <dd className="m-0 flex min-w-0 items-baseline whitespace-nowrap">
-        <Ltr className="text-[clamp(19px,5.2vw,26px)] font-light leading-none tracking-tight">{value}</Ltr>
-        {unit ? <span className="g-unit" style={{ marginInlineStart: 3 }}>{unit}</span> : null}
-      </dd>
-    </div>
-  );
-}
-
+/** "15.00 km  1:20:00  5:20 /km" on one line under the title. */
 function Totals({ overview }: { overview: HomeTodayOverview }) {
   const { totals } = overview;
   return (
-    <dl className="m-0 grid min-w-0 grid-cols-3 gap-2" data-testid="today-totals">
-      <Kpi label={t('Distance')} value={formatDistanceValue(totals.distanceKm)} unit={t('km')} />
-      <Kpi label={t('Time')} value={formatDuration(totals.movingSeconds)} />
-      <Kpi label={t('Avg pace')} value={paceClock(totals.paceSeconds)} unit={t('/km')} />
+    <dl className="g-today-nums" data-testid="today-totals">
+      <div><dt className="sr-only">{t('Distance')}</dt><dd><Ltr>{formatDistanceValue(totals.distanceKm)}</Ltr><span className="g-today-big-unit">{t('km')}</span></dd></div>
+      <div><dt className="sr-only">{t('Time')}</dt><dd><Ltr>{formatDuration(totals.movingSeconds)}</Ltr></dd></div>
+      <div><dt className="sr-only">{t('Avg pace')}</dt><dd><Ltr>{paceClock(totals.paceSeconds)}</Ltr><span className="g-today-big-unit">{t('/km')}</span></dd></div>
     </dl>
   );
 }
@@ -170,33 +183,33 @@ type PlanRowProps = {
   item: TodayPlanItem<AthleteWorkoutListItemDto>;
   primary: boolean;
   stepSegments: StepBarSegment[];
-  delivery: DeliveryStatusUi | null;
   onOpenWorkout: (workout: AthleteWorkoutListItemDto) => void;
   canOpenWorkout: boolean;
 };
 
-/** "9.5 km · about 52 min · Target 4:05" */
-function PlanNumbers({ workout }: { workout: AthleteWorkoutListItemDto }) {
+/** "about 52 min · Target 4:05"; the distance too unless it is the big number. */
+function PlanNumbers({ workout, withDistance }: { workout: AthleteWorkoutListItemDto; withDistance: boolean }) {
   const distanceKm = (workout.distanceMeters ?? 0) / 1000;
   const durationSeconds = workout.durationSeconds ?? 0;
   const target = workout.targetSummary?.trim() || '';
   const parts: ReactNode[] = [];
-  if (distanceKm > 0) parts.push(<span key="d"><Ltr>{formatDistanceValue(distanceKm)}</Ltr><span className="g-unit"> {t('km')}</span></span>);
+  if (withDistance && distanceKm > 0) parts.push(<span key="d"><Ltr>{formatDistanceValue(distanceKm)}</Ltr><span className="g-unit"> {t('km')}</span></span>);
   if (durationSeconds > 0) parts.push(<span key="t">{t('About {time}', { time: formatDuration(durationSeconds) })}</span>);
   if (target) parts.push(<span key="g">{t('Target')} <bdi>{target}</bdi></span>);
   if (parts.length === 0) return null;
   return (
-    <p className="t-small g-sub m-0 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5" data-testid="today-plan-numbers">
-      {parts.map((part, index) => <span key={index} className="inline-flex items-baseline gap-2">{index > 0 ? <span className="g-muted" aria-hidden="true">·</span> : null}{part}</span>)}
+    <p className="t-small g-sub m-0 flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5" data-testid="today-plan-numbers">
+      {parts.map((part, index) => <span key={index} className="inline-flex items-baseline gap-1.5">{index > 0 ? <span className="g-muted" aria-hidden="true">·</span> : null}{part}</span>)}
     </p>
   );
 }
 
-function DeliveryChip({ delivery }: { delivery: DeliveryStatusUi }) {
+/** Whether the workout reached the watch: one quiet word with an icon in the header, not a chip of its own. */
+function DeliveryNote({ delivery }: { delivery: DeliveryStatusUi }) {
   const Icon = delivery.state === 'failed' ? AlertCircle : delivery.state === 'sending' ? Loader2 : Watch;
   return (
     <span
-      className={cn('g-badge', delivery.tone === 'missed' ? 'g-badge-bad' : delivery.tone === 'neutral' ? 'g-badge-neutral' : 'g-badge-planned')}
+      className={cn('g-today-watch', delivery.tone === 'missed' ? 'g-tone-bad' : delivery.tone === 'neutral' ? 'g-muted' : 'g-tone-planned')}
       data-delivery-state={delivery.state}
       title={delivery.hint || undefined}
     >
@@ -206,28 +219,35 @@ function DeliveryChip({ delivery }: { delivery: DeliveryStatusUi }) {
   );
 }
 
-function PlanRow({ item, primary, stepSegments, delivery, onOpenWorkout, canOpenWorkout }: PlanRowProps) {
+function PlanRow({ item, primary, stepSegments, onOpenWorkout, canOpenWorkout }: PlanRowProps) {
   const { workout } = item;
   const title = workout.title?.trim() || t('Planned workout');
-  return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="today-plan" data-plan-state={item.state}>
-      <div className="flex min-w-0 items-start justify-between gap-3">
-        <h3 className={cn('m-0 min-w-0 break-words', primary ? 'g-h2' : 'g-h3')}>{title}</h3>
-        {/* The first plan's tag lives in the card header and its link in the card footer; further plans carry their own. */}
-        {primary || item.state !== 'missed' ? null : (
-          <div className="-my-1 flex shrink-0 items-center gap-2">
-            <StatusChip status="missed" className="shrink-0" />
+  const distanceKm = (workout.distanceMeters ?? 0) / 1000;
+  if (primary) {
+    return (
+      <div className="flex min-w-0 flex-col gap-2.5" data-testid="today-plan" data-plan-state={item.state}>
+        <div className="flex min-w-0 items-end justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h3 className="g-today-title">{title}</h3>
+            <PlanNumbers workout={workout} withDistance={distanceKm <= 0} />
           </div>
-        )}
+          {distanceKm > 0 ? <BigNumber value={formatDistanceValue(distanceKm)} unit={t('km')} /> : null}
+        </div>
+        <Wave segments={stepSegments} />
       </div>
-      <PlanNumbers workout={workout} />
-      {primary ? <StepBar segments={stepSegments} /> : null}
-      {primary && delivery ? <div className="flex min-w-0 flex-wrap items-center gap-2"><DeliveryChip delivery={delivery} /></div> : null}
-      {primary ? null : (
-        <CardFooter>
-          <CardHeaderAction onClick={() => onOpenWorkout(workout)} disabled={!canOpenWorkout}>{t('Workout details')}</CardHeaderAction>
-        </CardFooter>
-      )}
+    );
+  }
+  // A second plan on the same day: one compact row with its own details link.
+  return (
+    <div className="flex min-w-0 items-center justify-between gap-3 border-t border-[var(--g-hair)] pt-2.5" data-testid="today-plan" data-plan-state={item.state}>
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex min-w-0 items-center gap-2">
+          <h3 className="g-h3 m-0 min-w-0 truncate">{title}</h3>
+          {item.state === 'missed' ? <StatusChip status="missed" className="shrink-0" /> : null}
+        </span>
+        <PlanNumbers workout={workout} withDistance />
+      </div>
+      <CardHeaderAction onClick={() => onOpenWorkout(workout)} disabled={!canOpenWorkout}>{t('Workout details')}</CardHeaderAction>
     </div>
   );
 }
@@ -270,10 +290,11 @@ function TodayCardError({ onRetry }: { onRetry?: () => void }) {
 }
 
 /**
- * Home's one "Today" card; it changes with the day:
- *   - before the run: workout name, distance, estimated time, target pace, the structure bar, whether it
- *     reached the watch, and the "Workout details" corner link in the header;
- *   - after the run: the result (Done / Partial / Unplanned), the three numbers, "How was it?";
+ * Home's one "Today" card; it changes with the day and the whole card opens the workout (or the run):
+ *   - before the run: name, time and target, the distance as the one big number, and the wave of the
+ *     workout's structure; whether it reached the watch sits in the header;
+ *   - after the run: the result (Done / Partial / Unplanned), the numbers on one line, the score as the
+ *     big number, the "played" wave, "How was it?" and what comes next;
  *   - a rest day, or no plan at all, as a calm card with what comes next.
  */
 export function TodayCard({
@@ -307,24 +328,34 @@ export function TodayCard({
     : kind === 'done' && detailsRun
       ? () => onOpenResult(detailsRun.activityId, resultTitle || detailsRun.name || t('Run'))
       : undefined;
+  const cardDisabled = kind === 'planned' && !canOpenWorkout;
+  const score = kind === 'done' && singleRun?.linked ? buildExecution(singleRun.score) : null;
+
+  const chip = kind === 'done'
+    ? <StatusChip status={result} />
+    : kind === 'planned' && openPlans[0]?.state === 'missed'
+      ? <StatusChip status="missed" />
+      : kind === 'planned' && delivery
+        ? <DeliveryNote delivery={delivery} />
+        : undefined;
 
   return (
-    <GlassCard as="section" aria-labelledby="today-heading" className="relative flex min-w-0 flex-col gap-4 overflow-hidden" data-today-state={kind} data-testid="today-card">
-      <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundImage: HERO_GLOW }} />
-      <div className="relative flex min-w-0 flex-col gap-4">
-        <Header
-          chip={kind === 'done' ? <StatusChip status={result} /> : kind === 'planned' && openPlans[0]?.state === 'missed' ? <StatusChip status="missed" /> : undefined}
-        />
+    <GlassCard as="section" padding="none" aria-labelledby="today-heading" className="g-milky g-today-card" data-today-state={kind} data-testid="today-card">
+      {/* The whole card opens the workout; the buttons inside sit above this layer. */}
+      {onOpenCard ? (
+        <button type="button" className="g-stretch" onClick={onOpenCard} disabled={cardDisabled} aria-label={t('Workout details')} data-testid="today-open" />
+      ) : null}
+      <div className="g-stretch-body flex min-w-0 flex-col gap-2.5">
+        <Header chip={chip} tappable={Boolean(onOpenCard) && !cardDisabled} />
 
         {kind === 'planned' ? (
-          <div className="flex min-w-0 flex-col gap-4" data-testid="today-plans">
+          <div className="flex min-w-0 flex-col gap-2.5" data-testid="today-plans">
             {openPlans.map((item, index) => (
               <PlanRow
                 key={item.workout.id}
                 item={item}
                 primary={index === 0}
                 stepSegments={stepSegments}
-                delivery={delivery}
                 onOpenWorkout={onOpenWorkout}
                 canOpenWorkout={canOpenWorkout}
               />
@@ -333,19 +364,23 @@ export function TodayCard({
         ) : null}
 
         {kind === 'done' ? (
-          <div className="flex min-w-0 flex-col gap-3" data-testid="today-result">
-            <h3 className="g-h2 m-0 break-words" data-testid="today-status-line">
-              {singleRun || (!hasRuns && resultTitle)
-                ? (resultTitle || t('Unplanned'))
-                : statusLineOf(overview)}
-            </h3>
-            {hasRuns ? <Totals overview={overview} /> : null}
+          <div className="flex min-w-0 flex-col gap-2.5" data-testid="today-result">
+            <div className="flex min-w-0 items-end justify-between gap-3">
+              <div className="flex min-w-0 flex-col gap-1">
+                <h3 className="g-today-title" data-testid="today-status-line">
+                  {singleRun || (!hasRuns && resultTitle)
+                    ? (resultTitle || t('Unplanned'))
+                    : statusLineOf(overview)}
+                </h3>
+                {hasRuns ? <Totals overview={overview} /> : null}
+              </div>
+              {score ? <BigNumber value={score.value} unit={score.unit} className={PLAN_SCORE_TEXT_CLASS[score.tone]} /> : null}
+            </div>
+            {singleRun ? <Wave segments={stepSegments} played /> : null}
             {overview.runs.length > 1 ? <RunTimeline runs={overview.runs} onOpen={onOpenResult} /> : null}
             {(rateId && onRate) || overview.next ? (
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  {rateId && onRate ? <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => onRate(rateId)}>{t('How was it?')}</button> : null}
-                </div>
+                {rateId && onRate ? <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => onRate(rateId)}>{t('How was it?')}</button> : <span />}
                 {overview.next ? <NextUpLink next={overview.next} onOpen={onOpenWorkout} /> : null}
               </div>
             ) : null}
@@ -353,28 +388,25 @@ export function TodayCard({
         ) : null}
 
         {kind === 'rest' ? (
-          <div className="flex min-w-0 items-center gap-3" data-testid="today-empty">
-            <span aria-hidden="true" className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full" style={{ background: 'rgba(147,164,255,0.14)', color: 'var(--g-planned)' }}>
-              {overview.next ? <MoonStar className="h-5 w-5" /> : <Footprints className="h-5 w-5" />}
-            </span>
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <h3 className="g-h3 m-0">{overview.next ? t('Rest day') : t('Nothing planned today')}</h3>
-              <p className="t-small g-sub m-0 break-words">
-                {overview.next ? t('Recovery is part of the plan. Enjoy the rest.') : t('No upcoming workouts from your coach yet.')}
-              </p>
+          <>
+            <div className="flex min-w-0 items-center justify-between gap-3" data-testid="today-empty">
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <h3 className="g-today-title">{overview.next ? t('Rest day') : t('Nothing planned today')}</h3>
+                <p className="t-small g-sub m-0 break-words">
+                  {overview.next ? t('Recovery is part of the plan. Enjoy the rest.') : t('No upcoming workouts from your coach yet.')}
+                </p>
+              </div>
+              <span aria-hidden="true" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: 'rgba(147,164,255,0.13)', color: 'var(--g-planned)' }}>
+                {overview.next ? <MoonStar className="h-[19px] w-[19px]" /> : <Footprints className="h-[19px] w-[19px]" />}
+              </span>
             </div>
-          </div>
+            <CalmWave />
+          </>
         ) : null}
 
         {kind === 'planned' && hasRuns ? <RunTimeline runs={overview.runs} onOpen={onOpenResult} /> : null}
 
         {kind === 'rest' && overview.next ? <NextUpLink next={overview.next} onOpen={onOpenWorkout} /> : null}
-
-        {onOpenCard ? (
-          <CardFooter>
-            <CardHeaderAction onClick={onOpenCard} disabled={kind === 'planned' ? !canOpenWorkout : undefined}>{t('Workout details')}</CardHeaderAction>
-          </CardFooter>
-        ) : null}
       </div>
     </GlassCard>
   );

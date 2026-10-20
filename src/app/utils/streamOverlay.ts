@@ -248,6 +248,8 @@ export interface RouteSample {
   index: number;
   pace: number | null;
   hr: number | null;
+  /** Metres above sea level, when the watch recorded it. */
+  elevation?: number | null;
 }
 
 /** GPS samples with the pace / heart rate at each, thinned. Empty without GPS. */
@@ -258,7 +260,7 @@ export function extractRouteSamples(stream: Pick<WorkoutStreamDto, 'hasGps' | 'p
     if (!finite(point.lat) || !finite(point.lon)) return;
     if (Math.abs(point.lat) > 90 || Math.abs(point.lon) > 180) return;
     if (point.lat === 0 && point.lon === 0) return;
-    samples.push({ lat: point.lat, lon: point.lon, index, pace: pickOverlayValue(point, 'pace'), hr: pickOverlayValue(point, 'hr') });
+    samples.push({ lat: point.lat, lon: point.lon, index, pace: pickOverlayValue(point, 'pace'), hr: pickOverlayValue(point, 'hr'), elevation: pickOverlayValue(point, 'elevation') });
   });
   return samples.length >= 2 ? thin(samples, max) : [];
 }
@@ -301,6 +303,27 @@ export function mainBearing(route: ReadonlyArray<{ lat: number; lon: number }>):
   return best > 0 ? Math.round(bearingDegrees(start, far)) : 0;
 }
 
+/** Metres climbed per kilometre along the samples (ignoring sub-2 m noise); 0 without elevation. */
+export function climbPerKm(samples: ReadonlyArray<RouteSample>): number {
+  let distance = 0;
+  let climb = 0;
+  let base: number | null = null;
+  for (let i = 0; i < samples.length; i += 1) {
+    if (i > 0) distance += haversineMeters(samples[i - 1], samples[i]);
+    const elevation = samples[i].elevation;
+    if (elevation === null || elevation === undefined || !Number.isFinite(elevation)) continue;
+    if (base === null) base = elevation;
+    else if (elevation - base >= 2) {
+      climb += elevation - base;
+      base = elevation;
+    } else if (elevation < base) base = elevation;
+  }
+  return distance > 0 ? climb / (distance / 1000) : 0;
+}
+
+/** Runs that climb at least this much per km open the map in relief mode. */
+export const HILLY_CLIMB_PER_KM = 15;
+
 export function routeBounds(route: ReadonlyArray<{ lat: number; lon: number }>): [[number, number], [number, number]] {
   let minLon = Infinity;
   let minLat = Infinity;
@@ -315,8 +338,8 @@ export function routeBounds(route: ReadonlyArray<{ lat: number; lon: number }>):
   return [[minLon, minLat], [maxLon, maxLat]];
 }
 
-// Slow/low -> fast/high ramps (hex stops).
-const PACE_RAMP = ['#f87171', '#fbbf24', '#4ade80'];
+// Slow/low -> fast/high ramps (hex stops). Pace is milky: teal (slow) -> cream -> the app's lilac (fast).
+export const PACE_RAMP = ['#8fe0d4', '#f3e3a1', '#e3a0ff'];
 const HR_RAMP = ['#60a5fa', '#a98bff', '#f87171'];
 export const ROUTE_PLAIN_COLOR = '#a98bff';
 
@@ -380,7 +403,7 @@ export function buildLineGradient(samples: ReadonlyArray<RouteSample>, mode: Rou
   if (!(total > 0)) return null;
   const values = modeValues(samples, mode);
   const ramp = routeRamp(mode);
-  // Pace: faster (smaller) = greener. HR: higher = redder.
+  // Pace: faster (smaller) = more lilac. HR: higher = redder.
   const toT = (value: number) => (mode === 'pace' ? (legend.high - value) / (legend.high - legend.low) : (value - legend.low) / (legend.high - legend.low));
   let lastColor = rampColor(ramp, 0.5);
   const stops: Array<[number, string]> = [];

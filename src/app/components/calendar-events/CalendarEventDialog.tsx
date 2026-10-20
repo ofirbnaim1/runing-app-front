@@ -16,11 +16,13 @@ import type { Athlete, AthleteGroup } from '../../api/planning-contracts';
 import { getPlanningSession } from '../../planning-session';
 import { DateInputField } from '../DateRangeFields';
 import { DurationField } from '../DurationField';
-import { SegmentedControl } from '../glass';
+import { BottomSheet, ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection, SegmentedControl, SheetFooterStatus } from '../glass';
 import { PlanningNotice } from '../planning/WorkoutStructureBar';
 import { scheduleAthleteName } from '../planning/schedule-dialog-state';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { createAsyncActionGate } from '../../utils/asyncActionGate';
+import { toLocalIsoDay } from '../../utils/coachGlass';
+import { goalDateHint, goalPaceHint } from '../../utils/editSheets.ts';
+import { formatAppDate } from '../../utils/formatters';
 import {
   RACE_PRIORITIES,
   buildEventInput,
@@ -30,16 +32,19 @@ import {
   type EventForm,
 } from './calendar-events';
 
-// Add / edit sheet for a race, note or unavailable span. The coach can aim an event at one athlete, a
-// group or the whole club; an athlete always adds to their own calendar (a race is a suggestion until
-// the coach confirms it). Deleting asks inside the sheet, no browser confirm.
+// Add / edit sheet for a race, note or unavailable span, in the grouped-list language. The coach can aim an
+// event at one athlete, a group or the whole club; an athlete always adds to their own calendar (a race is a
+// suggestion until the coach confirms it). Deleting asks inside the sheet, no browser confirm.
 
-const DISTANCE_PRESETS = ['5', '10', '21.1', '42.2'];
+const DISTANCE_PRESETS = ['5', '10', '21.1', '42.2'] as const;
+const OTHER_DISTANCE = 'other';
 
 export type CalendarEventDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: 'coach' | 'athlete';
+  /** goal: the athlete's "Add goal" sheet, always a race. */
+  variant?: 'event' | 'goal';
   /** The event being edited; null adds a new one. */
   event: CalendarEvent | null;
   /** Day chosen when adding. */
@@ -58,10 +63,21 @@ const TYPE_LABELS: Record<CalendarEventType, () => string> = {
   note: () => t('Note'),
 };
 
+const PRIORITY_HINTS: Record<RacePriority, () => string> = {
+  A: () => t('Race of the season'),
+  B: () => t('Important race'),
+  C: () => t('Training race'),
+};
+
+type RowKey = 'date' | 'endDate' | 'distance' | 'goalTime' | 'priority' | 'notes';
+
+const isPreset = (value: string) => (DISTANCE_PRESETS as readonly string[]).includes(value.trim());
+
 export function CalendarEventDialog({
   open,
   onOpenChange,
   mode,
+  variant = 'event',
   event,
   initialDate,
   initialAthleteId,
@@ -71,20 +87,26 @@ export function CalendarEventDialog({
   onDeleted,
 }: CalendarEventDialogProps) {
   const isCoach = mode === 'coach';
+  const goalSheet = variant === 'goal' && !event;
   const [form, setForm] = useState<EventForm>(() => createEventForm(initialDate));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [openRow, setOpenRow] = useState<RowKey | null>(null);
+  const [otherDistance, setOtherDistance] = useState(false);
   const gateRef = useRef(createAsyncActionGate());
 
   useEffect(() => {
     if (!open) return;
-    setForm(event
+    const next = event
       ? eventToForm(event)
-      : createEventForm(initialDate, initialAthleteId ? { audience: 'athlete', athleteId: initialAthleteId } : {}));
+      : createEventForm(initialDate, initialAthleteId ? { audience: 'athlete', athleteId: initialAthleteId } : {});
+    setForm(next);
     setError('');
     setSaving(false);
     setConfirmDelete(false);
+    setOpenRow(null);
+    setOtherDistance(Boolean(next.distanceKm.trim()) && !isPreset(next.distanceKm));
     // Every opening starts from the given event or day.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, event?.eventId, initialDate, initialAthleteId]);
@@ -144,165 +166,214 @@ export function CalendarEventDialog({
   });
 
   const patch = (next: Partial<EventForm>) => setForm((current) => ({ ...current, ...next }));
+  const toggle = (row: RowKey) => setOpenRow((current) => (current === row ? null : row));
   const isRace = form.type === 'race';
-  const title = editing ? t('Edit event') : t('Add to calendar');
+  const title = editing ? t('Edit event') : goalSheet ? t('Add goal') : t('Add to calendar');
+  const description = goalSheet
+    ? t('A new race waits for your coach to confirm it.')
+    : isCoach
+      ? t('A race, a note or days an athlete is away. It shows on the calendars.')
+      : t('Your coach sees it on your calendar. A race you add waits for your coach to confirm it.');
+  const today = toLocalIsoDay();
+  const distanceChoice = otherDistance ? OTHER_DISTANCE : isPreset(form.distanceKm) ? form.distanceKm.trim() : '';
+  const missingName = form.type !== 'unavailable' && !form.title.trim();
+
+  const footer = confirmDelete ? (
+    <div className="flex w-full min-w-0 flex-col gap-2 rounded-g-md border border-missed/40 bg-missed/10 p-3" role="group" aria-label={t('Confirm delete')}>
+      <p className="m-0 text-sm text-g-text">{t('Delete this event? This cannot be undone.')}</p>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className="g-btn" onClick={() => setConfirmDelete(false)} disabled={saving}>{t('Keep it')}</button>
+        <button type="button" className="g-btn g-btn-accent" onClick={() => void remove()} disabled={saving}>
+          <Trash2 aria-hidden="true" />
+          {saving ? t('Deleting...') : t('Delete')}
+        </button>
+      </div>
+    </div>
+  ) : (
+    <>
+      {editing ? (
+        <button type="button" className="g-btn me-auto" onClick={() => setConfirmDelete(true)} disabled={saving}>
+          <Trash2 aria-hidden="true" />
+          {t('Delete')}
+        </button>
+      ) : missingName ? (
+        <SheetFooterStatus tone="warn">{t('Missing: {field}', { field: t('Name') })}</SheetFooterStatus>
+      ) : null}
+      <button type="button" className="g-btn" onClick={() => onOpenChange(false)} disabled={saving}>{t('Cancel')}</button>
+      {suggested ? (
+        <button type="button" className="g-btn g-btn-accent" onClick={() => void save('confirmed')} disabled={saving}>
+          {saving ? t('Saving...') : t('Confirm race')}
+        </button>
+      ) : (
+        <button type="button" className="g-btn g-btn-accent" onClick={() => void save()} disabled={saving}>
+          {saving ? t('Saving...') : t('Save')}
+        </button>
+      )}
+    </>
+  );
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-md" data-testid="calendar-event-dialog">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription className="text-g-muted">
-            {isCoach
-              ? t('A race, a note or days an athlete is away. It shows on the calendars.')
-              : t('Your coach sees it on your calendar. A race you add waits for your coach to confirm it.')}
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="flex min-w-0 flex-col gap-4">
+    <BottomSheet open={open} onOpenChange={onOpenChange} title={title} description={description} footer={footer} size="md" data-testid="calendar-event-dialog">
+      <div className="g-glist-stack">
+        {goalSheet ? null : (
           <SegmentedControl
             ariaLabel={t('Type')}
             value={form.type}
-            onChange={(type) => patch({ type })}
+            onChange={(type) => { patch({ type }); setOpenRow(null); }}
             options={typeOptions}
-            className="g-seg-touch self-start"
+            className="g-seg-touch g-seg-fill"
           />
+        )}
 
-          <label className="g-field">
-            <span className="g-field-label">{form.type === 'unavailable' ? t('Reason (optional)') : t('Name')}</span>
-            <input
-              className="g-input h-11 text-base"
-              value={form.title}
-              maxLength={80}
-              onChange={(e) => patch({ title: e.target.value })}
-              placeholder={form.type === 'race' ? t('For example: Tel Aviv Half Marathon') : form.type === 'unavailable' ? t('For example: Trip abroad') : t('For example: Sore calf')}
-            />
-          </label>
-
-          <div className={`grid min-w-0 gap-3 ${isRace ? '' : 'sm:grid-cols-2'}`}>
+        <GroupedSection>
+          <GroupedInputRow
+            label={form.type === 'unavailable' ? t('Reason (optional)') : t('Name')}
+            value={form.title}
+            maxLength={80}
+            onChange={(title) => patch({ title })}
+            placeholder={form.type === 'race' ? t('For example: Tel Aviv Half Marathon') : form.type === 'unavailable' ? t('For example: Trip abroad') : t('For example: Sore calf')}
+            className="g-glist-input-wide"
+            data-testid="calendar-event-name"
+          />
+          <GroupedRow
+            label={isRace ? t('Race day') : t('First day')}
+            value={formatAppDate(form.date)}
+            hint={isRace ? goalDateHint(form.date, today) : undefined}
+            open={openRow === 'date'}
+            onToggle={() => toggle('date')}
+          >
             <DateInputField label={isRace ? 'Race day' : 'First day'} value={form.date} onChange={(date) => patch({ date, endDate: form.endDate && form.endDate < date ? '' : form.endDate })} clearable={false} />
-            {!isRace ? (
+          </GroupedRow>
+          {!isRace ? (
+            <GroupedRow
+              label={t('Last day')}
+              value={form.endDate ? formatAppDate(form.endDate) : ''}
+              placeholder={t('Optional')}
+              open={openRow === 'endDate'}
+              onToggle={() => toggle('endDate')}
+            >
               <DateInputField label="Last day (optional)" value={form.endDate} onChange={(endDate) => patch({ endDate })} />
-            ) : null}
-          </div>
-
-          {isRace ? (
-            <>
-              <div className="flex min-w-0 flex-col gap-2">
-                <span className="g-field-label">{t('Priority')}</span>
-                <SegmentedControl
-                  ariaLabel={t('Priority')}
-                  value={form.racePriority}
-                  onChange={(racePriority: RacePriority) => patch({ racePriority })}
-                  options={RACE_PRIORITIES.map((value) => ({ value, label: value }))}
-                  className="g-seg-touch self-start"
-                />
-                <p className="g-small g-muted m-0">{t('A is the main race of the season, B an important one, C a training race.')}</p>
-              </div>
-              <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-                <label className="g-field">
-                  <span className="g-field-label">{t('Distance (km)')}</span>
-                  <input
-                    className="g-input h-11 text-base"
-                    inputMode="decimal"
-                    value={form.distanceKm}
-                    list="calendar-event-distances"
-                    onChange={(e) => patch({ distanceKm: e.target.value.replace(',', '.') })}
-                    placeholder="21.1"
-                  />
-                  <datalist id="calendar-event-distances">
-                    {DISTANCE_PRESETS.map((value) => <option key={value} value={value} />)}
-                  </datalist>
-                </label>
-                <DurationField
-                  label={t('Goal time (optional)')}
-                  value={form.goalTime}
-                  onChange={(goalTime) => patch({ goalTime })}
-                />
-              </div>
-            </>
+            </GroupedRow>
           ) : null}
+        </GroupedSection>
 
-          <label className="g-field">
-            <span className="g-field-label">{t('Notes (optional)')}</span>
-            <textarea className="g-input min-h-20 text-base" rows={3} maxLength={500} value={form.notes} onChange={(e) => patch({ notes: e.target.value })} />
-          </label>
-
-          {isCoach ? (
-            <fieldset className="m-0 flex min-w-0 flex-col gap-1.5 border-0 p-0">
-              <legend className="g-field-label mb-2">{t('Who is it for')}</legend>
-              {([
-                { value: '', label: t('Whole club') },
-                { value: 'athlete', label: t('One athlete') },
-                { value: 'group', label: t('A group') },
-              ] as const).map((option) => (
-                <label
-                  key={option.value || 'club'}
-                  className={`flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-g-md border px-3.5 py-2 ${form.audience === option.value ? 'border-g-accent/50 bg-actual/10' : 'border-g-hair bg-white/[0.03] hover:bg-white/5'}`}
-                >
+        {isRace ? (
+          <GroupedSection title={t('The race')}>
+            <GroupedRow
+              label={t('Distance (km)')}
+              value={form.distanceKm.trim()}
+              placeholder={t('Optional')}
+              open={openRow === 'distance'}
+              onToggle={() => toggle('distance')}
+              data-testid="calendar-event-distance"
+            >
+              <ChoiceChips
+                ariaLabel={t('Distance (km)')}
+                value={distanceChoice}
+                onChange={(choice) => {
+                  if (choice === OTHER_DISTANCE) {
+                    setOtherDistance(true);
+                    if (isPreset(form.distanceKm)) patch({ distanceKm: '' });
+                    return;
+                  }
+                  setOtherDistance(false);
+                  patch({ distanceKm: choice });
+                }}
+                options={[...DISTANCE_PRESETS.map((value) => ({ value, label: value })), { value: OTHER_DISTANCE, label: t('Other') }]}
+              />
+              {otherDistance ? (
+                <label className="flex min-w-0 flex-col gap-1.5">
+                  <span className="g-label">{t('Distance (km)')}</span>
                   <input
-                    type="radio"
-                    name="calendar-event-audience"
-                    checked={form.audience === option.value}
-                    onChange={() => patch({ audience: option.value })}
-                    className="h-4 w-4 shrink-0 accent-[var(--g-accent-strong)]"
+                    className="g-glist-input g-glist-input-wide"
+                    inputMode="decimal"
+                    dir="ltr"
+                    value={form.distanceKm}
+                    onChange={(e) => patch({ distanceKm: e.target.value.replace(',', '.') })}
+                    placeholder="15"
                   />
-                  <span className="min-w-0 flex-1 text-sm text-g-text">{option.label}</span>
                 </label>
-              ))}
+              ) : null}
+            </GroupedRow>
+            <GroupedRow
+              label={t('Goal time')}
+              value={form.goalTime.trim() ? <bdi dir="ltr">{form.goalTime.trim()}</bdi> : ''}
+              placeholder={t('Optional')}
+              hint={goalPaceHint(form.distanceKm, form.goalTime)}
+              open={openRow === 'goalTime'}
+              onToggle={() => toggle('goalTime')}
+            >
+              <DurationField
+                label={t('Goal time (optional)')}
+                value={form.goalTime}
+                onChange={(goalTime) => patch({ goalTime })}
+              />
+            </GroupedRow>
+            <GroupedRow
+              label={t('Priority')}
+              value={`${form.racePriority} · ${PRIORITY_HINTS[form.racePriority]()}`}
+              open={openRow === 'priority'}
+              onToggle={() => toggle('priority')}
+              data-testid="calendar-event-priority"
+            >
+              <ChoiceChips
+                ariaLabel={t('Priority')}
+                variant="cards"
+                value={form.racePriority}
+                onChange={(racePriority: RacePriority) => patch({ racePriority })}
+                options={RACE_PRIORITIES.map((value) => ({ value, label: value, hint: PRIORITY_HINTS[value]() }))}
+              />
+            </GroupedRow>
+          </GroupedSection>
+        ) : null}
+
+        <GroupedSection>
+          <GroupedRow
+            label={t('Notes')}
+            value={form.notes.trim() ? <span className="line-clamp-1 max-w-[12rem] text-start font-normal">{form.notes.trim()}</span> : ''}
+            placeholder={t('Optional')}
+            open={openRow === 'notes'}
+            onToggle={() => toggle('notes')}
+          >
+            <textarea aria-label={t('Notes (optional)')} className="g-glist-textarea" rows={3} maxLength={500} value={form.notes} onChange={(e) => patch({ notes: e.target.value })} />
+          </GroupedRow>
+        </GroupedSection>
+
+        {isCoach ? (
+          <GroupedSection title={t('Who is it for')}>
+            <div className="g-glist-panel pt-3.5">
+              <ChoiceChips
+                ariaLabel={t('Who is it for')}
+                variant="cards"
+                value={form.audience}
+                onChange={(audience) => patch({ audience })}
+                options={[
+                  { value: '' as EventForm['audience'], label: t('Whole club') },
+                  { value: 'athlete' as EventForm['audience'], label: t('One athlete') },
+                  { value: 'group' as EventForm['audience'], label: t('A group') },
+                ]}
+              />
               {form.audience === 'athlete' ? (
-                <AppSelect aria-label={t('Athlete')} className="mt-1" value={form.athleteId} onChange={(next) => patch({ athleteId: next })}>
+                <AppSelect aria-label={t('Athlete')} value={form.athleteId} onChange={(next) => patch({ athleteId: next })}>
                   <option value="">{t('Choose an athlete')}</option>
                   {sortedAthletes.map((athlete) => <option key={athlete.athleteId} value={athlete.athleteId}>{scheduleAthleteName(athlete)}</option>)}
                 </AppSelect>
               ) : null}
               {form.audience === 'group' ? (
-                <AppSelect aria-label={t('Group')} className="mt-1" value={form.groupId} onChange={(next) => patch({ groupId: next })}>
+                <AppSelect aria-label={t('Group')} value={form.groupId} onChange={(next) => patch({ groupId: next })}>
                   <option value="">{t('Choose a group')}</option>
                   {sortedGroups.map((group) => <option key={group.groupId} value={group.groupId}>{group.name}</option>)}
                 </AppSelect>
               ) : null}
-            </fieldset>
-          ) : null}
-
-          {suggested ? (
-            <PlanningNotice tone="info">{t('The athlete suggested this race. Confirm it to keep it on their calendar.')}</PlanningNotice>
-          ) : null}
-          {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
-        </div>
-
-        {confirmDelete ? (
-          <div className="flex min-w-0 flex-col gap-2 rounded-g-md border border-missed/40 bg-missed/10 p-3" role="group" aria-label={t('Confirm delete')}>
-            <p className="m-0 text-sm text-g-text">{t('Delete this event? This cannot be undone.')}</p>
-            <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" className="g-btn" onClick={() => setConfirmDelete(false)} disabled={saving}>{t('Keep it')}</button>
-              <button type="button" className="g-btn g-btn-accent" onClick={() => void remove()} disabled={saving}>
-                <Trash2 aria-hidden="true" />
-                {saving ? t('Deleting...') : t('Delete')}
-              </button>
             </div>
-          </div>
-        ) : (
-          <DialogFooter className="gap-2">
-            {editing ? (
-              <button type="button" className="g-btn me-auto" onClick={() => setConfirmDelete(true)} disabled={saving}>
-                <Trash2 aria-hidden="true" />
-                {t('Delete')}
-              </button>
-            ) : null}
-            <button type="button" className="g-btn" onClick={() => onOpenChange(false)} disabled={saving}>{t('Cancel')}</button>
-            {suggested ? (
-              <button type="button" className="g-btn g-btn-accent" onClick={() => void save('confirmed')} disabled={saving}>
-                {saving ? t('Saving...') : t('Confirm race')}
-              </button>
-            ) : (
-              <button type="button" className="g-btn g-btn-accent" onClick={() => void save()} disabled={saving}>
-                {saving ? t('Saving...') : t('Save')}
-              </button>
-            )}
-          </DialogFooter>
-        )}
-      </DialogContent>
-    </Dialog>
+          </GroupedSection>
+        ) : null}
+
+        {suggested ? (
+          <PlanningNotice tone="info">{t('The athlete suggested this race. Confirm it to keep it on their calendar.')}</PlanningNotice>
+        ) : null}
+        {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
+      </div>
+    </BottomSheet>
   );
 }

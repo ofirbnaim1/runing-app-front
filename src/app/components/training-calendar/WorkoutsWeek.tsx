@@ -4,10 +4,9 @@ import { getLocale, t } from '../../i18n/i18n.ts';
 import type { AthleteWeek, WeekDay, WeekEntry } from '../../utils/athleteWeek.ts';
 import { formatDuration, formatPaceText } from '../../utils/formatters';
 import { EMPTY_METRIC } from '../../utils/formatters';
-import { cn } from '../ui/utils';
 import { kmText } from './calendar-week-model.ts';
 import { getEntryTitle } from './TrainingCalendarCell';
-import { buildWeekRings, getNodeKind, ringFraction, splitDayEntries, type NodeKind } from './workouts-screen-model.ts';
+import { buildWeekRings, getNodeKind, groupWeekDays, ringFraction, splitDayEntries, type NodeKind, type WeekDayGroup } from './workouts-screen-model.ts';
 
 function parseKey(dayKey: string) {
   const [year, month, day] = dayKey.split('-').map(Number);
@@ -151,23 +150,51 @@ type WeekTimelineProps = {
   onOpenRun: (entry: WeekEntry, activityId?: string) => void;
 };
 
+/** "Today · Tue 20 Oct" for the today divider. */
+function formatTodayHeading(dayKey: string): string {
+  const label = new Intl.DateTimeFormat(getLocale(), { weekday: 'short', day: 'numeric', month: 'numeric' }).format(parseKey(dayKey));
+  return `${t('Today')} · ${label}`;
+}
+
+function groupHeading(group: WeekDayGroup, hasToday: boolean): ReactNode {
+  if (group.key === 'today') return formatTodayHeading(group.days[0].dayKey);
+  if (group.key === 'past') return group.km > 0 ? t('Ran {km} km so far', { km: kmText(group.km) }) : t('So far');
+  const label = hasToday ? t('Coming up this week') : t('Coming up');
+  return group.km > 0 ? <>{label} · <Num>{`~${kmText(group.km)}`}</Num> {t('km')}</> : label;
+}
+
 /**
- * The week as a journal on a time axis: a date column, an empty status circle on the axis, and the
- * workout. The line is solid up to today and dashed after it. Only today is a card (date + workout);
- * the other days are plain rows. No tags: the type is in the name and the state is in the circle.
+ * The week in three parts with quiet dividers, like the weeks of the list view: what was run so far,
+ * today (the divider in the accent colour) and what is still planned. Every day is one row of the same
+ * height: the date, the workout and its facts, the empty status circle at the end. Rest days are folded
+ * into one line under their part. No tags: the type is in the name and the state is in the circle.
  */
 export function WeekTimeline({ week, details, onOpenPlan, onOpenRun }: WeekTimelineProps) {
   const open = (entry: WeekEntry) => (entry.actual ? onOpenRun(entry) : onOpenPlan(entry));
+  const groups = groupWeekDays(week);
+  const hasToday = groups.some((group) => group.key === 'today');
   return (
-    <ol className="g-tl" aria-label={t('Day by day')} data-testid="week-timeline">
-      {week.days.map((day) => (
-        <TimelineDay key={day.dayKey} day={day} details={details} onOpen={open} onOpenRun={onOpenRun} />
+    <div className="g-wg" aria-label={t('Day by day')} data-testid="week-timeline">
+      {groups.map((group) => (
+        <section key={group.key} className="g-wg-part" data-part={group.key} aria-label={group.key === 'today' ? t('Today') : undefined}>
+          <h3 className="g-lr-week g-wg-head" data-part={group.key}><span>{groupHeading(group, hasToday)}</span></h3>
+          <ol className="g-wg-rows">
+            {group.days.map((day) => (
+              <WeekDayRow key={day.dayKey} day={day} details={details} onOpen={open} onOpenRun={onOpenRun} />
+            ))}
+          </ol>
+          {group.restDays.length > 0 ? (
+            <p className="g-wg-rest" data-testid="week-rest-day">
+              ☾ {t('Rest')}: {group.restDays.map((day) => formatWeekdayShort(day.dayKey)).join(', ')}
+            </p>
+          ) : null}
+        </section>
       ))}
-    </ol>
+    </div>
   );
 }
 
-function TimelineDay({ day, details, onOpen, onOpenRun }: {
+function WeekDayRow({ day, details, onOpen, onOpenRun }: {
   day: WeekDay;
   details: Record<string, AssignedWorkout>;
   onOpen: (entry: WeekEntry) => void;
@@ -176,7 +203,6 @@ function TimelineDay({ day, details, onOpen, onOpenRun }: {
   const { planned, extra } = splitDayEntries(day);
   const [main, ...restPlanned] = planned.length > 0 ? planned : extra;
   const subs = planned.length > 0 ? [...restPlanned, ...extra] : extra.slice(1);
-  const future = !day.isPast && !day.isToday;
   const today = day.isToday;
   const kind = main ? getNodeKind(main) : null;
   const detail = main?.assignedWorkoutId ? details[main.assignedWorkoutId] : undefined;
@@ -186,34 +212,34 @@ function TimelineDay({ day, details, onOpen, onOpenRun }: {
   return (
     <li
       id={`week-day-${day.dayKey}`}
-      className={cn('g-tli', today && 'g-today-card')}
-      data-future={future || today ? 'true' : undefined}
+      className="g-wr"
+      data-future={!day.isPast && !today ? 'true' : undefined}
+      data-today={today ? 'true' : undefined}
       data-testid="week-day"
       data-day={day.dayKey}
       aria-current={today ? 'date' : undefined}
     >
-      <div className="g-tl-date">
+      <div className="g-wr-date" aria-hidden={today ? true : undefined}>
         <b>{date.getDate()}</b>
-        <span>{today ? t('Today') : formatWeekdayShort(day.dayKey)}</span>
-      </div>
-      <div className="g-tl-axis">
-        {kind ? <StatusNode kind={kind} label={nodeLabel(kind)} /> : <span className="g-tl-moon" aria-hidden="true">☾</span>}
+        <span>{formatWeekdayShort(day.dayKey)}</span>
       </div>
       {main ? (
-        <div className="g-tl-body">
-          <div className="g-tl-head">
-            <button type="button" className="g-tl-row" onClick={() => onOpen(main)} data-testid="week-entry-row" data-state={main.state}>
-              <span className="g-tl-name">{mainTitle}</span>
-              {!today ? <EntryFacts entry={main} /> : null}
-            </button>
-            {today ? (
-              <button type="button" className="g-tl-link" onClick={() => onOpen(main)} aria-label={`${t('Workout details')}: ${mainTitle}`}>
-                {t('Workout details')} ›
-              </button>
-            ) : null}
-          </div>
-          {today ? <EntryFacts entry={main} /> : null}
-          {note ? <p className="g-tl-why line-clamp-2" data-testid="week-coach-note">{note}</p> : null}
+        <div className="g-wr-body">
+          <button
+            type="button"
+            className="g-wr-main"
+            onClick={() => onOpen(main)}
+            aria-label={`${t('Workout details')}: ${mainTitle}`}
+            data-testid="week-entry-row"
+            data-state={main.state}
+          >
+            <span className="g-wr-text">
+              <span className="g-wr-name">{mainTitle}</span>
+              <EntryFacts entry={main} />
+              {note ? <span className="g-wr-note" data-testid="week-coach-note">{note}</span> : null}
+            </span>
+            {kind ? <StatusNode kind={kind} label={nodeLabel(kind)} /> : null}
+          </button>
           {subs.map((entry) => (
             <button
               key={entry.id}
@@ -222,14 +248,14 @@ function TimelineDay({ day, details, onOpen, onOpenRun }: {
               onClick={() => (entry.state === 'extra' ? onOpenRun(entry) : onOpen(entry))}
               data-testid="week-sub-row"
             >
-              <StatusNode kind={getNodeKind(entry)} size="sm" label={nodeLabel(getNodeKind(entry))} />
               <span className="g-tl-sub-name">{getEntryTitle(entry)}</span>
               {entry.actual && entry.actual.km > 0 ? <span className="g-tl-sub-km"><Num>{kmText(entry.actual.km)}</Num> {t('km')}</span> : null}
+              <StatusNode kind={getNodeKind(entry)} size="sm" label={nodeLabel(getNodeKind(entry))} />
             </button>
           ))}
         </div>
       ) : (
-        <div className="g-tl-body g-tl-rest" data-testid="week-rest-day">{t('Rest')}</div>
+        <div className="g-wr-body g-tl-rest" data-testid="week-rest-day">☾ {t('Rest')}</div>
       )}
     </li>
   );

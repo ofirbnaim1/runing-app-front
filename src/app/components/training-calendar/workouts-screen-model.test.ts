@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WeekDay, WeekEntry } from '../../utils/athleteWeek.ts';
-import { buildWeekRings, getDayKind, getMonthCellNode, getMonthDayCell, getNodeKind, groupByMonth, summarizeMonthPlan, isKeyWorkoutTitle, nodeKindFromStatus, ringFraction, splitDayEntries, summarizeMonth } from './workouts-screen-model.ts';
+import { buildWeekRings, getDayKind, getMonthCellNode, getMonthDayCell, getNodeKind, groupByMonth, groupWeekDays, summarizeMonthPlan, isKeyWorkoutTitle, nodeKindFromStatus, ringFraction, splitDayEntries, summarizeMonth } from './workouts-screen-model.ts';
 
 function entry(patch: Partial<WeekEntry>): WeekEntry {
   return {
@@ -161,4 +161,35 @@ test('the month overview sums the whole plan and splits the run km by type', () 
   assert.equal(overview.sessions, 2);
   assert.equal(overview.doneSessions, 2);
   assert.deepEqual(overview.byKind, [{ kind: 'easy', km: 8 }, { kind: 'long', km: 16 }, { kind: 'unplanned', km: 5 }]);
+});
+
+test('the week splits into run so far, today and still planned; rest days leave the rows', () => {
+  const past = (dayKey: string, entries: WeekEntry[]) => ({ ...day(dayKey, entries), isPast: true });
+  const groups = groupWeekDays({
+    days: [
+      past('2026-10-18', [entry({ state: 'done', plannedKm: 10, actual: run(10.4) })]),
+      past('2026-10-19', [entry({ state: 'done', plannedKm: 8, actual: run(11.4), moreRuns: [run(1)] })]),
+      day('2026-10-20', [entry({ state: 'today', plannedKm: 12 })], true),
+      day('2026-10-21', []),
+      day('2026-10-22', [entry({ state: 'upcoming', plannedKm: 13 })]),
+      day('2026-10-23', [entry({ state: 'cancelled', plannedKm: 6 })]),
+      day('2026-10-24', [entry({ state: 'upcoming', plannedKm: 14 })]),
+    ],
+  });
+  assert.deepEqual(groups.map((group) => group.key), ['past', 'today', 'future']);
+  assert.equal(groups[0].km, 22.8);
+  assert.equal(groups[1].days.length, 1);
+  assert.equal(groups[2].km, 27);
+  assert.deepEqual(groups[2].restDays.map((item) => item.dayKey), ['2026-10-21']);
+  assert.equal(groups[2].days.length, 3);
+});
+
+test('a rest today still shows as today; a week before today is one part', () => {
+  const restToday = groupWeekDays({ days: [day('2026-10-20', [], true)] });
+  assert.equal(restToday[0].key, 'today');
+  assert.equal(restToday[0].days.length, 1);
+  const pastWeek = groupWeekDays({ days: [{ ...day('2026-10-11', []), isPast: true }, { ...day('2026-10-12', [entry({ state: 'done', actual: run(8) })]), isPast: true }] });
+  assert.equal(pastWeek.length, 1);
+  assert.equal(pastWeek[0].km, 8);
+  assert.equal(pastWeek[0].restDays.length, 1);
 });
