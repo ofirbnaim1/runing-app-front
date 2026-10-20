@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { isKeyboardField } from '../components/shell/keyboard-field.ts';
+import { isKeyboardField, isKeyboardOpen } from '../components/shell/keyboard-field.ts';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
@@ -45,6 +45,17 @@ test('the bottom nav steps aside while a text field has focus', () => {
   assert.equal(isKeyboardField(field('TEXTAREA')), true);
   assert.equal(isKeyboardField(field('BUTTON')), false);
   assert.equal(isKeyboardField(null), false);
+});
+
+test('the bottom nav comes back once the keyboard closes, even if the field keeps focus', () => {
+  const nav = read('src/app/components/BottomNav.tsx');
+  assert.match(nav, /visualViewport/);
+  assert.match(nav, /isConnected/);
+  assert.match(nav, /\[pathname\]/);
+  assert.equal(isKeyboardOpen(true, 400, 800), true);
+  assert.equal(isKeyboardOpen(true, 760, 800), false); // keyboard dismissed, field still focused / browser bar only
+  assert.equal(isKeyboardOpen(false, 400, 800), false);
+  assert.equal(isKeyboardOpen(true, null, 0), true);
 });
 
 test('structure bars condense and clip so a many-step workout never widens the page', () => {

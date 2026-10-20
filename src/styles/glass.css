@@ -108,13 +108,14 @@
   --g-content-left: calc(var(--g-rail-left) + var(--g-rail-width) + 32px);
   --g-shell-top: 28px;
   --g-topbar-height: 72px;
-  /* Nav dock items: icon + visible label. --g-dock-item is the item (and dock content) height; the
-     width comes from the item count (BottomNav sets --g-dock-count) so 5-6 items fit 360px. */
-  --g-dock-item: 54px;
-  --g-dock-item-max: 72px;
-  --g-dock-pad: 6px;
+  /* Bottom tab bar items: icon + visible label. --g-dock-item is the item height and --g-dock-pad the bar's
+     padding above and below it; --g-dock-bottom is what sits under the bar (the home-indicator inset), so
+     anything floating above the bar adds the three. Items share the full width. */
+  --g-dock-item: 52px;
+  --g-dock-item-max: 96px;
+  --g-dock-pad: 4px;
   --g-dock-gap: 2px;
-  --g-dock-bottom: calc(12px + env(safe-area-inset-bottom));
+  --g-dock-bottom: env(safe-area-inset-bottom);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1059,26 +1060,58 @@ body::after {
     height: 56px;
   }
 
-  /* Bottom nav dock (mobile / tablet) */
-  .g-nav-dock {
+  /* Bottom tab bar (mobile / tablet): milky glass pinned edge to edge, not floating. A hairline and a soft
+     top highlight part it from the content; the home-indicator inset is padding inside the glass. */
+  .g-tabbar {
     pointer-events: auto;
-    transition: opacity 0.15s ease, transform 0.2s ease;
     display: flex;
+    justify-content: space-around;
     gap: var(--g-dock-gap);
-    padding: var(--g-dock-pad);
-    border-radius: 24px;
-    max-width: calc(100vw - 24px);
+    width: 100%;
+    padding: var(--g-dock-pad) max(8px, env(safe-area-inset-right)) calc(var(--g-dock-pad) + var(--g-dock-bottom)) max(8px, env(safe-area-inset-left));
+    border: 0;
+    border-top: 1px solid var(--g-hair);
+    border-radius: 0;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0.035) 100%), rgba(15, 14, 19, 0.72);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 -12px 32px rgba(0, 0, 0, 0.32);
+    transition: opacity 0.15s ease;
   }
 
-  /* Share the width the phone leaves (24px page inset, dock padding, gaps) between the items. */
-  .g-nav-dock .g-nav-link {
-    width: min(
-      var(--g-dock-item-max),
-      calc((100vw - 24px - 2 * var(--g-dock-pad) - (var(--g-dock-count, 5) - 1) * var(--g-dock-gap)) / var(--g-dock-count, 5))
-    );
-    height: var(--g-dock-item);
-    border-radius: 18px;
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .g-tabbar { background: rgba(22, 20, 28, 0.97); }
   }
+
+  .g-tabbar .g-nav-link {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: var(--g-dock-item-max);
+    height: var(--g-dock-item);
+    border-radius: 14px;
+  }
+
+  /* The current tab: lilac icon and label under a short glowing line on the bar's top edge, no filled tile. */
+  .g-tabbar .g-nav-link.is-on,
+  .g-tabbar .g-nav-link[aria-current='page'] {
+    background: transparent;
+    color: var(--g-accent);
+    box-shadow: none;
+  }
+
+  .g-tabbar .g-nav-link.is-on::before,
+  .g-tabbar .g-nav-link[aria-current='page']::before {
+    content: '';
+    position: absolute;
+    top: calc(-1 * var(--g-dock-pad) - 1px);
+    inset-inline: 0;
+    margin-inline: auto;
+    width: 24px;
+    height: 3px;
+    border-radius: 0 0 3px 3px;
+    background: var(--g-grad);
+    box-shadow: 0 0 10px rgba(227, 160, 255, 0.55);
+  }
+
+  .g-tabbar .g-nav-link:active { background: rgba(255, 255, 255, 0.06); }
 
   @media (min-width: 1024px) {
     .g-shell {
@@ -1228,7 +1261,7 @@ body::after {
 /* Legacy-screen compatibility (unlayered on purpose)                  */
 /* ------------------------------------------------------------------ */
 
-/* Room under the content for the labelled nav dock (beats the 5rem default in index.css). */
+/* Room under the content for the bottom tab bar (beats the 5rem default in index.css). */
 @media (max-width: 1023.98px) {
   .g-shell.app-shell-with-bottom-nav {
     padding-bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad) + 16px);
