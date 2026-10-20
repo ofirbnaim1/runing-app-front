@@ -8,7 +8,7 @@ import type { GarminConnectionStatusDto } from '../api/contracts';
 import { LoadingState } from '../components/LoadingState';
 import { GlassCard } from '../components/glass';
 import { useSession } from '../session-provider';
-import { APP_NAME } from '../brand';
+import { appName } from '../brand';
 import { t, tk } from '../i18n/i18n.ts';
 import {
   GARMIN_CONNECT_TIMEOUT_CODE,
@@ -104,7 +104,7 @@ export function GarminLoading() {
         <GlassCard as="section" padding="lg" className="flex min-w-0 flex-col items-center gap-4 text-center" role="alert">
           <GarminStateIcon tone="missed"><AlertCircle /></GarminStateIcon>
           <h1 className="g-h2 m-0">{t('Please sign in again')}</h1>
-          <p className="g-sub m-0">{t('Sign in to {app}, then connect Garmin again.', { app: APP_NAME })}</p>
+          <p className="g-sub m-0">{t('Sign in to {app}, then connect Garmin again.', { app: appName() })}</p>
           <button type="button" onClick={() => navigate('/login')} className="g-btn g-btn-accent">
             {t('Back to login')}
           </button>

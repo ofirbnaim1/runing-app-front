@@ -7,7 +7,7 @@ import { GlassPasswordInput } from '../components/auth/GlassPasswordInput';
 import { hasCoachWorkspace, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 import { toApiError } from '../api/client';
 import { isRejectedLogin, LOGIN_FAILED_MESSAGE, loginThrottledMessage } from '../utils/loginFailure';
-import { APP_NAME } from '../brand';
+import { appName } from '../brand';
 import { findLoginProblem, readLoginCredentials } from '../utils/loginForm';
 import { t, tk } from '../i18n/i18n.ts';
 import { GlassCard } from '../components/glass';
@@ -83,11 +83,11 @@ export function Login() {
         </div>
 
         {/* Hero: desktop only */}
-        <section className="hidden min-w-0 flex-col gap-9 lg:flex" aria-label={t('About {app}', { app: APP_NAME })}>
+        <section className="hidden min-w-0 flex-col gap-9 lg:flex" aria-label={t('About {app}', { app: appName() })}>
           <AuthBrand to="/welcome" className="self-start" />
           <AuthHeadline className="text-[64px]" />
           <p className="g-sub m-0 max-w-[520px] text-[17px] leading-relaxed">
-            {t('Coaches build and assign structured workouts. Athletes run them, Garmin syncs the result, and {app} shows planned against actual, step by step.', { app: APP_NAME })}
+            {t('Coaches build and assign structured workouts. Athletes run them, Garmin syncs the result, and {app} shows planned against actual, step by step.', { app: appName() })}
           </p>
           <ul className="m-0 grid list-none grid-cols-3 gap-4 p-0">
             {FEATURES.map(({ title, body, icon: Icon, color }) => (

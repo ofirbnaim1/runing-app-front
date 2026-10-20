@@ -1,5 +1,5 @@
 import type { GarminConnectionStatusDto } from '../api/contracts';
-import { APP_NAME } from '../brand.ts';
+import { appName } from '../brand.ts';
 import { t, tk } from '../i18n/i18n.ts';
 
 export const GARMIN_CONNECT_PATH = '/connect-garmin';
@@ -41,7 +41,7 @@ export function resolveGarminConnectionUi(
       settingsStatus: t('Garmin connected'),
       description: status === 'syncing'
         ? t('Garmin is connected and workout sync is getting ready.')
-        : t('Garmin is connected and completed workouts can sync to {app}.', { app: APP_NAME }),
+        : t('Garmin is connected and completed workouts can sync to {app}.', { app: appName() }),
     };
   }
 
@@ -66,7 +66,7 @@ export function resolveGarminConnectionUi(
     actionLabel: t('Connect Garmin'),
     homeTitle: t('Connect Garmin'),
     settingsStatus: t('Garmin is not connected'),
-    description: t('Connect Garmin to sync completed workouts with {app}.', { app: APP_NAME }),
+    description: t('Connect Garmin to sync completed workouts with {app}.', { app: appName() }),
   };
 }
 

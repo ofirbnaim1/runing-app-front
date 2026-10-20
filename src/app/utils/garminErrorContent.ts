@@ -1,4 +1,4 @@
-import { APP_NAME } from '../brand.ts';
+import { appName } from '../brand.ts';
 import { t, tk } from '../i18n/i18n.ts';
 import { GARMIN_CONNECT_TIMEOUT_CODE } from './garminConnectWait.ts';
 
@@ -21,7 +21,7 @@ export type GarminErrorContent = {
 // Arguments are English keys (wrap them in tk()); the getters translate on every read so the
 // content follows the active language while keeping one stable object per error.
 function content(title: string, reason: string, fix: string, actionLabel: string, tone: GarminErrorContent['tone'] = 'missed'): GarminErrorContent {
-  const params = { app: APP_NAME };
+  const params = { app: appName() };
   return {
     get title() { return t(title, params); },
     get reason() { return t(reason, params); },

@@ -112,60 +112,82 @@ input[data-date-input='true']::-webkit-date-and-time-value,
   overflow-x: hidden;
 }
 
-.loading-pulse-visual {
-  position: relative;
-  margin: 0 auto;
-  height: 2.4rem;
-  width: 5rem;
+/* L6, the brand loader: a runner running in place over flowing lane lines (BrandRunner.tsx).
+   Faces right; mirrored in RTL so he runs toward the reading direction. */
+.rc-fig { overflow: visible; filter: drop-shadow(0 0 5px rgba(227, 160, 255, 0.55)); }
+.rc-fig * { transform-box: view-box; }
+.rc-fig line { stroke: var(--g-accent-soft); stroke-width: 4.2; stroke-linecap: round; fill: none; }
+.rc-fig .rc-head { fill: var(--g-accent-soft); }
+.rc-fig .rc-back line { stroke: var(--g-accent-strong); opacity: 0.75; }
+.rc-fig .rc-body { animation: rc-bob 0.32s ease-in-out infinite alternate; }
+.rc-fig .rc-thigh { transform-origin: 18px 32px; animation: rc-thigh 0.64s linear infinite; }
+.rc-fig .rc-shin { transform-origin: 18px 43px; animation: rc-shin 0.64s linear infinite; }
+.rc-fig .rc-arm { transform-origin: 22px 16px; animation: rc-arm 0.64s linear infinite; }
+.rc-fig .rc-back .rc-thigh, .rc-fig .rc-back .rc-shin, .rc-fig .rc-back .rc-arm { animation-delay: -0.32s; }
+@keyframes rc-bob { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
+@keyframes rc-thigh { 0% { transform: rotate(-42deg); } 50% { transform: rotate(30deg); } 100% { transform: rotate(-42deg); } }
+@keyframes rc-shin { 0% { transform: rotate(15deg); } 20% { transform: rotate(25deg); } 50% { transform: rotate(95deg); } 70% { transform: rotate(110deg); } 85% { transform: rotate(40deg); } 100% { transform: rotate(15deg); } }
+@keyframes rc-arm { 0% { transform: rotate(38deg); } 50% { transform: rotate(-38deg); } 100% { transform: rotate(38deg); } }
+
+.rc-runner { position: relative; display: inline-flex; flex-shrink: 0; align-items: flex-end; justify-content: center; }
+[dir='rtl'] .rc-runner { transform: scaleX(-1); }
+.rc-runner .rc-fig { position: relative; z-index: 1; }
+.rc-runner-md { width: 6rem; height: 4.5rem; }
+.rc-runner-md .rc-fig { width: 2.4rem; height: 3.6rem; margin-bottom: 0.6rem; }
+.rc-runner-sm { width: 1.75rem; height: 1.5rem; }
+.rc-runner-sm .rc-fig { width: 0.9rem; height: 1.35rem; margin-bottom: 0.15rem; filter: none; }
+/* Thicker strokes keep the small figure readable. */
+.rc-runner-sm .rc-fig line { stroke-width: 5.6; }
+.rc-runner-ground {
+  position: absolute; inset-inline: 0; bottom: 0.4rem; height: 0.6rem; overflow: hidden;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent);
 }
+.rc-runner-ground::before, .rc-runner-ground::after { content: ''; position: absolute; left: 0; width: 200%; animation: rc-flow 0.5s linear infinite; }
+.rc-runner-ground::before { top: 0; height: 3px; border-radius: 2px; opacity: 0.9; background: repeating-linear-gradient(90deg, var(--g-accent) 0 18px, transparent 18px 28px); }
+.rc-runner-ground::after { top: 7px; height: 1px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.25) 0 6px, transparent 6px 14px); }
+.rc-runner-sm .rc-runner-ground { bottom: 0; height: 0.25rem; }
+.rc-runner-sm .rc-runner-ground::before { height: 2px; background: repeating-linear-gradient(90deg, var(--g-accent) 0 7px, transparent 7px 11px); animation-name: rc-flow-sm; }
+.rc-runner-sm .rc-runner-ground::after { display: none; }
+@keyframes rc-flow { from { transform: translateX(0); } to { transform: translateX(-28px); } }
+@keyframes rc-flow-sm { from { transform: translateX(0); } to { transform: translateX(-11px); } }
+.rc-runner-glow { position: absolute; bottom: 0.25rem; width: 70%; height: 0.9rem; border-radius: 50%; background: radial-gradient(closest-side, rgba(193, 119, 255, 0.4), transparent); }
+.rc-runner-sm .rc-runner-glow { display: none; }
 
-.loading-pulse-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
+/* Loaders appear only after 250ms, so a fast load never flashes one. */
+.rc-delayed { opacity: 0; animation: rc-appear 0.2s ease-out 0.25s forwards; }
+@keyframes rc-appear { to { opacity: 1; } }
+
+/* P2 top progress bar while a screen's content loads (TopLoadingBar.tsx). */
+.rc-topbar {
+  position: fixed; inset-inline: 0; top: 0; z-index: 90; height: 2px; overflow: hidden; pointer-events: none;
+  padding-top: env(safe-area-inset-top);
 }
-
-.loading-pulse-baseline {
-  stroke: rgba(227, 160, 255, 0.18);
-  stroke-width: 2.5;
-  stroke-linecap: round;
+.rc-topbar::before {
+  content: ''; position: absolute; bottom: 0; height: 2px; width: 40%; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--g-accent-strong), var(--g-accent-soft));
+  box-shadow: 0 0 8px rgba(193, 119, 255, 0.6);
+  animation: rc-topbar 1.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+@keyframes rc-topbar { from { inset-inline-start: -40%; } to { inset-inline-start: 100%; } }
 
-.loading-pulse-line {
-  stroke: var(--g-accent);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 8px rgba(193, 119, 255, 0.45));
-  stroke-dasharray: 120;
-  stroke-dashoffset: 120;
-  animation: loading-pulse-trace 1.4s ease-in-out infinite;
+/* N1 boot splash: the runner writes the app name (BrandSplash.tsx). */
+.rc-splash {
+  position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
+  padding: 0 1rem; background: var(--g-bg); transition: opacity 0.25s ease-out;
 }
-
-@keyframes loading-pulse-trace {
-  0% {
-    stroke-dashoffset: 120;
-    opacity: 0.45;
-  }
-
-  45% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-
-  100% {
-    stroke-dashoffset: -120;
-    opacity: 0.45;
-  }
-}
+.rc-splash[data-leaving='true'] { opacity: 0; pointer-events: none; }
+.rc-reveal { display: block; width: min(20rem, 82vw); height: auto; overflow: visible; }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-pulse-line {
-    animation: none;
-    stroke-dashoffset: 0;
-  }
+  .rc-fig *, .rc-runner-ground::before, .rc-runner-ground::after { animation: none !important; }
+  .rc-fig .rc-front .rc-thigh { transform: rotate(-40deg); }
+  .rc-fig .rc-back .rc-thigh { transform: rotate(30deg); }
+  .rc-fig .rc-front .rc-shin { transform: rotate(15deg); }
+  .rc-fig .rc-back .rc-shin { transform: rotate(95deg); }
+  .rc-fig .rc-front .rc-arm { transform: rotate(38deg); }
+  .rc-fig .rc-back .rc-arm { transform: rotate(-38deg); }
+  .rc-topbar::before { animation: none; inset-inline-start: 0; width: 100%; opacity: 0.6; }
 }
 
 /* Indeterminate progress bar (Garmin first sync). Static when the user prefers reduced motion. */

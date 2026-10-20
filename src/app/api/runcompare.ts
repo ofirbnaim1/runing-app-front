@@ -207,6 +207,12 @@ export async function saveClubLogo(objectKey: string) {
   return response.data;
 }
 
+/** Owner / admin only. Empty restores the default app name. */
+export async function saveClubAppName(appName: string) {
+  const response = await apiClient.put<ClubBrandingDto>('/api/club/branding/app-name', { appName });
+  return response.data;
+}
+
 export async function deleteClubLogo() {
   const response = await apiClient.delete<ClubBrandingDto>('/api/club/branding/logo');
   return response.data;
