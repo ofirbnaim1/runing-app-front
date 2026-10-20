@@ -91,6 +91,8 @@ export interface AuthMeDto {
   /** S10-02. Absent or null: no gate (coaches, or enforcement is off). */
   healthDeclaration?: HealthDeclarationGateDto | null;
   isGlobalOwner?: boolean;
+  /** The saved-accounts switcher is on for this user (the global owner, or an athlete the owner turned it on for). */
+  canSwitchAccounts?: boolean;
   user: AuthUserDto;
   role: string;
   permissions: string[];

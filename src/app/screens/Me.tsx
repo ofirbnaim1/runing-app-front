@@ -173,7 +173,7 @@ export function Me() {
       <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} collapsible defaultOpen={false} />
       {(role === 'owner' || role === 'admin') && authContext?.club?.clubId ? <AppNameCard /> : null}
       {!isAthlete && authContext?.club?.clubId ? <ClubLogoCard /> : null}
-      <MeAccountsCard currentEmail={authContext?.user?.email} onSwitch={switchAccount} onAdd={addAccount} />
+      {authContext?.canSwitchAccounts ? <MeAccountsCard currentEmail={authContext?.user?.email} onSwitch={switchAccount} onAdd={addAccount} /> : null}
       <MeAccountCard
         onSignOut={() => void handleSignOut()}
         showGarmin={isAthlete}

@@ -27,4 +27,9 @@ export const athleteViewHe: Dictionary = {
   'Schedule a workout on {day}': 'תזמון אימון ביום {day}',
   'Previous weeks': 'שבועות קודמים',
   'Search by workout name': 'חיפוש לפי שם אימון',
+  'Account switching': 'החלפת חשבונות',
+  'Off': 'כבוי',
+  'On': 'פעיל',
+  'Lets this athlete keep several accounts on one device and switch between them without a password.': 'מאפשר למתאמן לשמור כמה חשבונות באותו מכשיר ולעבור ביניהם בלי סיסמה.',
+  'The athlete has not signed in yet, so there is nothing to turn on.': 'המתאמן עדיין לא נכנס לאפליקציה, אין מה להפעיל.',
 };

@@ -46,3 +46,13 @@ test('maps the session role to the saved role', () => {
   assert.equal(savedAccountRole('admin'), 'coach');
   assert.equal(savedAccountRole('coach', true), 'owner');
 });
+
+test('the switcher is off unless the server turns it on for this user', async () => {
+  const { readFileSync } = await import('node:fs');
+  const session = readFileSync(new URL('./session-provider.tsx', import.meta.url), 'utf8');
+  assert.match(session, /if \(!auth\.canSwitchAccounts\) \{\s*forgetAccount\(/);
+  const me = readFileSync(new URL('./screens/Me.tsx', import.meta.url), 'utf8');
+  assert.match(me, /authContext\?\.canSwitchAccounts \? <MeAccountsCard/);
+  const card = readFileSync(new URL('./components/coach/athlete-view/AccountSwitchCard.tsx', import.meta.url), 'utf8');
+  assert.match(card, /if \(!state\?\.canManage\) return null;/);
+});

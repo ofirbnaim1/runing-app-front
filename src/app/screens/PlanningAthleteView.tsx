@@ -31,6 +31,7 @@ import { WorkoutOverviewList } from '../components/workouts/WorkoutOverviewList'
 import { AthleteFeedbackDetails } from '../components/workouts/AthleteFeedback';
 import { HealthDeclarationCard } from '../components/health/HealthDeclarationCard';
 import { PaymentPlanCard } from '../components/payments/PaymentPlanCard';
+import { AccountSwitchCard } from '../components/coach/athlete-view/AccountSwitchCard';
 import {
   CollapsibleCard,
   GlassAvatar,
@@ -1283,6 +1284,7 @@ export function PlanningAthleteView() {
 
       <HealthDeclarationCard athleteId={selectedAthlete.athleteId} />
       <PaymentPlanCard athleteId={selectedAthlete.athleteId} />
+      <AccountSwitchCard athleteId={selectedAthlete.athleteId} />
     </div>
   ) : null;
 

@@ -540,3 +540,16 @@ export async function setCoachWorkoutReviewed(input: { athleteEmail: string; kin
 export async function markCoachWorkoutSeen(input: { athleteEmail: string; kind: CoachWorkoutSeenKind; id: string }) {
   await apiClient.post('/api/coach/workout-seen', { athleteEmail: input.athleteEmail, kind: input.kind, id: input.id });
 }
+
+/** Saved-accounts switcher for one athlete; only the global owner may change it (canManage). */
+export type AccountSwitchDto = { athleteId: string; enabled: boolean; canManage: boolean; hasAccount: boolean };
+
+export async function fetchAccountSwitch(athleteId: string) {
+  const response = await apiClient.get<AccountSwitchDto>(`/api/coach/athletes/${encodeURIComponent(athleteId)}/account-switch`);
+  return response.data;
+}
+
+export async function saveAccountSwitch(athleteId: string, enabled: boolean) {
+  const response = await apiClient.put<AccountSwitchDto>(`/api/coach/athletes/${encodeURIComponent(athleteId)}/account-switch`, { enabled });
+  return response.data;
+}
