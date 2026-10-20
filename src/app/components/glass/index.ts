@@ -56,3 +56,5 @@ export {
 export type { GlassTone, HrZoneShare, RingGeometry } from './glass-utils';
 export { AppSelect } from '../ui/app-select';
 export type { AppSelectOption, AppSelectProps } from '../ui/app-select';
+export { ChoiceChips, GroupedInputRow, GroupedRow, GroupedSection, SheetFooterStatus } from './GroupedList';
+export type { ChoiceChipsProps, ChoiceOption, GroupedInputRowProps, GroupedRowProps, GroupedSectionProps } from './GroupedList';
