@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getAccessToken } from '../session';
 import { endsSession } from '../utils/sessionExpiry';
-import { APP_NAME } from '../brand';
+import { appName } from '../brand';
 import { t } from '../i18n/i18n.ts';
 import { createApiCache, requestKey } from './cache';
 import { isHealthDeclarationRequiredError } from '../utils/healthDeclaration.ts';
@@ -84,7 +84,7 @@ apiClient.interceptors.response.use(
 );
 
 const genericErrorMessage = () => t('Something went wrong. Please try again.');
-export const networkErrorMessage = () => t('Could not reach {app}. Check your internet connection and try again.', { app: APP_NAME });
+export const networkErrorMessage = () => t('Could not reach {app}. Check your internet connection and try again.', { app: appName() });
 
 function looksInternal(message: string) {
   return [

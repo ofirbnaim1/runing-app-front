@@ -4,6 +4,9 @@ import { SessionProvider } from './session-provider';
 import { PlanningAuthProvider } from './planning-auth-provider';
 import { InstallAppPrompt } from './components/InstallAppPrompt';
 import { I18nProvider } from './i18n/I18nProvider';
+import { BrandSplash } from './components/brand/BrandSplash';
+import { TopLoadingBar } from './components/brand/TopLoadingBar';
+import { AppNameSync } from './components/brand/AppNameSync';
 
 export default function App() {
   return (
@@ -12,6 +15,9 @@ export default function App() {
         <PlanningAuthProvider>
           <RouterProvider router={router} />
           <InstallAppPrompt />
+          <TopLoadingBar />
+          <AppNameSync />
+          <BrandSplash />
         </PlanningAuthProvider>
       </SessionProvider>
     </I18nProvider>

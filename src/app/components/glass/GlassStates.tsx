@@ -2,6 +2,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import { AlertTriangle, RotateCw } from 'lucide-react';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
+import { BrandRunner } from '../brand/BrandRunner';
+import { useTopLoadingBar } from '../brand/TopLoadingBar';
 
 export type GlassEmptyStateProps = {
   /** A lucide icon element, e.g. <Activity />. */
@@ -38,32 +40,22 @@ export type GlassLoadingStateProps = {
   className?: string;
 };
 
-function PulseLine() {
-  return (
-    <div className="loading-pulse-visual" aria-hidden="true">
-      <svg className="loading-pulse-svg" viewBox="0 0 120 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <path className="loading-pulse-baseline" d="M6 24H114" />
-        <path className="loading-pulse-line" d="M8 24H26L34 16L41 30L49 12L58 24H69L77 19L84 24H112" />
-      </svg>
-    </div>
-  );
-}
-
 export function GlassLoadingState({ label, variant = 'block', className }: GlassLoadingStateProps) {
   const text = label ?? t('Loading...');
+  useTopLoadingBar(variant === 'block');
   if (variant === 'inline') {
     return (
-      <div className={cn('inline-flex items-center gap-2', className)} role="status" aria-live="polite" aria-busy="true" data-glass="loading-state">
-        <PulseLine />
+      <div className={cn('rc-delayed inline-flex items-center gap-2', className)} role="status" aria-live="polite" aria-busy="true" data-glass="loading-state">
+        <BrandRunner size="sm" />
         <span className="g-small g-muted">{text}</span>
       </div>
     );
   }
 
   return (
-    <div className={cn('flex w-full flex-1 items-center justify-center py-12', className)} role="status" aria-live="polite" aria-busy="true" data-glass="loading-state">
+    <div className={cn('rc-delayed flex w-full flex-1 items-center justify-center py-12', className)} role="status" aria-live="polite" aria-busy="true" data-glass="loading-state">
       <div className="g-glass g-card g-state aspect-square w-full max-w-[9.5rem]">
-        <PulseLine />
+        <BrandRunner />
         <p className="g-small g-sub m-0">{text}</p>
       </div>
     </div>

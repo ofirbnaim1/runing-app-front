@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CalendarCheck2, ChartColumn, RefreshCw, Watch } from 'lucide-react';
 import { Link } from 'react-router';
 import { AuthBrand } from '../components/auth/AuthBrand';
-import { APP_NAME } from '../brand';
+import { appName } from '../brand';
 import { buildCoachJoinMailto, CONTACT_EMAIL } from '../copy/contact';
 import { t, tk } from '../i18n/i18n.ts';
 import { LanguageToggle } from '../i18n/LanguageToggle';
@@ -116,7 +116,7 @@ export function Welcome() {
               {t('See every run next to the workout your coach planned.')}
             </h1>
             <p className="g-sub m-0 max-w-[520px] text-[16px] leading-relaxed">
-              {t("{app} puts your coach's plan and your Garmin run side by side, step by step.", { app: APP_NAME })}
+              {t("{app} puts your coach's plan and your Garmin run side by side, step by step.", { app: appName() })}
             </p>
             <p className="g-chip g-chip-sm m-0 self-start cursor-default">
               <Watch className="h-4 w-4" aria-hidden="true" />

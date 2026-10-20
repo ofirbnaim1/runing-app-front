@@ -310,6 +310,8 @@ export interface ClubBrandingDto {
   clubId: string | null;
   clubName: string | null;
   clubLogoUrl: string | null;
+  /** The app name the club owner chose; null = the default name. */
+  appName?: string | null;
 }
 
 export interface ClubLogoUploadUrlResponseDto {

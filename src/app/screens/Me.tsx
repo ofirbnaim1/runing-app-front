@@ -5,6 +5,7 @@ import { BottomSheet, CardHeaderAction, GlassCard, GlassErrorState, GlassLoading
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { ClubLogoCard } from '../components/club/ClubLogoCard';
+import { AppNameCard } from '../components/club/AppNameCard';
 import { MeClubSection } from '../components/me/MeClubSection';
 import { PushNotificationsCard } from '../components/PushNotificationsCard';
 import { ProfileEditor, type ProfileEditorScope } from '../components/me/ProfileEditor';
@@ -170,6 +171,7 @@ export function Me() {
     <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
       {isAthlete ? <MeZonesCard training={trainingData} loading={trainingLoading} onEdit={openHeart} /> : null}
       <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} collapsible defaultOpen={false} />
+      {(role === 'owner' || role === 'admin') && authContext?.club?.clubId ? <AppNameCard /> : null}
       {!isAthlete && authContext?.club?.clubId ? <ClubLogoCard /> : null}
       <MeAccountCard
         onSignOut={() => void handleSignOut()}
