@@ -13,7 +13,7 @@ export const TEMPLATE_PREVIEW_OPEN_DELAY = 350;
 export const TEMPLATE_PREVIEW_CLOSE_DELAY = 80;
 
 /** Name, code chip, structure bar, totals and notes of a library workout. */
-export function TemplatePreviewContent({ template, barHeight = 18 }: { template: WorkoutTemplate; barHeight?: number }) {
+export function TemplatePreviewContent({ template, barHeight = 24 }: { template: WorkoutTemplate; barHeight?: number }) {
   const notes = (template.description || template.notes || '').trim();
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="template-preview">

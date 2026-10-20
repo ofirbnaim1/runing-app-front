@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { WorkoutStep } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
@@ -7,15 +7,8 @@ import { formatDistance, formatDuration } from './workout-step-utils';
 import {
   formatApproxTotal,
   summarizeWorkoutStructure,
-  type StepIntensity,
   type StructureSegment,
 } from './builder-structure';
-
-const SEGMENT_BACKGROUND: Record<StepIntensity, string> = {
-  recovery: 'rgba(147, 164, 255, 0.30)',
-  easy: 'var(--g-z2)',
-  hard: 'var(--g-partial)',
-};
 
 type WorkoutStructureBarProps = {
   segments: StructureSegment[];
@@ -23,14 +16,18 @@ type WorkoutStructureBarProps = {
   height?: number;
   className?: string;
   ariaLabel?: string;
-  /** Profile look: blocks sit on a baseline and are taller the harder the step (hard 100%, easy 62%, recovery 38%). */
-  profile?: boolean;
 };
 
-const PROFILE_HEIGHT: Record<StepIntensity, string> = { hard: '100%', easy: '62%', recovery: '38%' };
+/** The entrance delay of block `index`: one after another, the whole bar within about 0.9 s. */
+export function blockRiseDelay(index: number, count: number): number {
+  return Math.round(Math.min(70, 900 / Math.max(count, 1)) * index);
+}
 
-/** Coloured blocks, one per executed step (periwinkle = recovery, violet = easy, amber = hard). */
-export function WorkoutStructureBar({ segments, height = 22, className, ariaLabel, profile = false }: WorkoutStructureBarProps) {
+/**
+ * One block per step in the Home wave's language (`.g-step-fill`): amber and tall when hard, lilac at 40% when easy,
+ * periwinkle at 18% for recovery; the blocks rise one after another when the bar appears.
+ */
+export function WorkoutStructureBar({ segments, height = 28, className, ariaLabel }: WorkoutStructureBarProps) {
   if (segments.length === 0) {
     return (
       <div
@@ -44,7 +41,7 @@ export function WorkoutStructureBar({ segments, height = 22, className, ariaLabe
 
   const hardCount = segments.filter((segment) => segment.intensity === 'hard').length;
   const label = ariaLabel ?? t('Workout structure: {steps} steps, {hard} hard', { steps: segments.length, hard: hardCount });
-  return <InteractiveStructureBar segments={segments} height={height} className={className} label={label} profile={profile} />;
+  return <InteractiveStructureBar segments={segments} height={height} className={className} label={label} />;
 }
 
 const TOOLTIP_HALF_WIDTH = 104;
@@ -53,7 +50,7 @@ const TOOLTIP_HALF_WIDTH = 104;
  * The bar with details on hover (mouse) and tap (touch): the block's step, distance or time, target and
  * repetition. Tap again, tap elsewhere or press Escape to close. Blocks are buttons, so the keyboard reaches them.
  */
-function InteractiveStructureBar({ segments, height, className, label, profile }: { segments: StructureSegment[]; height: number; className?: string; label: string; profile: boolean }) {
+function InteractiveStructureBar({ segments, height, className, label }: { segments: StructureSegment[]; height: number; className?: string; label: string }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [active, setActive] = useState<{ key: string; center: number } | null>(null);
   const [pinned, setPinned] = useState(false);
@@ -89,8 +86,8 @@ function InteractiveStructureBar({ segments, height, className, label, profile }
 
   return (
     <div ref={wrapRef} className={cn('relative w-full min-w-0', className)} data-testid="structure-bar">
-      <div className={cn('flex w-full min-w-0', segments.length > 24 ? 'gap-[2px]' : 'gap-[3px]')} style={{ height }} role="group" aria-label={label} data-profile={profile ? 'true' : undefined}>
-        {segments.map((segment) => (
+      <div className={cn('flex w-full min-w-0', segments.length > 24 ? 'gap-[2px]' : 'gap-[3px]')} style={{ height }} role="group" aria-label={label}>
+        {segments.map((segment, index) => (
           <button
             key={segment.key}
             type="button"
@@ -113,7 +110,7 @@ function InteractiveStructureBar({ segments, height, className, label, profile }
               show(segment.key, event.currentTarget);
             }}
           >
-            <span aria-hidden="true" className="block w-full rounded-[7px]" style={{ height: profile ? PROFILE_HEIGHT[segment.intensity] : '100%', background: SEGMENT_BACKGROUND[segment.intensity] }} />
+            <span aria-hidden="true" className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, segments.length)}ms` } as CSSProperties} />
           </button>
         ))}
       </div>
@@ -135,9 +132,9 @@ function InteractiveStructureBar({ segments, height, className, label, profile }
 }
 
 /** Structure bar for a step list (used on library and planned-workout cards). */
-export function StepsStructureBar({ steps, height, className, profile }: { steps: WorkoutStep[]; height?: number; className?: string; profile?: boolean }) {
+export function StepsStructureBar({ steps, height, className }: { steps: WorkoutStep[]; height?: number; className?: string }) {
   const summary = summarizeWorkoutStructure(steps);
-  return <WorkoutStructureBar segments={summary.segments} height={height} className={className} profile={profile} />;
+  return <WorkoutStructureBar segments={summary.segments} height={height} className={className} />;
 }
 
 /** "11.0 km · 54:00 · 8 steps" meta line for a step list; empty parts are skipped, partial totals get "≈". */

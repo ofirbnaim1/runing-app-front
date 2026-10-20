@@ -2213,6 +2213,13 @@ input[type='date'] {
   .g-wave-calm { height: 22px; align-items: center; }
   .g-wave-calm > span { height: 3px; background: rgba(255, 255, 255, 0.12); animation: g-wave-breathe 3.6s ease-in-out infinite; animation-delay: calc(var(--i) * -62ms); }
   @keyframes g-wave-rise { from { transform: scaleY(0.12); } }
+  /* Step blocks (planned and executed workouts): the Home wave as one block a step, in its colours and heights
+     (hard 100%, easy 40%, recovery 18%), rising one after another with a small bounce. */
+  .g-step-fill { display: block; width: 100%; border-radius: 6px 6px 3px 3px; transform-origin: bottom; animation: g-step-rise 0.75s cubic-bezier(0.3, 0.7, 0.3, 1) both; animation-delay: var(--d, 0ms); }
+  .g-step-fill[data-intensity='hard'] { height: 100%; background: linear-gradient(180deg, #ffe4b3 0%, #f5c76b 100%); }
+  .g-step-fill[data-intensity='easy'] { height: 40%; background: rgba(196, 180, 255, 0.52); }
+  .g-step-fill[data-intensity='recovery'] { height: 18%; background: rgba(147, 164, 255, 0.3); }
+  @keyframes g-step-rise { 0% { transform: scaleY(0); opacity: 0.2; } 60% { transform: scaleY(1.08); opacity: 1; } 80% { transform: scaleY(0.97); } 100% { transform: scaleY(1); } }
   @keyframes g-wave-breathe { 0%, 100% { height: 3px; background: rgba(255, 255, 255, 0.12); } 50% { height: 10px; background: rgba(147, 164, 255, 0.36); } }
 
   /* Home: nearest goal, a horizon line from today (start side) to the race flag (end side). */
@@ -2232,6 +2239,7 @@ input[type='date'] {
 
   @media (prefers-reduced-motion: reduce) {
     .g-wave > span { animation: none; }
+    .g-step-fill { animation: none; }
     .g-milky { transition: none; }
   }
   /* Edit sheets: grouped list. Milky cards of rows (label at the start, value at the end); a row opens in place. */
