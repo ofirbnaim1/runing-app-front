@@ -14,7 +14,7 @@ import { addDaysToKey, getRunDay, getWeekStartKey, toDayKeyFromApi, toLocalDayKe
 
 export const PROGRESS_PERIODS = ['week', 'month', 'quarter', 'half', 'year'] as const;
 export type ProgressPeriod = (typeof PROGRESS_PERIODS)[number];
-export const DEFAULT_PROGRESS_PERIOD: ProgressPeriod = 'month';
+export const DEFAULT_PROGRESS_PERIOD: ProgressPeriod = 'week';
 
 export function parseProgressPeriod(value: string | null | undefined): ProgressPeriod {
   return (PROGRESS_PERIODS as readonly string[]).includes(value ?? '') ? (value as ProgressPeriod) : DEFAULT_PROGRESS_PERIOD;

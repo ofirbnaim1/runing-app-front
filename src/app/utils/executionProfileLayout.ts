@@ -5,6 +5,12 @@
 export type ColumnBox = { x: number; w: number; c: number };
 export type ProfileDensity = 'wide' | 'mid' | 'dense';
 
+/** Mirrors laid-out columns so the first block sits at the right edge (Hebrew reading order: warm-up right, cool-down left). */
+export function mirrorColumns(boxes: ReadonlyArray<ColumnBox>): ColumnBox[] {
+  const total = boxes.length > 0 ? boxes[boxes.length - 1].x + boxes[boxes.length - 1].w : 0;
+  return boxes.map((box) => ({ x: total - box.x - box.w, w: box.w, c: total - box.c }));
+}
+
 /** One column per block; widths follow the block weights, `gap` px between columns. */
 export function layoutColumns(weights: ReadonlyArray<number>, width: number, gap: number): ColumnBox[] {
   const count = weights.length;

@@ -161,7 +161,8 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
   const indexAt = (clientX: number): number | null => {
     const rect = hostRef.current?.getBoundingClientRect();
     if (!rect || rect.width === 0 || !domain) return null;
-    return indexAtRatio(track, domain, (clientX - rect.left) / rect.width);
+    // The distance axis runs right to left: the start of the run is at the right edge.
+    return indexAtRatio(track, domain, (rect.right - clientX) / rect.width);
   };
 
   const handleDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -213,7 +214,7 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
       else setSelection(null);
       return;
     }
-    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const step = event.key === 'ArrowLeft' ? 1 : event.key === 'ArrowRight' ? -1 : 0;
     if (tool === 'range') {
       if (step === 0) return;
       event.preventDefault();
@@ -315,7 +316,7 @@ export function WorkoutRouteData({ points, plan, progression = false, renderMap 
           {/* Idle, the same slot holds the one hint; it also describes the strips for screen readers. */}
           <p id={hintId} className={`g-rd-hint m-0${(tool === 'point' && shownPoint !== null) || shownSelection ? ' sr-only' : ''}`}>{hint}</p>
 
-          {/* The distance axis runs left to right whatever the page direction. */}
+          {/* The distance axis runs right to left (start at the right edge); the box stays ltr so the plot maths is plain. */}
           <div
             ref={hostRef}
             dir="ltr"
@@ -427,7 +428,7 @@ function Strip({
   const height = plotH + (ticks ? TICK_SPACE : 0);
   return (
     <div className="g-rd-strip" data-testid={`route-data-strip-${metric}`}>
-      {/* The header reads in the page direction; the plot below stays left to right. */}
+      {/* The header reads in the page direction; the plot below is mirrored so the run starts at the right edge. */}
       <div className="g-rd-strip-head" dir={dirFor(getLang())}>
         <span className="g-rd-strip-name">
           <span aria-hidden="true" className="g-rd-dot" style={{ background: COLORS[metric] }} />
@@ -448,6 +449,8 @@ function Strip({
         ) : null}
       </div>
       <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block w-full overflow-visible" aria-hidden="true">
+        {/* Everything is drawn in run order and mirrored once, so warm-up sits on the right and cool-down on the left. */}
+        <g transform={`matrix(-1 0 0 1 ${width} 0)`}>
         {bands.map((band) => {
           const left = Math.max(0, xToPx(domain, band.startX, width));
           const right = Math.min(width, xToPx(domain, band.endX, width));
@@ -469,8 +472,9 @@ function Strip({
           ) : null}
         </g>
         {crossPx !== null ? <line x1={crossPx} x2={crossPx} y1={0} y2={plotH} stroke="rgba(246,243,250,.7)" strokeWidth={1.2} data-testid="route-data-crosshair" /> : null}
+        </g>
         {ticks?.map((tick) => {
-          const x = xToPx(domain, tick.value, width);
+          const x = width - xToPx(domain, tick.value, width);
           const anchor = x < 16 ? 'start' : x > width - 16 ? 'end' : 'middle';
           return (
             <text key={tick.value} x={Math.min(width, Math.max(0, x))} y={plotH + 15} textAnchor={anchor} className="g-rd-tick">{tick.label}</text>

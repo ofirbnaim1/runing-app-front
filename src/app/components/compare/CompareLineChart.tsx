@@ -37,17 +37,18 @@ export function CompareLineChart({ points, series, metric, height = 220 }: Compa
   const format = (value: number) => (metric === 'pace' ? `${formatPaceTick(value)} ${t('min/km')}` : `${Math.round(value)} ${t('bpm')}`);
   // y in percent from the top; faster pace (lower seconds) and higher heart rate are both drawn higher.
   const toY = (value: number) => 100 - toPlotPercent(value, axis, metric === 'pace');
-  const toX = (index: number) => (points.length === 1 ? 50 : (index / (points.length - 1)) * 100);
+  // Steps run right to left: the first step (warm-up) at the right edge, the last at the left.
+  const toX = (index: number) => (points.length === 1 ? 50 : 100 - (index / (points.length - 1)) * 100);
   const ticks = axis.ticks;
   const labelled = new Set(pickLabelIndexes(points.length, 5));
 
   return (
     <figure className="m-0 flex min-w-0 flex-col gap-2" aria-label={metric === 'pace' ? t('Pace per step or lap for {count} runs', { count: series.length }) : t('Average heart rate per step or lap for {count} runs', { count: series.length })}>
       <p className="g-small g-muted m-0" aria-hidden="true">{metric === 'pace' ? t('Pace, min/km (faster is higher)') : t('Average heart rate, bpm')}</p>
-      <div dir="ltr" className="flex min-w-0 gap-2 overflow-x-clip">
+      <div className="flex min-w-0 gap-2 overflow-x-clip">
         <div className="relative w-12 shrink-0" style={{ height }} aria-hidden="true">
           {ticks.map((tick) => (
-            <span key={tick} className="absolute end-0 -translate-y-1/2 g-num t-caption text-g-text-2" style={{ top: `${toY(tick)}%` }}>
+            <span key={tick} dir="ltr" className="absolute end-0 -translate-y-1/2 g-num t-caption text-g-text-2" style={{ top: `${toY(tick)}%` }}>
               {metric === 'pace' ? formatPaceTick(tick) : formatTickNumber(tick)}
             </span>
           ))}
