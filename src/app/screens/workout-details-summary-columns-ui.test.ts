@@ -84,8 +84,13 @@ test('planned workouts summarize warm-up, rests and cool-down separately', () =>
 });
 
 test('an unplanned run shows only the Activity detail table and no planned-vs-actual card', () => {
-  assert.match(source, /const lapsSlot = isActualOnly && !lapsRepeatSplits \? \(\s*<section[^>]*data-testid="activity-detail-section"[\s\S]*?<RecordedLaps workout=\{workout\} grades=\{lapGradeMap\} \/>/);
-  assert.match(source, /t\('Activity detail'\)/);
+  // Laps and km live in one folded card (2026-10-20), like the planned run's segments card.
+  const activityCard = readFileSync(resolve(process.cwd(), 'src/app/components/workouts/ActivitySegmentsCard.tsx'), 'utf8');
+  assert.match(source, /<ActivitySegmentsCard[\s\S]*?lapsRepeatSplits=\{lapsRepeatSplits\}[\s\S]*?grades=\{lapGradeMap\}/);
+  assert.match(activityCard, /data-testid="activity-detail-section"/);
+  assert.match(activityCard, /t\('Activity detail'\)/);
+  assert.match(activityCard, /aria-expanded=\{cardOpen\}/);
+  assert.match(source, /hideSplits=\{isActualOnly\}/);
   assert.match(source, /\{isActualOnly \? null : meaningfulStepGroups\.length > 0 \? \(\s*<PlannedVsActualCard/);
 });
 
@@ -139,8 +144,7 @@ test('lap expansion remains available while filters, chart, and pagination stay 
 
 test('actual-only and legacy compatibility remain explicit', () => {
   assert.match(source, /comparisonMode === 'actual_only'/);
-  assert.match(source, /<RecordedLaps workout=\{workout\}/);
-  assert.match(source, /data-testid="recorded-laps-table"/);
+  assert.match(source, /<ActivitySegmentsCard/);
   assert.match(source, /comparisonMode === 'legacy_fallback'/);
   assert.match(card, /Reliable step-to-lap linkage is missing/);
   assert.match(source, /comparisonMode === 'planned_only'/);
@@ -166,9 +170,10 @@ test('mobile overflow is contained and the obsolete POC route is removed', () =>
 });
 
 test('one-minute lap durations retain the non-zero duration resolver', () => {
-  assert.match(source, /function formatWorkoutLapDuration/);
-  assert.match(source, /lap\.timeSeconds > 0/);
-  assert.match(source, /source !== '00:00'/);
+  const lapFormat = readFileSync(resolve(process.cwd(), 'src/app/utils/lapFormat.ts'), 'utf8');
+  assert.match(lapFormat, /function formatWorkoutLapDuration/);
+  assert.match(lapFormat, /lap\.timeSeconds > 0/);
+  assert.match(lapFormat, /source !== '00:00'/);
 });
 
 test('targets show the range and the judgement comes from the backend step result', () => {

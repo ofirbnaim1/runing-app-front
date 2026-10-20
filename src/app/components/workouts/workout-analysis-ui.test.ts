@@ -51,8 +51,9 @@ test('a stretch can be marked like a Grafana range, summarised and zoomed end to
   assert.match(card, /data-testid="route-data-unzoom"/);
   assert.match(card, /onDoubleClick=\{\(\) => setZoom\(null\)\}/);
   assert.match(card, /const domain = useMemo\(\(\) => trackDomain\(track, zoom\), \[track, zoom\]\);/);
-  // Both tools and both actions have Hebrew names, and the touch targets are 44px.
-  assert.match(card, /className="g-seg-touch"\s+ariaLabel=\{t\('Chart tool'\)\}/);
+  // Both tools and both actions have Hebrew names, and the small pills keep a 44px touch target.
+  assert.match(card, /className="g-seg-mini"\s+ariaLabel=\{t\('Chart tool'\)\}/);
+  assert.match(glass, /\.g-seg-mini \.g-seg-option::after \{ content: ''; position: absolute; inset: -8px 0; \}/);
   assert.match(card, /aria-label=\{t\('Clear selection'\)\}/);
   assert.match(card, /aria-label=\{t\('Clear point'\)\}/);
 });

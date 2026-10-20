@@ -1,5 +1,5 @@
 import { t, tn, ltr } from '../../i18n/i18n.ts';
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import type { WorkoutStreamDto } from '../../api/contracts';
 import { buildSplitRows, formatSplitTime, formatStreamPace, formatZoneRange, hasStreamContent, zoneSecondsToMinutes } from '../../utils/workoutStreams';
 import { extractRouteSamples } from '../../utils/streamOverlay';
@@ -26,12 +26,10 @@ export function describeStreamSections(state: StreamState): { analysis: boolean;
 
 /**
  * B11: route map with the run's strips, km splits and time in zones for one run. The stream is loaded by the page (useWorkoutStream).
- * `lapsSlot` is the recorded-laps table of an unplanned run; it sits ahead of the chart.
- * `splitsAsDetails`: the laps only repeat the km splits, so the splits table replaces them as "Activity detail" (ahead of the chart).
- * `hideSplits`: the review page shows the km inside its segments table instead.
+ * `hideSplits`: the page shows the km inside its own segments card instead (planned review, unplanned activity detail).
  * The route-and-data card shows for every completed run, athlete and coach alike (sketch A, 2026-10-19).
  */
-export function WorkoutStreamsSection({ state, onRetry, plan, progression = false, lapsSlot, splitsAsDetails = false, hideSplits = false }: { state: StreamState; onRetry: () => void; plan?: PlanStepSpan[]; progression?: boolean; lapsSlot?: ReactNode; splitsAsDetails?: boolean; hideSplits?: boolean }) {
+export function WorkoutStreamsSection({ state, onRetry, plan, progression = false, hideSplits = false }: { state: StreamState; onRetry: () => void; plan?: PlanStepSpan[]; progression?: boolean; hideSplits?: boolean }) {
   if (state.status === 'loading') return <GlassLoadingState label={t('Loading route and charts...')} />;
   if (state.status === 'error') {
     return (
@@ -43,17 +41,12 @@ export function WorkoutStreamsSection({ state, onRetry, plan, progression = fals
     );
   }
   if (!hasStreamContent(state.stream)) {
-    return (
-      <div className="flex min-w-0 flex-col gap-4">
-        <GlassEmptyState title={t('No route or charts for this run')} description={t('Detailed data was not saved for this activity.')} />
-        {lapsSlot ? <GlassCard as="section" id={ACTIVITY_SECTION_IDS.segments} className="min-w-0 scroll-mt-28">{lapsSlot}</GlassCard> : null}
-      </div>
-    );
+    return <GlassEmptyState title={t('No route or charts for this run')} description={t('Detailed data was not saved for this activity.')} />;
   }
-  return <StreamContent stream={state.stream} plan={plan} progression={progression} lapsSlot={lapsSlot} splitsAsDetails={splitsAsDetails} hideSplits={hideSplits} />;
+  return <StreamContent stream={state.stream} plan={plan} progression={progression} hideSplits={hideSplits} />;
 }
 
-function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, hideSplits }: { stream: WorkoutStreamDto; plan?: PlanStepSpan[]; progression: boolean; lapsSlot?: ReactNode; splitsAsDetails: boolean; hideSplits: boolean }) {
+function StreamContent({ stream, plan, progression, hideSplits }: { stream: WorkoutStreamDto; plan?: PlanStepSpan[]; progression: boolean; hideSplits: boolean }) {
   const samples = useMemo(() => extractRouteSamples(stream), [stream]);
   const [showAllSplits, setShowAllSplits] = useState(false);
   const splitRows = useMemo(() => {
@@ -73,10 +66,10 @@ function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, h
   const td = 'whitespace-nowrap py-3 pe-2 text-start tabular-nums text-g-text-2 t-cell';
 
   const splitsCard = splitRows.length > 0 && !hideSplits ? (
-      <GlassCard as="section" id={splitsAsDetails ? ACTIVITY_SECTION_IDS.segments : undefined} aria-labelledby="splits-heading" className="flex min-w-0 scroll-mt-28 flex-col gap-3">
+      <GlassCard as="section" id={ACTIVITY_SECTION_IDS.segments} aria-labelledby="splits-heading" className="flex min-w-0 scroll-mt-28 flex-col gap-3">
         {splitRows.length > 0 ? (
           <>
-            <h2 id="splits-heading" className="g-label m-0">{splitsAsDetails ? t('Activity detail') : t('Splits per km')}</h2>
+            <h2 id="splits-heading" className="g-label m-0">{t('Splits per km')}</h2>
             <div className="w-full overflow-x-auto">
               {/* Every column starts at the same edge (text-align: start) with tabular digits, so numbers line up row under row. */}
               <table className="w-full table-fixed border-collapse" data-testid="km-splits-table">
@@ -139,10 +132,6 @@ function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, h
 
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="workout-streams">
-      {lapsSlot ? <GlassCard as="section" id={ACTIVITY_SECTION_IDS.segments} className="flex min-w-0 scroll-mt-28 flex-col gap-3">{lapsSlot}</GlassCard> : null}
-
-      {splitsAsDetails ? splitsCard : null}
-
       {/* One card: the map above the strips, both showing the same point, segment and zoom. */}
       <GlassCard as="section" id={ACTIVITY_SECTION_IDS.analysis} aria-labelledby="stream-chart-heading" className="flex min-w-0 scroll-mt-28 flex-col gap-3">
         <WorkoutRouteData
@@ -161,7 +150,7 @@ function StreamContent({ stream, plan, progression, lapsSlot, splitsAsDetails, h
         />
       </GlassCard>
 
-      {splitsAsDetails ? null : splitsCard}
+      {splitsCard}
 
       <GlassCard as="section" id={ACTIVITY_SECTION_IDS.zones} aria-labelledby="zones-heading" className="flex min-w-0 scroll-mt-28 flex-col gap-3">
         {/* Always open (2026-10-19); each zone also shows its share of the run. */}

@@ -24,9 +24,10 @@ test('athlete workout list uses the shared merge and renders origin metadata', (
 
 test('Garmin-only workout details render recorded laps instead of empty planned steps', () => {
   const source = read('src/app/screens/WorkoutDetails.tsx');
-  assert.match(source, /isActualOnly && !lapsRepeatSplits \? \([\s\S]*?<RecordedLaps workout=\{workout\}/);
-  assert.match(source, /data-testid="recorded-laps-table"/);
-  assert.match(source, /No recorded laps are available for this Garmin run/);
+  const card = read('src/app/components/workouts/ActivitySegmentsCard.tsx');
+  assert.match(source, /isActualOnly && streamState\.status !== 'loading' \? \(\s*<ActivitySegmentsCard/);
+  assert.match(card, /'recorded-laps-table'/);
+  assert.match(card, /No recorded laps are available for this Garmin run/);
 });
 
 test('comparison preserves optional-series fallback and adds origin labels', () => {
