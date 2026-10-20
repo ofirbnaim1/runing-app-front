@@ -1269,9 +1269,9 @@ body::after {
   }
 }
 
-/* B11/W5: workout route map (MapLibre GL, 3D terrain). */
-.g-route-map-shell { width: 100%; }
-.g-route-map-shell:fullscreen { background: #1a1722; }
+/* B11/W5: workout route map (MapLibre GL, "milky night" vector style, relief on demand). */
+.g-route-map-shell { position: relative; width: 100%; }
+.g-route-map-shell:fullscreen { background: #17151d; }
 .g-route-map-shell:fullscreen .g-route-map { height: 100vh; border-radius: 0; border: 0; }
 .g-route-map {
   position: relative;
@@ -1281,10 +1281,33 @@ body::after {
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--g-hair);
-  background: #1a1722;
+  background: #17151d;
 }
 .g-route-map .maplibregl-ctrl-group button { width: 44px; height: 44px; }
 .g-route-map .maplibregl-ctrl-attrib { font-size: 12px; }
+.g-route-map .g-map-relief { display: inline-flex; align-items: center; justify-content: center; color: #1f1b24; }
+.g-route-map .g-map-relief[aria-pressed='true'] { background: var(--g-accent); color: #1f1b24; }
+/* Pace legend: slow (teal) on the right, fast (lilac) on the left, matching the route colours. */
+.g-map-legend {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: rgba(15, 14, 19, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+  color: var(--g-text-2);
+  font-size: 12px;
+  line-height: 1;
+  pointer-events: none;
+}
+.g-map-legend bdi { color: var(--g-text); font-weight: 600; }
+.g-map-legend-bar { display: block; width: 44px; height: 5px; border-radius: 3px; }
 
 /* RTL: values that must keep their left-to-right shape (numbers, emails, secrets). */
 .g-num { unicode-bidi: isolate; }
