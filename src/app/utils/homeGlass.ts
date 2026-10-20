@@ -2,6 +2,7 @@
 // `executionStatus`), averaged D2 compliance, and the next workout's step bar.
 import { normalizeExecutionStatus } from '../api/execution-status.ts';
 import type { ComplianceSummaryDto } from '../api/contracts';
+import { classifyStepIntensity, type StepIntensity } from '../components/planning/builder-structure.ts';
 import { t, tk } from '../i18n/i18n.ts';
 
 export type WeekPlanItem = {
@@ -123,6 +124,8 @@ export type StepBarStep = {
   durationKind?: string | null;
   durationValue?: number | null;
   durationUnit?: string | null;
+  /** The coach's target ("I", "fast", "4:05"); decides how hard a run step is. */
+  plannedNotes?: string | null;
   repeatCount?: number | null;
   stepEstimate?: { estimatedDurationSeconds?: number | null } | null;
   children?: StepBarStep[] | null;
@@ -131,12 +134,17 @@ export type StepBarStep = {
 export type StepBarSegment = {
   key: string;
   kind: 'work' | 'easy';
+  /** Three levels for the Home wave: hard work, easy running (warm-up, cool-down, easy runs), recovery. */
+  intensity: StepIntensity;
+  /** Estimated length of the step. */
+  seconds: number;
   /** Relative width (sums to 100 across segments, rounded to 0.1). */
   percent: number;
   label: string;
 };
 
 const EASY_STEP_TYPES = new Set(['warmup', 'cooldown', 'recover', 'recovery', 'rest']);
+const RECOVERY_STEP_TYPES = new Set(['recover', 'recovery', 'rest']);
 const MAX_SEGMENTS = 40;
 const DEFAULT_PACE_SECONDS_PER_KM = 330;
 
@@ -158,6 +166,17 @@ function toSeconds(step: StepBarStep) {
   return 60;
 }
 
+/** Warm-up and cool-down are easy running, recover/rest is recovery; a run step follows its target. A run step without a target inside a repeat is the work of the repeat. */
+function stepIntensity(step: StepBarStep, inRepeat: boolean): StepIntensity {
+  const type = (step.stepType || '').trim().toLowerCase();
+  if (type === 'warmup' || type === 'cooldown') return 'easy';
+  if (RECOVERY_STEP_TYPES.has(type)) return 'recovery';
+  const notes = (step.plannedNotes || '').trim();
+  if (!notes) return inRepeat ? 'hard' : 'easy';
+  const intensity = classifyStepIntensity({ stepType: 'run', plannedNotes: notes });
+  return intensity === 'recovery' ? 'easy' : intensity;
+}
+
 function formatStepLabel(stepType: string) {
   const normalized = stepType.trim().toLowerCase();
   if (normalized === 'warmup') return t('Warm-up');
@@ -172,19 +191,19 @@ function formatStepLabel(stepType: string) {
  * estimate when present, else the planned duration (distance at an easy reference pace).
  */
 export function buildStepBarSegments(steps: ReadonlyArray<StepBarStep> | null | undefined): StepBarSegment[] {
-  const raw: Array<{ key: string; kind: 'work' | 'easy'; seconds: number; label: string }> = [];
+  const raw: Array<{ key: string; kind: 'work' | 'easy'; intensity: StepIntensity; seconds: number; label: string }> = [];
 
-  const walk = (list: ReadonlyArray<StepBarStep>, prefix: string) => {
+  const walk = (list: ReadonlyArray<StepBarStep>, prefix: string, inRepeat = false) => {
     list.forEach((step, index) => {
       if (raw.length >= MAX_SEGMENTS) return;
       const key = `${prefix}${index}`;
       if ((step.stepType || '').toLowerCase() === 'repeat') {
         const count = Math.max(1, Math.min(20, Number(step.repeatCount) || 1));
-        for (let iteration = 0; iteration < count; iteration += 1) walk(step.children ?? [], `${key}.${iteration}.`);
+        for (let iteration = 0; iteration < count; iteration += 1) walk(step.children ?? [], `${key}.${iteration}.`, true);
         return;
       }
       const type = (step.stepType || '').toLowerCase();
-      raw.push({ key, kind: EASY_STEP_TYPES.has(type) ? 'easy' : 'work', seconds: toSeconds(step), label: formatStepLabel(type) });
+      raw.push({ key, kind: EASY_STEP_TYPES.has(type) ? 'easy' : 'work', intensity: stepIntensity(step, inRepeat), seconds: toSeconds(step), label: formatStepLabel(type) });
     });
   };
   walk(steps ?? [], '');
@@ -194,9 +213,44 @@ export function buildStepBarSegments(steps: ReadonlyArray<StepBarStep> | null | 
   return raw.map((segment) => ({
     key: segment.key,
     kind: segment.kind,
+    intensity: segment.intensity,
+    seconds: segment.seconds,
     label: segment.label,
     percent: Math.round((segment.seconds / total) * 1000) / 10,
   }));
+}
+
+const WAVE_MIN_BARS = 24;
+const WAVE_MAX_BARS = 64;
+
+/**
+ * The Home "wave": the workout as thin bars, about one per minute (24 to 64 bars), each bar the
+ * intensity of the moment it stands for. Every hard step keeps at least one bar, so a short
+ * rep never disappears between two long easy steps.
+ */
+export function buildWaveBars(segments: ReadonlyArray<Pick<StepBarSegment, 'intensity' | 'seconds'>>): StepIntensity[] {
+  const total = segments.reduce((sum, segment) => sum + Math.max(0, segment.seconds), 0);
+  if (total <= 0) return [];
+  const count = Math.max(WAVE_MIN_BARS, Math.min(WAVE_MAX_BARS, Math.round(total / 60)));
+  const step = total / count;
+  const starts: number[] = [];
+  let at = 0;
+  segments.forEach((segment) => { starts.push(at); at += Math.max(0, segment.seconds); });
+  const bars: StepIntensity[] = [];
+  const owner: number[] = [];
+  let index = 0;
+  for (let bar = 0; bar < count; bar += 1) {
+    const middle = (bar + 0.5) * step;
+    while (index < segments.length - 1 && starts[index + 1] <= middle) index += 1;
+    bars.push(segments[index].intensity);
+    owner.push(index);
+  }
+  segments.forEach((segment, position) => {
+    if (segment.intensity !== 'hard' || owner.includes(position) || segment.seconds <= 0) return;
+    const bar = Math.min(count - 1, Math.floor((starts[position] + segment.seconds / 2) / step));
+    bars[bar] = 'hard';
+  });
+  return bars;
 }
 
 /** "1 missed · 2 to come" under the week's done / on-target line; '' when there is nothing to add. */

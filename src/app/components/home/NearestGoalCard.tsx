@@ -1,23 +1,29 @@
 import { useEffect, useState } from 'react';
 import { Flag } from 'lucide-react';
+import { Link } from 'react-router';
 import { fetchMyGoals, type GoalItemDto } from '../../api/goals';
 import { t } from '../../i18n/i18n.ts';
-import { formatAppDate } from '../../utils/formatters';
 import {
-  formatGoalDistance,
-  goalCountdownParts,
+  describeGoalFacts,
+  goalHorizon,
   goalPriorityHint,
   goalPriorityTone,
-  goalTargetPace,
   normalizeGoalPriority,
   pickNearestGoal,
 } from '../../utils/goalsTimeline.ts';
-import { CardHeaderAction, GlassCard, ToneBadge } from '../glass';
+import { GlassCard, ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 
+/** Where the ticks of the horizon sit, as a share of the line between today's dot and the flag. */
+function tickPositions(count: number): number[] {
+  return Array.from({ length: count }, (_, index) => 4 + ((index + 1) / (count + 1)) * 88);
+}
+
 /**
- * Home: the nearest goal still ahead with a countdown (days up to three weeks, then weeks). Only one goal,
- * even when there are several; nothing at all while loading, without goals, or when goals are unavailable.
+ * Home: the nearest goal still ahead as a horizon line, from today (start side) to the race flag (end
+ * side), one tick per week left (per day in the last three weeks). Under it the facts: date · distance ·
+ * target. The whole card opens the goals. Only one goal, even when there are several; nothing at all
+ * while loading, without goals, or when goals are unavailable.
  */
 export function NearestGoalCard({ className }: { className?: string }) {
   const [goal, setGoal] = useState<GoalItemDto | null>(null);
@@ -32,36 +38,38 @@ export function NearestGoalCard({ className }: { className?: string }) {
 
   if (!goal) return null;
   const priority = normalizeGoalPriority(goal.priority);
-  const countdown = goalCountdownParts(goal.daysUntil);
-  const facts = [formatAppDate(goal.date), formatGoalDistance(goal.distanceKm)].filter(Boolean).join(' · ');
-  const pace = goalTargetPace(goal);
+  const horizon = goalHorizon(goal.daysUntil);
+  const facts = describeGoalFacts(goal);
 
   return (
-    <GlassCard as="section" padding="md" aria-labelledby="nearest-goal-title" className={cn('g-goal-card flex min-w-0 flex-col gap-3', className)} data-testid="home-nearest-goal">
-      <div className="flex min-w-0 items-center gap-2">
-        <Flag className="h-4 w-4 shrink-0 text-[var(--g-t-race)]" aria-hidden="true" />
-        <h2 id="nearest-goal-title" className="g-label m-0">{t('The nearest goal')}</h2>
-        <ToneBadge tone={goalPriorityTone(priority)} title={goalPriorityHint(priority)}>{priority}</ToneBadge>
-      </div>
-      <div className="flex min-w-0 items-center justify-between gap-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="m-0 break-words text-[19px] font-bold leading-tight text-g-text">{goal.name}</p>
-          {facts ? <p className="m-0 text-[15px] text-g-text-2 g-num">{facts}</p> : null}
-          {goal.targetTime ? (
-            <p className="m-0 text-[15px] text-g-text-2">
-              {t('Target {time}', { time: goal.targetTime })}
-              {pace ? <span className="g-muted"> · <span className="g-num">{pace}</span></span> : null}
-            </p>
-          ) : null}
-          {goal.status === 'suggested' ? <p className="m-0 text-[14px] g-muted">{t('waiting for the coach to confirm')}</p> : null}
+    <GlassCard as="section" padding="none" aria-labelledby="nearest-goal-title" className={cn('g-milky g-goal-card', className)} data-testid="home-nearest-goal">
+      <Link to="/me" className="g-stretch" aria-label={t('Open goals: {name}', { name: goal.name })} data-testid="home-nearest-goal-all" />
+      <div className="g-stretch-body flex min-w-0 flex-col gap-2">
+        <h2 id="nearest-goal-title" className="sr-only">{t('The nearest goal')}</h2>
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <p className="g-goal-name">
+            <span dir="auto">{goal.name}</span>
+            <ToneBadge tone={goalPriorityTone(priority)} title={goalPriorityHint(priority)}>{priority}</ToneBadge>
+            <span className="sr-only">{goalPriorityHint(priority)}</span>
+          </p>
+          <span className="g-goal-when g-num" data-testid="home-nearest-goal-when">{horizon.text}</span>
         </div>
-        <div className="g-goal-count" data-today={countdown.today ? 'true' : undefined} aria-label={countdown.today ? countdown.value : `${countdown.value} ${countdown.unit}`}>
-          <b className="g-num" aria-hidden="true">{countdown.value}</b>
-          {countdown.unit ? <span aria-hidden="true">{countdown.unit}</span> : null}
+        <div className="g-horizon" data-today={horizon.today ? 'true' : undefined} aria-hidden="true">
+          <span className="g-horizon-rail" />
+          {tickPositions(horizon.ticks).map((position) => (
+            <i key={position} className="g-horizon-tick" style={{ insetInlineStart: `${position.toFixed(2)}%` }} />
+          ))}
+          <span className="g-horizon-me" />
+          <span className="g-horizon-flag"><Flag className="h-[17px] w-[17px]" /></span>
         </div>
-      </div>
-      <div className="-mb-2 flex justify-end">
-        <CardHeaderAction to="/me" data-testid="home-nearest-goal-all">{t('All goals')}</CardHeaderAction>
+        {facts.length > 0 ? (
+          <p className="g-goal-facts" data-testid="home-nearest-goal-facts">
+            {facts.map((fact, index) => (
+              <span key={index}>{index > 0 ? <span className="g-muted" aria-hidden="true"> · </span> : null}<bdi>{fact}</bdi></span>
+            ))}
+          </p>
+        ) : null}
+        {goal.status === 'suggested' ? <p className="m-0 t-small g-muted">{t('waiting for the coach to confirm')}</p> : null}
       </div>
     </GlassCard>
   );

@@ -77,7 +77,7 @@ export function Me() {
   // A link can open an editor directly: /me?edit=running (for example "add a personal best").
   const editParam = searchParams.get('edit');
   useEffect(() => {
-    if (!profile || (editParam !== 'identity' && editParam !== 'running')) return;
+    if (!profile || (editParam !== 'identity' && editParam !== 'running' && editParam !== 'heart')) return;
     setEditing(editParam);
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
@@ -115,6 +115,7 @@ export function Me() {
   const trainingData = training.status === 'ready' ? training.data : null;
   const trainingLoading = training.status === 'loading';
   const openRunning = () => setEditing('running');
+  const openHeart = () => setEditing('heart');
 
   const main = (
     <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
@@ -167,7 +168,7 @@ export function Me() {
 
   const side = (
     <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]">
-      {isAthlete ? <MeZonesCard training={trainingData} loading={trainingLoading} onEdit={openRunning} /> : null}
+      {isAthlete ? <MeZonesCard training={trainingData} loading={trainingLoading} onEdit={openHeart} /> : null}
       <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} collapsible defaultOpen={false} />
       {!isAthlete && authContext?.club?.clubId ? <ClubLogoCard /> : null}
       <MeAccountCard
@@ -206,7 +207,8 @@ export function Me() {
           onOpenChange={(open) => { if (!open) closeEditor(); }}
           dismissible={!editorDirty}
           size="lg"
-          title={editing === 'running' ? t('Edit my running details') : t('Edit my details')}
+          title={editing === 'running' ? t('Edit my running details') : editing === 'heart' ? t('Edit my heart rate') : t('Edit my details')}
+          description={editing === 'running' ? t('A personal best with its date sets your training paces') : editing === 'heart' ? t('Beats per minute · you can leave a value empty') : undefined}
           data-testid="me-edit-sheet"
         >
           {editing ? (
@@ -228,6 +230,7 @@ export function Me() {
           open={goalDialogOpen}
           onOpenChange={setGoalDialogOpen}
           mode="athlete"
+          variant="goal"
           event={null}
           initialDate={toLocalIsoDay()}
           onSaved={() => setGoalsReload((value) => value + 1)}

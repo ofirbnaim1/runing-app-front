@@ -179,6 +179,21 @@ Pure helpers (also exported): `getExecutionStatusTone`, `computeRingGeometry`, `
   items={[{ value: 'week', label: 'This week' }, { value: 'month', label: 'October' }]} />
 ```
 
+### Edit sheets: the grouped list
+
+Every edit form is a `BottomSheet` (a centred dialog on a computer) with a title, one short context line and
+the close button. Fields live in `GroupedSection` milky cards (`components/glass/GroupedList.tsx`):
+
+- `GroupedRow`: label at the start, value (+ quiet hint) at the end and a chevron; tapping opens the editor in
+  place with a lilac inset edge. One row open at a time.
+- `GroupedInputRow`: a name or a number edited where it is, with an optional unit (bpm, /km).
+- `ChoiceChips`: chips or small cards (`variant="cards"`, with a hint line) for choices. Never a native
+  select or datalist.
+- Footer: `SheetFooterStatus` ("One change", "Missing: name") at the start, then Cancel and Save.
+
+Used by the goal / calendar event sheet and the running and heart-rate sheets on You. Never show VDOT on
+the athlete side.
+
 ## Execution status
 
 `executionStatus` is computed by the backend (see the backend `docs/api-contract.md`). Read it with `readExecutionStatus(item)` and render it with `<StatusBadge>`. Never derive it from `status` or dates.
