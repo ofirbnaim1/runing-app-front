@@ -10,14 +10,17 @@ import { AVG_PACE_LABEL, formatAvgPace } from '../../utils/paceMetrics.ts';
 import type { ComplianceSummaryView } from '../../utils/workoutCompliance.ts';
 import {
   blockDirection,
+  buildPaceScale,
   buildStepBlocks,
   deviationDirection,
   deviationShare,
   formatSignedSeconds,
   maxAbsDeviation,
+  paceHeightPercent,
   summarizeRepPace,
   summarizeReps,
   visibleRepLabels,
+  type PaceScale,
   type StepBlock,
   type StepBlockStatus,
 } from '../../utils/plannedVsActualSummary.ts';
@@ -133,54 +136,144 @@ function Tile({ label, value, unit, sub, testId }: { label: string; value: React
   );
 }
 
+type BlockButtonProps = Record<string, unknown> & { onClick: () => void };
+const BLOCK_BUTTON = 'relative h-full min-w-0 cursor-pointer rounded-md border-0 bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]';
+
+/** Percent from the bottom of the plot for a grid pace (the axis ends are 0 and 100). */
+function tickPercent(scale: PaceScale, pace: number) {
+  return ((scale.slow - pace) / (scale.slow - scale.fast)) * 100;
+}
+
+// Pace axis at the start edge (right in Hebrew), faster paces higher, a hairline per tick across the plot.
+function PaceAxis({ scale }: { scale: PaceScale }) {
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-0 top-5" aria-hidden="true" data-testid="step-strip-axis">
+      <span className="absolute start-0 -top-5 t-caption text-g-muted">{t('min/km')}</span>
+      {scale.ticks.map((pace) => (
+        <div key={pace} className="absolute start-0 end-0 flex items-center gap-2" style={{ bottom: `${tickPercent(scale, pace)}%`, transform: 'translateY(50%)' }}>
+          <span dir="ltr" className="g-num w-9 shrink-0 text-left t-caption text-g-muted">{formatChartPace(pace)}</span>
+          <span className="h-px flex-1 bg-[var(--g-hair)]" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// A step on the pace axis: the fill rises to the pace run, the target range is a dashed band at its own height.
+function ScaledBlock({ block, scale, active, showPace, buttonProps }: { block: StepBlock; scale: PaceScale; active: boolean; showPace: boolean; buttonProps: BlockButtonProps }) {
+  const color = statusColor(block);
+  const ran = block.status !== 'not_run';
+  const pace = ran && block.actualPaceSeconds != null && block.actualPaceSeconds > 0 ? block.actualPaceSeconds : null;
+  const fill = pace != null ? paceHeightPercent(scale, pace) : null;
+  const banded = block.targetUnit === 'pace' && block.targetFast != null && block.targetSlow != null;
+  let bandTop = banded ? paceHeightPercent(scale, Math.min(block.targetFast as number, block.targetSlow as number)) : null;
+  let bandBottom = banded ? paceHeightPercent(scale, Math.max(block.targetFast as number, block.targetSlow as number)) : null;
+  if (bandTop != null && bandBottom != null && bandTop - bandBottom < 4) {
+    bandTop += 2;
+    bandBottom = Math.max(0, bandBottom - 2);
+  }
+  return (
+    <button
+      type="button"
+      className={BLOCK_BUTTON}
+      style={{ flex: `${block.widthPercent} 1 0`, background: active ? 'color-mix(in srgb, var(--g-planned) 12%, transparent)' : undefined }}
+      {...buttonProps}
+    >
+      {bandTop != null && bandBottom != null ? (
+        <span
+          aria-hidden="true"
+          className="absolute start-0 end-0 rounded-[5px] border-[1.5px] border-dashed"
+          style={{ top: `${100 - bandTop}%`, bottom: `${bandBottom}%`, borderColor: ran ? 'var(--g-planned)' : 'var(--g-missed)', background: 'color-mix(in srgb, var(--g-planned) 10%, transparent)' }}
+        />
+      ) : null}
+      {fill != null ? (
+        <span
+          aria-hidden="true"
+          className="absolute bottom-0 start-[12%] end-[12%] rounded-t-[5px] border border-b-0"
+          style={{ height: `${fill}%`, background: `color-mix(in srgb, ${color} ${block.kind === 'recovery' ? 32 : 62}%, transparent)`, borderColor: color }}
+          data-testid={`step-strip-fill-${block.stepIndex}`}
+        />
+      ) : (
+        <span aria-hidden="true" className="absolute bottom-0 start-[30%] end-[30%] h-2 rounded-sm" style={{ background: ran ? 'var(--g-text-2)' : 'var(--g-missed)' }} />
+      )}
+      {showPace && pace != null ? (
+        <span
+          dir="ltr"
+          aria-hidden="true"
+          className="g-num pointer-events-none absolute left-1/2 whitespace-nowrap text-xs font-semibold leading-none text-g-text"
+          style={{ bottom: `calc(${Math.max(fill ?? 0, bandTop ?? 0)}% + 4px)`, transform: 'translateX(-50%)' }}
+          data-testid={`step-strip-pace-${block.stepIndex}`}
+        >
+          {formatChartPace(pace)}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+// Without any pace to draw (a heart-rate workout without GPS): fixed heights by kind, the target as the outline.
+function KindBlock({ block, active, buttonProps }: { block: StepBlock; active: boolean; buttonProps: BlockButtonProps }) {
+  const color = statusColor(block);
+  const filled = block.status !== 'not_run';
+  return (
+    <button
+      type="button"
+      className="relative min-w-0 cursor-pointer rounded-md border-[1.5px] border-dashed bg-transparent p-0 transition-[box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
+      style={{
+        flex: `${block.widthPercent} 1 0`,
+        height: `${KIND_HEIGHT[block.kind]}%`,
+        borderColor: filled ? 'var(--g-planned)' : 'var(--g-missed)',
+        boxShadow: active ? '0 0 0 2px var(--g-text-2)' : undefined,
+      }}
+      {...buttonProps}
+    >
+      {filled ? (
+        <span
+          aria-hidden="true"
+          className="absolute inset-[3px] rounded-[5px] border"
+          style={{ background: `color-mix(in srgb, ${color} ${block.kind === 'recovery' ? 38 : 62}%, transparent)`, borderColor: color }}
+        />
+      ) : null}
+    </button>
+  );
+}
+
 function StepStrip({ blocks }: { blocks: StepBlock[] }) {
   const [boxRef, width] = useMeasuredWidth();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const active = blocks.find((block) => block.key === selectedKey) ?? null;
   const work = blocks.filter((block) => block.kind === 'work');
+  const scale = useMemo(() => buildPaceScale(blocks), [blocks]);
+  // boxRef measures the plot itself (after the axis gutter).
   const narrowest = work.length > 0 ? Math.min(...work.map((block) => (block.widthPercent / 100) * width)) : width;
   const shown = visibleRepLabels(work.length, narrowest, LABEL_WIDTH_PX);
   const gapPx = 2;
 
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="step-strip">
-      <div ref={boxRef} className="min-w-0" role="group" aria-label={t('Workout structure: dashed outline is the target, solid fill is what you ran. Each block opens its details.')}>
-        <div className="flex h-24 items-end sm:h-28" style={{ gap: gapPx }}>
-          {blocks.map((block) => {
-            const color = statusColor(block);
-            const isActive = block.key === selectedKey;
-            const filled = block.status !== 'not_run';
-            return (
-              <button
-                key={block.key}
-                type="button"
-                className="relative min-w-0 cursor-pointer rounded-md border-[1.5px] border-dashed bg-transparent p-0 transition-[box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
-                style={{
-                  flex: `${block.widthPercent} 1 0`,
-                  height: `${KIND_HEIGHT[block.kind]}%`,
-                  borderColor: block.status === 'not_run' ? 'var(--g-missed)' : 'var(--g-planned)',
-                  boxShadow: isActive ? '0 0 0 2px var(--g-text-2)' : undefined,
-                }}
-                aria-pressed={isActive}
-                aria-label={blockSpoken(block)}
-                onClick={() => setSelectedKey(block.key)}
-                onMouseEnter={() => setSelectedKey(block.key)}
-                onFocus={() => setSelectedKey(block.key)}
-                data-testid={`step-strip-block-${block.stepIndex}`}
-                data-status={block.status}
-              >
-                {filled ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-[3px] rounded-[5px] border"
-                    style={{ background: `color-mix(in srgb, ${color} ${block.kind === 'recovery' ? 38 : 62}%, transparent)`, borderColor: color }}
-                  />
-                ) : null}
-              </button>
-            );
-          })}
+      <div className="min-w-0" role="group" aria-label={t('Workout structure: dashed outline is the target, solid fill is what you ran. Each block opens its details.')}>
+        <div className={`relative h-36 sm:h-40 ${scale ? 'pt-5' : ''}`}>
+          {scale ? <PaceAxis scale={scale} /> : null}
+          <div ref={boxRef} className={`relative flex h-full items-end ${scale ? 'ms-11' : ''}`} style={{ gap: gapPx }}>
+            {blocks.map((block) => {
+              const isActive = block.key === selectedKey;
+              const repIndex = block.repNumber != null ? block.repNumber - 1 : -1;
+              const common = {
+                'aria-pressed': isActive,
+                'aria-label': blockSpoken(block),
+                onClick: () => setSelectedKey(block.key),
+                onMouseEnter: () => setSelectedKey(block.key),
+                onFocus: () => setSelectedKey(block.key),
+                'data-testid': `step-strip-block-${block.stepIndex}`,
+                'data-status': block.status,
+              };
+              return scale
+                ? <ScaledBlock key={block.key} block={block} scale={scale} active={isActive} showPace={repIndex >= 0 && shown[repIndex]} buttonProps={common} />
+                : <KindBlock key={block.key} block={block} active={isActive} buttonProps={common} />;
+            })}
+          </div>
         </div>
-        <div className="mt-1.5 flex" style={{ gap: gapPx }} aria-hidden="true">
+        <div className={`mt-1.5 flex ${scale ? 'ms-11' : ''}`} style={{ gap: gapPx }} aria-hidden="true">
           {blocks.map((block) => {
             const repIndex = block.repNumber != null ? block.repNumber - 1 : -1;
             const showLabel = repIndex >= 0 && shown[repIndex];
@@ -189,7 +282,7 @@ function StepStrip({ blocks }: { blocks: StepBlock[] }) {
                 {showLabel ? (
                   <>
                     <span className="g-num text-xs leading-tight text-g-muted">{block.repNumber}</span>
-                    <span className="g-num text-xs font-semibold leading-tight text-g-text">{block.actualPaceSeconds != null ? formatChartPace(block.actualPaceSeconds) : '—'}</span>
+                    {scale ? null : <span className="g-num text-xs font-semibold leading-tight text-g-text">{block.actualPaceSeconds != null ? formatChartPace(block.actualPaceSeconds) : '—'}</span>}
                   </>
                 ) : null}
               </div>

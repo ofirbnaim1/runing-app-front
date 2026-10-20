@@ -186,7 +186,7 @@ test('targets show the range and the judgement comes from the backend step resul
 test('status never relies on color alone: dashed vs solid, a dot, a spoken status and a signed value', () => {
   assert.match(card, /border-dashed/);
   assert.match(card, /<span className="sr-only">, \{statusWord\(block\)\}<\/span>/);
-  assert.match(card, /aria-label=\{blockSpoken\(block\)\}/);
+  assert.match(card, /'aria-label': blockSpoken\(block\)/);
   assert.match(card, /formatSignedSeconds\(block\.deviation\)/);
   for (const token of ['--g-actual', '--g-partial', '--g-missed', '--g-planned', '--g-fast', '--g-slow']) assert.ok(card.includes(`var(${token})`), token);
   const theme = readFileSync(resolve(process.cwd(), 'src/styles/theme.css'), 'utf8');
@@ -204,9 +204,11 @@ test('easy (one-sided) steps show their target as a range and never call slower 
 
 test('the strip is accessible and keyboard operable, hand-built and RTL-safe', () => {
   // Blocks follow the page direction: warm-up at the right edge, cool-down at the left.
-  assert.match(card, /<div ref=\{boxRef\} className="min-w-0" role="group" aria-label=\{t\('Workout structure:/);
-  assert.match(card, /onFocus=\{\(\) => setSelectedKey\(block\.key\)\}/);
-  assert.match(card, /onMouseEnter=\{\(\) => setSelectedKey\(block\.key\)\}/);
+  assert.match(card, /<div className="min-w-0" role="group" aria-label=\{t\('Workout structure:/);
+  // Pace axis at the start edge; the plot sits after its gutter.
+  assert.match(card, /<div ref=\{boxRef\} className=\{`relative flex h-full items-end \$\{scale \? 'ms-11' : ''\}`\}/);
+  assert.match(card, /onFocus: \(\) => setSelectedKey\(block\.key\)/);
+  assert.match(card, /onMouseEnter: \(\) => setSelectedKey\(block\.key\)/);
   assert.match(card, /aria-live="polite"/);
   assert.match(card, /data-testid="step-strip-legend"/);
   assert.doesNotMatch(card, /recharts/);

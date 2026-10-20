@@ -178,3 +178,20 @@ test('work steps with different targets are segments, a repeat keeps reps', () =
   const repeat = buildStepBlocks([group(1, 'active'), group(2, 'active')], new Map());
   assert.deepEqual(repeat.map((block) => block.workLabel), ['rep', 'rep']);
 });
+
+test('pace scale spans targets and paces run on round ticks, faster is taller', async () => {
+  const { buildPaceScale, paceHeightPercent } = await import('./plannedVsActualSummary.ts');
+  const block = (o: Record<string, unknown>) => ({ targetUnit: 'pace', targetFast: null, targetSlow: null, actualPaceSeconds: null, status: 'in_range', ...o }) as never;
+  const scale = buildPaceScale([
+    block({ targetFast: 240, targetSlow: 250, actualPaceSeconds: 236 }),
+    block({ targetFast: 320, targetSlow: 350, actualPaceSeconds: 335 }),
+    block({ targetUnit: null, actualPaceSeconds: 480 }), // a walk recovery does not stretch the axis
+  ]);
+  assert.ok(scale);
+  assert.equal(scale.fast, 210);
+  assert.equal(scale.slow, 360);
+  assert.deepEqual(scale.ticks, [210, 240, 270, 300, 330, 360]);
+  assert.ok(paceHeightPercent(scale, 236) > paceHeightPercent(scale, 250));
+  assert.equal(paceHeightPercent(scale, 480), 4);
+  assert.equal(buildPaceScale([block({ targetUnit: 'hr', status: 'not_run' })]), null);
+});
