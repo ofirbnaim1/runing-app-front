@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { AlertTriangle, RotateCw } from 'lucide-react';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
-import { BrandRunner } from '../brand/BrandRunner';
+import { BlockSkeleton, InlineSkeleton } from '../brand/LoadingSkeleton';
 import { useTopLoadingBar } from '../brand/TopLoadingBar';
 
 export type GlassEmptyStateProps = {
@@ -35,7 +35,7 @@ export function GlassEmptyState({ icon, title, description, action, variant = 'g
 
 export type GlassLoadingStateProps = {
   label?: string;
-  /** block = centred card filling its container (default), inline = small row. */
+  /** block = skeleton cards filling its container (default), inline = two skeleton lines. */
   variant?: 'block' | 'inline';
   className?: string;
 };
@@ -45,19 +45,17 @@ export function GlassLoadingState({ label, variant = 'block', className }: Glass
   useTopLoadingBar(variant === 'block');
   if (variant === 'inline') {
     return (
-      <div className={cn('rc-delayed inline-flex items-center gap-2', className)} role="status" aria-live="polite" aria-busy="true" data-glass="loading-state">
-        <BrandRunner size="sm" />
-        <span className="g-small g-muted">{text}</span>
+      <div className={cn('rc-delayed flex w-full', className)} role="status" aria-live="polite" aria-busy="true" data-glass="loading-state">
+        <InlineSkeleton />
+        <span className="sr-only">{text}</span>
       </div>
     );
   }
 
   return (
-    <div className={cn('rc-delayed flex w-full flex-1 items-center justify-center py-12', className)} role="status" aria-live="polite" aria-busy="true" data-glass="loading-state">
-      <div className="g-glass g-card g-state aspect-square w-full max-w-[9.5rem]">
-        <BrandRunner />
-        <p className="g-small g-sub m-0">{text}</p>
-      </div>
+    <div className={cn('rc-delayed flex w-full flex-1', className)} role="status" aria-live="polite" aria-busy="true" data-glass="loading-state">
+      <BlockSkeleton />
+      <p className="sr-only">{text}</p>
     </div>
   );
 }

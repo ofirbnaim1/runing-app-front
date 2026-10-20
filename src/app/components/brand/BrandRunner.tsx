@@ -1,6 +1,6 @@
 import { cn } from '../ui/utils';
 
-/** The runner figure (viewBox 0 0 40 60, faces right, feet at 18,54). Limbs are animated in index.css. */
+/** The runner figure of the boot splash (viewBox 0 0 40 60, faces right, feet at 18,54). Limbs are animated in index.css. */
 export function RunnerFigure({ className }: { className?: string }) {
   const limbs = (
     <>
@@ -20,17 +20,3 @@ export function RunnerFigure({ className }: { className?: string }) {
   );
 }
 
-/**
- * L6, the app's loader everywhere except the boot splash: the runner runs in place while lane lines flow under
- * the feet. In right-to-left languages the whole mark is mirrored so he runs toward the reading direction.
- * Sizes: sm for inline rows and buttons, md for loading cards.
- */
-export function BrandRunner({ size = 'md', className }: { size?: 'sm' | 'md'; className?: string }) {
-  return (
-    <span className={cn('rc-runner', size === 'sm' ? 'rc-runner-sm' : 'rc-runner-md', className)} aria-hidden="true">
-      <span className="rc-runner-glow" />
-      <span className="rc-runner-ground" />
-      <RunnerFigure />
-    </span>
-  );
-}
