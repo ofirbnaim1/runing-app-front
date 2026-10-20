@@ -19,8 +19,10 @@ import { parseIntervalPattern } from '../utils/intervalPattern';
 import { inferWorkoutTypeFromName } from '../components/planning/workout-code';
 import { describeStreamSections, WorkoutStreamsSection } from '../components/workouts/WorkoutStreamsSection';
 import { ActivityAnchorBar, type ActivityAnchor } from '../components/workouts/ActivityAnchorBar';
+import { ActivitySegmentsCard } from '../components/workouts/ActivitySegmentsCard';
 import { ACTIVITY_SECTION_IDS } from '../components/workouts/activity-anchors';
 import { lapsDuplicateKmSplits } from '../utils/lapsDuplicateSplits';
+import { formatLapPace, formatWorkoutLapDuration } from '../utils/lapFormat';
 import { buildActivityHeading } from '../utils/activityHeading';
 import { PlannedVsActualCard } from '../components/workouts/PlannedVsActualCard';
 import { useWorkoutStream } from '../components/workouts/useWorkoutStream';
@@ -29,7 +31,7 @@ import { buildPlanSpans } from '../utils/planOverlay';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
 import { AthleteFeedbackChip, AthleteFeedbackReadOnlyCard, FEEDBACK_CARD_ID } from '../components/workouts/AthleteFeedback';
 import { useSession } from '../session-provider';
-import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatDurationText, formatPace, formatPaceText } from '../utils/formatters';
+import { formatAppDate, formatDistance, formatDistanceValue as formatKm, formatDuration, formatPace } from '../utils/formatters';
 import { AVG_PACE_LABEL, formatAvgPace } from '../utils/paceMetrics';
 
 import { canEditFeedback } from '../utils/athleteFeedback';
@@ -47,17 +49,6 @@ const NO_PLANNED_STEPS_MESSAGE = tk('This workout does not contain planned steps
 
 function formatDistanceValue(value: number) {
   return Number.isFinite(value) && value > 0 ? formatDistance(value) : '—';
-}
-
-function formatWorkoutLapDuration(lap: WorkoutLapDto) {
-  if (lap.timeSeconds > 0) return formatDuration(lap.timeSeconds);
-  const source = lap.time?.trim() || '';
-  return source && source !== '00:00' && source !== '00:00:00' ? formatDurationText(source) : '—';
-}
-
-function formatLapPace(lap: WorkoutLapDto) {
-  if (lap.avgPace?.trim()) return formatPaceText(lap.avgPace);
-  return formatPace(lap.distanceKm > 0 ? lap.timeSeconds / lap.distanceKm : null);
 }
 
 function isMeaningfulWorkoutStepGroup(group: WorkoutStepGroupDto) {
@@ -208,13 +199,17 @@ export function WorkoutDetails() {
     ? null
     : <StatusBadge status={executionStatus} label={getStatusBadgeDetail(executionStatus, workout.compliance)} className="self-start" />;
 
-  // Garmin auto-laps every 1 km, so unlapped runs have laps identical to the km splits: show one table, not two.
+  // Garmin auto-laps every 1 km, so unlapped runs have laps identical to the km splits: the card shows the km rows then.
   const lapsRepeatSplits = isActualOnly && streamState.status === 'ready' && lapsDuplicateKmSplits(workout.laps, streamState.stream.splits);
-  const lapsSlot = isActualOnly && !lapsRepeatSplits ? (
-    <section id="planned-vs-actual" ref={plannedVsActualRef} className="flex min-w-0 scroll-mt-28 flex-col gap-3" aria-labelledby="recorded-laps-heading" data-testid="activity-detail-section">
-      <h2 id="recorded-laps-heading" className="g-label m-0">{t('Activity detail')}</h2>
-      <RecordedLaps workout={workout} grades={lapGradeMap} />
-    </section>
+  // An unplanned run: laps and km in one folded "Activity detail" card, like the planned run's segments card.
+  const activityDetailCard = isActualOnly && streamState.status !== 'loading' ? (
+    <ActivitySegmentsCard
+      laps={workout.laps}
+      stream={streamState.status === 'ready' ? streamState.stream : null}
+      lapsRepeatSplits={lapsRepeatSplits}
+      grades={lapGradeMap}
+      sectionId={ACTIVITY_SECTION_IDS.segments}
+    />
   ) : null;
 
   // The review page (approved 2026-10-19) replaces the planned-vs-actual layout for a planned run with steps.
@@ -255,7 +250,7 @@ export function WorkoutDetails() {
 
   const streamSections = describeStreamSections(streamState);
   const chartAnchor: ActivityAnchor[] = (streamSections.analysis || streamState.status === 'loading') ? [{ key: 'analysis', id: ACTIVITY_SECTION_IDS.analysis, label: t('Chart') }] : [];
-  const segmentsAnchor: ActivityAnchor[] = streamSections.splits || (isActualOnly && workout.laps.length > 0) ? [{ key: 'segments', id: ACTIVITY_SECTION_IDS.segments, label: t('Segments') }] : [];
+  const segmentsAnchor: ActivityAnchor[] = activityDetailCard || streamSections.splits ? [{ key: 'segments', id: ACTIVITY_SECTION_IDS.segments, label: t('Segments') }] : [];
   const anchors: ActivityAnchor[] = [
     { key: 'summary', id: ACTIVITY_SECTION_IDS.summary, label: t('Summary') },
     // An unplanned run's activity detail sits ahead of the chart, so its tab does too.
@@ -363,7 +358,9 @@ export function WorkoutDetails() {
 
           <div className="order-2 flex min-w-0 flex-col gap-4 lg:col-start-1 lg:row-start-1" data-testid="workout-details-main">
 
-            {id ? <WorkoutStreamsSection state={streamState} onRetry={retryStream} plan={planSpans} progression={inferWorkoutTypeFromName(heading.title) === 'progression'} lapsSlot={lapsSlot} splitsAsDetails={lapsRepeatSplits} /> : lapsSlot}
+            {activityDetailCard}
+
+            {id ? <WorkoutStreamsSection state={streamState} onRetry={retryStream} plan={planSpans} progression={inferWorkoutTypeFromName(heading.title) === 'progression'} hideSplits={isActualOnly} /> : null}
 
             {!isActualOnly && supportingPhases.length > 0 ? (
               <GlassCard as="section" aria-labelledby="supporting-phases-heading" data-testid="supporting-phases-summary">
@@ -411,10 +408,4 @@ function SummaryStat({ label, value, unit }: { label: string; value: string; uni
       <dd className="t-caption g-muted m-0 min-h-[1.1em] whitespace-nowrap leading-tight">{unit ?? ''}</dd>
     </div>
   );
-}
-
-function RecordedLaps({ workout, grades }: { workout: WorkoutDetailsDto; grades?: LapGradeMap }) {
-  const showGrade = hasAnyLapGrade(grades, workout.laps);
-  if (workout.laps.length === 0) return <p className="g-small g-muted mt-7">{t('No recorded laps are available for this Garmin run.')}</p>;
-  return <div className="g-table-scroll mt-5" data-testid="recorded-laps-scroll"><table className="g-table min-w-[36rem]" data-testid="recorded-laps-table"><thead><tr><th>{t('Lap')}</th><th>{t('Distance')}</th><th>{t('Duration')}</th><th>{t('Pace')}</th>{showGrade ? <th>{t('Grade %')}</th> : null}<th className="text-end">{t('HR')}</th></tr></thead><tbody>{workout.laps.map((lap) => <tr key={`actual-lap-${lap.lapIndex}`}><td className="g-num">{lap.lapIndex + 1}</td><td className="g-num g-sub">{formatDistanceValue(lap.distanceKm)}</td><td className="g-num g-sub">{formatWorkoutLapDuration(lap)}</td><td className="g-num font-semibold">{formatLapPace(lap)}</td>{showGrade ? <td className="g-num g-sub" data-testid={`lap-grade-${lap.lapIndex}`}>{ltr(formatGrade(grades?.get(lap.lapIndex)))}</td> : null}<td className="g-num g-sub text-end">{lap.avgHr > 0 ? lap.avgHr : '—'}</td></tr>)}</tbody></table></div>;
 }
