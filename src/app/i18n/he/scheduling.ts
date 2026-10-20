@@ -69,7 +69,7 @@ export const schedulingHe: Dictionary = {
   'Clear the athlete filter': 'ניקוי סינון הספורטאי/ת',
   'More scheduling options…': 'אפשרויות תזמון נוספות…',
   'Set': 'סט',
-  '{count} × {distance} strides': '{count} × {distance} שיפורים',
+  '{count} × {distance} strides': '{count} × {distance} strides',
   'Pace per kilometre. Tap a line to find it in the chart.': 'הקצב לק"מ. הקישו על שורה כדי למצוא אותה בגרף.',
   '{count} time': { one: 'פעם אחת', two: 'פעמיים', other: '{count} פעמים' },
   '{count} times': { one: 'פעם אחת', two: 'פעמיים', other: '{count} פעמים' },
