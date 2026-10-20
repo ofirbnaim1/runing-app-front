@@ -104,13 +104,13 @@ test('a folded step describes every repetition', () => {
   assert.equal(describeSegment(motif.steps[0].segment).repetition, 'In each of the 10 repetitions');
 });
 
-test('the bar draws the motif with ×N and the ruler, without repeat signs', async () => {
+test('the bar draws the motif and the ruler, without a ×N badge or repeat signs', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { StepsStructureBar } = await server.ssrLoadModule('/src/app/components/planning/WorkoutStructureBar.tsx');
     const markup = renderToStaticMarkup(createElement(StepsStructureBar, { steps: fartlek, height: 56 }));
     assert.equal((markup.match(/class="g-motif"/g) ?? []).length, 1);
-    assert.match(markup, /class="g-motif-times"[^>]*>×10</);
+    assert.doesNotMatch(markup, /g-motif-times|>×10</, 'the ruler already says 10 ×');
     assert.equal((markup.match(/class="g-step-fill"/g) ?? []).length, 1 + 4 + 4 + 1, 'warm-up, 2 × strides, one repetition, cool-down');
     assert.match(markup, /data-testid="structure-ruler"/);
     assert.match(markup, /data-main="true"[^>]*>10 × \(2′ \+ 1′ \+ 1′ \+ 1′\)</);

@@ -2269,13 +2269,20 @@ input[type='date'] {
   /* A repeat set drawn once (the motif): an amber capsule holding one repetition, "×N" in its corner. */
   .g-motif { position: relative; display: flex; align-items: stretch; gap: 2px; min-width: 14px; padding: 4px 4px 0; border-radius: 11px; background: rgba(246, 200, 106, 0.1); border: 1px solid rgba(246, 200, 106, 0.32); }
   .g-motif[data-compact='true'] { padding: 2px 2px 0; border-radius: 8px; }
-  .g-motif-times { position: absolute; top: 5px; inset-inline-start: 6px; z-index: 2; direction: ltr; padding: 0 7px; border-radius: 999px; background: rgba(255, 236, 190, 0.88); color: #2a1f08; font-size: 12px; font-weight: 800; line-height: 1.5; font-variant-numeric: tabular-nums; pointer-events: none; }
-  .g-motif[data-compact='true'] .g-motif-times { top: 2px; inset-inline-start: 3px; padding: 0 4px; font-size: 12px; line-height: 1.35; }
   .g-step-label { position: absolute; bottom: 4px; inset-inline: 0; overflow: hidden; direction: ltr; text-align: center; white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--g-text, #f3f0fa); pointer-events: none; }
   .g-step-label[data-intensity='hard'] { color: #2a1f08; }
-  .g-step-label small { display: block; font-size: 12px; font-weight: 600; opacity: 0.75; }
+  /* Paces in one row above the chart; a motif step sits 5px lower (border + padding), so it lifts 5px more. */
+  .g-step-pace { position: absolute; bottom: calc(100% + 6px); inset-inline: 0; direction: ltr; text-align: center; white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--g-text, #f3f0fa); pointer-events: none; }
+  .g-step-pace[data-in-motif='true'] { bottom: calc(100% + 11px); }
+  .g-step-pace[data-intensity='hard'] { color: var(--g-warning); }
   .g-structure-ruler > span { min-width: 0; overflow: hidden; padding-top: 4px; border-top: 1px solid var(--g-hair, rgba(255, 255, 255, 0.12)); text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--g-muted, #a39cb5); }
   .g-structure-ruler > span[data-main='true'] { border-top: 2px solid rgba(246, 200, 106, 0.7); color: var(--g-warning); font-weight: 700; }
+  .g-structure-ruler[data-two-lines='true'] { padding-bottom: 20px; }
+  .g-structure-ruler > span[data-drop='true'] { position: relative; overflow: visible; }
+  .g-structure-ruler > span[data-drop='true']::after { content: ''; position: absolute; top: 0; left: 50%; width: 1px; height: 24px; background: var(--g-hair-strong, rgba(255, 255, 255, 0.2)); }
+  .g-ruler-drop { position: absolute; top: 22px; white-space: nowrap; padding-inline: 5px; }
+  .g-ruler-drop[data-anchor='start'] { inset-inline-start: 50%; }
+  .g-ruler-drop[data-anchor='end'] { inset-inline-end: 50%; }
   /* A block lit from the step list. */
   .g-structure-block[data-linked='true'] > .g-step-fill { box-shadow: 0 0 0 2px rgba(246, 243, 250, 0.9); filter: brightness(1.15); }
   /* Step timeline under the chart (L2): chapters, a rail with one dot per step, the main set in amber. */

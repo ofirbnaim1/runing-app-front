@@ -54,6 +54,8 @@ const TOOLTIP_HALF_WIDTH = 104;
 /** Pace and length are written inside a block only when the bar is tall enough and the block this wide. */
 const LABEL_MIN_HEIGHT = 44;
 const LABEL_MIN_WIDTH = 32;
+// Rough width of a 12px ruler label, to tell when a set's description no longer fits under it.
+const RULER_CHAR_PX = 6.6;
 
 /** The bar's width in px once mounted (0 on the server and before the first measure). */
 function useElementWidth(ref: { current: HTMLElement | null }) {
@@ -115,6 +117,18 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
   const totalWeight = items.reduce((total, item) => total + Math.max(item.weight, 1), 0) || 1;
   const compact = height < LABEL_MIN_HEIGHT;
   const gapClass = blockCount > 24 ? 'gap-[2px]' : 'gap-[3px]';
+  // Paces sit in one row above the chart; a block only holds its length.
+  const withPaces = !compact && drawn.some((segment) => Boolean(segment.paceSecondsPerKm));
+  // A set too narrow for its description hangs it on a second ruler line, off a short leader, toward the chart's middle.
+  const chapterTotal = chapters.reduce((total, chapter) => total + Math.max(chapter.weight, 1), 0) || 1;
+  let chapterStart = 0;
+  const ruler = chapters.map((chapter) => {
+    const share = Math.max(chapter.weight, 1) / chapterTotal;
+    const centre = chapterStart + share / 2;
+    chapterStart += share;
+    const drop = width > 0 && Boolean(chapter.label) && chapter.label.length * RULER_CHAR_PX + 8 > share * width;
+    return { chapter, drop, anchor: centre < 0.5 ? 'start' : 'end' };
+  });
 
   const activeSegment = active ? drawn.find((segment) => segment.key === active.key) : undefined;
   const details = activeSegment ? describeSegment(activeSegment) : null;
@@ -131,12 +145,12 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
   }, [activeLink]);
 
   let blockIndex = 0;
-  const block = (segment: StructureSegment, widthPx: number, heightPercent?: number) => {
+  const block = (segment: StructureSegment, widthPx: number, heightPercent?: number, inMotif = false) => {
     const index = blockIndex;
     blockIndex += 1;
     const pace = segment.paceSecondsPerKm ? formatPaceClock(segment.paceSecondsPerKm) : '';
     const extent = compactExtent(segment);
-    const showText = !compact && widthPx >= LABEL_MIN_WIDTH && Boolean(pace || extent);
+    const roomy = !compact && widthPx >= LABEL_MIN_WIDTH;
     return (
       <button
         key={segment.key}
@@ -162,18 +176,16 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
         }}
       >
         <span aria-hidden="true" className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, blockCount)}ms`, ...(heightPercent ? { height: `${heightPercent}%` } : {}) } as CSSProperties} />
-        {showText ? (
-          <span aria-hidden="true" className="g-step-label" data-intensity={segment.intensity}>
-            {pace || extent}
-            {pace && extent ? <small>{extent}</small> : null}
-          </span>
+        {roomy && extent ? <span aria-hidden="true" className="g-step-label" data-intensity={segment.intensity}>{extent}</span> : null}
+        {roomy && pace ? (
+          <span aria-hidden="true" className="g-step-pace" data-intensity={segment.intensity} data-in-motif={inMotif ? 'true' : undefined}>{pace}</span>
         ) : null}
       </button>
     );
   };
 
   return (
-    <div ref={wrapRef} className={cn('relative w-full min-w-0', className)} data-testid="structure-bar">
+    <div ref={wrapRef} className={cn('relative w-full min-w-0', withPaces && 'pt-6', className)} data-testid="structure-bar">
       <div className={cn('flex w-full min-w-0', gapClass)} style={{ height }} role="group" aria-label={label}>
         {items.map((item) => {
           const itemWidth = (width * Math.max(item.weight, 1)) / totalWeight;
@@ -188,17 +200,16 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
               role="group"
               aria-label={tn(item.repeats, '{count} repetition', '{count} repetitions')}
             >
-              <span className="g-motif-times" aria-hidden="true">×{item.repeats}</span>
-              {item.steps.map((step) => block(step.segment, (itemWidth * Math.max(step.segment.weight, 1)) / repetitionWeight, step.heightPercent))}
+              {item.steps.map((step) => block(step.segment, (itemWidth * Math.max(step.segment.weight, 1)) / repetitionWeight, step.heightPercent, true))}
             </div>
           );
         })}
       </div>
       {chapters.length > 0 ? (
-        <div className={cn('g-structure-ruler mt-1.5 flex w-full min-w-0', gapClass)} data-testid="structure-ruler">
-          {chapters.map((chapter) => (
-            <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} title={chapter.label || undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
-              {chapter.label}
+        <div className={cn('g-structure-ruler mt-1.5 flex w-full min-w-0', gapClass)} data-two-lines={ruler.some((entry) => entry.drop) ? 'true' : undefined} data-testid="structure-ruler">
+          {ruler.map(({ chapter, drop, anchor }) => (
+            <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-drop={drop ? 'true' : undefined} title={chapter.label || undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
+              {drop ? <span className="g-ruler-drop" data-anchor={anchor}>{chapter.label}</span> : chapter.label}
             </span>
           ))}
         </div>
