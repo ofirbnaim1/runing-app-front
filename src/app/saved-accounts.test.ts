@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dropSavedToken, findSavedAccount, forgetAccount, listSavedAccounts, rememberAccount, savedAccountRole } from './saved-accounts.ts';
+import { deviceAllowsSwitching, dropSavedToken, findSavedAccount, forgetAccount, listSavedAccounts, rememberAccount, savedAccountRole } from './saved-accounts.ts';
 
 function memoryStore() {
   const data = new Map<string, string>();
@@ -23,7 +23,7 @@ test('remembers both accounts, most recent first, one entry per email', () => {
 
 test('a rejected token keeps the account listed without a token; sign-out removes it', () => {
   const store = memoryStore();
-  rememberAccount({ email: 'a@example.com', role: 'athlete', token: 't-a' }, 1, store);
+  rememberAccount({ email: 'a@example.com', role: 'athlete', token: 't-a', canSwitch: true }, 1, store);
   rememberAccount({ email: 'c@example.com', role: 'coach', token: 't-c' }, 2, store);
 
   dropSavedToken('t-a', store);
@@ -50,9 +50,26 @@ test('maps the session role to the saved role', () => {
 test('the switcher is off unless the server turns it on for this user', async () => {
   const { readFileSync } = await import('node:fs');
   const session = readFileSync(new URL('./session-provider.tsx', import.meta.url), 'utf8');
-  assert.match(session, /if \(!auth\.canSwitchAccounts\) \{\s*forgetAccount\(/);
+  assert.match(session, /if \(!auth\.canSwitchAccounts && !deviceAllowsSwitching\(\)\) \{\s*forgetAccount\(/);
   const me = readFileSync(new URL('./screens/Me.tsx', import.meta.url), 'utf8');
-  assert.match(me, /authContext\?\.canSwitchAccounts \? <MeAccountsCard/);
+  assert.match(me, /authContext\?\.canSwitchAccounts \|\| deviceAllowsSwitching\(\) \? <MeAccountsCard/);
   const card = readFileSync(new URL('./components/coach/athlete-view/AccountSwitchCard.tsx', import.meta.url), 'utf8');
   assert.match(card, /if \(!state\?\.canManage\) return null;/);
+});
+
+test('an account the owner adds on its device switches back and forth; it leaves with the owner', () => {
+  const store = memoryStore();
+  assert.equal(deviceAllowsSwitching(store), false);
+  rememberAccount({ email: 'coach@example.com', role: 'owner', token: 't-coach', canSwitch: true }, 1, store);
+  rememberAccount({ email: 'runner@example.com', role: 'athlete', token: 't-runner' }, 2, store);
+  assert.equal(deviceAllowsSwitching(store), true);
+  assert.deepEqual(listSavedAccounts(store).map((a) => [a.email, a.canSwitch]), [['runner@example.com', false], ['coach@example.com', true]]);
+
+  forgetAccount('runner@example.com', store);
+  assert.deepEqual(listSavedAccounts(store).map((a) => a.email), ['coach@example.com']);
+
+  rememberAccount({ email: 'runner@example.com', role: 'athlete', token: 't-runner' }, 3, store);
+  forgetAccount('coach@example.com', store);
+  assert.deepEqual(listSavedAccounts(store), []);
+  assert.equal(deviceAllowsSwitching(store), false);
 });
