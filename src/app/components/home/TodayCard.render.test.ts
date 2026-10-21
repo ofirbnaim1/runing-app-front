@@ -130,6 +130,28 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(waved, /class="g-today-watch[^"]*"[^>]*>.*On your watch/);
     assert.doesNotMatch(waved, /g-badge/, 'no chip row for the watch');
 
+    // With the chart's structure: a set of three or more folds into one motif, and one row names every chapter.
+    const { buildStructureSegments } = await server.ssrLoadModule('/src/app/components/planning/builder-structure.ts');
+    const stepOf = (stepKey: string, extra: Record<string, unknown>) => ({ stepKey, stepType: 'run', advancementType: 'automatic', durationKind: 'time', durationValue: 60, durationUnit: 'seconds', plannedNotes: '', repeatCount: null, children: [], ...extra });
+    const structure = buildStructureSegments([
+      stepOf('wu', { stepType: 'warmup', durationValue: 15, durationUnit: 'minutes' }),
+      stepOf('set', { stepType: 'repeat', repeatCount: 6, children: [
+        stepOf('on', { durationKind: 'distance', durationValue: 1000, durationUnit: 'meters', plannedNotes: '3:55' }),
+        stepOf('off', { stepType: 'recover', durationValue: 90 }),
+      ] }),
+      stepOf('cd', { stepType: 'cooldown', durationValue: 10, durationUnit: 'minutes' }),
+    ]);
+    const folded = render(buildTodayOverview({ workouts: [plan('evening', 'planned')], runs: [], todayKey: TODAY, today: { date: TODAY, runs: [] } }), {
+      stepSegments: segments,
+      stepStructure: structure,
+    });
+    assert.equal((folded.match(/class="g-motif"/g) ?? []).length, 1);
+    assert.equal((folded.match(/class="g-step-fill"/g) ?? []).length, 4, 'warm-up, one repetition (run + recovery), cool-down');
+    assert.match(folded, /data-testid="today-step-names"/);
+    assert.equal((folded.match(/class="g-ruler-name"/g) ?? []).length, 3);
+    assert.match(folded, /data-main="true"[^>]*><span class="g-ruler-name">6\s×\s1\.00\skm</);
+    assert.doesNotMatch(folded, /g-ruler-detail|g-step-pace/, 'one row of names, no lengths or paces');
+
     // Rest day: a calm empty state, with what comes next.
     const rest = render(buildTodayOverview({
       workouts: [plan('fri', 'planned', { scheduledDate: '2026-10-16', title: 'Tempo' })],
