@@ -84,7 +84,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(done, /2 runs done today/);
     assert.doesNotMatch(done, /today-big-number/, 'no score for a day of several runs');
 
-    // One linked run: the score is the big number and the wave is "played".
+    // One linked run: the score is the big number and the step blocks are "played".
     const linkedDone = render(buildTodayOverview({
       workouts: [plan('morning', 'completed')],
       runs: [],
@@ -92,7 +92,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
       today: { date: TODAY, runs: [dashRun('run-morning', '06:30', 5, 1500, { isLinked: true, executionStatus: 'completed', complianceScore: 0.92 })] },
     }), { stepSegments: [{ key: 'r', kind: 'work', intensity: 'hard', seconds: 1500, percent: 100, label: 'Run' }] });
     assert.match(linkedDone, /today-big-number"><bdi dir="ltr" class="g-num[^"]*">92%</);
-    assert.match(linkedDone, /class="g-wave" data-played="true"/);
+    assert.match(linkedDone, /class="g-today-blocks" data-played="true"/);
     assert.equal((done.match(/data-glass="status-chip"/g) ?? []).length, 1, 'one status tag only');
 
     // One unscheduled run: "Unplanned" once (name and tag are the same word), "How was it?" when asked.
@@ -111,9 +111,9 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
     assert.match(planned, /data-today-state="planned"/);
     assert.doesNotMatch(planned, /today-totals|today-runs/);
     assert.match(planned, /data-testid="today-big-number"><bdi dir="ltr" class="g-num">8\.00</, 'the distance is the one big number');
-    assert.doesNotMatch(planned, /today-step-bar/, 'no wave until the structure loads');
+    assert.doesNotMatch(planned, /today-step-bar/, 'no blocks until the structure loads');
 
-    // With the structure: the wave, one bar a minute, taller when harder; the watch is a word in the header.
+    // With the structure: one block a step (width by length, taller when harder); the watch is a word in the header.
     const segments = [
       { key: 'w', kind: 'easy', intensity: 'easy', seconds: 600, percent: 30, label: 'Warm-up' },
       { key: 'r', kind: 'work', intensity: 'hard', seconds: 900, percent: 45, label: 'Run' },
@@ -123,8 +123,10 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
       stepSegments: segments,
       delivery: { state: 'sent', tone: 'planned', title: 'On your watch', hint: '' },
     });
-    assert.match(waved, /class="g-wave"[^>]*role="img"[^>]*aria-label="Workout structure: 1 hard parts in 35 min"/);
-    assert.equal((waved.match(/data-intensity="hard"/g) ?? []).length, 15);
+    assert.match(waved, /class="g-today-blocks"[^>]*role="img"[^>]*aria-label="Workout structure: 1 hard parts in 35 min"/);
+    assert.equal((waved.match(/class="g-step-fill" data-intensity="hard"/g) ?? []).length, 1);
+    assert.equal((waved.match(/class="g-step-fill" data-intensity="easy"/g) ?? []).length, 2);
+    assert.match(waved, /style="flex-grow:900"/, 'a block is as wide as its step is long');
     assert.match(waved, /class="g-today-watch[^"]*"[^>]*>.*On your watch/);
     assert.doesNotMatch(waved, /g-badge/, 'no chip row for the watch');
 

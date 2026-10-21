@@ -8,7 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../../../api/contracts';
-import { blockDirection, type StepBlock } from '../../../utils/plannedVsActualSummary';
+import { blockDirection, buildPaceScale, paceHeightPercent, type PaceScale, type StepBlock } from '../../../utils/plannedVsActualSummary';
 import type { PlanStepSpan } from '../../../utils/planOverlay';
 import { defaultSelectedStep, paceClock, segmentStreamStats, type SegmentStreamStats } from '../../../utils/workoutReview';
 import { formatDistanceValue, formatDuration } from '../../../utils/formatters';
@@ -16,6 +16,7 @@ import {
   clampLabelCenter, columnGap, columnRadius, labelWidth, layoutColumns, mirrorColumns, nearestColumn, placeLabels, profileDensity, repNumberTicks,
   type LabelCandidate,
 } from '../../../utils/executionProfileLayout';
+import { formatChartPace } from '../PaceByStepChart';
 import { cn } from '../../ui/utils';
 import { t } from '../../../i18n/i18n.ts';
 
@@ -26,6 +27,12 @@ const RIBBON_HEIGHT = 6;
 const TICK_ROW = 20;
 const PX_PER_SECOND = 2.4;
 const MAX_SHIFT_SECONDS = 15;
+// The pace axis at the start (right) edge: its gutter and the tallest pace's height inside the bar area (room above
+// it for the pace run over each column).
+const AXIS_WIDTH = 36;
+const PLOT_HEIGHT = BAR_HEIGHT - 22;
+const PACE_VALUE_ROW = 15;
+const MIN_BAND = 6;
 
 const RECOVERY_COLOR = 'rgba(147, 164, 255, 0.34)';
 const EASY_COLOR = 'rgba(196, 180, 255, 0.52)';
@@ -76,6 +83,45 @@ export function fillHeight(block: StepBlock): number {
   const seconds = Math.max(-MAX_SHIFT_SECONDS, Math.min(MAX_SHIFT_SECONDS, block.deviation));
   const shift = (block.targetUnit === 'pace' ? -seconds : seconds) * PX_PER_SECOND;
   return Math.max(6, Math.min(BAR_HEIGHT - 4, plan + shift));
+}
+
+/** Height in px of a pace on the pace axis (faster is taller). */
+function paceHeight(scale: PaceScale, pace: number): number {
+  return Math.round((paceHeightPercent(scale, pace) / 100) * PLOT_HEIGHT);
+}
+
+function positive(value: number | null | undefined): value is number {
+  return value != null && Number.isFinite(value) && value > 0;
+}
+
+/** On the pace axis the plan outline reaches the target pace (the middle of a range); a step without one follows the run. */
+export function scaledPlanHeight(block: StepBlock, scale: PaceScale | null): number {
+  if (!scale) return planHeight(block);
+  const targets = block.targetUnit === 'pace' ? [block.targetFast, block.targetSlow].filter(positive) : [];
+  if (targets.length > 0) return paceHeight(scale, targets.reduce((sum, value) => sum + value, 0) / targets.length);
+  return positive(block.actualPaceSeconds) ? paceHeight(scale, block.actualPaceSeconds) : planHeight(block);
+}
+
+/** On the pace axis the fill reaches the pace run; without a pace it keeps the plan height. */
+export function scaledFillHeight(block: StepBlock, scale: PaceScale | null): number {
+  if (!scale) return fillHeight(block);
+  if (block.status === 'not_run') return 0;
+  return positive(block.actualPaceSeconds) ? paceHeight(scale, block.actualPaceSeconds) : scaledPlanHeight(block, scale);
+}
+
+/** The target range on the pace axis as a dashed band (approved image of 2026-10-21); null without a two-sided pace target. */
+export function targetBand(block: StepBlock, scale: PaceScale | null): { bottom: number; height: number } | null {
+  if (!scale || block.targetUnit !== 'pace' || block.oneSided || !positive(block.targetFast) || !positive(block.targetSlow)) return null;
+  const high = paceHeight(scale, Math.min(block.targetFast, block.targetSlow));
+  const low = paceHeight(scale, Math.max(block.targetFast, block.targetSlow));
+  const height = Math.max(MIN_BAND, high - low);
+  return { bottom: Math.max(0, Math.round((high + low) / 2 - height / 2)), height };
+}
+
+/** The pace run, written over its column: reps, warm-up, cool-down and steady blocks; not recoveries or steps not run. */
+export function paceValueText(block: StepBlock, scale: PaceScale | null): string | null {
+  if (!scale || block.kind === 'recovery' || block.status === 'not_run' || !positive(block.actualPaceSeconds)) return null;
+  return formatChartPace(block.actualPaceSeconds);
 }
 
 export type BlockMark = { glyph: string; tone: 'good' | 'fast' | 'slow' | 'partial' | 'bad' } | null;
@@ -212,8 +258,10 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
     return () => observer.disconnect();
   }, []);
 
+  const scale = useMemo(() => buildPaceScale(blocks), [blocks]);
+  const plotWidth = scale ? Math.max(width - AXIS_WIDTH, 40) : width;
   const gap = columnGap(blocks.length);
-  const boxes = useMemo(() => mirrorColumns(layoutColumns(blocks.map((block) => Math.max(block.widthPercent, 0.5)), width, gap)), [blocks, width, gap]);
+  const boxes = useMemo(() => mirrorColumns(layoutColumns(blocks.map((block) => Math.max(block.widthPercent, 0.5)), plotWidth, gap)), [blocks, plotWidth, gap]);
   const selectedIndex = Math.max(0, blocks.findIndex((block) => block.stepIndex === selected));
   const shown = blocks[selectedIndex] ?? null;
   const selectedBox = boxes[selectedIndex];
@@ -242,6 +290,14 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
   });
 
   const baseline = LABEL_ROW + BAR_HEIGHT;
+  const paceValues = blocks.flatMap((block, index) => {
+    const text = paceValueText(block, scale);
+    const box = boxes[index];
+    if (!text || !box || box.w < labelWidth(text) - 12) return [];
+    const band = targetBand(block, scale);
+    const top = Math.max(scaledFillHeight(block, scale), band ? band.bottom + band.height : 0);
+    return [{ index, text, top: baseline - top - PACE_VALUE_ROW }];
+  });
   const ribbonTop = baseline + RIBBON_GAP;
   const ticksTop = (hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline) + 4;
   const height = reps.length > 0 || names.length > 0 ? ticksTop + TICK_ROW : hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline;
@@ -299,6 +355,7 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
         onLostPointerCapture={() => { dragging.current = false; }}
         onKeyDown={onKeyDown}
       >
+        {scale ? <PaceGrid scale={scale} plotWidth={chartWidth} /> : null}
         {selectedBox ? <span aria-hidden="true" className="pointer-events-none absolute w-px bg-[rgba(255,255,255,0.35)]" style={{ left: selectedBox.c, top: 0, height: baseline + 2 }} /> : null}
         {blocks.map((block, index) => {
           const box = boxes[index];
@@ -307,12 +364,12 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
           return (
             <span key={block.key} aria-hidden="true" data-status={block.status} className="pointer-events-none absolute" style={{ left: box.x, width: box.w, top: LABEL_ROW, height: BAR_HEIGHT }}>
               {/* plan area (tint under the fill) */}
-              <span className="absolute inset-x-0 bottom-0 bg-[rgba(255,255,255,0.03)]" style={{ height: planHeight(block), borderRadius: radius }} />
+              <span className="absolute inset-x-0 bottom-0 bg-[rgba(255,255,255,0.03)]" style={{ height: scaledPlanHeight(block, scale), borderRadius: radius }} />
               {/* execution fill; a step done in part fills only its share, from the start (right) side */}
               <span
                 className="absolute bottom-0 right-0 transition-[height] duration-700 motion-reduce:transition-none"
                 style={{
-                  height: grown ? fillHeight(block) : 0,
+                  height: grown ? scaledFillHeight(block, scale) : 0,
                   width: block.partial && block.completionShare != null ? `${Math.max(8, Math.round(block.completionShare * 100))}%` : '100%',
                   background: fillBackground(block),
                   borderRadius: radius,
@@ -323,11 +380,28 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
                   filter: index === selectedIndex ? 'brightness(1.18) saturate(1.1)' : undefined,
                 }}
               />
-              {/* plan outline, over the fill so the plan shows even where the run matched it */}
-              <span className="absolute inset-x-0 bottom-0 border-[1.5px] border-dashed" style={{ height: planHeight(block), borderColor: PLAN_BORDER, borderRadius: radius }} />
+              {/* plan, over the fill so it shows even where the run matched it: the target range as a dashed band on the
+                  pace axis, otherwise the outline up to the plan height */}
+              {(() => {
+                const band = targetBand(block, scale);
+                return band
+                  ? <span data-testid="execution-target-band" className="absolute inset-x-0 border-[1.5px] border-dashed bg-[rgba(255,255,255,0.06)]" style={{ bottom: band.bottom, height: band.height, borderColor: PLAN_BORDER, borderRadius: 4 }} />
+                  : <span className="absolute inset-x-0 bottom-0 border-[1.5px] border-dashed" style={{ height: scaledPlanHeight(block, scale), borderColor: PLAN_BORDER, borderRadius: radius }} />;
+              })()}
             </span>
           );
         })}
+        {paceValues.map((value) => (
+          <span
+            key={`pace-${value.index}`}
+            aria-hidden="true"
+            data-testid="execution-pace-value"
+            className={cn('g-num pointer-events-none absolute -translate-x-1/2 whitespace-nowrap t-caption font-bold leading-[14px] transition-opacity duration-500 motion-reduce:transition-none', value.index === selectedIndex ? 'text-g-text' : 'text-g-text-2')}
+            style={{ left: boxes[value.index].c, top: value.top, opacity: grown ? 1 : 0 }}
+          >
+            {value.text}
+          </span>
+        ))}
         {labels.map((label) => {
           const block = blocks[label.index];
           const tone: LabelTone = blockMark(block)?.tone ?? 'neutral';
@@ -389,6 +463,24 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
         />
       ) : null}
     </div>
+  );
+}
+
+/** Pace ticks (15/30/60 s) in the gutter at the right edge, next to the warm-up, with a hairline across the bars. */
+function PaceGrid({ scale, plotWidth }: { scale: PaceScale; plotWidth: number }) {
+  return (
+    <span aria-hidden="true" data-testid="execution-pace-axis" className="pointer-events-none absolute inset-0">
+      <span className="absolute end-0 top-1 whitespace-nowrap t-caption text-g-muted">{t('min/km')}</span>
+      {scale.ticks.map((pace) => {
+        const top = LABEL_ROW + BAR_HEIGHT - paceHeight(scale, pace);
+        return (
+          <span key={pace}>
+            <span className="absolute h-px bg-[var(--g-hair)]" style={{ left: 0, width: plotWidth, top }} />
+            <span className="g-num absolute -translate-y-1/2 text-left t-caption text-g-muted" style={{ left: plotWidth + 6, top }}>{formatChartPace(pace)}</span>
+          </span>
+        );
+      })}
+    </span>
   );
 }
 

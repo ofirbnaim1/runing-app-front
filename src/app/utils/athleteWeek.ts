@@ -26,6 +26,8 @@ export type WeekEntry = {
   title: string;
   /** Null for a run the coach did not plan. */
   assignedWorkoutId: string | null;
+  /** The coach marked it a key session; undefined when the server does not say. */
+  isKeySession?: boolean;
   state: WeekEntryState;
   plannedKm: number | null;
   plannedSeconds: number | null;
@@ -195,6 +197,7 @@ export function buildAthleteWeek(input: {
       dayKey,
       title: item.title,
       assignedWorkoutId: item.assignedWorkoutId,
+      isKeySession: item.isKeySession,
       state: stateOf(item, dayKey, todayKey),
       plannedKm: meters ? meters / 1000 : null,
       plannedSeconds: positive(item.durationSeconds),

@@ -272,3 +272,17 @@ test('the pace axis has round ends and a round middle tick', () => {
   assert.ok(axis.min <= 235 && axis.max >= 262);
   assert.equal(axis.ticks[1] % 10, 0);
 });
+
+test("buildPeriodHero counts the coach's key sessions, today's included before it is run", () => {
+  const plans = [plan('2026-10-18', 18, 'completed'), plan('2026-10-19', 10, 'planned'), plan('2026-10-23', 8, 'planned')];
+  plans[0].title = 'ריצה קלה';
+  plans[0].isKeySession = true;
+  plans[1].title = 'אימון ארוך';
+  plans[1].isKeySession = true;
+  plans[2].title = 'אינטרוולים 5×1';
+  plans[2].isKeySession = true;
+  const hero = buildPeriodHero(periodWindow('week', TODAY), [], plans);
+  assert.deepEqual(hero.keyWorkouts, { done: 1, due: 2, percent: 50 }, 'today is due, a later day is not');
+  plans[0].isKeySession = false;
+  assert.deepEqual(buildPeriodHero(periodWindow('week', TODAY), [], plans).keyWorkouts, { done: 0, due: 1, percent: 0 }, 'the flag beats the name');
+});

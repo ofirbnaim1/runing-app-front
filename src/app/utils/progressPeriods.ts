@@ -9,7 +9,7 @@ import type { AthleteWorkoutListItemDto, WorkoutComparisonResponseDto, WorkoutSu
 import { readExecutionStatus } from '../api/execution-status.ts';
 import { getRunOrigin } from './runningActivities.ts';
 import { normalizeStepIntensity } from './workoutComparisonSummary.ts';
-import { classifyWorkoutKind, isKeyWorkoutTitle } from './workoutKinds.ts';
+import { classifyWorkoutKind, isKeyWorkout } from './workoutKinds.ts';
 import { addDaysToKey, getRunDay, getWeekStartKey, toDayKeyFromApi, toLocalDayKey } from './weeklySummary.ts';
 
 export const PROGRESS_PERIODS = ['week', 'month', 'quarter', 'half', 'year'] as const;
@@ -25,7 +25,7 @@ export type ProgressRun = Pick<
   'activityId' | 'activityDate' | 'date' | 'totalDistanceKm' | 'totalTimeSeconds' | 'workoutName' | 'avgHr'
 > & Partial<Pick<WorkoutSummaryListItemDto, 'localDate' | 'hrZoneSeconds' | 'isPlanned' | 'plannedWorkoutKey' | 'assignedWorkoutId' | 'source' | 'actualRunDistanceKm' | 'actualRunDurationSeconds'>>;
 
-export type ProgressPlan = Pick<AthleteWorkoutListItemDto, 'id' | 'type' | 'title' | 'scheduledDate' | 'assignedWorkoutId' | 'distanceMeters'> & {
+export type ProgressPlan = Pick<AthleteWorkoutListItemDto, 'id' | 'type' | 'title' | 'scheduledDate' | 'assignedWorkoutId' | 'distanceMeters' | 'isKeySession'> & {
   executionStatus?: AthleteWorkoutListItemDto['executionStatus'] | string | null;
   status?: AthleteWorkoutListItemDto['status'] | string | null;
 };
@@ -172,15 +172,20 @@ function isPlanItem(plan: ProgressPlan) {
 
 export type Adherence = { done: number; due: number; percent: number | null };
 
-/** Planned workouts done (completed or partial) out of those already due (done + missed), between two days. */
+/**
+ * Planned workouts done (completed or partial) out of those already due (done + missed), between two days. With
+ * `today`, a workout planned for today and not run yet counts as due too, so today's workout shows before it is run.
+ */
 export function adherenceBetween(
   plans: ReadonlyArray<ProgressPlan>,
   from: string,
   to: string,
   include: (plan: ProgressPlan) => boolean = () => true,
+  today?: string,
 ): Adherence {
   let done = 0;
   let missed = 0;
+  let pending = 0;
   for (const plan of plans) {
     if (!isPlanItem(plan) || !include(plan)) continue;
     const day = toDayKeyFromApi(plan.scheduledDate);
@@ -188,8 +193,9 @@ export function adherenceBetween(
     const status = readExecutionStatus(plan);
     if (status === 'completed' || status === 'partial') done += 1;
     else if (status === 'missed') missed += 1;
+    else if (today && day === today) pending += 1;
   }
-  const due = done + missed;
+  const due = done + missed + pending;
   return { done, due, percent: due > 0 ? Math.round((done / due) * 100) : null };
 }
 
@@ -234,7 +240,7 @@ export function buildPeriodHero(
     const planned = plannedKmBetween(plans, window.start, window.end);
     plannedKm = planned > 0 ? planned : window.period === 'week' && weeklyTargetKm && weeklyTargetKm > 0 ? weeklyTargetKm : null;
   }
-  return { current, previous, deltaKm, deltaPercent, plannedKm, keyWorkouts: adherenceBetween(plans, window.start, window.today, (plan) => isKeyWorkoutTitle(plan.title)) };
+  return { current, previous, deltaKm, deltaPercent, plannedKm, keyWorkouts: adherenceBetween(plans, window.start, window.today, isKeyWorkout, window.today) };
 }
 
 function minKey(a: string, b: string) {

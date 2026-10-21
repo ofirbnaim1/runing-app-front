@@ -2257,6 +2257,14 @@ input[type='date'] {
   .g-wave[data-played] > [data-intensity='hard'] { background: linear-gradient(180deg, #f9d6ff 0%, #c98bff 100%); }
   .g-wave[data-played] > [data-intensity='easy'] { background: rgba(229, 160, 255, 0.48); }
   .g-wave[data-played] > [data-intensity='recovery'] { background: rgba(229, 160, 255, 0.24); }
+  /* Home Today: the workout as step blocks (one per step, width by length) in the block colours; "played" after the run. */
+  .g-today-blocks { display: flex; height: 30px; align-items: flex-end; gap: 3px; }
+  .g-today-blocks[data-dense] { gap: 2px; }
+  .g-today-blocks > span { display: flex; min-width: 3px; height: 100%; flex-basis: 0; align-items: flex-end; }
+  .g-today-blocks .g-step-fill { border-radius: 5px 5px 2px 2px; }
+  .g-today-blocks[data-played] .g-step-fill[data-intensity='hard'] { background: linear-gradient(180deg, #f9d6ff 0%, #c98bff 100%); }
+  .g-today-blocks[data-played] .g-step-fill[data-intensity='easy'] { background: rgba(229, 160, 255, 0.48); }
+  .g-today-blocks[data-played] .g-step-fill[data-intensity='recovery'] { background: rgba(229, 160, 255, 0.24); }
   .g-wave-calm { height: 22px; align-items: center; }
   .g-wave-calm > span { height: 3px; background: rgba(255, 255, 255, 0.12); animation: g-wave-breathe 3.6s ease-in-out infinite; animation-delay: calc(var(--i) * -62ms); }
   @keyframes g-wave-rise { from { transform: scaleY(0.12); } }
