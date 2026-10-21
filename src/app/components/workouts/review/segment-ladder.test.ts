@@ -1,0 +1,121 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
+import { BAND_END, BAND_START, dotPosition, endBlocks, ladderBlocks, ladderSummary, lapLabel, plannedLengthLabel, restsLine, targetTip, valueTone } from './segment-ladder.ts';
+import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
+
+const pace = { targetUnit: 'pace' as const, targetFast: 335, targetSlow: 345, oneSided: false };
+const hr = { targetUnit: 'hr' as const, targetFast: 140, targetSlow: 150, oneSided: false };
+
+const block = (over: Partial<StepBlock>): StepBlock => ({
+  key: `b${over.stepIndex ?? 0}`, stepIndex: 0, kind: 'work', repNumber: 1, status: 'in_range', splitLabel: '800 m',
+  plannedDistanceKm: 0.8, plannedTimeSeconds: null, actualDistanceKm: 0.8, actualTimeSeconds: 270,
+  ...pace, actualPaceSeconds: 338, avgHr: 160, deviation: 0, widthPercent: 10, completionShare: 1, partial: false, workLabel: 'rep',
+  ...over,
+});
+
+test('the dot sits inside the band in range and outside it by how far the value missed', () => {
+  assert.equal(dotPosition(335, pace), BAND_START);
+  assert.equal(dotPosition(345, pace), BAND_END);
+  assert.equal(dotPosition(340, pace), 50);
+  assert.ok(dotPosition(325, pace)! < BAND_START);
+  assert.ok(dotPosition(360, pace)! > BAND_END);
+  assert.equal(dotPosition(200, pace), 4);
+  assert.equal(dotPosition(500, pace), 96);
+  assert.equal(dotPosition(null, pace), null);
+  assert.equal(dotPosition(300, { targetUnit: null, targetFast: null, targetSlow: null, oneSided: false }), null);
+});
+
+test('heart rate above the range is the fast side, below it the slow side', () => {
+  assert.equal(valueTone(160, hr), 'fast');
+  assert.equal(valueTone(130, hr), 'slow');
+  assert.equal(valueTone(145, hr), 'good');
+  assert.equal(valueTone(325, pace), 'fast');
+  assert.equal(valueTone(360, pace), 'slow');
+});
+
+test('a one-sided easy target is in range when slower, out only when faster', () => {
+  const easy = { targetUnit: 'pace' as const, targetFast: 350, targetSlow: 350, oneSided: true };
+  assert.equal(valueTone(370, easy), 'good');
+  assert.equal(valueTone(330, easy), 'fast');
+});
+
+test('planned length labels: meters below 1 km, km with one decimal, else the planned split', () => {
+  assert.match(plannedLengthLabel({ plannedDistanceKm: 0.4, splitLabel: '' }), /^400 /);
+  assert.match(plannedLengthLabel({ plannedDistanceKm: 1.2, splitLabel: '' }), /^1\.2 /);
+  assert.match(plannedLengthLabel({ plannedDistanceKm: 2, splitLabel: '' }), /^2\.0 /);
+  assert.equal(plannedLengthLabel({ plannedDistanceKm: null, splitLabel: '90 sec' }), '90 sec');
+});
+
+test('the summary names equal reps, counts hits, sums distance and averages pace', () => {
+  const reps = Array.from({ length: 10 }, (_, i) => block({ stepIndex: i * 2 + 1, status: i < 8 ? 'in_range' : 'slight' }));
+  const summary = ladderSummary(reps);
+  assert.match(summary.name, /^10 × 800 /);
+  assert.equal(summary.hits, '8/10');
+  assert.equal(summary.distanceKm!.toFixed(1), '8.0');
+  assert.equal(summary.avgPace, '5:38');
+  const mixed = ladderSummary([block({ plannedDistanceKm: 0.4 }), block({ plannedDistanceKm: 2 })]);
+  assert.doesNotMatch(mixed.name, /×/);
+  assert.equal(ladderSummary([block({})]).name, '');
+});
+
+test('the ladder holds the work, the ends list the warm-up and cool-down, rests fold into one line', () => {
+  const blocks = [
+    block({ stepIndex: 0, kind: 'warmup', repNumber: null }),
+    block({ stepIndex: 1 }),
+    block({ stepIndex: 2, kind: 'recovery', repNumber: null, actualTimeSeconds: 55, avgHr: 150 }),
+    block({ stepIndex: 3 }),
+    block({ stepIndex: 4, kind: 'recovery', repNumber: null, actualTimeSeconds: 65, avgHr: 160 }),
+    block({ stepIndex: 5, kind: 'cooldown', repNumber: null }),
+  ];
+  assert.deepEqual(ladderBlocks(blocks).map((b) => b.stepIndex), [1, 3]);
+  assert.deepEqual(endBlocks(blocks).map((b) => b.stepIndex), [0, 5]);
+  const rests = restsLine(blocks);
+  assert.match(rests, /1:00/);
+  assert.match(rests, /155/);
+  assert.equal(restsLine([block({})]), '');
+  const easy = [block({ stepIndex: 0, kind: 'warmup' }), block({ stepIndex: 1, kind: 'cooldown' })];
+  assert.deepEqual(ladderBlocks(easy).map((b) => b.stepIndex), [0, 1]);
+  assert.deepEqual(endBlocks(easy), []);
+});
+
+test('the target shows only in the tip: a single pace, a range, one-sided or heart rate', () => {
+  assert.match(targetTip({ ...pace }), /5:40.*5:35–5:45/);
+  assert.match(targetTip({ ...pace, targetFast: 340, targetSlow: 340 }), /5:40/);
+  assert.doesNotMatch(targetTip({ ...pace, targetFast: 340, targetSlow: 340 }), /–/);
+  assert.match(targetTip({ ...pace, targetFast: 350, targetSlow: 350, oneSided: true }), /5:50\+/);
+  assert.match(targetTip(hr), /140–150/);
+  assert.equal(targetTip({ targetUnit: null, targetFast: null, targetSlow: null, oneSided: false }), '');
+});
+
+test('laps are numbered by km, a short remainder by its length', () => {
+  assert.match(lapLabel(2, 1000), /2/);
+  assert.match(lapLabel(3, 500), /^500 /);
+});
+
+test('the folded card shows the one neutral summary line and no target', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { SegmentsTable } = await server.ssrLoadModule('/src/app/components/workouts/review/ReviewCards.tsx');
+    const blocks = [
+      block({ stepIndex: 0, kind: 'warmup', repNumber: null }),
+      ...Array.from({ length: 10 }, (_, i) => block({ key: `r${i}`, stepIndex: i + 1, status: i < 8 ? 'in_range' : 'slight' })),
+    ];
+    const html = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
+    assert.match(html, /data-testid="review-segments-summary"/);
+    assert.match(html, /10 × 800/);
+    assert.match(html, /8\/10/);
+    assert.match(html, /5:38/);
+    assert.doesNotMatch(html, /5:35–5:45/);
+    const body = renderToStaticMarkup(createElement(SegmentsTable, { blocks, defaultOpen: true }));
+    assert.equal((body.match(/class="g-ladder-row g-ladder-rep/g) ?? []).length, 10);
+    assert.match(body, /data-testid="review-segments-legend"/);
+    assert.match(body, /data-testid="review-segments-ends"/);
+    assert.equal((body.match(/class="g-ladder-dot"/g) ?? []).length, 10);
+    assert.doesNotMatch(body, /role="tooltip"/);
+  } finally {
+    await server.close();
+  }
+});
