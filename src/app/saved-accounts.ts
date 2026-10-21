@@ -15,6 +15,8 @@ export type SavedAccount = {
   /** Empty once the server rejected it: the account is listed, but needs its password again. */
   token: string;
   lastUsedAt: number;
+  /** The server lets this account switch: while it is saved here, the device keeps the accounts added from it. */
+  canSwitch?: boolean;
 };
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -58,7 +60,7 @@ function writeSavedAccounts(accounts: SavedAccount[], store: StorageLike | null)
 
 /** Adds or refreshes the signed-in account and makes it the most recent one. */
 export function rememberAccount(
-  entry: { email: string; name?: string; role: SavedAccountRole; imageUrl?: string; token: string },
+  entry: { email: string; name?: string; role: SavedAccountRole; imageUrl?: string; token: string; canSwitch?: boolean },
   now = Date.now(),
   store: StorageLike | null = storage(),
 ) {
@@ -66,13 +68,22 @@ export function rememberAccount(
   const token = entry.token.trim();
   if (!email || !token) return;
   const others = listSavedAccounts(store).filter((account) => account.email !== email);
-  writeSavedAccounts([{ email, name: entry.name?.trim() ?? '', role: entry.role, imageUrl: entry.imageUrl?.trim() ?? '', token, lastUsedAt: now }, ...others], store);
+  writeSavedAccounts([{ email, name: entry.name?.trim() ?? '', role: entry.role, imageUrl: entry.imageUrl?.trim() ?? '', token, lastUsedAt: now, canSwitch: Boolean(entry.canSwitch) }, ...others], store);
 }
 
-/** Sign-out: the account leaves this device. */
+/**
+ * Switching works on a device while an account the server lets switch (the global owner, or a user
+ * the owner turned it on for) is saved on it, so the other accounts it added switch back and forth too.
+ */
+export function deviceAllowsSwitching(store: StorageLike | null = storage()) {
+  return listSavedAccounts(store).some((account) => account.canSwitch === true);
+}
+
+/** Sign-out: the account leaves this device, and the accounts it added leave with the last one allowed to switch. */
 export function forgetAccount(email: string | null | undefined, store: StorageLike | null = storage()) {
   const normalized = normalizeEmail(email);
-  writeSavedAccounts(listSavedAccounts(store).filter((account) => account.email !== normalized), store);
+  const remaining = listSavedAccounts(store).filter((account) => account.email !== normalized);
+  writeSavedAccounts(remaining.some((account) => account.canSwitch === true) ? remaining : [], store);
 }
 
 /** The server rejected this token: keep the account listed, it signs in with its password next time. */

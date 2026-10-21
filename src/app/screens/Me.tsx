@@ -14,6 +14,7 @@ import { fetchMyProfile, fetchMyTrainingProfile } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../api/contracts';
 import { isGlobalOwner, resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
+import { deviceAllowsSwitching } from '../saved-accounts';
 import { formatUserRole } from '../utils/formatters';
 import { toLocalIsoDay } from '../utils/coachGlass';
 import { withBackNavigation } from '../navigation/backNavigation';
@@ -173,7 +174,7 @@ export function Me() {
       <PushNotificationsCard audience={isAthlete ? 'athlete' : 'coach'} collapsible defaultOpen={false} />
       {(role === 'owner' || role === 'admin') && authContext?.club?.clubId ? <AppNameCard /> : null}
       {!isAthlete && authContext?.club?.clubId ? <ClubLogoCard /> : null}
-      {authContext?.canSwitchAccounts ? <MeAccountsCard currentEmail={authContext?.user?.email} onSwitch={switchAccount} onAdd={addAccount} /> : null}
+      {authContext?.canSwitchAccounts || deviceAllowsSwitching() ? <MeAccountsCard currentEmail={authContext?.user?.email} onSwitch={switchAccount} onAdd={addAccount} /> : null}
       <MeAccountCard
         onSignOut={() => void handleSignOut()}
         showGarmin={isAthlete}
