@@ -131,7 +131,9 @@ test('the bar draws the motif and the ruler, without a ×N badge or repeat signs
     assert.equal((markup.match(/<button[^>]*data-strip="true"/g) ?? []).length, 2, 'warm-up and cool-down are slivers');
     assert.match(markup, /flex:0 0 10px/);
     assert.match(markup, /data-testid="structure-ruler"/);
-    assert.match(markup, /data-main="true"[^>]*><span class="g-ruler-name">10 × \(2′ \+ 1′ \+ 1′ \+ 1′\)</);
+    assert.match(markup, /data-main="true"[^>]*>.*?<span class="g-ruler-name">10 × \(2′ \+ 1′ \+ 1′ \+ 1′\)</);
+    assert.match(markup, /data-testid="structure-lengths"[^>]*>(<span[^>]*>[^<]*<\/span>){4}<\/span>/, 'one length under each block of the main round');
+    assert.match(markup, /data-main="true" style="color:rgb\(255, 173, 114\)">4:20</, 'the fastest pace of the main part is the warmest');
     assert.equal((markup.match(/class="g-ruler-detail"/g) ?? []).length, 4, 'every chapter has a second line');
     assert.match(markup, /data-strip="true" title="Warmup · 20′"[^>]*><span class="g-ruler-name"><\/span>/, 'a sliver names itself in its title only');
     assert.doesNotMatch(markup, /g-step-label/, 'nothing is written inside a block');
@@ -202,7 +204,9 @@ test('a set of 100 m or less is named strides, on the ruler and in the step list
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { buildStepChapters } = await server.ssrLoadModule('/src/app/components/planning/scheduled-step-rows.ts');
-    assert.deepEqual(buildStepChapters(workout).map((chapter: { title: string }) => chapter.title).slice(1), ['Main set', 'Strides']);
+    const titles = buildStepChapters(workout).map((chapter: { title: string }) => chapter.title).slice(1);
+    assert.match(titles[0], /^Main part · 6 × 1\.00\s*km$/);
+    assert.equal(titles[1], 'Strides');
   } finally {
     await server.close();
   }
@@ -213,4 +217,55 @@ test('an easy run longer than its strides keeps its length; a set without rests 
   assert.deepEqual(plan, [{ strip: false, grow: 2400 }, { strip: false, grow: 120 }]);
   const [a] = buildStructureSegments([step({ durationValue: 120 })]);
   assert.equal(describeRests([a]), '');
+});
+
+test('a progression without a set is one main chapter, its paces coloured and its steps never slivers', async () => {
+  const paces = ['5:30', '5:15', '5:00', '4:45', '4:30', '4:15'];
+  const workout: WorkoutStep[] = [
+    step({ stepKey: 'wu', stepType: 'warmup', durationValue: 15, durationUnit: 'minutes' }),
+    ...paces.map((pace, index) => step({ stepKey: `p${index}`, durationValue: 10, durationUnit: 'minutes', plannedNotes: pace })),
+    step({ stepKey: 'cd', stepType: 'cooldown', durationValue: 10, durationUnit: 'minutes' }),
+  ];
+  const chapters = buildStructureChapters(buildStructureSegments(workout));
+  assert.equal(chapters.length, 3);
+  const main = chapters[1];
+  assert.equal(main.main, true);
+  assert.equal(main.members.length, 6);
+  assert.match(main.label, /^Progression · 6 segments$/);
+  assert.match(main.detail, /^1:00:00 · 5:30 to 4:15$/);
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { StepsStructureBar } = await server.ssrLoadModule('/src/app/components/planning/WorkoutStructureBar.tsx');
+    const markup = renderToStaticMarkup(createElement(StepsStructureBar, { steps: workout, height: 56 }));
+    assert.equal((markup.match(/class="g-step-pace"[^>]*data-main="true"/g) ?? []).length, 6, 'every progression step shows its pace');
+    assert.equal((markup.match(/min-width:34px/g) ?? []).length, 12, 'six blocks and six lengths keep their width');
+  } finally {
+    await server.close();
+  }
+});
+
+test('the step list: the main part has pace deltas and a one-line distance and pace estimate', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { buildStepChapters, estimateMainPart } = await server.ssrLoadModule('/src/app/components/planning/scheduled-step-rows.ts');
+    const resolved = (partial: Partial<WorkoutStep>, pace: number | null) => ({ ...step(partial), resolvedPaceSecondsPerKm: pace });
+    const round = [
+      resolved({ stepKey: 'a', durationValue: 120 }, 270),
+      resolved({ stepKey: 'b', durationValue: 60 }, 290),
+      resolved({ stepKey: 'c', durationValue: 60 }, 270),
+      resolved({ stepKey: 'd', durationValue: 60 }, 290),
+    ];
+    const workout = [
+      resolved({ stepKey: 'wu', stepType: 'warmup', durationValue: 15, durationUnit: 'minutes' }, 350),
+      { ...resolved({ stepKey: 'main', stepType: 'repeat', repeatCount: 4 }, null), children: round },
+      resolved({ stepKey: 'cd', stepType: 'cooldown', durationValue: 10, durationUnit: 'minutes' }, 360),
+    ];
+    const main = buildStepChapters(workout).find((chapter: { main: boolean }) => chapter.main);
+    assert.match(main.title, /^Main part · /);
+    assert.deepEqual(main.items.map((item: { delta: string; faster: boolean }) => [item.delta, item.faster]), [['', false], ['+20″', false], ['−20″', true], ['+20″', false]]);
+    assert.equal(main.estimate, '4.3 km, 4:38/km');
+    assert.equal(estimateMainPart([resolved({ durationValue: 60 }, null)], 1), '', 'no estimate without a pace');
+  } finally {
+    await server.close();
+  }
 });

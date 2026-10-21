@@ -2311,6 +2311,11 @@ input[type='date'] {
   .g-ruler-name { font-weight: 600; color: var(--g-text-2, #d6d0e4); }
   .g-structure-ruler > span[data-main='true'] .g-ruler-name { font-weight: 700; color: var(--g-warning); }
   .g-ruler-detail { font-variant-numeric: tabular-nums; }
+  /* The main part: one length per block, then its bracket, its name and its range. */
+  .g-structure-ruler > span[data-lengths='true'] { border-top: 0; padding-top: 0; }
+  .g-ruler-lengths { display: flex; width: 100%; padding-bottom: 5px; margin-bottom: 5px; border-bottom: 2px solid rgba(246, 200, 106, 0.7); font-size: 12px; font-weight: 500; color: var(--g-muted, #a39cb5); }
+  .g-ruler-lengths > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+  .g-step-pace[data-main='true'] { font-size: 13px; text-shadow: 0 0 10px rgba(255, 173, 114, 0.28); }
   /* Main-set focus: warm-up, cool-down and short easy steps are slivers (name and length on hover / tap). */
   .g-structure-block[data-strip='true'] { opacity: 0.55; }
   .g-structure-block[data-strip='true'] > .g-step-fill { border-radius: 4px 4px 2px 2px; }
@@ -2332,6 +2337,10 @@ input[type='date'] {
   .g-step-line-button:disabled { cursor: default; }
   .g-step-line-button:not(:disabled):hover { background: rgba(255, 255, 255, 0.04); }
   .g-step-line-button:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; }
+  .g-step-chapter[data-main='true'] .g-step-chapter-head { font-size: 13px; letter-spacing: 0.02em; color: #c9b3ff; text-shadow: 0 0 14px rgba(201, 179, 255, 0.5); }
+  .g-step-delta { padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #c9bfe0; background: rgba(201, 179, 255, 0.1); }
+  .g-step-delta[data-faster='true'] { color: #ffc29a; background: rgba(255, 173, 114, 0.12); }
+  .g-step-estimate { margin: 4px 0 0; margin-inline-start: 6px; padding: 8px 10px; padding-inline-start: 16px; border-radius: 10px; background: rgba(246, 200, 106, 0.06); font-size: 13px; color: var(--g-text-2, #d6d0e4); }
   .g-step-line-button[data-linked='true'] { background: rgba(196, 168, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(196, 168, 255, 0.4); }
   @keyframes g-step-rise { 0% { transform: scaleY(0); opacity: 0.2; } 60% { transform: scaleY(1.08); opacity: 1; } 80% { transform: scaleY(0.97); } 100% { transform: scaleY(1); } }
   @keyframes g-wave-breathe { 0%, 100% { height: 3px; background: rgba(255, 255, 255, 0.12); } 50% { height: 10px; background: rgba(147, 164, 255, 0.36); } }
