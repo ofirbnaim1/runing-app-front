@@ -126,9 +126,9 @@ test('an empty name is suggested from the type and the main block, never from wa
     ] },
     { ...rep, stepType: 'cooldown', durationKind: 'distance', durationValue: 1, durationUnit: 'km', children: [] },
   ] as never;
-  assert.equal(suggestWorkoutName({ workoutType: 'intervals', steps }), 'INTV·5×(1.5K+90s)·~11.9KM');
+  assert.equal(suggestWorkoutName({ workoutType: 'intervals', steps }), 'INTV·5×(1.5K+90s)·~10.5KM');
   // The type the coach picks drives the prefix and the label; a name that says "long" makes it a long run.
-  assert.equal(resolveBuilderCode({ workoutType: 'intervals', steps, code: '', codeManual: false }), 'INTV·5×(1.5K+90s)·~11.9KM');
+  assert.equal(resolveBuilderCode({ workoutType: 'intervals', steps, code: '', codeManual: false }), 'INTV·5×(1.5K+90s)·~10.5KM');
   assert.equal(resolveBuilderName({ name: '  Track Tuesday ', workoutType: 'intervals', steps }), 'Track Tuesday');
-  assert.equal(resolveBuilderName({ name: '', workoutType: 'intervals', steps }), 'INTV·5×(1.5K+90s)·~11.9KM');
+  assert.equal(resolveBuilderName({ name: '', workoutType: 'intervals', steps }), 'INTV·5×(1.5K+90s)·~10.5KM');
 });

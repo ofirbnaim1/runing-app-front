@@ -6,10 +6,12 @@
 //   THRS·3×(10m+2m)·~11.5KM    threshold: 3 reps of 10 min, 2 min recovery
 //   HILL·8×(60s+90s)·~3.3KM    hills
 //   LONG·18K                   long run (the total is left out when it repeats the block)
-//   EASY·45m·~8.2KM            easy, time based
+//   EASY·45m                   easy, time based without a pace (no distance to total)
 //
 // Notation: K = km, a bare number = meters, m = minutes, s = seconds, N×(...) repeats, + recovery,
 // a W suffix marks a walk and S a standing rest. A total is exact (no ~) only when every step is distance based.
+// The total matches the builder's Summary card: distance steps plus timed steps that have a fixed pace; a timed
+// step without a pace (VDOT, effort, none) adds no distance, so a fully timed workout without paces has no total.
 //
 // The prefix always follows the workout type. A workout with no specific type takes its type from its name
 // (English or Hebrew), then from its structure (a repeat block means intervals).
@@ -17,6 +19,7 @@
 // The type prefixes are fixed identifiers (never translated), like the type values themselves.
 
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
+import { calculateSmartWorkoutTotals } from './workout-step-utils.ts';
 
 /** The types offered for new workouts, in the order of the pickers and chips. */
 export const WORKOUT_TYPE_VALUES = [
@@ -139,8 +142,6 @@ export function workoutTypePrefix(type: string | null | undefined): string {
 }
 
 const SEPARATOR = '·';
-/** Pace used only to turn timed steps into a distance for the estimated total (5:30 /km). */
-const ESTIMATE_SECONDS_PER_KM = 330;
 
 function positive(value: number | null | undefined): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -284,8 +285,8 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>): { text: string;
 
 /**
  * Suggested code for a workout: `TYPE·main block·total`. The main block is the main repeat set (5×(1.5K+90s)),
- * else the running between warm-up and cool-down. The total is the whole session in KM, with a leading `~` when
- * any step is timed (its distance is estimated). A total that only repeats a plain distance block is left out.
+ * else the running between warm-up and cool-down. The total is the session in KM as the Summary card counts it,
+ * with a leading `~` when any step is timed (its distance is estimated or left out). A total that only repeats a plain distance block is left out.
  * An empty or unmeasurable workout gives the bare prefix.
  */
 export function generateWorkoutCode(
@@ -298,7 +299,8 @@ export function generateWorkoutCode(
   const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
   addTotals(list, 1, totals);
   const estimated = totals.seconds > 0;
-  const totalMeters = totals.meters + (totals.seconds / ESTIMATE_SECONDS_PER_KM) * 1000;
+  // The same total as the builder's Summary card: distances, plus timed steps that carry a pace.
+  const totalMeters = calculateSmartWorkoutTotals([...list]).totalMeters;
 
   const main = findMainSet(list);
   let block: string | null = null;
