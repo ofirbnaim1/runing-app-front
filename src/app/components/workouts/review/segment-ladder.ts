@@ -1,12 +1,11 @@
 // The segments card as a rep ladder (approved sketch E4, 2026-10-21): one neutral summary line for the main part,
-// a row per work segment with its number, its planned length and a dot placed against that segment's own target,
-// the rests folded into one line and the warm-up and cool-down in a short list below.
+// a row per work segment with its number, its planned length and a dot placed against that segment's own target, the
+// fast side on the left (sketch R4); a row opens to its km laps and the rest after it; warm-up and cool-down sit below.
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 import { paceClock } from '../../../utils/workoutReview.ts';
-import { formatDuration } from '../../../utils/formatters.ts';
 import { t } from '../../../i18n/i18n.ts';
 
-/** The target band sits in the middle of the track: from BAND_START to BAND_END percent, measured from the fast side. */
+/** The target band sits in the middle of the track: from BAND_START to BAND_END percent, measured from the fast (left) side. */
 export const BAND_START = 37.5;
 export const BAND_END = 62.5;
 /** Seconds (or beats) outside the band that push the dot to the end of the track. */
@@ -18,14 +17,28 @@ const finite = (value: number | null | undefined): value is number => typeof val
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /**
- * Where the dot sits on the track, in percent from its fast side (the right in RTL): inside the target band when the
+ * The range the server accepts as "in target": the planned target widened by its tolerance on both sides (an easy,
+ * one-sided target only on its fast side). Null without a target.
+ */
+export function acceptedRange(block: Pick<StepBlock, 'targetUnit' | 'targetFast' | 'targetSlow' | 'oneSided' | 'tolerance'>): { low: number; high: number } | null {
+  if (!finite(block.targetFast) || !finite(block.targetSlow) || block.targetUnit == null) return null;
+  const tolerance = finite(block.tolerance) && block.tolerance > 0 ? block.tolerance : 0;
+  const low = Math.min(block.targetFast, block.targetSlow) - tolerance;
+  const high = block.oneSided
+    ? Math.max(block.targetFast, block.targetSlow, low + ONE_SIDED_SPAN)
+    : Math.max(block.targetFast, block.targetSlow) + tolerance;
+  return { low, high };
+}
+
+/**
+ * Where the dot sits on the track, in percent from its fast side (always the left): inside the target band when the
  * value is in range, outside it by how far it missed. Faster pace or higher heart rate is the fast side. Null when the
  * segment has no target or no value.
  */
-export function dotPosition(value: number | null | undefined, block: Pick<StepBlock, 'targetUnit' | 'targetFast' | 'targetSlow' | 'oneSided'>): number | null {
-  if (!finite(value) || !finite(block.targetFast) || !finite(block.targetSlow) || block.targetUnit == null) return null;
-  const low = Math.min(block.targetFast, block.targetSlow);
-  const high = block.oneSided ? Math.max(block.targetFast, block.targetSlow, low + ONE_SIDED_SPAN) : Math.max(block.targetFast, block.targetSlow);
+export function dotPosition(value: number | null | undefined, block: Pick<StepBlock, 'targetUnit' | 'targetFast' | 'targetSlow' | 'oneSided' | 'tolerance'>): number | null {
+  const range = acceptedRange(block);
+  if (!finite(value) || range == null) return null;
+  const { low, high } = range;
   // Distance towards the slow side: a larger pace (seconds per km) is slower, a lower heart rate is "slower".
   const slowward = block.targetUnit === 'hr' ? high - value : value - low;
   const width = high - low;
@@ -35,12 +48,30 @@ export function dotPosition(value: number | null | undefined, block: Pick<StepBl
 }
 
 /** The tone of a value against a segment's range: 'good' inside, 'fast' or 'slow' outside, null without a target. */
-export function valueTone(value: number | null | undefined, block: Pick<StepBlock, 'targetUnit' | 'targetFast' | 'targetSlow' | 'oneSided'>): 'good' | 'fast' | 'slow' | null {
+export function valueTone(value: number | null | undefined, block: Pick<StepBlock, 'targetUnit' | 'targetFast' | 'targetSlow' | 'oneSided' | 'tolerance'>): 'good' | 'fast' | 'slow' | null {
   const position = dotPosition(value, block);
   if (position == null) return null;
   if (position < BAND_START) return 'fast';
   if (position > BAND_END) return 'slow';
   return 'good';
+}
+
+/**
+ * A segment's dot and colour. The server's verdict wins, so the row colours always agree with the "8/10 in target"
+ * count: an in-range segment stays on the band, a missed one sits just outside it on the side it missed.
+ */
+export function segmentMark(value: number | null | undefined, block: Pick<StepBlock, 'targetUnit' | 'targetFast' | 'targetSlow' | 'oneSided' | 'tolerance' | 'status' | 'deviation'>): { position: number; tone: 'good' | 'fast' | 'slow' } | null {
+  const position = dotPosition(value, block);
+  if (position == null) return null;
+  const tone = valueTone(value, block)!;
+  if (block.status === 'in_range') return { position: clamp(position, BAND_START, BAND_END), tone: 'good' };
+  if ((block.status === 'slight' || block.status === 'big') && tone === 'good') {
+    const side = finite(block.deviation) && block.deviation !== 0
+      ? (block.targetUnit === 'hr' ? (block.deviation > 0 ? 'fast' : 'slow') : (block.deviation < 0 ? 'fast' : 'slow'))
+      : position < 50 ? 'fast' : 'slow';
+    return { position: side === 'fast' ? BAND_START - 3 : BAND_END + 3, tone: side };
+  }
+  return { position, tone };
 }
 
 /** "800 m", "1.2 km", or the planned length as written ("90 sec") when the segment is not planned by distance. */
@@ -54,9 +85,9 @@ export function plannedLengthLabel(block: Pick<StepBlock, 'plannedDistanceKm' | 
 }
 
 export type LadderSummary = {
-  /** "10 × 800 m" when every work segment has the same length, else "7 segments"; '' for a single segment. */
+  /** "800 m" when every work segment has the same length; '' otherwise or for a single segment (the count is in hits). */
   name: string;
-  /** "8/10": work segments in range out of the judged ones; '' when none is judged. */
+  /** "8/10": work segments in range out of the judged ones, shown as "8/10 segments in target"; '' when none is judged. */
   hits: string;
   /** Total distance of the work segments, km; null when unknown. */
   distanceKm: number | null;
@@ -77,9 +108,7 @@ export function endBlocks(blocks: ReadonlyArray<StepBlock>): StepBlock[] {
 
 export function ladderSummary(ladder: ReadonlyArray<StepBlock>): LadderSummary {
   const lengths = new Set(ladder.map(plannedLengthLabel));
-  const name = ladder.length <= 1 ? ''
-    : lengths.size === 1 ? `${ladder.length} × ${plannedLengthLabel(ladder[0])}`
-    : t('{count} segments', { count: ladder.length });
+  const name = ladder.length > 1 && lengths.size === 1 ? plannedLengthLabel(ladder[0]) : '';
   const judged = ladder.filter((block) => block.status !== 'none' && block.status !== 'not_run');
   const inRange = judged.filter((block) => block.status === 'in_range' && !block.partial).length;
   const run = ladder.filter((block) => finite(block.actualDistanceKm) && block.actualDistanceKm > 0);
@@ -93,26 +122,29 @@ export function ladderSummary(ladder: ReadonlyArray<StepBlock>): LadderSummary {
   };
 }
 
-/** "Rests 1:00 · HR 155": the average rest length and heart rate; '' without rests. */
-export function restsLine(blocks: ReadonlyArray<StepBlock>): string {
-  const rests = blocks.filter((block) => block.kind === 'recovery' && block.status !== 'not_run');
-  if (rests.length === 0) return '';
-  const times = rests.map((block) => block.actualTimeSeconds).filter(finite);
-  const hrs = rests.map((block) => block.avgHr).filter(finite);
-  const parts = [times.length > 0 ? formatDuration(Math.round(times.reduce((a, b) => a + b, 0) / times.length)) : null];
-  if (hrs.length > 0) parts.push(t('HR {value}', { value: Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length) }));
-  return t('Rests {list}', { list: parts.filter(Boolean).join(' · ') });
+/** The rest that follows a work segment (the recovery step right after it), or null when the next step is not a rest. */
+export function restAfter(blocks: ReadonlyArray<StepBlock>, block: StepBlock): StepBlock | null {
+  const next = blocks[blocks.indexOf(block) + 1];
+  return next?.kind === 'recovery' ? next : null;
 }
 
-/** The hover bubble on the target band: "Target 5:40 · range 5:35–5:45", "Target 5:50+", "Target HR 140–150". */
-export function targetTip(block: Pick<StepBlock, 'targetUnit' | 'targetFast' | 'targetSlow' | 'oneSided'>): string {
-  if (!finite(block.targetFast) || !finite(block.targetSlow) || block.targetUnit == null) return '';
+/**
+ * The hover bubble on the target band: the planned target and the range accepted around it,
+ * "Target 3:21 · range 3:16–3:26", "Target 3:35–3:50 · range 3:30–3:55", "Target 5:50+", "Target HR 140–150 · range 135–155".
+ */
+export function targetTip(block: Pick<StepBlock, 'targetUnit' | 'targetFast' | 'targetSlow' | 'oneSided' | 'tolerance'>): string {
+  const range = acceptedRange(block);
+  if (range == null || !finite(block.targetFast) || !finite(block.targetSlow)) return '';
   const low = Math.min(block.targetFast, block.targetSlow);
   const high = Math.max(block.targetFast, block.targetSlow);
-  if (block.targetUnit === 'hr') return t('Target HR {value}', { value: Math.round(low) === Math.round(high) ? `${Math.round(low)}` : `${Math.round(low)}–${Math.round(high)}` });
-  if (block.oneSided) return t('Target {value}', { value: `${paceClock(low)}+` });
-  if (Math.round(low) === Math.round(high)) return t('Target {value}', { value: paceClock(low) });
-  return `${t('Target {value}', { value: paceClock((low + high) / 2) })} · ${t('range {value}', { value: `${paceClock(low)}–${paceClock(high)}` })}`;
+  const hr = block.targetUnit === 'hr';
+  const show = (value: number) => (hr ? String(Math.round(value)) : paceClock(value));
+  // Isolated left-to-right, so a range reads fast–slow ("3:16–3:26") inside Hebrew text too.
+  const span = (from: number, to: number) => `⁦${Math.round(from) === Math.round(to) ? show(from) : `${show(from)}–${show(to)}`}⁩`;
+  if (block.oneSided) return t('Target {value}', { value: `⁦${show(low)}+⁩` });
+  const target = hr ? t('Target HR {value}', { value: span(low, high) }) : t('Target {value}', { value: span(low, high) });
+  const widened = Math.round(range.low) !== Math.round(low) || Math.round(range.high) !== Math.round(high);
+  return widened ? `${target} · ${t('range {value}', { value: span(range.low, range.high) })}` : target;
 }
 
 /** A lap inside an open segment: "Km 2", or its length ("500 m") when it is the short remainder at the end. */

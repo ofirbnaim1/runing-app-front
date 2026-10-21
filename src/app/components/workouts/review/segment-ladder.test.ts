@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { BAND_END, BAND_START, dotPosition, endBlocks, ladderBlocks, ladderSummary, lapLabel, plannedLengthLabel, restsLine, targetTip, valueTone } from './segment-ladder.ts';
+import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, ladderBlocks, ladderSummary, lapLabel, plannedLengthLabel, restAfter, targetTip, valueTone } from './segment-ladder.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const pace = { targetUnit: 'pace' as const, targetFast: 335, targetSlow: 345, oneSided: false };
@@ -28,6 +28,22 @@ test('the dot sits inside the band in range and outside it by how far the value 
   assert.equal(dotPosition(300, { targetUnit: null, targetFast: null, targetSlow: null, oneSided: false }), null);
 });
 
+test('the tolerance widens the band the way the server judges it', () => {
+  const single = { targetUnit: 'pace' as const, targetFast: 201, targetSlow: 201, oneSided: false, tolerance: 5 };
+  assert.equal(valueTone(200, single), 'good');
+  assert.equal(valueTone(205, single), 'good');
+  assert.equal(valueTone(195, single), 'fast');
+  assert.equal(dotPosition(196, single), BAND_START);
+  assert.equal(dotPosition(206, single), BAND_END);
+});
+
+test('the row follows the server verdict so the colours match the hit count', () => {
+  const single = { targetUnit: 'pace' as const, targetFast: 201, targetSlow: 201, oneSided: false, tolerance: 0 };
+  assert.deepEqual(segmentMark(200, { ...single, status: 'in_range', deviation: 0 }), { position: BAND_START, tone: 'good' });
+  assert.equal(segmentMark(201, { ...single, status: 'slight', deviation: 4 })!.tone, 'slow');
+  assert.equal(segmentMark(190, { ...single, status: 'slight', deviation: -11 })!.tone, 'fast');
+});
+
 test('heart rate above the range is the fast side, below it the slow side', () => {
   assert.equal(valueTone(160, hr), 'fast');
   assert.equal(valueTone(130, hr), 'slow');
@@ -49,19 +65,20 @@ test('planned length labels: meters below 1 km, km with one decimal, else the pl
   assert.equal(plannedLengthLabel({ plannedDistanceKm: null, splitLabel: '90 sec' }), '90 sec');
 });
 
-test('the summary names equal reps, counts hits, sums distance and averages pace', () => {
+test('the summary names the length of equal reps once, counts hits, sums distance and averages pace', () => {
   const reps = Array.from({ length: 10 }, (_, i) => block({ stepIndex: i * 2 + 1, status: i < 8 ? 'in_range' : 'slight' }));
   const summary = ladderSummary(reps);
-  assert.match(summary.name, /^10 × 800 /);
+  assert.match(summary.name, /^800 /);
+  assert.doesNotMatch(summary.name, /10/);
   assert.equal(summary.hits, '8/10');
   assert.equal(summary.distanceKm!.toFixed(1), '8.0');
   assert.equal(summary.avgPace, '5:38');
   const mixed = ladderSummary([block({ plannedDistanceKm: 0.4 }), block({ plannedDistanceKm: 2 })]);
-  assert.doesNotMatch(mixed.name, /×/);
+  assert.equal(mixed.name, '');
   assert.equal(ladderSummary([block({})]).name, '');
 });
 
-test('the ladder holds the work, the ends list the warm-up and cool-down, rests fold into one line', () => {
+test('the ladder holds the work, the ends list the warm-up and cool-down, each rep finds the rest after it', () => {
   const blocks = [
     block({ stepIndex: 0, kind: 'warmup', repNumber: null }),
     block({ stepIndex: 1 }),
@@ -72,17 +89,20 @@ test('the ladder holds the work, the ends list the warm-up and cool-down, rests 
   ];
   assert.deepEqual(ladderBlocks(blocks).map((b) => b.stepIndex), [1, 3]);
   assert.deepEqual(endBlocks(blocks).map((b) => b.stepIndex), [0, 5]);
-  const rests = restsLine(blocks);
-  assert.match(rests, /1:00/);
-  assert.match(rests, /155/);
-  assert.equal(restsLine([block({})]), '');
+  assert.equal(restAfter(blocks, blocks[1])?.stepIndex, 2);
+  assert.equal(restAfter(blocks, blocks[3])?.stepIndex, 4);
+  assert.equal(restAfter(blocks, blocks[0]), null);
+  assert.equal(restAfter(blocks, blocks[5]), null);
   const easy = [block({ stepIndex: 0, kind: 'warmup' }), block({ stepIndex: 1, kind: 'cooldown' })];
   assert.deepEqual(ladderBlocks(easy).map((b) => b.stepIndex), [0, 1]);
   assert.deepEqual(endBlocks(easy), []);
 });
 
 test('the target shows only in the tip: a single pace, a range, one-sided or heart rate', () => {
-  assert.match(targetTip({ ...pace }), /5:40.*5:35–5:45/);
+  assert.match(targetTip({ ...pace }), /5:35–5:45/);
+  assert.match(targetTip({ ...pace, targetFast: 201, targetSlow: 201, tolerance: 5 }), /3:21.*3:16–3:26/);
+  assert.match(targetTip({ ...pace, tolerance: 5 }), /5:35–5:45.*5:30–5:50/);
+  assert.match(targetTip({ ...hr, tolerance: 5 }), /140–150.*135–155/);
   assert.match(targetTip({ ...pace, targetFast: 340, targetSlow: 340 }), /5:40/);
   assert.doesNotMatch(targetTip({ ...pace, targetFast: 340, targetSlow: 340 }), /–/);
   assert.match(targetTip({ ...pace, targetFast: 350, targetSlow: 350, oneSided: true }), /5:50\+/);
@@ -105,8 +125,8 @@ test('the folded card shows the one neutral summary line and no target', async (
     ];
     const html = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
     assert.match(html, /data-testid="review-segments-summary"/);
-    assert.match(html, /10 × 800/);
-    assert.match(html, /8\/10/);
+    assert.match(html, /800 [^·]* · 8\/10 /);
+    assert.doesNotMatch(html, /10 ×/);
     assert.match(html, /5:38/);
     assert.doesNotMatch(html, /5:35–5:45/);
     const body = renderToStaticMarkup(createElement(SegmentsTable, { blocks, defaultOpen: true }));
@@ -115,6 +135,13 @@ test('the folded card shows the one neutral summary line and no target', async (
     assert.match(body, /data-testid="review-segments-ends"/);
     assert.equal((body.match(/class="g-ladder-dot"/g) ?? []).length, 10);
     assert.doesNotMatch(body, /role="tooltip"/);
+    // Fast on the left in either direction; no chevron where there is nothing to open, no rests line.
+    assert.match(body, /class="g-ladder-dot"[^>]*style="left:/);
+    assert.doesNotMatch(body, /<button[^>]*class="g-ladder-chev"/);
+    assert.match(body, /<span class="g-ladder-label">מקטע<\/span>|<span class="g-ladder-label">Segment<\/span>/);
+    const withRest = [blocks[1], block({ key: 'rest', stepIndex: 2, kind: 'recovery', repNumber: null, actualTimeSeconds: 60 }), blocks[2]];
+    const restBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: withRest, defaultOpen: true }));
+    assert.equal((restBody.match(/<button[^>]*class="g-ladder-chev"/g) ?? []).length, 1);
   } finally {
     await server.close();
   }

@@ -137,14 +137,12 @@ export const workoutReviewHe: Dictionary = {
   'HR above by {count}': 'דופק גבוה ב-{count}',
   'HR below by {count}': 'דופק נמוך ב-{count}',
   // segments ladder (sketch E4)
-  '{hits} in target': '{hits} ביעד',
+  '{hits} segments in target': '{hits} מקטעים ביעד',
   '{value} km': '{value} ק"מ',
   'avg {pace}': 'ממוצע {pace}',
   'In target': 'ביעד',
-  'No rests': 'ללא מנוחות',
   'HR {value}': 'דופק {value}',
   'Target {value}': 'יעד {value}',
   'Target HR {value}': 'יעד דופק {value}',
   'range {value}': 'טווח {value}',
-  'ran {value} km': 'בפועל {value} ק"מ',
 };
