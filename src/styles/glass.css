@@ -2286,6 +2286,12 @@ input[type='date'] {
   .g-structure-ruler > span { min-width: 0; overflow: hidden; padding-top: 4px; border-top: 1px solid var(--g-hair, rgba(255, 255, 255, 0.12)); text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--g-muted, #a39cb5); }
   .g-structure-ruler > span[data-main='true'] { border-top: 2px solid rgba(246, 200, 106, 0.7); color: var(--g-warning); font-weight: 700; }
   .g-structure-ruler[data-two-lines='true'] { padding-bottom: 20px; }
+  /* Main-set focus: warm-up, cool-down and short easy steps are slivers (details on hover / tap); the main set's rests sit on a smaller second line. */
+  .g-structure-block[data-strip='true'] { opacity: 0.55; }
+  .g-structure-block[data-strip='true'] > .g-step-fill { border-radius: 4px 4px 2px 2px; }
+  .g-structure-ruler > span[data-strip='true'] { border-top-style: dashed; }
+  .g-ruler-rests { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 500; color: var(--g-muted, #a39cb5); }
+  .g-today-blocks > span[data-strip='true'] { flex: 0 0 8px; opacity: 0.55; }
   .g-structure-ruler > span[data-drop='true'] { position: relative; overflow: visible; }
   .g-structure-ruler > span[data-drop='true']::after { content: ''; position: absolute; top: 0; left: 50%; width: 1px; height: 24px; background: var(--g-hair-strong, rgba(255, 255, 255, 0.2)); }
   .g-ruler-drop { position: absolute; top: 22px; white-space: nowrap; padding-inline: 5px; }

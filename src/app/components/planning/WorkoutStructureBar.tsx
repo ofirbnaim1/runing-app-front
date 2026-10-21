@@ -4,7 +4,7 @@ import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
 import { describeSegment, segmentSummaryLine } from './segment-details';
 import { formatDistance, formatDuration } from './workout-step-utils';
-import { buildStructureChapters, compactExtent, layoutStructure } from './structure-motif';
+import { MAIN_REST_MIN_PX, MAIN_WORK_MIN_PX, STRIP_PX, buildStructureChapters, compactExtent, isRestSegment, layoutStructure } from './structure-motif';
 import { formatPaceClock } from '../../utils/formatters';
 import {
   formatApproxTotal,
@@ -75,8 +75,8 @@ function useElementWidth(ref: { current: HTMLElement | null }) {
 /**
  * The bar with details on hover (mouse) and tap (touch): the block's step, distance or time, target and
  * repetition. Tap again, tap elsewhere or press Escape to close. Blocks are buttons, so the keyboard reaches them.
- * A set of three or more repetitions is drawn once inside a capsule with "×N" (the motif), and a chapter ruler under
- * the bar names warm-up, cool-down and the main set.
+ * A set of two or more repetitions is drawn once inside a capsule (the motif). The main set is the focus: warm-up,
+ * cool-down and short easy steps are slivers, the main set takes at least 60% of the width and the ruler names it.
  */
 function InteractiveStructureBar({ segments, height, className, label, linkedKey, onLinkChange }: { segments: StructureSegment[]; height: number; className?: string; label: string; linkedKey: string | null; onLinkChange?: (linkKey: string | null) => void }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -114,19 +114,27 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
   const chapters = buildStructureChapters(segments);
   const drawn = items.flatMap((item) => (item.kind === 'motif' ? item.steps.map((step) => step.segment) : [item.segment]));
   const blockCount = drawn.length;
-  const totalWeight = items.reduce((total, item) => total + Math.max(item.weight, 1), 0) || 1;
   const compact = height < LABEL_MIN_HEIGHT;
-  const gapClass = blockCount > 24 ? 'gap-[2px]' : 'gap-[3px]';
+  // Every item is one chapter (a step outside the sets, or a set): the chapter says whether it is a sliver and how far it grows.
+  const plan = new Map(chapters.map((chapter) => [chapter.key, chapter]));
+  const stripPx = compact ? Math.round(STRIP_PX * 0.6) : STRIP_PX;
+  const isStrip = (key: string) => plan.get(key)?.strip === true;
+  const growOf = (key: string, weight: number) => plan.get(key)?.grow ?? Math.max(weight, 1);
+  const flexOf = (key: string, weight: number): CSSProperties => (isStrip(key) ? { flex: `0 0 ${stripPx}px` } : { flexGrow: growOf(key, weight), flexBasis: 0 });
+  const gapPx = blockCount > 24 ? 2 : 3;
+  const gapClass = gapPx === 2 ? 'gap-[2px]' : 'gap-[3px]';
+  const stripCount = items.filter((item) => isStrip(item.key)).length;
+  const totalGrow = items.reduce((total, item) => total + (isStrip(item.key) ? 0 : growOf(item.key, item.weight)), 0) || 1;
+  const growWidth = Math.max(width - stripCount * stripPx - gapPx * (items.length - 1), 0);
   // Paces sit in one row above the chart; a block only holds its length.
   const withPaces = !compact && drawn.some((segment) => Boolean(segment.paceSecondsPerKm));
   // A set too narrow for its description hangs it on a second ruler line, off a short leader, toward the chart's middle.
-  const chapterTotal = chapters.reduce((total, chapter) => total + Math.max(chapter.weight, 1), 0) || 1;
   let chapterStart = 0;
   const ruler = chapters.map((chapter) => {
-    const share = Math.max(chapter.weight, 1) / chapterTotal;
-    const centre = chapterStart + share / 2;
-    chapterStart += share;
-    const drop = width > 0 && Boolean(chapter.label) && chapter.label.length * RULER_CHAR_PX + 8 > share * width;
+    const px = chapter.strip ? stripPx : (growWidth * chapter.grow) / totalGrow;
+    const centre = width > 0 ? (chapterStart + px / 2) / width : 0.5;
+    chapterStart += px + gapPx;
+    const drop = width > 0 && Boolean(chapter.label) && chapter.label.length * RULER_CHAR_PX + 8 > px;
     return { chapter, drop, anchor: centre < 0.5 ? 'start' : 'end' };
   });
 
@@ -145,12 +153,13 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
   }, [activeLink]);
 
   let blockIndex = 0;
-  const block = (segment: StructureSegment, widthPx: number, heightPercent?: number, inMotif = false) => {
+  const block = (segment: StructureSegment, widthPx: number, heightPercent?: number, inMotif = false, minPx = 0) => {
     const index = blockIndex;
     blockIndex += 1;
     const pace = segment.paceSecondsPerKm ? formatPaceClock(segment.paceSecondsPerKm) : '';
     const extent = compactExtent(segment);
-    const roomy = !compact && widthPx >= LABEL_MIN_WIDTH;
+    const strip = !inMotif && isStrip(segment.key);
+    const roomy = !compact && !strip && Math.max(widthPx, minPx) >= LABEL_MIN_WIDTH;
     return (
       <button
         key={segment.key}
@@ -158,8 +167,9 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
         aria-label={segmentSummaryLine(describeSegment(segment))}
         data-intensity={segment.intensity}
         data-linked={linkedKey && segment.linkKey === linkedKey ? 'true' : undefined}
+        data-strip={strip ? 'true' : undefined}
         className={cn('g-structure-block relative flex min-w-[4px] cursor-pointer items-end rounded-[7px] border-0 bg-transparent p-0 outline-offset-2 transition-[filter] hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent', active?.key === segment.key && 'brightness-125')}
-        style={{ flexGrow: Math.max(segment.weight, 1), flexBasis: 0 }}
+        style={inMotif ? { flexGrow: Math.max(segment.weight, 1), flexBasis: 0, ...(minPx ? { minWidth: minPx } : {}) } : flexOf(segment.key, segment.weight)}
         onPointerEnter={(event) => { if (event.pointerType === 'mouse' && !pinned) show(segment.key, event.currentTarget); }}
         onPointerLeave={(event) => { if (event.pointerType === 'mouse' && !pinned) setActive(null); }}
         onFocus={(event) => show(segment.key, event.currentTarget)}
@@ -188,19 +198,23 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
     <div ref={wrapRef} className={cn('relative w-full min-w-0', withPaces && 'pt-6', className)} data-testid="structure-bar">
       <div className={cn('flex w-full min-w-0', gapClass)} style={{ height }} role="group" aria-label={label}>
         {items.map((item) => {
-          const itemWidth = (width * Math.max(item.weight, 1)) / totalWeight;
+          const itemWidth = isStrip(item.key) ? stripPx : (growWidth * growOf(item.key, item.weight)) / totalGrow;
           if (item.kind === 'step') return block(item.segment, itemWidth);
           const repetitionWeight = item.steps.reduce((total, step) => total + Math.max(step.segment.weight, 1), 0) || 1;
+          const main = plan.get(item.key)?.main === true;
+          // The main set keeps every step readable: a work step wide enough for its pace, a rest still visible.
+          const minOf = (segment: StructureSegment) => (main && !compact ? (isRestSegment(segment) ? MAIN_REST_MIN_PX : MAIN_WORK_MIN_PX) : 0);
           return (
             <div
               key={item.key}
               className="g-motif"
               data-compact={compact ? 'true' : undefined}
-              style={{ flexGrow: Math.max(item.weight, 1), flexBasis: 0 }}
+              data-main={main ? 'true' : undefined}
+              style={flexOf(item.key, item.weight)}
               role="group"
               aria-label={tn(item.repeats, '{count} repetition', '{count} repetitions')}
             >
-              {item.steps.map((step) => block(step.segment, (itemWidth * Math.max(step.segment.weight, 1)) / repetitionWeight, step.heightPercent, true))}
+              {item.steps.map((step) => block(step.segment, (itemWidth * Math.max(step.segment.weight, 1)) / repetitionWeight, step.heightPercent, true, minOf(step.segment)))}
             </div>
           );
         })}
@@ -208,8 +222,9 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
       {chapters.length > 0 ? (
         <div className={cn('g-structure-ruler mt-1.5 flex w-full min-w-0', gapClass)} data-two-lines={ruler.some((entry) => entry.drop) ? 'true' : undefined} data-testid="structure-ruler">
           {ruler.map(({ chapter, drop, anchor }) => (
-            <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-drop={drop ? 'true' : undefined} title={chapter.label || undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
+            <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-strip={chapter.strip ? 'true' : undefined} data-drop={drop ? 'true' : undefined} title={[chapter.label, chapter.rests].filter(Boolean).join(' · ') || undefined} style={flexOf(chapter.key, chapter.weight)}>
               {drop ? <span className="g-ruler-drop" data-anchor={anchor}>{chapter.label}</span> : chapter.label}
+              {chapter.rests && !compact && !drop ? <span className="g-ruler-rests">{chapter.rests}</span> : null}
             </span>
           ))}
         </div>

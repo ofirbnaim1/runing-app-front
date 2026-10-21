@@ -238,6 +238,7 @@ export const planningHe: Dictionary = {
   'Workout step instructions': 'הוראות שלבי האימון',
   'Main target pace': 'קצב היעד העיקרי',
   '{value} m': "{value} מ'",
+  'Rests {list}': 'מנוחות {list}',
   '{value} min': "{value} דק'",
   '{count}× ({parts})': '{count}× ({parts})',
   'Not sent to watch': 'לא נשלח',

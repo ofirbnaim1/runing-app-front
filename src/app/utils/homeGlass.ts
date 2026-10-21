@@ -3,6 +3,7 @@
 import { normalizeExecutionStatus } from '../api/execution-status.ts';
 import type { ComplianceSummaryDto } from '../api/contracts';
 import { classifyStepIntensity, type StepIntensity } from '../components/planning/builder-structure.ts';
+import { planFocus } from '../components/planning/structure-motif.ts';
 import { t, tk } from '../i18n/i18n.ts';
 
 export type WeekPlanItem = {
@@ -141,6 +142,10 @@ export type StepBarSegment = {
   /** Relative width (sums to 100 across segments, rounded to 0.1). */
   percent: number;
   label: string;
+  /** The top-level repeat this step belongs to (one key for every repetition); undefined outside a repeat. */
+  group?: string;
+  /** Warm-up or cool-down outside a repeat. */
+  bookend?: boolean;
 };
 
 const EASY_STEP_TYPES = new Set(['warmup', 'cooldown', 'recover', 'recovery', 'rest']);
@@ -191,19 +196,26 @@ function formatStepLabel(stepType: string) {
  * estimate when present, else the planned duration (distance at an easy reference pace).
  */
 export function buildStepBarSegments(steps: ReadonlyArray<StepBarStep> | null | undefined): StepBarSegment[] {
-  const raw: Array<{ key: string; kind: 'work' | 'easy'; intensity: StepIntensity; seconds: number; label: string }> = [];
+  const raw: Array<{ key: string; kind: 'work' | 'easy'; intensity: StepIntensity; seconds: number; label: string; group?: string; bookend?: boolean }> = [];
 
-  const walk = (list: ReadonlyArray<StepBarStep>, prefix: string, inRepeat = false) => {
+  const walk = (list: ReadonlyArray<StepBarStep>, prefix: string, inRepeat = false, group?: string) => {
     list.forEach((step, index) => {
       if (raw.length >= MAX_SEGMENTS) return;
       const key = `${prefix}${index}`;
       if ((step.stepType || '').toLowerCase() === 'repeat') {
         const count = Math.max(1, Math.min(20, Number(step.repeatCount) || 1));
-        for (let iteration = 0; iteration < count; iteration += 1) walk(step.children ?? [], `${key}.${iteration}.`, true);
+        for (let iteration = 0; iteration < count; iteration += 1) walk(step.children ?? [], `${key}.${iteration}.`, true, group ?? key);
         return;
       }
       const type = (step.stepType || '').toLowerCase();
-      raw.push({ key, kind: EASY_STEP_TYPES.has(type) ? 'easy' : 'work', intensity: stepIntensity(step, inRepeat), seconds: toSeconds(step), label: formatStepLabel(type) });
+      raw.push({
+        key,
+        kind: EASY_STEP_TYPES.has(type) ? 'easy' : 'work',
+        intensity: stepIntensity(step, inRepeat),
+        seconds: toSeconds(step),
+        label: formatStepLabel(type),
+        ...(group ? { group } : { bookend: type === 'warmup' || type === 'cooldown' }),
+      });
     });
   };
   walk(steps ?? [], '');
@@ -217,7 +229,40 @@ export function buildStepBarSegments(steps: ReadonlyArray<StepBarStep> | null | 
     seconds: segment.seconds,
     label: segment.label,
     percent: Math.round((segment.seconds / total) * 1000) / 10,
+    ...(segment.group ? { group: segment.group } : {}),
+    ...(segment.bookend ? { bookend: true } : {}),
   }));
+}
+
+/**
+ * Main-set focus for the Home blocks, as on the planned-workout chart: the longest repeat is the main set and takes
+ * at least 60% of the width; warm-up, cool-down and easy steps shorter than it become slivers. Per segment: whether
+ * it is a sliver and its flex-grow (without a repeat, every segment keeps its length).
+ */
+export function focusStepBar(segments: ReadonlyArray<StepBarSegment>): Array<{ strip: boolean; grow: number }> {
+  const chapters: Array<{ members: number[]; weight: number; group?: string }> = [];
+  segments.forEach((segment, index) => {
+    const last = chapters[chapters.length - 1];
+    if (segment.group && last?.group === segment.group) {
+      last.members.push(index);
+      last.weight += segment.seconds;
+      return;
+    }
+    chapters.push({ members: [index], weight: segment.seconds, group: segment.group });
+  });
+  const main = chapters.reduce<(typeof chapters)[number] | null>((best, chapter) => (chapter.group && chapter.weight > (best?.weight ?? 0) ? chapter : best), null);
+  const plan = planFocus(chapters.map((chapter) => {
+    const first = segments[chapter.members[0]];
+    return { weight: chapter.weight, main: chapter === main, bookend: !chapter.group && first.bookend === true, easy: !chapter.group && first.intensity !== 'hard' };
+  }));
+  const result = segments.map((segment) => ({ strip: false, grow: Math.max(segment.seconds, 1) }));
+  chapters.forEach((chapter, index) => {
+    const scale = plan[index].grow / Math.max(chapter.weight, 1);
+    chapter.members.forEach((member) => {
+      result[member] = { strip: plan[index].strip, grow: Math.max(segments[member].seconds, 1) * scale };
+    });
+  });
+  return result;
 }
 
 const WAVE_MIN_BARS = 24;
