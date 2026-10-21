@@ -1411,6 +1411,7 @@ export function PlanningAthletes() {
                               >
                                 <GlassAvatar name={row.name} email={row.email} imageUrl={athlete?.profileImageUrl} size="sm" />
                                 <span className="whitespace-nowrap">{row.name}</span>
+                                {athlete?.garminHistoryMissing ? <ToneBadge tone="partial">{t('No history')}</ToneBadge> : null}
                               </Link>
                             </td>
                             {visibleColumnIds.map((id) => renderCell(id, row, athlete))}
@@ -1441,6 +1442,7 @@ export function PlanningAthletes() {
                         days={buildWeekStrip(row.weekDays, todayIso)}
                         flags={row.flags}
                         paymentStatus={paymentStatus.get(row.athleteId)}
+                        historyMissing={athlete?.garminHistoryMissing === true}
                         href={athleteViewPath(row.athleteId)}
                         linkState={withBackNavigation({}, rosterBack())}
                         selectionMode={selectionMode}
