@@ -1727,7 +1727,8 @@ input[type='date'] {
 /* Activity details (sheet A4): anchor bar and compact map              */
 /* ------------------------------------------------------------------ */
 
-/* Sticky under the collapsed title bar (48px + safe area). Phones only: the markup also carries lg:hidden. */
+/* Sticky under the collapsed title bar (48px + safe area). Phones only: the markup also carries lg:hidden.
+   Its height (44px tab + 2 × 6px padding + 2 × 1px border = 58px) is what the segments header sticks under. */
 .g-anchor-bar {
   position: sticky;
   top: calc(48px + env(safe-area-inset-top));
@@ -2239,7 +2240,8 @@ input[type='date'] {
   /* The column header stays in view under the top bar while a long table scrolls (sketch 2026-10-21): a milky strip. */
   .g-ladder-head {
     position: sticky;
-    top: var(--g-ladder-head-top, calc(env(safe-area-inset-top) + 48px));
+    /* Phones: under the title bar (48px) and the activity anchor bar (58px), which would otherwise cover it. */
+    top: var(--g-ladder-head-top, calc(env(safe-area-inset-top) + 48px + 58px));
     z-index: 4;
     min-height: 34px;
     margin-inline: -8px;
@@ -2249,9 +2251,8 @@ input[type='date'] {
     -webkit-backdrop-filter: var(--g-blur);
     backdrop-filter: var(--g-blur);
   }
-  html[data-coach-bar='true'] .g-ladder-head { --g-ladder-head-top: calc(env(safe-area-inset-top) + 57px); }
   @media (min-width: 1024px) {
-    .g-ladder-head, html[data-coach-bar='true'] .g-ladder-head { --g-ladder-head-top: 0px; border-radius: 0 0 12px 12px; }
+    .g-ladder-head { --g-ladder-head-top: 0px; border-radius: 0 0 12px 12px; }
   }
   .g-ladder-rep { background: rgba(255,255,255,0.025); }
   .g-ladder-rep.is-expandable { cursor: pointer; }
