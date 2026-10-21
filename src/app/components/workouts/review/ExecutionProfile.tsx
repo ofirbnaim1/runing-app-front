@@ -27,9 +27,12 @@ const RIBBON_HEIGHT = 6;
 const TICK_ROW = 20;
 const PX_PER_SECOND = 2.4;
 const MAX_SHIFT_SECONDS = 15;
-// The pace axis at the start (right) edge: its gutter and the tallest pace's height inside the bar area.
+// The pace axis at the start (right) edge: its gutter and the tallest pace's height inside the bar area (room above
+// it for the pace run over each column).
 const AXIS_WIDTH = 36;
-const PLOT_HEIGHT = BAR_HEIGHT - 6;
+const PLOT_HEIGHT = BAR_HEIGHT - 22;
+const PACE_VALUE_ROW = 15;
+const MIN_BAND = 6;
 
 const RECOVERY_COLOR = 'rgba(147, 164, 255, 0.34)';
 const EASY_COLOR = 'rgba(196, 180, 255, 0.52)';
@@ -104,6 +107,21 @@ export function scaledFillHeight(block: StepBlock, scale: PaceScale | null): num
   if (!scale) return fillHeight(block);
   if (block.status === 'not_run') return 0;
   return positive(block.actualPaceSeconds) ? paceHeight(scale, block.actualPaceSeconds) : scaledPlanHeight(block, scale);
+}
+
+/** The target range on the pace axis as a dashed band (approved image of 2026-10-21); null without a two-sided pace target. */
+export function targetBand(block: StepBlock, scale: PaceScale | null): { bottom: number; height: number } | null {
+  if (!scale || block.targetUnit !== 'pace' || block.oneSided || !positive(block.targetFast) || !positive(block.targetSlow)) return null;
+  const high = paceHeight(scale, Math.min(block.targetFast, block.targetSlow));
+  const low = paceHeight(scale, Math.max(block.targetFast, block.targetSlow));
+  const height = Math.max(MIN_BAND, high - low);
+  return { bottom: Math.max(0, Math.round((high + low) / 2 - height / 2)), height };
+}
+
+/** The pace run, written over its column: reps, warm-up, cool-down and steady blocks; not recoveries or steps not run. */
+export function paceValueText(block: StepBlock, scale: PaceScale | null): string | null {
+  if (!scale || block.kind === 'recovery' || block.status === 'not_run' || !positive(block.actualPaceSeconds)) return null;
+  return formatChartPace(block.actualPaceSeconds);
 }
 
 export type BlockMark = { glyph: string; tone: 'good' | 'fast' | 'slow' | 'partial' | 'bad' } | null;
@@ -272,6 +290,14 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
   });
 
   const baseline = LABEL_ROW + BAR_HEIGHT;
+  const paceValues = blocks.flatMap((block, index) => {
+    const text = paceValueText(block, scale);
+    const box = boxes[index];
+    if (!text || !box || box.w < labelWidth(text) - 12) return [];
+    const band = targetBand(block, scale);
+    const top = Math.max(scaledFillHeight(block, scale), band ? band.bottom + band.height : 0);
+    return [{ index, text, top: baseline - top - PACE_VALUE_ROW }];
+  });
   const ribbonTop = baseline + RIBBON_GAP;
   const ticksTop = (hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline) + 4;
   const height = reps.length > 0 || names.length > 0 ? ticksTop + TICK_ROW : hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline;
@@ -354,11 +380,28 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
                   filter: index === selectedIndex ? 'brightness(1.18) saturate(1.1)' : undefined,
                 }}
               />
-              {/* plan outline, over the fill so the plan shows even where the run matched it */}
-              <span className="absolute inset-x-0 bottom-0 border-[1.5px] border-dashed" style={{ height: scaledPlanHeight(block, scale), borderColor: PLAN_BORDER, borderRadius: radius }} />
+              {/* plan, over the fill so it shows even where the run matched it: the target range as a dashed band on the
+                  pace axis, otherwise the outline up to the plan height */}
+              {(() => {
+                const band = targetBand(block, scale);
+                return band
+                  ? <span data-testid="execution-target-band" className="absolute inset-x-0 border-[1.5px] border-dashed bg-[rgba(255,255,255,0.06)]" style={{ bottom: band.bottom, height: band.height, borderColor: PLAN_BORDER, borderRadius: 4 }} />
+                  : <span className="absolute inset-x-0 bottom-0 border-[1.5px] border-dashed" style={{ height: scaledPlanHeight(block, scale), borderColor: PLAN_BORDER, borderRadius: radius }} />;
+              })()}
             </span>
           );
         })}
+        {paceValues.map((value) => (
+          <span
+            key={`pace-${value.index}`}
+            aria-hidden="true"
+            data-testid="execution-pace-value"
+            className={cn('g-num pointer-events-none absolute -translate-x-1/2 whitespace-nowrap t-caption font-bold leading-[14px] transition-opacity duration-500 motion-reduce:transition-none', value.index === selectedIndex ? 'text-g-text' : 'text-g-text-2')}
+            style={{ left: boxes[value.index].c, top: value.top, opacity: grown ? 1 : 0 }}
+          >
+            {value.text}
+          </span>
+        ))}
         {labels.map((label) => {
           const block = blocks[label.index];
           const tone: LabelTone = blockMark(block)?.tone ?? 'neutral';
