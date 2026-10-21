@@ -6,7 +6,8 @@ import type { StructureSegment } from './builder-structure.ts';
 // How the structure chart draws a planned workout: a repeat set of MOTIF_MIN_REPEATS or more becomes one capsule
 // that shows a single repetition (the motif), so a 10 × 4-step fartlek reads as four blocks, not a comb of forty.
 // The main set is the focus: warm-up, cool-down and short easy steps shrink to slivers and the main set takes at
-// least 60% of the width. Under the chart, the ruler names the main set (work steps, then its rests).
+// least 60% of the width. Three fixed floors: the target pace above the chart, nothing inside a block, and a ruler
+// under it with each chapter's name and length (a sliver's only in its title).
 
 /** Repeat sets with at least this many repetitions fold into one motif. */
 export const MOTIF_MIN_REPEATS = 2;
@@ -38,10 +39,10 @@ export type StructureChapter = {
   key: string;
   /** Same scale as the items' weights, so the ruler lines up with the chart. */
   weight: number;
-  /** The main set's work steps ("4 × (400 m · 1 km · 400 m)"); '' for every other chapter. */
+  /** "Warmup", "Run", a set's work steps ("4 × (400 m · 1 km · 400 m)"). */
   label: string;
-  /** The main set's rests on a second, smaller line ("Rests 60″ · 60″ · 4′"); '' when it has none. */
-  rests: string;
+  /** The second line: "20′", "2.00 km", or a set's rests ("Rests 60″ · 60″ · 4′"); '' when there is nothing to add. */
+  detail: string;
   main: boolean;
   /** Drawn as a STRIP_PX sliver: warm-up / cool-down, or an easy step shorter than the main set, outside the sets. */
   strip: boolean;
@@ -165,9 +166,11 @@ export function describeRests(repetition: StructureSegment[]): string {
 
 type Chapter = { key: string; segments: StructureSegment[]; weight: number; groupWeight: number };
 
+const SIDE_TYPES = new Set(['warmup', 'cooldown', 'recover', 'recovery', 'rest']);
+
 /**
- * One chapter per step outside a set and one per set, with the set of the longest total time as the main set.
- * Empty when the workout has no repeat set (a single-step run needs no ruler).
+ * One chapter per step outside a set and one per set. The main chapter is the set of the longest total time, or,
+ * without a set, the longest running step (the 16 km of a long run). Every chapter gets a name and a length.
  */
 export function buildStructureChapters(segments: StructureSegment[]): StructureChapter[] {
   const chapters: Chapter[] = [];
@@ -188,8 +191,12 @@ export function buildStructureChapters(segments: StructureSegment[]): StructureC
     index += 1;
   }
 
-  const main = chapters.reduce<Chapter | null>((best, chapter) => (chapter.groupWeight > (best?.groupWeight ?? 0) ? chapter : best), null);
-  if (!main) return [];
+  const longestSet = chapters.reduce<Chapter | null>((best, chapter) => (chapter.groupWeight > (best?.groupWeight ?? 0) ? chapter : best), null);
+  const main = longestSet ?? chapters.reduce<Chapter | null>((best, chapter) => {
+    const type = (chapter.segments[0].stepType || '').trim().toLowerCase();
+    if (SIDE_TYPES.has(type) || chapter.segments[0].intensity === 'recovery') return best;
+    return chapter.weight > (best?.weight ?? 0) ? chapter : best;
+  }, null);
 
   const focus = planFocus(chapters.map((chapter) => {
     const first = chapter.segments[0];
@@ -204,15 +211,19 @@ export function buildStructureChapters(segments: StructureSegment[]): StructureC
   }));
 
   return chapters.map((chapter, index) => {
-    const isMain = chapter === main;
+    const first = chapter.segments[0];
     const repetition = chapter.segments.filter((member) => member.repeat?.index === 1);
-    return {
-      key: chapter.key,
-      weight: chapter.weight,
-      label: isMain ? describeSet(repetition, chapter.segments[0].repeat?.total ?? 1) : '',
-      rests: isMain ? describeRests(repetition) : '',
-      main: isMain,
-      ...focus[index],
-    };
+    const text = first.groupKey && first.repeat
+      ? { label: describeSet(repetition, first.repeat.total), detail: describeRests(repetition) }
+      : { label: formatStepTypeTitle(first.stepType), detail: compactExtent(first) };
+    return { key: chapter.key, weight: chapter.weight, ...text, main: chapter === main, ...focus[index] };
   });
+}
+
+/** "Warm." / "חימ׳": the first word cut to three letters, for a chapter too narrow for its name; formulas stay whole. */
+export function abbreviateChapter(label: string): string {
+  if (/\d/.test(label)) return label;
+  const word = label.trim().split(/\s+/)[0] ?? '';
+  if (word.length <= 4) return word;
+  return word.slice(0, 3) + (/[֐-׿]/.test(word) ? '׳' : '.');
 }

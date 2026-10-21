@@ -4,7 +4,7 @@ import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
 import { describeSegment, segmentSummaryLine } from './segment-details';
 import { formatDistance, formatDuration } from './workout-step-utils';
-import { MAIN_REST_MIN_PX, MAIN_WORK_MIN_PX, STRIP_PX, buildStructureChapters, compactExtent, isRestSegment, layoutStructure } from './structure-motif';
+import { MAIN_REST_MIN_PX, MAIN_WORK_MIN_PX, STRIP_PX, abbreviateChapter, buildStructureChapters, isRestSegment, layoutStructure } from './structure-motif';
 import { formatPaceClock } from '../../utils/formatters';
 import {
   formatApproxTotal,
@@ -76,7 +76,8 @@ function useElementWidth(ref: { current: HTMLElement | null }) {
  * The bar with details on hover (mouse) and tap (touch): the block's step, distance or time, target and
  * repetition. Tap again, tap elsewhere or press Escape to close. Blocks are buttons, so the keyboard reaches them.
  * A set of two or more repetitions is drawn once inside a capsule (the motif). The main set is the focus: warm-up,
- * cool-down and short easy steps are slivers, the main set takes at least 60% of the width and the ruler names it.
+ * cool-down and short easy steps are slivers, the main set takes at least 60% of the width. Three fixed floors: the
+ * target pace above the chart, nothing inside a block, and a ruler under it with each chapter's name and length.
  */
 function InteractiveStructureBar({ segments, height, className, label, linkedKey, onLinkChange }: { segments: StructureSegment[]; height: number; className?: string; label: string; linkedKey: string | null; onLinkChange?: (linkKey: string | null) => void }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -126,16 +127,13 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
   const stripCount = items.filter((item) => isStrip(item.key)).length;
   const totalGrow = items.reduce((total, item) => total + (isStrip(item.key) ? 0 : growOf(item.key, item.weight)), 0) || 1;
   const growWidth = Math.max(width - stripCount * stripPx - gapPx * (items.length - 1), 0);
-  // Paces sit in one row above the chart; a block only holds its length.
+  // Paces sit in one row above the chart; the blocks themselves stay clean.
   const withPaces = !compact && drawn.some((segment) => Boolean(segment.paceSecondsPerKm));
-  // A set too narrow for its description hangs it on a second ruler line, off a short leader, toward the chart's middle.
-  let chapterStart = 0;
+  // A sliver's name is in its title only; a chapter too narrow for its name shortens it ("Warm." / "חימ׳").
   const ruler = chapters.map((chapter) => {
-    const px = chapter.strip ? stripPx : (growWidth * chapter.grow) / totalGrow;
-    const centre = width > 0 ? (chapterStart + px / 2) / width : 0.5;
-    chapterStart += px + gapPx;
-    const drop = width > 0 && Boolean(chapter.label) && chapter.label.length * RULER_CHAR_PX + 8 > px;
-    return { chapter, drop, anchor: centre < 0.5 ? 'start' : 'end' };
+    const room = chapter.strip ? stripPx : (growWidth * chapter.grow) / totalGrow;
+    const narrow = width > 0 && chapter.label.length * RULER_CHAR_PX + 8 > room;
+    return { chapter, name: chapter.strip ? '' : narrow ? abbreviateChapter(chapter.label) : chapter.label };
   });
 
   const activeSegment = active ? drawn.find((segment) => segment.key === active.key) : undefined;
@@ -157,7 +155,6 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
     const index = blockIndex;
     blockIndex += 1;
     const pace = segment.paceSecondsPerKm ? formatPaceClock(segment.paceSecondsPerKm) : '';
-    const extent = compactExtent(segment);
     const strip = !inMotif && isStrip(segment.key);
     const roomy = !compact && !strip && Math.max(widthPx, minPx) >= LABEL_MIN_WIDTH;
     return (
@@ -186,7 +183,6 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
         }}
       >
         <span aria-hidden="true" className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, blockCount)}ms`, ...(heightPercent ? { height: `${heightPercent}%` } : {}) } as CSSProperties} />
-        {roomy && extent ? <span aria-hidden="true" className="g-step-label" data-intensity={segment.intensity}>{extent}</span> : null}
         {roomy && pace ? (
           <span aria-hidden="true" className="g-step-pace" data-intensity={segment.intensity} data-in-motif={inMotif ? 'true' : undefined}>{pace}</span>
         ) : null}
@@ -220,11 +216,11 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
         })}
       </div>
       {chapters.length > 0 ? (
-        <div className={cn('g-structure-ruler mt-1.5 flex w-full min-w-0', gapClass)} data-two-lines={ruler.some((entry) => entry.drop) ? 'true' : undefined} data-testid="structure-ruler">
-          {ruler.map(({ chapter, drop, anchor }) => (
-            <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-strip={chapter.strip ? 'true' : undefined} data-drop={drop ? 'true' : undefined} title={[chapter.label, chapter.rests].filter(Boolean).join(' · ') || undefined} style={flexOf(chapter.key, chapter.weight)}>
-              {drop ? <span className="g-ruler-drop" data-anchor={anchor}>{chapter.label}</span> : chapter.label}
-              {chapter.rests && !compact && !drop ? <span className="g-ruler-rests">{chapter.rests}</span> : null}
+        <div className={cn('g-structure-ruler mt-1.5 flex w-full min-w-0', gapClass)} data-testid="structure-ruler">
+          {ruler.map(({ chapter, name }) => (
+            <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-strip={chapter.strip ? 'true' : undefined} title={[chapter.label, chapter.detail].filter(Boolean).join(' · ') || undefined} style={flexOf(chapter.key, chapter.weight)}>
+              <span className="g-ruler-name">{name}</span>
+              <span className="g-ruler-detail">{(chapter.strip ? '' : chapter.detail) || ' '}</span>
             </span>
           ))}
         </div>
