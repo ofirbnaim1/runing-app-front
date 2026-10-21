@@ -75,7 +75,7 @@ export async function fetchAthleteWorkouts(query?: AthleteWorkoutsQuery) {
 
 // B11: GPS/HR/pace/elevation samples, km splits and time in zones for one run.
 export async function fetchWorkoutStreams(athleteEmail: string, activityId: string) {
-  const response = await apiClient.get<WorkoutStreamDto>(`/api/workouts/${encodeURIComponent(activityId)}/streams`, {
+  const response = await cachedGet<WorkoutStreamDto>(`/api/workouts/${encodeURIComponent(activityId)}/streams`, {
     params: { athleteEmail },
   });
   return response.data;
@@ -83,12 +83,12 @@ export async function fetchWorkoutStreams(athleteEmail: string, activityId: stri
 
 // B11: the signed-in athlete's week (zoneMinutes feeds the Weekly Zones chip).
 export async function fetchMyWeeklySummary(weekStart?: string) {
-  const response = await apiClient.get<AthleteWeeklySummaryResponse>('/api/athlete/weekly-summary', weekStart ? { params: { weekStart } } : undefined);
+  const response = await cachedGet<AthleteWeeklySummaryResponse>('/api/athlete/weekly-summary', weekStart ? { params: { weekStart } } : undefined);
   return response.data;
 }
 
 export async function fetchWorkoutDetails(athleteEmail: string, activityId: string) {
-  const response = await apiClient.get<WorkoutDetailsDto>(`/api/workouts/${activityId}`, {
+  const response = await cachedGet<WorkoutDetailsDto>(`/api/workouts/${activityId}`, {
     params: { athleteEmail },
   });
 
@@ -300,7 +300,7 @@ export async function fetchMyTrainingLoad(weeks?: number) {
 
 // D5: HR zones, VDOT and pace table for the signed-in athlete.
 export async function fetchMyTrainingProfile() {
-  const response = await apiClient.get<AthleteTrainingProfileDto>('/api/athlete/training-profile');
+  const response = await cachedGet<AthleteTrainingProfileDto>('/api/athlete/training-profile');
   return response.data;
 }
 
