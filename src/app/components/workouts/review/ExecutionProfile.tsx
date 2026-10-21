@@ -8,7 +8,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../../../api/contracts';
-import { blockDirection, buildPaceScale, paceHeightPercent, type PaceScale, type StepBlock } from '../../../utils/plannedVsActualSummary';
+import { blockDirection, buildReviewPaceScale, paceHeightPercent, type PaceScale, type StepBlock } from '../../../utils/plannedVsActualSummary';
 import type { PlanStepSpan } from '../../../utils/planOverlay';
 import { defaultSelectedStep, paceClock, segmentStreamStats, type SegmentStreamStats } from '../../../utils/workoutReview';
 import { formatDistanceValue, formatDuration } from '../../../utils/formatters';
@@ -258,7 +258,7 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
     return () => observer.disconnect();
   }, []);
 
-  const scale = useMemo(() => buildPaceScale(blocks), [blocks]);
+  const scale = useMemo(() => buildReviewPaceScale(blocks), [blocks]);
   const plotWidth = scale ? Math.max(width - AXIS_WIDTH, 40) : width;
   const gap = columnGap(blocks.length);
   const boxes = useMemo(() => mirrorColumns(layoutColumns(blocks.map((block) => Math.max(block.widthPercent, 0.5)), plotWidth, gap)), [blocks, plotWidth, gap]);
