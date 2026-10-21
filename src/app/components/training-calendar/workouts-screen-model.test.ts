@@ -19,7 +19,7 @@ function entry(patch: Partial<WeekEntry>): WeekEntry {
   };
 }
 
-const run = (km: number) => ({ activityId: `r${km}`, km, seconds: km * 300, pace: '5:00', compliancePercent: null });
+const run = (km: number) => ({ activityId: `r${km}`, km, seconds: km * 300, pace: '5:00', avgHr: null, compliancePercent: null });
 
 function day(dayKey: string, entries: WeekEntry[], isToday = false): WeekDay {
   return { dayKey, weekdayIndex: 0, isToday, isPast: false, entries, isRest: entries.length === 0 };

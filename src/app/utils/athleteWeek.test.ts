@@ -181,3 +181,14 @@ test('an unplanned run on a planned day still gets its own "not planned" card', 
   assert.equal(week.days[1].entries.length, 2);
   assert.equal(week.days[1].entries[1].state, 'extra');
 });
+
+test('a run on the week row is the whole run with its heart rate, not just the main part', () => {
+  const week = buildAthleteWeek({
+    weekStart: START, todayKey: TODAY, planned: [],
+    runs: [run({ totalDistanceKm: 15, totalTimeSeconds: 4500, actualRunDistanceKm: 7.5, actualRunDurationSeconds: 2100, avgHr: 152.4 })],
+  });
+  const actual = week.days.flatMap((day) => day.entries).find((entry) => entry.actual)?.actual;
+  assert.equal(actual?.km, 15);
+  assert.equal(actual?.seconds, 4500);
+  assert.equal(actual?.avgHr, 152);
+});

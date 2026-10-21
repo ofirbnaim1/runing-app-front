@@ -1,3 +1,4 @@
+import { Heart } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
 import { getLocale, t } from '../../i18n/i18n.ts';
@@ -52,7 +53,7 @@ function Num({ children }: { children: ReactNode }) {
   return <bdi dir="ltr" className="g-num">{children}</bdi>;
 }
 
-/** One line of facts: what was run, else what is planned ("~" marks an estimate). */
+/** One line of facts: the whole run (km · pace · heart rate), else what is planned ("~" marks an estimate). */
 export function EntryFacts({ entry }: { entry: WeekEntry }) {
   const run = entry.actual;
   const parts: ReactNode[] = [];
@@ -63,6 +64,13 @@ export function EntryFacts({ entry }: { entry: WeekEntry }) {
       : <span key="km"><Num>{km}</Num> {t('km')}</span>);
     const pace = run.pace ? formatPaceText(run.pace) : '';
     if (pace && pace !== EMPTY_METRIC) parts.push(<Num key="pace">{pace}</Num>);
+    if (run.avgHr) {
+      parts.push(
+        <span key="hr" className="g-tl-hr" data-entry-hr>
+          <Heart aria-hidden="true" className="h-3.5 w-3.5" /><Num>{String(run.avgHr)}</Num><span className="sr-only">{t('bpm')}</span>
+        </span>,
+      );
+    }
   } else {
     if (entry.plannedKm && entry.plannedKm > 0) parts.push(<span key="km"><Num>{`~${kmText(entry.plannedKm)}`}</Num> {t('km')}</span>);
     if (entry.plannedSeconds && entry.plannedSeconds > 0) parts.push(<Num key="time">{`~${formatDuration(entry.plannedSeconds)}`}</Num>);

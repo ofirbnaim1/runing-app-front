@@ -2005,6 +2005,8 @@ input[type='date'] {
   .g-tl-name { min-width: 0; overflow: hidden; color: var(--g-text); font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .g-tli[data-future='true'] .g-tl-name { color: var(--g-text-2); }
   .g-tl-facts { color: var(--g-text-2); font-size: 15px; font-variant-numeric: tabular-nums; }
+  .g-tl-hr { display: inline-flex; align-items: center; gap: 3px; vertical-align: -2px; }
+  .g-tl-hr > svg { color: var(--g-muted); }
   .g-tl-rest { padding-top: 1px; color: var(--g-muted); font-size: 15px; }
   .g-tl-sub {
     display: flex;
