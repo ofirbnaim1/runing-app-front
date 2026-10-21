@@ -25,11 +25,15 @@ export { isKeyWorkoutTitle };
 const round1 = (value: number) => Math.round(value * 10) / 10;
 
 export type WeekRings = {
-  /** Km run on planned workouts only (an unplanned run never closes a ring). */
+  /** All km run this week, planned and unplanned. */
   doneKm: number;
   plannedKm: number;
+  /** Runs done: planned ones plus unplanned ones. */
   doneSessions: number;
+  /** Planned workouts plus the unplanned runs. */
   sessions: number;
+  /** Planned workouts that are not cancelled. */
+  plannedSessions: number;
   doneKey: number;
   keySessions: number;
   /** Km of the week's unplanned runs, shown apart under the rings. */
@@ -48,20 +52,22 @@ export function buildWeekRings(week: Pick<AthleteWeek, 'days'>): WeekRings {
   const isDone = (entry: WeekEntry) => entry.state === 'done' || entry.state === 'partial';
   const key = planned.filter(isKeyWorkout);
   const plannedKm = round1(planned.reduce((sum, entry) => sum + (entry.plannedKm ?? 0), 0));
-  const doneKm = round1(planned.reduce((sum, entry) => sum + runKm(entry), 0));
-  const unplannedKm = round1(entries.filter((entry) => entry.state === 'extra').reduce((sum, entry) => sum + runKm(entry), 0));
-  const doneSessions = planned.filter(isDone).length;
+  const extra = entries.filter((entry) => entry.state === 'extra');
+  const unplannedKm = round1(extra.reduce((sum, entry) => sum + runKm(entry), 0));
+  const doneKm = round1(planned.reduce((sum, entry) => sum + runKm(entry), 0) + unplannedKm);
+  const doneSessions = planned.filter(isDone).length + extra.length;
   const firstPlanned = week.days.find((day) => day.entries.some((entry) => entry.assignedWorkoutId && entry.state !== 'cancelled'));
   return {
     doneKm,
     plannedKm,
     doneSessions,
-    sessions: planned.length,
+    sessions: planned.length + extra.length,
+    plannedSessions: planned.length,
     doneKey: key.filter(isDone).length,
     keySessions: key.length,
     unplannedKm,
     remainingKm: Math.max(0, round1(plannedKm - doneKm)),
-    firstWorkoutToday: doneSessions === 0 && Boolean(firstPlanned?.isToday),
+    firstWorkoutToday: planned.filter(isDone).length === 0 && Boolean(firstPlanned?.isToday),
   };
 }
 

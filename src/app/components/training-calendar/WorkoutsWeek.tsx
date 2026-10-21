@@ -101,10 +101,10 @@ function Ring({ fraction, color }: { fraction: number; color: string }) {
   );
 }
 
-/** Three soft rings: planned km, planned workouts and key workouts. Unplanned km is shown apart, never in a ring. */
+/** Three soft rings: all km of the week, all runs (planned and unplanned) and key workouts. */
 export function WeekRings({ week }: { week: AthleteWeek }) {
   const rings = buildWeekRings(week);
-  if (rings.sessions === 0) {
+  if (rings.plannedSessions === 0) {
     return (
       <p className="g-ring-foot m-0" data-testid="week-rings-empty">
         {t('Nothing planned yet')}
@@ -114,7 +114,7 @@ export function WeekRings({ week }: { week: AthleteWeek }) {
   }
   const foot: string[] = [];
   if (rings.firstWorkoutToday) foot.push(t('Your first workout is today'));
-  if (rings.unplannedKm > 0) foot.push(t('+{km} km unplanned', { km: kmText(rings.unplannedKm) }));
+  if (rings.unplannedKm > 0) foot.push(t('incl. {km} km unplanned', { km: kmText(rings.unplannedKm) }));
   if (!rings.firstWorkoutToday && rings.remainingKm > 0) foot.push(t('{km} km to go', { km: kmText(rings.remainingKm) }));
   return (
     <div data-testid="week-rings">
@@ -127,7 +127,7 @@ export function WeekRings({ week }: { week: AthleteWeek }) {
         <div role="listitem">
           <Ring fraction={ringFraction(rings.doneSessions, rings.sessions)} color={RING_COLORS[1]} />
           <b><Num>{`${rings.doneSessions} / ${rings.sessions}`}</Num></b>
-          <small>{t('Workouts')}</small>
+          <small>{t('Runs')}</small>
         </div>
         <div role="listitem">
           <Ring fraction={ringFraction(rings.doneKey, rings.keySessions)} color={RING_COLORS[2]} />
