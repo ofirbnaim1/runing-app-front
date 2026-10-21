@@ -114,8 +114,6 @@ export function WeekRings({ week }: { week: AthleteWeek }) {
   }
   const foot: string[] = [];
   if (rings.firstWorkoutToday) foot.push(t('Your first workout is today'));
-  if (rings.unplannedKm > 0) foot.push(t('incl. {km} km unplanned', { km: kmText(rings.unplannedKm) }));
-  if (!rings.firstWorkoutToday && rings.remainingKm > 0) foot.push(t('{km} km to go', { km: kmText(rings.remainingKm) }));
   return (
     <div data-testid="week-rings">
       <div className="g-rings" role="list" aria-label={t('Week progress')}>

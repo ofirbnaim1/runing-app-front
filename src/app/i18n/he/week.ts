@@ -78,7 +78,6 @@ export const weekHe: Dictionary = {
   'of {planned} km': 'מתוך {planned} ק"מ',
   'Key workouts': 'אימוני מפתח',
   '+{km} km unplanned': '+{km} ק"מ לא מתוכנן',
-  'incl. {km} km unplanned': 'כולל {km} ק"מ לא מתוכנן',
   '{km} km to go': 'נותרו {km} ק"מ',
   'Your first workout is today': 'האימון הראשון היום',
   'Same day you also ran': 'באותו יום רצת',
