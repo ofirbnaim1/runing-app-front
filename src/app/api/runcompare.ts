@@ -18,6 +18,7 @@ import type {
   ProfileImageUploadUrlResponseDto,
   GarminAuthorizationStartResponseDto,
   GarminConnectionStatusDto,
+  GarminHistoryNotice,
   HomeDashboardDto,
   MyGoalDto,
   OwnerClubDetailDto,
@@ -259,6 +260,11 @@ export async function disconnectGarmin(athleteEmail: string) {
   await apiClient.post('/api/garmin/disconnect', {
     athleteEmail,
   });
+}
+
+/** Permanent, server-side: the athlete does not want this Home notice again. */
+export async function dismissGarminHistoryNotice(notice: GarminHistoryNotice) {
+  await apiClient.post('/api/garmin/history-notice/dismiss', { notice });
 }
 
 export async function requestGarminAuthorizationUrl(athleteEmail: string, requestHistoricalExport = true) {

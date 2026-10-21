@@ -227,10 +227,11 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
   });
   if (blocks.length === 0) return null;
 
-  // One neutral line: "Main part · 800 m · 8/10 segments in target · 8.0 km · avg 5:38".
+  // Title "Segments, main part" when there is more than the main part; under it one neutral line:
+  // "800 m · 8/10 segments in target · 8.0 km · avg 5:38".
   const main = ladderSummary(ladder);
+  const isMainPart = ends.length > 0 || blocks.some((block) => block.kind === 'recovery');
   const summary = [
-    ends.length > 0 || blocks.some((block) => block.kind === 'recovery') ? t('Main part') : null,
     setsName(items) || main.name || null,
     main.hits ? t('{hits} segments in target', { hits: main.hits }) : null,
     main.distanceKm != null ? t('{value} km', { value: main.distanceKm.toFixed(1) }) : null,
@@ -338,7 +339,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
             <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
           </button>
           <span className="g-ladder-num"><span>{number}</span></span>
-          <span className="g-ladder-label g-ladder-set-label"><bdi>{label}</bdi><bdi className="g-ladder-set-parts">{parts}</bdi></span>
+          {/* A set shows only its length; its steps (2+1+1+1) are behind the chevron. Strides keep "3 × 100 m". */}
+          <span className="g-ladder-label g-ladder-set-label"><bdi>{label}</bdi>{item.kind === 'strides' ? <bdi className="g-ladder-set-parts">{parts}</bdi> : null}</span>
           <span className="g-ladder-track">
             <span className="g-ladder-line" aria-hidden="true" />
             <span className="g-ladder-band" aria-hidden="true" />
@@ -377,7 +379,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
       <h2 id="review-segments-heading" className="m-0">
         <button type="button" className="flex w-full min-w-0 items-center gap-3 border-0 bg-transparent p-0 text-start text-g-text" aria-expanded={cardOpen} aria-controls="review-segments-body" onClick={() => setCardOpen((value) => !value)} data-testid="review-segments-toggle">
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="g-h3">{t('Segments')}</span>
+            <span className="g-h3">{isMainPart ? t('Segments, main part') : t('Segments')}</span>
             <span className="t-caption font-medium text-g-muted" data-testid="review-segments-summary">{summary}</span>
           </span>
           <span aria-hidden="true" className="ms-auto grid h-9 w-9 shrink-0 place-items-center rounded-g-sm border border-[var(--g-hair)] text-g-text-2">

@@ -46,3 +46,8 @@ test('route guards save the full location, search and hash included', () => {
   assert.deepEqual(loginRedirectState({ pathname: '/owner' }), { from: '/owner' });
   assert.equal(resolvePostLoginTarget(loginRedirectState({ pathname: '/calendar', search: '?week=2026-10-12', hash: '' }), '/'), '/calendar?week=2026-10-12');
 });
+
+test('a signed-out reconnect link keeps ?reconnect=1 through sign-in', () => {
+  const state = loginRedirectState({ pathname: '/connect-garmin', search: '?reconnect=1', hash: '' });
+  assert.equal(resolvePostLoginTarget(state, '/'), '/connect-garmin?reconnect=1');
+});

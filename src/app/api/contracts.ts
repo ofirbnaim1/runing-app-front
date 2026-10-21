@@ -32,6 +32,18 @@ export interface GarminConnectionStatusDto {
   // Whether Garmin shares daily health data (resting HR, VO2max) with the app. Without it the
   // training metrics can't follow Garmin. null/absent = unknown (not connected, or an older server).
   healthExportAllowed?: boolean | null;
+  // Whether Garmin shares "Historical data" (the 90-day export). false = the athlete turned it off.
+  historicalExportAllowed?: boolean | null;
+  // Server-computed Home notice, already without the notices the athlete dismissed for good.
+  historyNotice?: GarminHistoryNotice | null;
+}
+
+export type GarminHistoryNotice = 'missing' | 'syncing';
+
+export interface GarminHistoryReminderResponseDto {
+  sentAt: string;
+  // false = the athlete has no active push subscription, so only the copied link can reach them.
+  delivered: boolean;
 }
 
 export interface GarminAuthorizationStartResponseDto {
