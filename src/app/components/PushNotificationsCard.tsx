@@ -82,6 +82,8 @@ export function PushNotificationsCardView({
   collapsible = false,
   defaultOpen = false,
 }: PushNotificationsCardViewProps) {
+  // With every type switched off nothing would ever be sent, so the test is off too.
+  const anyOn = pushToggleItems(audience).some((item) => preferences[item.key]);
   const body = (
     <>
       <div className="flex min-w-0 items-start gap-3">
@@ -127,7 +129,7 @@ export function PushNotificationsCardView({
             ))}
           </fieldset>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <button type="button" className="g-btn min-h-11 sm:flex-1" disabled={busy} onClick={onTest}>
+            <button type="button" className="g-btn min-h-11 sm:flex-1" disabled={busy || !anyOn} aria-describedby={anyOn ? undefined : 'push-test-off-hint'} onClick={onTest}>
               {busy ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
               {t('Send a test notification')}
             </button>
@@ -135,6 +137,7 @@ export function PushNotificationsCardView({
               {t('Turn off on this device')}
             </button>
           </div>
+          {anyOn ? null : <p id="push-test-off-hint" className="g-small g-sub m-0">{t('Every notification type is off. Turn one on to send a test.')}</p>}
         </>
       ) : null}
 

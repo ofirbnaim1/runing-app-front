@@ -604,6 +604,7 @@ export const shellHe: Dictionary = {
   "Turn on notifications": "הפעלת התראות",
   "When an athlete finishes a scheduled workout": "כשמתאמן מסיים אימון מתוזמן",
   "Send a test notification": "שליחת התראת בדיקה",
+  "Every notification type is off. Turn one on to send a test.": "כל סוגי ההתראות כבויים. כדי לשלוח התראת בדיקה צריך להפעיל לפחות אחד.",
   "Turn off on this device": "כיבוי במכשיר הזה",
   "Notifications are off for this device.": "ההתראות כבויות במכשיר הזה.",
   "Test notification sent. It should appear in a few seconds.": "התראת הבדיקה נשלחה. היא אמורה להופיע בעוד כמה שניות.",
