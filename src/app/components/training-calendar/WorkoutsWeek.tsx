@@ -144,11 +144,6 @@ export function WeekRings({ week }: { week: AthleteWeek }) {
   );
 }
 
-function cleanNote(value: string | null | undefined) {
-  const text = (value || '').replace(/\s+/g, ' ').trim();
-  return text.toLowerCase() === 'empty' ? '' : text;
-}
-
 type WeekTimelineProps = {
   week: AthleteWeek;
   details: Record<string, AssignedWorkout>;
@@ -186,7 +181,7 @@ export function WeekTimeline({ week, details, onOpenPlan, onOpenRun }: WeekTimel
           <h3 className="g-lr-week g-wg-head" data-part={group.key}><span>{groupHeading(group, hasToday)}</span></h3>
           <ol className="g-wg-rows">
             {group.days.map((day) => (
-              <WeekDayRow key={day.dayKey} day={day} details={details} onOpen={open} onOpenRun={onOpenRun} />
+              <WeekDayRow key={day.dayKey} day={day} onOpen={open} onOpenRun={onOpenRun} />
             ))}
           </ol>
           {group.restDays.length > 0 ? (
@@ -200,9 +195,8 @@ export function WeekTimeline({ week, details, onOpenPlan, onOpenRun }: WeekTimel
   );
 }
 
-function WeekDayRow({ day, details, onOpen, onOpenRun }: {
+function WeekDayRow({ day, onOpen, onOpenRun }: {
   day: WeekDay;
-  details: Record<string, AssignedWorkout>;
   onOpen: (entry: WeekEntry) => void;
   onOpenRun: (entry: WeekEntry, activityId?: string) => void;
 }) {
@@ -211,8 +205,6 @@ function WeekDayRow({ day, details, onOpen, onOpenRun }: {
   const subs = planned.length > 0 ? [...restPlanned, ...extra] : extra.slice(1);
   const today = day.isToday;
   const kind = main ? getNodeKind(main) : null;
-  const detail = main?.assignedWorkoutId ? details[main.assignedWorkoutId] : undefined;
-  const note = today ? cleanNote(detail?.description) || cleanNote(detail?.notes) : '';
   const date = parseKey(day.dayKey);
   const mainTitle = main ? getEntryTitle(main) : '';
   return (
@@ -242,7 +234,6 @@ function WeekDayRow({ day, details, onOpen, onOpenRun }: {
             <span className="g-wr-text">
               <span className="g-wr-name">{mainTitle}</span>
               <EntryFacts entry={main} />
-              {note ? <span className="g-wr-note" data-testid="week-coach-note">{note}</span> : null}
             </span>
             {kind ? <StatusNode kind={kind} label={nodeLabel(kind)} /> : null}
           </button>

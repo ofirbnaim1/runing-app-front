@@ -75,3 +75,8 @@ test('Home keeps its link (the redirect carries it) and detail screens accept /w
   assert.match(read('src/app/screens/ScheduledWorkoutDetails.tsx'), /to: '\/week'/);
   assert.match(read('src/app/screens/WorkoutDetails.tsx'), /to: '\/week'/);
 });
+
+test('a week row shows only the title and its summary line: no coach note, not even today', () => {
+  const week = read('src/app/components/training-calendar/WorkoutsWeek.tsx');
+  assert.doesNotMatch(week, /week-coach-note|\.description|\.notes\b/);
+});
