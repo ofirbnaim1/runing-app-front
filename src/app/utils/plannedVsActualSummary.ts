@@ -52,6 +52,8 @@ export type StepBlock = {
   avgHr: number | null;
   /** Signed distance outside the target range (negative = faster/lower, positive = slower/higher), 0 inside. */
   deviation: number | null;
+  /** The backend's slack around the target (s/km or bpm): a value within it of the range still counts as in range. */
+  tolerance?: number | null;
   /** Relative width of the block on the strip, in percent (sums to 100). */
   widthPercent: number;
   /** Share of the planned length that was run (distance when planned in km, else time), null when unknown. */
@@ -246,6 +248,7 @@ export function buildStepBlocks(
       actualPaceSeconds: actualPace,
       avgHr: hasActual ? positive(group.actualSummary?.avgHr) : null,
       deviation,
+      tolerance: targetUnit !== null && finite(judgedStep?.tolerance) && judgedStep.tolerance > 0 ? judgedStep.tolerance : null,
       widthPercent: 0,
       completionShare: null,
       partial: false,

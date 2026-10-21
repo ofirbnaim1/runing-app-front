@@ -21,7 +21,7 @@ import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName } from './ExecutionProfile';
 import { ACTIVITY_ANCHOR_EVENT } from '../activity-anchors';
-import { dotPosition, endBlocks, ladderBlocks, ladderSummary, lapLabel, plannedLengthLabel, restsLine, targetTip, valueTone } from './segment-ladder';
+import { dotPosition, endBlocks, ladderBlocks, ladderSummary, lapLabel, plannedLengthLabel, restsLine, segmentMark, targetTip, valueTone } from './segment-ladder';
 import { t } from '../../../i18n/i18n.ts';
 
 // ---- insights ------------------------------------------------------------------------------------------
@@ -264,7 +264,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
               const panelId = `segment-kms-${block.stepIndex}`;
               const ran = block.status !== 'not_run';
               const value = block.targetUnit === 'hr' ? hr : block.actualPaceSeconds;
-              const tone = ran ? valueTone(value, block) : null;
+              const mark = ran ? segmentMark(value, block) : null;
+              const tone = mark?.tone ?? null;
               const tipText = [targetTip(block), block.actualDistanceKm != null ? t('ran {value} km', { value: formatDistanceValue(block.actualDistanceKm) }) : null].filter(Boolean).join(' · ');
               const tipKey = `${block.key}`;
               return (
@@ -277,7 +278,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
                     <span className="g-ladder-num"><span>{position + 1}</span></span>
                     <span className="g-ladder-label"><bdi>{plannedLengthLabel(block)}</bdi></span>
                     <LadderTrack
-                      position={ran ? dotPosition(value, block) : null}
+                      position={mark?.position ?? null}
                       tone={tone}
                       tip={tipText}
                       tipOpen={tip === tipKey}

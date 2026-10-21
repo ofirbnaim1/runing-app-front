@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { BAND_END, BAND_START, dotPosition, endBlocks, ladderBlocks, ladderSummary, lapLabel, plannedLengthLabel, restsLine, targetTip, valueTone } from './segment-ladder.ts';
+import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, ladderBlocks, ladderSummary, lapLabel, plannedLengthLabel, restsLine, targetTip, valueTone } from './segment-ladder.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const pace = { targetUnit: 'pace' as const, targetFast: 335, targetSlow: 345, oneSided: false };
@@ -26,6 +26,22 @@ test('the dot sits inside the band in range and outside it by how far the value 
   assert.equal(dotPosition(500, pace), 96);
   assert.equal(dotPosition(null, pace), null);
   assert.equal(dotPosition(300, { targetUnit: null, targetFast: null, targetSlow: null, oneSided: false }), null);
+});
+
+test('the tolerance widens the band the way the server judges it', () => {
+  const single = { targetUnit: 'pace' as const, targetFast: 201, targetSlow: 201, oneSided: false, tolerance: 5 };
+  assert.equal(valueTone(200, single), 'good');
+  assert.equal(valueTone(205, single), 'good');
+  assert.equal(valueTone(195, single), 'fast');
+  assert.equal(dotPosition(196, single), BAND_START);
+  assert.equal(dotPosition(206, single), BAND_END);
+});
+
+test('the row follows the server verdict so the colours match the hit count', () => {
+  const single = { targetUnit: 'pace' as const, targetFast: 201, targetSlow: 201, oneSided: false, tolerance: 0 };
+  assert.deepEqual(segmentMark(200, { ...single, status: 'in_range', deviation: 0 }), { position: BAND_START, tone: 'good' });
+  assert.equal(segmentMark(201, { ...single, status: 'slight', deviation: 4 })!.tone, 'slow');
+  assert.equal(segmentMark(190, { ...single, status: 'slight', deviation: -11 })!.tone, 'fast');
 });
 
 test('heart rate above the range is the fast side, below it the slow side', () => {
@@ -82,7 +98,10 @@ test('the ladder holds the work, the ends list the warm-up and cool-down, rests 
 });
 
 test('the target shows only in the tip: a single pace, a range, one-sided or heart rate', () => {
-  assert.match(targetTip({ ...pace }), /5:40.*5:35–5:45/);
+  assert.match(targetTip({ ...pace }), /5:35–5:45/);
+  assert.match(targetTip({ ...pace, targetFast: 201, targetSlow: 201, tolerance: 5 }), /3:21.*3:16–3:26/);
+  assert.match(targetTip({ ...pace, tolerance: 5 }), /5:35–5:45.*5:30–5:50/);
+  assert.match(targetTip({ ...hr, tolerance: 5 }), /140–150.*135–155/);
   assert.match(targetTip({ ...pace, targetFast: 340, targetSlow: 340 }), /5:40/);
   assert.doesNotMatch(targetTip({ ...pace, targetFast: 340, targetSlow: 340 }), /–/);
   assert.match(targetTip({ ...pace, targetFast: 350, targetSlow: 350, oneSided: true }), /5:50\+/);
