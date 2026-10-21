@@ -3,12 +3,23 @@ import { formatDistance } from './workout-step-utils.ts';
 import { formatStepTypeTitle } from './step-labels.ts';
 import type { StructureSegment } from './builder-structure.ts';
 
-// How the structure chart draws a workout: a repeat set of MOTIF_MIN_REPEATS or more becomes one capsule that
-// shows a single repetition at full size with "×N" (the motif), so a 10 × 4-step fartlek reads as four blocks,
-// not a comb of forty. Under the chart, a chapter ruler names warm-up, cool-down and the main set.
+// How the structure chart draws a planned workout: a repeat set of MOTIF_MIN_REPEATS or more becomes one capsule
+// that shows a single repetition (the motif), so a 10 × 4-step fartlek reads as four blocks, not a comb of forty.
+// The main set is the focus: warm-up, cool-down and short easy steps shrink to slivers and the main set takes at
+// least 60% of the width. Under the chart, the ruler names the main set (work steps, then its rests).
 
 /** Repeat sets with at least this many repetitions fold into one motif. */
-export const MOTIF_MIN_REPEATS = 3;
+export const MOTIF_MIN_REPEATS = 2;
+
+/** Width of a warm-up, cool-down or short easy step outside the sets: a sliver, details on hover / tap. */
+export const STRIP_PX = 10;
+/** Inside the main set, a work step keeps at least this width (its pace and length fit) and a rest this one. */
+export const MAIN_WORK_MIN_PX = 40;
+export const MAIN_REST_MIN_PX = 16;
+/** The main set takes at least 60% of the drawn width: 1.5 × everything else that is not a sliver. */
+const MAIN_SHARE_FACTOR = 1.5;
+
+const REST_STEP_TYPES = new Set(['recover', 'recovery', 'rest']);
 
 /** Inside a motif the fastest step is full height and the slowest this share of it. */
 const MOTIF_MIN_HEIGHT_PERCENT = 45;
@@ -27,10 +38,38 @@ export type StructureChapter = {
   key: string;
   /** Same scale as the items' weights, so the ruler lines up with the chart. */
   weight: number;
-  /** "Warmup 20′", "10 × (2′ + 1′ + 1′ + 1′)"; '' for a chapter without a caption. */
+  /** The main set's work steps ("4 × (400 m · 1 km · 400 m)"); '' for every other chapter. */
   label: string;
+  /** The main set's rests on a second, smaller line ("Rests 60″ · 60″ · 4′"); '' when it has none. */
+  rests: string;
   main: boolean;
+  /** Drawn as a STRIP_PX sliver: warm-up / cool-down, or an easy step shorter than the main set, outside the sets. */
+  strip: boolean;
+  /** flex-grow for a chapter that is not a sliver; the main set's is raised to 60% of the width. */
+  grow: number;
 };
+
+/** A rest between the work of a set (recover / rest step, or a step at recovery intensity). */
+export function isRestSegment(segment: Pick<StructureSegment, 'stepType' | 'intensity'>) {
+  return segment.intensity === 'recovery' || REST_STEP_TYPES.has((segment.stepType || '').trim().toLowerCase());
+}
+
+export type FocusInput = { weight: number; main: boolean; bookend: boolean; easy: boolean };
+
+/**
+ * Main-set focus (option A): warm-up and cool-down outside the sets, and easy steps shorter than the main set,
+ * become slivers; when the main set is the longest of what is left, it grows to at least 60% of the width.
+ */
+export function planFocus(chapters: FocusInput[]): Array<{ strip: boolean; grow: number }> {
+  const main = chapters.find((chapter) => chapter.main);
+  if (!main) return chapters.map((chapter) => ({ strip: false, grow: Math.max(chapter.weight, 1) }));
+  const strips = chapters.map((chapter) => !chapter.main && (chapter.bookend || (chapter.easy && chapter.weight < main.weight)));
+  const others = chapters.filter((chapter, index) => !chapter.main && !strips[index]);
+  const otherWeight = others.reduce((total, chapter) => total + Math.max(chapter.weight, 1), 0);
+  const boost = others.every((chapter) => chapter.weight <= main.weight);
+  const mainGrow = boost ? Math.max(main.weight, otherWeight * MAIN_SHARE_FACTOR) : main.weight;
+  return chapters.map((chapter, index) => ({ strip: strips[index], grow: Math.max(chapter.main ? mainGrow : chapter.weight, 1) }));
+}
 
 function sumWeights(segments: StructureSegment[]) {
   return segments.reduce((total, segment) => total + segment.weight, 0);
@@ -104,11 +143,24 @@ export function compactExtent(segment: StructureSegment): string {
   }
 }
 
-/** "10 × (2′ + 1′ + 1′ + 1′)", "6 × 400 m"; falls back to the step names when the steps have no length. */
+/**
+ * "4 × (400 m · 1 km · 400 m)" with the rests apart, "10 × (2′ + 1′ + 1′ + 1′)" when the set has no rest;
+ * falls back to the step names when the steps have no length.
+ */
 export function describeSet(repetition: StructureSegment[], repeats: number): string {
-  const parts = repetition.map((segment) => compactExtent(segment) || formatStepTypeTitle(segment.stepType));
-  const body = parts.length === 1 ? parts[0] : `(${parts.join(' + ')})`;
+  const work = repetition.filter((segment) => !isRestSegment(segment));
+  const shown = work.length > 0 && work.length < repetition.length ? work : repetition;
+  const parts = shown.map((segment) => compactExtent(segment) || formatStepTypeTitle(segment.stepType));
+  const body = parts.length === 1 ? parts[0] : `(${parts.join(shown === work ? ' · ' : ' + ')})`;
   return `${repeats} × ${body}`;
+}
+
+/** "Rests 60″ · 60″ · 4′" for a set whose work and rests alternate; '' when describeSet already lists everything. */
+export function describeRests(repetition: StructureSegment[]): string {
+  const rests = repetition.filter((segment) => isRestSegment(segment));
+  if (rests.length === 0 || rests.length === repetition.length) return '';
+  const parts = rests.map((segment) => compactExtent(segment)).filter(Boolean);
+  return parts.length > 0 ? t('Rests {list}', { list: parts.join(' · ') }) : '';
 }
 
 type Chapter = { key: string; segments: StructureSegment[]; weight: number; groupWeight: number };
@@ -139,15 +191,28 @@ export function buildStructureChapters(segments: StructureSegment[]): StructureC
   const main = chapters.reduce<Chapter | null>((best, chapter) => (chapter.groupWeight > (best?.groupWeight ?? 0) ? chapter : best), null);
   if (!main) return [];
 
-  return chapters.map((chapter) => {
+  const focus = planFocus(chapters.map((chapter) => {
     const first = chapter.segments[0];
     const type = (first.stepType || '').trim().toLowerCase();
-    let label = '';
-    if (chapter === main) {
-      label = describeSet(chapter.segments.filter((member) => member.repeat?.index === 1), first.repeat?.total ?? 1);
-    } else if (!first.groupKey && (type === 'warmup' || type === 'cooldown')) {
-      label = [formatStepTypeTitle(first.stepType), compactExtent(first)].filter(Boolean).join(' ');
-    }
-    return { key: chapter.key, weight: chapter.weight, label, main: chapter === main };
+    const outside = !first.groupKey;
+    return {
+      weight: chapter.weight,
+      main: chapter === main,
+      bookend: outside && (type === 'warmup' || type === 'cooldown'),
+      easy: outside && (first.intensity !== 'hard' || isRestSegment(first)),
+    };
+  }));
+
+  return chapters.map((chapter, index) => {
+    const isMain = chapter === main;
+    const repetition = chapter.segments.filter((member) => member.repeat?.index === 1);
+    return {
+      key: chapter.key,
+      weight: chapter.weight,
+      label: isMain ? describeSet(repetition, chapter.segments[0].repeat?.total ?? 1) : '',
+      rests: isMain ? describeRests(repetition) : '',
+      main: isMain,
+      ...focus[index],
+    };
   });
 }
