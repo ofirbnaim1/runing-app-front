@@ -16,12 +16,12 @@ import {
   type ReviewInsight,
   type ReviewInsights,
 } from '../../../utils/workoutReview';
-import { formatAppDate, formatDistanceValue } from '../../../utils/formatters';
+import { formatAppDate, formatDistanceValue, formatDuration } from '../../../utils/formatters';
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName } from './ExecutionProfile';
 import { ACTIVITY_ANCHOR_EVENT } from '../activity-anchors';
-import { dotPosition, endBlocks, ladderBlocks, ladderSummary, lapLabel, plannedLengthLabel, restsLine, segmentMark, targetTip, valueTone } from './segment-ladder';
+import { dotPosition, endBlocks, ladderBlocks, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentMark, targetTip, valueTone } from './segment-ladder';
 import { t } from '../../../i18n/i18n.ts';
 
 // ---- insights ------------------------------------------------------------------------------------------
@@ -192,9 +192,10 @@ const DOT_FILL = { good: 'var(--g-good)', fast: 'var(--g-fast)', slow: 'var(--g-
 const PACE_TONE = { good: 'text-g-text', fast: 'g-tone-fast', slow: 'g-tone-slow' } as const;
 
 /**
- * The segments card (sketch E4, 2026-10-21): a row per work segment with its number, its planned length and a dot
- * against that segment's own target band; the target itself shows only on hover or tap of the band. A segment of 2 km
- * or more opens to its km laps in place. Rests fold into the legend line, warm-up and cool-down sit in a list below.
+ * The segments card (sketches E4 + R4, 2026-10-21): a row per work segment with its number, its planned length and a
+ * dot against that segment's own target band, the fast side on the left; the target and its range show only on hover
+ * or tap of the band. A chevron on the right opens a row when there is something in it: its km laps (2 km or more) and
+ * the rest that follows it. Warm-up and cool-down sit in a list below.
  */
 export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = false }: SegmentsProps) {
   const points = stream?.points ?? [];
@@ -204,8 +205,9 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
     const span = spans?.find((candidate) => candidate.stepIndex === block.stepIndex);
     const kms = span && block.status !== 'not_run' ? splitSegmentKms(points, span) : [];
     const stats = segmentStreamStats(points, span, stream?.zones);
-    return { block, kms, hr: block.avgHr != null ? Math.round(block.avgHr) : stats.avgHr };
-  }), [ladder, spans, points, stream?.zones]);
+    const rest = restAfter(blocks, block);
+    return { block, kms, rest: rest && rest.status !== 'not_run' ? rest : null, hr: block.avgHr != null ? Math.round(block.avgHr) : stats.avgHr };
+  }), [ladder, blocks, spans, points, stream?.zones]);
   // Folded by default: the execution profile above already shows each segment on tap.
   const [cardOpen, setCardOpen] = useState(defaultOpen);
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
@@ -224,16 +226,15 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
   });
   if (blocks.length === 0) return null;
 
-  // One neutral line: "Main part · 10 × 800 m · 8/10 in target · 8.0 km · avg 5:38".
+  // One neutral line: "Main part · 800 m · 8/10 segments in target · 8.0 km · avg 5:38".
   const main = ladderSummary(ladder);
   const summary = [
     ends.length > 0 || blocks.some((block) => block.kind === 'recovery') ? t('Main part') : null,
     main.name || null,
-    main.hits ? t('{hits} in target', { hits: main.hits }) : null,
+    main.hits ? t('{hits} segments in target', { hits: main.hits }) : null,
     main.distanceKm != null ? t('{value} km', { value: main.distanceKm.toFixed(1) }) : null,
     main.avgPace ? t('avg {pace}', { pace: main.avgPace }) : null,
   ].filter(Boolean).join(' · ');
-  const rests = restsLine(blocks);
 
   return (
     <GlassCard as="section" id={sectionId} padding="md" className="flex min-w-0 scroll-mt-28 flex-col gap-3" aria-labelledby="review-segments-heading" data-testid="review-segments">
@@ -252,21 +253,24 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
         <div id="review-segments-body" className="flex min-w-0 flex-col gap-3">
           <div className="g-ladder" data-testid="review-segments-table">
             <div className="g-ladder-row g-ladder-head" aria-hidden="true">
+              <span className="g-ladder-chev" />
               <span className="g-ladder-num" />
-              <span className="g-ladder-label" />
-              <span className="g-ladder-scale"><span>{t('Fast')}</span><span className="text-g-accent">{t('Target')}</span><span>{t('Slow')}</span></span>
+              <span className="g-ladder-label">{t('Segment')}</span>
+              {/* Physical order: fast on the left, slow on the right, in either text direction. */}
+              <span className="g-ladder-scale" dir="ltr"><span>{t('Fast')}</span><span className="text-g-accent">{t('Target')}</span><span>{t('Slow')}</span></span>
               <span className="g-ladder-pace">{t('Pace')}</span>
               <span className="g-ladder-hr">{t('HR')}</span>
             </div>
-            {rows.map(({ block, kms, hr }, position) => {
-              const expandable = kms.length >= 2;
+            {rows.map(({ block, kms, rest, hr }, position) => {
+              const laps = kms.length >= 2 ? kms : [];
+              const expandable = laps.length > 0 || rest != null;
               const isOpen = expandable && open.has(block.stepIndex);
-              const panelId = `segment-kms-${block.stepIndex}`;
+              const panelId = `segment-more-${block.stepIndex}`;
               const ran = block.status !== 'not_run';
               const value = block.targetUnit === 'hr' ? hr : block.actualPaceSeconds;
               const mark = ran ? segmentMark(value, block) : null;
               const tone = mark?.tone ?? null;
-              const tipText = [targetTip(block), block.actualDistanceKm != null ? t('ran {value} km', { value: formatDistanceValue(block.actualDistanceKm) }) : null].filter(Boolean).join(' · ');
+              const tipText = targetTip(block);
               const tipKey = `${block.key}`;
               return (
                 <div key={block.key} className={cn('g-ladder-group', isOpen && 'is-open')}>
@@ -275,6 +279,11 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
                     onClick={expandable ? () => toggle(block.stepIndex) : undefined}
                     data-testid={`review-segment-${block.stepIndex}`}
                   >
+                    {expandable ? (
+                      <button type="button" className="g-ladder-chev" aria-expanded={isOpen} aria-controls={panelId} aria-label={blockName(block)} onClick={(event) => { event.stopPropagation(); toggle(block.stepIndex); }}>
+                        <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
+                      </button>
+                    ) : <span className="g-ladder-chev" aria-hidden="true" />}
                     <span className="g-ladder-num"><span>{position + 1}</span></span>
                     <span className="g-ladder-label"><bdi>{plannedLengthLabel(block)}</bdi></span>
                     <LadderTrack
@@ -285,30 +294,23 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
                       onTip={(show) => setTip(show ? tipKey : null)}
                     />
                     <bdi dir="ltr" className={cn('g-ladder-pace font-bold', tone ? PACE_TONE[tone] : 'text-g-text')}>{ran ? paceClock(block.actualPaceSeconds) : '—'}</bdi>
-                    <span className="g-ladder-hr">
-                      {hr ?? '—'}
-                      {expandable ? (
-                        <button type="button" className="g-ladder-chev" aria-expanded={isOpen} aria-controls={panelId} aria-label={blockName(block)} onClick={(event) => { event.stopPropagation(); toggle(block.stepIndex); }}>
-                          <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
-                        </button>
-                      ) : null}
-                    </span>
+                    <span className="g-ladder-hr">{hr ?? '—'}</span>
                   </div>
                   {isOpen ? (
                     <div id={panelId}>
-                      {kms.map((km) => {
+                      {laps.map((km) => {
                         const lapValue = block.targetUnit === 'hr' ? km.avgHr : km.paceSeconds;
-                        const lapTone = valueTone(lapValue, block);
                         const lapTipKey = `${block.key}-${km.key}`;
                         return (
                           <div key={km.key} className="g-ladder-row g-ladder-lap" data-testid={`review-segment-${block.stepIndex}-km-${km.index}`}>
+                            <span className="g-ladder-chev" aria-hidden="true" />
                             <span className="g-ladder-num" />
                             <span className="g-ladder-label"><bdi>{lapLabel(km.index, km.distanceMeters)}</bdi></span>
                             <LadderTrack
                               lap
                               position={dotPosition(lapValue, block)}
-                              tone={lapTone}
-                              tip={[targetTip(block), t('ran {value} km', { value: formatDistanceValue(km.distanceMeters / 1000) })].filter(Boolean).join(' · ')}
+                              tone={valueTone(lapValue, block)}
+                              tip={tipText}
                               tipOpen={tip === lapTipKey}
                               onTip={(show) => setTip(show ? lapTipKey : null)}
                             />
@@ -317,6 +319,21 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
                           </div>
                         );
                       })}
+                      {rest ? (
+                        <div className="g-ladder-row g-ladder-lap g-ladder-rest" data-testid={`review-segment-${block.stepIndex}-rest`}>
+                          <span className="g-ladder-chev" aria-hidden="true" />
+                          <span className="g-ladder-num" />
+                          <span className="g-ladder-label">{t('Rest')}</span>
+                          <span className="g-ladder-rest-info">
+                            {[
+                              rest.actualTimeSeconds != null ? <bdi key="time" dir="ltr">{formatDuration(Math.round(rest.actualTimeSeconds))}</bdi> : null,
+                              rest.actualDistanceKm != null ? <bdi key="distance">{restDistance(rest.actualDistanceKm)}</bdi> : null,
+                            ].filter(Boolean).flatMap((part, index) => (index === 0 ? [part] : [' · ', part]))}
+                          </span>
+                          <bdi dir="ltr" className="g-ladder-pace font-medium text-g-muted">{rest.actualPaceSeconds != null ? paceClock(rest.actualPaceSeconds) : '—'}</bdi>
+                          <span className="g-ladder-hr">{rest.avgHr != null ? Math.round(rest.avgHr) : '—'}</span>
+                        </div>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>
@@ -327,15 +344,15 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
             <span><span aria-hidden="true" style={{ color: DOT_FILL.good }}>● </span>{t('In target')}</span>
             <span><span aria-hidden="true" style={{ color: DOT_FILL.fast }}>● </span>{t('Faster than the target')}</span>
             <span><span aria-hidden="true" style={{ color: DOT_FILL.slow }}>● </span>{t('Slower than the target')}</span>
-            <span className="ms-auto">{rests || t('No rests')}</span>
           </div>
           {ends.length > 0 ? (
             <ul className="m-0 flex list-none flex-col p-0" data-testid="review-segments-ends">
               {ends.map((block) => (
-                <li key={block.key} className="flex min-h-11 items-center gap-2.5 border-b border-[var(--g-hair-soft)] last:border-b-0" data-testid={`review-segment-${block.stepIndex}`}>
-                  <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full bg-[var(--g-slow)]" />
+                <li key={block.key} className="g-ladder-row g-ladder-end" data-testid={`review-segment-${block.stepIndex}`}>
+                  <span className="g-ladder-chev" aria-hidden="true" />
+                  <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
                   <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text">{blockName(block)}</span>
-                  <bdi dir="ltr" className="t-cell tabular-nums text-g-text-2">{block.actualDistanceKm != null ? t('{value} km', { value: formatDistanceValue(block.actualDistanceKm) }) : '—'}</bdi>
+                  <bdi className="g-ladder-end-dist t-cell tabular-nums text-g-text-2">{block.actualDistanceKm != null ? t('{value} km', { value: formatDistanceValue(block.actualDistanceKm) }) : '—'}</bdi>
                   <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{block.status === 'not_run' ? '—' : paceClock(block.actualPaceSeconds)}</bdi>
                   <span className="g-ladder-hr">{block.avgHr != null ? Math.round(block.avgHr) : '—'}</span>
                 </li>
@@ -348,7 +365,15 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
   );
 }
 
-/** The track of one row: the target band in the middle, the dot where the value fell; the band shows the target on hover or tap. */
+/** A rest's distance: meters below 1 km ("260 m"), else km ("1.2 km"). */
+function restDistance(km: number): string {
+  return km < 1 ? t('{value} m', { value: Math.round(km * 100) * 10 }) : t('{value} km', { value: formatDistanceValue(km) });
+}
+
+/**
+ * The track of one row: the target band in the middle, the dot where the value fell, measured from the left (the fast
+ * side) in either text direction; the band shows the target and its range on hover or tap.
+ */
 function LadderTrack({ position, tone, tip, tipOpen, onTip, lap = false }: {
   position: number | null;
   tone: 'good' | 'fast' | 'slow' | null;
@@ -372,7 +397,7 @@ function LadderTrack({ position, tone, tip, tipOpen, onTip, lap = false }: {
           onClick={(event) => { event.stopPropagation(); onTip(!tipOpen); }}
         />
       ) : <span className="g-ladder-band" aria-hidden="true" />}
-      {position != null && tone ? <span className="g-ladder-dot" aria-hidden="true" style={{ insetInlineStart: `${position}%`, background: DOT_FILL[tone], boxShadow: `0 0 10px ${DOT_FILL[tone]}` }} /> : null}
+      {position != null && tone ? <span className="g-ladder-dot" aria-hidden="true" style={{ left: `${position}%`, background: DOT_FILL[tone], boxShadow: `0 0 10px ${DOT_FILL[tone]}` }} /> : null}
       {tipOpen && tip ? <span className="g-ladder-tip" role="tooltip"><bdi>{tip}</bdi></span> : null}
     </span>
   );
