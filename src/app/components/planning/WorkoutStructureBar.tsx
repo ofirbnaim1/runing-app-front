@@ -4,7 +4,7 @@ import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
 import { describeSegment, segmentSummaryLine } from './segment-details';
 import { formatDistance, formatDuration } from './workout-step-utils';
-import { buildStructureChapters, compactExtent, layoutStructure } from './structure-motif';
+import { abbreviateChapter, buildStructureChapters, layoutStructure } from './structure-motif';
 import { formatPaceClock } from '../../utils/formatters';
 import {
   formatApproxTotal,
@@ -51,10 +51,10 @@ export function WorkoutStructureBar({ segments, height = 28, className, ariaLabe
 }
 
 const TOOLTIP_HALF_WIDTH = 104;
-/** Pace and length are written inside a block only when the bar is tall enough and the block this wide. */
+/** The pace row above the chart shows only when the bar is this tall and a block this wide. */
 const LABEL_MIN_HEIGHT = 44;
 const LABEL_MIN_WIDTH = 32;
-// Rough width of a 12px ruler label, to tell when a set's description no longer fits under it.
+// Rough width of a 12px ruler label, to tell when a chapter's name no longer fits under it.
 const RULER_CHAR_PX = 6.6;
 
 /** The bar's width in px once mounted (0 on the server and before the first measure). */
@@ -75,8 +75,8 @@ function useElementWidth(ref: { current: HTMLElement | null }) {
 /**
  * The bar with details on hover (mouse) and tap (touch): the block's step, distance or time, target and
  * repetition. Tap again, tap elsewhere or press Escape to close. Blocks are buttons, so the keyboard reaches them.
- * A set of three or more repetitions is drawn once inside a capsule with "×N" (the motif), and a chapter ruler under
- * the bar names warm-up, cool-down and the main set.
+ * A set of three or more repetitions is drawn once inside a capsule with "×N" (the motif). Three fixed floors: the
+ * target pace above the chart, nothing inside a block, and a ruler under it with each chapter's name and length.
  */
 function InteractiveStructureBar({ segments, height, className, label, linkedKey, onLinkChange }: { segments: StructureSegment[]; height: number; className?: string; label: string; linkedKey: string | null; onLinkChange?: (linkKey: string | null) => void }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
@@ -117,17 +117,14 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
   const totalWeight = items.reduce((total, item) => total + Math.max(item.weight, 1), 0) || 1;
   const compact = height < LABEL_MIN_HEIGHT;
   const gapClass = blockCount > 24 ? 'gap-[2px]' : 'gap-[3px]';
-  // Paces sit in one row above the chart; a block only holds its length.
+  // Paces sit in one row above the chart; the blocks themselves stay clean.
   const withPaces = !compact && drawn.some((segment) => Boolean(segment.paceSecondsPerKm));
-  // A set too narrow for its description hangs it on a second ruler line, off a short leader, toward the chart's middle.
+  // A chapter too narrow for its name shortens it ("Warm." / "חימ׳"); the full name and length are in its title.
   const chapterTotal = chapters.reduce((total, chapter) => total + Math.max(chapter.weight, 1), 0) || 1;
-  let chapterStart = 0;
   const ruler = chapters.map((chapter) => {
-    const share = Math.max(chapter.weight, 1) / chapterTotal;
-    const centre = chapterStart + share / 2;
-    chapterStart += share;
-    const drop = width > 0 && Boolean(chapter.label) && chapter.label.length * RULER_CHAR_PX + 8 > share * width;
-    return { chapter, drop, anchor: centre < 0.5 ? 'start' : 'end' };
+    const room = (Math.max(chapter.weight, 1) / chapterTotal) * width;
+    const narrow = width > 0 && chapter.label.length * RULER_CHAR_PX + 8 > room;
+    return { chapter, name: narrow ? abbreviateChapter(chapter.label) : chapter.label };
   });
 
   const activeSegment = active ? drawn.find((segment) => segment.key === active.key) : undefined;
@@ -149,7 +146,6 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
     const index = blockIndex;
     blockIndex += 1;
     const pace = segment.paceSecondsPerKm ? formatPaceClock(segment.paceSecondsPerKm) : '';
-    const extent = compactExtent(segment);
     const roomy = !compact && widthPx >= LABEL_MIN_WIDTH;
     return (
       <button
@@ -176,7 +172,6 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
         }}
       >
         <span aria-hidden="true" className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, blockCount)}ms`, ...(heightPercent ? { height: `${heightPercent}%` } : {}) } as CSSProperties} />
-        {roomy && extent ? <span aria-hidden="true" className="g-step-label" data-intensity={segment.intensity}>{extent}</span> : null}
         {roomy && pace ? (
           <span aria-hidden="true" className="g-step-pace" data-intensity={segment.intensity} data-in-motif={inMotif ? 'true' : undefined}>{pace}</span>
         ) : null}
@@ -206,10 +201,11 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
         })}
       </div>
       {chapters.length > 0 ? (
-        <div className={cn('g-structure-ruler mt-1.5 flex w-full min-w-0', gapClass)} data-two-lines={ruler.some((entry) => entry.drop) ? 'true' : undefined} data-testid="structure-ruler">
-          {ruler.map(({ chapter, drop, anchor }) => (
-            <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-drop={drop ? 'true' : undefined} title={chapter.label || undefined} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
-              {drop ? <span className="g-ruler-drop" data-anchor={anchor}>{chapter.label}</span> : chapter.label}
+        <div className={cn('g-structure-ruler mt-1.5 flex w-full min-w-0', gapClass)} data-testid="structure-ruler">
+          {ruler.map(({ chapter, name }) => (
+            <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} title={[chapter.label, chapter.detail].filter(Boolean).join(' · ')} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
+              <span className="g-ruler-name">{name}</span>
+              <span className="g-ruler-detail">{chapter.detail || ' '}</span>
             </span>
           ))}
         </div>

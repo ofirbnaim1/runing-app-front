@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { buildStructureSegments } from './builder-structure.ts';
-import { MOTIF_MIN_REPEATS, buildStructureChapters, compactExtent, describeSet, layoutStructure } from './structure-motif.ts';
+import { MOTIF_MIN_REPEATS, abbreviateChapter, buildStructureChapters, compactExtent, describeSet, layoutStructure } from './structure-motif.ts';
 import { describeSegment } from './segment-details.ts';
 
 function step(partial: Partial<WorkoutStep>): WorkoutStep {
@@ -78,22 +78,38 @@ test('compact lengths and the main-set formula', () => {
   assert.equal(describeSet([a, c], 5), '5 × (2′ + 1:30)');
 });
 
-test('chapters name warm-up, cool-down and the longest set as the main set', () => {
+test('every chapter gets a name and a length, and the longest set is the main set', () => {
   const chapters = buildStructureChapters(buildStructureSegments(fartlek));
   assert.equal(chapters.length, 4);
   assert.deepEqual(chapters.map((chapter) => chapter.main), [false, false, true, false]);
-  assert.equal(chapters[2].label, '10 × (2′ + 1′ + 1′ + 1′)');
+  assert.deepEqual([chapters[2].label, chapters[2].detail], ['10 × (2′ + 1′ + 1′ + 1′)', '']);
   assert.equal(chapters[2].weight, 3000);
-  assert.match(chapters[0].label, / 20′$/);
-  assert.equal(chapters[1].label, '');
+  assert.deepEqual([chapters[0].label, chapters[0].detail], ['Warmup', '20′']);
+  // A set with recovery: the running steps as the formula, the recovery on the second line.
+  assert.deepEqual([chapters[1].label, chapters[1].detail], ['2 × 27″', 'Recover 35″']);
+  assert.deepEqual([chapters[3].label, chapters[3].detail], ['Cooldown', '20′']);
   // The ruler lines up with the chart: chapter weights add up to the items' weights.
   const segments = buildStructureSegments(fartlek);
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
   assert.equal(sum(chapters.map((chapter) => chapter.weight)), sum(layoutStructure(segments).map((item) => item.weight)));
 });
 
-test('no ruler for a workout without a repeat set', () => {
-  assert.deepEqual(buildStructureChapters(buildStructureSegments([step({ durationValue: 40, durationUnit: 'minutes' })])), []);
+test('a long run without a set gets the same ruler, its longest running step as the main chapter', () => {
+  const chapters = buildStructureChapters(buildStructureSegments([
+    step({ stepKey: 'wu', stepType: 'warmup', durationKind: 'distance', durationValue: 2, durationUnit: 'km' }),
+    step({ stepKey: 'long', durationKind: 'distance', durationValue: 16, durationUnit: 'km', plannedNotes: '5:20' }),
+    step({ stepKey: 'cd', stepType: 'cooldown', durationKind: 'distance', durationValue: 2, durationUnit: 'km' }),
+  ]));
+  assert.deepEqual(chapters.map((chapter) => chapter.label), ['Warmup', 'Run', 'Cooldown']);
+  assert.deepEqual(chapters.map((chapter) => chapter.main), [false, true, false]);
+  assert.ok(chapters.every((chapter) => chapter.detail.endsWith('km')));
+});
+
+test('a narrow chapter shortens its name; a set formula stays whole', () => {
+  assert.equal(abbreviateChapter('Warmup'), 'War.');
+  assert.equal(abbreviateChapter('חימום'), 'חימ׳');
+  assert.equal(abbreviateChapter('Run'), 'Run');
+  assert.equal(abbreviateChapter('6 × 400 m'), '6 × 400 m');
 });
 
 test('a folded step describes every repetition', () => {
@@ -113,7 +129,9 @@ test('the bar draws the motif and the ruler, without a ×N badge or repeat signs
     assert.doesNotMatch(markup, /g-motif-times|>×10</, 'the ruler already says 10 ×');
     assert.equal((markup.match(/class="g-step-fill"/g) ?? []).length, 1 + 4 + 4 + 1, 'warm-up, 2 × strides, one repetition, cool-down');
     assert.match(markup, /data-testid="structure-ruler"/);
-    assert.match(markup, /data-main="true"[^>]*>10 × \(2′ \+ 1′ \+ 1′ \+ 1′\)</);
+    assert.match(markup, /data-main="true"[^>]*><span class="g-ruler-name">10 × \(2′ \+ 1′ \+ 1′ \+ 1′\)</);
+    assert.equal((markup.match(/class="g-ruler-detail"/g) ?? []).length, 4, 'every chapter has a second line');
+    assert.doesNotMatch(markup, /g-step-label/, 'nothing is written inside a block');
     assert.match(markup, /height:100%/);
     assert.doesNotMatch(markup, /‖|𝄆|𝄇/);
   } finally {
