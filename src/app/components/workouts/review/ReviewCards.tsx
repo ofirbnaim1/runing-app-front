@@ -21,7 +21,7 @@ import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName } from './ExecutionProfile';
 import { ACTIVITY_ANCHOR_EVENT } from '../activity-anchors';
-import { dotPosition, endBlocks, ladderBlocks, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentMark, targetTip, valueTone } from './segment-ladder';
+import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, type LadderItem } from './segment-ladder';
 import { t } from '../../../i18n/i18n.ts';
 
 // ---- insights ------------------------------------------------------------------------------------------
@@ -201,16 +201,17 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
   const points = stream?.points ?? [];
   const ladder = useMemo(() => ladderBlocks(blocks), [blocks]);
   const ends = useMemo(() => endBlocks(blocks), [blocks]);
-  const rows = useMemo(() => ladder.map((block) => {
+  const items = useMemo(() => ladderItems(ladder), [ladder]);
+  const rows = useMemo(() => new Map(ladder.map((block) => {
     const span = spans?.find((candidate) => candidate.stepIndex === block.stepIndex);
     const kms = span && block.status !== 'not_run' ? splitSegmentKms(points, span) : [];
     const stats = segmentStreamStats(points, span, stream?.zones);
     const rest = restAfter(blocks, block);
-    return { block, kms, rest: rest && rest.status !== 'not_run' ? rest : null, hr: block.avgHr != null ? Math.round(block.avgHr) : stats.avgHr };
-  }), [ladder, blocks, spans, points, stream?.zones]);
+    return [block.stepIndex, { block, kms, rest: rest && rest.status !== 'not_run' ? rest : null, hr: block.avgHr != null ? Math.round(block.avgHr) : stats.avgHr }] as const;
+  })), [ladder, blocks, spans, points, stream?.zones]);
   // Folded by default: the execution profile above already shows each segment on tap.
   const [cardOpen, setCardOpen] = useState(defaultOpen);
-  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [tip, setTip] = useState<string | null>(null);
   useEffect(() => {
     const onAnchor = (event: Event) => {
@@ -219,9 +220,9 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
     window.addEventListener(ACTIVITY_ANCHOR_EVENT, onAnchor);
     return () => window.removeEventListener(ACTIVITY_ANCHOR_EVENT, onAnchor);
   }, [sectionId]);
-  const toggle = (stepIndex: number) => setOpen((current) => {
+  const toggle = (key: string) => setOpen((current) => {
     const next = new Set(current);
-    if (next.has(stepIndex)) next.delete(stepIndex); else next.add(stepIndex);
+    if (next.has(key)) next.delete(key); else next.add(key);
     return next;
   });
   if (blocks.length === 0) return null;
@@ -230,11 +231,146 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
   const main = ladderSummary(ladder);
   const summary = [
     ends.length > 0 || blocks.some((block) => block.kind === 'recovery') ? t('Main part') : null,
-    main.name || null,
+    setsName(items) || main.name || null,
     main.hits ? t('{hits} segments in target', { hits: main.hits }) : null,
     main.distanceKm != null ? t('{value} km', { value: main.distanceKm.toFixed(1) }) : null,
     main.avgPace ? t('avg {pace}', { pace: main.avgPace }) : null,
   ].filter(Boolean).join(' · ');
+
+  // A segment row; inside an open set or strides row it has no number of its own.
+  const segmentRow = (block: StepBlock, number: number | null) => {
+    const { kms, rest, hr } = rows.get(block.stepIndex)!;
+    const laps = kms.length >= 2 ? kms : [];
+    const expandable = laps.length > 0 || rest != null;
+    const openKey = `segment-${block.stepIndex}`;
+    const isOpen = expandable && open.has(openKey);
+    const panelId = `segment-more-${block.stepIndex}`;
+    const ran = block.status !== 'not_run';
+    const value = block.targetUnit === 'hr' ? hr : block.actualPaceSeconds;
+    const mark = ran ? segmentMark(value, block) : null;
+    const tone = mark?.tone ?? null;
+    const tipText = targetTip(block);
+    const tipKey = `${block.key}`;
+    return (
+      <div key={block.key} className={cn('g-ladder-group', isOpen && 'is-open', number == null && 'is-inner')}>
+        <div
+          className={cn('g-ladder-row g-ladder-rep', expandable && 'is-expandable')}
+          onClick={expandable ? () => toggle(openKey) : undefined}
+          data-testid={`review-segment-${block.stepIndex}`}
+        >
+          {expandable ? (
+            <button type="button" className="g-ladder-chev" aria-expanded={isOpen} aria-controls={panelId} aria-label={blockName(block)} onClick={(event) => { event.stopPropagation(); toggle(openKey); }}>
+              <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
+            </button>
+          ) : <span className="g-ladder-chev" aria-hidden="true" />}
+          <span className="g-ladder-num">{number != null ? <span>{number}</span> : null}</span>
+          <span className="g-ladder-label"><bdi>{plannedLengthLabel(block)}</bdi></span>
+          <LadderTrack
+            position={mark?.position ?? null}
+            tone={tone}
+            tip={tipText}
+            tipOpen={tip === tipKey}
+            onTip={(show) => setTip(show ? tipKey : null)}
+          />
+          <bdi dir="ltr" className={cn('g-ladder-pace font-bold', tone ? PACE_TONE[tone] : 'text-g-text')}>{ran ? paceClock(block.actualPaceSeconds) : '—'}</bdi>
+          <span className="g-ladder-hr">{hr ?? '—'}</span>
+        </div>
+        {isOpen ? (
+          <div id={panelId}>
+            {laps.map((km) => {
+              const lapValue = block.targetUnit === 'hr' ? km.avgHr : km.paceSeconds;
+              const lapTipKey = `${block.key}-${km.key}`;
+              return (
+                <div key={km.key} className="g-ladder-row g-ladder-lap" data-testid={`review-segment-${block.stepIndex}-km-${km.index}`}>
+                  <span className="g-ladder-chev" aria-hidden="true" />
+                  <span className="g-ladder-num" />
+                  <span className="g-ladder-label"><bdi>{lapLabel(km.index, km.distanceMeters)}</bdi></span>
+                  <LadderTrack
+                    lap
+                    position={dotPosition(lapValue, block)}
+                    tone={valueTone(lapValue, block)}
+                    tip={tipText}
+                    tipOpen={tip === lapTipKey}
+                    onTip={(show) => setTip(show ? lapTipKey : null)}
+                  />
+                  <bdi dir="ltr" className="g-ladder-pace font-semibold text-g-text-2">{paceClock(km.paceSeconds)}</bdi>
+                  <span className="g-ladder-hr">{km.avgHr ?? '—'}</span>
+                </div>
+              );
+            })}
+            {rest ? (
+              <div className="g-ladder-row g-ladder-lap g-ladder-rest" data-testid={`review-segment-${block.stepIndex}-rest`}>
+                <span className="g-ladder-chev" aria-hidden="true" />
+                <span className="g-ladder-num" />
+                <span className="g-ladder-label">{t('Rest')}</span>
+                <span className="g-ladder-rest-info">
+                  {[
+                    rest.actualTimeSeconds != null ? <bdi key="time" dir="ltr">{formatDuration(Math.round(rest.actualTimeSeconds))}</bdi> : null,
+                    rest.actualDistanceKm != null ? <bdi key="distance">{restDistance(rest.actualDistanceKm)}</bdi> : null,
+                  ].filter(Boolean).flatMap((part, index) => (index === 0 ? [part] : [' · ', part]))}
+                </span>
+                <bdi dir="ltr" className="g-ladder-pace font-medium text-g-muted">{rest.actualPaceSeconds != null ? paceClock(rest.actualPaceSeconds) : '—'}</bdi>
+                <span className="g-ladder-hr">{rest.avgHr != null ? Math.round(rest.avgHr) : '—'}</span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
+  // A set pass or strides: one row with a small dot per segment, opening to the segment rows.
+  const setRow = (item: Exclude<LadderItem, { kind: 'single' }>, number: number) => {
+    const isOpen = open.has(item.key);
+    const panelId = `segment-set-${item.key}`;
+    const stats = setStats(item.blocks, (block) => rows.get(block.stepIndex)?.hr ?? null);
+    const marks = item.blocks.map((block) => {
+      const value = block.targetUnit === 'hr' ? rows.get(block.stepIndex)?.hr : block.actualPaceSeconds;
+      return { block, mark: block.status !== 'not_run' ? segmentMark(value, block) : null };
+    });
+    const allGood = marks.every(({ mark }) => mark?.tone === 'good');
+    const label = item.kind === 'strides' ? t('Strides') : setLengthLabel(item.blocks);
+    const parts = item.kind === 'strides' ? `${item.blocks.length} × ${plannedLengthLabel(item.blocks[0])}` : setPartsLabel(item.blocks);
+    return (
+      <div key={item.key} className={cn('g-ladder-group g-ladder-set', isOpen && 'is-open')}>
+        <div className="g-ladder-row g-ladder-rep is-expandable" onClick={() => toggle(item.key)} data-testid={`review-segment-${item.key}`}>
+          <button type="button" className="g-ladder-chev" aria-expanded={isOpen} aria-controls={panelId} aria-label={`${label} · ${parts}`} onClick={(event) => { event.stopPropagation(); toggle(item.key); }}>
+            <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
+          </button>
+          <span className="g-ladder-num"><span>{number}</span></span>
+          <span className="g-ladder-label g-ladder-set-label"><bdi>{label}</bdi><bdi className="g-ladder-set-parts">{parts}</bdi></span>
+          <span className="g-ladder-track">
+            <span className="g-ladder-line" aria-hidden="true" />
+            <span className="g-ladder-band" aria-hidden="true" />
+            {marks.map(({ block, mark }) => {
+              if (mark == null) return null;
+              const tipText = targetTip(block);
+              const tipKey = `set-dot-${block.key}`;
+              return (
+                <button
+                  key={block.key}
+                  type="button"
+                  className="g-ladder-set-dot"
+                  aria-label={tipText || plannedLengthLabel(block)}
+                  style={{ left: `${mark.position}%`, background: DOT_FILL[mark.tone] }}
+                  onMouseEnter={() => setTip(tipKey)}
+                  onMouseLeave={() => setTip(null)}
+                  onFocus={() => setTip(tipKey)}
+                  onBlur={() => setTip(null)}
+                  onClick={(event) => { event.stopPropagation(); setTip(tip === tipKey ? null : tipKey); }}
+                >
+                  {tip === tipKey && tipText ? <span className="g-ladder-tip" role="tooltip"><bdi>{tipText}</bdi></span> : null}
+                </button>
+              );
+            })}
+          </span>
+          <bdi dir="ltr" className={cn('g-ladder-pace font-bold', allGood ? PACE_TONE.good : 'text-g-text')}>{stats.paceSeconds != null ? paceClock(stats.paceSeconds) : '—'}</bdi>
+          <span className="g-ladder-hr">{stats.hr ?? '—'}</span>
+        </div>
+        {isOpen ? <div id={panelId} className="g-ladder-set-body">{item.blocks.map((block) => segmentRow(block, null))}</div> : null}
+      </div>
+    );
+  };
 
   return (
     <GlassCard as="section" id={sectionId} padding="md" className="flex min-w-0 scroll-mt-28 flex-col gap-3" aria-labelledby="review-segments-heading" data-testid="review-segments">
@@ -261,84 +397,9 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
               <span className="g-ladder-pace">{t('Pace')}</span>
               <span className="g-ladder-hr">{t('HR')}</span>
             </div>
-            {rows.map(({ block, kms, rest, hr }, position) => {
-              const laps = kms.length >= 2 ? kms : [];
-              const expandable = laps.length > 0 || rest != null;
-              const isOpen = expandable && open.has(block.stepIndex);
-              const panelId = `segment-more-${block.stepIndex}`;
-              const ran = block.status !== 'not_run';
-              const value = block.targetUnit === 'hr' ? hr : block.actualPaceSeconds;
-              const mark = ran ? segmentMark(value, block) : null;
-              const tone = mark?.tone ?? null;
-              const tipText = targetTip(block);
-              const tipKey = `${block.key}`;
-              return (
-                <div key={block.key} className={cn('g-ladder-group', isOpen && 'is-open')}>
-                  <div
-                    className={cn('g-ladder-row g-ladder-rep', expandable && 'is-expandable')}
-                    onClick={expandable ? () => toggle(block.stepIndex) : undefined}
-                    data-testid={`review-segment-${block.stepIndex}`}
-                  >
-                    {expandable ? (
-                      <button type="button" className="g-ladder-chev" aria-expanded={isOpen} aria-controls={panelId} aria-label={blockName(block)} onClick={(event) => { event.stopPropagation(); toggle(block.stepIndex); }}>
-                        <ChevronDown aria-hidden="true" className={cn('h-3.5 w-3.5 transition-transform motion-reduce:transition-none', isOpen && 'rotate-180')} />
-                      </button>
-                    ) : <span className="g-ladder-chev" aria-hidden="true" />}
-                    <span className="g-ladder-num"><span>{position + 1}</span></span>
-                    <span className="g-ladder-label"><bdi>{plannedLengthLabel(block)}</bdi></span>
-                    <LadderTrack
-                      position={mark?.position ?? null}
-                      tone={tone}
-                      tip={tipText}
-                      tipOpen={tip === tipKey}
-                      onTip={(show) => setTip(show ? tipKey : null)}
-                    />
-                    <bdi dir="ltr" className={cn('g-ladder-pace font-bold', tone ? PACE_TONE[tone] : 'text-g-text')}>{ran ? paceClock(block.actualPaceSeconds) : '—'}</bdi>
-                    <span className="g-ladder-hr">{hr ?? '—'}</span>
-                  </div>
-                  {isOpen ? (
-                    <div id={panelId}>
-                      {laps.map((km) => {
-                        const lapValue = block.targetUnit === 'hr' ? km.avgHr : km.paceSeconds;
-                        const lapTipKey = `${block.key}-${km.key}`;
-                        return (
-                          <div key={km.key} className="g-ladder-row g-ladder-lap" data-testid={`review-segment-${block.stepIndex}-km-${km.index}`}>
-                            <span className="g-ladder-chev" aria-hidden="true" />
-                            <span className="g-ladder-num" />
-                            <span className="g-ladder-label"><bdi>{lapLabel(km.index, km.distanceMeters)}</bdi></span>
-                            <LadderTrack
-                              lap
-                              position={dotPosition(lapValue, block)}
-                              tone={valueTone(lapValue, block)}
-                              tip={tipText}
-                              tipOpen={tip === lapTipKey}
-                              onTip={(show) => setTip(show ? lapTipKey : null)}
-                            />
-                            <bdi dir="ltr" className="g-ladder-pace font-semibold text-g-text-2">{paceClock(km.paceSeconds)}</bdi>
-                            <span className="g-ladder-hr">{km.avgHr ?? '—'}</span>
-                          </div>
-                        );
-                      })}
-                      {rest ? (
-                        <div className="g-ladder-row g-ladder-lap g-ladder-rest" data-testid={`review-segment-${block.stepIndex}-rest`}>
-                          <span className="g-ladder-chev" aria-hidden="true" />
-                          <span className="g-ladder-num" />
-                          <span className="g-ladder-label">{t('Rest')}</span>
-                          <span className="g-ladder-rest-info">
-                            {[
-                              rest.actualTimeSeconds != null ? <bdi key="time" dir="ltr">{formatDuration(Math.round(rest.actualTimeSeconds))}</bdi> : null,
-                              rest.actualDistanceKm != null ? <bdi key="distance">{restDistance(rest.actualDistanceKm)}</bdi> : null,
-                            ].filter(Boolean).flatMap((part, index) => (index === 0 ? [part] : [' · ', part]))}
-                          </span>
-                          <bdi dir="ltr" className="g-ladder-pace font-medium text-g-muted">{rest.actualPaceSeconds != null ? paceClock(rest.actualPaceSeconds) : '—'}</bdi>
-                          <span className="g-ladder-hr">{rest.avgHr != null ? Math.round(rest.avgHr) : '—'}</span>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })}
+            {items.map((item, position) => (item.kind === 'single'
+              ? segmentRow(item.block, position + 1)
+              : setRow(item, position + 1)))}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-[var(--g-hair)] pt-2.5 t-caption text-g-text-2" data-testid="review-segments-legend">
             <span><span aria-hidden="true" style={{ color: DOT_FILL.good }}>● </span>{t('In target')}</span>

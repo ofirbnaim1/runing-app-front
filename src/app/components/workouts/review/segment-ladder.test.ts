@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, ladderBlocks, ladderSummary, lapLabel, plannedLengthLabel, restAfter, targetTip, valueTone } from './segment-ladder.ts';
+import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone } from './segment-ladder.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const pace = { targetUnit: 'pace' as const, targetFast: 335, targetSlow: 345, oneSided: false };
@@ -145,4 +145,36 @@ test('the folded card shows the one neutral summary line and no target', async (
   } finally {
     await server.close();
   }
+});
+
+test('a pass of a multi-step repeat is one set row; a plain repeat and strides group as approved', () => {
+  const timed = (stepIndex: number, minutes: number, iteration: number) => block({
+    stepIndex, key: `t${stepIndex}`, plannedDistanceKm: null, plannedTimeSeconds: minutes * 60, splitLabel: `${minutes} min`,
+    actualDistanceKm: minutes * 0.22, actualTimeSeconds: minutes * 60, repeat: { parentStepIndex: 10, iteration, count: 2 },
+  });
+  const stride = (stepIndex: number, iteration: number) => block({
+    stepIndex, key: `s${stepIndex}`, plannedDistanceKm: 0.1, splitLabel: '100 m', repeat: { parentStepIndex: 2, iteration, count: 3 },
+  });
+  const ladder = [stride(3, 1), stride(5, 2), stride(7, 3), timed(11, 2, 1), timed(12, 1, 1), timed(13, 1, 1), timed(14, 1, 1), timed(15, 2, 2), timed(16, 1, 2), timed(17, 1, 2), timed(18, 1, 2)];
+  const items = ladderItems(ladder);
+  assert.deepEqual(items.map((item) => item.kind), ['strides', 'set', 'set']);
+  const set = items[1] as Extract<typeof items[number], { kind: 'set' }>;
+  assert.equal(set.blocks.length, 4);
+  assert.match(setLengthLabel(set.blocks), /^5 /);
+  assert.equal(setPartsLabel(set.blocks), '2+1+1+1');
+  assert.match(setsName(items), /^2 × 5 /);
+
+  // 10 × 400 m with rests: one work step per pass, so a row per rep.
+  const reps = [1, 2, 3].map((iteration) => block({ stepIndex: iteration * 2, key: `r${iteration}`, plannedDistanceKm: 0.4, repeat: { parentStepIndex: 1, iteration, count: 3 } }));
+  assert.deepEqual(ladderItems(reps).map((item) => item.kind), ['single', 'single', 'single']);
+});
+
+test('a set row shows total pace and time-weighted heart rate', () => {
+  const blocks = [
+    block({ stepIndex: 1, actualDistanceKm: 0.5, actualTimeSeconds: 120 }),
+    block({ stepIndex: 2, actualDistanceKm: 0.2, actualTimeSeconds: 60 }),
+  ];
+  const stats = setStats(blocks, (b) => (b.stepIndex === 1 ? 150 : 162));
+  assert.equal(Math.round(stats.paceSeconds!), Math.round(180 / 0.7));
+  assert.equal(stats.hr, 154);
 });
