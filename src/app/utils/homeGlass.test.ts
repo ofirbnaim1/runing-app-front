@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { averageCompliance, buildStepBarSegments, buildWaveBars, formatSyncWhen, formatWeekPlanCounts, isInWeek, sumWeekPlannedKm, resolveGarminSyncChip, summarizeWeekPlan } from './homeGlass.ts';
+import { averageCompliance, buildStepBarSegments, buildWaveBars, focusStepBar, formatSyncWhen, formatWeekPlanCounts, isInWeek, sumWeekPlannedKm, resolveGarminSyncChip, summarizeWeekPlan } from './homeGlass.ts';
 
 test('week plan counts planned workouts by backend status only', () => {
   const summary = summarizeWeekPlan([
@@ -132,4 +132,23 @@ test('the wave has about one bar a minute and never loses a short hard rep', () 
   const short = buildWaveBars([{ intensity: 'easy', seconds: 3000 }, { intensity: 'hard', seconds: 20 }, { intensity: 'easy', seconds: 3000 }]);
   assert.equal(short.filter((bar) => bar === 'hard').length, 1, 'a 20 s stride keeps its bar');
   assert.deepEqual(buildWaveBars([]), []);
+});
+
+test('Home blocks focus on the main set: warm-up and cool-down are slivers, the main set takes at least 60%', () => {
+  const segments = buildStepBarSegments([
+    { stepType: 'warmup', durationKind: 'time', durationValue: 20, durationUnit: 'minutes' },
+    { stepType: 'repeat', repeatCount: 2, children: [{ stepType: 'run', durationKind: 'distance', durationValue: 1, durationUnit: 'km', plannedNotes: '3:31' }, { stepType: 'recover', durationKind: 'time', durationValue: 60, durationUnit: 'seconds' }] },
+    { stepType: 'repeat', repeatCount: 4, children: [{ stepType: 'run', durationKind: 'distance', durationValue: 400, durationUnit: 'meters', plannedNotes: '3:05' }, { stepType: 'recover', durationKind: 'time', durationValue: 4, durationUnit: 'minutes' }] },
+    { stepType: 'cooldown', durationKind: 'time', durationValue: 15, durationUnit: 'minutes' },
+  ]);
+  const focus = focusStepBar(segments);
+  assert.equal(focus.length, segments.length);
+  assert.deepEqual([focus[0].strip, focus[focus.length - 1].strip], [true, true]);
+  assert.ok(focus.slice(1, -1).every((entry) => !entry.strip));
+  const main = segments.map((segment, index) => (segment.group === segments[5].group ? focus[index].grow : 0)).reduce((a, b) => a + b, 0);
+  const all = focus.filter((entry) => !entry.strip).reduce((total, entry) => total + entry.grow, 0);
+  assert.ok(main / all >= 0.6 - 1e-9);
+  // Without a repeat nothing changes.
+  const easy = buildStepBarSegments([{ stepType: 'run', durationKind: 'time', durationValue: 40, durationUnit: 'minutes' }]);
+  assert.deepEqual(focusStepBar(easy), [{ strip: false, grow: 2400 }]);
 });

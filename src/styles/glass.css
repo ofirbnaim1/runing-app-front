@@ -2215,6 +2215,28 @@ input[type='date'] {
   section:first-child > .g-lr-month { margin-top: 0; }
   .g-lr-month b { display: inline-flex; align-items: center; gap: 8px; color: var(--mc); font-size: 17px; font-weight: 700; }
   .g-lr-month b::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 10px var(--mc); }
+  /* Segments card filters (option C, 2026-10-21): quiet words, the chosen one lit with a thin lilac underline. */
+  .g-seg-filters { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .g-seg-filters button {
+    border: 0;
+    border-bottom: 1.5px solid transparent;
+    background: none;
+    padding: 2px 0;
+    color: var(--g-muted);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: color .2s, border-color .2s;
+  }
+  .g-seg-filters button:hover { color: var(--g-text-2); }
+  .g-seg-filters button[aria-pressed='true'] { color: var(--g-text); border-bottom-color: var(--g-accent); }
+  .g-seg-filters button:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
+  /* A repetition's heading in the segments table, in the glowing lilac of the calendar's month title. */
+  .g-seg-set { padding: 14px 0 6px; text-align: start; border-bottom: 1px solid color-mix(in srgb, var(--g-accent) 35%, transparent); }
+  .g-seg-set b { display: inline-flex; align-items: center; gap: 8px; color: var(--g-accent); font-size: 13px; font-weight: 700; text-shadow: 0 0 10px color-mix(in srgb, var(--g-accent) 55%, transparent); }
+  .g-seg-set b::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--g-accent); box-shadow: 0 0 10px var(--g-accent); }
+  @media (prefers-reduced-motion: reduce) { .g-seg-filters button { transition: none; } }
   /* A quiet line between the weeks of a month: dates and km in the middle, hairlines both sides. */
   /* Home cards: milky glass (a soft white haze from the top corner, a 1px light edge on top). */
   .g-milky {
@@ -2283,14 +2305,17 @@ input[type='date'] {
   .g-step-pace { position: absolute; bottom: calc(100% + 6px); inset-inline: 0; direction: ltr; text-align: center; white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--g-text, #f3f0fa); pointer-events: none; }
   .g-step-pace[data-in-motif='true'] { bottom: calc(100% + 11px); }
   .g-step-pace[data-intensity='hard'] { color: var(--g-warning); }
-  .g-structure-ruler > span { min-width: 0; overflow: hidden; padding-top: 4px; border-top: 1px solid var(--g-hair, rgba(255, 255, 255, 0.12)); text-align: center; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--g-muted, #a39cb5); }
-  .g-structure-ruler > span[data-main='true'] { border-top: 2px solid rgba(246, 200, 106, 0.7); color: var(--g-warning); font-weight: 700; }
-  .g-structure-ruler[data-two-lines='true'] { padding-bottom: 20px; }
-  .g-structure-ruler > span[data-drop='true'] { position: relative; overflow: visible; }
-  .g-structure-ruler > span[data-drop='true']::after { content: ''; position: absolute; top: 0; left: 50%; width: 1px; height: 24px; background: var(--g-hair-strong, rgba(255, 255, 255, 0.2)); }
-  .g-ruler-drop { position: absolute; top: 22px; white-space: nowrap; padding-inline: 5px; }
-  .g-ruler-drop[data-anchor='start'] { inset-inline-start: 50%; }
-  .g-ruler-drop[data-anchor='end'] { inset-inline-end: 50%; }
+  .g-structure-ruler > span { display: flex; min-width: 0; flex-direction: column; padding-top: 4px; border-top: 1px solid var(--g-hair, rgba(255, 255, 255, 0.12)); text-align: center; font-size: 12px; line-height: 1.3; color: var(--g-muted, #a39cb5); }
+  .g-structure-ruler > span[data-main='true'] { border-top: 2px solid rgba(246, 200, 106, 0.7); color: var(--g-warning); }
+  .g-ruler-name, .g-ruler-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-ruler-name { font-weight: 600; color: var(--g-text-2, #d6d0e4); }
+  .g-structure-ruler > span[data-main='true'] .g-ruler-name { font-weight: 700; color: var(--g-warning); }
+  .g-ruler-detail { font-variant-numeric: tabular-nums; }
+  /* Main-set focus: warm-up, cool-down and short easy steps are slivers (name and length on hover / tap). */
+  .g-structure-block[data-strip='true'] { opacity: 0.55; }
+  .g-structure-block[data-strip='true'] > .g-step-fill { border-radius: 4px 4px 2px 2px; }
+  .g-structure-ruler > span[data-strip='true'] { border-top-style: dashed; }
+  .g-today-blocks > span[data-strip='true'] { flex: 0 0 8px; opacity: 0.55; }
   /* A block lit from the step list. */
   .g-structure-block[data-linked='true'] > .g-step-fill { box-shadow: 0 0 0 2px rgba(246, 243, 250, 0.9); filter: brightness(1.15); }
   /* Step timeline under the chart (L2): chapters, a rail with one dot per step, the main set in amber. */

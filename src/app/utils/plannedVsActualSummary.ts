@@ -24,6 +24,7 @@ import {
   normalizeWorkoutStepType,
 } from './workoutDetailsPresentation.ts';
 import { labelEvery } from './planOverlay.ts';
+import { buildRepeatContextMap } from './workoutRepeatContext.ts';
 
 export type StepBlockKind = 'work' | 'recovery' | 'warmup' | 'cooldown';
 export type StepBlockStatus = 'in_range' | 'slight' | 'big' | 'none' | 'not_run';
@@ -59,6 +60,8 @@ export type StepBlock = {
   partial: boolean;
   /** Work blocks: 'rep' when every work step shares one target (5×1 km), 'segment' when the targets differ (a progression). */
   workLabel: 'rep' | 'segment';
+  /** The repeat this step runs in (its parent step and 1-based iteration); absent outside a repeat. */
+  repeat?: { parentStepIndex: number; iteration: number; count: number };
 };
 
 export type StepDirection = 'fast' | 'slow';
@@ -188,8 +191,10 @@ export function buildStepBlocks(
   complianceSteps: ReadonlyMap<number, WorkoutComplianceStepDto>,
 ): StepBlock[] {
   let repNumber = 0;
+  const repeats = buildRepeatContextMap([...groups]);
   const blocks: StepBlock[] = groups.map((group) => {
     const kind = blockKind(group);
+    const repeat = repeats.get(group.stepIndex);
     const step = complianceSteps.get(group.stepIndex);
     const easy = getOneSidedPaceTarget(step);
     const paceRange = easy?.range ?? getPlannedPaceRange(group);
@@ -245,6 +250,7 @@ export function buildStepBlocks(
       completionShare: null,
       partial: false,
       workLabel: 'rep' as const,
+      ...(repeat ? { repeat: { parentStepIndex: repeat.parentStepIndex, iteration: repeat.iterationIndex, count: repeat.repeatCount } } : {}),
     };
   });
   const widths = relativeWidths(blockWeights(blocks));
@@ -361,6 +367,39 @@ export function buildPaceScale(blocks: ReadonlyArray<Pick<StepBlock, 'targetUnit
   const slow = Math.ceil((max + 5) / step) * step;
   const ticks: number[] = [];
   for (let pace = fast; pace <= slow; pace += step) ticks.push(pace);
+  return { fast, slow, ticks };
+}
+
+const REVIEW_TICK_STEPS = [15, 30, 60, 120];
+const REVIEW_MAX_TICKS = 4;
+
+/**
+ * The review chart's pace axis, fitted to the run: its range comes from the warm-up, work and cool-down (targets and
+ * paces run), not from recovery jogs, which sit low at the floor; a small margin instead of snapping to whole minutes,
+ * and at most four round labels inside the range.
+ */
+export function buildReviewPaceScale(blocks: ReadonlyArray<Pick<StepBlock, 'kind' | 'targetUnit' | 'targetFast' | 'targetSlow' | 'actualPaceSeconds' | 'status'>>): PaceScale | null {
+  const values: number[] = [];
+  for (const block of blocks) {
+    if (block.kind === 'recovery') continue;
+    if (block.targetUnit === 'pace' && finite(block.targetFast) && block.targetFast > 0) values.push(block.targetFast);
+    if (block.targetUnit === 'pace' && finite(block.targetSlow) && block.targetSlow > 0) values.push(block.targetSlow);
+    if (block.status !== 'not_run' && finite(block.actualPaceSeconds) && block.actualPaceSeconds > 0) values.push(block.actualPaceSeconds);
+  }
+  if (values.length === 0) return null;
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const pad = Math.max(5, Math.round((max - min) * 0.08));
+  const fast = min - pad;
+  const slow = max + pad;
+  const ticksFor = (step: number) => {
+    const ticks: number[] = [];
+    for (let pace = Math.ceil(fast / step) * step; pace <= slow; pace += step) ticks.push(pace);
+    return ticks;
+  };
+  const step = REVIEW_TICK_STEPS.find((candidate) => ticksFor(candidate).length <= REVIEW_MAX_TICKS) ?? REVIEW_TICK_STEPS[REVIEW_TICK_STEPS.length - 1];
+  const ticks = ticksFor(step);
+  if (ticks.length === 0) ticks.push(Math.round((min + max) / 10) * 5);
   return { fast, slow, ticks };
 }
 

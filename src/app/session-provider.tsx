@@ -7,7 +7,7 @@ import { isHealthDeclarationRequired, withHealthDeclarationRequired } from './ut
 import { buildApiUrl } from './api/client';
 import { clearAccessToken, clearCoachEmail, clearFrontendSession, getAccessToken, setAccessToken, syncFrontendAthleteEmail } from './session';
 import { clearPlanningSession, setPlanningSession } from './planning-session';
-import { dropSavedToken, findSavedAccount, forgetAccount, listSavedAccounts, rememberAccount, savedAccountRole } from './saved-accounts';
+import { deviceAllowsSwitching, dropSavedToken, findSavedAccount, forgetAccount, listSavedAccounts, rememberAccount, savedAccountRole } from './saved-accounts';
 import { isUnauthorizedResponse, SESSION_ENDED_MESSAGE } from './utils/sessionExpiry';
 import { t } from './i18n/i18n.ts';
 
@@ -138,8 +138,9 @@ export function resolveCoachOwnerRoleLabel(auth: AuthMeDto | null | undefined, p
 
 function rememberSignedInAccount(auth: AuthMeDto) {
   if (!auth.isAuthenticated) return;
-  // The switcher is off unless the global owner turned it on for this user: keep nothing on the device.
-  if (!auth.canSwitchAccounts) {
+  // The switcher is off unless the global owner turned it on for this user, or an account allowed to
+  // switch is saved on this device and added this one: otherwise keep nothing on the device.
+  if (!auth.canSwitchAccounts && !deviceAllowsSwitching()) {
     forgetAccount(auth.user?.email || resolveAuthenticatedEmail(auth));
     return;
   }
@@ -149,6 +150,7 @@ function rememberSignedInAccount(auth: AuthMeDto) {
     role: savedAccountRole(auth.role, isOwnerOnly(auth)),
     imageUrl: auth.user?.profileImageUrl,
     token: getAccessToken(),
+    canSwitch: Boolean(auth.canSwitchAccounts),
   });
 }
 

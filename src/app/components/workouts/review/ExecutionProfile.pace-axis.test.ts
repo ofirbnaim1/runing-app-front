@@ -16,7 +16,7 @@ test('the review chart draws a pace axis and heights by pace after the run', asy
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { ExecutionProfile, scaledFillHeight, scaledPlanHeight, targetBand, paceValueText } = await server.ssrLoadModule('/src/app/components/workouts/review/ExecutionProfile.tsx');
-    const { buildPaceScale } = await server.ssrLoadModule('/src/app/utils/plannedVsActualSummary.ts');
+    const { buildReviewPaceScale: buildPaceScale } = await server.ssrLoadModule('/src/app/utils/plannedVsActualSummary.ts');
     const fast = block(1, { actualPaceSeconds: 228, deviation: -7, status: 'big' });
     const slow = block(2, { actualPaceSeconds: 252, deviation: 7, status: 'big' });
     const scale = buildPaceScale([fast, slow]);
@@ -34,6 +34,18 @@ test('the review chart draws a pace axis and heights by pace after the run', asy
     assert.equal(targetBand(block(5, { oneSided: true }), scale), null);
     assert.equal(paceValueText(fast, scale), '3:48');
     assert.equal(paceValueText(block(6, { kind: 'recovery' }), scale), null);
+
+    // Fitted to the run (the screenshot of 2026-10-21): fast reps at 3:00–3:50, a 5:30 warm-up and a 7:00 recovery jog
+    // give round labels inside 3:00–5:30 only, at most four, with no 2:00 or 7:00.
+    const fitted = buildPaceScale([
+      block(10, { kind: 'warmup', targetFast: 320, targetSlow: 340, actualPaceSeconds: 330 }),
+      block(11, { targetFast: 180, targetSlow: 185, actualPaceSeconds: 178 }),
+      block(12, { kind: 'recovery', targetUnit: null, targetFast: null, targetSlow: null, actualPaceSeconds: 420 }),
+      block(13, { targetFast: 225, targetSlow: 235, actualPaceSeconds: 245 }),
+    ]);
+    assert.ok(fitted && fitted.ticks.length >= 2 && fitted.ticks.length <= 4);
+    assert.ok(fitted.ticks.every((tick) => tick >= 170 && tick <= 350), String(fitted.ticks));
+    assert.ok(fitted.slow < 420 && fitted.fast > 150);
 
     const html = renderToStaticMarkup(createElement(ExecutionProfile as never, { blocks: [fast, slow] } as never));
     assert.match(html, /data-testid="execution-pace-axis"/);
