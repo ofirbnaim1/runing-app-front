@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { buildStructureSegments } from './builder-structure.ts';
-import { MOTIF_MIN_REPEATS, abbreviateChapter, buildStructureChapters, compactExtent, describeRests, describeSet, layoutStructure, planFocus } from './structure-motif.ts';
+import { MOTIF_MIN_REPEATS, abbreviateChapter, buildStructureChapters, compactExtent, describeRests, describeSet, isStrideRepetition, layoutStructure, planFocus } from './structure-motif.ts';
 import { describeSegment } from './segment-details.ts';
 
 function step(partial: Partial<WorkoutStep>): WorkoutStep {
@@ -178,6 +178,34 @@ test('main-set focus: work steps in the label, rests on their own line, at least
   assert.deepEqual(chapters.map((chapter) => chapter.strip), [true, false, false, true, false, false, true], 'warm-up, the 2′ easy jog and cool-down');
   const grows = chapters.filter((chapter) => !chapter.strip).map((chapter) => chapter.grow);
   assert.ok(main.grow / grows.reduce((total, grow) => total + grow, 0) >= 0.6 - 1e-9);
+});
+
+test('a set of 100 m or less is named strides, on the ruler and in the step list', async () => {
+  const workout: WorkoutStep[] = [
+    step({ stepKey: 'wu', stepType: 'warmup', durationValue: 15, durationUnit: 'minutes' }),
+    step({ stepKey: 'main', stepType: 'repeat', repeatCount: 6, children: [
+      step({ stepKey: 'on', durationKind: 'distance', durationValue: 1000, durationUnit: 'meters' }),
+      step({ stepKey: 'off', stepType: 'recovery', durationValue: 90 }),
+    ] }),
+    step({ stepKey: 'st', stepType: 'repeat', repeatCount: 3, children: [
+      step({ stepKey: 'fast', durationKind: 'distance', durationValue: 100, durationUnit: 'meters' }),
+      step({ stepKey: 'walk', stepType: 'rest', durationValue: 30 }),
+    ] }),
+  ];
+  const chapters = buildStructureChapters(buildStructureSegments(workout));
+  assert.equal(chapters[2].main, false);
+  assert.match(chapters[2].label, /^3 × 100 m strides$/);
+  assert.match(chapters[1].label, /^6 × 1\.00\s*km$/);
+  assert.equal(chapters[1].detail, 'Rests 1:30');
+  assert.equal(isStrideRepetition([{ durationUnit: 'meters', durationValue: 101 }]), false);
+  assert.equal(isStrideRepetition([{ durationUnit: 'km', durationValue: 0.1 }]), true);
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { buildStepChapters } = await server.ssrLoadModule('/src/app/components/planning/scheduled-step-rows.ts');
+    assert.deepEqual(buildStepChapters(workout).map((chapter: { title: string }) => chapter.title).slice(1), ['Main set', 'Strides']);
+  } finally {
+    await server.close();
+  }
 });
 
 test('an easy run longer than its strides keeps its length; a set without rests keeps the + formula', () => {

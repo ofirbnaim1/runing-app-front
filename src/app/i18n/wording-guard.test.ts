@@ -162,6 +162,8 @@ const ALLOWED_LATIN = new Set([
   'mm', 'ss', 'h', 'm', 's', 'K', 'HH', 'MM', 'SS', 'RunningApp', 'ID', 'PDF', 'CSV', 'GDPR', 'AWS', 'GPS', 'Safari', 'Chrome', 'Android', 'iPhone', 'EU', 'UK', 'Ctrl', 'Z', 'A', 'B', 'C',
   // Workout notation shown in the Library guide (units and intensity letters are written the same in every language).
   'KM', 'N', 'E', 'M', 'HM', 'T', 'I', 'R', 'LONG',
+  // The user's term for short fast repeats (≤100 m), kept in English across the app.
+  'Strides', 'strides',
 ]);
 // Quoted names from Garmin's own English screens, and the hosting region in the privacy policy.
 const QUOTED_EXTERNAL_NAMES = /Workout import|Daily health stats|Amazon Web Services|eu-central-\d/g;

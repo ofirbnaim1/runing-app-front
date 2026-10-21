@@ -144,11 +144,37 @@ export function compactExtent(segment: StructureSegment): string {
   }
 }
 
+/** A set run hard over 100 m or less is strides. */
+export const STRIDE_MAX_METERS = 100;
+
+type StrideStep = { stepType?: string | null; durationUnit?: string | null; durationValue?: number | string | null };
+
+function stepMeters(step: StrideStep): number | null {
+  const value = Number(step.durationValue);
+  if (!Number.isFinite(value) || value <= 0) return null;
+  if (step.durationUnit === 'meters') return value;
+  if (step.durationUnit === 'km') return value * 1000;
+  return null;
+}
+
+/** One repetition of a set whose every running step (not rest or recovery) is a distance of up to 100 m. */
+export function isStrideRepetition(repetition: ReadonlyArray<StrideStep>): boolean {
+  const running = repetition.filter((step) => !/^(recover|rest)/.test((step.stepType || '').trim().toLowerCase()));
+  return running.length > 0 && running.every((step) => {
+    const meters = stepMeters(step);
+    return meters != null && meters <= STRIDE_MAX_METERS;
+  });
+}
+
 /**
- * "4 × (400 m · 1 km · 400 m)" with the rests apart, "10 × (2′ + 1′ + 1′ + 1′)" when the set has no rest;
- * falls back to the step names when the steps have no length.
+ * "4 × (400 m · 1 km · 400 m)" with the rests apart, "10 × (2′ + 1′ + 1′ + 1′)" when the set has no rest,
+ * "3 × 100 m strides"; falls back to the step names when the steps have no length.
  */
 export function describeSet(repetition: StructureSegment[], repeats: number): string {
+  if (isStrideRepetition(repetition)) {
+    const run = repetition.find((segment) => stepMeters(segment) != null) as StructureSegment;
+    return t('{count} × {distance} strides', { count: repeats, distance: compactExtent(run) });
+  }
   const work = repetition.filter((segment) => !isRestSegment(segment));
   const shown = work.length > 0 && work.length < repetition.length ? work : repetition;
   const parts = shown.map((segment) => compactExtent(segment) || formatStepTypeTitle(segment.stepType));
