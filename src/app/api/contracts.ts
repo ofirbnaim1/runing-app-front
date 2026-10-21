@@ -432,6 +432,8 @@ export interface AthleteWorkoutListItemDto {
   activityId: string | null;
   assignedWorkoutId: string | null;
   plannedWorkoutKey: string | null;
+  /** The coach marked this planned workout as a key session (absent from older servers). */
+  isKeySession?: boolean;
   distanceMeters: number | null;
   durationSeconds: number | null;
   targetSummary: string;

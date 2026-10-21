@@ -1,7 +1,7 @@
 // Pure helpers of the athlete "אימונים" screen (week rings, timeline nodes, month cells). No React, no
 // clock: callers pass `todayKey`. Status circles are always empty and neutral: the state is the outline
 // style plus a small glyph, never a colour. The month view colours a day by its workout type instead.
-import { classifyWorkoutKind, isKeyWorkoutTitle, type WorkoutKind } from '../../utils/workoutKinds.ts';
+import { classifyWorkoutKind, isKeyWorkout, isKeyWorkoutTitle, type WorkoutKind } from '../../utils/workoutKinds.ts';
 import { weekStartKey, type AthleteWeek, type WeekDay, type WeekEntry } from '../../utils/athleteWeek.ts';
 
 /** done ✓ · partial ½ · missed – (dashed) · planned (outline) · today (accent outline) · unplanned (small) · cancelled (faded). */
@@ -46,7 +46,7 @@ export function buildWeekRings(week: Pick<AthleteWeek, 'days'>): WeekRings {
   const entries = week.days.flatMap((day) => day.entries);
   const planned = entries.filter((entry) => entry.assignedWorkoutId && entry.state !== 'cancelled');
   const isDone = (entry: WeekEntry) => entry.state === 'done' || entry.state === 'partial';
-  const key = planned.filter((entry) => isKeyWorkoutTitle(entry.title));
+  const key = planned.filter(isKeyWorkout);
   const plannedKm = round1(planned.reduce((sum, entry) => sum + (entry.plannedKm ?? 0), 0));
   const doneKm = round1(planned.reduce((sum, entry) => sum + runKm(entry), 0));
   const unplannedKm = round1(entries.filter((entry) => entry.state === 'extra').reduce((sum, entry) => sum + runKm(entry), 0));

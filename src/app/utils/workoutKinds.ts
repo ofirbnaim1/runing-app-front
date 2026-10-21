@@ -16,7 +16,7 @@ export const WORKOUT_KINDS: ReadonlyArray<{ value: WorkoutKind; label: string }>
 const RACE = /מירוץ|תחרות|\brace\b/i;
 const INTERVALS = /אינטרוול|חזרות|ספרינט|interval|repeats?|fartlek|פארטלק/i;
 const THRESHOLD = /סף|טמפו|threshold|tempo|cruise/i;
-const LONG = /ארוכה|ריצה ארוכה|\blong\b/i;
+const LONG = /ארוכה|ארוך|\blong\b/i;
 const EASY = /קלה|התאוששות|שחרור|\beasy\b|recovery|\brecover\b/i;
 const REPS = /\d+\s*[x×*]\s*\d/i;
 
@@ -36,6 +36,11 @@ export function classifyWorkoutKind(title: string | null | undefined): WorkoutKi
 export function isKeyWorkoutTitle(title: string | null | undefined): boolean {
   const kind = classifyWorkoutKind(title);
   return kind === 'intervals' || kind === 'threshold' || kind === 'long' || kind === 'race';
+}
+
+/** A key workout as the coach marked it (the star); a server without the flag falls back to the name. */
+export function isKeyWorkout(item: { title?: string | null; isKeySession?: boolean | null }): boolean {
+  return typeof item.isKeySession === 'boolean' ? item.isKeySession : isKeyWorkoutTitle(item.title);
 }
 
 const KIND_VALUES = WORKOUT_KINDS.map((kind) => kind.value as string);

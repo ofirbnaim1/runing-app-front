@@ -193,3 +193,15 @@ test('a rest today still shows as today; a week before today is one part', () =>
   assert.equal(pastWeek[0].km, 8);
   assert.equal(pastWeek[0].restDays.length, 1);
 });
+
+test("rings count the coach's key sessions; the name is only a fallback", () => {
+  const rings = buildWeekRings({
+    days: [
+      day('2026-10-21', [entry({ title: 'אימון ארוך 18 ק"מ', isKeySession: true, state: 'today', plannedKm: 18 })], true),
+      day('2026-10-22', [entry({ title: 'אינטרוולים 5×1', isKeySession: false, state: 'upcoming', plannedKm: 10 })]),
+      day('2026-10-23', [entry({ title: 'ריצה ארוכה', state: 'upcoming', plannedKm: 16 })]),
+    ],
+  });
+  assert.equal(rings.keySessions, 2);
+  assert.equal(isKeyWorkoutTitle('אימון ארוך'), true);
+});
