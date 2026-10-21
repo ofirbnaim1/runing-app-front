@@ -24,6 +24,7 @@ import {
   normalizeWorkoutStepType,
 } from './workoutDetailsPresentation.ts';
 import { labelEvery } from './planOverlay.ts';
+import { buildRepeatContextMap } from './workoutRepeatContext.ts';
 
 export type StepBlockKind = 'work' | 'recovery' | 'warmup' | 'cooldown';
 export type StepBlockStatus = 'in_range' | 'slight' | 'big' | 'none' | 'not_run';
@@ -59,6 +60,8 @@ export type StepBlock = {
   partial: boolean;
   /** Work blocks: 'rep' when every work step shares one target (5×1 km), 'segment' when the targets differ (a progression). */
   workLabel: 'rep' | 'segment';
+  /** The repeat this step runs in (its parent step and 1-based iteration); absent outside a repeat. */
+  repeat?: { parentStepIndex: number; iteration: number; count: number };
 };
 
 export type StepDirection = 'fast' | 'slow';
@@ -188,8 +191,10 @@ export function buildStepBlocks(
   complianceSteps: ReadonlyMap<number, WorkoutComplianceStepDto>,
 ): StepBlock[] {
   let repNumber = 0;
+  const repeats = buildRepeatContextMap([...groups]);
   const blocks: StepBlock[] = groups.map((group) => {
     const kind = blockKind(group);
+    const repeat = repeats.get(group.stepIndex);
     const step = complianceSteps.get(group.stepIndex);
     const easy = getOneSidedPaceTarget(step);
     const paceRange = easy?.range ?? getPlannedPaceRange(group);
@@ -245,6 +250,7 @@ export function buildStepBlocks(
       completionShare: null,
       partial: false,
       workLabel: 'rep' as const,
+      ...(repeat ? { repeat: { parentStepIndex: repeat.parentStepIndex, iteration: repeat.iterationIndex, count: repeat.repeatCount } } : {}),
     };
   });
   const widths = relativeWidths(blockWeights(blocks));
