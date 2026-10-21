@@ -115,6 +115,11 @@ export interface Athlete extends AuditMetadata {
   /** Redesign API-1: `male` | `female` | `""` (unset); read-only on the coach routes. */
   gender?: 'male' | 'female' | '' | string;
   status: AthleteProfileStatus;
+  garminConnected?: boolean;
+  /** Garmin is connected but the 90-day history was not shared. */
+  garminHistoryMissing?: boolean;
+  /** When the coach last sent the "reconnect Garmin" reminder (ISO), or null. */
+  garminHistoryReminderSentAt?: string | null;
   temporaryPassword?: string;
   userCreated?: boolean;
   membershipCreated?: boolean;

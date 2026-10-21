@@ -1,4 +1,5 @@
 import { apiClient, cachedGet } from './client';
+import type { GarminHistoryReminderResponseDto } from './contracts';
 import type { CoachDayReportResponse } from './day-report-contracts';
 import type {
   AssignedWorkout,
@@ -109,6 +110,13 @@ export async function getPlanningAthletes(clubId: string) {
   const response = await apiClient.get<ListResponse<Athlete>>('/api/coach/athletes', {
     params: { clubId },
   });
+
+  return response.data;
+}
+
+/** Web push to the athlete that opens /connect-garmin?reconnect=1. */
+export async function sendGarminHistoryReminder(athleteId: string) {
+  const response = await apiClient.post<GarminHistoryReminderResponseDto>(`/api/coach/athletes/${athleteId}/garmin-history-reminder`);
 
   return response.data;
 }
