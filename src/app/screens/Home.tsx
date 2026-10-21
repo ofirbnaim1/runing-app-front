@@ -31,6 +31,7 @@ import {
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 import { formatAppDate } from '../utils/formatters';
 import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
+import { GarminHistoryNoticeCards } from '../components/GarminHistoryNoticeCards';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildThisWeekRing } from '../utils/homeWeek';
 import { buildStepBarSegments, sumWeekPlannedKm } from '../utils/homeGlass';
@@ -375,6 +376,8 @@ export function Home() {
       {!isGarminWorkoutImportBlocked(garmin) && isGarminHealthExportBlocked(garmin) ? (
         <GarminWorkoutPermissionWarning message={GARMIN_HEALTH_PERMISSION_WARNING} onReconnect={() => navigateToGarminReconnect(navigate)} />
       ) : null}
+
+      <GarminHistoryNoticeCards garmin={garmin} />
 
       {error && dashboard ? (
         <GlassCard padding="sm" className="flex items-center justify-between gap-4" role="status">

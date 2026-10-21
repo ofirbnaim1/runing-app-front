@@ -884,6 +884,21 @@ body::after {
   .g-progress-good > span { background: var(--g-good); box-shadow: 0 0 12px rgba(95, 212, 154, 0.45); }
   .g-progress-bad > span { background: var(--g-bad); box-shadow: 0 0 12px rgba(255, 122, 92, 0.45); }
 
+  /* Indeterminate: a soft band that glides across; no percentage is implied. Still when motion is reduced. */
+  .g-progress-indeterminate > span {
+    width: 40%;
+    background: var(--g-good);
+    box-shadow: 0 0 12px rgba(95, 212, 154, 0.45);
+    animation: g-progress-glide 1.8s ease-in-out infinite alternate;
+  }
+  @keyframes g-progress-glide {
+    from { margin-inline-start: 0; }
+    to { margin-inline-start: 60%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .g-progress-indeterminate > span { animation: none; width: 100%; opacity: 0.45; }
+  }
+
   .g-zones {
     display: flex;
     height: 10px;

@@ -9,6 +9,7 @@ import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScr
 import { resolveAuthenticatedRoute, useSession } from '../session-provider';
 import { isExplicitGarminReconnect, isGarminWorkoutImportBlocked, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
+import { loginRedirectState } from '../navigation/postLoginRedirect.ts';
 import { t, tk } from '../i18n/i18n.ts';
 
 const ACCESS_ITEMS: { label: string; hint?: string }[] = [
@@ -16,6 +17,14 @@ const ACCESS_ITEMS: { label: string; hint?: string }[] = [
   { label: tk('Heart rate and performance data') },
   { label: tk('Training metrics') },
   { label: tk("Your coach's workouts, sent to your watch"), hint: tk("Keep 'Workout import' turned on so they arrive.") },
+];
+
+// The Garmin permission toggles, named exactly as Garmin shows them. Historical data is the one people turn off.
+const GARMIN_TOGGLES: { name: string; hint: string; key?: boolean }[] = [
+  { name: 'Activities', hint: tk('Your runs') },
+  { name: 'Historical data', hint: tk('90 days back'), key: true },
+  { name: 'Workout import', hint: tk('Workouts for your watch') },
+  { name: 'Daily health stats', hint: tk('Resting heart rate') },
 ];
 
 // What travels between Garmin and the app. The watch copy of a planned workout arrives only after the watch syncs.
@@ -51,7 +60,7 @@ export function ConnectGarmin() {
     }
 
     if (!authenticated) {
-      navigate('/login', { replace: true });
+      navigate('/login', { replace: true, state: loginRedirectState(location) });
       return;
     }
 
@@ -63,7 +72,7 @@ export function ConnectGarmin() {
     if ((garmin?.status === 'connected' || garmin?.status === 'syncing') && !stayWhileConnected) {
       navigate(resolveAuthenticatedRoute(authContext, garmin), { replace: true });
     }
-  }, [authenticated, authContext, garmin, navigate, normalizedRole, sessionLoading, stayWhileConnected]);
+  }, [authenticated, authContext, garmin, location, navigate, normalizedRole, sessionLoading, stayWhileConnected]);
 
   const selectedEmail = useMemo(() => {
     const authAthleteEmail = authContext?.athleteEmail?.trim() ?? '';
@@ -172,6 +181,24 @@ export function ConnectGarmin() {
             ))}
           </ul>
         </details>
+
+        <div className="flex min-w-0 flex-col gap-2" data-testid="garmin-toggles">
+          <h2 className="g-label m-0">{t('In Garmin, keep all of these checked')}</h2>
+          <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+            {GARMIN_TOGGLES.map(({ name, hint, key }) => (
+              <li
+                key={name}
+                className={`g-tile flex min-w-0 items-center justify-between gap-3 px-3 py-2.5 ${key ? 'border border-[rgba(245,199,107,0.5)]' : ''}`}
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <Check className={`h-4 w-4 shrink-0 ${key ? 'text-[var(--g-partial)]' : 'text-g-accent'}`} aria-hidden="true" />
+                  <bdi dir="ltr" className="t-body text-g-text">{name}</bdi>
+                </span>
+                <span className="t-small g-muted shrink-0">{t(hint)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
 
         <div className="flex flex-col gap-2.5">
           <button
