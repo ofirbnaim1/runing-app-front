@@ -48,6 +48,64 @@ export function labelWidth(text: string): number {
   return text.length * 7 + 12;
 }
 
+/** How pace values stand over the columns: 12px, 10px, or 10px turned upright when even that is too wide. */
+export type PaceValueMode = 'regular' | 'compact' | 'vertical';
+
+/** Estimated width of a bold pace value (no pill) at 12px, or 10px otherwise: digits are wider than the colon. */
+export function paceValueWidth(text: string, mode: PaceValueMode = 'regular'): number {
+  const scale = mode === 'regular' ? 1 : 10 / 12;
+  return [...text].reduce((sum, char) => sum + (/\d/.test(char) ? 7 : 4) * scale, 0);
+}
+
+/** Horizontal room a pace value takes: its width, or one line height when upright. */
+function paceValueSpan(text: string, mode: PaceValueMode): number {
+  return mode === 'vertical' ? 12 : paceValueWidth(text, mode);
+}
+
+/**
+ * Pace values above the columns. A value may spill over the narrow columns next to it (recoveries carry none); when not
+ * all of them fit they all turn compact, then upright, so on a phone every rep keeps its pace. Values never overlap; the
+ * chosen column goes first, then left to right.
+ */
+export function placePaceValues(
+  candidates: ReadonlyArray<{ index: number; text: string }>,
+  boxes: ReadonlyArray<ColumnBox>,
+  selectedIndex: number,
+  chartWidth: number,
+): { indexes: number[]; mode: PaceValueMode } {
+  let best: { indexes: number[]; mode: PaceValueMode } = { indexes: [], mode: 'regular' };
+  for (const mode of ['regular', 'compact', 'vertical'] as const) {
+    const indexes = fitPaceValues(candidates, boxes, selectedIndex, chartWidth, mode);
+    if (indexes.length === candidates.length) return { indexes, mode };
+    if (indexes.length > best.indexes.length) best = { indexes, mode };
+  }
+  return best;
+}
+
+function fitPaceValues(
+  candidates: ReadonlyArray<{ index: number; text: string }>,
+  boxes: ReadonlyArray<ColumnBox>,
+  selectedIndex: number,
+  chartWidth: number,
+  mode: PaceValueMode,
+): number[] {
+  const spacing = mode === 'regular' ? 4 : 2;
+  const order = [...candidates].sort((a, b) => Number(b.index === selectedIndex) - Number(a.index === selectedIndex) || a.index - b.index);
+  const taken: Array<{ left: number; right: number }> = [];
+  const placed: number[] = [];
+  for (const candidate of order) {
+    const box = boxes[candidate.index];
+    if (!box) continue;
+    const width = paceValueSpan(candidate.text, mode);
+    const center = clampLabelCenter(box.c, width, chartWidth);
+    const span = { left: center - width / 2, right: center + width / 2 };
+    if (taken.some((other) => span.left < other.right + spacing && span.right > other.left - spacing)) continue;
+    taken.push(span);
+    placed.push(candidate.index);
+  }
+  return placed;
+}
+
 export type LabelCandidate = {
   /** Index of the column. */
   index: number;
