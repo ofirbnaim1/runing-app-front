@@ -36,7 +36,15 @@ test('the notifications card renders each support state with the right controls'
     assert.doesNotMatch(on, /name="tomorrowReminder"/);
     assert.match(on, /role="switch"[^>]*checked=""/);
     const allOff = { workoutCompleted: false, eveningReport: false, workoutChanges: false, tomorrowReminder: false };
-    assert.doesNotMatch(render('enabled', { preferences: allOff }), /checked=""/);
+    const off = render('enabled', { preferences: allOff });
+    assert.doesNotMatch(off, /checked=""/);
+    // Every type off: the test cannot be sent, and the card says why.
+    assert.match(off, /<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*שליחת התראת בדיקה/);
+    assert.match(off, /כל סוגי ההתראות כבויים/);
+    assert.doesNotMatch(on, /<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*שליחת התראת בדיקה/);
+    assert.doesNotMatch(on, /כל סוגי ההתראות כבויים/);
+    // Only the other audience's types on still counts as all off.
+    assert.match(render('enabled', { audience: 'athlete', preferences: { ...allOff, workoutCompleted: true } }), /כל סוגי ההתראות כבויים/);
     // Each switch follows its own preference.
     const onlyReport = render('enabled', { preferences: { ...allOff, eveningReport: true } });
     assert.match(onlyReport, /name="eveningReport"[^>]*checked=""|checked=""[^>]*name="eveningReport"/);
