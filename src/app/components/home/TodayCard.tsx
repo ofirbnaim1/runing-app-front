@@ -3,7 +3,7 @@ import { AlertCircle, ChevronRight, Footprints, Heart, Link2, Loader2, MoonStar,
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../../api/contracts';
 import { EMPTY_METRIC, formatDistanceValue, formatDuration, formatPace } from '../../utils/formatters';
 import type { DeliveryStatusUi } from '../../utils/garminDelivery';
-import type { StepBarSegment } from '../../utils/homeGlass';
+import { focusStepBar, type StepBarSegment } from '../../utils/homeGlass';
 import type { NextUp, TodayOverview, TodayPlanItem, TodayRunRow } from '../../utils/homeToday';
 import { buildExecution } from '../../utils/planScores';
 import { blockRiseDelay, useElementWidth } from '../planning/WorkoutStructureBar';
@@ -69,10 +69,11 @@ function TodayBlocks({ segments, structure, played = false }: { segments: StepBa
   if (structure && structure.length > 0) return <TodayStructure segments={structure} label={waveLabel(segments)} played={played} />;
   const steps = segments.filter((segment) => segment.seconds > 0);
   if (steps.length === 0) return null;
+  const focus = focusStepBar(steps);
   return (
     <div className="g-today-blocks" data-dense={steps.length > 24 ? 'true' : undefined} data-played={played ? 'true' : undefined} role="img" aria-label={waveLabel(segments)} data-testid="today-step-bar">
       {steps.map((segment, index) => (
-        <span key={segment.key} style={{ flexGrow: segment.seconds }}>
+        <span key={segment.key} data-strip={focus[index].strip ? 'true' : undefined} style={focus[index].strip ? undefined : { flexGrow: focus[index].grow }}>
           <span className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, steps.length)}ms` } as CSSProperties} />
         </span>
       ))}

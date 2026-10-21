@@ -23,6 +23,7 @@ function StepLine({ item, active, onSelect }: { item: StepChapterItem; active: b
         onClick={() => onSelect?.(active ? null : item.linkKey)}
       >
         <span className="min-w-0 flex-1 break-words">{item.text}</span>
+        {item.delta ? <span className="g-step-delta g-num shrink-0" dir="ltr" data-faster={item.faster ? 'true' : undefined}>{item.delta}</span> : null}
         {value ? (
           <span className={cn('shrink-0 text-end', item.pace ? 'g-num font-semibold text-g-text' : 'g-muted')} dir={item.pace ? 'ltr' : undefined}>
             {item.pace ? <bdi>{item.pace}</bdi> : value}
@@ -35,7 +36,8 @@ function StepLine({ item, active, onSelect }: { item: StepChapterItem; active: b
 
 /**
  * The workout as the athlete runs it, in chapters (warm-up, each set, cool-down) on a timeline: one line per step of a
- * set with its own length and pace, the main set marked like the chart's ruler. Lines and chart blocks light each other.
+ * set with its own length and pace, the main part marked like the chart's ruler, with each pace change from the step
+ * before it and an estimate of its distance and average pace. Lines and chart blocks light each other.
  */
 export function ScheduledStepList({ steps, className, activeKey = null, onSelect }: { steps: ReadonlyArray<ResolvedWorkoutStep>; className?: string } & LinkProps) {
   const chapters = buildStepChapters(steps);
@@ -46,7 +48,7 @@ export function ScheduledStepList({ steps, className, activeKey = null, onSelect
           <header className="g-step-chapter-head">
             <span className="min-w-0 break-words">
               {chapter.title}
-              {chapter.repeatCount ? ` · ${tn(chapter.repeatCount, '{count} time', '{count} times')}` : ''}
+              {chapter.repeatCount && !chapter.main ? ` · ${tn(chapter.repeatCount, '{count} time', '{count} times')}` : ''}
             </span>
             {chapter.duration ? <span className="g-num ms-auto shrink-0" dir="ltr">{chapter.duration}</span> : null}
           </header>
@@ -55,6 +57,7 @@ export function ScheduledStepList({ steps, className, activeKey = null, onSelect
               <StepLine key={item.linkKey} item={item} active={activeKey === item.linkKey} onSelect={onSelect} />
             ))}
           </ol>
+          {chapter.estimate ? <p className="g-step-estimate" data-testid="main-estimate">{t('Estimated distance and pace:')} <bdi>{chapter.estimate}</bdi></p> : null}
         </section>
       ))}
       {chapters.some((chapter) => chapter.repeatCount) ? <p className="g-small g-muted m-0">{t('Pace per kilometre. Tap a line to find it in the chart.')}</p> : null}

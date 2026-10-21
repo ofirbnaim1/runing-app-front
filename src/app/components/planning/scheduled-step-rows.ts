@@ -8,7 +8,7 @@ import { normalizeExecutionStatus } from '../../api/execution-status.ts';
 import { formatStepTypeTitle } from './step-labels.ts';
 import { getStructureSegmentKind, type StructureSegmentKind } from './workout-structure.ts';
 import { buildStructureSegments, classifyStepIntensity, structureLinkKey, type StepIntensity } from './builder-structure.ts';
-import { buildStructureChapters } from './structure-motif.ts';
+import { buildStructureChapters, isStrideRepetition, nameRun } from './structure-motif.ts';
 import { formatDuration } from './workout-step-utils.ts';
 
 export type ScheduledStepRow = {
@@ -125,12 +125,16 @@ export type StepChapterItem = {
   pace: string;
   /** The effort word ("fast") shown in place of a missing pace; '' when there is a pace or no effort. */
   effort: string;
+  /** Main part only: the change from the previous paced step, "−5″" (faster) or "+20″" (slower); '' when none. */
+  delta: string;
+  /** The change makes this step faster. */
+  faster: boolean;
 };
 
 /** A chapter of the workout: a single step (warm-up, cool-down) or a repeat set with one line per step of a round. */
 export type StepChapter = {
   key: string;
-  /** "Warmup", "Main set", "Set". */
+  /** "Warmup", "Main part · 5 × 1.5 km", "Main part · Progression", "Strides", "Set". */
   title: string;
   /** Sets only: how many rounds. */
   repeatCount: number | null;
@@ -139,6 +143,8 @@ export type StepChapter = {
   /** "50:00" for the whole chapter, "≈" when part of it has no pace; '' when unknown. */
   duration: string;
   items: StepChapterItem[];
+  /** Main part only: "4.3 km, 4:37/km" for its running steps; '' when a running step has no pace. */
+  estimate: string;
 };
 
 /** Seconds of one step with the athlete's resolved pace; null when a distance step has no pace. */
@@ -171,7 +177,58 @@ function chapterItem(step: ResolvedWorkoutStep, linkKey: string): StepChapterIte
     text: isRepeat(step) ? repeatTitle(step) : groupPart(step),
     pace,
     effort: pace ? '' : effortOf(step),
+    delta: '',
+    faster: false,
   };
+}
+
+const isRestStep = (step: ResolvedWorkoutStep) => getStructureSegmentKind(step.stepType) === 'recovery';
+
+/** "5″", "1:05": a pace difference in seconds. */
+function formatPaceDelta(seconds: number): string {
+  return seconds < 60 ? `${seconds}″` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** Each running step of a main part against the paced running step before it: "−5″" faster, "+20″" slower. */
+function withDeltas(steps: ResolvedWorkoutStep[], items: StepChapterItem[]): StepChapterItem[] {
+  let previous: number | null = null;
+  return items.map((item, index) => {
+    const step = steps[index];
+    const pace = step.resolvedPaceSecondsPerKm;
+    if (isRestStep(step) || !positive(pace)) return item;
+    const before = previous;
+    previous = pace;
+    const diff = before == null ? 0 : Math.round(pace - before);
+    if (diff === 0) return item;
+    return { ...item, delta: `${diff < 0 ? '−' : '+'}${formatPaceDelta(Math.abs(diff))}`, faster: diff < 0 };
+  });
+}
+
+/** Metres of one step: its distance, or its time at the resolved pace; null when neither is known. */
+function stepMeters(step: ResolvedWorkoutStep): number | null {
+  const value = Number(step.durationValue);
+  if (step.advancementType === 'lap_button_press' || !positive(value)) return null;
+  if (step.durationUnit === 'meters') return value;
+  if (step.durationUnit === 'km') return value * 1000;
+  const seconds = stepSeconds(step);
+  return seconds != null && positive(step.resolvedPaceSecondsPerKm) ? (seconds / step.resolvedPaceSecondsPerKm) * 1000 : null;
+}
+
+/** "4.3 km, 4:37/km" for the running steps of a main part (rests left out); '' when one has no pace. */
+export function estimateMainPart(steps: ReadonlyArray<ResolvedWorkoutStep>, rounds: number): string {
+  const running = steps.filter((step) => !isRepeat(step) && !isRestStep(step));
+  if (running.length === 0) return '';
+  let meters = 0;
+  let seconds = 0;
+  for (const step of running) {
+    const stepDistance = stepMeters(step);
+    const stepTime = stepSeconds(step);
+    if (stepDistance == null || stepTime == null) return '';
+    meters += stepDistance * rounds;
+    seconds += stepTime * rounds;
+  }
+  if (meters <= 0) return '';
+  return t('{distance} km, {pace}/km', { distance: (meters / 1000).toFixed(1), pace: formatPaceClock(seconds / (meters / 1000)) });
 }
 
 /**
@@ -180,30 +237,54 @@ function chapterItem(step: ResolvedWorkoutStep, linkKey: string): StepChapterIte
  */
 export function buildStepChapters(steps: ReadonlyArray<ResolvedWorkoutStep>): StepChapter[] {
   const list = [...steps];
-  const mainKey = buildStructureChapters(buildStructureSegments(list)).find((chapter) => chapter.main)?.key;
-  return list.map((step, index) => {
+  const main = buildStructureChapters(buildStructureSegments(list)).find((chapter) => chapter.main);
+  // Without a set, the main part is a stretch of steps (a progression): they become one chapter.
+  const runKeys = main && main.members.length > 1 ? new Set(main.linkKeys) : null;
+  const chapters: StepChapter[] = [];
+  list.forEach((step, index) => {
     const key = step.stepKey || `step-${index}`;
+    if (runKeys?.has(key)) {
+      const run = list.filter((candidate, candidateIndex) => runKeys.has(candidate.stepKey || `step-${candidateIndex}`));
+      if (run[0] !== step) return;
+      const items = run.map((member) => chapterItem(member, member.stepKey || `step-${list.indexOf(member)}`));
+      chapters.push({
+        key: main?.key ?? key,
+        title: `${t('Main part')} · ${nameRun(run.map((member) => member.resolvedPaceSecondsPerKm))}`,
+        repeatCount: null,
+        main: true,
+        duration: chapterDuration(run, 1),
+        items: withDeltas(run, items),
+        estimate: estimateMainPart(run, 1),
+      });
+      return;
+    }
     if (isRepeat(step)) {
       const children = step.children ?? [];
       const rounds = Math.max(1, Math.round(Number(step.repeatCount) || 1));
-      return {
+      const isMain = key === main?.key;
+      const items = children.map((child, childIndex) => chapterItem(child, structureLinkKey(key, child.stepKey || String(childIndex))));
+      chapters.push({
         key,
-        title: key === mainKey ? t('Main set') : t('Set'),
+        title: isMain ? `${t('Main part')} · ${main?.label ?? ''}` : isStrideRepetition(children) ? t('Strides') : t('Set'),
         repeatCount: rounds,
-        main: key === mainKey,
+        main: isMain,
         duration: chapterDuration(children, rounds),
-        items: children.map((child, childIndex) => chapterItem(child, structureLinkKey(key, child.stepKey || String(childIndex)))),
-      };
+        items: isMain ? withDeltas(children, items) : items,
+        estimate: isMain ? estimateMainPart(children, rounds) : '',
+      });
+      return;
     }
-    return {
+    chapters.push({
       key,
       title: formatStepTypeTitle(step.stepType),
       repeatCount: null,
-      main: false,
+      main: key === main?.key,
       duration: chapterDuration([step], 1),
       items: [chapterItem(step, key)],
-    };
+      estimate: key === main?.key ? estimateMainPart([step], 1) : '',
+    });
   });
+  return chapters;
 }
 
 export type WatchState = 'not_sent' | 'sent' | 'on_watch';

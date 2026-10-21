@@ -2215,6 +2215,28 @@ input[type='date'] {
   section:first-child > .g-lr-month { margin-top: 0; }
   .g-lr-month b { display: inline-flex; align-items: center; gap: 8px; color: var(--mc); font-size: 17px; font-weight: 700; }
   .g-lr-month b::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--mc); box-shadow: 0 0 10px var(--mc); }
+  /* Segments card filters (option C, 2026-10-21): quiet words, the chosen one lit with a thin lilac underline. */
+  .g-seg-filters { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  .g-seg-filters button {
+    border: 0;
+    border-bottom: 1.5px solid transparent;
+    background: none;
+    padding: 2px 0;
+    color: var(--g-muted);
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: color .2s, border-color .2s;
+  }
+  .g-seg-filters button:hover { color: var(--g-text-2); }
+  .g-seg-filters button[aria-pressed='true'] { color: var(--g-text); border-bottom-color: var(--g-accent); }
+  .g-seg-filters button:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
+  /* A repetition's heading in the segments table, in the glowing lilac of the calendar's month title. */
+  .g-seg-set { padding: 14px 0 6px; text-align: start; border-bottom: 1px solid color-mix(in srgb, var(--g-accent) 35%, transparent); }
+  .g-seg-set b { display: inline-flex; align-items: center; gap: 8px; color: var(--g-accent); font-size: 13px; font-weight: 700; text-shadow: 0 0 10px color-mix(in srgb, var(--g-accent) 55%, transparent); }
+  .g-seg-set b::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--g-accent); box-shadow: 0 0 10px var(--g-accent); }
+  @media (prefers-reduced-motion: reduce) { .g-seg-filters button { transition: none; } }
   /* A quiet line between the weeks of a month: dates and km in the middle, hairlines both sides. */
   /* Home cards: milky glass (a soft white haze from the top corner, a 1px light edge on top). */
   .g-milky {
@@ -2284,6 +2306,8 @@ input[type='date'] {
   /* A repeat set drawn once (the motif): an amber capsule holding one repetition, "×N" in its corner. */
   .g-motif { position: relative; display: flex; align-items: stretch; gap: 2px; min-width: 14px; padding: 4px 4px 0; border-radius: 11px; background: rgba(246, 200, 106, 0.1); border: 1px solid rgba(246, 200, 106, 0.32); }
   .g-motif[data-compact='true'] { padding: 2px 2px 0; border-radius: 8px; }
+  .g-step-label { position: absolute; bottom: 4px; inset-inline: 0; overflow: hidden; direction: ltr; text-align: center; white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--g-text, #f3f0fa); pointer-events: none; }
+  .g-step-label[data-intensity='hard'] { color: #2a1f08; }
   /* Paces in one row above the chart; a motif step sits 5px lower (border + padding), so it lifts 5px more. */
   .g-step-pace { position: absolute; bottom: calc(100% + 6px); inset-inline: 0; direction: ltr; text-align: center; white-space: nowrap; font-size: 12px; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--g-text, #f3f0fa); pointer-events: none; }
   .g-step-pace[data-in-motif='true'] { bottom: calc(100% + 11px); }
@@ -2294,6 +2318,16 @@ input[type='date'] {
   .g-ruler-name { font-weight: 600; color: var(--g-text-2, #d6d0e4); }
   .g-structure-ruler > span[data-main='true'] .g-ruler-name { font-weight: 700; color: var(--g-warning); }
   .g-ruler-detail { font-variant-numeric: tabular-nums; }
+  /* The main part: one length per block, then its bracket, its name and its range. */
+  .g-structure-ruler > span[data-lengths='true'] { border-top: 0; padding-top: 0; }
+  .g-ruler-lengths { display: flex; width: 100%; padding-bottom: 5px; margin-bottom: 5px; border-bottom: 2px solid rgba(246, 200, 106, 0.7); font-size: 12px; font-weight: 500; color: var(--g-muted, #a39cb5); }
+  .g-ruler-lengths > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+  .g-step-pace[data-main='true'] { font-size: 13px; text-shadow: 0 0 10px rgba(255, 173, 114, 0.28); }
+  /* Main-set focus: warm-up, cool-down and short easy steps are slivers (name and length on hover / tap). */
+  .g-structure-block[data-strip='true'] { opacity: 0.55; }
+  .g-structure-block[data-strip='true'] > .g-step-fill { border-radius: 4px 4px 2px 2px; }
+  .g-structure-ruler > span[data-strip='true'] { border-top-style: dashed; }
+  .g-today-blocks > span[data-strip='true'] { flex: 0 0 8px; opacity: 0.55; }
   /* A block lit from the step list. */
   .g-structure-block[data-linked='true'] > .g-step-fill { box-shadow: 0 0 0 2px rgba(246, 243, 250, 0.9); filter: brightness(1.15); }
   /* Step timeline under the chart (L2): chapters, a rail with one dot per step, the main set in amber. */
@@ -2310,6 +2344,10 @@ input[type='date'] {
   .g-step-line-button:disabled { cursor: default; }
   .g-step-line-button:not(:disabled):hover { background: rgba(255, 255, 255, 0.04); }
   .g-step-line-button:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; }
+  .g-step-chapter[data-main='true'] .g-step-chapter-head { font-size: 13px; letter-spacing: 0.02em; color: #c9b3ff; text-shadow: 0 0 14px rgba(201, 179, 255, 0.5); }
+  .g-step-delta { padding: 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #c9bfe0; background: rgba(201, 179, 255, 0.1); }
+  .g-step-delta[data-faster='true'] { color: #ffc29a; background: rgba(255, 173, 114, 0.12); }
+  .g-step-estimate { margin: 4px 0 0; margin-inline-start: 6px; padding: 8px 10px; padding-inline-start: 16px; border-radius: 10px; background: rgba(246, 200, 106, 0.06); font-size: 13px; color: var(--g-text-2, #d6d0e4); }
   .g-step-line-button[data-linked='true'] { background: rgba(196, 168, 255, 0.1); box-shadow: inset 0 0 0 1px rgba(196, 168, 255, 0.4); }
   @keyframes g-step-rise { 0% { transform: scaleY(0); opacity: 0.2; } 60% { transform: scaleY(1.08); opacity: 1; } 80% { transform: scaleY(0.97); } 100% { transform: scaleY(1); } }
   @keyframes g-wave-breathe { 0%, 100% { height: 3px; background: rgba(255, 255, 255, 0.12); } 50% { height: 10px; background: rgba(147, 164, 255, 0.36); } }

@@ -22,6 +22,7 @@ import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName, blockToneClass, describeBlockResult } from './ExecutionProfile';
 import { ACTIVITY_ANCHOR_EVENT } from '../activity-anchors';
+import { availableSegmentFilters, matchesSegmentFilter, segmentCountLabel, segmentFilterLabel, setHeadings, type SegmentFilter } from './segment-filters';
 import { t } from '../../../i18n/i18n.ts';
 
 /** Target in a table cell: "3:50", "3:35–3:50", "5:00+" for an easy step, "140–150" for heart rate. */
@@ -207,6 +208,11 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
   // Folded by default: the execution profile above already shows each segment on tap.
   const [cardOpen, setCardOpen] = useState(false);
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set());
+  const [filter, setFilter] = useState<SegmentFilter>('all');
+  const filters = useMemo(() => availableSegmentFilters(blocks), [blocks]);
+  const activeFilter = filters.includes(filter) ? filter : 'all';
+  const shownRows = useMemo(() => rows.filter(({ block }) => matchesSegmentFilter(block, activeFilter)), [rows, activeFilter]);
+  const headings = useMemo(() => setHeadings(blocks, shownRows.map(({ block }) => block)), [blocks, shownRows]);
   useEffect(() => {
     const onAnchor = (event: Event) => {
       if (sectionId && (event as CustomEvent<string>).detail === sectionId) setCardOpen(true);
@@ -221,11 +227,13 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
   });
   if (blocks.length === 0) return null;
 
-  const inRange = blocks.filter((block) => block.status === 'in_range' && !block.partial).length;
+  // The summary follows the filter: rests have no range to be in, the fastest km belongs to the run and its work.
+  const shownBlocks = shownRows.map(({ block }) => block);
+  const inRange = shownBlocks.filter((block) => block.status === 'in_range' && !block.partial).length;
   const summary = [
-    t('{count} segments', { count: blocks.length }),
-    t('{count} in range', { count: inRange }),
-    fastest ? t('fastest km {pace}', { pace: paceClock(fastest.paceSeconds) }) : null,
+    segmentCountLabel(activeFilter, shownBlocks.length),
+    activeFilter === 'recovery' ? null : t('{count} in range', { count: inRange }),
+    fastest && (activeFilter === 'all' || activeFilter === 'work') ? t('fastest km {pace}', { pace: paceClock(fastest.paceSeconds) }) : null,
   ].filter(Boolean).join(' · ');
   // The fastest km is marked on the segment it mostly fell in; when that segment is open, on its own km row.
   const fastestKmRow = (stepIndex: number, kms: ReadonlyArray<{ index: number; distanceMeters: number }>) => {
@@ -257,6 +265,14 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
         </button>
       </h2>
       {cardOpen ? (<div id="review-segments-body" className="flex min-w-0 flex-col gap-3">
+      {/* Option C (2026-10-21): quiet words, the chosen one underlined, no boxes. */}
+      {filters.length > 0 ? (
+        <div className="g-seg-filters" role="group" aria-label={t('Filter segments by type')} data-testid="review-segments-filters">
+          {filters.map((option) => (
+            <button key={option} type="button" aria-pressed={option === activeFilter} onClick={() => setFilter(option)} data-filter={option}>{segmentFilterLabel(option)}</button>
+          ))}
+        </div>
+      ) : null}
       {/* Desktop: a target-pace column beside the actual pace. Phone: the target as a small line under the pace,
           and no duration column, so the table never scrolls sideways. Numbers are centred under their headers so
           the segment column does not leave a wide gap before them. */}
@@ -274,7 +290,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
             <th className="w-[17%] py-2 ps-1 text-center sm:w-[12%]">{t('HR')}</th>
           </tr>
         </thead>
-        {rows.map(({ block, kms, hr }) => {
+        {shownRows.flatMap(({ block, kms, hr }) => {
           const expandable = kms.length >= 2;
           const isOpen = expandable && open.has(block.stepIndex);
           const panelId = `segment-kms-${block.stepIndex}`;
@@ -283,7 +299,13 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
           const status = block.partial ? t('Partial') : block.status === 'none' ? null : describeBlockResult(block, true);
           const fastestKm = fastestKmRow(block.stepIndex, kms);
           const markRow = fastest?.stepIndex === block.stepIndex && !(isOpen && fastestKm != null);
-          return (
+          const heading = headings.get(block.stepIndex);
+          return [
+            heading ? (
+              <tbody key={`${block.key}-set`}>
+                <tr><th scope="rowgroup" colSpan={6} className="g-seg-set" data-testid="review-segments-set"><b>{heading}</b></th></tr>
+              </tbody>
+            ) : null,
             <tbody key={block.key} className="border-b border-[var(--g-hair-soft)] last:border-b-0">
               <tr className={cn(expandable && 'cursor-pointer hover:bg-[rgba(255,255,255,0.03)]', markRow && 'bg-[rgba(95,212,154,0.12)]')} onClick={expandable ? () => toggle(block.stepIndex) : undefined} data-testid={`review-segment-${block.stepIndex}`} data-fastest-km={markRow ? 'true' : undefined}>
                 <th scope="row" className="py-3 pe-2 text-start align-middle font-normal">
@@ -320,8 +342,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId }: SegmentsProp
                   <td className="whitespace-nowrap ps-1 py-2 text-center t-small tabular-nums text-g-muted">{km.avgHr ?? '—'}</td>
                 </tr>
               )) : null}
-            </tbody>
-          );
+            </tbody>,
+          ];
         })}
       </table>
       {rows.some((row) => row.kms.length >= 2) ? <p className="m-0 t-caption text-g-muted">{t('Tap a segment to see its km.')}</p> : null}
