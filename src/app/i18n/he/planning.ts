@@ -225,6 +225,7 @@ export const planningHe: Dictionary = {
   // Scheduled workout details
   'Main set': 'סט עיקרי',
   'Main part': 'חלק מרכזי',
+  'Segments, main part': 'מקטעים חלק מרכזי',
   'Progression': 'פרוגרשיין',
   'Steady run': 'ריצה רציפה',
   '{count} segments': '{count} מקטעים',
