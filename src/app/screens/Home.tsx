@@ -17,7 +17,7 @@ import type {
   WorkoutSummaryListItemDto,
 } from '../api/contracts';
 import type { AssignedWorkout } from '../api/planning-contracts';
-import { fetchAthleteWorkouts, fetchHomeDashboard, fetchMyProfile, fetchMyWeeklyRunningTarget } from '../api/runcompare';
+import { fetchAthleteWorkouts, fetchHomeDashboard, fetchMyProfile, fetchMyTrainingProfile, fetchMyWeeklyRunningTarget, fetchWorkouts } from '../api/runcompare';
 import { getAthletePlannedWorkoutDetail } from '../api/coach';
 import { toApiError } from '../api/client';
 import {
@@ -138,6 +138,8 @@ export function Home() {
       setWorkoutsFailed(athleteWorkoutResponse.failed);
       setWeeklyTarget(targetResponse);
       setProfile(profileResponse);
+      // Warm the Progress and Me tabs in the shared cache, so opening them right after is instant.
+      void Promise.allSettled([fetchWorkouts({ athleteEmail }), fetchMyTrainingProfile()]);
     } catch (err) {
       setError(toApiError(err).message);
     } finally {

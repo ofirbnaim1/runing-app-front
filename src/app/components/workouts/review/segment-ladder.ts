@@ -151,3 +151,89 @@ export function targetTip(block: Pick<StepBlock, 'targetUnit' | 'targetFast' | '
 export function lapLabel(index: number, distanceMeters: number): string {
   return distanceMeters >= 950 ? t('Km {number}', { number: index }) : t('{value} m', { value: Math.round(distanceMeters / 10) * 10 });
 }
+
+/** A ladder row: one segment, or a group that opens to its segments (one pass of a multi-step set, or strides). */
+export type LadderItem =
+  | { kind: 'single'; key: string; block: StepBlock }
+  | { kind: 'set' | 'strides'; key: string; blocks: StepBlock[] };
+
+/** A segment of 100 m or less: strides. */
+const isStride = (block: StepBlock) => finite(block.plannedDistanceKm) && block.plannedDistanceKm > 0 && block.plannedDistanceKm <= 0.1;
+
+/**
+ * The ladder rows (sketch approved 2026-10-21): each pass of a repeat with two or more work steps ("10 × (2′+1′+1′+1′)")
+ * is one row that opens to its steps, and consecutive strides of one repeat are one "Strides" row. A plain repeat
+ * (10 × 400 m with rests) keeps a row per rep.
+ */
+export function ladderItems(ladder: ReadonlyArray<StepBlock>): LadderItem[] {
+  const items: LadderItem[] = [];
+  const passKey = (block: StepBlock) => (block.repeat ? `${block.repeat.parentStepIndex}:${block.repeat.iteration}` : null);
+  for (let index = 0; index < ladder.length;) {
+    const block = ladder[index];
+    const pass = passKey(block);
+    let end = index + 1;
+    while (pass != null && end < ladder.length && passKey(ladder[end]) === pass) end += 1;
+    if (end - index >= 2) {
+      items.push({ kind: 'set', key: `set-${pass}`, blocks: ladder.slice(index, end) });
+      index = end;
+      continue;
+    }
+    if (isStride(block)) {
+      const parent = block.repeat?.parentStepIndex ?? null;
+      end = index + 1;
+      const startsPass = (at: number) => at + 1 < ladder.length && passKey(ladder[at]) != null && passKey(ladder[at + 1]) === passKey(ladder[at]);
+      while (end < ladder.length && isStride(ladder[end]) && (ladder[end].repeat?.parentStepIndex ?? null) === parent && !startsPass(end)) end += 1;
+      if (end - index >= 2) {
+        items.push({ kind: 'strides', key: `strides-${block.stepIndex}`, blocks: ladder.slice(index, end) });
+        index = end;
+        continue;
+      }
+    }
+    items.push({ kind: 'single', key: block.key, block });
+    index += 1;
+  }
+  return items;
+}
+
+/** A group's planned length: "5 min" when its steps are timed, "1.2 km" by distance, '' when they mix. */
+export function setLengthLabel(blocks: ReadonlyArray<StepBlock>): string {
+  if (blocks.every((block) => finite(block.plannedDistanceKm) && block.plannedDistanceKm > 0)) {
+    return plannedLengthLabel({ plannedDistanceKm: blocks.reduce((sum, block) => sum + (block.plannedDistanceKm ?? 0), 0), splitLabel: '' });
+  }
+  if (blocks.every((block) => finite(block.plannedTimeSeconds) && block.plannedTimeSeconds > 0)) {
+    const seconds = Math.round(blocks.reduce((sum, block) => sum + (block.plannedTimeSeconds ?? 0), 0));
+    return seconds % 60 === 0 ? `${seconds / 60} ${t('min')}` : t('{seconds} sec', { seconds });
+  }
+  return '';
+}
+
+/** The steps of a set under its length: "2+1+1+1" when all are whole minutes, else "400 m + 200 m". */
+export function setPartsLabel(blocks: ReadonlyArray<StepBlock>): string {
+  const timed = blocks.every((block) => !(finite(block.plannedDistanceKm) && block.plannedDistanceKm > 0)
+    && finite(block.plannedTimeSeconds) && block.plannedTimeSeconds > 0 && Math.round(block.plannedTimeSeconds) % 60 === 0);
+  return timed
+    ? blocks.map((block) => Math.round(block.plannedTimeSeconds ?? 0) / 60).join('+')
+    : blocks.map(plannedLengthLabel).join(' + ');
+}
+
+/** A group row's pace (total time over total distance) and heart rate (weighted by time); null when unknown. */
+export function setStats(blocks: ReadonlyArray<StepBlock>, hrOf: (block: StepBlock) => number | null): { paceSeconds: number | null; hr: number | null } {
+  const run = blocks.filter((block) => block.status !== 'not_run' && finite(block.actualDistanceKm) && block.actualDistanceKm > 0 && finite(block.actualTimeSeconds));
+  const meters = run.reduce((sum, block) => sum + (block.actualDistanceKm ?? 0) * 1000, 0);
+  const seconds = run.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0);
+  const withHr = run.filter((block) => finite(hrOf(block)));
+  const hrSeconds = withHr.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0);
+  return {
+    paceSeconds: meters > 0 && seconds > 0 ? seconds / (meters / 1000) : null,
+    hr: hrSeconds > 0 ? Math.round(withHr.reduce((sum, block) => sum + (hrOf(block) ?? 0) * (block.actualTimeSeconds ?? 0), 0) / hrSeconds) : null,
+  };
+}
+
+/** "10 × 5 min" for the summary when every set row has the same length; '' otherwise. */
+export function setsName(items: ReadonlyArray<LadderItem>): string {
+  const sets = items.filter((item) => item.kind === 'set');
+  if (sets.length < 2 || sets.length !== items.filter((item) => item.kind !== 'strides').length) return '';
+  const lengths = new Set(sets.map((item) => setLengthLabel(item.blocks)));
+  const [length] = [...lengths];
+  return lengths.size === 1 && length ? `${sets.length} × ${length}` : '';
+}

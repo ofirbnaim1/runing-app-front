@@ -225,7 +225,7 @@ export const planningHe: Dictionary = {
   // Scheduled workout details
   'Main set': 'סט עיקרי',
   'Main part': 'חלק מרכזי',
-  'Progression': 'פרוגרסיה',
+  'Progression': 'פרוגרשיין',
   'Steady run': 'ריצה רציפה',
   '{count} segments': '{count} מקטעים',
   'Estimated distance and pace:': 'מרחק וקצב משוערים:',
@@ -291,7 +291,7 @@ export const planningHe: Dictionary = {
   'This workout is already on the athlete’s watch. Saving replaces it there.': 'האימון כבר נמצא בשעון של הספורטאי/ת. השמירה תחליף אותו שם.',
   'Easy / Recovery': 'קל / התאוששות',
   Intervals: 'אינטרוולים',
-  Progression: 'פרוגרסיה',
+  Progression: 'פרוגרשיין',
   'Long run': 'ריצה ארוכה',
   Tempo: 'טמפו',
   Hills: 'עליות',

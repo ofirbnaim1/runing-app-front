@@ -13,7 +13,7 @@ import type { PlanStepSpan } from '../../../utils/planOverlay';
 import { defaultSelectedStep, paceClock, segmentStreamStats, type SegmentStreamStats } from '../../../utils/workoutReview';
 import { formatDistanceValue, formatDuration } from '../../../utils/formatters';
 import {
-  clampLabelCenter, columnGap, columnRadius, labelWidth, layoutColumns, mirrorColumns, nearestColumn, placeLabels, profileDensity, repNumberTicks,
+  clampLabelCenter, columnGap, columnRadius, labelWidth, layoutColumns, mirrorColumns, nearestColumn, paceValueWidth, placeLabels, placePaceValues, profileDensity, repNumberTicks,
   type LabelCandidate,
 } from '../../../utils/executionProfileLayout';
 import { formatChartPace } from '../PaceByStepChart';
@@ -291,14 +291,21 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
   });
 
   const baseline = LABEL_ROW + BAR_HEIGHT;
-  const paceValues = blocks.flatMap((block, index) => {
+  const paceTexts = blocks.flatMap((block, index) => {
     const text = paceValueText(block, scale);
-    const box = boxes[index];
-    if (!text || !box || box.w < labelWidth(text) - 12) return [];
+    return text ? [{ index, text }] : [];
+  });
+  const pacePlacement = placePaceValues(paceTexts, boxes, selectedIndex, chartWidth);
+  const placedPace = new Set(pacePlacement.indexes);
+  const paceValues = paceTexts.flatMap(({ index, text }) => {
+    if (!placedPace.has(index)) return [];
+    const block = blocks[index];
     const band = targetBand(block, scale);
     const top = Math.max(scaledFillHeight(block, scale), band ? band.bottom + band.height : 0);
-    return [{ index, text, top: baseline - top - PACE_VALUE_ROW }];
+    const row = pacePlacement.mode === 'vertical' ? paceValueWidth(text, 'vertical') + 4 : PACE_VALUE_ROW;
+    return [{ index, text, top: baseline - top - row }];
   });
+  const paceUpright = pacePlacement.mode === 'vertical';
   const ribbonTop = baseline + RIBBON_GAP;
   const ticksTop = (hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline) + 4;
   const contentHeight = reps.length > 0 || names.length > 0 ? ticksTop + TICK_ROW : hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline;
@@ -399,8 +406,17 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
             key={`pace-${value.index}`}
             aria-hidden="true"
             data-testid="execution-pace-value"
-            className={cn('g-num pointer-events-none absolute -translate-x-1/2 whitespace-nowrap t-caption font-bold leading-[14px] transition-opacity duration-500 motion-reduce:transition-none', value.index === selectedIndex ? 'text-g-text' : 'text-g-text-2')}
-            style={{ left: clampLabelCenter(boxes[value.index].c, labelWidth(value.text), chartWidth), top: value.top, opacity: grown ? 1 : 0 }}
+            className={cn('g-num pointer-events-none absolute -translate-x-1/2 whitespace-nowrap font-bold leading-[14px]', pacePlacement.mode === 'regular' && 't-caption', 'transition-opacity duration-500 motion-reduce:transition-none', value.index === selectedIndex ? 'text-g-text' : 'text-g-text-2')}
+            style={{
+              left: paceUpright ? boxes[value.index].c : clampLabelCenter(boxes[value.index].c, paceValueWidth(value.text, pacePlacement.mode), chartWidth),
+              top: value.top,
+              opacity: grown ? 1 : 0,
+              fontSize: pacePlacement.mode === 'regular' ? undefined : 10,
+              lineHeight: paceUpright ? '12px' : undefined,
+              // Upright values read bottom to top, like a rotated axis label.
+              writingMode: paceUpright ? 'vertical-rl' : undefined,
+              rotate: paceUpright ? '180deg' : undefined,
+            }}
           >
             {value.text}
           </span>

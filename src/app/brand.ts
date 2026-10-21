@@ -1,7 +1,7 @@
 // The app's display name. The club owner can rename it (You > App name); the last name we saw is cached so the
 // boot splash, which runs before sign-in, can write it. Change the default here (and in vite.config.ts /
 // index.html for the installed app).
-export const DEFAULT_APP_NAME = 'RunningApp';
+export const DEFAULT_APP_NAME = "Ofir's Running Club";
 export const APP_NAME_MAX_LENGTH = 24;
 
 const STORAGE_KEY = 'rc.appName';

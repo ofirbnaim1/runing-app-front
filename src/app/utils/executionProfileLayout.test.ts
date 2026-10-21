@@ -7,6 +7,7 @@ import {
   labelWidth,
   layoutColumns,
   nearestColumn,
+  placePaceValues,
   placeLabels,
   profileDensity,
   repNumberTicks,
@@ -125,4 +126,22 @@ test('a pointer picks the nearest column', () => {
   assert.equal(nearestColumn(boxes, 0), 0);
   assert.equal(nearestColumn(boxes, 50), 1);
   assert.equal(nearestColumn(boxes, 1000), 2);
+});
+
+test('on a phone every rep keeps its pace value, spilling over the recoveries without overlap', () => {
+  const { weights, repIndexes } = workout(10, true);
+  const boxes = layoutColumns(weights, PHONE_CHART - 46, columnGap(weights.length));
+  const candidates = [0, ...repIndexes, weights.length - 1].map((index) => ({ index, text: '5:33' }));
+  const { indexes: placed } = placePaceValues(candidates, boxes, repIndexes[5], PHONE_CHART - 46);
+  for (const index of repIndexes) assert.ok(placed.includes(index), `rep column ${index} lost its pace`);
+  assert.equal(placed[0], repIndexes[5]);
+});
+
+test('pace values that cannot fit side by side are dropped, never overlapped', () => {
+  const boxes = layoutColumns(Array(30).fill(1), 120, 2);
+  const { indexes: placed, mode } = placePaceValues(boxes.map((_, index) => ({ index, text: '5:33' })), boxes, 7, 120);
+  assert.notEqual(mode, 'regular');
+  assert.ok(placed.includes(7));
+  const centers = placed.map((index) => boxes[index].c).sort((a, b) => a - b);
+  for (let i = 1; i < centers.length; i++) assert.ok(centers[i] - centers[i - 1] >= 12);
 });

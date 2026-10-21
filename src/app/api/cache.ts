@@ -14,7 +14,8 @@
 // Pure module (no axios, no env), so it is unit-tested directly; client.ts wires it to the API client.
 
 export const FRESH_MS = 30_000;
-export const STALE_MS = 60_000;
+// Long stale window: going back to a screen seen in the last 10 minutes is instant, and it refreshes behind the scenes.
+export const STALE_MS = 10 * 60_000;
 const MAX_ENTRIES = 200;
 
 /** Resource families: "planning" is the coach side, "runs" the athlete-side run and dashboard data. */
