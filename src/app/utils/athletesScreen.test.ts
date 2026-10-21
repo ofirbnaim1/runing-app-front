@@ -68,10 +68,9 @@ test('one reason chip: the most urgent, the rest counted', () => {
   assert.doesNotMatch(reasonChipText(pickReasonChip(['pain_reported'])!), /\+/);
 });
 
-test('invite message carries link and email, and the password only when there is one', () => {
-  const withPassword = buildInviteMessage({ link: 'https://x.test/login', email: 'a@b.c', temporaryPassword: 'Pw1', name: 'Dana' });
-  assert.ok(withPassword.includes('https://x.test/login') && withPassword.includes('a@b.c') && withPassword.includes('Pw1'));
-  const without = buildInviteMessage({ link: 'https://x.test/login', email: 'a@b.c', temporaryPassword: '' });
-  assert.ok(!without.includes('Pw1'));
-  assert.equal(without.split('\n').length, 3);
+test('invite message carries link and email and never a password', () => {
+  const message = buildInviteMessage({ link: 'https://x.test/login', email: 'a@b.c', name: 'Dana' });
+  assert.ok(message.includes('https://x.test/login') && message.includes('a@b.c'));
+  assert.doesNotMatch(message, /password/i);
+  assert.equal(buildInviteMessage({ link: 'https://x.test/login', email: 'a@b.c' }).split('\n').length, 3);
 });

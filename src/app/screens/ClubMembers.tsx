@@ -9,7 +9,8 @@ import { toApiError } from '../api/client';
 import { fetchClubMembers, resetClubMemberPassword } from '../api/runcompare';
 import type { ClubMemberItemDto, ClubMembersDto } from '../api/contracts';
 import { useMemberPasswordReset } from '../components/MemberPasswordReset';
-import { TemporaryPasswordDialog, type TemporaryPasswordResult } from '../components/TemporaryPasswordDialog';
+import { EmailLinkResultDialog, type EmailLinkResult } from '../components/EmailLinkResultDialog';
+import { inviteResult } from '../utils/passwordLink';
 import { useSession } from '../session-provider';
 import { formatAppDate, formatUserRole } from '../utils/formatters';
 import { canResetMemberPassword } from '../utils/memberPasswordReset';
@@ -128,7 +129,7 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
   const [coachLastName, setCoachLastName] = useState('');
   const [creating, setCreating] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
-  const [createdCoach, setCreatedCoach] = useState<TemporaryPasswordResult | null>(null);
+  const [createdCoach, setCreatedCoach] = useState<EmailLinkResult | null>(null);
   const passwordReset = useMemberPasswordReset((target) => resetClubMemberPassword(target.userId));
 
   const canManageCoaches = useMemo(() => {
@@ -156,12 +157,8 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
         fullName,
         displayName: fullName || coachEmail.trim(),
       });
-      if (response.temporaryPassword) {
-        setCreatedCoach({ name: fullName || response.email, email: response.email, temporaryPassword: response.temporaryPassword });
-        setSuccess(t('Coach created: {name}.', { name: fullName || response.email }));
-      } else {
-        setSuccess(t('Coach created. This email already has a password. If the coach cannot sign in, reset their password from this list.'));
-      }
+      setCreatedCoach({ name: fullName || response.email, ...inviteResult(response) });
+      setSuccess(t('Coach created: {name}.', { name: fullName || response.email }));
       setCoachEmail('');
       setCoachFirstName('');
       setCoachLastName('');
@@ -219,7 +216,7 @@ export function ClubMembersPanel({ state }: { state: ClubMembersState }) {
       )}
 
       {passwordReset.dialogs}
-      <TemporaryPasswordDialog result={createdCoach} title={t('Coach created')} onClose={() => setCreatedCoach(null)} />
+      <EmailLinkResultDialog result={createdCoach} title={t('Coach created')} onClose={() => setCreatedCoach(null)} />
 
       <Dialog
         open={formOpen}

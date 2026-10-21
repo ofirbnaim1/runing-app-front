@@ -99,14 +99,13 @@ export function reasonChipText(chip: ReasonChip): string {
   return chip.extra > 0 ? `${chip.label} +${chip.extra}` : chip.label;
 }
 
-/** The message the coach copies or shares with a new athlete. Link, email, then the temporary password. */
-export function buildInviteMessage(input: { link: string; email: string; temporaryPassword?: string | null; name?: string }): string {
+/** The message the coach copies or shares with a new athlete: the sign-in link and email (the password comes by emailed link). */
+export function buildInviteMessage(input: { link: string; email: string; name?: string }): string {
   const lines = [
     input.name ? t('Hi {name}, you were added to the club.', { name: input.name }) : t('You were added to the club.'),
     t('Sign in: {link}', { link: input.link }),
     t('Email: {email}', { email: input.email }),
   ];
-  if (input.temporaryPassword?.trim()) lines.push(t('Temporary password: {password}', { password: input.temporaryPassword.trim() }));
   return lines.join('\n');
 }
 

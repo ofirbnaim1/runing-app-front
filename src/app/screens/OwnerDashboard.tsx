@@ -7,7 +7,8 @@ import { addOwnerClubCoach, createOwnerClub, fetchOwnerClubDetails, fetchOwnerCl
 import { toApiError } from '../api/client';
 import { BottomSheet, GlassAvatar, GlassCard, GlassErrorState, GlassLoadingState, PageHeader, StatTile, ToneBadge } from '../components/glass';
 import { useMemberPasswordReset } from '../components/MemberPasswordReset';
-import { TemporaryPasswordDialog, type TemporaryPasswordResult } from '../components/TemporaryPasswordDialog';
+import { EmailLinkResultDialog, type EmailLinkResult } from '../components/EmailLinkResultDialog';
+import { inviteResult } from '../utils/passwordLink';
 import { hasCoachWorkspace, useSession } from '../session-provider';
 import { formatAppDateTime, formatUserRole } from '../utils/formatters';
 import { getMemberRoleTone, pluralize, summarizeOwnerClubs } from '../utils/groupsMembers';
@@ -39,7 +40,7 @@ export function OwnerDashboard() {
   const [submittingCoach, setSubmittingCoach] = useState(false);
   const [coachError, setCoachError] = useState('');
   const [coachSuccess, setCoachSuccess] = useState('');
-  const [addedCoach, setAddedCoach] = useState<TemporaryPasswordResult | null>(null);
+  const [addedCoach, setAddedCoach] = useState<EmailLinkResult | null>(null);
   const passwordReset = useMemberPasswordReset((target) => resetOwnerClubCoachPassword(selectedClubId, target.userId));
 
   const loadClubs = useCallback(async () => {
@@ -156,17 +157,14 @@ export function OwnerDashboard() {
       setCoachEmail('');
       setCoachFirstName('');
       setCoachLastName('');
-      if (created.temporaryPassword) {
-        setAddedCoach({ name: created.fullName || created.email, email: created.email, temporaryPassword: created.temporaryPassword });
-      }
+      setAddedCoach({
+        name: created.fullName || created.email,
+        ...inviteResult({ email: created.email, inviteEmailSent: created.inviteEmailSent, userCreated: created.userCreated }),
+      });
       await loadClubs();
       await loadClubDetails(selectedClubId);
       // Set after the reload, which clears the message.
-      setCoachSuccess(
-        created.temporaryPassword
-          ? t('Coach added: {name}', { name: created.fullName || created.email })
-          : t('Coach added: {name}. This email already has a password. If the coach cannot sign in, reset their password.', { name: created.fullName || created.email }),
-      );
+      setCoachSuccess(t('Coach added: {name}', { name: created.fullName || created.email }));
     } catch (err) {
       setCoachError(toApiError(err).message);
     } finally {
@@ -393,7 +391,7 @@ export function OwnerDashboard() {
       </BottomSheet>
 
       {passwordReset.dialogs}
-      <TemporaryPasswordDialog result={addedCoach} title={t('Coach added')} onClose={() => setAddedCoach(null)} />
+      <EmailLinkResultDialog result={addedCoach} title={t('Coach added')} onClose={() => setAddedCoach(null)} />
     </div>
   );
 }

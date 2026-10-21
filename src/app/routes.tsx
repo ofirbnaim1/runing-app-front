@@ -15,6 +15,7 @@ import { PlanningRaceCalculator } from "./screens/PlanningRaceCalculator";
 import { PlanningHealthDeclarations } from "./screens/PlanningHealthDeclarations";
 import { Progress } from "./screens/Progress";
 import { Login } from "./screens/Login";
+import { ResetPassword } from "./screens/ResetPassword";
 import { Welcome } from "./screens/Welcome";
 import { ConnectGarmin } from "./screens/ConnectGarmin";
 import { GarminLoading } from "./screens/GarminLoading";
@@ -272,6 +273,12 @@ export const router = createBrowserRouter([
       {
         path: "/login",
         element: <PublicEntryRoute><Login /></PublicEntryRoute>,
+      },
+      // Emailed single-use link. Deliberately unguarded: it must work signed out, signed in
+      // (a coach testing a link, or someone with an old session) and during a forced password change.
+      {
+        path: "/reset-password",
+        Component: ResetPassword,
       },
       // Public legal pages: open signed in or signed out.
       {

@@ -32,12 +32,12 @@ test('on phones the form comes right after a small brand row; the hero is deskto
   assert.match(login, /<AuthHeadline className="text-\[64px\]" \/>/);
 });
 
-test('the forgot-password help is unchanged', () => {
+test('the forgot-password link opens the inline reset form', () => {
   const login = read('src/app/screens/Login.tsx');
 
-  assert.match(login, /onClick=\{\(\) => setShowResetHelp\(\(shown\) => !shown\)\}/);
-  assert.match(login, /aria-controls="login-reset-help"/);
-  assert.match(login, /\{t\(PASSWORD_RESET_HELP_MESSAGE\)\}/);
+  assert.match(login, /onClick=\{\(\) => setShowForgotPassword\(\(shown\) => !shown\)\}/);
+  assert.match(login, /aria-controls="login-forgot-password"/);
+  assert.match(login, /<ForgotPasswordPanel id="login-forgot-password"/);
 });
 
 test('Welcome: one headline, a planned-vs-actual illustration, three steps and two actions', () => {

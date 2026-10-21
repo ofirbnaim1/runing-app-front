@@ -11,12 +11,10 @@ import { appName } from '../brand';
 import { findLoginProblem, readLoginCredentials } from '../utils/loginForm';
 import { t, tk } from '../i18n/i18n.ts';
 import { GlassCard } from '../components/glass';
+import { ForgotPasswordPanel } from '../components/auth/ForgotPasswordPanel';
 import { LanguageToggle } from '../i18n/LanguageToggle';
 import { SavedAccountsList } from '../components/me/SavedAccountsList';
 import { listSavedAccounts } from '../saved-accounts';
-
-// Self-service reset is disabled on the server until an emailed reset link exists.
-export const PASSWORD_RESET_HELP_MESSAGE = tk('Ask your coach to reset your password. Coaches can ask their club owner.');
 
 const FEATURES = [
   { title: tk('Compare workouts'), body: tk('Side by side, by distance, duration or lap.'), icon: BarChart3, color: 'var(--g-actual)' },
@@ -32,7 +30,7 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const [showResetHelp, setShowResetHelp] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const navigate = useNavigate();
   const { login, switchAccount } = useSession();
   const location = useLocation();
@@ -170,20 +168,14 @@ export function Login() {
             <div className="flex justify-end">
               <button
                 type="button"
-                onClick={() => setShowResetHelp((shown) => !shown)}
-                aria-expanded={showResetHelp}
-                aria-controls="login-reset-help"
+                onClick={() => setShowForgotPassword((shown) => !shown)}
+                aria-expanded={showForgotPassword}
+                aria-controls="login-forgot-password"
                 className="g-link min-h-11 cursor-pointer border-0 bg-transparent px-1"
               >
                 {t('Forgot password?')}
               </button>
             </div>
-
-            {showResetHelp ? (
-              <p id="login-reset-help" className="g-hint m-0 text-g-text-2" role="status">
-                {t(PASSWORD_RESET_HELP_MESSAGE)}
-              </p>
-            ) : null}
 
             {error ? (
               <p
@@ -211,6 +203,8 @@ export function Login() {
               )}
             </button>
           </form>
+
+          {showForgotPassword ? <ForgotPasswordPanel id="login-forgot-password" initialEmail={email} /> : null}
 
           <p className="g-small g-muted m-0">{t("Accounts are created by your club's coach or owner. Ask them for an invite.")}</p>
           <p className="g-small m-0 flex flex-wrap gap-x-4"><Link to="/terms" className="g-link inline-flex min-h-11 items-center">{t('Terms of Service')}</Link><Link to="/privacy" className="g-link inline-flex min-h-11 items-center">{t('Privacy Policy')}</Link></p>

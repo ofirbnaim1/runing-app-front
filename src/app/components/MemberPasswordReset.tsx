@@ -3,11 +3,12 @@ import { toApiError } from '../api/client';
 import { t, tk } from '../i18n/i18n.ts';
 import { createAsyncActionGate } from '../utils/asyncActionGate';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog';
-import { TemporaryPasswordDialog, type TemporaryPasswordResult } from './TemporaryPasswordDialog';
+import { EmailLinkResultDialog, type EmailLinkResult } from './EmailLinkResultDialog';
+import { memberResetResult } from '../utils/passwordLink';
 
 // English source; render with t().
 export const RESET_PASSWORD_CONSEQUENCES =
-  tk('Their current password stops working and they are signed out on every device. You will get a temporary password to give them.');
+  tk('We will email them a link to choose a new password (valid for 72 hours). Their current password stops working right away and they are signed out on every device.');
 
 export interface PasswordResetTarget {
   userId: string;
@@ -51,13 +52,13 @@ export function ConfirmPasswordResetDialog({
   );
 }
 
-// Each confirmed reset issues a new password, so a second click while one is running is ignored.
-export function useMemberPasswordReset(reset: (target: PasswordResetTarget) => Promise<{ temporaryPassword: string }>) {
+// Each confirmed reset emails a new link, so a second click while one is running is ignored.
+export function useMemberPasswordReset(reset: (target: PasswordResetTarget) => Promise<{ email: string; emailSent: boolean }>) {
   const gate = useRef(createAsyncActionGate());
   const [target, setTarget] = useState<PasswordResetTarget | null>(null);
   const [resetting, setResetting] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<TemporaryPasswordResult | null>(null);
+  const [result, setResult] = useState<EmailLinkResult | null>(null);
 
   const confirm = () =>
     gate.current.run(async () => {
@@ -66,7 +67,7 @@ export function useMemberPasswordReset(reset: (target: PasswordResetTarget) => P
         setResetting(true);
         setError('');
         const response = await reset(target);
-        setResult({ name: target.name, email: target.email, temporaryPassword: response.temporaryPassword });
+        setResult({ name: target.name, ...memberResetResult({ email: response.email || target.email, emailSent: response.emailSent }) });
         setTarget(null);
       } catch (err) {
         setError(toApiError(err).message);
@@ -90,7 +91,7 @@ export function useMemberPasswordReset(reset: (target: PasswordResetTarget) => P
         onCancel={() => setTarget(null)}
         onConfirm={() => void confirm()}
       />
-      <TemporaryPasswordDialog result={result} title={t('Password reset')} onClose={() => setResult(null)} />
+      <EmailLinkResultDialog result={result} title={t('Password reset')} onClose={() => setResult(null)} />
     </>
   );
 

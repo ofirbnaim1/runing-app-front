@@ -5,6 +5,9 @@ import type {
   AuthMeDto,
   AuthLoginDto,
   ChangePasswordRequestDto,
+  ForgotPasswordRequestDto,
+  PasswordLinkResponseDto,
+  ResetPasswordWithLinkRequestDto,
   ClubMembersDto,
   AddOwnerClubCoachRequestDto,
   AddOwnerClubCoachResponseDto,
@@ -155,6 +158,19 @@ export async function fetchAuthMe() {
 
 export async function changePassword(payload: ChangePasswordRequestDto) {
   const response = await apiClient.post<{ success: boolean; message: string }>('/api/auth/change-password', payload);
+  return response.data;
+}
+
+// Always answers 202 with the same message, whether or not the account exists.
+export async function requestPasswordReset(email: string) {
+  const payload: ForgotPasswordRequestDto = { email };
+  const response = await apiClient.post<PasswordLinkResponseDto>('/api/auth/forgot-password', payload);
+  return response.data;
+}
+
+// Sets a new password from an emailed single-use link (self-service reset, invite or member reset).
+export async function resetPasswordWithLink(payload: ResetPasswordWithLinkRequestDto) {
+  const response = await apiClient.post<PasswordLinkResponseDto>('/api/auth/reset-password', payload);
   return response.data;
 }
 

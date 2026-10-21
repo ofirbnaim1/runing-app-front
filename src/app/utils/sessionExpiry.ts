@@ -10,8 +10,15 @@ type HttpErrorLike = {
 };
 
 // A 401 from these calls is about the request itself (wrong password, already signed out),
-// not about the stored token, so it must not end the session.
-const CREDENTIAL_CALLS = [/\/api\/auth\/login$/, /\/api\/auth\/change-password$/, /\/api\/session\/logout$/];
+// not about the stored token, so it must not end the session. Forgot / reset password are
+// anonymous calls and never speak for the stored token either.
+const CREDENTIAL_CALLS = [
+  /\/api\/auth\/login$/,
+  /\/api\/auth\/change-password$/,
+  /\/api\/session\/logout$/,
+  /\/api\/auth\/forgot-password$/,
+  /\/api\/auth\/reset-password$/,
+];
 
 function pathOf(url: string | undefined) {
   return (url ?? '').split('?')[0];

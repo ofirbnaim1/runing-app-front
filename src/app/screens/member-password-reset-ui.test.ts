@@ -15,30 +15,52 @@ test('the API layer calls both reset endpoints with POST', () => {
   assert.match(api, /`\/api\/owner\/clubs\/\$\{encodeURIComponent\(clubId\)\}\/coaches\/\$\{encodeURIComponent\(userId\)\}\/reset-password`/);
 
   const contracts = read('src/app/api/contracts.ts');
-  assert.match(contracts, /export interface MemberPasswordResetResponseDto \{[^}]*temporaryPassword: string;[^}]*temporaryPasswordExpiresAtUtc: string;/);
-  assert.match(contracts, /export interface AddOwnerClubCoachResponseDto \{[^}]*temporaryPassword\?: string;/);
+  assert.match(contracts, /export interface MemberPasswordResetResponseDto \{[^}]*emailSent: boolean;[^}]*linkExpiresAtUtc: string;/);
+  assert.match(contracts, /export interface AddOwnerClubCoachResponseDto \{[^}]*inviteEmailSent: boolean;/);
+  assert.match(read('src/app/api/planning-contracts.ts'), /export interface CoachMembershipResponse \{[^}]*inviteEmailSent: boolean;/);
 });
 
-test('Club Members resets members below the caller and shows a new coach password in the one-time dialog', () => {
+test('the reset confirmation explains the emailed link and that the old password stops working', () => {
+  const component = read('src/app/components/MemberPasswordReset.tsx');
+  assert.match(component, /tk\('We will email them a link to choose a new password \(valid for 72 hours\)\. Their current password stops working right away/);
+  assert.match(component, /memberResetResult\(\{ email: response\.email \|\| target\.email, emailSent: response\.emailSent \}\)/);
+  assert.match(component, /<EmailLinkResultDialog result=\{result\} title=\{t\('Password reset'\)\}/);
+});
+
+test('Club Members resets members below the caller and reports the coach invite email', () => {
   const screen = read('src/app/screens/ClubMembers.tsx');
   assert.match(screen, /useMemberPasswordReset\(\(target\) => resetClubMemberPassword\(target\.userId\)\)/);
   assert.match(screen, /canResetMemberPassword\(authContext\?\.role, member\.role, member\.userId === authContext\?\.user\?\.userId\)/);
   assert.match(screen, /aria-label=\{t\('Reset password for \{name\}', \{ name: member\.fullName \|\| member\.email \}\)\}/);
-  assert.match(screen, /<TemporaryPasswordDialog result=\{createdCoach\}/);
-  assert.doesNotMatch(screen, /Temporary password: \$\{/);
+  assert.match(screen, /setCreatedCoach\(\{ name: fullName \|\| response\.email, \.\.\.inviteResult\(response\) \}\)/);
+  assert.match(screen, /<EmailLinkResultDialog result=\{createdCoach\}/);
 });
 
-test('the Owner dashboard resets coaches and shows the added coach password after the reload', () => {
+test('the Owner dashboard resets coaches and reports the invite after the reload', () => {
   const screen = read('src/app/screens/OwnerDashboard.tsx');
   assert.match(screen, /useMemberPasswordReset\(\(target\) => resetOwnerClubCoachPassword\(selectedClubId, target\.userId\)\)/);
-  assert.match(screen, /setAddedCoach\(\{ name: created\.fullName \|\| created\.email, email: created\.email, temporaryPassword: created\.temporaryPassword \}\)/);
-  assert.match(screen, /<TemporaryPasswordDialog result=\{addedCoach\}/);
+  assert.match(screen, /inviteResult\(\{ email: created\.email, inviteEmailSent: created\.inviteEmailSent, userCreated: created\.userCreated \}\)/);
+  assert.match(screen, /<EmailLinkResultDialog result=\{addedCoach\}/);
   const reload = screen.indexOf('await loadClubDetails(selectedClubId);');
   assert.ok(reload > 0 && screen.indexOf('setCoachSuccess(', reload) > reload, 'the success message is set after the reload that clears it');
 });
 
-test('no screen points to the removed login-screen reset', () => {
-  for (const file of ['src/app/screens/ClubMembers.tsx', 'src/app/screens/PlanningAthletes.tsx']) {
-    assert.doesNotMatch(read(file), /from the login screen/);
+test('Athletes Management reports the invite email in the new-athlete sheet', () => {
+  const screen = read('src/app/screens/PlanningAthletes.tsx');
+  assert.match(screen, /inviteEmailSent: createdAthlete\.inviteEmailSent,\s*userCreated: createdAthlete\.userCreated,/);
+  assert.match(read('src/app/components/coach/NewAthleteSheet.tsx'), /<EmailLinkResultPanel tone=\{created\.invite\.tone\}/);
+});
+
+test('no screen shows, copies or mentions a temporary password any more', () => {
+  for (const file of [
+    'src/app/screens/ClubMembers.tsx',
+    'src/app/screens/OwnerDashboard.tsx',
+    'src/app/screens/PlanningAthletes.tsx',
+    'src/app/components/MemberPasswordReset.tsx',
+    'src/app/components/coach/NewAthleteSheet.tsx',
+  ]) {
+    const source = read(file);
+    assert.doesNotMatch(source, /temporaryPassword|Temporary password|TemporaryPasswordDialog|clipboard\.writeText\(.*[Pp]assword/, file);
+    assert.doesNotMatch(source, /from the login screen/, file);
   }
 });

@@ -4,13 +4,16 @@ import { t } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
 import { AppSelect, BottomSheet } from '../glass';
 import { buildInviteMessage } from '../../utils/athletesScreen.ts';
+import type { LinkResult } from '../../utils/passwordLink';
+import { EmailLinkResultPanel } from '../EmailLinkResultDialog';
 
 export type NewAthleteStep = 0 | 1 | 2;
 
 export type CreatedAthleteSummary = {
   name: string;
   email: string;
-  temporaryPassword: string;
+  /** What the invite email did: sent, failed, or the email already had an account. */
+  invite: LinkResult;
   /** Set when the athlete exists but joining the chosen group failed. */
   groupWarning?: string;
 };
@@ -60,7 +63,7 @@ export function NewAthleteSheet(props: NewAthleteSheetProps) {
   const { open, onOpenChange, step, details, groupOptions, groupId, onGroupChange, saving, error, created, onNext, onBack, onCreate } = props;
   const [copied, setCopied] = useState(false);
   const link = props.signInLink ?? (typeof window !== 'undefined' ? `${window.location.origin}/login` : '');
-  const message = created ? buildInviteMessage({ link, email: created.email, temporaryPassword: created.temporaryPassword, name: created.name }) : '';
+  const message = created ? buildInviteMessage({ link, email: created.email, name: created.name }) : '';
   const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const copy = async () => {
@@ -140,15 +143,8 @@ export function NewAthleteSheet(props: NewAthleteSheetProps) {
                 <span className="g-caption g-muted">{t('Email')}</span>
                 <span className="g-small break-all" dir="ltr">{created.email}</span>
               </div>
-              {created.temporaryPassword ? (
-                <div className="flex min-w-0 flex-col">
-                  <span className="g-caption g-muted">{t('Temporary password')}</span>
-                  <span className="g-small g-num" dir="ltr" data-testid="temporary-password">{created.temporaryPassword}</span>
-                </div>
-              ) : (
-                <p className="g-small g-muted m-0">{t('This email already has a password, so no new temporary password was issued.')}</p>
-              )}
             </div>
+            <EmailLinkResultPanel tone={created.invite.tone} message={created.invite.message} />
             <div className="flex min-w-0 flex-wrap gap-2">
               <button type="button" className="g-btn" onClick={() => void copy()}>
                 {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}

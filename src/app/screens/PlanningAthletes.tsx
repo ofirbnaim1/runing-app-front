@@ -16,6 +16,7 @@ import type { CroppedProfileImage } from '../components/me/ProfileImageCropper';
 import { validatePickedImage } from '../utils/profileImage';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
 import { AthleteActionsMenu, AthleteRosterRow, PaymentDotMark, ReasonChipBadge, type AthleteMenuAction } from '../components/coach/AthleteRosterParts';
+import { inviteResult } from '../utils/passwordLink';
 import { NewAthleteSheet, type CreatedAthleteSummary, type NewAthleteStep } from '../components/coach/NewAthleteSheet';
 import { GenderField } from '../components/me/GenderField';
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
@@ -899,7 +900,16 @@ export function PlanningAthletes() {
             groupWarning = t('The athlete was added, but joining the group failed. {message}', { message: toApiError(groupErr).message });
           }
         }
-        setCreatedAthlete({ name: displayName, email, temporaryPassword: createdAthlete.temporaryPassword?.trim() ?? '', groupWarning });
+        setCreatedAthlete({
+          name: displayName,
+          email,
+          invite: inviteResult({
+            email: createdAthlete.email || email,
+            inviteEmailSent: createdAthlete.inviteEmailSent,
+            userCreated: createdAthlete.userCreated,
+          }),
+          groupWarning,
+        });
         setCreateStep(2);
         void loadAthletes({ surfaceError: false, showLoading: false, clearDataOnError: false });
         void loadRoster();

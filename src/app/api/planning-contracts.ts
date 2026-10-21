@@ -115,7 +115,10 @@ export interface Athlete extends AuditMetadata {
   /** Redesign API-1: `male` | `female` | `""` (unset); read-only on the coach routes. */
   gender?: 'male' | 'female' | '' | string;
   status: AthleteProfileStatus;
+  // Deprecated: always empty. A new athlete gets an emailed invite link instead.
   temporaryPassword?: string;
+  // Only on the create response.
+  inviteEmailSent?: boolean;
   userCreated?: boolean;
   membershipCreated?: boolean;
   credentialExists?: boolean;
@@ -385,7 +388,9 @@ export interface CoachMembershipResponse {
   email: string;
   clubId: string;
   role: string;
+  // Deprecated: always empty. A new coach gets an emailed invite link instead.
   temporaryPassword: string;
+  inviteEmailSent: boolean;
   userCreated: boolean;
   membershipCreated: boolean;
   credentialExists: boolean;

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { PASSWORD_MIN_LENGTH, validatePasswordChange } from './passwordPolicy.ts';
+import { PASSWORD_MIN_LENGTH, validateNewPassword, validatePasswordChange } from './passwordPolicy.ts';
 
 const valid = { currentPassword: 'old-password', newPassword: 'Exactly8', confirmPassword: 'Exactly8' };
 
@@ -37,4 +37,10 @@ test('Change Password screen uses the shared policy instead of a local minimum',
   assert.equal(/passwordMinLength\s*=\s*\d/.test(source), false);
   assert.ok(source.includes('validatePasswordChange('));
   assert.ok(source.includes('min: PASSWORD_MIN_LENGTH'));
+});
+
+test('the emailed reset link checks the new password without a current one', () => {
+  assert.equal(validateNewPassword({ newPassword: 'Exactly8', confirmPassword: 'Exactly8' }), '');
+  assert.equal(validateNewPassword({ newPassword: 'Seven77', confirmPassword: 'Seven77' }), 'New password must be at least 8 characters.');
+  assert.equal(validateNewPassword({ newPassword: 'Exactly8', confirmPassword: 'Exactly9' }), 'New password and confirmation do not match.');
 });

@@ -169,18 +169,42 @@ export interface AddOwnerClubCoachResponseDto {
   lastName: string;
   fullName: string;
   role: string;
-  // Only set when this request created the coach's password; shown once.
+  // Deprecated: always empty. A new coach gets an emailed invite link instead.
   temporaryPassword?: string;
+  // False when the email could not be sent, and also when the email already had an account.
+  inviteEmailSent: boolean;
+  // False when the email already had an account (no invite is sent then).
+  userCreated?: boolean;
 }
 
-// Returned once by a password reset. The temporary password must be changed at the first sign-in.
+// A reset emails the member a single-use link (valid 72 hours). Their old password stops working
+// and all their sessions are signed out.
 export interface MemberPasswordResetResponseDto {
   userId: string;
   clubId: string;
   email: string;
   role: string;
+  emailSent: boolean;
+  linkExpiresAtUtc: string;
+  // Deprecated: always empty since resets send an email link.
   temporaryPassword: string;
   temporaryPasswordExpiresAtUtc: string;
+}
+
+export interface ForgotPasswordRequestDto {
+  email: string;
+}
+
+// The emailed link carries uid and token: /reset-password?uid={userId}&token={token}
+export interface ResetPasswordWithLinkRequestDto {
+  userId: string;
+  token: string;
+  newPassword: string;
+}
+
+export interface PasswordLinkResponseDto {
+  success: boolean;
+  message: string;
 }
 
 export interface ChangePasswordRequestDto {
