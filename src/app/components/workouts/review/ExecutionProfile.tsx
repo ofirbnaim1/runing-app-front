@@ -27,9 +27,10 @@ const RIBBON_HEIGHT = 6;
 const TICK_ROW = 20;
 const PX_PER_SECOND = 2.4;
 const MAX_SHIFT_SECONDS = 15;
-// The pace axis at the start (right) edge: its gutter and the tallest pace's height inside the bar area (room above
+// The pace axis at the start (right) edge: its gutter (clear of the warm-up column and the deviation tags above) and the tallest pace's height inside the bar area (room above
 // it for the pace run over each column).
-const AXIS_WIDTH = 36;
+const AXIS_WIDTH = 46;
+const AXIS_LABEL_GAP = 8;
 const PLOT_HEIGHT = BAR_HEIGHT - 22;
 const PACE_VALUE_ROW = 15;
 const MIN_BAND = 6;
@@ -300,7 +301,9 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
   });
   const ribbonTop = baseline + RIBBON_GAP;
   const ticksTop = (hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline) + 4;
-  const height = reps.length > 0 || names.length > 0 ? ticksTop + TICK_ROW : hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline;
+  const contentHeight = reps.length > 0 || names.length > 0 ? ticksTop + TICK_ROW : hasRibbon ? ribbonTop + RIBBON_HEIGHT : baseline;
+  // Room for the pace unit under the axis.
+  const height = scale ? Math.max(contentHeight, baseline + 6 + TICK_ROW) : contentHeight;
 
   const pick = (index: number) => {
     const next = blocks[Math.max(0, Math.min(blocks.length - 1, index))];
@@ -397,7 +400,7 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
             aria-hidden="true"
             data-testid="execution-pace-value"
             className={cn('g-num pointer-events-none absolute -translate-x-1/2 whitespace-nowrap t-caption font-bold leading-[14px] transition-opacity duration-500 motion-reduce:transition-none', value.index === selectedIndex ? 'text-g-text' : 'text-g-text-2')}
-            style={{ left: boxes[value.index].c, top: value.top, opacity: grown ? 1 : 0 }}
+            style={{ left: clampLabelCenter(boxes[value.index].c, labelWidth(value.text), chartWidth), top: value.top, opacity: grown ? 1 : 0 }}
           >
             {value.text}
           </span>
@@ -466,17 +469,17 @@ export function ExecutionProfile({ blocks, spans, points, zones }: Props) {
   );
 }
 
-/** Pace ticks (15/30/60 s) in the gutter at the right edge, next to the warm-up, with a hairline across the bars. */
+/** Pace ticks in the gutter at the right edge, next to the warm-up, with a hairline across the bars; the unit sits under them, clear of the tags above. */
 function PaceGrid({ scale, plotWidth }: { scale: PaceScale; plotWidth: number }) {
   return (
     <span aria-hidden="true" data-testid="execution-pace-axis" className="pointer-events-none absolute inset-0">
-      <span className="absolute end-0 top-1 whitespace-nowrap t-caption text-g-muted">{t('min/km')}</span>
+      <span className="absolute end-0 whitespace-nowrap t-caption text-g-muted" style={{ top: LABEL_ROW + BAR_HEIGHT + 6 }}>{t('min/km')}</span>
       {scale.ticks.map((pace) => {
         const top = LABEL_ROW + BAR_HEIGHT - paceHeight(scale, pace);
         return (
           <span key={pace}>
             <span className="absolute h-px bg-[var(--g-hair)]" style={{ left: 0, width: plotWidth, top }} />
-            <span className="g-num absolute -translate-y-1/2 text-left t-caption text-g-muted" style={{ left: plotWidth + 6, top }}>{formatChartPace(pace)}</span>
+            <span className="g-num absolute -translate-y-1/2 text-left t-caption text-g-muted" style={{ left: plotWidth + AXIS_LABEL_GAP, top }}>{formatChartPace(pace)}</span>
           </span>
         );
       })}
