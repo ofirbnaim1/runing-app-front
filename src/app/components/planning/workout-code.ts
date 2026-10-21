@@ -89,7 +89,7 @@ const NAME_KEYWORDS: ReadonlyArray<readonly [OfferedWorkoutType, RegExp]> = [
   ['strides', /\bstrides?\b|\bdrills?\b|סטרייד|שיפורים|תרגילי ריצה/i],
   ['fartlek', /\bfartlek\b|פרטלק|פארטלק/i],
   ['hills', /\bhills?\b|\buphill\b|עליות|עלייה|גבעות/i],
-  ['progression', /\bprogress|\bnegative split|פרוגרסי|מתגברת/i],
+  ['progression', /\bprogress|\bnegative split|פרוגרסי|פרוגרשי|מתגברת/i],
   ['threshold', /\bthreshold\b|\bcruise\b|קצב סף|(^|\s)סף(\s|$)/i],
   ['tempo', /\btempo\b|טמפו/i],
   ['recovery', /\brecovery\b|\bshakeout\b|התאוששות|שחרור/i],
