@@ -73,9 +73,9 @@ export const progressHe: Dictionary = {
   'Average pace per week of {runs}': 'קצב ממוצע בכל שבוע של {runs}',
 
   // intensity
-  'Am I training right? (male)': 'אני מתאמן נכון?',
-  'Am I training right? (female)': 'אני מתאמנת נכון?',
-  'Am I training right?': 'אני מתאמן/ת נכון?',
+  'Am I training right? (male)': 'האם אני מתאמן נכון?',
+  'Am I training right? (female)': 'האם אני מתאמנת נכון?',
+  'Am I training right?': 'האם אני מתאמן/ת נכון?',
   'Intensity split': 'חלוקת עצימות',
   'Easy = zones 1–2 · moderate = 3 · hard = 4–5': 'קל = אזורים 1–2 · בינוני = 3 · קשה = 4–5',
   'No heart-rate zone data for this period yet.': 'עדיין אין נתוני אזורי דופק לתקופה הזו.',
