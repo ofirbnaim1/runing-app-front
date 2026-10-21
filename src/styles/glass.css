@@ -2068,7 +2068,6 @@ input[type='date'] {
   .g-wr-text { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 2px; }
   .g-wr-name { min-width: 0; overflow: hidden; color: var(--g-text); font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .g-wr[data-future='true'] .g-wr-name { color: var(--g-text-2); }
-  .g-wr-note { overflow: hidden; color: #f0dcff; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
   .g-wg-rest { margin: 2px 0 0; padding-inline-start: 50px; color: var(--g-muted); font-size: 14px; }
 
   /* Month: the overview card, then one milky card per week; the selected day opens inside its week. */
