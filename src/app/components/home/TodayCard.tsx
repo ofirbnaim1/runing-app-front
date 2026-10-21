@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
 import { AlertCircle, ChevronRight, Footprints, Heart, Link2, Loader2, MoonStar, Watch } from 'lucide-react';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../../api/contracts';
 import { EMPTY_METRIC, formatDistanceValue, formatDuration, formatPace } from '../../utils/formatters';
@@ -6,7 +6,9 @@ import type { DeliveryStatusUi } from '../../utils/garminDelivery';
 import type { StepBarSegment } from '../../utils/homeGlass';
 import type { NextUp, TodayOverview, TodayPlanItem, TodayRunRow } from '../../utils/homeToday';
 import { buildExecution } from '../../utils/planScores';
-import { blockRiseDelay } from '../planning/WorkoutStructureBar';
+import { blockRiseDelay, useElementWidth } from '../planning/WorkoutStructureBar';
+import type { StructureSegment } from '../planning/builder-structure';
+import { abbreviateChapter, buildStructureChapters, layoutStructure } from '../planning/structure-motif';
 import { CardHeader, CardHeaderAction, GlassCard, StatusChip } from '../glass';
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
@@ -23,6 +25,8 @@ type TodayCardProps = {
   onRetry?: () => void;
   /** Step bar of today's planned workout (needs the planned-workout detail; [] until it loads). */
   stepSegments: StepBarSegment[];
+  /** The same workout in the structure chart's terms; when given, sets fold into one motif and a row of names sits under it. */
+  stepStructure?: StructureSegment[];
   /** Whether today's workout reached Garmin; null when unknown or no longer relevant. */
   delivery: DeliveryStatusUi | null;
   onOpenWorkout: (workout: AthleteWorkoutListItemDto) => void;
@@ -61,7 +65,8 @@ function waveLabel(segments: StepBarSegment[]) {
  * hard, lilac at 40% when easy, periwinkle at 18% for recovery, as wide as the step is long. After the run the same
  * blocks are "played" (lilac). A rest day gets a calm, breathing line instead.
  */
-function TodayBlocks({ segments, played = false }: { segments: StepBarSegment[]; played?: boolean }) {
+function TodayBlocks({ segments, structure, played = false }: { segments: StepBarSegment[]; structure?: StructureSegment[]; played?: boolean }) {
+  if (structure && structure.length > 0) return <TodayStructure segments={structure} label={waveLabel(segments)} played={played} />;
   const steps = segments.filter((segment) => segment.seconds > 0);
   if (steps.length === 0) return null;
   return (
@@ -71,6 +76,62 @@ function TodayBlocks({ segments, played = false }: { segments: StepBarSegment[];
           <span className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, steps.length)}ms` } as CSSProperties} />
         </span>
       ))}
+    </div>
+  );
+}
+
+// Rough width of a 12px name under the blocks, to tell when it no longer fits its chapter.
+const NAME_CHAR_PX = 6.6;
+
+/**
+ * The structure chart's own layout without its text above: a set of three or more repetitions is one motif (one
+ * repetition at full size), and a single row under the blocks names each chapter ("Warmup", "4 × (400 m + 1K)").
+ * A chapter too narrow for its name shortens it; the full name is in its title.
+ */
+function TodayStructure({ segments, label, played }: { segments: StructureSegment[]; label: string; played: boolean }) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const width = useElementWidth(wrapRef);
+  const items = layoutStructure(segments);
+  const chapters = buildStructureChapters(segments);
+  const count = items.reduce((total, item) => total + (item.kind === 'motif' ? item.steps.length : 1), 0);
+  const dense = count > 24 ? 'true' : undefined;
+  const chapterTotal = chapters.reduce((total, chapter) => total + Math.max(chapter.weight, 1), 0) || 1;
+  let index = 0;
+  const block = (segment: StructureSegment, heightPercent?: number) => {
+    const delay = blockRiseDelay(index, count);
+    index += 1;
+    return (
+      <span key={segment.key} style={{ flexGrow: Math.max(segment.weight, 1) }}>
+        <span className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${delay}ms`, ...(heightPercent ? { height: `${heightPercent}%` } : {}) } as CSSProperties} />
+      </span>
+    );
+  };
+  return (
+    <div ref={wrapRef} className="flex min-w-0 flex-col" data-played={played ? 'true' : undefined}>
+      <div className="g-today-blocks" data-dense={dense} data-played={played ? 'true' : undefined} role="img" aria-label={label} data-testid="today-step-bar">
+        {items.map((item) =>
+          item.kind === 'step' ? (
+            block(item.segment)
+          ) : (
+            <div key={item.key} className="g-motif" data-compact="true" style={{ flexGrow: Math.max(item.weight, 1), flexBasis: 0 }}>
+              {item.steps.map((step) => block(step.segment, step.heightPercent))}
+            </div>
+          ),
+        )}
+      </div>
+      {chapters.length > 0 ? (
+        <div className="g-structure-ruler g-today-names mt-1.5 flex w-full min-w-0" data-dense={dense} data-played={played ? 'true' : undefined} aria-hidden="true" data-testid="today-step-names">
+          {chapters.map((chapter) => {
+            const room = (Math.max(chapter.weight, 1) / chapterTotal) * width;
+            const narrow = width > 0 && chapter.label.length * NAME_CHAR_PX + 8 > room;
+            return (
+              <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} title={chapter.label} style={{ flexGrow: Math.max(chapter.weight, 1), flexBasis: 0 }}>
+                <span className="g-ruler-name">{narrow ? abbreviateChapter(chapter.label) : chapter.label}</span>
+              </span>
+            );
+          })}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -189,6 +250,7 @@ type PlanRowProps = {
   item: TodayPlanItem<AthleteWorkoutListItemDto>;
   primary: boolean;
   stepSegments: StepBarSegment[];
+  stepStructure?: StructureSegment[];
   onOpenWorkout: (workout: AthleteWorkoutListItemDto) => void;
   canOpenWorkout: boolean;
 };
@@ -225,7 +287,7 @@ function DeliveryNote({ delivery }: { delivery: DeliveryStatusUi }) {
   );
 }
 
-function PlanRow({ item, primary, stepSegments, onOpenWorkout, canOpenWorkout }: PlanRowProps) {
+function PlanRow({ item, primary, stepSegments, stepStructure, onOpenWorkout, canOpenWorkout }: PlanRowProps) {
   const { workout } = item;
   const title = workout.title?.trim() || t('Planned workout');
   const distanceKm = (workout.distanceMeters ?? 0) / 1000;
@@ -239,7 +301,7 @@ function PlanRow({ item, primary, stepSegments, onOpenWorkout, canOpenWorkout }:
           </div>
           {distanceKm > 0 ? <BigNumber value={formatDistanceValue(distanceKm)} unit={t('km')} /> : null}
         </div>
-        <TodayBlocks segments={stepSegments} />
+        <TodayBlocks segments={stepSegments} structure={stepStructure} />
       </div>
     );
   }
@@ -308,6 +370,7 @@ export function TodayCard({
   loadState = 'ready',
   onRetry,
   stepSegments,
+  stepStructure,
   delivery,
   onOpenWorkout,
   onOpenResult,
@@ -362,6 +425,7 @@ export function TodayCard({
                 item={item}
                 primary={index === 0}
                 stepSegments={stepSegments}
+                stepStructure={stepStructure}
                 onOpenWorkout={onOpenWorkout}
                 canOpenWorkout={canOpenWorkout}
               />
@@ -382,7 +446,7 @@ export function TodayCard({
               </div>
               {score ? <BigNumber value={score.value} unit={score.unit} className={PLAN_SCORE_TEXT_CLASS[score.tone]} /> : null}
             </div>
-            {singleRun ? <TodayBlocks segments={stepSegments} played /> : null}
+            {singleRun ? <TodayBlocks segments={stepSegments} structure={stepStructure} played /> : null}
             {overview.runs.length > 1 ? <RunTimeline runs={overview.runs} onOpen={onOpenResult} /> : null}
             {(rateId && onRate) || overview.next ? (
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">

@@ -58,7 +58,7 @@ const LABEL_MIN_WIDTH = 32;
 const RULER_CHAR_PX = 6.6;
 
 /** The bar's width in px once mounted (0 on the server and before the first measure). */
-function useElementWidth(ref: { current: HTMLElement | null }) {
+export function useElementWidth(ref: { current: HTMLElement | null }) {
   const [width, setWidth] = useState(0);
   useEffect(() => {
     const element = ref.current;
