@@ -2221,6 +2221,23 @@ input[type='date'] {
   .g-ladder-row { display: flex; align-items: center; gap: 4px; min-height: 42px; padding: 0 4px; border-radius: 12px; }
   .g-ladder-head { min-height: 0; padding-bottom: 2px; font-size: 12px; color: var(--g-muted); }
   .g-ladder-head .g-ladder-label { font-size: 12px; font-weight: 400; color: var(--g-muted); }
+  /* The column header stays in view under the top bar while a long table scrolls (sketch 2026-10-21): a milky strip. */
+  .g-ladder-head {
+    position: sticky;
+    top: var(--g-ladder-head-top, calc(env(safe-area-inset-top) + 48px));
+    z-index: 4;
+    min-height: 34px;
+    margin-inline: -8px;
+    padding: 0 12px;
+    background: linear-gradient(180deg, rgba(34, 31, 44, 0.92), rgba(26, 24, 34, 0.9));
+    border-bottom: 1px solid var(--g-hair);
+    -webkit-backdrop-filter: var(--g-blur);
+    backdrop-filter: var(--g-blur);
+  }
+  html[data-coach-bar='true'] .g-ladder-head { --g-ladder-head-top: calc(env(safe-area-inset-top) + 57px); }
+  @media (min-width: 1024px) {
+    .g-ladder-head, html[data-coach-bar='true'] .g-ladder-head { --g-ladder-head-top: 0px; border-radius: 0 0 12px 12px; }
+  }
   .g-ladder-rep { background: rgba(255,255,255,0.025); }
   .g-ladder-rep.is-expandable { cursor: pointer; }
   .g-ladder-rep.is-expandable:hover { background: rgba(255,255,255,0.045); }

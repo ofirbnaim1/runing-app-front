@@ -128,6 +128,9 @@ test('the folded card shows the one neutral summary line and no target', async (
     assert.match(html, /800 [^·]* · 8\/10 /);
     assert.doesNotMatch(html, /10 ×/);
     assert.match(html, /5:38/);
+    // With a warm-up around the work the title names the main part; the summary line no longer repeats it.
+    assert.match(html, /<span class="g-h3">(מקטעים חלק מרכזי|Segments, main part)<\/span>/);
+    assert.doesNotMatch(html, /review-segments-summary"[^>]*>(חלק מרכזי|Main part)/);
     assert.doesNotMatch(html, /5:35–5:45/);
     const body = renderToStaticMarkup(createElement(SegmentsTable, { blocks, defaultOpen: true }));
     assert.equal((body.match(/class="g-ladder-row g-ladder-rep/g) ?? []).length, 10);
@@ -142,6 +145,15 @@ test('the folded card shows the one neutral summary line and no target', async (
     const withRest = [blocks[1], block({ key: 'rest', stepIndex: 2, kind: 'recovery', repNumber: null, actualTimeSeconds: 60 }), blocks[2]];
     const restBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: withRest, defaultOpen: true }));
     assert.equal((restBody.match(/<button[^>]*class="g-ladder-chev"/g) ?? []).length, 1);
+    // A set row shows only its length; its steps stay behind the chevron.
+    const step = (stepIndex: number, minutes: number) => block({
+      stepIndex, key: `t${stepIndex}`, plannedDistanceKm: null, plannedTimeSeconds: minutes * 60, splitLabel: `${minutes} min`,
+      actualDistanceKm: minutes * 0.22, actualTimeSeconds: minutes * 60, repeat: { parentStepIndex: 10, iteration: 1, count: 1 },
+    });
+    const setBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: [step(11, 2), step(12, 1), step(13, 1), step(14, 1)], defaultOpen: true }));
+    assert.match(setBody, /class="g-ladder-label g-ladder-set-label"><bdi>5 /);
+    assert.doesNotMatch(setBody, /class="g-ladder-set-parts"/);
+    assert.doesNotMatch(setBody, /<bdi>2\+1\+1\+1<\/bdi>/);
   } finally {
     await server.close();
   }
