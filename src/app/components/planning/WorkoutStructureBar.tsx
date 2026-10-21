@@ -4,7 +4,7 @@ import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
 import { describeSegment, segmentSummaryLine } from './segment-details';
 import { formatDistance, formatDuration } from './workout-step-utils';
-import { MAIN_REST_MIN_PX, MAIN_WORK_MIN_PX, STRIP_PX, abbreviateChapter, buildStructureChapters, isRestSegment, layoutStructure } from './structure-motif';
+import { MAIN_REST_MIN_PX, MAIN_STEP_MIN_PX, MAIN_WORK_MIN_PX, STRIP_PX, abbreviateChapter, buildStructureChapters, compactExtent, isRestSegment, layoutStructure, type StructureChapter } from './structure-motif';
 import { formatPaceClock } from '../../utils/formatters';
 import {
   formatApproxTotal,
@@ -56,6 +56,18 @@ const LABEL_MIN_HEIGHT = 44;
 const LABEL_MIN_WIDTH = 32;
 // Rough width of a 12px ruler label, to tell when a set's description no longer fits under it.
 const RULER_CHAR_PX = 6.6;
+
+// The main part's paces from its slowest to its fastest step, milky gold to warm peach; one shared pace in between.
+const PACE_TONE_SLOW = [241, 219, 166];
+const PACE_TONE_FAST = [255, 173, 114];
+const PACE_TONE_EVEN = 'rgb(255, 190, 125)';
+
+/** The colour of a main-part pace label: `share` 0 for the slowest step, 1 for the fastest; null when all are equal. */
+export function paceTone(share: number | null): string {
+  if (share == null) return PACE_TONE_EVEN;
+  const mix = PACE_TONE_SLOW.map((slow, index) => Math.round(slow + (PACE_TONE_FAST[index] - slow) * Math.min(Math.max(share, 0), 1)));
+  return `rgb(${mix.join(', ')})`;
+}
 
 /** The bar's width in px once mounted (0 on the server and before the first measure). */
 function useElementWidth(ref: { current: HTMLElement | null }) {
@@ -116,19 +128,64 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
   const drawn = items.flatMap((item) => (item.kind === 'motif' ? item.steps.map((step) => step.segment) : [item.segment]));
   const blockCount = drawn.length;
   const compact = height < LABEL_MIN_HEIGHT;
-  // Every item is one chapter (a step outside the sets, or a set): the chapter says whether it is a sliver and how far it grows.
-  const plan = new Map(chapters.map((chapter) => [chapter.key, chapter]));
+  // Every item belongs to one chapter (a step outside the sets, a set, or a step of a main part without a set): the
+  // chapter says whether it is a sliver and how far it grows; a main part's steps share its growth by their length.
+  const plan = new Map<string, StructureChapter>();
+  for (const chapter of chapters) for (const member of chapter.members) plan.set(member, chapter);
+  const runOf = (key: string) => {
+    const chapter = plan.get(key);
+    return chapter && chapter.members.length > 1 ? chapter : undefined;
+  };
   const stripPx = compact ? Math.round(STRIP_PX * 0.6) : STRIP_PX;
   const isStrip = (key: string) => plan.get(key)?.strip === true;
-  const growOf = (key: string, weight: number) => plan.get(key)?.grow ?? Math.max(weight, 1);
-  const flexOf = (key: string, weight: number): CSSProperties => (isStrip(key) ? { flex: `0 0 ${stripPx}px` } : { flexGrow: growOf(key, weight), flexBasis: 0 });
+  const growOf = (key: string, weight: number) => {
+    const chapter = plan.get(key);
+    if (!chapter) return Math.max(weight, 1);
+    return chapter.members.length > 1 ? Math.max((chapter.grow * weight) / Math.max(chapter.weight, 1), 1) : chapter.grow;
+  };
   const gapPx = blockCount > 24 ? 2 : 3;
+  const runMinPx = (key: string) => (!compact && runOf(key)?.main ? MAIN_STEP_MIN_PX : 0);
+  const flexOf = (key: string, weight: number): CSSProperties => {
+    if (isStrip(key)) return { flex: `0 0 ${stripPx}px` };
+    const minPx = runMinPx(key);
+    return { flexGrow: growOf(key, weight), flexBasis: 0, ...(minPx ? { minWidth: minPx } : {}) };
+  };
+  const chapterFlex = (chapter: StructureChapter): CSSProperties => {
+    if (chapter.members.length === 1) return flexOf(chapter.key, chapter.weight);
+    const minPx = !compact && chapter.main ? chapter.members.length * MAIN_STEP_MIN_PX + gapPx * (chapter.members.length - 1) : 0;
+    return { flexGrow: chapter.grow, flexBasis: 0, ...(minPx ? { minWidth: minPx } : {}) };
+  };
   const gapClass = gapPx === 2 ? 'gap-[2px]' : 'gap-[3px]';
   const stripCount = items.filter((item) => isStrip(item.key)).length;
   const totalGrow = items.reduce((total, item) => total + (isStrip(item.key) ? 0 : growOf(item.key, item.weight)), 0) || 1;
   const growWidth = Math.max(width - stripCount * stripPx - gapPx * (items.length - 1), 0);
   // Paces sit in one row above the chart; the blocks themselves stay clean.
   const withPaces = !compact && drawn.some((segment) => Boolean(segment.paceSecondsPerKm));
+  // The main part's paces are coloured from milky (its slowest step) to peach (its fastest).
+  const mainChapter = chapters.find((chapter) => chapter.main);
+  const mainItem = mainChapter ? items.find((item) => item.key === mainChapter.key) : undefined;
+  const mainSegments = mainChapter
+    ? mainItem?.kind === 'motif' ? mainItem.steps.map((step) => step.segment) : drawn.filter((segment) => plan.get(segment.key) === mainChapter)
+    : [];
+  const mainPaces = mainSegments.filter((segment) => !isRestSegment(segment) && segment.paceSecondsPerKm).map((segment) => segment.paceSecondsPerKm as number);
+  const mainFastest = Math.min(...mainPaces);
+  const mainSlowest = Math.max(...mainPaces);
+  const toneOf = (segment: StructureSegment) => {
+    if (!mainSegments.includes(segment) || isRestSegment(segment) || !segment.paceSecondsPerKm) return undefined;
+    return paceTone(mainSlowest > mainFastest ? (mainSlowest - segment.paceSecondsPerKm) / (mainSlowest - mainFastest) : null);
+  };
+  // Under the main part, one length per block ("20′ 20′ 15′" or a round's "2′ 1′ 1′ 1′"), lined up with the blocks.
+  const mainLengths = mainChapter && !compact
+    ? mainSegments.map((segment) => ({
+      key: segment.key,
+      text: compactExtent(segment),
+      style: {
+        flexGrow: Math.max(segment.weight, 1),
+        flexBasis: 0,
+        minWidth: mainItem?.kind === 'motif' ? (isRestSegment(segment) ? MAIN_REST_MIN_PX : MAIN_WORK_MIN_PX) : MAIN_STEP_MIN_PX,
+      } as CSSProperties,
+    }))
+    : [];
   // A sliver's name is in its title only; a chapter too narrow for its name shortens it ("Warm." / "חימ׳").
   const ruler = chapters.map((chapter) => {
     const room = chapter.strip ? stripPx : (growWidth * chapter.grow) / totalGrow;
@@ -156,7 +213,9 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
     blockIndex += 1;
     const pace = segment.paceSecondsPerKm ? formatPaceClock(segment.paceSecondsPerKm) : '';
     const strip = !inMotif && isStrip(segment.key);
-    const roomy = !compact && !strip && Math.max(widthPx, minPx) >= LABEL_MIN_WIDTH;
+    const roomy = !compact && !strip && Math.max(widthPx, minPx, runMinPx(segment.key)) >= LABEL_MIN_WIDTH;
+    const height = heightPercent ?? runOf(segment.key)?.heights?.[segment.key];
+    const tone = toneOf(segment);
     return (
       <button
         key={segment.key}
@@ -182,9 +241,9 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
           show(segment.key, event.currentTarget);
         }}
       >
-        <span aria-hidden="true" className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, blockCount)}ms`, ...(heightPercent ? { height: `${heightPercent}%` } : {}) } as CSSProperties} />
+        <span aria-hidden="true" className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, blockCount)}ms`, ...(height ? { height: `${height}%` } : {}) } as CSSProperties} />
         {roomy && pace ? (
-          <span aria-hidden="true" className="g-step-pace" data-intensity={segment.intensity} data-in-motif={inMotif ? 'true' : undefined}>{pace}</span>
+          <span aria-hidden="true" className="g-step-pace" data-intensity={segment.intensity} data-in-motif={inMotif ? 'true' : undefined} data-main={tone ? 'true' : undefined} style={tone ? { color: tone } : undefined}>{pace}</span>
         ) : null}
       </button>
     );
@@ -218,7 +277,12 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
       {chapters.length > 0 ? (
         <div className={cn('g-structure-ruler mt-1.5 flex w-full min-w-0', gapClass)} data-testid="structure-ruler">
           {ruler.map(({ chapter, name }) => (
-            <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-strip={chapter.strip ? 'true' : undefined} title={[chapter.label, chapter.detail].filter(Boolean).join(' · ') || undefined} style={flexOf(chapter.key, chapter.weight)}>
+            <span key={chapter.key} data-main={chapter.main ? 'true' : undefined} data-strip={chapter.strip ? 'true' : undefined} data-lengths={chapter.main && mainLengths.some((length) => length.text) ? 'true' : undefined} title={[chapter.label, chapter.detail].filter(Boolean).join(' · ') || undefined} style={chapterFlex(chapter)}>
+              {chapter.main && mainLengths.some((length) => length.text) ? (
+                <span className={cn('g-ruler-lengths', gapClass, mainItem?.kind === 'motif' && 'px-1')} data-testid="structure-lengths">
+                  {mainLengths.map((length) => <span key={length.key} className="g-num" dir="ltr" style={length.style}>{length.text}</span>)}
+                </span>
+              ) : null}
               <span className="g-ruler-name">{name}</span>
               <span className="g-ruler-detail">{(chapter.strip ? '' : chapter.detail) || ' '}</span>
             </span>

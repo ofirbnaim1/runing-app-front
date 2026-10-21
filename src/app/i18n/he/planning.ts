@@ -224,6 +224,12 @@ export const planningHe: Dictionary = {
 
   // Scheduled workout details
   'Main set': 'סט עיקרי',
+  'Main part': 'חלק מרכזי',
+  'Progression': 'פרוגרסיה',
+  'Steady run': 'ריצה רציפה',
+  '{count} segments': '{count} מקטעים',
+  'Estimated distance and pace:': 'מרחק וקצב משוערים:',
+  '{distance} km, {pace}/km': '{distance} ק"מ, {pace}/ק"מ',
   'Linked from your watch workout': 'קושר מאימון השעון',
   'Linked manually': 'קושר ידנית',
   'Linked run': 'ריצה מקושרת',
