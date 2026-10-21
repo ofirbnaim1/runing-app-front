@@ -40,8 +40,9 @@ export default defineConfig({
       },
       includeAssets: ['favicon.ico', 'robots.txt', 'icons/apple-touch-icon.png'],
       manifest: {
-        name: 'RunningApp',
-        short_name: 'RunningApp',
+        name: "Ofir's Running Club",
+        short_name: "Ofir's Club",
+        id: '/',
         description: 'Running performance comparison platform for coaches and athletes',
         start_url: '/',
         scope: '/',

@@ -44,7 +44,7 @@ test('push always shows something, even for an empty or unreadable payload', () 
   const { handlers, shown } = loadServiceWorker();
   handlers.push({ data: null, waitUntil: () => undefined });
   assert.equal(shown.length, 1);
-  assert.equal(shown[0].title, 'RunningApp');
+  assert.equal(shown[0].title, "Ofir's Running Club");
 });
 
 test('clicking focuses an open app window and navigates it', async () => {
