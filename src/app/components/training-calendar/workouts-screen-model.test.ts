@@ -19,7 +19,7 @@ function entry(patch: Partial<WeekEntry>): WeekEntry {
   };
 }
 
-const run = (km: number) => ({ activityId: `r${km}`, km, seconds: km * 300, pace: '5:00', compliancePercent: null });
+const run = (km: number) => ({ activityId: `r${km}`, km, seconds: km * 300, pace: '5:00', avgHr: null, compliancePercent: null });
 
 function day(dayKey: string, entries: WeekEntry[], isToday = false): WeekDay {
   return { dayKey, weekdayIndex: 0, isToday, isPast: false, entries, isRest: entries.length === 0 };
@@ -54,14 +54,15 @@ test('rings count planned workouts only; unplanned km is apart and remaining nev
       day('2026-10-17', [entry({ state: 'cancelled', plannedKm: 30 })]),
     ],
   });
-  assert.equal(rings.doneKm, 19.1);
+  assert.equal(rings.doneKm, 21.2);
   assert.equal(rings.plannedKm, 48);
-  assert.equal(rings.sessions, 4);
-  assert.equal(rings.doneSessions, 2);
+  assert.equal(rings.sessions, 5);
+  assert.equal(rings.plannedSessions, 4);
+  assert.equal(rings.doneSessions, 3);
   assert.equal(rings.keySessions, 3);
   assert.equal(rings.doneKey, 1);
   assert.equal(rings.unplannedKm, 2.1);
-  assert.equal(rings.remainingKm, 28.9);
+  assert.equal(rings.remainingKm, 26.8);
   assert.equal(rings.firstWorkoutToday, false);
   assert.equal(ringFraction(60, 50), 1);
   assert.equal(ringFraction(1, 0), 0);

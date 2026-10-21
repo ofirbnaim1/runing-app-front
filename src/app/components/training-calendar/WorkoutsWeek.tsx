@@ -1,3 +1,4 @@
+import { Heart } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
 import { getLocale, t } from '../../i18n/i18n.ts';
@@ -52,7 +53,7 @@ function Num({ children }: { children: ReactNode }) {
   return <bdi dir="ltr" className="g-num">{children}</bdi>;
 }
 
-/** One line of facts: what was run, else what is planned ("~" marks an estimate). */
+/** One line of facts: the whole run (km · pace · heart rate), else what is planned ("~" marks an estimate). */
 export function EntryFacts({ entry }: { entry: WeekEntry }) {
   const run = entry.actual;
   const parts: ReactNode[] = [];
@@ -63,6 +64,13 @@ export function EntryFacts({ entry }: { entry: WeekEntry }) {
       : <span key="km"><Num>{km}</Num> {t('km')}</span>);
     const pace = run.pace ? formatPaceText(run.pace) : '';
     if (pace && pace !== EMPTY_METRIC) parts.push(<Num key="pace">{pace}</Num>);
+    if (run.avgHr) {
+      parts.push(
+        <span key="hr" className="g-tl-hr" data-entry-hr>
+          <Heart aria-hidden="true" className="h-3.5 w-3.5" /><Num>{String(run.avgHr)}</Num><span className="sr-only">{t('bpm')}</span>
+        </span>,
+      );
+    }
   } else {
     if (entry.plannedKm && entry.plannedKm > 0) parts.push(<span key="km"><Num>{`~${kmText(entry.plannedKm)}`}</Num> {t('km')}</span>);
     if (entry.plannedSeconds && entry.plannedSeconds > 0) parts.push(<Num key="time">{`~${formatDuration(entry.plannedSeconds)}`}</Num>);
@@ -93,10 +101,10 @@ function Ring({ fraction, color }: { fraction: number; color: string }) {
   );
 }
 
-/** Three soft rings: planned km, planned workouts and key workouts. Unplanned km is shown apart, never in a ring. */
+/** Three soft rings: all km of the week, all runs (planned and unplanned) and key workouts. */
 export function WeekRings({ week }: { week: AthleteWeek }) {
   const rings = buildWeekRings(week);
-  if (rings.sessions === 0) {
+  if (rings.plannedSessions === 0) {
     return (
       <p className="g-ring-foot m-0" data-testid="week-rings-empty">
         {t('Nothing planned yet')}
@@ -106,8 +114,6 @@ export function WeekRings({ week }: { week: AthleteWeek }) {
   }
   const foot: string[] = [];
   if (rings.firstWorkoutToday) foot.push(t('Your first workout is today'));
-  if (rings.unplannedKm > 0) foot.push(t('+{km} km unplanned', { km: kmText(rings.unplannedKm) }));
-  if (!rings.firstWorkoutToday && rings.remainingKm > 0) foot.push(t('{km} km to go', { km: kmText(rings.remainingKm) }));
   return (
     <div data-testid="week-rings">
       <div className="g-rings" role="list" aria-label={t('Week progress')}>
@@ -119,7 +125,7 @@ export function WeekRings({ week }: { week: AthleteWeek }) {
         <div role="listitem">
           <Ring fraction={ringFraction(rings.doneSessions, rings.sessions)} color={RING_COLORS[1]} />
           <b><Num>{`${rings.doneSessions} / ${rings.sessions}`}</Num></b>
-          <small>{t('Workouts')}</small>
+          <small>{t('Runs')}</small>
         </div>
         <div role="listitem">
           <Ring fraction={ringFraction(rings.doneKey, rings.keySessions)} color={RING_COLORS[2]} />

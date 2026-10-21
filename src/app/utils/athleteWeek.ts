@@ -16,6 +16,8 @@ export type WeekEntryActual = {
   seconds: number;
   /** "5:12" style text from the run, '' when unknown. */
   pace: string;
+  /** Average heart rate of the run, null when unknown. */
+  avgHr: number | null;
   compliancePercent: number | null;
 };
 
@@ -146,14 +148,16 @@ function stateOf(item: AthleteWorkoutListItemDto, dayKey: string, todayKey: stri
 }
 
 function toActual(run: WorkoutSummaryListItemDto): WeekEntryActual {
-  const km = positive(run.actualRunDistanceKm) ?? positive(run.totalDistanceKm) ?? 0;
-  const seconds = positive(run.actualRunDurationSeconds) ?? positive(run.totalTimeSeconds) ?? 0;
+  // The whole run, warm-up to cool-down: the main-part figures are for the analysis screens only.
+  const km = positive(run.totalDistanceKm) ?? positive(run.actualRunDistanceKm) ?? 0;
+  const seconds = positive(run.totalTimeSeconds) ?? positive(run.actualRunDurationSeconds) ?? 0;
   const score = run.complianceScore;
   return {
     activityId: run.activityId,
     km,
     seconds,
     pace: (run.avgPace || '').trim(),
+    avgHr: positive(run.avgHr) ? Math.round(run.avgHr) : null,
     compliancePercent: typeof score === 'number' && Number.isFinite(score) ? Math.round(Math.min(Math.max(score, 0), 1) * 100) : null,
   };
 }

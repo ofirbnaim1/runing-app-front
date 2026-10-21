@@ -87,7 +87,7 @@ function item(overrides: Partial<CalendarWorkoutItem> & { id: string }): Calenda
     comparisonAvailable: false,
     origin: 'garmin',
     executionStatus: null,
-    compliancePercent: null,
+    avgHr: null, compliancePercent: null,
     targetSummary: '',
     ...overrides,
   };
