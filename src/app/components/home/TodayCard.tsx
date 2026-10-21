@@ -3,9 +3,10 @@ import { AlertCircle, ChevronRight, Footprints, Heart, Link2, Loader2, MoonStar,
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../../api/contracts';
 import { EMPTY_METRIC, formatDistanceValue, formatDuration, formatPace } from '../../utils/formatters';
 import type { DeliveryStatusUi } from '../../utils/garminDelivery';
-import { buildWaveBars, type StepBarSegment } from '../../utils/homeGlass';
+import type { StepBarSegment } from '../../utils/homeGlass';
 import type { NextUp, TodayOverview, TodayPlanItem, TodayRunRow } from '../../utils/homeToday';
 import { buildExecution } from '../../utils/planScores';
+import { blockRiseDelay } from '../planning/WorkoutStructureBar';
 import { CardHeader, CardHeaderAction, GlassCard, StatusChip } from '../glass';
 import { PLAN_SCORE_TEXT_CLASS } from '../PlanScores';
 import { cn } from '../ui/utils';
@@ -56,15 +57,20 @@ function waveLabel(segments: StepBarSegment[]) {
 }
 
 /**
- * The workout as a voice-note wave: about one bar per minute, taller when harder. After the run the
- * same wave is "played" (lilac). A rest day gets a calm, breathing line instead.
+ * The workout as step blocks, one block a step in the app's block language (`.g-step-fill`): amber and full height when
+ * hard, lilac at 40% when easy, periwinkle at 18% for recovery, as wide as the step is long. After the run the same
+ * blocks are "played" (lilac). A rest day gets a calm, breathing line instead.
  */
-function Wave({ segments, played = false }: { segments: StepBarSegment[]; played?: boolean }) {
-  const bars = buildWaveBars(segments);
-  if (bars.length === 0) return null;
+function TodayBlocks({ segments, played = false }: { segments: StepBarSegment[]; played?: boolean }) {
+  const steps = segments.filter((segment) => segment.seconds > 0);
+  if (steps.length === 0) return null;
   return (
-    <div className="g-wave" data-played={played ? 'true' : undefined} role="img" aria-label={waveLabel(segments)} data-testid="today-step-bar">
-      {bars.map((intensity, index) => <span key={index} data-intensity={intensity} style={{ '--i': index } as CSSProperties} />)}
+    <div className="g-today-blocks" data-dense={steps.length > 24 ? 'true' : undefined} data-played={played ? 'true' : undefined} role="img" aria-label={waveLabel(segments)} data-testid="today-step-bar">
+      {steps.map((segment, index) => (
+        <span key={segment.key} style={{ flexGrow: segment.seconds }}>
+          <span className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, steps.length)}ms` } as CSSProperties} />
+        </span>
+      ))}
     </div>
   );
 }
@@ -233,7 +239,7 @@ function PlanRow({ item, primary, stepSegments, onOpenWorkout, canOpenWorkout }:
           </div>
           {distanceKm > 0 ? <BigNumber value={formatDistanceValue(distanceKm)} unit={t('km')} /> : null}
         </div>
-        <Wave segments={stepSegments} />
+        <TodayBlocks segments={stepSegments} />
       </div>
     );
   }
@@ -376,7 +382,7 @@ export function TodayCard({
               </div>
               {score ? <BigNumber value={score.value} unit={score.unit} className={PLAN_SCORE_TEXT_CLASS[score.tone]} /> : null}
             </div>
-            {singleRun ? <Wave segments={stepSegments} played /> : null}
+            {singleRun ? <TodayBlocks segments={stepSegments} played /> : null}
             {overview.runs.length > 1 ? <RunTimeline runs={overview.runs} onOpen={onOpenResult} /> : null}
             {(rateId && onRate) || overview.next ? (
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
