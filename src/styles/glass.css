@@ -2284,6 +2284,13 @@ input[type='date'] {
   .g-today-blocks[data-dense] { gap: 2px; }
   .g-today-blocks > span { display: flex; min-width: 3px; height: 100%; flex-basis: 0; align-items: flex-end; }
   .g-today-blocks .g-step-fill { border-radius: 5px 5px 2px 2px; }
+  .g-today-blocks > .g-motif { height: 100%; min-width: 14px; }
+  .g-today-blocks .g-motif > span { display: flex; min-width: 3px; height: 100%; flex-basis: 0; align-items: flex-end; }
+  .g-today-blocks[data-played] .g-motif { background: rgba(229, 160, 255, 0.08); border-color: rgba(229, 160, 255, 0.3); }
+  .g-today-names { gap: 3px; }
+  .g-today-names[data-dense] { gap: 2px; }
+  .g-today-names[data-played] > span[data-main='true'] { border-top-color: rgba(201, 139, 255, 0.8); }
+  .g-today-names[data-played] > span[data-main='true'] .g-ruler-name { color: #f0d4ff; }
   .g-today-blocks[data-played] .g-step-fill[data-intensity='hard'] { background: linear-gradient(180deg, #f9d6ff 0%, #c98bff 100%); }
   .g-today-blocks[data-played] .g-step-fill[data-intensity='easy'] { background: rgba(229, 160, 255, 0.48); }
   .g-today-blocks[data-played] .g-step-fill[data-intensity='recovery'] { background: rgba(229, 160, 255, 0.24); }

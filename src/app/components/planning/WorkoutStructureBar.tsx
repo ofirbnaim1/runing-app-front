@@ -70,7 +70,7 @@ export function paceTone(share: number | null): string {
 }
 
 /** The bar's width in px once mounted (0 on the server and before the first measure). */
-function useElementWidth(ref: { current: HTMLElement | null }) {
+export function useElementWidth(ref: { current: HTMLElement | null }) {
   const [width, setWidth] = useState(0);
   useEffect(() => {
     const element = ref.current;

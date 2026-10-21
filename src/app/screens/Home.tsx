@@ -5,6 +5,7 @@ import { HomeWeekStrip } from '../components/home/HomeWeekStrip';
 import { NearestGoalCard } from '../components/home/NearestGoalCard';
 import { RecentRunsCard } from '../components/home/RecentRunsCard';
 import { TodayCard } from '../components/home/TodayCard';
+import { summarizeWorkoutStructure } from '../components/planning/builder-structure';
 import { fetchUnreadWorkoutThreads } from '../api/workout-threads';
 import { buildUnreadIndex } from '../utils/workoutThread';
 import type {
@@ -253,6 +254,7 @@ export function Home() {
   const weekProgress = buildWeekProgress({ doneKm: weekRing.value, totalKm: weekRing.max, mileage: dashboard.weeklyMileage, todayKey });
   const weekStrip = buildWeekStrip({ weekStart: weeklyTotals.startDate, todayKey, workouts: athleteWorkouts, mileage: dashboard.weeklyMileage });
   const stepSegments = buildStepBarSegments(todayWorkoutDetail?.resolvedSteps);
+  const stepStructure = summarizeWorkoutStructure(todayWorkoutDetail?.resolvedSteps ?? []).segments;
   const todayDelivery = todayAssignedWorkoutId && todayWorkoutDetail ? resolveDeliveryStatusUi(todayWorkoutDetail, { audience: 'athlete' }) : null;
   const recentWorkouts = dashboard.recentWorkouts.filter((workout) => Boolean(workout.activityId)).slice(0, RECENT_RUNS_ON_HOME);
   // B14-lite: ask about the newest run of the last 48 hours until the athlete rates it.
@@ -389,6 +391,7 @@ export function Home() {
             loadState={workoutsFailed && todayOverview.runs.length === 0 ? 'error' : 'ready'}
             onRetry={() => void loadDashboard()}
             stepSegments={stepSegments}
+            stepStructure={stepStructure}
             delivery={todayDelivery}
             onOpenWorkout={handleOpenWorkout}
             onOpenResult={handleOpenTodayResult}
