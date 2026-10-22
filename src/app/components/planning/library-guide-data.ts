@@ -81,6 +81,7 @@ const INTENSITY_HINTS: Readonly<Record<VdotTarget, string>> = {
   vdot_half: tk('The pace of a half marathon, between marathon and threshold pace.'),
   vdot_threshold: tk('A comfortably hard pace the athlete can hold for about an hour.'),
   vdot_10k: tk('The pace of a 10K race, between threshold and interval pace.'),
+  vdot_5k: tk('The pace of a 5K race, between 10K and interval pace.'),
   vdot_interval: tk('Hard repeats of up to five minutes, close to the maximal aerobic effort.'),
   vdot_repetition: tk('Fast, short repeats with long recoveries, for speed and form.'),
 };

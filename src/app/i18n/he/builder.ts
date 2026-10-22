@@ -87,6 +87,7 @@ export const builderHe: Dictionary = {
   Marathon: 'מרתון',
   Threshold: 'סף',
   '10K pace': 'קצב 10K',
+  '5K pace': 'קצב 5K',
   Interval: 'אינטרוולים',
   Repetition: 'חזרות מהירות',
   'VDOT {label}': 'VDOT {label}',

@@ -12,7 +12,7 @@ import {
   formatPace,
   type StepCalculatedSummary,
 } from './workout-step-utils';
-import { formatVdotTargetLabel, isVdotTarget } from './vdot-targets';
+import { formatVdotTargetLabel, parseVdotTarget } from './vdot-targets';
 
 type Props = {
   steps: WorkoutStep[];
@@ -32,7 +32,7 @@ function label(step: WorkoutStep, summary: StepCalculatedSummary) {
 function line(step: WorkoutStep, summary: StepCalculatedSummary, depth = 0): ReactNode {
   const duration = step.durationValue && step.durationUnit ? formatValueWithUnit(step.durationValue, step.durationUnit) : t('Open');
   const resolved = step as Partial<ResolvedWorkoutStep>;
-  const vdotTarget = isVdotTarget(resolved.targetKind) ? resolved.targetKind : (isVdotTarget(step.plannedNotes) ? step.plannedNotes : null);
+  const vdotTarget = parseVdotTarget(step.plannedNotes) ? step.plannedNotes : (parseVdotTarget(resolved.targetKind) ? resolved.targetKind : null);
   const target = vdotTarget ? formatVdotTargetLabel(vdotTarget) : formatCoachTargetDisplay(step.plannedNotes || '');
   const pace = summary.resolvedPaceSecondsPerKm ? formatPace(summary.resolvedPaceSecondsPerKm) : (vdotTarget ? t('Pace unavailable') : '—');
   const distance = summary.finalDistanceMeters > 0 ? formatDistance(summary.finalDistanceMeters) : '—';
