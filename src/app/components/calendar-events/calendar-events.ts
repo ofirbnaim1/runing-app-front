@@ -280,3 +280,38 @@ export function upcomingEvents<T extends Pick<CalendarEvent, 'date' | 'endDate' 
     .sort((a, b) => a.date.localeCompare(b.date) || a.title.localeCompare(b.title))
     .slice(0, limit);
 }
+
+/** Last-day presets of the athlete's "I won't be available" sheet. */
+export type AwayEnd = 'day' | 'weekend' | 'week' | 'other';
+export const AWAY_END_PRESETS: ReadonlyArray<Exclude<AwayEnd, 'other'>> = ['day', 'weekend', 'week'];
+/** Reason chips; the chosen reason is saved (translated) as the event title, so the coach reads it as is. */
+export const AWAY_REASONS = ['Vacation', 'Sick', 'Injury', 'Work'] as const;
+
+/** day = the same day, weekend = the Saturday of its week (weeks start on Sunday), week = seven days. */
+export function awayEndDate(start: string, preset: Exclude<AwayEnd, 'other'>): string {
+  if (preset === 'day') return start;
+  if (preset === 'week') return addDays(start, 6);
+  return addDays(start, 6 - new Date(utcDay(start)).getUTCDay());
+}
+
+/** The preset a span matches (the earliest one when several do), else 'other'. */
+export function awayEndPreset(start: string, end: string): AwayEnd {
+  const last = end && end > start ? end : start;
+  return AWAY_END_PRESETS.find((preset) => awayEndDate(start, preset) === last) ?? 'other';
+}
+
+/** Days from the first to the last day, both included. */
+export function awayDayCount(start: string, end: string): number {
+  return end && end > start ? daysBetween(start, end) + 1 : 1;
+}
+
+/** The days of `days` inside the span, sorted and without repeats. */
+export function daysInSpan(days: readonly string[], start: string, end: string): string[] {
+  const last = end && end > start ? end : start;
+  return [...new Set(days.filter((day) => day >= start && day <= last))].sort();
+}
+
+/** The unavailable events among the events of one day. */
+export function awayEventsOn<T extends Pick<CalendarEvent, 'type'>>(events: readonly T[] | undefined): T[] {
+  return (events ?? []).filter((event) => event.type === 'unavailable');
+}

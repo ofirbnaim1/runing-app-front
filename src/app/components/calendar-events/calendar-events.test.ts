@@ -18,6 +18,11 @@ import {
   isEventForAthlete,
   nextRace,
   upcomingEvents,
+  awayDayCount,
+  awayEndDate,
+  awayEndPreset,
+  awayEventsOn,
+  daysInSpan,
   validateEventForm,
 } from './calendar-events.ts';
 
@@ -153,4 +158,27 @@ test('editing starts from the event; upcoming keeps what has not ended, soonest 
   ];
   assert.deepEqual(upcomingEvents(list, '2026-10-16').map((item) => item.eventId), ['running', 'a', 'b']);
   assert.deepEqual(upcomingEvents(list, '2026-10-16', 2).map((item) => item.eventId), ['running', 'a']);
+});
+
+test('away end presets follow a Sunday-first week', () => {
+  // 2026-10-22 is a Thursday.
+  assert.equal(awayEndDate('2026-10-22', 'day'), '2026-10-22');
+  assert.equal(awayEndDate('2026-10-22', 'weekend'), '2026-10-24');
+  assert.equal(awayEndDate('2026-10-22', 'week'), '2026-10-28');
+  assert.equal(awayEndDate('2026-10-24', 'weekend'), '2026-10-24');
+  assert.equal(awayEndPreset('2026-10-22', ''), 'day');
+  assert.equal(awayEndPreset('2026-10-22', '2026-10-24'), 'weekend');
+  assert.equal(awayEndPreset('2026-10-22', '2026-10-28'), 'week');
+  assert.equal(awayEndPreset('2026-10-22', '2026-10-30'), 'other');
+  // On a Saturday the same day is both "one day" and "end of the week": the first preset wins.
+  assert.equal(awayEndPreset('2026-10-24', '2026-10-24'), 'day');
+});
+
+test('away day count and the planned days inside a span', () => {
+  assert.equal(awayDayCount('2026-10-22', ''), 1);
+  assert.equal(awayDayCount('2026-10-22', '2026-10-25'), 4);
+  assert.deepEqual(daysInSpan(['2026-10-26', '2026-10-22', '2026-10-21', '2026-10-22', '2026-10-25'], '2026-10-22', '2026-10-25'), ['2026-10-22', '2026-10-25']);
+  assert.deepEqual(daysInSpan(['2026-10-22'], '2026-10-22', ''), ['2026-10-22']);
+  assert.deepEqual(awayEventsOn([event({ type: 'race' }), event({ type: 'unavailable', eventId: 'u' })]).map((item) => item.eventId), ['u']);
+  assert.deepEqual(awayEventsOn(undefined), []);
 });

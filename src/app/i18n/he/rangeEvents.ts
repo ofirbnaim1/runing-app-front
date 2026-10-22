@@ -1,4 +1,5 @@
 import type { Dictionary } from '../i18n.ts';
+import { gendered } from './gendered.ts';
 
 // Hebrew strings for shifting / deleting a date range and for calendar events (races, notes,
 // unavailable spans). Keys are the English source strings; a plural entry is keyed by its `other` form.
@@ -121,4 +122,25 @@ export const rangeEventsHe: Dictionary = {
   "{count} days ahead": { one: "בעוד יום", two: "בעוד יומיים", other: "בעוד {count} ימים" },
   "In one week": "בעוד שבוע",
   "{count} weeks ahead": { one: "בעוד שבוע", two: "בעוד שבועיים", other: "בעוד {count} שבועות" },
+  // The athlete's "I won't be available" sheet on the Workouts screen.
+  "I won't be available": gendered('לא אהיה זמין', 'לא אהיה זמינה', 'לא אהיה זמין/ה'),
+  "Your coach will see these days on their calendar": "המאמן יראה את הימים האלה בלוח שלו",
+  "One day": "יום אחד",
+  "Until the end of the week": "עד סוף השבוע",
+  "A week": "שבוע",
+  "Another date…": "תאריך אחר…",
+  Vacation: "חופשה",
+  Sick: "מחלה",
+  Injury: "פציעה",
+  Work: "עבודה",
+  "Other…": "אחר…",
+  "Delete these days? Your coach will see you as available again.": gendered(
+    'למחוק את הימים? המאמן יראה שוב שאתה זמין.',
+    'למחוק את הימים? המאמן יראה שוב שאת זמינה.',
+    'למחוק את הימים? המאמן יראה שוב שאת/ה זמין/ה.',
+  ),
+  "There are planned workouts on {days}. They stay on the calendar and your coach decides what to do with them.": {
+    one: "יש אימון מתוכנן ב־{days}. הוא יישאר בלוח, והמאמן יחליט מה לעשות איתו.",
+    other: "יש אימונים מתוכננים ב־{days}. הם יישארו בלוח, והמאמן יחליט מה לעשות איתם.",
+  },
 };

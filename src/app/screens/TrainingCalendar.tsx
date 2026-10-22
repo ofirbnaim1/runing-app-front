@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { CalendarOff } from 'lucide-react';
 import { getAthletePlannedWorkoutDetail } from '../api/coach';
 import { toApiError } from '../api/client';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
 import type { AssignedWorkout } from '../api/planning-contracts';
+import type { CalendarEvent } from '../api/range-events-contracts';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
 import { DateNavigator, GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader, SegmentedControl } from '../components/glass';
 import {
@@ -32,7 +34,8 @@ import { withBackNavigation } from '../navigation/backNavigation';
 import { t, tk } from '../i18n/i18n.ts';
 import { withCurrentSearch } from '../utils/urlState';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
-import { groupEventsByDay } from '../components/calendar-events/calendar-events';
+import { eventLastDay, groupEventsByDay } from '../components/calendar-events/calendar-events';
+import { AwayDaysSheet } from '../components/calendar-events/AwayDaysSheet';
 import { GlassCard } from '../components/glass';
 import type { WeekEntry } from '../utils/athleteWeek';
 
@@ -76,6 +79,8 @@ export function TrainingCalendar() {
   const [error, setError] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
   const [details, setDetails] = useState<Record<string, AssignedWorkout>>({});
+  // The "I won't be available" sheet: null closed, 'new' adds, an event edits it.
+  const [awaySheet, setAwaySheet] = useState<CalendarEvent | 'new' | null>(null);
 
   const updateUrl = (patch: Partial<CalendarUrlState>) => {
     setSearchParams(
@@ -148,7 +153,7 @@ export function TrainingCalendar() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [athleteEmail, isAthlete, isList, todayKey, fetchKey, reloadToken]);
 
-  // Race days of the visible range get a flag on their month day.
+  // Race days of the visible range get a flag on their month day; unavailable days get stripes.
   const eventSource = athleteEmail && isAthlete ? { role: 'athlete' as const } : null;
   const rangeEvents = useCalendarEvents(eventSource, fetchWindow.dateFrom, fetchWindow.dateTo);
   const eventsByDay = useMemo(
@@ -165,6 +170,20 @@ export function TrainingCalendar() {
     [rangeStartKey, rangeEndKey, todayKey, rangeData.planned, rangeData.runs],
   );
   const selectedWeek = findWeekOfDay(weeks, selectedDate) ?? weeks[0];
+  const weekAway = useMemo(() => {
+    const first = selectedWeek?.days[0]?.dayKey ?? '';
+    const last = selectedWeek?.days[selectedWeek.days.length - 1]?.dayKey ?? '';
+    return rangeEvents.events
+      .filter((event) => event.type === 'unavailable' && event.date <= last && eventLastDay(event) >= first)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [rangeEvents.events, selectedWeek]);
+  // Days with a workout still to run, for the warning in the away sheet.
+  const plannedDays = useMemo(
+    () => weeks.flatMap((week) => week.days)
+      .filter((day) => day.entries.some((entry) => entry.state === 'upcoming' || entry.state === 'today'))
+      .map((day) => day.dayKey),
+    [weeks],
+  );
   const todayDay = findDay(weeks, todayKey);
 
   // The coach's note on today's card needs the planned-workout detail: fetched for today, shown as it arrives.
@@ -272,18 +291,41 @@ export function TrainingCalendar() {
           value={viewMode}
           onChange={handleViewModeChange}
         />
-        {isList ? null : (
-          <DateNavigator
-            label={rangeLabel}
-            onPrev={handlePreviousRange}
-            onNext={handleNextRange}
-            onToday={handleToday}
-            isCurrent={isCurrentPeriod && selectedDate === todayKey}
-            prevLabel={gridMode === 'month' ? t('Previous month') : t('Previous week')}
-            nextLabel={gridMode === 'month' ? t('Next month') : t('Next week')}
-          />
-        )}
+        <div className="flex min-w-0 items-center gap-2">
+          {isList ? null : (
+            <DateNavigator
+              label={rangeLabel}
+              onPrev={handlePreviousRange}
+              onNext={handleNextRange}
+              onToday={handleToday}
+              isCurrent={isCurrentPeriod && selectedDate === todayKey}
+              prevLabel={gridMode === 'month' ? t('Previous month') : t('Previous week')}
+              nextLabel={gridMode === 'month' ? t('Next month') : t('Next week')}
+            />
+          )}
+          {/* Last in the row: the far left in Hebrew, in every view. */}
+          <button
+            type="button"
+            className="g-icon-btn g-away-btn"
+            onClick={() => setAwaySheet('new')}
+            aria-label={t("I won't be available")}
+            title={t("I won't be available")}
+            data-testid="away-days-button"
+          >
+            <CalendarOff aria-hidden="true" />
+          </button>
+        </div>
       </div>
+
+      <AwayDaysSheet
+        open={awaySheet !== null}
+        onOpenChange={(next) => { if (!next) setAwaySheet(null); }}
+        event={awaySheet && awaySheet !== 'new' ? awaySheet : null}
+        initialDate={selectedDate < todayKey ? todayKey : selectedDate}
+        plannedDays={plannedDays}
+        onSaved={rangeEvents.applySaved}
+        onDeleted={rangeEvents.applyDeleted}
+      />
 
       {isList ? (
         <Workouts embedded />
@@ -301,7 +343,13 @@ export function TrainingCalendar() {
                 </GlassCard>
               ) : null}
               {selectedWeek && !loading ? (
-                <WeekTimeline week={selectedWeek} details={details} onOpenPlan={openPlan} onOpenRun={openRun} />
+                <WeekTimeline week={selectedWeek}
+                  details={details}
+                  onOpenPlan={openPlan}
+                  onOpenRun={openRun}
+                  away={weekAway}
+                  onOpenAway={setAwaySheet}
+                />
               ) : null}
             </div>
           ) : (
@@ -320,6 +368,7 @@ export function TrainingCalendar() {
                 onSelectDay={handleSelectDay}
                 onOpenPlan={openPlan}
                 onOpenRun={openRun}
+                onOpenAway={setAwaySheet}
               />
             </div>
           )}
