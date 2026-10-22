@@ -527,4 +527,11 @@ export const coachHe: Dictionary = {
   "Paint it on the board": "שיבוץ במכחול על הלוח",
   "Week with it": "השבוע איתו",
   "No paces yet": "אין עדיין קצבים",
+  "Quick edit for {name} only": "עריכה מהירה ל{name} בלבד",
+  "One less": "אחת פחות",
+  "One more": "אחת יותר",
+  "{count} repeats": "{count} חזרות",
+  "{name}: {value} for {athlete}": "{name}: {value} ל{athlete}",
+  "{name}: back to {value}": "{name}: חזר ל{value}",
+  "Could not save {name}: {message}": "לא ניתן היה לשמור את {name}: {message}",
 };

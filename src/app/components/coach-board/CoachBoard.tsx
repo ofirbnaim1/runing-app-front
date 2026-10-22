@@ -77,7 +77,8 @@ import {
   templateContentPayload,
   type BoardMenuAction,
 } from './board-actions';
-import { replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
+import { canEditAssignmentContent, replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
+import { applyQuickEdit, describeQuickEdit, findQuickEdit, nextQuickValue, renameForQuickEdit } from './quick-edit';
 import { useWeekAutofill } from './useWeekAutofill';
 import { ApproveBar, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
@@ -437,6 +438,48 @@ export function CoachBoard({
       setActionBusy(false);
     }
   }, [onAssignmentsChange, onReload, owner, prefs.markUsed, showToast]);
+
+  // E3: "+ / −" in the hover preview: one repeat more or less (or a longer/shorter main run), for this athlete only.
+  const quickEdit = useCallback(async (assignment: AssignedWorkout, direction: 1 | -1, athleteName: string) => {
+    const steps = assignment.resolvedSteps ?? [];
+    const edit = findQuickEdit(steps);
+    const next = edit ? nextQuickValue(edit, direction) : null;
+    const nextSteps = edit ? applyQuickEdit(steps, edit, direction) : null;
+    if (!edit || next == null || !nextSteps) return;
+    const before = assignment;
+    const payload = {
+      ...assignmentContentPayload(assignment, owner),
+      name: renameForQuickEdit(assignment.name, edit, next),
+      code: renameForQuickEdit(assignment.code ?? '', edit, next),
+      steps: nextSteps,
+    };
+    // Shown at once; the server copy (with fresh estimates) replaces it.
+    onAssignmentsChange((current) => mergeAssignment(current, { ...assignment, name: payload.name, code: payload.code, resolvedSteps: nextSteps }));
+    try {
+      const updated = await updateAssignmentContent(assignment.assignedWorkoutId, payload);
+      onAssignmentsChange((current) => (updated?.assignedWorkoutId ? mergeAssignment(current, updated) : current));
+      const value = describeQuickEdit({ ...edit, value: next });
+      showToast({
+        message: t('{name}: {value} for {athlete}', { name: payload.name, value, athlete: athleteName }),
+        tone: 'success',
+        onUndo: () => {
+          setToast((current) => (current ? { ...current, busy: true } : current));
+          updateAssignmentContent(before.assignedWorkoutId, assignmentContentPayload(before, owner))
+            .then((restored) => {
+              onAssignmentsChange((current) => (restored?.assignedWorkoutId ? mergeAssignment(current, restored) : mergeAssignment(current, before)));
+              showToast({ message: t('{name}: back to {value}', { name: before.name, value: describeQuickEdit(edit) }), tone: 'success' });
+            })
+            .catch((err) => {
+              showToast({ message: t('Could not undo: {message}', { message: toApiError(err).message }), tone: 'error' });
+              onReload();
+            });
+        },
+      });
+    } catch (err) {
+      onAssignmentsChange((current) => mergeAssignment(current, before));
+      showToast({ message: t('Could not save {name}: {message}', { name: before.name, message: toApiError(err).message }), tone: 'error' });
+    }
+  }, [onAssignmentsChange, onReload, owner, showToast]);
 
   const duplicateWorkout = useCallback(async (assignment: AssignedWorkout, date: string) => {
     const source = duplicateSource(assignment);
@@ -915,6 +958,9 @@ export function CoachBoard({
                                 athleteName={row.name}
                                 onAction={(action) => runMenuAction(action, chip.assignment)}
                                 previewEnabled={isDesktop && !isActive() && !drag}
+                                onQuickEdit={chip.date >= today && canEditAssignmentContent(chip.assignment)
+                                  ? (direction) => void quickEdit(chip.assignment, direction, row.name)
+                                  : undefined}
                               />
                             ))}
                             {cellGhosts.length > 0 ? (
@@ -1183,6 +1229,8 @@ type BoardChipButtonProps = {
   onAction: (action: BoardMenuAction) => void;
   /** Hover preview on a mouse; off while dragging and on touch screens. */
   previewEnabled: boolean;
+  /** E3: "+ / −" in the preview, for an editable workout today or later. */
+  onQuickEdit?: (direction: 1 | -1) => void;
 };
 
 function BoardChipButton({
@@ -1198,6 +1246,7 @@ function BoardChipButton({
   athleteName,
   onAction,
   previewEnabled,
+  onQuickEdit,
 }: BoardChipButtonProps) {
   const [hovered, setHovered] = useState(false);
   const ref = useTouchDragGuard<HTMLButtonElement>(isDragging);
@@ -1261,7 +1310,7 @@ function BoardChipButton({
           dir="rtl"
           className="g-solid z-[65] w-72 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
         >
-          <BoardChipPreview assignment={assignment} athleteName={athleteName} statusLabel={chip.statusLabel} />
+          <BoardChipPreview assignment={assignment} athleteName={athleteName} statusLabel={chip.statusLabel} onQuickEdit={onQuickEdit} />
         </HoverCard.Content>
       </HoverCard.Portal>
      </HoverCard.Root>
