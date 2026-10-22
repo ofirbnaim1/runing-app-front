@@ -9,6 +9,7 @@ import {
   isWorkoutType,
   normalizeCodeText,
   inferWorkoutTypeFromName,
+  liveWorkoutCode,
   workoutTypePrefix,
 } from './workout-code.ts';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
@@ -192,4 +193,15 @@ test('the total matches the Summary card: distances plus timed steps with a fixe
   ];
   assert.equal(generateWorkoutCode('intervals', steps), 'INTV·4×(400+60s+1K+60s+400+4m)·~12.2KM');
   assert.equal(generateWorkoutCode('tempo', [minutes(10, 'warmup'), paced(20, '4:00'), minutes(10, 'cooldown')]), 'TMPO·20m·~5.0KM');
+});
+test('liveWorkoutCode refreshes a generated code and keeps a hand-written one', () => {
+  const steps = [minutes(15, 'warmup'), repeat(5, [meters(1500, 'interval'), seconds(90, 'recovery')]), km(2, 'cooldown')];
+  const name = 'Intervals 1500*5';
+  const generated = generateWorkoutCode('intervals', steps, name);
+  assert.equal(liveWorkoutCode({ code: '', workoutType: 'intervals', steps, name }), generated);
+  const stale = generated.replace(/~?\d+\.\dKM$/, '~99.9KM');
+  assert.notEqual(stale, generated);
+  assert.equal(liveWorkoutCode({ code: stale, workoutType: 'intervals', steps, name }), generated);
+  assert.equal(liveWorkoutCode({ code: 'MY · TRACK', workoutType: 'intervals', steps, name }), 'MY · TRACK');
+  assert.equal(liveWorkoutCode({ code: 'KEEP', steps: [] }), 'KEEP');
 });

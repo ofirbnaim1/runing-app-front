@@ -1,5 +1,5 @@
 import { AppSelect } from '../glass';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -10,6 +10,8 @@ import {
 } from '../ui/dialog';
 import { PlanningNotice, WorkoutSummaryPanel } from './WorkoutStructureBar';
 import { BasicWorkoutStepEditor } from './BasicWorkoutStepEditor';
+import { BuilderPaceContext, type BuilderPaceAthlete } from './builder-pace-preview';
+import { convertFixedPaces, hasFixedPace } from './convert-relative';
 import { RunAveragePace } from './RunAveragePace';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
 import { WORKOUT_TYPE_LABELS, customFolderOptions, type FolderOption } from './library-folders';
@@ -55,6 +57,8 @@ type WorkoutBuilderDialogProps = {
   onSave: () => void;
   /** Notice shown with the error area, e.g. the delivery warning after a save. */
   footerNote?: ReactNode;
+  /** Athletes whose paces a VDOT target previews ("≈ 4:35/km for Dana"); the first is shown until the coach picks another. */
+  paceAthletes?: ReadonlyArray<BuilderPaceAthlete>;
 };
 
 export function folderSelectOptions(customFolders: ReadonlyArray<WorkoutTemplateFolder>): FolderOption[] {
@@ -105,7 +109,23 @@ export function WorkoutBuilderDialog({
   saveLabel,
   onSave,
   footerNote,
+  paceAthletes = [],
 }: WorkoutBuilderDialogProps) {
+  const [paceAthleteId, setPaceAthleteId] = useState('');
+  const paceAthlete = paceAthletes.find((athlete) => athlete.id === paceAthleteId) ?? paceAthletes[0] ?? null;
+  const [convertNote, setConvertNote] = useState('');
+  const anchors = paceAthlete?.context.anchors ?? null;
+  const canConvert = Boolean(anchors) && hasFixedPace(value.steps);
+
+  // Fixed paces become Daniels targets measured on the chosen athlete, so the workout adapts to everyone.
+  const convertToRelative = () => {
+    if (!anchors || !paceAthlete) return;
+    const result = convertFixedPaces(value.steps, anchors);
+    onChange({ ...value, steps: result.steps });
+    setConvertNote(result.left > 0
+      ? t('{converted} converted, {left} too far from any training pace stayed fixed.', { converted: result.converted, left: result.left })
+      : t('{converted} converted. Check the paces for {name}.', { converted: result.converted, name: paceAthlete.name }));
+  };
   // The coach's own prefixes and hidden types (Library > Type prefixes) apply here too.
   const typeSettings = applyStoredTypeSettings();
   const suggestedCode = generateWorkoutCode(value.workoutType, value.steps, value.name);
@@ -214,10 +234,32 @@ export function WorkoutBuilderDialog({
               </span>
             </div>
 
-            <BasicWorkoutStepEditor
-              steps={value.steps}
-              onChange={(steps) => onChange({ ...value, steps })}
-            />
+            {paceAthletes.length > 1 ? (
+              <label className="g-field" data-testid="builder-pace-athlete">
+                <span className="g-field-label">{t('Show VDOT paces for')}</span>
+                <AppSelect value={paceAthlete?.id ?? ''} onChange={setPaceAthleteId}>
+                  {paceAthletes.map((athlete) => (
+                    <option key={athlete.id} value={athlete.id}>{athlete.name}</option>
+                  ))}
+                </AppSelect>
+              </label>
+            ) : null}
+            {canConvert ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-g-md border border-partial/40 bg-partial/10 px-3 py-2" data-testid="builder-convert-relative">
+                <span className="g-badge g-badge-partial">{t('Fixed')}</span>
+                <span className="g-small min-w-0 flex-1 text-g-text">{t('Some steps have a fixed pace. A VDOT pace adapts to each athlete.')}</span>
+                <button type="button" className="g-btn g-btn-sm" onClick={convertToRelative}>
+                  {t('Convert to VDOT paces (by {name})', { name: paceAthlete?.name ?? '' })}
+                </button>
+              </div>
+            ) : null}
+            {convertNote ? <p className="g-small g-muted m-0" role="status">{convertNote}</p> : null}
+            <BuilderPaceContext.Provider value={paceAthlete}>
+              <BasicWorkoutStepEditor
+                steps={value.steps}
+                onChange={(steps) => onChange({ ...value, steps })}
+              />
+            </BuilderPaceContext.Provider>
           </div>
 
           <WorkoutSummaryPanel steps={value.steps} className="lg:self-start">

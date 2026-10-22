@@ -60,6 +60,7 @@ export const libraryGuideHe: Dictionary = {
   'A comfortably hard pace the athlete can hold for about an hour.': 'קצב קשה בנוחות שהספורטאי/ת יכול/ה להחזיק כשעה.',
   'The pace of a half marathon, between marathon and threshold pace.': 'הקצב של חצי מרתון, בין קצב מרתון לקצב סף.',
   'The pace of a 10K race, between threshold and interval pace.': 'הקצב של מירוץ 10K, בין קצב סף לקצב אינטרוולים.',
+  'The pace of a 5K race, between 10K and interval pace.': 'הקצב של מירוץ 5K, בין קצב 10K לקצב אינטרוולים.',
   'Hard repeats of up to five minutes, close to the maximal aerobic effort.': 'חזרות קשות של עד חמש דקות, קרוב למאמץ האירובי המרבי.',
   'Fast, short repeats with long recoveries, for speed and form.': 'חזרות קצרות ומהירות עם התאוששות ארוכה, למהירות ולטכניקה.',
 };

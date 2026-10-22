@@ -3,7 +3,7 @@ import { formatPaceText } from '../../utils/formatters.ts';
 import { calculateStepSummaries, formatCoachTargetDisplay, formatDistance, formatDuration, formatPace } from './workout-step-utils.ts';
 import { t, tn } from '../../i18n/i18n.ts';
 import { formatStepTypeTitle, formatValueWithUnit } from './step-labels.ts';
-import { formatVdotTargetLabel, isVdotTarget } from './vdot-targets.ts';
+import { formatVdotTargetLabel, parseVdotTarget } from './vdot-targets.ts';
 
 export type WorkoutPreviewItem = {
   label: string;
@@ -57,8 +57,9 @@ function formatDurationLabel(step: PreviewStep) {
 }
 
 function resolveVdotTarget(step: PreviewStep) {
-  if (isVdotTarget(step.targetKind)) return step.targetKind;
-  if (isVdotTarget(step.plannedNotes)) return step.plannedNotes;
+  // The target text keeps an offset ("vdot_marathon+10s"); the kind is the bare anchor.
+  if (parseVdotTarget(step.plannedNotes)) return step.plannedNotes as string;
+  if (parseVdotTarget(step.targetKind)) return step.targetKind as string;
   return null;
 }
 

@@ -25,7 +25,7 @@ test('the guide data covers all 15 types, the notation grammar and every intensi
     assert.match(guideTypeCode(type), /^[A-Z]{4}$/);
   }
   assert.deepEqual(GUIDE_GRAMMAR.map((row) => row.symbol), ['K', '400', 'm', 's', 'N×(...)', '+', 'W', 'S', '@', '→', '[...]']);
-  assert.deepEqual(GUIDE_INTENSITIES.map((row) => row.code), ['E', 'M', 'HM', 'T', '10K', 'I', 'R']);
+  assert.deepEqual(GUIDE_INTENSITIES.map((row) => row.code), ['E', 'M', 'HM', 'T', '10K', '5K', 'I', 'R']);
   assert.equal(GUIDE_NAMING_EXAMPLE, 'INTV·5×(1.5K+90s)·~12.5KM');
 });
 
@@ -70,7 +70,7 @@ test('the template preview shows name, code chip, structure and notes, and is th
   assert.match(preview, /openDelay=\{TEMPLATE_PREVIEW_OPEN_DELAY\}/);
   assert.match(preview, /TEMPLATE_PREVIEW_OPEN_DELAY = 350/);
   assert.match(preview, /TEMPLATE_PREVIEW_CLOSE_DELAY = 80/);
-  assert.match(read('src/app/components/coach-board/LibraryBrowser.tsx'), /<TemplateHoverPreview /);
+  assert.match(read('src/app/components/coach-board/LibraryBrowser.tsx'), /<TemplateHoverPreview\s/);
 });
 
 test('the library card hovers on desktop, opens the sheet on touch and keeps the action in the corner', () => {

@@ -4,6 +4,7 @@ import type { WorkoutTemplate } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { BottomSheet } from '../ui/bottom-sheet';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
+import { liveWorkoutCode } from './workout-code';
 import { StepsStructureBar, formatWorkoutMeta } from './WorkoutStructureBar';
 
 // The library workout preview shared by every place that lists templates: a hover card on desktop (the
@@ -17,9 +18,9 @@ export function TemplatePreviewContent({ template, barHeight = 24 }: { template:
   const notes = (template.description || template.notes || '').trim();
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="template-preview">
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 break-words font-semibold text-g-text">{template.name}</span>
-        <WorkoutCodeChip code={template.code} />
+      <span className="flex min-w-0 flex-col items-start gap-1">
+        <span className="max-w-full break-words font-semibold text-g-text">{template.name}</span>
+        <WorkoutCodeChip code={liveWorkoutCode(template)} />
       </span>
       {template.steps.length > 0 ? <StepsStructureBar steps={template.steps} height={barHeight} /> : <p className="g-small g-muted m-0">{t('No steps yet')}</p>}
       <span className="g-num text-sm text-g-text-2">{formatWorkoutMeta(template.steps)}</span>
@@ -36,11 +37,13 @@ type TemplateHoverPreviewProps = {
   enabled?: boolean;
   side?: 'top' | 'right' | 'bottom' | 'left';
   align?: 'start' | 'center' | 'end';
+  /** Shown under the preview, e.g. the workout computed for the athletes in focus; the card widens for it. */
+  extra?: ReactNode;
   'data-testid'?: string;
 };
 
 /** Hover (or keyboard focus) on the trigger shows the preview, with the same delays as the coach board. */
-export function TemplateHoverPreview({ template, children, enabled = true, side = 'bottom', align = 'center', 'data-testid': testId }: TemplateHoverPreviewProps) {
+export function TemplateHoverPreview({ template, children, enabled = true, side = 'bottom', align = 'center', extra, 'data-testid': testId }: TemplateHoverPreviewProps) {
   return (
     <HoverCard.Root openDelay={TEMPLATE_PREVIEW_OPEN_DELAY} closeDelay={TEMPLATE_PREVIEW_CLOSE_DELAY} {...(enabled ? {} : { open: false })}>
       <HoverCard.Trigger asChild>{children}</HoverCard.Trigger>
@@ -51,10 +54,11 @@ export function TemplateHoverPreview({ template, children, enabled = true, side 
           sideOffset={10}
           collisionPadding={12}
           dir="rtl"
-          className="g-solid z-[65] w-72 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
+          className={`g-solid z-[65] ${extra ? 'w-[26rem]' : 'w-72'} max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg`}
           data-testid={testId ?? 'template-hover-preview'}
         >
           <TemplatePreviewContent template={template} />
+          {extra ? <div className="mt-3 border-t border-g-hair-soft pt-3">{extra}</div> : null}
         </HoverCard.Content>
       </HoverCard.Portal>
     </HoverCard.Root>

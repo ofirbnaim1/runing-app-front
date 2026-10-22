@@ -798,7 +798,11 @@ export function PlanningAssignments() {
   ];
   const boardAthletes = useMemo(
     () => filterBoardAthletes(
-      athletes.filter((athlete) => athlete.status !== 'archived').map((athlete) => ({ athleteId: athlete.athleteId, name: athleteDisplay(athlete) })),
+      athletes.filter((athlete) => athlete.status !== 'archived').map((athlete) => ({
+        athleteId: athlete.athleteId,
+        name: athleteDisplay(athlete),
+        pace: { anchors: athlete.paceAnchors, thresholdPaceSeconds: athlete.thresholdPaceSeconds },
+      })),
       { groupId: filters.groupId, athleteId: filters.athleteId },
       groups,
     ),
@@ -1158,6 +1162,9 @@ export function PlanningAssignments() {
       <AssignmentContentEditor
         assignment={editTarget}
         athleteName={editTarget ? (athleteMap.get(editTarget.athleteId) ? athleteDisplay(athleteMap.get(editTarget.athleteId) as Athlete) : editTarget.athleteEmail || editTarget.athleteId) : ''}
+        pace={editTarget && athleteMap.get(editTarget.athleteId)
+          ? { anchors: athleteMap.get(editTarget.athleteId)?.paceAnchors, thresholdPaceSeconds: athleteMap.get(editTarget.athleteId)?.thresholdPaceSeconds }
+          : null}
         clubId={clubId}
         coachEmail={coachEmail}
         onClose={() => setEditTarget(null)}

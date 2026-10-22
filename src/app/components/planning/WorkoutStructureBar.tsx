@@ -3,9 +3,9 @@ import type { WorkoutStep } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
 import { describeSegment, segmentSummaryLine } from './segment-details';
-import { formatDistance, formatDuration } from './workout-step-utils';
+import { formatDuration } from './workout-step-utils';
 import { MAIN_REST_MIN_PX, MAIN_STEP_MIN_PX, MAIN_WORK_MIN_PX, STRIP_PX, abbreviateChapter, buildStructureChapters, compactExtent, isRestSegment, layoutStructure, type StructureChapter } from './structure-motif';
-import { formatPaceClock } from '../../utils/formatters';
+import { formatPaceClock, formatPlannedDistance } from '../../utils/formatters';
 import {
   formatApproxTotal,
   summarizeWorkoutStructure,
@@ -316,7 +316,8 @@ export function StepsStructureBar({ steps, height, className }: { steps: Workout
 export function formatWorkoutMeta(steps: WorkoutStep[], options: { withSteps?: boolean } = {}): string {
   const summary = summarizeWorkoutStructure(steps);
   const parts: string[] = [];
-  if (summary.totalMeters > 0) parts.push(formatApproxTotal(formatDistance(summary.totalMeters), summary.distancePartial));
+  // One decimal, like the workout code's total, so the code and the meta line never disagree.
+  if (summary.totalMeters > 0) parts.push(formatApproxTotal(formatPlannedDistance(summary.totalMeters / 1000), summary.distancePartial));
   if (summary.totalSeconds > 0) parts.push(formatApproxTotal(formatDuration(summary.totalSeconds), summary.timePartial));
   if (options.withSteps !== false) parts.push(tn(summary.stepCount, '{count} step', '{count} steps'));
   return parts.join(' · ');

@@ -11,7 +11,9 @@ import {
 import { cn } from '../ui/utils';
 import { ltr, t, tk } from '../../i18n/i18n.ts';
 import { formatStepTypeTitle, formatValueWithUnit } from './step-labels';
-import { formatVdotTargetLabel, isVdotTarget, VDOT_TARGET_OPTIONS, type VdotTarget } from './vdot-targets';
+import { formatVdotTargetLabel, formatVdotTargetValue, isVdotTarget, parseVdotTarget, VDOT_OFFSET_CHOICES, VDOT_PERCENT_CHOICES, VDOT_TARGET_OPTIONS, type VdotTarget } from './vdot-targets';
+import { useBuilderPaceAthlete } from './builder-pace-preview';
+import { resolveTargetPace } from '../coach-board/athlete-estimate';
 import { classifyStepIntensity, formatVdotZoneChip, type StepIntensity } from './builder-structure';
 import {
   MIN_REPEAT_COUNT,
@@ -57,6 +59,10 @@ type TargetState = {
   heartRateMax: number;
   useHeartRateRange: boolean;
   vdotTarget: VdotTarget;
+  /** Seconds per km added to the Daniels anchor (positive = slower). */
+  vdotOffsetSeconds: number;
+  /** Share of the anchor's speed (100 = the anchor itself); a target has an offset or a percent, never both. */
+  vdotPercent: number;
   effortLevel: CoachEffortLevel;
   legacyText: string;
 };
@@ -112,6 +118,8 @@ function defaultTargetState(mode: TargetMode = 'none'): TargetState {
     heartRateMax: 155,
     useHeartRateRange: false,
     vdotTarget: 'vdot_easy',
+    vdotOffsetSeconds: 0,
+    vdotPercent: 100,
     effortLevel: 'easy',
     legacyText: '',
   };
@@ -187,10 +195,13 @@ function parseTarget(plannedNotes: string): TargetState {
     };
   }
 
-  if (isVdotTarget(value)) {
+  const vdot = parseVdotTarget(value);
+  if (vdot) {
     return {
       ...defaultTargetState('vdot'),
-      vdotTarget: value.toLowerCase() as VdotTarget,
+      vdotTarget: vdot.target,
+      vdotOffsetSeconds: vdot.offsetSeconds,
+      vdotPercent: vdot.percent,
     };
   }
 
@@ -231,7 +242,7 @@ function formatTarget(target: TargetState): string {
     }
     return `hr ${Math.max(1, Math.floor(target.heartRateBpm))} bpm`;
   }
-  if (target.mode === 'vdot') return target.vdotTarget;
+  if (target.mode === 'vdot') return formatVdotTargetValue(target.vdotTarget, target.vdotOffsetSeconds, target.vdotPercent);
   if (target.mode === 'effort') return target.effortLevel;
   return target.legacyText.trim();
 }
@@ -267,7 +278,7 @@ function summarizeTarget(plannedNotes: string) {
         ? t('HR {low}-{high} bpm', { low: target.heartRateMin, high: target.heartRateMax })
         : t('HR {value} bpm', { value: target.heartRateBpm });
     case 'vdot':
-      return t('VDOT {label}', { label: formatVdotTargetLabel(target.vdotTarget) });
+      return t('VDOT {label}', { label: formatVdotTargetLabel(formatVdotTargetValue(target.vdotTarget, target.vdotOffsetSeconds, target.vdotPercent)) });
     case 'effort':
       return t(COACH_EFFORT_OPTIONS.find((option) => option.value === target.effortLevel)?.label ?? 'Easy');
     default:
@@ -536,7 +547,10 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
     if (rawMode.startsWith('vdot:')) {
       const vdotTarget = rawMode.slice('vdot:'.length);
       if (isVdotTarget(vdotTarget)) {
-        onChange(vdotTarget);
+        // Switching the anchor keeps the offset or percent the coach chose.
+        onChange(target.mode === 'vdot'
+          ? formatVdotTargetValue(vdotTarget, target.vdotOffsetSeconds, target.vdotPercent)
+          : formatVdotTargetValue(vdotTarget));
       }
       return;
     }
@@ -544,7 +558,9 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
     onChange(formatTarget({ ...defaultTargetState(mode), mode }));
   };
 
-  const vdotZone = target.mode === 'vdot' ? formatVdotZoneChip(target.vdotTarget) : null;
+  const paceAthlete = useBuilderPaceAthlete();
+  const resolvedPace = target.mode === 'vdot' && paceAthlete ? resolveTargetPace(value, paceAthlete.context) : null;
+  const vdotZone = target.mode === 'vdot' ? formatVdotZoneChip(formatVdotTargetValue(target.vdotTarget, target.vdotOffsetSeconds, target.vdotPercent)) : null;
 
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-g-md border border-g-hair-soft bg-black/20 p-3">
@@ -573,9 +589,78 @@ function TargetEditor({ value, onChange }: TargetEditorProps) {
       </Field>
 
       {target.mode === 'vdot' ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="g-badge g-badge-planned">VDOT{vdotZone ? ` · ${vdotZone}` : ''}</span>
-          <span className="g-small g-muted">{t("Resolved to the athlete's current training pace when assigned.")}</span>
+        <div className="flex min-w-0 flex-col gap-3" data-testid="vdot-anchor-picker">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="g-label">{t('Anchor pace')}</span>
+            <div className="g-chips flex-wrap" role="group" aria-label={t('Anchor pace')}>
+              {VDOT_TARGET_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  className="g-chip g-chip-sm"
+                  aria-pressed={target.vdotTarget === option.value}
+                  data-anchor={option.value}
+                  onClick={() => onChange(formatVdotTargetValue(option.value, target.vdotOffsetSeconds, target.vdotPercent))}
+                >
+                  {t(option.label)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="g-label">{t('Offset (seconds per km)')}</span>
+            <div className="g-chips flex-wrap" role="group" aria-label={t('Offset (seconds per km)')}>
+              {VDOT_OFFSET_CHOICES.map((offset) => (
+                <button
+                  key={offset}
+                  type="button"
+                  className="g-chip g-chip-sm g-num"
+                  aria-pressed={target.vdotPercent === 100 && target.vdotOffsetSeconds === offset}
+                  data-offset={offset}
+                  title={offset === 0 ? t('The anchor pace itself') : offset > 0 ? t('{seconds}s slower than the anchor', { seconds: offset }) : t('{seconds}s faster than the anchor', { seconds: -offset })}
+                  onClick={() => onChange(formatVdotTargetValue(target.vdotTarget, offset))}
+                >
+                  {offset === 0 ? t('Exact') : <bdi dir="ltr">{offset > 0 ? `+${offset}` : `−${-offset}`}</bdi>}
+                </button>
+              ))}
+            </div>
+          </div>
+          <details className="min-w-0" open={target.vdotPercent !== 100} data-testid="vdot-percent">
+            <summary className="g-small g-muted cursor-pointer select-none">{t('Advanced: % of the anchor speed')}</summary>
+            <div className="mt-2 flex min-w-0 flex-col gap-1.5">
+              <div className="g-chips flex-wrap" role="group" aria-label={t('% of the anchor speed')}>
+                {VDOT_PERCENT_CHOICES.map((percent) => (
+                  <button
+                    key={percent}
+                    type="button"
+                    className="g-chip g-chip-sm g-num"
+                    aria-pressed={target.vdotOffsetSeconds === 0 && target.vdotPercent === percent}
+                    data-percent={percent}
+                    onClick={() => onChange(formatVdotTargetValue(target.vdotTarget, 0, percent))}
+                  >
+                    <bdi dir="ltr">{percent}%</bdi>
+                  </button>
+                ))}
+              </div>
+              <span className="g-small g-muted">{t('Below 100% is slower, above is faster. Replaces the offset.')}</span>
+            </div>
+          </details>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="g-badge g-badge-planned">VDOT{vdotZone ? ` · ${vdotZone}` : ''}</span>
+            {resolvedPace != null && paceAthlete ? (
+              <span className="g-badge g-num" data-testid="vdot-resolved-pace">
+                {t('≈ {pace} for {name}', { pace: formatPace(resolvedPace), name: paceAthlete.name })}
+              </span>
+            ) : null}
+            <span className="g-small g-muted">{t("Resolved to the athlete's current training pace when assigned.")}</span>
+          </div>
+        </div>
+      ) : null}
+
+      {target.mode === 'custom_pace' ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2" data-testid="fixed-pace-note">
+          <span className="g-badge g-badge-partial">{t('Fixed')}</span>
+          <span className="g-small g-muted">{t('The same pace for every athlete. A VDOT pace adapts to each athlete.')}</span>
         </div>
       ) : null}
 

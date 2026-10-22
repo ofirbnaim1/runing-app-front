@@ -4,7 +4,7 @@ import {
   formatDuration as formatSharedDuration,
   formatPace as formatSharedPace,
 } from '../../utils/formatters.ts';
-import { formatVdotTargetLabel, isVdotTarget } from './vdot-targets.ts';
+import { formatVdotTargetLabel, parseVdotTarget } from './vdot-targets.ts';
 import { t } from '../../i18n/i18n.ts';
 
 export function generateStepKey(stepType?: string) {
@@ -288,7 +288,7 @@ function accumulateSmartStep(step: WorkoutStep, context?: SmartWorkoutTotalsCont
     }
   }
 
-  if (!paceSecondsPerKm && (isVdotTarget(step.plannedNotes) || /(pace\s*[+-]\s*\d+\s*s|pace\s*intensity\s*\d+(?:\.\d+)?%|\d+(?:\.\d+)?%\s*(faster|easier|slower|harder)|^(easy|medium|fast))$/i.test((step.plannedNotes || '').trim()))) {
+  if (!paceSecondsPerKm && (parseVdotTarget(step.plannedNotes) || /(pace\s*[+-]\s*\d+\s*s|pace\s*intensity\s*\d+(?:\.\d+)?%|\d+(?:\.\d+)?%\s*(faster|easier|slower|harder)|^(easy|medium|fast))$/i.test((step.plannedNotes || '').trim()))) {
     totals.partial = true;
     totals.notes.push(t('Relative pace targets could not be resolved without athlete/threshold pace context.'));
     totals.unresolvedTargets.push(step.plannedNotes || 'relative pace target');
@@ -439,7 +439,7 @@ export function formatCoachTargetDisplay(plannedNotes: string) {
   const value = (plannedNotes || '').trim();
   if (!value) return t('No target');
 
-  if (isVdotTarget(value)) {
+  if (parseVdotTarget(value)) {
     return t('VDOT {label}', { label: formatVdotTargetLabel(value) });
   }
 

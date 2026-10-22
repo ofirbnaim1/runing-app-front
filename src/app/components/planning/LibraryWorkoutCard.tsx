@@ -11,6 +11,7 @@ import {
 } from '../ui/dropdown-menu';
 import { StepsStructureBar, formatWorkoutMeta } from './WorkoutStructureBar';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
+import { liveWorkoutCode } from './workout-code';
 import type { WorkoutTemplate } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 
@@ -53,7 +54,7 @@ export function LibraryWorkoutCard({ template, typeLabel, actionsEnabled, onSche
               <div className="flex min-w-0 flex-col gap-1.5">
                 {template.code || typeLabel ? (
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <WorkoutCodeChip code={template.code} />
+                    <WorkoutCodeChip code={liveWorkoutCode(template)} />
                     {typeLabel ? <span className="g-badge g-badge-plain" data-testid="library-card-type">{typeLabel}</span> : null}
                   </div>
                 ) : null}

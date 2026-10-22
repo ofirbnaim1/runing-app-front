@@ -31,9 +31,10 @@ test('the board drags with pointer events, no drag-and-drop library', () => {
   assert.match(board, /data-board-cell=\{key\}/);
   // Move: the reschedule endpoint; schedule: the Library template endpoint; Undo cancels or moves back.
   assert.match(board, /rescheduleAssignment\(result\.assignmentId, \{ \.\.\.owner, scheduledDate: result\.toDate \}\)/);
-  assert.match(board, /assignWorkoutTemplate\(input\.templateId, \{ \.\.\.owner, scheduledDate: input\.date, athleteId: input\.athleteId \}\)/);
+  // A drop on an athlete in Library focus schedules the whole focus in one request.
+  assert.match(board, /assignWorkoutTemplate\(input\.templateId, \{\s+\.\.\.owner,\s+scheduledDate: input\.date,\s+\.\.\.\(targets\.length > 1 \? \{ athleteIds: targets \} : \{ athleteId: input\.athleteId \}\)/);
   assert.match(board, /rollbackMove\(current, result\.assignmentId, result\.fromDate\)/);
-  assert.match(board, /resolvePending\(current, pending\.assignedWorkoutId, \[\]\)/);
+  assert.match(board, /resolvePending\(list, pending\.assignedWorkoutId, index === 0 \? created : \[\]\)/);
   assert.match(board, /await cancelAssignment\(id, owner\)/);
 });
 
@@ -49,4 +50,18 @@ test('the board is keyboard reachable, scrolls inside itself and keeps the athle
   // Status is a colour dot plus the word.
   assert.match(board, /TONE_DOT\[chip\.tone\]/);
   assert.match(board, /\{chip\.statusLabel\}/);
+});
+
+test('Board: last week echoes in free cells and one workout for several selected cells', () => {
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+  // E2: a dashed echo of last week's Library workout; a click schedules it, "Like last week" schedules them all.
+  assert.match(board, /useLastWeekEchoes\(\{ clubId, weekStart, today, athleteIds: visibleIds, assignments, templateIds \}\)/);
+  assert.match(board, /data-testid="board-echo-chip"/);
+  assert.match(board, /scheduleBatch\(groupEchoes\(shownEchoes\.values\(\)\)\)/);
+  // E1: Ctrl/⌘ or Shift-click selects, the day header takes the whole day, one picker or one drop schedules all.
+  assert.match(board, /onClick=\{\(event\) => selectCell\(event, key\)\}/);
+  assert.match(board, /onClick=\{\(\) => toggleColumn\(date\)\}/);
+  assert.match(board, /picker\.kind === 'many'/);
+  assert.match(board, /selectedCells\.includes\(boardCellKey\(result\.athleteId, result\.date\)\)/);
+  assert.match(board, /Promise\.allSettled\(requests\.map/);
 });

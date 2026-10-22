@@ -1,0 +1,218 @@
+import type { AthletePaceAnchors, WorkoutStep } from '../../api/planning-contracts.ts';
+import { applyVdotAdjustment, parseVdotTarget, type VdotTarget } from '../planning/vdot-targets.ts';
+
+// The coach board's per-athlete preview of a library workout: the same estimate the server stores when the
+// workout is assigned (PlannedEstimateService + PlannedStepEstimateResolver + WorkoutTargetResolutionService),
+// computed in the browser from the athlete's Daniels paces so the Library can show it before assigning.
+
+export type AthletePaceContext = {
+  anchors: AthletePaceAnchors | null | undefined;
+  /** The profile threshold pace; `pace ±Ns` and `N% easier` are relative to it. */
+  thresholdPaceSeconds?: number | null;
+};
+
+export type StepEstimate = {
+  seconds: number | null;
+  meters: number | null;
+  pace: number | null;
+  /** Time, distance and pace are all known (server status "Computed"). */
+  computed: boolean;
+};
+
+export type WorkoutPart = 'warmup' | 'main' | 'cooldown';
+
+export type PartEstimate = {
+  seconds: number;
+  meters: number;
+  /** Average pace of the running in the part (recoveries left out); null when part of it is unknown. */
+  avgPace: number | null;
+};
+
+export type WorkoutEstimate = {
+  status: 'complete' | 'partial' | 'unavailable';
+  seconds: number | null;
+  meters: number | null;
+  /** Only for a complete estimate, as on the server. */
+  avgPace: number | null;
+  parts: Record<WorkoutPart, PartEstimate | null>;
+};
+
+/** Walking recovery is independent of the athlete's running pace (server: ResolveEffortPaceSeconds). */
+export const WALK_PACE_SECONDS = 600;
+const EASY_WITHOUT_EASY_COLUMN_FACTOR = 1.25;
+
+export function anchorPace(anchors: AthletePaceAnchors, target: VdotTarget): number | null {
+  switch (target) {
+    case 'vdot_easy': return anchors.easy;
+    case 'vdot_marathon': return anchors.marathon;
+    case 'vdot_half': return anchors.half;
+    case 'vdot_threshold': return anchors.threshold;
+    case 'vdot_10k': return anchors.tenK;
+    case 'vdot_5k': return anchors.fiveK;
+    case 'vdot_interval': return anchors.interval;
+    case 'vdot_repetition': return anchors.repetition;
+    default: return null;
+  }
+}
+
+const positive = (value: number | null | undefined): number | null => (value != null && Number.isFinite(value) && value > 0 ? value : null);
+
+/** The pace (s/km) a step target resolves to for this athlete; null for heart-rate, notes or unknown paces. */
+export function resolveTargetPace(plannedNotes: string | null | undefined, context: AthletePaceContext): number | null {
+  const value = (plannedNotes ?? '').trim();
+  if (!value) return null;
+  const anchors = context.anchors ?? null;
+
+  const fixed = value.match(/^(\d{1,2}):([0-5]\d)(?::\d{2})?(?:\s*\/km)?$/i);
+  if (fixed) return positive(Number(fixed[1]) * 60 + Number(fixed[2]));
+
+  const vdot = parseVdotTarget(value);
+  if (vdot) {
+    return anchors ? applyVdotAdjustment(anchorPace(anchors, vdot.target), vdot) : null;
+  }
+
+  const threshold = positive(context.thresholdPaceSeconds);
+  const relative = value.match(/^pace\s*([+-])\s*(\d+)\s*s$/i);
+  if (relative) return threshold == null ? null : positive(threshold + Number(relative[2]) * (relative[1] === '-' ? -1 : 1));
+
+  const intensity = value.match(/^pace\s*intensity\s*(\d+(?:\.\d+)?)\s*%$/i);
+  if (intensity) {
+    const percent = Number(intensity[1]);
+    return threshold == null || percent <= 0 ? null : positive(Math.round(threshold / (percent / 100)));
+  }
+
+  const percentage = value.match(/^(\d+(?:\.\d+)?)\s*%\s*(easier|slower|harder|faster)$/i);
+  if (percentage) {
+    if (threshold == null) return null;
+    const percent = Number(percentage[1]);
+    const slower = ['easier', 'slower'].includes(percentage[2].toLowerCase());
+    return positive(Math.round(threshold * (slower ? 1 + percent / 100 : 1 - percent / 100)));
+  }
+
+  const effort = value.toLowerCase();
+  if (effort === 'walk') return WALK_PACE_SECONDS;
+  if (!anchors) return null;
+  switch (effort) {
+    case 'easy': return anchors.easy ?? Math.round(anchors.threshold * EASY_WITHOUT_EASY_COLUMN_FACTOR);
+    case 'med':
+    case 'medium': return anchors.marathon;
+    case 'fast': return anchors.threshold;
+    case 'hard': return anchors.interval;
+    default: return null;
+  }
+}
+
+function isRepeat(step: WorkoutStep): boolean {
+  return (step.stepType || '').toLowerCase() === 'repeat';
+}
+
+function isRecovery(step: WorkoutStep): boolean {
+  return ['recover', 'recovery', 'rest'].includes((step.stepType || '').toLowerCase());
+}
+
+function isOpenStep(step: WorkoutStep): boolean {
+  return step.advancementType === 'lap_button_press' || step.durationKind === 'heart_rate';
+}
+
+function repeatCount(step: WorkoutStep): number {
+  return Math.max(1, Math.round(Number(step.repeatCount) || 1));
+}
+
+function toSeconds(value: number, unit: string): number {
+  if (['minutes', 'minute', 'min'].includes(unit)) return value * 60;
+  if (['hours', 'hour'].includes(unit)) return value * 3600;
+  return value;
+}
+
+function toMeters(value: number, unit: string): number {
+  return unit === 'km' ? value * 1000 : value;
+}
+
+function estimateLeaf(step: WorkoutStep, context: AthletePaceContext): StepEstimate {
+  const value = Number(step.durationValue) || 0;
+  const open = isOpenStep(step);
+  let seconds = !open && value > 0 && step.durationKind === 'time' ? Math.round(toSeconds(value, step.durationUnit)) : null;
+  let meters = !open && value > 0 && step.durationKind === 'distance' ? Math.round(toMeters(value, step.durationUnit)) : null;
+  let pace = resolveTargetPace(step.plannedNotes, context);
+  if (meters != null && seconds != null && pace == null && meters > 0) pace = Math.round((seconds / meters) * 1000);
+  if (seconds != null && meters == null && pace != null) meters = Math.round((seconds / pace) * 1000);
+  if (meters != null && seconds == null && pace != null) seconds = Math.round((meters / 1000) * pace);
+  return { seconds, meters, pace, computed: seconds != null && meters != null && pace != null };
+}
+
+/** One step; a repeat sums its children times the count (server: ResolveRepeat). */
+export function estimateStep(step: WorkoutStep, context: AthletePaceContext): StepEstimate {
+  if (!isRepeat(step)) return estimateLeaf(step, context);
+  const count = repeatCount(step);
+  const children = (step.children ?? []).map((child) => estimateStep(child, context));
+  const seconds = children.reduce((sum, child) => sum + (child.seconds ?? 0), 0);
+  const meters = children.reduce((sum, child) => sum + (child.meters ?? 0), 0);
+  const totalSeconds = seconds > 0 ? seconds * count : null;
+  const totalMeters = meters > 0 ? meters * count : null;
+  const pace = totalSeconds != null && totalMeters != null ? Math.round((totalSeconds / totalMeters) * 1000) : null;
+  const computed = children.every((child) => child.computed) && pace != null;
+  return { seconds: totalSeconds, meters: totalMeters, pace, computed };
+}
+
+/** Leading warm-up steps, trailing cool-down steps, and the main part in between. */
+export function splitWorkoutParts(steps: ReadonlyArray<WorkoutStep>): Record<WorkoutPart, WorkoutStep[]> {
+  const type = (step: WorkoutStep) => (step.stepType || '').toLowerCase();
+  let start = 0;
+  while (start < steps.length && type(steps[start]) === 'warmup') start += 1;
+  let end = steps.length;
+  while (end > start && type(steps[end - 1]) === 'cooldown') end -= 1;
+  return { warmup: steps.slice(0, start), main: steps.slice(start, end), cooldown: steps.slice(end) };
+}
+
+type Leaf = { step: WorkoutStep; count: number };
+
+function runningLeaves(steps: ReadonlyArray<WorkoutStep>, count = 1): Leaf[] {
+  return steps.flatMap((step) => {
+    if (isRepeat(step)) return runningLeaves(step.children ?? [], count * repeatCount(step));
+    return isRecovery(step) ? [] : [{ step, count }];
+  });
+}
+
+function estimatePart(steps: ReadonlyArray<WorkoutStep>, context: AthletePaceContext): PartEstimate | null {
+  if (steps.length === 0) return null;
+  const estimates = steps.map((step) => estimateStep(step, context));
+  const seconds = estimates.reduce((sum, estimate) => sum + (estimate.seconds ?? 0), 0);
+  const meters = estimates.reduce((sum, estimate) => sum + (estimate.meters ?? 0), 0);
+  // The pace of the running only: 5×1 km at T with jog recoveries reads as T, not as a blend with the jog.
+  const running = runningLeaves(steps).map(({ step, count }) => ({ estimate: estimateLeaf(step, context), count }));
+  const complete = running.length > 0 && running.every(({ estimate }) => estimate.computed);
+  const runSeconds = running.reduce((sum, { estimate, count }) => sum + (estimate.seconds ?? 0) * count, 0);
+  const runMeters = running.reduce((sum, { estimate, count }) => sum + (estimate.meters ?? 0) * count, 0);
+  const avgPace = complete && runMeters > 0 ? Math.round((runSeconds / runMeters) * 1000) : null;
+  return { seconds, meters, avgPace };
+}
+
+/** The whole workout for one athlete, with its warm-up, main part and cool-down. */
+export function estimateWorkoutForAthlete(steps: ReadonlyArray<WorkoutStep> | null | undefined, context: AthletePaceContext): WorkoutEstimate {
+  const list = steps ?? [];
+  const estimates = list.map((step) => estimateStep(step, context));
+  const seconds = estimates.reduce((sum, estimate) => sum + (estimate.seconds ?? 0), 0);
+  const meters = estimates.reduce((sum, estimate) => sum + (estimate.meters ?? 0), 0);
+  const split = splitWorkoutParts(list);
+  const parts = {
+    warmup: estimatePart(split.warmup, context),
+    main: estimatePart(split.main, context),
+    cooldown: estimatePart(split.cooldown, context),
+  };
+  if (seconds <= 0 && meters <= 0) return { status: 'unavailable', seconds: null, meters: null, avgPace: null, parts };
+  const complete = estimates.every((estimate) => estimate.computed);
+  return {
+    status: complete ? 'complete' : 'partial',
+    seconds: Math.round(seconds),
+    meters: Math.round(meters),
+    avgPace: complete && seconds > 0 && meters > 0 ? Math.round((seconds / meters) * 1000) : null,
+    parts,
+  };
+}
+
+/** Low and high of the values that are known; null when none is. */
+export function valueRange(values: ReadonlyArray<number | null | undefined>): { low: number; high: number } | null {
+  const known = values.filter((value): value is number => value != null && Number.isFinite(value));
+  if (known.length === 0) return null;
+  return { low: Math.min(...known), high: Math.max(...known) };
+}

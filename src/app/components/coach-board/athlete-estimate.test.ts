@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { AthletePaceAnchors, WorkoutStep } from '../../api/planning-contracts.ts';
+import { estimateWorkoutForAthlete, resolveTargetPace, splitWorkoutParts, valueRange } from './athlete-estimate.ts';
+
+// Paces in the shape of the server's paceAnchors (around VDOT 50).
+const vdot50: AthletePaceAnchors = {
+  vdot: 50, isProvisional: false, easy: 325, easyFast: 292, marathon: 257, half: 260, tenK: 248, fiveK: 240,
+  threshold: 244, interval: 224, repetition: 208,
+};
+const context = { anchors: vdot50, thresholdPaceSeconds: 250 };
+
+let counter = 0;
+function step(overrides: Partial<WorkoutStep>): WorkoutStep {
+  counter += 1;
+  return {
+    stepKey: `s${counter}`, stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 1,
+    durationUnit: 'km', plannedNotes: '', repeatCount: null, children: [], ...overrides,
+  };
+}
+
+test('targets resolve like the server: Daniels anchors with offsets, threshold-relative, effort words, walk', () => {
+  assert.equal(resolveTargetPace('vdot_marathon', context), 257);
+  assert.equal(resolveTargetPace('vdot_marathon+10s', context), 267);
+  assert.equal(resolveTargetPace('vdot_10k-15s', context), 233);
+  assert.equal(resolveTargetPace('vdot_5k', context), 240);
+  assert.equal(resolveTargetPace('4:30', context), 270);
+  assert.equal(resolveTargetPace('pace -10s', context), 240);
+  assert.equal(resolveTargetPace('10% easier', context), 275);
+  assert.equal(resolveTargetPace('pace intensity 50%', context), 500);
+  assert.equal(resolveTargetPace('easy', context), 325);
+  assert.equal(resolveTargetPace('medium', context), 257);
+  assert.equal(resolveTargetPace('fast', context), 244);
+  assert.equal(resolveTargetPace('walk', { anchors: null }), 600);
+  assert.equal(resolveTargetPace('hr 150 bpm', context), null);
+  assert.equal(resolveTargetPace('vdot_threshold', { anchors: null }), null);
+  // Below VDOT 30 there is no E column: easy is T × 1.25, vdot_easy stays unresolved.
+  const low = { anchors: { ...vdot50, easy: null, threshold: 400 } };
+  assert.equal(resolveTargetPace('easy', low), 500);
+  assert.equal(resolveTargetPace('vdot_easy', low), null);
+});
+
+test('an interval session: totals, warm-up / main / cool-down and the pace of the running in the main part', () => {
+  const steps = [
+    step({ stepType: 'warmup', durationKind: 'time', durationValue: 15, durationUnit: 'minutes', plannedNotes: 'vdot_easy' }),
+    step({
+      stepType: 'repeat', repeatCount: 5, durationKind: '', durationValue: null, durationUnit: '',
+      children: [
+        step({ durationKind: 'distance', durationValue: 1500, durationUnit: 'meters', plannedNotes: 'vdot_threshold' }),
+        step({ stepType: 'recover', durationKind: 'time', durationValue: 90, durationUnit: 'seconds', plannedNotes: 'walk' }),
+      ],
+    }),
+    step({ stepType: 'cooldown', durationKind: 'distance', durationValue: 2, durationUnit: 'km', plannedNotes: 'easy' }),
+  ];
+  const estimate = estimateWorkoutForAthlete(steps, context);
+  assert.equal(estimate.status, 'complete');
+  // Warm-up 900 s / 2769 m; set 5 × (1500 m in 366 s + 90 s / 150 m); cool-down 2000 m in 650 s.
+  assert.equal(estimate.parts.warmup?.meters, 2769);
+  assert.equal(estimate.parts.main?.meters, 8250);
+  assert.equal(estimate.parts.main?.seconds, 2280);
+  assert.equal(estimate.parts.main?.avgPace, 244);
+  assert.equal(estimate.parts.cooldown?.seconds, 650);
+  assert.equal(estimate.meters, 2769 + 8250 + 2000);
+  assert.equal(estimate.seconds, 900 + 2280 + 650);
+  assert.equal(estimate.avgPace, Math.round(((900 + 2280 + 650) / (2769 + 8250 + 2000)) * 1000));
+});
+
+test('without the athlete paces the estimate is partial and has no average pace', () => {
+  const steps = [step({ durationKind: 'time', durationValue: 40, durationUnit: 'minutes', plannedNotes: 'vdot_marathon' })];
+  const estimate = estimateWorkoutForAthlete(steps, { anchors: null });
+  assert.equal(estimate.status, 'partial');
+  assert.equal(estimate.seconds, 2400);
+  assert.equal(estimate.meters, 0);
+  assert.equal(estimate.avgPace, null);
+  assert.equal(estimate.parts.main?.avgPace, null);
+  assert.equal(estimateWorkoutForAthlete([], context).status, 'unavailable');
+});
+
+test('a run without warm-up or cool-down is all main part', () => {
+  const steps = [step({ durationValue: 10, plannedNotes: 'vdot_easy' })];
+  const parts = splitWorkoutParts(steps);
+  assert.equal(parts.main.length, 1);
+  assert.equal(parts.warmup.length + parts.cooldown.length, 0);
+  assert.deepEqual(valueRange([300, null, 280, 310]), { low: 280, high: 310 });
+  assert.equal(valueRange([null]), null);
+});

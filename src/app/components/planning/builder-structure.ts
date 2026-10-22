@@ -1,7 +1,7 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { calculateSmartWorkoutTotals, formatPace } from './workout-step-utils.ts';
 import { normalizeCoachEffortLevel } from './effort-options.ts';
-import { isVdotTarget, type VdotTarget } from './vdot-targets.ts';
+import { formatVdotAdjustment, parseVdotTarget, type VdotTarget } from './vdot-targets.ts';
 
 // Presentation helpers for the Glass workout builder and library: a coloured "structure bar"
 // (one block per executed step, repeats expanded), headline totals and VDOT zone chips.
@@ -63,33 +63,36 @@ const DEFAULT_SEGMENT_WEIGHT = 60;
 /** Weight per metre for distance steps (5:00 /km); only used for bar proportions. */
 const SECONDS_PER_METRE = 0.3;
 
-const HARD_VDOT_TARGETS = new Set<VdotTarget>(['vdot_marathon', 'vdot_half', 'vdot_threshold', 'vdot_10k', 'vdot_interval', 'vdot_repetition']);
+const HARD_VDOT_TARGETS = new Set<VdotTarget>(['vdot_marathon', 'vdot_half', 'vdot_threshold', 'vdot_10k', 'vdot_5k', 'vdot_interval', 'vdot_repetition']);
 
-/** VDOT training paces mapped to HR zones, as in the backend pace table (E=Z2, M/HM=Z3, T/10K=Z4, I/R=Z5). */
+/** VDOT training paces mapped to HR zones, as in the backend pace table (E=Z2, M/HM=Z3, T/10K=Z4, 5K/I/R=Z5). */
 export const VDOT_ZONE_BY_TARGET: Readonly<Record<VdotTarget, { code: string; zone: number }>> = {
   vdot_easy: { code: 'E', zone: 2 },
   vdot_marathon: { code: 'M', zone: 3 },
   vdot_half: { code: 'HM', zone: 3 },
   vdot_threshold: { code: 'T', zone: 4 },
   vdot_10k: { code: '10K', zone: 4 },
+  vdot_5k: { code: '5K', zone: 5 },
   vdot_interval: { code: 'I', zone: 5 },
   vdot_repetition: { code: 'R', zone: 5 },
 };
 
-/** "T · Z4" for vdot_threshold; null for anything that is not a VDOT target. */
+/** "T · Z4" for vdot_threshold, "M+10s · Z3" for vdot_marathon+10s, "M 95% · Z3" for vdot_marathon@95%; null for anything that is not a VDOT target. */
 export function formatVdotZoneChip(target: string | null | undefined): string | null {
-  const value = (target ?? '').trim().toLowerCase();
-  if (!isVdotTarget(value)) return null;
-  const entry = VDOT_ZONE_BY_TARGET[value as VdotTarget];
-  return `${entry.code} · Z${entry.zone}`;
+  const parsed = parseVdotTarget(target);
+  if (!parsed) return null;
+  const entry = VDOT_ZONE_BY_TARGET[parsed.target];
+  const adjustment = formatVdotAdjustment(parsed);
+  return `${entry.code}${parsed.percent !== 100 ? ` ${adjustment}` : adjustment} · Z${entry.zone}`;
 }
 
 function classifyRunTarget(plannedNotes: string): StepIntensity {
   const value = (plannedNotes || '').trim().toLowerCase();
   if (!value) return 'easy';
 
-  if (isVdotTarget(value)) {
-    return HARD_VDOT_TARGETS.has(value as VdotTarget) ? 'hard' : 'easy';
+  const vdot = parseVdotTarget(value);
+  if (vdot) {
+    return HARD_VDOT_TARGETS.has(vdot.target) ? 'hard' : 'easy';
   }
 
   const effort = normalizeCoachEffortLevel(value);

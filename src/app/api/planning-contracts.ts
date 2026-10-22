@@ -92,6 +92,23 @@ export interface ResolvedWorkoutStep extends WorkoutStep {
   children: ResolvedWorkoutStep[];
 }
 
+/** Seconds per km from the Daniels table row of the athlete's VDOT (`GET /api/coach/athletes`). */
+export interface AthletePaceAnchors {
+  vdot: number;
+  /** The VDOT comes from the threshold pace, not a recent race. */
+  isProvisional: boolean;
+  /** The slow end of the easy range; `easyFast` is its fast end. */
+  easy: number | null;
+  easyFast: number | null;
+  marathon: number;
+  half: number | null;
+  tenK: number | null;
+  fiveK: number | null;
+  threshold: number;
+  interval: number;
+  repetition: number;
+}
+
 export interface Athlete extends AuditMetadata {
   athleteId: string;
   firstName: string;
@@ -111,6 +128,8 @@ export interface Athlete extends AuditMetadata {
   personalRecords: PersonalRecordSet;
   maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
+  /** The profile's threshold pace (s/km); `pace +Ns` targets are relative to it. */
+  thresholdPaceSeconds?: number | null;
   maxHr: number | null;
   /** Redesign API-1: `male` | `female` | `""` (unset); read-only on the coach routes. */
   gender?: 'male' | 'female' | '' | string;
@@ -120,6 +139,8 @@ export interface Athlete extends AuditMetadata {
   garminHistoryMissing?: boolean;
   /** When the coach last sent the "reconnect Garmin" reminder (ISO), or null. */
   garminHistoryReminderSentAt?: string | null;
+  /** Daniels paces of the athlete's current VDOT (coach athletes list only; null without a VDOT). */
+  paceAnchors?: AthletePaceAnchors | null;
   temporaryPassword?: string;
   userCreated?: boolean;
   membershipCreated?: boolean;
