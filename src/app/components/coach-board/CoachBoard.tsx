@@ -57,6 +57,8 @@ import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
 import { BoardLibraryPanel, useLibraryFocus, useLibraryLayout } from './BoardLibraryPanel';
 import { estimateWorkoutForAthlete } from './athlete-estimate';
 import { weekEffect } from './library-focus';
+import { libraryItemType } from './library-search';
+import { dropLoadWarnings, LOAD_WARNING_LABELS } from './load-warnings';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { WorkoutPickerSheet } from './WorkoutPickerSheet';
 import { DuplicateWorkoutDialog, RemoveWorkoutDialog } from './BoardActionDialogs';
@@ -435,7 +437,16 @@ export function CoachBoard({
     const estimate = estimateWorkoutForAthlete(template.steps, athlete.pace);
     const meters = estimate.status === 'complete' ? estimate.meters : null;
     const week = weekEffect(autofill.results.get(athlete.athleteId), meters);
+    const warnings = dropLoadWarnings({
+      date: drag.target.date,
+      workoutType: libraryItemType(template),
+      meters,
+      assignments: assignments.filter((item) => item.athleteId === athlete.athleteId),
+      afterKm: week?.afterKm ?? null,
+      previousWeekKm: autofill.contextByAthlete.get(athlete.athleteId)?.previousWeekTargetKm ?? null,
+    });
     return {
+      warnings: warnings.map((code) => t(LOAD_WARNING_LABELS[code])),
       workout: meters != null
         ? t('{distance} · main {pace}', { distance: formatPlannedDistance(meters / 1000), pace: formatPace(estimate.parts.main?.avgPace) })
         : '',
@@ -446,7 +457,7 @@ export function CoachBoard({
         : '',
       over: week?.targetKm != null && week.afterKm > week.targetKm * 1.1,
     };
-  }, [activeTemplates, athletes, autofill.results, drag]);
+  }, [activeTemplates, assignments, athletes, autofill.contextByAthlete, autofill.results, drag]);
   const hoverKey = drag?.target ? boardCellKey(drag.target.athleteId, drag.target.date) : '';
   const draggedId = drag?.payload.kind === 'chip' ? drag.payload.assignmentId : '';
 
@@ -820,6 +831,9 @@ export function CoachBoard({
           {dragNumbers?.week ? (
             <span className={`g-small g-num block ${dragNumbers.over ? 'text-partial' : 'g-muted'}`}>{dragNumbers.week}</span>
           ) : null}
+          {dragNumbers?.warnings.map((warning) => (
+            <span key={warning} className="g-small block text-partial" data-testid="drag-load-warning">⚠ {warning}</span>
+          ))}
         </div>
       ) : null}
 

@@ -497,4 +497,7 @@ export const coachHe: Dictionary = {
   "{count} results, best match first": { one: "תוצאה אחת", two: "שתי תוצאות, המתאימה ביותר ראשונה", other: "{count} תוצאות, המתאימה ביותר ראשונה" },
   "Show each athlete": "הצגה לכל ספורטאי/ת",
   "Hide athletes": "הסתרת הספורטאים",
+  "A hard day next to a hard day": "יום קשה צמוד ליום קשה",
+  "More than 10% over last week": "יותר מ־10% מעל השבוע שעבר",
+  "One run over 30% of the week": "ריצה אחת מעל 30% מהשבוע",
 };
