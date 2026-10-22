@@ -56,10 +56,14 @@ type BoardLibraryPanelProps = {
   onToggleFavorite: (templateId: string) => void;
   isDragging: () => boolean;
   onBeginDrag: (template: WorkoutTemplate, event: ReactPointerEvent<HTMLElement>) => void;
+  onBrush?: (template: WorkoutTemplate) => void;
+  brushId?: string | null;
+  onCompare?: (template: WorkoutTemplate) => void;
 };
 
 export function BoardLibraryPanel({
   layout, onLayoutChange, athletes, focus, templates, folders, favorites, recent, onToggleFavorite, isDragging, onBeginDrag,
+  onBrush, brushId, onCompare,
 }: BoardLibraryPanelProps) {
   const [liveWidth, setLiveWidth] = useState<number | null>(null);
   const resize = useRef<{ startX: number; startWidth: number; rtl: boolean } | null>(null);
@@ -221,6 +225,9 @@ export function BoardLibraryPanel({
         listClassName="lg:max-h-[calc(100dvh-16rem)]"
         focus={focus.focus}
         wide={wide}
+        onBrush={onBrush}
+        brushId={brushId}
+        onCompare={onCompare}
       />
     </GlassCard>
   );

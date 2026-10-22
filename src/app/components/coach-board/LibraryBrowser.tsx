@@ -1,5 +1,5 @@
 import { useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { ChevronDown, GripVertical, Search, Star } from 'lucide-react';
+import { BarChart3, ChevronDown, GripVertical, Paintbrush, Search, Star } from 'lucide-react';
 import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t, tn } from '../../i18n/i18n.ts';
 import { WORKOUT_TYPE_LABELS } from '../planning/library-folders';
@@ -39,6 +39,11 @@ export type LibraryBrowserProps = {
   focus?: ReadonlyArray<FocusAthlete>;
   /** Wide panel: a details pane beside the list instead of the hover card. */
   wide?: boolean;
+  /** Brush mode: pick a workout, then each click on a day schedules it. */
+  onBrush?: (template: WorkoutTemplate) => void;
+  brushId?: string | null;
+  /** H3: the workout computed for every athlete on the board. */
+  onCompare?: (template: WorkoutTemplate) => void;
 };
 
 export function LibraryBrowser({
@@ -55,6 +60,9 @@ export function LibraryBrowser({
   listClassName,
   focus = [],
   wide = false,
+  onBrush,
+  brushId = null,
+  onCompare,
 }: LibraryBrowserProps) {
   const [query, setQuery] = useState('');
   const [type, setType] = useState<WorkoutTypeValue | typeof ALL_TYPES>(ALL_TYPES);
@@ -102,6 +110,9 @@ export function LibraryBrowser({
         focus={focus}
         wide={wide}
         onShowDetail={setDetailId}
+        onBrush={onBrush}
+        brushing={brushId === template.templateId}
+        onCompare={onCompare}
       />
     </li>
   );
@@ -201,6 +212,7 @@ export function LibraryBrowser({
               <>
                 <TemplatePreviewContent template={detail} />
                 {focus.length > 0 ? <LibraryFocusParts summary={summarizeForFocus(detail.steps, focus)} /> : null}
+                {onCompare ? <CompareButton template={detail} onCompare={onCompare} /> : null}
               </>
             ) : (
               <p className="g-small g-muted m-0">{t('Point at a workout to see its parts here.')}</p>
@@ -223,6 +235,9 @@ function LibraryRow({
   focus,
   wide,
   onShowDetail,
+  onBrush,
+  brushing,
+  onCompare,
 }: {
   template: WorkoutTemplate;
   mode: 'pick' | 'drag';
@@ -234,6 +249,9 @@ function LibraryRow({
   focus: ReadonlyArray<FocusAthlete>;
   wide: boolean;
   onShowDetail: (templateId: string) => void;
+  onBrush?: (template: WorkoutTemplate) => void;
+  brushing: boolean;
+  onCompare?: (template: WorkoutTemplate) => void;
 }) {
   const ref = useTouchDragGuard<HTMLDivElement>(isDragging);
   const drag = mode === 'drag';
@@ -281,6 +299,20 @@ function LibraryRow({
           {body}
         </button>
       )}
+      {drag && onBrush ? (
+        <button
+          type="button"
+          className={cn('g-icon-btn shrink-0', brushing ? 'g-btn-accent' : '')}
+          aria-pressed={brushing}
+          aria-label={t('Brush: click days to schedule {name}', { name: template.name })}
+          title={t('Brush: click days to schedule {name}', { name: template.name })}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={() => onBrush(template)}
+          data-testid="library-row-brush"
+        >
+          <Paintbrush className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ) : null}
       <button
         type="button"
         className="g-icon-btn shrink-0"
@@ -301,10 +333,24 @@ function LibraryRow({
       template={template}
       side="left"
       align="start"
-      extra={summary ? <LibraryFocusParts summary={summary} /> : undefined}
+      extra={summary || onCompare ? (
+        <>
+          {summary ? <LibraryFocusParts summary={summary} /> : null}
+          {onCompare ? <CompareButton template={template} onCompare={onCompare} /> : null}
+        </>
+      ) : undefined}
       data-testid="library-row-preview"
     >
       {row}
     </TemplateHoverPreview>
+  );
+}
+
+function CompareButton({ template, onCompare }: { template: WorkoutTemplate; onCompare: (template: WorkoutTemplate) => void }) {
+  return (
+    <button type="button" className="g-btn g-btn-sm self-start" onClick={() => onCompare(template)} data-testid="library-compare-open">
+      <BarChart3 aria-hidden="true" />
+      {t('Compare for every athlete')}
+    </button>
   );
 }

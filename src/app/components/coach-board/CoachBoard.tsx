@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { useNavigate } from 'react-router';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import * as Popover from '@radix-ui/react-popover';
-import { ChevronLeft, ChevronRight, GripVertical, History, Library, MoreHorizontal, Plus, Search, Star, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GripVertical, History, Library, MoreHorizontal, Paintbrush, Plus, Search, Star, X } from 'lucide-react';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import {
   DropdownMenu,
@@ -94,6 +94,8 @@ import {
   type WeekEcho,
 } from './board-batch';
 import { useLastWeekEchoes } from './useLastWeekEchoes';
+import { compareWorkoutForAthletes } from './library-compare';
+import { LibraryCompareSheet } from './LibraryCompareSheet';
 
 type BatchItem = { templateId: string; name: string; date: string; athleteIds: string[] };
 
@@ -195,6 +197,9 @@ export function CoachBoard({
   // E1: 'many' places one workout on every selected cell.
   const [picker, setPicker] = useState<{ kind: 'place'; athleteId: string; date: string } | { kind: 'replace'; assignment: AssignedWorkout } | { kind: 'many' } | null>(null);
   const [selectedCells, setSelectedCells] = useState<string[]>([]);
+  // Brush mode: a Library workout "in hand"; each click on a day (today or later) schedules it there.
+  const [brush, setBrush] = useState<{ templateId: string; name: string } | null>(null);
+  const [compareId, setCompareId] = useState<string | null>(null);
   const selectionAnchorRef = useRef('');
   const [duplicateTarget, setDuplicateTarget] = useState<AssignedWorkout | null>(null);
   const [duplicateError, setDuplicateError] = useState('');
@@ -556,6 +561,15 @@ export function CoachBoard({
   const selectedSet = useMemo(() => new Set(selectedCells), [selectedCells]);
   const futureKeys = (keys: readonly string[]) => keys.filter((key) => (key.split('|')[1] ?? '') >= today);
   const selectCell = (event: ReactMouseEvent, key: string) => {
+    if (brush && !(event.ctrlKey || event.metaKey || event.shiftKey)) {
+      const control = (event.target as HTMLElement).closest('button, a, input');
+      if (control && !control.hasAttribute('data-cell-add')) return;
+      const [athleteId = '', date = ''] = key.split('|');
+      if (!athleteId || date < today) return;
+      event.preventDefault();
+      void placeTemplate({ templateId: brush.templateId, name: brush.name, athleteId, date });
+      return;
+    }
     if (!(event.ctrlKey || event.metaKey || event.shiftKey)) return;
     const control = (event.target as HTMLElement).closest('button, a, input');
     if (control && !control.hasAttribute('data-cell-add')) return;
@@ -576,6 +590,28 @@ export function CoachBoard({
       : mergeKeys(current, column)));
   };
   const selecting = selectedCells.length > 0;
+  const toggleBrush = (template: WorkoutTemplate) => {
+    clearSelection();
+    setCompareId(null);
+    setBrush((current) => (current?.templateId === template.templateId ? null : { templateId: template.templateId, name: template.name }));
+  };
+  useEffect(() => {
+    if (!brush) return undefined;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setBrush(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [brush]);
+  // H3: the workout computed for every athlete shown on the board.
+  const compareTemplate = compareId ? (activeTemplates.find((template) => template.templateId === compareId) ?? null) : null;
+  const compareRows = useMemo(() => {
+    if (!compareTemplate) return [];
+    const shown = new Set(visibleIds);
+    return compareWorkoutForAthletes(
+      compareTemplate.steps,
+      athletes.filter((athlete) => shown.has(athlete.athleteId)),
+      (athleteId) => autofill.results.get(athleteId),
+    );
+  }, [athletes, autofill.results, compareTemplate, visibleIds]);
 
   const thisWeek = startOfWeek(today);
   const groupOptions = useMemo(
@@ -847,7 +883,7 @@ export function CoachBoard({
                           data-board-cell={key}
                           data-selected={selected || undefined}
                           onClick={(event) => selectCell(event, key)}
-                          className={`min-w-[5.5rem] border-t border-s border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${away ? 'bg-white/[0.05]' : ''} ${isDayInSelection(rangeSelection, cell.date) ? 'bg-g-accent/10' : ''} ${cellTone}`}
+                          className={`min-w-[5.5rem] border-t ${brush && cell.date >= today ? 'cursor-copy' : ''} border-s border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${away ? 'bg-white/[0.05]' : ''} ${isDayInSelection(rangeSelection, cell.date) ? 'bg-g-accent/10' : ''} ${cellTone}`}
                         >
                           <div className="flex min-h-24 min-w-0 flex-col gap-1">
                             {cellEvents.map((event) => (
@@ -935,8 +971,8 @@ export function CoachBoard({
                               aria-label={t('Schedule a workout for {name} on {day}', { name: row.name, day: formatDayLabel(cell.date) })}
                               title={t('Schedule workout')}
                               onClick={(event) => {
-                                // Ctrl/⌘ or Shift: the cell's own click handler adds it to the selection.
-                                if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                // Ctrl/⌘ or Shift (or a brush in hand): the cell's own click handler takes it.
+                                if (brush || event.ctrlKey || event.metaKey || event.shiftKey) return;
                                 clearSelection();
                                 setPicker({ kind: 'place', athleteId: cell.athleteId, date: cell.date });
                               }}
@@ -966,6 +1002,9 @@ export function CoachBoard({
           onToggleFavorite={prefs.toggleFavorite}
           isDragging={isActive}
           onBeginDrag={(template, event) => begin({ kind: 'template', templateId: template.templateId, name: template.name }, event)}
+          onBrush={toggleBrush}
+          brushId={brush?.templateId ?? null}
+          onCompare={(template) => setCompareId(template.templateId)}
         />
       </div>
       ) : null}
@@ -979,6 +1018,28 @@ export function CoachBoard({
           onApprove={approveAll}
         />
       ) : null}
+
+      {isDesktop && brush ? (
+        <div
+          className="g-solid sticky bottom-3 z-40 flex min-w-0 flex-wrap items-center gap-2 rounded-g-md border border-g-accent/50 px-3 py-2 shadow-lg"
+          role="region"
+          aria-label={t('Brush')}
+          data-testid="board-brush-bar"
+        >
+          <Paintbrush className="h-4 w-4 shrink-0 text-g-accent" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate t-small font-semibold text-g-text" aria-live="polite">
+            {t('Brush: {name}. Click days to schedule it, Esc to stop.', { name: brush.name })}
+          </span>
+          <button type="button" className="g-btn g-btn-sm" onClick={() => setBrush(null)} data-testid="board-brush-stop">{t('Stop')}</button>
+        </div>
+      ) : null}
+
+      <LibraryCompareSheet
+        template={compareTemplate}
+        rows={compareRows}
+        onOpenChange={(open) => { if (!open) setCompareId(null); }}
+        onBrush={(template) => toggleBrush(template)}
+      />
 
       {isDesktop && selecting ? (
         <div
