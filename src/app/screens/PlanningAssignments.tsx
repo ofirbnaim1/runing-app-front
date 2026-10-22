@@ -798,7 +798,11 @@ export function PlanningAssignments() {
   ];
   const boardAthletes = useMemo(
     () => filterBoardAthletes(
-      athletes.filter((athlete) => athlete.status !== 'archived').map((athlete) => ({ athleteId: athlete.athleteId, name: athleteDisplay(athlete) })),
+      athletes.filter((athlete) => athlete.status !== 'archived').map((athlete) => ({
+        athleteId: athlete.athleteId,
+        name: athleteDisplay(athlete),
+        pace: { anchors: athlete.paceAnchors, thresholdPaceSeconds: athlete.thresholdPaceSeconds },
+      })),
       { groupId: filters.groupId, athleteId: filters.athleteId },
       groups,
     ),

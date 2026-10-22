@@ -37,11 +37,13 @@ type TemplateHoverPreviewProps = {
   enabled?: boolean;
   side?: 'top' | 'right' | 'bottom' | 'left';
   align?: 'start' | 'center' | 'end';
+  /** Shown under the preview, e.g. the workout computed for the athletes in focus; the card widens for it. */
+  extra?: ReactNode;
   'data-testid'?: string;
 };
 
 /** Hover (or keyboard focus) on the trigger shows the preview, with the same delays as the coach board. */
-export function TemplateHoverPreview({ template, children, enabled = true, side = 'bottom', align = 'center', 'data-testid': testId }: TemplateHoverPreviewProps) {
+export function TemplateHoverPreview({ template, children, enabled = true, side = 'bottom', align = 'center', extra, 'data-testid': testId }: TemplateHoverPreviewProps) {
   return (
     <HoverCard.Root openDelay={TEMPLATE_PREVIEW_OPEN_DELAY} closeDelay={TEMPLATE_PREVIEW_CLOSE_DELAY} {...(enabled ? {} : { open: false })}>
       <HoverCard.Trigger asChild>{children}</HoverCard.Trigger>
@@ -52,10 +54,11 @@ export function TemplateHoverPreview({ template, children, enabled = true, side 
           sideOffset={10}
           collisionPadding={12}
           dir="rtl"
-          className="g-solid z-[65] w-72 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
+          className={`g-solid z-[65] ${extra ? 'w-[26rem]' : 'w-72'} max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg`}
           data-testid={testId ?? 'template-hover-preview'}
         >
           <TemplatePreviewContent template={template} />
+          {extra ? <div className="mt-3 border-t border-g-hair-soft pt-3">{extra}</div> : null}
         </HoverCard.Content>
       </HoverCard.Portal>
     </HoverCard.Root>

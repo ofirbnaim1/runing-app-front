@@ -70,7 +70,7 @@ test('the template preview shows name, code chip, structure and notes, and is th
   assert.match(preview, /openDelay=\{TEMPLATE_PREVIEW_OPEN_DELAY\}/);
   assert.match(preview, /TEMPLATE_PREVIEW_OPEN_DELAY = 350/);
   assert.match(preview, /TEMPLATE_PREVIEW_CLOSE_DELAY = 80/);
-  assert.match(read('src/app/components/coach-board/LibraryBrowser.tsx'), /<TemplateHoverPreview /);
+  assert.match(read('src/app/components/coach-board/LibraryBrowser.tsx'), /<TemplateHoverPreview\s/);
 });
 
 test('the library card hovers on desktop, opens the sheet on touch and keeps the action in the corner', () => {

@@ -2,6 +2,7 @@ import { t } from '../../i18n/i18n.ts';
 import type { AssignedWorkout } from '../../api/planning-contracts.ts';
 import { normalizeExecutionStatus, EXECUTION_STATUS_LABELS, type ExecutionStatus } from '../../api/execution-status.ts';
 import { addDaysIso, buildWeekDays } from '../planning/assignment-board.ts';
+import type { AthletePaceContext } from './athlete-estimate.ts';
 
 // B15 coach board: rows are athletes, columns the 7 days of a Sunday week. Pure helpers only;
 // the screen loads the week's assignments with dateFrom/dateTo and renders what these return.
@@ -22,6 +23,8 @@ export type CoachBoardAssignment = {
 export type CoachBoardAthlete = {
   athleteId: string;
   name: string;
+  /** The athlete's paces, for the Library computed for the athletes in focus. */
+  pace?: AthletePaceContext;
 };
 
 export type CoachBoardGroup = {

@@ -31,9 +31,10 @@ test('the board drags with pointer events, no drag-and-drop library', () => {
   assert.match(board, /data-board-cell=\{key\}/);
   // Move: the reschedule endpoint; schedule: the Library template endpoint; Undo cancels or moves back.
   assert.match(board, /rescheduleAssignment\(result\.assignmentId, \{ \.\.\.owner, scheduledDate: result\.toDate \}\)/);
-  assert.match(board, /assignWorkoutTemplate\(input\.templateId, \{ \.\.\.owner, scheduledDate: input\.date, athleteId: input\.athleteId \}\)/);
+  // A drop on an athlete in Library focus schedules the whole focus in one request.
+  assert.match(board, /assignWorkoutTemplate\(input\.templateId, \{\s+\.\.\.owner,\s+scheduledDate: input\.date,\s+\.\.\.\(targets\.length > 1 \? \{ athleteIds: targets \} : \{ athleteId: input\.athleteId \}\)/);
   assert.match(board, /rollbackMove\(current, result\.assignmentId, result\.fromDate\)/);
-  assert.match(board, /resolvePending\(current, pending\.assignedWorkoutId, \[\]\)/);
+  assert.match(board, /resolvePending\(list, pending\.assignedWorkoutId, index === 0 \? created : \[\]\)/);
   assert.match(board, /await cancelAssignment\(id, owner\)/);
 });
 

@@ -85,7 +85,7 @@ test('replace and undo use the content body; duplicate picks the right endpoint'
 
 test('the board wires the menu, hover preview, panel and picker sheet', () => {
   const board = readFileSync(new URL('./CoachBoard.tsx', import.meta.url), 'utf8');
-  assert.match(board, /useState\(isDesktop\)/);
+  assert.match(board, /useLibraryLayout\(isDesktop\)/);
   assert.match(board, /updateAssignmentContent\(assignment\.assignedWorkoutId, templateContentPayload/);
   assert.match(board, /cancelAssignment\(assignment\.assignedWorkoutId, owner\)/);
   assert.match(board, /<RemoveWorkoutDialog/);

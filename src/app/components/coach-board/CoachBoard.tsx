@@ -54,7 +54,10 @@ import { eventsOnDate } from '../calendar-events/calendar-events';
 import { isDayInSelection, type RangeSelection } from '../planning/range-ops';
 import { GarminBulkSend } from './GarminBulkSend';
 import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
-import { LibraryBrowser } from './LibraryBrowser';
+import { BoardLibraryPanel, useLibraryFocus, useLibraryLayout } from './BoardLibraryPanel';
+import { estimateWorkoutForAthlete } from './athlete-estimate';
+import { weekEffect } from './library-focus';
+import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { WorkoutPickerSheet } from './WorkoutPickerSheet';
 import { DuplicateWorkoutDialog, RemoveWorkoutDialog } from './BoardActionDialogs';
 import { BoardChipPreview } from './BoardChipPreview';
@@ -167,7 +170,10 @@ export function CoachBoard({
   const navigate = useNavigate();
   const isDesktop = useIsDesktopShell();
   // S7-05: the Library panel is open on desktop from the start; on a phone it opens on demand.
-  const [libraryOpen, setLibraryOpen] = useState(isDesktop);
+  const { layout: libraryLayout, setLayout: setLibraryLayout } = useLibraryLayout(isDesktop);
+  const libraryOpen = libraryLayout.open;
+  const libraryFocus = useLibraryFocus(athletes);
+  const focusIds = useMemo(() => libraryFocus.focus.map((athlete) => athlete.athleteId), [libraryFocus.focus]);
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
   const prefs = useLibraryPrefs();
   // S7-07 / S7-06: the picker sheet serves "+" in a cell (place) and the menu's "Replace".
@@ -251,22 +257,32 @@ export function CoachBoard({
   }, [onAssignmentsChange, onReload, owner, showToast]);
 
   // A Library workout on an athlete's day: from a drop, the side panel or the picker sheet. Applies at once, rolls back on an error.
-  const placeTemplate = useCallback(async (input: { templateId: string; name: string; athleteId: string; date: string }) => {
+  // `athleteIds`: the athletes in focus, when the drop lands on one of them; one request schedules them all.
+  const placeTemplate = useCallback(async (input: { templateId: string; name: string; athleteId: string; date: string; athleteIds?: string[] }) => {
     prefs.markUsed(input.templateId);
-    const pending = createPendingAssignment({ templateId: input.templateId, name: input.name, athleteId: input.athleteId, date: input.date });
-    onAssignmentsChange((current) => [...current, pending as unknown as AssignedWorkout]);
+    const targets = input.athleteIds && input.athleteIds.length > 1 ? input.athleteIds : [input.athleteId];
+    const pendings = targets.map((athleteId) => createPendingAssignment({ templateId: input.templateId, name: input.name, athleteId, date: input.date }));
+    const dropPendings = (current: AssignedWorkout[], created: AssignedWorkout[]) => pendings
+      .reduce((list, pending, index) => resolvePending(list, pending.assignedWorkoutId, index === 0 ? created : []), current);
+    onAssignmentsChange((current) => [...current, ...(pendings as unknown as AssignedWorkout[])]);
     try {
-      const response = await assignWorkoutTemplate(input.templateId, { ...owner, scheduledDate: input.date, athleteId: input.athleteId });
+      const response = await assignWorkoutTemplate(input.templateId, {
+        ...owner,
+        scheduledDate: input.date,
+        ...(targets.length > 1 ? { athleteIds: targets } : { athleteId: input.athleteId }),
+      });
       const created = response.items ?? [];
-      onAssignmentsChange((current) => resolvePending(current, pending.assignedWorkoutId, created));
+      onAssignmentsChange((current) => dropPendings(current, created));
       const undo: BoardUndo = { kind: 'schedule', assignmentIds: created.map((item) => item.assignedWorkoutId), name: input.name };
       showToast({
-        message: describeBoardChange(undo, athleteName(input.athleteId)),
+        message: targets.length > 1
+          ? t('{name} scheduled for {count} athletes', { name: input.name, count: targets.length })
+          : describeBoardChange(undo, athleteName(input.athleteId)),
         tone: 'success',
         onUndo: created.length > 0 ? () => void undoChange(undo) : undefined,
       });
     } catch (err) {
-      onAssignmentsChange((current) => resolvePending(current, pending.assignedWorkoutId, []));
+      onAssignmentsChange((current) => dropPendings(current, []));
       showToast({ message: t('Could not schedule {name}: {message}', { name: input.name, message: toApiError(err).message }), tone: 'error' });
     }
   }, [athleteName, onAssignmentsChange, owner, prefs.markUsed, showToast, undoChange]);
@@ -298,8 +314,9 @@ export function CoachBoard({
       }
       return;
     }
-    await placeTemplate({ templateId: result.templateId, name: payload.name, athleteId: result.athleteId, date: result.date });
-  }, [assignments, autofill.moveSuggestion, onAssignmentsChange, owner, placeTemplate, showToast, undoChange]);
+    const group = focusIds.length > 1 && focusIds.includes(result.athleteId) ? focusIds : undefined;
+    await placeTemplate({ templateId: result.templateId, name: payload.name, athleteId: result.athleteId, date: result.date, athleteIds: group });
+  }, [assignments, autofill.moveSuggestion, focusIds, onAssignmentsChange, owner, placeTemplate, showToast, undoChange]);
 
   // S7-06: the menu of a workout on the board.
   const openAssignment = useCallback((assignment: AssignedWorkout) => {
@@ -403,7 +420,33 @@ export function CoachBoard({
     scrollRef,
   });
   const dropResult = drag ? resolveBoardDrop(drag.payload, drag.target, assignments) : null;
-  const preview = dropResult ? describeDropPreview(dropResult) : null;
+  const basePreview = dropResult ? describeDropPreview(dropResult) : null;
+  const groupDrop = dropResult?.kind === 'schedule' && focusIds.length > 1 && focusIds.includes(dropResult.athleteId);
+  const preview = basePreview && groupDrop && dropResult?.kind === 'schedule'
+    ? { ...basePreview, label: t('Schedule for the {count} athletes in focus on {day}', { count: focusIds.length, day: formatDayLabel(dropResult.date) }) }
+    : basePreview;
+  // H2: while a Library workout is over an athlete's day, that athlete's distance, main-part pace and week.
+  const dragNumbers = useMemo(() => {
+    if (drag?.payload.kind !== 'template' || !drag.target) return null;
+    const templateId = drag.payload.templateId;
+    const template = activeTemplates.find((item) => item.templateId === templateId);
+    const athlete = athletes.find((item) => item.athleteId === drag.target?.athleteId);
+    if (!template || !athlete?.pace) return null;
+    const estimate = estimateWorkoutForAthlete(template.steps, athlete.pace);
+    const meters = estimate.status === 'complete' ? estimate.meters : null;
+    const week = weekEffect(autofill.results.get(athlete.athleteId), meters);
+    return {
+      workout: meters != null
+        ? t('{distance} · main {pace}', { distance: formatPlannedDistance(meters / 1000), pace: formatPace(estimate.parts.main?.avgPace) })
+        : '',
+      week: week
+        ? (week.targetKm != null
+          ? t('Week {before} → {after} of {target} km', { before: week.beforeKm, after: week.afterKm, target: week.targetKm })
+          : t('Week {before} → {after} km', { before: week.beforeKm, after: week.afterKm }))
+        : '',
+      over: week?.targetKm != null && week.afterKm > week.targetKm * 1.1,
+    };
+  }, [activeTemplates, athletes, autofill.results, drag]);
   const hoverKey = drag?.target ? boardCellKey(drag.target.athleteId, drag.target.date) : '';
   const draggedId = drag?.payload.kind === 'chip' ? drag.payload.assignmentId : '';
 
@@ -509,7 +552,7 @@ export function CoachBoard({
             aria-controls="coach-board-library"
             aria-label={t('Library')}
             title={t('Library')}
-            onClick={() => setLibraryOpen((open) => !open)}
+            onClick={() => setLibraryLayout({ ...libraryLayout, open: !libraryOpen })}
           >
             <Library aria-hidden="true" />
           </button>
@@ -613,7 +656,12 @@ export function CoachBoard({
                 {visibleRows.map((row) => (
                   <tr key={row.athleteId}>
                     <th scope="row" className="sticky start-0 z-10 w-48 min-w-48 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top">
-                      <span className="block truncate text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        {focusIds.includes(row.athleteId) ? (
+                          <span className="h-2 w-2 shrink-0 rounded-full bg-g-accent" title={t('In Library focus')} aria-label={t('In Library focus')} data-testid="row-focus-mark" />
+                        ) : null}
+                        <span className="block min-w-0 truncate text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
+                      </span>
                       <span className="g-small g-muted g-num">{tn(row.count, '{count} workout', '{count} workouts')}</span>
                       <AthleteWeekSummary
                         context={autofill.contextByAthlete.get(row.athleteId)}
@@ -726,33 +774,19 @@ export function CoachBoard({
           )}
         </div>
 
-        {libraryOpen ? (
-          <GlassCard
-            as="aside"
-            padding="sm"
-            id="coach-board-library"
-            className="flex min-w-0 flex-col gap-2 lg:sticky lg:top-16 lg:w-80 lg:shrink-0"
-            aria-label={t('Library')}
-            data-testid="coach-board-library"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="g-h3">{t('Library')}</span>
-              <button type="button" className="g-btn g-btn-sm" onClick={() => setLibraryOpen(false)}>{t('Collapse')}</button>
-            </div>
-            <p className="g-small g-muted m-0">{t('Drag a workout onto a day, or use + in a day.')}</p>
-            <LibraryBrowser
-              mode="drag"
-              templates={activeTemplates}
-              folders={folders}
-              favorites={prefs.favorites}
-              recent={prefs.recent}
-              onToggleFavorite={prefs.toggleFavorite}
-              isDragging={isActive}
-              onBeginDrag={(template, event) => begin({ kind: 'template', templateId: template.templateId, name: template.name }, event)}
-              listClassName="lg:max-h-[calc(100dvh-14rem)]"
-            />
-          </GlassCard>
-        ) : null}
+        <BoardLibraryPanel
+          layout={libraryLayout}
+          onLayoutChange={setLibraryLayout}
+          athletes={athletes}
+          focus={libraryFocus}
+          templates={activeTemplates}
+          folders={folders}
+          favorites={prefs.favorites}
+          recent={prefs.recent}
+          onToggleFavorite={prefs.toggleFavorite}
+          isDragging={isActive}
+          onBeginDrag={(template, event) => begin({ kind: 'template', templateId: template.templateId, name: template.name }, event)}
+        />
       </div>
       ) : null}
 
@@ -781,6 +815,10 @@ export function CoachBoard({
           <span className="block truncate text-sm font-semibold text-g-text">{drag.payload.name}</span>
           {preview?.label ? (
             <span className={`g-small block ${preview.valid ? 'text-g-accent' : 'text-missed'}`}>{preview.label}</span>
+          ) : null}
+          {dragNumbers?.workout ? <span className="g-small g-num block text-g-text" data-testid="drag-numbers">{dragNumbers.workout}</span> : null}
+          {dragNumbers?.week ? (
+            <span className={`g-small g-num block ${dragNumbers.over ? 'text-partial' : 'g-muted'}`}>{dragNumbers.week}</span>
           ) : null}
         </div>
       ) : null}
