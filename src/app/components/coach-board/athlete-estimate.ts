@@ -41,7 +41,7 @@ export type WorkoutEstimate = {
 export const WALK_PACE_SECONDS = 600;
 const EASY_WITHOUT_EASY_COLUMN_FACTOR = 1.25;
 
-function anchorPace(anchors: AthletePaceAnchors, target: VdotTarget): number | null {
+export function anchorPace(anchors: AthletePaceAnchors, target: VdotTarget): number | null {
   switch (target) {
     case 'vdot_easy': return anchors.easy;
     case 'vdot_marathon': return anchors.marathon;

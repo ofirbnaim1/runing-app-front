@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { CalendarPlus, Info, Library, Plus, RefreshCw, Search, X } from 'lucide-react';
+import { CalendarPlus, Info, Library, Plus, RefreshCw, Search, Sparkles, X } from 'lucide-react';
 import {
   GlassEmptyState,
   GlassLoadingState,
@@ -58,6 +58,7 @@ import { ScheduleWorkoutDialog } from '../components/planning/ScheduleWorkoutDia
 import { TrainingPlansSection } from '../components/planning/TrainingPlansSection';
 import { scheduleAthleteName, scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
 import { paceAthletesFrom } from '../components/planning/builder-pace-preview';
+import { countLibraryCleanup, LibraryCleanupSheet } from '../components/planning/LibraryCleanupSheet';
 import { findPreselectedAthlete, readAssignAthleteId, readAssignDate, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
 import { createClientId } from '../utils/clientId';
 import {
@@ -137,6 +138,7 @@ export function PlanningTemplates() {
   const [typeSettings, setTypeSettings] = useState<WorkoutTypeSettings>(() => applyStoredTypeSettings());
   const [prefixesOpen, setPrefixesOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [cleanupOpen, setCleanupOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<WorkoutTypeValue | typeof ALL_TYPES>(ALL_TYPES);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
   const [folderName, setFolderName] = useState('');
@@ -202,6 +204,7 @@ export function PlanningTemplates() {
     [templates],
   );
   const customFolderIds = useMemo(() => new Set(folders.map((folder) => folder.folderId)), [folders]);
+  const cleanupCount = useMemo(() => countLibraryCleanup(templates), [templates]);
   const folderCounts = useMemo(() => countByFolder(sortedTemplates, customFolderIds), [sortedTemplates, customFolderIds]);
   // A deleted folder that was open falls back to "All".
   const activeFolder = selectedFolder === ALL_FOLDERS_ID || selectedFolder === UNFILED_FOLDER_ID
@@ -455,6 +458,18 @@ export function PlanningTemplates() {
       >
         <Info aria-hidden="true" />
       </button>
+      {cleanupCount > 0 ? (
+        <button
+          type="button"
+          className="g-btn g-btn-sm"
+          title={t('Clean up the Library')}
+          data-testid="library-cleanup-button"
+          onClick={() => setCleanupOpen(true)}
+        >
+          <Sparkles aria-hidden="true" />
+          {t('Clean up ({count})', { count: cleanupCount })}
+        </button>
+      ) : null}
       <button
         type="button"
         className="g-icon-btn"
@@ -624,6 +639,13 @@ export function PlanningTemplates() {
       )}
 
       <LibraryGuide open={guideOpen} onOpenChange={setGuideOpen} />
+      <LibraryCleanupSheet
+        open={cleanupOpen}
+        onOpenChange={setCleanupOpen}
+        templates={templates}
+        onEdit={(template) => { setCleanupOpen(false); openEdit(template); }}
+        onDelete={(template) => { setCleanupOpen(false); openDeleteDialog(template); }}
+      />
       <TypePrefixesSheet open={prefixesOpen} onOpenChange={setPrefixesOpen} settings={typeSettings} onSave={saveTypeSetup} />
 
       <WorkoutBuilderDialog

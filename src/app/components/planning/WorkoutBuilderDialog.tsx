@@ -11,6 +11,7 @@ import {
 import { PlanningNotice, WorkoutSummaryPanel } from './WorkoutStructureBar';
 import { BasicWorkoutStepEditor } from './BasicWorkoutStepEditor';
 import { BuilderPaceContext, type BuilderPaceAthlete } from './builder-pace-preview';
+import { convertFixedPaces, hasFixedPace } from './convert-relative';
 import { RunAveragePace } from './RunAveragePace';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
 import { WORKOUT_TYPE_LABELS, customFolderOptions, type FolderOption } from './library-folders';
@@ -112,6 +113,19 @@ export function WorkoutBuilderDialog({
 }: WorkoutBuilderDialogProps) {
   const [paceAthleteId, setPaceAthleteId] = useState('');
   const paceAthlete = paceAthletes.find((athlete) => athlete.id === paceAthleteId) ?? paceAthletes[0] ?? null;
+  const [convertNote, setConvertNote] = useState('');
+  const anchors = paceAthlete?.context.anchors ?? null;
+  const canConvert = Boolean(anchors) && hasFixedPace(value.steps);
+
+  // Fixed paces become Daniels targets measured on the chosen athlete, so the workout adapts to everyone.
+  const convertToRelative = () => {
+    if (!anchors || !paceAthlete) return;
+    const result = convertFixedPaces(value.steps, anchors);
+    onChange({ ...value, steps: result.steps });
+    setConvertNote(result.left > 0
+      ? t('{converted} converted, {left} too far from any training pace stayed fixed.', { converted: result.converted, left: result.left })
+      : t('{converted} converted. Check the paces for {name}.', { converted: result.converted, name: paceAthlete.name }));
+  };
   // The coach's own prefixes and hidden types (Library > Type prefixes) apply here too.
   const typeSettings = applyStoredTypeSettings();
   const suggestedCode = generateWorkoutCode(value.workoutType, value.steps, value.name);
@@ -230,6 +244,16 @@ export function WorkoutBuilderDialog({
                 </AppSelect>
               </label>
             ) : null}
+            {canConvert ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-2 rounded-g-md border border-partial/40 bg-partial/10 px-3 py-2" data-testid="builder-convert-relative">
+                <span className="g-badge g-badge-partial">{t('Fixed')}</span>
+                <span className="g-small min-w-0 flex-1 text-g-text">{t('Some steps have a fixed pace. A VDOT pace adapts to each athlete.')}</span>
+                <button type="button" className="g-btn g-btn-sm" onClick={convertToRelative}>
+                  {t('Convert to VDOT paces (by {name})', { name: paceAthlete?.name ?? '' })}
+                </button>
+              </div>
+            ) : null}
+            {convertNote ? <p className="g-small g-muted m-0" role="status">{convertNote}</p> : null}
             <BuilderPaceContext.Provider value={paceAthlete}>
               <BasicWorkoutStepEditor
                 steps={value.steps}
