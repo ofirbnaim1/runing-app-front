@@ -250,3 +250,27 @@ export function groupWeekDays(week: Pick<AthleteWeek, 'days'>): WeekDayGroup[] {
   }
   return groups;
 }
+
+type AwaySpan = { eventId: string; date: string; endDate?: string | null };
+const spanCovers = (span: AwaySpan, dayKey: string) =>
+  dayKey >= span.date && dayKey <= (span.endDate && span.endDate > span.date ? span.endDate : span.date);
+
+/**
+ * Days the athlete marked as unavailable, folded like rest days: each span becomes one row in the first
+ * part it touches, and its days without a workout leave that part. Days with a workout keep their row.
+ */
+export function foldAwayDays<T extends AwaySpan>(groups: readonly WeekDayGroup[], spans: readonly T[]): Array<WeekDayGroup & { away: T[] }> {
+  const placed = new Set<string>();
+  const covered = (day: WeekDay) => spans.some((span) => spanCovers(span, day.dayKey));
+  return groups.map((group) => {
+    const keys = [...group.days, ...group.restDays].map((day) => day.dayKey);
+    const away = spans.filter((span) => !placed.has(span.eventId) && keys.some((key) => spanCovers(span, key)));
+    away.forEach((span) => placed.add(span.eventId));
+    return {
+      ...group,
+      away,
+      days: group.days.filter((day) => day.entries.length > 0 || !covered(day)),
+      restDays: group.restDays.filter((day) => !covered(day)),
+    };
+  });
+}

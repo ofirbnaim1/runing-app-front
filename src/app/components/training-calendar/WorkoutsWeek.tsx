@@ -1,13 +1,15 @@
 import { Heart } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { AssignedWorkout } from '../../api/planning-contracts';
+import type { CalendarEvent } from '../../api/range-events-contracts';
 import { getLocale, t } from '../../i18n/i18n.ts';
 import type { AthleteWeek, WeekDay, WeekEntry } from '../../utils/athleteWeek.ts';
 import { formatDuration, formatPaceText } from '../../utils/formatters';
 import { EMPTY_METRIC } from '../../utils/formatters';
 import { kmText } from './calendar-week-model.ts';
 import { getEntryTitle } from './TrainingCalendarCell';
-import { buildWeekRings, getNodeKind, groupWeekDays, ringFraction, splitDayEntries, type NodeKind, type WeekDayGroup } from './workouts-screen-model.ts';
+import { AwayDayRow } from './AwayDayRow';
+import { buildWeekRings, foldAwayDays, getNodeKind, groupWeekDays, ringFraction, splitDayEntries, type NodeKind, type WeekDayGroup } from './workouts-screen-model.ts';
 
 function parseKey(dayKey: string) {
   const [year, month, day] = dayKey.split('-').map(Number);
@@ -149,6 +151,9 @@ type WeekTimelineProps = {
   details: Record<string, AssignedWorkout>;
   onOpenPlan: (entry: WeekEntry) => void;
   onOpenRun: (entry: WeekEntry, activityId?: string) => void;
+  /** Unavailable spans that touch the week. */
+  away?: readonly CalendarEvent[];
+  onOpenAway?: (event: CalendarEvent) => void;
 };
 
 /** "Today · Tue 20 Oct" for the today divider. */
@@ -169,16 +174,27 @@ function groupHeading(group: WeekDayGroup, hasToday: boolean): ReactNode {
  * today (the divider in the accent colour) and what is still planned. Every day is one row of the same
  * height: the date, the workout and its facts, the empty status circle at the end. Rest days are folded
  * into one line under their part. No tags: the type is in the name and the state is in the circle.
+ * Unavailable days fold the same way: one row per span, first in the part it starts in.
  */
-export function WeekTimeline({ week, details, onOpenPlan, onOpenRun }: WeekTimelineProps) {
+export function WeekTimeline({ week, details, onOpenPlan, onOpenRun, away = [], onOpenAway }: WeekTimelineProps) {
   const open = (entry: WeekEntry) => (entry.actual ? onOpenRun(entry) : onOpenPlan(entry));
-  const groups = groupWeekDays(week);
+  const groups = foldAwayDays(groupWeekDays(week), away);
+  const firstDay = week.days[0]?.dayKey ?? '';
+  const lastDay = week.days[week.days.length - 1]?.dayKey ?? '';
   const hasToday = groups.some((group) => group.key === 'today');
   return (
     <div className="g-wg" aria-label={t('Day by day')} data-testid="week-timeline">
       {groups.map((group) => (
         <section key={group.key} className="g-wg-part" data-part={group.key} aria-label={group.key === 'today' ? t('Today') : undefined}>
           <h3 className="g-lr-week g-wg-head" data-part={group.key}><span>{groupHeading(group, hasToday)}</span></h3>
+          {group.away.map((event) => (
+            <AwayDayRow
+              key={event.eventId}
+              event={event}
+              weekdays={event.date >= firstDay && (event.endDate || event.date) <= lastDay}
+              onOpen={onOpenAway}
+            />
+          ))}
           <ol className="g-wg-rows">
             {group.days.map((day) => (
               <WeekDayRow key={day.dayKey} day={day} onOpen={open} onOpenRun={onOpenRun} />

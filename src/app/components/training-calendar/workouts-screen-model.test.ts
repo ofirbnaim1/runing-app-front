@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WeekDay, WeekEntry } from '../../utils/athleteWeek.ts';
-import { buildWeekRings, getDayKind, getMonthCellNode, getMonthDayCell, getNodeKind, groupByMonth, groupWeekDays, summarizeMonthPlan, isKeyWorkoutTitle, nodeKindFromStatus, ringFraction, splitDayEntries, summarizeMonth } from './workouts-screen-model.ts';
+import { buildWeekRings, getDayKind, getMonthCellNode, getMonthDayCell, getNodeKind, groupByMonth, groupWeekDays, foldAwayDays, summarizeMonthPlan, isKeyWorkoutTitle, nodeKindFromStatus, ringFraction, splitDayEntries, summarizeMonth } from './workouts-screen-model.ts';
 
 function entry(patch: Partial<WeekEntry>): WeekEntry {
   return {
@@ -205,4 +205,22 @@ test("rings count the coach's key sessions; the name is only a fallback", () => 
   });
   assert.equal(rings.keySessions, 2);
   assert.equal(isKeyWorkoutTitle('אימון ארוך'), true);
+});
+
+test('unavailable days fold into one row in the first part they touch; days with a workout stay', () => {
+  const groups = groupWeekDays({
+    days: [
+      { ...day('2026-10-19', []), isPast: true },
+      day('2026-10-20', [], true),
+      day('2026-10-21', [entry({ state: 'upcoming', plannedKm: 10 })]),
+      day('2026-10-22', []),
+      day('2026-10-23', []),
+    ],
+  });
+  const folded = foldAwayDays(groups, [{ eventId: 'trip', date: '2026-10-20', endDate: '2026-10-22' }]);
+  assert.deepEqual(folded.map((group) => group.away.map((span) => span.eventId)), [[], ['trip'], []]);
+  assert.deepEqual(folded[1].days, []);
+  assert.deepEqual(folded[2].days.map((item) => item.dayKey), ['2026-10-21']);
+  assert.deepEqual(folded[2].restDays.map((item) => item.dayKey), ['2026-10-23']);
+  assert.deepEqual(folded[0].restDays.map((item) => item.dayKey), ['2026-10-19']);
 });
