@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useNavigate } from 'react-router';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import * as Popover from '@radix-ui/react-popover';
-import { ChevronLeft, ChevronRight, GripVertical, Library, MoreHorizontal, Plus, Search, Star, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GripVertical, History, Library, MoreHorizontal, Plus, Search, Star, X } from 'lucide-react';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import {
   DropdownMenu,
@@ -83,6 +83,19 @@ import { ApproveBar, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor 
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
 import { approvalBarText, ghostLabel, summarizeApproval } from './week-autofill-view.ts';
 import { dayIndex } from './week-autofill.ts';
+import {
+  cellsFromKeys,
+  columnKeys,
+  groupCellsByDate,
+  groupEchoes,
+  mergeKeys,
+  rectangleKeys,
+  toggleCellKey,
+  type WeekEcho,
+} from './board-batch';
+import { useLastWeekEchoes } from './useLastWeekEchoes';
+
+type BatchItem = { templateId: string; name: string; date: string; athleteIds: string[] };
 
 // B15: the coach board in Scheduled workouts. Rows are athletes, columns the 7 days of a Sunday
 // week. Chips drag to another day of the same athlete (PUT assignments/{id}/schedule); Library
@@ -179,7 +192,10 @@ export function CoachBoard({
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
   const prefs = useLibraryPrefs();
   // S7-07 / S7-06: the picker sheet serves "+" in a cell (place) and the menu's "Replace".
-  const [picker, setPicker] = useState<{ kind: 'place'; athleteId: string; date: string } | { kind: 'replace'; assignment: AssignedWorkout } | null>(null);
+  // E1: 'many' places one workout on every selected cell.
+  const [picker, setPicker] = useState<{ kind: 'place'; athleteId: string; date: string } | { kind: 'replace'; assignment: AssignedWorkout } | { kind: 'many' } | null>(null);
+  const [selectedCells, setSelectedCells] = useState<string[]>([]);
+  const selectionAnchorRef = useRef('');
   const [duplicateTarget, setDuplicateTarget] = useState<AssignedWorkout | null>(null);
   const [duplicateError, setDuplicateError] = useState('');
   const [removeTarget, setRemoveTarget] = useState<AssignedWorkout | null>(null);
@@ -289,6 +305,55 @@ export function CoachBoard({
     }
   }, [athleteName, onAssignmentsChange, owner, prefs.markUsed, showToast, undoChange]);
 
+  // E1 / E2: Library workouts on many cells at once. One request per workout and day, one toast, one Undo for all.
+  const scheduleBatch = useCallback(async (items: ReadonlyArray<BatchItem>) => {
+    const requests = items.filter((item) => item.athleteIds.length > 0);
+    if (requests.length === 0) return;
+    requests.forEach((item) => prefs.markUsed(item.templateId));
+    const pendingSets = requests.map((item) => item.athleteIds
+      .map((athleteId) => createPendingAssignment({ templateId: item.templateId, name: item.name, athleteId, date: item.date })));
+    onAssignmentsChange((current) => [...current, ...(pendingSets.flat() as unknown as AssignedWorkout[])]);
+    const results = await Promise.allSettled(requests.map((item) => assignWorkoutTemplate(item.templateId, {
+      ...owner,
+      scheduledDate: item.date,
+      ...(item.athleteIds.length > 1 ? { athleteIds: item.athleteIds } : { athleteId: item.athleteIds[0] }),
+    })));
+    const createdSets = results.map((result) => (result.status === 'fulfilled' ? result.value.items ?? [] : []));
+    onAssignmentsChange((current) => pendingSets.reduce(
+      (list, pendings, index) => pendings.reduce((acc, pending, i) => resolvePending(acc, pending.assignedWorkoutId, i === 0 ? createdSets[index] : []), list),
+      current,
+    ));
+    const created = createdSets.flat();
+    const failure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+    const names = new Set(requests.map((item) => item.name));
+    const undo: BoardUndo = { kind: 'schedule', assignmentIds: created.map((item) => item.assignedWorkoutId), name: names.size === 1 ? requests[0].name : t('The workouts') };
+    const onUndo = created.length > 0 ? () => void undoChange(undo) : undefined;
+    if (!failure) {
+      showToast({ message: tn(created.length, '{count} workout scheduled', '{count} workouts scheduled'), tone: 'success', onUndo });
+    } else if (created.length > 0) {
+      const failed = requests.reduce((sum, item, index) => sum + (results[index].status === 'rejected' ? item.athleteIds.length : 0), 0);
+      showToast({ message: t('{count} scheduled, {failed} failed: {message}', { count: created.length, failed, message: toApiError(failure.reason).message }), tone: 'error', onUndo });
+    } else {
+      showToast({ message: t('Could not schedule: {message}', { message: toApiError(failure.reason).message }), tone: 'error' });
+    }
+  }, [onAssignmentsChange, owner, prefs.markUsed, showToast, undoChange]);
+
+  // E1: the selected cells (today and later) as one request per day.
+  const selectionBatch = useCallback((templateId: string, name: string): BatchItem[] =>
+    groupCellsByDate(cellsFromKeys(selectedCells), today).map((group) => ({ templateId, name, ...group })), [selectedCells, today]);
+  const clearSelection = useCallback(() => {
+    setSelectedCells([]);
+    selectionAnchorRef.current = '';
+  }, []);
+
+  useEffect(() => { clearSelection(); }, [clearSelection, groupId, weekStart]);
+  useEffect(() => {
+    if (selectedCells.length === 0) return undefined;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') clearSelection(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [clearSelection, selectedCells.length]);
+
   const handleDrop = useCallback(async (payload: DragPayload, target: DropTarget | null) => {
     const result = resolveBoardDrop(payload, target, assignments);
     if (result.kind === 'none') return;
@@ -316,9 +381,16 @@ export function CoachBoard({
       }
       return;
     }
+    // E1: a drop on one of several selected cells schedules all of them.
+    if (selectedCells.length > 1 && selectedCells.includes(boardCellKey(result.athleteId, result.date))) {
+      const batch = selectionBatch(result.templateId, payload.name);
+      clearSelection();
+      await scheduleBatch(batch);
+      return;
+    }
     const group = focusIds.length > 1 && focusIds.includes(result.athleteId) ? focusIds : undefined;
     await placeTemplate({ templateId: result.templateId, name: payload.name, athleteId: result.athleteId, date: result.date, athleteIds: group });
-  }, [assignments, autofill.moveSuggestion, focusIds, onAssignmentsChange, owner, placeTemplate, showToast, undoChange]);
+  }, [assignments, autofill.moveSuggestion, clearSelection, focusIds, onAssignmentsChange, owner, placeTemplate, scheduleBatch, selectedCells, selectionBatch, showToast, undoChange]);
 
   // S7-06: the menu of a workout on the board.
   const openAssignment = useCallback((assignment: AssignedWorkout) => {
@@ -423,10 +495,13 @@ export function CoachBoard({
   });
   const dropResult = drag ? resolveBoardDrop(drag.payload, drag.target, assignments) : null;
   const basePreview = dropResult ? describeDropPreview(dropResult) : null;
+  const selectionDrop = dropResult?.kind === 'schedule' && selectedCells.length > 1 && selectedCells.includes(boardCellKey(dropResult.athleteId, dropResult.date));
   const groupDrop = dropResult?.kind === 'schedule' && focusIds.length > 1 && focusIds.includes(dropResult.athleteId);
-  const preview = basePreview && groupDrop && dropResult?.kind === 'schedule'
-    ? { ...basePreview, label: t('Schedule for the {count} athletes in focus on {day}', { count: focusIds.length, day: formatDayLabel(dropResult.date) }) }
-    : basePreview;
+  const preview = basePreview && selectionDrop
+    ? { ...basePreview, label: t('Schedule for the {count} selected cells', { count: selectedCells.length }) }
+    : basePreview && groupDrop && dropResult?.kind === 'schedule'
+      ? { ...basePreview, label: t('Schedule for the {count} athletes in focus on {day}', { count: focusIds.length, day: formatDayLabel(dropResult.date) }) }
+      : basePreview;
   // H2: while a Library workout is over an athlete's day, that athlete's distance, main-part pace and week.
   const dragNumbers = useMemo(() => {
     if (drag?.payload.kind !== 'template' || !drag.target) return null;
@@ -461,6 +536,47 @@ export function CoachBoard({
   const hoverKey = drag?.target ? boardCellKey(drag.target.athleteId, drag.target.date) : '';
   const draggedId = drag?.payload.kind === 'chip' ? drag.payload.assignmentId : '';
 
+  // E2: last week's Library workout on the same weekday, as a dashed echo in a free cell. A click schedules it.
+  const visibleIds = useMemo(() => visibleRows.map((row) => row.athleteId), [visibleRows]);
+  const templateIds = useMemo(() => new Set(activeTemplates.map((template) => template.templateId)), [activeTemplates]);
+  const echo = useLastWeekEchoes({ clubId, weekStart, today, athleteIds: visibleIds, assignments, templateIds });
+  const shownEchoes = useMemo(() => {
+    const shown = new Map<string, WeekEcho>();
+    echo.echoes.forEach((item, key) => {
+      if ((autofill.ghosts.get(key) ?? []).length > 0) return;
+      if (autofill.restDaysFor(item.athleteId).includes(dayIndex(item.date))) return;
+      const away = eventsOnDate(events.filter((event) => event.athleteId === item.athleteId), item.date).some((event) => event.type === 'unavailable');
+      if (!away) shown.set(key, item);
+    });
+    return shown;
+  }, [autofill.ghosts, autofill.restDaysFor, echo.echoes, events]);
+  const acceptAllEchoes = () => void scheduleBatch(groupEchoes(shownEchoes.values()));
+
+  // E1: Ctrl/⌘-click picks a cell, Shift-click the block from the last picked cell; past days are left out.
+  const selectedSet = useMemo(() => new Set(selectedCells), [selectedCells]);
+  const futureKeys = (keys: readonly string[]) => keys.filter((key) => (key.split('|')[1] ?? '') >= today);
+  const selectCell = (event: ReactMouseEvent, key: string) => {
+    if (!(event.ctrlKey || event.metaKey || event.shiftKey)) return;
+    const control = (event.target as HTMLElement).closest('button, a, input');
+    if (control && !control.hasAttribute('data-cell-add')) return;
+    event.preventDefault();
+    if (event.shiftKey && selectionAnchorRef.current) {
+      const block = futureKeys(rectangleKeys(selectionAnchorRef.current, key, visibleIds, board.days));
+      setSelectedCells((current) => mergeKeys(current, block));
+      return;
+    }
+    if (futureKeys([key]).length === 0) return;
+    setSelectedCells((current) => toggleCellKey(current, key));
+    selectionAnchorRef.current = key;
+  };
+  const toggleColumn = (date: string) => {
+    const column = futureKeys(columnKeys(date, visibleIds));
+    setSelectedCells((current) => (column.every((key) => current.includes(key))
+      ? current.filter((key) => !column.includes(key))
+      : mergeKeys(current, column)));
+  };
+  const selecting = selectedCells.length > 0;
+
   const thisWeek = startOfWeek(today);
   const groupOptions = useMemo(
     () => [{ value: '', label: t('All groups') }, ...groups.map((group) => ({ value: group.groupId, label: group.name }))],
@@ -489,6 +605,10 @@ export function CoachBoard({
   const autofillMenuActions: BoardMenuEntry[] = [
     { key: 'autofill-toggle', label: t('Show suggestions'), pressed: autofill.active, onSelect: toggleSuggestions },
     { key: 'weekly-targets', label: t('Weekly targets'), onSelect: () => setTargetsOpen(true) },
+    { key: 'echo-toggle', label: t('Suggest from last week'), pressed: echo.enabled, onSelect: () => echo.setEnabled(!echo.enabled) },
+    ...(shownEchoes.size > 0
+      ? [{ key: 'echo-accept', label: t('Like last week ({count})', { count: shownEchoes.size }), icon: <History aria-hidden="true" />, onSelect: acceptAllEchoes }]
+      : []),
   ];
   const allMenuActions = [...menuActions, ...autofillMenuActions];
   const moreMenu = allMenuActions.length > 0 ? (
@@ -554,6 +674,18 @@ export function CoachBoard({
             </label>
             {athleteChip}
           </div>
+          {shownEchoes.size > 0 ? (
+            <button
+              type="button"
+              className="g-btn g-btn-sm shrink-0"
+              onClick={acceptAllEchoes}
+              title={t('Schedule every dashed workout from last week')}
+              data-testid="echo-accept-all"
+            >
+              <History aria-hidden="true" />
+              {t('Like last week ({count})', { count: shownEchoes.size })}
+            </button>
+          ) : null}
           <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => setTargetsOpen(true)} data-testid="weekly-targets-button">{t('Weekly targets')}</button>
           {moreMenu}
           <button
@@ -636,7 +768,18 @@ export function CoachBoard({
                     const sharedEvents = eventsOnDate(events.filter((event) => !event.athleteId), date);
                     return (
                       <th key={date} scope="col" className={`min-w-[5.5rem] px-1.5 py-2 text-start align-top ${picked ? 'bg-g-accent/15' : ''}`}>
-                        {onToggleRangeDay ? (
+                        {selecting && date >= today ? (
+                          /* E1: with cells picked, a day header picks (or drops) the whole day. */
+                          <button
+                            type="button"
+                            className={`g-label inline-flex min-h-11 w-full items-center rounded-g-sm px-1 text-start hover:bg-g-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${date === today ? 'text-g-accent' : ''}`}
+                            aria-label={t('{day}, select the whole day', { day: `${info?.weekday ?? ''} ${info?.day ?? ''}`.trim() })}
+                            data-testid="board-day-select"
+                            onClick={() => toggleColumn(date)}
+                          >
+                            {info?.weekday} {info?.day}
+                          </button>
+                        ) : onToggleRangeDay ? (
                           <button
                             type="button"
                             className={`g-label inline-flex min-h-11 w-full items-center rounded-g-sm px-1 text-start hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${date === today ? 'text-g-accent' : ''}`}
@@ -693,13 +836,17 @@ export function CoachBoard({
                       const cellGhosts = autofill.ghosts.get(key) ?? [];
                       const isRest = cell.chips.length === 0 && cellGhosts.length === 0 && autofill.restDaysFor(cell.athleteId).includes(dayIndex(cell.date));
                       const ghostDragged = drag?.payload.kind === 'ghost' && drag.payload.athleteId === cell.athleteId && drag.payload.fromDate === cell.date;
+                      const selected = selectedSet.has(key);
+                      const echoItem = cell.chips.length === 0 ? shownEchoes.get(key) : undefined;
                       const cellTone = hovered && preview
                         ? (preview.valid ? 'bg-actual/10 ring-2 ring-inset ring-g-accent' : 'bg-missed/10 ring-2 ring-inset ring-missed/60')
-                        : '';
+                        : selected ? 'bg-g-accent/15 ring-2 ring-inset ring-g-accent/70' : '';
                       return (
                         <td
                           key={key}
                           data-board-cell={key}
+                          data-selected={selected || undefined}
+                          onClick={(event) => selectCell(event, key)}
                           className={`min-w-[5.5rem] border-t border-s border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${away ? 'bg-white/[0.05]' : ''} ${isDayInSelection(rangeSelection, cell.date) ? 'bg-g-accent/10' : ''} ${cellTone}`}
                         >
                           <div className="flex min-h-24 min-w-0 flex-col gap-1">
@@ -765,12 +912,34 @@ export function CoachBoard({
                               </Popover.Root>
                             ) : null}
                             {isRest ? <RestBlock label={t('Cancel rest day on {day}', { day: formatDayLabel(cell.date) })} onCancel={() => void toggleRestDay(cell.athleteId, cell.date, false)} /> : null}
+                            {echoItem && !away ? (
+                              <button
+                                type="button"
+                                className="flex min-h-11 w-full min-w-0 flex-col items-start gap-0.5 rounded-g-sm border border-dashed border-g-hair-strong px-2 py-1.5 text-start opacity-75 transition-opacity hover:border-g-accent hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
+                                aria-label={t('Like last week: {name}. Schedule for {athlete} on {day}', { name: echoItem.name, athlete: row.name, day: formatDayLabel(cell.date) })}
+                                title={t('Like last week. Click to schedule')}
+                                data-testid="board-echo-chip"
+                                onClick={() => void placeTemplate({ templateId: echoItem.templateId, name: echoItem.name, athleteId: cell.athleteId, date: cell.date })}
+                              >
+                                <span className="line-clamp-2 min-w-0 break-words t-small font-semibold leading-tight text-g-muted">{echoItem.name}</span>
+                                <span className="inline-flex min-w-0 items-center gap-1 t-caption g-muted">
+                                  <History className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                  <span className="truncate">{t('Like last week')}</span>
+                                </span>
+                              </button>
+                            ) : null}
                             <button
                               type="button"
+                              data-cell-add=""
                               className="mt-auto inline-flex min-h-11 w-full items-center justify-center rounded-g-sm text-g-muted hover:bg-white/5 hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
                               aria-label={t('Schedule a workout for {name} on {day}', { name: row.name, day: formatDayLabel(cell.date) })}
                               title={t('Schedule workout')}
-                              onClick={() => setPicker({ kind: 'place', athleteId: cell.athleteId, date: cell.date })}
+                              onClick={(event) => {
+                                // Ctrl/⌘ or Shift: the cell's own click handler adds it to the selection.
+                                if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+                                clearSelection();
+                                setPicker({ kind: 'place', athleteId: cell.athleteId, date: cell.date });
+                              }}
                             >
                               <Plus className="h-4 w-4" aria-hidden="true" />
                             </button>
@@ -811,9 +980,28 @@ export function CoachBoard({
         />
       ) : null}
 
+      {isDesktop && selecting ? (
+        <div
+          className="g-solid sticky bottom-3 z-40 flex min-w-0 flex-wrap items-center gap-2 rounded-g-md border border-g-accent/50 px-3 py-2 shadow-lg"
+          role="region"
+          aria-label={t('Selected cells')}
+          data-testid="board-selection-bar"
+        >
+          <span className="g-num min-w-0 flex-1 t-small font-semibold text-g-text" aria-live="polite">
+            {tn(selectedCells.length, '{count} cell selected', '{count} cells selected')}
+          </span>
+          <button type="button" className="g-btn g-btn-sm" onClick={clearSelection} data-testid="board-selection-clear">{t('Clear selection')}</button>
+          <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => setPicker({ kind: 'many' })} data-testid="board-selection-pick">
+            {t('Choose a workout for all')}
+          </button>
+        </div>
+      ) : null}
+
       {isDesktop ? (
         <p className="g-small g-muted m-0">
           {t('Drag a workout to another day to move it. Or open it for “Move to…”, and use + to schedule on a day.')}
+          {' '}
+          {t('Ctrl/⌘-click cells to pick several, Shift-click for a block, then choose one workout for all.')}
         </p>
       ) : null}
 
@@ -843,7 +1031,9 @@ export function CoachBoard({
         title={picker?.kind === 'replace' ? t('Replace {name}', { name: picker.assignment.name }) : t('Add a workout')}
         description={picker?.kind === 'replace'
           ? `${athleteName(picker.assignment.athleteId)} · ${formatDayLabel(picker.assignment.scheduledDate.slice(0, 10))}`
-          : picker ? `${athleteName(picker.athleteId)} · ${formatDayLabel(picker.date)}` : ''}
+          : picker?.kind === 'many'
+            ? tn(selectedCells.length, '{count} cell selected', '{count} cells selected')
+            : picker ? `${athleteName(picker.athleteId)} · ${formatDayLabel(picker.date)}` : ''}
         templates={activeTemplates}
         folders={folders}
         favorites={prefs.favorites}
@@ -853,6 +1043,13 @@ export function CoachBoard({
           if (!picker) return;
           if (picker.kind === 'replace') {
             void replaceWorkout(picker.assignment, template);
+            return;
+          }
+          if (picker.kind === 'many') {
+            const batch = selectionBatch(template.templateId, template.name);
+            setPicker(null);
+            clearSelection();
+            void scheduleBatch(batch);
             return;
           }
           const target = picker;

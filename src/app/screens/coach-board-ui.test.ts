@@ -51,3 +51,17 @@ test('the board is keyboard reachable, scrolls inside itself and keeps the athle
   assert.match(board, /TONE_DOT\[chip\.tone\]/);
   assert.match(board, /\{chip\.statusLabel\}/);
 });
+
+test('Board: last week echoes in free cells and one workout for several selected cells', () => {
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+  // E2: a dashed echo of last week's Library workout; a click schedules it, "Like last week" schedules them all.
+  assert.match(board, /useLastWeekEchoes\(\{ clubId, weekStart, today, athleteIds: visibleIds, assignments, templateIds \}\)/);
+  assert.match(board, /data-testid="board-echo-chip"/);
+  assert.match(board, /scheduleBatch\(groupEchoes\(shownEchoes\.values\(\)\)\)/);
+  // E1: Ctrl/⌘ or Shift-click selects, the day header takes the whole day, one picker or one drop schedules all.
+  assert.match(board, /onClick=\{\(event\) => selectCell\(event, key\)\}/);
+  assert.match(board, /onClick=\{\(\) => toggleColumn\(date\)\}/);
+  assert.match(board, /picker\.kind === 'many'/);
+  assert.match(board, /selectedCells\.includes\(boardCellKey\(result\.athleteId, result\.date\)\)/);
+  assert.match(board, /Promise\.allSettled\(requests\.map/);
+});
