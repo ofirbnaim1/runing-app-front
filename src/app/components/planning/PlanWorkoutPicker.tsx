@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
+import { liveWorkoutCode } from './workout-code';
 import { formatWorkoutMeta } from './WorkoutStructureBar';
 import { filterAndSortLibrary } from './library-filters';
 import { ALL_FOLDERS_ID, UNFILED_FOLDER_ID, customFolderOptions } from './library-folders';
@@ -84,7 +85,7 @@ export function PlanWorkoutPicker({ open, onOpenChange, templates, folders, dest
                   >
                     <span className="flex min-w-0 max-w-full items-center gap-2">
                       <span className="min-w-0 truncate text-sm font-medium text-g-text">{template.name}</span>
-                      <WorkoutCodeChip code={template.code} />
+                      <WorkoutCodeChip code={liveWorkoutCode(template)} />
                     </span>
                     <span className="g-small g-muted g-num min-w-0 max-w-full truncate">{formatWorkoutMeta(template.steps)}</span>
                   </button>

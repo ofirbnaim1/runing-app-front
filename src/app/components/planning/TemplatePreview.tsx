@@ -4,6 +4,7 @@ import type { WorkoutTemplate } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { BottomSheet } from '../ui/bottom-sheet';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
+import { liveWorkoutCode } from './workout-code';
 import { StepsStructureBar, formatWorkoutMeta } from './WorkoutStructureBar';
 
 // The library workout preview shared by every place that lists templates: a hover card on desktop (the
@@ -17,9 +18,9 @@ export function TemplatePreviewContent({ template, barHeight = 24 }: { template:
   const notes = (template.description || template.notes || '').trim();
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="template-preview">
-      <span className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 break-words font-semibold text-g-text">{template.name}</span>
-        <WorkoutCodeChip code={template.code} />
+      <span className="flex min-w-0 flex-col items-start gap-1">
+        <span className="max-w-full break-words font-semibold text-g-text">{template.name}</span>
+        <WorkoutCodeChip code={liveWorkoutCode(template)} />
       </span>
       {template.steps.length > 0 ? <StepsStructureBar steps={template.steps} height={barHeight} /> : <p className="g-small g-muted m-0">{t('No steps yet')}</p>}
       <span className="g-num text-sm text-g-text-2">{formatWorkoutMeta(template.steps)}</span>

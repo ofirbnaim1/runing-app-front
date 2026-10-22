@@ -1,7 +1,8 @@
 import type { AssignedWorkout } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
-import { formatDistance, formatDuration, formatPace } from '../../utils/formatters';
+import { formatDuration, formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
+import { liveWorkoutCode } from '../planning/workout-code';
 import { StepsStructureBar, formatWorkoutMeta } from '../planning/WorkoutStructureBar';
 
 // S7-06: the preview a workout on the board shows on hover: its structure, totals and notes.
@@ -12,7 +13,7 @@ export function BoardChipPreview({ assignment, athleteName, statusLabel }: { ass
   const seconds = assignment.estimatedDurationSeconds;
   const pace = assignment.estimatedAvgPaceSecondsPerKm;
   const totals = [
-    meters && meters > 0 ? formatDistance(meters / 1000) : '',
+    meters && meters > 0 ? formatPlannedDistance(meters / 1000) : '',
     seconds && seconds > 0 ? formatDuration(seconds) : '',
     pace && pace > 0 ? formatPace(pace) : '',
   ].filter(Boolean).join(' · ');
@@ -22,7 +23,7 @@ export function BoardChipPreview({ assignment, athleteName, statusLabel }: { ass
       <div className="flex min-w-0 flex-col gap-1">
         <span className="flex min-w-0 items-center gap-2">
           <span className="min-w-0 break-words font-semibold text-g-text">{assignment.name}</span>
-          <WorkoutCodeChip code={assignment.code} />
+          <WorkoutCodeChip code={liveWorkoutCode({ ...assignment, steps })} />
         </span>
         <span className="g-small g-muted break-words">{athleteName} · {statusLabel}</span>
       </div>

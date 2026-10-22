@@ -90,6 +90,12 @@ export function formatDistance(km: number | null | undefined) {
   return value === EMPTY_METRIC ? value : `${value}${UNIT_SPACE}${t('km')}`;
 }
 
+/** Planned distance with one decimal ("12.5 km"): the precision of workout codes and library totals. */
+export function formatPlannedDistance(km: number | null | undefined) {
+  if (km == null || !Number.isFinite(km) || km < 0) return EMPTY_METRIC;
+  return `${(Math.round(km * 10) / 10).toFixed(1)}${UNIT_SPACE}${t('km')}`;
+}
+
 function padDatePart(value: number) {
   return value.toString().padStart(2, '0');
 }

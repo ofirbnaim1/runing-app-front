@@ -331,3 +331,21 @@ export function normalizeCodeText(value: string | null | undefined): string {
     .replace(/\s+/g, ' ')
     .trim();
 }
+
+/**
+ * The code to show for a saved workout: when the stored code is the generated one (same type and main block),
+ * it is regenerated so its total always matches the steps; a code the coach wrote by hand is kept as is.
+ */
+export function liveWorkoutCode(workout: {
+  code?: string | null;
+  workoutType?: string | null;
+  steps?: ReadonlyArray<WorkoutStep> | null;
+  name?: string | null;
+}): string {
+  const stored = (workout.code ?? '').trim();
+  if (!workout.steps || workout.steps.length === 0) return stored;
+  const generated = generateWorkoutCode(workout.workoutType, workout.steps, workout.name);
+  if (!stored) return generated;
+  const head = (code: string) => normalizeCodeText(code).split(' ').filter((part) => part && !/^~?\d+(\.\d)?km$/.test(part)).join(' ');
+  return head(stored) === head(generated) ? generated : stored;
+}

@@ -100,7 +100,7 @@ test('the screens wire the chip, the customized badge and the edit action', () =
   assert.match(dialog, /<WorkoutCodeChip code=\{source\.code\} \/>/);
 
   const library = read('src/app/screens/PlanningTemplates.tsx');
-  assert.match(read('src/app/components/planning/LibraryWorkoutCard.tsx'), /<WorkoutCodeChip code=\{template\.code\} \/>/);
+  assert.match(read('src/app/components/planning/LibraryWorkoutCard.tsx'), /<WorkoutCodeChip code=\{liveWorkoutCode\(template\)\} \/>/);
   assert.match(library, /<LibraryTypeChips/);
   assert.match(library, /<TypePrefixesSheet/);
   assert.match(library, /<LibraryFolderRail/);

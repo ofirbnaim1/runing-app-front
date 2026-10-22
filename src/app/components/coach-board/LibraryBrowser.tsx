@@ -5,6 +5,7 @@ import { t, tn } from '../../i18n/i18n.ts';
 import { TemplateHoverPreview } from '../planning/TemplatePreview';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { formatWorkoutMeta } from '../planning/WorkoutStructureBar';
+import { liveWorkoutCode } from '../planning/workout-code';
 import { cn } from '../ui/utils';
 import { buildLibrarySections, isSectionOpen, resolveTemplates } from './library-panel';
 import { useTouchDragGuard } from './useBoardDrag';
@@ -160,12 +161,12 @@ function LibraryRow({
   const body = (
     <>
       {drag ? <GripVertical className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" /> : null}
-      <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
-        <span className="flex min-w-0 max-w-full items-center gap-2">
-          <span className="min-w-0 break-words text-start font-medium text-g-text">{template.name}</span>
-          <WorkoutCodeChip code={template.code} />
+      <span className="flex min-w-0 flex-1 flex-col items-stretch gap-1">
+        <span className="block min-w-0 truncate text-start font-medium text-g-text" title={template.name}>{template.name}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          <WorkoutCodeChip code={liveWorkoutCode(template)} className="max-w-[60%]" />
+          <span className="g-small g-muted g-num min-w-0 truncate">{formatWorkoutMeta(template.steps, { withSteps: false })}</span>
         </span>
-        <span className="g-small g-muted g-num min-w-0 max-w-full break-words">{formatWorkoutMeta(template.steps)}</span>
       </span>
     </>
   );
