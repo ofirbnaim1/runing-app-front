@@ -128,6 +128,8 @@ export interface Athlete extends AuditMetadata {
   personalRecords: PersonalRecordSet;
   maxPaceSecondsPerKm: number | null;
   base10kPaceSeconds: number | null;
+  /** The profile's threshold pace (s/km); `pace +Ns` targets are relative to it. */
+  thresholdPaceSeconds?: number | null;
   maxHr: number | null;
   /** Redesign API-1: `male` | `female` | `""` (unset); read-only on the coach routes. */
   gender?: 'male' | 'female' | '' | string;
