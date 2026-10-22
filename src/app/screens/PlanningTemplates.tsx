@@ -57,6 +57,7 @@ import {
 import { ScheduleWorkoutDialog } from '../components/planning/ScheduleWorkoutDialog';
 import { TrainingPlansSection } from '../components/planning/TrainingPlansSection';
 import { scheduleAthleteName, scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
+import { paceAthletesFrom } from '../components/planning/builder-pace-preview';
 import { findPreselectedAthlete, readAssignAthleteId, readAssignDate, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
 import { createClientId } from '../utils/clientId';
 import {
@@ -114,6 +115,7 @@ export function PlanningTemplates() {
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
   const [selectedFolder, setSelectedFolder] = useState(ALL_FOLDERS_ID);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const paceAthletes = useMemo(() => paceAthletesFrom(athletes, scheduleAthleteName), [athletes]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -637,6 +639,7 @@ export function PlanningTemplates() {
         saving={saving}
         saveLabel={editing ? t('Save workout') : t('Save to Library')}
         onSave={() => void saveTemplate()}
+        paceAthletes={paceAthletes}
       />
 
       <ScheduleWorkoutDialog

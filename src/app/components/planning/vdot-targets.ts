@@ -17,10 +17,16 @@ export type VdotTarget = (typeof VDOT_TARGET_OPTIONS)[number]['value'];
 export const MAX_VDOT_OFFSET_SECONDS = 60;
 /** The offsets the builder offers as chips: −30..+30 s/km in 5 s steps (0 = the anchor itself). */
 export const VDOT_OFFSET_CHOICES: ReadonlyArray<number> = [-30, -25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30];
+/** The server range for a percentage of the anchor speed (WorkoutTargetResolutionService.Min/MaxDanielsPercent). */
+export const MIN_VDOT_PERCENT = 70;
+export const MAX_VDOT_PERCENT = 120;
+/** The advanced chips: a share of the anchor speed (100 = the anchor itself; 95 is slower, 105 faster). */
+export const VDOT_PERCENT_CHOICES: ReadonlyArray<number> = [80, 85, 90, 95, 100, 105, 110];
 
-export type ParsedVdotTarget = { target: VdotTarget; offsetSeconds: number };
+/** `percent` is 100 without one; a target has an offset or a percentage, never both. */
+export type ParsedVdotTarget = { target: VdotTarget; offsetSeconds: number; percent: number };
 
-const VDOT_EXPRESSION = /^(vdot_[a-z0-9]+)(?:\s*([+-])\s*(\d{1,3})\s*s)?$/i;
+const VDOT_EXPRESSION = /^(vdot_[a-z0-9]+)(?:\s*([+-])\s*(\d{1,3})\s*s|\s*@\s*(\d{2,3})\s*%)?$/i;
 
 /** True only for a bare Daniels identifier ("vdot_marathon"); see parseVdotTarget for "vdot_marathon+10s". */
 export function isVdotTarget(value: string | null | undefined): value is VdotTarget {
@@ -38,14 +44,31 @@ export function parseVdotTarget(value: string | null | undefined): ParsedVdotTar
   if (!isVdotTarget(target)) return null;
   const offsetSeconds = match[2] ? Number(match[3]) * (match[2] === '-' ? -1 : 1) : 0;
   if (Math.abs(offsetSeconds) > MAX_VDOT_OFFSET_SECONDS) return null;
-  return { target, offsetSeconds };
+  const percent = match[4] ? Number(match[4]) : 100;
+  if (percent < MIN_VDOT_PERCENT || percent > MAX_VDOT_PERCENT) return null;
+  return { target, offsetSeconds, percent };
 }
 
-/** The stored target text: "vdot_marathon", "vdot_marathon+10s", "vdot_10k-15s". */
-export function formatVdotTargetValue(target: VdotTarget, offsetSeconds = 0): string {
+/** The stored target text: "vdot_marathon", "vdot_marathon+10s", "vdot_10k-15s", "vdot_marathon@95%" (a percentage wins). */
+export function formatVdotTargetValue(target: VdotTarget, offsetSeconds = 0, percent = 100): string {
+  const share = Math.round(percent);
+  if (share !== 100) return `${target}@${share}%`;
   const offset = Math.round(offsetSeconds);
   if (offset === 0) return target;
   return `${target}${offset > 0 ? '+' : '-'}${Math.abs(offset)}s`;
+}
+
+/** The anchor pace adjusted like the server: a percentage of the speed, else seconds added. Null when unknown. */
+export function applyVdotAdjustment(basePace: number | null | undefined, parsed: Pick<ParsedVdotTarget, 'offsetSeconds' | 'percent'>): number | null {
+  if (basePace == null || !Number.isFinite(basePace) || basePace <= 0) return null;
+  const pace = parsed.percent !== 100 ? Math.round((basePace * 100) / parsed.percent) : basePace + parsed.offsetSeconds;
+  return pace > 0 ? pace : null;
+}
+
+/** "95%" for a percentage, "+10s" for an offset, empty for the anchor itself. */
+export function formatVdotAdjustment(parsed: Pick<ParsedVdotTarget, 'offsetSeconds' | 'percent'>): string {
+  if (parsed.percent !== 100) return `⁦${parsed.percent}%⁩`;
+  return formatVdotOffset(parsed.offsetSeconds);
 }
 
 /** "+10s" / "−15s", isolated so it reads left to right inside Hebrew text; empty for 0. */
@@ -60,6 +83,6 @@ export function formatVdotTargetLabel(value: string) {
   if (!parsed) return '';
   const label = VDOT_TARGET_OPTIONS.find((option) => option.value === parsed.target)?.label;
   if (!label) return '';
-  const offset = formatVdotOffset(parsed.offsetSeconds);
-  return offset ? `${t(label)} ${offset}` : t(label);
+  const adjustment = formatVdotAdjustment(parsed);
+  return adjustment ? `${t(label)} ${adjustment}` : t(label);
 }

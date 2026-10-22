@@ -21,6 +21,7 @@ import { createAsyncActionGate } from '../../utils/asyncActionGate';
 import { createClientId } from '../../utils/clientId';
 import { formatAppDate } from '../../utils/formatters';
 import { t } from '../../i18n/i18n.ts';
+import type { AthletePaceContext } from '../coach-board/athlete-estimate';
 
 /** The "this only changes {athlete}'s workout" notice on top of the per-athlete editor. */
 export function CustomizeBanner({ athleteName }: { athleteName: string }) {
@@ -43,6 +44,8 @@ type AssignmentContentEditorProps = {
   /** The assignment being edited; null keeps the dialog closed. */
   assignment: AssignedWorkout | null;
   athleteName: string;
+  /** The athlete's paces, so a VDOT target shows what it resolves to; omitted when unknown. */
+  pace?: AthletePaceContext | null;
   clubId: string;
   coachEmail: string;
   onClose: () => void;
@@ -54,7 +57,7 @@ type AssignmentContentEditorProps = {
  * assignment (PUT assignments/{id}/content). Optionally also creates a new library workout, with a
  * clientRequestId so a double click or a retry cannot make two.
  */
-export function AssignmentContentEditor({ assignment, athleteName, clubId, coachEmail, onClose, onSaved }: AssignmentContentEditorProps) {
+export function AssignmentContentEditor({ assignment, athleteName, pace, clubId, coachEmail, onClose, onSaved }: AssignmentContentEditorProps) {
   const [value, setValue] = useState<WorkoutBuilderValue | null>(null);
   const [libraryCopy, setLibraryCopy] = useState<LibraryCopyState>({ enabled: false, name: '', folderId: '' });
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
@@ -136,6 +139,7 @@ export function AssignmentContentEditor({ assignment, athleteName, clubId, coach
       saving={saving}
       saveLabel={t('Save for this athlete')}
       onSave={() => void save()}
+      paceAthletes={pace?.anchors ? [{ id: assignment.athleteId, name: athleteName, context: pace }] : []}
       footerNote={onWatch
         ? <PlanningNotice tone="info">{t('This workout is already on the athlete’s watch. Saving replaces it there.')}</PlanningNotice>
         : null}

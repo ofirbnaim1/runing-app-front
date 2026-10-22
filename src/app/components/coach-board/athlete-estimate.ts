@@ -1,5 +1,5 @@
 import type { AthletePaceAnchors, WorkoutStep } from '../../api/planning-contracts.ts';
-import { parseVdotTarget, type VdotTarget } from '../planning/vdot-targets.ts';
+import { applyVdotAdjustment, parseVdotTarget, type VdotTarget } from '../planning/vdot-targets.ts';
 
 // The coach board's per-athlete preview of a library workout: the same estimate the server stores when the
 // workout is assigned (PlannedEstimateService + PlannedStepEstimateResolver + WorkoutTargetResolutionService),
@@ -68,8 +68,7 @@ export function resolveTargetPace(plannedNotes: string | null | undefined, conte
 
   const vdot = parseVdotTarget(value);
   if (vdot) {
-    const base = anchors ? anchorPace(anchors, vdot.target) : null;
-    return base == null ? null : positive(base + vdot.offsetSeconds);
+    return anchors ? applyVdotAdjustment(anchorPace(anchors, vdot.target), vdot) : null;
   }
 
   const threshold = positive(context.thresholdPaceSeconds);

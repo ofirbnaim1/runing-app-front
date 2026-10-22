@@ -1,7 +1,7 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { calculateSmartWorkoutTotals, formatPace } from './workout-step-utils.ts';
 import { normalizeCoachEffortLevel } from './effort-options.ts';
-import { formatVdotOffset, parseVdotTarget, type VdotTarget } from './vdot-targets.ts';
+import { formatVdotAdjustment, parseVdotTarget, type VdotTarget } from './vdot-targets.ts';
 
 // Presentation helpers for the Glass workout builder and library: a coloured "structure bar"
 // (one block per executed step, repeats expanded), headline totals and VDOT zone chips.
@@ -77,12 +77,13 @@ export const VDOT_ZONE_BY_TARGET: Readonly<Record<VdotTarget, { code: string; zo
   vdot_repetition: { code: 'R', zone: 5 },
 };
 
-/** "T · Z4" for vdot_threshold, "M+10s · Z3" for vdot_marathon+10s; null for anything that is not a VDOT target. */
+/** "T · Z4" for vdot_threshold, "M+10s · Z3" for vdot_marathon+10s, "M 95% · Z3" for vdot_marathon@95%; null for anything that is not a VDOT target. */
 export function formatVdotZoneChip(target: string | null | undefined): string | null {
   const parsed = parseVdotTarget(target);
   if (!parsed) return null;
   const entry = VDOT_ZONE_BY_TARGET[parsed.target];
-  return `${entry.code}${formatVdotOffset(parsed.offsetSeconds)} · Z${entry.zone}`;
+  const adjustment = formatVdotAdjustment(parsed);
+  return `${entry.code}${parsed.percent !== 100 ? ` ${adjustment}` : adjustment} · Z${entry.zone}`;
 }
 
 function classifyRunTarget(plannedNotes: string): StepIntensity {
