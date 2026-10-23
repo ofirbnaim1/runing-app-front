@@ -7,6 +7,8 @@ import {
   pushAudienceForRole,
   pushIntroText,
   pushToggleItems,
+  stepSuggestionsTime,
+  suggestionsDayOptions,
 } from './pushPreferences.ts';
 
 test('role decides the audience: athletes are athletes, every staff role is coach side', () => {
@@ -18,7 +20,7 @@ test('role decides the audience: athletes are athletes, every staff role is coac
 });
 
 test('coach toggles: finished workouts and the daily evening report', () => {
-  assert.deepEqual(pushToggleItems('coach').map((item) => item.key), ['workoutCompleted', 'eveningReport', 'workoutComments']);
+  assert.deepEqual(pushToggleItems('coach').map((item) => item.key), ['workoutCompleted', 'eveningReport', 'workoutComments', 'suggestionsReady']);
 });
 
 test('athlete toggles: plan changes and the evening reminder', () => {
@@ -53,5 +55,26 @@ test('an older backend that only returns workoutCompleted keeps the other toggle
     workoutChanges: true,
     tomorrowReminder: false,
     workoutComments: true,
+    suggestionsReady: true,
+    suggestionsReadyDay: 4,
+    suggestionsReadyTime: '20:00',
   });
+  assert.deepEqual(
+    normalizePushPreferences({ suggestionsReady: false, suggestionsReadyDay: 0, suggestionsReadyTime: '07:30' }),
+    { ...DEFAULT_PUSH_PREFERENCES, suggestionsReady: false, suggestionsReadyDay: 0, suggestionsReadyTime: '07:30' },
+  );
+});
+
+test('the suggestions push time moves in half hours and wraps around midnight', () => {
+  assert.equal(stepSuggestionsTime('20:00', 30), '20:30');
+  assert.equal(stepSuggestionsTime('20:00', -30), '19:30');
+  assert.equal(stepSuggestionsTime('23:30', 30), '00:00');
+  assert.equal(stepSuggestionsTime('00:00', -30), '23:30');
+  assert.equal(stepSuggestionsTime(undefined, 30), '20:30');
+  setLang('he');
+  try {
+    assert.deepEqual(suggestionsDayOptions().map((item) => item.label), ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳']);
+  } finally {
+    setLang('en');
+  }
 });

@@ -50,6 +50,15 @@ test('the notifications card renders each support state with the right controls'
     assert.match(onlyReport, /name="eveningReport"[^>]*checked=""|checked=""[^>]*name="eveningReport"/);
     assert.doesNotMatch(onlyReport, /name="workoutCompleted"[^>]*checked=""|checked=""[^>]*name="workoutCompleted"/);
 
+    // The weekly suggestions push: day chips and a half-hour stepper, only while it is on.
+    const withSchedule = render('enabled', { preferences: { ...allOff, suggestionsReady: true, suggestionsReadyDay: 2, suggestionsReadyTime: '07:30' } });
+    assert.match(withSchedule, /ההצעות לשבוע הבא מוכנות/);
+    assert.match(withSchedule, /data-suggestions-schedule/);
+    assert.match(withSchedule, /aria-checked="true"[^>]*>ג׳</);
+    assert.match(withSchedule, /data-suggestions-time="">07:30</);
+    assert.doesNotMatch(render('enabled', { preferences: { ...allOff, suggestionsReady: false } }), /data-suggestions-schedule/);
+    assert.doesNotMatch(render('enabled', { audience: 'athlete', preferences: { ...allOff, suggestionsReady: true } }), /ההצעות לשבוע הבא/);
+
     // Athletes get their own toggles and copy.
     const athlete = render('enabled', { audience: 'athlete' });
     assert.match(athlete, /שינויים באימונים/);
