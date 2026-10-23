@@ -8,6 +8,7 @@ import {
   gradeBetween,
   lapBoundaries,
   lapGrades,
+  movingTimeAtDistance,
   splitGrades,
   timeAtDistance,
 } from './streamAnalysis.ts';
@@ -118,4 +119,17 @@ test('stream time at a distance interpolates between samples', () => {
   assert.equal(timeAtDistance(points, 1050), 300);
   assert.equal(timeAtDistance(points, 5000), null);
   assert.equal(timeAtDistance([{ t: 0 }], 10), null);
+});
+
+test('moving time at a distance stops the clock during a pause, as the watch laps do', () => {
+  // 4 s samples at 4 m/s, a 185 s stop at 600 m (auto-pause / waiting at a light), then running on to 1000 m.
+  const points = [];
+  for (let t = 0, d = 0; d <= 600; t += 4, d += 16) points.push({ t, d });
+  const resume = points[points.length - 1].t + 185;
+  for (let t = resume, d = points[points.length - 1].d; d <= 1100; t += 4, d += 16) points.push({ t, d });
+  assert.equal(timeAtDistance(points, 1000)! - timeAtDistance(points, 0)!, 250 + 185);
+  assert.equal(movingTimeAtDistance(points, 1000)! - movingTimeAtDistance(points, 0)!, 250);
+  // A slow walk is still moving: 12 s for 8 m (0.67 m/s) counts.
+  assert.equal(movingTimeAtDistance([{ t: 0, d: 0 }, { t: 12, d: 8 }], 8), 12);
+  assert.equal(movingTimeAtDistance([{ t: 0 }], 10), null);
 });

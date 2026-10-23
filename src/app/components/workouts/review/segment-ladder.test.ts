@@ -183,12 +183,23 @@ test('a pass of a multi-step repeat is one set row; a plain repeat and strides g
 
 test('a set row shows total pace and time-weighted heart rate', () => {
   const blocks = [
-    block({ stepIndex: 1, actualDistanceKm: 0.5, actualTimeSeconds: 120 }),
-    block({ stepIndex: 2, actualDistanceKm: 0.2, actualTimeSeconds: 60 }),
+    block({ stepIndex: 1, actualDistanceKm: 0.5, actualTimeSeconds: 120, actualPaceSeconds: 240 }),
+    block({ stepIndex: 2, actualDistanceKm: 0.2, actualTimeSeconds: 60, actualPaceSeconds: 300 }),
   ];
   const stats = setStats(blocks, (b) => (b.stepIndex === 1 ? 150 : 162));
   assert.equal(Math.round(stats.paceSeconds!), Math.round(180 / 0.7));
   assert.equal(stats.hr, 154);
+});
+
+test('set and main-part pace use the server pace, not the distance rounded to 10 m', () => {
+  // 2026-10-19 fartlek: 60 s laps of 185 m and 148 m are stored as 0.19 and 0.15 km.
+  const blocks = [
+    block({ stepIndex: 1, kind: 'work', actualDistanceKm: 0.19, actualTimeSeconds: 60, actualPaceSeconds: 324 }),
+    block({ stepIndex: 2, kind: 'work', actualDistanceKm: 0.15, actualTimeSeconds: 60, actualPaceSeconds: 404 }),
+  ];
+  const expected = 120 / (60 / 324 + 60 / 404);
+  assert.equal(Math.round(setStats(blocks, () => null).paceSeconds!), Math.round(expected));
+  assert.equal(ladderSummary(blocks).avgPace, `${Math.floor(Math.round(expected) / 60)}:${String(Math.round(expected) % 60).padStart(2, '0')}`);
 });
 
 const lap = (lapIndex: number, distanceKm: number, timeSeconds: number, avgHr: number) =>

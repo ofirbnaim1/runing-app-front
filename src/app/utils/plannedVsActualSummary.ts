@@ -14,7 +14,7 @@
 //   - completion_only that was not completed ("Short") -> 'slight'
 // Without compliance steps (older responses) the client-side pace comparison is the fallback:
 // on target -> 'in_range', outside -> 'slight' (a "big" call needs the backend tolerance).
-import type { WorkoutComplianceStepDto, WorkoutStepGroupDto } from '../api/contracts';
+import type { WorkoutComplianceStepDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 import { describeComplianceResult, getOneSidedPaceTarget } from './workoutCompliance.ts';
 import {
   evaluatePaceAgainstTarget,
@@ -66,6 +66,8 @@ export type StepBlock = {
   workLabel: 'rep' | 'segment';
   /** The repeat this step runs in (its parent step and 1-based iteration); absent outside a repeat. */
   repeat?: { parentStepIndex: number; iteration: number; count: number };
+  /** The watch's own laps inside this step, as Garmin recorded them; absent when the step has none. */
+  laps?: WorkoutLapDto[];
 };
 
 export type StepDirection = 'fast' | 'slow';
@@ -257,6 +259,7 @@ export function buildStepBlocks(
       endedByLap: hasActual && lastLapIsManual(group),
       workLabel: 'rep' as const,
       ...(repeat ? { repeat: { parentStepIndex: repeat.parentStepIndex, iteration: repeat.iterationIndex, count: repeat.repeatCount } } : {}),
+      ...(hasActual && group.actualLaps?.length ? { laps: group.actualLaps } : {}),
     };
   });
   const widths = relativeWidths(blockWeights(blocks));

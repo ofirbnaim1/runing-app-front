@@ -1,10 +1,10 @@
 // Completed-workout review (approved sketch, 2026-10-19): score grade, score pillars, one-line summary,
 // insights, the coach's suggested recommendation and the segments table (planned steps -> km inside each).
 // No React and no DOM, so everything here runs under `node --test`.
-import type { WorkoutComplianceDto, WorkoutKmSplitDto, WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../api/contracts.ts';
+import type { WorkoutComplianceDto, WorkoutKmSplitDto, WorkoutLapDto, WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../api/contracts.ts';
 import type { StepBlock } from './plannedVsActualSummary.ts';
 import type { PlanStepSpan } from './planOverlay.ts';
-import { timeAtDistance } from './streamAnalysis.ts';
+import { movingTimeAtDistance, timeAtDistance } from './streamAnalysis.ts';
 import { t, tn } from '../i18n/i18n.ts';
 
 function finite(value: unknown): value is number {
@@ -343,9 +343,9 @@ export function buildInsights(context: InsightContext): ReviewInsights {
     const mid = (longestSpan.startMeters + longestSpan.endMeters) / 2;
     const hr1 = meanInWindow(points, { startMeters: longestSpan.startMeters, endMeters: mid }, 'hr');
     const hr2 = meanInWindow(points, { startMeters: mid, endMeters: longestSpan.endMeters }, 'hr');
-    const t0 = timeAtDistance(points, longestSpan.startMeters);
-    const tm = timeAtDistance(points, mid);
-    const t1 = timeAtDistance(points, longestSpan.endMeters);
+    const t0 = movingTimeAtDistance(points, longestSpan.startMeters);
+    const tm = movingTimeAtDistance(points, mid);
+    const t1 = movingTimeAtDistance(points, longestSpan.endMeters);
     if (hr1 && hr2 && t0 != null && tm != null && t1 != null && tm > t0 && t1 > tm) {
       const paceChange = Math.abs((t1 - tm) - (tm - t0)) / (tm - t0);
       const drift = (hr2 - hr1) / hr1;
@@ -432,6 +432,36 @@ export type SegmentKm = {
 
 const MIN_SUB_KM_METERS = 100;
 
+// A watch auto-lap is 1 km; Garmin stores its distance rounded to 10 m.
+const KM_LAP_TOLERANCE_KM = 0.02;
+
+function lapPaceSeconds(lap: WorkoutLapDto): number | null {
+  const match = /^(\d+):(\d{2})/.exec(lap.avgPace ?? '');
+  if (match) return Number(match[1]) * 60 + Number(match[2]);
+  return lap.distanceKm > 0 && lap.timeSeconds > 0 ? lap.timeSeconds / lap.distanceKm : null;
+}
+
+/**
+ * The km inside one segment as the watch recorded them, when its laps are km auto-laps (each 1 km but the last):
+ * Garmin's own time, pace and HR, so a km reads exactly what the watch shows. Null when the laps don't split by km.
+ */
+export function lapSegmentKms(laps: ReadonlyArray<WorkoutLapDto> | null | undefined): SegmentKm[] | null {
+  if (!laps || laps.length < 2) return null;
+  const kept = laps.filter((lap, index) => index < laps.length - 1 || lap.distanceKm * 1000 >= MIN_SUB_KM_METERS);
+  if (kept.length < 2) return null;
+  const fullKms = kept.slice(0, -1).every((lap) => Math.abs(lap.distanceKm - 1) <= KM_LAP_TOLERANCE_KM);
+  const last = kept[kept.length - 1];
+  if (!fullKms || last.distanceKm > 1 + KM_LAP_TOLERANCE_KM) return null;
+  const rows: SegmentKm[] = [];
+  for (const [position, lap] of kept.entries()) {
+    const pace = lapPaceSeconds(lap);
+    if (pace == null || !(lap.timeSeconds > 0)) return null;
+    const index = position + 1;
+    rows.push({ key: `km-${index}`, index, distanceMeters: Math.round(lap.distanceKm * 1000), timeSeconds: lap.timeSeconds, paceSeconds: pace, avgHr: lap.avgHr > 0 ? Math.round(lap.avgHr) : null });
+  }
+  return rows;
+}
+
 /** The km inside one segment, read from the stream: full kms from the segment start, then the remainder. */
 export function splitSegmentKms(points: ReadonlyArray<WorkoutStreamPointDto>, window: Window): SegmentKm[] {
   const length = window.endMeters - window.startMeters;
@@ -441,8 +471,8 @@ export function splitSegmentKms(points: ReadonlyArray<WorkoutStreamPointDto>, wi
     const to = Math.min(window.endMeters, from + 1000);
     const distance = to - from;
     if (distance < MIN_SUB_KM_METERS && rows.length > 0) break;
-    const t0 = timeAtDistance(points, from);
-    const t1 = timeAtDistance(points, to);
+    const t0 = movingTimeAtDistance(points, from);
+    const t1 = movingTimeAtDistance(points, to);
     if (t0 == null || t1 == null || !(t1 > t0)) return [];
     const hr = meanInWindow(points, { startMeters: from, endMeters: to }, 'hr');
     rows.push({ key: `km-${index}`, index, distanceMeters: Math.round(distance), timeSeconds: t1 - t0, paceSeconds: (t1 - t0) / (distance / 1000), avgHr: hr != null ? Math.round(hr) : null });

@@ -166,3 +166,29 @@ export function timeAtDistance(points: ReadonlyArray<WorkoutStreamPointDto>, met
   }
   return prev && meters <= prev.d + BOUNDARY_TOLERANCE_METERS ? prev.t : null;
 }
+
+// Same pause rule as the server's stream builder (WorkoutStreamBuilder.PauseGapSeconds / StandingSpeedMetersPerSecond):
+// a gap over 10 s covered slower than 0.5 m/s is a stop and is not moving time, as on the watch's laps.
+const PAUSE_GAP_SECONDS = 10;
+const STANDING_SPEED_METERS_PER_SECOND = 0.5;
+
+/**
+ * Moving seconds at a distance in metres: like timeAtDistance but on a clock that stops during pauses,
+ * so a km that contains a stop reads the pace the watch shows. Null without a usable distance/time stream.
+ */
+export function movingTimeAtDistance(points: ReadonlyArray<WorkoutStreamPointDto>, meters: number): number | null {
+  let prev: { d: number; t: number; m: number } | null = null;
+  for (const point of points) {
+    if (!finite(point.d) || !finite(point.t)) continue;
+    if (!prev) { prev = { d: point.d, t: point.t, m: point.t }; continue; }
+    const dt = point.t - prev.t;
+    const moved = dt > 0 && (dt <= PAUSE_GAP_SECONDS || (point.d - prev.d) / dt >= STANDING_SPEED_METERS_PER_SECOND);
+    const m = prev.m + (moved ? dt : 0);
+    if (point.d > prev.d && meters <= point.d) {
+      if (meters <= prev.d) return prev.m;
+      return prev.m + ((m - prev.m) * (meters - prev.d)) / (point.d - prev.d);
+    }
+    prev = { d: Math.max(prev.d, point.d), t: point.t, m };
+  }
+  return prev && meters <= prev.d + BOUNDARY_TOLERANCE_METERS ? prev.m : null;
+}
