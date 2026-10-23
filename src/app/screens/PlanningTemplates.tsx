@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { CalendarPlus, Info, Library, Plus, RefreshCw, Search, Sparkles, X } from 'lucide-react';
+import { CalendarPlus, FolderTree, Info, Library, Plus, RefreshCw, Search, Sparkles, X } from 'lucide-react';
 import {
   GlassEmptyState,
   GlassLoadingState,
@@ -20,7 +20,8 @@ import {
 import { findDuplicateTemplateName } from '../components/planning/library-name-check';
 import { LibraryGuide } from '../components/planning/LibraryGuide';
 import { LibraryFolderRail } from '../components/planning/LibraryFolderRail';
-import { ALL_TYPES, LibraryTypeChips } from '../components/planning/LibraryTypeChips';
+import { ALL_TYPES, LibraryRaceChips, LibraryTypeChips } from '../components/planning/LibraryTypeChips';
+import { raceTagOfCode, type RaceTag } from '../components/planning/workout-code-reading';
 import { LibraryWorkoutCard } from '../components/planning/LibraryWorkoutCard';
 import { LegacyPlannedSection } from '../components/planning/LegacyPlannedSection';
 import { TypePrefixesSheet } from '../components/planning/TypePrefixesSheet';
@@ -32,7 +33,7 @@ import {
   visibleWorkoutTypes,
   type WorkoutTypeSettings,
 } from '../components/planning/workout-type-settings';
-import type { WorkoutTypeValue } from '../components/planning/workout-code';
+import { liveWorkoutCode, normalizeWorkoutType, type WorkoutTypeValue } from '../components/planning/workout-code';
 import {
   WorkoutBuilderDialog,
   folderSelectOptions,
@@ -59,6 +60,9 @@ import { TrainingPlansSection } from '../components/planning/TrainingPlansSectio
 import { scheduleAthleteName, scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
 import { paceAthletesFrom } from '../components/planning/builder-pace-preview';
 import { countLibraryCleanup, LibraryCleanupSheet } from '../components/planning/LibraryCleanupSheet';
+import { LibraryOrganizeSheet } from '../components/planning/LibraryOrganizeSheet';
+import { planLibraryOrganize, type OrganizeRow } from '../components/planning/library-organize';
+import { WORKOUT_TYPE_LABELS } from '../components/planning/library-folders';
 import { findPreselectedAthlete, readAssignAthleteId, readAssignDate, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
 import { createClientId } from '../utils/clientId';
 import {
@@ -139,7 +143,10 @@ export function PlanningTemplates() {
   const [prefixesOpen, setPrefixesOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [organizeOpen, setOrganizeOpen] = useState(false);
+  const [organizing, setOrganizing] = useState(false);
   const [typeFilter, setTypeFilter] = useState<WorkoutTypeValue | typeof ALL_TYPES>(ALL_TYPES);
+  const [raceFilter, setRaceFilter] = useState<RaceTag | typeof ALL_TYPES>(ALL_TYPES);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
   const [folderName, setFolderName] = useState('');
   const [folderBusy, setFolderBusy] = useState(false);
@@ -205,6 +212,7 @@ export function PlanningTemplates() {
   );
   const customFolderIds = useMemo(() => new Set(folders.map((folder) => folder.folderId)), [folders]);
   const cleanupCount = useMemo(() => countLibraryCleanup(templates), [templates]);
+  const organizeCount = useMemo(() => planLibraryOrganize(templates, folders, (type) => t(WORKOUT_TYPE_LABELS[type])).length, [templates, folders]);
   const folderCounts = useMemo(() => countByFolder(sortedTemplates, customFolderIds), [sortedTemplates, customFolderIds]);
   // A deleted folder that was open falls back to "All".
   const activeFolder = selectedFolder === ALL_FOLDERS_ID || selectedFolder === UNFILED_FOLDER_ID
@@ -219,9 +227,22 @@ export function PlanningTemplates() {
     [activeFolder, customFolderIds, query, sort, sortedTemplates],
   );
   const typeCounts = useMemo(() => countByType(folderTemplates), [folderTemplates]);
-  const visibleTemplates = useMemo(
+  const typeTemplates = useMemo(
     () => (typeFilter === ALL_TYPES ? folderTemplates : folderTemplates.filter((template) => templateWorkoutType(template) === typeFilter)),
     [folderTemplates, typeFilter],
+  );
+  // Race = the race pace the code is aimed at (@10K, @15K, @HM, @M), on top of the type.
+  const raceCounts = useMemo(() => {
+    const counts: Partial<Record<RaceTag, number>> = {};
+    for (const template of typeTemplates) {
+      const race = raceTagOfCode(liveWorkoutCode(template));
+      if (race) counts[race] = (counts[race] ?? 0) + 1;
+    }
+    return counts;
+  }, [typeTemplates]);
+  const visibleTemplates = useMemo(
+    () => (raceFilter === ALL_TYPES ? typeTemplates : typeTemplates.filter((template) => raceTagOfCode(liveWorkoutCode(template)) === raceFilter)),
+    [raceFilter, typeTemplates],
   );
   const typeChipTypes = useMemo(() => visibleWorkoutTypes(typeSettings, typeFilter === ALL_TYPES ? null : typeFilter), [typeSettings, typeFilter]);
   const saveTypeSetup = (next: WorkoutTypeSettings) => {
@@ -259,6 +280,20 @@ export function PlanningTemplates() {
     setScheduleTemplate(template);
   };
 
+  // A new workout with no folder chosen is filed in the folder of its type, created on first use.
+  const typeFolderIdFor = async (workoutType: string) => {
+    const type = normalizeWorkoutType(workoutType);
+    if (!type || type === 'other') return '';
+    const name = t(WORKOUT_TYPE_LABELS[type]);
+    const existing = folders.find((folder) => folder.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (existing) return existing.folderId;
+    try {
+      return (await createWorkoutTemplateFolder({ clubId, coachEmail, name })).folderId;
+    } catch {
+      return '';
+    }
+  };
+
   const saveTemplate = async (allowDuplicateName = false) => saveGateRef.current.run(async () => {
     try {
       setSaving(true);
@@ -285,7 +320,7 @@ export function PlanningTemplates() {
         description: form.description.trim(),
         workoutType: form.workoutType,
         code: resolveBuilderCode(form),
-        folderId: form.folderId,
+        folderId: form.folderId || (editing ? '' : await typeFolderIdFor(form.workoutType)),
         steps: toPlanSteps(form.steps),
       };
 
@@ -366,6 +401,49 @@ export function PlanningTemplates() {
     setFolderDialog(state);
     setFolderName(state.mode === 'rename' ? state.folder.name : '');
     setFolderError('');
+  };
+
+  // Organize the Library: create the missing type folders once, then save each chosen workout in turn.
+  const applyOrganize = async (rows: OrganizeRow[]) => {
+    try {
+      setOrganizing(true);
+      setError('');
+      const folderIds = new Map<string, string>();
+      let failed = 0;
+      for (const row of rows) {
+        let folderId = row.folderId;
+        if (row.folderName && !folderId) {
+          folderId = folderIds.get(row.folderName) ?? '';
+          if (!folderId) {
+            folderId = (await createWorkoutTemplateFolder({ clubId, coachEmail, name: row.folderName })).folderId;
+            folderIds.set(row.folderName, folderId);
+          }
+        }
+        try {
+          await updateWorkoutTemplate(row.template.templateId, {
+            clubId,
+            coachEmail,
+            name: row.name,
+            notes: row.template.notes,
+            description: row.template.description ?? '',
+            workoutType: row.type,
+            code: row.code,
+            folderId,
+            steps: toPlanSteps(row.template.steps),
+          });
+        } catch {
+          failed += 1;
+        }
+      }
+      await Promise.all([loadFolders(), loadTemplates()]);
+      setOrganizeOpen(false);
+      if (failed > 0) setError(tn(failed, '{count} workout was not saved. Try again.', '{count} workouts were not saved. Try again.'));
+      else setSuccess(tn(rows.length, '{count} workout organized.', '{count} workouts organized.'));
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
+      setOrganizing(false);
+    }
   };
 
   const saveFolder = async () => folderGateRef.current.run(async () => {
@@ -458,6 +536,18 @@ export function PlanningTemplates() {
       >
         <Info aria-hidden="true" />
       </button>
+      {organizeCount > 0 ? (
+        <button
+          type="button"
+          className="g-btn g-btn-sm"
+          title={t('Organize the Library')}
+          data-testid="library-organize-button"
+          onClick={() => setOrganizeOpen(true)}
+        >
+          <FolderTree aria-hidden="true" />
+          {t('Organize ({count})', { count: organizeCount })}
+        </button>
+      ) : null}
       {cleanupCount > 0 ? (
         <button
           type="button"
@@ -567,6 +657,7 @@ export function PlanningTemplates() {
             onSelect={setTypeFilter}
             onManage={() => setPrefixesOpen(true)}
           />
+          <LibraryRaceChips counts={raceCounts} selected={raceFilter} onSelect={setRaceFilter} />
         </div>
 
         <aside className="flex min-w-0 flex-col gap-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-start" aria-label={t('My folders')}>
@@ -595,11 +686,11 @@ export function PlanningTemplates() {
           ) : visibleTemplates.length === 0 ? (
             <GlassEmptyState
               icon={<Search />}
-              title={query.trim() ? t('No workouts match your search.') : typeFilter !== ALL_TYPES ? t('No workouts of this type here.') : t('No workouts in this folder yet.')}
+              title={query.trim() ? t('No workouts match your search.') : typeFilter !== ALL_TYPES || raceFilter !== ALL_TYPES ? t('No workouts of this type here.') : t('No workouts in this folder yet.')}
               action={query.trim()
                 ? <button type="button" className="g-btn" onClick={() => setQuery('')}>{t('Clear search')}</button>
-                : typeFilter !== ALL_TYPES
-                  ? <button type="button" className="g-btn" onClick={() => setTypeFilter(ALL_TYPES)}>{t('Show all types')}</button>
+                : typeFilter !== ALL_TYPES || raceFilter !== ALL_TYPES
+                  ? <button type="button" className="g-btn" onClick={() => { setTypeFilter(ALL_TYPES); setRaceFilter(ALL_TYPES); }}>{t('Show all types')}</button>
                   : <button type="button" className="g-btn g-btn-accent" onClick={openCreate}>{t('Create workout')}</button>}
             />
           ) : (
@@ -645,6 +736,14 @@ export function PlanningTemplates() {
         templates={templates}
         onEdit={(template) => { setCleanupOpen(false); openEdit(template); }}
         onDelete={(template) => { setCleanupOpen(false); openDeleteDialog(template); }}
+      />
+      <LibraryOrganizeSheet
+        open={organizeOpen}
+        onOpenChange={(next) => { if (!organizing) setOrganizeOpen(next); }}
+        templates={templates}
+        folders={folders}
+        applying={organizing}
+        onApply={(rows) => void applyOrganize(rows)}
       />
       <TypePrefixesSheet open={prefixesOpen} onOpenChange={setPrefixesOpen} settings={typeSettings} onSave={saveTypeSetup} />
 

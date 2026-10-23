@@ -4,7 +4,7 @@ import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-
 import { t, tn } from '../../i18n/i18n.ts';
 import { WORKOUT_TYPE_LABELS } from '../planning/library-folders';
 import { TemplateHoverPreview, TemplatePreviewContent } from '../planning/TemplatePreview';
-import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
+import { CodeReadingLine, RaceTag, WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { formatWorkoutMeta } from '../planning/WorkoutStructureBar';
 import { liveWorkoutCode, WORKOUT_TYPE_VALUES, type WorkoutTypeValue } from '../planning/workout-code';
 import { cn } from '../ui/utils';
@@ -256,13 +256,15 @@ function LibraryRow({
   const ref = useTouchDragGuard<HTMLDivElement>(isDragging);
   const drag = mode === 'drag';
   const summary = useMemo(() => (focus.length > 0 ? summarizeForFocus(template.steps, focus) : null), [focus, template.steps]);
+  const code = liveWorkoutCode(template);
   const body = (
     <>
       {drag ? <GripVertical className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" /> : null}
       <span className="flex min-w-0 flex-1 flex-col items-stretch gap-1">
         <span className="block min-w-0 truncate text-start font-medium text-g-text" title={template.name}>{template.name}</span>
         <span className="flex min-w-0 items-center gap-2">
-          <WorkoutCodeChip code={liveWorkoutCode(template)} className="max-w-[60%]" />
+          <WorkoutCodeChip code={code} className="max-w-[60%]" />
+          <RaceTag code={code} />
           {summary ? (
             <span className="g-small g-num flex min-w-0 items-baseline gap-1.5 truncate" data-testid="library-row-focus">
               <span className="font-medium text-g-text">{formatDistanceRange(summary.meters)}</span>
@@ -272,6 +274,7 @@ function LibraryRow({
             <span className="g-small g-muted g-num min-w-0 truncate">{formatWorkoutMeta(template.steps, { withSteps: false })}</span>
           )}
         </span>
+        <CodeReadingLine code={code} workoutType={template.workoutType} className="t-caption" />
       </span>
     </>
   );

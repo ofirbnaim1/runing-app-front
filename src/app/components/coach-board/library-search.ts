@@ -21,13 +21,13 @@ type Term =
   | { kind: 'structure'; raw: string; structure: Structure }
   | { kind: 'distance'; raw: string; meters: number }
   | { kind: 'duration'; raw: string; seconds: number }
-  | { kind: 'text'; raw: string; types: WorkoutTypeValue[] };
+  | { kind: 'text'; raw: string; types: WorkoutTypeValue[]; races: string[] };
 
 // Words a coach uses for a type that the name keywords (workout-code.ts) do not cover, in both languages.
 const TYPE_SYNONYMS: ReadonlyArray<readonly [WorkoutTypeValue, readonly string[]]> = [
   ['intervals', ['intervals', 'interval', 'אינטרוולים', 'אינטרוול', 'חזרות', 'מקטעים', 'int']],
-  ['threshold', ['threshold', 'סף', 'קצב סף', 'thr', 'cruise']],
-  ['tempo', ['tempo', 'טמפו']],
+  ['repetitions', ['repetitions', 'repetition', 'reps', 'רפטישן', 'חזרות קצרות']],
+  ['tempo', ['tempo', 'טמפו', 'threshold', 'סף', 'קצב סף', 'thr', 'cruise']],
   ['easy', ['easy', 'קלה', 'קל', 'אירובי', 'aerobic']],
   ['recovery', ['recovery', 'התאוששות', 'שחרור', 'shakeout']],
   ['long', ['long', 'ארוכה', 'ארוך', 'lsd']],
@@ -35,12 +35,20 @@ const TYPE_SYNONYMS: ReadonlyArray<readonly [WorkoutTypeValue, readonly string[]
   ['fartlek', ['fartlek', 'פרטלק', 'פארטלק']],
   ['hills', ['hills', 'hill', 'עליות', 'עלייה', 'גבעות']],
   ['strides', ['strides', 'stride', 'סטריידס', 'סטרייד']],
-  ['marathon_pace', ['marathon', 'מרתון', 'mp']],
-  ['half_marathon', ['half', 'חצי', 'hmp']],
   ['race', ['race', 'מירוץ', 'תחרות']],
   ['test', ['test', 'מבחן', 'בוחן']],
   ['runwalk', ['runwalk', 'ריצה-הליכה', 'הליכה']],
 ];
+
+// Race words find the workouts aimed at that race by their pace anchor (@M, @HM): marathon pace is not a type.
+const RACE_SYNONYMS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['m', ['marathon', 'מרתון', 'mp']],
+  ['hm', ['half', 'חצי', 'hmp']],
+];
+
+function racesForTerm(term: string): string[] {
+  return RACE_SYNONYMS.filter(([, words]) => words.some((word) => word === term || (term.length >= 3 && word.startsWith(term)))).map(([anchor]) => anchor);
+}
 
 /** Levenshtein distance, stopping early once it passes `max`. */
 export function editDistance(a: string, b: string, max = 2): number {
@@ -113,7 +121,7 @@ export function parseLibraryQuery(query: string): Term[] {
       const hours = duration[2] === 'h' || duration[2] === 'שעה';
       return { kind: 'duration', raw, seconds: Number(duration[1]) * (hours ? 3600 : 60) };
     }
-    return { kind: 'text', raw, types: typesForTerm(raw) };
+    return { kind: 'text', raw, types: typesForTerm(raw), races: racesForTerm(raw) };
   });
 }
 
@@ -207,6 +215,7 @@ function scoreTerm(term: Term, item: Prepared, context: AthletePaceContext): num
       if (words(item.name).some((word) => word.startsWith(raw))) return 40;
       if (item.name.includes(raw)) return 30;
       if (term.types.includes(item.type)) return 28;
+      if (term.races.some((anchor) => new RegExp(`@${anchor}(\\s|$)`).test(item.code))) return 28;
       if (item.code.includes(raw)) return 20;
       if (item.other.includes(raw)) return 10;
       if (item.allWords.some((word) => isClose(raw, word))) return 8;

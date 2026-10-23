@@ -17,16 +17,16 @@ import { WORKOUT_TYPE_VALUES } from './workout-code.ts';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
-test('the guide data covers all 15 types, the notation grammar and every intensity', () => {
+test('the guide data covers all 13 types, the notation grammar and every intensity', () => {
   assert.deepEqual([...GUIDE_TYPE_ORDER], [...WORKOUT_TYPE_VALUES]);
-  assert.equal(GUIDE_TYPE_ORDER.length, 15);
+  assert.equal(GUIDE_TYPE_ORDER.length, 13);
   for (const type of GUIDE_TYPE_ORDER) {
     assert.ok(GUIDE_TYPE_DESCRIPTIONS[type].length > 10, type);
     assert.match(guideTypeCode(type), /^[A-Z]{4}$/);
   }
-  assert.deepEqual(GUIDE_GRAMMAR.map((row) => row.symbol), ['K', '400', 'm', 's', 'N×(...)', '+', 'W', 'S', '@', '→', '[...]']);
+  assert.deepEqual(GUIDE_GRAMMAR.map((row) => row.symbol), ['K', '400', 'm', 's', 'N×(...)', '+', 'W', 'S', '@', '/', '↓', '›', '+N strides', '→', '[...]']);
   assert.deepEqual(GUIDE_INTENSITIES.map((row) => row.code), ['E', 'M', 'HM', 'T', '10K', '5K', 'I', 'R']);
-  assert.equal(GUIDE_NAMING_EXAMPLE, 'INTV·5×(1.5K+90s)·~12.5KM');
+  assert.equal(GUIDE_NAMING_EXAMPLE, 'INTV·5×(1.5K+90s)@10K·~12.5KM');
 });
 
 test('the Library header has the guide button and the guide opens a large sheet', () => {

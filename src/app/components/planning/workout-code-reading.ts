@@ -1,0 +1,167 @@
+// Reads a workout code (TYPE·main block@pace·total) back as a short Hebrew line, and finds the race
+// the code is aimed at. The line is derived from the code only; the coach never types it. Pure, no React.
+
+import { t, tk } from '../../i18n/i18n.ts';
+import { DEFAULT_WORKOUT_TYPE_PREFIX, LEGACY_TYPE_PREFIXES, PACE_ANCHORS, normalizeWorkoutType, type PaceAnchor, type WorkoutTypeValue } from './workout-code.ts';
+
+const ANCHOR_PHRASES: Readonly<Record<PaceAnchor, string>> = {
+  E: tk('easy'),
+  M: tk('at marathon pace'),
+  HM: tk('at half-marathon pace'),
+  '15K': tk('at 15K pace'),
+  T: tk('at threshold'),
+  '10K': tk('at 10K pace'),
+  '5K': tk('at 5K pace'),
+  '3K': tk('at 3K pace'),
+  '1500': tk('at 1500 pace'),
+};
+
+/** The race distances a code can aim at, in filter order. */
+export const RACE_TAGS = ['10K', '15K', 'HM', 'M'] as const;
+export type RaceTag = (typeof RACE_TAGS)[number];
+
+export const RACE_TAG_LABELS: Readonly<Record<RaceTag, string>> = {
+  '10K': '10K',
+  '15K': '15K',
+  HM: '21.1',
+  M: tk('Marathon'),
+};
+
+const ANCHOR_SET: ReadonlySet<string> = new Set(PACE_ANCHORS);
+const RACE_SET: ReadonlySet<string> = new Set(RACE_TAGS);
+
+type CodeParts = { prefix: string; main: string; anchor: PaceAnchor | null; strides: number };
+
+function splitCode(code: string | null | undefined): CodeParts | null {
+  const parts = (code ?? '').split('·').map((part) => part.trim());
+  if (parts.length < 2 || !parts[0] || !parts[1]) return null;
+  let main = parts[1];
+  let strides = 0;
+  const stridesMatch = /\+(\d+) strides$/.exec(main);
+  if (stridesMatch) {
+    strides = Number(stridesMatch[1]);
+    main = main.slice(0, stridesMatch.index);
+  }
+  let anchor: PaceAnchor | null = null;
+  const at = main.lastIndexOf('@');
+  if (at > 0) {
+    const value = main.slice(at + 1);
+    if (!ANCHOR_SET.has(value)) return null;
+    anchor = value as PaceAnchor;
+    main = main.slice(0, at);
+  }
+  return { prefix: parts[0].toUpperCase(), main, anchor, strides };
+}
+
+/** The race a code is aimed at (its anchor is 10K, 15K, HM or M), or null. */
+export function raceTagOfCode(code: string | null | undefined): RaceTag | null {
+  const anchor = splitCode(code)?.anchor;
+  return anchor && RACE_SET.has(anchor) ? (anchor as RaceTag) : null;
+}
+
+/** The code without its total, and the total, so a narrow place can drop the total first. */
+export function splitCodeTotal(code: string | null | undefined): { head: string; total: string } {
+  const value = (code ?? '').trim();
+  const match = /^(.+?·.+)(·~?\d+(?:\.\d+)?KM)$/.exec(value);
+  return match ? { head: match[1], total: match[2] } : { head: value, total: '' };
+}
+
+function typeOfPrefix(prefix: string): WorkoutTypeValue | '' {
+  const entry = Object.entries(DEFAULT_WORKOUT_TYPE_PREFIX).find(([, value]) => value && value === prefix);
+  if (entry) return entry[0] as WorkoutTypeValue;
+  return LEGACY_TYPE_PREFIXES[prefix] ?? '';
+}
+
+/** One size token: 2K, 1.5K, 400, 10m, 60s, 2mW (walk), 1mS (standing). */
+function readSize(token: string): string | null {
+  const match = /^(\d+(?:\.\d+)?)(K|m|s)?(W|S)?$/.exec(token);
+  if (!match) return null;
+  const n = match[1];
+  const size = match[2] === 'K'
+    ? t('{n} km', { n })
+    : match[2] === 'm'
+      ? t('{n} min', { n })
+      : match[2] === 's'
+        ? t('{n} sec', { n })
+        : t('{n} m', { n });
+  if (match[3] === 'W') return `${size} ${t('walking')}`;
+  if (match[3] === 'S') return `${size} ${t('standing')}`;
+  return size;
+}
+
+function withPhrase(text: string, phrase: string) {
+  return phrase ? `${text} ${phrase}` : text;
+}
+
+/** A repeat group N×(work+rest), N×(work/float), N×(work+↓). The rest is left out of the line. */
+function readRepeat(text: string, workPhrase: string): string | null {
+  const match = /^(\d+)×\((.+)\)$/.exec(text);
+  if (!match) return null;
+  const count = match[1];
+  const inner = match[2];
+  const float = /^([^/+]+)\/([^/+]+)$/.exec(inner);
+  if (float) {
+    const work = readSize(float[1]);
+    const easy = readSize(float[2]);
+    if (!work || !easy) return null;
+    return `${count} × ${withPhrase(work, workPhrase)} / ${easy} ${t('float')}`;
+  }
+  const items = inner.split('+');
+  if (items.length === 2 && (items[1] === '↓' || readSize(items[1]))) {
+    const work = readSize(items[0]);
+    if (!work) return null;
+    const phrase = items[1] === '↓' && !workPhrase.startsWith(t('uphill')) ? withPhrase(t('uphill'), workPhrase) : workPhrase;
+    return `${count} × ${withPhrase(work, phrase)}`;
+  }
+  const sizes = items.map(readSize);
+  if (sizes.some((size) => !size)) return null;
+  return withPhrase(`${count} × (${sizes.join(' + ')})`, workPhrase);
+}
+
+/** A pyramid (1-2-3-2-1m)/1m. */
+function readPyramid(text: string, workPhrase: string): string | null {
+  const match = /^\((\d+(?:-\d+)+)(m|s|K)?\)\/(.+)$/.exec(text);
+  if (!match) return null;
+  const last = match[1].split('-');
+  const unit = readSize(`${last[last.length - 1]}${match[2] ?? ''}`);
+  const easy = readSize(match[3]);
+  if (!unit || !easy) return null;
+  const sizes = unit.replace(last[last.length - 1], match[1]);
+  return `${t('pyramid')} ${withPhrase(sizes, workPhrase)} / ${easy} ${t('float')}`;
+}
+
+/** One segment of a chain: "6K E", "3K T", or a bare size (easy, or the code's anchor when last). */
+function readSegment(text: string, phrase: string): string | null {
+  const [sizeToken, pace, ...rest] = text.split(' ');
+  if (rest.length) return null;
+  const size = readSize(sizeToken);
+  if (!size) return null;
+  if (pace) return ANCHOR_SET.has(pace) ? withPhrase(size, t(ANCHOR_PHRASES[pace as PaceAnchor])) : null;
+  return withPhrase(size, phrase);
+}
+
+/**
+ * The code as a short Hebrew line, e.g. INTV·5×(2K+90s)@10K → "5 × 2 ק״מ בקצב 10K", LONG·18K›6K@M →
+ * "18 ק״מ קל › 6 ק״מ בקצב מרתון". '' for a code the reader does not know (a code the coach typed freely).
+ */
+export function describeWorkoutCode(code: string | null | undefined, workoutType?: string | null): string {
+  const parts = splitCode(code);
+  if (!parts) return '';
+  const type = normalizeWorkoutType(workoutType) || typeOfPrefix(parts.prefix);
+  const easyRun = type === 'easy' || type === 'recovery' || type === 'long';
+  const anchorPhrase = parts.anchor ? t(ANCHOR_PHRASES[parts.anchor]) : '';
+  let line: string | null;
+  if (parts.main.includes('›')) {
+    const segments = parts.main.split('›');
+    const read = segments.map((segment, index) => readSegment(segment, index === segments.length - 1 ? anchorPhrase || t(ANCHOR_PHRASES.E) : t(ANCHOR_PHRASES.E)));
+    line = read.some((segment) => !segment) ? null : read.join(' › ');
+  } else {
+    const workPhrase = type === 'hills' ? withPhrase(t('uphill'), anchorPhrase) : anchorPhrase;
+    const plainPhrase = type === 'hills' || anchorPhrase ? workPhrase : easyRun && type !== 'long' ? t(ANCHOR_PHRASES.E) : '';
+    line = readRepeat(parts.main, workPhrase)
+      ?? readPyramid(parts.main, workPhrase)
+      ?? readSegment(parts.main, plainPhrase);
+  }
+  if (!line) return '';
+  return parts.strides ? `${line} + ${parts.strides} Strides` : line;
+}

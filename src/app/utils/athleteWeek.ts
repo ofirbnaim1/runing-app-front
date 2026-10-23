@@ -314,6 +314,7 @@ export function typeAccentVar(workoutType: string | null | undefined): string {
     case 'threshold':
     case 'tempo':
     case 'intervals':
+    case 'repetitions':
     case 'hills':
       return 'var(--g-partial)';
     case 'long':
@@ -330,9 +331,10 @@ export function typeAccentVar(workoutType: string | null | undefined): string {
 export function workoutTypeLabel(workoutType: string | null | undefined): string {
   switch ((workoutType || '').trim().toLowerCase()) {
     case 'easy': return t('Easy run');
-    case 'threshold': return t('Threshold');
+    case 'threshold': return t('Tempo');
     case 'tempo': return t('Tempo');
     case 'intervals': return t('Intervals');
+    case 'repetitions': return t('Repetitions');
     case 'hills': return t('Hills');
     case 'long': return t('Long run');
     case 'progression': return t('Progression run');

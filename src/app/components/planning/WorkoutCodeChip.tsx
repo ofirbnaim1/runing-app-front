@@ -2,6 +2,7 @@ import { ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { t } from '../../i18n/i18n.ts';
 import { formatAppDate } from '../../utils/formatters';
+import { RACE_TAG_LABELS, describeWorkoutCode, raceTagOfCode } from './workout-code-reading';
 
 /**
  * The short workout code (`INT · 6×800 · 5K`) as a compact chip. The code is a fixed LTR token, so it is
@@ -19,6 +20,24 @@ export function WorkoutCodeChip({ code, className }: { code?: string | null; cla
       <bdi dir="ltr">{value}</bdi>
     </span>
   );
+}
+
+/** The race a code is aimed at (@10K, @15K, @HM, @M) as a colored tag. Renders nothing otherwise. */
+export function RaceTag({ code, className }: { code?: string | null; className?: string }) {
+  const tag = raceTagOfCode(code);
+  if (!tag) return null;
+  return (
+    <span className={cn('g-badge g-race-tag g-num shrink-0', className)} data-race={tag} data-testid="race-tag" title={t('Race')}>
+      <bdi>{t(RACE_TAG_LABELS[tag])}</bdi>
+    </span>
+  );
+}
+
+/** The code read as a short Hebrew line ("5 × 2 ק״מ בקצב 10K"). Renders nothing for a code the reader does not know. */
+export function CodeReadingLine({ code, workoutType, className }: { code?: string | null; workoutType?: string | null; className?: string }) {
+  const line = describeWorkoutCode(code, workoutType);
+  if (!line) return null;
+  return <p className={cn('g-small g-sub m-0 min-w-0 truncate', className)} data-testid="code-reading">{line}</p>;
 }
 
 /** Marks an assignment the coach edited for one athlete (the library workout is unchanged). */

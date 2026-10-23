@@ -1,6 +1,7 @@
 import { Settings2 } from 'lucide-react';
 import { WORKOUT_TYPE_LABELS } from './library-folders';
 import { workoutTypePrefix, type WorkoutTypeValue } from './workout-code';
+import { RACE_TAGS, RACE_TAG_LABELS, type RaceTag } from './workout-code-reading';
 import { t } from '../../i18n/i18n.ts';
 
 export const ALL_TYPES = 'all';
@@ -46,6 +47,39 @@ export function LibraryTypeChips({ types, counts, total, selected, onSelect, onM
       <button type="button" className="g-icon-btn shrink-0" onClick={onManage} title={t('Type prefixes')} aria-label={t('Type prefixes')} data-testid="library-manage-types">
         <Settings2 aria-hidden="true" />
       </button>
+    </div>
+  );
+}
+
+/**
+ * Race chips: All / 10K / 15K / 21.1 / Marathon, by the race pace the code is aimed at (@10K, @15K, @HM, @M).
+ * Hidden while no workout here aims at a race.
+ */
+export function LibraryRaceChips({ counts, selected, onSelect }: {
+  counts: Readonly<Partial<Record<RaceTag, number>>>;
+  selected: RaceTag | typeof ALL_TYPES;
+  onSelect: (race: RaceTag | typeof ALL_TYPES) => void;
+}) {
+  if (selected === ALL_TYPES && RACE_TAGS.every((race) => !counts[race])) return null;
+  return (
+    <div className="g-chips g-glass min-w-0" role="group" aria-label={t('Race')} data-testid="library-race-chips">
+      <button type="button" className="g-chip h-9 shrink-0" aria-pressed={selected === ALL_TYPES} onClick={() => onSelect(ALL_TYPES)}>
+        {t('All')}
+      </button>
+      {RACE_TAGS.map((race) => (
+        <button
+          key={race}
+          type="button"
+          className="g-chip h-9 shrink-0"
+          aria-pressed={selected === race}
+          data-race={race}
+          disabled={!counts[race] && selected !== race}
+          onClick={() => onSelect(race)}
+        >
+          <bdi>{t(RACE_TAG_LABELS[race])}</bdi>
+          <span className="g-num opacity-70"><bdi>{counts[race] ?? 0}</bdi></span>
+        </button>
+      ))}
     </div>
   );
 }

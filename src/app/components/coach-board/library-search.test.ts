@@ -57,3 +57,11 @@ test('the name match ranks above a type match', () => {
   assert.equal(names('int')[0], 'Intervals 1500*5');
   assert.equal(libraryTypeCounts(library).get('intervals'), 2);
 });
+
+test('race words find the workouts aimed at that race by their pace anchor', () => {
+  const mp = { name: 'LONG·18K›6K@M·24.0KM', code: 'LONG·18K›6K@M·24.0KM', workoutType: 'long', steps: [] };
+  const hm = { name: 'TMPO·2×(6K+3m)@HM', code: 'TMPO·2×(6K+3m)@HM', workoutType: 'tempo', steps: [] };
+  const easy = { name: 'EASY·45m', code: 'EASY·45m', workoutType: 'easy', steps: [] };
+  assert.deepEqual(searchLibrary([mp, hm, easy], 'מרתון').map((item) => item.code), ['LONG·18K›6K@M·24.0KM']);
+  assert.deepEqual(searchLibrary([mp, hm, easy], 'חצי').map((item) => item.code), ['TMPO·2×(6K+3m)@HM']);
+});
