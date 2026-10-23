@@ -33,7 +33,7 @@ import {
   visibleWorkoutTypes,
   type WorkoutTypeSettings,
 } from '../components/planning/workout-type-settings';
-import { liveWorkoutCode, type WorkoutTypeValue } from '../components/planning/workout-code';
+import { liveWorkoutCode, normalizeWorkoutType, type WorkoutTypeValue } from '../components/planning/workout-code';
 import {
   WorkoutBuilderDialog,
   folderSelectOptions,
@@ -280,6 +280,20 @@ export function PlanningTemplates() {
     setScheduleTemplate(template);
   };
 
+  // A new workout with no folder chosen is filed in the folder of its type, created on first use.
+  const typeFolderIdFor = async (workoutType: string) => {
+    const type = normalizeWorkoutType(workoutType);
+    if (!type || type === 'other') return '';
+    const name = t(WORKOUT_TYPE_LABELS[type]);
+    const existing = folders.find((folder) => folder.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (existing) return existing.folderId;
+    try {
+      return (await createWorkoutTemplateFolder({ clubId, coachEmail, name })).folderId;
+    } catch {
+      return '';
+    }
+  };
+
   const saveTemplate = async (allowDuplicateName = false) => saveGateRef.current.run(async () => {
     try {
       setSaving(true);
@@ -306,7 +320,7 @@ export function PlanningTemplates() {
         description: form.description.trim(),
         workoutType: form.workoutType,
         code: resolveBuilderCode(form),
-        folderId: form.folderId,
+        folderId: form.folderId || (editing ? '' : await typeFolderIdFor(form.workoutType)),
         steps: toPlanSteps(form.steps),
       };
 
