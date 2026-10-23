@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { useNavigate } from 'react-router';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import * as Popover from '@radix-ui/react-popover';
-import { ChevronLeft, ChevronRight, GripVertical, History, Library, MoreHorizontal, Paintbrush, Plus, Search, Star, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GripVertical, History, Library, MoreHorizontal, Paintbrush, Plus, Search, Sparkles, Star, X } from 'lucide-react';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import {
   DropdownMenu,
@@ -53,13 +53,16 @@ import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
 import { eventsOnDate } from '../calendar-events/calendar-events';
 import { isDayInSelection, type RangeSelection } from '../planning/range-ops';
 import { GarminBulkSend } from './GarminBulkSend';
-import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
-import { BoardLibraryPanel, useLibraryFocus, useLibraryLayout } from './BoardLibraryPanel';
+import { AppSelect, BottomSheet, GlassAvatar } from '../glass';
+import { BoardLibraryPanel, useLibraryFocus, useLibraryLayout, type SidePanelTab } from './BoardLibraryPanel';
+import { SuggestionsPanel, useSuggestionCards } from './SuggestionsPanel';
+import { panelCount } from './suggestions-panel.ts';
 import { estimateWorkoutForAthlete } from './athlete-estimate';
 import { weekEffect } from './library-focus';
 import { libraryItemType } from './library-search';
 import { dropLoadWarnings, LOAD_WARNING_LABELS } from './load-warnings';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
+import { cn } from '../ui/utils';
 import { WorkoutPickerSheet } from './WorkoutPickerSheet';
 import { DuplicateWorkoutDialog, RemoveWorkoutDialog } from './BoardActionDialogs';
 import { BoardChipPreview } from './BoardChipPreview';
@@ -83,9 +86,9 @@ import { splitCodeTotal } from '../planning/workout-code-reading';
 import { StepsStructureBar } from '../planning/WorkoutStructureBar';
 import { applyQuickEdit, describeQuickEdit, findQuickEdit, nextQuickValue, renameForQuickEdit } from './quick-edit';
 import { useWeekAutofill } from './useWeekAutofill';
-import { ApproveBar, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
+import { AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
-import { approvalBarText, ghostLabel, summarizeApproval } from './week-autofill-view.ts';
+import { ghostLabel } from './week-autofill-view.ts';
 import { dayIndex } from './week-autofill.ts';
 import {
   cellsFromKeys,
@@ -154,6 +157,8 @@ export type CoachBoardProps = {
   /** "Select days" mode: tapping a day header picks the range (first and last day). */
   rangeSelection?: RangeSelection;
   onToggleRangeDay?: (date: string) => void;
+  /** Opens the board on the suggestions tab (the "suggestions ready" push). */
+  initialPanel?: 'suggestions';
 };
 
 let toastCounter = 0;
@@ -186,6 +191,7 @@ export function CoachBoard({
   onEventClick,
   rangeSelection = null,
   onToggleRangeDay,
+  initialPanel,
 }: CoachBoardProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -243,12 +249,29 @@ export function CoachBoard({
   const autofill = useWeekAutofill({
     clubId, coachEmail, weekStart, today, rows: visibleRows, assignments, onAssignmentsChange, showToast, onReload,
   });
-  const autofillSummary = useMemo(
-    () => summarizeApproval(visibleRows.map((row) => autofill.results.get(row.athleteId)).filter((item): item is NonNullable<typeof item> => Boolean(item))),
-    [autofill.results, visibleRows],
-  );
-  const showApproveBar = autofill.active && autofillSummary.withSuggestions.length > 0;
-  const approveAll = () => void autofill.approve(autofillSummary.approvable.map((item) => item.athleteId));
+  // The suggestions tab beside the Library (a bottom sheet on a phone): shown while a card is left to review.
+  const suggestionCards = useSuggestionCards(autofill, visibleRows);
+  const suggestionCount = panelCount(suggestionCards);
+  const hasSuggestionsTab = suggestionCards.length > 0;
+  const [sideTab, setSideTab] = useState<SidePanelTab>(initialPanel === 'suggestions' ? 'suggestions' : 'library');
+  const [suggestionsSheetOpen, setSuggestionsSheetOpen] = useState(false);
+  const [hoveredAthleteId, setHoveredAthleteId] = useState<string | null>(null);
+  const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null);
+  const deepLinked = useRef(false);
+  useEffect(() => {
+    if (initialPanel !== 'suggestions' || deepLinked.current || !hasSuggestionsTab) return;
+    deepLinked.current = true;
+    if (isDesktop) {
+      setSideTab('suggestions');
+      if (!libraryLayout.open) setLibraryLayout({ ...libraryLayout, open: true });
+    } else {
+      setSuggestionsSheetOpen(true);
+    }
+  }, [hasSuggestionsTab, initialPanel, isDesktop, libraryLayout, setLibraryLayout]);
+  const pointAtCard = (athleteId: string) => {
+    setHighlightedCardId(athleteId);
+    if (isDesktop && hasSuggestionsTab) setSideTab('suggestions');
+  };
   const toggleRestDay = useCallback(async (athleteId: string, date: string, rest: boolean) => {
     const ok = await autofill.setRestDay(athleteId, date, rest);
     if (ok) showToast({ message: rest ? t('Added a rest day on {day}.', { day: formatDayLabel(date) }) : t('Cancelled the rest day on {day}.', { day: formatDayLabel(date) }), tone: 'success' });
@@ -810,16 +833,11 @@ export function CoachBoard({
           onToggleRestDay={(athleteId, date, rest) => void toggleRestDay(athleteId, date, rest)}
           footer={(
             <div className="flex w-full min-w-0 flex-col gap-2">
-              {showApproveBar ? (
-                <GlassCard padding="sm" className="flex min-w-0 flex-col gap-2" data-testid="approve-bar" role="region" aria-label={t('Approve suggestions')}>
-                  <span className="g-num min-w-0 break-words t-small font-semibold text-g-text">{approvalBarText(autofillSummary)}</span>
-                  <div className="flex min-w-0 items-center gap-2">
-                    <button type="button" className="g-btn flex-1" onClick={autofill.cancelSuggestions} data-testid="cancel-suggestions">{t('Cancel suggestions')}</button>
-                    <button type="button" className="g-btn g-btn-accent flex-1" disabled={autofillSummary.approvable.length === 0} onClick={approveAll} data-testid="approve-all">
-                      {groupId ? t('Approve group') : t('Approve all suggestions')}
-                    </button>
-                  </div>
-                </GlassCard>
+              {hasSuggestionsTab ? (
+                <button type="button" className="g-btn g-btn-accent w-full" onClick={() => setSuggestionsSheetOpen(true)} data-testid="open-suggestions-sheet">
+                  <Sparkles aria-hidden="true" />
+                  {suggestionCount > 0 ? t('Suggestions ({count})', { count: suggestionCount }) : t('Suggestions')}
+                </button>
               ) : null}
               <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} className="w-full" />
             </div>
@@ -890,8 +908,12 @@ export function CoachBoard({
               </thead>
               <tbody>
                 {visibleRows.map((row) => (
-                  <tr key={row.athleteId}>
-                    <th scope="row" className="sticky start-0 z-10 w-48 min-w-48 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top">
+                  <tr
+                    key={row.athleteId}
+                    className={hoveredAthleteId === row.athleteId ? '[&>td]:bg-g-accent/[0.06]' : ''}
+                    data-hovered={hoveredAthleteId === row.athleteId ? 'true' : undefined}
+                  >
+                    <th scope="row" className={cn('sticky start-0 z-10 w-48 min-w-48 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top', hoveredAthleteId === row.athleteId ? 'shadow-[inset_0_0_0_2px_var(--g-accent)]' : '')}>
                       <span className="flex min-w-0 items-center gap-1.5">
                         {focusIds.includes(row.athleteId) ? (
                           <span className="h-2 w-2 shrink-0 rounded-full bg-g-accent" title={t('In Library focus')} aria-label={t('In Library focus')} data-testid="row-focus-mark" />
@@ -971,14 +993,27 @@ export function CoachBoard({
                                 <Popover.Anchor asChild>
                                   <div className="flex min-w-0 flex-col gap-1" data-ghost-cell={key}>
                                     {cellGhosts.map((item) => (
-                                      <GhostChip
-                                        key={item.id}
-                                        item={item}
-                                        athleteName={row.name}
-                                        dimmed={ghostDragged}
-                                        onPointerDown={(event) => begin({ kind: 'ghost', athleteId: cell.athleteId, fromDate: cell.date, name: ghostLabel(item) }, event)}
-                                        onClick={() => { if (consumeDropClick()) return; setEditing({ athleteId: cell.athleteId, date: cell.date }); }}
-                                      />
+                                      <div key={item.id} className="group relative min-w-0">
+                                        <GhostChip
+                                          item={item}
+                                          athleteName={row.name}
+                                          dimmed={ghostDragged}
+                                          onPointerDown={(event) => begin({ kind: 'ghost', athleteId: cell.athleteId, fromDate: cell.date, name: ghostLabel(item) }, event)}
+                                          onClick={() => { if (consumeDropClick()) return; pointAtCard(cell.athleteId); setEditing({ athleteId: cell.athleteId, date: cell.date }); }}
+                                        />
+                                        {/* The X on hover rejects this day's run only (it is not moved to another day). */}
+                                        <button
+                                          type="button"
+                                          className="g-solid absolute -top-1.5 -end-1.5 z-10 grid h-6 w-6 place-items-center rounded-full border border-g-hair text-g-muted opacity-0 shadow-sm transition-opacity hover:text-g-text focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent group-hover:opacity-100"
+                                          aria-label={t('Reject the run of {day}', { day: formatDayLabel(cell.date) })}
+                                          title={t('Reject this run')}
+                                          disabled={autofill.busyIds.includes(cell.athleteId)}
+                                          onClick={() => void autofill.rejectDay(cell.athleteId, cell.date)}
+                                          data-testid="ghost-reject"
+                                        >
+                                          <X className="h-3.5 w-3.5" aria-hidden="true" />
+                                        </button>
+                                      </div>
                                     ))}
                                   </div>
                                 </Popover.Anchor>
@@ -1054,18 +1089,16 @@ export function CoachBoard({
           onBrush={toggleBrush}
           brushId={brush?.templateId ?? null}
           onCompare={(template) => setCompareId(template.templateId)}
+          suggestions={hasSuggestionsTab ? {
+            count: suggestionCount,
+            content: (
+              <SuggestionsPanel autofill={autofill} rows={visibleRows} highlightedId={highlightedCardId} onHoverAthlete={setHoveredAthleteId} />
+            ),
+          } : null}
+          tab={sideTab}
+          onTabChange={setSideTab}
         />
       </div>
-      ) : null}
-
-      {isDesktop && showApproveBar ? (
-        <ApproveBar
-          summary={autofillSummary}
-          groupScope={Boolean(groupId)}
-          busy={autofill.busyIds.length > 0}
-          onCancel={autofill.cancelSuggestions}
-          onApprove={approveAll}
-        />
       ) : null}
 
       {isDesktop && brush ? (
@@ -1201,6 +1234,18 @@ export function CoachBoard({
         </BottomSheet>
       ) : null}
 
+      {!isDesktop ? (
+        <BottomSheet
+          open={suggestionsSheetOpen && hasSuggestionsTab}
+          onOpenChange={setSuggestionsSheetOpen}
+          title={t('Suggestions for this week')}
+          size="lg"
+          data-testid="suggestions-sheet"
+        >
+          <SuggestionsPanel autofill={autofill} rows={visibleRows} compact />
+        </BottomSheet>
+      ) : null}
+
       <WeeklyTargetsSheet
         open={targetsOpen}
         onOpenChange={setTargetsOpen}
@@ -1213,7 +1258,7 @@ export function CoachBoard({
         onSaved={(savedWeek) => { if (savedWeek === weekStart) void autofill.reloadContext(); }}
       />
 
-      <BoardToast key={toast?.id ?? 0} toast={toast} onDismiss={dismissToast} raised={isDesktop && showApproveBar} />
+      <BoardToast key={toast?.id ?? 0} toast={toast} onDismiss={dismissToast} />
     </section>
   );
 }

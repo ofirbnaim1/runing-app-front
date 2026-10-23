@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { Library, Maximize2, Minimize2, Users, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { Library, Maximize2, Minimize2, Sparkles, Users, X } from 'lucide-react';
 import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t, tn } from '../../i18n/i18n.ts';
 import { GlassCard } from '../glass';
@@ -15,6 +15,9 @@ import { LibraryBrowser } from './LibraryBrowser';
 // The board's Library column (desktop): collapsed to a rail, normal, or wide with a details pane, resized by
 // dragging its edge. "Computed for" picks the athletes in focus: every workout then shows their distance and
 // main-part pace, and a Library workout dropped on one of them is scheduled for all of them.
+// With autofill suggestions on the board, a "Suggestions" tab sits beside the Library (and on the rail).
+
+export type SidePanelTab = 'library' | 'suggestions';
 
 export function useLibraryLayout(defaultOpen: boolean) {
   const [layout, setLayoutState] = useState<LibraryLayout>(() => readLibraryLayout(defaultOpen));
@@ -59,12 +62,21 @@ type BoardLibraryPanelProps = {
   onBrush?: (template: WorkoutTemplate) => void;
   brushId?: string | null;
   onCompare?: (template: WorkoutTemplate) => void;
+  /** The suggestions tab: shown while there is something to review (or a rejection to restore). */
+  suggestions?: { count: number; content: ReactNode } | null;
+  tab?: SidePanelTab;
+  onTabChange?: (tab: SidePanelTab) => void;
 };
 
 export function BoardLibraryPanel({
   layout, onLayoutChange, athletes, focus, templates, folders, favorites, recent, onToggleFavorite, isDragging, onBeginDrag,
-  onBrush, brushId, onCompare,
+  onBrush, brushId, onCompare, suggestions = null, tab = 'library', onTabChange,
 }: BoardLibraryPanelProps) {
+  const activeTab: SidePanelTab = suggestions ? tab : 'library';
+  const openTab = (next: SidePanelTab) => {
+    onTabChange?.(next);
+    if (!layout.open) onLayoutChange({ ...layout, open: true });
+  };
   const [liveWidth, setLiveWidth] = useState<number | null>(null);
   const resize = useRef<{ startX: number; startWidth: number; rtl: boolean } | null>(null);
   const wide = isWideLibrary(layout);
@@ -94,18 +106,35 @@ export function BoardLibraryPanel({
   const nudge = (delta: number) => onLayoutChange(resizeLibrary(layout.width + delta));
 
   if (!layout.open) {
+    const railButton = 'flex w-11 flex-col items-center gap-2 rounded-g-lg py-3 text-g-muted hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent';
     return (
-      <button
-        type="button"
-        className="g-glass sticky top-16 flex w-11 shrink-0 flex-col items-center gap-2 self-start rounded-g-lg border border-g-hair-soft py-3 text-g-muted hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
-        onClick={() => onLayoutChange({ ...layout, open: true })}
-        aria-label={t('Open the Library')}
-        title={t('Open the Library')}
-        data-testid="coach-board-library-rail"
-      >
-        <Library className="h-5 w-5" aria-hidden="true" />
-        <span className="g-small [writing-mode:vertical-rl]">{t('Library')}</span>
-      </button>
+      <div className="g-glass sticky top-16 flex w-11 shrink-0 flex-col items-center self-start rounded-g-lg border border-g-hair-soft">
+        <button
+          type="button"
+          className={railButton}
+          onClick={() => openTab('library')}
+          aria-label={t('Open the Library')}
+          title={t('Open the Library')}
+          data-testid="coach-board-library-rail"
+        >
+          <Library className="h-5 w-5" aria-hidden="true" />
+          <span className="g-small [writing-mode:vertical-rl]">{t('Library')}</span>
+        </button>
+        {suggestions ? (
+          <button
+            type="button"
+            className={cn(railButton, 'border-t border-g-hair-soft text-g-accent')}
+            onClick={() => openTab('suggestions')}
+            aria-label={t('Open the suggestions ({count})', { count: suggestions.count })}
+            title={t('Suggestions')}
+            data-testid="coach-board-suggestions-rail"
+          >
+            <Sparkles className="h-5 w-5" aria-hidden="true" />
+            <span className="g-small [writing-mode:vertical-rl]">{t('Suggestions')}</span>
+            {suggestions.count > 0 ? <span className="g-num t-caption grid h-5 min-w-5 place-items-center rounded-full bg-g-accent px-1 font-semibold text-g-on-accent">{suggestions.count}</span> : null}
+          </button>
+        ) : null}
+      </div>
     );
   }
 
@@ -143,7 +172,28 @@ export function BoardLibraryPanel({
         data-testid="library-resize-edge"
       />
       <div className="flex min-w-0 items-center gap-1">
-        <span className="g-h3 min-w-0 flex-1 truncate">{t('Library')}</span>
+        {suggestions ? (
+          <div className="g-seg min-w-0 flex-1" role="tablist" aria-label={t('Side panel')} data-testid="side-panel-tabs">
+            {(['library', 'suggestions'] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={activeTab === key}
+                className={cn('g-seg-option', activeTab === key ? 'is-on' : '')}
+                onClick={() => onTabChange?.(key)}
+                data-tab={key}
+              >
+                {key === 'library' ? t('Library') : t('Suggestions')}
+                {key === 'suggestions' && suggestions.count > 0 ? <span className="g-num opacity-80"> {suggestions.count}</span> : null}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <span className="g-h3 min-w-0 flex-1 truncate">{t('Library')}</span>
+        )}
+        {activeTab === 'library' ? (
+        <>
         <button
           type="button"
           className={cn('g-icon-btn shrink-0', focus.focus.length > 0 ? 'g-btn-accent' : '')}
@@ -165,6 +215,8 @@ export function BoardLibraryPanel({
         >
           {wide ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
         </button>
+        </>
+        ) : null}
         <button
           type="button"
           className="g-icon-btn shrink-0"
@@ -176,6 +228,8 @@ export function BoardLibraryPanel({
         </button>
       </div>
 
+      {activeTab === 'suggestions' && suggestions ? suggestions.content : (
+      <>
       {focusOpen || focus.focus.length > 0 ? (
         <section className="flex min-w-0 flex-col gap-1.5" aria-label={t('Computed for')} data-testid="library-focus">
           <div className="flex min-w-0 items-center gap-2">
@@ -229,6 +283,8 @@ export function BoardLibraryPanel({
         brushId={brushId}
         onCompare={onCompare}
       />
+      </>
+      )}
     </GlassCard>
   );
 }

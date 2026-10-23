@@ -220,8 +220,13 @@ export function PlanningAssignments() {
   const assignmentsRequest = useRef(0);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   // Sunday-first weeks, like the coach hub and the copy-week endpoint.
-  const [weekStart, setWeekStart] = useState(() => startOfWeek(todayIsoDate()));
-  const [selectedDate, setSelectedDate] = useState(() => todayIsoDate());
+  // `?week=<date>` (the "suggestions ready" push) opens that week; `?panel=suggestions` its suggestions tab.
+  const [weekStart, setWeekStart] = useState(() => {
+    const linked = searchParams.get('week')?.trim() ?? '';
+    return startOfWeek(/^\d{4}-\d{2}-\d{2}$/.test(linked) ? linked : todayIsoDate());
+  });
+  const [selectedDate, setSelectedDate] = useState(() => pickSelectedDate(weekStart, todayIsoDate()));
+  const initialPanel = searchParams.get('panel') === 'suggestions' ? 'suggestions' as const : undefined;
 
   // "Copy this week to…"
   const [copyOpen, setCopyOpen] = useState(false);
@@ -933,6 +938,7 @@ export function PlanningAssignments() {
         <UnplannedRunsList clubId={clubId} today={today} dateFrom={filters.dateFrom} dateTo={filters.dateTo} athleteId={filters.athleteId} groupId={filters.groupId} />
       ) : activeView === 'athletes' ? (
         <CoachBoard
+          initialPanel={initialPanel}
           clubId={clubId}
           coachEmail={coachEmail}
           weekStart={weekStart}

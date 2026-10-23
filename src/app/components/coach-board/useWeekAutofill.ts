@@ -7,8 +7,9 @@ import type {
   WeekAutofillContextResponse,
   WeekAutofillSettingsItem,
 } from '../../api/planning-contracts';
-import { t } from '../../i18n/i18n.ts';
+import { t, tn } from '../../i18n/i18n.ts';
 import { replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
+import { formatDayLabel } from '../planning/schedule-weeks';
 import { assignmentContentPayload } from './board-actions';
 import { boardCellKey } from './board-grid';
 import type { BoardToastState } from './BoardToast';
@@ -52,6 +53,15 @@ function storeShowSuggestions(value: boolean): void {
 }
 
 type Row = { athleteId: string; name: string };
+
+/** What the coach rejected for one athlete this week (stored with the settings, so it survives a reload). */
+export type WeekRejection = { all: boolean; dates: string[] };
+
+const NO_REJECTION: WeekRejection = { all: false, dates: [] };
+
+export function rejectionOf(athlete: WeekAutofillAthleteContext | undefined): WeekRejection {
+  return athlete ? { all: athlete.rejectedAllThisWeek ?? false, dates: athlete.rejectedDatesThisWeek ?? [] } : NO_REJECTION;
+}
 
 export type UseWeekAutofillOptions = {
   clubId: string;
@@ -122,14 +132,20 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       const athlete = contextByAthlete.get(row.athleteId);
       if (!athlete) return;
       const mine = assignments.filter((item) => item.athleteId === row.athleteId);
-      map.set(row.athleteId, computeWeekAutofill({
+      const rejection = rejectionOf(athlete);
+      const result = computeWeekAutofill({
         athlete,
         assignments: mine,
         weekStart,
         today: effectiveToday,
         locks: locks[row.athleteId],
         removableIds: rebalance[row.athleteId],
-      }));
+        rejectedDates: rejection.dates,
+      });
+      // A rejected week suggests nothing (no ghosts, no extension) until the coach restores it.
+      map.set(row.athleteId, rejection.all
+        ? { ...result, status: 'no_gap', suggestions: [], suggestedKm: 0, warnings: [], extension: null, unbalanced: false }
+        : result);
     });
     return map;
   }, [assignments, contextByAthlete, effectiveToday, locks, rebalance, rows, weekStart]);
@@ -182,6 +198,84 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       return false;
     }
   }, [contextByAthlete, mergeAthletes, owner, patchAthlete, showToast, weekStart]);
+
+  /**
+   * Saves the rejections of several athletes in one call (optimistic, rolled back on an error). The toast
+   * offers Undo, which saves what was there before.
+   */
+  const saveRejections = useCallback(async (changes: ReadonlyArray<{ athleteId: string } & WeekRejection>, message: string, undoable = true): Promise<boolean> => {
+    if (changes.length === 0) return false;
+    const before = changes.map((change) => ({ athleteId: change.athleteId, ...rejectionOf(contextByAthlete.get(change.athleteId)) }));
+    const patch = (items: ReadonlyArray<{ athleteId: string } & WeekRejection>) => items.forEach((item) => (
+      patchAthlete(item.athleteId, { rejectedAllThisWeek: item.all, rejectedDatesThisWeek: item.dates })
+    ));
+    const send = (items: ReadonlyArray<{ athleteId: string } & WeekRejection>) => saveWeekAutofillSettings({
+      ...owner,
+      weekStart,
+      items: items.map((item) => ({ athleteId: item.athleteId, rejectAllThisWeek: item.all, rejectedDatesThisWeek: item.dates })),
+    });
+    patch(changes);
+    try {
+      mergeAthletes(await send(changes));
+    } catch (err) {
+      patch(before);
+      showToast({ message: t('Could not save: {message}', { message: toApiError(err).message }), tone: 'error' });
+      return false;
+    }
+    showToast({
+      message,
+      tone: 'success',
+      onUndo: undoable
+        ? () => {
+          patch(before);
+          void send(before).then(mergeAthletes).catch((err) => {
+            showToast({ message: t('Could not undo: {message}', { message: toApiError(err).message }), tone: 'error' });
+            void loadContext();
+          });
+        }
+        : undefined,
+    });
+    return true;
+  }, [contextByAthlete, loadContext, mergeAthletes, owner, patchAthlete, showToast, weekStart]);
+
+  const dropLocks = useCallback((athleteIds: readonly string[], date?: string) => {
+    setLocks((current) => {
+      const next = { ...current };
+      athleteIds.forEach((id) => {
+        if (!next[id]) return;
+        next[id] = date ? { ...next[id], runs: next[id].runs.filter((run) => run.date !== date) } : EMPTY_LOCKS;
+      });
+      return next;
+    });
+  }, []);
+
+  /** ✕ on a card (or the footer): rejects these athletes' suggestions for this week only. */
+  const rejectWeeks = useCallback((athleteIds: readonly string[]) => {
+    dropLocks(athleteIds);
+    const name = rows.find((row) => row.athleteId === athleteIds[0])?.name ?? '';
+    return saveRejections(
+      athleteIds.map((athleteId) => ({ athleteId, all: true, dates: rejectionOf(contextByAthlete.get(athleteId)).dates })),
+      athleteIds.length === 1
+        ? t("Rejected {name}'s suggestions for this week.", { name })
+        : tn(athleteIds.length, "Rejected one athlete's suggestions for this week.", "Rejected {count} athletes' suggestions for this week."),
+    );
+  }, [contextByAthlete, dropLocks, rows, saveRejections]);
+
+  /** ✕ on one run: rejects that day only; the other runs stay as they are. */
+  const rejectDay = useCallback((athleteId: string, date: string) => {
+    dropLocks([athleteId], date);
+    const current = rejectionOf(contextByAthlete.get(athleteId));
+    if (current.dates.includes(date)) return Promise.resolve(false);
+    return saveRejections(
+      [{ athleteId, all: current.all, dates: [...current.dates, date].sort() }],
+      t('Rejected the run of {day}.', { day: formatDayLabel(date) }),
+    );
+  }, [contextByAthlete, dropLocks, saveRejections]);
+
+  /** "↺ Restore": the week's suggestions come back (the whole week and every rejected day). */
+  const restoreRejections = useCallback((athleteId: string) => (
+    saveRejections([{ athleteId, all: false, dates: [] }], t('The suggestions are back.'))
+  ), [saveRejections]);
 
   const saveTarget = useCallback((athleteId: string, targetKm: number) => (
     saveSettings(athleteId, { targetKm }, { targetKm, targetIsCarried: false })
@@ -389,6 +483,9 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     rebalancing: rebalance,
     cancelSuggestions,
     approve,
+    rejectWeeks,
+    rejectDay,
+    restoreRejections,
     reloadContext: loadContext,
     mergeAthletes,
   };
