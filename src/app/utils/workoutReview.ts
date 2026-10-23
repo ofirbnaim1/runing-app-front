@@ -4,7 +4,7 @@
 import type { WorkoutComplianceDto, WorkoutKmSplitDto, WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../api/contracts.ts';
 import type { StepBlock } from './plannedVsActualSummary.ts';
 import type { PlanStepSpan } from './planOverlay.ts';
-import { timeAtDistance } from './streamAnalysis.ts';
+import { movingTimeAtDistance, timeAtDistance } from './streamAnalysis.ts';
 import { t, tn } from '../i18n/i18n.ts';
 
 function finite(value: unknown): value is number {
@@ -343,9 +343,9 @@ export function buildInsights(context: InsightContext): ReviewInsights {
     const mid = (longestSpan.startMeters + longestSpan.endMeters) / 2;
     const hr1 = meanInWindow(points, { startMeters: longestSpan.startMeters, endMeters: mid }, 'hr');
     const hr2 = meanInWindow(points, { startMeters: mid, endMeters: longestSpan.endMeters }, 'hr');
-    const t0 = timeAtDistance(points, longestSpan.startMeters);
-    const tm = timeAtDistance(points, mid);
-    const t1 = timeAtDistance(points, longestSpan.endMeters);
+    const t0 = movingTimeAtDistance(points, longestSpan.startMeters);
+    const tm = movingTimeAtDistance(points, mid);
+    const t1 = movingTimeAtDistance(points, longestSpan.endMeters);
     if (hr1 && hr2 && t0 != null && tm != null && t1 != null && tm > t0 && t1 > tm) {
       const paceChange = Math.abs((t1 - tm) - (tm - t0)) / (tm - t0);
       const drift = (hr2 - hr1) / hr1;
@@ -441,8 +441,8 @@ export function splitSegmentKms(points: ReadonlyArray<WorkoutStreamPointDto>, wi
     const to = Math.min(window.endMeters, from + 1000);
     const distance = to - from;
     if (distance < MIN_SUB_KM_METERS && rows.length > 0) break;
-    const t0 = timeAtDistance(points, from);
-    const t1 = timeAtDistance(points, to);
+    const t0 = movingTimeAtDistance(points, from);
+    const t1 = movingTimeAtDistance(points, to);
     if (t0 == null || t1 == null || !(t1 > t0)) return [];
     const hr = meanInWindow(points, { startMeters: from, endMeters: to }, 'hr');
     rows.push({ key: `km-${index}`, index, distanceMeters: Math.round(distance), timeSeconds: t1 - t0, paceSeconds: (t1 - t0) / (distance / 1000), avgHr: hr != null ? Math.round(hr) : null });
