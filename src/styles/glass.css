@@ -863,6 +863,33 @@ body::after {
   .g-recipe-swatch[data-intensity='hard'] { background: #f5c76b; }
   .g-recipe-swatch[data-intensity='easy'] { background: rgba(196, 180, 255, 0.75); }
 
+  /* Board studio 3 — the fit lens: athletes x segments, sticky header and name column, the main block in amber. */
+  .g-lens-table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 13px; }
+  .g-lens-table th, .g-lens-table td { padding: 6px 10px; border-bottom: 1px solid var(--g-hair); color: var(--g-text-2); text-align: start; vertical-align: top; white-space: nowrap; }
+  .g-lens-table thead th { position: sticky; top: 0; z-index: 2; background: var(--g-surface-solid, #1d1a24); color: var(--g-muted); font-size: 12px; font-weight: 600; }
+  .g-lens-table tfoot th, .g-lens-table tfoot td { border-top: 1px solid var(--g-hair-strong, var(--g-hair)); border-bottom: 0; color: var(--g-muted); font-size: 12px; }
+  .g-lens-table .g-lens-name { position: sticky; inset-inline-start: 0; z-index: 1; max-width: 13rem; background: var(--g-surface-solid, #1d1a24); color: var(--g-text); font-weight: 600; }
+  .g-lens-table thead .g-lens-name { z-index: 3; color: var(--g-muted); }
+  .g-lens-table .is-main { background: rgba(246, 200, 106, 0.08); }
+  .g-lens-table thead .is-main { color: #f7d184; background: linear-gradient(rgba(246, 200, 106, 0.1), rgba(246, 200, 106, 0.1)), var(--g-surface-solid, #1d1a24); }
+  .g-lens-table tbody tr:hover td, .g-lens-table tbody tr:hover .g-lens-name { background-color: rgba(255, 255, 255, 0.035); }
+  .g-lens-table tr.is-skipped td { opacity: 0.4; }
+  .g-lens-table tr.is-skipped .g-lens-name span:first-child { text-decoration: line-through; color: var(--g-muted); }
+  .g-lens-table td.is-good { color: var(--g-good); }
+  .g-lens-table td.is-fast { color: #93a4ff; }
+  .g-lens-table td.is-slow { color: #f7d184; }
+  .g-lens-group th { position: sticky; top: 34px; z-index: 1; padding-block: 8px 4px; background: var(--g-surface-solid, #1d1a24); color: var(--g-accent); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
+  .g-lens-badge { display: inline-flex; align-items: center; margin-top: 2px; padding: 1px 8px; border-radius: 999px; background: rgba(246, 200, 106, 0.12); color: #f7d184; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .g-lens-badge.is-quiet { background: rgba(255, 255, 255, 0.06); color: var(--g-muted); font-weight: 500; }
+  .g-lens-warn { color: #f7d184; font-size: 12px; }
+  .g-lens-warn::before { content: 'B2'; margin-inline-end: 4px; font-size: 12px; }
+  .g-lens-week { position: relative; display: block; width: 7rem; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  .g-lens-week-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 999px; background: rgba(196, 180, 255, 0.75); }
+  .g-lens-week-fill.is-over { background: #f5a46b; }
+  .g-lens-week-target { position: absolute; inset-block: -2px; width: 2px; background: var(--g-text); opacity: 0.7; }
+  /* The workout in hand, on a picked free cell: a dashed ghost. */
+  .g-target-ghost { display: block; padding: 4px 8px; border: 1px dashed rgba(227, 160, 255, 0.55); border-radius: var(--g-r-sm, 8px); background: rgba(227, 160, 255, 0.06); color: var(--g-text-2); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
   /* The action row that is part of a card: full-width cells divided by hairlines. */
   .g-card-actions { display: flex; margin: 4px -10px -8px; border-top: 1px solid var(--g-hair); background: rgba(255, 255, 255, 0.02); border-radius: 0 0 var(--g-r-md) var(--g-r-md); overflow: hidden; }
   .g-card-actions button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 4px; border: 0; background: none; color: var(--g-text-2); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }

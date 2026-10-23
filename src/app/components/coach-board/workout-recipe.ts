@@ -33,6 +33,8 @@ export type RecipeRow = {
   intensity: StepIntensity;
   /** A hard run: the block the workout is about (highlighted amber, like the structure glyph). */
   main: boolean;
+  /** The step itself, for the fit lens's per-athlete numbers. */
+  step: WorkoutStep;
 };
 
 function stepKind(step: WorkoutStep): string {
@@ -64,7 +66,7 @@ function partOf(step: WorkoutStep, intensity: StepIntensity): RecipePart {
 function rowOf(step: WorkoutStep, repeats: number, key: string): RecipeRow {
   const intensity = classifyStepIntensity(step);
   const part = partOf(step, intensity);
-  return { key, part, segment: compactExtent(step), repeats, ...targetOf(step), intensity, main: part === 'main' };
+  return { key, part, segment: compactExtent(step), repeats, ...targetOf(step), intensity, main: part === 'main', step };
 }
 
 /** One row per step; a repeat's steps carry its count. A nested repeat multiplies the counts. */

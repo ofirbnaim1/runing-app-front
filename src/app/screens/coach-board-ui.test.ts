@@ -60,7 +60,7 @@ test('Board: last week echoes in free cells and one workout for several selected
   assert.match(board, /scheduleBatch\(groupEchoes\(shownEchoes\.values\(\)\)\)/);
   // E1: Ctrl/⌘ or Shift-click selects, the day header takes the whole day, one picker or one drop schedules all.
   assert.match(board, /onClick=\{\(event\) => selectCell\(event, key\)\}/);
-  assert.match(board, /onClick=\{\(\) => toggleColumn\(date\)\}/);
+  assert.match(board, /onClick=\{\(event\) => toggleColumn\(date, event\.ctrlKey \|\| event\.metaKey\)\}/);
   assert.match(board, /picker\.kind === 'many'/);
   assert.match(board, /selectedCells\.includes\(boardCellKey\(result\.athleteId, result\.date\)\)/);
   assert.match(board, /Promise\.allSettled\(requests\.map/);

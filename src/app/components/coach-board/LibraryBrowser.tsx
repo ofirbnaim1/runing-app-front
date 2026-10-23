@@ -1,15 +1,14 @@
-import { useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { BarChart3, Check, ChevronDown, GripVertical, Pencil, Search, Star } from 'lucide-react';
+import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { Check, ChevronDown, GripVertical, Pencil, Search, Star } from 'lucide-react';
 import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t, tn } from '../../i18n/i18n.ts';
 import { WORKOUT_TYPE_LABELS } from '../planning/library-folders';
-import { TemplatePreviewContent } from '../planning/TemplatePreview';
 import { RaceTag, WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { formatWorkoutMeta, StepsStructureBar } from '../planning/WorkoutStructureBar';
 import { liveWorkoutCode, WORKOUT_TYPE_VALUES, type WorkoutTypeValue } from '../planning/workout-code';
 import { cn } from '../ui/utils';
 import { summarizeForFocus, type FocusAthlete } from './library-focus';
-import { formatDistanceRange, formatFocusPace, LibraryFocusParts } from './LibraryFocusParts';
+import { formatDistanceRange } from './LibraryFocusParts';
 import { buildLibrarySections, isSectionOpen, resolveTemplates, type LibrarySection } from './library-panel';
 import { libraryItemType, libraryTypeCounts, searchLibrary } from './library-search';
 import { useTouchDragGuard } from './useBoardDrag';
@@ -42,15 +41,14 @@ export type LibraryBrowserProps = {
   className?: string;
   /** Height limit of the scrolling list. */
   listClassName?: string;
-  /** The athletes the workouts are computed for; empty shows the plain workout. */
+  /** The athletes the workouts are computed for (the targets picked on the board); empty shows the plain workout. */
   focus?: ReadonlyArray<FocusAthlete>;
-  /** Wide panel: a details pane beside the list instead of the hover card. */
-  wide?: boolean;
   /** Brush mode: pick a workout, then each click on a day schedules it. */
   onBrush?: (template: WorkoutTemplate) => void;
   brushId?: string | null;
-  /** H3: the workout computed for every athlete on the board. */
-  onCompare?: (template: WorkoutTemplate) => void;
+  /** The open card is the workout in the fit lens (and the one Enter assigns); pointing at a row shows it as ghosts. */
+  onOpenTemplate?: (template: WorkoutTemplate | null) => void;
+  onHoverTemplate?: (template: WorkoutTemplate | null) => void;
   /** The card's action row (drag mode): targets selected on the board, assign, edit, duplicate. */
   assignCount?: number;
   onAssign?: (template: WorkoutTemplate) => void;
@@ -73,10 +71,10 @@ export function LibraryBrowser({
   className,
   listClassName,
   focus = [],
-  wide = false,
   onBrush,
   brushId = null,
-  onCompare,
+  onOpenTemplate,
+  onHoverTemplate,
   assignCount = 0,
   onAssign,
   onEdit,
@@ -87,7 +85,6 @@ export function LibraryBrowser({
   const [openId, setOpenId] = useState<string | null>(null);
   const [folderTab, setFolderTab] = useState<string>(ALL_FOLDERS);
   const [type, setType] = useState<WorkoutTypeValue | typeof ALL_TYPES>(ALL_TYPES);
-  const [detailId, setDetailId] = useState<string | null>(null);
   // One tap to place: with no favorites or recent workouts yet, the first folder starts open.
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => {
     if (mode !== 'pick' || favorites.length > 0 || recent.length > 0) return new Set();
@@ -110,7 +107,10 @@ export function LibraryBrowser({
   const tabSection = folderTab === ALL_FOLDERS || searching ? null : (sections.find((section) => section.id === folderTab) ?? null);
   const total = searching ? results.length : (tabSection ? [tabSection] : sections).reduce((sum, section) => sum + section.items.length, 0);
   const typeOptions = WORKOUT_TYPE_VALUES.filter((value) => (typeCounts.get(value) ?? 0) > 0 || value === type);
-  const detail = wide ? (templates.find((template) => template.templateId === detailId) ?? null) : null;
+  useEffect(() => {
+    onOpenTemplate?.(openId ? (templates.find((template) => template.templateId === openId) ?? null) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId, templates]);
 
   const toggleSection = (id: string) => setOpened((current) => {
     const next = new Set(current);
@@ -130,8 +130,7 @@ export function LibraryBrowser({
         onBeginDrag={onBeginDrag}
         isDragging={isDragging}
         focus={focus}
-        wide={wide}
-        onShowDetail={setDetailId}
+        onHover={onHoverTemplate}
         open={mode === 'drag' && openId === template.templateId}
         onToggleOpen={(id) => setOpenId((current) => (current === id ? null : id))}
         actions={mode === 'drag' ? {
@@ -246,22 +245,7 @@ export function LibraryBrowser({
         </div>
       ) : null}
 
-      {wide ? (
-        <div className="flex min-w-0 items-start gap-3">
-          <div className="min-w-0 flex-1">{list}</div>
-          <aside className="sticky top-0 flex w-64 shrink-0 flex-col gap-3 rounded-g-md border border-g-hair-soft p-3" aria-label={t('Workout details')} data-testid="library-detail-pane">
-            {detail ? (
-              <>
-                <TemplatePreviewContent template={detail} />
-                {focus.length > 0 ? <LibraryFocusParts summary={summarizeForFocus(detail.steps, focus)} /> : null}
-                {onCompare ? <CompareButton template={detail} onCompare={onCompare} /> : null}
-              </>
-            ) : (
-              <p className="g-small g-muted m-0">{t('Point at a workout to see its parts here.')}</p>
-            )}
-          </aside>
-        </div>
-      ) : list}
+      {list}
     </div>
   );
 }
@@ -275,8 +259,7 @@ function LibraryRow({
   onBeginDrag,
   isDragging,
   focus,
-  wide,
-  onShowDetail,
+  onHover,
   open,
   onToggleOpen,
   actions,
@@ -289,8 +272,7 @@ function LibraryRow({
   onBeginDrag?: (template: WorkoutTemplate, event: ReactPointerEvent<HTMLElement>) => void;
   isDragging: () => boolean;
   focus: ReadonlyArray<FocusAthlete>;
-  wide: boolean;
-  onShowDetail: (templateId: string) => void;
+  onHover?: (template: WorkoutTemplate | null) => void;
   open: boolean;
   onToggleOpen: (templateId: string) => void;
   actions: CardActionHandlers | null;
@@ -327,8 +309,8 @@ function LibraryRow({
       )}
       data-template-id={template.templateId}
       data-open={open ? 'true' : undefined}
-      onPointerEnter={wide ? () => onShowDetail(template.templateId) : undefined}
-      onFocus={wide ? () => onShowDetail(template.templateId) : undefined}
+      onPointerEnter={onHover ? () => onHover(template) : undefined}
+      onPointerLeave={onHover ? () => onHover(null) : undefined}
     >
       <div
         className={cn('flex min-w-0 items-start gap-1', drag ? 'cursor-grab select-none active:cursor-grabbing [-webkit-touch-callout:none]' : '')}
@@ -385,15 +367,6 @@ function LibraryRow({
         </div>
       ) : null}
     </div>
-  );
-}
-
-function CompareButton({ template, onCompare }: { template: WorkoutTemplate; onCompare: (template: WorkoutTemplate) => void }) {
-  return (
-    <button type="button" className="g-btn g-btn-sm self-start" onClick={() => onCompare(template)} data-testid="library-compare-open">
-      <BarChart3 aria-hidden="true" />
-      {t('Compare for every athlete')}
-    </button>
   );
 }
 
