@@ -19,6 +19,7 @@ import {
   assignWorkoutTemplate,
   cancelAssignment,
   getWorkoutTemplateFolders,
+  renameWorkoutTemplateFolder,
   rescheduleAssignment,
   updateAssignmentContent,
 } from '../../api/coach';
@@ -55,6 +56,8 @@ import { isDayInSelection, type RangeSelection } from '../planning/range-ops';
 import { GarminBulkSend } from './GarminBulkSend';
 import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
 import { BoardLibraryPanel, useLibraryFocus, useLibraryLayout } from './BoardLibraryPanel';
+import { LIBRARY_PATH, libraryActionState } from '../planning/assign-athlete-link';
+import { withBackNavigation } from '../../navigation/backNavigation';
 import { estimateWorkoutForAthlete } from './athlete-estimate';
 import { weekEffect } from './library-focus';
 import { libraryItemType } from './library-search';
@@ -356,6 +359,29 @@ export function CoachBoard({
   }, []);
 
   useEffect(() => { clearSelection(); }, [clearSelection, groupId, weekStart]);
+
+  // The Library card's action row: assign to the selected targets, edit or duplicate in the Library, rename folders.
+  const assignToSelection = useCallback((template: WorkoutTemplate) => {
+    const batch = selectionBatch(template.templateId, template.name);
+    if (batch.length === 0) return;
+    clearSelection();
+    void scheduleBatch(batch);
+  }, [clearSelection, scheduleBatch, selectionBatch]);
+  const openInLibrary = useCallback((kind: 'edit' | 'duplicate', template: WorkoutTemplate) => {
+    navigate(LIBRARY_PATH, {
+      state: withBackNavigation(libraryActionState(kind, template.templateId), { to: `${window.location.pathname}${window.location.search}`, label: t('Calendar') }),
+    });
+  }, [navigate]);
+  const renameFolder = useCallback(async (folderId: string, name: string) => {
+    try {
+      const saved = await renameWorkoutTemplateFolder(folderId, { ...owner, name });
+      setFolders((current) => current.map((folder) => (folder.folderId === folderId ? { ...folder, ...saved, name: saved?.name ?? name } : folder)));
+      return true;
+    } catch (error) {
+      showToast({ message: toApiError(error).message, tone: 'error' });
+      return false;
+    }
+  }, [owner, showToast]);
   useEffect(() => {
     if (selectedCells.length === 0) return undefined;
     const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') clearSelection(); };
@@ -1054,6 +1080,11 @@ export function CoachBoard({
           onBrush={toggleBrush}
           brushId={brush?.templateId ?? null}
           onCompare={(template) => setCompareId(template.templateId)}
+          assignCount={selectedCells.length}
+          onAssign={assignToSelection}
+          onEdit={(template) => openInLibrary('edit', template)}
+          onDuplicate={(template) => openInLibrary('duplicate', template)}
+          onRenameFolder={renameFolder}
         />
       </div>
       ) : null}

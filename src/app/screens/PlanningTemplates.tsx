@@ -63,7 +63,7 @@ import { countLibraryCleanup, LibraryCleanupSheet } from '../components/planning
 import { LibraryOrganizeSheet } from '../components/planning/LibraryOrganizeSheet';
 import { planLibraryOrganize, type OrganizeRow } from '../components/planning/library-organize';
 import { WORKOUT_TYPE_LABELS } from '../components/planning/library-folders';
-import { findPreselectedAthlete, readAssignAthleteId, readAssignDate, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
+import { findPreselectedAthlete, readAssignAthleteId, readAssignDate, readLibraryAction, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
 import { createClientId } from '../utils/clientId';
 import {
   createWorkoutTemplate,
@@ -274,6 +274,18 @@ export function PlanningTemplates() {
     navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.state]);
+
+  // "Edit" / "Duplicate" on a board Library card: once the workouts are loaded, act on that one.
+  useEffect(() => {
+    const action = readLibraryAction(location.state);
+    if (!action) return;
+    const template = templates.find((item) => item.templateId === action.templateId);
+    if (!template) return;
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+    if (action.kind === 'edit') openEdit(template);
+    else void handleDuplicate(template.templateId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state, templates]);
 
   const openSchedule = (template: WorkoutTemplate) => {
     setSavedTemplate(null);

@@ -6,6 +6,8 @@ import {
   PLANNED_WORKOUTS_PATH,
   buildAssignWorkoutPath,
   findPreselectedAthlete,
+  libraryActionState,
+  readLibraryAction,
   readAssignAthleteId,
   wantsNewLibraryWorkout,
 } from './assign-athlete-link.ts';
@@ -45,4 +47,12 @@ test('"New workout" links open the Library builder through router state', () => 
   assert.equal(wantsNewLibraryWorkout(null), false);
   assert.equal(wantsNewLibraryWorkout(undefined), false);
   assert.equal(wantsNewLibraryWorkout('createWorkout'), false);
+});
+
+test('library card actions travel as router state and read back safely', () => {
+  assert.deepEqual(readLibraryAction(libraryActionState('edit', 't1')), { kind: 'edit', templateId: 't1' });
+  assert.deepEqual(readLibraryAction(libraryActionState('duplicate', 't2')), { kind: 'duplicate', templateId: 't2' });
+  assert.equal(readLibraryAction(null), null);
+  assert.equal(readLibraryAction({ libraryAction: { kind: 'delete', templateId: 't1' } }), null);
+  assert.equal(readLibraryAction({ libraryAction: { kind: 'edit', templateId: '' } }), null);
 });

@@ -48,3 +48,19 @@ export const NEW_LIBRARY_WORKOUT_STATE = { createWorkout: true } as const;
 export function wantsNewLibraryWorkout(state: unknown): boolean {
   return Boolean(state && typeof state === 'object' && (state as { createWorkout?: unknown }).createWorkout === true);
 }
+
+/** Router state for "Edit" / "Duplicate" on a board Library card: the Library opens that workout's builder. */
+export type LibraryAction = { kind: 'edit' | 'duplicate'; templateId: string };
+
+export function libraryActionState(kind: LibraryAction['kind'], templateId: string): { libraryAction: LibraryAction } {
+  return { libraryAction: { kind, templateId } };
+}
+
+export function readLibraryAction(state: unknown): LibraryAction | null {
+  if (!state || typeof state !== 'object') return null;
+  const action = (state as { libraryAction?: unknown }).libraryAction;
+  if (!action || typeof action !== 'object') return null;
+  const { kind, templateId } = action as { kind?: unknown; templateId?: unknown };
+  if ((kind !== 'edit' && kind !== 'duplicate') || typeof templateId !== 'string' || !templateId) return null;
+  return { kind, templateId };
+}

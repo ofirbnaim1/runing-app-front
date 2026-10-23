@@ -59,11 +59,16 @@ type BoardLibraryPanelProps = {
   onBrush?: (template: WorkoutTemplate) => void;
   brushId?: string | null;
   onCompare?: (template: WorkoutTemplate) => void;
+  assignCount?: number;
+  onAssign?: (template: WorkoutTemplate) => void;
+  onEdit?: (template: WorkoutTemplate) => void;
+  onDuplicate?: (template: WorkoutTemplate) => void;
+  onRenameFolder?: (folderId: string, name: string) => Promise<boolean>;
 };
 
 export function BoardLibraryPanel({
   layout, onLayoutChange, athletes, focus, templates, folders, favorites, recent, onToggleFavorite, isDragging, onBeginDrag,
-  onBrush, brushId, onCompare,
+  onBrush, brushId, onCompare, assignCount, onAssign, onEdit, onDuplicate, onRenameFolder,
 }: BoardLibraryPanelProps) {
   const [liveWidth, setLiveWidth] = useState<number | null>(null);
   const resize = useRef<{ startX: number; startWidth: number; rtl: boolean } | null>(null);
@@ -228,6 +233,11 @@ export function BoardLibraryPanel({
         onBrush={onBrush}
         brushId={brushId}
         onCompare={onCompare}
+        assignCount={assignCount}
+        onAssign={onAssign}
+        onEdit={onEdit}
+        onDuplicate={onDuplicate}
+        onRenameFolder={onRenameFolder}
       />
     </GlassCard>
   );

@@ -13,8 +13,9 @@ test('saving a Library workout stays on the Library and offers "Schedule now"', 
   assert.equal(library.includes('scheduleTemplateId'), false);
   assert.equal(library.includes('createPlannedWorkout'), false);
   assert.match(library, /await loadTemplates\(\);\s*setSavedTemplate\(saved\);/);
-  // The only navigation left clears the one-shot "New workout" router state.
-  assert.equal(library.split('navigate(').length - 1, 1);
+  // The only navigations left clear one-shot router state ("New workout", a board card's Edit / Duplicate).
+  assert.equal(library.split('navigate(').length - 1, 2);
+  assert.equal(library.split('{ replace: true, state: null }').length - 1, 2);
   assert.match(library, /navigate\(`\$\{location\.pathname\}\$\{location\.search\}`, \{ replace: true, state: null \}\)/);
 
   // Confirmation with the action that opens the schedule dialog for that workout.
