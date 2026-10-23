@@ -60,6 +60,8 @@ export type StepBlock = {
   completionShare: number | null;
   /** Run, but less than PARTIAL_BELOW of the planned length ("done in part"). */
   partial: boolean;
+  /** Done in part and its last lap ended with the lap button: the athlete skipped the rest of the step on the watch. */
+  endedByLap: boolean;
   /** Work blocks: 'rep' when every work step shares one target (5×1 km), 'segment' when the targets differ (a progression). */
   workLabel: 'rep' | 'segment';
   /** The repeat this step runs in (its parent step and 1-based iteration); absent outside a repeat. */
@@ -252,6 +254,7 @@ export function buildStepBlocks(
       widthPercent: 0,
       completionShare: null,
       partial: false,
+      endedByLap: hasActual && lastLapIsManual(group),
       workLabel: 'rep' as const,
       ...(repeat ? { repeat: { parentStepIndex: repeat.parentStepIndex, iteration: repeat.iterationIndex, count: repeat.repeatCount } } : {}),
     };
@@ -260,8 +263,17 @@ export function buildStepBlocks(
   const workLabel = workTargetsDiffer(blocks) ? 'segment' : 'rep';
   return blocks.map((block, index) => {
     const share = block.status === 'not_run' ? null : completionShareOf(block);
-    return { ...block, widthPercent: widths[index], completionShare: share, partial: share != null && share < PARTIAL_BELOW, workLabel };
+    const partial = share != null && share < PARTIAL_BELOW;
+    return { ...block, widthPercent: widths[index], completionShare: share, partial, endedByLap: partial && block.endedByLap, workLabel };
   });
+}
+
+// The watch ends a timed or distance step early only when the lap button is pressed (FIT lap trigger "Manual").
+function lastLapIsManual(group: WorkoutStepGroupDto): boolean {
+  const laps = group.actualLaps ?? [];
+  if (laps.length === 0) return false;
+  const last = laps.reduce((latest, lap) => (lap.lapIndex > latest.lapIndex ? lap : latest));
+  return (last.lapTrigger ?? '').toLowerCase() === 'manual';
 }
 
 export type RepsSummary = {
