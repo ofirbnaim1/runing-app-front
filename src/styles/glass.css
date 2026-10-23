@@ -829,6 +829,18 @@ body::after {
     box-shadow: inset 0 0 0 1px rgba(227, 160, 255, 0.28);
   }
 
+  /* The race a workout is aimed at (its pace anchor): one soft color per distance. */
+  .g-race-tag {
+    --race: #6fb0ee;
+    color: var(--race);
+    background: color-mix(in srgb, var(--race) 13%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--race) 30%, transparent);
+  }
+  .g-race-tag::before { display: none; }
+  .g-race-tag[data-race='15K'] { --race: #55c2ab; }
+  .g-race-tag[data-race='HM'] { --race: #e0aa45; }
+  .g-race-tag[data-race='M'] { --race: #e2726e; }
+
   .g-badge-partial {
     color: #f7d184;
     background: rgba(245, 199, 107, 0.1);

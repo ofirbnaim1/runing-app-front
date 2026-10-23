@@ -20,7 +20,8 @@ import {
 import { findDuplicateTemplateName } from '../components/planning/library-name-check';
 import { LibraryGuide } from '../components/planning/LibraryGuide';
 import { LibraryFolderRail } from '../components/planning/LibraryFolderRail';
-import { ALL_TYPES, LibraryTypeChips } from '../components/planning/LibraryTypeChips';
+import { ALL_TYPES, LibraryRaceChips, LibraryTypeChips } from '../components/planning/LibraryTypeChips';
+import { raceTagOfCode, type RaceTag } from '../components/planning/workout-code-reading';
 import { LibraryWorkoutCard } from '../components/planning/LibraryWorkoutCard';
 import { LegacyPlannedSection } from '../components/planning/LegacyPlannedSection';
 import { TypePrefixesSheet } from '../components/planning/TypePrefixesSheet';
@@ -32,7 +33,7 @@ import {
   visibleWorkoutTypes,
   type WorkoutTypeSettings,
 } from '../components/planning/workout-type-settings';
-import type { WorkoutTypeValue } from '../components/planning/workout-code';
+import { liveWorkoutCode, type WorkoutTypeValue } from '../components/planning/workout-code';
 import {
   WorkoutBuilderDialog,
   folderSelectOptions,
@@ -140,6 +141,7 @@ export function PlanningTemplates() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [cleanupOpen, setCleanupOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState<WorkoutTypeValue | typeof ALL_TYPES>(ALL_TYPES);
+  const [raceFilter, setRaceFilter] = useState<RaceTag | typeof ALL_TYPES>(ALL_TYPES);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
   const [folderName, setFolderName] = useState('');
   const [folderBusy, setFolderBusy] = useState(false);
@@ -219,9 +221,22 @@ export function PlanningTemplates() {
     [activeFolder, customFolderIds, query, sort, sortedTemplates],
   );
   const typeCounts = useMemo(() => countByType(folderTemplates), [folderTemplates]);
-  const visibleTemplates = useMemo(
+  const typeTemplates = useMemo(
     () => (typeFilter === ALL_TYPES ? folderTemplates : folderTemplates.filter((template) => templateWorkoutType(template) === typeFilter)),
     [folderTemplates, typeFilter],
+  );
+  // Race = the race pace the code is aimed at (@10K, @15K, @HM, @M), on top of the type.
+  const raceCounts = useMemo(() => {
+    const counts: Partial<Record<RaceTag, number>> = {};
+    for (const template of typeTemplates) {
+      const race = raceTagOfCode(liveWorkoutCode(template));
+      if (race) counts[race] = (counts[race] ?? 0) + 1;
+    }
+    return counts;
+  }, [typeTemplates]);
+  const visibleTemplates = useMemo(
+    () => (raceFilter === ALL_TYPES ? typeTemplates : typeTemplates.filter((template) => raceTagOfCode(liveWorkoutCode(template)) === raceFilter)),
+    [raceFilter, typeTemplates],
   );
   const typeChipTypes = useMemo(() => visibleWorkoutTypes(typeSettings, typeFilter === ALL_TYPES ? null : typeFilter), [typeSettings, typeFilter]);
   const saveTypeSetup = (next: WorkoutTypeSettings) => {
@@ -567,6 +582,7 @@ export function PlanningTemplates() {
             onSelect={setTypeFilter}
             onManage={() => setPrefixesOpen(true)}
           />
+          <LibraryRaceChips counts={raceCounts} selected={raceFilter} onSelect={setRaceFilter} />
         </div>
 
         <aside className="flex min-w-0 flex-col gap-2 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:self-start" aria-label={t('My folders')}>
@@ -595,11 +611,11 @@ export function PlanningTemplates() {
           ) : visibleTemplates.length === 0 ? (
             <GlassEmptyState
               icon={<Search />}
-              title={query.trim() ? t('No workouts match your search.') : typeFilter !== ALL_TYPES ? t('No workouts of this type here.') : t('No workouts in this folder yet.')}
+              title={query.trim() ? t('No workouts match your search.') : typeFilter !== ALL_TYPES || raceFilter !== ALL_TYPES ? t('No workouts of this type here.') : t('No workouts in this folder yet.')}
               action={query.trim()
                 ? <button type="button" className="g-btn" onClick={() => setQuery('')}>{t('Clear search')}</button>
-                : typeFilter !== ALL_TYPES
-                  ? <button type="button" className="g-btn" onClick={() => setTypeFilter(ALL_TYPES)}>{t('Show all types')}</button>
+                : typeFilter !== ALL_TYPES || raceFilter !== ALL_TYPES
+                  ? <button type="button" className="g-btn" onClick={() => { setTypeFilter(ALL_TYPES); setRaceFilter(ALL_TYPES); }}>{t('Show all types')}</button>
                   : <button type="button" className="g-btn g-btn-accent" onClick={openCreate}>{t('Create workout')}</button>}
             />
           ) : (

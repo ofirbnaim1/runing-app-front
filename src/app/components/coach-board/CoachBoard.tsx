@@ -78,6 +78,9 @@ import {
   type BoardMenuAction,
 } from './board-actions';
 import { canEditAssignmentContent, replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
+import { liveWorkoutCode } from '../planning/workout-code';
+import { splitCodeTotal } from '../planning/workout-code-reading';
+import { StepsStructureBar } from '../planning/WorkoutStructureBar';
 import { applyQuickEdit, describeQuickEdit, findQuickEdit, nextQuickValue, renameForQuickEdit } from './quick-edit';
 import { useWeekAutofill } from './useWeekAutofill';
 import { ApproveBar, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
@@ -1251,6 +1254,9 @@ function BoardChipButton({
   const [hovered, setHovered] = useState(false);
   const ref = useTouchDragGuard<HTMLButtonElement>(isDragging);
   const assignment = chip.assignment;
+  const steps = assignment.resolvedSteps ?? [];
+  // The cell shows the code and the workout's profile; the name stays in the label and the hover preview.
+  const code = splitCodeTotal(liveWorkoutCode({ ...assignment, steps }));
   // Enter and Space open the menu through the trigger's own key handling; a click that follows
   // such a key press is skipped. Screen-reader clicks (no key press) still open it.
   const keyToggledRef = useRef(false);
@@ -1272,7 +1278,7 @@ function BoardChipButton({
           ref={ref}
           type="button"
           disabled={chip.pending}
-          className={`flex min-h-11 w-full min-w-0 select-none flex-col items-start gap-0.5 rounded-g-sm border border-g-hair bg-white/[0.04] px-2 py-1.5 text-start [-webkit-touch-callout:none] hover:border-g-hair-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${chip.movable ? 'cursor-grab active:cursor-grabbing' : ''} ${dimmed ? 'opacity-40' : ''} ${chip.pending ? 'animate-pulse' : ''}`}
+          className={`@container flex min-h-11 w-full min-w-0 select-none flex-col items-start gap-0.5 rounded-g-sm border border-g-hair bg-white/[0.04] px-2 py-1.5 text-start [-webkit-touch-callout:none] hover:border-g-hair-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${chip.movable ? 'cursor-grab active:cursor-grabbing' : ''} ${dimmed ? 'opacity-40' : ''} ${chip.pending ? 'animate-pulse' : ''}`}
           aria-label={chip.isKey ? t('{name}, {status}, key session. Open actions', { name: chip.name, status: chip.statusLabel }) : t('{name}, {status}. Open actions', { name: chip.name, status: chip.statusLabel })}
           onPointerDown={(event) => {
             // Keeps the menu from opening on press, so a press can become a drag; a click opens it.
@@ -1288,9 +1294,17 @@ function BoardChipButton({
         >
           <span className="flex w-full min-w-0 items-start gap-1">
             {chip.movable ? <GripVertical className="mt-0.5 h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
-            <span className="line-clamp-2 min-w-0 flex-1 break-words t-small font-semibold leading-tight text-g-text">{chip.name}</span>
+            {code.head ? (
+              <bdi dir="ltr" className="g-num min-w-0 flex-1 truncate text-start t-small font-semibold leading-tight text-g-text" title={chip.name} data-testid="board-chip-code">
+                {code.head}
+                {code.total ? <span className="hidden font-normal text-g-muted @[10rem]:inline">{code.total}</span> : null}
+              </bdi>
+            ) : (
+              <span className="line-clamp-2 min-w-0 flex-1 break-words t-small font-semibold leading-tight text-g-text">{chip.name}</span>
+            )}
             {chip.isKey ? <Star className="mt-0.5 h-3 w-3 shrink-0 fill-current text-partial" aria-hidden="true" /> : null}
           </span>
+          {code.head && steps.length > 0 ? <StepsStructureBar steps={steps} height={14} className="w-full" /> : null}
           <span className={`inline-flex min-w-0 items-center gap-1 t-caption font-medium ${TONE_TEXT[chip.tone]}`}>
             <span className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT[chip.tone]}`} aria-hidden="true" />
             <span className="truncate">{chip.statusLabel}</span>

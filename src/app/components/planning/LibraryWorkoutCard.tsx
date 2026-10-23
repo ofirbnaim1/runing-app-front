@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { StepsStructureBar, formatWorkoutMeta } from './WorkoutStructureBar';
-import { WorkoutCodeChip } from './WorkoutCodeChip';
+import { CodeReadingLine, RaceTag, WorkoutCodeChip } from './WorkoutCodeChip';
 import { liveWorkoutCode } from './workout-code';
 import type { WorkoutTemplate } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
@@ -29,13 +29,15 @@ type LibraryWorkoutCardProps = {
 };
 
 /**
- * A compact library card (C6): code and name, a type tag, the structure profile (hover or tap on a block
+ * A compact library card (C6): code and name, a type tag, a race tag when the code aims at a race, the code
+ * read as a Hebrew line, the structure profile (hover or tap on a block
  * shows its time / distance and target), distance and approximate time, the card action "Workout details"
  * in the top-left corner, a small "Schedule" button and a menu. Hovering the card shows the workout preview
  * (desktop); on a touch screen a tap on the card body opens the same preview in a bottom sheet.
  */
 export function LibraryWorkoutCard({ template, typeLabel, actionsEnabled, onSchedule, onEdit, onMove, onDuplicate, onDelete }: LibraryWorkoutCardProps) {
   const meta = formatWorkoutMeta(template.steps, { withSteps: false });
+  const code = liveWorkoutCode(template);
   const summary = (template.description || template.notes || '').trim();
   const isDesktop = useIsDesktopDialog();
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -54,8 +56,9 @@ export function LibraryWorkoutCard({ template, typeLabel, actionsEnabled, onSche
               <div className="flex min-w-0 flex-col gap-1.5">
                 {template.code || typeLabel ? (
                   <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    <WorkoutCodeChip code={liveWorkoutCode(template)} />
+                    <WorkoutCodeChip code={code} />
                     {typeLabel ? <span className="g-badge g-badge-plain" data-testid="library-card-type">{typeLabel}</span> : null}
+                    <RaceTag code={code} />
                   </div>
                 ) : null}
                 <h2 className="g-h3 m-0 min-w-0 break-words">
@@ -68,6 +71,7 @@ export function LibraryWorkoutCard({ template, typeLabel, actionsEnabled, onSche
                     {template.name}
                   </button>
                 </h2>
+                <CodeReadingLine code={code} workoutType={template.workoutType} />
               </div>
               <div className="-my-1 flex shrink-0 items-center gap-1">
                 <DropdownMenu>
