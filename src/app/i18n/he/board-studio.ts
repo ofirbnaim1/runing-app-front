@@ -40,4 +40,15 @@ export const boardStudioHe: Dictionary = {
   '{count} will be skipped': { one: 'אחד ידולג', two: '2 ידולגו', other: '{count} ידולגו' },
   '{count} days with a workout skipped': { one: 'דולג יום אחד שכבר יש בו אימון', two: 'דולגו 2 ימים שכבר יש בהם אימון', other: 'דולגו {count} ימים שכבר יש בהם אימון' },
   'All {count} days already have a workout: skipped': { one: 'כבר יש אימון ביום הזה: דולג', two: 'בשני הימים כבר יש אימון: דולגו', other: 'בכל {count} הימים כבר יש אימון: דולגו' },
+  // Board studio 4: the command palette
+  'Find a workout': 'חיפוש אימון',
+  'Type a workout: 5x1000, threshold, long 18k…': 'הקלידו אימון: 5×1000, סף, ארוכה 18…',
+  'No workout matches': 'אין אימון מתאים',
+  Results: 'תוצאות',
+  'Same day last week': 'באותו יום בשבוע שעבר',
+  'Pick up as a brush': 'הרמה כמכחול',
+  'Assign and go to the next day': 'שיבוץ ומעבר ליום הבא',
+  'No targets picked: Enter picks the workout up, then click days on the board to place it.':
+    'לא נבחרו יעדים: Enter ירים את האימון, ואז לוחצים על ימים בלוח כדי להניח אותו.',
+  'Press / or Ctrl+K to find a workout by typing.': 'לחיצה על / או Ctrl+K פותחת חיפוש אימון בהקלדה.',
 };

@@ -58,6 +58,8 @@ import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
 import { BoardLibraryPanel, useLibraryLayout } from './BoardLibraryPanel';
 import { LIBRARY_PATH, libraryActionState } from '../planning/assign-athlete-link';
 import { BoardFitLens, useLensSize, type LensTable } from './BoardFitLens';
+import { BoardCommandPalette } from './BoardCommandPalette';
+import { isPaletteShortcut, lastWeekTemplateIds, shiftCellKeys } from './command-palette';
 import { groupLensRows, lensColumns, lensFooter, lensRow, type LensRow } from './fit-lens';
 import { actualLens, type ActualLensCell } from './fit-lens-actual';
 import { fetchWorkoutDetails } from '../../api/runcompare';
@@ -202,8 +204,10 @@ export function CoachBoard({
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
   const prefs = useLibraryPrefs();
   // S7-07 / S7-06: the picker sheet serves "+" in a cell (place) and the menu's "Replace".
-  // E1: 'many' places one workout on every selected cell.
-  const [picker, setPicker] = useState<{ kind: 'place'; athleteId: string; date: string } | { kind: 'replace'; assignment: AssignedWorkout } | { kind: 'many' } | null>(null);
+  // Several selected cells take their workout from the command palette (board studio 4).
+  const [picker, setPicker] = useState<{ kind: 'place'; athleteId: string; date: string } | { kind: 'replace'; assignment: AssignedWorkout } | null>(null);
+  // Board studio 4: the command palette (/ or Ctrl/⌘+K).
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [selectedCells, setSelectedCells] = useState<string[]>([]);
   // Brush mode: a Library workout "in hand"; each click on a day (today or later) schedules it there.
   const [brush, setBrush] = useState<{ templateId: string; name: string } | null>(null);
@@ -715,6 +719,47 @@ export function CoachBoard({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [assignToSelection, openTemplate, selectedCells.length]);
+
+  // / or Ctrl/⌘+K opens the command palette (/ not while typing).
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const target = event.target as HTMLElement | null;
+      const typing = Boolean(target?.closest('input, textarea, select, [contenteditable="true"]'));
+      if (!isPaletteShortcut(event, typing)) return;
+      event.preventDefault();
+      setPaletteOpen(true);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const paletteLastWeek = useMemo(
+    () => (paletteOpen ? lastWeekTemplateIds(assignments, cellsFromKeys(selectedCells)) : []),
+    [assignments, paletteOpen, selectedCells],
+  );
+  // Enter: assign to the targets (none: the workout becomes the brush); Shift+Enter: assign, then the same
+  // targets a day later, and the palette stays open for that day.
+  const chooseFromPalette = (template: WorkoutTemplate, next: boolean) => {
+    if (selectedCells.length === 0) {
+      setBrush({ templateId: template.templateId, name: template.name });
+      setPaletteOpen(false);
+      return;
+    }
+    const batch = selectionBatch(template.templateId, template.name);
+    void scheduleBatch(batch, selectionSkipped);
+    if (next) {
+      const moved = futureKeys(shiftCellKeys(selectedCells, 1));
+      setSelectedCells(moved);
+      selectionAnchorRef.current = moved[moved.length - 1] ?? null;
+      return;
+    }
+    clearSelection();
+    setPaletteOpen(false);
+  };
+  const paletteDays = [...new Set(cellsFromKeys(selectedCells).map((cell) => cell.date))];
+  const paletteTargets = selectedCells.length > 0
+    ? `${tn(selectedCells.length - selectionSkipped, '{count} target', '{count} targets')} · ${paletteDays.length === 1 ? formatDayLabel(paletteDays[0]) : tn(paletteDays.length, '{count} day', '{count} days')}${selectionSkipped > 0 ? ` · ${tn(selectionSkipped, '{count} will be skipped', '{count} will be skipped')}` : ''}`
+    : t('No targets picked: Enter picks the workout up, then click days on the board to place it.');
 
   // ---- The fit lens ----------------------------------------------------------------------------------------
   const athleteById = useMemo(() => new Map(athletes.map((athlete) => [athlete.athleteId, athlete])), [athletes]);
@@ -1273,7 +1318,7 @@ export function CoachBoard({
           </span>
           <button type="button" className="g-btn g-btn-sm" onClick={selectWholeGroup} data-testid="board-select-group">{t('The whole group')}</button>
           <button type="button" className="g-btn g-btn-sm" onClick={clearSelection} data-testid="board-selection-clear">{t('Clear selection')}</button>
-          <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => setPicker({ kind: 'many' })} data-testid="board-selection-pick">
+          <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => setPaletteOpen(true)} data-testid="board-selection-pick">
             {t('Choose a workout for all')}
           </button>
         </div>
@@ -1293,6 +1338,8 @@ export function CoachBoard({
           {t('Drag a workout to another day to move it. Or open it for “Move to…”, and use + to schedule on a day.')}
           {' '}
           {t('Click a day or a cell to pick it, Ctrl/⌘-click to add more, Shift-click for a block; then open a workout and press Enter.')}
+          {' '}
+          {t('Press / or Ctrl+K to find a workout by typing.')}
         </p>
       ) : null}
 
@@ -1316,15 +1363,25 @@ export function CoachBoard({
         </div>
       ) : null}
 
+      <BoardCommandPalette
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        templates={activeTemplates}
+        favorites={prefs.favorites}
+        recent={prefs.recent}
+        lastWeek={paletteLastWeek}
+        targetLabel={paletteTargets}
+        hasTargets={selectedCells.length > 0}
+        onChoose={chooseFromPalette}
+      />
+
       <WorkoutPickerSheet
         open={picker !== null}
         onOpenChange={(open) => { if (!open) setPicker(null); }}
         title={picker?.kind === 'replace' ? t('Replace {name}', { name: picker.assignment.name }) : t('Add a workout')}
         description={picker?.kind === 'replace'
           ? `${athleteName(picker.assignment.athleteId)} · ${formatDayLabel(picker.assignment.scheduledDate.slice(0, 10))}`
-          : picker?.kind === 'many'
-            ? tn(selectedCells.length, '{count} cell selected', '{count} cells selected')
-            : picker ? `${athleteName(picker.athleteId)} · ${formatDayLabel(picker.date)}` : ''}
+          : picker ? `${athleteName(picker.athleteId)} · ${formatDayLabel(picker.date)}` : ''}
         templates={activeTemplates}
         folders={folders}
         favorites={prefs.favorites}
@@ -1334,14 +1391,6 @@ export function CoachBoard({
           if (!picker) return;
           if (picker.kind === 'replace') {
             void replaceWorkout(picker.assignment, template);
-            return;
-          }
-          if (picker.kind === 'many') {
-            const batch = selectionBatch(template.templateId, template.name);
-            const skipped = selectionSkipped;
-            setPicker(null);
-            clearSelection();
-            void scheduleBatch(batch, skipped);
             return;
           }
           const target = picker;
