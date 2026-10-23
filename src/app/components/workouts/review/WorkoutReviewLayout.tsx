@@ -13,6 +13,7 @@ import { ACTIVITY_SECTION_IDS } from '../activity-anchors';
 import { GlassCard } from '../../glass';
 import { ExecutionProfile } from './ExecutionProfile';
 import { ReviewSummaryCard } from './ReviewSummaryCard';
+import { extraAfterWorkout } from './segment-ladder';
 import { CoachNoteCard, CoachRecommendationCard, InsightsCard, ReviewDataTiles, SegmentsTable } from './ReviewCards';
 import { t } from '../../../i18n/i18n.ts';
 
@@ -41,6 +42,7 @@ function positiveSum(values: Array<number | null | undefined>) {
 export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpans, streamState, onRetryStream, athleteEmail, isAthlete, progression, feedbackSlot, onUnreadChange, onRecommendationSent }: Props) {
   const stream = streamState.status === 'ready' ? streamState.stream : null;
   const blocks = useMemo(() => buildStepBlocks(groups, complianceSteps), [groups, complianceSteps]);
+  const extra = useMemo(() => extraAfterWorkout(workout.plannedVsActual), [workout.plannedVsActual]);
   const progressionRun = useMemo(() => isProgressionRun(blocks, progression), [blocks, progression]);
   const pillars = useMemo(() => buildReviewPillars(workout.compliance, blocks, progressionRun), [workout.compliance, blocks, progressionRun]);
   const plannedKm = workout.compliance?.plannedDistanceKm ?? positiveSum(groups.map((group) => group.plannedDistanceKm));
@@ -104,7 +106,7 @@ export function WorkoutReviewLayout({ workout, groups, complianceSteps, planSpan
         <InsightsCard insights={insights} />
         {/* Pace and HR sit in the summary and the zones card has the time in each zone; the coach also gets cadence and climb. */}
         {isAthlete ? null : <ReviewDataTiles cadence={runStats.cadence} elevationGain={runStats.climb} />}
-        <SegmentsTable blocks={blocks} spans={planSpans} stream={stream} sectionId={ACTIVITY_SECTION_IDS.segments} />
+        <SegmentsTable blocks={blocks} spans={planSpans} stream={stream} sectionId={ACTIVITY_SECTION_IDS.segments} extra={extra} />
         {/* The athlete reads the run from the plan-vs-execution card; the map and the five-series chart stay for the coach. */}
         <WorkoutStreamsSection state={streamState} onRetry={onRetryStream} plan={planSpans} progression={progression} hideSplits />
       </div>
