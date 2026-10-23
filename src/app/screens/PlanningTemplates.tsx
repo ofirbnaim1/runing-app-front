@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { CalendarPlus, Info, Library, Plus, RefreshCw, Search, Sparkles, X } from 'lucide-react';
+import { CalendarPlus, FolderTree, Info, Library, Plus, RefreshCw, Search, Sparkles, X } from 'lucide-react';
 import {
   GlassEmptyState,
   GlassLoadingState,
@@ -60,6 +60,9 @@ import { TrainingPlansSection } from '../components/planning/TrainingPlansSectio
 import { scheduleAthleteName, scheduleSourceFromTemplate } from '../components/planning/schedule-dialog-state';
 import { paceAthletesFrom } from '../components/planning/builder-pace-preview';
 import { countLibraryCleanup, LibraryCleanupSheet } from '../components/planning/LibraryCleanupSheet';
+import { LibraryOrganizeSheet } from '../components/planning/LibraryOrganizeSheet';
+import { planLibraryOrganize, type OrganizeRow } from '../components/planning/library-organize';
+import { WORKOUT_TYPE_LABELS } from '../components/planning/library-folders';
 import { findPreselectedAthlete, readAssignAthleteId, readAssignDate, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
 import { createClientId } from '../utils/clientId';
 import {
@@ -140,6 +143,8 @@ export function PlanningTemplates() {
   const [prefixesOpen, setPrefixesOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [organizeOpen, setOrganizeOpen] = useState(false);
+  const [organizing, setOrganizing] = useState(false);
   const [typeFilter, setTypeFilter] = useState<WorkoutTypeValue | typeof ALL_TYPES>(ALL_TYPES);
   const [raceFilter, setRaceFilter] = useState<RaceTag | typeof ALL_TYPES>(ALL_TYPES);
   const [folderDialog, setFolderDialog] = useState<FolderDialogState | null>(null);
@@ -207,6 +212,7 @@ export function PlanningTemplates() {
   );
   const customFolderIds = useMemo(() => new Set(folders.map((folder) => folder.folderId)), [folders]);
   const cleanupCount = useMemo(() => countLibraryCleanup(templates), [templates]);
+  const organizeCount = useMemo(() => planLibraryOrganize(templates, folders, (type) => t(WORKOUT_TYPE_LABELS[type])).length, [templates, folders]);
   const folderCounts = useMemo(() => countByFolder(sortedTemplates, customFolderIds), [sortedTemplates, customFolderIds]);
   // A deleted folder that was open falls back to "All".
   const activeFolder = selectedFolder === ALL_FOLDERS_ID || selectedFolder === UNFILED_FOLDER_ID
@@ -383,6 +389,49 @@ export function PlanningTemplates() {
     setFolderError('');
   };
 
+  // Organize the Library: create the missing type folders once, then save each chosen workout in turn.
+  const applyOrganize = async (rows: OrganizeRow[]) => {
+    try {
+      setOrganizing(true);
+      setError('');
+      const folderIds = new Map<string, string>();
+      let failed = 0;
+      for (const row of rows) {
+        let folderId = row.folderId;
+        if (row.folderName && !folderId) {
+          folderId = folderIds.get(row.folderName) ?? '';
+          if (!folderId) {
+            folderId = (await createWorkoutTemplateFolder({ clubId, coachEmail, name: row.folderName })).folderId;
+            folderIds.set(row.folderName, folderId);
+          }
+        }
+        try {
+          await updateWorkoutTemplate(row.template.templateId, {
+            clubId,
+            coachEmail,
+            name: row.name,
+            notes: row.template.notes,
+            description: row.template.description ?? '',
+            workoutType: row.type,
+            code: row.code,
+            folderId,
+            steps: toPlanSteps(row.template.steps),
+          });
+        } catch {
+          failed += 1;
+        }
+      }
+      await Promise.all([loadFolders(), loadTemplates()]);
+      setOrganizeOpen(false);
+      if (failed > 0) setError(tn(failed, '{count} workout was not saved. Try again.', '{count} workouts were not saved. Try again.'));
+      else setSuccess(tn(rows.length, '{count} workout organized.', '{count} workouts organized.'));
+    } catch (err) {
+      setError(toApiError(err).message);
+    } finally {
+      setOrganizing(false);
+    }
+  };
+
   const saveFolder = async () => folderGateRef.current.run(async () => {
     if (!folderDialog) return;
     const name = folderName.trim();
@@ -473,6 +522,18 @@ export function PlanningTemplates() {
       >
         <Info aria-hidden="true" />
       </button>
+      {organizeCount > 0 ? (
+        <button
+          type="button"
+          className="g-btn g-btn-sm"
+          title={t('Organize the Library')}
+          data-testid="library-organize-button"
+          onClick={() => setOrganizeOpen(true)}
+        >
+          <FolderTree aria-hidden="true" />
+          {t('Organize ({count})', { count: organizeCount })}
+        </button>
+      ) : null}
       {cleanupCount > 0 ? (
         <button
           type="button"
@@ -661,6 +722,14 @@ export function PlanningTemplates() {
         templates={templates}
         onEdit={(template) => { setCleanupOpen(false); openEdit(template); }}
         onDelete={(template) => { setCleanupOpen(false); openDeleteDialog(template); }}
+      />
+      <LibraryOrganizeSheet
+        open={organizeOpen}
+        onOpenChange={(next) => { if (!organizing) setOrganizeOpen(next); }}
+        templates={templates}
+        folders={folders}
+        applying={organizing}
+        onApply={(rows) => void applyOrganize(rows)}
       />
       <TypePrefixesSheet open={prefixesOpen} onOpenChange={setPrefixesOpen} settings={typeSettings} onSave={saveTypeSetup} />
 

@@ -398,4 +398,16 @@ export const planningHe: Dictionary = {
   float: 'ציפה',
   uphill: 'בעלייה',
   pyramid: 'פירמידה',
+  // Organize the Library (LibraryOrganizeSheet).
+  'Organize the Library': 'סידור הספרייה',
+  'Every workout gets a name in the new method and moves to the folder of its type. Clear a folder or a workout to leave it as it is.':
+    'כל אימון מקבל שם לפי השיטה החדשה ועובר לתיקייה של הסוג שלו. אפשר לבטל סימון של תיקייה או של אימון כדי להשאיר אותם כמו שהם.',
+  'Organizing...': 'מסדר...',
+  'Organize {count} workouts': { one: 'סידור אימון אחד', two: 'סידור שני אימונים', other: 'סידור {count} אימונים' },
+  'The Library is already organized.': 'הספרייה כבר מסודרת.',
+  'Stay in their folder': 'נשארים בתיקייה שלהם',
+  'Special name kept': 'השם המיוחד נשמר',
+  'Organize ({count})': 'סידור ({count})',
+  '{count} workouts were not saved. Try again.': { one: 'אימון אחד לא נשמר. אפשר לנסות שוב.', two: 'שני אימונים לא נשמרו. אפשר לנסות שוב.', other: '{count} אימונים לא נשמרו. אפשר לנסות שוב.' },
+  '{count} workouts organized.': { one: 'אימון אחד סודר.', two: 'שני אימונים סודרו.', other: '{count} אימונים סודרו.' },
 };
