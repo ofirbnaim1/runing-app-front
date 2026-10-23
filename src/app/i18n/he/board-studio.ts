@@ -52,4 +52,5 @@ export const boardStudioHe: Dictionary = {
     'לא נבחרו יעדים: Enter ירים את האימון, ואז לוחצים על ימים בלוח כדי להניח אותו.',
   'Press / or Ctrl+K to find a workout by typing.': 'לחיצה על / או Ctrl+K פותחת חיפוש אימון בהקלדה.',
   'Time or distance': 'זמן או מרחק',
+  'Already has a workout on this day': 'כבר יש אימון ביום הזה',
 };

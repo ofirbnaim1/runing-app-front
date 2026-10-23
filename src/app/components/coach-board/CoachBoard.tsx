@@ -57,7 +57,7 @@ import { GarminBulkSend } from './GarminBulkSend';
 import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
 import { BoardLibraryPanel, useLibraryLayout } from './BoardLibraryPanel';
 import { LIBRARY_PATH, libraryActionState } from '../planning/assign-athlete-link';
-import { BoardFitLens, useLensSize, type LensTable } from './BoardFitLens';
+import { BoardFitLens, PlanTable, useLensSize, type LensPlanTable, type LensTable } from './BoardFitLens';
 import { BoardCommandPalette } from './BoardCommandPalette';
 import { cellSummary } from './board-cell';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
@@ -206,7 +206,7 @@ export function CoachBoard({
   const prefs = useLibraryPrefs();
   // S7-07 / S7-06: the picker sheet serves "+" in a cell (place) and the menu's "Replace".
   // Several selected cells take their workout from the command palette (board studio 4).
-  const [picker, setPicker] = useState<{ kind: 'place'; athleteId: string; date: string } | { kind: 'replace'; assignment: AssignedWorkout } | null>(null);
+  const [picker, setPicker] = useState<{ kind: 'place'; athleteId: string; date: string } | { kind: 'replace'; assignment: AssignedWorkout } | { kind: 'targets' } | null>(null);
   // Board studio 4: the command palette (/ or Ctrl/⌘+K).
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [selectedCells, setSelectedCells] = useState<string[]>([]);
@@ -799,23 +799,27 @@ export function CoachBoard({
       ? assignments.filter((item) => item.assignedWorkoutId === lensPick.id)
       : assignments.filter((item) => shown.has(item.athleteId) && item.scheduledDate.slice(0, 10) === lensPick.date);
   }, [assignments, lensPick, lensTemplate, visibleIds]);
+  // A Library workout for the given targets: the fit lens table under the board, and the phone's sheet row.
+  const planLensTable = useCallback((template: WorkoutTemplate, cells: ReadonlyArray<{ athleteId: string; date: string }>): LensPlanTable => {
+    const rows = planRows(template.steps, libraryItemType(template), cells, false);
+    const columns = lensColumns(template.steps);
+    const days = [...new Set(cells.map((cell) => cell.date).filter(Boolean))];
+    return {
+      kind: 'plan',
+      key: template.templateId,
+      title: template.name,
+      subtitle: days.length === 1 ? formatDayLabel(days[0]) : days.length === 0 ? t('No day picked yet') : tn(days.length, '{count} day', '{count} days'),
+      columns,
+      groups: groupLensRows(rows, groups, t('Other athletes')),
+      footer: lensFooter(rows, columns.length),
+    };
+  }, [groups, planRows]);
   const lensTables = useMemo<LensTable[]>(() => {
     if (lensTemplate) {
       const cells = selectedCells.length > 0
         ? cellsFromKeys(selectedCells)
         : visibleIds.map((athleteId) => ({ athleteId, date: '' }));
-      const rows = planRows(lensTemplate.steps, libraryItemType(lensTemplate), cells, false);
-      const columns = lensColumns(lensTemplate.steps);
-      const days = [...new Set(cells.map((cell) => cell.date).filter(Boolean))];
-      return [{
-        kind: 'plan',
-        key: lensTemplate.templateId,
-        title: lensTemplate.name,
-        subtitle: days.length === 1 ? formatDayLabel(days[0]) : days.length === 0 ? t('No day picked yet') : tn(days.length, '{count} day', '{count} days'),
-        columns,
-        groups: groupLensRows(rows, groups, t('Other athletes')),
-        footer: lensFooter(rows, columns.length),
-      }];
+      return [planLensTable(lensTemplate, cells)];
     }
     // Workouts on the board: one table per workout; a run already done shows its laps against the target.
     const byWorkout = new Map<string, AssignedWorkout[]>();
@@ -851,7 +855,21 @@ export function CoachBoard({
       const columns = lensColumns(steps);
       return { kind: 'plan', key, title: first.name, subtitle, columns, groups: groupLensRows(rows, groups, t('Other athletes')), footer: lensFooter(rows, columns.length) };
     });
-  }, [actuals, athleteName, groups, lensAssignments, lensPick, lensTemplate, planRows, selectedCells, visibleIds]);
+  }, [actuals, athleteName, groups, lensAssignments, lensPick, lensTemplate, planLensTable, planRows, selectedCells, visibleIds]);
+  // Board studio 6, the phone: pick a day, then the athletes (chips), then one workout for them all.
+  const dayPicked = useMemo(
+    () => new Set(cellsFromKeys(selectedCells).filter((cell) => cell.date === selectedDate).map((cell) => cell.athleteId)),
+    [selectedCells, selectedDate],
+  );
+  const toggleDayPick = useCallback((athleteId: string) => {
+    const key = boardCellKey(athleteId, selectedDate);
+    setSelectedCells((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]));
+  }, [selectedDate]);
+  const pickWholeDay = useCallback(() => {
+    const free = visibleIds.map((athleteId) => boardCellKey(athleteId, selectedDate)).filter((key) => !takenKeys.has(key));
+    setSelectedCells((current) => (free.length > 0 && free.every((key) => current.includes(key)) ? [] : free));
+  }, [selectedDate, takenKeys, visibleIds]);
+  const freeTargets = cellsFromKeys(selectedCells.filter((key) => !takenKeys.has(key)));
   // The laps of the runs the lens shows, fetched once each.
   useEffect(() => {
     const missing = lensAssignments.filter((item) => item.garminActivityId && !actuals.has(item.assignedWorkoutId));
@@ -1005,7 +1023,7 @@ export function CoachBoard({
           today={today}
           rows={visibleRows}
           selectedDate={selectedDate}
-          onSelectedDateChange={(date) => { onSelectedDateChange(date); onToggleRangeDay?.(date); }}
+          onSelectedDateChange={(date) => { clearSelection(); onSelectedDateChange(date); onToggleRangeDay?.(date); }}
           rangeSelection={rangeSelection}
           events={events}
           onEventClick={onEventClick}
@@ -1024,6 +1042,17 @@ export function CoachBoard({
           autofill={autofill}
           onEditGhost={(athleteId, date) => setEditing({ athleteId, date })}
           onToggleRestDay={(athleteId, date, rest) => void toggleRestDay(athleteId, date, rest)}
+          picked={dayPicked}
+          onTogglePick={toggleDayPick}
+          onPickAll={pickWholeDay}
+          pickBar={(
+            <GlassCard padding="sm" className="flex w-full min-w-0 items-center gap-2" data-testid="day-pick-bar" role="region" aria-label={t('Assign to {count}', { count: freeTargets.length })}>
+              <button type="button" className="g-btn" onClick={clearSelection} data-testid="day-pick-clear">{t('Clear selection')}</button>
+              <button type="button" className="g-btn g-btn-accent flex-1" disabled={freeTargets.length === 0} onClick={() => setPicker({ kind: 'targets' })} data-testid="day-pick-assign">
+                {t('Assign to {count}', { count: freeTargets.length })}
+              </button>
+            </GlassCard>
+          )}
           footer={(
             <div className="flex w-full min-w-0 flex-col gap-2">
               {showApproveBar ? (
@@ -1389,6 +1418,7 @@ export function CoachBoard({
         title={picker?.kind === 'replace' ? t('Replace {name}', { name: picker.assignment.name }) : t('Add a workout')}
         description={picker?.kind === 'replace'
           ? `${athleteName(picker.assignment.athleteId)} · ${formatDayLabel(picker.assignment.scheduledDate.slice(0, 10))}`
+          : picker?.kind === 'targets' ? `${tn(freeTargets.length, '{count} target', '{count} targets')} · ${formatDayLabel(selectedDate)}`
           : picker ? `${athleteName(picker.athleteId)} · ${formatDayLabel(picker.date)}` : ''}
         templates={activeTemplates}
         folders={folders}
@@ -1396,7 +1426,7 @@ export function CoachBoard({
         recent={prefs.recent}
         onToggleFavorite={prefs.toggleFavorite}
         onPick={(template) => {
-          if (!picker) return;
+          if (!picker || picker.kind === 'targets') return;
           if (picker.kind === 'replace') {
             void replaceWorkout(picker.assignment, template);
             return;
@@ -1407,6 +1437,11 @@ export function CoachBoard({
         }}
         onMoreOptions={picker?.kind === 'place' ? () => { const target = picker; setPicker(null); onScheduleCell(target.athleteId, target.date); } : undefined}
         onRestDay={picker?.kind === 'place' ? () => { const target = picker; setPicker(null); void toggleRestDay(target.athleteId, target.date, true); } : undefined}
+        targets={picker?.kind === 'targets' ? {
+          count: freeTargets.length,
+          renderLens: (template) => <PlanTable table={planLensTable(template, freeTargets)} />,
+          onAssign: (template) => { setPicker(null); assignToSelection(template); },
+        } : undefined}
       />
       <DuplicateWorkoutDialog
         open={duplicateTarget !== null}

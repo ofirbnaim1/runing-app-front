@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { Check, ChevronDown, GripVertical, Pencil, Search, Star } from 'lucide-react';
 import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t, tn } from '../../i18n/i18n.ts';
@@ -56,6 +56,8 @@ export type LibraryBrowserProps = {
   onDuplicate?: (template: WorkoutTemplate) => void;
   /** ✎ in the folder tabs; only the coach's own folders are renamed, never the workouts in them. */
   onRenameFolder?: (folderId: string, name: string) => Promise<boolean>;
+  /** Pick mode with targets (the phone): a tap opens the row with this content (the fit lens) instead of picking. */
+  renderOpen?: (template: WorkoutTemplate) => ReactNode;
 };
 
 export function LibraryBrowser({
@@ -80,6 +82,7 @@ export function LibraryBrowser({
   onEdit,
   onDuplicate,
   onRenameFolder,
+  renderOpen,
 }: LibraryBrowserProps) {
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -131,7 +134,8 @@ export function LibraryBrowser({
         isDragging={isDragging}
         focus={focus}
         onHover={onHoverTemplate}
-        open={mode === 'drag' && openId === template.templateId}
+        open={(mode === 'drag' || Boolean(renderOpen)) && openId === template.templateId}
+        renderOpen={renderOpen}
         onToggleOpen={(id) => setOpenId((current) => (current === id ? null : id))}
         actions={mode === 'drag' ? {
           assignCount,
@@ -263,6 +267,7 @@ function LibraryRow({
   open,
   onToggleOpen,
   actions,
+  renderOpen,
 }: {
   template: WorkoutTemplate;
   mode: 'pick' | 'drag';
@@ -276,6 +281,7 @@ function LibraryRow({
   open: boolean;
   onToggleOpen: (templateId: string) => void;
   actions: CardActionHandlers | null;
+  renderOpen?: (template: WorkoutTemplate) => ReactNode;
 }) {
   const ref = useTouchDragGuard<HTMLDivElement>(isDragging);
   const drag = mode === 'drag';
@@ -338,7 +344,9 @@ function LibraryRow({
           <button
             type="button"
             className="flex min-h-12 min-w-0 flex-1 items-start gap-2 py-1.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
-            onClick={() => onPick?.(template)}
+            aria-expanded={renderOpen ? open : undefined}
+            onClick={() => (renderOpen ? toggleOpen() : onPick?.(template))}
+            data-testid={renderOpen ? 'library-row-toggle' : undefined}
           >
             {body}
           </button>
@@ -360,9 +368,11 @@ function LibraryRow({
             <WorkoutCodeChip code={code} className="max-w-full" />
             <RaceTag code={code} />
           </span>
-          <div className="min-w-0 overflow-x-auto">
-            <RecipeTable steps={template.steps} />
-          </div>
+          {renderOpen ? renderOpen(template) : (
+            <div className="min-w-0 overflow-x-auto">
+              <RecipeTable steps={template.steps} />
+            </div>
+          )}
           {actions ? <CardActions {...actions} /> : null}
         </div>
       ) : null}

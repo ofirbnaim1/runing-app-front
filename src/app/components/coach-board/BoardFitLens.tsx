@@ -238,7 +238,7 @@ export function WeekBar({ row }: { row: LensRow }) {
   );
 }
 
-function PlanTable({ table }: { table: LensPlanTable }) {
+export function PlanTable({ table }: { table: LensPlanTable }) {
   const { columns, groups, footer } = table;
   const multiGroup = groups.length > 1 || Boolean(groups[0]?.label);
   const span = columns.length + 4;
