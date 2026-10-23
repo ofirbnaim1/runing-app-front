@@ -1,7 +1,7 @@
 // Completed-workout review (approved sketch, 2026-10-19): score grade, score pillars, one-line summary,
 // insights, the coach's suggested recommendation and the segments table (planned steps -> km inside each).
 // No React and no DOM, so everything here runs under `node --test`.
-import type { WorkoutComplianceDto, WorkoutKmSplitDto, WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../api/contracts.ts';
+import type { WorkoutComplianceDto, WorkoutKmSplitDto, WorkoutLapDto, WorkoutStreamPointDto, WorkoutStreamZoneBoundDto } from '../api/contracts.ts';
 import type { StepBlock } from './plannedVsActualSummary.ts';
 import type { PlanStepSpan } from './planOverlay.ts';
 import { movingTimeAtDistance, timeAtDistance } from './streamAnalysis.ts';
@@ -431,6 +431,36 @@ export type SegmentKm = {
 };
 
 const MIN_SUB_KM_METERS = 100;
+
+// A watch auto-lap is 1 km; Garmin stores its distance rounded to 10 m.
+const KM_LAP_TOLERANCE_KM = 0.02;
+
+function lapPaceSeconds(lap: WorkoutLapDto): number | null {
+  const match = /^(\d+):(\d{2})/.exec(lap.avgPace ?? '');
+  if (match) return Number(match[1]) * 60 + Number(match[2]);
+  return lap.distanceKm > 0 && lap.timeSeconds > 0 ? lap.timeSeconds / lap.distanceKm : null;
+}
+
+/**
+ * The km inside one segment as the watch recorded them, when its laps are km auto-laps (each 1 km but the last):
+ * Garmin's own time, pace and HR, so a km reads exactly what the watch shows. Null when the laps don't split by km.
+ */
+export function lapSegmentKms(laps: ReadonlyArray<WorkoutLapDto> | null | undefined): SegmentKm[] | null {
+  if (!laps || laps.length < 2) return null;
+  const kept = laps.filter((lap, index) => index < laps.length - 1 || lap.distanceKm * 1000 >= MIN_SUB_KM_METERS);
+  if (kept.length < 2) return null;
+  const fullKms = kept.slice(0, -1).every((lap) => Math.abs(lap.distanceKm - 1) <= KM_LAP_TOLERANCE_KM);
+  const last = kept[kept.length - 1];
+  if (!fullKms || last.distanceKm > 1 + KM_LAP_TOLERANCE_KM) return null;
+  const rows: SegmentKm[] = [];
+  for (const [position, lap] of kept.entries()) {
+    const pace = lapPaceSeconds(lap);
+    if (pace == null || !(lap.timeSeconds > 0)) return null;
+    const index = position + 1;
+    rows.push({ key: `km-${index}`, index, distanceMeters: Math.round(lap.distanceKm * 1000), timeSeconds: lap.timeSeconds, paceSeconds: pace, avgHr: lap.avgHr > 0 ? Math.round(lap.avgHr) : null });
+  }
+  return rows;
+}
 
 /** The km inside one segment, read from the stream: full kms from the segment start, then the remainder. */
 export function splitSegmentKms(points: ReadonlyArray<WorkoutStreamPointDto>, window: Window): SegmentKm[] {

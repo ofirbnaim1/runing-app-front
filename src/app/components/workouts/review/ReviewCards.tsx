@@ -11,6 +11,7 @@ import {
   paceClock,
   readRecommendationDismissed,
   segmentStreamStats,
+  lapSegmentKms,
   splitSegmentKms,
   writeRecommendationDismissed,
   type ReviewInsight,
@@ -204,7 +205,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
   const items = useMemo(() => ladderItems(ladder), [ladder]);
   const rows = useMemo(() => new Map(ladder.map((block) => {
     const span = spans?.find((candidate) => candidate.stepIndex === block.stepIndex);
-    const kms = span && block.status !== 'not_run' ? splitSegmentKms(points, span) : [];
+    // The watch's km laps when the step has them (exactly what Garmin shows); the stream's km otherwise.
+    const kms = block.status === 'not_run' ? [] : lapSegmentKms(block.laps) ?? (span ? splitSegmentKms(points, span) : []);
     const stats = segmentStreamStats(points, span, stream?.zones);
     const rest = restAfter(blocks, block);
     return [block.stepIndex, { block, kms, rest: rest && rest.status !== 'not_run' ? rest : null, hr: block.avgHr != null ? Math.round(block.avgHr) : stats.avgHr }] as const;
