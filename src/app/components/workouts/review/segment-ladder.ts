@@ -1,6 +1,7 @@
 // The segments card as a rep ladder (approved sketch E4, 2026-10-21): one neutral summary line for the main part,
 // a row per work segment with its number, its planned length and a dot placed against that segment's own target, the
 // fast side on the left (sketch R4); a row opens to its km laps and the rest after it; warm-up and cool-down sit below.
+import type { WorkoutPlannedVsActualDto } from '../../../api/contracts.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 import { paceClock } from '../../../utils/workoutReview.ts';
 import { t } from '../../../i18n/i18n.ts';
@@ -110,6 +111,32 @@ export function ladderBlocks(blocks: ReadonlyArray<StepBlock>): StepBlock[] {
 /** Warm-up and cool-down, listed under the ladder; empty when they are already on it. */
 export function endBlocks(blocks: ReadonlyArray<StepBlock>): StepBlock[] {
   return blocks.some((block) => block.kind === 'work') ? blocks.filter((block) => block.kind === 'warmup' || block.kind === 'cooldown') : [];
+}
+
+export type ExtraRun = { distanceKm: number; paceSeconds: number | null; avgHr: number | null };
+
+/** Under this the laps after the plan are the watch's end-of-activity sliver, not running worth a row. */
+const MIN_EXTRA_KM = 0.1;
+
+/**
+ * Running after the workout ended: the laps the server left unassigned that come after the last lap of the plan
+ * (the athlete kept going after the cool-down). Null when there is none, or it is too short to count.
+ */
+export function extraAfterWorkout(plannedVsActual: Pick<WorkoutPlannedVsActualDto, 'groups' | 'unassignedActualLaps'> | null | undefined): ExtraRun | null {
+  const planLaps = (plannedVsActual?.groups ?? []).flatMap((group) => group.actualLaps ?? []);
+  if (planLaps.length === 0) return null;
+  const lastPlanLap = Math.max(...planLaps.map((lap) => lap.lapIndex));
+  const laps = (plannedVsActual?.unassignedActualLaps ?? []).filter((lap) => lap.lapIndex > lastPlanLap);
+  const distanceKm = laps.reduce((sum, lap) => sum + (lap.distanceKm > 0 ? lap.distanceKm : 0), 0);
+  if (distanceKm < MIN_EXTRA_KM) return null;
+  const seconds = laps.reduce((sum, lap) => sum + (lap.timeSeconds > 0 ? lap.timeSeconds : 0), 0);
+  const timed = laps.filter((lap) => lap.avgHr > 0 && lap.timeSeconds > 0);
+  const hrSeconds = timed.reduce((sum, lap) => sum + lap.timeSeconds, 0);
+  return {
+    distanceKm: Math.round(distanceKm * 100) / 100,
+    paceSeconds: seconds > 0 ? seconds / distanceKm : null,
+    avgHr: hrSeconds > 0 ? Math.round(timed.reduce((sum, lap) => sum + lap.avgHr * lap.timeSeconds, 0) / hrSeconds) : null,
+  };
 }
 
 export function ladderSummary(ladder: ReadonlyArray<StepBlock>): LadderSummary {

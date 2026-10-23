@@ -3,7 +3,7 @@ import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone } from './segment-ladder.ts';
+import { BAND_END, BAND_START, dotPosition, segmentMark, endBlocks, extraAfterWorkout, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone } from './segment-ladder.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 
 const pace = { targetUnit: 'pace' as const, targetFast: 335, targetSlow: 345, oneSided: false };
@@ -200,4 +200,17 @@ test('set and main-part pace use the server pace, not the distance rounded to 10
   const expected = 120 / (60 / 324 + 60 / 404);
   assert.equal(Math.round(setStats(blocks, () => null).paceSeconds!), Math.round(expected));
   assert.equal(ladderSummary(blocks).avgPace, `${Math.floor(Math.round(expected) / 60)}:${String(Math.round(expected) % 60).padStart(2, '0')}`);
+});
+
+const lap = (lapIndex: number, distanceKm: number, timeSeconds: number, avgHr: number) =>
+  ({ lapIndex, distanceKm, timeSeconds, avgHr, time: '', avgPace: '', workoutStepIndex: 0, lapTrigger: null, intensity: null }) as never;
+
+test('running after the last plan lap becomes one row; laps before the end and slivers do not', () => {
+  const groups = [{ actualLaps: [lap(0, 2, 720, 140), lap(5, 1.5, 540, 150)] }] as never;
+  const extra = extraAfterWorkout({ groups, unassignedActualLaps: [lap(3, 0.2, 60, 170), lap(6, 1, 330, 150), lap(7, 1, 330, 160)] });
+  assert.deepEqual(extra, { distanceKm: 2, paceSeconds: 330, avgHr: 155 });
+  assert.equal(extraAfterWorkout({ groups, unassignedActualLaps: [lap(6, 0.05, 20, 150)] }), null);
+  assert.equal(extraAfterWorkout({ groups, unassignedActualLaps: [] }), null);
+  assert.equal(extraAfterWorkout({ groups: [], unassignedActualLaps: [lap(6, 3, 900, 150)] }), null);
+  assert.equal(extraAfterWorkout(null), null);
 });

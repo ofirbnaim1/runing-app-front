@@ -172,6 +172,22 @@ test('a step the server called missed but that has data is done in part, not "no
   assert.equal(none.partial, false);
 });
 
+test('a step cut short with the lap button is marked endedByLap; a full step or one without a manual lap is not', () => {
+  const lap = (lapIndex: number, lapTrigger: string) => ({ lapIndex, lapTrigger }) as never;
+  const timed = { durationType: 'time', plannedDistanceKm: 0, plannedTimeSeconds: 480 };
+  const short = { lapCount: 1, distanceKm: 0.1, timeSeconds: 85, time: '', avgPace: '', avgHr: 87 } as never;
+  const [skipped] = buildStepBlocks([group(0, 'active', { ...timed, actualSummary: short, actualLaps: [lap(0, 'Manual')] })], new Map());
+  assert.equal(skipped.partial, true);
+  assert.equal(skipped.endedByLap, true);
+  // Only the last lap counts: an early manual lap followed by a timed one is a full step.
+  const full = { lapCount: 2, distanceKm: 1.3, timeSeconds: 480, time: '', avgPace: '', avgHr: 150 } as never;
+  const [done] = buildStepBlocks([group(0, 'active', { ...timed, actualSummary: full, actualLaps: [lap(1, 'Time'), lap(0, 'Manual')] })], new Map());
+  assert.equal(done.endedByLap, false);
+  const [stopped] = buildStepBlocks([group(0, 'active', { ...timed, actualSummary: short, actualLaps: [lap(0, 'SessionEnd')] })], new Map());
+  assert.equal(stopped.partial, true);
+  assert.equal(stopped.endedByLap, false);
+});
+
 test('work steps with different targets are segments, a repeat keeps reps', () => {
   const segments = buildStepBlocks([group(1, 'active', { plannedPaceMin: 230, plannedPaceMax: 230 }), group(2, 'active', { plannedPaceMin: 225, plannedPaceMax: 225 })], new Map());
   assert.deepEqual(segments.map((block) => block.workLabel), ['segment', 'segment']);

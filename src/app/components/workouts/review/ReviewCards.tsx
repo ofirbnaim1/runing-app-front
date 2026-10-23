@@ -22,7 +22,7 @@ import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName } from './ExecutionProfile';
 import { ACTIVITY_ANCHOR_EVENT } from '../activity-anchors';
-import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, type LadderItem } from './segment-ladder';
+import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
 import { t } from '../../../i18n/i18n.ts';
 
 // ---- insights ------------------------------------------------------------------------------------------
@@ -187,6 +187,8 @@ type SegmentsProps = {
   sectionId?: string;
   /** Opens the card on first render (tests, deep links); folded otherwise. */
   defaultOpen?: boolean;
+  /** Running after the workout ended, shown under the cool-down. */
+  extra?: ExtraRun | null;
 };
 
 const DOT_FILL = { good: 'var(--g-good)', fast: 'var(--g-fast)', slow: 'var(--g-slow)' } as const;
@@ -196,9 +198,9 @@ const PACE_TONE = { good: 'text-g-text', fast: 'g-tone-fast', slow: 'g-tone-slow
  * The segments card (sketches E4 + R4, 2026-10-21): a row per work segment with its number, its planned length and a
  * dot against that segment's own target band, the fast side on the left; the target and its range show only on hover
  * or tap of the band. A chevron on the right opens a row when there is something in it: its km laps (2 km or more) and
- * the rest that follows it. Warm-up and cool-down sit in a list below.
+ * the rest that follows it. Warm-up and cool-down sit in a list below, with any running after the workout last.
  */
-export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = false }: SegmentsProps) {
+export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = false, extra = null }: SegmentsProps) {
   const points = stream?.points ?? [];
   const ladder = useMemo(() => ladderBlocks(blocks), [blocks]);
   const ends = useMemo(() => endBlocks(blocks), [blocks]);
@@ -410,7 +412,7 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
             <span><span aria-hidden="true" style={{ color: DOT_FILL.fast }}>● </span>{t('Faster than the target')}</span>
             <span><span aria-hidden="true" style={{ color: DOT_FILL.slow }}>● </span>{t('Slower than the target')}</span>
           </div>
-          {ends.length > 0 ? (
+          {ends.length > 0 || extra ? (
             <ul className="m-0 flex list-none flex-col p-0" data-testid="review-segments-ends">
               {ends.map((block) => (
                 <li key={block.key} className="g-ladder-row g-ladder-end" data-testid={`review-segment-${block.stepIndex}`}>
@@ -422,6 +424,16 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
                   <span className="g-ladder-hr">{block.avgHr != null ? Math.round(block.avgHr) : '—'}</span>
                 </li>
               ))}
+              {extra ? (
+                <li className="g-ladder-row g-ladder-end" data-testid="review-segment-extra">
+                  <span className="g-ladder-chev" aria-hidden="true" />
+                  <span className="g-ladder-num" aria-hidden="true"><i className="g-ladder-end-dot" /></span>
+                  <span className="min-w-0 flex-1 truncate text-base font-semibold text-g-text">{t('After the workout')}</span>
+                  <bdi className="g-ladder-end-dist t-cell tabular-nums text-g-text-2">{t('{value} km', { value: formatDistanceValue(extra.distanceKm) })}</bdi>
+                  <bdi dir="ltr" className="g-ladder-pace font-bold text-g-text">{paceClock(extra.paceSeconds)}</bdi>
+                  <span className="g-ladder-hr">{extra.avgHr ?? '—'}</span>
+                </li>
+              ) : null}
             </ul>
           ) : null}
         </div>

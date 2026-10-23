@@ -171,6 +171,7 @@ export const workoutsHe: Dictionary = {
   'Warm-up': 'חימום',
   Cooldown: 'שחרור',
   'Cool-down': 'שחרור',
+  'After the workout': 'אחרי האימון',
   Recovery: 'התאוששות',
   Rest: 'מנוחה',
   Rests: 'מנוחות',
