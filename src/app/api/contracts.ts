@@ -1175,12 +1175,6 @@ export interface NotificationPreferencesDto {
   tomorrowReminder: boolean;
   /** New comment on a workout thread. On by default; omitted by older backends. */
   workoutComments?: boolean;
-  /** Coach: weekly "suggestions for next week are ready". On by default; omitted by older backends. */
-  suggestionsReady?: boolean;
-  /** Day of that push, 0 = Sunday .. 6 (default 4, Thursday). */
-  suggestionsReadyDay?: number;
-  /** Time of that push, "HH:mm" on the half hour, Israel time (default "20:00"). */
-  suggestionsReadyTime?: string;
 }
 
 /** Coach <-> athlete conversation on a workout. */

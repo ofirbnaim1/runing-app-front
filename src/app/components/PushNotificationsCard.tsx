@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BellRing, Loader2, Minus, Plus, Smartphone } from 'lucide-react';
+import { BellRing, Loader2, Smartphone } from 'lucide-react';
 import { toApiError } from '../api/client';
 import {
   deletePushSubscription,
@@ -16,11 +16,8 @@ import {
   normalizePushPreferences,
   pushIntroText,
   pushToggleItems,
-  stepSuggestionsTime,
-  suggestionsDayOptions,
   type PushAudience,
   type PushPreferenceKey,
-  type SuggestionsSchedule,
 } from '../utils/pushPreferences';
 import type { NotificationPreferencesDto } from '../api/contracts';
 import {
@@ -47,8 +44,6 @@ export interface PushNotificationsCardViewProps {
   onDisable: () => void;
   onTest: () => void;
   onTogglePreference: (key: PushPreferenceKey, next: boolean) => void;
-  /** The day or the time of the weekly suggestions push changed (only the changed field). */
-  onChangeSchedule?: (patch: SuggestionsSchedule) => void;
   /** Settings: fold the card away (closed unless `defaultOpen`; the choice is remembered). Default off. */
   collapsible?: boolean;
   defaultOpen?: boolean;
@@ -84,7 +79,6 @@ export function PushNotificationsCardView({
   onDisable,
   onTest,
   onTogglePreference,
-  onChangeSchedule,
   collapsible = false,
   defaultOpen = false,
 }: PushNotificationsCardViewProps) {
@@ -117,8 +111,7 @@ export function PushNotificationsCardView({
           <fieldset className="m-0 flex min-w-0 flex-col border-0 p-0" data-push-audience={audience}>
             <legend className="sr-only">{t('Choose what to hear about')}</legend>
             {pushToggleItems(audience).map((item) => (
-              <div key={item.key} className="flex min-w-0 flex-col">
-              <label className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 py-1.5 text-[14.5px] text-g-text">
+              <label key={item.key} className="flex min-h-12 w-full min-w-0 cursor-pointer items-center gap-3 py-1.5 text-[14.5px] text-g-text">
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="break-words">{item.label}</span>
                   <span className="g-small g-sub break-words leading-snug">{item.hint}</span>
@@ -133,10 +126,6 @@ export function PushNotificationsCardView({
                   onChange={(event) => onTogglePreference(item.key, event.target.checked)}
                 />
               </label>
-              {item.key === 'suggestionsReady' && preferences.suggestionsReady ? (
-                <SuggestionsScheduleRow preferences={preferences} busy={busy} onChange={onChangeSchedule} />
-              ) : null}
-              </div>
             ))}
           </fieldset>
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -169,40 +158,6 @@ export function PushNotificationsCardView({
       <h2 id="settings-notifications-title" className="g-label m-0">{t('Phone notifications')}</h2>
       {body}
     </section>
-  );
-}
-
-/** Day chips and a half-hour time stepper for the weekly suggestions push (chips, not dropdowns). */
-function SuggestionsScheduleRow({ preferences, busy, onChange }: { preferences: NotificationPreferencesDto; busy: boolean; onChange?: (patch: SuggestionsSchedule) => void }) {
-  const day = preferences.suggestionsReadyDay ?? 4;
-  const time = preferences.suggestionsReadyTime ?? '20:00';
-  return (
-    <div className="mb-2 flex min-w-0 flex-col gap-2 rounded-2xl g-milky p-3" data-suggestions-schedule="">
-      <div role="radiogroup" aria-label={t('Day of the notification')} className="flex min-w-0 flex-wrap gap-1.5">
-        {suggestionsDayOptions().map((option) => (
-          <button
-            key={option.day}
-            type="button"
-            role="radio"
-            aria-checked={option.day === day}
-            className="g-chip g-chip-sm min-w-9 justify-center px-0"
-            disabled={busy}
-            onClick={() => (option.day === day ? undefined : onChange?.({ suggestionsReadyDay: option.day }))}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-      <div className="flex items-center gap-2" role="group" aria-label={t('Time of the notification')}>
-        <button type="button" className="g-chip g-chip-sm w-9 justify-center px-0" aria-label={t('Half an hour earlier')} disabled={busy} onClick={() => onChange?.({ suggestionsReadyTime: stepSuggestionsTime(time, -30) })}>
-          <Minus className="h-4 w-4" aria-hidden="true" />
-        </button>
-        <output className="min-w-14 text-center text-base font-semibold tabular-nums text-g-text" dir="ltr" data-suggestions-time="">{time}</output>
-        <button type="button" className="g-chip g-chip-sm w-9 justify-center px-0" aria-label={t('Half an hour later')} disabled={busy} onClick={() => onChange?.({ suggestionsReadyTime: stepSuggestionsTime(time, 30) })}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -353,20 +308,6 @@ export function PushNotificationsCard({ audience, collapsible = false, defaultOp
     });
   };
 
-  const handleSchedule = (patch: SuggestionsSchedule) => {
-    const previous: SuggestionsSchedule = { suggestionsReadyDay: preferences.suggestionsReadyDay, suggestionsReadyTime: preferences.suggestionsReadyTime };
-    setPreferences((current) => ({ ...current, ...patch }));
-    void run(async () => {
-      try {
-        const saved = await updateNotificationPreferences(patch);
-        setPreferences(normalizePushPreferences(saved));
-      } catch (err) {
-        setPreferences((current) => ({ ...current, ...previous }));
-        throw err;
-      }
-    });
-  };
-
   const state = resolvePushSupportState({ ...env, permission, serverEnabled, subscribed });
   return (
     <PushNotificationsCardView
@@ -380,7 +321,6 @@ export function PushNotificationsCard({ audience, collapsible = false, defaultOp
       onDisable={handleDisable}
       onTest={handleTest}
       onTogglePreference={handleToggle}
-      onChangeSchedule={handleSchedule}
       collapsible={collapsible}
       defaultOpen={defaultOpen}
     />
