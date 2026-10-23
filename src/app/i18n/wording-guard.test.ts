@@ -164,6 +164,8 @@ const ALLOWED_LATIN = new Set([
   'KM', 'N', 'E', 'M', 'HM', 'T', 'I', 'R', 'LONG',
   // The user's term for short fast repeats (≤100 m), kept in English across the app.
   'Strides', 'strides',
+  // The type of short fast repeats at 1500/3K pace, named in English like Strides.
+  'Repetitions',
 ]);
 // Quoted names from Garmin's own English screens, and the hosting region in the privacy policy.
 const QUOTED_EXTERNAL_NAMES = /Workout import|Daily health stats|Amazon Web Services|eu-central-\d/g;

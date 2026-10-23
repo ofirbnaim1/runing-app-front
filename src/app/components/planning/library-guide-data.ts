@@ -15,9 +15,9 @@ export const GUIDE_TYPE_DESCRIPTIONS: Readonly<Record<OfferedWorkoutType, string
   long: tk('The long continuous run of the week at an easy pace, sometimes with a faster finish.'),
   marathon_pace: tk('Marathon pace work: long blocks at the goal pace of the marathon.'),
   half_marathon: tk('Half-marathon pace work: long blocks at the goal pace of the half marathon.'),
-  tempo: tk('One continuous run at a comfortably hard pace, close to threshold, without breaks.'),
-  threshold: tk('Repeats or blocks at threshold pace with short recoveries, for example 3 blocks of 10 minutes.'),
+  tempo: tk('Threshold work: one continuous run or long blocks with short recoveries, at threshold or half-marathon pace.'),
   intervals: tk('Fast repeats at 10K, interval or repetition pace with recovery, usually 400 to 2000 meters each.'),
+  repetitions: tk('Short fast repeats at 1500 or 3K pace with a full recovery, for speed and running economy.'),
   fartlek: tk('A run with free or structured changes of pace by time, for example one fast minute and one easy minute.'),
   progression: tk('A run that gets faster step by step, each part quicker than the one before.'),
   hills: tk('Short or long uphill repeats with a jog or walk down to recover.'),
@@ -35,15 +35,16 @@ export function guideTypeCode(type: OfferedWorkoutType): string {
 }
 
 export const GUIDE_NAMING_RULES: ReadonlyArray<string> = [
-  tk('An automatic name has three parts joined by dots: TYPE·main block·total.'),
+  tk('An automatic name has three parts joined by dots: TYPE·main block@pace·total.'),
   tk('The type is a four-letter code, one per workout type.'),
   tk('The main block is the central set of the workout, never the warm-up or the cool-down.'),
   tk('The total is the whole session in KM with one decimal.'),
   tk('A ~ before the total means it is an estimate, because some step is timed. No ~ means every step is measured by distance.'),
   tk('The total is left out when it only repeats a plain distance, for example LONG·18K.'),
+  tk('After @ comes the race pace of the main block, so the purpose is clear: 5×1K@5K is not 5×1K@T.'),
 ];
 
-export const GUIDE_NAMING_EXAMPLE = 'INTV·5×(1.5K+90s)·~12.5KM';
+export const GUIDE_NAMING_EXAMPLE = 'INTV·5×(1.5K+90s)@10K·~12.5KM';
 
 export type GuideGrammarRow = {
   /** The notation itself; never translated. */
@@ -61,7 +62,11 @@ export const GUIDE_GRAMMAR: ReadonlyArray<GuideGrammarRow> = [
   { symbol: '+', meaning: tk('Recovery that follows the effort'), example: '(1K+90s)' },
   { symbol: 'W', meaning: tk('Walk, written after the size'), example: '2mW' },
   { symbol: 'S', meaning: tk('Standing rest, written after the size'), example: '30sS' },
-  { symbol: '@', meaning: tk('Intensity of the step (E M HM T 10K I R)'), example: '1K@T · 5K@HM' },
+  { symbol: '@', meaning: tk('The race pace of the block (1500 3K 5K 10K 15K HM M T)'), example: '5×(1K+2m)@5K' },
+  { symbol: '/', meaning: tk('Fartlek: a running float, not a rest'), example: '10×(1m/1m)' },
+  { symbol: '↓', meaning: tk('Hills: jog back down to recover'), example: '10×(60s+↓)' },
+  { symbol: '›', meaning: tk('Then: the next part at another pace'), example: '18K›6K@M' },
+  { symbol: '+N strides', meaning: tk('Strides at the end of an easy run'), example: 'EASY·8K+6 strides' },
   { symbol: '→', meaning: tk('Continuous change of pace inside one step'), example: '3K@E→T' },
   { symbol: '[...]', meaning: tk('A set of repeats, with a recovery between the sets'), example: '2×[4×(400+200)]+3m' },
 ];

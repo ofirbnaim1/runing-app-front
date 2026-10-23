@@ -1,15 +1,19 @@
 // Workout types and the short "code" shown as a chip wherever a coach picks or reads a workout.
 // Pure, no React: the builder suggests a code live from the steps and the coach may override it.
 //
-//   Format: TYPE·main block·total, no spaces around the dots.
-//   INTV·5×(1.5K+90s)·~8.9KM   intervals: 5 reps of 1.5 km with a 90 s recovery; ~ marks an estimated total
-//   THRS·3×(10m+2m)·~11.5KM    threshold: 3 reps of 10 min, 2 min recovery
-//   HILL·8×(60s+90s)·~3.3KM    hills
-//   LONG·18K                   long run (the total is left out when it repeats the block)
-//   EASY·45m                   easy, time based without a pace (no distance to total)
+//   Format: TYPE·main block@anchor·total, no spaces around the dots.
+//   INTV·5×(1.5K+90s)@10K·~8.9KM   intervals: 5 reps of 1.5 km at 10K pace, 90 s recovery; ~ marks an estimated total
+//   TMPO·3×(10m+2m)@T              tempo (threshold included): 3 reps of 10 min at threshold, 2 min recovery
+//   FRTK·10×(1m/1m)                fartlek: / is a running float, not a rest
+//   HILL·8×(60s+↓)                 hills: ↓ is the jog back down
+//   LONG·18K›6K@M·24.0KM           › chains segments: 18 km easy, then 6 km at marathon pace
+//   PROG·6K E›3K T›2K@10K          a progression names every step's pace
+//   EASY·8K+6 strides              easy, long and recovery runs finish with their strides
+//   LONG·18K                       long run (the total is left out when it repeats the block)
 //
 // Notation: K = km, a bare number = meters, m = minutes, s = seconds, N×(...) repeats, + recovery,
 // a W suffix marks a walk and S a standing rest. A total is exact (no ~) only when every step is distance based.
+// The anchor is the pace the work steps share (VDOT target or its words): 1500, 3K, 5K, 10K, 15K, HM, M, T, E.
 // The total matches the builder's Summary card: distance steps plus timed steps that have a fixed pace; a timed
 // step without a pace (VDOT, effort, none) adds no distance, so a fully timed workout without paces has no total.
 //
@@ -30,8 +34,8 @@ export const WORKOUT_TYPE_VALUES = [
   'marathon_pace',
   'half_marathon',
   'tempo',
-  'threshold',
   'intervals',
+  'repetitions',
   'fartlek',
   'progression',
   'hills',
@@ -46,6 +50,16 @@ export const LEGACY_WORKOUT_TYPE = 'other' as const;
 export type OfferedWorkoutType = (typeof WORKOUT_TYPE_VALUES)[number];
 export type WorkoutTypeValue = OfferedWorkoutType | typeof LEGACY_WORKOUT_TYPE;
 
+/** Types merged into another one: still stored on old workouts, read as their new type (threshold is tempo@T). */
+export const MERGED_WORKOUT_TYPES: Readonly<Record<string, OfferedWorkoutType>> = { threshold: 'tempo' };
+
+/** A stored type as the app reads it: a merged type becomes its new one; '' for anything unknown. */
+export function normalizeWorkoutType(value: string | null | undefined): WorkoutTypeValue | '' {
+  const merged = MERGED_WORKOUT_TYPES[value ?? ''];
+  if (merged) return merged;
+  return isWorkoutType(value) ? value : '';
+}
+
 export const DEFAULT_WORKOUT_TYPE_PREFIX: Readonly<Record<WorkoutTypeValue, string>> = {
   runwalk: 'RNWK',
   easy: 'EASY',
@@ -54,8 +68,8 @@ export const DEFAULT_WORKOUT_TYPE_PREFIX: Readonly<Record<WorkoutTypeValue, stri
   marathon_pace: 'MPCE',
   half_marathon: 'HALF',
   tempo: 'TMPO',
-  threshold: 'THRS',
   intervals: 'INTV',
+  repetitions: 'REPS',
   fartlek: 'FRTK',
   progression: 'PROG',
   hills: 'HILL',
@@ -65,12 +79,14 @@ export const DEFAULT_WORKOUT_TYPE_PREFIX: Readonly<Record<WorkoutTypeValue, stri
   other: '',
 };
 
-/** The 3-letter prefixes older codes were saved with, so a workout keeps its type. */
+/** The prefixes older codes were saved with (3 letters, and THRS before threshold joined tempo), so a workout keeps its type. */
 export const LEGACY_TYPE_PREFIXES: Readonly<Record<string, OfferedWorkoutType>> = {
   EAS: 'easy',
   REC: 'recovery',
-  THR: 'threshold',
+  THR: 'tempo',
+  THRS: 'tempo',
   INT: 'intervals',
+  REP: 'repetitions',
   FRT: 'fartlek',
   PRG: 'progression',
   LNG: 'long',
@@ -90,13 +106,14 @@ const NAME_KEYWORDS: ReadonlyArray<readonly [OfferedWorkoutType, RegExp]> = [
   ['fartlek', /\bfartlek\b|פרטלק|פארטלק/i],
   ['hills', /\bhills?\b|\buphill\b|עליות|עלייה|גבעות/i],
   ['progression', /\bprogress|\bnegative split|פרוגרסי|פרוגרשי|מתגברת/i],
-  ['threshold', /\bthreshold\b|\bcruise\b|קצב סף|(^|\s)סף(\s|$)/i],
-  ['tempo', /\btempo\b|טמפו/i],
+  // Threshold runs are tempo runs (the two types were merged).
+  ['tempo', /\bthreshold\b|\bcruise\b|קצב סף|(^|\s)סף(\s|$)|\btempo\b|טמפו/i],
   ['recovery', /\brecovery\b|\bshakeout\b|התאוששות|שחרור/i],
   ['long', /\blong\b|\blsd\b|ריצה ארוכה|(^|\s)ארוכה(\s|$)/i],
   ['race', /\brace\b|\bmarathon\b|תחרות|מירוץ|מרתון/i],
   ['test', /\btest\b|\btime trial\b|\bvo2\b|מבחן|בוחן/i],
-  ['intervals', /\binterval|\brepeats?\b|\breps\b|אינטרוול|מקטעים|חזרות|\d\s*[x×*]\s*\d/i],
+  ['repetitions', /\brepetitions?\b|\breps\b|\br[\s-]pace\b|רפטישן|חזרות קצרות/i],
+  ['intervals', /\binterval|\brepeats?\b|אינטרוול|מקטעים|חזרות|\d\s*[x×*]\s*\d/i],
   ['easy', /\beasy\b|\baerobic\b|ריצה קלה|אירובי|(^|\s)קלה?(\s|$)/i],
 ];
 
@@ -114,7 +131,8 @@ export function resolveCodeType(
   name?: string | null,
   steps?: ReadonlyArray<WorkoutStep> | null,
 ): WorkoutTypeValue {
-  if (isWorkoutType(type) && type !== LEGACY_WORKOUT_TYPE) return type;
+  const normalized = normalizeWorkoutType(type);
+  if (normalized && normalized !== LEGACY_WORKOUT_TYPE) return normalized;
   const fromName = inferWorkoutTypeFromName(name);
   if (fromName) return fromName;
   if ((steps ?? []).some((step) => step.stepType === 'repeat')) return 'intervals';
@@ -137,7 +155,7 @@ export function setWorkoutTypePrefixOverrides(overrides: Readonly<Partial<Record
 }
 
 export function workoutTypePrefix(type: string | null | undefined): string {
-  const key: WorkoutTypeValue = isWorkoutType(type) ? type : LEGACY_WORKOUT_TYPE;
+  const key: WorkoutTypeValue = normalizeWorkoutType(type) || LEGACY_WORKOUT_TYPE;
   return prefixOverrides[key]?.trim() || DEFAULT_WORKOUT_TYPE_PREFIX[key];
 }
 
@@ -224,7 +242,56 @@ export function formatCodeTotal(totalMeters: number, estimated: boolean): string
 /** `W` marks a walking step and `S` a standing rest, appended to the step's size. */
 function stepSuffix(step: WorkoutStep): string {
   if ((step.stepType || '').toLowerCase() === 'rest') return 'S';
-  return (step.plannedNotes || '').trim().toLowerCase() === 'walk' ? 'W' : '';
+  return isWalk(step) ? 'W' : '';
+}
+
+function isWalk(step: WorkoutStep): boolean {
+  return (step.plannedNotes || '').trim().toLowerCase() === 'walk';
+}
+
+/** The race paces a code names after `@`, from the slowest to the fastest. */
+export const PACE_ANCHORS = ['E', 'M', 'HM', '15K', 'T', '10K', '5K', '3K', '1500'] as const;
+export type PaceAnchor = (typeof PACE_ANCHORS)[number];
+
+const VDOT_ANCHORS: Readonly<Record<string, PaceAnchor>> = {
+  vdot_easy: 'E',
+  vdot_marathon: 'M',
+  vdot_half: 'HM',
+  vdot_15k: '15K',
+  vdot_threshold: 'T',
+  vdot_10k: '10K',
+  vdot_5k: '5K',
+  vdot_interval: '5K',
+  vdot_repetition: '3K',
+};
+
+// Pace words in a step's target text, most specific first ("half marathon" before "marathon").
+const ANCHOR_WORDS: ReadonlyArray<readonly [PaceAnchor, RegExp]> = [
+  ['1500', /\b1500\b|\bmile pace\b/i],
+  ['3K', /\b3k\b|\b3000\b/i],
+  ['15K', /\b15k\b/i],
+  ['10K', /\b10k\b/i],
+  ['5K', /\b5k\b/i],
+  ['HM', /\bhm\b|\bhmp\b|\bhalf\b|חצי/i],
+  ['M', /\bmp\b|\bmarathon\b|מרתון/i],
+  ['T', /\bthreshold\b|\blt\b|(^|\s)t(\s|$)|סף/i],
+  ['E', /\beasy\b|(^|\s)e(\s|$)|(^|\s)קלה?(\s|$)/i],
+];
+
+/** The race pace a step's target names: its VDOT anchor (any offset set aside) or its pace words; null otherwise. */
+export function paceAnchorOf(target: string | null | undefined): PaceAnchor | null {
+  const text = (target ?? '').trim().toLowerCase();
+  if (!text) return null;
+  const vdot = text.match(/^vdot_[a-z0-9]+/);
+  if (vdot) return VDOT_ANCHORS[vdot[0]] ?? null;
+  for (const [anchor, pattern] of ANCHOR_WORDS) if (pattern.test(text)) return anchor;
+  return null;
+}
+
+/** The one anchor all the anchored steps share; null when none has one or they disagree. */
+function sharedAnchor(steps: ReadonlyArray<WorkoutStep>): PaceAnchor | null {
+  const anchors = new Set(steps.map((step) => paceAnchorOf(step.plannedNotes)).filter((anchor): anchor is PaceAnchor => anchor !== null));
+  return anchors.size === 1 ? [...anchors][0] : null;
 }
 
 function formatWork(step: WorkoutStep): string {
@@ -243,51 +310,122 @@ function formatWork(step: WorkoutStep): string {
   return `${text}${stepSuffix(step)}`;
 }
 
-type MainSet = { count: number; work: string };
+/** How a repetition's running recovery is written: fartlek floats with `/`, hills jog down with `↓`, the rest `+`. */
+type RecoveryStyle = 'plus' | 'float' | 'downhill';
+
+function recoveryStyleOf(type: WorkoutTypeValue): RecoveryStyle {
+  if (type === 'fartlek') return 'float';
+  if (type === 'hills') return 'downhill';
+  return 'plus';
+}
+
+function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryStyle): string {
+  let text = '';
+  measured.forEach((step, index) => {
+    // A walk or a standing rest is a real rest, written as usual in every style.
+    const running = isRecovery(step) && !isWalk(step) && (step.stepType || '').toLowerCase() !== 'rest';
+    const joiner = index === 0 ? '' : '+';
+    if (running && style === 'downhill') text += `${joiner}↓`;
+    else if (running && style === 'float' && index > 0) text += `/${formatWork(step)}`;
+    else text += `${joiner}${formatWork(step)}`;
+  });
+  return measured.length === 1 ? text : `(${text})`;
+}
+
+type MainSet = { count: number; work: string; anchor: PaceAnchor | null };
 
 // The main set is the repeat block with the most work in it; a repeat of a repeat multiplies the counts.
 // Its label lists every measured step of one repetition, recovery included: 5×(1.5K+90s).
-function findMainSet(steps: ReadonlyArray<WorkoutStep>, outerCount = 1): { set: MainSet; weight: number } | null {
+function findMainSet(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle, outerCount = 1): { set: MainSet; weight: number } | null {
   let best: { set: MainSet; weight: number } | null = null;
   for (const step of steps) {
     if (!isRepeat(step)) continue;
     const count = outerCount * repeatCountOf(step);
     const children = step.children ?? [];
-    const nested = findMainSet(children, count);
+    const nested = findMainSet(children, style, count);
     const measured = children.filter((child) => !isRepeat(child) && (stepSeconds(child) > 0 || stepMeters(child) > 0));
     const workLeaves = measured.filter((child) => !isRecovery(child));
     let candidate: { set: MainSet; weight: number } | null = nested;
     if (!candidate && workLeaves.length > 0) {
-      const parts = measured.map(formatWork);
-      const work = parts.length === 1 ? parts[0] : `(${parts.join('+')})`;
       const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
       addTotals(workLeaves, count, totals);
-      candidate = { set: { count, work }, weight: totals.seconds + totals.meters / 3 };
+      const work = formatRepetition(measured, style);
+      candidate = { set: { count, work, anchor: sharedAnchor(workLeaves) }, weight: totals.seconds + totals.meters / 3 };
     }
     if (candidate && (!best || candidate.weight > best.weight)) best = candidate;
   }
   return best;
 }
 
-// Without a repeat block the main block is the running between the warm-up and the cool-down (all of it when
-// there is nothing else), shown as its total distance, or its total time when most of it is timed.
-function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>): { text: string; meters: number; exactDistance: boolean } | null {
-  const leaves = steps.filter((step) => !isRepeat(step) && (stepSeconds(step) > 0 || stepMeters(step) > 0));
-  const core = leaves.filter((step) => !isWarmupOrCooldown(step) && !isRecovery(step));
-  const used = core.length > 0 ? core : leaves;
-  if (used.length === 0) return null;
+// Strides: short fast repetitions (up to 150 m or 30 s each) that finish an easy, long or recovery run.
+const STRIDES_FINISH_TYPES: ReadonlySet<WorkoutTypeValue> = new Set<WorkoutTypeValue>(['easy', 'long', 'recovery']);
+const STRIDE_MAX_METERS = 150;
+const STRIDE_MAX_SECONDS = 30;
+
+function stridesCount(step: WorkoutStep): number {
+  if (!isRepeat(step)) return 0;
+  const children = step.children ?? [];
+  const work = children.filter((child) => !isRecovery(child));
+  if (children.some(isRepeat) || work.length === 0) return 0;
+  const short = work.every((child) => {
+    const meters = stepMeters(child);
+    const seconds = stepSeconds(child);
+    return meters > 0 ? meters <= STRIDE_MAX_METERS : seconds > 0 && seconds <= STRIDE_MAX_SECONDS;
+  });
+  return short ? repeatCountOf(step) * work.length : 0;
+}
+
+type BlockSize = { text: string; meters: number; exactDistance: boolean };
+
+function sizeOf(steps: ReadonlyArray<WorkoutStep>): BlockSize | null {
   const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
-  addTotals(used, 1, totals);
+  addTotals(steps, 1, totals);
+  if (totals.meters <= 0 && totals.seconds <= 0) return null;
   const useDistance = totals.meters > 0 && (totals.seconds === 0 || totals.distanceLeaves >= totals.timeLeaves);
   if (useDistance) return { text: formatCodeDistance(totals.meters), meters: totals.meters, exactDistance: totals.seconds === 0 };
   return { text: formatCodeDuration(totals.seconds), meters: 0, exactDistance: false };
 }
 
+// Without a repeat block the main block is the running between the warm-up and the cool-down (all of it when
+// there is nothing else), shown as its total distance, or its total time when most of it is timed. Segments at
+// different paces are chained with ›: easy stays bare (18K›6K@M); a progression names every pace (6K E›3K T›2K@10K).
+function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTypeValue): (BlockSize & { chained: boolean }) | null {
+  const leaves = steps.filter((step) => !isRepeat(step) && (stepSeconds(step) > 0 || stepMeters(step) > 0));
+  const core = leaves.filter((step) => !isWarmupOrCooldown(step) && !isRecovery(step));
+  const used = core.length > 0 ? core : leaves;
+  const whole = sizeOf(used);
+  if (!whole) return null;
+
+  const segments: { anchor: PaceAnchor | null; steps: WorkoutStep[] }[] = [];
+  for (const step of used) {
+    const anchor = paceAnchorOf(step.plannedNotes);
+    const last = segments[segments.length - 1];
+    if (last && last.anchor === anchor) last.steps.push(step);
+    else segments.push({ anchor, steps: [step] });
+  }
+  const paced = segments.filter((segment) => segment.anchor && segment.anchor !== 'E');
+  if (segments.length === 1 || paced.length === 0) {
+    const anchor = segments.length === 1 ? segments[0].anchor : null;
+    return { ...whole, text: anchor && anchor !== 'E' ? `${whole.text}@${anchor}` : whole.text, chained: false };
+  }
+  const named = type === 'progression';
+  const text = segments
+    .map((segment, index) => {
+      const size = sizeOf(segment.steps)?.text ?? '';
+      const anchor = segment.anchor ?? (named ? 'E' : null);
+      if (!anchor || (anchor === 'E' && !named)) return size;
+      return named && index < segments.length - 1 ? `${size} ${anchor}` : `${size}@${anchor}`;
+    })
+    .join('›');
+  return { ...whole, text, chained: true };
+}
+
 /**
- * Suggested code for a workout: `TYPE·main block·total`. The main block is the main repeat set (5×(1.5K+90s)),
- * else the running between warm-up and cool-down. The total is the session in KM as the Summary card counts it,
- * with a leading `~` when any step is timed (its distance is estimated or left out). A total that only repeats a plain distance block is left out.
- * An empty or unmeasurable workout gives the bare prefix.
+ * Suggested code for a workout: `TYPE·main block@anchor·total`. The main block is the main repeat set (5×(1.5K+90s)),
+ * else the running between warm-up and cool-down (chained with › when its pace changes). The anchor is the race pace
+ * the work shares. The total is the session in KM as the Summary card counts it, with a leading `~` when any step is
+ * timed (its distance is estimated or left out). A total that only repeats a plain distance block is left out.
+ * Easy, long and recovery runs end with `+N strides`. An empty or unmeasurable workout gives the bare prefix.
  */
 export function generateWorkoutCode(
   type: string | null | undefined,
@@ -295,26 +433,33 @@ export function generateWorkoutCode(
   name?: string | null,
 ): string {
   const list = steps ?? [];
-  const prefix = workoutTypePrefix(resolveCodeType(type, name, list));
+  const codeType = resolveCodeType(type, name, list);
+  const prefix = workoutTypePrefix(codeType);
   const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
   addTotals(list, 1, totals);
   const estimated = totals.seconds > 0;
   // The same total as the builder's Summary card: distances, plus timed steps that carry a pace.
   const totalMeters = calculateSmartWorkoutTotals([...list]).totalMeters;
 
-  const main = findMainSet(list);
+  // The strides that finish an easy run are not its main block.
+  const strides = STRIDES_FINISH_TYPES.has(codeType) ? list.reduce((sum, step) => sum + stridesCount(step), 0) : 0;
+  const body = strides > 0 ? list.filter((step) => stridesCount(step) === 0) : list;
+
+  const main = findMainSet(body, recoveryStyleOf(codeType));
   let block: string | null = null;
   let repeatsTotal = false;
   if (main) {
-    block = `${main.set.count}×${main.set.work}`;
+    const anchor = main.set.anchor && main.set.anchor !== 'E' ? `@${main.set.anchor}` : '';
+    block = `${main.set.count}×${main.set.work}${anchor}`;
   } else {
-    const plain = mainBlockOfPlainRun(list);
+    const plain = mainBlockOfPlainRun(body, codeType);
     if (plain) {
       block = plain.text;
       // A plain distance block that is the whole session already says the total.
-      repeatsTotal = plain.exactDistance && !estimated && Math.round(plain.meters) === Math.round(totals.meters);
+      repeatsTotal = !plain.chained && strides === 0 && plain.exactDistance && !estimated && Math.round(plain.meters) === Math.round(totals.meters);
     }
   }
+  if (block && strides > 0) block += `+${strides} strides`;
   const parts = [prefix, block].filter((part): part is string => Boolean(part));
   if (block && !repeatsTotal && totalMeters >= 100) parts.push(formatCodeTotal(totalMeters, estimated));
   return parts.join(SEPARATOR);
@@ -346,6 +491,13 @@ export function liveWorkoutCode(workout: {
   if (!workout.steps || workout.steps.length === 0) return stored;
   const generated = generateWorkoutCode(workout.workoutType, workout.steps, workout.name);
   if (!stored) return generated;
-  const head = (code: string) => normalizeCodeText(code).split(' ').filter((part) => part && !/^~?\d+(\.\d)?km$/.test(part)).join(' ');
+  // Codes from before the anchor and the threshold → tempo merge still count as generated, so they move to the new form.
+  const head = (code: string) =>
+    normalizeCodeText(code)
+      .replace(/^thrs\b/, 'tmpo')
+      .replace(/@[a-z0-9]+/g, '')
+      .split(' ')
+      .filter((part) => part && !/^~?\d+(\.\d)?km$/.test(part))
+      .join(' ');
   return head(stored) === head(generated) ? generated : stored;
 }

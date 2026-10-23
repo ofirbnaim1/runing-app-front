@@ -16,7 +16,7 @@ export const WORKOUT_TYPE_LABELS: Record<WorkoutTypeValue, string> = {
   half_marathon: tk('Half-marathon pace'),
   easy: tk('Easy'),
   recovery: tk('Recovery'),
-  threshold: tk('Threshold'),
+  repetitions: tk('Repetitions'),
   intervals: tk('Intervals'),
   fartlek: tk('Fartlek'),
   progression: tk('Progression'),

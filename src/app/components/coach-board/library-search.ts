@@ -26,8 +26,8 @@ type Term =
 // Words a coach uses for a type that the name keywords (workout-code.ts) do not cover, in both languages.
 const TYPE_SYNONYMS: ReadonlyArray<readonly [WorkoutTypeValue, readonly string[]]> = [
   ['intervals', ['intervals', 'interval', 'אינטרוולים', 'אינטרוול', 'חזרות', 'מקטעים', 'int']],
-  ['threshold', ['threshold', 'סף', 'קצב סף', 'thr', 'cruise']],
-  ['tempo', ['tempo', 'טמפו']],
+  ['repetitions', ['repetitions', 'repetition', 'reps', 'רפטישן', 'חזרות קצרות']],
+  ['tempo', ['tempo', 'טמפו', 'threshold', 'סף', 'קצב סף', 'thr', 'cruise']],
   ['easy', ['easy', 'קלה', 'קל', 'אירובי', 'aerobic']],
   ['recovery', ['recovery', 'התאוששות', 'שחרור', 'shakeout']],
   ['long', ['long', 'ארוכה', 'ארוך', 'lsd']],

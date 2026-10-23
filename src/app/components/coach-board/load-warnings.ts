@@ -8,7 +8,7 @@ export type LoadWarningCode = 'hard_next_to_hard' | 'week_jump' | 'run_over_shar
 
 /** The workout types that load the legs: two of them on consecutive days is a warning. */
 const HARD_TYPES = new Set([
-  'long', 'marathon_pace', 'half_marathon', 'tempo', 'threshold', 'intervals', 'fartlek', 'progression', 'hills', 'test', 'race',
+  'long', 'marathon_pace', 'half_marathon', 'tempo', 'threshold', 'intervals', 'repetitions', 'fartlek', 'progression', 'hills', 'test', 'race',
 ]);
 
 export function isHardType(workoutType: string | null | undefined): boolean {

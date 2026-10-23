@@ -15,10 +15,10 @@ export function isKeySession(assignment: KeySessionLike | null | undefined): boo
  * WorkoutTypes.IsKeyByDefault). Not key: easy, recovery, strides, runwalk, other.
  */
 const KEY_WORKOUT_TYPES: ReadonlySet<string> = new Set([
-  'threshold', 'tempo', 'intervals', 'fartlek', 'progression', 'hills', 'marathon_pace', 'half_marathon', 'test', 'race', 'long',
+  'threshold', 'tempo', 'intervals', 'repetitions', 'fartlek', 'progression', 'hills', 'marathon_pace', 'half_marathon', 'test', 'race', 'long',
 ]);
 const KEY_CODE_PREFIXES: ReadonlySet<string> = new Set([
-  'THRS', 'TMPO', 'INTV', 'FRTK', 'PROG', 'HILL', 'MPCE', 'HALF', 'TEST', 'RACE', 'LONG',
+  'THRS', 'TMPO', 'INTV', 'REPS', 'FRTK', 'PROG', 'HILL', 'MPCE', 'HALF', 'TEST', 'RACE', 'LONG',
 ]);
 
 /** Default value of the key-session control for a workout type; an empty/other type falls back to the 4-letter code prefix. */

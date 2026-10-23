@@ -4,7 +4,7 @@
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
 import { generateStepKey } from './workout-step-utils.ts';
-import { generateWorkoutCode, isWorkoutType, resolveCodeType, workoutTypePrefix } from './workout-code.ts';
+import { generateWorkoutCode, liveWorkoutCode, normalizeWorkoutType, resolveCodeType, workoutTypePrefix } from './workout-code.ts';
 
 export type WorkoutBuilderValue = {
   name: string;
@@ -75,7 +75,8 @@ type Contentful = {
 };
 
 function fromContent(source: Contentful): WorkoutBuilderValue {
-  const workoutType = isWorkoutType(source.workoutType) ? source.workoutType : '';
+  // A merged type (threshold) opens as its new one (tempo).
+  const workoutType = normalizeWorkoutType(source.workoutType);
   const code = (source.code ?? '').trim();
   return {
     name: source.name,
@@ -83,7 +84,7 @@ function fromContent(source: Contentful): WorkoutBuilderValue {
     folderId: source.folderId ?? '',
     code,
     // A stored code that differs from what the steps would suggest was typed by the coach: keep it.
-    codeManual: code !== '' && code !== generateWorkoutCode(workoutType, source.steps, source.name),
+    codeManual: code !== '' && liveWorkoutCode({ ...source, code }) !== generateWorkoutCode(workoutType, source.steps, source.name),
     description: source.description ?? '',
     notes: source.notes ?? '',
     steps: toPlanSteps(source.steps),

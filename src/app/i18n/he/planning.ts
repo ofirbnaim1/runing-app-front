@@ -292,6 +292,7 @@ export const planningHe: Dictionary = {
   'This workout is already on the athlete’s watch. Saving replaces it there.': 'האימון כבר נמצא בשעון של הספורטאי/ת. השמירה תחליף אותו שם.',
   'Easy / Recovery': 'קל / התאוששות',
   Intervals: 'אינטרוולים',
+  Repetitions: 'Repetitions',
   Progression: 'פרוגרשיין',
   'Long run': 'ריצה ארוכה',
   Tempo: 'טמפו',
