@@ -51,4 +51,5 @@ export const boardStudioHe: Dictionary = {
   'No targets picked: Enter picks the workout up, then click days on the board to place it.':
     'לא נבחרו יעדים: Enter ירים את האימון, ואז לוחצים על ימים בלוח כדי להניח אותו.',
   'Press / or Ctrl+K to find a workout by typing.': 'לחיצה על / או Ctrl+K פותחת חיפוש אימון בהקלדה.',
+  'Time or distance': 'זמן או מרחק',
 };

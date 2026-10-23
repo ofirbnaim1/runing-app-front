@@ -898,6 +898,15 @@ body::after {
   /* The workout in hand, on a picked free cell: a dashed ghost. */
   .g-target-ghost { display: block; padding: 4px 8px; border: 1px dashed rgba(227, 160, 255, 0.55); border-radius: var(--g-r-sm, 8px); background: rgba(227, 160, 255, 0.06); color: var(--g-text-2); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+  /* Board studio 5 (cell B): an edge in the workout's intensity, a small type tag, the hover card's parts. */
+  .g-board-cell[data-edge='hard'] { border-inline-start: 3px solid rgba(245, 199, 107, 0.85); }
+  .g-board-cell[data-edge='easy'] { border-inline-start: 3px solid rgba(196, 180, 255, 0.75); }
+  .g-board-cell[data-edge='recovery'] { border-inline-start: 3px solid rgba(140, 170, 210, 0.6); }
+  .g-type-tag.g-type-tag-sm { font-size: 12px; padding: 0 6px; line-height: 18px; }
+  .g-chip-parts { width: 100%; font-size: 12px; }
+  .g-chip-parts thead th { position: static; }
+  .g-chip-parts th, .g-chip-parts td { padding: 3px 6px; }
+
   /* The action row that is part of a card: full-width cells divided by hairlines. */
   .g-card-actions { display: flex; margin: 4px -10px -8px; border-top: 1px solid var(--g-hair); background: rgba(255, 255, 255, 0.02); border-radius: 0 0 var(--g-r-md) var(--g-r-md); overflow: hidden; }
   .g-card-actions button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 4px; border: 0; background: none; color: var(--g-text-2); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }

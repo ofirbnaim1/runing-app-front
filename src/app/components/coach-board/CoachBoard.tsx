@@ -59,6 +59,9 @@ import { BoardLibraryPanel, useLibraryLayout } from './BoardLibraryPanel';
 import { LIBRARY_PATH, libraryActionState } from '../planning/assign-athlete-link';
 import { BoardFitLens, useLensSize, type LensTable } from './BoardFitLens';
 import { BoardCommandPalette } from './BoardCommandPalette';
+import { cellSummary } from './board-cell';
+import { WorkoutTypeTag } from './LibraryRecipeCard';
+import type { AthletePaceContext } from './athlete-estimate';
 import { isPaletteShortcut, lastWeekTemplateIds, shiftCellKeys } from './command-palette';
 import { groupLensRows, lensColumns, lensFooter, lensRow, type LensRow } from './fit-lens';
 import { actualLens, type ActualLensCell } from './fit-lens-actual';
@@ -88,8 +91,6 @@ import {
 } from './board-actions';
 import { canEditAssignmentContent, replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
 import { liveWorkoutCode } from '../planning/workout-code';
-import { splitCodeTotal } from '../planning/workout-code-reading';
-import { StepsStructureBar } from '../planning/WorkoutStructureBar';
 import { applyQuickEdit, describeQuickEdit, findQuickEdit, nextQuickValue, renameForQuickEdit } from './quick-edit';
 import { useWeekAutofill } from './useWeekAutofill';
 import { ApproveBar, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
@@ -1172,6 +1173,13 @@ export function CoachBoard({
                                 athleteName={row.name}
                                 onAction={(action) => runMenuAction(action, chip.assignment)}
                                 previewEnabled={isDesktop && !isActive() && !drag}
+                                pace={athleteById.get(row.athleteId)?.pace}
+                                athleteRow={() => planRows(
+                                  (chip.assignment.resolvedSteps ?? []) as WorkoutStep[],
+                                  chip.assignment.workoutType,
+                                  [{ athleteId: row.athleteId, date: chip.date, excludeId: chip.id }],
+                                  true,
+                                )[0] ?? null}
                                 onQuickEdit={chip.date >= today && canEditAssignmentContent(chip.assignment)
                                   ? (direction) => void quickEdit(chip.assignment, direction, row.name)
                                   : undefined}
@@ -1465,6 +1473,10 @@ type BoardChipButtonProps = {
   previewEnabled: boolean;
   /** E3: "+ / −" in the preview, for an editable workout today or later. */
   onQuickEdit?: (direction: 1 | -1) => void;
+  /** The athlete's paces: the cell shows the main pace for them. */
+  pace?: AthletePaceContext;
+  /** The athlete's numbers for the hover card, computed when it opens. */
+  athleteRow?: () => LensRow | null;
 };
 
 function BoardChipButton({
@@ -1481,13 +1493,20 @@ function BoardChipButton({
   onAction,
   previewEnabled,
   onQuickEdit,
+  pace,
+  athleteRow,
 }: BoardChipButtonProps) {
   const [hovered, setHovered] = useState(false);
   const ref = useTouchDragGuard<HTMLButtonElement>(isDragging);
   const assignment = chip.assignment;
   const steps = assignment.resolvedSteps ?? [];
-  // The cell shows the code and the workout's profile; the name stays in the label and the hover preview.
-  const code = splitCodeTotal(liveWorkoutCode({ ...assignment, steps }));
+  // Board studio 5 (cell B): the type, the main block, the distance and the main pace for this athlete, and an
+  // edge in the workout's intensity. No chart: the structure is in the hover card (after half a second).
+  const summary = useMemo(
+    () => cellSummary({ steps, code: liveWorkoutCode({ ...assignment, steps }), pace, estimatedMeters: assignment.estimatedDistanceMeters }),
+    [assignment, pace, steps],
+  );
+  const type = libraryItemType({ name: assignment.name, workoutType: assignment.workoutType, steps });
   // Enter and Space open the menu through the trigger's own key handling; a click that follows
   // such a key press is skipped. Screen-reader clicks (no key press) still open it.
   const keyToggledRef = useRef(false);
@@ -1501,7 +1520,7 @@ function BoardChipButton({
   };
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
-     <HoverCard.Root open={hovered && previewEnabled && !open && !chip.pending} onOpenChange={setHovered} openDelay={350} closeDelay={80}>
+     <HoverCard.Root open={hovered && previewEnabled && !open && !chip.pending} onOpenChange={setHovered} openDelay={500} closeDelay={80}>
       <HoverCard.Trigger asChild>
       <div className="min-w-0">
       <DropdownMenuTrigger asChild>
@@ -1509,7 +1528,8 @@ function BoardChipButton({
           ref={ref}
           type="button"
           disabled={chip.pending}
-          className={`@container flex min-h-11 w-full min-w-0 select-none flex-col items-start gap-0.5 rounded-g-sm border border-g-hair bg-white/[0.04] px-2 py-1.5 text-start [-webkit-touch-callout:none] hover:border-g-hair-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${chip.movable ? 'cursor-grab active:cursor-grabbing' : ''} ${dimmed ? 'opacity-40' : ''} ${chip.pending ? 'animate-pulse' : ''}`}
+          data-edge={summary.edge}
+          className={`g-board-cell @container flex min-h-11 w-full min-w-0 select-none flex-col items-start gap-0.5 rounded-g-sm border border-g-hair bg-white/[0.04] px-2 py-1.5 text-start [-webkit-touch-callout:none] hover:border-g-hair-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${chip.movable ? 'cursor-grab active:cursor-grabbing' : ''} ${dimmed ? 'opacity-40' : ''} ${chip.pending ? 'animate-pulse' : ''}`}
           aria-label={chip.isKey ? t('{name}, {status}, key session. Open actions', { name: chip.name, status: chip.statusLabel }) : t('{name}, {status}. Open actions', { name: chip.name, status: chip.statusLabel })}
           onPointerDown={(event) => {
             // Keeps the menu from opening on press, so a press can become a drag; a click opens it.
@@ -1523,19 +1543,25 @@ function BoardChipButton({
           }}
           onContextMenu={(event) => event.preventDefault()}
         >
-          <span className="flex w-full min-w-0 items-start gap-1">
-            {chip.movable ? <GripVertical className="mt-0.5 h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
-            {code.head ? (
-              <bdi dir="ltr" className="g-num min-w-0 flex-1 truncate text-start t-small font-semibold leading-tight text-g-text" title={chip.name} data-testid="board-chip-code">
-                {code.head}
-                {code.total ? <span className="hidden font-normal text-g-muted @[10rem]:inline">{code.total}</span> : null}
-              </bdi>
-            ) : (
-              <span className="line-clamp-2 min-w-0 flex-1 break-words t-small font-semibold leading-tight text-g-text">{chip.name}</span>
-            )}
-            {chip.isKey ? <Star className="mt-0.5 h-3 w-3 shrink-0 fill-current text-partial" aria-hidden="true" /> : null}
+          <span className="flex w-full min-w-0 items-center gap-1">
+            {chip.movable ? <GripVertical className="h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
+            <WorkoutTypeTag workoutType={type} className="g-type-tag-sm" />
+            <span className="flex-1" />
+            {chip.isKey ? <Star className="h-3 w-3 shrink-0 fill-current text-partial" aria-hidden="true" /> : null}
           </span>
-          {code.head && steps.length > 0 ? <StepsStructureBar steps={steps} height={14} className="w-full" /> : null}
+          {summary.block ? (
+            <bdi dir="ltr" className="g-num block w-full min-w-0 truncate text-start t-small font-semibold leading-tight text-g-text" title={chip.name} data-testid="board-chip-code">
+              {summary.block}
+            </bdi>
+          ) : (
+            <span className="line-clamp-2 min-w-0 break-words t-small font-semibold leading-tight text-g-text">{chip.name}</span>
+          )}
+          {summary.meters != null || summary.mainPace != null ? (
+            <span className="g-num flex w-full min-w-0 items-center gap-1.5 t-caption text-g-text-2" data-testid="board-chip-numbers">
+              {summary.meters != null ? <span className="shrink-0">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
+              {summary.mainPace != null ? <span className="min-w-0 truncate text-g-muted">{formatPace(summary.mainPace)}</span> : null}
+            </span>
+          ) : null}
           <span className={`inline-flex min-w-0 items-center gap-1 t-caption font-medium ${TONE_TEXT[chip.tone]}`}>
             <span className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT[chip.tone]}`} aria-hidden="true" />
             <span className="truncate">{chip.statusLabel}</span>
@@ -1553,9 +1579,9 @@ function BoardChipButton({
           sideOffset={8}
           collisionPadding={12}
           dir="rtl"
-          className="g-solid z-[65] w-72 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
+          className="g-solid z-[65] w-80 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
         >
-          <BoardChipPreview assignment={assignment} athleteName={athleteName} statusLabel={chip.statusLabel} onQuickEdit={onQuickEdit} />
+          <BoardChipPreview assignment={assignment} athleteName={athleteName} statusLabel={chip.statusLabel} onQuickEdit={onQuickEdit} athleteRow={athleteRow?.()} />
         </HoverCard.Content>
       </HoverCard.Portal>
      </HoverCard.Root>

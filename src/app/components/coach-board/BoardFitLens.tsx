@@ -208,17 +208,17 @@ export function BoardFitLens({ tables, hint, status, lens }: BoardFitLensProps) 
   );
 }
 
-function paceLine(cell: LensCell, paced: boolean): string {
+export function paceLine(cell: LensCell, paced: boolean): string {
   return paced ? formatPace(cell.pace) : EMPTY_METRIC;
 }
 
-function extentLine(cell: LensCell): string {
+export function extentLine(cell: LensCell): string {
   if (cell.show === 'time') return formatDuration(cell.seconds);
   if (cell.show === 'distance') return cell.meters != null ? formatPlannedDistance(cell.meters / 1000) : EMPTY_METRIC;
   return '';
 }
 
-function WeekBar({ row }: { row: LensRow }) {
+export function WeekBar({ row }: { row: LensRow }) {
   const week = row.week;
   if (!week) return <span className="g-muted">{EMPTY_METRIC}</span>;
   const share = week.targetKm ? Math.min(1.25, week.afterKm / week.targetKm) : null;
