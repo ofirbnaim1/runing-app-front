@@ -31,8 +31,6 @@ export const WORKOUT_TYPE_VALUES = [
   'easy',
   'recovery',
   'long',
-  'marathon_pace',
-  'half_marathon',
   'tempo',
   'intervals',
   'repetitions',
@@ -50,8 +48,15 @@ export const LEGACY_WORKOUT_TYPE = 'other' as const;
 export type OfferedWorkoutType = (typeof WORKOUT_TYPE_VALUES)[number];
 export type WorkoutTypeValue = OfferedWorkoutType | typeof LEGACY_WORKOUT_TYPE;
 
-/** Types merged into another one: still stored on old workouts, read as their new type (threshold is tempo@T). */
-export const MERGED_WORKOUT_TYPES: Readonly<Record<string, OfferedWorkoutType>> = { threshold: 'tempo' };
+/**
+ * Types merged into another one: still stored on old workouts, read as their new type. Threshold is tempo@T;
+ * marathon and half-marathon pace are tempo@M / tempo@HM (the race pace lives in the anchor, not the type).
+ */
+export const MERGED_WORKOUT_TYPES: Readonly<Record<string, OfferedWorkoutType>> = {
+  threshold: 'tempo',
+  marathon_pace: 'tempo',
+  half_marathon: 'tempo',
+};
 
 /** A stored type as the app reads it: a merged type becomes its new one; '' for anything unknown. */
 export function normalizeWorkoutType(value: string | null | undefined): WorkoutTypeValue | '' {
@@ -65,8 +70,6 @@ export const DEFAULT_WORKOUT_TYPE_PREFIX: Readonly<Record<WorkoutTypeValue, stri
   easy: 'EASY',
   recovery: 'RCVR',
   long: 'LONG',
-  marathon_pace: 'MPCE',
-  half_marathon: 'HALF',
   tempo: 'TMPO',
   intervals: 'INTV',
   repetitions: 'REPS',
@@ -79,12 +82,14 @@ export const DEFAULT_WORKOUT_TYPE_PREFIX: Readonly<Record<WorkoutTypeValue, stri
   other: '',
 };
 
-/** The prefixes older codes were saved with (3 letters, and THRS before threshold joined tempo), so a workout keeps its type. */
+/** The prefixes older codes were saved with (3 letters, THRS/MPCE/HALF before they joined tempo), so a workout keeps its type. */
 export const LEGACY_TYPE_PREFIXES: Readonly<Record<string, OfferedWorkoutType>> = {
   EAS: 'easy',
   REC: 'recovery',
   THR: 'tempo',
   THRS: 'tempo',
+  MPCE: 'tempo',
+  HALF: 'tempo',
   INT: 'intervals',
   REP: 'repetitions',
   FRT: 'fartlek',
@@ -100,8 +105,8 @@ export const LEGACY_TYPE_PREFIXES: Readonly<Record<string, OfferedWorkoutType>> 
 // Name keywords per type, most specific first.
 const NAME_KEYWORDS: ReadonlyArray<readonly [OfferedWorkoutType, RegExp]> = [
   ['runwalk', /\brun[\s/-]*walk\b|ריצה[\s-]*הליכה/i],
-  ['half_marathon', /\bhalf[\s-]*marathon pace\b|\bhmp\b|קצב חצי/i],
-  ['marathon_pace', /\bmarathon pace\b|\bmp\b|קצב מרתון/i],
+  // Marathon and half-marathon pace work is tempo at that anchor.
+  ['tempo', /\bhalf[\s-]*marathon pace\b|\bhmp\b|קצב חצי|\bmarathon pace\b|\bmp\b|קצב מרתון/i],
   ['strides', /\bstrides?\b|\bdrills?\b|סטרייד|שיפורים|תרגילי ריצה/i],
   ['fartlek', /\bfartlek\b|פרטלק|פארטלק/i],
   ['hills', /\bhills?\b|\buphill\b|עליות|עלייה|גבעות/i],
@@ -491,10 +496,10 @@ export function liveWorkoutCode(workout: {
   if (!workout.steps || workout.steps.length === 0) return stored;
   const generated = generateWorkoutCode(workout.workoutType, workout.steps, workout.name);
   if (!stored) return generated;
-  // Codes from before the anchor and the threshold → tempo merge still count as generated, so they move to the new form.
+  // Codes from before the anchor and the threshold/MP/HM → tempo merge still count as generated, so they move to the new form.
   const head = (code: string) =>
     normalizeCodeText(code)
-      .replace(/^thrs\b/, 'tmpo')
+      .replace(/^(thrs|mpce|half)\b/, 'tmpo')
       .replace(/@[a-z0-9]+/g, '')
       .split(' ')
       .filter((part) => part && !/^~?\d+(\.\d)?km$/.test(part))

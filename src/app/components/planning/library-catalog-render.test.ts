@@ -17,9 +17,9 @@ import { WORKOUT_TYPE_VALUES } from './workout-code.ts';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
-test('the guide data covers all 15 types, the notation grammar and every intensity', () => {
+test('the guide data covers all 13 types, the notation grammar and every intensity', () => {
   assert.deepEqual([...GUIDE_TYPE_ORDER], [...WORKOUT_TYPE_VALUES]);
-  assert.equal(GUIDE_TYPE_ORDER.length, 15);
+  assert.equal(GUIDE_TYPE_ORDER.length, 13);
   for (const type of GUIDE_TYPE_ORDER) {
     assert.ok(GUIDE_TYPE_DESCRIPTIONS[type].length > 10, type);
     assert.match(guideTypeCode(type), /^[A-Z]{4}$/);
