@@ -2,7 +2,7 @@ import { useMemo, useState, type KeyboardEvent, type PointerEvent as ReactPointe
 import { AlertTriangle, Check, Minus, Pencil, Plus } from 'lucide-react';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
-import { AppSelect, GlassCard, SegmentedControl, ToneBadge } from '../glass';
+import { AppSelect, SegmentedControl, ToneBadge } from '../glass';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import {
   formatPaceInput,
@@ -13,14 +13,12 @@ import {
   type SuggestionEdit,
 } from './week-autofill.ts';
 import {
-  approvalBarText,
   ghostDetail,
   ghostLabel,
   parseHrInput,
   parseKmInput,
   qualityLine,
   warningText,
-  type ApprovalSummary,
 } from './week-autofill-view.ts';
 
 // Pieces of the board's week autofill: ghost chips, the athlete's week summary (target, meter,
@@ -370,41 +368,5 @@ export function SuggestionEditor({ athleteName, inSheet = false, targetKm, date,
         <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={save} data-testid="suggestion-save">{t('Save')}</button>
       </div>
     </div>
-  );
-}
-
-// ---- the approval bar ------------------------------------------------------------------------------
-
-export function ApproveBar({
-  summary,
-  groupScope,
-  busy,
-  onCancel,
-  onApprove,
-}: {
-  summary: ApprovalSummary;
-  groupScope: boolean;
-  busy: boolean;
-  onCancel: () => void;
-  onApprove: () => void;
-}) {
-  if (summary.withSuggestions.length === 0) return null;
-  return (
-    <GlassCard
-      padding="sm"
-      className="sticky bottom-3 z-30 flex min-w-0 flex-wrap items-center justify-between gap-3"
-      data-testid="approve-bar"
-      role="region"
-      aria-label={t('Approve suggestions')}
-    >
-      <span className="g-num min-w-0 break-words font-semibold text-g-text">{approvalBarText(summary)}</span>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <button type="button" className="g-btn" onClick={onCancel} data-testid="cancel-suggestions">{t('Cancel suggestions')}</button>
-        <button type="button" className="g-btn g-btn-accent" disabled={busy || summary.approvable.length === 0} onClick={onApprove} data-testid="approve-all">
-          <Check aria-hidden="true" />
-          {groupScope ? t('Approve group') : t('Approve all suggestions')}
-        </button>
-      </div>
-    </GlassCard>
   );
 }

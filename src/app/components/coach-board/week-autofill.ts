@@ -212,6 +212,11 @@ export type AutofillInput = {
   locks?: AthleteLocks;
   /** Assignment ids treated as not there (rebalance): their km and days are free again. */
   removableIds?: ReadonlySet<string> | readonly string[];
+  /**
+   * Days whose suggested run the coach rejected. The week is computed as if they were free and their runs are
+   * then dropped, so a rejected run is not redistributed to the other days.
+   */
+  rejectedDates?: readonly string[];
 };
 
 /** Free days of the week for new runs (R2): not past, not rest, not blocked, nothing live planned. */
@@ -276,11 +281,12 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
   const eligible = eligibleDates({ athlete, assignments, weekStart, today, ignore });
   const eligibleSet = new Set(eligible);
   const skip = new Set(locks.skipDates);
+  const rejected = new Set(input.rejectedDates ?? []);
 
   // Locked suggestions that are still valid (a free day, no duplicate slot) stay as the coach left them (R10).
   const seenSlots = new Set<string>();
   const locked = locks.runs
-    .filter((run) => eligibleSet.has(run.date) && run.km > 0)
+    .filter((run) => eligibleSet.has(run.date) && run.km > 0 && !rejected.has(run.date))
     .filter((run) => {
       const key = `${run.date}:${run.slot}`;
       if (seenSlots.has(key)) return false;
@@ -319,16 +325,18 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
     }));
   }
 
-  const suggestions = [...locked, ...generated].sort(
+  const keptGenerated = generated.filter((item) => !rejected.has(item.date));
+  const droppedByRejection = keptGenerated.length < generated.length;
+  const suggestions = [...locked, ...keptGenerated].sort(
     (a, b) => a.date.localeCompare(b.date) || slotOrder(a.slot) - slotOrder(b.slot),
   );
   if (suggestions.length > 0 && missingPace && suggestions.some((item) => item.target.mode === 'none')) warn('missing_pace');
 
   let status: AutofillStatus = 'ok';
-  if (suggestions.length === 0) status = gap >= MIN_RUN_KM ? 'no_room' : 'no_gap';
+  if (suggestions.length === 0) status = gap >= MIN_RUN_KM && !droppedByRejection ? 'no_room' : 'no_gap';
   if (status === 'no_room') warn('cannot_place');
 
-  const extension = suggestions.length === 0 && gap > 0 && gap < MIN_RUN_KM
+  const extension = suggestions.length === 0 && !droppedByRejection && gap > 0 && gap < MIN_RUN_KM
     ? pickExtension({ candidates: kept.filter(isAutofillOrigin), addKm: Math.round(gap), targetKm, today, athlete })
     : null;
 

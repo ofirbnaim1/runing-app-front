@@ -1028,6 +1028,10 @@ export interface WeekAutofillAthleteContext {
   longRunDay: number;
   easyTarget: WeekAutofillEasyTarget;
   blockedDates: Array<{ date: string; reason: AutofillBlockReason }>;
+  /** The coach rejected every suggestion of this week (suggestions panel). Omitted by older backends. */
+  rejectedAllThisWeek?: boolean;
+  /** Days of this week whose suggested run the coach rejected; nothing is suggested there. */
+  rejectedDatesThisWeek?: string[];
 }
 
 export interface WeekAutofillContextResponse {
@@ -1054,6 +1058,9 @@ export interface WeekAutofillSettingsItem {
   easyTargetMode?: AutofillEasyMode;
   easyHrLow?: number;
   easyHrHigh?: number;
+  /** Replaces this week's rejection; false + [] restores it. */
+  rejectAllThisWeek?: boolean;
+  rejectedDatesThisWeek?: string[];
 }
 
 export interface WeekAutofillSettingsRequest extends PlanningOwnershipInput {

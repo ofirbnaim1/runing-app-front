@@ -1,0 +1,312 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Check, Pencil, RotateCcw, X } from 'lucide-react';
+import { t } from '../../i18n/i18n.ts';
+import { ToneBadge } from '../glass';
+import { cn } from '../ui/utils';
+import { formatDayLabel } from '../planning/schedule-weeks';
+import type { WeekAutofillApi } from './useWeekAutofill';
+import { SuggestionEditor, WeekMeter } from './WeekAutofillParts';
+import { ghostDetail, ghostLabel, warningText } from './week-autofill-view.ts';
+import {
+  buildPanelCards,
+  cardKmLine,
+  filterPanelCards,
+  selectedIds,
+  type PanelCard,
+  type PanelFilter,
+} from './suggestions-panel.ts';
+
+// The "Suggestions" tab beside the Library (desktop) or a bottom sheet (phone): one card per athlete with
+// suggested runs to review. ✓ approves, ✕ rejects the whole week (this week only), ✎ edits the runs in place,
+// and ✕ on a run rejects that day only. Rejections are saved; "↺ Restore" brings them back.
+
+const ltrIsolate = { unicodeBidi: 'isolate' as const };
+
+type Row = { athleteId: string; name: string };
+
+export type SuggestionsPanelProps = {
+  autofill: WeekAutofillApi;
+  rows: ReadonlyArray<Row>;
+  /** The card the coach pointed at from the board (a ghost chip click): scrolled into view and highlighted. */
+  highlightedId?: string | null;
+  /** Hovering a card highlights the athlete's row on the board. */
+  onHoverAthlete?: (athleteId: string | null) => void;
+  /** Phone: inside a bottom sheet, the footer stays at the bottom of the sheet. */
+  compact?: boolean;
+};
+
+export function useSuggestionCards(autofill: WeekAutofillApi, rows: ReadonlyArray<Row>): PanelCard[] {
+  return useMemo(() => buildPanelCards(rows, autofill.results, autofill.contextByAthlete), [autofill.contextByAthlete, autofill.results, rows]);
+}
+
+export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHoverAthlete, compact = false }: SuggestionsPanelProps) {
+  const cards = useSuggestionCards(autofill, rows);
+  const [filter, setFilter] = useState<PanelFilter>('all');
+  const [picks, setPicks] = useState<Record<string, boolean>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const weekKey = autofill.context?.weekStart ?? '';
+
+  // A new week starts with the default selection and no card in edit.
+  useEffect(() => {
+    setPicks({});
+    setEditingId(null);
+  }, [weekKey]);
+
+  const shown = filterPanelCards(cards, filter);
+  const selected = selectedIds(cards, picks);
+  const selectable = cards.filter((card) => card.hasWork);
+  const busy = autofill.busyIds.length > 0;
+  const counts = {
+    all: filterPanelCards(cards, 'all').length,
+    warned: filterPanelCards(cards, 'warned').length,
+    rejected: filterPanelCards(cards, 'rejected').length,
+  };
+
+  const setAll = (value: boolean) => setPicks(Object.fromEntries(selectable.map((card) => [card.athleteId, value])));
+
+  if (!autofill.active) {
+    return (
+      <div className="flex min-w-0 flex-col items-start gap-2 p-1" data-testid="suggestions-hidden">
+        <p className="g-small g-muted m-0">{t('Suggestions are hidden on the board.')}</p>
+        <button type="button" className="g-btn g-btn-sm" onClick={() => autofill.setShow(true)}>{t('Show suggestions')}</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className={cn('flex min-w-0 flex-col gap-2', compact ? '' : 'min-h-0 flex-1')} data-testid="suggestions-panel">
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div className="g-chips min-w-0 flex-1" role="group" aria-label={t('Filter suggestions')}>
+          {(['all', 'warned', 'rejected'] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className="g-chip g-chip-sm shrink-0"
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+              data-filter={key}
+            >
+              {key === 'all' ? t('All') : key === 'warned' ? t('With a warning') : t('Rejected ones')}
+              <span className="g-num opacity-70">{counts[key]}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      {filter !== 'rejected' && selectable.length > 0 ? (
+        <div className="flex min-w-0 items-center gap-2 t-small">
+          <button type="button" className="g-btn g-btn-sm" onClick={() => setAll(true)} data-testid="suggestions-select-all">{t('Select all')}</button>
+          <button type="button" className="g-btn g-btn-sm" disabled={selected.length === 0} onClick={() => setAll(false)}>{t('Clear')}</button>
+          <span className="g-num g-muted ms-auto">{t('{selected} of {total} selected', { selected: selected.length, total: selectable.length })}</span>
+        </div>
+      ) : null}
+
+      <ul className={cn('m-0 flex min-w-0 list-none flex-col gap-2 p-0', compact ? '' : 'min-h-0 overflow-y-auto lg:max-h-[calc(100dvh-20rem)]')} data-testid="suggestion-cards">
+        {shown.length === 0 ? (
+          <li className="g-small g-muted p-2">{filter === 'rejected' ? t('Nothing was rejected this week.') : filter === 'warned' ? t('No suggestion has a warning.') : t('No suggestions left for this week.')}</li>
+        ) : shown.map((card) => (
+          <SuggestionCard
+            key={card.athleteId}
+            card={card}
+            autofill={autofill}
+            selected={selected.includes(card.athleteId)}
+            onSelect={(value) => setPicks((current) => ({ ...current, [card.athleteId]: value }))}
+            editing={editingId === card.athleteId}
+            onEdit={() => setEditingId((current) => (current === card.athleteId ? null : card.athleteId))}
+            highlighted={highlightedId === card.athleteId}
+            onHover={onHoverAthlete}
+          />
+        ))}
+      </ul>
+
+      {selectable.length > 0 ? (
+        <div className={cn('flex min-w-0 items-center gap-2 border-t border-g-hair-soft pt-2', compact ? 'sticky bottom-0 bg-g-bg/95 pb-1 backdrop-blur' : '')} data-testid="suggestions-footer">
+          <button
+            type="button"
+            className="g-btn g-btn-sm flex-1"
+            disabled={busy || selected.length === 0}
+            onClick={() => { void autofill.rejectWeeks(selected); setPicks({}); }}
+            data-testid="suggestions-reject-selected"
+          >
+            {t('Reject selected')}
+          </button>
+          <button
+            type="button"
+            className="g-btn g-btn-sm g-btn-accent flex-1"
+            disabled={busy || selected.length === 0}
+            onClick={() => void autofill.approve(selected)}
+            data-testid="suggestions-approve-selected"
+          >
+            <Check aria-hidden="true" />
+            {t('Approve selected ({count})', { count: selected.length })}
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function SuggestionCard({
+  card, autofill, selected, onSelect, editing, onEdit, highlighted, onHover,
+}: {
+  card: PanelCard;
+  autofill: WeekAutofillApi;
+  selected: boolean;
+  onSelect: (value: boolean) => void;
+  editing: boolean;
+  onEdit: () => void;
+  highlighted: boolean;
+  onHover?: (athleteId: string | null) => void;
+}) {
+  const ref = useRef<HTMLLIElement | null>(null);
+  const [editDate, setEditDate] = useState<string | null>(null);
+  const { result } = card;
+  const busy = autofill.busyIds.includes(card.athleteId);
+  const solid = result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm;
+  const extension = result.extension;
+  const dates = Array.from(new Set(result.suggestions.map((item) => item.date)));
+
+  useEffect(() => {
+    if (highlighted) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [highlighted]);
+  useEffect(() => { if (!editing) setEditDate(null); }, [editing]);
+
+  return (
+    <li
+      ref={ref}
+      className={cn('g-milky flex min-w-0 flex-col gap-2 p-3 transition-shadow', highlighted ? 'ring-2 ring-g-accent' : '', card.rejectedAll ? 'opacity-70' : '')}
+      onPointerEnter={() => onHover?.(card.athleteId)}
+      onPointerLeave={() => onHover?.(null)}
+      data-suggestion-card={card.athleteId}
+      data-highlighted={highlighted ? 'true' : 'false'}
+    >
+      <div className="flex min-w-0 items-start gap-2">
+        {card.hasWork ? (
+          <input
+            type="checkbox"
+            className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-[var(--g-accent)]"
+            checked={selected}
+            onChange={(event) => onSelect(event.target.checked)}
+            aria-label={t('Select {name}', { name: card.name })}
+          />
+        ) : null}
+        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-sm font-semibold text-g-text" title={card.name}>{card.name}</span>
+          <span className="g-num t-caption text-g-text-2">{cardKmLine(result)}</span>
+        </div>
+        {card.hasWork ? (
+          <div className="flex shrink-0 items-center gap-1">
+            <button type="button" className="g-icon-btn" aria-label={t('Approve {name}', { name: card.name })} title={t('Approve')} disabled={busy} onClick={() => void autofill.approve([card.athleteId])} data-testid="card-approve">
+              <Check aria-hidden="true" />
+            </button>
+            <button type="button" className="g-icon-btn" aria-label={t("Reject {name}'s week", { name: card.name })} title={t('Reject the week')} disabled={busy} onClick={() => void autofill.rejectWeeks([card.athleteId])} data-testid="card-reject">
+              <X aria-hidden="true" />
+            </button>
+            {result.suggestions.length > 0 ? (
+              <button type="button" className={cn('g-icon-btn', editing ? 'g-btn-accent' : '')} aria-pressed={editing} aria-label={t('Edit {name}', { name: card.name })} title={t('Edit')} onClick={onEdit} data-testid="card-edit">
+                <Pencil aria-hidden="true" />
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      {card.hasWork && result.targetKm != null ? <WeekMeter targetKm={result.targetKm} solidKm={solid} suggestedKm={result.suggestedKm + (extension ? extension.toKm - extension.fromKm : 0)} /> : null}
+
+      {card.warned ? (
+        <div className="flex min-w-0 flex-wrap gap-1" data-testid="card-warnings">
+          {result.warnings.map((item) => (
+            <ToneBadge key={item.code} tone="partial" plain className="max-w-full">
+              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+              <span className="min-w-0 break-words">{warningText(item.code)}</span>
+            </ToneBadge>
+          ))}
+        </div>
+      ) : null}
+
+      {card.hasWork && dates.length > 0 ? (
+        <ul className="m-0 flex min-w-0 list-none flex-col gap-1 p-0">
+          {dates.map((date) => {
+            const group = result.suggestions.filter((item) => item.date === date);
+            return (
+              <li key={date} className="flex min-w-0 flex-col gap-1">
+                <div className="flex min-w-0 items-center gap-2 rounded-g-sm border border-dashed border-g-hair-strong px-2 py-1">
+                  <button
+                    type="button"
+                    className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2 text-start disabled:cursor-default"
+                    disabled={!editing}
+                    onClick={() => setEditDate((current) => (current === date ? null : date))}
+                    aria-expanded={editing ? editDate === date : undefined}
+                  >
+                    <span className="t-small font-semibold text-g-text">{formatDayLabel(date)}</span>
+                    {group.map((item) => {
+                      const detail = ghostDetail(item);
+                      return (
+                        <span key={item.id} className="inline-flex min-w-0 items-center gap-1 t-caption text-g-text-2">
+                          <span className="g-num">{ghostLabel(item)}</span>
+                          {detail.slot ? <span>{detail.slot}</span> : null}
+                          {detail.target ? <span className="g-num" dir="ltr" style={ltrIsolate}>{detail.target}</span> : null}
+                        </span>
+                      );
+                    })}
+                    {editing ? <Pencil className="h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
+                  </button>
+                  <button
+                    type="button"
+                    className="g-icon-btn h-8 min-h-8 w-8 min-w-8 shrink-0"
+                    aria-label={t('Reject the run of {day}', { day: formatDayLabel(date) })}
+                    title={t('Reject this run')}
+                    disabled={busy}
+                    onClick={() => void autofill.rejectDay(card.athleteId, date)}
+                    data-testid="card-reject-run"
+                  >
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
+                {editing && editDate === date ? (
+                  <div className="rounded-g-sm border border-g-hair-soft p-2.5">
+                    <SuggestionEditor
+                      key={`${date}|${group.map((item) => `${item.slot}${item.km}`).join(',')}`}
+                      athleteName={card.name}
+                      inSheet
+                      targetKm={result.targetKm}
+                      date={date}
+                      group={group}
+                      days={autofill.moveTargets(card.athleteId, date)}
+                      onSave={(edit) => { autofill.editSuggestion(card.athleteId, edit); setEditDate(null); }}
+                      onDelete={() => { void autofill.rejectDay(card.athleteId, date); setEditDate(null); }}
+                    />
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+
+      {card.hasWork && extension && result.suggestions.length === 0 ? (
+        <span className="g-num t-caption min-w-0 break-words text-g-text-2" data-testid="card-extension">
+          {t(extension.kind === 'long' ? 'Extend the long run of {day} from {from} to {to} km' : 'Extend the run of {day} from {from} to {to} km', {
+            day: formatDayLabel(extension.date),
+            from: extension.fromKm,
+            to: extension.toKm,
+          })}
+          {extension.sent ? ` · ${t('updated on the watch too')}` : ''}
+        </span>
+      ) : null}
+
+      {card.rejectedAll || card.rejectedDates.length > 0 ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2 t-caption text-g-muted" data-testid="card-rejected">
+          <span className="min-w-0 break-words">
+            {card.rejectedAll
+              ? t('This week was rejected')
+              : t('Rejected: {days}', { days: card.rejectedDates.map((date) => formatDayLabel(date)).join(', ') })}
+          </span>
+          <button type="button" className="g-btn g-btn-sm" disabled={busy} onClick={() => void autofill.restoreRejections(card.athleteId)} data-testid="card-restore">
+            <RotateCcw aria-hidden="true" />
+            {t('Restore')}
+          </button>
+        </div>
+      ) : null}
+    </li>
+  );
+}
