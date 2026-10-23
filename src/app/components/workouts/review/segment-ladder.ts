@@ -14,6 +14,12 @@ const OUTSIDE_FULL = 20;
 const ONE_SIDED_SPAN = 30;
 
 const finite = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value);
+
+/** Metres for a pace sum: from the server's pace (measured lap distance), since actualDistanceKm is rounded to 10 m. */
+const paceMeters = (block: StepBlock): number =>
+  finite(block.actualPaceSeconds) && block.actualPaceSeconds > 0 && finite(block.actualTimeSeconds) && block.actualTimeSeconds > 0
+    ? (block.actualTimeSeconds / block.actualPaceSeconds) * 1000
+    : (block.actualDistanceKm ?? 0) * 1000;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /**
@@ -113,12 +119,13 @@ export function ladderSummary(ladder: ReadonlyArray<StepBlock>): LadderSummary {
   const inRange = judged.filter((block) => block.status === 'in_range' && !block.partial).length;
   const run = ladder.filter((block) => finite(block.actualDistanceKm) && block.actualDistanceKm > 0);
   const meters = run.reduce((sum, block) => sum + (block.actualDistanceKm ?? 0) * 1000, 0);
+  const pacedMeters = run.reduce((sum, block) => sum + paceMeters(block), 0);
   const seconds = run.every((block) => finite(block.actualTimeSeconds)) ? run.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0) : null;
   return {
     name,
     hits: judged.length > 0 ? `${inRange}/${judged.length}` : '',
     distanceKm: run.length > 0 ? meters / 1000 : null,
-    avgPace: meters > 0 && seconds != null && seconds > 0 ? paceClock(seconds / (meters / 1000)) : '',
+    avgPace: pacedMeters > 0 && seconds != null && seconds > 0 ? paceClock(seconds / (pacedMeters / 1000)) : '',
   };
 }
 
@@ -219,7 +226,7 @@ export function setPartsLabel(blocks: ReadonlyArray<StepBlock>): string {
 /** A group row's pace (total time over total distance) and heart rate (weighted by time); null when unknown. */
 export function setStats(blocks: ReadonlyArray<StepBlock>, hrOf: (block: StepBlock) => number | null): { paceSeconds: number | null; hr: number | null } {
   const run = blocks.filter((block) => block.status !== 'not_run' && finite(block.actualDistanceKm) && block.actualDistanceKm > 0 && finite(block.actualTimeSeconds));
-  const meters = run.reduce((sum, block) => sum + (block.actualDistanceKm ?? 0) * 1000, 0);
+  const meters = run.reduce((sum, block) => sum + paceMeters(block), 0);
   const seconds = run.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0);
   const withHr = run.filter((block) => finite(hrOf(block)));
   const hrSeconds = withHr.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0);
