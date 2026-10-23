@@ -20,10 +20,10 @@ test('a step ended early with the lap button reads "skipped", not just "done in 
     setLang('he');
     const { blockMark, describeBlockResult } = await server.ssrLoadModule('/src/app/components/workouts/review/ExecutionProfile.tsx');
     const skipped = block({ endedByLap: true });
-    assert.equal(describeBlockResult(skipped), 'דולג בלחיצה על כפתור ההקפה אחרי 1:25 מתוך 8:00');
+    assert.equal(describeBlockResult(skipped), 'דולג בכפתור ההקפה · 1:25 מתוך 8:00');
     assert.equal(blockMark(skipped)?.glyph, 'דולג');
     const byDistance = block({ endedByLap: true, plannedDistanceKm: 2, plannedTimeSeconds: null, actualDistanceKm: 0.5 });
-    assert.equal(describeBlockResult(byDistance), 'דולג בלחיצה על כפתור ההקפה אחרי 0.50 מתוך 2.00 ק"מ');
+    assert.equal(describeBlockResult(byDistance), 'דולג בכפתור ההקפה · 0.50 מתוך 2.00 ק"מ');
     // Cut short without the lap button (the run was stopped): still "done in part".
     assert.match(describeBlockResult(block({})), /^בוצע חלקית/);
   } finally {

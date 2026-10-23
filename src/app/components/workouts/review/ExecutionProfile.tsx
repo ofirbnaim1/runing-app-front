@@ -162,14 +162,14 @@ export function blockShortLabel(block: StepBlock): string {
   }
 }
 
-/** "Done in part · 1.9 of 5 km" (or by time for a timed step); "Skipped with Lap after 1:25 of 8:00" when the lap button ended it. */
+/** "Done in part · 1.9 of 5 km" (or by time for a timed step); "Skipped by the lap button · 1:25 of 8:00" when the lap button ended it. */
 export function describePartial(block: StepBlock): string {
   if (block.endedByLap) {
     if (block.plannedDistanceKm != null && block.actualDistanceKm != null) {
-      return t('Skipped with Lap after {done} of {total} km', { done: formatDistanceValue(block.actualDistanceKm), total: formatDistanceValue(block.plannedDistanceKm) });
+      return t('Skipped by the lap button · {done} of {total} km', { done: formatDistanceValue(block.actualDistanceKm), total: formatDistanceValue(block.plannedDistanceKm) });
     }
     if (block.plannedTimeSeconds != null && block.actualTimeSeconds != null) {
-      return t('Skipped with Lap after {done} of {total}', { done: formatDuration(block.actualTimeSeconds), total: formatDuration(block.plannedTimeSeconds) });
+      return t('Skipped by the lap button · {done} of {total}', { done: formatDuration(block.actualTimeSeconds), total: formatDuration(block.plannedTimeSeconds) });
     }
   }
   if (block.plannedDistanceKm != null && block.actualDistanceKm != null) {
@@ -559,8 +559,8 @@ function SegmentPanel({ block, stats, onPrevious, onNext }: { block: StepBlock; 
         <button type="button" className={NAV_CLASS} aria-label={t('Previous segment')} disabled={!onPrevious} onClick={onPrevious}>
           <ChevronRight aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
         </button>
-        <span className="min-w-0 text-lg font-bold text-g-text">{blockName(block)}</span>
-        <span className={cn('ms-auto t-small font-bold', blockToneClass(block))}><bdi>{result}</bdi></span>
+        <span className="shrink-0 whitespace-nowrap text-lg font-bold text-g-text">{blockName(block)}</span>
+        <span className={cn('ms-auto min-w-0 t-small font-bold', blockToneClass(block))}><bdi>{result}</bdi></span>
         <button type="button" className={NAV_CLASS} aria-label={t('Next segment')} disabled={!onNext} onClick={onNext}>
           <ChevronLeft aria-hidden="true" className="h-5 w-5" strokeWidth={2.4} />
         </button>
