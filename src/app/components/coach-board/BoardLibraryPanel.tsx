@@ -15,7 +15,7 @@ import { LibraryBrowser } from './LibraryBrowser';
 // The board's Library column (desktop): collapsed to a rail, normal, or wide with a details pane, resized by
 // dragging its edge. "Computed for" picks the athletes in focus: every workout then shows their distance and
 // main-part pace, and a Library workout dropped on one of them is scheduled for all of them.
-// With autofill suggestions on the board, a "Suggestions" tab sits beside the Library (and on the rail).
+// A "Suggestions" tab sits beside the Library (and on the rail): easy runs to fill the shown week's targets.
 
 export type SidePanelTab = 'library' | 'suggestions';
 
@@ -62,7 +62,7 @@ type BoardLibraryPanelProps = {
   onBrush?: (template: WorkoutTemplate) => void;
   brushId?: string | null;
   onCompare?: (template: WorkoutTemplate) => void;
-  /** The suggestions tab: shown while there is something to review (or a rejection to restore). */
+  /** The suggestions tab (easy runs to fill the week's targets), with the count of athletes to review. */
   suggestions?: { count: number; content: ReactNode } | null;
   tab?: SidePanelTab;
   onTabChange?: (tab: SidePanelTab) => void;

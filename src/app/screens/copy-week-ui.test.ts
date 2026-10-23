@@ -9,7 +9,7 @@ test('the week board uses Sunday-start weeks, like copy week and the coach hub',
   const scheduled = read('src/app/screens/PlanningAssignments.tsx');
 
   assert.equal(scheduled.includes('startOfIsoWeek'), false);
-  assert.match(scheduled, /return startOfWeek\(\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(linked\) \? linked : todayIsoDate\(\)\);/);
+  assert.match(scheduled, /useState\(\(\) => startOfWeek\(todayIsoDate\(\)\)\)/);
   assert.match(scheduled, /onWeekChange=\{\(next\) => \{ setWeekStart\(next\); setSelectedDate\(pickSelectedDate\(next, today\)\); \}\}/);
 });
 

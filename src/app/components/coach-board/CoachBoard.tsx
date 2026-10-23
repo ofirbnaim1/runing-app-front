@@ -157,8 +157,6 @@ export type CoachBoardProps = {
   /** "Select days" mode: tapping a day header picks the range (first and last day). */
   rangeSelection?: RangeSelection;
   onToggleRangeDay?: (date: string) => void;
-  /** Opens the board on the suggestions tab (the "suggestions ready" push). */
-  initialPanel?: 'suggestions';
 };
 
 let toastCounter = 0;
@@ -191,7 +189,6 @@ export function CoachBoard({
   onEventClick,
   rangeSelection = null,
   onToggleRangeDay,
-  initialPanel,
 }: CoachBoardProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -249,28 +246,17 @@ export function CoachBoard({
   const autofill = useWeekAutofill({
     clubId, coachEmail, weekStart, today, rows: visibleRows, assignments, onAssignmentsChange, showToast, onReload,
   });
-  // The suggestions tab beside the Library (a bottom sheet on a phone): shown while a card is left to review.
+  // The suggestions tab beside the Library (a bottom sheet on a phone): always there, so easy runs can be
+  // filled for any week the board shows.
   const suggestionCards = useSuggestionCards(autofill, visibleRows);
   const suggestionCount = panelCount(suggestionCards);
-  const hasSuggestionsTab = suggestionCards.length > 0;
-  const [sideTab, setSideTab] = useState<SidePanelTab>(initialPanel === 'suggestions' ? 'suggestions' : 'library');
+  const [sideTab, setSideTab] = useState<SidePanelTab>('library');
   const [suggestionsSheetOpen, setSuggestionsSheetOpen] = useState(false);
   const [hoveredAthleteId, setHoveredAthleteId] = useState<string | null>(null);
   const [highlightedCardId, setHighlightedCardId] = useState<string | null>(null);
-  const deepLinked = useRef(false);
-  useEffect(() => {
-    if (initialPanel !== 'suggestions' || deepLinked.current || !hasSuggestionsTab) return;
-    deepLinked.current = true;
-    if (isDesktop) {
-      setSideTab('suggestions');
-      if (!libraryLayout.open) setLibraryLayout({ ...libraryLayout, open: true });
-    } else {
-      setSuggestionsSheetOpen(true);
-    }
-  }, [hasSuggestionsTab, initialPanel, isDesktop, libraryLayout, setLibraryLayout]);
   const pointAtCard = (athleteId: string) => {
     setHighlightedCardId(athleteId);
-    if (isDesktop && hasSuggestionsTab) setSideTab('suggestions');
+    if (isDesktop) setSideTab('suggestions');
   };
   const toggleRestDay = useCallback(async (athleteId: string, date: string, rest: boolean) => {
     const ok = await autofill.setRestDay(athleteId, date, rest);
@@ -833,12 +819,10 @@ export function CoachBoard({
           onToggleRestDay={(athleteId, date, rest) => void toggleRestDay(athleteId, date, rest)}
           footer={(
             <div className="flex w-full min-w-0 flex-col gap-2">
-              {hasSuggestionsTab ? (
-                <button type="button" className="g-btn g-btn-accent w-full" onClick={() => setSuggestionsSheetOpen(true)} data-testid="open-suggestions-sheet">
-                  <Sparkles aria-hidden="true" />
-                  {suggestionCount > 0 ? t('Suggestions ({count})', { count: suggestionCount }) : t('Suggestions')}
-                </button>
-              ) : null}
+              <button type="button" className={cn('g-btn w-full', suggestionCount > 0 ? 'g-btn-accent' : '')} onClick={() => setSuggestionsSheetOpen(true)} data-testid="open-suggestions-sheet">
+                <Sparkles aria-hidden="true" />
+                {suggestionCount > 0 ? t('Suggestions ({count})', { count: suggestionCount }) : t('Suggestions')}
+              </button>
               <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} className="w-full" />
             </div>
           )}
@@ -1089,12 +1073,12 @@ export function CoachBoard({
           onBrush={toggleBrush}
           brushId={brush?.templateId ?? null}
           onCompare={(template) => setCompareId(template.templateId)}
-          suggestions={hasSuggestionsTab ? {
+          suggestions={{
             count: suggestionCount,
             content: (
               <SuggestionsPanel autofill={autofill} rows={visibleRows} highlightedId={highlightedCardId} onHoverAthlete={setHoveredAthleteId} />
             ),
-          } : null}
+          }}
           tab={sideTab}
           onTabChange={setSideTab}
         />
@@ -1236,7 +1220,7 @@ export function CoachBoard({
 
       {!isDesktop ? (
         <BottomSheet
-          open={suggestionsSheetOpen && hasSuggestionsTab}
+          open={suggestionsSheetOpen}
           onOpenChange={setSuggestionsSheetOpen}
           title={t('Suggestions for this week')}
           size="lg"

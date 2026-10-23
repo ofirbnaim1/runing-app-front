@@ -75,15 +75,13 @@ test('approval: per row, per card or the selected cards, one call, a toast with 
   assert.match(newFiles.panelModel, /return card\.hasWork && !card\.warned;/);
 });
 
-test('the suggestions tab: beside the Library, on the rail with a count, and a bottom sheet on a phone', () => {
+test('the suggestions tab: always beside the Library, on the rail with a count, and a bottom sheet on a phone', () => {
   assert.match(library, /role="tablist"/);
   assert.match(library, /data-testid="coach-board-suggestions-rail"/);
-  assert.match(board, /suggestions=\{hasSuggestionsTab \? \{/);
+  // Always there, for any week the board shows (no weekly push).
+  assert.match(board, /suggestions=\{\{\s*count: suggestionCount/);
   assert.match(board, /data-testid="suggestions-sheet"/);
   assert.match(board, /<SuggestionsPanel autofill=\{autofill\} rows=\{visibleRows\} compact \/>/);
-  // The push deep link opens the tab (desktop) or the sheet (phone).
-  assert.match(board, /initialPanel !== 'suggestions'/);
-  assert.match(read('src/app/screens/PlanningAssignments.tsx'), /searchParams\.get\('panel'\) === 'suggestions'/);
 });
 
 test('rejections: the week, one day (also from the ghost chip), restore, and the board highlights', () => {
