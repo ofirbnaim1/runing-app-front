@@ -1,0 +1,322 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ltr, t, tn } from '../../i18n/i18n.ts';
+import { assignWorkoutTemplate, cancelAssignment, sendGarminPending } from '../../api/coach';
+import { toApiError } from '../../api/client';
+import type { AssignedWorkout, AssignmentAthleteAdjustment, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
+import { cn } from '../ui/utils';
+import { formatWeekRange } from '../planning/assignment-board';
+import { shiftWeeks } from '../planning/schedule-weeks';
+import { toPlanSteps } from '../planning/workout-builder-state';
+import { liveWorkoutCode } from '../planning/workout-code';
+import type { CoachBoardAthlete } from './board-grid';
+import { createPendingAssignment, removeAssignments, resolvePending } from './board-drop';
+import { applySendResults, mergeSendResponse, shouldContinueSending, type SendRunState } from './garmin-bulk';
+import { AssignFlowLibrary } from './AssignFlowLibrary';
+import { AssignFlowReview, type ReviewAthlete } from './AssignFlowReview';
+import { AssignFlowDate } from './AssignFlowDate';
+import {
+  adjustedCode,
+  adjustedName,
+  applyAdjustment,
+  chipTag,
+  editableShape,
+  lastUseByTemplate,
+  referencePace,
+  weekQuality,
+  type AdjustmentFields,
+  type PendingEntry,
+} from './assign-flow';
+
+// The assign flow (desktop): a full screen over the board in three steps — pick a Library workout, check the
+// athletes and their paces (✎ gives one athlete their own version), pick the day. Saved workouts wait as
+// pending; they go to Garmin together, for any number of weeks, from step 3 (or later from the board).
+
+type AssignmentsUpdater = (updater: (current: AssignedWorkout[]) => AssignedWorkout[]) => void;
+type WeekPlan = { targetKm: number | null; plannedQualityKm: number; plannedAutofillKm: number; unplannedKm: number };
+
+export type AssignFlowProps = {
+  owner: { clubId: string; coachEmail: string };
+  weekStart: string;
+  today: string;
+  onWeekChange: (weekStart: string) => void;
+  athletes: ReadonlyArray<CoachBoardAthlete>;
+  groups: ReadonlyArray<{ groupId: string; name: string; memberAthleteIds?: ReadonlyArray<string> }>;
+  assignments: AssignedWorkout[];
+  onAssignmentsChange: AssignmentsUpdater;
+  templates: ReadonlyArray<WorkoutTemplate>;
+  folders: WorkoutTemplateFolder[];
+  onFoldersChange: (updater: (current: WorkoutTemplateFolder[]) => WorkoutTemplateFolder[]) => void;
+  favorites: ReadonlySet<string>;
+  onToggleFavorite: (templateId: string) => void;
+  onUsed: (templateId: string) => void;
+  weekPlan: (athleteId: string) => WeekPlan | null | undefined;
+  onNewWorkout: () => void;
+  notify: (message: string, tone: 'success' | 'error') => void;
+  onClose: () => void;
+};
+
+type Step = 1 | 2 | 3;
+
+export function AssignFlow({
+  owner, weekStart, today, onWeekChange, athletes, groups, assignments, onAssignmentsChange, templates, folders, onFoldersChange,
+  favorites, onToggleFavorite, onUsed, weekPlan, onNewWorkout, notify, onClose,
+}: AssignFlowProps) {
+  const [step, setStep] = useState<Step>(1);
+  const [movedFolders, setMovedFolders] = useState<ReadonlyMap<string, string>>(new Map());
+  const [selectedId, setSelectedId] = useState('');
+  const [checked, setChecked] = useState<Set<string>>(() => new Set(athletes.map((athlete) => athlete.athleteId)));
+  const [adjustments, setAdjustments] = useState<Map<string, AdjustmentFields>>(new Map());
+  const [dayForAll, setDayForAll] = useState('');
+  const [overrides, setOverrides] = useState<Map<string, string>>(new Map());
+  const [saving, setSaving] = useState(false);
+  const [pending, setPending] = useState<PendingEntry[]>([]);
+  const [sending, setSending] = useState(false);
+
+  const library = useMemo(
+    () => templates
+      .filter((template) => template.status !== 'archived')
+      .map((template) => (movedFolders.has(template.templateId) ? { ...template, folderId: movedFolders.get(template.templateId) } : template)),
+    [movedFolders, templates],
+  );
+  const template = library.find((item) => item.templateId === selectedId) ?? null;
+  const lastUse = useMemo(() => lastUseByTemplate(assignments), [assignments]);
+  const reference = useMemo(() => referencePace(athletes), [athletes]);
+
+  // Another week: the days of the old one no longer apply.
+  useEffect(() => { setDayForAll(''); setOverrides(new Map()); }, [weekStart]);
+
+  const reviewAthletes = useMemo<ReviewAthlete[]>(() => athletes.map((athlete) => {
+    const week = weekPlan(athlete.athleteId);
+    return {
+      athleteId: athlete.athleteId,
+      name: athlete.name,
+      pace: athlete.pace,
+      weekKm: week ? Math.round((week.plannedQualityKm + week.plannedAutofillKm + week.unplannedKm) * 10) / 10 : null,
+      targetKm: week?.targetKm ?? null,
+      quality: weekQuality(assignments, athlete.athleteId, weekStart),
+    };
+  }), [assignments, athletes, weekPlan, weekStart]);
+
+  const chosen = athletes.filter((athlete) => checked.has(athlete.athleteId));
+  const dateOf = (athleteId: string) => overrides.get(athleteId) ?? dayForAll;
+
+  const pick = (next: WorkoutTemplate) => {
+    if (next.templateId !== selectedId) setAdjustments(new Map());
+    setSelectedId(next.templateId);
+  };
+
+  const resetForNext = () => {
+    setSelectedId('');
+    setAdjustments(new Map());
+    setOverrides(new Map());
+    setDayForAll('');
+    setChecked(new Set(athletes.map((athlete) => athlete.athleteId)));
+    setStep(1);
+  };
+
+  const save = async (andNext: boolean) => {
+    if (!template) return;
+    const targets = chosen.filter((athlete) => dateOf(athlete.athleteId) >= today);
+    if (targets.length === 0) return;
+    const byDate = new Map<string, string[]>();
+    targets.forEach((athlete) => {
+      const date = dateOf(athlete.athleteId);
+      byDate.set(date, [...(byDate.get(date) ?? []), athlete.athleteId]);
+    });
+    const shape = editableShape(template.steps);
+    const requests = [...byDate.entries()].map(([date, ids]) => ({
+      date,
+      ids,
+      adjustments: ids.flatMap((id): AssignmentAthleteAdjustment[] => {
+        const fields = adjustments.get(id);
+        if (!fields) return [];
+        const steps = applyAdjustment(template.steps, fields);
+        return [{ athleteId: id, name: adjustedName(template.name, shape, fields), code: adjustedCode(template, steps), steps: toPlanSteps(steps) }];
+      }),
+    }));
+    setSaving(true);
+    onUsed(template.templateId);
+    const pendingSets = requests.map((request) => request.ids
+      .map((athleteId) => createPendingAssignment({ templateId: template.templateId, name: template.name, athleteId, date: request.date })));
+    onAssignmentsChange((current) => [...current, ...(pendingSets.flat() as unknown as AssignedWorkout[])]);
+    const results = await Promise.allSettled(requests.map((request) => assignWorkoutTemplate(template.templateId, {
+      ...owner,
+      scheduledDate: request.date,
+      ...(request.ids.length > 1 ? { athleteIds: request.ids } : { athleteId: request.ids[0] }),
+      ...(request.adjustments.length ? { adjustments: request.adjustments } : {}),
+    })));
+    const createdSets = results.map((result) => (result.status === 'fulfilled' ? result.value.items ?? [] : []));
+    onAssignmentsChange((current) => pendingSets.reduce(
+      (list, pendings, index) => pendings.reduce((acc, item, i) => resolvePending(acc, item.assignedWorkoutId, i === 0 ? createdSets[index] : []), list),
+      current,
+    ));
+    const created = createdSets.flat();
+    setPending((current) => [...current, ...created.map((item) => ({
+      assignedWorkoutId: item.assignedWorkoutId,
+      athleteId: item.athleteId,
+      athleteEmail: item.athleteEmail,
+      date: item.scheduledDate.slice(0, 10),
+      name: item.name,
+      weekStart,
+    }))]);
+    setSaving(false);
+    const failure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
+    if (failure && created.length === 0) {
+      notify(t('Could not schedule: {message}', { message: toApiError(failure.reason).message }), 'error');
+      return;
+    }
+    if (failure) {
+      notify(t('{count} scheduled, {failed} failed: {message}', { count: created.length, failed: targets.length - created.length, message: toApiError(failure.reason).message }), 'error');
+    } else {
+      notify(t('{name} scheduled for {count} athletes · waiting to be sent to Garmin', { name: template.name, count: created.length }), 'success');
+    }
+    if (andNext) resetForNext();
+    else onClose();
+  };
+
+  const cancelPending = async (entry: PendingEntry) => {
+    try {
+      await cancelAssignment(entry.assignedWorkoutId, owner);
+      setPending((current) => current.filter((item) => item.assignedWorkoutId !== entry.assignedWorkoutId));
+      onAssignmentsChange((current) => removeAssignments(current, [entry.assignedWorkoutId]));
+    } catch (err) {
+      notify(t('Could not cancel: {message}', { message: toApiError(err).message }), 'error');
+    }
+  };
+
+  const sendToGarmin = async () => {
+    if (pending.length === 0) return;
+    const dates = pending.map((entry) => entry.date).sort();
+    const emails = [...new Set(pending.map((entry) => entry.athleteEmail).filter(Boolean))];
+    setSending(true);
+    let state: SendRunState = { results: [], skippedItems: [], remaining: 0 };
+    const tried = new Set<string>();
+    try {
+      for (let round = 0; round < 50; round += 1) {
+        const response = await sendGarminPending({ fromDate: dates[0], toDate: dates.at(-1), athleteEmails: emails });
+        state = mergeSendResponse(state, response);
+        const batch = response.results ?? [];
+        const earlier = new Set(tried);
+        batch.forEach((item) => tried.add(item.assignedWorkoutId));
+        onAssignmentsChange((current) => applySendResults(current, batch, new Date().toISOString()));
+        if (!shouldContinueSending(response, earlier)) break;
+      }
+    } catch (err) {
+      notify(t('Could not send to Garmin: {message}', { message: toApiError(err).message }), 'error');
+    }
+    const sent = new Set(state.results.filter((result) => result.ok).map((result) => result.assignedWorkoutId));
+    const failed = state.results.filter((result) => !result.ok).length;
+    setPending((current) => current.filter((entry) => !sent.has(entry.assignedWorkoutId)));
+    setSending(false);
+    if (sent.size > 0 || failed > 0) {
+      notify(failed > 0
+        ? t('{sent} sent to Garmin, {failed} failed', { sent: sent.size, failed })
+        : tn(sent.size, '{count} workout sent to Garmin', '{count} workouts sent to Garmin'), failed > 0 ? 'error' : 'success');
+    }
+  };
+
+  const steps: Array<{ key: Step; label: string; done: string }> = [
+    { key: 1, label: t('Choose a workout'), done: template?.name ?? '' },
+    { key: 2, label: t('Paces and athletes'), done: tn(checked.size, '{count} athlete', '{count} athletes') },
+    { key: 3, label: t('Day and schedule'), done: '' },
+  ];
+  const canOpen = (key: Step) => key === 1 || (key === 2 && Boolean(template)) || (key === 3 && Boolean(template) && checked.size > 0);
+
+  return (
+    <div className="g-af-shell" role="dialog" aria-modal="true" aria-label={t('Schedule a workout')} data-testid="assign-flow">
+      <header className="g-af-header">
+        <div className="g-af-title">
+          <h1>{t('Schedule a workout')}</h1>
+          <div className="g-af-week" role="group" aria-label={t('Week')}>
+            <button type="button" onClick={() => onWeekChange(shiftWeeks(weekStart, -1))} aria-label={t('Previous week')}><ChevronRight size={15} /></button>
+            <span>{t('Week {range}', { range: ltr(formatWeekRange(weekStart)) })}</span>
+            <button type="button" onClick={() => onWeekChange(shiftWeeks(weekStart, 1))} aria-label={t('Next week')}><ChevronLeft size={15} /></button>
+          </div>
+        </div>
+        <ol className="g-af-stepper-bar">
+          {steps.map((item, index) => {
+            const state = item.key === step ? 'current' : item.key < step ? 'done' : 'next';
+            return (
+              <li key={item.key} className={cn('g-af-step', `is-${state}`)}>
+                {index > 0 ? <ChevronLeft size={14} className="g-af-step-sep" aria-hidden="true" /> : null}
+                <button type="button" disabled={!canOpen(item.key)} onClick={() => setStep(item.key)} aria-current={state === 'current' ? 'step' : undefined}>
+                  <span className="g-af-step-dot">{state === 'done' ? <Check size={13} /> : item.key}</span>
+                  <span className="g-af-step-text">
+                    <b>{item.label}</b>
+                    {state === 'done' && item.done ? <small>{item.done}</small> : null}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+        <button type="button" className="g-btn g-btn-sm" onClick={onClose} data-testid="assign-flow-close"><X size={15} />{t('Close')}</button>
+      </header>
+
+      <main className="g-af-body">
+        {step === 1 ? (
+          <AssignFlowLibrary
+            owner={owner}
+            folders={folders}
+            onFoldersChange={onFoldersChange}
+            templates={library}
+            onTemplateMoved={(templateId, folderId) => setMovedFolders((current) => new Map(current).set(templateId, folderId))}
+            lastUse={lastUse}
+            referencePace={reference}
+            favorites={favorites}
+            onToggleFavorite={onToggleFavorite}
+            selectedId={selectedId}
+            onSelect={pick}
+            onContinue={(next) => { pick(next); setStep(2); }}
+            onNewWorkout={onNewWorkout}
+            notify={notify}
+          />
+        ) : null}
+        {step === 2 && template ? (
+          <AssignFlowReview
+            template={template}
+            athletes={reviewAthletes}
+            groups={groups}
+            checked={checked}
+            onCheckedChange={setChecked}
+            adjustments={adjustments}
+            onAdjust={(athleteId, fields) => setAdjustments((current) => {
+              const next = new Map(current);
+              if (fields) next.set(athleteId, fields); else next.delete(athleteId);
+              return next;
+            })}
+            onReplaceWorkout={() => setStep(1)}
+            onBack={() => setStep(1)}
+            onContinue={() => setStep(3)}
+          />
+        ) : null}
+        {step === 3 && template ? (
+          <AssignFlowDate
+            weekStart={weekStart}
+            today={today}
+            athletes={chosen}
+            assignments={assignments}
+            workoutType={template.workoutType}
+            chipLabel={chipTag({ code: liveWorkoutCode(template), name: template.name })}
+            dayForAll={dayForAll}
+            onDayForAll={(date) => setDayForAll(date)}
+            overrides={overrides}
+            onOverride={(athleteId, date) => setOverrides((current) => {
+              const next = new Map(current);
+              if (date) next.set(athleteId, date); else next.delete(athleteId);
+              return next;
+            })}
+            saving={saving}
+            onSave={(andNext) => void save(andNext)}
+            onBack={() => setStep(2)}
+            pending={pending}
+            onCancelPending={(entry) => void cancelPending(entry)}
+            sending={sending}
+            onSendGarmin={() => void sendToGarmin()}
+          />
+        ) : null}
+      </main>
+    </div>
+  );
+}
