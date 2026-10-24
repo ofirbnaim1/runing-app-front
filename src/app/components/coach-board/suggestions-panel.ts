@@ -1,6 +1,7 @@
 import { t } from '../../i18n/i18n.ts';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
 import type { AutofillResult } from './week-autofill.ts';
+import { hasApprovable, racesMissingGoal } from './week-autofill-view.ts';
 
 // The suggestions panel beside the Library (pure, tested in suggestions-panel.test.ts): one card per athlete
 // with something to review, the filter chips, and which cards start selected.
@@ -18,6 +19,8 @@ export type PanelCard = {
   rejectedAll: boolean;
   /** Days whose run was rejected. */
   rejectedDates: string[];
+  /** Races that still need a goal time (or a distance) before a plan can be offered. */
+  missingGoal: boolean;
 };
 
 type Row = { athleteId: string; name: string };
@@ -34,9 +37,10 @@ export function buildPanelCards(
     const context = contexts.get(row.athleteId);
     const rejectedAll = context?.rejectedAllThisWeek ?? false;
     const rejectedDates = context?.rejectedDatesThisWeek ?? [];
-    const hasWork = !rejectedAll && (result.suggestions.length > 0 || result.extension != null);
-    if (!hasWork && !rejectedAll && rejectedDates.length === 0) return;
-    cards.push({ athleteId: row.athleteId, name: row.name, result, hasWork, warned: hasWork && result.warnings.length > 0, rejectedAll, rejectedDates });
+    const hasWork = !rejectedAll && (hasApprovable(result) || result.extension != null);
+    const missingGoal = !rejectedAll && racesMissingGoal(result).length > 0;
+    if (!hasWork && !missingGoal && !rejectedAll && rejectedDates.length === 0) return;
+    cards.push({ athleteId: row.athleteId, name: row.name, result, hasWork, warned: hasWork && result.warnings.length > 0, rejectedAll, rejectedDates, missingGoal });
   });
   return cards;
 }
@@ -44,7 +48,7 @@ export function buildPanelCards(
 export function filterPanelCards(cards: readonly PanelCard[], filter: PanelFilter): PanelCard[] {
   if (filter === 'warned') return cards.filter((card) => card.warned);
   if (filter === 'rejected') return cards.filter((card) => card.rejectedAll || card.rejectedDates.length > 0);
-  return cards.filter((card) => card.hasWork);
+  return cards.filter((card) => card.hasWork || card.missingGoal);
 }
 
 /** Warned athletes are not selected until the coach picks them (or "Select all"). */
@@ -66,10 +70,14 @@ function round(km: number): number {
   return Math.round(km * 10) / 10;
 }
 
-/** "62 מתוך 80 · מוצעים 18". */
+/** "62 מתוך 80 · מוצעים 18 · תחרות 10.2". */
 export function cardKmLine(result: AutofillResult): string {
   const solid = round(result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm);
   const suggested = round(result.suggestedKm + (result.extension ? result.extension.toKm - result.extension.fromKm : 0));
+  const race = round(result.raceKm ?? 0);
   const head = result.targetKm != null ? t('{planned} of {target}', { planned: solid, target: result.targetKm }) : String(solid);
-  return suggested > 0 ? `${head} · ${t('suggested {km}', { km: suggested })}` : head;
+  const parts = [head];
+  if (suggested > 0) parts.push(t('suggested {km}', { km: suggested }));
+  if (race > 0) parts.push(t('race {km}', { km: race }));
+  return parts.join(' · ');
 }

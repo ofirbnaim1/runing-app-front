@@ -21,6 +21,8 @@ const result = (id: string, suggestedKm: number, warnings: AutofillResult['warni
   warnings,
   unbalanced: false,
   removableIds: [],
+  racePlans: [],
+  raceKm: 0,
 });
 
 const ctx = (extra: Partial<WeekAutofillAthleteContext> = {}): WeekAutofillAthleteContext => ({

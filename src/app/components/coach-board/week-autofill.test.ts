@@ -396,3 +396,34 @@ test('a rejected day drops only its run: the other runs stay as they were and it
   assert.deepEqual(all.warnings, []);
   assert.equal(all.extension, null);
 });
+
+const raceBlock = (index: number, extra: Record<string, unknown> = {}) => ({
+  date: day(index), reason: 'race', eventId: 'r1', title: 'מרוץ', distanceKm: 10, goalTime: '45:00', ...extra,
+});
+
+test('race day: the race and its warm-up count toward the weekly target, and nothing else is suggested that day', () => {
+  const result = run({ athlete: { targetKm: 60, blockedDates: [raceBlock(5)] }, assignments: [quality(1, 10)] });
+  assert.equal(result.racePlans.length, 1);
+  assert.equal(result.raceKm, 13.6);
+  assert.equal(byDate(result, day(5)).length, 0);
+  assert.ok(Math.abs(total(result) + 10 + 13.6 - 60) <= 1, `${total(result)}`);
+});
+
+test('race day: a race without a goal still counts its distance; a rejected day counts the race only', () => {
+  const noGoal = run({ athlete: { targetKm: 60, blockedDates: [raceBlock(5, { goalTime: null })] } });
+  assert.equal(noGoal.racePlans[0].status, 'missing_goal');
+  assert.equal(noGoal.raceKm, 10.2);
+  const rejected = computeWeekAutofill({
+    athlete: athlete({ targetKm: 60, blockedDates: [raceBlock(5)] }), assignments: [], weekStart: WEEK, today: WEEK, rejectedDates: [day(5)],
+  });
+  assert.equal(rejected.racePlans.length, 0);
+  assert.equal(rejected.raceKm, 10.2);
+});
+
+test('race day: an approved race on the board counts as planned, not again as a race plan', () => {
+  const approved = quality(5, 10.2, { workoutType: 'race', code: 'RACE · 10K · 45:00' });
+  const result = run({ athlete: { targetKm: 60, blockedDates: [raceBlock(5)] }, assignments: [approved] });
+  assert.equal(result.racePlans.length, 0);
+  assert.equal(result.raceKm, 0);
+  assert.notEqual(result.extension?.assignmentId, approved.assignedWorkoutId);
+});

@@ -97,6 +97,7 @@ import { liveWorkoutCode } from '../planning/workout-code';
 import { applyQuickEdit, describeQuickEdit, findQuickEdit, nextQuickValue, renameForQuickEdit } from './quick-edit';
 import { useWeekAutofill } from './useWeekAutofill';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
+import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
 import { ghostLabel } from './week-autofill-view.ts';
 import { dayIndex } from './week-autofill.ts';
@@ -241,6 +242,7 @@ export function CoachBoard({
   const visibleRows = useMemo(() => filterRowsByName(board.rows, search), [board.rows, search]);
   // Week autofill: ghost suggestions, the week summary per athlete, approval. Only the coach's approval saves.
   const [editing, setEditing] = useState<{ athleteId: string; date: string } | null>(null);
+  const [raceEditing, setRaceEditing] = useState<{ athleteId: string; date: string } | null>(null);
   const [targetsOpen, setTargetsOpen] = useState(false);
   const athleteName = useCallback(
     (athleteId: string) => athletes.find((athlete) => athlete.athleteId === athleteId)?.name ?? t('the athlete'),
@@ -268,8 +270,15 @@ export function CoachBoard({
   const notifyFlow = useCallback((message: string, tone: 'success' | 'error') => showToast({ message, tone }), [showToast]);
   const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
   const autofill = useWeekAutofill({
-    clubId, coachEmail, weekStart, today, rows: visibleRows, assignments, onAssignmentsChange, showToast, onReload,
+    clubId, coachEmail, weekStart, today, rows: visibleRows, assignments, onAssignmentsChange, showToast, onReload, events,
   });
+  /** A race's goal time or distance is added in the race's own dialog. */
+  const openRaceEvent = onEventClick
+    ? (eventId: string) => {
+      const event = events.find((item) => item.eventId === eventId);
+      if (event) onEventClick(event);
+    }
+    : undefined;
   // The suggestions tab beside the Library (a bottom sheet on a phone): always there, so easy runs can be
   // filled for any week the board shows.
   const suggestionCards = useSuggestionCards(autofill, visibleRows);
@@ -993,6 +1002,25 @@ export function CoachBoard({
     );
   };
 
+  const racePlanAt = (cell: { athleteId: string; date: string }) => autofill.raceGhosts.get(boardCellKey(cell.athleteId, cell.date));
+  const renderRaceEditor = (athleteId: string, date: string, inSheet = false) => {
+    const plan = racePlanAt({ athleteId, date });
+    if (!plan || plan.status !== 'ok') return null;
+    return (
+      <RaceDayEditor
+        key={`${athleteId}|${date}|${plan.goalSeconds}|${plan.segments.map((item) => `${item.distanceKm}@${item.paceSeconds}`).join(',')}`}
+        plan={plan}
+        edit={autofill.raceEditOf(athleteId, date)}
+        athleteName={athleteName(athleteId)}
+        inSheet={inSheet}
+        busy={autofill.busyIds.includes(athleteId)}
+        onChange={(edit) => { autofill.editRacePlan(athleteId, date, edit); setRaceEditing(null); }}
+        onApprove={(plan) => { setRaceEditing(null); void autofill.approveRace(athleteId, plan); }}
+        onReject={() => { setRaceEditing(null); void autofill.rejectDay(athleteId, date); }}
+      />
+    );
+  };
+
   const assignFlow = (
     <AssignFlow
       layout="page"
@@ -1098,6 +1126,8 @@ export function CoachBoard({
           onToggleKey={onToggleKey}
           autofill={autofill}
           onEditGhost={(athleteId, date) => setEditing({ athleteId, date })}
+          onEditRace={(athleteId, date) => setRaceEditing({ athleteId, date })}
+          onRaceEvent={openRaceEvent}
           onToggleRestDay={(athleteId, date, rest) => void toggleRestDay(athleteId, date, rest)}
           picked={dayPicked}
           onTogglePick={toggleDayPick}
@@ -1270,6 +1300,38 @@ export function CoachBoard({
                                   : undefined}
                               />
                             ))}
+                            {(() => {
+                              const plan = racePlanAt(cell);
+                              if (!plan) return null;
+                              if (plan.status !== 'ok') return <RaceGoalMarker plan={plan} onAddGoal={openRaceEvent ? () => openRaceEvent(plan.eventId) : undefined} />;
+                              const chip = (
+                                <RaceGhostChip
+                                  plan={plan}
+                                  athleteName={row.name}
+                                  onClick={() => { pointAtCard(cell.athleteId); setRaceEditing({ athleteId: cell.athleteId, date: cell.date }); }}
+                                />
+                              );
+                              if (!isDesktop) return chip;
+                              return (
+                                <Popover.Root open={raceEditing?.athleteId === cell.athleteId && raceEditing.date === cell.date} onOpenChange={(open) => { if (!open) setRaceEditing(null); }}>
+                                  <Popover.Anchor asChild>
+                                    <div className="min-w-0" data-race-cell={key}>{chip}</div>
+                                  </Popover.Anchor>
+                                  <Popover.Portal>
+                                    <Popover.Content
+                                      side="bottom"
+                                      align="center"
+                                      sideOffset={8}
+                                      collisionPadding={12}
+                                      dir="rtl"
+                                      className="g-solid z-[65] w-[24rem] max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
+                                    >
+                                      {renderRaceEditor(cell.athleteId, cell.date)}
+                                    </Popover.Content>
+                                  </Popover.Portal>
+                                </Popover.Root>
+                              );
+                            })()}
                             {cellGhosts.length > 0 ? (
                               <Popover.Root open={editing?.athleteId === cell.athleteId && editing.date === cell.date} onOpenChange={(open) => { if (!open) setEditing(null); }}>
                                 <Popover.Anchor asChild>
@@ -1386,7 +1448,7 @@ export function CoachBoard({
           suggestions={{
             count: suggestionCount,
             content: (
-              <SuggestionsPanel autofill={autofill} rows={visibleRows} highlightedId={highlightedCardId} onHoverAthlete={setHoveredAthleteId} />
+              <SuggestionsPanel autofill={autofill} rows={visibleRows} highlightedId={highlightedCardId} onHoverAthlete={setHoveredAthleteId} onRaceEvent={openRaceEvent} />
             ),
           }}
           tab={sideTab}
@@ -1544,13 +1606,25 @@ export function CoachBoard({
 
       {!isDesktop ? (
         <BottomSheet
+          open={raceEditing !== null && racePlanAt(raceEditing)?.status === 'ok'}
+          onOpenChange={(open) => { if (!open) setRaceEditing(null); }}
+          title={t('Race-day plan')}
+          size="md"
+          data-testid="race-editor-sheet"
+        >
+          {raceEditing ? renderRaceEditor(raceEditing.athleteId, raceEditing.date, true) : null}
+        </BottomSheet>
+      ) : null}
+
+      {!isDesktop ? (
+        <BottomSheet
           open={suggestionsSheetOpen}
           onOpenChange={setSuggestionsSheetOpen}
           title={t('Suggestions for this week')}
           size="lg"
           data-testid="suggestions-sheet"
         >
-          <SuggestionsPanel autofill={autofill} rows={visibleRows} compact />
+          <SuggestionsPanel autofill={autofill} rows={visibleRows} compact onRaceEvent={openRaceEvent} />
         </BottomSheet>
       ) : null}
 

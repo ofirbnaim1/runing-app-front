@@ -4,6 +4,7 @@ import { applyWeekAutofill, cancelAssignmentBatch, getWeekAutofillContext, saveW
 import type {
   AssignedWorkout,
   WeekAutofillAthleteContext,
+  WeekAutofillBlockedDate,
   WeekAutofillContextResponse,
   WeekAutofillSettingsItem,
 } from '../../api/planning-contracts';
@@ -13,6 +14,8 @@ import { formatDayLabel } from '../planning/schedule-weeks';
 import { assignmentContentPayload } from './board-actions';
 import { boardCellKey } from './board-grid';
 import type { BoardToastState } from './BoardToast';
+import type { CalendarEvent } from '../../api/range-events-contracts';
+import { raceDayKm, toRaceApplyRuns, type RaceDayEdit, type RaceDayPlan } from './race-plan.ts';
 import {
   EMPTY_LOCKS,
   applySuggestionEdit,
@@ -23,6 +26,7 @@ import {
   weekDates,
   dayIndex,
   eligibleDates,
+  resolveEasyTarget,
   extensionContentPayload,
   type AthleteLocks,
   type AutofillResult,
@@ -73,9 +77,38 @@ export type UseWeekAutofillOptions = {
   onAssignmentsChange: (updater: (current: AssignedWorkout[]) => AssignedWorkout[]) => void;
   showToast: (toast: Omit<BoardToastState, 'id'>) => void;
   onReload: () => void;
+  /** The board's calendar events: a race edited on the board (goal time, distance) shows in its plan at once. */
+  events?: readonly CalendarEvent[];
 };
 
-export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, assignments, onAssignmentsChange, showToast, onReload }: UseWeekAutofillOptions) {
+/** The context's race details, overlaid with the board's live race events (matched by event id). */
+export function withLiveRaces(blocked: readonly WeekAutofillBlockedDate[], events: readonly CalendarEvent[] | undefined): WeekAutofillBlockedDate[] {
+  if (!events?.length) return [...blocked];
+  const byId = new Map(events.map((event) => [event.eventId, event]));
+  return blocked.map((item) => {
+    const event = item.reason === 'race' && item.eventId ? byId.get(item.eventId) : undefined;
+    if (!event) return item;
+    return {
+      ...item,
+      title: event.title ?? item.title,
+      distanceKm: event.distanceKm ?? null,
+      goalTime: event.goalTime ?? null,
+      goalTimeSeconds: null,
+      racePriority: event.racePriority ?? item.racePriority,
+    };
+  });
+}
+
+/** Changes in a race event that move its plan: a new signature reloads the context (a new or moved race). */
+function raceSignature(events: readonly CalendarEvent[] | undefined): string {
+  return (events ?? [])
+    .filter((event) => event.type === 'race')
+    .map((event) => `${event.eventId}@${event.date}:${event.status}`)
+    .sort()
+    .join('|');
+}
+
+export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, assignments, onAssignmentsChange, showToast, onReload, events }: UseWeekAutofillOptions) {
   const [show, setShowState] = useState(readShowSuggestions);
   const [context, setContext] = useState<WeekAutofillContextResponse | null>(null);
   const [contextError, setContextError] = useState('');
@@ -117,11 +150,28 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     void loadContext();
   }, [loadContext]);
 
+  // A race added, moved or removed on the board changes which days are blocked: reload the context.
+  const races = raceSignature(events);
+  const seenRaces = useRef(races);
+  useEffect(() => {
+    if (seenRaces.current === races) return;
+    seenRaces.current = races;
+    void loadContext();
+  }, [loadContext, races]);
+
+  // The race events only change when one of their fields does (the board passes a new array on each render).
+  const raceFields = (events ?? [])
+    .filter((event) => event.type === 'race')
+    .map((event) => [event.eventId, event.title, event.distanceKm, event.goalTime, event.racePriority].join('|'))
+    .join('~');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const raceEvents = useMemo(() => (events ?? []).filter((event) => event.type === 'race'), [raceFields]);
+
   const contextByAthlete = useMemo(() => {
     const map = new Map<string, WeekAutofillAthleteContext>();
-    context?.athletes.forEach((item) => map.set(item.athleteId, item));
+    context?.athletes.forEach((item) => map.set(item.athleteId, { ...item, blockedDates: withLiveRaces(item.blockedDates ?? [], raceEvents) }));
     return map;
-  }, [context]);
+  }, [context, raceEvents]);
 
   const active = show && !hidden;
   const effectiveToday = context?.today && context.weekStart === weekStart ? context.today : today;
@@ -142,9 +192,19 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         removableIds: rebalance[row.athleteId],
         rejectedDates: rejection.dates,
       });
-      // A rejected week suggests nothing (no ghosts, no extension) until the coach restores it.
+      // A rejected week suggests nothing (no ghosts, no extension) until the coach restores it; its races still count.
       map.set(row.athleteId, rejection.all
-        ? { ...result, status: 'no_gap', suggestions: [], suggestedKm: 0, warnings: [], extension: null, unbalanced: false }
+        ? {
+          ...result,
+          status: 'no_gap',
+          suggestions: [],
+          suggestedKm: 0,
+          warnings: [],
+          extension: null,
+          unbalanced: false,
+          racePlans: [],
+          raceKm: Math.round(result.racePlans.reduce((sum, plan) => sum - raceDayKm(plan, true) + raceDayKm(plan, false), result.raceKm) * 10) / 10,
+        }
         : result);
     });
     return map;
@@ -159,6 +219,16 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
         const key = boardCellKey(athleteId, item.date);
         map.set(key, [...(map.get(key) ?? []), item]);
       });
+    });
+    return map;
+  }, [active, results]);
+
+  /** Race-day plans (and the missing-goal markers) by board cell. Empty while suggestions are hidden. */
+  const raceGhosts = useMemo(() => {
+    const map = new Map<string, RaceDayPlan>();
+    if (!active) return map;
+    results.forEach((result, athleteId) => {
+      result.racePlans.forEach((plan) => map.set(boardCellKey(athleteId, plan.date), plan));
     });
     return map;
   }, [active, results]);
@@ -243,7 +313,12 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
       const next = { ...current };
       athleteIds.forEach((id) => {
         if (!next[id]) return;
-        next[id] = date ? { ...next[id], runs: next[id].runs.filter((run) => run.date !== date) } : EMPTY_LOCKS;
+        if (!date) {
+          next[id] = EMPTY_LOCKS;
+          return;
+        }
+        const { [date]: _race, ...races } = next[id].races ?? {};
+        next[id] = { ...next[id], runs: next[id].runs.filter((run) => run.date !== date), races };
       });
       return next;
     });
@@ -291,6 +366,15 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
 
   const editSuggestion = useCallback((athleteId: string, edit: SuggestionEdit) => {
     setLocks((current) => ({ ...current, [athleteId]: applySuggestionEdit(current[athleteId] ?? EMPTY_LOCKS, edit) }));
+  }, []);
+
+  /** A change to a race-day plan (segments, goal, warm-up); undefined puts the plan back to its default. */
+  const editRacePlan = useCallback((athleteId: string, date: string, edit: RaceDayEdit | undefined) => {
+    setLocks((current) => {
+      const mine = current[athleteId] ?? EMPTY_LOCKS;
+      const { [date]: _old, ...races } = mine.races ?? {};
+      return { ...current, [athleteId]: { ...mine, races: edit ? { ...races, [date]: edit } : races } };
+    });
   }, []);
 
   const deleteSuggestionDay = useCallback((athleteId: string, date: string) => {
@@ -379,9 +463,15 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     const picked = athleteIds
       .map((id) => results.get(id))
       .filter((item): item is AutofillResult => Boolean(item));
-    const included = picked.filter((item) => item.suggestions.length > 0);
+    const raceRuns = (item: AutofillResult) => {
+      const athlete = contextByAthlete.get(item.athleteId);
+      if (!athlete) return [];
+      const easy = resolveEasyTarget(athlete).target;
+      return item.racePlans.flatMap((plan) => toRaceApplyRuns(plan, easy));
+    };
+    const included = picked.filter((item) => item.suggestions.length > 0 || raceRuns(item).length > 0);
     const extensions = picked
-      .filter((item) => item.suggestions.length === 0 && item.extension)
+      .filter((item) => !included.includes(item) && item.extension)
       .map((item) => ({ athleteId: item.athleteId, extension: item.extension!, before: assignments.find((row) => row.assignedWorkoutId === item.extension!.assignmentId) }))
       .filter((item): item is typeof item & { before: AssignedWorkout } => Boolean(item.before));
     if (included.length === 0 && extensions.length === 0) return false;
@@ -397,7 +487,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
           ...owner,
           weekStart,
           replaceAssignmentIds: replaceAssignmentIds.length > 0 ? replaceAssignmentIds : undefined,
-          athletes: included.map((item) => ({ athleteId: item.athleteId, runs: item.suggestions.map(toApplyRun) })),
+          athletes: included.map((item) => ({ athleteId: item.athleteId, runs: [...item.suggestions.map(toApplyRun), ...raceRuns(item)] })),
         });
         const created = response.items ?? [];
         onAssignmentsChange((current) => {
@@ -458,7 +548,38 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     } finally {
       setBusyIds((current) => current.filter((id) => !ids.includes(id)));
     }
-  }, [assignments, onAssignmentsChange, onReload, owner, rebalance, restoreRuns, results, showToast, undoApproval, weekStart]);
+  }, [assignments, contextByAthlete, onAssignmentsChange, onReload, owner, rebalance, restoreRuns, results, showToast, undoApproval, weekStart]);
+
+  /** "Approve and schedule" in the race-day editor: only that day's warm-up and race, as the coach left them. */
+  const approveRace = useCallback(async (athleteId: string, plan: RaceDayPlan) => {
+    const athlete = contextByAthlete.get(athleteId);
+    const runs = athlete ? toRaceApplyRuns(plan, resolveEasyTarget(athlete).target) : [];
+    if (runs.length === 0) return false;
+    setBusyIds((current) => [...current, athleteId]);
+    try {
+      const response = await applyWeekAutofill({ ...owner, weekStart, athletes: [{ athleteId, runs }] });
+      const created = response.items ?? [];
+      onAssignmentsChange((current) => {
+        const known = new Set(current.map((item) => item.assignedWorkoutId));
+        return [...current, ...created.filter((item) => !known.has(item.assignedWorkoutId))];
+      });
+      dropLocks([athleteId], plan.date);
+      const batchId = response.assignmentBatchId ?? null;
+      const createdIds = created.map((item) => item.assignedWorkoutId);
+      showToast({
+        message: t('The race plan of {day} was scheduled.', { day: formatDayLabel(plan.date) }),
+        tone: 'success',
+        onUndo: batchId ? () => void undoApproval(batchId, createdIds) : undefined,
+      });
+      return true;
+    } catch (err) {
+      showToast({ message: t('Could not approve: {message}', { message: toApiError(err).message }), tone: 'error' });
+      onReload();
+      return false;
+    } finally {
+      setBusyIds((current) => current.filter((id) => id !== athleteId));
+    }
+  }, [contextByAthlete, dropLocks, onAssignmentsChange, onReload, owner, showToast, undoApproval, weekStart]);
 
   return {
     show,
@@ -470,12 +591,15 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     contextByAthlete,
     results,
     ghosts,
+    raceGhosts,
     replacing,
     busyIds,
     restDaysFor,
     saveTarget,
     setRestDay,
     editSuggestion,
+    editRacePlan,
+    raceEditOf: (athleteId: string, date: string): RaceDayEdit | undefined => locks[athleteId]?.races?.[date],
     deleteSuggestionDay,
     moveSuggestion,
     moveTargets,
@@ -483,6 +607,7 @@ export function useWeekAutofill({ clubId, coachEmail, weekStart, today, rows, as
     rebalancing: rebalance,
     cancelSuggestions,
     approve,
+    approveRace,
     rejectWeeks,
     rejectDay,
     restoreRejections,

@@ -1,5 +1,5 @@
 import { useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { AlertTriangle, Check, Minus, Plus, Scale, X } from 'lucide-react';
+import { AlertTriangle, Check, Flag, Minus, Plus, Scale, X } from 'lucide-react';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { AppSelect, SegmentedControl } from '../glass';
@@ -13,8 +13,10 @@ import {
   type SuggestionEdit,
 } from './week-autofill.ts';
 import {
+  approvableKm,
   ghostDetail,
   ghostLabel,
+  hasApprovable,
   parseHrInput,
   parseKmInput,
   warningText,
@@ -87,19 +89,23 @@ export function RestBlock({ onCancel, label }: { onCancel: () => void; label: st
 
 // ---- the week meter --------------------------------------------------------------------------------
 
-export function WeekMeter({ targetKm, solidKm, suggestedKm }: { targetKm: number | null; solidKm: number; suggestedKm: number }) {
-  const scale = Math.max(targetKm ?? 0, solidKm + suggestedKm, 1);
+/** Planned km (solid), the race day (yellow, between them) and the suggested km (hatched). */
+export function WeekMeter({ targetKm, solidKm, suggestedKm, raceKm = 0 }: { targetKm: number | null; solidKm: number; suggestedKm: number; raceKm?: number }) {
+  const scale = Math.max(targetKm ?? 0, solidKm + raceKm + suggestedKm, 1);
   const solid = Math.min(100, (solidKm / scale) * 100);
-  const suggested = Math.min(100 - solid, (suggestedKm / scale) * 100);
+  const race = Math.min(100 - solid, (raceKm / scale) * 100);
+  const suggested = Math.min(100 - solid - race, (suggestedKm / scale) * 100);
+  const label = t('{planned} of {target} planned, {suggested} suggested', { planned: Math.round(solidKm), target: Math.round(targetKm ?? 0), suggested: Math.round(suggestedKm) });
   return (
     <div
       className="relative h-2 w-full min-w-0 overflow-hidden rounded-full bg-white/10"
       role="img"
-      aria-label={t('{planned} of {target} planned, {suggested} suggested', { planned: Math.round(solidKm), target: Math.round(targetKm ?? 0), suggested: Math.round(suggestedKm) })}
+      aria-label={raceKm > 0 ? `${label}, ${t('race {km}', { km: Math.round(raceKm * 10) / 10 })}` : label}
       data-testid="week-meter"
     >
       <span className="absolute inset-y-0 rounded-full" style={{ insetInlineStart: 0, width: `${solid}%`, background: 'var(--g-planned)' }} />
-      <span className="g-hatch-good absolute inset-y-0" style={{ insetInlineStart: `${solid}%`, width: `${suggested}%` }} />
+      {race > 0 ? <span className="absolute inset-y-0" style={{ insetInlineStart: `${solid}%`, width: `${race}%`, background: 'var(--g-partial)' }} data-testid="week-meter-race" /> : null}
+      <span className="g-hatch-good absolute inset-y-0" style={{ insetInlineStart: `${solid + race}%`, width: `${suggested}%` }} />
     </div>
   );
 }
@@ -118,7 +124,8 @@ export type AthleteWeekSummaryProps = {
 /** One line under the athlete's name: km run of the week's plan, quality runs done, and a small approve. */
 export function AthleteWeekSummary({ context, result, active, busy, onApprove }: AthleteWeekSummaryProps) {
   if (!context || !result) return null;
-  const hasSuggestions = active && result.suggestions.length > 0;
+  const hasSuggestions = active && hasApprovable(result);
+  const raceKm = Math.round((result.raceKm ?? 0) * 10) / 10;
   const extension = active && !hasSuggestions ? result.extension : null;
   const plannedKm = result.targetKm ?? result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm;
   const doneKm = Math.round(context.completedKm);
@@ -128,6 +135,12 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove }:
           <bdi dir="ltr" style={ltrIsolate}>{doneKm}/{Math.round(plannedKm)}</bdi> {t('km')}
           <span className="text-g-muted" aria-hidden="true"> · </span>
           <bdi dir="ltr" style={ltrIsolate}>{result.qualityDoneCount}/{result.qualityCount}</bdi> {t('quality')}
+          {raceKm > 0 ? (
+            <span className="text-partial" data-testid="athlete-week-race">
+              <span className="text-g-muted" aria-hidden="true"> · </span>
+              <Flag className="inline h-3 w-3 align-[-2px]" aria-hidden="true" /> {t('race {km}', { km: raceKm })}
+            </span>
+          ) : null}
         </span>
         {hasSuggestions || extension ? (
           <button
@@ -137,7 +150,7 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove }:
             onClick={onApprove}
             title={extension
               ? t(extension.kind === 'long' ? 'Extend the long run of {day} from {from} to {to} km' : 'Extend the run of {day} from {from} to {to} km', { day: formatDayLabel(extension.date), from: extension.fromKm, to: extension.toKm }) + (extension.sent ? ` · ${t('updated on the watch too')}` : '')
-              : t('Approve the suggested easy runs ({km} km)', { km: Math.round(result.suggestedKm) })}
+              : t('Approve the suggested easy runs ({km} km)', { km: Math.round(approvableKm(result)) })}
             data-testid={extension ? 'approve-extension' : 'approve-row'}
           >
             <Check className="h-3 w-3" aria-hidden="true" />
