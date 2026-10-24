@@ -3,6 +3,8 @@
 // Planned Workouts keep the same parameter and still preselect the athlete there.
 
 export const LIBRARY_PATH = '/planning/templates';
+/** The coach's שיבוץ tab: the assign flow (Library → paces and athletes → day); `?week=` opens a week. */
+export const ASSIGN_PATH = '/planning/assign';
 export const PLANNED_WORKOUTS_PATH = '/planning/planned-workouts';
 export const ASSIGN_ATHLETE_PARAM = 'athleteId';
 export const ASSIGN_DATE_PARAM = 'date';

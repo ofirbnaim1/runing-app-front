@@ -371,6 +371,10 @@ export const router = createBrowserRouter([
         element: <CoachRoute><PlanningAssignments /></CoachRoute>,
       },
       {
+        path: "/planning/assign",
+        element: <CoachRoute><PlanningAssignments mode="assign" /></CoachRoute>,
+      },
+      {
         path: "/planning/athlete-view",
         element: <CoachRoute><PlanningAthleteView /></CoachRoute>,
       },

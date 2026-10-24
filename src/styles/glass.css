@@ -2655,6 +2655,19 @@ input[type='date'] {
     background: radial-gradient(1200px 600px at 85% -10%, rgba(193, 119, 255, 0.10), transparent 60%), var(--g-bg);
     color: var(--g-text);
   }
+  /* The coach's שיבוץ tab: the same flow inside the app frame, filling the main panel edge to edge
+     (the panel's 22px padding is taken back) at the height left under the top bar. */
+  .g-af-shell.is-page {
+    position: relative; inset: auto; z-index: auto;
+    height: calc(100dvh - var(--g-shell-top) - var(--g-topbar-height) - 24px - 32px);
+    min-height: 560px;
+    margin: -22px;
+    border-radius: var(--g-r-xl);
+    overflow: hidden;
+    background: transparent;
+  }
+  .g-af-shell.is-page .g-af-header { background: rgba(20, 18, 26, 0.55); }
+  .g-af-shell.is-page .g-af-footer { background: rgba(20, 18, 26, 0.7); }
   .g-af-header {
     display: flex; align-items: center; gap: 20px; padding: 14px 28px;
     border-bottom: 1px solid var(--g-hair); background: rgba(20, 18, 26, 0.85); backdrop-filter: blur(14px);

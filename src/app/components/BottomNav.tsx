@@ -45,7 +45,8 @@ function useKeyboardOpen(): boolean {
  * Items and role rules come from navigation/primaryNavigation.ts (shared with the desktop SideRail).
  */
 export function BottomNav() {
-  const navItems = usePrimaryNav();
+  // The assign flow is desktop-only for now: the phone dock keeps the board's own scheduling.
+  const navItems = usePrimaryNav().filter((item) => item.key !== 'assign');
   const keyboardOpen = useKeyboardOpen();
 
   return (

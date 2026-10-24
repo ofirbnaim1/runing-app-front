@@ -6,7 +6,7 @@ import { toApiError } from '../../api/client';
 import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog';
 import { cn } from '../ui/utils';
-import { effectiveFolderId, UNFILED_FOLDER_ID } from '../planning/library-folders';
+import { UNFILED_FOLDER_ID } from '../planning/library-folders';
 import { toPlanSteps } from '../planning/workout-builder-state';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { liveWorkoutCode } from '../planning/workout-code';
@@ -16,7 +16,10 @@ import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-es
 import { libraryItemType, searchLibrary } from './library-search';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import {
+  AUTO_TYPE_FOLDER_PREFIX,
+  explorerFolderOf,
   explorerFolders,
+  isFixedFolder,
   folderPath,
   recipeCard,
   sortTemplates,
@@ -103,17 +106,18 @@ export function AssignFlowLibrary({
 
   const ids = useMemo(() => new Set(folders.map((folder) => folder.folderId)), [folders]);
   const facts = useMemo(() => new Map(templates.map((template) => [template.templateId, cardFacts(template, referencePace)])), [templates, referencePace]);
-  const shown = useMemo(() => explorerFolders(folders, templates, currentId === UNFILED_FOLDER_ID ? '' : currentId), [currentId, folders, templates]);
-  const path = useMemo(() => (currentId && currentId !== UNFILED_FOLDER_ID ? folderPath(folders, currentId) : []), [currentId, folders]);
+  const autoFolder = currentId.startsWith(AUTO_TYPE_FOLDER_PREFIX);
+  const shown = useMemo(() => explorerFolders(folders, templates, currentId === UNFILED_FOLDER_ID || autoFolder ? '' : currentId), [autoFolder, currentId, folders, templates]);
+  const path = useMemo(() => (currentId && currentId !== UNFILED_FOLDER_ID && !autoFolder ? folderPath(folders, currentId) : []), [autoFolder, currentId, folders]);
   const searching = query.trim().length > 0;
   const inFolder = useMemo(() => {
     if (searching) return searchLibrary([...templates], query, referencePace);
     if (!currentId) return [];
-    const list = templates.filter((template) => effectiveFolderId(template, ids) === currentId);
+    const list = templates.filter((template) => explorerFolderOf(template, folders, ids) === currentId);
     return sortTemplates(list, sort, lastUse, (item) => facts.get(item.templateId)?.mainMeters ?? 0);
-  }, [currentId, facts, ids, lastUse, query, referencePace, searching, sort, templates]);
+  }, [currentId, facts, folders, ids, lastUse, query, referencePace, searching, sort, templates]);
   const allFolders = [...shown.types, ...shown.mine];
-  const currentName = currentId === UNFILED_FOLDER_ID ? t('No folder') : path.at(-1)?.name ?? '';
+  const currentName = currentId === UNFILED_FOLDER_ID ? t('No folder') : autoFolder ? allFolders.find((folder) => folder.id === currentId)?.name ?? '' : path.at(-1)?.name ?? '';
   const selected = templates.find((template) => template.templateId === selectedId) ?? null;
 
   useEffect(() => {
@@ -132,12 +136,12 @@ export function AssignFlowLibrary({
     setMenu(null);
   };
   const goUp = () => {
-    if (currentId === UNFILED_FOLDER_ID || path.length <= 1) open('');
+    if (currentId === UNFILED_FOLDER_ID || autoFolder || path.length <= 1) open('');
     else open(path[path.length - 2].folderId);
   };
 
   const startRename = (folderId: string, name: string) => {
-    if (folderId === UNFILED_FOLDER_ID) return;
+    if (folderId === UNFILED_FOLDER_ID || folderId.startsWith(AUTO_TYPE_FOLDER_PREFIX)) return;
     setRenamingId(folderId);
     setRenameText(name);
     setMenu(null);
@@ -201,7 +205,7 @@ export function AssignFlowLibrary({
 
   const moveTemplate = async (templateId: string, folderId: string) => {
     const template = templates.find((item) => item.templateId === templateId);
-    const target = folderId === UNFILED_FOLDER_ID ? '' : folderId;
+    const target = folderId === UNFILED_FOLDER_ID || folderId.startsWith(AUTO_TYPE_FOLDER_PREFIX) ? '' : folderId;
     if (!template || (template.folderId ?? '') === target) return;
     onTemplateMoved(templateId, target);
     try {
@@ -250,7 +254,7 @@ export function AssignFlowLibrary({
     if (renamingId || !focused) return;
     if (event.key === 'Enter') { event.preventDefault(); open(focused.id); }
     if (event.key === 'F2') { event.preventDefault(); startRename(focused.id, focused.name); }
-    if (event.key === 'Delete' && focused.kind !== 'unfiled') { event.preventDefault(); setDeleting(focused); }
+    if (event.key === 'Delete' && !isFixedFolder(focused)) { event.preventDefault(); setDeleting(focused); }
   };
 
   const folderLabel = (folder: ExplorerFolder) => (folder.kind === 'unfiled' ? t('No folder') : folder.name);
@@ -404,6 +408,7 @@ export function AssignFlowLibrary({
             {t('Library')}
           </button>
           {currentId === UNFILED_FOLDER_ID ? (<><ChevronLeft size={14} className="g-muted" /><span className="g-af-crumb is-current">{t('No folder')}</span></>) : null}
+          {autoFolder ? (<><ChevronLeft size={14} className="g-muted" /><span className="g-af-crumb is-current">{currentName}</span></>) : null}
           {path.map((folder, index) => (
             <span key={folder.folderId} className="contents">
               <ChevronLeft size={14} className="g-muted" />
@@ -457,8 +462,8 @@ export function AssignFlowLibrary({
         ) : !searching ? (
           <>
             <button type="button" className="g-btn g-btn-sm" onClick={() => void createFolder('')} disabled={busy}><FolderPlus size={14} />{t('New folder')}</button>
-            <button type="button" className="g-btn g-btn-sm" disabled={!focused || focused.kind === 'unfiled'} onClick={() => focused && startRename(focused.id, focused.name)}><Pencil size={14} />{t('Rename')}</button>
-            <button type="button" className="g-btn g-btn-sm g-af-danger" disabled={!focused || focused.kind === 'unfiled'} onClick={() => focused && setDeleting(focused)}><Trash2 size={14} />{t('Delete')}</button>
+            <button type="button" className="g-btn g-btn-sm" disabled={!focused || isFixedFolder(focused)} onClick={() => focused && startRename(focused.id, focused.name)}><Pencil size={14} />{t('Rename')}</button>
+            <button type="button" className="g-btn g-btn-sm g-af-danger" disabled={!focused || isFixedFolder(focused)} onClick={() => focused && setDeleting(focused)}><Trash2 size={14} />{t('Delete')}</button>
           </>
         ) : (
           <span className="g-small g-muted">{tn(inFolder.length, '{count} workout found', '{count} workouts found')}</span>
@@ -506,7 +511,7 @@ export function AssignFlowLibrary({
       {menu ? (
         <div ref={menuRef} className="g-af-menu" style={{ top: menu.y, left: menu.x }} role="menu" data-testid="assign-flow-folder-menu">
           <button type="button" role="menuitem" onClick={() => open(menu.folder.id)}>{t('Open')}</button>
-          {menu.folder.kind !== 'unfiled' ? (
+          {!isFixedFolder(menu.folder) ? (
             <>
               <button type="button" role="menuitem" onClick={() => startRename(menu.folder.id, menu.folder.name)}>{t('Rename')}</button>
               <button type="button" role="menuitem" onClick={() => void createFolder(menu.folder.id)}>{t('New folder inside')}</button>

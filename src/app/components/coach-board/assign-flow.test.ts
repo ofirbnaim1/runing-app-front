@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
 import {
-  adjustedName, applyAdjustment, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolders,
-  fieldErrors, folderPath, formatPaceField, lastUseByTemplate, mergeLastUse, parsePaceInput, pendingSummary, recipeCard, rosterLines,
+  adjustedName, applyAdjustment, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolderOf, explorerFolders,
+  fieldErrors, folderPath, formatPaceField, isFixedFolder, lastUseByTemplate, mergeLastUse, parsePaceInput, pendingSummary, recipeCard, rosterLines,
   sortTemplates, weekQuality,
 } from './assign-flow.ts';
 
@@ -32,17 +32,34 @@ const intervals = (): WorkoutStep[] => [
 const plain = (text: string) => text.replace(/[\s⁦-⁩]+/g, ' ').replace(/ {2,}/g, ' ');
 const folder = (folderId: string, name: string, parentFolderId = ''): WorkoutTemplateFolder => ({ folderId, clubId: 'c', name, parentFolderId } as WorkoutTemplateFolder);
 
-test('explorer: type folders first in type order, my folders A–Z, then "No folder"; nested folders stay inside', () => {
+test('explorer: type folders first in type order, my folders A–Z; nested folders stay inside', () => {
   const folders = [folder('f1', 'Track'), folder('f2', 'Tempo'), folder('f3', 'Intervals'), folder('f4', 'Short reps', 'f3'), folder('f5', 'Lost', 'gone')];
-  const templates = [{ folderId: 'f3' }, { folderId: 'f3' }, { folderId: 'f4' }, { folderId: '' }, { folderId: 'deleted' }];
+  const templates = [{ folderId: 'f3', name: 'a' }, { folderId: 'f3', name: 'b' }, { folderId: 'f4', name: 'c' }];
+
   const top = explorerFolders(folders, templates);
   assert.deepEqual(top.types.map((item) => [item.name, item.count, item.folders]), [['Tempo', 0, 0], ['Intervals', 2, 1]]);
-  assert.deepEqual(top.mine.map((item) => item.kind === 'unfiled' ? 'unfiled' : item.name), ['Lost', 'Track', 'unfiled']);
-  assert.equal(top.mine.at(-1)?.count, 2);
+  assert.deepEqual(top.mine.map((item) => item.name), ['Lost', 'Track']);
   const inside = explorerFolders(folders, templates, 'f3');
   assert.deepEqual(inside.types, []);
   assert.deepEqual(inside.mine.map((item) => [item.name, item.count]), [['Short reps', 1]]);
   assert.deepEqual(folderPath(folders, 'f4').map((item) => item.name), ['Intervals', 'Short reps']);
+});
+
+test('explorer: workouts filed nowhere open by type, in the coach type folder or an automatic one', () => {
+  const folders = [folder('f2', 'Tempo'), folder('f1', 'Track')];
+  const templates = [
+    { folderId: '', name: 'Tempo 20', code: 'TMPO · 20′@T' },
+    { folderId: 'deleted', name: 'Hills 8×200', code: 'HILL · 8×200m' },
+    { folderId: '', name: 'Hills 10×200', code: 'HILL · 10×200m' },
+    { folderId: 'f1', name: 'Track 400s' },
+  ];
+  const top = explorerFolders(folders, templates);
+  assert.deepEqual(top.types.map((item) => [item.kind, item.workoutType, item.count]), [['type', 'tempo', 1], ['auto', 'hills', 2]]);
+  assert.deepEqual(top.mine.map((item) => [item.name, item.count]), [['Track', 1]]);
+  assert.equal(explorerFolderOf(templates[0], folders), 'f2');
+  assert.equal(explorerFolderOf(templates[1], folders), 'type:hills');
+  assert.equal(isFixedFolder(top.types[1]), true);
+  assert.equal(isFixedFolder(top.types[0]), false);
 });
 
 test('recipe card: warm-up and cool-down lines, one main block per set with anchor and rest', () => {
