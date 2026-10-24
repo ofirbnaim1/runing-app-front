@@ -102,6 +102,7 @@ export function createPendingAssignment(input: { templateId: string; name: strin
     status: 'assigned',
     sourceTemplateId: input.templateId,
     createdAt: now.toISOString(),
+    updatedAt: now.toISOString(),
   };
 }
 
