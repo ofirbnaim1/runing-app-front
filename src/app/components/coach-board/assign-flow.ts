@@ -221,7 +221,7 @@ export function mainSets(steps: ReadonlyArray<WorkoutStep>): MainSet[] {
 
 /** A fixed colour per pace letter so I, T, M and R read at a glance; a typed pace (3:50) is neutral. */
 export function paceTone(anchor: string): 'e' | 'm' | 't' | 'k' | 'i' | 'r' | 'x' {
-  const letter = anchor.trim().split(/\s/)[0].toUpperCase();
+  const letter = anchor.replace(/[⁦-⁩]/g, '').trim().split(/\s/)[0].toUpperCase();
   if (letter === 'E') return 'e';
   if (letter === 'M' || letter === 'HM') return 'm';
   if (letter === 'T') return 't';

@@ -136,7 +136,7 @@ test('main part with several sets: one set each, a rest between sets is not a se
   assert.deepEqual(sets.map((set) => [set.reps, set.anchor, Boolean(set.rest)]), [[2, 'M', true], [4, 'I', true], [1, 'T', false]]);
   assert.equal(recipeCard(steps).mains.length, 3);
   assert.equal(recipeCard(steps).strides.length, 1);
-  assert.deepEqual(['I', 'T +5″', 'M', 'HM', '10K', 'R', 'E', '3:50'].map(paceTone), ['i', 't', 'm', 'm', 'k', 'r', 'e', 'x']);
+  assert.deepEqual(['I', 'T +5″', 'M', 'HM', '10K', 'R', 'E', '3:50', '⁦R⁩'].map(paceTone), ['i', 't', 'm', 'm', 'k', 'r', 'e', 'x', 'r']);
 });
 
 test('last use: the latest day per Library workout and its athletes; cancelled left out; sorts', () => {
