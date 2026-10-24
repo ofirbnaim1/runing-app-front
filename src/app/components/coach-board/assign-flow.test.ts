@@ -162,21 +162,24 @@ test('✎ with several sets: each set has its own fields, pace and badge; stride
         step({ stepType: 'rest', durationKind: 'time', durationValue: 60, durationUnit: 'seconds' }),
       ],
     }),
+    step({ stepType: 'recover', durationKind: 'time', durationValue: 3, durationUnit: 'minutes', plannedNotes: 'vdot_easy' }),
     step({ stepType: 'run', durationKind: 'time', durationValue: 10, durationUnit: 'minutes', plannedNotes: 'vdot_threshold' }),
     step({ stepType: 'cooldown', durationValue: 2, durationUnit: 'km', plannedNotes: 'vdot_easy' }),
   ];
   const shape = editableShape(steps);
+  assert.deepEqual(shape.sets.map((set) => set.after?.value ?? null), [null, 3, null]);
   assert.deepEqual(shape.sets.map((set) => [set.repeats, set.rep?.value, set.anchor, set.rest?.value ?? null]), [[2, 1, 'M', 60], [4, 400, 'I', 60], [null, 10, 'T', null]]);
   const base = baseFields(shape);
-  const fields = { ...base, sets: [base.sets[0], { ...base.sets[1], repeats: 3, paceOffset: 5 }, { ...base.sets[2], rep: 8 }] };
+  const fields = { ...base, sets: [base.sets[0], { ...base.sets[1], repeats: 3, paceOffset: 5, after: 4 }, { ...base.sets[2], rep: 8 }] };
   const adjusted = applyAdjustment(steps, fields);
   assert.equal(adjusted[1].repeatCount, 4);
   assert.equal(adjusted[2].children[0].plannedNotes, 'vdot_marathon');
   assert.equal(adjusted[3].repeatCount, 3);
   assert.equal(adjusted[3].children[0].plannedNotes, 'vdot_interval+5s');
-  assert.equal(adjusted[4].durationValue, 8);
-  assert.equal(adjusted[4].plannedNotes, 'vdot_threshold');
-  assert.equal(plain(describeAdjustment(shape, fields)), 'set 2: 3×400 m · +5″ · set 3: 8′');
+  assert.equal(adjusted[4].durationValue, 4);
+  assert.equal(adjusted[5].durationValue, 8);
+  assert.equal(adjusted[5].plannedNotes, 'vdot_threshold');
+  assert.equal(plain(describeAdjustment(shape, fields)), 'set 2: 3×400 m · +5″ · rest after set 2: 4′ · set 3: 8′');
   assert.equal(adjustedName('Mix 2×1K + 4×400 + 10′', shape, fields), 'Mix 2×1K + 3×400 + 10′');
 });
 
@@ -225,7 +228,7 @@ test('week quality: Library workouts of the week only (autofill and cancelled le
 test('✎: shape of the workout, typed pace, validation, and the athlete copy (Library steps untouched)', () => {
   const steps = intervals();
   const shape = editableShape(steps);
-  assert.deepEqual(shape.sets, [{ repeats: 8, rep: { value: 800, unit: 'meters' }, pace: { target: 'vdot_interval', offsetSeconds: 0 }, rest: { value: 90, unit: 'seconds' }, anchor: 'I' }]);
+  assert.deepEqual(shape.sets, [{ repeats: 8, rep: { value: 800, unit: 'meters' }, pace: { target: 'vdot_interval', offsetSeconds: 0 }, rest: { value: 90, unit: 'seconds' }, after: null, anchor: 'I' }]);
   assert.deepEqual(shape.warmup, { value: 2, unit: 'km' });
 
   assert.equal(parsePaceInput('+5', 208), 5);

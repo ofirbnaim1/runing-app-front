@@ -202,7 +202,7 @@ function AdjustEditor({
   const unitOf = (key: FieldKey): string => {
     if (key === 'warmup' || key === 'cooldown') return shape[key]?.unit ?? '';
     const { index, name } = split(key);
-    return name === 'rep' || name === 'rest' ? shape.sets[index]?.[name]?.unit ?? '' : '';
+    return name === 'rep' || name === 'rest' || name === 'after' ? shape.sets[index]?.[name]?.unit ?? '' : '';
   };
   const valueAt = (key: FieldKey): number | null => {
     if (key === 'warmup' || key === 'cooldown') return fields[key];
@@ -295,13 +295,21 @@ function AdjustEditor({
             </div>
           ) : null}
           {shape.sets.map((item, index) => (
-            <div key={index} className="g-af-editor-line is-main" data-testid="assign-flow-editor-set">
-              <span className="g-af-editor-part">
-                {t('Set {n}', { n: index + 1 })}
-                {item.anchor ? <span className={cn('g-af-pace', `is-${paceTone(item.anchor)}`)}>{item.anchor}</span> : null}
-              </span>
-              <div className="g-af-editor-fields">{setInputs(index, t('Pace'))}</div>
-            </div>
+            <Fragment key={index}>
+              <div className="g-af-editor-line is-main" data-testid="assign-flow-editor-set">
+                <span className="g-af-editor-part">
+                  {t('Set {n}', { n: index + 1 })}
+                  {item.anchor ? <span className={cn('g-af-pace', `is-${paceTone(item.anchor)}`)}>{item.anchor}</span> : null}
+                </span>
+                <div className="g-af-editor-fields">{setInputs(index, t('Pace'))}</div>
+              </div>
+              {item.after ? (
+                <div className="g-af-editor-line is-gap" data-testid="assign-flow-editor-gap">
+                  <span className="g-af-editor-part">{t('Rest between sets')}</span>
+                  <div className="g-af-editor-fields">{field(`${index}.after`, t('Rest between sets'), false, true)}</div>
+                </div>
+              ) : null}
+            </Fragment>
           ))}
           {shape.cooldown ? (
             <div className="g-af-editor-line"><span className="g-af-editor-part">{t('Cool-down')}</span><div className="g-af-editor-fields">{field('cooldown', t('Cool-down'), false, true)}</div></div>

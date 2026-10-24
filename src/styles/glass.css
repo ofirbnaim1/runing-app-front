@@ -2865,6 +2865,7 @@ input[type='date'] {
   .g-af-editor-lines { display: flex; flex-direction: column; gap: 6px; }
   .g-af-editor-line { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-radius: 12px; background: var(--g-card-bg); }
   .g-af-editor-line.is-main { background: rgba(246, 200, 106, 0.06); border: 1px solid rgba(246, 200, 106, 0.18); }
+  .g-af-editor-line.is-gap { padding-block: 6px; background: transparent; border: 1px dashed var(--g-hair); }
   .g-af-editor-line .g-af-editor-fields { align-items: flex-start; }
   .g-af-editor-part { flex: none; width: 92px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--g-text); }
   .g-af-editor-fixed { font-size: 13px; color: var(--g-muted); }

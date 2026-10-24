@@ -25,6 +25,8 @@ export const assignFlowHe: Dictionary = {
   'Favorite': 'מועדף',
   'pace {anchor}': 'קצב {anchor}',
   'rest {value}': 'מנוחה {value}',
+  'rest after set {n}: {value}': 'מנוחה אחרי סט {n}: {value}',
+  'Rest between sets': 'מנוחה בין סטים',
   'warm-up {value}': 'חימום {value}',
   'cool-down {value}': 'שחרור {value}',
   'Estimated time': 'זמן משוער',
