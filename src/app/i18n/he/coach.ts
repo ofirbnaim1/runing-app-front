@@ -533,5 +533,6 @@ export const coachHe: Dictionary = {
   "{count} repeats": "{count} חזרות",
   "{name}: {value} for {athlete}": "{name}: {value} ל{athlete}",
   "{name}: back to {value}": "{name}: חזר ל{value}",
+  "{name}: back to the previous version": "{name}: חזר לגרסה הקודמת",
   "Could not save {name}: {message}": "לא ניתן היה לשמור את {name}: {message}",
 };
