@@ -33,7 +33,8 @@ export type DropLoadInput = {
 
 export function dropLoadWarnings(input: DropLoadInput): LoadWarningCode[] {
   const warnings: LoadWarningCode[] = [];
-  if (isHardType(input.workoutType)) {
+  // No day yet (targets picked as athletes only): there are no neighbouring days to check.
+  if (input.date && isHardType(input.workoutType)) {
     const neighbours = new Set([addDays(input.date, -1), addDays(input.date, 1)]);
     if (input.assignments.some((item) => neighbours.has(item.scheduledDate.slice(0, 10)) && isHardAssignment(item))) warnings.push('hard_next_to_hard');
   }
