@@ -1,5 +1,5 @@
 import { useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { AlertTriangle, Check, Minus, Plus } from 'lucide-react';
+import { AlertTriangle, Check, Minus, Plus, Scale, X } from 'lucide-react';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { AppSelect, SegmentedControl } from '../glass';
@@ -112,33 +112,23 @@ export type AthleteWeekSummaryProps = {
   /** Suggestions are shown (the toggle is on and not cancelled). */
   active: boolean;
   busy: boolean;
-  rebalancing: boolean;
   onApprove: () => void;
-  onToggleRebalance: () => void;
 };
 
 /** One line under the athlete's name: km run of the week's plan, quality runs done, and a small approve. */
-export function AthleteWeekSummary({ context, result, active, busy, rebalancing, onApprove, onToggleRebalance }: AthleteWeekSummaryProps) {
+export function AthleteWeekSummary({ context, result, active, busy, onApprove }: AthleteWeekSummaryProps) {
   if (!context || !result) return null;
-  const warnings = active ? result.warnings.map((item) => warningText(item.code)) : [];
   const hasSuggestions = active && result.suggestions.length > 0;
   const extension = active && !hasSuggestions ? result.extension : null;
   const plannedKm = result.targetKm ?? result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm;
   const doneKm = Math.round(context.completedKm);
   return (
-    <div className="mt-0.5 flex min-w-0 flex-col gap-1" data-testid="athlete-week-summary">
-      <div className="flex min-w-0 items-center gap-1.5">
+    <div className="mt-0.5 flex min-w-0 items-center gap-1.5" data-testid="athlete-week-summary">
         <span className="g-num t-caption min-w-0 flex-1 truncate text-g-text-2" data-testid="athlete-week-line">
           <bdi dir="ltr" style={ltrIsolate}>{doneKm}/{Math.round(plannedKm)}</bdi> {t('km')}
           <span className="text-g-muted" aria-hidden="true"> · </span>
           <bdi dir="ltr" style={ltrIsolate}>{result.qualityDoneCount}/{result.qualityCount}</bdi> {t('quality')}
         </span>
-        {warnings.length > 0 ? (
-          <span className="inline-flex shrink-0 text-partial" title={warnings.join('\n')} data-testid="autofill-warnings">
-            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="sr-only">{warnings.join('. ')}</span>
-          </span>
-        ) : null}
         {hasSuggestions || extension ? (
           <button
             type="button"
@@ -154,13 +144,41 @@ export function AthleteWeekSummary({ context, result, active, busy, rebalancing,
             {extension ? t('Extend') : t('Approve')}
           </button>
         ) : null}
-      </div>
+    </div>
+  );
+}
+
+/** Sits on the athlete's name line: a warning sign (details on hover) and, for an unbalanced week, rebalance. */
+export function AthleteWeekFlags({ result, active, rebalancing, onToggleRebalance }: {
+  result: AutofillResult | undefined;
+  active: boolean;
+  rebalancing: boolean;
+  onToggleRebalance: () => void;
+}) {
+  if (!result) return null;
+  const warnings = active ? result.warnings.map((item) => warningText(item.code)) : [];
+  if (result.unbalanced) warnings.push(t('The week is not balanced'));
+  if (warnings.length === 0) return null;
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1">
+      <span className="inline-flex text-partial" title={warnings.join('\n')} data-testid="autofill-warnings">
+        <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+        <span className="sr-only">{warnings.join('. ')}</span>
+      </span>
       {result.unbalanced ? (
-        <button type="button" className="inline-flex min-h-6 items-center gap-1 self-start rounded-full t-caption font-semibold text-partial hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent" aria-pressed={rebalancing} onClick={onToggleRebalance} data-testid="rebalance">
-          {rebalancing ? t('Cancel rebalance') : t('Not balanced · rebalance')}
+        <button
+          type="button"
+          className="relative inline-flex h-5 items-center gap-0.5 rounded-full border border-partial/40 bg-partial/10 px-1.5 t-caption font-semibold text-partial hover:bg-partial/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-3 [@media(pointer:coarse)]:after:content-['']"
+          aria-pressed={rebalancing}
+          title={rebalancing ? t('Cancel rebalance') : t('Rebalance')}
+          onClick={onToggleRebalance}
+          data-testid="rebalance"
+        >
+          {rebalancing ? <X className="h-3 w-3" aria-hidden="true" /> : <Scale className="h-3 w-3" aria-hidden="true" />}
+          <span>{t('Balance')}</span>
         </button>
       ) : null}
-    </div>
+    </span>
   );
 }
 

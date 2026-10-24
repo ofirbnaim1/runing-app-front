@@ -14,7 +14,7 @@ import type { BoardMenuAction } from './board-actions';
 import type { BoardChip, BoardRow } from './board-grid';
 import { ChipMenuItems, GarminChipMark, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
 import { boardCellKey } from './board-grid';
-import { AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
+import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
 import { dayIndex } from './week-autofill.ts';
 import type { WeekAutofillApi } from './useWeekAutofill';
 
@@ -197,7 +197,15 @@ export function DayFirstView({
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                   <GlassAvatar name={row.name} size="sm" className="max-[380px]:hidden" />
-                  <span className="min-w-0 flex-1 break-words text-start font-semibold text-g-text">{row.name}</span>
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                    <span className="min-w-0 break-words text-start font-semibold text-g-text">{row.name}</span>
+                    <AthleteWeekFlags
+                      result={autofill.results.get(row.athleteId)}
+                      active={autofill.active}
+                      rebalancing={Boolean(autofill.rebalancing[row.athleteId])}
+                      onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
+                    />
+                  </span>
                   <div className="flex min-w-0 max-w-[58%] shrink-0 flex-col items-end gap-1.5">
                     {athleteEvents.map((event) => (
                       <CalendarEventChip key={event.eventId} event={event} today={today} compact onClick={onEventClick} />
@@ -231,9 +239,7 @@ export function DayFirstView({
                     result={autofill.results.get(row.athleteId)}
                     active={autofill.active}
                     busy={autofill.busyIds.includes(row.athleteId)}
-                    rebalancing={Boolean(autofill.rebalancing[row.athleteId])}
                     onApprove={() => void autofill.approve([row.athleteId])}
-                    onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
                   />
                 </li>
               );

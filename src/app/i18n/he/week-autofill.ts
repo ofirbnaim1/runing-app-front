@@ -42,7 +42,7 @@ export const weekAutofillHe: Dictionary = {
   'No pace for easy runs: add a race result or max heart rate': 'אין קצב לריצות קלות: יש להוסיף תוצאת מירוץ או דופק מרבי',
   'The week is not balanced': 'השבוע לא מאוזן',
   Rebalance: 'איזון מחדש',
-  'Not balanced · rebalance': 'לא מאוזן · איזון מחדש',
+  Balance: 'איזון',
   quality: 'איכות',
   Extend: 'הארכה',
   'Approve the suggested easy runs ({km} km)': 'אישור הריצות הקלות המוצעות ({km} ק"מ)',
