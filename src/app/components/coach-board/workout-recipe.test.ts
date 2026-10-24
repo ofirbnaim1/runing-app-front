@@ -33,7 +33,7 @@ test('recipe rows: one per step, repeat count on its steps, the hard run is the 
     ['recovery', 5, false],
     ['cooldown', 1, false],
   ]);
-  assert.equal(strip(rows[1].zone), 'Z4');
+  assert.equal(strip(rows[1].intensityPercent), '92%');
   assert.match(strip(rows[1].target), /^10K · /);
   assert.equal(rows[2].segment, '1:30');
   assert.equal(rows[3].target, '');

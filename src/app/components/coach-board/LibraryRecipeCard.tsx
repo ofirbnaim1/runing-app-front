@@ -50,7 +50,7 @@ export function RecipeTable({ steps }: { steps: ReadonlyArray<WorkoutStep> }) {
           <th scope="col">{t('Segment')}</th>
           <th scope="col">{t('Repeats')}</th>
           <th scope="col">{t('Target by VDOT')}</th>
-          <th scope="col">{t('Intensity')}</th>
+          <th scope="col">{t('Intensity (% of VDOT)')}</th>
         </tr>
       </thead>
       <tbody>
@@ -63,7 +63,7 @@ export function RecipeTable({ steps }: { steps: ReadonlyArray<WorkoutStep> }) {
             <td className="g-num"><bdi>{row.segment || t('Lap')}</bdi></td>
             <td className="g-num"><bdi>{row.repeats > 1 ? `×${row.repeats}` : ''}</bdi></td>
             <td>{row.target || <span className="g-muted">—</span>}</td>
-            <td className="g-num"><bdi>{row.zone}</bdi></td>
+            <td className="g-num"><bdi>{row.intensityPercent}</bdi></td>
           </tr>
         ))}
       </tbody>

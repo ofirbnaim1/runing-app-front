@@ -4,6 +4,7 @@ import type { Dictionary } from '../i18n.ts';
 export const boardStudioHe: Dictionary = {
   Repeats: 'חזרות',
   'Target by VDOT': 'יעד לפי VDOT',
+  'Intensity (% of VDOT)': 'עצימות',
   'This workout has no steps yet.': 'לאימון הזה עוד אין מקטעים.',
   'Workout actions': 'פעולות על האימון',
   'Select days or athletes on the board first': 'קודם בחרו ימים או מתאמנים בלוח',

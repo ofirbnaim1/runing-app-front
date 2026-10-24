@@ -2,7 +2,7 @@ import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { ltr, t, tk } from '../../i18n/i18n.ts';
 import { classifyStepIntensity, VDOT_ZONE_BY_TARGET, type StepIntensity } from '../planning/builder-structure.ts';
 import { compactExtent } from '../planning/structure-motif.ts';
-import { formatVdotAdjustment, formatVdotTargetLabel, parseVdotTarget } from '../planning/vdot-targets.ts';
+import { formatVdotAdjustment, formatVdotTargetLabel, parseVdotTarget, vdotIntensityPercent } from '../planning/vdot-targets.ts';
 import { formatCoachTargetDisplay } from '../planning/workout-step-utils.ts';
 
 // Board studio, stage 1: how a Library workout is built, without any athlete's paces. The card in the
@@ -28,8 +28,8 @@ export type RecipeRow = {
   repeats: number;
   /** "T · Threshold", "M · Marathon +10s"; a coach's own target as typed; '' when none. */
   target: string;
-  /** "Z4" for a VDOT target; '' otherwise. */
-  zone: string;
+  /** "92%" of VDOT for a VDOT target; '' otherwise. */
+  intensityPercent: string;
   intensity: StepIntensity;
   /** A hard run: the block the workout is about (highlighted amber, like the structure glyph). */
   main: boolean;
@@ -45,14 +45,14 @@ function repeatCount(step: WorkoutStep): number {
   return Math.max(1, Math.round(Number(step.repeatCount) || 1));
 }
 
-function targetOf(step: WorkoutStep): { target: string; zone: string } {
+function targetOf(step: WorkoutStep): { target: string; intensityPercent: string } {
   const notes = (step.plannedNotes ?? '').trim();
   const vdot = parseVdotTarget(notes);
   if (vdot) {
     const entry = VDOT_ZONE_BY_TARGET[vdot.target];
-    return { target: `${ltr(entry.code)} · ${formatVdotTargetLabel(notes)}`, zone: ltr(`Z${entry.zone}`) };
+    return { target: `${ltr(entry.code)} · ${formatVdotTargetLabel(notes)}`, intensityPercent: ltr(`${vdotIntensityPercent(vdot)}%`) };
   }
-  return { target: notes ? formatCoachTargetDisplay(notes) : '', zone: '' };
+  return { target: notes ? formatCoachTargetDisplay(notes) : '', intensityPercent: '' };
 }
 
 function partOf(step: WorkoutStep, intensity: StepIntensity): RecipePart {
