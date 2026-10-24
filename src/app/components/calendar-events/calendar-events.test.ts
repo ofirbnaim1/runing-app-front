@@ -15,6 +15,7 @@ import {
   eventsOnDate,
   findUnavailableConflicts,
   groupEventsByDay,
+  eventsForAthlete,
   isEventForAthlete,
   nextRace,
   upcomingEvents,
@@ -94,6 +95,9 @@ test('an event is on an athlete calendar when it is theirs, club-wide, or for th
   assert.equal(isEventForAthlete(event({ groupId: 'g1' }), 'a1', groups), true);
   assert.equal(isEventForAthlete(event({ groupId: 'g1' }), 'a2', groups), false);
   assert.equal(isEventForAthlete(event({}), 'a2', groups), true);
+  const all = [event({ eventId: 'own', athleteId: 'a1' }), event({ eventId: 'other', athleteId: 'a2' }), event({ eventId: 'group', groupId: 'g1' }), event({ eventId: 'club' })];
+  assert.deepEqual(eventsForAthlete(all, 'a1', groups).map((item) => item.eventId), ['own', 'group', 'club']);
+  assert.deepEqual(eventsForAthlete(all, 'a2', groups).map((item) => item.eventId), ['other', 'club']);
 });
 
 test('scheduling on an away day warns, naming who and why, without blocking', () => {

@@ -4,7 +4,7 @@ import type { AssignedWorkout } from '../../api/planning-contracts';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
-import { eventsOnDate } from '../calendar-events/calendar-events';
+import { eventsForAthlete, eventsOnDate } from '../calendar-events/calendar-events';
 import { GlassAvatar, GlassCard } from '../glass';
 import { describeBoardDay } from '../planning/assignment-board';
 import { formatDayLabel } from '../planning/schedule-weeks';
@@ -25,6 +25,8 @@ import type { WeekAutofillApi } from './useWeekAutofill';
 
 export type DayFirstViewProps = {
   weekStart: string;
+  /** Group members, so a group's race or note shows on its athletes' rows. */
+  groups?: ReadonlyArray<{ groupId: string; memberAthleteIds?: ReadonlyArray<string> }>;
   today: string;
   rows: ReadonlyArray<BoardRow<AssignedWorkout>>;
   selectedDate: string;
@@ -74,6 +76,7 @@ function weekDays(weekStart: string): string[] {
 
 export function DayFirstView({
   weekStart,
+  groups = [],
   today,
   rows,
   selectedDate,
@@ -105,7 +108,6 @@ export function DayFirstView({
   pickBar,
 }: DayFirstViewProps) {
   const days = weekDays(weekStart);
-  const sharedEvents = eventsOnDate(events.filter((event) => !event.athleteId), selectedDate);
   const taken = (row: BoardRow<AssignedWorkout>) => (row.cells.find((cell) => cell.date === selectedDate)?.chips.length ?? 0) > 0;
   const free = rows.filter((row) => !taken(row));
   const allPicked = free.length > 0 && free.every((row) => picked.has(row.athleteId));
@@ -177,14 +179,6 @@ export function DayFirstView({
         </div>
       ) : null}
 
-      {sharedEvents.length > 0 ? (
-        <div className="flex min-w-0 flex-col gap-1.5">
-          {sharedEvents.map((event) => (
-            <CalendarEventChip key={event.eventId} event={event} today={today} onClick={onEventClick} />
-          ))}
-        </div>
-      ) : null}
-
       {rows.length === 0 ? (
         <p className="g-small g-muted m-0">{t('No athletes match these filters.')}</p>
       ) : (
@@ -193,7 +187,7 @@ export function DayFirstView({
             {rows.map((row, index) => {
               const cell = row.cells.find((item) => item.date === selectedDate);
               const chips = cell?.chips ?? [];
-              const athleteEvents = eventsOnDate(events.filter((event) => event.athleteId === row.athleteId), selectedDate);
+              const athleteEvents = eventsOnDate(eventsForAthlete(events, row.athleteId, groups), selectedDate);
               const ghosts = autofill.ghosts.get(boardCellKey(row.athleteId, selectedDate)) ?? [];
               const racePlan = autofill.raceGhosts.get(boardCellKey(row.athleteId, selectedDate));
               const isRest = chips.length === 0 && ghosts.length === 0 && autofill.restDaysFor(row.athleteId).includes(dayIndex(selectedDate));

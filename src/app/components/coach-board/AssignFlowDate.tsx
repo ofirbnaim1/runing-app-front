@@ -2,10 +2,15 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, GripVertical, Loader2, Send, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { AssignedWorkout } from '../../api/planning-contracts';
+import type { CalendarEvent } from '../../api/range-events-contracts';
+import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
+import { eventsForAthlete, eventsOnDate } from '../calendar-events/calendar-events';
+import { boardCellKey } from './board-grid';
+import { ghostLabel } from './week-autofill-view.ts';
 import { cn } from '../ui/utils';
 import { addDaysIso, describeBoardDay } from '../planning/assignment-board';
 import { formatDayLabel } from '../planning/schedule-weeks';
-import { isLiveAssignment } from './week-autofill';
+import { isLiveAssignment, type AutofillSuggestion } from './week-autofill';
 import { chipTag, dayCheck, pendingSummary, type PendingEntry } from './assign-flow';
 
 // Assign flow, step 3: one day for everyone, or drag the new workout along an athlete's row to move only them.
@@ -16,6 +21,11 @@ export type AssignFlowDateProps = {
   today: string;
   athletes: ReadonlyArray<{ athleteId: string; name: string }>;
   assignments: ReadonlyArray<AssignedWorkout>;
+  /** The board's races, notes and away days: each row shows the athlete's own, their groups' and club-wide ones. */
+  events: ReadonlyArray<CalendarEvent>;
+  groups: ReadonlyArray<{ groupId: string; memberAthleteIds?: ReadonlyArray<string> }>;
+  /** The board's suggestions by board cell (dashed, not counted by the check). */
+  ghosts: ReadonlyMap<string, ReadonlyArray<AutofillSuggestion>>;
   workoutType: string | null | undefined;
   /** The new workout's chip ("INT 8×800"). */
   chipLabel: string;
@@ -35,7 +45,7 @@ export type AssignFlowDateProps = {
 const DRAG_TYPE = 'application/x-rc-assign-day';
 
 export function AssignFlowDate({
-  weekStart, today, athletes, assignments, workoutType, chipLabel, dayForAll, onDayForAll, overrides, onOverride,
+  weekStart, today, athletes, assignments, events, ghosts, groups, workoutType, chipLabel, dayForAll, onDayForAll, overrides, onOverride,
   saving, onSave, onBack, pending, onCancelPending, sending, onSendGarmin,
 }: AssignFlowDateProps) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDaysIso(weekStart, index)), [weekStart]);
@@ -92,8 +102,9 @@ export function AssignFlowDate({
             {athletes.map((athlete) => {
               const date = dateOf(athlete.athleteId);
               const others = live.filter((item) => item.athleteId === athlete.athleteId);
+              const ownEvents = eventsForAthlete(events, athlete.athleteId, groups);
               const target = over?.athleteId === athlete.athleteId ? over.date : '';
-              const check = dayCheck(target || date, workoutType, others, weekdayOf);
+              const check = dayCheck(target || date, workoutType, others, weekdayOf, ownEvents);
               const dragging = drag?.athleteId === athlete.athleteId;
               return (
                 <tr key={athlete.athleteId} data-testid="assign-flow-date-row">
@@ -116,8 +127,14 @@ export function AssignFlowDate({
                         onDrop={(event) => { event.preventDefault(); if (dragging) drop(athlete.athleteId, day); }}
                         onClick={() => { if (!past && !isNew) onOverride(athlete.athleteId, day === dayForAll ? null : day); }}
                       >
+                        {eventsOnDate(ownEvents, day).map((event) => (
+                          <CalendarEventChip key={event.eventId} event={event} today={today} className="g-af-day-event" />
+                        ))}
                         {chipsOn(athlete.athleteId, day).map((item) => (
                           <span key={item.assignedWorkoutId} className="g-af-day-existing" title={item.name}>{ltr(chipTag(item))}</span>
+                        ))}
+                        {(ghosts.get(boardCellKey(athlete.athleteId, day)) ?? []).map((item) => (
+                          <span key={item.id} className="g-af-day-existing is-suggestion" title={t('Suggestions')}>{ltr(ghostLabel(item))}</span>
                         ))}
                         {isNew ? (
                           dragging ? (
