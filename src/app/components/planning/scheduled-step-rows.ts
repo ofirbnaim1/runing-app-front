@@ -138,6 +138,8 @@ export type StepChapter = {
   title: string;
   /** Sets only: how many rounds. */
   repeatCount: number | null;
+  /** Strides only: rounds × length, "4×100 m", shown in place of the rounds; '' otherwise. */
+  strides: string;
   /** The set the chart's ruler calls the main set. */
   main: boolean;
   /** "50:00" for the whole chapter, "≈" when part of it has no pace; '' when unknown. */
@@ -159,6 +161,13 @@ function stepSeconds(step: ResolvedWorkoutStep): number | null {
     case 'km': return positive(step.resolvedPaceSecondsPerKm) ? value * step.resolvedPaceSecondsPerKm : null;
     default: return null;
   }
+}
+
+/** "4×100 m": the rounds and the length of one stride (the set's first running step). */
+function stridesExtent(children: ReadonlyArray<ResolvedWorkoutStep>, rounds: number): string {
+  const run = children.find((child) => !['recover', 'rest'].includes(child.stepType));
+  const extent = run ? formatStepExtent(run) : '';
+  return extent ? `${rounds}×${extent}` : String(rounds);
 }
 
 function chapterDuration(steps: ResolvedWorkoutStep[], rounds: number): string {
@@ -251,6 +260,7 @@ export function buildStepChapters(steps: ReadonlyArray<ResolvedWorkoutStep>): St
         key: main?.key ?? key,
         title: `${t('Main part')} · ${nameRun(run.map((member) => member.resolvedPaceSecondsPerKm))}`,
         repeatCount: null,
+        strides: '',
         main: true,
         duration: chapterDuration(run, 1),
         items: withDeltas(run, items),
@@ -267,6 +277,7 @@ export function buildStepChapters(steps: ReadonlyArray<ResolvedWorkoutStep>): St
         key,
         title: isMain ? `${t('Main part')} · ${main?.label ?? ''}` : isStrideRepetition(children) ? t('Strides') : t('Set'),
         repeatCount: rounds,
+        strides: !isMain && isStrideRepetition(children) ? stridesExtent(children, rounds) : '',
         main: isMain,
         duration: chapterDuration(children, rounds),
         items: isMain ? withDeltas(children, items) : items,
@@ -278,6 +289,7 @@ export function buildStepChapters(steps: ReadonlyArray<ResolvedWorkoutStep>): St
       key,
       title: formatStepTypeTitle(step.stepType),
       repeatCount: null,
+      strides: '',
       main: key === main?.key,
       duration: chapterDuration([step], 1),
       items: [chapterItem(step, key)],

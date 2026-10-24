@@ -25,6 +25,20 @@ const fartlek = [
   step({ stepKey: 'c2', stepType: 'cooldown', durationValue: 10, resolvedPaceSecondsPerKm: 345 }),
 ];
 
+test('strides read as rounds × length (Strides 4×100 m), not as a count of times', () => {
+  const chapters = buildStepChapters([
+    step({ stepKey: 'w', stepType: 'warmup', durationKind: 'distance', durationValue: 3, durationUnit: 'km', resolvedPaceSecondsPerKm: 422 }),
+    step({ stepKey: 's', stepType: 'repeat', repeatCount: 4, children: [
+      step({ stepKey: 's1', stepType: 'run', durationKind: 'distance', durationValue: 100, durationUnit: 'meters' }),
+      step({ stepKey: 's2', stepType: 'recover', durationValue: 60, durationUnit: 'seconds' }),
+    ] }),
+  ]);
+  const strides = chapters.find((chapter) => chapter.key === 's');
+  assert.equal(strides?.title, 'Strides');
+  assert.equal(strides?.strides, '4×100 m');
+  assert.equal(chapters[0].strides, '');
+});
+
 test('every step of a set gets its own line and pace, the set is the main chapter', () => {
   const chapters = buildStepChapters(fartlek);
   assert.equal(chapters.length, 3);
