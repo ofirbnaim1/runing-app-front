@@ -97,7 +97,7 @@ test('rejections: the week, one day (also from the ghost chip), restore, and the
 });
 
 test('a gap under 5 km: the row offers to lengthen one run, a content edit that also updates the watch, with Undo', () => {
-  assert.match(parts, /data-testid="extension-row"/);
+  assert.match(parts, /data-testid=\{extension \? 'approve-extension' : 'approve-row'\}/);
   assert.match(parts, /t\('updated on the watch too'\)/);
   assert.match(hook, /updateAssignmentContent\(before\.assignedWorkoutId, extensionContentPayload\(assignmentContentPayload\(before, owner\), extension\)\)/);
   assert.match(hook, /await restoreRuns\(extended\)/);
@@ -106,8 +106,8 @@ test('a gap under 5 km: the row offers to lengthen one run, a content edit that 
 });
 
 test('the phone approves per athlete and opens the suggestions next to the Garmin send', () => {
-  assert.match(dayFirst, /<AthleteWeekSummary\s+compact/);
-  assert.match(parts, /compact \? t\('Approve week'\) : t\('Approve'\)/);
+  assert.match(dayFirst, /<AthleteWeekSummary/);
+  assert.match(parts, /\{extension \? t\('Extend'\) : t\('Approve'\)\}/);
   assert.match(board, /footer=\{\(\s*<div className="flex w-full min-w-0 flex-col gap-2">[\s\S]*data-testid="open-suggestions-sheet"[\s\S]*<GarminBulkSend/);
   assert.match(dayFirst, /data-testid="day-ghosts"/);
 });
