@@ -8,28 +8,34 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { cn } from '../ui/utils';
 import { UNFILED_FOLDER_ID } from '../planning/library-folders';
 import { toPlanSteps } from '../planning/workout-builder-state';
+import { CoachTipsPanel } from '../planning/CoachTips';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { formatPlannedDistance } from '../../utils/formatters';
 import { describeBoardDay } from '../planning/assignment-board';
-import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
+import { estimatePart, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
 import { libraryItemType, searchLibrary } from './library-search';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import {
+  assignParts,
   AUTO_TYPE_FOLDER_PREFIX,
   explorerFolderOf,
   explorerFolders,
   isFixedFolder,
   folderPath,
+  paceTone,
   recipeCard,
+  stridesLine,
   sortTemplates,
   type ExplorerFolder,
   type FolderSort,
   type LastUse,
+  type MainBlock,
 } from './assign-flow';
 
 // Assign flow, step 1: the Library as an Explorer. Large folders ("Workout types", "My folders"), open one
-// with a double click, rename in place, a right-click menu; inside a folder the workouts are recipe cards.
+// with a double click, rename in place, a right-click menu; inside a folder the workouts are a short list
+// (the main sets and the km) next to a preview pane with the whole workout and the coach-only tips.
 
 type Owner = { clubId: string; coachEmail: string };
 type Toast = (message: string, tone: 'success' | 'error') => void;
@@ -79,7 +85,7 @@ type CardFacts = { meters: number | null; seconds: number | null; mainMeters: nu
 
 function cardFacts(template: WorkoutTemplate, pace: AthletePaceContext): CardFacts {
   const estimate = estimateWorkoutForAthlete(template.steps, pace);
-  const main = estimate.parts.main;
+  const main = estimatePart(assignParts(template.steps ?? []).main, pace);
   return {
     meters: estimate.status === 'unavailable' ? null : estimate.meters,
     seconds: estimate.status === 'unavailable' ? null : estimate.seconds,
@@ -118,7 +124,17 @@ export function AssignFlowLibrary({
   }, [currentId, facts, folders, ids, lastUse, query, referencePace, searching, sort, templates]);
   const allFolders = [...shown.types, ...shown.mine];
   const currentName = currentId === UNFILED_FOLDER_ID ? t('No folder') : autoFolder ? allFolders.find((folder) => folder.id === currentId)?.name ?? '' : path.at(-1)?.name ?? '';
-  const selected = templates.find((template) => template.templateId === selectedId) ?? null;
+  const selectedInList = inFolder.find((template) => template.templateId === selectedId) ?? null;
+  const listRef = useRef<HTMLDivElement>(null);
+  const onRowKey = (event: ReactKeyboardEvent, template: WorkoutTemplate, index: number) => {
+    if (event.key === 'Enter') { event.preventDefault(); onContinue(template); return; }
+    const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const at = Math.min(inFolder.length - 1, Math.max(0, index + step));
+    onSelect(inFolder[at]);
+    listRef.current?.querySelectorAll<HTMLElement>('[role="option"]')[at]?.focus();
+  };
 
   useEffect(() => {
     if (!menu) return undefined;
@@ -323,16 +339,28 @@ export function AssignFlowLibrary({
     </section>
   ));
 
-  const card = (template: WorkoutTemplate) => {
+  const paceChip = (anchor: string) => (anchor ? <span className={cn('g-af-pace', `is-${paceTone(anchor)}`)}>{anchor}</span> : null);
+  const setLine = (block: MainBlock) => (
+    <>
+      <span className="g-num">{block.repeats ? `${block.repeats} × ` : ''}{block.extent}</span>
+      {paceChip(block.anchor)}
+      {block.rest ? <span className="g-af-rest">· {block.rest}</span> : null}
+    </>
+  );
+
+  const row = (template: WorkoutTemplate, index: number) => {
     const recipe = recipeCard(template.steps);
     const fact = facts.get(template.templateId);
-    const use = lastUse.get(template.templateId);
     const isSelected = template.templateId === selectedId;
-    const code = liveWorkoutCode({ code: template.code, workoutType: template.workoutType, steps: template.steps, name: template.name });
     return (
-      <article
+      <div
         key={template.templateId}
-        className={cn('g-af-card', isSelected && 'is-selected')}
+        role="option"
+        aria-selected={isSelected}
+        aria-label={template.name}
+        title={template.name}
+        tabIndex={isSelected || (!selectedInList && index === 0) ? 0 : -1}
+        className={cn('g-af-wrow', isSelected && 'is-selected')}
         draggable
         onDragStart={(event) => {
           event.dataTransfer.setData(TEMPLATE_DRAG_TYPE, template.templateId);
@@ -340,17 +368,37 @@ export function AssignFlowLibrary({
         }}
         onClick={() => onSelect(template)}
         onDoubleClick={() => onContinue(template)}
-        onKeyDown={(event) => { if (event.key === 'Enter') onContinue(template); }}
-        tabIndex={0}
-        aria-pressed={isSelected}
+        onKeyDown={(event) => onRowKey(event, template, index)}
         data-testid="assign-flow-card"
       >
+        <span className="g-af-wrow-main">
+          {recipe.mains.length
+            ? recipe.mains.map((block, at) => (
+              <span key={at} className="contents">
+                {at > 0 ? <span className="g-muted">+</span> : null}
+                {setLine(block)}
+              </span>
+            ))
+            : <span className="truncate">{template.name}</span>}
+          {recipe.strides.length ? <span className="g-af-strides-tag">+ {t('Strides')}</span> : null}
+          {searching ? <WorkoutTypeTag workoutType={libraryItemType(template)} /> : null}
+        </span>
+        {favorites.has(template.templateId) ? <Star size={13} className="g-af-wrow-star" aria-label={t('Favorite')} /> : null}
+        <span className="g-af-wrow-km g-num">{fact?.meters ? (fact.meters / 1000).toFixed(1) : '—'}</span>
+      </div>
+    );
+  };
+
+  const pane = (template: WorkoutTemplate) => {
+    const recipe = recipeCard(template.steps);
+    const fact = facts.get(template.templateId);
+    const use = lastUse.get(template.templateId);
+    const code = liveWorkoutCode({ code: template.code, workoutType: template.workoutType, steps: template.steps, name: template.name });
+    return (
+      <aside className="g-af-pane" aria-live="polite" data-testid="assign-flow-preview">
         <header className="g-af-card-head">
           <div className="min-w-0">
-            <div className="g-af-card-title">
-              <span className="truncate">{template.name}</span>
-              {isSelected ? <span className="g-af-picked">{t('Selected')} •</span> : null}
-            </div>
+            <div className="g-af-card-title">{template.name}</div>
             <div className="mt-1 flex flex-wrap items-center gap-1.5">
               <WorkoutTypeTag workoutType={libraryItemType(template)} />
               <WorkoutCodeChip code={code} />
@@ -361,14 +409,14 @@ export function AssignFlowLibrary({
             className={cn('g-af-star', favorites.has(template.templateId) && 'is-on')}
             aria-pressed={favorites.has(template.templateId)}
             aria-label={t('Favorite')}
-            onClick={(event) => { event.stopPropagation(); onToggleFavorite(template.templateId); }}
-            onDoubleClick={(event) => event.stopPropagation()}
+            onClick={() => onToggleFavorite(template.templateId)}
           >
-            <Star size={15} />
+            <Star size={16} />
           </button>
         </header>
         <div className="g-af-recipe">
           {recipe.warmup ? <div className="g-af-recipe-row"><span>{t('Warm-up')}</span><b>{recipe.warmup}</b></div> : null}
+          {recipe.strides.length ? <div className="g-af-recipe-row"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></div> : null}
           {recipe.mains.map((block, index) => (
             <div key={index} className="g-af-main-band">
               <span>{t('Main part')}</span>
@@ -386,12 +434,16 @@ export function AssignFlowLibrary({
           <div><dt>{t('Estimated time')}</dt><dd>{fact?.seconds ? `~${Math.round(fact.seconds / 60)}′` : '—'}</dd></div>
           <div><dt>{t('Main volume')}</dt><dd>{fact?.mainMeters ? formatPlannedDistance(fact.mainMeters / 1000) : '—'}</dd></div>
         </dl>
-        <footer className="g-af-card-foot">
+        <span className="g-af-card-foot">
           {use
             ? t('Last scheduled {date} · {athletes}', { date: shortDate(use.date), athletes: tn(use.athletes, '{count} athlete', '{count} athletes') })
             : t('Not scheduled yet')}
-        </footer>
-      </article>
+        </span>
+        <CoachTipsPanel tips={template.coachTips} />
+        <button type="button" className="g-btn g-btn-accent self-start" onClick={() => onContinue(template)} data-testid="assign-flow-continue-review">
+          {t('Continue to paces and athletes')} <ChevronLeft size={16} />
+        </button>
+      </aside>
     );
   };
 
@@ -468,10 +520,10 @@ export function AssignFlowLibrary({
         ) : (
           <span className="g-small g-muted">{tn(inFolder.length, '{count} workout found', '{count} workouts found')}</span>
         )}
-        <div className="g-af-view" role="radiogroup" aria-label={t('View')}>
+        {inside || searching ? null : <div className="g-af-view" role="radiogroup" aria-label={t('View')}>
           <button type="button" role="radio" aria-checked={view === 'icons'} className={cn('g-af-view-btn', view === 'icons' && 'is-on')} onClick={() => setView('icons')} aria-label={t('Icons')}><LayoutGrid size={15} /></button>
           <button type="button" role="radio" aria-checked={view === 'list'} className={cn('g-af-view-btn', view === 'list' && 'is-on')} onClick={() => setView('list')} aria-label={t('List')}><List size={15} /></button>
-        </div>
+        </div>}
       </div>
 
       <div className="g-af-scroll">
@@ -485,7 +537,12 @@ export function AssignFlowLibrary({
         {inside && shown.mine.length > 0 ? folderSection(t('Folders'), shown.mine) : null}
         {(inside || searching) ? (
           inFolder.length > 0
-            ? <div className="g-af-cards">{inFolder.map(card)}</div>
+            ? (
+              <div className="g-af-split">
+                <div className="g-af-wlist" role="listbox" aria-label={currentName || t('Search the Library')} ref={listRef}>{inFolder.map(row)}</div>
+                {selectedInList ? pane(selectedInList) : <aside className="g-af-pane is-empty">{t('Choose a workout from the list to see all of it')}</aside>}
+              </div>
+            )
             : <p className="g-small g-muted">{searching ? t('No workout matches the search.') : t('This folder has no workouts yet.')}</p>
         ) : null}
       </div>
@@ -493,13 +550,7 @@ export function AssignFlowLibrary({
       <div className="g-af-footer">
         {inside || searching ? (
           <>
-            <span className="g-small g-muted">
-              {selected ? <>{t('Selected:')} <b className="text-[var(--g-text)]">{selected.name}</b> · </> : null}
-              {t('Double-click a card = select and continue')}
-            </span>
-            <button type="button" className="g-btn g-btn-accent" disabled={!selected} onClick={() => selected && onContinue(selected)} data-testid="assign-flow-continue-review">
-              {t('Continue to paces and athletes')} <ChevronLeft size={16} />
-            </button>
+            <span className="g-small g-muted">{t('↑↓ to browse · double-click or Enter = select and continue')}</span>
           </>
         ) : (
           <span className="g-small g-muted">

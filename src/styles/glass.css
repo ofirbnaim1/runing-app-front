@@ -2753,17 +2753,35 @@ input[type='date'] {
   .g-af-folder:hover .g-af-more, .g-af-folder.is-focused .g-af-more, .g-af-card:hover .g-af-more, .g-af-more:focus-visible { opacity: 1; }
   .g-af-more:hover { background: rgba(255, 255, 255, 0.08); color: var(--g-text); }
   .g-af-folder.is-row .g-af-more { position: static; margin-inline-start: auto; }
-  .g-af-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-  @media (max-width: 1180px) { .g-af-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-  .g-af-card {
-    position: relative; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border-radius: var(--g-r-md); cursor: pointer; text-align: start;
-    border: 1px solid var(--g-hair); background: var(--g-card-bg); box-shadow: var(--g-hi); transition: border-color 0.12s ease;
+  .g-af-split { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, 1fr); gap: 14px; align-items: start; }
+  .g-af-wlist { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .g-af-wrow {
+    display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 12px; cursor: pointer;
+    background: var(--g-card-bg); border: 1px solid transparent; transition: background 0.12s ease, border-color 0.12s ease;
   }
-  .g-af-card:hover { border-color: var(--g-hair-strong); }
-  .g-af-card.is-selected { border-color: var(--g-accent); box-shadow: 0 0 0 3px rgba(227, 160, 255, 0.16), var(--g-hi); }
+  .g-af-wrow:hover { background: rgba(255, 255, 255, 0.06); }
+  .g-af-wrow.is-selected { border-color: var(--g-accent); background: rgba(227, 160, 255, 0.08); }
+  .g-af-wrow:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
+  .g-af-wrow-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; font-size: 14px; font-weight: 600; color: var(--g-text); }
+  .g-af-wrow-km { flex: none; width: 46px; text-align: end; font-weight: 700; color: var(--g-text); }
+  .g-af-wrow-star { flex: none; color: var(--g-warning); fill: currentColor; }
+  .g-af-strides-tag { flex: none; font-size: 12px; font-weight: 600; color: var(--g-muted); }
+  .g-af-pace { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 999px; font-size: 12px; font-weight: 700; flex: none; background: rgba(255, 255, 255, 0.08); color: var(--g-text-2); }
+  .g-af-pace.is-e { background: rgba(134, 214, 170, 0.14); color: #9fe0bb; }
+  .g-af-pace.is-m { background: rgba(132, 186, 247, 0.15); color: #a9cdf7; }
+  .g-af-pace.is-t { background: rgba(246, 200, 106, 0.15); color: #f7d184; }
+  .g-af-pace.is-k { background: rgba(247, 168, 120, 0.15); color: #f7bc94; }
+  .g-af-pace.is-i { background: rgba(244, 132, 150, 0.15); color: #f5a3b1; }
+  .g-af-pace.is-r { background: rgba(227, 160, 255, 0.16); color: #e7b8ff; }
+  .g-af-pane {
+    position: sticky; top: 0; display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; border-radius: 18px;
+    border: 1px solid var(--g-hair); background: var(--g-card-bg); box-shadow: var(--g-hi); min-width: 0;
+  }
+  .g-af-pane.is-empty { color: var(--g-muted); font-size: 13px; text-align: center; padding: 40px 18px; }
+  .g-af-pane .g-af-card-title { font-size: 17px; }
+  @media (max-width: 900px) { .g-af-split { grid-template-columns: minmax(0, 1fr); } .g-af-pane { position: static; } }
   .g-af-card-head { display: flex; align-items: flex-start; gap: 8px; }
   .g-af-card-title { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
-  .g-af-picked { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px; border-radius: 999px; background: var(--g-grad); color: var(--g-on-accent); font-size: 12px; font-weight: 700; flex: none; margin-inline-start: 6px; }
   .g-af-star { color: var(--g-muted); flex: none; }
   .g-af-star:hover { color: var(--g-text); }
   .g-af-star.is-on { color: var(--g-warning); }
@@ -2796,6 +2814,7 @@ input[type='date'] {
   .g-af-review-head { display: flex; align-items: flex-start; gap: 20px; padding: 14px 18px; border-radius: var(--g-r-md); border: 1px solid var(--g-hair); background: var(--g-card-bg); }
   .g-af-workout-name { margin: 0; font-size: 18px; font-weight: 700; }
   .g-af-review-recipe { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 560px; }
+  .g-af-review-tips { flex: 0 1 340px; min-width: 0; }
   .g-af-quick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .g-af-table-wrap { flex: 1; min-height: 0; overflow: auto; border-radius: var(--g-r-md); border: 1px solid var(--g-hair); background: var(--g-card-bg); }
   .g-af-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
@@ -2843,6 +2862,14 @@ input[type='date'] {
   .g-af-field-unit { font-size: 12px; color: var(--g-muted); }
   .g-af-field.is-invalid .g-af-stepper { border-color: var(--g-bad); background: rgba(255, 122, 92, 0.08); }
   .g-af-field-error { font-size: 12px; color: var(--g-bad); max-width: 170px; }
+  .g-af-editor-lines { display: flex; flex-direction: column; gap: 6px; }
+  .g-af-editor-line { display: flex; align-items: center; gap: 14px; padding: 8px 12px; border-radius: 12px; background: var(--g-card-bg); }
+  .g-af-editor-line.is-main { background: rgba(246, 200, 106, 0.06); border: 1px solid rgba(246, 200, 106, 0.18); }
+  .g-af-editor-line.is-gap { padding-block: 6px; background: transparent; border: 1px dashed var(--g-hair); }
+  .g-af-editor-line .g-af-editor-fields { align-items: flex-start; }
+  .g-af-editor-part { flex: none; width: 92px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--g-text); }
+  .g-af-editor-fixed { font-size: 13px; color: var(--g-muted); }
+  @media (max-width: 700px) { .g-af-editor-line { flex-direction: column; align-items: flex-start; gap: 8px; } }
   .g-af-editor-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 
   /* step 3: day and schedule */
