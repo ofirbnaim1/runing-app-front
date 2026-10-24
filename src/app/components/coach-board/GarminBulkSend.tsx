@@ -4,6 +4,7 @@ import { t, tn } from '../../i18n/i18n.ts';
 import { previewGarminSendPending, sendGarminPending } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import type {
+  GarminPendingItem,
   GarminPendingSkippedItem,
   GarminSendPendingPreview,
   GarminSendPendingResultItem,
@@ -20,8 +21,10 @@ import {
   groupSkipped,
   mergeSendResponse,
   pendingBadgeCount,
+  sendSelection,
   shouldContinueSending,
   summarizeSend,
+  type AthleteSendGroup,
   type SendRunState,
 } from './garmin-bulk';
 
@@ -69,6 +72,8 @@ export function GarminBulkSend<T extends AssignmentLike>({
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [run, setRun] = useState<SendRunState>({ results: [], skippedItems: [], remaining: 0 });
   const [runError, setRunError] = useState('');
+  // Athletes the coach unchecked in the review; empty = everyone is sent (the default each time it opens).
+  const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(() => new Set());
   const mounted = useRef(true);
   useEffect(() => () => { mounted.current = false; }, []);
 
@@ -93,6 +98,7 @@ export function GarminBulkSend<T extends AssignmentLike>({
     setOpen(true);
     setPhase('review');
     setRun({ results: [], skippedItems: [], remaining: 0 });
+    setUnchecked(new Set());
     setRunError('');
     setPreviewError('');
     setPreview(null);
@@ -109,11 +115,11 @@ export function GarminBulkSend<T extends AssignmentLike>({
     }
   };
 
-  const execute = async (emails: string[] | undefined, total: number) => {
+  const execute = async (emails: string[] | undefined, total: number, keepRun = false) => {
     setPhase('sending');
     setRunError('');
     setProgress({ done: 0, total });
-    let state: SendRunState = emails ? run : { results: [], skippedItems: [], remaining: 0 };
+    let state: SendRunState = keepRun ? run : { results: [], skippedItems: [], remaining: 0 };
     const tried = new Set<string>();
     try {
       for (let round = 0; round < 50; round += 1) {
@@ -138,13 +144,20 @@ export function GarminBulkSend<T extends AssignmentLike>({
     onReload();
   };
 
-  const confirmSend = () => void execute(undefined, preview?.sendable ?? 0);
+  const groups = useMemo(() => groupByAthlete(preview?.items ?? []), [preview]);
+  const selection = useMemo(() => sendSelection(groups, unchecked), [groups, unchecked]);
+  const toggleAthlete = (key: string, on: boolean) => setUnchecked((current) => {
+    const next = new Set(current);
+    if (on) next.delete(key); else next.add(key);
+    return next;
+  });
+  const confirmSend = () => void execute(selection.emails, selection.count);
 
   const failed = run.results.filter((result) => !result.ok);
   const retryFailed = () => {
     const emails = [...new Set(failed.map((item) => item.athleteEmail).filter(Boolean))];
     // Keep the successes of this run; the retry replaces the failed ones as they come back.
-    void execute(emails, failed.length);
+    void execute(emails, failed.length, true);
   };
 
   const summary = summarizeSend(run.results);
@@ -183,7 +196,16 @@ export function GarminBulkSend<T extends AssignmentLike>({
           </DialogHeader>
 
           {phase === 'review' ? (
-            <ReviewBody preview={preview} loading={loadingPreview} error={previewError} />
+            <ReviewBody
+              preview={preview}
+              groups={groups}
+              unchecked={unchecked}
+              chosen={selection}
+              loading={loadingPreview}
+              error={previewError}
+              onToggle={toggleAthlete}
+              onAll={(on) => setUnchecked(on ? new Set() : new Set(groups.map((group) => group.key)))}
+            />
           ) : null}
           {phase === 'sending' ? (
             <div className="flex flex-col gap-3" role="status" aria-live="polite">
@@ -202,9 +224,9 @@ export function GarminBulkSend<T extends AssignmentLike>({
             {phase === 'review' ? (
               <>
                 <button type="button" className="g-btn" onClick={() => setOpen(false)}>{t('Cancel')}</button>
-                <button type="button" className="g-btn g-btn-accent" disabled={!preview || preview.sendable === 0} onClick={confirmSend}>
+                <button type="button" className="g-btn g-btn-accent" disabled={!preview || selection.count === 0} onClick={confirmSend}>
                   <Send aria-hidden="true" />
-                  {preview ? tn(preview.sendable, 'Send {count} workout', 'Send {count} workouts') : t('Send to Garmin')}
+                  {preview ? tn(selection.count, 'Send {count} workout', 'Send {count} workouts') : t('Send to Garmin')}
                 </button>
               </>
             ) : null}
@@ -225,8 +247,25 @@ export function GarminBulkSend<T extends AssignmentLike>({
   );
 }
 
-function ReviewBody({ preview, loading, error }: { preview: GarminSendPendingPreview | null; loading: boolean; error: string }) {
-  const groups = useMemo(() => groupByAthlete(preview?.items ?? []), [preview]);
+function ReviewBody({
+  preview,
+  groups,
+  unchecked,
+  chosen,
+  loading,
+  error,
+  onToggle,
+  onAll,
+}: {
+  preview: GarminSendPendingPreview | null;
+  groups: ReadonlyArray<AthleteSendGroup<GarminPendingItem>>;
+  unchecked: ReadonlySet<string>;
+  chosen: { count: number; athletes: number };
+  loading: boolean;
+  error: string;
+  onToggle: (key: string, on: boolean) => void;
+  onAll: (on: boolean) => void;
+}) {
   const skipped = useMemo(() => groupSkipped(preview?.skipped ?? []), [preview]);
   if (loading) return <p className="g-muted m-0" role="status">{t('Loading…')}</p>;
   if (error) return <p className="m-0 text-missed" role="alert">{error}</p>;
@@ -239,12 +278,24 @@ function ReviewBody({ preview, loading, error }: { preview: GarminSendPendingPre
           athletes: tn(groups.length, '{count} athlete', '{count} athletes'),
         })}
       </p>
+      {groups.length > 1 ? (
+        <div className="g-gb-pick" data-testid="garmin-bulk-pick">
+          <span className="g-small g-muted g-num">{t('{checked} of {total} checked', { checked: chosen.athletes, total: groups.length })}</span>
+          <span className="flex gap-1.5">
+            <button type="button" className="g-btn g-btn-sm" disabled={unchecked.size === 0} onClick={() => onAll(true)}>{t('Select all')}</button>
+            <button type="button" className="g-btn g-btn-sm" disabled={chosen.athletes === 0} onClick={() => onAll(false)}>{t('Clear selection')}</button>
+          </span>
+        </div>
+      ) : null}
       {groups.length > 0 ? (
         <ul className="m-0 flex min-w-0 list-none flex-col gap-2 p-0" aria-label={t('Ready to send')}>
           {groups.map((group) => (
-            <li key={group.key}>
+            <li key={group.key} className={unchecked.has(group.key) ? 'g-gb-off' : undefined}>
               <GlassCard variant="tile" padding="sm" className="flex min-w-0 items-center justify-between gap-3">
-                <span className="min-w-0 break-words font-semibold text-g-text">{group.name}</span>
+                <label className="g-gb-athlete">
+                  <input type="checkbox" checked={!unchecked.has(group.key)} onChange={(event) => onToggle(group.key, event.target.checked)} />
+                  <span className="min-w-0 break-words font-semibold text-g-text">{group.name}</span>
+                </label>
                 <span className="flex min-w-0 shrink-0 flex-col items-end text-end">
                   <span className="g-num text-g-text">{tn(group.count, '{count} workout', '{count} workouts')}</span>
                   <span className="g-small g-muted g-num">{formatDateList(group.dates)}</span>

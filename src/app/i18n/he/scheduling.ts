@@ -29,6 +29,7 @@ export const schedulingHe: Dictionary = {
   'The athlete is archived': 'המתאמן בארכיון',
   'Cannot be sent': 'לא ניתן לשליחה',
   'Waiting to be sent to Garmin': 'ממתין לשליחה ל-Garmin',
+  'Draft · the athlete sees it once it is sent to Garmin': 'טיוטה · הספורטאי יראה את האימון רק אחרי השליחה ל־Garmin',
   'Sending to Garmin failed': 'השליחה ל-Garmin נכשלה',
   'Sent to Garmin': 'נשלח ל-Garmin',
 
@@ -55,6 +56,9 @@ export const schedulingHe: Dictionary = {
   'This workout cannot be copied.': 'אי אפשר לשכפל את האימון הזה.',
   'Could not replace {name}: {message}': 'לא הצלחנו להחליף את {name}: {message}',
   'Could not remove {name}: {message}': 'לא הצלחנו להסיר את {name}: {message}',
+  'Back to draft (off Garmin)': 'מחיקה מ־Garmin והחזרה לטיוטה',
+  '{name} is back to draft and off Garmin. Send it again when ready.': '{name} חזר לטיוטה והוסר מ־Garmin. אפשר לשלוח שוב כשמוכן.',
+  'Could not return {name} to draft: {message}': 'לא הצלחנו להחזיר את {name} לטיוטה: {message}',
   'Replace {name}': 'החלפת {name}',
   Replace: 'החלפה',
   'Move to another date': 'הזזה לתאריך אחר',

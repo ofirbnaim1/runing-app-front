@@ -366,6 +366,12 @@ export async function cancelAssignment(assignedWorkoutId: string, payload: Cance
   return response.data;
 }
 
+/** Takes a sent workout off the athlete's Garmin and keeps it on the same day, waiting to be sent. */
+export async function returnAssignmentToDraft(assignedWorkoutId: string, payload: CancelAssignmentRequest) {
+  const response = await apiClient.post<AssignedWorkout>(`/api/coach/assignments/${assignedWorkoutId}/return-to-draft`, payload);
+  return response.data;
+}
+
 export async function cancelAssignmentBatch(payload: CancelAssignmentBatchRequest) {
   const response = await apiClient.post<AssignmentBatchCancelResponse>('/api/coach/assignments/batches/cancel', payload);
   return response.data;

@@ -70,6 +70,12 @@ test('menu: five actions for a scheduled workout, only open once finished, none 
   assert.deepEqual(availableBoardActions({ status: 'assigned' }, false), ['open', 'replace', 'move', 'duplicate', 'remove']);
   assert.deepEqual(availableBoardActions({ status: 'completed' }, false), ['open']);
   assert.deepEqual(availableBoardActions({ status: 'assigned' }, true), []);
+  assert.deepEqual(
+    availableBoardActions({ status: 'assigned', deliveryStatus: 'sent', scheduledDate: '2026-10-25' }, false, '2026-10-24'),
+    ['open', 'replace', 'move', 'duplicate', 'draft', 'remove'],
+  );
+  assert.ok(!availableBoardActions({ status: 'assigned', deliveryStatus: 'sent', scheduledDate: '2026-10-23' }, false, '2026-10-24').includes('draft'));
+  assert.ok(!availableBoardActions({ status: 'assigned', deliveryStatus: 'not_sent', scheduledDate: '2026-10-25' }, false, '2026-10-24').includes('draft'));
 });
 
 test('replace and undo use the content body; duplicate picks the right endpoint', () => {

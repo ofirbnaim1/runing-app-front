@@ -4,6 +4,7 @@ import { t, tk } from '../../i18n/i18n.ts';
 import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { canToggleKeySession, getKeySessionMenuLabel, isKeySession } from '../planning/key-session';
 import { availableBoardActions, type BoardMenuAction } from './board-actions';
+import { todayIsoDate } from '../planning/assignment-board';
 import { isAwaitingReview, isPendingId, type BoardChipTone } from './board-grid';
 
 // Shared by the desktop chip and the phone day rows: tone colours, the action menu, the Garmin mark and the
@@ -30,6 +31,7 @@ const ACTION_LABELS: Record<BoardMenuAction, string> = {
   replace: tk('Replace'),
   move: tk('Move to another date'),
   duplicate: tk('Duplicate'),
+  draft: tk('Back to draft (off Garmin)'),
   remove: tk('Remove'),
 };
 
@@ -47,7 +49,7 @@ export function ChipMenuItems({
   onToggleKey: () => void;
   onShowInList: () => void;
 }) {
-  const actions = availableBoardActions(assignment, pending);
+  const actions = availableBoardActions(assignment, pending, todayIsoDate());
   const canToggleKey = !pending && canToggleKeySession(assignment);
   return (
     <>
@@ -72,7 +74,13 @@ export function ChipMenuItems({
 export function GarminChipMark({ assignment }: { assignment: AssignedWorkout }) {
   if ((assignment.status ?? 'assigned') !== 'assigned' || isPendingId(assignment.assignedWorkoutId)) return null;
   if (assignment.deliveryStatus === 'not_sent') {
-    return <CloudUpload className="h-3.5 w-3.5 shrink-0 text-g-muted" aria-label={t('Waiting to be sent to Garmin')} data-garmin-mark="not_sent" />;
+    // A draft: athletes on Garmin do not see it until it is sent.
+    const label = t('Draft · the athlete sees it once it is sent to Garmin');
+    return (
+      <span role="img" aria-label={label} title={label} data-garmin-mark="not_sent" className="inline-flex shrink-0">
+        <CloudUpload className="h-3.5 w-3.5 text-g-muted" aria-hidden />
+      </span>
+    );
   }
   if (assignment.deliveryStatus === 'failed') {
     return <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-missed" aria-label={t('Sending to Garmin failed')} data-garmin-mark="failed" />;

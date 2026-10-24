@@ -18,6 +18,7 @@ import {
   assignPlannedWorkout,
   assignWorkoutTemplate,
   cancelAssignment,
+  returnAssignmentToDraft,
   getWorkoutTemplateFolders,
   renameWorkoutTemplateFolder,
   rescheduleAssignment,
@@ -614,11 +615,25 @@ export function CoachBoard({
     }
   }, [onAssignmentsChange, owner, showToast]);
 
+  const returnToDraft = useCallback(async (assignment: AssignedWorkout) => {
+    setActionBusy(true);
+    try {
+      const updated = await returnAssignmentToDraft(assignment.assignedWorkoutId, owner);
+      onAssignmentsChange((current) => mergeAssignment(current, updated));
+      showToast({ message: t('{name} is back to draft and off Garmin. Send it again when ready.', { name: assignment.name }), tone: 'success' });
+    } catch (err) {
+      showToast({ message: t('Could not return {name} to draft: {message}', { name: assignment.name, message: toApiError(err).message }), tone: 'error' });
+    } finally {
+      setActionBusy(false);
+    }
+  }, [onAssignmentsChange, owner, showToast]);
+
   const runMenuAction = (action: BoardMenuAction, assignment: AssignedWorkout) => {
     if (action === 'open') openAssignment(assignment);
     else if (action === 'replace') setPicker({ kind: 'replace', assignment });
     else if (action === 'move') onMoveTo(assignment);
     else if (action === 'duplicate') { setDuplicateError(''); setDuplicateTarget(assignment); }
+    else if (action === 'draft') void returnToDraft(assignment);
     else setRemoveTarget(assignment);
   };
 
