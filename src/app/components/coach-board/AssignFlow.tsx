@@ -323,6 +323,7 @@ export function AssignFlow({
             assignments={assignments}
             events={events}
             ghosts={ghosts}
+            groups={groups}
             workoutType={template.workoutType}
             chipLabel={chipTag({ code: liveWorkoutCode(template), name: template.name })}
             dayForAll={dayForAll}

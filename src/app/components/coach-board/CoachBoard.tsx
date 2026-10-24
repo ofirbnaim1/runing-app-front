@@ -51,7 +51,7 @@ import { useBoardDrag, useTouchDragGuard } from './useBoardDrag';
 import { BoardToast, type BoardToastState } from './BoardToast';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
-import { eventsOnDate } from '../calendar-events/calendar-events';
+import { eventsForAthlete, eventsOnDate } from '../calendar-events/calendar-events';
 import { isDayInSelection, type RangeSelection } from '../planning/range-ops';
 import { GarminBulkSend } from './GarminBulkSend';
 import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
@@ -676,12 +676,12 @@ export function CoachBoard({
       if ((autofill.ghosts.get(key) ?? []).length > 0) return;
       if (autofill.restDaysFor(item.athleteId).includes(dayIndex(item.date))) return;
       // A race day suggests nothing but the race plan; a day the athlete is away suggests nothing.
-      const blocked = eventsOnDate(events.filter((event) => event.athleteId === item.athleteId), item.date)
+      const blocked = eventsOnDate(eventsForAthlete(events, item.athleteId, groups), item.date)
         .some((event) => event.type === 'unavailable' || event.type === 'race');
       if (!blocked) shown.set(key, item);
     });
     return shown;
-  }, [autofill.ghosts, autofill.restDaysFor, echo.echoes, events]);
+  }, [autofill.ghosts, autofill.restDaysFor, echo.echoes, events, groups]);
   const acceptAllEchoes = () => void scheduleBatch(groupEchoes(shownEchoes.values()));
 
   // Targets first: a click picks a cell, Ctrl/⌘-click adds one, Shift-click the block from the last picked cell;
@@ -799,8 +799,8 @@ export function CoachBoard({
 
   // ---- The fit lens ----------------------------------------------------------------------------------------
   const athleteById = useMemo(() => new Map(athletes.map((athlete) => [athlete.athleteId, athlete])), [athletes]);
-  const isAway = useCallback((athleteId: string, date: string) => Boolean(date) && eventsOnDate(events.filter((event) => event.athleteId === athleteId), date)
-    .some((event) => event.type === 'unavailable'), [events]);
+  const isAway = useCallback((athleteId: string, date: string) => Boolean(date) && eventsOnDate(eventsForAthlete(events, athleteId, groups), date)
+    .some((event) => event.type === 'unavailable'), [events, groups]);
   const lensTemplate = hoverTemplate ?? (lensPick ? null : openTemplate);
   const ghostTemplate = hoverTemplate ?? openTemplate;
   const planRows = useCallback((
@@ -1069,6 +1069,7 @@ export function CoachBoard({
       assignments={assignments}
       events={events}
       ghosts={autofill.ghosts}
+      groups={groups}
       onAssignmentsChange={onAssignmentsChange}
       templates={templates}
       folders={folders}
@@ -1143,6 +1144,7 @@ export function CoachBoard({
       ) : (
         <DayFirstView
           weekStart={weekStart}
+          groups={groups}
           today={today}
           rows={visibleRows}
           selectedDate={selectedDate}
@@ -1211,7 +1213,6 @@ export function CoachBoard({
                   {board.days.map((date) => {
                     const info = describeBoardDay(date);
                     const picked = isDayInSelection(rangeSelection, date);
-                    const sharedEvents = eventsOnDate(events.filter((event) => !event.athleteId), date);
                     return (
                       <th key={date} scope="col" className={`min-w-[5.5rem] px-1.5 py-2 text-start align-top ${picked ? 'bg-g-accent/15' : ''}`}>
                         {!onToggleRangeDay || selecting ? (
@@ -1235,13 +1236,6 @@ export function CoachBoard({
                           >
                             {info?.weekday} {info?.day}
                           </button>
-                        ) : null}
-                        {sharedEvents.length > 0 ? (
-                          <span className="mt-1 flex min-w-0 flex-col gap-1">
-                            {sharedEvents.map((event) => (
-                              <CalendarEventChip key={event.eventId} event={event} today={today} onClick={onEventClick} />
-                            ))}
-                          </span>
                         ) : null}
                       </th>
                     );
@@ -1276,7 +1270,7 @@ export function CoachBoard({
                     {row.cells.map((cell) => {
                       const key = boardCellKey(cell.athleteId, cell.date);
                       const hovered = hoverKey === key;
-                      const cellEvents = eventsOnDate(events.filter((event) => event.athleteId === cell.athleteId), cell.date);
+                      const cellEvents = eventsOnDate(eventsForAthlete(events, cell.athleteId, groups), cell.date);
                       const away = cellEvents.some((event) => event.type === 'unavailable');
                       const cellGhosts = autofill.ghosts.get(key) ?? [];
                       const isRest = cell.chips.length === 0 && cellGhosts.length === 0 && !racePlanAt(cell) && autofill.restDaysFor(cell.athleteId).includes(dayIndex(cell.date));

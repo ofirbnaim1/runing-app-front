@@ -4,7 +4,7 @@ import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { AssignedWorkout } from '../../api/planning-contracts';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import { CalendarEventChip } from '../calendar-events/CalendarEventChip';
-import { eventsOnDate } from '../calendar-events/calendar-events';
+import { eventsForAthlete, eventsOnDate } from '../calendar-events/calendar-events';
 import { boardCellKey } from './board-grid';
 import { ghostLabel } from './week-autofill-view.ts';
 import { cn } from '../ui/utils';
@@ -21,8 +21,9 @@ export type AssignFlowDateProps = {
   today: string;
   athletes: ReadonlyArray<{ athleteId: string; name: string }>;
   assignments: ReadonlyArray<AssignedWorkout>;
-  /** The board's races, notes and away days; an athlete's own ones show on their row, like on the board. */
+  /** The board's races, notes and away days: each row shows the athlete's own, their groups' and club-wide ones. */
   events: ReadonlyArray<CalendarEvent>;
+  groups: ReadonlyArray<{ groupId: string; memberAthleteIds?: ReadonlyArray<string> }>;
   /** The board's suggestions by board cell (dashed, not counted by the check). */
   ghosts: ReadonlyMap<string, ReadonlyArray<AutofillSuggestion>>;
   workoutType: string | null | undefined;
@@ -44,7 +45,7 @@ export type AssignFlowDateProps = {
 const DRAG_TYPE = 'application/x-rc-assign-day';
 
 export function AssignFlowDate({
-  weekStart, today, athletes, assignments, events, ghosts, workoutType, chipLabel, dayForAll, onDayForAll, overrides, onOverride,
+  weekStart, today, athletes, assignments, events, ghosts, groups, workoutType, chipLabel, dayForAll, onDayForAll, overrides, onOverride,
   saving, onSave, onBack, pending, onCancelPending, sending, onSendGarmin,
 }: AssignFlowDateProps) {
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDaysIso(weekStart, index)), [weekStart]);
@@ -101,7 +102,7 @@ export function AssignFlowDate({
             {athletes.map((athlete) => {
               const date = dateOf(athlete.athleteId);
               const others = live.filter((item) => item.athleteId === athlete.athleteId);
-              const ownEvents = events.filter((event) => event.athleteId === athlete.athleteId);
+              const ownEvents = eventsForAthlete(events, athlete.athleteId, groups);
               const target = over?.athleteId === athlete.athleteId ? over.date : '';
               const check = dayCheck(target || date, workoutType, others, weekdayOf, ownEvents);
               const dragging = drag?.athleteId === athlete.athleteId;

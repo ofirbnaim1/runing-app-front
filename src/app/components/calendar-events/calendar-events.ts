@@ -65,13 +65,18 @@ export function groupEventsByDay<T extends Pick<CalendarEvent, 'date' | 'endDate
   return result;
 }
 
-type GroupLike = { groupId: string; memberAthleteIds: readonly string[] };
+type GroupLike = { groupId: string; memberAthleteIds?: readonly string[] };
 
 /** Whether `event` is on `athleteId`'s calendar: their own, club-wide, or one of their groups. */
 export function isEventForAthlete(event: Pick<CalendarEvent, 'athleteId' | 'groupId'>, athleteId: string, groups: readonly GroupLike[]): boolean {
   if (event.athleteId) return event.athleteId === athleteId;
-  if (event.groupId) return groups.some((group) => group.groupId === event.groupId && group.memberAthleteIds.includes(athleteId));
+  if (event.groupId) return groups.some((group) => group.groupId === event.groupId && (group.memberAthleteIds ?? []).includes(athleteId));
   return true;
+}
+
+/** The events on `athleteId`'s calendar: a group or club-wide race or note shows on every athlete it covers. */
+export function eventsForAthlete<T extends Pick<CalendarEvent, 'athleteId' | 'groupId'>>(events: readonly T[], athleteId: string, groups: readonly GroupLike[]): T[] {
+  return events.filter((event) => isEventForAthlete(event, athleteId, groups));
 }
 
 /** "in 12 days", "tomorrow", "today", "2 days ago". */
