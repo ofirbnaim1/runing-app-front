@@ -491,6 +491,8 @@ export interface WorkoutTemplateUpsertRequest extends PlanningOwnershipInput {
 export interface WorkoutTemplateFolder {
   folderId: string;
   name: string;
+  /** A folder inside another custom folder; '' or missing = top level. */
+  parentFolderId?: string;
   createdByCoachEmail?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -503,6 +505,8 @@ export interface WorkoutTemplateFolderListResponse {
 
 export interface WorkoutTemplateFolderUpsertRequest extends PlanningOwnershipInput {
   name: string;
+  /** Create only: put the new folder inside this custom folder. */
+  parentFolderId?: string | null;
 }
 
 export interface WorkoutTemplateFolderDeleteResponse {
@@ -553,6 +557,40 @@ export interface CreateWorkoutAssignmentRequest extends PlanningOwnershipInput {
   groupId?: string | null;
   /** B5: schedule it as a key session (defaults to false). */
   isKeySession?: boolean;
+  /** Assign flow: an athlete's own version (6×800 instead of 8×800, +5″); the Library workout is unchanged. */
+  adjustments?: AssignmentAthleteAdjustment[];
+}
+
+export interface AssignmentAthleteAdjustment {
+  athleteId: string;
+  name?: string;
+  code?: string;
+  steps: WorkoutStep[];
+}
+
+/** POST /api/coach/plan-ready: "the plan for the week is ready" to the chosen athletes. */
+export interface SendPlanReadyRequest {
+  weekStart: string;
+  message: string;
+  athleteIds: string[];
+  push: boolean;
+  homeCard: boolean;
+}
+
+/** GET/POST /api/coach/plan-ready: sentAt is null before the week's first send. */
+export interface PlanReadyStatus {
+  weekStart: string;
+  sentAt: string | null;
+  message: string;
+  athleteIds: string[];
+  push: boolean;
+  homeCard: boolean;
+  pushedDevices: number;
+}
+
+/** GET /api/athlete/plan-ready: the Home card; null when the coach did not send one to this athlete. */
+export interface AthletePlanReadyResponse {
+  card: { weekStart: string; message: string; sentAt: string } | null;
 }
 
 /** B5: PUT /api/coach/assignments/{assignedWorkoutId}/key-session; returns the updated AssignedWorkout. */

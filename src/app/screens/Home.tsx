@@ -32,6 +32,7 @@ import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provide
 import { formatAppDate } from '../utils/formatters';
 import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminHistoryNoticeCards } from '../components/GarminHistoryNoticeCards';
+import { PlanReadyHomeCard } from '../components/home/PlanReadyHomeCard';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildThisWeekRing } from '../utils/homeWeek';
 import { buildStepBarSegments, sumWeekPlannedKm } from '../utils/homeGlass';
@@ -40,7 +41,7 @@ import { buildTodayOverview, toTodayKey } from '../utils/homeToday';
 import { resolveDeliveryStatusUi } from '../utils/garminDelivery';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { getFeedbackPromptTitle, pickFeedbackPromptRun } from '../utils/athleteFeedback';
-import { getLocale, t } from '../i18n/i18n.ts';
+import { getLocale, ltr, t } from '../i18n/i18n.ts';
 import { HEALTH_DECLARATION_PATH, isRenewalDue } from '../utils/healthDeclaration.ts';
 
 // How many recent runs Home lists; the full history is one tap away in Workouts.
@@ -378,6 +379,12 @@ export function Home() {
       ) : null}
 
       <GarminHistoryNoticeCards garmin={garmin} />
+
+      <PlanReadyHomeCard
+        weekStart={weeklyTotals.startDate}
+        weekSummary={weekRing.max > 0 ? t('{km} km planned this week', { km: ltr(String(Math.round(sumWeekPlannedKm(athleteWorkouts, weeklyTotals.startDate, weeklyTotals.endDate)))) }) : undefined}
+        onOpenWeek={() => navigate('/workouts')}
+      />
 
       {error && dashboard ? (
         <GlassCard padding="sm" className="flex items-center justify-between gap-4" role="status">

@@ -7,6 +7,8 @@ import type {
   AssignmentGarminSendResponse,
   GarminSendPendingPreview,
   GarminSendPendingRequest,
+  PlanReadyStatus,
+  SendPlanReadyRequest,
   GarminSendPendingResponse,
   Athlete,
   AthleteGroup,
@@ -199,6 +201,16 @@ export async function getWorkoutTemplates(clubId: string) {
   return response.data;
 }
 
+/** When each Library workout was last scheduled in the club (last year), and for how many athletes that day. Not cached: it moves with every assignment. */
+export async function getWorkoutTemplatesLastScheduled(clubId: string) {
+  const response = await apiClient.get<{ items: Array<{ templateId: string; scheduledDate: string; athleteCount: number }> }>(
+    '/api/coach/workout-templates/last-scheduled',
+    { params: { clubId } },
+  );
+
+  return response.data;
+}
+
 export async function getWorkoutTemplate(clubId: string, templateId: string) {
   const response = await apiClient.get<WorkoutTemplate>(`/api/coach/workout-templates/${templateId}`, {
     params: { clubId },
@@ -372,6 +384,18 @@ export async function copyAssignmentWeek(payload: CopyAssignmentWeekRequest) {
 
 export async function sendAssignmentToGarmin(assignedWorkoutId: string) {
   const response = await apiClient.post<AssignmentGarminSendResponse>(`/api/coach/assignments/${assignedWorkoutId}/garmin-send`);
+  return response.data;
+}
+
+/** Assign flow: whether (and when) "the plan is ready" was sent for the week. */
+export async function getPlanReadyStatus(weekStart: string) {
+  const response = await apiClient.get<PlanReadyStatus>('/api/coach/plan-ready', { params: { weekStart } });
+  return response.data;
+}
+
+/** Assign flow: push and/or Home card "the plan for the week is ready"; a second send replaces the first. */
+export async function sendPlanReady(payload: SendPlanReadyRequest) {
+  const response = await apiClient.post<PlanReadyStatus>('/api/coach/plan-ready', payload);
   return response.data;
 }
 

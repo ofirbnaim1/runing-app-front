@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { useNavigate } from 'react-router';
 import * as HoverCard from '@radix-ui/react-hover-card';
 import * as Popover from '@radix-ui/react-popover';
-import { ChevronLeft, ChevronRight, GripVertical, History, Library, MoreHorizontal, Paintbrush, Plus, Search, Sparkles, Star, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, GripVertical, History, Library, Megaphone, MoreHorizontal, Paintbrush, Plus, Search, Sparkles, Star, X } from 'lucide-react';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import {
   DropdownMenu,
@@ -111,6 +111,8 @@ import {
   type WeekEcho,
 } from './board-batch';
 import { useLastWeekEchoes } from './useLastWeekEchoes';
+import { AssignFlow } from './AssignFlow';
+import { PlanReadyComposer } from './PlanReadyComposer';
 
 type BatchItem = { templateId: string; name: string; date: string; athleteIds: string[] };
 
@@ -229,6 +231,9 @@ export function CoachBoard({
   const [actionBusy, setActionBusy] = useState(false);
   const [openChipId, setOpenChipId] = useState<string | null>(null);
   const [toast, setToast] = useState<BoardToastState | null>(null);
+  // The assign flow (full screen, desktop) and "the plan is ready" composer.
+  const [assignFlowOpen, setAssignFlowOpen] = useState(false);
+  const [planReadyOpen, setPlanReadyOpen] = useState(false);
   const board = useMemo(() => buildCoachBoard(athletes, assignments, weekStart), [assignments, athletes, weekStart]);
   const [search, setSearch] = useState('');
   const visibleRows = useMemo(() => filterRowsByName(board.rows, search), [board.rows, search]);
@@ -258,12 +263,15 @@ export function CoachBoard({
     setToast({ ...next, id: toastCounter });
   }, []);
   const dismissToast = useCallback(() => setToast(null), []);
+  const notifyFlow = useCallback((message: string, tone: 'success' | 'error') => showToast({ message, tone }), [showToast]);
+  const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
   const autofill = useWeekAutofill({
     clubId, coachEmail, weekStart, today, rows: visibleRows, assignments, onAssignmentsChange, showToast, onReload,
   });
   // The suggestions tab beside the Library (a bottom sheet on a phone): always there, so easy runs can be
   // filled for any week the board shows.
   const suggestionCards = useSuggestionCards(autofill, visibleRows);
+  const weekPlanOf = useCallback((athleteId: string) => autofill.results.get(athleteId), [autofill.results]);
   const suggestionCount = panelCount(suggestionCards);
   const [sideTab, setSideTab] = useState<SidePanelTab>('library');
   const [suggestionsSheetOpen, setSuggestionsSheetOpen] = useState(false);
@@ -1012,6 +1020,12 @@ export function CoachBoard({
             </button>
           ) : null}
           <button type="button" className="g-btn g-btn-sm shrink-0" onClick={() => setTargetsOpen(true)} data-testid="weekly-targets-button">{t('Weekly targets')}</button>
+          <button type="button" className="g-btn g-btn-sm g-btn-good-outline shrink-0" onClick={() => setPlanReadyOpen(true)} data-testid="plan-ready-button">
+            <Megaphone aria-hidden="true" />{t('The plan is ready')}
+          </button>
+          <button type="button" className="g-btn g-btn-sm g-btn-accent shrink-0" onClick={() => setAssignFlowOpen(true)} data-testid="assign-flow-button">
+            {t('Schedule a workout')}<Plus aria-hidden="true" />
+          </button>
           {moreMenu}
           <button
             type="button"
@@ -1516,6 +1530,36 @@ export function CoachBoard({
         onSaved={(savedWeek) => { if (savedWeek === weekStart) void autofill.reloadContext(); }}
       />
 
+      {assignFlowOpen ? (
+        <AssignFlow
+          owner={owner}
+          weekStart={weekStart}
+          today={today}
+          onWeekChange={onWeekChange}
+          athletes={athletes}
+          groups={groups}
+          assignments={assignments}
+          onAssignmentsChange={onAssignmentsChange}
+          templates={templates}
+          folders={folders}
+          onFoldersChange={setFolders}
+          favorites={favoriteSet}
+          onToggleFavorite={prefs.toggleFavorite}
+          onUsed={prefs.markUsed}
+          weekPlan={weekPlanOf}
+          onNewWorkout={() => navigate(LIBRARY_PATH, { state: withBackNavigation({}, { to: `${window.location.pathname}${window.location.search}`, label: t('Calendar') }) })}
+          notify={notifyFlow}
+          onClose={() => setAssignFlowOpen(false)}
+        />
+      ) : null}
+      <PlanReadyComposer
+        open={planReadyOpen}
+        onOpenChange={setPlanReadyOpen}
+        weekStart={weekStart}
+        athletes={athletes}
+        assignments={assignments}
+        notify={notifyFlow}
+      />
       <BoardToast key={toast?.id ?? 0} toast={toast} onDismiss={dismissToast} />
     </section>
   );
