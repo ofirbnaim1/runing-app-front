@@ -2692,7 +2692,8 @@ input[type='date'] {
   .g-af-step.is-current .g-af-step-dot { background: var(--g-grad); color: var(--g-on-accent); border-color: transparent; box-shadow: 0 0 0 4px rgba(227, 160, 255, 0.18); }
   .g-af-step.is-done button { color: var(--g-text-2); }
   .g-af-step.is-done .g-af-step-dot { background: rgba(95, 212, 154, 0.16); color: var(--g-good); border-color: rgba(95, 212, 154, 0.4); }
-  .g-af-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 20px 28px 0; overflow: hidden; }
+  /* Scrolls as a whole when the screen is short (a laptop at 100%), so nothing is ever cut off. */
+  .g-af-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 16px 28px 0; overflow-x: hidden; overflow-y: auto; }
 
   /* shared bits */
   .g-af-pills { display: inline-flex; gap: 4px; }
@@ -2811,12 +2812,26 @@ input[type='date'] {
 
   /* step 2: paces and athletes */
   .g-af-review { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
-  .g-af-review-head { display: flex; align-items: flex-start; gap: 20px; padding: 14px 18px; border-radius: var(--g-r-md); border: 1px solid var(--g-hair); background: var(--g-card-bg); }
-  .g-af-workout-name { margin: 0; font-size: 18px; font-weight: 700; }
-  .g-af-review-recipe { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; max-width: 560px; }
-  .g-af-review-tips { flex: 0 1 340px; min-width: 0; }
+  .g-af-review-head { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 16px; border-radius: var(--g-r-md); border: 1px solid var(--g-hair); background: var(--g-card-bg); }
+  .g-af-head-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+  .g-af-workout-name { margin: 0; font-size: 17px; font-weight: 700; margin-inline-end: 4px; overflow-wrap: anywhere; }
+  .g-af-head-actions { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+  .g-af-head-actions .g-btn.is-on { border-color: rgba(227, 160, 255, 0.45); background: rgba(227, 160, 255, 0.10); }
+  .g-af-strip { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+  .g-af-seg { display: flex; flex-direction: column; gap: 1px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--g-hair); background: rgba(255, 255, 255, 0.03); min-width: 0; }
+  .g-af-seg > span { font-size: 12px; font-weight: 700; color: var(--g-muted); letter-spacing: 0.02em; }
+  .g-af-seg > b { font-size: 14px; font-weight: 700; color: var(--g-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .g-af-seg.is-main { background: rgba(246, 200, 106, 0.07); border-color: rgba(246, 200, 106, 0.25); }
+  .g-af-seg.is-main > span { color: rgba(247, 209, 132, 0.8); }
+  .g-af-seg.is-main > b { color: #f7d184; }
+  .g-af-tips { list-style: none; margin: 0; padding: 10px 0 0; border-top: 1px solid var(--g-hair); display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px 20px; font-size: 13px; line-height: 1.5; }
+  .g-af-tips li { display: flex; gap: 8px; align-items: flex-start; min-width: 0; }
+  .g-af-tips b { color: var(--g-text); font-weight: 700; }
+  .g-af-tip-dot { flex: none; width: 6px; height: 6px; margin-top: 0.5em; border-radius: 999px; background: rgba(227, 160, 255, 0.5); }
+  .g-af-tip-dot.is-warn { background: var(--g-warning); }
+  .g-af-head-actions .g-af-tip-dot { margin-top: 0; }
   .g-af-quick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .g-af-table-wrap { flex: 1; min-height: 0; overflow: auto; border-radius: var(--g-r-md); border: 1px solid var(--g-hair); background: var(--g-card-bg); }
+  .g-af-table-wrap { flex: 1; min-height: 260px; overflow: auto; border-radius: var(--g-r-md); border: 1px solid var(--g-hair); background: var(--g-card-bg); }
   .g-af-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
   .g-af-table th {
     position: sticky; top: 0; z-index: 2; background: var(--g-surface-solid); color: var(--g-muted); font-size: 12px; font-weight: 700;

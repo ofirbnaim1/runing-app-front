@@ -61,6 +61,7 @@ export const assignFlowHe: Dictionary = {
   // Step 2: paces and athletes
   'easy jog': 'ריצה קלה',
   'Main part · set {n}': 'חלק מרכזי · סט {n}',
+  'Workout parts': 'חלקי האימון',
   'Set {n}': 'סט {n}',
   'set {n}: {change}': 'סט {n}: {change}',
   'As in the Library': 'כמו בספרייה',

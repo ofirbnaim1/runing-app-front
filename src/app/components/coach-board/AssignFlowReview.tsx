@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState } from 'react';
-import { AlertTriangle, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Replace, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Replace, RotateCcw } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
@@ -349,6 +349,8 @@ export function AssignFlowReview({
   template, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onReplaceWorkout, onBack, onContinue,
 }: AssignFlowReviewProps) {
   const [editing, setEditing] = useState('');
+  const [tipsOpen, setTipsOpen] = useState(false);
+  const tips = (template.coachTips ?? []).filter((tip) => tip.title.trim() || tip.body.trim());
   const shape = useMemo(() => editableShape(template.steps), [template.steps]);
   const recipe = useMemo(() => recipeCard(template.steps), [template.steps]);
   const heads = useMemo(() => columnHeads(template.steps), [template.steps]);
@@ -463,31 +465,48 @@ export function AssignFlowReview({
 
   return (
     <div className="g-af-review" data-testid="assign-flow-review">
+      {/* One compact band: the workout as a strip of its parts, so the athletes table keeps the screen; tips open on demand. */}
       <section className="g-af-review-head">
-        <div className="min-w-0">
+        <div className="g-af-head-top">
           <h2 className="g-af-workout-name">{template.name}</h2>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <WorkoutTypeTag workoutType={libraryItemType(template)} />
-            <WorkoutCodeChip code={code} />
+          <WorkoutTypeTag workoutType={libraryItemType(template)} />
+          <WorkoutCodeChip code={code} />
+          <div className="g-af-head-actions">
+            {tips.length ? (
+              <button type="button" className={cn('g-btn g-btn-sm', tipsOpen && 'is-on')} aria-expanded={tipsOpen} onClick={() => setTipsOpen((open) => !open)} data-testid="assign-flow-tips-toggle">
+                {tips.some((tip) => tip.warn) ? <span className="g-af-tip-dot is-warn" aria-hidden="true" /> : null}
+                {t('Professional tips')} <span className="g-muted">{tips.length}</span>
+                <ChevronDown size={14} className={cn('transition-transform', tipsOpen && 'rotate-180')} />
+              </button>
+            ) : null}
+            <button type="button" className="g-btn g-btn-sm" onClick={onReplaceWorkout}><Replace size={14} />{t('Change workout')}</button>
           </div>
         </div>
-        <div className="g-af-review-recipe">
-          {recipe.warmup ? <div className="g-af-recipe-row"><span>{t('Warm-up')}</span><b>{recipe.warmup}</b></div> : null}
-          {recipe.strides.length ? <div className="g-af-recipe-row"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></div> : null}
+        <ol className="g-af-strip" aria-label={t('Workout parts')}>
+          {recipe.warmup ? <li className="g-af-seg"><span>{t('Warm-up')}</span><b>{recipe.warmup}</b></li> : null}
+          {recipe.strides.length ? <li className="g-af-seg"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></li> : null}
           {recipe.mains.map((block, index) => (
-            <div key={index} className="g-af-main-band">
-              <span>{t('Main part')}</span>
+            <li key={index} className="g-af-seg is-main">
+              <span>{recipe.mains.length > 1 ? t('Main part · set {n}', { n: index + 1 }) : t('Main part')}</span>
               <b>
                 {block.repeats ? `${block.repeats} × ` : ''}{block.extent}
                 {block.anchor ? <> {t('pace {anchor}', { anchor: block.anchor })}</> : null}
                 {block.rest ? <span className="g-af-rest"> · {t('rest {value}', { value: block.rest })}</span> : null}
               </b>
-            </div>
+            </li>
           ))}
-          {recipe.cooldown ? <div className="g-af-recipe-row"><span>{t('Cool-down')}</span><b>{recipe.cooldown}</b></div> : null}
-        </div>
-        {template.coachTips?.length ? <div className="g-af-review-tips"><CoachTipsPreview tips={template.coachTips} /></div> : null}
-        <button type="button" className="g-btn g-btn-sm self-start" onClick={onReplaceWorkout}><Replace size={14} />{t('Change workout')}</button>
+          {recipe.cooldown ? <li className="g-af-seg"><span>{t('Cool-down')}</span><b>{recipe.cooldown}</b></li> : null}
+        </ol>
+        {tipsOpen ? (
+          <ul className="g-af-tips" data-testid="assign-flow-tips">
+            {tips.map((tip, index) => (
+              <li key={index}>
+                <span className={cn('g-af-tip-dot', tip.warn && 'is-warn')} aria-hidden="true" />
+                <span>{tip.title ? <b>{tip.title}</b> : null}{tip.title && tip.body ? ' · ' : null}{tip.body ? <span className="g-muted">{tip.body}</span> : null}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
 
       <div className="g-af-quick">
