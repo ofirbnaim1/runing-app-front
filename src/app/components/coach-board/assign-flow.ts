@@ -4,6 +4,7 @@ import { classifyStepIntensity, VDOT_ZONE_BY_TARGET } from '../planning/builder-
 import { effectiveFolderId, UNFILED_FOLDER_ID, WORKOUT_TYPE_LABELS } from '../planning/library-folders.ts';
 import { compactExtent } from '../planning/structure-motif.ts';
 import { formatVdotTargetValue, MAX_VDOT_OFFSET_SECONDS, parseVdotTarget } from '../planning/vdot-targets.ts';
+import { templateWorkoutType } from '../planning/workout-type-settings.ts';
 import { generateWorkoutCode, normalizeCodeText, WORKOUT_TYPE_VALUES, type WorkoutTypeValue } from '../planning/workout-code.ts';
 import { anchorPace, splitWorkoutParts, type AthletePaceContext } from './athlete-estimate.ts';
 import { isHardType } from './load-warnings.ts';
@@ -22,7 +23,8 @@ export type ExplorerFolder = {
   count: number;
   /** Folders inside it. */
   folders: number;
-  kind: 'type' | 'mine' | 'unfiled';
+  /** `auto`: a type folder of its own for the workouts filed nowhere (no real folder of that type exists). */
+  kind: 'type' | 'mine' | 'unfiled' | 'auto';
   workoutType?: WorkoutTypeValue;
 };
 
@@ -41,19 +43,40 @@ export function parentOf(folder: Pick<WorkoutTemplateFolder, 'parentFolderId'>, 
   return parent && ids.has(parent) ? parent : '';
 }
 
+/** A workout type's own folder for the workouts filed nowhere: `type:intervals`. */
+export const AUTO_TYPE_FOLDER_PREFIX = 'type:';
+/** Folders the coach cannot rename or delete ("No folder" and the automatic type folders). */
+export const isFixedFolder = (folder: Pick<ExplorerFolder, 'kind'>) => folder.kind === 'unfiled' || folder.kind === 'auto';
+
+type ExplorerTemplate = Pick<WorkoutTemplate, 'folderId' | 'name'> & Partial<Pick<WorkoutTemplate, 'code' | 'workoutType' | 'steps'>>;
+
 /**
- * The folders shown inside `parentId` ('' = the Library itself): at the top, "Workout types" (in the type order)
- * and "My folders" (A–Z, then "No folder" when something is unfiled); inside a folder, its own folders.
+ * The folder a workout opens from in the explorer: its own folder when the server still lists it; a workout
+ * filed nowhere goes to the top-level folder of its type (when the coach has one) or to that type's automatic
+ * folder, so a Library that was never organised still opens by type instead of one long "No folder".
+ */
+export function explorerFolderOf(template: ExplorerTemplate, folders: ReadonlyArray<WorkoutTemplateFolder>, ids?: ReadonlySet<string>): string {
+  const filed = effectiveFolderId(template, ids ?? new Set(folders.map((folder) => folder.folderId)));
+  if (filed !== UNFILED_FOLDER_ID) return filed;
+  const type = templateWorkoutType(template);
+  const own = folders.find((folder) => folderWorkoutType(folder) === type);
+  return own ? own.folderId : `${AUTO_TYPE_FOLDER_PREFIX}${type}`;
+}
+
+/**
+ * The folders shown inside `parentId` ('' = the Library itself): at the top, "Workout types" (in the type order,
+ * the automatic ones among them) and "My folders" (A–Z, then "No folder" when something is unfiled); inside a
+ * folder, its own folders.
  */
 export function explorerFolders(
   folders: ReadonlyArray<WorkoutTemplateFolder>,
-  templates: ReadonlyArray<Pick<WorkoutTemplate, 'folderId'>>,
+  templates: ReadonlyArray<ExplorerTemplate>,
   parentId = '',
 ): { types: ExplorerFolder[]; mine: ExplorerFolder[] } {
   const ids = new Set(folders.map((folder) => folder.folderId));
   const counts = new Map<string, number>();
   templates.forEach((template) => {
-    const id = effectiveFolderId(template, ids);
+    const id = explorerFolderOf(template, folders, ids);
     counts.set(id, (counts.get(id) ?? 0) + 1);
   });
   const children = new Map<string, number>();
@@ -77,6 +100,13 @@ export function explorerFolders(
     if (type) types.push(toItem(folder, 'type', type));
     else mine.push(toItem(folder, 'mine'));
   });
+  if (!parentId) {
+    WORKOUT_TYPE_VALUES.forEach((type) => {
+      const id = `${AUTO_TYPE_FOLDER_PREFIX}${type}`;
+      const count = counts.get(id) ?? 0;
+      if (count > 0) types.push({ id, name: t(WORKOUT_TYPE_LABELS[type]), count, folders: 0, kind: 'auto', workoutType: type });
+    });
+  }
   types.sort((a, b) => WORKOUT_TYPE_VALUES.indexOf(a.workoutType as never) - WORKOUT_TYPE_VALUES.indexOf(b.workoutType as never));
   mine.sort((a, b) => a.name.localeCompare(b.name));
   const unfiled = counts.get(UNFILED_FOLDER_ID) ?? 0;
