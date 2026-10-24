@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Calculator, ChevronRight, HeartPulse, Shield } from 'lucide-react';
 import { BottomSheet, CardHeaderAction, GlassCard, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
 import { GoalsTimelineCard } from '../components/goals/GoalsTimelineCard';
+import { GoalsManageSheet } from '../components/goals/GoalsManageSheet';
 import { CalendarEventDialog } from '../components/calendar-events/CalendarEventDialog';
 import { ClubLogoCard } from '../components/club/ClubLogoCard';
 import { AppNameCard } from '../components/club/AppNameCard';
@@ -13,6 +14,7 @@ import { MeAccountCard, MeAccountsCard, MeIdentityCard, MeRunnerCard, MeZonesCar
 import { fetchMyProfile, fetchMyTrainingProfile } from '../api/runcompare';
 import { toApiError } from '../api/client';
 import type { AthleteTrainingProfileDto, MyProfileDto } from '../api/contracts';
+import type { CalendarEvent } from '../api/range-events-contracts';
 import { isGlobalOwner, resolveCoachOwnerRoleLabel, useSession } from '../session-provider';
 import { deviceAllowsSwitching } from '../saved-accounts';
 import { formatUserRole } from '../utils/formatters';
@@ -47,6 +49,8 @@ export function Me() {
   const [editorDirty, setEditorDirty] = useState(false);
   const [notice, setNotice] = useState('');
   const [goalDialogOpen, setGoalDialogOpen] = useState(false);
+  const [goalEvent, setGoalEvent] = useState<CalendarEvent | null>(null);
+  const [goalsManageOpen, setGoalsManageOpen] = useState(false);
   const [goalsReload, setGoalsReload] = useState(0);
 
   const loadTraining = useCallback(async () => {
@@ -117,6 +121,11 @@ export function Me() {
   const trainingData = training.status === 'ready' ? training.data : null;
   const trainingLoading = training.status === 'loading';
   const openRunning = () => setEditing('running');
+  const openGoalSheet = (event: CalendarEvent | null) => {
+    setGoalEvent(event);
+    setGoalsManageOpen(false);
+    setGoalDialogOpen(true);
+  };
   const openHeart = () => setEditing('heart');
 
   const main = (
@@ -145,7 +154,7 @@ export function Me() {
             source={{ role: 'athlete' }}
             titleClassName="g-h3"
             reloadKey={goalsReload}
-            action={<CardHeaderAction onClick={() => setGoalDialogOpen(true)} data-testid="me-add-goal">{t('Add goal')}</CardHeaderAction>}
+            action={<CardHeaderAction onClick={() => setGoalsManageOpen(true)} data-testid="me-edit-goals">{t('Edit')}</CardHeaderAction>}
           />
           {profile ? <MeRunnerCard profile={profile} training={trainingData} trainingLoading={trainingLoading} onEdit={openRunning} /> : null}
         </>
@@ -230,12 +239,26 @@ export function Me() {
       ) : null}
 
       {isAthlete ? (
+        <GoalsManageSheet
+          open={goalsManageOpen}
+          onOpenChange={setGoalsManageOpen}
+          reloadKey={goalsReload}
+          onEdit={(event) => openGoalSheet(event)}
+          onAdd={() => openGoalSheet(null)}
+        />
+      ) : null}
+
+      {isAthlete ? (
         <CalendarEventDialog
           open={goalDialogOpen}
-          onOpenChange={setGoalDialogOpen}
+          onOpenChange={(open) => {
+            setGoalDialogOpen(open);
+            // Closing one goal returns to the list of goals.
+            if (!open) setGoalsManageOpen(true);
+          }}
           mode="athlete"
           variant="goal"
-          event={null}
+          event={goalEvent}
           initialDate={toLocalIsoDay()}
           onSaved={() => setGoalsReload((value) => value + 1)}
           onDeleted={() => setGoalsReload((value) => value + 1)}

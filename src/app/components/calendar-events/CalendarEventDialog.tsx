@@ -43,7 +43,7 @@ export type CalendarEventDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   mode: 'coach' | 'athlete';
-  /** goal: the athlete's "Add goal" sheet, always a race. */
+  /** goal: the athlete's add / edit goal sheet, always a race. */
   variant?: 'event' | 'goal';
   /** The event being edited; null adds a new one. */
   event: CalendarEvent | null;
@@ -87,7 +87,8 @@ export function CalendarEventDialog({
   onDeleted,
 }: CalendarEventDialogProps) {
   const isCoach = mode === 'coach';
-  const goalSheet = variant === 'goal' && !event;
+  const goalVariant = variant === 'goal';
+  const goalSheet = goalVariant && !event;
   const [form, setForm] = useState<EventForm>(() => createEventForm(initialDate));
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -168,9 +169,11 @@ export function CalendarEventDialog({
   const patch = (next: Partial<EventForm>) => setForm((current) => ({ ...current, ...next }));
   const toggle = (row: RowKey) => setOpenRow((current) => (current === row ? null : row));
   const isRace = form.type === 'race';
-  const title = editing ? t('Edit event') : goalSheet ? t('Add goal') : t('Add to calendar');
+  const title = editing ? (goalVariant ? t('Edit goal') : t('Edit event')) : goalSheet ? t('Add goal') : t('Add to calendar');
   const description = goalSheet
     ? t('A new race waits for your coach to confirm it.')
+    : goalVariant && !isCoach
+      ? t('A change waits for your coach to confirm it.')
     : isCoach
       ? t('A race, a note or days an athlete is away. It shows on the calendars.')
       : t('Your coach sees it on your calendar. A race you add waits for your coach to confirm it.');
@@ -180,7 +183,7 @@ export function CalendarEventDialog({
 
   const footer = confirmDelete ? (
     <div className="flex w-full min-w-0 flex-col gap-2 rounded-g-md border border-missed/40 bg-missed/10 p-3" role="group" aria-label={t('Confirm delete')}>
-      <p className="m-0 text-sm text-g-text">{t('Delete this event? This cannot be undone.')}</p>
+      <p className="m-0 text-sm text-g-text">{goalVariant ? t('Delete this goal? This cannot be undone.') : t('Delete this event? This cannot be undone.')}</p>
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="g-btn" onClick={() => setConfirmDelete(false)} disabled={saving}>{t('Keep it')}</button>
         <button type="button" className="g-btn g-btn-accent" onClick={() => void remove()} disabled={saving}>
@@ -215,7 +218,7 @@ export function CalendarEventDialog({
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title={title} description={description} footer={footer} size="md" data-testid="calendar-event-dialog">
       <div className="g-glist-stack">
-        {goalSheet ? null : (
+        {goalVariant ? null : (
           <SegmentedControl
             ariaLabel={t('Type')}
             value={form.type}

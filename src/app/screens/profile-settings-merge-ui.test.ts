@@ -48,7 +48,12 @@ test('You is one screen: identity, goals timeline, the runner section, then fold
   const account = sections.slice(sections.indexOf('export function MeAccountCard'));
   for (const part of ['<GarminSettingsCard />', '<MeLanguageRow />', "t('Units')", 'data-testid="me-health-declaration-row"']) assert.ok(account.includes(part), part);
   // Every edit-type action is the shared corner link, at the bottom of its card.
-  assert.match(me, /<CardHeaderAction onClick=\{\(\) => setGoalDialogOpen\(true\)\}/);
+  // Goals: "Edit" opens the list of goals; each one opens its edit sheet, and adding stays at the end.
+  assert.match(me, /<CardHeaderAction onClick=\{\(\) => setGoalsManageOpen\(true\)\} data-testid="me-edit-goals">\{t\('Edit'\)\}/);
+  const manage = read('src/app/components/goals/GoalsManageSheet.tsx');
+  assert.match(manage, /data-testid="goals-manage-add"/);
+  assert.match(manage, /item\.canEdit && item\.source === 'calendar_race'/);
+  assert.match(me, /event=\{goalEvent\}/);
   for (const testId of ['me-edit-identity', 'me-edit-runner', 'me-edit-zones']) assert.match(sections, new RegExp(`<CardFooter><CardHeaderAction[^>]*data-testid="${testId}"`));
   assert.doesNotMatch(sections, /editButtonClass/);
   // Two columns on a computer: identity, goals and the runner section in the main one.
