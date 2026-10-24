@@ -38,6 +38,6 @@ export function cellSummary(input: {
   const meters = estimate.status === 'complete' && estimate.meters > 0
     ? estimate.meters
     : input.estimatedMeters && input.estimatedMeters > 0 ? input.estimatedMeters : null;
-  const edge: CellEdge = rows.some((row) => row.main) ? 'hard' : rows.some((row) => row.part === 'run') ? 'easy' : 'recovery';
+  const edge: CellEdge = rows.some((row) => row.main) ? 'hard' : rows.some((row) => row.part === 'run' || row.part === 'strides') ? 'easy' : 'recovery';
   return { block: mainBlockOf(input.code), meters, mainPace: main ? estimateLeaf(main.step, context).pace : null, edge };
 }
