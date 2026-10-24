@@ -317,7 +317,7 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   }, [groups]);
 
   const sortedAssignments = useMemo(
-    () => [...assignments].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+    () => [...assignments].sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')),
     [assignments],
   );
   const assignmentsByBatch = useMemo(() => {

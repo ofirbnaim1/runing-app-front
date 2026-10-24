@@ -137,6 +137,7 @@ test('an optimistic move applies, rolls back and takes the server copy', () => {
 test('a schedule drop shows a pending chip, then the created ones, or nothing on error', () => {
   const pending = createPendingAssignment({ templateId: 't1', name: 'Tempo', athleteId: 'a', date: '2026-10-13' });
   assert.equal(isPendingId(pending.assignedWorkoutId), true);
+  assert.equal(typeof pending.updatedAt, 'string', 'the assignments list sorts by updatedAt while the chip is pending');
   const list = [item('1', 'a', WEEK), pending as Item, item('2', 'b', WEEK)];
   const board = buildCoachBoard(athletes, list, WEEK);
   const pendingChip = board.rows.find((row) => row.athleteId === 'a')!.cells[2].chips[0];
