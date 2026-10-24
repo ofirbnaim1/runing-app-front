@@ -3,7 +3,7 @@ import test from 'node:test';
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
 import {
   adjustedName, applyAdjustment, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolders,
-  fieldErrors, folderPath, formatPaceField, lastUseByTemplate, parsePaceInput, pendingSummary, recipeCard, rosterLines,
+  fieldErrors, folderPath, formatPaceField, lastUseByTemplate, mergeLastUse, parsePaceInput, pendingSummary, recipeCard, rosterLines,
   sortTemplates, weekQuality,
 } from './assign-flow.ts';
 
@@ -67,6 +67,21 @@ test('last use: the latest day per Library workout and its athletes; cancelled l
   assert.deepEqual(sortTemplates(items, 'recent', uses, () => 0).map((item) => item.templateId), ['t1', 't2']);
   assert.deepEqual(sortTemplates(items, 'name', uses, () => 0).map((item) => item.templateId), ['t1', 't2']);
   assert.deepEqual(sortTemplates(items, 'volume', uses, (item) => (item.templateId === 't2' ? 9 : 1)).map((item) => item.templateId), ['t2', 't1']);
+});
+
+test('last use: club history from the server, overlaid with the board week (newer day wins, same day keeps the larger count)', () => {
+  const merged = mergeLastUse(
+    [
+      { templateId: 'old', scheduledDate: '2026-09-01', athleteCount: 4 },
+      { templateId: 'same', scheduledDate: '2026-10-28', athleteCount: 5 },
+      { templateId: 'newer', scheduledDate: '2026-10-01', athleteCount: 6 },
+    ],
+    new Map([['same', { date: '2026-10-28', athletes: 2 }], ['newer', { date: '2026-10-27', athletes: 1 }], ['board', { date: '2026-10-26', athletes: 3 }]]),
+  );
+  assert.deepEqual(merged.get('old'), { date: '2026-09-01', athletes: 4 });
+  assert.deepEqual(merged.get('same'), { date: '2026-10-28', athletes: 5 });
+  assert.deepEqual(merged.get('newer'), { date: '2026-10-27', athletes: 1 });
+  assert.deepEqual(merged.get('board'), { date: '2026-10-26', athletes: 3 });
 });
 
 test('week quality: Library workouts of the week only (autofill and cancelled left out), done = run', () => {

@@ -190,6 +190,18 @@ export function lastUseByTemplate(assignments: ReadonlyArray<Pick<AssignedWorkou
   return result;
 }
 
+/** The club history from the server, overlaid with the board's own assignments (they include what was just scheduled). */
+export function mergeLastUse(history: ReadonlyArray<{ templateId: string; scheduledDate: string; athleteCount: number }>, local: ReadonlyMap<string, LastUse>): Map<string, LastUse> {
+  const result = new Map<string, LastUse>();
+  history.forEach((item) => result.set(item.templateId, { date: item.scheduledDate.slice(0, 10), athletes: item.athleteCount }));
+  local.forEach((use, templateId) => {
+    const known = result.get(templateId);
+    if (!known || use.date > known.date) result.set(templateId, use);
+    else if (use.date === known.date) result.set(templateId, { date: use.date, athletes: Math.max(use.athletes, known.athletes) });
+  });
+  return result;
+}
+
 export type FolderSort = 'recent' | 'volume' | 'name';
 
 /** Recent: last scheduled first, never-scheduled by last edit; volume: the main part's distance; name: A–Z. */

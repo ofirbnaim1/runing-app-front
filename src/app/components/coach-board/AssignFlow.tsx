@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
-import { assignWorkoutTemplate, cancelAssignment, sendGarminPending } from '../../api/coach';
+import { assignWorkoutTemplate, cancelAssignment, getWorkoutTemplatesLastScheduled, sendGarminPending } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import type { AssignedWorkout, AssignmentAthleteAdjustment, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
@@ -22,6 +22,7 @@ import {
   chipTag,
   editableShape,
   lastUseByTemplate,
+  mergeLastUse,
   referencePace,
   weekQuality,
   type AdjustmentFields,
@@ -80,7 +81,15 @@ export function AssignFlow({
     [movedFolders, templates],
   );
   const template = library.find((item) => item.templateId === selectedId) ?? null;
-  const lastUse = useMemo(() => lastUseByTemplate(assignments), [assignments]);
+  const [history, setHistory] = useState<Array<{ templateId: string; scheduledDate: string; athleteCount: number }>>([]);
+  useEffect(() => {
+    let cancelled = false;
+    getWorkoutTemplatesLastScheduled(owner.clubId)
+      .then((response) => { if (!cancelled) setHistory(response.items ?? []); })
+      .catch(() => { /* The board's own week still fills "last scheduled". */ });
+    return () => { cancelled = true; };
+  }, [owner.clubId]);
+  const lastUse = useMemo(() => mergeLastUse(history, lastUseByTemplate(assignments)), [assignments, history]);
   const reference = useMemo(() => referencePace(athletes), [athletes]);
 
   // Another week: the days of the old one no longer apply.
