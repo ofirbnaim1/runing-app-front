@@ -173,7 +173,7 @@ function runningLeaves(steps: ReadonlyArray<WorkoutStep>, count = 1): Leaf[] {
   });
 }
 
-function estimatePart(steps: ReadonlyArray<WorkoutStep>, context: AthletePaceContext): PartEstimate | null {
+export function estimatePart(steps: ReadonlyArray<WorkoutStep>, context: AthletePaceContext): PartEstimate | null {
   if (steps.length === 0) return null;
   const estimates = steps.map((step) => estimateStep(step, context));
   const seconds = estimates.reduce((sum, estimate) => sum + (estimate.seconds ?? 0), 0);

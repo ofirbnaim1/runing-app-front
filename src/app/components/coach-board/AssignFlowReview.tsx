@@ -7,11 +7,12 @@ import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { compactExtent } from '../planning/structure-motif';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
-import { estimateLeaf, estimateWorkoutForAthlete, splitWorkoutParts, type AthletePaceContext } from './athlete-estimate';
+import { estimateLeaf, estimatePart, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
 import { libraryItemType } from './library-search';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import {
   applyAdjustment,
+  assignParts,
   athleteAnchor,
   baseFields,
   describeAdjustment,
@@ -23,6 +24,7 @@ import {
   QUALITY_WARN_COUNT,
   recipeCard,
   stepSize,
+  stridesLine,
   type AdjustmentFields,
   type EditableShape,
   type QualityCount,
@@ -67,25 +69,30 @@ const mmss = (seconds: number | null | undefined) => {
 };
 
 type Cell = { top: string; bottom: string };
-type Row = { warmup: Cell | null; main: Cell | null; rest: Cell | null; cooldown: Cell | null; total: Cell; meters: number | null };
+type Row = { warmup: Cell | null; strides: Cell | null; main: Cell | null; rest: Cell | null; cooldown: Cell | null; total: Cell; meters: number | null };
 
 /** The athlete's numbers for each part: pace over time, the rest's length over its kind, the total. */
 function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext | undefined): Row {
   const context = pace ?? { anchors: null };
   const estimate = estimateWorkoutForAthlete(steps, context);
-  const parts = splitWorkoutParts(steps);
+  const parts = assignParts(steps);
   const repeat = parts.main.find((step) => kindOf(step) === 'repeat');
   const work = repeat?.children?.find((child) => !['rest', 'recover', 'recovery'].includes(kindOf(child)));
   const restStep = repeat?.children?.find((child) => ['rest', 'recover', 'recovery'].includes(kindOf(child)));
+  const stride = parts.strides[0]?.children?.find((child) => !['rest', 'recover', 'recovery'].includes(kindOf(child)));
+  const strideEstimate = stride ? estimateLeaf(stride, context) : null;
   const paced = (value: { avgPace: number | null; seconds: number } | null): Cell | null => (value
     ? { top: value.avgPace ? formatPace(value.avgPace) : '—', bottom: mmss(value.seconds) }
     : null);
   const workEstimate = work ? estimateLeaf(work, context) : null;
   return {
     warmup: paced(estimate.parts.warmup),
+    strides: strideEstimate
+      ? { top: strideEstimate.pace ? formatPace(strideEstimate.pace) : '—', bottom: mmss(strideEstimate.seconds) }
+      : null,
     main: workEstimate
       ? { top: workEstimate.pace ? formatPace(workEstimate.pace) : '—', bottom: mmss(workEstimate.seconds) }
-      : paced(estimate.parts.main),
+      : paced(estimatePart(parts.main, context)),
     rest: restStep ? { top: compactExtent(restStep as never) || '—', bottom: kindOf(restStep) === 'rest' ? t('standing') : t('easy jog') } : null,
     cooldown: paced(estimate.parts.cooldown),
     total: {
@@ -97,7 +104,7 @@ function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext |
 }
 
 function columnHeads(steps: ReadonlyArray<WorkoutStep>) {
-  const parts = splitWorkoutParts(steps);
+  const parts = assignParts(steps);
   const repeat = parts.main.find((step) => kindOf(step) === 'repeat');
   const reps = repeat ? Math.max(1, Math.round(Number(repeat.repeatCount) || 1)) : 0;
   const work = repeat?.children?.find((child) => !['rest', 'recover', 'recovery'].includes(kindOf(child)));
@@ -105,6 +112,12 @@ function columnHeads(steps: ReadonlyArray<WorkoutStep>) {
   const extentOf = (list: WorkoutStep[]) => list.map((step) => compactExtent(step as never)).filter(Boolean).join(' + ');
   return {
     warmup: parts.warmup.length ? extentOf(parts.warmup) : null,
+    strides: parts.strides.length
+      ? parts.strides.map((set) => {
+        const run = set.children?.find((child) => !['rest', 'recover', 'recovery'].includes(kindOf(child)));
+        return ltr(`${Math.max(1, Math.round(Number(set.repeatCount) || 1))}× ${run ? compactExtent(run as never) : ''}`.trim());
+      }).join(' + ')
+      : null,
     main: repeat && work ? ltr(`${reps}× ${compactExtent(work as never)}`) : extentOf(parts.main.filter((step) => !['rest', 'recover', 'recovery'].includes(kindOf(step)))),
     rest: restStep ? ltr(`${reps}× ${compactExtent(restStep as never)}`) : null,
     cooldown: parts.cooldown.length ? extentOf(parts.cooldown) : null,
@@ -296,7 +309,7 @@ export function AssignFlowReview({
   const unchecked = athletes.filter((athlete) => !checked.has(athlete.athleteId));
   const adjustedCount = [...adjustments.keys()].filter((id) => checked.has(id)).length;
   const hasRest = Boolean(heads.rest);
-  const columns = 2 + (heads.warmup ? 1 : 0) + 1 + (hasRest ? 1 : 0) + (heads.cooldown ? 1 : 0) + 1 + 1;
+  const columns = 2 + (heads.warmup ? 1 : 0) + (heads.strides ? 1 : 0) + 1 + (hasRest ? 1 : 0) + (heads.cooldown ? 1 : 0) + 1 + 1;
 
   const cell = (value: Cell | null, main = false) => (
     <td className={cn('g-af-num', main && 'is-main')}>
@@ -337,6 +350,7 @@ export function AssignFlowReview({
             </div>
           </td>
           {heads.warmup ? cell(row.warmup) : null}
+          {heads.strides ? cell(row.strides) : null}
           {cell(row.main, true)}
           {hasRest ? cell(row.rest) : null}
           {heads.cooldown ? cell(row.cooldown) : null}
@@ -385,6 +399,7 @@ export function AssignFlowReview({
         </div>
         <div className="g-af-review-recipe">
           {recipe.warmup ? <div className="g-af-recipe-row"><span>{t('Warm-up')}</span><b>{recipe.warmup}</b></div> : null}
+          {recipe.strides.length ? <div className="g-af-recipe-row"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></div> : null}
           {recipe.mains.map((block, index) => (
             <div key={index} className="g-af-main-band">
               <span>{t('Main part')}</span>
@@ -423,6 +438,7 @@ export function AssignFlowReview({
               <th className="g-af-check"><input type="checkbox" checked={allOn} onChange={(event) => toggle(allIds, event.target.checked)} aria-label={t('All athletes')} /></th>
               <th>{t('Athlete')}</th>
               {heads.warmup ? <th>{t('Warm-up')}<small>{heads.warmup}</small></th> : null}
+              {heads.strides ? <th>{t('Strides')}<small>{heads.strides}</small></th> : null}
               <th className="is-main">{t('Main part')}<small>{heads.main}</small></th>
               {hasRest ? <th>{t('Rest')}<small>{heads.rest}</small></th> : null}
               {heads.cooldown ? <th>{t('Cool-down')}<small>{heads.cooldown}</small></th> : null}

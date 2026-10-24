@@ -2,7 +2,7 @@ import type { AssignedWorkout, WorkoutStep, WorkoutTemplate, WorkoutTemplateFold
 import { ltr, t } from '../../i18n/i18n.ts';
 import { classifyStepIntensity, VDOT_ZONE_BY_TARGET } from '../planning/builder-structure.ts';
 import { effectiveFolderId, UNFILED_FOLDER_ID, WORKOUT_TYPE_LABELS } from '../planning/library-folders.ts';
-import { compactExtent } from '../planning/structure-motif.ts';
+import { compactExtent, isStrideRepetition } from '../planning/structure-motif.ts';
 import { formatVdotTargetValue, MAX_VDOT_OFFSET_SECONDS, parseVdotTarget } from '../planning/vdot-targets.ts';
 import { templateWorkoutType } from '../planning/workout-type-settings.ts';
 import { generateWorkoutCode, normalizeCodeText, WORKOUT_TYPE_VALUES, type WorkoutTypeValue } from '../planning/workout-code.ts';
@@ -140,6 +140,8 @@ export type MainBlock = {
 
 export type RecipeCard = {
   warmup: string;
+  /** The strides sets (never the main part), shown on their own row. */
+  strides: MainBlock[];
   cooldown: string;
   mains: MainBlock[];
 };
@@ -168,10 +170,20 @@ function bookend(steps: ReadonlyArray<WorkoutStep>): string {
   return steps.map((step) => [compactExtent(step), anchorOf(step) ? anchorOf(step) : t('easy')].filter(Boolean).join(' ')).join(' + ');
 }
 
-/** The main part as blocks: each repeat set (8 × 800 m · pace I · rest 1:30), else each running step. */
-export function mainBlocks(steps: ReadonlyArray<WorkoutStep>): MainBlock[] {
+/** A set whose runs are all 100 m or less: strides, never the workout's main part. */
+export function isStridesRepeat(step: WorkoutStep): boolean {
+  return kindOf(step) === 'repeat' && isStrideRepetition((step.children ?? []) as never);
+}
+
+/** Warm-up, strides, main part and cool-down: the strides sets are taken out of the main part. */
+export function assignParts(steps: ReadonlyArray<WorkoutStep>): { warmup: WorkoutStep[]; strides: WorkoutStep[]; main: WorkoutStep[]; cooldown: WorkoutStep[] } {
+  const parts = splitWorkoutParts(steps);
+  return { ...parts, strides: parts.main.filter(isStridesRepeat), main: parts.main.filter((step) => !isStridesRepeat(step)) };
+}
+
+function blocksOf(list: ReadonlyArray<WorkoutStep>): MainBlock[] {
   const blocks: MainBlock[] = [];
-  splitWorkoutParts(steps).main.forEach((step) => {
+  list.forEach((step) => {
     if (kindOf(step) === 'repeat') {
       const children = step.children ?? [];
       const work = children.find((child) => kindOf(child) === 'run' && classifyStepIntensity(child) === 'hard')
@@ -186,9 +198,19 @@ export function mainBlocks(steps: ReadonlyArray<WorkoutStep>): MainBlock[] {
   return blocks;
 }
 
+/** The main part as blocks: each repeat set (8 × 800 m · pace I · rest 1:30), else each running step. Strides are not main. */
+export function mainBlocks(steps: ReadonlyArray<WorkoutStep>): MainBlock[] {
+  return blocksOf(assignParts(steps).main);
+}
+
+/** The strides sets on one line: 4 × 100 m. */
+export function stridesLine(blocks: ReadonlyArray<MainBlock>): string {
+  return blocks.map((block) => `${block.repeats ? `${block.repeats} × ` : ''}${block.extent}`).join(' + ');
+}
+
 export function recipeCard(steps: ReadonlyArray<WorkoutStep> | null | undefined): RecipeCard {
-  const parts = splitWorkoutParts(steps ?? []);
-  return { warmup: bookend(parts.warmup), cooldown: bookend(parts.cooldown), mains: mainBlocks(steps ?? []) };
+  const parts = assignParts(steps ?? []);
+  return { warmup: bookend(parts.warmup), strides: blocksOf(parts.strides), cooldown: bookend(parts.cooldown), mains: blocksOf(parts.main) };
 }
 
 /** The pace context a card's "about 58′" uses: the athlete in the middle of the club by threshold pace. */
@@ -292,7 +314,7 @@ export type AdjustmentFields = {
 };
 
 function mainRepeat(steps: ReadonlyArray<WorkoutStep>): WorkoutStep | null {
-  return splitWorkoutParts(steps).main.find((step) => kindOf(step) === 'repeat') ?? null;
+  return assignParts(steps).main.find((step) => kindOf(step) === 'repeat') ?? null;
 }
 
 function workOf(repeat: WorkoutStep | null): WorkoutStep | null {
@@ -308,7 +330,7 @@ function mainPaceStep(steps: ReadonlyArray<WorkoutStep>): WorkoutStep | null {
   const repeat = mainRepeat(steps);
   const work = workOf(repeat);
   if (work && parseVdotTarget(work.plannedNotes)) return work;
-  return splitWorkoutParts(steps).main.find((step) => kindOf(step) === 'run' && parseVdotTarget(step.plannedNotes)) ?? null;
+  return assignParts(steps).main.find((step) => kindOf(step) === 'run' && parseVdotTarget(step.plannedNotes)) ?? null;
 }
 
 export function editableShape(steps: ReadonlyArray<WorkoutStep>): EditableShape {

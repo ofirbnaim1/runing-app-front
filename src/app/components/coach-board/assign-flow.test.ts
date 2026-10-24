@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
 import {
-  adjustedName, applyAdjustment, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolderOf, explorerFolders,
+  adjustedName, applyAdjustment, assignParts, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolderOf, explorerFolders,
   fieldErrors, folderPath, formatPaceField, isFixedFolder, lastUseByTemplate, mergeLastUse, parsePaceInput, pendingSummary, recipeCard, rosterLines,
   sortTemplates, weekQuality,
 } from './assign-flow.ts';
@@ -69,6 +69,42 @@ test('recipe card: warm-up and cool-down lines, one main block per set with anch
   assert.deepEqual(card.mains, [{ repeats: 8, extent: '800 m', anchor: 'I', rest: '1:30' }]);
   const tempo = recipeCard([step({ stepType: 'run', durationValue: 6, durationUnit: 'km', plannedNotes: 'vdot_threshold+5s' })]);
   assert.deepEqual(tempo.mains, [{ repeats: null, extent: tempo.mains[0].extent, anchor: 'T +5″', rest: '' }]);
+});
+
+// Warm-up, then 4 × 100 m strides, then the real main set 11 × 200 m.
+const withStrides = (): WorkoutStep[] => [
+  step({ stepType: 'warmup', durationValue: 3, durationUnit: 'km', plannedNotes: 'vdot_easy' }),
+  step({
+    stepType: 'repeat', repeatCount: 4, durationValue: null as never, durationUnit: null as never,
+    children: [
+      step({ stepType: 'run', durationValue: 100, durationUnit: 'meters', plannedNotes: 'vdot_repetition' }),
+      step({ stepType: 'recover', durationKind: 'time', durationValue: 60, durationUnit: 'seconds' }),
+    ],
+  }),
+  step({
+    stepType: 'repeat', repeatCount: 11, durationValue: null as never, durationUnit: null as never,
+    children: [
+      step({ stepType: 'run', durationValue: 200, durationUnit: 'meters', plannedNotes: 'vdot_repetition' }),
+      step({ stepType: 'recover', durationValue: 200, durationUnit: 'meters', plannedNotes: 'vdot_easy' }),
+    ],
+  }),
+  step({ stepType: 'cooldown', durationValue: 2, durationUnit: 'km', plannedNotes: 'vdot_easy' }),
+];
+
+test('strides are never the main part: own recipe row, ✎ edits the 11 × 200 m set', () => {
+  const steps = withStrides();
+  const parts = assignParts(steps);
+  assert.equal(parts.strides.length, 1);
+  assert.deepEqual(parts.main.map((item) => item.repeatCount), [11]);
+  const card = recipeCard(steps);
+  assert.deepEqual(card.strides.map((block) => [block.repeats, block.extent]), [[4, '100 m']]);
+  assert.deepEqual(card.mains.map((block) => [block.repeats, block.extent]), [[11, '200 m']]);
+  const shape = editableShape(steps);
+  assert.equal(shape.repeats, 11);
+  assert.deepEqual(shape.rep, { value: 200, unit: 'meters' });
+  const adjusted = applyAdjustment(steps, { ...baseFields(shape), repeats: 10 });
+  assert.equal(adjusted[1].repeatCount, 4);
+  assert.equal(adjusted[2].repeatCount, 10);
 });
 
 test('last use: the latest day per Library workout and its athletes; cancelled left out; sorts', () => {

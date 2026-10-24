@@ -12,16 +12,18 @@ import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { formatPlannedDistance } from '../../utils/formatters';
 import { describeBoardDay } from '../planning/assignment-board';
-import { estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
+import { estimatePart, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
 import { libraryItemType, searchLibrary } from './library-search';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import {
+  assignParts,
   AUTO_TYPE_FOLDER_PREFIX,
   explorerFolderOf,
   explorerFolders,
   isFixedFolder,
   folderPath,
   recipeCard,
+  stridesLine,
   sortTemplates,
   type ExplorerFolder,
   type FolderSort,
@@ -79,7 +81,7 @@ type CardFacts = { meters: number | null; seconds: number | null; mainMeters: nu
 
 function cardFacts(template: WorkoutTemplate, pace: AthletePaceContext): CardFacts {
   const estimate = estimateWorkoutForAthlete(template.steps, pace);
-  const main = estimate.parts.main;
+  const main = estimatePart(assignParts(template.steps ?? []).main, pace);
   return {
     meters: estimate.status === 'unavailable' ? null : estimate.meters,
     seconds: estimate.status === 'unavailable' ? null : estimate.seconds,
@@ -369,6 +371,7 @@ export function AssignFlowLibrary({
         </header>
         <div className="g-af-recipe">
           {recipe.warmup ? <div className="g-af-recipe-row"><span>{t('Warm-up')}</span><b>{recipe.warmup}</b></div> : null}
+          {recipe.strides.length ? <div className="g-af-recipe-row"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></div> : null}
           {recipe.mains.map((block, index) => (
             <div key={index} className="g-af-main-band">
               <span>{t('Main part')}</span>
