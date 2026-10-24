@@ -180,7 +180,7 @@ test('✎ with several sets: each set has its own fields, pace and badge; stride
   assert.equal(adjusted[5].durationValue, 8);
   assert.equal(adjusted[5].plannedNotes, 'vdot_threshold');
   assert.equal(plain(describeAdjustment(shape, fields)), 'set 2: 3×400 m · +5″ · rest after set 2: 4′ · set 3: 8′');
-  assert.equal(adjustedName('Mix 2×1K + 4×400 + 10′', shape, fields), 'Mix 2×1K + 3×400 + 10′');
+  assert.equal(adjustedName('Mix 2×1K + 4×400 + 10′', shape, fields), 'Mix 2×1K + 3×400 + 8′');
 });
 
 test('last use: the latest day per Library workout and its athletes; cancelled left out; sorts', () => {
@@ -258,6 +258,24 @@ test('✎: shape of the workout, typed pace, validation, and the athlete copy (L
   assert.equal(describeAdjustment(shape, fields), '6×800 m · +5″');
   assert.equal(adjustedName('Intervals 8×800', shape, fields), 'Intervals 6×800');
   assert.equal(adjustedName('Track session', shape, fields), 'Track session');
+});
+
+test('adjusted name: a changed distance or time is renamed too', () => {
+  const easy = editableShape([step({ durationValue: 10, durationUnit: 'km' })]);
+  const longer = baseFields(easy);
+  longer.sets[0].rep = 13;
+  assert.equal(adjustedName('ריצה קלה 10 ק"מ', easy, longer), 'ריצה קלה 13 ק"מ');
+  assert.equal(adjustedName('Easy 10K', easy, longer), 'Easy 13K');
+  assert.equal(adjustedName('Easy run', easy, longer), 'Easy run');
+  assert.equal(adjustedName('Easy 110 km', easy, longer), 'Easy 110 km');
+
+  const reps = editableShape([step({ stepType: 'repeat', durationKind: '', durationValue: null, durationUnit: '', repeatCount: 5, children: [
+    step({ durationValue: 1500, durationUnit: 'meters' }), step({ stepType: 'recover', durationKind: 'time', durationValue: 90, durationUnit: 'seconds' }),
+  ] })]);
+  const farther = baseFields(reps);
+  farther.sets[0].rep = 1600;
+  assert.equal(adjustedName('Intervals 5×1500', reps, farther), 'Intervals 5×1600');
+  assert.equal(adjustedName('INT 5×(1.5K+90″)', reps, farther), 'INT 5×(1.6K+90″)');
 });
 
 test('day check: a hard day next to another hard day or the long run warns; easy days pass', () => {

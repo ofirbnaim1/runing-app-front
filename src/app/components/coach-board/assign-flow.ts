@@ -537,10 +537,40 @@ export function describeAdjustment(shape: EditableShape, fields: AdjustmentField
 export function adjustedName(name: string, shape: EditableShape, fields: AdjustmentFields): string {
   return shape.sets.reduce((current, set, index) => {
     const repeats = fields.sets[index]?.repeats;
-    if (set.repeats == null || repeats == null || repeats === set.repeats) return current;
-    const pattern = new RegExp(`(^|[^\\d])${set.repeats}(\\s*[×x*])`);
-    return pattern.test(current) ? current.replace(pattern, `$1${repeats}$2`) : current;
+    const rep = fields.sets[index]?.rep;
+    let next = current;
+    if (set.repeats != null && repeats != null && repeats !== set.repeats) {
+      const pattern = new RegExp(`(^|[^\\d])${set.repeats}(\\s*[×x*])`);
+      if (pattern.test(next)) next = next.replace(pattern, `$1${repeats}$2`);
+    }
+    if (set.rep && rep != null && rep !== set.rep.value) next = renameExtent(next, set.rep.unit, set.rep.value, rep);
+    return next;
   }, name);
+}
+
+const KM_WORDS = '(?:ק"מ|ק״מ|קמ|km|k)';
+const METER_WORDS = `(?:מ'|מ׳|מטר|m(?![a-z])|${KM_WORDS})`;
+const MINUTE_WORDS = "(?:′|'|’|דק|min)";
+const numberPattern = (value: number) => String(value).replace('.', '\\.');
+
+/** Replaces the rep's old extent in the name ("ריצה קלה 10 ק"מ" → 13, "5×1.5K" → 1.6K); the name stays as is when the extent isn't in it. */
+function renameExtent(name: string, unit: string, from: number, to: number): string {
+  const swap = (fromText: number, toText: number, words: string) => {
+    const pattern = new RegExp(`(^|[^\\d.])${numberPattern(fromText)}(?![\\d.])(\\s*${words})`, 'i');
+    return pattern.test(name) ? name.replace(pattern, `$1${toText}$2`) : null;
+  };
+  switch (unit) {
+    case 'km': return swap(from, to, KM_WORDS) ?? name;
+    case 'meters': {
+      const asMeters = swap(from, to, METER_WORDS);
+      if (asMeters) return asMeters;
+      const afterTimes = new RegExp(`([×x*]\\s*)${from}(?![\\d.])`);
+      if (afterTimes.test(name)) return name.replace(afterTimes, `$1${to}`);
+      return swap(from / 1000, Math.round(to / 100) / 10, KM_WORDS) ?? name;
+    }
+    case 'minutes': return swap(from, to, MINUTE_WORDS) ?? name;
+    default: return name;
+  }
 }
 
 export function adjustedCode(template: Pick<WorkoutTemplate, 'workoutType' | 'name'>, steps: ReadonlyArray<WorkoutStep>): string {
