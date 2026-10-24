@@ -1,0 +1,298 @@
+import { useMemo, useState } from 'react';
+import { AlertTriangle, ChevronLeft, Flag, RotateCcw } from 'lucide-react';
+import { t } from '../../i18n/i18n.ts';
+import { formatDayLabel } from '../planning/schedule-weeks';
+import {
+  RACE_DISTANCES,
+  buildNegativeSplit,
+  cumulativeSeconds,
+  formatDuration,
+  formatKm,
+  formatPace,
+  parseGoalTime,
+  planTotals,
+  segmentLabel,
+  withRaceEdit,
+  type RaceDayEdit,
+  type RaceDayPlan,
+  type RaceSegment,
+} from './race-plan.ts';
+import { parsePaceInput } from './week-autofill.ts';
+import { parseKmInput } from './week-autofill-view.ts';
+
+// The race day on the coach board: the suggested negative-split plan (a ghost like the easy runs), the
+// marker of a race without a goal time, and the editor of the plan (goal, segments, warm-up).
+
+const ltrIsolate = { unicodeBidi: 'isolate' as const };
+
+/** The paces from the opening to the finish, in reading order (right to left). */
+function PaceChain({ segments }: { segments: readonly RaceSegment[] }) {
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-0.5 t-caption text-g-text-2" data-testid="race-pace-chain">
+      {segments.map((segment, index) => (
+        <span key={index} className="inline-flex items-center gap-x-0.5">
+          {index > 0 ? <ChevronLeft className="h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
+          <bdi className="g-num" dir="ltr" style={ltrIsolate}>{formatPace(segment.paceSeconds)}</bdi>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+export function RaceGhostChip({ plan, athleteName, onClick }: { plan: RaceDayPlan; athleteName: string; onClick: () => void }) {
+  const totals = planTotals(plan.segments);
+  const time = formatDuration(plan.goalSeconds ?? totals.seconds);
+  return (
+    <button
+      type="button"
+      className="g-ghost-chip flex min-h-11 w-full min-w-0 select-none flex-col items-start gap-0.5 rounded-g-sm px-2 py-1.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
+      data-race-ghost={plan.date}
+      aria-label={t('Suggested race plan for {name}: {km} km in {time}. Edit', { name: athleteName, km: formatKm(totals.km), time })}
+      onClick={onClick}
+    >
+      <span className="flex min-w-0 items-center gap-1 t-small font-semibold leading-tight text-g-text">
+        <Flag className="h-3 w-3 shrink-0 text-partial" aria-hidden="true" />
+        <span className="min-w-0">
+          <bdi className="g-num" dir="ltr" style={ltrIsolate}>{formatKm(totals.km)}</bdi> {t('km')} · <bdi className="g-num" dir="ltr" style={ltrIsolate}>{time}</bdi>
+        </span>
+      </span>
+      <PaceChain segments={plan.segments} />
+      {plan.warmup.enabled ? (
+        <span className="t-caption text-g-muted">
+          {t('+ warm-up {km} km', { km: formatKm(plan.warmup.km) })}
+          {plan.warmup.strides > 0 ? <> · <bdi dir="ltr" style={ltrIsolate}>{plan.warmup.strides}×Strides</bdi></> : null}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/** A race without a goal time (or a distance): no plan yet; the button opens the race to fill it in. */
+export function RaceGoalMarker({ plan, onAddGoal }: { plan: RaceDayPlan; onAddGoal?: () => void }) {
+  const noDistance = plan.status === 'missing_distance';
+  return (
+    <button
+      type="button"
+      className="flex min-h-11 w-full min-w-0 flex-col items-start gap-0.5 rounded-g-sm border border-dashed border-partial/50 bg-partial/10 px-2 py-1.5 text-start transition-colors hover:bg-partial/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent disabled:cursor-default"
+      disabled={!onAddGoal}
+      onClick={onAddGoal}
+      data-testid="race-missing-goal"
+      data-race-marker={plan.date}
+    >
+      <span className="inline-flex min-w-0 items-center gap-1 t-caption font-semibold text-partial">
+        <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 break-words">{noDistance ? t('Missing race distance') : t('Missing goal time')}</span>
+      </span>
+      {onAddGoal ? (
+        <span className="t-caption font-medium text-g-text-2 underline decoration-dotted underline-offset-2">
+          {noDistance ? t('Add the distance') : t('Add goal time')}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+// ---- the editor ------------------------------------------------------------------------------------
+
+type Row = { km: string; pace: string };
+
+const toRows = (segments: readonly RaceSegment[]): Row[] => segments.map((item) => ({ km: formatKm(item.distanceKm), pace: formatPace(item.paceSeconds) }));
+
+function parseRows(rows: readonly Row[]): RaceSegment[] | null {
+  const segments: RaceSegment[] = [];
+  for (const row of rows) {
+    const km = parseKmInput(row.km, 43);
+    const pace = parsePaceInput(row.pace);
+    if (km == null || km < 0.1 || pace == null) return null;
+    segments.push({ distanceKm: Math.round(km * 1000) / 1000, paceSeconds: pace });
+  }
+  return segments.length > 0 ? segments : null;
+}
+
+function signedDuration(seconds: number): string {
+  return `${seconds > 0 ? '+' : '−'}${formatDuration(Math.abs(seconds))}`;
+}
+
+export type RaceDayEditorProps = {
+  plan: RaceDayPlan;
+  /** The coach's current edit of this plan (kept until approval). */
+  edit: RaceDayEdit | undefined;
+  athleteName: string;
+  /** Inside a bottom sheet, whose header already carries the title. */
+  inSheet?: boolean;
+  busy?: boolean;
+  /** Saves the edit locally; undefined puts the plan back to its default. */
+  onChange: (edit: RaceDayEdit | undefined) => void;
+  onApprove: (plan: RaceDayPlan) => void;
+  onReject: () => void;
+};
+
+export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy = false, onChange, onApprove, onReject }: RaceDayEditorProps) {
+  const distance = plan.distance;
+  const [goal, setGoal] = useState(plan.goalSeconds ? formatDuration(plan.goalSeconds) : '');
+  const [rows, setRows] = useState<Row[]>(() => toRows(plan.segments));
+  const [manual, setManual] = useState(plan.edited);
+  const [warmupOn, setWarmupOn] = useState(plan.warmup.enabled);
+  const [warmupKm, setWarmupKm] = useState(formatKm(plan.warmup.km));
+  const [strides, setStrides] = useState(String(plan.warmup.strides));
+  const [error, setError] = useState('');
+
+  const goalSeconds = parseGoalTime(goal);
+  const segments = useMemo(() => parseRows(rows), [rows]);
+  const totals = segments ? planTotals(segments) : null;
+  const cumulative = segments ? cumulativeSeconds(segments) : [];
+  const diff = totals && goalSeconds ? Math.round(totals.seconds - goalSeconds) : null;
+  const spec = distance ? RACE_DISTANCES[distance] : null;
+
+  const changeGoal = (value: string) => {
+    setGoal(value);
+    const seconds = parseGoalTime(value);
+    // Until the coach edits a segment, the plan follows the goal.
+    if (seconds && distance && !manual) setRows(toRows(buildNegativeSplit(distance, seconds)));
+  };
+  const changeRow = (index: number, patch: Partial<Row>) => {
+    setManual(true);
+    setRows((current) => current.map((row, at) => (at === index ? { ...row, ...patch } : row)));
+  };
+  const replan = () => {
+    if (!distance || !goalSeconds) return;
+    setManual(false);
+    setRows(toRows(buildNegativeSplit(distance, goalSeconds)));
+  };
+
+  const build = (): RaceDayEdit | null => {
+    if (!goalSeconds) { setError(t('Enter a goal time such as 45:00 or 1:35:00')); return null; }
+    if (!segments) { setError(t('Every segment needs a distance (at least 0.1 km) and a pace such as 4:25')); return null; }
+    const km = parseKmInput(warmupKm, 10);
+    const count = Number(strides.trim() || '0');
+    if (warmupOn && (km == null || km < 0.5)) { setError(t('Enter a warm-up of 0.5 to 10 km')); return null; }
+    if (warmupOn && (!Number.isInteger(count) || count < 0 || count > 10)) { setError(t('Strides: 0 to 10')); return null; }
+    setError('');
+    return {
+      goalSeconds: goalSeconds !== plan.goalSeconds ? goalSeconds : edit?.goalSeconds,
+      segments: manual ? segments : undefined,
+      warmup: { enabled: warmupOn, km: km ?? plan.warmup.km, strides: warmupOn ? count : plan.warmup.strides },
+    };
+  };
+
+  const save = () => {
+    const next = build();
+    if (next) onChange(next);
+  };
+  const approve = () => {
+    const next = build();
+    if (!next) return;
+    onChange(next);
+    onApprove(withRaceEdit(plan, next));
+  };
+
+  return (
+    <div className="flex min-w-0 flex-col gap-3" data-testid="race-day-editor">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        {inSheet ? null : <span className="g-h3 break-words">{t('Race-day plan')}</span>}
+        <span className="g-small g-muted break-words">
+          {athleteName} · {formatDayLabel(plan.date)}{plan.title ? ` · ${plan.title}` : ''}
+        </span>
+      </div>
+
+      <div className="grid min-w-0 grid-cols-2 gap-2">
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="g-field-label">{t('Goal time')}</span>
+          <input className="g-input g-num text-[16px]" dir="ltr" inputMode="numeric" placeholder="45:00" value={goal} onChange={(event) => changeGoal(event.target.value)} data-testid="race-goal" />
+        </label>
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="g-field-label">{t('Plan distance')}</span>
+          <span className="g-input g-num flex items-center text-[16px]" aria-live="polite">
+            <bdi dir="ltr" style={ltrIsolate}>{totals ? formatKm(totals.km) : formatKm(plan.planKm)}</bdi>&nbsp;{t('km')}
+          </span>
+          {spec ? (
+            <span className="t-caption text-g-muted">{t('{distance} + {meters} m for the course', { distance, meters: Math.round(spec.excessKm * 1000) })}</span>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="grid min-w-0 grid-cols-[minmax(3.5rem,auto)_1fr_1fr_minmax(3.5rem,auto)] items-center gap-x-2 gap-y-1.5">
+          <span className="t-caption text-g-muted">{t('Segment')}</span>
+          <span className="t-caption text-g-muted">{t('Km')}</span>
+          <span className="t-caption text-g-muted">{t('Pace')}</span>
+          <span className="t-caption text-end text-g-muted">{t('Time')}</span>
+          {rows.map((row, index) => (
+            <RaceRow
+              key={index}
+              label={distance ? segmentLabel(distance, index, rows.length) : String(index + 1)}
+              row={row}
+              cumulative={cumulative[index]}
+              onChange={(patch) => changeRow(index, patch)}
+            />
+          ))}
+        </div>
+        <div className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-g-hair-soft pt-2">
+          <span className="g-num t-small text-g-text">
+            {totals ? (
+              <>
+                {t('Average')} <bdi dir="ltr" style={ltrIsolate}>{formatPace(totals.seconds / totals.km)}</bdi>
+                {' · '}
+                <bdi dir="ltr" style={ltrIsolate}>{formatDuration(totals.seconds)}</bdi>
+              </>
+            ) : '—'}
+          </span>
+          {diff != null ? (
+            Math.abs(diff) <= 1
+              ? <span className="t-caption font-semibold text-actual" data-testid="race-goal-match">{t('Meets the goal')}</span>
+              : <span className="t-caption font-semibold text-partial" data-testid="race-goal-match"><bdi dir="ltr" style={ltrIsolate}>{signedDuration(diff)}</bdi> {t('from the goal')}</span>
+          ) : null}
+        </div>
+        {manual && goalSeconds && distance ? (
+          <button type="button" className="g-btn g-btn-sm self-start" onClick={replan} data-testid="race-replan">
+            <RotateCcw aria-hidden="true" />
+            {t('Re-plan from the goal')}
+          </button>
+        ) : null}
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-2 rounded-g-sm border border-g-hair-soft p-2.5">
+        <label className="flex min-w-0 items-center gap-2">
+          <input type="checkbox" className="h-5 w-5 shrink-0 cursor-pointer accent-[var(--g-accent)]" checked={warmupOn} onChange={(event) => setWarmupOn(event.target.checked)} data-testid="race-warmup-toggle" />
+          <span className="min-w-0 break-words t-small font-semibold text-g-text">{t('Warm-up as a separate run, before the race')}</span>
+        </label>
+        {warmupOn ? (
+          <div className="grid min-w-0 grid-cols-2 gap-2">
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="g-field-label">{t('Warm-up (km)')}</span>
+              <input className="g-input g-num text-[16px]" dir="ltr" inputMode="decimal" value={warmupKm} onChange={(event) => setWarmupKm(event.target.value)} data-testid="race-warmup-km" />
+            </label>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="g-field-label">Strides</span>
+              <input className="g-input g-num text-[16px]" dir="ltr" inputMode="numeric" value={strides} onChange={(event) => setStrides(event.target.value)} data-testid="race-warmup-strides" />
+            </label>
+          </div>
+        ) : null}
+      </div>
+
+      {error ? <p className="g-small m-0 text-missed" role="alert">{error}</p> : null}
+
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <button type="button" className="g-btn g-btn-sm g-btn-danger" disabled={busy} onClick={onReject} data-testid="race-reject">{t('Reject')}</button>
+          {edit ? <button type="button" className="g-btn g-btn-sm" disabled={busy} onClick={() => onChange(undefined)} data-testid="race-reset">{t('Reset')}</button> : null}
+        </div>
+        <div className="flex items-center gap-2">
+          <button type="button" className="g-btn g-btn-sm" disabled={busy} onClick={save} data-testid="race-save">{t('Save')}</button>
+          <button type="button" className="g-btn g-btn-sm g-btn-accent" disabled={busy} onClick={approve} data-testid="race-approve">{t('Approve and schedule')}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RaceRow({ label, row, cumulative, onChange }: { label: string; row: Row; cumulative: number | undefined; onChange: (patch: Partial<Row>) => void }) {
+  return (
+    <>
+      <span className="min-w-0 truncate t-small font-medium text-g-text">{label}</span>
+      <input className="g-input g-num min-w-0 text-center text-[16px]" dir="ltr" inputMode="decimal" value={row.km} onChange={(event) => onChange({ km: event.target.value })} aria-label={t('{segment} distance (km)', { segment: label })} />
+      <input className="g-input g-num min-w-0 text-center text-[16px]" dir="ltr" inputMode="numeric" value={row.pace} onChange={(event) => onChange({ pace: event.target.value })} aria-label={t('{segment} pace per km', { segment: label })} />
+      <bdi className="g-num t-small text-end text-g-text-2" dir="ltr" style={ltrIsolate}>{cumulative != null ? formatDuration(cumulative) : '—'}</bdi>
+    </>
+  );
+}

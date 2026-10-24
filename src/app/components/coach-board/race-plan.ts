@@ -1,0 +1,327 @@
+import type { WeekAutofillApplyRun, WeekAutofillBlockedDate } from '../../api/planning-contracts.ts';
+import { t } from '../../i18n/i18n.ts';
+import type { AutofillTarget } from './week-autofill.ts';
+
+// Race-day plan ("תכנון יום תחרות"): for every confirmed race of a standard distance the board suggests a
+// negative-split race workout plus a separate warm-up with Strides done before it. Pure: nothing is saved
+// until the coach approves it with the week's other suggestions.
+
+export type RaceDistance = '5K' | '10K' | 'HM' | 'M';
+
+type SegmentRule = { untilKm: number | null; deltaSeconds: number; label: 'opening' | 'middle' | 'finish' };
+
+type RaceDistanceSpec = {
+  officialKm: number;
+  /** Extra distance a race measures on the watch (tangents, weaving): always planned for. */
+  excessKm: number;
+  /** Segments from the start; the last one runs to the finish and its pace is solved from the goal. */
+  segments: SegmentRule[];
+  warmupKm: number;
+};
+
+export const RACE_DISTANCES: Record<RaceDistance, RaceDistanceSpec> = {
+  '5K': {
+    officialKm: 5,
+    excessKm: 0.15,
+    segments: [{ untilKm: 3, deltaSeconds: 3, label: 'opening' }, { untilKm: null, deltaSeconds: 0, label: 'finish' }],
+    warmupKm: 3,
+  },
+  '10K': {
+    officialKm: 10,
+    excessKm: 0.2,
+    segments: [
+      { untilKm: 5, deltaSeconds: 4, label: 'opening' },
+      { untilKm: 9, deltaSeconds: -2, label: 'middle' },
+      { untilKm: null, deltaSeconds: 0, label: 'finish' },
+    ],
+    warmupKm: 3,
+  },
+  HM: {
+    officialKm: 21.0975,
+    excessKm: 0.3,
+    segments: [
+      { untilKm: 10, deltaSeconds: 5, label: 'opening' },
+      { untilKm: 18, deltaSeconds: -2, label: 'middle' },
+      { untilKm: null, deltaSeconds: 0, label: 'finish' },
+    ],
+    warmupKm: 2,
+  },
+  M: {
+    officialKm: 42.195,
+    excessKm: 0.4,
+    segments: [
+      { untilKm: 21, deltaSeconds: 5, label: 'opening' },
+      { untilKm: 35, deltaSeconds: -1, label: 'middle' },
+      { untilKm: null, deltaSeconds: 0, label: 'finish' },
+    ],
+    warmupKm: 1,
+  },
+};
+
+export const RACE_STRIDES = 4;
+export const STRIDE_METERS = 100;
+const DISTANCE_TOLERANCE_KM = 0.15;
+
+export type RaceSegment = { distanceKm: number; paceSeconds: number };
+
+export type RaceWarmup = { enabled: boolean; km: number; strides: number };
+
+/** What the coach changed in a race-day plan; kept with the week's other local edits until approval. */
+export type RaceDayEdit = {
+  /** Set once a segment's pace or distance was edited: the plan no longer follows the goal. */
+  segments?: RaceSegment[];
+  /** A goal for this plan only (the race event keeps its own). */
+  goalSeconds?: number;
+  warmup?: RaceWarmup;
+};
+
+export type RaceDayPlanStatus = 'ok' | 'missing_goal' | 'missing_distance';
+
+export type RaceDayPlan = {
+  date: string;
+  eventId: string;
+  title: string;
+  priority: string | null;
+  /** Null while the race has no distance (status missing_distance). */
+  distance: RaceDistance | null;
+  /** Official distance + excess; 0 without a distance. */
+  planKm: number;
+  status: RaceDayPlanStatus;
+  goalSeconds: number | null;
+  /** Empty when the goal is missing. */
+  segments: RaceSegment[];
+  warmup: RaceWarmup;
+  /** The coach changed the segments by hand. */
+  edited: boolean;
+};
+
+// ---- distances and times -------------------------------------------------------------------------------
+
+/** A standard distance (5K, 10K, HM, M) within 150 m; other distances get no plan for now. */
+export function classifyRaceDistance(km: number | null | undefined): RaceDistance | null {
+  if (typeof km !== 'number' || !Number.isFinite(km) || km <= 0) return null;
+  const match = (Object.keys(RACE_DISTANCES) as RaceDistance[])
+    .find((key) => Math.abs(RACE_DISTANCES[key].officialKm - km) <= DISTANCE_TOLERANCE_KM);
+  return match ?? null;
+}
+
+export function planDistanceKm(distance: RaceDistance): number {
+  const spec = RACE_DISTANCES[distance];
+  return round2(spec.officialKm + spec.excessKm);
+}
+
+/** "45:00", "1:35:00" → seconds; null when it is not a time. */
+export function parseGoalTime(value: string | null | undefined): number | null {
+  const match = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec((value ?? '').trim());
+  if (!match) return null;
+  const [first, second, third] = [match[1], match[2], match[3]].map((part) => (part == null ? null : Number(part)));
+  const seconds = third == null ? first! * 60 + second! : first! * 3600 + second! * 60 + third;
+  return seconds > 0 ? seconds : null;
+}
+
+/** 2700 → "45:00", 5700 → "1:35:00". */
+export function formatDuration(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.round(totalSeconds));
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  const s = seconds % 60;
+  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+}
+
+export function formatPace(seconds: number): string {
+  const value = Math.round(seconds);
+  return `${Math.floor(value / 60)}:${pad(value % 60)}`;
+}
+
+export function formatKm(km: number): string {
+  return String(round2(km));
+}
+
+// ---- the negative split -------------------------------------------------------------------------------
+
+/**
+ * Average pace = goal / plan distance, so the goal is met on the longer distance too. Each segment runs at the
+ * average plus its delta (rounded to a second); the finish pace is solved so the total equals the goal.
+ */
+export function buildNegativeSplit(distance: RaceDistance, goalSeconds: number): RaceSegment[] {
+  const spec = RACE_DISTANCES[distance];
+  const planKm = planDistanceKm(distance);
+  const average = goalSeconds / planKm;
+  const segments: RaceSegment[] = [];
+  let fromKm = 0;
+  let usedSeconds = 0;
+  spec.segments.forEach((rule) => {
+    const untilKm = rule.untilKm ?? planKm;
+    const distanceKm = round2(untilKm - fromKm);
+    if (rule.untilKm == null) {
+      segments.push({ distanceKm, paceSeconds: Math.round((goalSeconds - usedSeconds) / distanceKm) });
+    } else {
+      const paceSeconds = Math.round(average + rule.deltaSeconds);
+      segments.push({ distanceKm, paceSeconds });
+      usedSeconds += paceSeconds * distanceKm;
+    }
+    fromKm = untilKm;
+  });
+  return segments;
+}
+
+export function segmentLabel(distance: RaceDistance, index: number, count: number): string {
+  const rule = RACE_DISTANCES[distance].segments[index];
+  const label = rule && RACE_DISTANCES[distance].segments.length === count ? rule.label : index === count - 1 ? 'finish' : index === 0 ? 'opening' : 'middle';
+  return label === 'opening' ? t('Opening') : label === 'middle' ? t('Middle') : t('Finish');
+}
+
+export function planTotals(segments: readonly RaceSegment[]): { km: number; seconds: number } {
+  return {
+    km: round2(segments.reduce((sum, item) => sum + item.distanceKm, 0)),
+    seconds: segments.reduce((sum, item) => sum + item.distanceKm * item.paceSeconds, 0),
+  };
+}
+
+/** Cumulative time at the end of each segment. */
+export function cumulativeSeconds(segments: readonly RaceSegment[]): number[] {
+  let total = 0;
+  return segments.map((item) => (total += item.distanceKm * item.paceSeconds));
+}
+
+/** Within a second of the goal: the rounding of the paces, not a different plan. */
+/** Paces are whole seconds, so the finish can miss the goal by half a second per km of the last segment. */
+export function meetsGoal(segments: readonly RaceSegment[], goalSeconds: number): boolean {
+  const tolerance = Math.max(1, (segments[segments.length - 1]?.distanceKm ?? 0) / 2);
+  return Math.abs(planTotals(segments).seconds - goalSeconds) <= tolerance;
+}
+
+export function warmupKm(warmup: RaceWarmup): number {
+  return warmup.enabled ? round2(warmup.km + (warmup.strides * STRIDE_METERS) / 1000) : 0;
+}
+
+// ---- plans for a week ---------------------------------------------------------------------------------
+
+export type RaceDayInput = {
+  blockedDates: readonly WeekAutofillBlockedDate[];
+  /** Live assignments of the athlete in the week (date + type). */
+  assignments: ReadonlyArray<{ scheduledDate: string; workoutType?: string | null; code?: string | null }>;
+  unplannedDates: ReadonlySet<string>;
+  today: string;
+  edits?: Readonly<Record<string, RaceDayEdit>>;
+};
+
+export function isRaceDayAssignment(item: { workoutType?: string | null; code?: string | null }): boolean {
+  const code = (item.code ?? '').toUpperCase();
+  return (item.workoutType ?? '').toLowerCase() === 'race' || code.startsWith('RACE') || code.startsWith('WU ');
+}
+
+/**
+ * The race-day plans of the week: a confirmed race of a standard distance, today or later, not yet planned on
+ * the board (a race workout there) and not already run (an unplanned run synced that day).
+ */
+export function buildRaceDayPlans(input: RaceDayInput): RaceDayPlan[] {
+  const seen = new Set<string>();
+  const plans: RaceDayPlan[] = [];
+  input.blockedDates.forEach((item) => {
+    const date = (item.date || '').slice(0, 10);
+    if (item.reason !== 'race' || seen.has(date) || date < input.today) return;
+    const missingDistance = !(typeof item.distanceKm === 'number' && item.distanceKm > 0);
+    const distance = classifyRaceDistance(item.distanceKm);
+    // A non-standard distance gets no plan for now; a missing one gets the marker.
+    if (!distance && !missingDistance) return;
+    if (input.unplannedDates.has(date)) return;
+    if (input.assignments.some((row) => row.scheduledDate.slice(0, 10) === date && isRaceDayAssignment(row))) return;
+    seen.add(date);
+
+    const edit = input.edits?.[date];
+    const goalSeconds = edit?.goalSeconds ?? item.goalTimeSeconds ?? parseGoalTime(item.goalTime);
+    const segments = distance && goalSeconds ? (edit?.segments ?? buildNegativeSplit(distance, goalSeconds)) : [];
+    plans.push({
+      date,
+      eventId: item.eventId ?? '',
+      title: item.title ?? '',
+      priority: item.racePriority ?? null,
+      distance,
+      planKm: distance ? planDistanceKm(distance) : 0,
+      status: !distance ? 'missing_distance' : goalSeconds ? 'ok' : 'missing_goal',
+      goalSeconds: goalSeconds ?? null,
+      segments,
+      warmup: edit?.warmup ?? { enabled: true, km: distance ? RACE_DISTANCES[distance].warmupKm : 2, strides: RACE_STRIDES },
+      edited: Boolean(edit?.segments),
+    });
+  });
+  return plans.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The plan with the coach's edit on top: a goal change re-plans the segments unless they were edited by hand. */
+export function withRaceEdit(plan: RaceDayPlan, edit: RaceDayEdit): RaceDayPlan {
+  const goalSeconds = edit.goalSeconds ?? plan.goalSeconds;
+  const segments = edit.segments ?? (plan.distance && goalSeconds ? buildNegativeSplit(plan.distance, goalSeconds) : []);
+  return {
+    ...plan,
+    goalSeconds,
+    segments,
+    warmup: edit.warmup ?? plan.warmup,
+    status: !plan.distance ? 'missing_distance' : goalSeconds ? 'ok' : 'missing_goal',
+    edited: Boolean(edit.segments),
+  };
+}
+
+/** Km the race day adds to the week: the race (planned or default distance) and, with a plan, the warm-up. */
+export function raceDayKm(plan: RaceDayPlan, offered: boolean): number {
+  const race = plan.segments.length > 0 ? planTotals(plan.segments).km : plan.planKm;
+  return round2(race + (offered && plan.status === 'ok' ? warmupKm(plan.warmup) : 0));
+}
+
+// ---- names and the apply call --------------------------------------------------------------------------
+
+/** "RACE · 10K · 45:00" (the approved TYPE · block · total pattern). */
+export function raceCode(plan: Pick<RaceDayPlan, 'distance' | 'goalSeconds'>): string {
+  return ['RACE', plan.distance ?? null, plan.goalSeconds ? formatDuration(plan.goalSeconds) : null].filter(Boolean).join(' · ');
+}
+
+export function warmupCode(warmup: RaceWarmup): string {
+  return `WU · ${formatKm(warmup.km)}K${warmup.strides > 0 ? ` + ${warmup.strides}×Strides` : ''}`;
+}
+
+export function raceName(plan: Pick<RaceDayPlan, 'title' | 'distance'>): string {
+  const title = plan.title.trim();
+  const distance = plan.distance ?? '';
+  if (!title) return t('Race {distance}', { distance }).trim();
+  return distance && !title.includes(distance) ? `${title} · ${distance}` : title;
+}
+
+export function toRaceApplyRuns(plan: RaceDayPlan, easyTarget: AutofillTarget): WeekAutofillApplyRun[] {
+  if (plan.status !== 'ok' || plan.segments.length === 0) return [];
+  const runs: WeekAutofillApplyRun[] = [];
+  if (plan.warmup.enabled && plan.warmup.km > 0) {
+    runs.push({
+      date: plan.date,
+      distanceKm: round1(plan.warmup.km),
+      kind: 'warmup',
+      slot: 'single',
+      name: t('Race warm-up'),
+      code: warmupCode(plan.warmup),
+      target: easyTarget,
+      stridesCount: plan.warmup.strides,
+    });
+  }
+  runs.push({
+    date: plan.date,
+    distanceKm: planTotals(plan.segments).km,
+    kind: 'race',
+    slot: 'single',
+    name: raceName(plan),
+    code: raceCode(plan),
+    segments: plan.segments.map((item) => ({ distanceKm: round2(item.distanceKm), paceSeconds: Math.round(item.paceSeconds) })),
+  });
+  return runs;
+}
+
+function pad(value: number): string {
+  return String(value).padStart(2, '0');
+}
+
+function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}

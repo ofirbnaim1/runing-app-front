@@ -6,6 +6,7 @@ import { cn } from '../ui/utils';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import type { WeekAutofillApi } from './useWeekAutofill';
 import { SuggestionEditor, WeekMeter } from './WeekAutofillParts';
+import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { ghostDetail, ghostLabel, warningText } from './week-autofill-view.ts';
 import {
   buildPanelCards,
@@ -33,13 +34,15 @@ export type SuggestionsPanelProps = {
   onHoverAthlete?: (athleteId: string | null) => void;
   /** Phone: inside a bottom sheet, the footer stays at the bottom of the sheet. */
   compact?: boolean;
+  /** Opens a race event (by id) to add its goal time or distance. */
+  onRaceEvent?: (eventId: string) => void;
 };
 
 export function useSuggestionCards(autofill: WeekAutofillApi, rows: ReadonlyArray<Row>): PanelCard[] {
   return useMemo(() => buildPanelCards(rows, autofill.results, autofill.contextByAthlete), [autofill.contextByAthlete, autofill.results, rows]);
 }
 
-export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHoverAthlete, compact = false }: SuggestionsPanelProps) {
+export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHoverAthlete, compact = false, onRaceEvent }: SuggestionsPanelProps) {
   const cards = useSuggestionCards(autofill, rows);
   const [filter, setFilter] = useState<PanelFilter>('all');
   const [picks, setPicks] = useState<Record<string, boolean>>({});
@@ -114,6 +117,7 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
             onEdit={() => setEditingId((current) => (current === card.athleteId ? null : card.athleteId))}
             highlighted={highlightedId === card.athleteId}
             onHover={onHoverAthlete}
+            onRaceEvent={onRaceEvent}
           />
         ))}
       </ul>
@@ -146,7 +150,7 @@ export function SuggestionsPanel({ autofill, rows, highlightedId = null, onHover
 }
 
 function SuggestionCard({
-  card, autofill, selected, onSelect, editing, onEdit, highlighted, onHover,
+  card, autofill, selected, onSelect, editing, onEdit, highlighted, onHover, onRaceEvent,
 }: {
   card: PanelCard;
   autofill: WeekAutofillApi;
@@ -156,6 +160,7 @@ function SuggestionCard({
   onEdit: () => void;
   highlighted: boolean;
   onHover?: (athleteId: string | null) => void;
+  onRaceEvent?: (eventId: string) => void;
 }) {
   const ref = useRef<HTMLLIElement | null>(null);
   const [editDate, setEditDate] = useState<string | null>(null);
@@ -164,6 +169,8 @@ function SuggestionCard({
   const solid = result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm;
   const extension = result.extension;
   const dates = Array.from(new Set(result.suggestions.map((item) => item.date)));
+  const races = result.racePlans ?? [];
+  const [raceDate, setRaceDate] = useState<string | null>(null);
 
   useEffect(() => {
     if (highlighted) ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -210,7 +217,41 @@ function SuggestionCard({
         ) : null}
       </div>
 
-      {card.hasWork && result.targetKm != null ? <WeekMeter targetKm={result.targetKm} solidKm={solid} suggestedKm={result.suggestedKm + (extension ? extension.toKm - extension.fromKm : 0)} /> : null}
+      {(card.hasWork || card.missingGoal) && result.targetKm != null ? <WeekMeter targetKm={result.targetKm} solidKm={solid} raceKm={result.raceKm ?? 0} suggestedKm={result.suggestedKm + (extension ? extension.toKm - extension.fromKm : 0)} /> : null}
+
+      {races.length > 0 ? (
+        <ul className="m-0 flex min-w-0 list-none flex-col gap-1 p-0" data-testid="card-races">
+          {races.map((plan) => (
+            <li key={plan.date} className="flex min-w-0 flex-col gap-1">
+              <div className="flex min-w-0 items-start gap-2">
+                <span className="t-small shrink-0 pt-2 font-semibold text-g-text">{formatDayLabel(plan.date)}</span>
+                <div className="min-w-0 flex-1">
+                  {plan.status === 'ok' ? (
+                    <RaceGhostChip plan={plan} athleteName={card.name} onClick={() => setRaceDate((current) => (current === plan.date ? null : plan.date))} />
+                  ) : (
+                    <RaceGoalMarker plan={plan} onAddGoal={onRaceEvent ? () => onRaceEvent(plan.eventId) : undefined} />
+                  )}
+                </div>
+              </div>
+              {raceDate === plan.date && plan.status === 'ok' ? (
+                <div className="rounded-g-sm border border-g-hair-soft p-2.5">
+                  <RaceDayEditor
+                    key={`${plan.date}|${plan.goalSeconds}|${plan.segments.map((item) => `${item.distanceKm}@${item.paceSeconds}`).join(',')}`}
+                    plan={plan}
+                    edit={autofill.raceEditOf(card.athleteId, plan.date)}
+                    athleteName={card.name}
+                    inSheet
+                    busy={busy}
+                    onChange={(edit) => { autofill.editRacePlan(card.athleteId, plan.date, edit); setRaceDate(null); }}
+                    onApprove={(next) => { setRaceDate(null); void autofill.approveRace(card.athleteId, next); }}
+                    onReject={() => { setRaceDate(null); void autofill.rejectDay(card.athleteId, plan.date); }}
+                  />
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
 
       {card.warned ? (
         <div className="flex min-w-0 flex-wrap gap-1" data-testid="card-warnings">

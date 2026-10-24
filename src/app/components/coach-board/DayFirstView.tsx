@@ -15,6 +15,7 @@ import type { BoardChip, BoardRow } from './board-grid';
 import { ChipMenuItems, GarminChipMark, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
 import { boardCellKey } from './board-grid';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock } from './WeekAutofillParts';
+import { RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
 import { dayIndex } from './week-autofill.ts';
 import type { WeekAutofillApi } from './useWeekAutofill';
 
@@ -48,6 +49,10 @@ export type DayFirstViewProps = {
   /** Week autofill: ghost suggestions, the week summary of each athlete, rest days. */
   autofill: WeekAutofillApi;
   onEditGhost: (athleteId: string, date: string) => void;
+  /** Opens the race-day plan editor of that athlete and day. */
+  onEditRace?: (athleteId: string, date: string) => void;
+  /** Opens a race event (by id) to add its goal time or distance. */
+  onRaceEvent?: (eventId: string) => void;
   onToggleRestDay: (athleteId: string, date: string, rest: boolean) => void;
   /** Board studio 6, targets first: the athletes picked on the day (a day that has a workout is skipped). */
   picked: ReadonlySet<string>;
@@ -91,6 +96,8 @@ export function DayFirstView({
   footer,
   autofill,
   onEditGhost,
+  onEditRace,
+  onRaceEvent,
   onToggleRestDay,
   picked,
   onTogglePick,
@@ -188,6 +195,7 @@ export function DayFirstView({
               const chips = cell?.chips ?? [];
               const athleteEvents = eventsOnDate(events.filter((event) => event.athleteId === row.athleteId), selectedDate);
               const ghosts = autofill.ghosts.get(boardCellKey(row.athleteId, selectedDate)) ?? [];
+              const racePlan = autofill.raceGhosts.get(boardCellKey(row.athleteId, selectedDate));
               const isRest = chips.length === 0 && ghosts.length === 0 && autofill.restDaysFor(row.athleteId).includes(dayIndex(selectedDate));
               return (
                 <li
@@ -223,6 +231,11 @@ export function DayFirstView({
                         />
                       </div>
                     ))}
+                    {racePlan ? (
+                      racePlan.status === 'ok'
+                        ? <RaceGhostChip plan={racePlan} athleteName={row.name} onClick={() => onEditRace?.(row.athleteId, selectedDate)} />
+                        : <RaceGoalMarker plan={racePlan} onAddGoal={onRaceEvent ? () => onRaceEvent(racePlan.eventId) : undefined} />
+                    ) : null}
                     {ghosts.length > 0 ? (
                       <div className="flex min-w-0 flex-col items-stretch gap-1.5" data-testid="day-ghosts">
                         {ghosts.map((item) => (

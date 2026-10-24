@@ -81,7 +81,7 @@ test('the suggestions tab: always beside the Library, on the rail with a count, 
   // Always there, for any week the board shows (no weekly push).
   assert.match(board, /suggestions=\{\{\s*count: suggestionCount/);
   assert.match(board, /data-testid="suggestions-sheet"/);
-  assert.match(board, /<SuggestionsPanel autofill=\{autofill\} rows=\{visibleRows\} compact \/>/);
+  assert.match(board, /<SuggestionsPanel autofill=\{autofill\} rows=\{visibleRows\} compact onRaceEvent=\{openRaceEvent\} \/>/);
 });
 
 test('rejections: the week, one day (also from the ghost chip), restore, and the board highlights', () => {
@@ -101,8 +101,8 @@ test('a gap under 5 km: the row offers to lengthen one run, a content edit that 
   assert.match(parts, /t\('updated on the watch too'\)/);
   assert.match(hook, /updateAssignmentContent\(before\.assignedWorkoutId, extensionContentPayload\(assignmentContentPayload\(before, owner\), extension\)\)/);
   assert.match(hook, /await restoreRuns\(extended\)/);
-  // Approve-all never touches a watch workout: extensions are approved on their own row.
-  assert.match(read('src/app/components/coach-board/week-autofill-view.ts'), /results\.filter\(\(item\) => item\.suggestions\.length > 0\)/);
+  // Approve-all never touches a watch workout: extensions are approved on their own row (only suggestions and race plans).
+  assert.match(read('src/app/components/coach-board/week-autofill-view.ts'), /results\.filter\(hasApprovable\)/);
 });
 
 test('the phone approves per athlete and opens the suggestions next to the Garmin send', () => {

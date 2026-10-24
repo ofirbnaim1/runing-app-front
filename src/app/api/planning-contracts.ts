@@ -1060,6 +1060,18 @@ export interface WeekAutofillEasyTarget {
   maxHr: number | null;
 }
 
+export interface WeekAutofillBlockedDate {
+  date: string;
+  reason: AutofillBlockReason;
+  /** Race only (omitted by older backends): the race-day plan is built from these. */
+  eventId?: string | null;
+  title?: string | null;
+  distanceKm?: number | null;
+  goalTime?: string | null;
+  goalTimeSeconds?: number | null;
+  racePriority?: string | null;
+}
+
 export interface WeekAutofillAthleteContext {
   athleteId: string;
   targetKm: number | null;
@@ -1076,7 +1088,7 @@ export interface WeekAutofillAthleteContext {
   /** 6 = Saturday (default) or 5 = Friday. */
   longRunDay: number;
   easyTarget: WeekAutofillEasyTarget;
-  blockedDates: Array<{ date: string; reason: AutofillBlockReason }>;
+  blockedDates: WeekAutofillBlockedDate[];
   /** The coach rejected every suggestion of this week (suggestions panel). Omitted by older backends. */
   rejectedAllThisWeek?: boolean;
   /** Days of this week whose suggested run the coach rejected; nothing is suggested there. */
@@ -1125,11 +1137,16 @@ export type WeekAutofillRunTarget =
 export interface WeekAutofillApplyRun {
   date: string;
   distanceKm: number;
-  kind: 'easy' | 'long';
+  kind: 'easy' | 'long' | 'race' | 'warmup';
   slot: 'single' | 'morning' | 'evening';
   name: string;
   code: string;
-  target: WeekAutofillRunTarget;
+  /** Not used by a race (its segments carry the paces). */
+  target?: WeekAutofillRunTarget;
+  /** Race only: negative-split segments in running order. */
+  segments?: Array<{ distanceKm: number; paceSeconds: number }>;
+  /** Warm-up only: 100 m Strides (with a 60 s jog) at its end. */
+  stridesCount?: number;
 }
 
 export interface WeekAutofillApplyRequest extends PlanningOwnershipInput {

@@ -1,4 +1,5 @@
 import { t, tn } from '../../i18n/i18n.ts';
+import { raceDayKm, type RaceDayPlan } from './race-plan.ts';
 import { formatTargetLine, type AutofillResult, type AutofillSlot, type AutofillSuggestion, type AutofillWarningCode } from './week-autofill.ts';
 
 // Text and small calculations the board's autofill UI shares (pure, tested in week-autofill-view.test.ts).
@@ -43,6 +44,26 @@ function round(km: number): number {
   return Math.round(km * 10) / 10;
 }
 
+/** Race-day plans ready to approve (a goal and a distance). */
+export function readyRacePlans(result: Pick<AutofillResult, 'racePlans'>): RaceDayPlan[] {
+  return (result.racePlans ?? []).filter((plan) => plan.status === 'ok' && plan.segments.length > 0);
+}
+
+/** Races still missing their goal time or distance. */
+export function racesMissingGoal(result: Pick<AutofillResult, 'racePlans'>): RaceDayPlan[] {
+  return (result.racePlans ?? []).filter((plan) => plan.status !== 'ok');
+}
+
+/** Something to approve: a suggested run or a race-day plan. */
+export function hasApprovable(result: Pick<AutofillResult, 'suggestions' | 'racePlans'>): boolean {
+  return result.suggestions.length > 0 || readyRacePlans(result).length > 0;
+}
+
+/** Km the approval adds: the suggested runs plus the race-day plans (race and warm-up). */
+export function approvableKm(result: Pick<AutofillResult, 'suggestedKm' | 'racePlans'>): number {
+  return result.suggestedKm + readyRacePlans(result).reduce((sum, plan) => sum + raceDayKm(plan, true), 0);
+}
+
 export type ApprovalSummary = {
   /** Athletes with at least one suggestion. */
   withSuggestions: AutofillResult[];
@@ -53,12 +74,12 @@ export type ApprovalSummary = {
 };
 
 export function summarizeApproval(results: readonly AutofillResult[]): ApprovalSummary {
-  const withSuggestions = results.filter((item) => item.suggestions.length > 0);
+  const withSuggestions = results.filter(hasApprovable);
   const approvable = withSuggestions.filter((item) => item.warnings.length === 0);
   return {
     withSuggestions,
     approvable,
-    km: Math.round(withSuggestions.reduce((sum, item) => sum + item.suggestedKm, 0)),
+    km: Math.round(withSuggestions.reduce((sum, item) => sum + approvableKm(item), 0)),
     warned: withSuggestions.length - approvable.length,
   };
 }
