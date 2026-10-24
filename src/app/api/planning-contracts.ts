@@ -172,8 +172,17 @@ export interface WorkoutTemplate extends AuditMetadata {
   /** A coach folder id, or empty (unfiled). Older rows may still hold a retired `sys:<type>` id; the UI files those as unfiled. */
   folderId?: string;
   steps: WorkoutStep[];
+  /** Coach-only professional tips (never copied to athletes' workouts). Absent on older backends. */
+  coachTips?: WorkoutTemplateCoachTip[];
   version: number;
   status: WorkoutTemplateStatus;
+}
+
+/** One coach-only tip on a library workout; `warn` marks a caution (cap, risk). */
+export interface WorkoutTemplateCoachTip {
+  title: string;
+  body: string;
+  warn?: boolean;
 }
 
 export interface PlannedWorkout extends AuditMetadata {
@@ -474,6 +483,8 @@ export interface WorkoutTemplateUpsertRequest extends PlanningOwnershipInput {
   code?: string;
   folderId?: string;
   steps: WorkoutStep[];
+  /** Omit to keep the stored tips on update; an empty list clears them. Max 12, title 80, body 600. */
+  coachTips?: WorkoutTemplateCoachTip[];
 }
 
 /** A coach-created library folder; there are no built-in folders. */
