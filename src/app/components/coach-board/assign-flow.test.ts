@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { AssignedWorkout, WorkoutStep, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
+import {
+  adjustedName, applyAdjustment, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolders,
+  fieldErrors, folderPath, formatPaceField, lastUseByTemplate, parsePaceInput, pendingSummary, recipeCard, rosterLines,
+  sortTemplates, weekQuality,
+} from './assign-flow.ts';
+
+let counter = 0;
+function step(overrides: Partial<WorkoutStep>): WorkoutStep {
+  counter += 1;
+  return {
+    stepKey: `s${counter}`, stepType: 'run', advancementType: 'automatic', durationKind: 'distance', durationValue: 1,
+    durationUnit: 'km', plannedNotes: '', repeatCount: null, children: [], ...overrides,
+  };
+}
+
+// Intervals 8×800: 2 km warm-up, 8 × (800 m @I + 1:30 standing), 2 km cool-down.
+const intervals = (): WorkoutStep[] => [
+  step({ stepType: 'warmup', durationValue: 2, durationUnit: 'km', plannedNotes: 'vdot_easy' }),
+  step({
+    stepType: 'repeat', repeatCount: 8, durationValue: null as never, durationUnit: null as never,
+    children: [
+      step({ stepType: 'run', durationValue: 800, durationUnit: 'meters', plannedNotes: 'vdot_interval' }),
+      step({ stepType: 'rest', durationKind: 'time', durationValue: 90, durationUnit: 'seconds' }),
+    ],
+  }),
+  step({ stepType: 'cooldown', durationValue: 2, durationUnit: 'km', plannedNotes: 'vdot_easy' }),
+];
+
+const plain = (text: string) => text.replace(/[\s⁦-⁩]+/g, ' ').replace(/ {2,}/g, ' ');
+const folder = (folderId: string, name: string, parentFolderId = ''): WorkoutTemplateFolder => ({ folderId, clubId: 'c', name, parentFolderId } as WorkoutTemplateFolder);
+
+test('explorer: type folders first in type order, my folders A–Z, then "No folder"; nested folders stay inside', () => {
+  const folders = [folder('f1', 'Track'), folder('f2', 'Tempo'), folder('f3', 'Intervals'), folder('f4', 'Short reps', 'f3'), folder('f5', 'Lost', 'gone')];
+  const templates = [{ folderId: 'f3' }, { folderId: 'f3' }, { folderId: 'f4' }, { folderId: '' }, { folderId: 'deleted' }];
+  const top = explorerFolders(folders, templates);
+  assert.deepEqual(top.types.map((item) => [item.name, item.count, item.folders]), [['Tempo', 0, 0], ['Intervals', 2, 1]]);
+  assert.deepEqual(top.mine.map((item) => item.kind === 'unfiled' ? 'unfiled' : item.name), ['Lost', 'Track', 'unfiled']);
+  assert.equal(top.mine.at(-1)?.count, 2);
+  const inside = explorerFolders(folders, templates, 'f3');
+  assert.deepEqual(inside.types, []);
+  assert.deepEqual(inside.mine.map((item) => [item.name, item.count]), [['Short reps', 1]]);
+  assert.deepEqual(folderPath(folders, 'f4').map((item) => item.name), ['Intervals', 'Short reps']);
+});
+
+test('recipe card: warm-up and cool-down lines, one main block per set with anchor and rest', () => {
+  const card = recipeCard(intervals());
+  assert.equal(plain(card.warmup), '2.00 km easy');
+  assert.equal(plain(card.cooldown), '2.00 km easy');
+  assert.deepEqual(card.mains, [{ repeats: 8, extent: '800 m', anchor: 'I', rest: '1:30' }]);
+  const tempo = recipeCard([step({ stepType: 'run', durationValue: 6, durationUnit: 'km', plannedNotes: 'vdot_threshold+5s' })]);
+  assert.deepEqual(tempo.mains, [{ repeats: null, extent: tempo.mains[0].extent, anchor: 'T +5″', rest: '' }]);
+});
+
+test('last use: the latest day per Library workout and its athletes; cancelled left out; sorts', () => {
+  const uses = lastUseByTemplate([
+    { sourceTemplateId: 't1', scheduledDate: '2026-10-05', athleteId: 'a', status: 'assigned' },
+    { sourceTemplateId: 't1', scheduledDate: '2026-10-12', athleteId: 'a', status: 'assigned' },
+    { sourceTemplateId: 't1', scheduledDate: '2026-10-12', athleteId: 'b', status: 'assigned' },
+    { sourceTemplateId: 't2', scheduledDate: '2026-10-20', athleteId: 'a', status: 'cancelled' },
+  ] as AssignedWorkout[]);
+  assert.deepEqual(uses.get('t1'), { date: '2026-10-12', athletes: 2 });
+  assert.equal(uses.has('t2'), false);
+  const items = [{ templateId: 't2', name: 'Bravo', updatedAt: '2026-10-22' }, { templateId: 't1', name: 'Alpha', updatedAt: '2026-01-01' }];
+  assert.deepEqual(sortTemplates(items, 'recent', uses, () => 0).map((item) => item.templateId), ['t1', 't2']);
+  assert.deepEqual(sortTemplates(items, 'name', uses, () => 0).map((item) => item.templateId), ['t1', 't2']);
+  assert.deepEqual(sortTemplates(items, 'volume', uses, (item) => (item.templateId === 't2' ? 9 : 1)).map((item) => item.templateId), ['t2', 't1']);
+});
+
+test('week quality: Library workouts of the week only (autofill and cancelled left out), done = run', () => {
+  const base = { athleteId: 'a', status: 'assigned', executionStatus: 'pending', workoutType: 'intervals', code: '' };
+  const items = [
+    { ...base, assignedWorkoutId: '1', scheduledDate: '2026-10-25', origin: 'library', garminActivityId: 'g1' },
+    { ...base, assignedWorkoutId: '2', scheduledDate: '2026-10-28', origin: 'library' },
+    { ...base, assignedWorkoutId: '3', scheduledDate: '2026-10-27', origin: 'week_autofill' },
+    { ...base, assignedWorkoutId: '4', scheduledDate: '2026-11-01', origin: 'library' },
+    { ...base, assignedWorkoutId: '5', scheduledDate: '2026-10-26', origin: 'library', status: 'cancelled' },
+  ] as AssignedWorkout[];
+  assert.deepEqual(weekQuality(items, 'a', '2026-10-25'), { done: 1, planned: 2 });
+});
+
+test('✎: shape of the workout, typed pace, validation, and the athlete copy (Library steps untouched)', () => {
+  const steps = intervals();
+  const shape = editableShape(steps);
+  assert.equal(shape.repeats, 8);
+  assert.deepEqual(shape.rep, { value: 800, unit: 'meters' });
+  assert.deepEqual(shape.pace, { target: 'vdot_interval', offsetSeconds: 0 });
+  assert.deepEqual(shape.rest, { value: 90, unit: 'seconds' });
+  assert.deepEqual(shape.warmup, { value: 2, unit: 'km' });
+
+  assert.equal(parsePaceInput('+5', 208), 5);
+  assert.equal(parsePaceInput('-10″', 208), -10);
+  assert.equal(parsePaceInput('3:33', 208), 5);
+  assert.equal(parsePaceInput('3:33', null), null);
+  assert.equal(parsePaceInput('fast', 208), null);
+  assert.equal(formatPaceField(5, 208), '+5″ (3:33)');
+
+  const fields = { ...baseFields(shape), repeats: 6, paceOffset: 5 };
+  assert.deepEqual(fieldErrors(fields), {});
+  assert.ok(fieldErrors({ ...fields, repeats: 0 }).repeats);
+  assert.ok(fieldErrors({ ...fields, paceOffset: 90 }).paceOffset);
+  assert.ok(fieldErrors({ ...fields, rest: -1 }).rest);
+
+  const adjusted = applyAdjustment(steps, { ...fields, rest: 120, warmup: 3 });
+  assert.equal(adjusted[0].durationValue, 3);
+  assert.equal(adjusted[1].repeatCount, 6);
+  assert.equal(adjusted[1].children[0].plannedNotes, 'vdot_interval+5s');
+  assert.equal(adjusted[1].children[0].durationValue, 800);
+  assert.equal(adjusted[1].children[1].durationValue, 120);
+  assert.equal(steps[1].repeatCount, 8);
+  assert.equal(steps[1].children[0].plannedNotes, 'vdot_interval');
+
+  assert.equal(describeAdjustment(shape, fields), '6×800 m · +5″');
+  assert.equal(adjustedName('Intervals 8×800', shape, fields), 'Intervals 6×800');
+  assert.equal(adjustedName('Track session', shape, fields), 'Track session');
+});
+
+test('day check: a hard day next to another hard day or the long run warns; easy days pass', () => {
+  const base = { status: 'assigned', executionStatus: 'pending', origin: 'library' };
+  const week = [
+    { ...base, assignedWorkoutId: 'l', scheduledDate: '2026-10-30', workoutType: 'long', code: 'LONG · 24K' },
+    { ...base, assignedWorkoutId: 't', scheduledDate: '2026-10-26', workoutType: 'tempo', code: 'TMPO · 3x3K@T' },
+  ] as AssignedWorkout[];
+  const label = (date: string) => date.slice(8);
+  assert.deepEqual(dayCheck('2026-10-29', 'intervals', week, label), { tone: 'warn', label: 'A day before LONG (30)' });
+  assert.deepEqual(dayCheck('2026-10-27', 'intervals', week, label), { tone: 'warn', label: 'A day after TMPO (26)' });
+  assert.equal(dayCheck('2026-10-28', 'intervals', week, label).tone, 'ok');
+  assert.equal(dayCheck('2026-10-29', 'easy', week, label).tone, 'ok');
+  assert.equal(chipTag({ code: 'TMPO · 3x3K@T · 10K', name: 'x' }), 'TMPO 3x3K');
+  assert.equal(chipTag({ code: '', name: 'Easy 8' }), 'Easy 8');
+});
+
+test('pending and roster: counts across weeks, athlete lines by status', () => {
+  const summary = pendingSummary([
+    { assignedWorkoutId: '1', athleteId: 'a', athleteEmail: 'a@x', date: '2026-10-28', name: 'n', weekStart: '2026-10-25' },
+    { assignedWorkoutId: '2', athleteId: 'b', athleteEmail: 'b@x', date: '2026-11-03', name: 'n', weekStart: '2026-11-01' },
+    { assignedWorkoutId: '3', athleteId: 'a', athleteEmail: 'a@x', date: '2026-10-26', name: 'n', weekStart: '2026-10-25' },
+  ]);
+  assert.deepEqual(summary, { count: 3, weeks: 2, fromDate: '2026-10-26', toDate: '2026-11-03', emails: ['a@x', 'b@x'] });
+
+  const base = { status: 'assigned', executionStatus: 'pending', code: '' };
+  const items = [
+    { ...base, assignedWorkoutId: '1', athleteId: 'a', scheduledDate: '2026-10-27', origin: 'library', workoutType: 'intervals', estimatedDistanceMeters: 10400 },
+    { ...base, assignedWorkoutId: '2', athleteId: 'a', scheduledDate: '2026-10-28', origin: 'week_autofill', workoutType: 'easy', estimatedDistanceMeters: 8000 },
+    { ...base, assignedWorkoutId: '3', athleteId: 'b', scheduledDate: '2026-10-28', origin: 'week_autofill', workoutType: 'easy', estimatedDistanceMeters: 8000 },
+  ] as AssignedWorkout[];
+  const lines = rosterLines([{ athleteId: 'a', name: 'A' }, { athleteId: 'b', name: 'B' }, { athleteId: 'c', name: 'C' }], items, '2026-10-25');
+  assert.deepEqual(lines.map((line) => [line.runs, line.km, line.status]), [[2, 18, 'ready'], [1, 8, 'no_quality'], [0, 0, 'empty']]);
+});
