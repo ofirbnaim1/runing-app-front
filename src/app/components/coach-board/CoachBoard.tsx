@@ -58,7 +58,7 @@ import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
 import { BoardLibraryPanel, useLibraryLayout, type SidePanelTab } from './BoardLibraryPanel';
 import { SuggestionsPanel, useSuggestionCards } from './SuggestionsPanel';
 import { panelCount } from './suggestions-panel.ts';
-import { LIBRARY_PATH, libraryActionState } from '../planning/assign-athlete-link';
+import { ASSIGN_PATH, LIBRARY_PATH, libraryActionState } from '../planning/assign-athlete-link';
 import { BoardFitLens, PlanTable, useLensSize, type LensPlanTable, type LensTable } from './BoardFitLens';
 import { BoardCommandPalette } from './BoardCommandPalette';
 import { cellSummary } from './board-cell';
@@ -168,6 +168,8 @@ export type CoachBoardProps = {
   /** "Select days" mode: tapping a day header picks the range (first and last day). */
   rangeSelection?: RangeSelection;
   onToggleRangeDay?: (date: string) => void;
+  /** The coach's שיבוץ tab: only the assign flow, as a page (its data and toasts come from the board). */
+  assignPage?: boolean;
 };
 
 let toastCounter = 0;
@@ -200,6 +202,7 @@ export function CoachBoard({
   onEventClick,
   rangeSelection = null,
   onToggleRangeDay,
+  assignPage = false,
 }: CoachBoardProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -231,8 +234,7 @@ export function CoachBoard({
   const [actionBusy, setActionBusy] = useState(false);
   const [openChipId, setOpenChipId] = useState<string | null>(null);
   const [toast, setToast] = useState<BoardToastState | null>(null);
-  // The assign flow (full screen, desktop) and "the plan is ready" composer.
-  const [assignFlowOpen, setAssignFlowOpen] = useState(false);
+  // "The plan is ready" composer (the assign flow is its own tab, ASSIGN_PATH).
   const [planReadyOpen, setPlanReadyOpen] = useState(false);
   const board = useMemo(() => buildCoachBoard(athletes, assignments, weekStart), [assignments, athletes, weekStart]);
   const [search, setSearch] = useState('');
@@ -991,6 +993,38 @@ export function CoachBoard({
     );
   };
 
+  const assignFlow = (
+    <AssignFlow
+      layout="page"
+      owner={owner}
+      weekStart={weekStart}
+      today={today}
+      onWeekChange={onWeekChange}
+      athletes={athletes}
+      groups={groups}
+      assignments={assignments}
+      onAssignmentsChange={onAssignmentsChange}
+      templates={templates}
+      folders={folders}
+      onFoldersChange={setFolders}
+      favorites={favoriteSet}
+      onToggleFavorite={prefs.toggleFavorite}
+      onUsed={prefs.markUsed}
+      weekPlan={weekPlanOf}
+      onNewWorkout={() => navigate(LIBRARY_PATH, { state: withBackNavigation({}, { to: `${window.location.pathname}${window.location.search}`, label: t('Schedule a workout') }) })}
+      notify={notifyFlow}
+      onClose={() => undefined}
+    />
+  );
+  if (assignPage) {
+    return (
+      <>
+        {assignFlow}
+        <BoardToast key={toast?.id ?? 0} toast={toast} onDismiss={dismissToast} />
+      </>
+    );
+  }
+
   return (
     <section className="flex min-w-0 flex-col gap-3" aria-label={t('Board')} data-testid="coach-board">
       {isDesktop ? (
@@ -1023,7 +1057,7 @@ export function CoachBoard({
           <button type="button" className="g-btn g-btn-sm g-btn-good-outline shrink-0" onClick={() => setPlanReadyOpen(true)} data-testid="plan-ready-button">
             <Megaphone aria-hidden="true" />{t('The plan is ready')}
           </button>
-          <button type="button" className="g-btn g-btn-sm g-btn-accent shrink-0" onClick={() => setAssignFlowOpen(true)} data-testid="assign-flow-button">
+          <button type="button" className="g-btn g-btn-sm g-btn-accent shrink-0" onClick={() => navigate(`${ASSIGN_PATH}?week=${weekStart}`)} data-testid="assign-flow-button">
             {t('Schedule a workout')}<Plus aria-hidden="true" />
           </button>
           {moreMenu}
@@ -1530,28 +1564,6 @@ export function CoachBoard({
         onSaved={(savedWeek) => { if (savedWeek === weekStart) void autofill.reloadContext(); }}
       />
 
-      {assignFlowOpen ? (
-        <AssignFlow
-          owner={owner}
-          weekStart={weekStart}
-          today={today}
-          onWeekChange={onWeekChange}
-          athletes={athletes}
-          groups={groups}
-          assignments={assignments}
-          onAssignmentsChange={onAssignmentsChange}
-          templates={templates}
-          folders={folders}
-          onFoldersChange={setFolders}
-          favorites={favoriteSet}
-          onToggleFavorite={prefs.toggleFavorite}
-          onUsed={prefs.markUsed}
-          weekPlan={weekPlanOf}
-          onNewWorkout={() => navigate(LIBRARY_PATH, { state: withBackNavigation({}, { to: `${window.location.pathname}${window.location.search}`, label: t('Calendar') }) })}
-          notify={notifyFlow}
-          onClose={() => setAssignFlowOpen(false)}
-        />
-      ) : null}
       <PlanReadyComposer
         open={planReadyOpen}
         onOpenChange={setPlanReadyOpen}

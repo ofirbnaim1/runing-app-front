@@ -55,13 +55,15 @@ export type AssignFlowProps = {
   onNewWorkout: () => void;
   notify: (message: string, tone: 'success' | 'error') => void;
   onClose: () => void;
+  /** `page`: the coach's שיבוץ tab, inside the app frame (no close; scheduling starts the next workout). */
+  layout?: 'overlay' | 'page';
 };
 
 type Step = 1 | 2 | 3;
 
 export function AssignFlow({
   owner, weekStart, today, onWeekChange, athletes, groups, assignments, onAssignmentsChange, templates, folders, onFoldersChange,
-  favorites, onToggleFavorite, onUsed, weekPlan, onNewWorkout, notify, onClose,
+  favorites, onToggleFavorite, onUsed, weekPlan, onNewWorkout, notify, onClose, layout = 'overlay',
 }: AssignFlowProps) {
   const [step, setStep] = useState<Step>(1);
   const [movedFolders, setMovedFolders] = useState<ReadonlyMap<string, string>>(new Map());
@@ -180,7 +182,7 @@ export function AssignFlow({
     } else {
       notify(tn(created.length, '{name} scheduled for {count} athlete · waiting to be sent to Garmin', '{name} scheduled for {count} athletes · waiting to be sent to Garmin', { name: template.name }), 'success');
     }
-    if (andNext) resetForNext();
+    if (andNext || layout === 'page') resetForNext();
     else onClose();
   };
 
@@ -233,7 +235,12 @@ export function AssignFlow({
   const canOpen = (key: Step) => key === 1 || (key === 2 && Boolean(template)) || (key === 3 && Boolean(template) && checked.size > 0);
 
   return (
-    <div className="g-af-shell" role="dialog" aria-modal="true" aria-label={t('Schedule a workout')} data-testid="assign-flow">
+    <div
+      className={cn('g-af-shell', layout === 'page' && 'is-page')}
+      {...(layout === 'page' ? { role: 'region' } : { role: 'dialog', 'aria-modal': true })}
+      aria-label={t('Schedule a workout')}
+      data-testid="assign-flow"
+    >
       <header className="g-af-header">
         <div className="g-af-title">
           <h1>{t('Schedule a workout')}</h1>
@@ -260,7 +267,7 @@ export function AssignFlow({
             );
           })}
         </ol>
-        <button type="button" className="g-btn g-btn-sm" onClick={onClose} data-testid="assign-flow-close"><X size={15} />{t('Close')}</button>
+        {layout === 'overlay' ? <button type="button" className="g-btn g-btn-sm" onClick={onClose} data-testid="assign-flow-close"><X size={15} />{t('Close')}</button> : null}
       </header>
 
       <main className="g-af-body">
