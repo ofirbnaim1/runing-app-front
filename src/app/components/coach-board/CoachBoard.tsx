@@ -76,6 +76,8 @@ import { dropLoadWarnings, LOAD_WARNING_LABELS } from './load-warnings';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { cn } from '../ui/utils';
 import { WorkoutPickerSheet } from './WorkoutPickerSheet';
+import { AdjustEditor } from './AssignFlowReview';
+import { adjustedCode, adjustedName, applyAdjustment, baseFields, describeAdjustment, editableShape, recipeCard, stridesLine, type AdjustmentFields } from './assign-flow';
 import { DuplicateWorkoutDialog, RemoveWorkoutDialog } from './BoardActionDialogs';
 import { BoardChipPreview } from './BoardChipPreview';
 import { ChipMenuItems, GarminChipMark, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
@@ -225,6 +227,8 @@ export function CoachBoard({
   const [openTemplate, setOpenTemplate] = useState<WorkoutTemplate | null>(null);
   const [hoverTemplate, setHoverTemplate] = useState<WorkoutTemplate | null>(null);
   const [lensPick, setLensPick] = useState<{ kind: 'day'; date: string } | { kind: 'assignment'; id: string } | null>(null);
+  // ✎ in the lens: the picked workout's own editor, the same one as in the assign flow.
+  const [lensEditId, setLensEditId] = useState<string | null>(null);
   const [actuals, setActuals] = useState<ReadonlyMap<string, 'loading' | 'none' | { columns: string[]; cells: ActualLensCell[] }>>(new Map());
   const lensSize = useLensSize();
   const selectionAnchorRef = useRef('');
@@ -539,6 +543,46 @@ export function CoachBoard({
             .then((restored) => {
               onAssignmentsChange((current) => (restored?.assignedWorkoutId ? mergeAssignment(current, restored) : mergeAssignment(current, before)));
               showToast({ message: t('{name}: back to {value}', { name: before.name, value: describeQuickEdit(edit) }), tone: 'success' });
+            })
+            .catch((err) => {
+              showToast({ message: t('Could not undo: {message}', { message: toApiError(err).message }), tone: 'error' });
+              onReload();
+            });
+        },
+      });
+    } catch (err) {
+      onAssignmentsChange((current) => mergeAssignment(current, before));
+      showToast({ message: t('Could not save {name}: {message}', { name: before.name, message: toApiError(err).message }), tone: 'error' });
+    }
+  }, [onAssignmentsChange, onReload, owner, showToast]);
+
+  // ✎ in the lens: the same per-set editor as step 2 of the assign flow, saved to this athlete's workout only.
+  const saveLensEdit = useCallback(async (assignment: AssignedWorkout, fields: AdjustmentFields, athleteName: string) => {
+    const steps = (assignment.resolvedSteps ?? []) as WorkoutStep[];
+    const shape = editableShape(steps);
+    const nextSteps = applyAdjustment(steps, fields);
+    const name = adjustedName(assignment.name, shape, fields);
+    const before = assignment;
+    const payload = {
+      ...assignmentContentPayload(assignment, owner),
+      name,
+      code: adjustedCode({ workoutType: assignment.workoutType ?? 'other', name }, nextSteps),
+      steps: nextSteps,
+    };
+    setLensEditId(null);
+    onAssignmentsChange((current) => mergeAssignment(current, { ...assignment, name: payload.name, code: payload.code, resolvedSteps: nextSteps as never }));
+    try {
+      const updated = await updateAssignmentContent(assignment.assignedWorkoutId, payload as never);
+      onAssignmentsChange((current) => (updated?.assignedWorkoutId ? mergeAssignment(current, updated) : current));
+      showToast({
+        message: t('{name}: {value} for {athlete}', { name: payload.name, value: describeAdjustment(shape, fields), athlete: athleteName }),
+        tone: 'success',
+        onUndo: () => {
+          setToast((current) => (current ? { ...current, busy: true } : current));
+          updateAssignmentContent(before.assignedWorkoutId, assignmentContentPayload(before, owner))
+            .then((restored) => {
+              onAssignmentsChange((current) => (restored?.assignedWorkoutId ? mergeAssignment(current, restored) : mergeAssignment(current, before)));
+              showToast({ message: t('{name}: back to the previous version', { name: before.name }), tone: 'success' });
             })
             .catch((err) => {
               showToast({ message: t('Could not undo: {message}', { message: toApiError(err).message }), tone: 'error' });
@@ -872,9 +916,35 @@ export function CoachBoard({
       const steps = (first.resolvedSteps ?? []) as WorkoutStep[];
       const rows = planRows(steps, first.workoutType, items.map((item) => ({ athleteId: item.athleteId, date: item.scheduledDate.slice(0, 10), excludeId: item.assignedWorkoutId })), true);
       const columns = lensColumns(steps);
-      return { kind: 'plan', key, title: first.name, subtitle, columns, groups: groupLensRows(rows, groups, t('Other athletes')), footer: lensFooter(rows, columns.length) };
+      const editable = lensPick?.kind === 'assignment' && items.length === 1 && first.scheduledDate.slice(0, 10) >= today
+        && canEditAssignmentContent(first) && editableShape(steps).sets.length > 0;
+      const edit = editable ? (() => {
+        const shape = editableShape(steps);
+        const recipe = recipeCard(steps);
+        const name = athleteName(first.athleteId);
+        return {
+          athleteId: first.athleteId,
+          open: lensEditId === first.assignedWorkoutId,
+          onToggle: () => setLensEditId((current) => (current === first.assignedWorkoutId ? null : first.assignedWorkoutId)),
+          content: (
+            <AdjustEditor
+              key={`${first.assignedWorkoutId}|${first.code ?? ''}`}
+              athlete={{ athleteId: first.athleteId, name, pace: athleteById.get(first.athleteId)?.pace, weekKm: null, targetKm: null, quality: { done: 0, planned: 0 } }}
+              template={{ name: first.name, workoutType: first.workoutType, steps } as WorkoutTemplate}
+              shape={shape}
+              strides={recipe.strides.length ? stridesLine(recipe.strides) : ''}
+              initial={baseFields(shape)}
+              sameLabel={t('No changes')}
+              onSave={(fields) => { void saveLensEdit(first, fields, name); }}
+              onReset={() => undefined}
+              onClose={() => setLensEditId(null)}
+            />
+          ),
+        };
+      })() : undefined;
+      return { kind: 'plan', key, title: first.name, subtitle, columns, groups: groupLensRows(rows, groups, t('Other athletes')), footer: lensFooter(rows, columns.length), edit };
     });
-  }, [actuals, athleteName, groups, lensAssignments, lensPick, lensTemplate, planLensTable, planRows, selectedCells, visibleIds]);
+  }, [actuals, athleteById, athleteName, groups, lensAssignments, lensEditId, lensPick, lensTemplate, planLensTable, planRows, saveLensEdit, selectedCells, today, visibleIds]);
   // Board studio 6, the phone: pick a day, then the athletes (chips), then one workout for them all.
   const dayPicked = useMemo(
     () => new Set(cellsFromKeys(selectedCells).filter((cell) => cell.date === selectedDate).map((cell) => cell.athleteId)),

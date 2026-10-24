@@ -185,11 +185,13 @@ function Stepper({
   );
 }
 
-function AdjustEditor({
-  athlete, template, shape, strides, initial, onSave, onReset, onClose,
+export function AdjustEditor({
+  athlete, template, shape, strides, initial, onSave, onReset, onClose, sameLabel,
 }: {
   athlete: ReviewAthlete; template: WorkoutTemplate; shape: EditableShape; strides: string; initial: AdjustmentFields;
   onSave: (fields: AdjustmentFields) => void; onReset: () => void; onClose: () => void;
+  /** The foot when nothing changed; the board edits a scheduled workout, not the Library one. */
+  sameLabel?: string;
 }) {
   const anchors = shape.sets.map((set) => athleteAnchor(set, athlete.pace));
   const [fields, setFields] = useState<AdjustmentFields>(initial);
@@ -324,7 +326,7 @@ function AdjustEditor({
       )}
       <div className="g-af-editor-foot">
         <span className="g-small">
-          {change ? <b>{change}</b> : <span className="g-muted">{t('Same as the Library workout')}</span>}
+          {change ? <b>{change}</b> : <span className="g-muted">{sameLabel ?? t('Same as the Library workout')}</span>}
           {before && after && Math.round(before / 100) !== Math.round(after / 100)
             ? <span className="g-muted"> · {t('total {before} → {after}', { before: formatPlannedDistance(before / 1000), after: formatPlannedDistance(after / 1000) })}</span>
             : null}

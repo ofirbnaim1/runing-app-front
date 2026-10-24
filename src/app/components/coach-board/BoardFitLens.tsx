@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { ChevronDown, ChevronUp, ExternalLink, GripHorizontal, X } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
+import { ChevronDown, ChevronUp, ExternalLink, GripHorizontal, Pencil, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import { EMPTY_METRIC, formatDuration, formatPace, formatPaceRange, formatPlannedDistance } from '../../utils/formatters';
 import { cn } from '../ui/utils';
@@ -17,6 +17,8 @@ export type LensPlanTable = {
   kind: 'plan';
   key: string;
   title: string;
+  /** ✎ on this athlete's row: the same editor as in the assign flow, opened under the row. */
+  edit?: LensRowEdit;
   /** "Tue 21.10 · 6 athletes"; the day, or "no day picked yet". */
   subtitle: string;
   columns: LensColumn[];
@@ -238,8 +240,10 @@ export function WeekBar({ row }: { row: LensRow }) {
   );
 }
 
+export type LensRowEdit = { athleteId: string; open: boolean; onToggle: () => void; content: ReactNode };
+
 export function PlanTable({ table }: { table: LensPlanTable }) {
-  const { columns, groups, footer } = table;
+  const { columns, groups, footer, edit } = table;
   const multiGroup = groups.length > 1 || Boolean(groups[0]?.label);
   const span = columns.length + 4;
   const paceRange = (index: number) => {
@@ -268,7 +272,7 @@ export function PlanTable({ table }: { table: LensPlanTable }) {
         </thead>
         <tbody>
           {groups.map((group) => (
-            <GroupRows key={group.id || 'rest'} group={group} columns={columns} span={span} showLabel={multiGroup} />
+            <GroupRows key={group.id || 'rest'} group={group} columns={columns} span={span} showLabel={multiGroup} edit={edit} />
           ))}
         </tbody>
         <tfoot>
@@ -289,7 +293,7 @@ export function PlanTable({ table }: { table: LensPlanTable }) {
   );
 }
 
-function GroupRows({ group, columns, span, showLabel }: { group: LensGroup; columns: LensColumn[]; span: number; showLabel: boolean }) {
+function GroupRows({ group, columns, span, showLabel, edit }: { group: LensGroup; columns: LensColumn[]; span: number; showLabel: boolean; edit?: LensRowEdit }) {
   return (
     <>
       {showLabel && group.label ? (
@@ -297,10 +301,27 @@ function GroupRows({ group, columns, span, showLabel }: { group: LensGroup; colu
       ) : null}
       {group.rows.map((row) => {
         const paced = row.status === 'ok';
+        const editable = edit?.athleteId === row.athleteId;
         return (
-          <tr key={`${row.athleteId}|${row.name}`} className={cn(row.status === 'skipped' ? 'is-skipped' : '')} data-athlete-id={row.athleteId}>
+          <Fragment key={`${row.athleteId}|${row.name}`}>
+          <tr className={cn(row.status === 'skipped' ? 'is-skipped' : '')} data-athlete-id={row.athleteId}>
             <th scope="row" className="g-lens-name">
-              <span className="block truncate" title={row.name}>{row.name}</span>
+              <span className="flex min-w-0 items-center gap-1">
+                <span className="block min-w-0 truncate" title={row.name}>{row.name}</span>
+                {editable ? (
+                  <button
+                    type="button"
+                    className={cn('g-icon-btn g-af-edit-btn shrink-0', edit.open ? 'is-on' : '')}
+                    aria-label={t('Edit for {name}', { name: row.name })}
+                    aria-expanded={edit.open}
+                    title={t('Edit for {name}', { name: row.name })}
+                    onClick={edit.onToggle}
+                    data-testid="fit-lens-edit"
+                  >
+                    <Pencil size={14} />
+                  </button>
+                ) : null}
+              </span>
               {row.status === 'skipped' ? <span className="g-lens-badge">{t('Will be skipped')}</span> : null}
               {row.status === 'noPaces' ? <span className="g-lens-badge is-quiet">{t('No paces, shown by time')}</span> : null}
             </th>
@@ -323,6 +344,12 @@ function GroupRows({ group, columns, span, showLabel }: { group: LensGroup; colu
               ) : <span className="g-muted">{EMPTY_METRIC}</span>}
             </td>
           </tr>
+          {editable && edit.open ? (
+            <tr className="g-af-editor-row">
+              <td colSpan={span}>{edit.content}</td>
+            </tr>
+          ) : null}
+          </Fragment>
         );
       })}
     </>
