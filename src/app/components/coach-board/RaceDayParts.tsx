@@ -1,17 +1,23 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, ChevronLeft, Flag, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, Flag, Plus, RotateCcw, X } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import {
+  MAX_RACE_SEGMENTS,
   RACE_DISTANCES,
+  addSegment,
   buildNegativeSplit,
+  canAddSegment,
   cumulativeSeconds,
+  describeGoalGap,
   formatDuration,
   formatKm,
   formatPace,
   parseGoalTime,
   planTotals,
+  removeSegment,
   segmentLabel,
+  segmentRanges,
   withRaceEdit,
   type RaceDayEdit,
   type RaceDayPlan,
@@ -25,11 +31,15 @@ import { parseKmInput } from './week-autofill-view.ts';
 
 const ltrIsolate = { unicodeBidi: 'isolate' as const };
 
-/** The paces from the opening to the finish, in reading order (right to left). */
+const CHAIN_MAX = 4;
+
+/** The paces from the opening to the finish, in reading order (right to left); many splits show first → last. */
 function PaceChain({ segments }: { segments: readonly RaceSegment[] }) {
+  const shown = segments.length > CHAIN_MAX ? [segments[0]!, segments[segments.length - 1]!] : segments;
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-0.5 t-caption text-g-text-2" data-testid="race-pace-chain">
-      {segments.map((segment, index) => (
+      {segments.length > CHAIN_MAX ? <span className="text-g-muted">{t('{count} segments', { count: segments.length })} ·</span> : null}
+      {shown.map((segment, index) => (
         <span key={index} className="inline-flex items-center gap-x-0.5">
           {index > 0 ? <ChevronLeft className="h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
           <bdi className="g-num" dir="ltr" style={ltrIsolate}>{formatPace(segment.paceSeconds)}</bdi>
@@ -109,10 +119,6 @@ function parseRows(rows: readonly Row[]): RaceSegment[] | null {
   return segments.length > 0 ? segments : null;
 }
 
-function signedDuration(seconds: number): string {
-  return `${seconds > 0 ? '+' : '−'}${formatDuration(Math.abs(seconds))}`;
-}
-
 export type RaceDayEditorProps = {
   plan: RaceDayPlan;
   /** The coach's current edit of this plan (kept until approval). */
@@ -154,6 +160,23 @@ export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy =
     setManual(true);
     setRows((current) => current.map((row, at) => (at === index ? { ...row, ...patch } : row)));
   };
+  // Adding or removing a split keeps the total distance; the plan is the coach's from then on.
+  const addRow = () => {
+    if (!segments || !canAddSegment(segments)) return;
+    setManual(true);
+    setRows(toRows(addSegment(segments)));
+  };
+  const removeRow = (index: number) => {
+    setManual(true);
+    setRows((current) => {
+      const parsed = parseRows(current);
+      return parsed ? toRows(removeSegment(parsed, index)) : current.filter((_, at) => at !== index);
+    });
+  };
+  const ranges = segments ? segmentRanges(segments) : [];
+  // The default plan keeps its names; the coach's own splits are named by their km.
+  const labelOf = (index: number) =>
+    distance && spec && rows.length === spec.segments.length ? segmentLabel(distance, index, rows.length) : ranges[index] ?? String(index + 1);
   const replan = () => {
     if (!distance || !goalSeconds) return;
     setManual(false);
@@ -212,21 +235,34 @@ export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy =
       </div>
 
       <div className="flex min-w-0 flex-col gap-1">
-        <div className="grid min-w-0 grid-cols-[minmax(3.5rem,auto)_1fr_1fr_minmax(3.5rem,auto)] items-center gap-x-2 gap-y-1.5">
+        <div className="grid max-h-[22rem] min-w-0 grid-cols-[minmax(3.5rem,auto)_1fr_1fr_minmax(3.5rem,auto)_2rem] items-center gap-x-2 gap-y-1.5 overflow-y-auto">
           <span className="t-caption text-g-muted">{t('Segment')}</span>
           <span className="t-caption text-g-muted">{t('Km')}</span>
           <span className="t-caption text-g-muted">{t('Pace')}</span>
           <span className="t-caption text-end text-g-muted">{t('Time')}</span>
+          <span aria-hidden="true" />
           {rows.map((row, index) => (
             <RaceRow
               key={index}
-              label={distance ? segmentLabel(distance, index, rows.length) : String(index + 1)}
+              label={labelOf(index)}
               row={row}
               cumulative={cumulative[index]}
               onChange={(patch) => changeRow(index, patch)}
+              onRemove={rows.length > 1 ? () => removeRow(index) : undefined}
             />
           ))}
         </div>
+        <button
+          type="button"
+          className="g-btn g-btn-sm self-start"
+          onClick={addRow}
+          disabled={!segments || !canAddSegment(segments)}
+          title={rows.length >= MAX_RACE_SEGMENTS ? t('Up to {count} segments', { count: MAX_RACE_SEGMENTS }) : undefined}
+          data-testid="race-add-segment"
+        >
+          <Plus aria-hidden="true" />
+          {t('Add segment')}
+        </button>
         <div className="mt-1 flex min-w-0 flex-wrap items-center justify-between gap-2 border-t border-g-hair-soft pt-2">
           <span className="g-num t-small text-g-text">
             {totals ? (
@@ -240,7 +276,7 @@ export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy =
           {diff != null ? (
             Math.abs(diff) <= 1
               ? <span className="t-caption font-semibold text-actual" data-testid="race-goal-match">{t('Meets the goal')}</span>
-              : <span className="t-caption font-semibold text-partial" data-testid="race-goal-match"><bdi dir="ltr" style={ltrIsolate}>{signedDuration(diff)}</bdi> {t('from the goal')}</span>
+              : <span className="t-caption font-semibold text-partial" data-testid="race-goal-match">{describeGoalGap(diff)}</span>
           ) : null}
         </div>
         {manual && goalSeconds && distance ? (
@@ -286,13 +322,18 @@ export function RaceDayEditor({ plan, edit, athleteName, inSheet = false, busy =
   );
 }
 
-function RaceRow({ label, row, cumulative, onChange }: { label: string; row: Row; cumulative: number | undefined; onChange: (patch: Partial<Row>) => void }) {
+function RaceRow({ label, row, cumulative, onChange, onRemove }: { label: string; row: Row; cumulative: number | undefined; onChange: (patch: Partial<Row>) => void; onRemove?: () => void }) {
   return (
     <>
-      <span className="min-w-0 truncate t-small font-medium text-g-text">{label}</span>
+      <bdi className="min-w-0 truncate t-small font-medium text-g-text" style={ltrIsolate}>{label}</bdi>
       <input className="g-input g-num min-w-0 text-center text-[16px]" dir="ltr" inputMode="decimal" value={row.km} onChange={(event) => onChange({ km: event.target.value })} aria-label={t('{segment} distance (km)', { segment: label })} />
       <input className="g-input g-num min-w-0 text-center text-[16px]" dir="ltr" inputMode="numeric" value={row.pace} onChange={(event) => onChange({ pace: event.target.value })} aria-label={t('{segment} pace per km', { segment: label })} />
       <bdi className="g-num t-small text-end text-g-text-2" dir="ltr" style={ltrIsolate}>{cumulative != null ? formatDuration(cumulative) : '—'}</bdi>
+      {onRemove ? (
+        <button type="button" className="flex h-8 w-8 items-center justify-center rounded-full text-g-muted transition-colors hover:bg-white/[0.06] hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent" onClick={onRemove} aria-label={t('Remove {segment}', { segment: label })} data-testid="race-remove-segment">
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      ) : <span aria-hidden="true" />}
     </>
   );
 }
