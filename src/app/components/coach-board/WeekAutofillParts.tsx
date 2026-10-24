@@ -1,8 +1,8 @@
-import { useMemo, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
-import { AlertTriangle, Check, Minus, Pencil, Plus } from 'lucide-react';
+import { useMemo, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { AlertTriangle, Check, Minus, Plus } from 'lucide-react';
 import type { WeekAutofillAthleteContext } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
-import { AppSelect, SegmentedControl, ToneBadge } from '../glass';
+import { AppSelect, SegmentedControl } from '../glass';
 import { formatDayLabel } from '../planning/schedule-weeks';
 import {
   formatPaceInput,
@@ -17,7 +17,6 @@ import {
   ghostLabel,
   parseHrInput,
   parseKmInput,
-  qualityLine,
   warningText,
 } from './week-autofill-view.ts';
 
@@ -105,51 +104,6 @@ export function WeekMeter({ targetKm, solidKm, suggestedKm }: { targetKm: number
   );
 }
 
-// ---- editable target -------------------------------------------------------------------------------
-
-export function TargetInline({ value, carried, onSave }: { value: number | null; carried: boolean; onSave: (km: number) => void }) {
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState('');
-  const start = () => { setDraft(value != null ? String(value) : ''); setEditing(true); };
-  const commit = () => {
-    const km = parseKmInput(draft);
-    setEditing(false);
-    if (km != null && km !== value) onSave(km);
-  };
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') { event.preventDefault(); commit(); }
-    if (event.key === 'Escape') { event.preventDefault(); setEditing(false); }
-  };
-  if (editing) {
-    return (
-      <input
-        className="g-input !h-9 w-24 !px-2 text-[16px]"
-        inputMode="decimal"
-        autoFocus
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-        onKeyDown={onKeyDown}
-        aria-label={t('Weekly target (km)')}
-        data-testid="target-input"
-      />
-    );
-  }
-  return (
-    <button
-      type="button"
-      className="inline-flex min-h-8 items-center gap-1 rounded-g-sm text-start t-small font-semibold text-g-text hover:text-g-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent [@media(pointer:coarse)]:min-h-11"
-      onClick={start}
-      title={carried ? t('Continues from the previous week') : t('Edit weekly target')}
-      aria-label={value != null ? t('Weekly target {km}. Edit', { km: value }) : t('Set a weekly target')}
-      data-testid="target-edit"
-    >
-      <span className="g-num">{value != null ? t('Target {km}', { km: value }) : t('Set a target')}</span>
-      <Pencil className="h-3 w-3 shrink-0" aria-hidden="true" />
-    </button>
-  );
-}
-
 // ---- the athlete's week summary --------------------------------------------------------------------
 
 export type AthleteWeekSummaryProps = {
@@ -159,74 +113,51 @@ export type AthleteWeekSummaryProps = {
   active: boolean;
   busy: boolean;
   rebalancing: boolean;
-  onSaveTarget: (km: number) => void;
   onApprove: () => void;
   onToggleRebalance: () => void;
-  /** Phone: the warnings are written out instead of sitting in a tooltip. */
-  compact?: boolean;
 };
 
-export function AthleteWeekSummary({ context, result, active, busy, rebalancing, onSaveTarget, onApprove, onToggleRebalance, compact = false }: AthleteWeekSummaryProps) {
+/** One line under the athlete's name: km run of the week's plan, quality runs done, and a small approve. */
+export function AthleteWeekSummary({ context, result, active, busy, rebalancing, onApprove, onToggleRebalance }: AthleteWeekSummaryProps) {
   if (!context || !result) return null;
-  const warnings = result.warnings.map((item) => warningText(item.code));
+  const warnings = active ? result.warnings.map((item) => warningText(item.code)) : [];
   const hasSuggestions = active && result.suggestions.length > 0;
   const extension = active && !hasSuggestions ? result.extension : null;
-  const solid = result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm;
+  const plannedKm = result.targetKm ?? result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm;
+  const doneKm = Math.round(context.completedKm);
   return (
-    <div className="mt-1 flex min-w-0 flex-col gap-1" data-testid="athlete-week-summary">
-      <TargetInline value={result.targetKm} carried={context.targetIsCarried} onSave={onSaveTarget} />
-      {result.targetKm != null ? (
-        <>
-          <WeekMeter targetKm={result.targetKm} solidKm={solid} suggestedKm={active ? result.suggestedKm + (extension ? extension.toKm - extension.fromKm : 0) : 0} />
-          <span className="g-num t-caption text-g-text-2">{qualityLine({ ...result, suggestedKm: active ? result.suggestedKm : 0 })}</span>
-        </>
-      ) : null}
-      {context.targetIsCarried && result.targetKm != null ? <span className="t-caption text-g-muted">{t('Continues from the previous week')}</span> : null}
-      {warnings.length > 0 && active ? (
-        compact ? (
-          <ul className="m-0 flex list-none flex-col gap-0.5 p-0" data-testid="autofill-warnings">
-            {warnings.map((text) => (
-              <li key={text} className="flex items-start gap-1 t-caption text-partial"><AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{text}</span></li>
-            ))}
-          </ul>
-        ) : (
-          <span className="inline-flex" title={warnings.join('\n')}>
-            <ToneBadge tone="partial" plain title={warnings.join('\n')} className="max-w-full">
-              <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-              <span className="sr-only">{warnings.join('. ')}</span>
-              <span aria-hidden="true">{t('Warning')}</span>
-            </ToneBadge>
+    <div className="mt-0.5 flex min-w-0 flex-col gap-1" data-testid="athlete-week-summary">
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span className="g-num t-caption min-w-0 flex-1 truncate text-g-text-2" data-testid="athlete-week-line">
+          <bdi dir="ltr" style={ltrIsolate}>{doneKm}/{Math.round(plannedKm)}</bdi> {t('km')}
+          <span className="text-g-muted" aria-hidden="true"> · </span>
+          <bdi dir="ltr" style={ltrIsolate}>{result.qualityDoneCount}/{result.qualityCount}</bdi> {t('quality')}
+        </span>
+        {warnings.length > 0 ? (
+          <span className="inline-flex shrink-0 text-partial" title={warnings.join('\n')} data-testid="autofill-warnings">
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="sr-only">{warnings.join('. ')}</span>
           </span>
-        )
-      ) : null}
+        ) : null}
+        {hasSuggestions || extension ? (
+          <button
+            type="button"
+            className="relative inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-g-accent/35 bg-g-accent/15 px-2 t-caption font-semibold text-g-accent transition-colors hover:bg-g-accent/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent disabled:opacity-50 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5 [@media(pointer:coarse)]:after:content-['']"
+            disabled={busy}
+            onClick={onApprove}
+            title={extension
+              ? t(extension.kind === 'long' ? 'Extend the long run of {day} from {from} to {to} km' : 'Extend the run of {day} from {from} to {to} km', { day: formatDayLabel(extension.date), from: extension.fromKm, to: extension.toKm }) + (extension.sent ? ` · ${t('updated on the watch too')}` : '')
+              : t('Approve the suggested easy runs ({km} km)', { km: Math.round(result.suggestedKm) })}
+            data-testid={extension ? 'approve-extension' : 'approve-row'}
+          >
+            <Check className="h-3 w-3" aria-hidden="true" />
+            {extension ? t('Extend') : t('Approve')}
+          </button>
+        ) : null}
+      </div>
       {result.unbalanced ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="unbalanced-row">
-          <ToneBadge tone="partial" plain>{t('The week is not balanced')}</ToneBadge>
-          <button type="button" className="g-btn g-btn-sm" aria-pressed={rebalancing} onClick={onToggleRebalance} data-testid="rebalance">
-            {rebalancing ? t('Cancel rebalance') : t('Rebalance')}
-          </button>
-        </div>
-      ) : null}
-      {extension ? (
-        <div className="flex min-w-0 flex-col gap-1" data-testid="extension-row">
-          <span className="g-num t-caption min-w-0 break-words text-g-text-2">
-            {t(extension.kind === 'long' ? 'Extend the long run of {day} from {from} to {to} km' : 'Extend the run of {day} from {from} to {to} km', {
-              day: formatDayLabel(extension.date),
-              from: extension.fromKm,
-              to: extension.toKm,
-            })}
-            {extension.sent ? ` · ${t('updated on the watch too')}` : ''}
-          </span>
-          <button type="button" className="g-btn g-btn-sm g-btn-accent self-start" disabled={busy} onClick={onApprove} data-testid="approve-extension">
-            <Check aria-hidden="true" />
-            {t('Extend the run')}
-          </button>
-        </div>
-      ) : null}
-      {hasSuggestions ? (
-        <button type="button" className="g-btn g-btn-sm g-btn-accent self-start" disabled={busy} onClick={onApprove} data-testid="approve-row">
-          <Check aria-hidden="true" />
-          {compact ? t('Approve week') : t('Approve')}
+        <button type="button" className="inline-flex min-h-6 items-center gap-1 self-start rounded-full t-caption font-semibold text-partial hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent" aria-pressed={rebalancing} onClick={onToggleRebalance} data-testid="rebalance">
+          {rebalancing ? t('Cancel rebalance') : t('Not balanced · rebalance')}
         </button>
       ) : null}
     </div>

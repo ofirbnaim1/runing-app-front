@@ -227,13 +227,11 @@ export function DayFirstView({
                   </div>
                   </div>
                   <AthleteWeekSummary
-                    compact
                     context={autofill.contextByAthlete.get(row.athleteId)}
                     result={autofill.results.get(row.athleteId)}
                     active={autofill.active}
                     busy={autofill.busyIds.includes(row.athleteId)}
                     rebalancing={Boolean(autofill.rebalancing[row.athleteId])}
-                    onSaveTarget={(km) => void autofill.saveTarget(row.athleteId, km)}
                     onApprove={() => void autofill.approve([row.athleteId])}
                     onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
                   />

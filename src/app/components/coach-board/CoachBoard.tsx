@@ -1142,14 +1142,12 @@ export function CoachBoard({
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className="block min-w-0 truncate text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
                       </span>
-                      <span className="g-small g-muted g-num">{tn(row.count, '{count} workout', '{count} workouts')}</span>
                       <AthleteWeekSummary
                         context={autofill.contextByAthlete.get(row.athleteId)}
                         result={autofill.results.get(row.athleteId)}
                         active={autofill.active}
                         busy={autofill.busyIds.includes(row.athleteId)}
                         rebalancing={Boolean(autofill.rebalancing[row.athleteId])}
-                        onSaveTarget={(km) => void autofill.saveTarget(row.athleteId, km)}
                         onApprove={() => void autofill.approve([row.athleteId])}
                         onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
                       />
