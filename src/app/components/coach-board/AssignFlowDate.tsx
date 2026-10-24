@@ -80,7 +80,7 @@ export function AssignFlowDate({
       </div>
 
       <div className="g-af-table-wrap">
-        <table className="g-af-table g-af-week">
+        <table className="g-af-table g-af-weekgrid">
           <thead>
             <tr>
               <th>{t('Athlete')}</th>
