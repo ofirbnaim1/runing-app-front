@@ -275,6 +275,22 @@ test('day check: a hard day next to another hard day or the long run warns; easy
   assert.equal(chipTag({ code: '', name: 'Easy 8' }), 'Easy 8');
 });
 
+test('day check: the board\'s races, away days and workouts on the same day warn', () => {
+  const base = { status: 'assigned', executionStatus: 'pending', origin: 'week_autofill' };
+  const week = [{ ...base, assignedWorkoutId: 'e', scheduledDate: '2026-10-27', workoutType: 'easy', code: '', name: 'Easy 8' }] as AssignedWorkout[];
+  const events = [
+    { type: 'race' as const, title: 'Tel Aviv 10K', date: '2026-10-28', endDate: null },
+    { type: 'unavailable' as const, title: 'Abroad', date: '2026-10-30', endDate: '2026-10-31' },
+  ];
+  const label = (date: string) => date.slice(8);
+  assert.deepEqual(dayCheck('2026-10-28', 'intervals', week, label, events), { tone: 'warn', label: 'Race day: Tel Aviv 10K' });
+  assert.deepEqual(dayCheck('2026-10-28', 'easy', week, label, events), { tone: 'warn', label: 'Race day: Tel Aviv 10K' });
+  assert.deepEqual(dayCheck('2026-10-31', 'easy', week, label, events), { tone: 'warn', label: 'Not available on this day' });
+  assert.equal(plain(dayCheck('2026-10-27', 'easy', week, label, events).label), 'Already has Easy 8 on this day');
+  assert.deepEqual(dayCheck('2026-10-29', 'intervals', [], label, events), { tone: 'warn', label: 'A day after the race (28)' });
+  assert.deepEqual(dayCheck('2026-10-26', 'intervals', [], label, events), { tone: 'ok', label: 'No quality next to it' });
+});
+
 test('pending and roster: counts across weeks, athlete lines by status', () => {
   const summary = pendingSummary([
     { assignedWorkoutId: '1', athleteId: 'a', athleteEmail: 'a@x', date: '2026-10-28', name: 'n', weekStart: '2026-10-25' },

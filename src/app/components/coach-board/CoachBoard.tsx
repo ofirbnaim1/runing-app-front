@@ -1067,6 +1067,8 @@ export function CoachBoard({
       athletes={athletes}
       groups={groups}
       assignments={assignments}
+      events={events}
+      ghosts={autofill.ghosts}
       onAssignmentsChange={onAssignmentsChange}
       templates={templates}
       folders={folders}

@@ -1,5 +1,7 @@
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
+import type { CalendarEvent } from '../../api/range-events-contracts.ts';
 import { ltr, t } from '../../i18n/i18n.ts';
+import { eventsOnDate } from '../calendar-events/calendar-events.ts';
 import { classifyStepIntensity, VDOT_ZONE_BY_TARGET } from '../planning/builder-structure.ts';
 import { effectiveFolderId, UNFILED_FOLDER_ID, WORKOUT_TYPE_LABELS } from '../planning/library-folders.ts';
 import { compactExtent, isStrideRepetition } from '../planning/structure-motif.ts';
@@ -549,14 +551,36 @@ export function adjustedCode(template: Pick<WorkoutTemplate, 'workoutType' | 'na
 
 export type DayCheck = { tone: 'ok' | 'warn' | 'none'; label: string };
 
-type DayAssignment = Pick<AssignedWorkout, 'assignedWorkoutId' | 'scheduledDate' | 'status' | 'executionStatus' | 'origin' | 'workoutType' | 'code'>;
+type DayAssignment = Pick<AssignedWorkout, 'assignedWorkoutId' | 'scheduledDate' | 'status' | 'executionStatus' | 'origin' | 'workoutType' | 'code' | 'name'>;
 
-/** "⚠ A day before LONG (Fri)", "⚠ Quality the day after", "✓ No quality next to it"; none without a day. */
-export function dayCheck(date: string, workoutType: string | null | undefined, assignments: ReadonlyArray<DayAssignment>, dayLabel: (date: string) => string): DayCheck {
+type DayEvent = Pick<CalendarEvent, 'date' | 'endDate' | 'type' | 'title'>;
+
+/**
+ * What the board already holds around the day, worst first: a race or an away day on it, another workout on it,
+ * then (for quality) a race or a quality/LONG day right next to it. None without a day.
+ */
+export function dayCheck(
+  date: string,
+  workoutType: string | null | undefined,
+  assignments: ReadonlyArray<DayAssignment>,
+  dayLabel: (date: string) => string,
+  events: ReadonlyArray<DayEvent> = [],
+): DayCheck {
   if (!date) return { tone: 'none', label: '' };
+  const raceOn = (day: string) => eventsOnDate(events, day).find((event) => event.type === 'race');
+  const race = raceOn(date);
+  if (race) return { tone: 'warn', label: t('Race day: {title}', { title: race.title }) };
+  if (eventsOnDate(events, date).some((event) => event.type === 'unavailable')) return { tone: 'warn', label: t('Not available on this day') };
+  const live = assignments.filter((item) => isLiveAssignment(item as never));
+  const sameDay = live.find((item) => item.scheduledDate.slice(0, 10) === date);
+  if (sameDay) return { tone: 'warn', label: t('Already has {tag} on this day', { tag: ltr(chipTag(sameDay)) }) };
   if (!isHardType(workoutType)) return { tone: 'ok', label: t('No quality next to it') };
-  const hardOn = (day: string) => assignments.find((item) => item.scheduledDate.slice(0, 10) === day
-    && isLiveAssignment(item as never) && !isAutofillOrigin(item as never)
+  const raceAfter = raceOn(addDays(date, 1));
+  if (raceAfter) return { tone: 'warn', label: t('A day before the race ({day})', { day: dayLabel(addDays(date, 1)) }) };
+  const raceBefore = raceOn(addDays(date, -1));
+  if (raceBefore) return { tone: 'warn', label: t('A day after the race ({day})', { day: dayLabel(addDays(date, -1)) }) };
+  const hardOn = (day: string) => live.find((item) => item.scheduledDate.slice(0, 10) === day
+    && !isAutofillOrigin(item as never)
     && (isLongAssignment(item as never) || isHardType(item.workoutType)));
   const before = hardOn(addDays(date, -1));
   const after = hardOn(addDays(date, 1));

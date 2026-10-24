@@ -4,6 +4,8 @@ import { ltr, t, tn } from '../../i18n/i18n.ts';
 import { assignWorkoutTemplate, cancelAssignment, getWorkoutTemplatesLastScheduled, sendGarminPending } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import type { AssignedWorkout, AssignmentAthleteAdjustment, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
+import type { CalendarEvent } from '../../api/range-events-contracts';
+import type { AutofillSuggestion } from './week-autofill';
 import { cn } from '../ui/utils';
 import { formatWeekRange } from '../planning/assignment-board';
 import { shiftWeeks } from '../planning/schedule-weeks';
@@ -44,6 +46,9 @@ export type AssignFlowProps = {
   athletes: ReadonlyArray<CoachBoardAthlete>;
   groups: ReadonlyArray<{ groupId: string; name: string; memberAthleteIds?: ReadonlyArray<string> }>;
   assignments: AssignedWorkout[];
+  /** The board's races, notes and away days and its suggestions (by board cell), so step 3 shows the same week. */
+  events?: ReadonlyArray<CalendarEvent>;
+  ghosts?: ReadonlyMap<string, ReadonlyArray<AutofillSuggestion>>;
   onAssignmentsChange: AssignmentsUpdater;
   templates: ReadonlyArray<WorkoutTemplate>;
   folders: WorkoutTemplateFolder[];
@@ -61,8 +66,11 @@ export type AssignFlowProps = {
 
 type Step = 1 | 2 | 3;
 
+const NO_EVENTS: ReadonlyArray<CalendarEvent> = [];
+const NO_GHOSTS: ReadonlyMap<string, ReadonlyArray<AutofillSuggestion>> = new Map();
+
 export function AssignFlow({
-  owner, weekStart, today, onWeekChange, athletes, groups, assignments, onAssignmentsChange, templates, folders, onFoldersChange,
+  owner, weekStart, today, onWeekChange, athletes, groups, assignments, events = NO_EVENTS, ghosts = NO_GHOSTS, onAssignmentsChange, templates, folders, onFoldersChange,
   favorites, onToggleFavorite, onUsed, weekPlan, onNewWorkout, notify, onClose, layout = 'overlay',
 }: AssignFlowProps) {
   const [step, setStep] = useState<Step>(1);
@@ -313,6 +321,8 @@ export function AssignFlow({
             today={today}
             athletes={chosen}
             assignments={assignments}
+            events={events}
+            ghosts={ghosts}
             workoutType={template.workoutType}
             chipLabel={chipTag({ code: liveWorkoutCode(template), name: template.name })}
             dayForAll={dayForAll}
