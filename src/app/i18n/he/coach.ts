@@ -528,6 +528,7 @@ export const coachHe: Dictionary = {
   "Week with it": "השבוע איתו",
   "No paces yet": "אין עדיין קצבים",
   "Quick edit for {name} only": "עריכה מהירה ל{name} בלבד",
+  "Athletes column width": "רוחב עמודת המתאמנים",
   "One less": "אחת פחות",
   "One more": "אחת יותר",
   "{count} repeats": "{count} חזרות",

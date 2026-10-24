@@ -60,6 +60,7 @@ import { SuggestionsPanel, useSuggestionCards } from './SuggestionsPanel';
 import { panelCount } from './suggestions-panel.ts';
 import { ASSIGN_PATH, LIBRARY_PATH, libraryActionState } from '../planning/assign-athlete-link';
 import { BoardFitLens, PlanTable, useLensSize, type LensPlanTable, type LensTable } from './BoardFitLens';
+import { NameColumnResizer, useNameColumnWidth } from './name-column';
 import { BoardCommandPalette } from './BoardCommandPalette';
 import { cellSummary } from './board-cell';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
@@ -96,7 +97,6 @@ import {
 } from './board-actions';
 import { canEditAssignmentContent, replaceAssignment as mergeAssignment } from '../planning/assignment-edit';
 import { liveWorkoutCode } from '../planning/workout-code';
-import { applyQuickEdit, describeQuickEdit, findQuickEdit, nextQuickValue, renameForQuickEdit } from './quick-edit';
 import { useWeekAutofill } from './useWeekAutofill';
 import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
 import { RaceDayEditor, RaceGhostChip, RaceGoalMarker } from './RaceDayParts';
@@ -232,6 +232,9 @@ export function CoachBoard({
   const [lensEditId, setLensEditId] = useState<string | null>(null);
   const [actuals, setActuals] = useState<ReadonlyMap<string, 'loading' | 'none' | { columns: string[]; cells: ActualLensCell[] }>>(new Map());
   const lensSize = useLensSize();
+  // The athletes column keeps the width the coach dragged it to; the lines under a name wrap inside it.
+  const nameColumn = useNameColumnWidth();
+  const nameColumnStyle = { width: nameColumn.width, minWidth: nameColumn.width, maxWidth: nameColumn.width };
   const selectionAnchorRef = useRef('');
   const [duplicateTarget, setDuplicateTarget] = useState<AssignedWorkout | null>(null);
   const [duplicateError, setDuplicateError] = useState('');
@@ -523,48 +526,6 @@ export function CoachBoard({
     }
   }, [onAssignmentsChange, onReload, owner, prefs.markUsed, showToast]);
 
-  // E3: "+ / −" in the hover preview: one repeat more or less (or a longer/shorter main run), for this athlete only.
-  const quickEdit = useCallback(async (assignment: AssignedWorkout, direction: 1 | -1, athleteName: string) => {
-    const steps = assignment.resolvedSteps ?? [];
-    const edit = findQuickEdit(steps);
-    const next = edit ? nextQuickValue(edit, direction) : null;
-    const nextSteps = edit ? applyQuickEdit(steps, edit, direction) : null;
-    if (!edit || next == null || !nextSteps) return;
-    const before = assignment;
-    const payload = {
-      ...assignmentContentPayload(assignment, owner),
-      name: renameForQuickEdit(assignment.name, edit, next),
-      code: renameForQuickEdit(assignment.code ?? '', edit, next),
-      steps: nextSteps,
-    };
-    // Shown at once; the server copy (with fresh estimates) replaces it.
-    onAssignmentsChange((current) => mergeAssignment(current, { ...assignment, name: payload.name, code: payload.code, resolvedSteps: nextSteps }));
-    try {
-      const updated = await updateAssignmentContent(assignment.assignedWorkoutId, payload);
-      onAssignmentsChange((current) => (updated?.assignedWorkoutId ? mergeAssignment(current, updated) : current));
-      const value = describeQuickEdit({ ...edit, value: next });
-      showToast({
-        message: t('{name}: {value} for {athlete}', { name: payload.name, value, athlete: athleteName }),
-        tone: 'success',
-        onUndo: () => {
-          setToast((current) => (current ? { ...current, busy: true } : current));
-          updateAssignmentContent(before.assignedWorkoutId, assignmentContentPayload(before, owner))
-            .then((restored) => {
-              onAssignmentsChange((current) => (restored?.assignedWorkoutId ? mergeAssignment(current, restored) : mergeAssignment(current, before)));
-              showToast({ message: t('{name}: back to {value}', { name: before.name, value: describeQuickEdit(edit) }), tone: 'success' });
-            })
-            .catch((err) => {
-              showToast({ message: t('Could not undo: {message}', { message: toApiError(err).message }), tone: 'error' });
-              onReload();
-            });
-        },
-      });
-    } catch (err) {
-      onAssignmentsChange((current) => mergeAssignment(current, before));
-      showToast({ message: t('Could not save {name}: {message}', { name: before.name, message: toApiError(err).message }), tone: 'error' });
-    }
-  }, [onAssignmentsChange, onReload, owner, showToast]);
-
   // ✎ in the lens: the same per-set editor as step 2 of the assign flow, saved to this athlete's workout only.
   const saveLensEdit = useCallback(async (assignment: AssignedWorkout, fields: AdjustmentFields, athleteName: string) => {
     const steps = (assignment.resolvedSteps ?? []) as WorkoutStep[];
@@ -714,8 +675,10 @@ export function CoachBoard({
     echo.echoes.forEach((item, key) => {
       if ((autofill.ghosts.get(key) ?? []).length > 0) return;
       if (autofill.restDaysFor(item.athleteId).includes(dayIndex(item.date))) return;
-      const away = eventsOnDate(events.filter((event) => event.athleteId === item.athleteId), item.date).some((event) => event.type === 'unavailable');
-      if (!away) shown.set(key, item);
+      // A race day suggests nothing but the race plan; a day the athlete is away suggests nothing.
+      const blocked = eventsOnDate(events.filter((event) => event.athleteId === item.athleteId), item.date)
+        .some((event) => event.type === 'unavailable' || event.type === 'race');
+      if (!blocked) shown.set(key, item);
     });
     return shown;
   }, [autofill.ghosts, autofill.restDaysFor, echo.echoes, events]);
@@ -1239,8 +1202,9 @@ export function CoachBoard({
               <caption className="sr-only">{t('Scheduled workouts by athlete and day, {range}', { range: formatWeekRange(weekStart) })}</caption>
               <thead>
                 <tr>
-                  <th scope="col" className="sticky start-0 z-20 w-48 min-w-48 bg-g-bg px-3 py-2 text-start">
+                  <th scope="col" className="sticky start-0 z-20 bg-g-bg px-3 py-2 text-start" style={nameColumnStyle}>
                     <span className="g-label">{t('Athlete')}</span>
+                    <NameColumnResizer width={nameColumn.width} onChange={nameColumn.setWidth} />
                   </th>
                   {board.days.map((date) => {
                     const info = describeBoardDay(date);
@@ -1289,9 +1253,9 @@ export function CoachBoard({
                     className={hoveredAthleteId === row.athleteId ? '[&>td]:bg-g-accent/[0.06]' : ''}
                     data-hovered={hoveredAthleteId === row.athleteId ? 'true' : undefined}
                   >
-                    <th scope="row" className={cn('sticky start-0 z-10 w-48 min-w-48 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top', hoveredAthleteId === row.athleteId ? 'shadow-[inset_0_0_0_2px_var(--g-accent)]' : '')}>
-                      <span className="flex min-w-0 items-center gap-1.5">
-                        <span className="block min-w-0 truncate text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
+                    <th scope="row" className={cn('sticky start-0 z-10 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top', hoveredAthleteId === row.athleteId ? 'shadow-[inset_0_0_0_2px_var(--g-accent)]' : '')} style={nameColumnStyle}>
+                      <span className="flex min-w-0 items-start gap-1.5">
+                        <span className="block min-w-0 break-words text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
                         <AthleteWeekFlags
                           result={autofill.results.get(row.athleteId)}
                           active={autofill.active}
@@ -1313,7 +1277,7 @@ export function CoachBoard({
                       const cellEvents = eventsOnDate(events.filter((event) => event.athleteId === cell.athleteId), cell.date);
                       const away = cellEvents.some((event) => event.type === 'unavailable');
                       const cellGhosts = autofill.ghosts.get(key) ?? [];
-                      const isRest = cell.chips.length === 0 && cellGhosts.length === 0 && autofill.restDaysFor(cell.athleteId).includes(dayIndex(cell.date));
+                      const isRest = cell.chips.length === 0 && cellGhosts.length === 0 && !racePlanAt(cell) && autofill.restDaysFor(cell.athleteId).includes(dayIndex(cell.date));
                       const ghostDragged = drag?.payload.kind === 'ghost' && drag.payload.athleteId === cell.athleteId && drag.payload.fromDate === cell.date;
                       const selected = selectedSet.has(key);
                       const echoItem = cell.chips.length === 0 ? shownEchoes.get(key) : undefined;
@@ -1359,7 +1323,6 @@ export function CoachBoard({
                                 onMoveTo={() => onMoveTo(chip.assignment)}
                                 onShowInList={() => onShowInList(chip.assignment)}
                                 onToggleKey={() => onToggleKey(chip.assignment)}
-                                athleteName={row.name}
                                 onAction={(action) => runMenuAction(action, chip.assignment)}
                                 previewEnabled={isDesktop && !isActive() && !drag}
                                 pace={athleteById.get(row.athleteId)?.pace}
@@ -1369,9 +1332,6 @@ export function CoachBoard({
                                   [{ athleteId: row.athleteId, date: chip.date, excludeId: chip.id }],
                                   true,
                                 )[0] ?? null}
-                                onQuickEdit={chip.date >= today && canEditAssignmentContent(chip.assignment)
-                                  ? (direction) => void quickEdit(chip.assignment, direction, row.name)
-                                  : undefined}
                               />
                             ))}
                             {(() => {
@@ -1382,6 +1342,7 @@ export function CoachBoard({
                                 <RaceGhostChip
                                   plan={plan}
                                   athleteName={row.name}
+                                  preview={isDesktop && !drag && !(raceEditing?.athleteId === cell.athleteId && raceEditing.date === cell.date)}
                                   onClick={() => { pointAtCard(cell.athleteId); setRaceEditing({ athleteId: cell.athleteId, date: cell.date }); }}
                                 />
                               );
@@ -1739,12 +1700,9 @@ type BoardChipButtonProps = {
   consumeDropClick: () => boolean;
   onShowInList: () => void;
   onToggleKey: () => void;
-  athleteName: string;
   onAction: (action: BoardMenuAction) => void;
   /** Hover preview on a mouse; off while dragging and on touch screens. */
   previewEnabled: boolean;
-  /** E3: "+ / −" in the preview, for an editable workout today or later. */
-  onQuickEdit?: (direction: 1 | -1) => void;
   /** The athlete's paces: the cell shows the main pace for them. */
   pace?: AthletePaceContext;
   /** The athlete's numbers for the hover card, computed when it opens. */
@@ -1762,10 +1720,8 @@ function BoardChipButton({
   consumeDropClick,
   onShowInList,
   onToggleKey,
-  athleteName,
   onAction,
   previewEnabled,
-  onQuickEdit,
   pace,
   athleteRow,
 }: BoardChipButtonProps) {
@@ -1836,7 +1792,7 @@ function BoardChipButton({
               {summary.block}
             </bdi>
           ) : (
-            <span className="line-clamp-2 min-w-0 break-words t-small font-semibold leading-tight text-g-text">{chip.name}</span>
+            <span className="block w-full min-w-0 truncate t-small font-semibold leading-tight text-g-text" title={chip.name}>{chip.name}</span>
           )}
           {summary.meters != null || summary.mainPace != null ? (
             <span className="g-num flex w-full min-w-0 items-center gap-1.5 t-caption text-g-text-2" data-testid="board-chip-numbers">
@@ -1863,7 +1819,7 @@ function BoardChipButton({
           dir="rtl"
           className="g-solid z-[65] w-80 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
         >
-          <BoardChipPreview assignment={assignment} athleteName={athleteName} statusLabel={chip.statusLabel} onQuickEdit={onQuickEdit} athleteRow={athleteRow?.()} />
+          <BoardChipPreview assignment={assignment} athleteRow={athleteRow?.()} />
         </HoverCard.Content>
       </HoverCard.Portal>
      </HoverCard.Root>

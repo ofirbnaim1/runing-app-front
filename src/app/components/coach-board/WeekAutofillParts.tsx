@@ -130,8 +130,8 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove }:
   const plannedKm = result.targetKm ?? result.plannedQualityKm + result.plannedAutofillKm + result.unplannedKm;
   const doneKm = Math.round(context.completedKm);
   return (
-    <div className="mt-0.5 flex min-w-0 items-center gap-1.5" data-testid="athlete-week-summary">
-        <span className="g-num t-caption min-w-0 flex-1 truncate text-g-text-2" data-testid="athlete-week-line">
+    <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-1.5" data-testid="athlete-week-summary">
+        <span className="g-num t-caption min-w-0 flex-1 break-words text-g-text-2" data-testid="athlete-week-line">
           <bdi dir="ltr" style={ltrIsolate}>{doneKm}/{Math.round(plannedKm)}</bdi> {t('km')}
           <span className="text-g-muted" aria-hidden="true"> · </span>
           <bdi dir="ltr" style={ltrIsolate}>{result.qualityDoneCount}/{result.qualityCount}</bdi> {t('quality')}
