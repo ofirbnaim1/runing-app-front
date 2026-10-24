@@ -7,6 +7,8 @@ import type {
   AssignmentGarminSendResponse,
   GarminSendPendingPreview,
   GarminSendPendingRequest,
+  PlanReadyStatus,
+  SendPlanReadyRequest,
   GarminSendPendingResponse,
   Athlete,
   AthleteGroup,
@@ -372,6 +374,18 @@ export async function copyAssignmentWeek(payload: CopyAssignmentWeekRequest) {
 
 export async function sendAssignmentToGarmin(assignedWorkoutId: string) {
   const response = await apiClient.post<AssignmentGarminSendResponse>(`/api/coach/assignments/${assignedWorkoutId}/garmin-send`);
+  return response.data;
+}
+
+/** Assign flow: whether (and when) "the plan is ready" was sent for the week. */
+export async function getPlanReadyStatus(weekStart: string) {
+  const response = await apiClient.get<PlanReadyStatus>('/api/coach/plan-ready', { params: { weekStart } });
+  return response.data;
+}
+
+/** Assign flow: push and/or Home card "the plan for the week is ready"; a second send replaces the first. */
+export async function sendPlanReady(payload: SendPlanReadyRequest) {
+  const response = await apiClient.post<PlanReadyStatus>('/api/coach/plan-ready', payload);
   return response.data;
 }
 
