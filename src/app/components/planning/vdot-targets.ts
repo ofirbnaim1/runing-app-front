@@ -65,6 +65,37 @@ export function applyVdotAdjustment(basePace: number | null | undefined, parsed:
   return pace > 0 ? pace : null;
 }
 
+/** Daniels' share of VDOT (%VO2max) each anchor is run at. */
+const VDOT_INTENSITY_PERCENT: Record<VdotTarget, number> = {
+  vdot_easy: 70,
+  vdot_marathon: 80,
+  vdot_half: 85,
+  vdot_threshold: 88,
+  vdot_10k: 92,
+  vdot_5k: 96,
+  vdot_interval: 100,
+  vdot_repetition: 105,
+};
+/** Each anchor's pace at VDOT 50 (s/km), to turn a seconds offset into a share of the speed. */
+const VDOT50_PACE_SECONDS: Record<VdotTarget, number> = {
+  vdot_easy: 320,
+  vdot_marathon: 271,
+  vdot_half: 260,
+  vdot_threshold: 255,
+  vdot_10k: 252,
+  vdot_5k: 239,
+  vdot_interval: 235,
+  vdot_repetition: 220,
+};
+
+/** The target's intensity as a percentage of VDOT: the anchor's share, scaled by the speed of its adjustment. */
+export function vdotIntensityPercent(parsed: ParsedVdotTarget): number {
+  const base = VDOT_INTENSITY_PERCENT[parsed.target];
+  if (parsed.percent !== 100) return Math.round((base * parsed.percent) / 100);
+  const pace = VDOT50_PACE_SECONDS[parsed.target];
+  return Math.round((base * pace) / (pace + parsed.offsetSeconds));
+}
+
 /** "95%" for a percentage, "+10s" for an offset, empty for the anchor itself. */
 export function formatVdotAdjustment(parsed: Pick<ParsedVdotTarget, 'offsetSeconds' | 'percent'>): string {
   if (parsed.percent !== 100) return `⁦${parsed.percent}%⁩`;

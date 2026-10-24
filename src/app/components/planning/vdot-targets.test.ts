@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { applyVdotAdjustment, formatVdotTargetLabel, formatVdotTargetValue, isVdotTarget, parseVdotTarget, VDOT_TARGET_OPTIONS } from './vdot-targets.ts';
+import { applyVdotAdjustment, formatVdotTargetLabel, formatVdotTargetValue, isVdotTarget, parseVdotTarget, VDOT_TARGET_OPTIONS, vdotIntensityPercent } from './vdot-targets.ts';
 import { formatCoachTargetDisplay } from './workout-step-utils.ts';
 
 test('VDOT targets use distinct persisted identifiers and keep legacy Easy separate', () => {
@@ -61,4 +61,11 @@ test('a Daniels anchor takes a share of its speed in an advanced choice: 95% is 
   assert.equal(applyVdotAdjustment(300, { offsetSeconds: 0, percent: 105 }), 286);
   assert.equal(applyVdotAdjustment(300, { offsetSeconds: 10, percent: 100 }), 310);
   assert.equal(applyVdotAdjustment(null, { offsetSeconds: 10, percent: 100 }), null);
+});
+
+test('intensity as a percentage of VDOT: the anchor share, scaled by its adjustment', () => {
+  assert.equal(vdotIntensityPercent({ target: 'vdot_threshold', offsetSeconds: 0, percent: 100 }), 88);
+  assert.equal(vdotIntensityPercent({ target: 'vdot_marathon', offsetSeconds: 0, percent: 95 }), 76);
+  assert.equal(vdotIntensityPercent({ target: 'vdot_marathon', offsetSeconds: 10, percent: 100 }), 77);
+  assert.equal(vdotIntensityPercent({ target: 'vdot_10k', offsetSeconds: -10, percent: 100 }), 96);
 });

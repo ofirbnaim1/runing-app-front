@@ -60,8 +60,28 @@ test('Board: last week echoes in free cells and one workout for several selected
   assert.match(board, /scheduleBatch\(groupEchoes\(shownEchoes\.values\(\)\)\)/);
   // E1: Ctrl/⌘ or Shift-click selects, the day header takes the whole day, one picker or one drop schedules all.
   assert.match(board, /onClick=\{\(event\) => selectCell\(event, key\)\}/);
-  assert.match(board, /onClick=\{\(\) => toggleColumn\(date\)\}/);
-  assert.match(board, /picker\.kind === 'many'/);
+  assert.match(board, /onClick=\{\(event\) => toggleColumn\(date, event\.ctrlKey \|\| event\.metaKey\)\}/);
+  // Several selected cells take their workout from the command palette (board studio 4).
+  assert.match(board, /onClick=\{\(\) => setPaletteOpen\(true\)\} data-testid="board-selection-pick"/);
   assert.match(board, /selectedCells\.includes\(boardCellKey\(result\.athleteId, result\.date\)\)/);
   assert.match(board, /Promise\.allSettled\(requests\.map/);
+});
+
+test('Board studio 6: the phone picks a day, then athletes, then one workout opened with the fit lens', () => {
+  const board = read('src/app/components/coach-board/CoachBoard.tsx');
+  const day = read('src/app/components/coach-board/DayFirstView.tsx');
+  const sheet = read('src/app/components/coach-board/WorkoutPickerSheet.tsx');
+  const browser = read('src/app/components/coach-board/LibraryBrowser.tsx');
+  // Athlete chips for the day; one that already has a workout that day cannot be picked (it would be skipped).
+  assert.match(day, /data-testid="day-pick-chips"/);
+  assert.match(day, /disabled=\{busy\}/);
+  assert.match(day, /\{picked\.size > 0 \? pickBar : footer\}/);
+  // A new day starts a new pick; "Assign to N" opens the sheet with the targets.
+  assert.match(board, /onSelectedDateChange=\{\(date\) => \{ clearSelection\(\);/);
+  assert.match(board, /onClick=\{\(\) => setPicker\(\{ kind: 'targets' \}\)\} data-testid="day-pick-assign"/);
+  assert.match(board, /renderLens: \(template\) => <PlanTable table=\{planLensTable\(template, freeTargets\)\} \/>/);
+  // A tap opens the row (the lens) instead of picking; the sticky footer assigns the open workout.
+  assert.match(browser, /onClick=\{\(\) => \(renderOpen \? toggleOpen\(\) : onPick\?\.\(template\)\)\}/);
+  assert.match(sheet, /footer=\{footer\}/);
+  assert.match(sheet, /data-testid="picker-assign"/);
 });

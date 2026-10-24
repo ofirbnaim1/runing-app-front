@@ -49,6 +49,12 @@ export type DayFirstViewProps = {
   autofill: WeekAutofillApi;
   onEditGhost: (athleteId: string, date: string) => void;
   onToggleRestDay: (athleteId: string, date: string, rest: boolean) => void;
+  /** Board studio 6, targets first: the athletes picked on the day (a day that has a workout is skipped). */
+  picked: ReadonlySet<string>;
+  onTogglePick: (athleteId: string) => void;
+  onPickAll: () => void;
+  /** Shown instead of the footer while athletes are picked: "Assign to N". */
+  pickBar: ReactNode;
 };
 
 function weekDays(weekStart: string): string[] {
@@ -86,9 +92,16 @@ export function DayFirstView({
   autofill,
   onEditGhost,
   onToggleRestDay,
+  picked,
+  onTogglePick,
+  onPickAll,
+  pickBar,
 }: DayFirstViewProps) {
   const days = weekDays(weekStart);
   const sharedEvents = eventsOnDate(events.filter((event) => !event.athleteId), selectedDate);
+  const taken = (row: BoardRow<AssignedWorkout>) => (row.cells.find((cell) => cell.date === selectedDate)?.chips.length ?? 0) > 0;
+  const free = rows.filter((row) => !taken(row));
+  const allPicked = free.length > 0 && free.every((row) => picked.has(row.athleteId));
   const hasWork = (date: string) => rows.some((row) => (row.cells.find((cell) => cell.date === date)?.chips.length ?? 0) > 0)
     || eventsOnDate(events, date).length > 0;
   return (
@@ -131,6 +144,31 @@ export function DayFirstView({
           {loading ? t('Loading…') : t('{count} of {total} scheduled', { count: dayCount.scheduled, total: dayCount.total })}
         </span>
       </div>
+
+      {rows.length > 0 ? (
+        <div className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label={t('Athletes on {day}', { day: formatDayLabel(selectedDate) })} data-testid="day-pick-chips">
+          <button type="button" className="g-chip g-chip-sm shrink-0" aria-pressed={allPicked} disabled={free.length === 0} onClick={onPickAll} data-testid="day-pick-all">
+            {t('The whole group')}
+          </button>
+          {rows.map((row) => {
+            const busy = taken(row);
+            return (
+              <button
+                key={row.athleteId}
+                type="button"
+                className="g-chip g-chip-sm shrink-0"
+                aria-pressed={picked.has(row.athleteId)}
+                disabled={busy}
+                title={busy ? t('Already has a workout on this day') : undefined}
+                onClick={() => onTogglePick(row.athleteId)}
+                data-testid="day-pick-chip"
+              >
+                {row.name}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
 
       {sharedEvents.length > 0 ? (
         <div className="flex min-w-0 flex-col gap-1.5">
@@ -208,7 +246,7 @@ export function DayFirstView({
 
       {/* Sticky above the bottom navigation: the one accent button of the screen. */}
       <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center" data-testid="day-first-footer">
-        {footer}
+        {picked.size > 0 ? pickBar : footer}
       </div>
     </div>
   );

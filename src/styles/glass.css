@@ -841,6 +841,84 @@ body::after {
   .g-race-tag[data-race='HM'] { --race: #e0aa45; }
   .g-race-tag[data-race='M'] { --race: #e2726e; }
 
+  /* Board studio: the workout type as a soft tag, one color per family (easy, steady race paces, fast reps, race). */
+  .g-type-tag {
+    --type: #c4b4ff;
+    color: var(--type);
+    background: color-mix(in srgb, var(--type) 12%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--type) 28%, transparent);
+  }
+  .g-type-tag::before { display: none; }
+  .g-type-tag[data-family='steady'] { --type: #e0aa45; }
+  .g-type-tag[data-family='fast'] { --type: #f29a76; }
+  .g-type-tag[data-family='race'] { --type: #e2726e; }
+
+  /* Table A in a Library card: part · segment · repeats · VDOT target · intensity; the main block in amber. */
+  .g-recipe-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  .g-recipe-table th { padding: 4px 6px; border-bottom: 1px solid var(--g-hair); color: var(--g-muted); font-size: 12px; font-weight: 600; text-align: start; white-space: nowrap; }
+  .g-recipe-table td { padding: 6px; border-bottom: 1px solid var(--g-hair); color: var(--g-text-2); white-space: nowrap; }
+  .g-recipe-table tr:last-child td { border-bottom: 0; }
+  .g-recipe-table tr[data-main] td { background: rgba(246, 200, 106, 0.08); color: var(--g-text); font-weight: 700; }
+  .g-recipe-swatch { display: inline-block; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 2px; vertical-align: middle; background: rgba(147, 164, 255, 0.45); }
+  .g-recipe-swatch[data-intensity='hard'] { background: #f5c76b; }
+  .g-recipe-swatch[data-intensity='easy'] { background: rgba(196, 180, 255, 0.75); }
+
+  /* Board studio 3 — the fit lens: athletes x segments, sticky header and name column, the main block in amber. */
+  .g-lens-table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 13px; }
+  .g-lens-table th, .g-lens-table td { padding: 6px 10px; border-bottom: 1px solid var(--g-hair); color: var(--g-text-2); text-align: start; vertical-align: top; white-space: nowrap; }
+  .g-lens-table thead th { position: sticky; top: 0; z-index: 2; background: var(--g-surface-solid, #1d1a24); color: var(--g-muted); font-size: 12px; font-weight: 600; }
+  .g-lens-table tfoot th, .g-lens-table tfoot td { border-top: 1px solid var(--g-hair-strong, var(--g-hair)); border-bottom: 0; color: var(--g-muted); font-size: 12px; }
+  .g-lens-table .g-lens-name { position: sticky; inset-inline-start: 0; z-index: 1; max-width: 13rem; background: var(--g-surface-solid, #1d1a24); color: var(--g-text); font-weight: 600; }
+  .g-lens-table thead .g-lens-name { z-index: 3; color: var(--g-muted); }
+  .g-lens-table .is-main { background: rgba(246, 200, 106, 0.08); }
+  .g-lens-table thead .is-main { color: #f7d184; background: linear-gradient(rgba(246, 200, 106, 0.1), rgba(246, 200, 106, 0.1)), var(--g-surface-solid, #1d1a24); }
+  .g-lens-table tbody tr:hover td, .g-lens-table tbody tr:hover .g-lens-name { background-color: rgba(255, 255, 255, 0.035); }
+  .g-lens-table tr.is-skipped td { opacity: 0.4; }
+  .g-lens-table tr.is-skipped .g-lens-name span:first-child { text-decoration: line-through; color: var(--g-muted); }
+  .g-lens-table td.is-good { color: var(--g-good); }
+  .g-lens-table td.is-fast { color: #93a4ff; }
+  .g-lens-table td.is-slow { color: #f7d184; }
+  .g-lens-group th { position: sticky; top: 34px; z-index: 1; padding-block: 8px 4px; background: var(--g-surface-solid, #1d1a24); color: var(--g-accent); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
+  .g-lens-badge { display: inline-flex; align-items: center; margin-top: 2px; padding: 1px 8px; border-radius: 999px; background: rgba(246, 200, 106, 0.12); color: #f7d184; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .g-lens-badge.is-quiet { background: rgba(255, 255, 255, 0.06); color: var(--g-muted); font-weight: 500; }
+  .g-lens-warn { color: #f7d184; font-size: 12px; }
+  .g-lens-warn::before { content: 'B2'; margin-inline-end: 4px; font-size: 12px; }
+  .g-lens-week { position: relative; display: block; width: 7rem; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+  .g-lens-week-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 999px; background: rgba(196, 180, 255, 0.75); }
+  .g-lens-week-fill.is-over { background: #f5a46b; }
+  .g-lens-week-target { position: absolute; inset-block: -2px; width: 2px; background: var(--g-text); opacity: 0.7; }
+  /* Board studio 4 — the command palette. */
+  .g-palette-input { flex: 1; min-width: 0; border: 0; background: none; color: var(--g-text); font: inherit; font-size: 16px; outline: none; }
+  .g-palette-input::placeholder { color: var(--g-muted); }
+  .g-palette-section { padding: 8px 10px 4px; color: var(--g-muted); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
+  .g-palette-item { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px; border-radius: var(--g-r-sm, 8px); color: var(--g-text-2); font-size: 14px; cursor: pointer; }
+  .g-palette-item[data-active='true'] { background: rgba(227, 160, 255, 0.12); color: var(--g-text); box-shadow: inset 0 0 0 1px rgba(227, 160, 255, 0.3); }
+  .g-kbd { display: inline-block; min-width: 1.6em; padding: 0 5px; border: 1px solid var(--g-hair-strong, var(--g-hair)); border-bottom-width: 2px; border-radius: 5px; background: rgba(255, 255, 255, 0.05); color: var(--g-text-2); font: 600 12px/1.6 ui-monospace, monospace; text-align: center; direction: ltr; unicode-bidi: isolate; }
+
+  /* The workout in hand, on a picked free cell: a dashed ghost. */
+  .g-target-ghost { display: block; padding: 4px 8px; border: 1px dashed rgba(227, 160, 255, 0.55); border-radius: var(--g-r-sm, 8px); background: rgba(227, 160, 255, 0.06); color: var(--g-text-2); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Board studio 5 (cell B): an edge in the workout's intensity, a small type tag, the hover card's parts. */
+  .g-board-cell[data-edge='hard'] { border-inline-start: 3px solid rgba(245, 199, 107, 0.85); }
+  .g-board-cell[data-edge='easy'] { border-inline-start: 3px solid rgba(196, 180, 255, 0.75); }
+  .g-board-cell[data-edge='recovery'] { border-inline-start: 3px solid rgba(140, 170, 210, 0.6); }
+  .g-type-tag.g-type-tag-sm { font-size: 12px; padding: 0 6px; line-height: 18px; }
+  .g-chip-parts { width: 100%; font-size: 12px; }
+  .g-chip-parts thead th { position: static; }
+  .g-chip-parts th, .g-chip-parts td { padding: 3px 6px; }
+
+  /* The action row that is part of a card: full-width cells divided by hairlines. */
+  .g-card-actions { display: flex; margin: 4px -10px -8px; border-top: 1px solid var(--g-hair); background: rgba(255, 255, 255, 0.02); border-radius: 0 0 var(--g-r-md) var(--g-r-md); overflow: hidden; }
+  .g-card-actions button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 8px 4px; border: 0; background: none; color: var(--g-text-2); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+  .g-card-actions button + button { border-inline-start: 1px solid var(--g-hair); }
+  .g-card-actions button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.05); color: var(--g-text); }
+  .g-card-actions button:focus-visible { outline: 2px solid var(--g-accent); outline-offset: -2px; }
+  .g-card-actions button[aria-pressed='true'] { color: var(--g-accent); }
+  .g-card-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .g-card-actions svg { width: 14px; height: 14px; flex: none; }
+  .g-card-actions .g-card-action-primary { color: var(--g-accent); }
+  .g-card-actions .g-card-action-primary:hover:not(:disabled) { background: rgba(227, 160, 255, 0.1); }
+
   .g-badge-partial {
     color: #f7d184;
     background: rgba(245, 199, 107, 0.1);

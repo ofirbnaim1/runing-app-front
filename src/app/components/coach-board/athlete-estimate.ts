@@ -128,7 +128,7 @@ function toMeters(value: number, unit: string): number {
   return unit === 'km' ? value * 1000 : value;
 }
 
-function estimateLeaf(step: WorkoutStep, context: AthletePaceContext): StepEstimate {
+export function estimateLeaf(step: WorkoutStep, context: AthletePaceContext): StepEstimate {
   const value = Number(step.durationValue) || 0;
   const open = isOpenStep(step);
   let seconds = !open && value > 0 && step.durationKind === 'time' ? Math.round(toSeconds(value, step.durationUnit)) : null;
