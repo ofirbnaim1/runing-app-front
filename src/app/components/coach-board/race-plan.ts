@@ -1,5 +1,5 @@
 import type { WeekAutofillApplyRun, WeekAutofillBlockedDate } from '../../api/planning-contracts.ts';
-import { t } from '../../i18n/i18n.ts';
+import { t, tn } from '../../i18n/i18n.ts';
 import type { AutofillTarget } from './week-autofill.ts';
 
 // Race-day plan ("תכנון יום תחרות"): for every confirmed race of a standard distance the board suggests a
@@ -59,6 +59,9 @@ export const RACE_DISTANCES: Record<RaceDistance, RaceDistanceSpec> = {
 };
 
 export const RACE_STRIDES = 4;
+/** The backend's limit: a split per km on a marathon still fits. */
+export const MAX_RACE_SEGMENTS = 45;
+const MIN_SEGMENT_KM = 0.1;
 export const STRIDE_METERS = 100;
 const DISTANCE_TOLERANCE_KM = 0.15;
 
@@ -189,6 +192,56 @@ export function cumulativeSeconds(segments: readonly RaceSegment[]): number[] {
 export function meetsGoal(segments: readonly RaceSegment[], goalSeconds: number): boolean {
   const tolerance = Math.max(1, (segments[segments.length - 1]?.distanceKm ?? 0) / 2);
   return Math.abs(planTotals(segments).seconds - goalSeconds) <= tolerance;
+}
+
+// ---- the coach's own splits -----------------------------------------------------------------------------
+
+/** Whether "Add segment" can split one more: under the limit and a segment long enough to halve. */
+export function canAddSegment(segments: readonly RaceSegment[]): boolean {
+  return segments.length > 0 && segments.length < MAX_RACE_SEGMENTS && segments.some((item) => item.distanceKm >= MIN_SEGMENT_KM * 2);
+}
+
+/**
+ * One more split: the finish is halved (the longest segment when the finish is too short to halve). Both halves
+ * keep the pace, so the total distance and time do not move until the coach changes a pace.
+ */
+export function addSegment(segments: readonly RaceSegment[]): RaceSegment[] {
+  if (!canAddSegment(segments)) return [...segments];
+  const last = segments.length - 1;
+  const longest = segments.reduce((best, item, index) => (item.distanceKm > segments[best]!.distanceKm ? index : best), 0);
+  const index = segments[last]!.distanceKm >= MIN_SEGMENT_KM * 2 ? last : longest;
+  const target = segments[index]!;
+  const first = round2(Math.round((target.distanceKm / 2) * 10) / 10 || target.distanceKm / 2);
+  const second = round2(target.distanceKm - first);
+  return [...segments.slice(0, index), { ...target, distanceKm: first }, { ...target, distanceKm: second }, ...segments.slice(index + 1)];
+}
+
+/** A removed segment's distance joins the one before it (the next one for the first), so the total stays. */
+export function removeSegment(segments: readonly RaceSegment[], index: number): RaceSegment[] {
+  if (segments.length <= 1 || index < 0 || index >= segments.length) return [...segments];
+  const into = index === 0 ? 1 : index - 1;
+  const removed = segments[index]!;
+  return segments
+    .map((item, at) => (at === into ? { ...item, distanceKm: round2(item.distanceKm + removed.distanceKm) } : item))
+    .filter((_, at) => at !== index);
+}
+
+/** "0–5" km for each segment: the label once the coach's splits differ from the default plan. */
+export function segmentRanges(segments: readonly RaceSegment[]): string[] {
+  let from = 0;
+  return segments.map((item) => {
+    const to = round2(from + item.distanceKm);
+    const label = `${formatKm(from)}–${formatKm(to)}`;
+    from = to;
+    return label;
+  });
+}
+
+/** "Slower than the goal by 10 seconds" / "Faster than the goal by 1:05 min": words, never a + or − sign. */
+export function describeGoalGap(diffSeconds: number): string {
+  const seconds = Math.round(Math.abs(diffSeconds));
+  const amount = seconds < 60 ? tn(seconds, 'One second', '{count} seconds') : t('{time} min', { time: formatDuration(seconds) });
+  return diffSeconds > 0 ? t('Slower than the goal by {amount}', { amount }) : t('Faster than the goal by {amount}', { amount });
 }
 
 export function warmupKm(warmup: RaceWarmup): number {

@@ -2,10 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setLang } from '../../i18n/i18n.ts';
 import {
+  MAX_RACE_SEGMENTS,
   RACE_DISTANCES,
+  addSegment,
   buildNegativeSplit,
   buildRaceDayPlans,
+  canAddSegment,
   classifyRaceDistance,
+  describeGoalGap,
   formatDuration,
   meetsGoal,
   parseGoalTime,
@@ -13,6 +17,8 @@ import {
   planTotals,
   raceCode,
   raceDayKm,
+  removeSegment,
+  segmentRanges,
   toRaceApplyRuns,
   warmupCode,
   withRaceEdit,
@@ -111,4 +117,38 @@ test('edits: a goal change re-plans, edited segments stay as the coach left them
   const [edited] = plans({}, { edits: { '2026-10-24': { segments } } });
   assert.deepEqual(edited.segments, segments);
   assert.equal(edited.edited, true);
+});
+
+test('the coach adds and removes splits freely; the total distance and time stay', () => {
+  const plan = buildNegativeSplit('10K', 2700);
+  const more = addSegment(plan);
+  assert.equal(more.length, 4);
+  assert.equal(planTotals(more).km, planTotals(plan).km);
+  assert.ok(Math.abs(planTotals(more).seconds - planTotals(plan).seconds) < 0.001);
+  // The finish (1.2 km) is halved, keeping its pace.
+  assert.deepEqual(more.slice(2).map((s) => s.distanceKm), [0.6, 0.6]);
+  assert.equal(more[3]!.paceSeconds, plan[2]!.paceSeconds);
+
+  const fewer = removeSegment(more, 0);
+  assert.equal(fewer.length, 3);
+  assert.equal(fewer[0]!.distanceKm, 9);
+  assert.equal(planTotals(fewer).km, planTotals(plan).km);
+  assert.deepEqual(removeSegment([{ distanceKm: 5, paceSeconds: 300 }], 0), [{ distanceKm: 5, paceSeconds: 300 }]);
+
+  assert.deepEqual(segmentRanges(plan), ['0–5', '5–9', '9–10.2']);
+});
+
+test('a split per km fits on a marathon, up to the limit', () => {
+  let segments = [{ distanceKm: 42.6, paceSeconds: 300 }];
+  while (canAddSegment(segments)) segments = addSegment(segments);
+  assert.equal(segments.length, MAX_RACE_SEGMENTS);
+  assert.equal(planTotals(segments).km, 42.6);
+  assert.equal(canAddSegment([{ distanceKm: 0.15, paceSeconds: 300 }]), false);
+});
+
+test('the gap to the goal is written in words, never with a plus or minus sign', () => {
+  assert.equal(describeGoalGap(10), 'איטי מהיעד ב־10 שניות');
+  assert.equal(describeGoalGap(-10), 'מהיר מהיעד ב־10 שניות');
+  assert.equal(describeGoalGap(65), "איטי מהיעד ב־1:05 דק'");
+  assert.doesNotMatch(describeGoalGap(-65), /[+−-]\d/);
 });
