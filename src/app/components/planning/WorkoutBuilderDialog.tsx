@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from '../ui/dialog';
 import { PlanningNotice, WorkoutSummaryPanel } from './WorkoutStructureBar';
+import { CoachTipsPanel } from './CoachTips';
 import { BasicWorkoutStepEditor } from './BasicWorkoutStepEditor';
 import { BuilderPaceContext, type BuilderPaceAthlete } from './builder-pace-preview';
 import { convertFixedPaces, hasFixedPace } from './convert-relative';
@@ -24,7 +25,7 @@ import {
   suggestWorkoutName,
   type WorkoutBuilderValue,
 } from './workout-builder-state';
-import type { WorkoutTemplateFolder } from '../../api/planning-contracts';
+import type { WorkoutTemplateCoachTip, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 
 const INPUT_CLASS = 'g-input h-11 text-base';
@@ -59,6 +60,8 @@ type WorkoutBuilderDialogProps = {
   footerNote?: ReactNode;
   /** Athletes whose paces a VDOT target previews ("≈ 4:35/km for Dana"); the first is shown until the coach picks another. */
   paceAthletes?: ReadonlyArray<BuilderPaceAthlete>;
+  /** Library edit only: the workout's coach-only tips, read-only here (the save leaves them as stored). */
+  coachTips?: ReadonlyArray<WorkoutTemplateCoachTip>;
 };
 
 export function folderSelectOptions(customFolders: ReadonlyArray<WorkoutTemplateFolder>): FolderOption[] {
@@ -110,6 +113,7 @@ export function WorkoutBuilderDialog({
   onSave,
   footerNote,
   paceAthletes = [],
+  coachTips,
 }: WorkoutBuilderDialogProps) {
   const [paceAthleteId, setPaceAthleteId] = useState('');
   const paceAthlete = paceAthletes.find((athlete) => athlete.id === paceAthleteId) ?? paceAthletes[0] ?? null;
@@ -285,6 +289,7 @@ export function WorkoutBuilderDialog({
                 placeholder={t('Instructions for running it.')}
               />
             </label>
+            <CoachTipsPanel tips={coachTips} />
           </WorkoutSummaryPanel>
         </div>
 

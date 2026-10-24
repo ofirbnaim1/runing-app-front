@@ -3,6 +3,7 @@ import * as HoverCard from '@radix-ui/react-hover-card';
 import type { WorkoutTemplate } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { BottomSheet } from '../ui/bottom-sheet';
+import { CoachTipsPreview } from './CoachTips';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
 import { liveWorkoutCode } from './workout-code';
 import { StepsStructureBar, formatWorkoutMeta } from './WorkoutStructureBar';
@@ -13,7 +14,7 @@ import { StepsStructureBar, formatWorkoutMeta } from './WorkoutStructureBar';
 export const TEMPLATE_PREVIEW_OPEN_DELAY = 350;
 export const TEMPLATE_PREVIEW_CLOSE_DELAY = 80;
 
-/** Name, code chip, structure bar, totals and notes of a library workout. */
+/** Name, code chip, structure bar, totals, notes and the coach-only tips of a library workout. */
 export function TemplatePreviewContent({ template, barHeight = 24 }: { template: WorkoutTemplate; barHeight?: number }) {
   const notes = (template.description || template.notes || '').trim();
   return (
@@ -25,6 +26,7 @@ export function TemplatePreviewContent({ template, barHeight = 24 }: { template:
       {template.steps.length > 0 ? <StepsStructureBar steps={template.steps} height={barHeight} /> : <p className="g-small g-muted m-0">{t('No steps yet')}</p>}
       <span className="g-num text-sm text-g-text-2">{formatWorkoutMeta(template.steps)}</span>
       {notes ? <p className="g-small g-muted m-0 line-clamp-3 break-words">{notes}</p> : null}
+      <CoachTipsPreview tips={template.coachTips} />
     </div>
   );
 }
