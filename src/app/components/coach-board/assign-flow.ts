@@ -321,56 +321,53 @@ export const QUALITY_WARN_COUNT = 3;
 
 export type EditableValue = { value: number; unit: string };
 
-/** What ✎ can change in a workout; null for a field the workout does not have. */
-export type EditableShape = {
+/** One main set as ✎ sees it; null for a field the set does not have. */
+export type EditableSet = {
+  /** null for a single run (10′ @T), which only has its own length. */
   repeats: number | null;
+  /** The repeat's length, or the single run's own length. */
   rep: EditableValue | null;
-  /** The main part's pace target (a VDOT anchor) and its offset; null for a coach's own target. */
+  /** The set's pace target (a VDOT anchor) and its offset; null for a coach's own target. */
   pace: { target: string; offsetSeconds: number } | null;
   rest: EditableValue | null;
+  /** "M", "I", "T +5″": the set's pace letter, for its row. */
+  anchor: string;
+};
+
+/** What ✎ can change in a workout: each main set on its own, the warm-up and the cool-down (strides stay as they are). */
+export type EditableShape = {
+  sets: EditableSet[];
   warmup: EditableValue | null;
   cooldown: EditableValue | null;
 };
 
+export type SetFields = { repeats: number | null; rep: number | null; paceOffset: number; rest: number | null };
+
 export type AdjustmentFields = {
-  repeats: number | null;
-  rep: number | null;
-  paceOffset: number;
-  rest: number | null;
+  sets: SetFields[];
   warmup: number | null;
   cooldown: number | null;
 };
-
-function mainRepeat(steps: ReadonlyArray<WorkoutStep>): WorkoutStep | null {
-  return assignParts(steps).main.find((step) => kindOf(step) === 'repeat') ?? null;
-}
-
-function workOf(repeat: WorkoutStep | null): WorkoutStep | null {
-  const children = repeat?.children ?? [];
-  return children.find((child) => kindOf(child) === 'run' && classifyStepIntensity(child) === 'hard') ?? children.find((child) => !isRest(child)) ?? null;
-}
 
 const valueOf = (step: WorkoutStep | null | undefined): EditableValue | null => (
   step && Number(step.durationValue) > 0 && step.durationUnit ? { value: Number(step.durationValue), unit: step.durationUnit } : null
 );
 
-function mainPaceStep(steps: ReadonlyArray<WorkoutStep>): WorkoutStep | null {
-  const repeat = mainRepeat(steps);
-  const work = workOf(repeat);
-  if (work && parseVdotTarget(work.plannedNotes)) return work;
-  return assignParts(steps).main.find((step) => kindOf(step) === 'run' && parseVdotTarget(step.plannedNotes)) ?? null;
+function setPace(work: WorkoutStep | null): EditableSet['pace'] {
+  const vdot = work ? parseVdotTarget(work.plannedNotes) : null;
+  return vdot && vdot.percent === 100 ? { target: vdot.target, offsetSeconds: vdot.offsetSeconds } : null;
 }
 
 export function editableShape(steps: ReadonlyArray<WorkoutStep>): EditableShape {
-  const repeat = mainRepeat(steps);
   const parts = splitWorkoutParts(steps);
-  const paceStep = mainPaceStep(steps);
-  const vdot = paceStep ? parseVdotTarget(paceStep.plannedNotes) : null;
   return {
-    repeats: repeat ? repeatsOf(repeat) : null,
-    rep: valueOf(workOf(repeat)),
-    pace: vdot && vdot.percent === 100 ? { target: vdot.target, offsetSeconds: vdot.offsetSeconds } : null,
-    rest: valueOf((repeat?.children ?? []).find(isRest)),
+    sets: mainSets(steps).map((set) => ({
+      repeats: kindOf(set.step) === 'repeat' ? set.reps : null,
+      rep: valueOf(set.work),
+      pace: setPace(set.work),
+      rest: valueOf(set.rest),
+      anchor: set.anchor,
+    })),
     warmup: valueOf(parts.warmup[0]),
     cooldown: valueOf(parts.cooldown[0]),
   };
@@ -378,10 +375,12 @@ export function editableShape(steps: ReadonlyArray<WorkoutStep>): EditableShape 
 
 export function baseFields(shape: EditableShape): AdjustmentFields {
   return {
-    repeats: shape.repeats,
-    rep: shape.rep?.value ?? null,
-    paceOffset: shape.pace?.offsetSeconds ?? 0,
-    rest: shape.rest?.value ?? null,
+    sets: shape.sets.map((set) => ({
+      repeats: set.repeats,
+      rep: set.rep?.value ?? null,
+      paceOffset: set.pace?.offsetSeconds ?? 0,
+      rest: set.rest?.value ?? null,
+    })),
     warmup: shape.warmup?.value ?? null,
     cooldown: shape.cooldown?.value ?? null,
   };
@@ -398,19 +397,29 @@ export function stepSize(unit: string): number {
   }
 }
 
+const sameSet = (a: SetFields, b: SetFields) => a.repeats === b.repeats && a.rep === b.rep && a.paceOffset === b.paceOffset && a.rest === b.rest;
+
 export function isSameFields(a: AdjustmentFields, b: AdjustmentFields): boolean {
-  return a.repeats === b.repeats && a.rep === b.rep && a.paceOffset === b.paceOffset && a.rest === b.rest && a.warmup === b.warmup && a.cooldown === b.cooldown;
+  return a.warmup === b.warmup && a.cooldown === b.cooldown && a.sets.length === b.sets.length && a.sets.every((set, index) => sameSet(set, b.sets[index]));
 }
 
-/** Why a field is invalid ('' when it is fine). */
-export function fieldErrors(fields: AdjustmentFields): Partial<Record<keyof AdjustmentFields, string>> {
-  const errors: Partial<Record<keyof AdjustmentFields, string>> = {};
-  if (fields.repeats != null && (!Number.isInteger(fields.repeats) || fields.repeats < 1 || fields.repeats > 50)) errors.repeats = t('1 to 50 repeats');
-  (['rep', 'rest', 'warmup', 'cooldown'] as const).forEach((key) => {
-    const value = fields[key];
+/** A field of ✎: the warm-up, the cool-down, or a field of set n ("0.repeats"). */
+export type FieldKey = 'warmup' | 'cooldown' | `${number}.${keyof SetFields}`;
+
+/** Why a field is invalid (missing when it is fine). */
+export function fieldErrors(fields: AdjustmentFields): Partial<Record<FieldKey, string>> {
+  const errors: Partial<Record<FieldKey, string>> = {};
+  const positive = (key: FieldKey, value: number | null) => {
     if (value != null && !(Number.isFinite(value) && value > 0)) errors[key] = t('A positive value');
+  };
+  fields.sets.forEach((set, index) => {
+    if (set.repeats != null && (!Number.isInteger(set.repeats) || set.repeats < 1 || set.repeats > 50)) errors[`${index}.repeats`] = t('1 to 50 repeats');
+    positive(`${index}.rep`, set.rep);
+    positive(`${index}.rest`, set.rest);
+    if (Math.abs(set.paceOffset) > MAX_VDOT_OFFSET_SECONDS) errors[`${index}.paceOffset`] = t('Up to {seconds}″ from the pace', { seconds: MAX_VDOT_OFFSET_SECONDS });
   });
-  if (Math.abs(fields.paceOffset) > MAX_VDOT_OFFSET_SECONDS) errors.paceOffset = t('Up to {seconds}″ from the pace', { seconds: MAX_VDOT_OFFSET_SECONDS });
+  positive('warmup', fields.warmup);
+  positive('cooldown', fields.cooldown);
   return errors;
 }
 
@@ -433,72 +442,82 @@ export function formatPaceField(offset: number, anchorSeconds: number | null): s
   return ltr(`${offset ? `${offset > 0 ? '+' : '−'}${Math.abs(offset)}″` : '±0″'} (${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')})`);
 }
 
-/** The athlete's own pace (s/km) of the main part's anchor, before any offset. */
-export function athleteAnchor(shape: EditableShape, pace: AthletePaceContext | undefined): number | null {
-  if (!shape.pace || !pace?.anchors) return null;
-  return anchorPace(pace.anchors, shape.pace.target as never);
+/** The athlete's own pace (s/km) of a set's anchor, before any offset. */
+export function athleteAnchor(set: EditableSet, pace: AthletePaceContext | undefined): number | null {
+  if (!set.pace || !pace?.anchors) return null;
+  return anchorPace(pace.anchors, set.pace.target as never);
 }
 
 const withValue = (step: WorkoutStep, value: number | null): WorkoutStep => (value == null ? step : { ...step, durationValue: value });
 
-/** The workout with the athlete's changes; the Library workout is left as it is. */
+/** The workout with the athlete's changes, each set on its own; the Library workout is left as it is. */
 export function applyAdjustment(steps: ReadonlyArray<WorkoutStep>, fields: AdjustmentFields): WorkoutStep[] {
   const shape = editableShape(steps);
-  const repeat = mainRepeat(steps);
-  const work = workOf(repeat);
-  const paceStep = mainPaceStep(steps);
+  const sets = mainSets(steps);
   const parts = splitWorkoutParts(steps);
   const firstWarmup = parts.warmup[0];
   const firstCooldown = parts.cooldown[0];
-  const repace = (step: WorkoutStep): WorkoutStep => {
-    if (!shape.pace || fields.paceOffset === shape.pace.offsetSeconds) return step;
+  const repace = (step: WorkoutStep, set: EditableSet, change: SetFields): WorkoutStep => {
+    if (!set.pace || change.paceOffset === set.pace.offsetSeconds) return step;
     const vdot = parseVdotTarget(step.plannedNotes);
-    if (!vdot || vdot.target !== shape.pace.target || vdot.percent !== 100) return step;
-    return { ...step, plannedNotes: formatVdotTargetValue(vdot.target, fields.paceOffset) };
+    if (!vdot || vdot.target !== set.pace.target || vdot.percent !== 100) return step;
+    return { ...step, plannedNotes: formatVdotTargetValue(vdot.target, change.paceOffset) };
   };
   const mapStep = (step: WorkoutStep): WorkoutStep => {
     if (step === firstWarmup) return withValue(step, fields.warmup);
     if (step === firstCooldown) return withValue(step, fields.cooldown);
-    if (step === repeat) {
-      const restStep = (step.children ?? []).find(isRest);
-      return {
-        ...step,
-        repeatCount: fields.repeats ?? step.repeatCount,
-        children: (step.children ?? []).map((child) => {
-          if (child === work) return repace(withValue(child, fields.rep));
-          if (child === restStep) return withValue(child, fields.rest);
-          return repace(child);
-        }),
-      };
-    }
-    if (step === paceStep || kindOf(step) === 'run') return repace(step);
-    return step;
+    const index = sets.findIndex((set) => set.step === step);
+    const change = fields.sets[index];
+    if (index < 0 || !change) return step;
+    const { work, rest } = sets[index];
+    const set = shape.sets[index];
+    if (kindOf(step) !== 'repeat') return repace(withValue(step, change.rep), set, change);
+    return {
+      ...step,
+      repeatCount: change.repeats ?? step.repeatCount,
+      children: (step.children ?? []).map((child) => {
+        if (child === work) return repace(withValue(child, change.rep), set, change);
+        if (child === rest) return withValue(child, change.rest);
+        return repace(child, set, change);
+      }),
+    };
   };
   return steps.map(mapStep);
 }
 
 const extentOf = (value: EditableValue, durationValue: number | null) => compactExtent({ durationValue, durationUnit: value.unit, advancementType: 'automatic' } as never);
 
-/** "6×800 · +5″": what differs from the Library workout, for the "Adjusted" badge. */
+/** "6×800 · +5″" (one set) or "set 2: 3×400 m · +5″" (several): what differs from the Library workout, for the "Adjusted" badge. */
 export function describeAdjustment(shape: EditableShape, fields: AdjustmentFields): string {
   const base = baseFields(shape);
   const parts: string[] = [];
-  if (fields.repeats !== base.repeats || fields.rep !== base.rep) {
-    const rep = shape.rep ? extentOf(shape.rep, fields.rep) : '';
-    parts.push(ltr(`${fields.repeats ?? ''}×${rep}`.replace(/^×/, '')));
-  }
-  if (fields.paceOffset !== base.paceOffset) parts.push(offsetText(fields.paceOffset));
-  if (fields.rest !== base.rest && shape.rest) parts.push(t('rest {value}', { value: extentOf(shape.rest, fields.rest) }));
+  shape.sets.forEach((set, index) => {
+    const now = fields.sets[index];
+    const was = base.sets[index];
+    if (!now || sameSet(now, was)) return;
+    const changes: string[] = [];
+    if (now.repeats !== was.repeats || now.rep !== was.rep) {
+      const rep = set.rep ? extentOf(set.rep, now.rep) : '';
+      changes.push(ltr(`${now.repeats ?? ''}×${rep}`.replace(/^×/, '')));
+    }
+    if (now.paceOffset !== was.paceOffset) changes.push(offsetText(now.paceOffset));
+    if (now.rest !== was.rest && set.rest) changes.push(t('rest {value}', { value: extentOf(set.rest, now.rest) }));
+    const change = changes.join(' · ');
+    parts.push(shape.sets.length > 1 ? t('set {n}: {change}', { n: index + 1, change }) : change);
+  });
   if (fields.warmup !== base.warmup && shape.warmup) parts.push(t('warm-up {value}', { value: extentOf(shape.warmup, fields.warmup) }));
   if (fields.cooldown !== base.cooldown && shape.cooldown) parts.push(t('cool-down {value}', { value: extentOf(shape.cooldown, fields.cooldown) }));
   return parts.join(' · ');
 }
 
-/** The athlete's copy keeps the Library name with the new repeat count ("Intervals 8×800" → "Intervals 6×800"). */
+/** The athlete's copy keeps the Library name with the new repeat counts ("Intervals 8×800" → "Intervals 6×800"). */
 export function adjustedName(name: string, shape: EditableShape, fields: AdjustmentFields): string {
-  if (shape.repeats == null || fields.repeats == null || fields.repeats === shape.repeats) return name;
-  const pattern = new RegExp(`(^|[^\\d])${shape.repeats}(\\s*[×x*])`);
-  return pattern.test(name) ? name.replace(pattern, `$1${fields.repeats}$2`) : name;
+  return shape.sets.reduce((current, set, index) => {
+    const repeats = fields.sets[index]?.repeats;
+    if (set.repeats == null || repeats == null || repeats === set.repeats) return current;
+    const pattern = new RegExp(`(^|[^\\d])${set.repeats}(\\s*[×x*])`);
+    return pattern.test(current) ? current.replace(pattern, `$1${repeats}$2`) : current;
+  }, name);
 }
 
 export function adjustedCode(template: Pick<WorkoutTemplate, 'workoutType' | 'name'>, steps: ReadonlyArray<WorkoutStep>): string {

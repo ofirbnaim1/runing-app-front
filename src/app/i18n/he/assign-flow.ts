@@ -59,6 +59,9 @@ export const assignFlowHe: Dictionary = {
   // Step 2: paces and athletes
   'easy jog': 'ריצה קלה',
   'Main part · set {n}': 'חלק מרכזי · סט {n}',
+  'Set {n}': 'סט {n}',
+  'set {n}: {change}': 'סט {n}: {change}',
+  'As in the Library': 'כמו בספרייה',
   'Less': 'פחות',
   'More': 'יותר',
   'Type +5, -10 or a pace like 3:33': 'אפשר להקליד +5, ‎-10 או קצב כמו 3:33',
