@@ -525,7 +525,7 @@ export function AssignFlowLibrary({
           <DialogHeader>
             <DialogTitle>{t('Delete the folder "{name}"?', { name: deleting?.name ?? '' })}</DialogTitle>
             <DialogDescription>
-              {t('Its {count} workouts move to "No folder" and its folders move up one level. No workout is deleted.', { count: deleting?.count ?? 0 })}
+              {tn(deleting?.count ?? 0, 'Its {count} workout moves to "No folder" and its folders move up one level. No workout is deleted.', 'Its {count} workouts move to "No folder" and its folders move up one level. No workout is deleted.')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

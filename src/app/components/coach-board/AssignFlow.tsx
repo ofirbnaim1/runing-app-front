@@ -169,7 +169,7 @@ export function AssignFlow({
     if (failure) {
       notify(t('{count} scheduled, {failed} failed: {message}', { count: created.length, failed: targets.length - created.length, message: toApiError(failure.reason).message }), 'error');
     } else {
-      notify(t('{name} scheduled for {count} athletes · waiting to be sent to Garmin', { name: template.name, count: created.length }), 'success');
+      notify(tn(created.length, '{name} scheduled for {count} athlete · waiting to be sent to Garmin', '{name} scheduled for {count} athletes · waiting to be sent to Garmin', { name: template.name }), 'success');
     }
     if (andNext) resetForNext();
     else onClose();

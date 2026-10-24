@@ -102,6 +102,9 @@ export const assignFlowHe: Dictionary = {
   'Hide': 'הסתרה',
   'Send to Garmin · {count} workouts in {weeks}': 'שליחה ל־Garmin · {count} אימונים ב־{weeks}',
   'Back to paces': 'חזרה לקצבים',
+  'Day check': 'בדיקה',
+  'Assign to {count} athletes': { one: 'שיבוץ לספורטאי אחד', other: 'שיבוץ ל־{count} ספורטאים' },
+  'min:sec': `דק':שנ'`,
   'Schedule and continue to the next workout': 'שיבוץ והמשך לאימון הבא',
   '{count} athletes without a day': { one: 'ספורטאי אחד בלי תאריך', other: '{count} ספורטאים בלי תאריך' },
 
@@ -110,6 +113,9 @@ export const assignFlowHe: Dictionary = {
   'The weekly plan is ready': 'התכנית השבועית מוכנה',
   'The plan for the week of {range} is ready in the app. The workouts are already on your watch. Have a good week! 💪':
     'התכנית לשבוע {range} מוכנה באפליקציה. האימונים כבר בשעון. שבוע מוצלח! 💪',
+  'Ready': 'מוכן',
+  'No quality workout': 'אין אימון איכות',
+  'No workouts this week': 'אין אימונים השבוע',
   'Sent to': 'נשלח אל',
   '{checked} of {total} checked': '{checked} מתוך {total} מסומנים',
   'Phone notification': 'התראה לטלפון',

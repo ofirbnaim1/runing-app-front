@@ -85,7 +85,7 @@ export function AssignFlowDate({
             <tr>
               <th>{t('Athlete')}</th>
               {days.map((date) => <th key={date} className={cn(date === today && 'is-today')}>{shortDay(date)}</th>)}
-              <th>{t('Check')}</th>
+              <th>{t('Day check')}</th>
             </tr>
           </thead>
           <tbody>
@@ -195,7 +195,7 @@ export function AssignFlowDate({
           </button>
           <button type="button" className="g-btn g-btn-accent" disabled={saving || placed.length === 0} onClick={() => onSave(false)} data-testid="assign-flow-save">
             {saving ? <Loader2 size={14} className="animate-spin" /> : null}
-            {tn(placed.length, 'Schedule for {count} athlete', 'Schedule for {count} athletes')}
+            {tn(placed.length, 'Assign to {count} athlete', 'Assign to {count} athletes')}
             <ChevronLeft size={16} />
           </button>
         </div>

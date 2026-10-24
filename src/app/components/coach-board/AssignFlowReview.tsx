@@ -323,7 +323,7 @@ export function AssignFlowReview({
               <b>{athlete.name}</b>
               {badge ? <span className="g-af-adjusted">{t('Adjusted')} · {badge}</span> : null}
               {heavy ? (
-                <span className="g-af-warn-chip"><AlertTriangle size={12} />{t('Already {count} quality workouts this week', { count: quality.planned })}</span>
+                <span className="g-af-warn-chip"><AlertTriangle size={12} />{tn(quality.planned, 'Already {count} quality workout this week', 'Already {count} quality workouts this week')}</span>
               ) : null}
             </div>
             <div className="g-af-athlete-meta">
