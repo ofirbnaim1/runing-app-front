@@ -1,7 +1,7 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { ltr, t, tk } from '../../i18n/i18n.ts';
 import { classifyStepIntensity, VDOT_ZONE_BY_TARGET, type StepIntensity } from '../planning/builder-structure.ts';
-import { compactExtent } from '../planning/structure-motif.ts';
+import { compactExtent, isStrideRepetition } from '../planning/structure-motif.ts';
 import { formatVdotAdjustment, formatVdotTargetLabel, parseVdotTarget, vdotIntensityPercent } from '../planning/vdot-targets.ts';
 import { formatCoachTargetDisplay } from '../planning/workout-step-utils.ts';
 
@@ -9,11 +9,12 @@ import { formatCoachTargetDisplay } from '../planning/workout-step-utils.ts';
 // board Library shows it as a table (part · segment · repeats · VDOT target · intensity), and every
 // row shows it as one recipe line ("Warm-up 2 km · 5×1.50 km @T · Recovery 90″ · Cool-down 2 km").
 
-export type RecipePart = 'warmup' | 'main' | 'run' | 'recovery' | 'cooldown';
+export type RecipePart = 'warmup' | 'main' | 'strides' | 'run' | 'recovery' | 'cooldown';
 
 export const RECIPE_PART_LABELS: Readonly<Record<RecipePart, string>> = {
   warmup: tk('Warm-up'),
   main: tk('Main part'),
+  strides: tk('Strides'),
   run: tk('Run'),
   recovery: tk('Rest'),
   cooldown: tk('Cool-down'),
@@ -55,31 +56,35 @@ function targetOf(step: WorkoutStep): { target: string; intensityPercent: string
   return { target: notes ? formatCoachTargetDisplay(notes) : '', intensityPercent: '' };
 }
 
-function partOf(step: WorkoutStep, intensity: StepIntensity): RecipePart {
+/** Strides (a set of runs of 100 m or less) are never the main part, whatever their pace. */
+function partOf(step: WorkoutStep, intensity: StepIntensity, strides = false): RecipePart {
   const kind = stepKind(step);
   if (kind === 'warmup') return 'warmup';
   if (kind === 'cooldown') return 'cooldown';
   if (kind !== 'run') return 'recovery';
+  if (strides) return 'strides';
   return intensity === 'hard' ? 'main' : 'run';
 }
 
-function rowOf(step: WorkoutStep, repeats: number, key: string): RecipeRow {
+function rowOf(step: WorkoutStep, repeats: number, key: string, strides: boolean): RecipeRow {
   const intensity = classifyStepIntensity(step);
-  const part = partOf(step, intensity);
+  const part = partOf(step, intensity, strides);
   return { key, part, segment: compactExtent(step), repeats, ...targetOf(step), intensity, main: part === 'main', step };
 }
 
 /** One row per step; a repeat's steps carry its count. A nested repeat multiplies the counts. */
 export function recipeRows(steps: ReadonlyArray<WorkoutStep> | null | undefined): RecipeRow[] {
   const rows: RecipeRow[] = [];
-  const walk = (list: ReadonlyArray<WorkoutStep>, multiplier: number, prefix: string) => {
+  const walk = (list: ReadonlyArray<WorkoutStep>, multiplier: number, prefix: string, strides: boolean) => {
     list.forEach((step, index) => {
       const key = `${prefix}${step.stepKey || index}`;
-      if (stepKind(step) === 'repeat') walk(step.children ?? [], multiplier * repeatCount(step), `${key}/`);
-      else rows.push(rowOf(step, multiplier, key));
+      if (stepKind(step) === 'repeat') {
+        const children = step.children ?? [];
+        walk(children, multiplier * repeatCount(step), `${key}/`, strides || isStrideRepetition(children as never));
+      } else rows.push(rowOf(step, multiplier, key, strides));
     });
   };
-  walk(steps ?? [], 1, '');
+  walk(steps ?? [], 1, '', false);
   return rows;
 }
 

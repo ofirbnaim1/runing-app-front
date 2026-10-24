@@ -52,3 +52,20 @@ test('recipe line reads the whole workout in one line', () => {
   assert.equal(line, 'Warm-up 2.00 km · 5×(1.50 km @10K −5s · Rest 1:30) · Cool-down 2.00 km');
   assert.equal(recipeLine([]), '');
 });
+
+test('recipe rows: strides (runs of 100 m or less) are their own part, never the main block', () => {
+  const rows = recipeRows([
+    step({ stepType: 'warmup', durationKind: 'time', durationValue: 20, durationUnit: 'minutes' }),
+    step({
+      stepType: 'repeat', repeatCount: 4, children: [
+        step({ durationValue: 100, durationUnit: 'meters', plannedNotes: 'vdot_rep' }),
+        step({ stepType: 'recover', durationKind: 'time', durationValue: 60, durationUnit: 'seconds' }),
+      ],
+    }),
+  ]);
+  assert.deepEqual(rows.map((row) => [row.part, row.repeats, row.main]), [
+    ['warmup', 1, false],
+    ['strides', 4, false],
+    ['recovery', 4, false],
+  ]);
+});
