@@ -132,7 +132,7 @@ export function AthleteWeekSummary({ context, result, active, busy, onApprove }:
         {hasSuggestions || extension ? (
           <button
             type="button"
-            className="relative inline-flex h-6 shrink-0 items-center gap-1 rounded-full border border-g-accent/35 bg-g-accent/15 px-2 t-caption font-semibold text-g-accent transition-colors hover:bg-g-accent/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent disabled:opacity-50 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5 [@media(pointer:coarse)]:after:content-['']"
+            className="relative inline-flex h-5 shrink-0 items-center gap-0.5 rounded-full border border-g-accent/20 px-1.5 t-caption font-medium text-g-accent/85 transition-colors hover:border-g-accent/40 hover:bg-g-accent/10 hover:text-g-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent disabled:opacity-50 [@media(pointer:coarse)]:after:absolute [@media(pointer:coarse)]:after:-inset-2.5 [@media(pointer:coarse)]:after:content-['']"
             disabled={busy}
             onClick={onApprove}
             title={extension
