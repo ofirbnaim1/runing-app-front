@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import * as HoverCard from '@radix-ui/react-hover-card';
 import { AlertTriangle, ChevronLeft, Flag, Plus, RotateCcw, X } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { formatDayLabel } from '../planning/schedule-weeks';
@@ -49,10 +50,71 @@ function PaceChain({ segments }: { segments: readonly RaceSegment[] }) {
   );
 }
 
-export function RaceGhostChip({ plan, athleteName, onClick }: { plan: RaceDayPlan; athleteName: string; onClick: () => void }) {
+/** The name of each split: the default plan's names, or the km of the coach's own splits. */
+function splitLabels(plan: RaceDayPlan, ranges: readonly string[]): string[] {
+  const spec = plan.distance ? RACE_DISTANCES[plan.distance] : null;
+  return plan.segments.map((_, index) =>
+    plan.distance && spec && plan.segments.length === spec.segments.length ? segmentLabel(plan.distance, index, plan.segments.length) : ranges[index] ?? String(index + 1));
+}
+
+/** The hover card of the race ghost: every planned split with its pace and the time at its end. */
+function RaceSplitsPreview({ plan }: { plan: RaceDayPlan }) {
+  const totals = planTotals(plan.segments);
+  const ranges = segmentRanges(plan.segments);
+  const labels = splitLabels(plan, ranges);
+  const named = labels[0] !== ranges[0];
+  const cumulative = cumulativeSeconds(plan.segments);
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="race-splits-preview">
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <span className="block w-full min-w-0 truncate font-semibold text-g-text" title={plan.title}>{plan.title || t('Race-day plan')}</span>
+        <span className="g-num text-sm text-g-text-2">
+          <bdi dir="ltr" style={ltrIsolate}>{formatKm(totals.km)}</bdi> {t('km')} · <bdi dir="ltr" style={ltrIsolate}>{formatDuration(plan.goalSeconds ?? totals.seconds)}</bdi>
+        </span>
+      </div>
+      <div className="max-h-72 overflow-y-auto">
+        <table className="g-lens-table g-chip-parts">
+          <thead>
+            <tr>
+              <th scope="col">{t('Segment')}</th>
+              {named ? <th scope="col">{t('Km')}</th> : null}
+              <th scope="col">{t('Pace')}</th>
+              <th scope="col">{t('Time at the end')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {plan.segments.map((segment, index) => (
+              <tr key={index}>
+                <th scope="row"><bdi className="g-num" dir="ltr" style={ltrIsolate}>{labels[index]}</bdi></th>
+                {named ? <td className="g-num g-muted"><bdi dir="ltr" style={ltrIsolate}>{ranges[index]}</bdi></td> : null}
+                <td className="g-num font-semibold text-g-text"><bdi dir="ltr" style={ltrIsolate}>{formatPace(segment.paceSeconds)}</bdi></td>
+                <td className="g-num g-muted"><bdi dir="ltr" style={ltrIsolate}>{formatDuration(cumulative[index] ?? 0)}</bdi></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {plan.warmup.enabled ? (
+        <span className="g-small g-muted">
+          {t('+ warm-up {km} km', { km: formatKm(plan.warmup.km) })}
+          {plan.warmup.strides > 0 ? <> · <bdi dir="ltr" style={ltrIsolate}>{plan.warmup.strides}×Strides</bdi></> : null}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+export function RaceGhostChip({ plan, athleteName, onClick, preview = false }: {
+  plan: RaceDayPlan;
+  athleteName: string;
+  onClick: () => void;
+  /** The splits on hover (a mouse, while the editor is closed). */
+  preview?: boolean;
+}) {
+  const [hovered, setHovered] = useState(false);
   const totals = planTotals(plan.segments);
   const time = formatDuration(plan.goalSeconds ?? totals.seconds);
-  return (
+  const button = (
     <button
       type="button"
       className="g-ghost-chip flex min-h-11 w-full min-w-0 select-none flex-col items-start gap-0.5 rounded-g-sm px-2 py-1.5 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent"
@@ -74,6 +136,25 @@ export function RaceGhostChip({ plan, athleteName, onClick }: { plan: RaceDayPla
         </span>
       ) : null}
     </button>
+  );
+  return (
+    <HoverCard.Root open={hovered && preview} onOpenChange={setHovered} openDelay={400} closeDelay={80}>
+      <HoverCard.Trigger asChild>
+        <div className="min-w-0">{button}</div>
+      </HoverCard.Trigger>
+      <HoverCard.Portal>
+        <HoverCard.Content
+          side="bottom"
+          align="center"
+          sideOffset={8}
+          collisionPadding={12}
+          dir="rtl"
+          className="g-solid z-[65] w-72 max-w-[calc(100vw-1.5rem)] rounded-g-md border border-g-hair p-3 shadow-lg"
+        >
+          <RaceSplitsPreview plan={plan} />
+        </HoverCard.Content>
+      </HoverCard.Portal>
+    </HoverCard.Root>
   );
 }
 

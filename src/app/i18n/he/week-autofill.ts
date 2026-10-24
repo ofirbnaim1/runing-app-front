@@ -168,6 +168,7 @@ export const weekAutofillHe: Dictionary = {
   '{distance} + {meters} m for the course': '{distance} + {meters} מ׳ עודף מסלול',
   'Segment': 'מקטע',
   'Km': 'ק"מ',
+  'Time at the end': 'זמן מצטבר',
   'Average': 'ממוצע',
   'Meets the goal': 'תואם ליעד',
   'Slower than the goal by {amount}': 'איטי מהיעד ב־{amount}',
