@@ -10,7 +10,13 @@ const parts = read('src/app/components/coach-board/WeekAutofillParts.tsx');
 const sheet = read('src/app/components/coach-board/WeeklyTargetsSheet.tsx');
 const hook = read('src/app/components/coach-board/useWeekAutofill.ts');
 const coach = read('src/app/api/coach.ts');
-const newFiles = { parts, sheet, hook, view: read('src/app/components/coach-board/week-autofill-view.ts') };
+const panel = read('src/app/components/coach-board/SuggestionsPanel.tsx');
+const library = read('src/app/components/coach-board/BoardLibraryPanel.tsx');
+const newFiles = {
+  parts, sheet, hook, panel,
+  view: read('src/app/components/coach-board/week-autofill-view.ts'),
+  panelModel: read('src/app/components/coach-board/suggestions-panel.ts'),
+};
 
 test('the API wrappers use the contract endpoints and the optional weekStart', () => {
   assert.match(coach, /apiClient\.get<WeekAutofillContextResponse>\('\/api\/coach\/week-autofill\/context'/);
@@ -53,19 +59,41 @@ test('a ghost chip drags to another day of the same athlete and locks there', ()
   assert.match(read('src/app/components/coach-board/board-drop.ts'), /kind: 'ghost'/);
 });
 
-test('approval: per row, per group or all, one call, a toast with Undo through the batch cancel', () => {
+test('approval: per row, per card or the selected cards, one call, a toast with Undo through the batch cancel', () => {
   assert.match(board, /autofill\.approve\(\[row\.athleteId\]\)/);
-  assert.match(board, /autofill\.approve\(autofillSummary\.approvable\.map/);
-  assert.match(board, /groupScope=\{Boolean\(groupId\)\}/);
-  assert.match(parts, /t\('Approve group'\) : t\('Approve all suggestions'\)/);
-  assert.match(parts, /t\('Cancel suggestions'\)/);
+  assert.match(panel, /autofill\.approve\(\[card\.athleteId\]\)/);
+  assert.match(panel, /autofill\.approve\(selected\)/);
+  assert.match(panel, /t\('Approve selected \(\{count\}\)'/);
+  // The old sticky approve bar is gone: the suggestions tab replaces it.
+  assert.doesNotMatch(board, /ApproveBar|approve-all/);
+  assert.doesNotMatch(parts, /export function ApproveBar/);
   assert.match(hook, /await applyWeekAutofill\(\{/);
   assert.match(hook, /replaceAssignmentIds: replaceAssignmentIds\.length > 0 \? replaceAssignmentIds : undefined/);
   assert.match(hook, /await cancelAssignmentBatch\(\{ \.\.\.owner, assignmentBatchId: batchId \}\)/);
   assert.match(hook, /if \(batchId\) await undoApproval\(batchId, createdIds\)/);
-  // The bar is a GlassCard, and a warned athlete is left out of approve-all.
-  assert.match(parts, /<GlassCard[\s\S]*data-testid="approve-bar"/);
-  assert.match(read('src/app/components/coach-board/week-autofill-view.ts'), /warnings\.length === 0/);
+  // A warned athlete starts unselected (select-all includes them).
+  assert.match(newFiles.panelModel, /return card\.hasWork && !card\.warned;/);
+});
+
+test('the suggestions tab: always beside the Library, on the rail with a count, and a bottom sheet on a phone', () => {
+  assert.match(library, /role="tablist"/);
+  assert.match(library, /data-testid="coach-board-suggestions-rail"/);
+  // Always there, for any week the board shows (no weekly push).
+  assert.match(board, /suggestions=\{\{\s*count: suggestionCount/);
+  assert.match(board, /data-testid="suggestions-sheet"/);
+  assert.match(board, /<SuggestionsPanel autofill=\{autofill\} rows=\{visibleRows\} compact \/>/);
+});
+
+test('rejections: the week, one day (also from the ghost chip), restore, and the board highlights', () => {
+  assert.match(panel, /autofill\.rejectWeeks\(\[card\.athleteId\]\)/);
+  assert.match(panel, /autofill\.rejectWeeks\(selected\)/);
+  assert.match(panel, /autofill\.rejectDay\(card\.athleteId, date\)/);
+  assert.match(panel, /autofill\.restoreRejections\(card\.athleteId\)/);
+  assert.match(board, /data-testid="ghost-reject"/);
+  assert.match(board, /autofill\.rejectDay\(cell\.athleteId, cell\.date\)/);
+  assert.match(board, /pointAtCard\(cell\.athleteId\)/);
+  assert.match(board, /onHoverAthlete=\{setHoveredAthleteId\}/);
+  assert.match(hook, /saveWeekAutofillSettings/);
 });
 
 test('a gap under 5 km: the row offers to lengthen one run, a content edit that also updates the watch, with Undo', () => {
@@ -77,10 +105,10 @@ test('a gap under 5 km: the row offers to lengthen one run, a content edit that 
   assert.match(read('src/app/components/coach-board/week-autofill-view.ts'), /results\.filter\(\(item\) => item\.suggestions\.length > 0\)/);
 });
 
-test('the phone approves per athlete and for all next to the Garmin send', () => {
+test('the phone approves per athlete and opens the suggestions next to the Garmin send', () => {
   assert.match(dayFirst, /<AthleteWeekSummary\s+compact/);
   assert.match(parts, /compact \? t\('Approve week'\) : t\('Approve'\)/);
-  assert.match(board, /footer=\{\(\s*<div className="flex w-full min-w-0 flex-col gap-2">[\s\S]*<GarminBulkSend/);
+  assert.match(board, /footer=\{\(\s*<div className="flex w-full min-w-0 flex-col gap-2">[\s\S]*data-testid="open-suggestions-sheet"[\s\S]*<GarminBulkSend/);
   assert.match(dayFirst, /data-testid="day-ghosts"/);
 });
 

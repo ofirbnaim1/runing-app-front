@@ -96,11 +96,11 @@ test('the prefixes dialog accepts a swap, refuses duplicates and short codes, an
 });
 
 test('the new types are listed, hideable and recognised by their prefix; old 3-letter codes keep their type', () => {
-  assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).length, 15);
+  assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).length, 13);
   assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).includes('runwalk'), true);
-  assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).includes('marathon_pace'), true);
+  assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).includes('marathon_pace' as never), false);
   assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).includes('other' as never), false);
-  assert.equal(templateWorkoutType({ name: 'x', code: 'MPCE·3×5K·15.0KM' }), 'marathon_pace');
+  assert.equal(templateWorkoutType({ name: 'x', code: 'MPCE·3×5K·15.0KM' }), 'tempo');
   assert.equal(templateWorkoutType({ name: 'x', code: 'RNWK·8×(1m+2mW)' }), 'runwalk');
   assert.equal(templateWorkoutType({ name: 'x', code: 'THR · 3×10′' }), 'tempo');
   assert.equal(templateWorkoutType({ name: 'x', code: 'TMP · 40′' }), 'tempo');

@@ -1,6 +1,7 @@
 // The segments card as a rep ladder (approved sketch E4, 2026-10-21): one neutral summary line for the main part,
 // a row per work segment with its number, its planned length and a dot placed against that segment's own target, the
 // fast side on the left (sketch R4); a row opens to its km laps and the rest after it; warm-up and cool-down sit below.
+import type { WorkoutPlannedVsActualDto } from '../../../api/contracts.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 import { paceClock } from '../../../utils/workoutReview.ts';
 import { t } from '../../../i18n/i18n.ts';
@@ -14,6 +15,12 @@ const OUTSIDE_FULL = 20;
 const ONE_SIDED_SPAN = 30;
 
 const finite = (value: number | null | undefined): value is number => typeof value === 'number' && Number.isFinite(value);
+
+/** Metres for a pace sum: from the server's pace (measured lap distance), since actualDistanceKm is rounded to 10 m. */
+const paceMeters = (block: StepBlock): number =>
+  finite(block.actualPaceSeconds) && block.actualPaceSeconds > 0 && finite(block.actualTimeSeconds) && block.actualTimeSeconds > 0
+    ? (block.actualTimeSeconds / block.actualPaceSeconds) * 1000
+    : (block.actualDistanceKm ?? 0) * 1000;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
 /**
@@ -106,6 +113,32 @@ export function endBlocks(blocks: ReadonlyArray<StepBlock>): StepBlock[] {
   return blocks.some((block) => block.kind === 'work') ? blocks.filter((block) => block.kind === 'warmup' || block.kind === 'cooldown') : [];
 }
 
+export type ExtraRun = { distanceKm: number; paceSeconds: number | null; avgHr: number | null };
+
+/** Under this the laps after the plan are the watch's end-of-activity sliver, not running worth a row. */
+const MIN_EXTRA_KM = 0.1;
+
+/**
+ * Running after the workout ended: the laps the server left unassigned that come after the last lap of the plan
+ * (the athlete kept going after the cool-down). Null when there is none, or it is too short to count.
+ */
+export function extraAfterWorkout(plannedVsActual: Pick<WorkoutPlannedVsActualDto, 'groups' | 'unassignedActualLaps'> | null | undefined): ExtraRun | null {
+  const planLaps = (plannedVsActual?.groups ?? []).flatMap((group) => group.actualLaps ?? []);
+  if (planLaps.length === 0) return null;
+  const lastPlanLap = Math.max(...planLaps.map((lap) => lap.lapIndex));
+  const laps = (plannedVsActual?.unassignedActualLaps ?? []).filter((lap) => lap.lapIndex > lastPlanLap);
+  const distanceKm = laps.reduce((sum, lap) => sum + (lap.distanceKm > 0 ? lap.distanceKm : 0), 0);
+  if (distanceKm < MIN_EXTRA_KM) return null;
+  const seconds = laps.reduce((sum, lap) => sum + (lap.timeSeconds > 0 ? lap.timeSeconds : 0), 0);
+  const timed = laps.filter((lap) => lap.avgHr > 0 && lap.timeSeconds > 0);
+  const hrSeconds = timed.reduce((sum, lap) => sum + lap.timeSeconds, 0);
+  return {
+    distanceKm: Math.round(distanceKm * 100) / 100,
+    paceSeconds: seconds > 0 ? seconds / distanceKm : null,
+    avgHr: hrSeconds > 0 ? Math.round(timed.reduce((sum, lap) => sum + lap.avgHr * lap.timeSeconds, 0) / hrSeconds) : null,
+  };
+}
+
 export function ladderSummary(ladder: ReadonlyArray<StepBlock>): LadderSummary {
   const lengths = new Set(ladder.map(plannedLengthLabel));
   const name = ladder.length > 1 && lengths.size === 1 ? plannedLengthLabel(ladder[0]) : '';
@@ -113,12 +146,13 @@ export function ladderSummary(ladder: ReadonlyArray<StepBlock>): LadderSummary {
   const inRange = judged.filter((block) => block.status === 'in_range' && !block.partial).length;
   const run = ladder.filter((block) => finite(block.actualDistanceKm) && block.actualDistanceKm > 0);
   const meters = run.reduce((sum, block) => sum + (block.actualDistanceKm ?? 0) * 1000, 0);
+  const pacedMeters = run.reduce((sum, block) => sum + paceMeters(block), 0);
   const seconds = run.every((block) => finite(block.actualTimeSeconds)) ? run.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0) : null;
   return {
     name,
     hits: judged.length > 0 ? `${inRange}/${judged.length}` : '',
     distanceKm: run.length > 0 ? meters / 1000 : null,
-    avgPace: meters > 0 && seconds != null && seconds > 0 ? paceClock(seconds / (meters / 1000)) : '',
+    avgPace: pacedMeters > 0 && seconds != null && seconds > 0 ? paceClock(seconds / (pacedMeters / 1000)) : '',
   };
 }
 
@@ -219,7 +253,7 @@ export function setPartsLabel(blocks: ReadonlyArray<StepBlock>): string {
 /** A group row's pace (total time over total distance) and heart rate (weighted by time); null when unknown. */
 export function setStats(blocks: ReadonlyArray<StepBlock>, hrOf: (block: StepBlock) => number | null): { paceSeconds: number | null; hr: number | null } {
   const run = blocks.filter((block) => block.status !== 'not_run' && finite(block.actualDistanceKm) && block.actualDistanceKm > 0 && finite(block.actualTimeSeconds));
-  const meters = run.reduce((sum, block) => sum + (block.actualDistanceKm ?? 0) * 1000, 0);
+  const meters = run.reduce((sum, block) => sum + paceMeters(block), 0);
   const seconds = run.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0);
   const withHr = run.filter((block) => finite(hrOf(block)));
   const hrSeconds = withHr.reduce((sum, block) => sum + (block.actualTimeSeconds ?? 0), 0);

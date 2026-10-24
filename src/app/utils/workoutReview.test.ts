@@ -15,6 +15,7 @@ import {
   isProgressionRun,
   mainSegmentBadge,
   reviewGrade,
+  lapSegmentKms,
   splitSegmentKms,
   zoneOfHr,
 } from './workoutReview.ts';
@@ -211,4 +212,20 @@ test('zones, Z4+ time and default selection', () => {
   assert.equal(zoneOfHr(100, zones), 1);
   assert.deepEqual(hardZoneTime([60, 60, 80, 600, 200]), { seconds: 800, percent: 80 });
   assert.equal(defaultSelectedStep(reps([-3, 0, 6], [232, 236, 246])), 5);
+});
+
+test('segment kms come from the watch km laps when the step has them, as Garmin shows them', () => {
+  const lap = (lapIndex: number, distanceKm: number, timeSeconds: number, avgPace: string, avgHr = 150) =>
+    ({ lapIndex, distanceKm, time: '', timeSeconds, avgHr, avgPace, workoutStepIndex: 0, lapTrigger: 'distance', intensity: 'active' });
+  // Yuval's LSD km 6: the watch lap is 6:06 although the km had a 185 s stop in it; a 10 m session-end lap is dropped.
+  const kms = lapSegmentKms([lap(0, 1, 396, '6:36'), lap(1, 1, 366, '6:06', 148), lap(2, 0.45, 171, '6:20'), lap(3, 0.01, 2, '3:20')]);
+  assert.deepEqual(kms?.map((k) => [k.index, k.distanceMeters, k.timeSeconds, k.paceSeconds, k.avgHr]), [
+    [1, 1000, 396, 396, 150],
+    [2, 1000, 366, 366, 148],
+    [3, 450, 171, 380, 150],
+  ]);
+  // Not km laps (manual 2 km laps, or one lap for the whole step): null, so the stream's km are used.
+  assert.equal(lapSegmentKms([lap(0, 2, 600, '5:00'), lap(1, 2, 600, '5:00')]), null);
+  assert.equal(lapSegmentKms([lap(0, 20, 7443, '6:12')]), null);
+  assert.equal(lapSegmentKms(undefined), null);
 });

@@ -366,3 +366,19 @@ test('pace text parses to seconds', () => {
   assert.equal(parsePaceInput('5:75'), null);
   assert.equal(parsePaceInput('abc'), null);
 });
+
+test('a rejected day drops only its run: the other runs stay as they were and its km are not redistributed', () => {
+  const assignments = [quality(1, 10), quality(3, 8)];
+  const base = computeWeekAutofill({ athlete: athlete({ targetKm: 60, restDays: [5] }), assignments, weekStart: WEEK, today: WEEK });
+  const rejected = computeWeekAutofill({ athlete: athlete({ targetKm: 60, restDays: [5] }), assignments, weekStart: WEEK, today: WEEK, rejectedDates: [day(2)] });
+  const dropped = byDate(base, day(2));
+  assert.equal(dropped.length, 1);
+  assert.deepEqual(rejected.suggestions.map((item) => [item.date, item.km]), base.suggestions.filter((item) => item.date !== day(2)).map((item) => [item.date, item.km]));
+  assert.equal(total(rejected), total(base) - dropped[0].km);
+  // Every suggestion rejected: no "cannot place" warning and no extension offer.
+  const all = computeWeekAutofill({ athlete: athlete({ targetKm: 60, restDays: [5] }), assignments, weekStart: WEEK, today: WEEK, rejectedDates: [0, 2, 4, 6].map(day) });
+  assert.equal(all.suggestions.length, 0);
+  assert.equal(all.status, 'no_gap');
+  assert.deepEqual(all.warnings, []);
+  assert.equal(all.extension, null);
+});

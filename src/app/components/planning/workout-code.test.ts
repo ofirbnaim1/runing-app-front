@@ -39,12 +39,12 @@ const repeat = (count: number, children: WorkoutStep[]) => step({ stepType: 'rep
 
 test('prefixes are four letters, one per type', () => {
   const expected: Record<string, string> = {
-    runwalk: 'RNWK', easy: 'EASY', recovery: 'RCVR', long: 'LONG', marathon_pace: 'MPCE', half_marathon: 'HALF', tempo: 'TMPO', repetitions: 'REPS',
+    runwalk: 'RNWK', easy: 'EASY', recovery: 'RCVR', long: 'LONG', tempo: 'TMPO', repetitions: 'REPS',
     intervals: 'INTV', fartlek: 'FRTK', progression: 'PROG', hills: 'HILL', strides: 'STRD', test: 'TEST', race: 'RACE',
   };
   assert.deepEqual([...WORKOUT_TYPE_VALUES].sort(), Object.keys(expected).sort());
   for (const [type, prefix] of Object.entries(expected)) assert.equal(workoutTypePrefix(type), prefix);
-  assert.equal(new Set(Object.values(expected)).size, 15);
+  assert.equal(new Set(Object.values(expected)).size, 13);
   // "other" is legacy: it is not offered and has no prefix of its own.
   assert.equal((WORKOUT_TYPE_VALUES as readonly string[]).includes('other'), false);
   assert.equal(workoutTypePrefix('other'), '');
@@ -160,10 +160,10 @@ test('names are recognised in English and Hebrew', () => {
   assert.equal(inferWorkoutTypeFromName('Easy 45'), 'easy');
   assert.equal(inferWorkoutTypeFromName('Run/Walk 8x1'), 'runwalk');
   assert.equal(inferWorkoutTypeFromName('ריצה-הליכה'), 'runwalk');
-  assert.equal(inferWorkoutTypeFromName('Marathon pace 3x5K'), 'marathon_pace');
-  assert.equal(inferWorkoutTypeFromName('Half marathon pace 2x5K'), 'half_marathon');
-  assert.equal(inferWorkoutTypeFromName('קצב חצי מרתון'), 'half_marathon');
-  assert.equal(inferWorkoutTypeFromName('קצב מרתון 10 ק"מ'), 'marathon_pace');
+  assert.equal(inferWorkoutTypeFromName('Marathon pace 3x5K'), 'tempo');
+  assert.equal(inferWorkoutTypeFromName('Half marathon pace 2x5K'), 'tempo');
+  assert.equal(inferWorkoutTypeFromName('קצב חצי מרתון'), 'tempo');
+  assert.equal(inferWorkoutTypeFromName('קצב מרתון 10 ק"מ'), 'tempo');
   assert.equal(inferWorkoutTypeFromName('Marathon'), 'race');
   assert.equal(inferWorkoutTypeFromName('Morning'), null);
   assert.equal(inferWorkoutTypeFromName(''), null);

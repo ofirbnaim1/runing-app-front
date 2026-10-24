@@ -96,3 +96,18 @@ test('"other" workouts keep their folder', () => {
   assert.equal(row.folderId, 'mine');
   assert.equal(row.changes.folder, false);
 });
+
+test('marathon and half-marathon pace work becomes tempo, or a long run when it finishes a long easy run', () => {
+  const km = (value: number, plannedNotes = '', stepType = 'run') => step({ stepType, durationValue: value, durationUnit: 'km', plannedNotes });
+  const tempoMp = template({ workoutType: 'marathon_pace', code: 'MPCE·16K', steps: [km(3, '', 'warmup'), km(16, 'vdot_marathon'), km(2, '', 'cooldown')] });
+  const longMp = template({ workoutType: 'marathon_pace', steps: [km(18, 'vdot_easy'), km(6, 'vdot_marathon')] });
+  const blocksMp = template({ code: 'MPCE·3×(5K+1K)', steps: [km(8, '', 'warmup'), repeat(3, [km(5, 'vdot_marathon'), km(1, '', 'recover')]), km(3, '', 'cooldown')] });
+  const halfReps = template({ workoutType: 'half_marathon', steps: [km(3, '', 'warmup'), repeat(2, [km(6, 'vdot_half'), minutes(3, '', 'recover')]), km(2, '', 'cooldown')] });
+  assert.equal(organizedType(tempoMp), 'tempo');
+  assert.equal(organizedType(longMp), 'long');
+  assert.equal(organizedType(blocksMp), 'long');
+  assert.equal(organizedType(halfReps), 'tempo');
+
+  const rows = planLibraryOrganize([tempoMp, longMp, halfReps], [], (type) => type);
+  assert.deepEqual(rows.map((row) => row.code), ['TMPO·16K@M·21.0KM', 'LONG·18K›6K@M·24.0KM', 'TMPO·2×(6K+3m)@HM·~17.0KM']);
+});
