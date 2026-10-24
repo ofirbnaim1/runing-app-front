@@ -128,6 +128,20 @@ test('R1: unplanned runs count and cancelled assignments do not', () => {
   assert.equal(total(result), 50);
 });
 
+test('board line: quality runs counted, done = completed or partial, autofill and cancelled runs left out', () => {
+  const result = run({
+    assignments: [
+      quality(0, 10, { executionStatus: 'completed' }),
+      quality(2, 8, { executionStatus: 'partial' }),
+      quality(4, 12),
+      quality(1, 6, { origin: 'week_autofill', executionStatus: 'completed' }),
+      quality(3, 9, { status: 'cancelled' }),
+    ],
+  });
+  assert.equal(result.qualityCount, 3);
+  assert.equal(result.qualityDoneCount, 2);
+});
+
 test('no target means nothing is suggested', () => {
   const result = run({ athlete: { targetKm: null } });
   assert.equal(result.status, 'no_target');

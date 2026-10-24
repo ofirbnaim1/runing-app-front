@@ -81,6 +81,9 @@ export type AutofillResult = {
   targetKm: number | null;
   /** Σ km of live assignments that are not autofill runs (the "quality" part of the week). */
   plannedQualityKm: number;
+  /** Live quality assignments this week, and how many of them were run (completed or partial). */
+  qualityCount: number;
+  qualityDoneCount: number;
   /** Σ km of live assignments already approved from autofill (and not being replaced). */
   plannedAutofillKm: number;
   unplannedKm: number;
@@ -124,6 +127,11 @@ export function isLiveAssignment(assignment: AutofillAssignment): boolean {
   if (assignment.status === 'cancelled') return false;
   const execution = typeof assignment.executionStatus === 'string' ? assignment.executionStatus : '';
   return execution !== 'cancelled' && !assignment.assignedWorkoutId.startsWith('pending:');
+}
+
+/** The athlete ran it: the backend matched an execution, fully or in part. */
+export function isRunAssignment(assignment: AutofillAssignment): boolean {
+  return assignment.executionStatus === 'completed' || assignment.executionStatus === 'partial' || assignment.status === 'completed';
 }
 
 export function isAutofillOrigin(assignment: AutofillAssignment): boolean {
@@ -260,6 +268,8 @@ export function computeWeekAutofill(input: AutofillInput): AutofillResult {
     status: 'ok',
     targetKm,
     plannedQualityKm: round1(plannedQualityKm),
+    qualityCount: live.filter((item) => !isAutofillOrigin(item)).length,
+    qualityDoneCount: live.filter((item) => !isAutofillOrigin(item) && isRunAssignment(item)).length,
     plannedAutofillKm: round1(plannedAutofillKm),
     unplannedKm: round1(unplannedKm),
     suggestedKm: 0,

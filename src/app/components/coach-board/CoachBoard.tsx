@@ -96,7 +96,7 @@ import { canEditAssignmentContent, replaceAssignment as mergeAssignment } from '
 import { liveWorkoutCode } from '../planning/workout-code';
 import { applyQuickEdit, describeQuickEdit, findQuickEdit, nextQuickValue, renameForQuickEdit } from './quick-edit';
 import { useWeekAutofill } from './useWeekAutofill';
-import { AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
+import { AthleteWeekFlags, AthleteWeekSummary, GhostChip, RestBlock, SuggestionEditor } from './WeekAutofillParts';
 import { WeeklyTargetsSheet } from './WeeklyTargetsSheet';
 import { ghostLabel } from './week-autofill-view.ts';
 import { dayIndex } from './week-autofill.ts';
@@ -1189,17 +1189,19 @@ export function CoachBoard({
                     <th scope="row" className={cn('sticky start-0 z-10 w-48 min-w-48 border-t border-g-hair-soft bg-g-bg px-3 py-2 align-top', hoveredAthleteId === row.athleteId ? 'shadow-[inset_0_0_0_2px_var(--g-accent)]' : '')}>
                       <span className="flex min-w-0 items-center gap-1.5">
                         <span className="block min-w-0 truncate text-sm font-semibold text-g-text" title={row.name}>{row.name}</span>
+                        <AthleteWeekFlags
+                          result={autofill.results.get(row.athleteId)}
+                          active={autofill.active}
+                          rebalancing={Boolean(autofill.rebalancing[row.athleteId])}
+                          onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
+                        />
                       </span>
-                      <span className="g-small g-muted g-num">{tn(row.count, '{count} workout', '{count} workouts')}</span>
                       <AthleteWeekSummary
                         context={autofill.contextByAthlete.get(row.athleteId)}
                         result={autofill.results.get(row.athleteId)}
                         active={autofill.active}
                         busy={autofill.busyIds.includes(row.athleteId)}
-                        rebalancing={Boolean(autofill.rebalancing[row.athleteId])}
-                        onSaveTarget={(km) => void autofill.saveTarget(row.athleteId, km)}
                         onApprove={() => void autofill.approve([row.athleteId])}
-                        onToggleRebalance={() => autofill.toggleRebalance(row.athleteId)}
                       />
                     </th>
                     {row.cells.map((cell) => {
