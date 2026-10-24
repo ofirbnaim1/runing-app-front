@@ -1238,6 +1238,7 @@ export function CoachBoard({
                                   setOpenChipId(open ? chip.id : null);
                                   if (open) setLensPick({ kind: 'assignment', id: chip.id });
                                 }}
+                                onSelect={() => setLensPick({ kind: 'assignment', id: chip.id })}
                                 dimmed={draggedId === chip.id || autofill.replacing.has(chip.id)}
                                 isDragging={isActive}
                                 onPointerDown={(event) => {
@@ -1583,6 +1584,8 @@ type BoardChipButtonProps = {
   chip: BoardChip<AssignedWorkout>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** A mouse click: shows the workout in the lens below, without the actions menu. */
+  onSelect: () => void;
   dimmed: boolean;
   isDragging: () => boolean;
   onPointerDown: (event: ReactPointerEvent<HTMLButtonElement>) => void;
@@ -1605,6 +1608,7 @@ function BoardChipButton({
   chip,
   open,
   onOpenChange,
+  onSelect,
   dimmed,
   isDragging,
   onPointerDown,
@@ -1629,16 +1633,16 @@ function BoardChipButton({
     [assignment, pace, steps],
   );
   const type = libraryItemType({ name: assignment.name, workoutType: assignment.workoutType, steps });
-  // Enter and Space open the menu through the trigger's own key handling; a click that follows
-  // such a key press is skipped. Screen-reader clicks (no key press) still open it.
-  const keyToggledRef = useRef(false);
+  // A mouse click (and Enter / Space) shows the workout in the lens; the actions menu opens on a right click
+  // (or the context-menu key / Shift+F10). A touch tap has no right click, so it still opens the menu too.
+  const touchRef = useRef(false);
   const onClick = () => {
     if (consumeDropClick()) return;
-    if (keyToggledRef.current) {
-      keyToggledRef.current = false;
+    if (touchRef.current) {
+      onOpenChange(!open);
       return;
     }
-    onOpenChange(!open);
+    onSelect();
   };
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
@@ -1656,14 +1660,23 @@ function BoardChipButton({
           onPointerDown={(event) => {
             // Keeps the menu from opening on press, so a press can become a drag; a click opens it.
             event.preventDefault();
-            keyToggledRef.current = false;
+            touchRef.current = event.pointerType === 'touch';
             onPointerDown(event);
           }}
           onClick={onClick}
           onKeyDown={(event) => {
-            keyToggledRef.current = event.key === 'Enter' || event.key === ' ';
+            // Keeps the trigger's own Enter / Space from opening the menu (ArrowDown still does).
+            if (event.key !== 'Enter' && event.key !== ' ') return;
+            event.preventDefault();
+            touchRef.current = false;
+            onSelect();
           }}
-          onContextMenu={(event) => event.preventDefault()}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            if (touchRef.current || chip.pending || consumeDropClick()) return;
+            onSelect();
+            onOpenChange(true);
+          }}
         >
           <span className="flex w-full min-w-0 items-center gap-1">
             {chip.movable ? <GripVertical className="h-3 w-3 shrink-0 text-g-muted" aria-hidden="true" /> : null}
