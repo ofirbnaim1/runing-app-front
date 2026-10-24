@@ -1,0 +1,507 @@
+import type { AssignedWorkout, WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
+import { ltr, t } from '../../i18n/i18n.ts';
+import { classifyStepIntensity, VDOT_ZONE_BY_TARGET } from '../planning/builder-structure.ts';
+import { effectiveFolderId, UNFILED_FOLDER_ID, WORKOUT_TYPE_LABELS } from '../planning/library-folders.ts';
+import { compactExtent } from '../planning/structure-motif.ts';
+import { formatVdotTargetValue, MAX_VDOT_OFFSET_SECONDS, parseVdotTarget } from '../planning/vdot-targets.ts';
+import { generateWorkoutCode, normalizeCodeText, WORKOUT_TYPE_VALUES, type WorkoutTypeValue } from '../planning/workout-code.ts';
+import { anchorPace, splitWorkoutParts, type AthletePaceContext } from './athlete-estimate.ts';
+import { isHardType } from './load-warnings.ts';
+import { addDays, isAutofillOrigin, isLiveAssignment, isLongAssignment } from './week-autofill.ts';
+
+// Assign flow (desktop): a full screen in three steps. 1 a workout from the Library (Explorer-style folders,
+// then recipe cards), 2 paces and athletes (one row per athlete, an athlete's own version with ✎), 3 the day
+// (one day for everyone, an athlete's chip dragged to another day). Pure helpers, no React.
+
+// ---- Step 1: folders --------------------------------------------------------------------------------------
+
+export type ExplorerFolder = {
+  id: string;
+  name: string;
+  /** Workouts filed directly in it. */
+  count: number;
+  /** Folders inside it. */
+  folders: number;
+  kind: 'type' | 'mine' | 'unfiled';
+  workoutType?: WorkoutTypeValue;
+};
+
+const sameName = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+
+/** The workout type a folder stands for: a top-level folder named like the type ("Intervals", "אינטרוולים"). */
+export function folderWorkoutType(folder: Pick<WorkoutTemplateFolder, 'name' | 'parentFolderId'>): WorkoutTypeValue | null {
+  if ((folder.parentFolderId ?? '').trim()) return null;
+  const type = WORKOUT_TYPE_VALUES.find((value) => sameName(folder.name, t(WORKOUT_TYPE_LABELS[value])) || sameName(folder.name, WORKOUT_TYPE_LABELS[value]));
+  return type ?? null;
+}
+
+/** The folder a folder sits in; '' at the top level (also when its parent no longer exists). */
+export function parentOf(folder: Pick<WorkoutTemplateFolder, 'parentFolderId'>, ids: ReadonlySet<string>): string {
+  const parent = (folder.parentFolderId ?? '').trim();
+  return parent && ids.has(parent) ? parent : '';
+}
+
+/**
+ * The folders shown inside `parentId` ('' = the Library itself): at the top, "Workout types" (in the type order)
+ * and "My folders" (A–Z, then "No folder" when something is unfiled); inside a folder, its own folders.
+ */
+export function explorerFolders(
+  folders: ReadonlyArray<WorkoutTemplateFolder>,
+  templates: ReadonlyArray<Pick<WorkoutTemplate, 'folderId'>>,
+  parentId = '',
+): { types: ExplorerFolder[]; mine: ExplorerFolder[] } {
+  const ids = new Set(folders.map((folder) => folder.folderId));
+  const counts = new Map<string, number>();
+  templates.forEach((template) => {
+    const id = effectiveFolderId(template, ids);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  });
+  const children = new Map<string, number>();
+  folders.forEach((folder) => {
+    const parent = parentOf(folder, ids);
+    if (parent) children.set(parent, (children.get(parent) ?? 0) + 1);
+  });
+  const shown = folders.filter((folder) => parentOf(folder, ids) === parentId);
+  const toItem = (folder: WorkoutTemplateFolder, kind: ExplorerFolder['kind'], workoutType?: WorkoutTypeValue): ExplorerFolder => ({
+    id: folder.folderId,
+    name: folder.name,
+    count: counts.get(folder.folderId) ?? 0,
+    folders: children.get(folder.folderId) ?? 0,
+    kind,
+    ...(workoutType ? { workoutType } : {}),
+  });
+  const types: ExplorerFolder[] = [];
+  const mine: ExplorerFolder[] = [];
+  shown.forEach((folder) => {
+    const type = parentId ? null : folderWorkoutType(folder);
+    if (type) types.push(toItem(folder, 'type', type));
+    else mine.push(toItem(folder, 'mine'));
+  });
+  types.sort((a, b) => WORKOUT_TYPE_VALUES.indexOf(a.workoutType as never) - WORKOUT_TYPE_VALUES.indexOf(b.workoutType as never));
+  mine.sort((a, b) => a.name.localeCompare(b.name));
+  const unfiled = counts.get(UNFILED_FOLDER_ID) ?? 0;
+  if (!parentId && unfiled > 0) mine.push({ id: UNFILED_FOLDER_ID, name: '', count: unfiled, folders: 0, kind: 'unfiled' });
+  return { types, mine };
+}
+
+/** Library › Intervals › Short reps: the way from the top to `folderId`. */
+export function folderPath(folders: ReadonlyArray<WorkoutTemplateFolder>, folderId: string): WorkoutTemplateFolder[] {
+  const byId = new Map(folders.map((folder) => [folder.folderId, folder]));
+  const path: WorkoutTemplateFolder[] = [];
+  let current = byId.get(folderId);
+  while (current && !path.includes(current)) {
+    path.unshift(current);
+    current = byId.get((current.parentFolderId ?? '').trim());
+  }
+  return path;
+}
+
+// ---- Step 1: recipe cards ------------------------------------------------------------------------------------
+
+export type MainBlock = {
+  /** null for a single block (6 km @T). */
+  repeats: number | null;
+  extent: string;
+  /** "I", "T +5″", a coach's own text; '' when none. */
+  anchor: string;
+  /** "1:30", "2′"; '' without a rest. */
+  rest: string;
+};
+
+export type RecipeCard = {
+  warmup: string;
+  cooldown: string;
+  mains: MainBlock[];
+};
+
+/** "+5″", "−10″", "±0″" for a pace offset, left to right inside Hebrew text. */
+export function offsetText(offset: number): string {
+  if (!offset) return ltr('±0″');
+  return ltr(`${offset > 0 ? '+' : '−'}${Math.abs(Math.round(offset))}″`);
+}
+
+const kindOf = (step: WorkoutStep) => (step.stepType || '').trim().toLowerCase();
+const repeatsOf = (step: WorkoutStep) => Math.max(1, Math.round(Number(step.repeatCount) || 1));
+const isRest = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(kindOf(step));
+
+function anchorOf(step: WorkoutStep): string {
+  const notes = (step.plannedNotes ?? '').trim();
+  const vdot = parseVdotTarget(notes);
+  if (!vdot) return notes && !/^(vdot_)?easy$/i.test(notes) ? notes : '';
+  if (vdot.target === 'vdot_easy' && vdot.percent === 100 && !vdot.offsetSeconds) return '';
+  const code = VDOT_ZONE_BY_TARGET[vdot.target].code;
+  if (vdot.percent !== 100) return ltr(`${code} ${vdot.percent}%`);
+  return vdot.offsetSeconds ? ltr(`${code} ${offsetText(vdot.offsetSeconds)}`) : ltr(code);
+}
+
+function bookend(steps: ReadonlyArray<WorkoutStep>): string {
+  return steps.map((step) => [compactExtent(step), anchorOf(step) ? anchorOf(step) : t('easy')].filter(Boolean).join(' ')).join(' + ');
+}
+
+/** The main part as blocks: each repeat set (8 × 800 m · pace I · rest 1:30), else each running step. */
+export function mainBlocks(steps: ReadonlyArray<WorkoutStep>): MainBlock[] {
+  const blocks: MainBlock[] = [];
+  splitWorkoutParts(steps).main.forEach((step) => {
+    if (kindOf(step) === 'repeat') {
+      const children = step.children ?? [];
+      const work = children.find((child) => kindOf(child) === 'run' && classifyStepIntensity(child) === 'hard')
+        ?? children.find((child) => !isRest(child));
+      const rest = children.find(isRest);
+      if (!work) return;
+      blocks.push({ repeats: repeatsOf(step), extent: compactExtent(work), anchor: anchorOf(work), rest: rest ? compactExtent(rest) : '' });
+    } else if (!isRest(step)) {
+      blocks.push({ repeats: null, extent: compactExtent(step), anchor: anchorOf(step), rest: '' });
+    }
+  });
+  return blocks;
+}
+
+export function recipeCard(steps: ReadonlyArray<WorkoutStep> | null | undefined): RecipeCard {
+  const parts = splitWorkoutParts(steps ?? []);
+  return { warmup: bookend(parts.warmup), cooldown: bookend(parts.cooldown), mains: mainBlocks(steps ?? []) };
+}
+
+/** The pace context a card's "about 58′" uses: the athlete in the middle of the club by threshold pace. */
+export function referencePace(athletes: ReadonlyArray<{ pace?: AthletePaceContext }>): AthletePaceContext {
+  const paced = athletes
+    .map((athlete) => athlete.pace)
+    .filter((pace): pace is AthletePaceContext => Boolean(pace?.anchors))
+    .sort((a, b) => (a.anchors?.threshold ?? 0) - (b.anchors?.threshold ?? 0));
+  return paced[Math.floor(paced.length / 2)] ?? { anchors: null };
+}
+
+export type LastUse = { date: string; athletes: number };
+
+/** When each Library workout was last scheduled, and for how many athletes on that day. */
+export function lastUseByTemplate(assignments: ReadonlyArray<Pick<AssignedWorkout, 'sourceTemplateId' | 'scheduledDate' | 'athleteId' | 'status'>>): Map<string, LastUse> {
+  const days = new Map<string, Map<string, Set<string>>>();
+  assignments.forEach((item) => {
+    if (!item.sourceTemplateId || item.status === 'cancelled') return;
+    const date = item.scheduledDate.slice(0, 10);
+    const byDate = days.get(item.sourceTemplateId) ?? new Map<string, Set<string>>();
+    byDate.set(date, (byDate.get(date) ?? new Set()).add(item.athleteId));
+    days.set(item.sourceTemplateId, byDate);
+  });
+  const result = new Map<string, LastUse>();
+  days.forEach((byDate, templateId) => {
+    const date = [...byDate.keys()].sort().pop() as string;
+    result.set(templateId, { date, athletes: byDate.get(date)?.size ?? 0 });
+  });
+  return result;
+}
+
+/** The club history from the server, overlaid with the board's own assignments (they include what was just scheduled). */
+export function mergeLastUse(history: ReadonlyArray<{ templateId: string; scheduledDate: string; athleteCount: number }>, local: ReadonlyMap<string, LastUse>): Map<string, LastUse> {
+  const result = new Map<string, LastUse>();
+  history.forEach((item) => result.set(item.templateId, { date: item.scheduledDate.slice(0, 10), athletes: item.athleteCount }));
+  local.forEach((use, templateId) => {
+    const known = result.get(templateId);
+    if (!known || use.date > known.date) result.set(templateId, use);
+    else if (use.date === known.date) result.set(templateId, { date: use.date, athletes: Math.max(use.athletes, known.athletes) });
+  });
+  return result;
+}
+
+export type FolderSort = 'recent' | 'volume' | 'name';
+
+/** Recent: last scheduled first, never-scheduled by last edit; volume: the main part's distance; name: A–Z. */
+export function sortTemplates<T extends Pick<WorkoutTemplate, 'templateId' | 'name' | 'updatedAt'>>(
+  items: readonly T[],
+  sort: FolderSort,
+  lastUse: ReadonlyMap<string, LastUse>,
+  mainMeters: (item: T) => number,
+): T[] {
+  const list = [...items];
+  if (sort === 'name') return list.sort((a, b) => normalizeCodeText(a.name).localeCompare(normalizeCodeText(b.name)));
+  if (sort === 'volume') return list.sort((a, b) => mainMeters(b) - mainMeters(a) || a.name.localeCompare(b.name));
+  const key = (item: T) => lastUse.get(item.templateId)?.date ?? '';
+  return list.sort((a, b) => key(b).localeCompare(key(a)) || (b.updatedAt ?? '').localeCompare(a.updatedAt ?? ''));
+}
+
+// ---- Step 2: the athlete line --------------------------------------------------------------------------------
+
+type WeekAssignment = Pick<AssignedWorkout, 'assignedWorkoutId' | 'athleteId' | 'scheduledDate' | 'status' | 'executionStatus' | 'origin' | 'workoutType' | 'code' | 'garminActivityId' | 'completedAt'>;
+
+export type QualityCount = { done: number; planned: number };
+
+/** The quality workouts of the week: Library workouts the coach scheduled (autofill runs left out), and how many are done. */
+export function weekQuality(assignments: ReadonlyArray<WeekAssignment>, athleteId: string, weekStart: string): QualityCount {
+  const end = addDays(weekStart, 6);
+  const mine = assignments.filter((item) => {
+    const date = item.scheduledDate.slice(0, 10);
+    return item.athleteId === athleteId && date >= weekStart && date <= end && isLiveAssignment(item as never) && !isAutofillOrigin(item as never);
+  });
+  return { planned: mine.length, done: mine.filter((item) => Boolean(item.garminActivityId || item.completedAt)).length };
+}
+
+/** From this many quality workouts in the week the row warns (it stays checked; the coach decides). */
+export const QUALITY_WARN_COUNT = 3;
+
+// ---- Step 2: an athlete's own version (✎) --------------------------------------------------------------------
+
+export type EditableValue = { value: number; unit: string };
+
+/** What ✎ can change in a workout; null for a field the workout does not have. */
+export type EditableShape = {
+  repeats: number | null;
+  rep: EditableValue | null;
+  /** The main part's pace target (a VDOT anchor) and its offset; null for a coach's own target. */
+  pace: { target: string; offsetSeconds: number } | null;
+  rest: EditableValue | null;
+  warmup: EditableValue | null;
+  cooldown: EditableValue | null;
+};
+
+export type AdjustmentFields = {
+  repeats: number | null;
+  rep: number | null;
+  paceOffset: number;
+  rest: number | null;
+  warmup: number | null;
+  cooldown: number | null;
+};
+
+function mainRepeat(steps: ReadonlyArray<WorkoutStep>): WorkoutStep | null {
+  return splitWorkoutParts(steps).main.find((step) => kindOf(step) === 'repeat') ?? null;
+}
+
+function workOf(repeat: WorkoutStep | null): WorkoutStep | null {
+  const children = repeat?.children ?? [];
+  return children.find((child) => kindOf(child) === 'run' && classifyStepIntensity(child) === 'hard') ?? children.find((child) => !isRest(child)) ?? null;
+}
+
+const valueOf = (step: WorkoutStep | null | undefined): EditableValue | null => (
+  step && Number(step.durationValue) > 0 && step.durationUnit ? { value: Number(step.durationValue), unit: step.durationUnit } : null
+);
+
+function mainPaceStep(steps: ReadonlyArray<WorkoutStep>): WorkoutStep | null {
+  const repeat = mainRepeat(steps);
+  const work = workOf(repeat);
+  if (work && parseVdotTarget(work.plannedNotes)) return work;
+  return splitWorkoutParts(steps).main.find((step) => kindOf(step) === 'run' && parseVdotTarget(step.plannedNotes)) ?? null;
+}
+
+export function editableShape(steps: ReadonlyArray<WorkoutStep>): EditableShape {
+  const repeat = mainRepeat(steps);
+  const parts = splitWorkoutParts(steps);
+  const paceStep = mainPaceStep(steps);
+  const vdot = paceStep ? parseVdotTarget(paceStep.plannedNotes) : null;
+  return {
+    repeats: repeat ? repeatsOf(repeat) : null,
+    rep: valueOf(workOf(repeat)),
+    pace: vdot && vdot.percent === 100 ? { target: vdot.target, offsetSeconds: vdot.offsetSeconds } : null,
+    rest: valueOf((repeat?.children ?? []).find(isRest)),
+    warmup: valueOf(parts.warmup[0]),
+    cooldown: valueOf(parts.cooldown[0]),
+  };
+}
+
+export function baseFields(shape: EditableShape): AdjustmentFields {
+  return {
+    repeats: shape.repeats,
+    rep: shape.rep?.value ?? null,
+    paceOffset: shape.pace?.offsetSeconds ?? 0,
+    rest: shape.rest?.value ?? null,
+    warmup: shape.warmup?.value ?? null,
+    cooldown: shape.cooldown?.value ?? null,
+  };
+}
+
+/** The ± step of a value in its unit: 100 m, 0.5 km, 15 s, 1 min. */
+export function stepSize(unit: string): number {
+  switch (unit) {
+    case 'meters': return 100;
+    case 'km': return 0.5;
+    case 'seconds': return 15;
+    case 'minutes': return 1;
+    default: return 1;
+  }
+}
+
+export function isSameFields(a: AdjustmentFields, b: AdjustmentFields): boolean {
+  return a.repeats === b.repeats && a.rep === b.rep && a.paceOffset === b.paceOffset && a.rest === b.rest && a.warmup === b.warmup && a.cooldown === b.cooldown;
+}
+
+/** Why a field is invalid ('' when it is fine). */
+export function fieldErrors(fields: AdjustmentFields): Partial<Record<keyof AdjustmentFields, string>> {
+  const errors: Partial<Record<keyof AdjustmentFields, string>> = {};
+  if (fields.repeats != null && (!Number.isInteger(fields.repeats) || fields.repeats < 1 || fields.repeats > 50)) errors.repeats = t('1 to 50 repeats');
+  (['rep', 'rest', 'warmup', 'cooldown'] as const).forEach((key) => {
+    const value = fields[key];
+    if (value != null && !(Number.isFinite(value) && value > 0)) errors[key] = t('A positive value');
+  });
+  if (Math.abs(fields.paceOffset) > MAX_VDOT_OFFSET_SECONDS) errors.paceOffset = t('Up to {seconds}″ from the pace', { seconds: MAX_VDOT_OFFSET_SECONDS });
+  return errors;
+}
+
+/**
+ * The typed pace: "+5" / "-10" / "+5″" is an offset in seconds; "3:33" is a pace, turned into the offset from the
+ * athlete's anchor. null when it cannot be read (or a pace without the athlete's anchor).
+ */
+export function parsePaceInput(text: string, anchorSeconds: number | null): number | null {
+  const value = text.trim().replace(/[″"s]/gi, '').replace(/\s+/g, '');
+  if (/^[+-]?\d{1,2}$/.test(value)) return Number(value);
+  const clock = value.match(/^(\d{1,2}):([0-5]\d)$/);
+  if (clock && anchorSeconds != null && anchorSeconds > 0) return Number(clock[1]) * 60 + Number(clock[2]) - Math.round(anchorSeconds);
+  return null;
+}
+
+/** "+5″ (3:33)": the offset and the athlete's pace with it. */
+export function formatPaceField(offset: number, anchorSeconds: number | null): string {
+  if (anchorSeconds == null || anchorSeconds <= 0) return offsetText(offset);
+  const pace = Math.round(anchorSeconds + offset);
+  return ltr(`${offset ? `${offset > 0 ? '+' : '−'}${Math.abs(offset)}″` : '±0″'} (${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')})`);
+}
+
+/** The athlete's own pace (s/km) of the main part's anchor, before any offset. */
+export function athleteAnchor(shape: EditableShape, pace: AthletePaceContext | undefined): number | null {
+  if (!shape.pace || !pace?.anchors) return null;
+  return anchorPace(pace.anchors, shape.pace.target as never);
+}
+
+const withValue = (step: WorkoutStep, value: number | null): WorkoutStep => (value == null ? step : { ...step, durationValue: value });
+
+/** The workout with the athlete's changes; the Library workout is left as it is. */
+export function applyAdjustment(steps: ReadonlyArray<WorkoutStep>, fields: AdjustmentFields): WorkoutStep[] {
+  const shape = editableShape(steps);
+  const repeat = mainRepeat(steps);
+  const work = workOf(repeat);
+  const paceStep = mainPaceStep(steps);
+  const parts = splitWorkoutParts(steps);
+  const firstWarmup = parts.warmup[0];
+  const firstCooldown = parts.cooldown[0];
+  const repace = (step: WorkoutStep): WorkoutStep => {
+    if (!shape.pace || fields.paceOffset === shape.pace.offsetSeconds) return step;
+    const vdot = parseVdotTarget(step.plannedNotes);
+    if (!vdot || vdot.target !== shape.pace.target || vdot.percent !== 100) return step;
+    return { ...step, plannedNotes: formatVdotTargetValue(vdot.target, fields.paceOffset) };
+  };
+  const mapStep = (step: WorkoutStep): WorkoutStep => {
+    if (step === firstWarmup) return withValue(step, fields.warmup);
+    if (step === firstCooldown) return withValue(step, fields.cooldown);
+    if (step === repeat) {
+      const restStep = (step.children ?? []).find(isRest);
+      return {
+        ...step,
+        repeatCount: fields.repeats ?? step.repeatCount,
+        children: (step.children ?? []).map((child) => {
+          if (child === work) return repace(withValue(child, fields.rep));
+          if (child === restStep) return withValue(child, fields.rest);
+          return repace(child);
+        }),
+      };
+    }
+    if (step === paceStep || kindOf(step) === 'run') return repace(step);
+    return step;
+  };
+  return steps.map(mapStep);
+}
+
+const extentOf = (value: EditableValue, durationValue: number | null) => compactExtent({ durationValue, durationUnit: value.unit, advancementType: 'automatic' } as never);
+
+/** "6×800 · +5″": what differs from the Library workout, for the "Adjusted" badge. */
+export function describeAdjustment(shape: EditableShape, fields: AdjustmentFields): string {
+  const base = baseFields(shape);
+  const parts: string[] = [];
+  if (fields.repeats !== base.repeats || fields.rep !== base.rep) {
+    const rep = shape.rep ? extentOf(shape.rep, fields.rep) : '';
+    parts.push(ltr(`${fields.repeats ?? ''}×${rep}`.replace(/^×/, '')));
+  }
+  if (fields.paceOffset !== base.paceOffset) parts.push(offsetText(fields.paceOffset));
+  if (fields.rest !== base.rest && shape.rest) parts.push(t('rest {value}', { value: extentOf(shape.rest, fields.rest) }));
+  if (fields.warmup !== base.warmup && shape.warmup) parts.push(t('warm-up {value}', { value: extentOf(shape.warmup, fields.warmup) }));
+  if (fields.cooldown !== base.cooldown && shape.cooldown) parts.push(t('cool-down {value}', { value: extentOf(shape.cooldown, fields.cooldown) }));
+  return parts.join(' · ');
+}
+
+/** The athlete's copy keeps the Library name with the new repeat count ("Intervals 8×800" → "Intervals 6×800"). */
+export function adjustedName(name: string, shape: EditableShape, fields: AdjustmentFields): string {
+  if (shape.repeats == null || fields.repeats == null || fields.repeats === shape.repeats) return name;
+  const pattern = new RegExp(`(^|[^\\d])${shape.repeats}(\\s*[×x*])`);
+  return pattern.test(name) ? name.replace(pattern, `$1${fields.repeats}$2`) : name;
+}
+
+export function adjustedCode(template: Pick<WorkoutTemplate, 'workoutType' | 'name'>, steps: ReadonlyArray<WorkoutStep>): string {
+  return generateWorkoutCode(template.workoutType, steps, template.name);
+}
+
+// ---- Step 3: the day ---------------------------------------------------------------------------------------
+
+export type DayCheck = { tone: 'ok' | 'warn' | 'none'; label: string };
+
+type DayAssignment = Pick<AssignedWorkout, 'assignedWorkoutId' | 'scheduledDate' | 'status' | 'executionStatus' | 'origin' | 'workoutType' | 'code'>;
+
+/** "⚠ A day before LONG (Fri)", "⚠ Quality the day after", "✓ No quality next to it"; none without a day. */
+export function dayCheck(date: string, workoutType: string | null | undefined, assignments: ReadonlyArray<DayAssignment>, dayLabel: (date: string) => string): DayCheck {
+  if (!date) return { tone: 'none', label: '' };
+  if (!isHardType(workoutType)) return { tone: 'ok', label: t('No quality next to it') };
+  const hardOn = (day: string) => assignments.find((item) => item.scheduledDate.slice(0, 10) === day
+    && isLiveAssignment(item as never) && !isAutofillOrigin(item as never)
+    && (isLongAssignment(item as never) || isHardType(item.workoutType)));
+  const before = hardOn(addDays(date, -1));
+  const after = hardOn(addDays(date, 1));
+  const describe = (item: DayAssignment, day: string, kind: 'before' | 'after') => {
+    const tag = isLongAssignment(item as never) ? 'LONG' : (item.code ?? '').split('·')[0].trim() || t('quality');
+    return kind === 'after'
+      ? t('A day before {tag} ({day})', { tag: ltr(tag), day: dayLabel(day) })
+      : t('A day after {tag} ({day})', { tag: ltr(tag), day: dayLabel(day) });
+  };
+  if (after) return { tone: 'warn', label: describe(after, addDays(date, 1), 'after') };
+  if (before) return { tone: 'warn', label: describe(before, addDays(date, -1), 'before') };
+  return { tone: 'ok', label: t('No quality next to it') };
+}
+
+/** The short tag a board chip shows in the week grid: the code's head and block ("TMPO 3x3K"), else the name. */
+export function chipTag(item: Pick<AssignedWorkout, 'code' | 'name'>): string {
+  const parts = (item.code ?? '').split('·').map((part) => part.trim()).filter(Boolean);
+  if (parts.length >= 2) return `${parts[0]} ${parts[1].replace(/@.*$/, '')}`;
+  if (parts.length === 1) return parts[0];
+  return item.name;
+}
+
+// ---- Pending across weeks -----------------------------------------------------------------------------------
+
+export type PendingEntry = { assignedWorkoutId: string; athleteId: string; athleteEmail: string; date: string; name: string; weekStart: string };
+
+export function pendingSummary(entries: ReadonlyArray<PendingEntry>): { count: number; weeks: number; fromDate: string; toDate: string; emails: string[] } {
+  const dates = entries.map((entry) => entry.date).sort();
+  return {
+    count: entries.length,
+    weeks: new Set(entries.map((entry) => entry.weekStart)).size,
+    fromDate: dates[0] ?? '',
+    toDate: dates[dates.length - 1] ?? '',
+    emails: [...new Set(entries.map((entry) => entry.athleteEmail).filter(Boolean))],
+  };
+}
+
+// ---- The plan-ready broadcast --------------------------------------------------------------------------------
+
+export type RosterStatus = 'ready' | 'no_quality' | 'empty';
+
+export type RosterLine = { athleteId: string; name: string; runs: number; km: number; quality: QualityCount; status: RosterStatus };
+
+type RosterAssignment = WeekAssignment & Pick<AssignedWorkout, 'estimatedDistanceMeters'>;
+
+/** One line per athlete: the week's runs, km and quality; an athlete without workouts starts unchecked. */
+export function rosterLines(
+  athletes: ReadonlyArray<{ athleteId: string; name: string }>,
+  assignments: ReadonlyArray<RosterAssignment>,
+  weekStart: string,
+): RosterLine[] {
+  const end = addDays(weekStart, 6);
+  return athletes.map((athlete) => {
+    const runs = assignments.filter((item) => {
+      const date = item.scheduledDate.slice(0, 10);
+      return item.athleteId === athlete.athleteId && date >= weekStart && date <= end && isLiveAssignment(item as never);
+    });
+    const km = Math.round(runs.reduce((sum, item) => sum + (item.estimatedDistanceMeters ?? 0), 0) / 1000);
+    const quality = weekQuality(assignments, athlete.athleteId, weekStart);
+    const status: RosterStatus = runs.length === 0 ? 'empty' : quality.planned === 0 ? 'no_quality' : 'ready';
+    return { athleteId: athlete.athleteId, name: athlete.name, runs: runs.length, km, quality, status };
+  });
+}
+
+/** "The plan for the week of 25–31.10 is ready in the app. The workouts are already on your watch. Have a good week! 💪" */
+export function defaultPlanMessage(range: string): string {
+  return t('The plan for the week of {range} is ready in the app. The workouts are already on your watch. Have a good week! 💪', { range: ltr(range) });
+}

@@ -272,6 +272,8 @@ export const builderHe: Dictionary = {
   'Estimated workout': 'אימון משוער',
   'Workout preview': 'תצוגה מקדימה של האימון',
   'Coach notes': 'הערות המאמן/ת',
+  'Professional tips': 'דגשים מקצועיים',
+  'Only coaches see these tips.': 'הדגשים גלויים למאמנים בלבד.',
   'Planned workout details': 'פרטי האימון המתוכנן',
   'No planned workout steps are available.': 'אין שלבי אימון מתוכננים.',
   'Workout steps': 'שלבי האימון',

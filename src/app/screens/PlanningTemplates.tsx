@@ -773,6 +773,7 @@ export function PlanningTemplates() {
         saveLabel={editing ? t('Save workout') : t('Save to Library')}
         onSave={() => void saveTemplate()}
         paceAthletes={paceAthletes}
+        coachTips={editing?.coachTips}
       />
 
       <ScheduleWorkoutDialog

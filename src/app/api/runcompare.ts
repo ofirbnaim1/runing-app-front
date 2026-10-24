@@ -315,3 +315,9 @@ export async function fetchMyFitness(days?: number) {
   const response = await cachedGet<FitnessResponseDto>('/api/athlete/fitness', days ? { params: { days } } : undefined);
   return response.data;
 }
+
+/** Assign flow: the coach's "the plan for the week is ready" Home card (null when none was sent to this athlete). */
+export async function getAthletePlanReadyCard(weekStart: string) {
+  const response = await apiClient.get<import('./planning-contracts').AthletePlanReadyResponse>('/api/athlete/plan-ready', { params: { weekStart } });
+  return response.data.card;
+}
