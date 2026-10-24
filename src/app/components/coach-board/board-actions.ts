@@ -12,13 +12,22 @@ import { formatDayLabel } from '../planning/schedule-weeks.ts';
 
 type Owner = { clubId: string; coachEmail: string };
 
-export type BoardMenuAction = 'open' | 'replace' | 'move' | 'duplicate' | 'remove';
+export type BoardMenuAction = 'open' | 'replace' | 'move' | 'duplicate' | 'draft' | 'remove';
 
-/** Menu order. A finished or cancelled workout can only be opened. */
-export function availableBoardActions(assignment: Pick<AssignedWorkout, 'status'>, pending: boolean): BoardMenuAction[] {
+/** Menu order. A finished or cancelled workout can only be opened. 'draft' (off Garmin, same day) only for one
+ * already sent (or failed) from today on. */
+export function availableBoardActions(
+  assignment: Pick<AssignedWorkout, 'status'> & Partial<Pick<AssignedWorkout, 'deliveryStatus' | 'scheduledDate'>>,
+  pending: boolean,
+  today = '',
+): BoardMenuAction[] {
   if (pending) return [];
   if ((assignment.status ?? 'assigned') !== 'assigned') return ['open'];
-  return ['open', 'replace', 'move', 'duplicate', 'remove'];
+  const onGarmin = assignment.deliveryStatus === 'sent' || assignment.deliveryStatus === 'failed';
+  const upcoming = (assignment.scheduledDate ?? '').slice(0, 10) >= today;
+  return onGarmin && upcoming
+    ? ['open', 'replace', 'move', 'duplicate', 'draft', 'remove']
+    : ['open', 'replace', 'move', 'duplicate', 'remove'];
 }
 
 /** The content of a Library workout as the body of PUT assignments/{id}/content. */

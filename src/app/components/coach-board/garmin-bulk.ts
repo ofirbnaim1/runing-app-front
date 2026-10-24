@@ -83,6 +83,19 @@ export function groupByAthlete<T extends GarminPendingItem>(items: readonly T[])
   return groups.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** The athletes the coach left checked in the send sheet. Nothing unchecked = send all (no filter);
+ * otherwise only the checked athletes' emails and how many workouts they hold. */
+export function sendSelection<T extends GarminPendingItem>(
+  groups: ReadonlyArray<AthleteSendGroup<T>>,
+  unchecked: ReadonlySet<string>,
+): { emails: string[] | undefined; count: number; athletes: number } {
+  const chosen = groups.filter((group) => !unchecked.has(group.key));
+  const count = chosen.reduce((sum, group) => sum + group.count, 0);
+  if (unchecked.size === 0 || chosen.length === groups.length) return { emails: undefined, count, athletes: chosen.length };
+  const emails = [...new Set(chosen.map((group) => group.email).filter(Boolean))];
+  return { emails, count, athletes: chosen.length };
+}
+
 /** "11/10" (day/month) for an ISO date; '' when unreadable. */
 export function formatShortDate(iso: string): string {
   const match = /^\d{4}-(\d{2})-(\d{2})/.exec(iso || '');

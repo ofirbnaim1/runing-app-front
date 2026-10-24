@@ -4,6 +4,7 @@ import { t, tk } from '../../i18n/i18n.ts';
 import { DropdownMenuItem } from '../ui/dropdown-menu';
 import { canToggleKeySession, getKeySessionMenuLabel, isKeySession } from '../planning/key-session';
 import { availableBoardActions, type BoardMenuAction } from './board-actions';
+import { todayIsoDate } from '../planning/assignment-board';
 import { isAwaitingReview, isPendingId, type BoardChipTone } from './board-grid';
 
 // Shared by the desktop chip and the phone day rows: tone colours, the action menu, the Garmin mark and the
@@ -30,6 +31,7 @@ const ACTION_LABELS: Record<BoardMenuAction, string> = {
   replace: tk('Replace'),
   move: tk('Move to another date'),
   duplicate: tk('Duplicate'),
+  draft: tk('Back to draft (off Garmin)'),
   remove: tk('Remove'),
 };
 
@@ -47,7 +49,7 @@ export function ChipMenuItems({
   onToggleKey: () => void;
   onShowInList: () => void;
 }) {
-  const actions = availableBoardActions(assignment, pending);
+  const actions = availableBoardActions(assignment, pending, todayIsoDate());
   const canToggleKey = !pending && canToggleKeySession(assignment);
   return (
     <>

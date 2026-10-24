@@ -7,6 +7,7 @@ import {
   describeGarminSkipReason,
   formatDateList,
   groupByAthlete,
+  sendSelection,
   groupSkipped,
   mergeSendResponse,
   pendingBadgeCount,
@@ -90,4 +91,12 @@ test('the board header is sticky and carries the Garmin button', () => {
   assert.match(sheet, /previewGarminSendPending/);
   assert.match(sheet, /sendGarminPending/);
   assert.match(sheet, /disabled=\{badge === 0\}/);
+});
+
+test('send selection: all checked sends with no filter, unchecked athletes are left out', () => {
+  const item = (email: string, id: string) => ({ assignedWorkoutId: id, athleteEmail: email, athleteName: email, date: '2026-10-25' });
+  const groups = groupByAthlete([item('a@x', '1'), item('a@x', '2'), item('b@x', '3'), item('c@x', '4')] as never[]);
+  assert.deepEqual(sendSelection(groups, new Set()), { emails: undefined, count: 4, athletes: 3 });
+  assert.deepEqual(sendSelection(groups, new Set(['b@x'])), { emails: ['a@x', 'c@x'], count: 3, athletes: 2 });
+  assert.deepEqual(sendSelection(groups, new Set(['a@x', 'b@x', 'c@x'])), { emails: [], count: 0, athletes: 0 });
 });
