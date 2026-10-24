@@ -74,7 +74,13 @@ export function ChipMenuItems({
 export function GarminChipMark({ assignment }: { assignment: AssignedWorkout }) {
   if ((assignment.status ?? 'assigned') !== 'assigned' || isPendingId(assignment.assignedWorkoutId)) return null;
   if (assignment.deliveryStatus === 'not_sent') {
-    return <CloudUpload className="h-3.5 w-3.5 shrink-0 text-g-muted" aria-label={t('Waiting to be sent to Garmin')} data-garmin-mark="not_sent" />;
+    // A draft: athletes on Garmin do not see it until it is sent.
+    const label = t('Draft · the athlete sees it once it is sent to Garmin');
+    return (
+      <span role="img" aria-label={label} title={label} data-garmin-mark="not_sent" className="inline-flex shrink-0">
+        <CloudUpload className="h-3.5 w-3.5 text-g-muted" aria-hidden />
+      </span>
+    );
   }
   if (assignment.deliveryStatus === 'failed') {
     return <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-missed" aria-label={t('Sending to Garmin failed')} data-garmin-mark="failed" />;
