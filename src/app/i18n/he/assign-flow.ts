@@ -22,8 +22,6 @@ export const assignFlowHe: Dictionary = {
   '{workout} moved to {folder}': '{workout} הועבר ל־{folder}',
   'Enter to save': 'Enter לשמירה',
   'Folder actions': 'פעולות תיקייה',
-  'Selected': 'נבחר',
-  'Selected:': 'נבחר:',
   'Favorite': 'מועדף',
   'pace {anchor}': 'קצב {anchor}',
   'rest {value}': 'מנוחה {value}',
@@ -43,7 +41,8 @@ export const assignFlowHe: Dictionary = {
   'No folders yet. "New folder" starts one.': 'אין עדיין תיקיות. "תיקייה חדשה" פותחת אחת.',
   'No workout matches the search.': 'אין אימון שמתאים לחיפוש.',
   'This folder has no workouts yet.': 'אין עדיין אימונים בתיקייה הזו.',
-  'Double-click a card = select and continue': 'לחיצה כפולה על כרטיס = בחירה והמשך',
+  '↑↓ to browse · double-click or Enter = select and continue': '↑↓ לדפדוף · לחיצה כפולה או Enter = בחירה והמשך',
+  'Choose a workout from the list to see all of it': 'בחרו אימון מהרשימה כדי לראות אותו במלואו',
   'Continue to paces and athletes': 'המשך לקצבים וספורטאים',
   'Double-click opens · right-click or ⋯ to rename and delete · drag a workout onto a folder':
     'לחיצה כפולה פותחת · קליק ימני או ⋯ לשינוי שם ומחיקה · גוררים אימון אל תיקייה',
@@ -59,6 +58,7 @@ export const assignFlowHe: Dictionary = {
 
   // Step 2: paces and athletes
   'easy jog': 'ריצה קלה',
+  'Main part · set {n}': 'חלק מרכזי · סט {n}',
   'Less': 'פחות',
   'More': 'יותר',
   'Type +5, -10 or a pace like 3:33': 'אפשר להקליד +5, ‎-10 או קצב כמו 3:33',

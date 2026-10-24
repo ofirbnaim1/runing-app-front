@@ -203,6 +203,34 @@ export function mainBlocks(steps: ReadonlyArray<WorkoutStep>): MainBlock[] {
   return blocksOf(assignParts(steps).main);
 }
 
+/** Each set of the main part (2 × 1 km, 4 × 400 m, 10′ at 3:50): its running step, rest, count and pace letter. */
+export type MainSet = { step: WorkoutStep; work: WorkoutStep | null; rest: WorkoutStep | null; reps: number; anchor: string };
+
+export function mainSets(steps: ReadonlyArray<WorkoutStep>): MainSet[] {
+  return assignParts(steps).main.flatMap((step): MainSet[] => {
+    if (kindOf(step) === 'repeat') {
+      const children = step.children ?? [];
+      const work = children.find((child) => kindOf(child) === 'run' && classifyStepIntensity(child) === 'hard')
+        ?? children.find((child) => !isRest(child)) ?? null;
+      return [{ step, work, rest: children.find(isRest) ?? null, reps: repeatsOf(step), anchor: work ? anchorOf(work) : '' }];
+    }
+    // A rest between sets is counted in the total, not as a set of its own.
+    return isRest(step) ? [] : [{ step, work: step, rest: null, reps: 1, anchor: anchorOf(step) }];
+  });
+}
+
+/** A fixed colour per pace letter so I, T, M and R read at a glance; a typed pace (3:50) is neutral. */
+export function paceTone(anchor: string): 'e' | 'm' | 't' | 'k' | 'i' | 'r' | 'x' {
+  const letter = anchor.trim().split(/\s/)[0].toUpperCase();
+  if (letter === 'E') return 'e';
+  if (letter === 'M' || letter === 'HM') return 'm';
+  if (letter === 'T') return 't';
+  if (/^\d+K$/.test(letter)) return 'k';
+  if (letter === 'I') return 'i';
+  if (letter === 'R') return 'r';
+  return 'x';
+}
+
 /** The strides sets on one line: 4 × 100 m. */
 export function stridesLine(blocks: ReadonlyArray<MainBlock>): string {
   return blocks.map((block) => `${block.repeats ? `${block.repeats} × ` : ''}${block.extent}`).join(' + ');

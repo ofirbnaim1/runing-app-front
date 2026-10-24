@@ -3,11 +3,12 @@ import { AlertTriangle, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Replace,
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
+import { CoachTipsPreview } from '../planning/CoachTips';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { liveWorkoutCode } from '../planning/workout-code';
 import { compactExtent } from '../planning/structure-motif';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
-import { estimateLeaf, estimatePart, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
+import { estimateLeaf, estimateWorkoutForAthlete, type AthletePaceContext } from './athlete-estimate';
 import { libraryItemType } from './library-search';
 import { WorkoutTypeTag } from './LibraryRecipeCard';
 import {
@@ -20,6 +21,7 @@ import {
   fieldErrors,
   formatPaceField,
   isSameFields,
+  mainSets,
   parsePaceInput,
   QUALITY_WARN_COUNT,
   recipeCard,
@@ -69,31 +71,31 @@ const mmss = (seconds: number | null | undefined) => {
 };
 
 type Cell = { top: string; bottom: string };
-type Row = { warmup: Cell | null; strides: Cell | null; main: Cell | null; rest: Cell | null; cooldown: Cell | null; total: Cell; meters: number | null };
+type SetCells = { work: Cell | null; rest: Cell | null };
+type Row = { warmup: Cell | null; strides: Cell | null; sets: SetCells[]; cooldown: Cell | null; total: Cell; meters: number | null };
+
+const isRestKind = (step: WorkoutStep) => ['rest', 'recover', 'recovery'].includes(kindOf(step));
 
 /** The athlete's numbers for each part: pace over time, the rest's length over its kind, the total. */
 function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext | undefined): Row {
   const context = pace ?? { anchors: null };
   const estimate = estimateWorkoutForAthlete(steps, context);
   const parts = assignParts(steps);
-  const repeat = parts.main.find((step) => kindOf(step) === 'repeat');
-  const work = repeat?.children?.find((child) => !['rest', 'recover', 'recovery'].includes(kindOf(child)));
-  const restStep = repeat?.children?.find((child) => ['rest', 'recover', 'recovery'].includes(kindOf(child)));
-  const stride = parts.strides[0]?.children?.find((child) => !['rest', 'recover', 'recovery'].includes(kindOf(child)));
-  const strideEstimate = stride ? estimateLeaf(stride, context) : null;
+  const leaf = (step: WorkoutStep | null | undefined): Cell | null => {
+    if (!step) return null;
+    const value = estimateLeaf(step, context);
+    return { top: value.pace ? formatPace(value.pace) : '—', bottom: mmss(value.seconds) };
+  };
   const paced = (value: { avgPace: number | null; seconds: number } | null): Cell | null => (value
     ? { top: value.avgPace ? formatPace(value.avgPace) : '—', bottom: mmss(value.seconds) }
     : null);
-  const workEstimate = work ? estimateLeaf(work, context) : null;
   return {
     warmup: paced(estimate.parts.warmup),
-    strides: strideEstimate
-      ? { top: strideEstimate.pace ? formatPace(strideEstimate.pace) : '—', bottom: mmss(strideEstimate.seconds) }
-      : null,
-    main: workEstimate
-      ? { top: workEstimate.pace ? formatPace(workEstimate.pace) : '—', bottom: mmss(workEstimate.seconds) }
-      : paced(estimatePart(parts.main, context)),
-    rest: restStep ? { top: compactExtent(restStep as never) || '—', bottom: kindOf(restStep) === 'rest' ? t('standing') : t('easy jog') } : null,
+    strides: leaf(parts.strides[0]?.children?.find((child) => !isRestKind(child))),
+    sets: mainSets(steps).map((set) => ({
+      work: leaf(set.work),
+      rest: set.rest ? { top: compactExtent(set.rest as never) || '—', bottom: kindOf(set.rest) === 'rest' ? t('standing') : t('easy jog') } : null,
+    })),
     cooldown: paced(estimate.parts.cooldown),
     total: {
       top: estimate.meters ? formatPlannedDistance(estimate.meters / 1000) : '—',
@@ -105,21 +107,22 @@ function reviewRow(steps: ReadonlyArray<WorkoutStep>, pace: AthletePaceContext |
 
 function columnHeads(steps: ReadonlyArray<WorkoutStep>) {
   const parts = assignParts(steps);
-  const repeat = parts.main.find((step) => kindOf(step) === 'repeat');
-  const reps = repeat ? Math.max(1, Math.round(Number(repeat.repeatCount) || 1)) : 0;
-  const work = repeat?.children?.find((child) => !['rest', 'recover', 'recovery'].includes(kindOf(child)));
-  const restStep = repeat?.children?.find((child) => ['rest', 'recover', 'recovery'].includes(kindOf(child)));
   const extentOf = (list: WorkoutStep[]) => list.map((step) => compactExtent(step as never)).filter(Boolean).join(' + ');
   return {
     warmup: parts.warmup.length ? extentOf(parts.warmup) : null,
     strides: parts.strides.length
       ? parts.strides.map((set) => {
-        const run = set.children?.find((child) => !['rest', 'recover', 'recovery'].includes(kindOf(child)));
+        const run = set.children?.find((child) => !isRestKind(child));
         return ltr(`${Math.max(1, Math.round(Number(set.repeatCount) || 1))}× ${run ? compactExtent(run as never) : ''}`.trim());
       }).join(' + ')
       : null,
-    main: repeat && work ? ltr(`${reps}× ${compactExtent(work as never)}`) : extentOf(parts.main.filter((step) => !['rest', 'recover', 'recovery'].includes(kindOf(step)))),
-    rest: restStep ? ltr(`${reps}× ${compactExtent(restStep as never)}`) : null,
+    sets: mainSets(steps).map((set) => {
+      const extent = set.work ? compactExtent(set.work as never) : '';
+      return {
+        work: ltr(set.reps > 1 ? `${set.reps}× ${extent}` : extent) + (set.anchor ? ` · ${set.anchor}` : ''),
+        rest: set.rest ? ltr(`${set.reps}× ${compactExtent(set.rest as never)}`) : null,
+      };
+    }),
     cooldown: parts.cooldown.length ? extentOf(parts.cooldown) : null,
   };
 }
@@ -308,8 +311,8 @@ export function AssignFlowReview({
   const allOn = allIds.length > 0 && allIds.every((id) => checked.has(id));
   const unchecked = athletes.filter((athlete) => !checked.has(athlete.athleteId));
   const adjustedCount = [...adjustments.keys()].filter((id) => checked.has(id)).length;
-  const hasRest = Boolean(heads.rest);
-  const columns = 2 + (heads.warmup ? 1 : 0) + (heads.strides ? 1 : 0) + 1 + (hasRest ? 1 : 0) + (heads.cooldown ? 1 : 0) + 1 + 1;
+  const setColumns = heads.sets.reduce((sum, set) => sum + 1 + (set.rest ? 1 : 0), 0);
+  const columns = 2 + (heads.warmup ? 1 : 0) + (heads.strides ? 1 : 0) + Math.max(1, setColumns) + (heads.cooldown ? 1 : 0) + 1 + 1;
 
   const cell = (value: Cell | null, main = false) => (
     <td className={cn('g-af-num', main && 'is-main')}>
@@ -351,8 +354,12 @@ export function AssignFlowReview({
           </td>
           {heads.warmup ? cell(row.warmup) : null}
           {heads.strides ? cell(row.strides) : null}
-          {cell(row.main, true)}
-          {hasRest ? cell(row.rest) : null}
+          {heads.sets.length ? heads.sets.map((set, index) => (
+            <Fragment key={index}>
+              {cell(row.sets[index]?.work ?? null, true)}
+              {set.rest ? cell(row.sets[index]?.rest ?? null) : null}
+            </Fragment>
+          )) : cell(null, true)}
           {heads.cooldown ? cell(row.cooldown) : null}
           {cell(row.total)}
           <td className="g-af-edit-cell">
@@ -412,6 +419,7 @@ export function AssignFlowReview({
           ))}
           {recipe.cooldown ? <div className="g-af-recipe-row"><span>{t('Cool-down')}</span><b>{recipe.cooldown}</b></div> : null}
         </div>
+        {template.coachTips?.length ? <div className="g-af-review-tips"><CoachTipsPreview tips={template.coachTips} /></div> : null}
         <button type="button" className="g-btn g-btn-sm self-start" onClick={onReplaceWorkout}><Replace size={14} />{t('Change workout')}</button>
       </section>
 
@@ -439,8 +447,15 @@ export function AssignFlowReview({
               <th>{t('Athlete')}</th>
               {heads.warmup ? <th>{t('Warm-up')}<small>{heads.warmup}</small></th> : null}
               {heads.strides ? <th>{t('Strides')}<small>{heads.strides}</small></th> : null}
-              <th className="is-main">{t('Main part')}<small>{heads.main}</small></th>
-              {hasRest ? <th>{t('Rest')}<small>{heads.rest}</small></th> : null}
+              {heads.sets.length ? heads.sets.map((set, index) => (
+                <Fragment key={index}>
+                  <th className="is-main">
+                    {heads.sets.length > 1 ? t('Main part · set {n}', { n: index + 1 }) : t('Main part')}
+                    <small>{set.work}</small>
+                  </th>
+                  {set.rest ? <th>{t('Rest')}<small>{set.rest}</small></th> : null}
+                </Fragment>
+              )) : <th className="is-main">{t('Main part')}</th>}
               {heads.cooldown ? <th>{t('Cool-down')}<small>{heads.cooldown}</small></th> : null}
               <th>{t('Total')}</th>
               <th aria-label={t('Edit')} />
