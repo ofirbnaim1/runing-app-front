@@ -1,13 +1,15 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
-import { ChevronDown, ChevronUp, ExternalLink, GripHorizontal, Pencil, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode, type PointerEvent as ReactPointerEvent } from 'react';
+import { AlertTriangle, ChevronDown, ChevronUp, ExternalLink, GripHorizontal, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
-import { EMPTY_METRIC, formatDuration, formatPace, formatPaceRange, formatPlannedDistance } from '../../utils/formatters';
+import type { WorkoutStep } from '../../api/planning-contracts';
+import { EMPTY_METRIC, formatDuration, formatPace, formatPlannedDistance } from '../../utils/formatters';
 import { cn } from '../ui/utils';
 import {
   clampLensHeight, LENS_HEIGHT_KEY, LENS_SIZE_KEY, LENS_WARNING_LABELS, readLensSize,
   type LensCell, type LensColumn, type LensFooter, type LensGroup, type LensRow, type LensSize,
 } from './fit-lens';
-import { RECIPE_PART_LABELS } from './workout-recipe';
+import type { AthletePaceContext } from './athlete-estimate';
+import { AssignPartsTable, type PartsTableSection } from './AssignFlowReview';
 
 // Board studio, stage 3: the fit lens under the board. A workout (the open Library card, the one pointed at, or
 // one on the board) for every target athlete, segment by segment. Four sizes: a bar, normal, dragged to any
@@ -24,6 +26,9 @@ export type LensPlanTable = {
   columns: LensColumn[];
   groups: LensGroup[];
   footer: LensFooter;
+  /** The workout, for the same parts table as the assign flow. */
+  steps: ReadonlyArray<WorkoutStep>;
+  paces: ReadonlyMap<string, AthletePaceContext | undefined>;
 };
 
 export type ActualCell = { pace: number | null; seconds: number | null; meters: number | null; tone: 'good' | 'fast' | 'slow' | null };
@@ -242,118 +247,37 @@ export function WeekBar({ row }: { row: LensRow }) {
 
 export type LensRowEdit = { athleteId: string; open: boolean; onToggle: () => void; content: ReactNode };
 
+/** The same table as the assign flow's athletes step: warm-up, strides, each main set and its rest, cool-down, total. */
 export function PlanTable({ table }: { table: LensPlanTable }) {
-  const { columns, groups, footer, edit } = table;
+  const { groups, edit } = table;
   const multiGroup = groups.length > 1 || Boolean(groups[0]?.label);
-  const span = columns.length + 4;
-  const paceRange = (index: number) => {
-    const range = footer.paces[index];
-    return range ? (range.low === range.high ? formatPace(range.low) : formatPaceRange(range.low, range.high)) : EMPTY_METRIC;
-  };
-  return (
-    <div className="min-w-0 overflow-x-auto">
-      <table className="g-lens-table" data-testid="fit-lens-plan">
-        <thead>
-          <tr>
-            <th scope="col" className="g-lens-name">{t('Athlete')}</th>
-            {columns.map((column) => (
-              <th key={column.key} scope="col" className={cn(column.main ? 'is-main' : '')}>
-                <span className="block">{t(RECIPE_PART_LABELS[column.part])}</span>
-                <span className="block g-num font-normal">
-                  {column.repeats > 1 ? ltr(`${column.repeats}× `) : ''}{column.segment ? ltr(column.segment) : t('Lap button')}
-                </span>
-                {column.repeats > 1 ? <span className="block font-normal">{t('each')}</span> : null}
-              </th>
-            ))}
-            <th scope="col">{t('Total')}</th>
-            <th scope="col">{t('Week')}</th>
-            <th scope="col">{t('Warnings')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {groups.map((group) => (
-            <GroupRows key={group.id || 'rest'} group={group} columns={columns} span={span} showLabel={multiGroup} edit={edit} />
+  const sections: PartsTableSection[] = groups.map((group: LensGroup) => ({
+    key: group.id || 'rest',
+    name: multiGroup ? group.label : '',
+    members: group.rows.map((row: LensRow) => ({
+      key: `${row.athleteId}|${row.name}`,
+      athleteId: row.athleteId,
+      name: row.name,
+      steps: table.steps,
+      pace: table.paces.get(row.athleteId),
+      off: row.status === 'skipped',
+      chips: (
+        <>
+          {row.status === 'skipped' ? <span className="g-af-warn-chip">{t('Will be skipped')}</span> : null}
+          {row.warnings.map((code) => (
+            <span key={code} className="g-af-warn-chip"><AlertTriangle size={12} />{t(LENS_WARNING_LABELS[code])}</span>
           ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row" className="g-lens-name">{t('Range')}</th>
-            {columns.map((column, index) => (
-              <td key={column.key} className={cn('g-num', column.main ? 'is-main' : '')}>{paceRange(index)}</td>
-            ))}
-            <td className="g-num">
-              {footer.meters ? ltr(`${formatPlannedDistance(footer.meters.low / 1000)}–${formatPlannedDistance(footer.meters.high / 1000)}`) : EMPTY_METRIC}
-            </td>
-            <td />
-            <td />
-          </tr>
-        </tfoot>
-      </table>
-    </div>
-  );
-}
-
-function GroupRows({ group, columns, span, showLabel, edit }: { group: LensGroup; columns: LensColumn[]; span: number; showLabel: boolean; edit?: LensRowEdit }) {
-  return (
-    <>
-      {showLabel && group.label ? (
-        <tr className="g-lens-group"><th scope="rowgroup" colSpan={span}>{group.label}</th></tr>
-      ) : null}
-      {group.rows.map((row) => {
-        const paced = row.status === 'ok';
-        const editable = edit?.athleteId === row.athleteId;
-        return (
-          <Fragment key={`${row.athleteId}|${row.name}`}>
-          <tr className={cn(row.status === 'skipped' ? 'is-skipped' : '')} data-athlete-id={row.athleteId}>
-            <th scope="row" className="g-lens-name">
-              <span className="flex min-w-0 items-center gap-1">
-                <span className="block min-w-0 truncate" title={row.name}>{row.name}</span>
-                {editable ? (
-                  <button
-                    type="button"
-                    className={cn('g-icon-btn g-af-edit-btn shrink-0', edit.open ? 'is-on' : '')}
-                    aria-label={t('Edit for {name}', { name: row.name })}
-                    aria-expanded={edit.open}
-                    title={t('Edit for {name}', { name: row.name })}
-                    onClick={edit.onToggle}
-                    data-testid="fit-lens-edit"
-                  >
-                    <Pencil size={14} />
-                  </button>
-                ) : null}
-              </span>
-              {row.status === 'skipped' ? <span className="g-lens-badge">{t('Will be skipped')}</span> : null}
-              {row.status === 'noPaces' ? <span className="g-lens-badge is-quiet">{t('No paces, shown by time')}</span> : null}
-            </th>
-            {row.cells.map((cell, index) => (
-              <td key={columns[index]?.key ?? index} className={cn('g-num', columns[index]?.main ? 'is-main' : '')}>
-                <span className="block font-semibold text-g-text">{paceLine(cell, paced)}</span>
-                <span className="block g-muted">{extentLine(cell)}</span>
-              </td>
-            ))}
-            <td className="g-num">
-              <span className="block font-semibold text-g-text">{row.meters != null ? formatPlannedDistance(row.meters / 1000) : EMPTY_METRIC}</span>
-              <span className="block g-muted">{formatDuration(row.seconds)}</span>
-            </td>
-            <td><WeekBar row={row} /></td>
-            <td>
-              {row.warnings.length > 0 ? (
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  {row.warnings.map((code) => <span key={code} className="g-lens-warn">{t(LENS_WARNING_LABELS[code])}</span>)}
-                </span>
-              ) : <span className="g-muted">{EMPTY_METRIC}</span>}
-            </td>
-          </tr>
-          {editable && edit.open ? (
-            <tr className="g-af-editor-row">
-              <td colSpan={span}>{edit.content}</td>
-            </tr>
-          ) : null}
-          </Fragment>
-        );
-      })}
-    </>
-  );
+        </>
+      ),
+      meta: row.week ? (
+        <span>
+          {ltr(`${row.week.beforeKm} → ${row.week.afterKm}${row.week.targetKm != null ? `/${row.week.targetKm}` : ''}`)} {t('km')}
+        </span>
+      ) : null,
+      edit: edit && edit.athleteId === row.athleteId ? { open: edit.open, on: false, onToggle: edit.onToggle, content: edit.content } : undefined,
+    })),
+  }));
+  return <AssignPartsTable steps={table.steps} sections={sections} compact testIds={{ table: 'fit-lens-plan', edit: 'fit-lens-edit' }} />;
 }
 
 function ActualTable({ table }: { table: LensActualTable }) {

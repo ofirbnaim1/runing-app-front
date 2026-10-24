@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Replace, RotateCcw } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
@@ -345,6 +345,155 @@ export function AdjustEditor({
   );
 }
 
+// ---- the parts table (the assign flow and the board's fit lens) ----
+
+export type PartsTableMember = {
+  /** The athlete id unless one athlete has more than one row (several days). */
+  key?: string;
+  athleteId: string;
+  name: string;
+  /** This athlete's own version of the workout (✎ adjustments applied). */
+  steps: ReadonlyArray<WorkoutStep>;
+  pace?: AthletePaceContext;
+  /** Dimmed: not checked, or the day is skipped. */
+  off?: boolean;
+  /** Chips after the name: "Adjusted", warnings. */
+  chips?: ReactNode;
+  /** The line under the name: week km, quality count. */
+  meta?: ReactNode;
+  edit?: { open: boolean; on: boolean; onToggle: () => void; content: ReactNode };
+};
+
+export type PartsTableSection = { key: string; name: string; members: PartsTableMember[] };
+
+/** Athlete · Warm-up · Strides · Main part (and its rest) per set · Cool-down · Total · ✎; the columns come from `steps`. */
+export function AssignPartsTable({
+  steps, sections, selection, compact, testIds,
+}: {
+  steps: ReadonlyArray<WorkoutStep>;
+  sections: ReadonlyArray<PartsTableSection>;
+  /** Checkboxes per athlete and per group; left out in the fit lens. */
+  selection?: { checked: ReadonlySet<string>; toggle: (ids: string[], on: boolean) => void };
+  /** Inside the fit lens: no minimum height, the lens scrolls. */
+  compact?: boolean;
+  testIds?: { table?: string; row?: string; edit?: string };
+}) {
+  const heads = useMemo(() => columnHeads(steps), [steps]);
+  const allIds = sections.flatMap((section) => section.members.map((member) => member.athleteId));
+  const allOn = Boolean(selection) && allIds.length > 0 && allIds.every((id) => selection?.checked.has(id));
+  const setColumns = heads.sets.reduce((sum, set) => sum + 1 + (set.rest ? 1 : 0), 0);
+  const columns = (selection ? 1 : 0) + 1 + (heads.warmup ? 1 : 0) + (heads.strides ? 1 : 0) + (setColumns || (heads.strides ? 0 : 1)) + (heads.cooldown ? 1 : 0) + 1 + 1;
+
+  const cell = (value: Cell | null, main = false) => (
+    <td className={cn('g-af-num', main && 'is-main')}>
+      {value ? (<><span className="g-af-top">{value.top}</span><span className="g-af-bottom">{value.bottom}</span></>) : '—'}
+    </td>
+  );
+
+  const memberRow = (member: PartsTableMember) => {
+    const row = reviewRow(member.steps, member.pace);
+    const edit = member.edit;
+    return (
+      <Fragment key={member.key ?? member.athleteId}>
+        <tr className={cn(member.off && 'is-off', edit?.open && 'is-editing')} data-athlete-id={member.athleteId} data-testid={testIds?.row}>
+          {selection ? (
+            <td className="g-af-check">
+              <input type="checkbox" checked={selection.checked.has(member.athleteId)} onChange={(event) => selection.toggle([member.athleteId], event.target.checked)} aria-label={member.name} />
+            </td>
+          ) : null}
+          <td className="g-af-athlete">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <b>{member.name}</b>
+              {member.chips}
+            </div>
+            <div className="g-af-athlete-meta">
+              {member.meta}
+              {!member.pace?.anchors ? <span className="g-af-nopace">{t('No paces yet')}</span> : null}
+            </div>
+          </td>
+          {heads.warmup ? cell(row.warmup) : null}
+          {heads.strides ? cell(row.strides) : null}
+          {heads.sets.length ? heads.sets.map((set, index) => (
+            <Fragment key={index}>
+              {cell(row.sets[index]?.work ?? null, true)}
+              {set.rest ? cell(row.sets[index]?.rest ?? null) : null}
+            </Fragment>
+          )) : heads.strides ? null : cell(null, true)}
+          {heads.cooldown ? cell(row.cooldown) : null}
+          {cell(row.total)}
+          <td className="g-af-edit-cell">
+            {edit ? (
+              <button
+                type="button"
+                className={cn('g-af-edit-btn', (edit.on || edit.open) && 'is-on')}
+                onClick={edit.onToggle}
+                aria-label={t('Edit for {name}', { name: member.name })}
+                aria-expanded={edit.open}
+                data-testid={testIds?.edit}
+              >
+                <Pencil size={14} />
+              </button>
+            ) : null}
+          </td>
+        </tr>
+        {edit?.open ? (
+          <tr className="g-af-editor-row">
+            <td colSpan={columns}>{edit.content}</td>
+          </tr>
+        ) : null}
+      </Fragment>
+    );
+  };
+
+  return (
+    <div className={cn('g-af-table-wrap', compact && 'is-compact')}>
+      <table className="g-af-table" data-testid={testIds?.table}>
+        <thead>
+          <tr>
+            {selection ? (
+              <th className="g-af-check"><input type="checkbox" checked={allOn} onChange={(event) => selection.toggle(allIds, event.target.checked)} aria-label={t('All athletes')} /></th>
+            ) : null}
+            <th>{t('Athlete')}</th>
+            {heads.warmup ? <th>{t('Warm-up')}<small>{heads.warmup}</small></th> : null}
+            {heads.strides ? <th>{t('Strides')}<small>{heads.strides}</small></th> : null}
+            {heads.sets.length ? heads.sets.map((set, index) => (
+              <Fragment key={index}>
+                <th className="is-main">
+                  {heads.sets.length > 1 ? t('Main part · set {n}', { n: index + 1 }) : t('Main part')}
+                  <small>{set.work}</small>
+                </th>
+                {set.rest ? <th>{t('Rest')}<small>{set.rest}</small></th> : null}
+              </Fragment>
+            )) : heads.strides ? null : <th className="is-main">{t('Main part')}</th>}
+            {heads.cooldown ? <th>{t('Cool-down')}<small>{heads.cooldown}</small></th> : null}
+            <th>{t('Total')}</th>
+            <th aria-label={t('Edit')} />
+          </tr>
+        </thead>
+        <tbody>
+          {sections.map((section) => {
+            const ids = section.members.map((member) => member.athleteId);
+            const on = Boolean(selection) && ids.every((id) => selection?.checked.has(id));
+            return (
+              <Fragment key={section.key}>
+                {section.name ? (
+                  <tr className="g-af-group-row">
+                    {selection ? (
+                      <td className="g-af-check"><input type="checkbox" checked={on} onChange={(event) => selection.toggle(ids, event.target.checked)} aria-label={section.name} /></td>
+                    ) : null}
+                    <td colSpan={columns - (selection ? 1 : 0)}>{section.name} <span className="g-muted">· {ids.length}</span></td>
+                  </tr>
+                ) : null}
+                {section.members.map(memberRow)}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 // ---- the table ----
 
 export function AssignFlowReview({
@@ -355,7 +504,6 @@ export function AssignFlowReview({
   const tips = (template.coachTips ?? []).filter((tip) => tip.title.trim() || tip.body.trim());
   const shape = useMemo(() => editableShape(template.steps), [template.steps]);
   const recipe = useMemo(() => recipeCard(template.steps), [template.steps]);
-  const heads = useMemo(() => columnHeads(template.steps), [template.steps]);
   const code = liveWorkoutCode({ code: template.code, workoutType: template.workoutType, steps: template.steps, name: template.name });
   const sections = useMemo(() => {
     const seen = new Set<string>();
@@ -381,89 +529,55 @@ export function AssignFlowReview({
   const allOn = allIds.length > 0 && allIds.every((id) => checked.has(id));
   const unchecked = athletes.filter((athlete) => !checked.has(athlete.athleteId));
   const adjustedCount = [...adjustments.keys()].filter((id) => checked.has(id)).length;
-  const setColumns = heads.sets.reduce((sum, set) => sum + 1 + (set.rest ? 1 : 0), 0);
-  const columns = 2 + (heads.warmup ? 1 : 0) + (heads.strides ? 1 : 0) + Math.max(1, setColumns) + (heads.cooldown ? 1 : 0) + 1 + 1;
-
-  const cell = (value: Cell | null, main = false) => (
-    <td className={cn('g-af-num', main && 'is-main')}>
-      {value ? (<><span className="g-af-top">{value.top}</span><span className="g-af-bottom">{value.bottom}</span></>) : '—'}
-    </td>
-  );
-
-  const athleteRow = (athlete: ReviewAthlete) => {
+  const members = (list: ReadonlyArray<ReviewAthlete>): PartsTableMember[] => list.map((athlete) => {
     const fields = adjustments.get(athlete.athleteId);
-    const steps = fields ? applyAdjustment(template.steps, fields) : template.steps;
-    const row = reviewRow(steps, athlete.pace);
     const isChecked = checked.has(athlete.athleteId);
     const quality = athlete.quality;
     const heavy = quality.planned >= QUALITY_WARN_COUNT;
     const badge = fields ? describeAdjustment(shape, fields) : '';
-    return (
-      <Fragment key={athlete.athleteId}>
-        <tr className={cn(!isChecked && 'is-off', editing === athlete.athleteId && 'is-editing')} data-testid="assign-flow-review-row">
-          <td className="g-af-check">
-            <input type="checkbox" checked={isChecked} onChange={(event) => toggle([athlete.athleteId], event.target.checked)} aria-label={athlete.name} />
-          </td>
-          <td className="g-af-athlete">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <b>{athlete.name}</b>
-              {badge ? <span className="g-af-adjusted">{t('Adjusted')} · {badge}</span> : null}
-              {heavy ? (
-                <span className="g-af-warn-chip"><AlertTriangle size={12} />{tn(quality.planned, 'Already {count} quality workout this week', 'Already {count} quality workouts this week')}</span>
-              ) : null}
-            </div>
-            <div className="g-af-athlete-meta">
-              {athlete.weekKm != null ? (
-                <span>{athlete.targetKm ? ltr(`${Math.round(athlete.weekKm)}/${Math.round(athlete.targetKm)}`) : ltr(String(Math.round(athlete.weekKm)))} {t('km')}</span>
-              ) : null}
-              <span>
-                {ltr(`${quality.done}/${quality.planned}`)}{isChecked ? <span className="g-af-preview"> → {ltr(`${quality.done}/${quality.planned + 1}`)}</span> : null} {t('quality')}
-              </span>
-              {!athlete.pace?.anchors ? <span className="g-af-nopace">{t('No paces yet')}</span> : null}
-            </div>
-          </td>
-          {heads.warmup ? cell(row.warmup) : null}
-          {heads.strides ? cell(row.strides) : null}
-          {heads.sets.length ? heads.sets.map((set, index) => (
-            <Fragment key={index}>
-              {cell(row.sets[index]?.work ?? null, true)}
-              {set.rest ? cell(row.sets[index]?.rest ?? null) : null}
-            </Fragment>
-          )) : cell(null, true)}
-          {heads.cooldown ? cell(row.cooldown) : null}
-          {cell(row.total)}
-          <td className="g-af-edit-cell">
-            <button
-              type="button"
-              className={cn('g-af-edit-btn', (fields || editing === athlete.athleteId) && 'is-on')}
-              onClick={() => setEditing((current) => (current === athlete.athleteId ? '' : athlete.athleteId))}
-              aria-label={t('Edit for {name}', { name: athlete.name })}
-              aria-expanded={editing === athlete.athleteId}
-              data-testid="assign-flow-edit"
-            >
-              <Pencil size={14} />
-            </button>
-          </td>
-        </tr>
-        {editing === athlete.athleteId ? (
-          <tr className="g-af-editor-row">
-            <td colSpan={columns}>
-              <AdjustEditor
-                athlete={athlete}
-                template={template}
-                shape={shape}
-                strides={recipe.strides.length ? stridesLine(recipe.strides) : ''}
-                initial={fields ?? baseFields(shape)}
-                onSave={(next) => { onAdjust(athlete.athleteId, isSameFields(next, baseFields(shape)) ? null : next); setEditing(''); }}
-                onReset={() => onAdjust(athlete.athleteId, null)}
-                onClose={() => setEditing('')}
-              />
-            </td>
-          </tr>
-        ) : null}
-      </Fragment>
-    );
-  };
+    return {
+      athleteId: athlete.athleteId,
+      name: athlete.name,
+      steps: fields ? applyAdjustment(template.steps, fields) : template.steps,
+      pace: athlete.pace,
+      off: !isChecked,
+      chips: (
+        <>
+          {badge ? <span className="g-af-adjusted">{t('Adjusted')} · {badge}</span> : null}
+          {heavy ? (
+            <span className="g-af-warn-chip"><AlertTriangle size={12} />{tn(quality.planned, 'Already {count} quality workout this week', 'Already {count} quality workouts this week')}</span>
+          ) : null}
+        </>
+      ),
+      meta: (
+        <>
+          {athlete.weekKm != null ? (
+            <span>{athlete.targetKm ? ltr(`${Math.round(athlete.weekKm)}/${Math.round(athlete.targetKm)}`) : ltr(String(Math.round(athlete.weekKm)))} {t('km')}</span>
+          ) : null}
+          <span>
+            {ltr(`${quality.done}/${quality.planned}`)}{isChecked ? <span className="g-af-preview"> → {ltr(`${quality.done}/${quality.planned + 1}`)}</span> : null} {t('quality')}
+          </span>
+        </>
+      ),
+      edit: {
+        open: editing === athlete.athleteId,
+        on: Boolean(fields),
+        onToggle: () => setEditing((current) => (current === athlete.athleteId ? '' : athlete.athleteId)),
+        content: (
+          <AdjustEditor
+            athlete={athlete}
+            template={template}
+            shape={shape}
+            strides={recipe.strides.length ? stridesLine(recipe.strides) : ''}
+            initial={fields ?? baseFields(shape)}
+            onSave={(next) => { onAdjust(athlete.athleteId, isSameFields(next, baseFields(shape)) ? null : next); setEditing(''); }}
+            onReset={() => onAdjust(athlete.athleteId, null)}
+            onClose={() => setEditing('')}
+          />
+        ),
+      },
+    };
+  });
 
   return (
     <div className="g-af-review" data-testid="assign-flow-review">
@@ -527,47 +641,12 @@ export function AssignFlowReview({
         </button>
       </div>
 
-      <div className="g-af-table-wrap">
-        <table className="g-af-table">
-          <thead>
-            <tr>
-              <th className="g-af-check"><input type="checkbox" checked={allOn} onChange={(event) => toggle(allIds, event.target.checked)} aria-label={t('All athletes')} /></th>
-              <th>{t('Athlete')}</th>
-              {heads.warmup ? <th>{t('Warm-up')}<small>{heads.warmup}</small></th> : null}
-              {heads.strides ? <th>{t('Strides')}<small>{heads.strides}</small></th> : null}
-              {heads.sets.length ? heads.sets.map((set, index) => (
-                <Fragment key={index}>
-                  <th className="is-main">
-                    {heads.sets.length > 1 ? t('Main part · set {n}', { n: index + 1 }) : t('Main part')}
-                    <small>{set.work}</small>
-                  </th>
-                  {set.rest ? <th>{t('Rest')}<small>{set.rest}</small></th> : null}
-                </Fragment>
-              )) : <th className="is-main">{t('Main part')}</th>}
-              {heads.cooldown ? <th>{t('Cool-down')}<small>{heads.cooldown}</small></th> : null}
-              <th>{t('Total')}</th>
-              <th aria-label={t('Edit')} />
-            </tr>
-          </thead>
-          <tbody>
-            {sections.map((section) => {
-              const ids = section.members.map((member) => member.athleteId);
-              const on = ids.every((id) => checked.has(id));
-              return (
-                <Fragment key={section.key}>
-                  {section.name ? (
-                    <tr className="g-af-group-row">
-                      <td className="g-af-check"><input type="checkbox" checked={on} onChange={(event) => toggle(ids, event.target.checked)} aria-label={section.name} /></td>
-                      <td colSpan={columns - 1}>{section.name} <span className="g-muted">· {ids.length}</span></td>
-                    </tr>
-                  ) : null}
-                  {section.members.map(athleteRow)}
-                </Fragment>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <AssignPartsTable
+        steps={template.steps}
+        sections={sections.map((section) => ({ key: section.key, name: section.name, members: members(section.members) }))}
+        selection={{ checked, toggle }}
+        testIds={{ row: 'assign-flow-review-row', edit: 'assign-flow-edit' }}
+      />
 
       <div className="g-af-footer">
         <button type="button" className="g-btn" onClick={onBack}><ChevronRight size={16} />{t('Back to the Library')}</button>

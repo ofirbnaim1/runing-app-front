@@ -2832,6 +2832,7 @@ input[type='date'] {
   .g-af-head-actions .g-af-tip-dot { margin-top: 0; }
   .g-af-quick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .g-af-table-wrap { flex: 1; min-height: 260px; overflow: auto; border-radius: var(--g-r-md); border: 1px solid var(--g-hair); background: var(--g-card-bg); }
+  .g-af-table-wrap.is-compact { flex: none; min-height: 0; overflow: visible; }
   .g-af-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
   .g-af-table th {
     position: sticky; top: 0; z-index: 2; background: var(--g-surface-solid); color: var(--g-muted); font-size: 12px; font-weight: 700;

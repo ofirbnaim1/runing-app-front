@@ -884,8 +884,10 @@ export function CoachBoard({
       columns,
       groups: groupLensRows(rows, groups, t('Other athletes')),
       footer: lensFooter(rows, columns.length),
+      steps: template.steps,
+      paces: new Map(cells.map((cell) => [cell.athleteId, athleteById.get(cell.athleteId)?.pace])),
     };
-  }, [groups, planRows]);
+  }, [athleteById, groups, planRows]);
   const lensTables = useMemo<LensTable[]>(() => {
     if (lensTemplate) {
       const cells = selectedCells.length > 0
@@ -951,7 +953,8 @@ export function CoachBoard({
           ),
         };
       })() : undefined;
-      return { kind: 'plan', key, title: first.name, subtitle, columns, groups: groupLensRows(rows, groups, t('Other athletes')), footer: lensFooter(rows, columns.length), edit };
+      const paces = new Map(items.map((item) => [item.athleteId, athleteById.get(item.athleteId)?.pace]));
+      return { kind: 'plan', key, title: first.name, subtitle, columns, groups: groupLensRows(rows, groups, t('Other athletes')), footer: lensFooter(rows, columns.length), edit, steps, paces };
     });
   }, [actuals, athleteById, athleteName, groups, lensAssignments, lensEditId, lensPick, lensTemplate, planLensTable, planRows, saveLensEdit, selectedCells, today, visibleIds]);
   // Board studio 6, the phone: pick a day, then the athletes (chips), then one workout for them all.
