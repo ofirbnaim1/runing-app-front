@@ -48,7 +48,8 @@ export function ScheduledStepList({ steps, className, activeKey = null, onSelect
           <header className="g-step-chapter-head">
             <span className="min-w-0 break-words">
               {chapter.title}
-              {chapter.repeatCount && !chapter.main ? ` · ${tn(chapter.repeatCount, '{count} time', '{count} times')}` : ''}
+              {chapter.strides ? <> <bdi dir="ltr">{chapter.strides}</bdi></> : null}
+              {chapter.repeatCount && !chapter.main && !chapter.strides ? ` · ${tn(chapter.repeatCount, '{count} time', '{count} times')}` : ''}
             </span>
             {chapter.duration ? <span className="g-num ms-auto shrink-0" dir="ltr">{chapter.duration}</span> : null}
           </header>
