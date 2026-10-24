@@ -112,3 +112,9 @@ test('lens size is remembered; a bad value falls back to normal; the height is c
   assert.equal(clampLensHeight(50, 1000), 140);
   assert.equal(clampLensHeight(2000, 1000), 850);
 });
+
+test('an athlete picked without a day (hard workout) computes the row instead of crashing', () => {
+  const row = lensRow(input({ date: '', workoutType: 'intervals', assignments: [{ assignedWorkoutId: 'x', scheduledDate: '2026-10-20', workoutType: 'intervals', status: 'assigned' }] as LensRowInput['assignments'] }));
+  assert.equal(row.status, 'ok');
+  assert.ok(!row.warnings.includes('hard_next_to_hard'));
+});
