@@ -713,7 +713,7 @@ The system is not production-ready unless:
 ? Athlete Home loads
 ? Athlete Workouts return historical completed workouts
 ? Coach/Owner flows are verified
-? CORS works for Netlify
+? CORS works for the Cloudflare Pages frontend
 ? No internal errors leak to UI
 ? Smoke tests pass after deploy
 ? CloudWatch has no new unexplained 500s

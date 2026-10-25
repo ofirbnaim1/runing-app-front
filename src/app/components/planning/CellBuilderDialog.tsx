@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { t } from '../../i18n/i18n.ts';
-import { createWorkoutTemplate } from '../../api/coach';
+import { createWorkoutTemplate, updateWorkoutTemplate } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
-import { emptyBuilderValue, resolveBuilderCode, resolveBuilderName, toPlanSteps, validateBuilderValue, type WorkoutBuilderValue } from './workout-builder-state';
+import { builderValueFromTemplate, emptyBuilderValue, resolveBuilderCode, resolveBuilderName, toPlanSteps, validateBuilderValue, type WorkoutBuilderValue } from './workout-builder-state';
 import { WorkoutBuilderDialog } from './WorkoutBuilderDialog';
 import { liveWorkoutCode } from './workout-code';
 import { typeFolderId } from '../coach-board/assign-families';
@@ -16,21 +16,25 @@ type CellBuilderDialogProps = {
   /** The Library, for the "same code" notice. */
   library: ReadonlyArray<WorkoutTemplate>;
   saveLabel: string;
-  onSaved: (saved: WorkoutTemplate) => void;
+  /** `isNew`: a new Library workout, not the family's own one kept (or its texts updated). */
+  onSaved: (saved: WorkoutTemplate, isNew: boolean) => void;
   onClose: () => void;
 };
 
 /**
  * "Edit" on a matrix cell nobody saved yet, outside the Library screen (assign step 1, the board's families tab):
  * the block builder opens with the cell's workout, so the coach can add another set (4×800 then 4×300).
- * Saving files it in its type's folder.
+ * Saving files it in its type's folder. A family card with a saved workout opens that workout: the same structure
+ * goes on with it (its texts updated when changed), another structure is a new workout.
  */
 export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, onSaved, onClose }: CellBuilderDialogProps) {
-  const [value, setValue] = useState<WorkoutBuilderValue>(() => ({
+  const origin = choice.template;
+  const [initial] = useState<WorkoutBuilderValue>(() => (origin ? builderValueFromTemplate(origin) : {
     ...emptyBuilderValue(),
     workoutType: choice.family.form?.type ?? '',
     steps: toPlanSteps(choice.cell.steps),
   }));
+  const [value, setValue] = useState<WorkoutBuilderValue>(initial);
   const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -41,20 +45,30 @@ export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, 
       setError(invalid);
       return;
     }
+    const payload = {
+      ...owner,
+      name: resolveBuilderName(value),
+      code: resolveBuilderCode(value),
+      notes: value.notes.trim(),
+      description: value.description.trim(),
+      workoutType: value.workoutType,
+      steps: toPlanSteps(value.steps),
+    };
     setSaving(true);
     try {
+      const sameStructure = value.workoutType === initial.workoutType && JSON.stringify(value.steps) === JSON.stringify(initial.steps);
+      if (origin && sameStructure) {
+        const untouched = payload.name === resolveBuilderName(initial) && payload.code === resolveBuilderCode(initial)
+          && payload.notes === initial.notes.trim() && payload.description === initial.description.trim() && value.folderId === initial.folderId;
+        onSaved(untouched ? origin : await updateWorkoutTemplate(origin.templateId, { ...payload, folderId: value.folderId || origin.folderId || '' }), false);
+        return;
+      }
       const saved = await createWorkoutTemplate({
-        ...owner,
+        ...payload,
         clientRequestId: requestId,
-        name: resolveBuilderName(value),
-        code: resolveBuilderCode(value),
-        notes: value.notes.trim(),
-        description: value.description.trim(),
-        workoutType: value.workoutType,
         folderId: value.folderId || typeFolderId(folders, value.workoutType),
-        steps: toPlanSteps(value.steps),
       });
-      onSaved(saved);
+      onSaved(saved, true);
     } catch (err) {
       setError(toApiError(err).message);
     } finally {
@@ -66,7 +80,7 @@ export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, 
     <WorkoutBuilderDialog
       open
       onOpenChange={(open) => { if (!open) onClose(); }}
-      title={t('Create library workout')}
+      title={origin ? origin.name : t('Create library workout')}
       subtitle={t('Library workouts are reusable. Editing them affects future uses only.')}
       value={value}
       onChange={(next) => { setValue(next); setError(''); }}

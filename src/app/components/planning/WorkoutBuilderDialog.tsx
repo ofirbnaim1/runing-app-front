@@ -368,17 +368,20 @@ export function WorkoutBuilderDialog({
           </div>
         ) : null}
 
-        {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
         {footerNote}
 
-        <DialogFooter className="gap-2">
-          <button type="button" className="g-btn" onClick={() => onOpenChange(false)}>
-            {t('Cancel')}
-          </button>
-          <button type="button" className="g-btn g-btn-accent" onClick={onSave} disabled={saving}>
-            {saving ? t('Saving...') : saveLabel}
-          </button>
-        </DialogFooter>
+        {/* Always in view at the bottom, on the start (right) side: no scrolling to save or cancel. */}
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-4 flex min-w-0 flex-col gap-2 border-t border-g-hair-soft bg-[var(--g-surface-popover)] px-4 pt-3 pb-4 sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6 max-sm:-mb-[calc(1rem+env(safe-area-inset-bottom))] max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]" data-testid="builder-actions">
+          {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
+          <DialogFooter className="gap-2 sm:justify-start">
+            <button type="button" className="g-btn g-btn-accent" onClick={onSave} disabled={saving}>
+              {saving ? t('Saving...') : saveLabel}
+            </button>
+            <button type="button" className="g-btn" onClick={() => onOpenChange(false)}>
+              {t('Cancel')}
+            </button>
+          </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

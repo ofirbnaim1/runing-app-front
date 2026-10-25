@@ -14,7 +14,7 @@
 
 # misc
 .DS_Store
-# Local settings: copy .env.example to .env. Netlify holds the deployed values.
+# Local settings: copy .env.example to .env. The Cloudflare Pages deploy workflow holds the deployed values.
 .env
 .env.local
 .env.development.local

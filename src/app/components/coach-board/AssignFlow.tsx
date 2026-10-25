@@ -117,7 +117,10 @@ export function AssignFlow({
 
   const library = useMemo(() => {
     const known = new Set(templates.map((template) => template.templateId));
-    return [...templates, ...created.filter((template) => !known.has(template.templateId))].filter((template) => template.status !== 'archived');
+    // A workout updated here (its description, from the builder) replaces the loaded copy.
+    const fresh = new Map(created.map((template) => [template.templateId, template]));
+    return [...templates.map((template) => fresh.get(template.templateId) ?? template), ...created.filter((template) => !known.has(template.templateId))]
+      .filter((template) => template.status !== 'archived');
   }, [created, templates]);
   const template = (cellWorkout && cellWorkout.templateId === selectedId ? cellWorkout : library.find((item) => item.templateId === selectedId)) ?? null;
   const [history, setHistory] = useState<ScheduledHistoryItem[]>([]);
@@ -230,10 +233,10 @@ export function AssignFlow({
     setStep(2);
   };
 
-  const builderSaved = (saved: WorkoutTemplate) => {
-    setCreated((current) => [...current, saved]);
+  const builderSaved = (saved: WorkoutTemplate, isNew: boolean) => {
+    setCreated((current) => [...current.filter((item) => item.templateId !== saved.templateId), saved]);
     setBuilderCell(null);
-    notify(t('{name} was added to the Library', { name: saved.name }), 'success');
+    if (isNew) notify(t('{name} was added to the Library', { name: saved.name }), 'success');
     pick(saved);
     setCellWorkout(null);
     setStep(2);
@@ -485,6 +488,7 @@ export function AssignFlow({
               if (saved) notify(t('{name} was added to the Library', { name: saved.name }), 'success');
             })}
             onEditCell={(choice) => setBuilderCell(choice.family.form ? choice : null)}
+            onOpenCard={setBuilderCell}
             suggestedIds={suggested}
             busy={creating}
             actions={(

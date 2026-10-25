@@ -172,7 +172,7 @@ The current frontend stores session-related values under these key names: `runco
 
 - `README.md` is still the minimal Figma-export-era setup note and does not describe the present role-aware product architecture.
 - `AUTH_FLOW.md` and parts of `docs/frontend-integration.md` lag the current code, as described above.
-- `NETLIFY_DEPLOY.md` contains useful SPA/PWA deployment guidance, but its note that `dist` might still be tracked is currently stale: `git ls-files -- dist/**` returned no tracked files, and `/dist` is ignored.
+- `CLOUDFLARE_DEPLOY.md` holds the deployment guidance. `dist` is not tracked (`/dist` is ignored).
 - `guidelines/Guidelines.md` is an unfilled template, not an active project standard.
 
 Update those documents in a separate, intentional documentation change after verifying the backend contract; do not silently rewrite historical claims while implementing unrelated UI work.

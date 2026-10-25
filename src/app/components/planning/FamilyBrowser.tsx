@@ -30,7 +30,7 @@ import {
 import { REPS_BUCKETS, REPS_BUCKET_LABELS, TYPE_GROUPS, VOLUME_BUCKETS, VOLUME_BUCKET_LABELS, type RepsBucket, type VolumeBucket } from './library-groups';
 import { WORKOUT_TYPE_LABELS } from './library-folders';
 import { catalogForm } from './workout-catalog-forms';
-import { cellKey, formChips, parseCellKey, tokenText, type CatalogAxis, type CatalogParams, type ParamToken } from './workout-catalog';
+import { catalogCell, cellKey, formChips, parseCellKey, tokenText, type CatalogAxis, type CatalogParams, type ParamToken } from './workout-catalog';
 import { WORKOUT_TYPE_VALUES, type OfferedWorkoutType } from './workout-code';
 
 // The library as families (direction B): a tree rail of types and their sub-groups, a grid of family cards with
@@ -60,6 +60,8 @@ type Props = {
   /** A cell nobody saved yet, opened in the builder to change before it is saved. */
   onEditCell?: (choice: CellChoice) => void;
   onDetails?: (template: WorkoutTemplate) => void;
+  /** A card opens straight in the builder (the family's workout, else its catalog shape) instead of the matrix. */
+  onOpenCard?: (choice: CellChoice) => void;
   /** Workouts that fit the open week (the "fits this week" row). */
   suggestedIds?: ReadonlySet<string>;
   busy?: boolean;
@@ -96,7 +98,7 @@ function scopeFilter(scope: BrowserScope): Pick<FamilyFilter, 'type' | 'group'> 
 
 export function FamilyBrowser({
   templates, folders, usage, favorites, athletes, referencePace, selection, onSelectionChange, assignLabel, onAssign, onCreate,
-  onAssignOnce, onEditCell, onDetails, suggestedIds, busy, actions, compact = false,
+  onAssignOnce, onEditCell, onDetails, onOpenCard, suggestedIds, busy, actions, compact = false,
 }: Props) {
   const [query, setQuery] = useState('');
   const [stages, setStages] = useState<{ family: LibraryFamily<WorkoutTemplate>; initial: ProgressionStage[] } | null>(null);
@@ -181,6 +183,11 @@ export function FamilyBrowser({
   const open = families.find((family) => family.key === selection.familyKey) ?? null;
   const select = (next: Partial<BrowserSelection>) => onSelectionChange({ ...selection, ...next });
   const openFamily = (family: LibraryFamily<WorkoutTemplate>, key: string | null = null) => select({ familyKey: family.key, cellKey: key });
+  const openCard = (family: LibraryFamily<WorkoutTemplate>) => {
+    const choice = onOpenCard ? cardChoice(family) : null;
+    if (choice && onOpenCard) onOpenCard(choice);
+    else openFamily(family);
+  };
 
   const saveShape = async (draft: ShapeDraft, name: string, list: ShapeSegment[]) => {
     await saveClubFartlekShape(draft.shapeId, name, list);
@@ -298,7 +305,7 @@ export function FamilyBrowser({
             <h3>{t('Fits this week')}</h3>
             <div className="g-lf-grid is-row">
               {fits.map((family) => (
-                <FamilyCard key={family.key} family={family} cells={cachedCells(family, usage)} selected={family.key === selection.familyKey} onOpen={() => openFamily(family)} />
+                <FamilyCard key={family.key} family={family} cells={cachedCells(family, usage)} selected={family.key === selection.familyKey} onOpen={() => openCard(family)} />
               ))}
             </div>
           </div>
@@ -328,7 +335,7 @@ export function FamilyBrowser({
                 family={family}
                 cells={cachedCells(family, usage)}
                 selected={family.key === selection.familyKey}
-                onOpen={() => openFamily(family)}
+                onOpen={() => openCard(family)}
                 onMenu={family.type === 'fartlek' && family.form ? (x, y) => setMenu({ family, x, y }) : undefined}
               />
             ))}
@@ -422,6 +429,13 @@ export function FamilyBrowser({
       ) : null}
     </div>
   );
+}
+
+/** A card opened in the builder: the family's first workout, else its catalog shape; null (board-only or no shape) keeps the matrix. */
+function cardChoice(family: LibraryFamily<WorkoutTemplate>): CellChoice | null {
+  const form = family.form;
+  if (!form || form.boardOnly) return null;
+  return { family, cell: catalogCell(form, family.params), template: family.members[0]?.template ?? null };
 }
 
 /** The editor's stages as a matrix choice; the Library's own workout when one has the same code already. */
