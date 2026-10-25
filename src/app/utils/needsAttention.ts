@@ -14,6 +14,9 @@ export const ATTENTION_REASON_ORDER = [
   'workout_to_review',
   'race_to_approve',
   'missed_key_session',
+  // Away days ("לא אהיה זמין") with scheduled workouts, then a race within 7 days.
+  'away_conflict',
+  'race_soon',
   'missed_workouts',
   'no_upcoming_plan',
   'load_spike',
@@ -44,6 +47,8 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   workout_to_review: { label: tk('Workout to review'), action: tk('Review the workout'), tone: 'planned' },
   race_to_approve: { label: tk('Race to approve'), action: tk('Approve the race'), tone: 'planned' },
   missed_key_session: { label: tk('Missed a key session'), action: tk('Check in'), tone: 'missed' },
+  away_conflict: { label: tk('Away on scheduled days'), action: tk('Move the workouts'), tone: 'partial' },
+  race_soon: { label: tk('Race soon'), action: tk('Open the race plan'), tone: 'planned' },
   missed_workouts: { label: tk('Missed workouts'), action: tk('Check in about the missed runs'), tone: 'missed' },
   no_upcoming_plan: { label: tk('Nothing planned next week'), action: tk('Schedule workouts'), tone: 'planned' },
   load_spike: { label: tk('Big jump in volume'), action: tk('Review their load'), tone: 'partial' },
@@ -157,10 +162,13 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
     case 'missed_workouts': return t('Message');
     case 'no_upcoming_plan': return t('Schedule');
     case 'garmin_reconnect': return t('Remind');
+    case 'away_conflict': return t('Move');
+    case 'race_soon': return t('Race-day plan');
+    case 'no_recent_run': return t('Message');
+    // Its own key: "Check" is the payment method (צ'ק) in Hebrew.
     case 'load_spike':
     case 'low_adherence':
-    case 'low_compliance':
-    case 'no_recent_run': return t('Check');
+    case 'low_compliance': return t('Look into');
     default: return t('Open');
   }
 }
@@ -169,15 +177,24 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
 export type AttentionLink = { to: string; label: string; state?: Record<string, unknown> };
 
 /** The workout an item points at (workout_to_review): the assignment id, its linked run and the athlete's email. */
-export type AttentionTarget = { workoutId?: string | null; activityId?: string | null; athleteEmail?: string | null };
+export type AttentionTarget = { workoutId?: string | null; activityId?: string | null; athleteEmail?: string | null; threadKey?: string | null };
+
+/** The backend thread key ("w:{assignedWorkoutId}" / "a:{activityId}") as the conversations tab's kind and id. */
+export function parseThreadKey(threadKey: string | null | undefined): { kind: 'assignment' | 'activity'; id: string } | null {
+  const match = /^([wa]):(.+)$/.exec((threadKey ?? '').trim());
+  if (!match) return null;
+  return { kind: match[1] === 'w' ? 'assignment' : 'activity', id: match[2] };
+}
 
 /**
  * Hook for the conversations inbox (C2): every "message" row of the Today list opens its thread
  * through this one function. Today it is the athlete page, focused on the conversation; at
  * integration point it at the inbox route and nothing else in Today changes.
  */
-export function getConversationLink(athleteId: string): string {
-  return `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}&focus=conversation`;
+export function getConversationLink(athleteId: string, threadKey?: string | null): string {
+  const base = `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}&focus=conversation`;
+  // With the thread key the athlete page opens that thread itself, not only the list.
+  return parseThreadKey(threadKey) ? `${base}&thread=${encodeURIComponent(threadKey!.trim())}` : base;
 }
 
 /**
@@ -207,9 +224,17 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
     case 'pain_reported':
       // The athlete page opens on the board with the pain card (body map, note) in view.
       return { to: `/planning/athlete-view?athleteId=${id}&focus=pain`, label: t('See the pain report') };
+    case 'away_conflict':
+      // The board, on that athlete, where the workouts move off the away days.
+      return { to: `/planning/assignments?athleteId=${id}`, label: t('Move the workouts') };
+    case 'race_soon':
+      // The race workout and its race-day plan live on the board.
+      return { to: `/planning/assignments?athleteId=${id}`, label: t('Open the race plan') };
     case 'new_comment':
+      return { to: getConversationLink(athleteId, target?.threadKey), label: t('Open the conversation') };
     case 'missed_key_session':
     case 'missed_workouts':
+    case 'no_recent_run':
       // The athlete page lists the workouts with unread messages and opens the conversation itself.
       return { to: getConversationLink(athleteId), label: t('Open the conversation') };
     default:

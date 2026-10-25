@@ -77,6 +77,7 @@ import { GarminHistoryReminderRow } from '../components/coach/athlete-view/Garmi
 import { AthleteActionsMenu } from '../components/coach/athlete-view/AthleteActionsMenu';
 import { AthleteBasicsCard } from '../components/coach/athlete-view/AthleteBasicsCard';
 import { AthleteConversationsTab, conversationKey, type ConversationRow } from '../components/coach/athlete-view/AthleteConversationsTab';
+import { parseThreadKey } from '../utils/needsAttention';
 import { AthleteSideColumn } from '../components/coach/athlete-view/AthleteSideColumn';
 import { AthleteViewTabs, athletePanelId, athleteTabId } from '../components/coach/athlete-view/AthleteViewTabs';
 import { AthletePainCard } from '../components/coach/athlete-view/AthletePainCard';
@@ -360,6 +361,8 @@ export function PlanningAthleteView() {
   // Who and how the coach is viewing lives in the URL (athleteId, view, groupId, tab).
   const [initialView] = useState(() => readAthleteViewParams(searchParams.toString()));
   const [focusConversation] = useState(() => searchParams.get('focus') === 'conversation');
+  // The inbox's "reply" names the thread itself (`thread=w:{id}` / `a:{id}`).
+  const [focusThread] = useState(() => parseThreadKey(searchParams.get('thread')));
   const [focusPain, setFocusPain] = useState(() => searchParams.get('focus') === 'pain');
   const [overviewMode] = useState<OverviewMode>(initialView.view);
   const [tab, setTab] = useState<AthleteViewTab>(() => (
@@ -769,11 +772,13 @@ export function PlanningAthleteView() {
         const items = result.items ?? [];
         setUnreadItems(items);
         // Opened from a "new message" alert: a single unread conversation opens at once.
-        if (focusConversation && items.length === 1) setAutoOpenKey(conversationKey(items[0].kind, items[0].id));
+        // Opened with a thread key, that thread opens even when others are unread too.
+        if (focusConversation && focusThread) setAutoOpenKey(conversationKey(focusThread.kind, focusThread.id));
+        else if (focusConversation && items.length === 1) setAutoOpenKey(conversationKey(items[0].kind, items[0].id));
       })
       .catch(() => { if (!cancelled) setUnreadItems([]); });
     return () => { cancelled = true; };
-  }, [overviewMode, selectedAthleteEmail, focusConversation, unreadReloadKey]);
+  }, [overviewMode, selectedAthleteEmail, focusConversation, focusThread, unreadReloadKey]);
 
   const saveWeeklyTarget = async () => {
     const value = Number(targetInput);
