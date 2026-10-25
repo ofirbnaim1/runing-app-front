@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { TYPE_GROUPS } from './library-groups.ts';
+import { catalogCell, cellKey, d, formMatrix, m, n, otherToken, parseCellKey, s, type CatalogForm } from './workout-catalog.ts';
+import { CATALOG_FORMS, catalogForm, formsOfType } from './workout-catalog-forms.ts';
+import { WORKOUT_TYPE_VALUES, type OfferedWorkoutType } from './workout-code.ts';
+
+const form = (id: string): CatalogForm => {
+  const found = catalogForm(id);
+  assert.ok(found, `form ${id}`);
+  return found;
+};
+
+test('every type offers at least 20 shapes', () => {
+  WORKOUT_TYPE_VALUES.forEach((type) => {
+    assert.ok(formsOfType(type as OfferedWorkoutType).length >= 20, `${type}: ${formsOfType(type as OfferedWorkoutType).length}`);
+  });
+});
+
+test('form ids are unique and every form sits in a group of its type', () => {
+  assert.equal(new Set(CATALOG_FORMS.map((item) => item.id)).size, CATALOG_FORMS.length);
+  CATALOG_FORMS.forEach((item) => {
+    assert.ok(TYPE_GROUPS[item.type].some((group) => group.id === item.group), `${item.id} → ${item.group}`);
+    if (item.twin) assert.ok(catalogForm(item.twin), `${item.id} twin ${item.twin}`);
+  });
+});
+
+test('every axis but a variant or an anchor choice has an "other" chip', () => {
+  CATALOG_FORMS.forEach((item) => {
+    [item.rows, ...(item.cols ? [item.cols] : []), ...item.chips].forEach((axis) => {
+      if (axis.kind === 'variant') return;
+      assert.ok(axis.other, `${item.id}.${axis.key}`);
+    });
+  });
+});
+
+test('every default cell and every matrix cell builds a code and a positive km', () => {
+  CATALOG_FORMS.forEach((item) => {
+    const cell = catalogCell(item);
+    assert.ok(cell.code.length > 0, `${item.id} code`);
+    assert.ok(cell.km > 0 && Number.isFinite(cell.km), `${item.id} km ${cell.km}`);
+    assert.ok(cell.mainKm > 0 && cell.mainKm <= cell.km + 0.01, `${item.id} main km ${cell.mainKm}`);
+    formMatrix(item).flat().forEach((one) => assert.ok(one.km > 0 && Number.isFinite(one.km), `${one.key}`));
+  });
+});
+
+test('quality sessions get the warm-up with Strides and the cool-down; easy runs do not', () => {
+  const tempo = catalogCell(form('tmp-cont-time'));
+  assert.equal(tempo.steps[0].stepType, 'warmup');
+  assert.equal(tempo.steps[1].stepType, 'repeat');
+  assert.equal(tempo.steps.at(-1)?.stepType, 'cooldown');
+  const easyRun = catalogCell(form('esy-time'));
+  assert.ok(easyRun.steps.every((step) => step.stepType !== 'warmup'));
+  assert.equal(form('esy-time').boardOnly, true);
+  assert.equal(form('rcv-time').boardOnly, true);
+});
+
+test('a progression that starts at M gets a warm-up; one that starts easy does not', () => {
+  assert.equal(catalogCell(form('prg-m-to-t')).steps[0].stepType, 'warmup');
+  assert.notEqual(catalogCell(form('prg-e-t')).steps[0].stepType, 'warmup');
+});
+
+test('Daniels caps: 30′ straight at T, a 50′ recovery run, 80′ of 5K fartlek, a 40 km long run', () => {
+  assert.ok(catalogCell(form('tmp-cont-time'), { duration: m(30) }).cap);
+  assert.equal(catalogCell(form('tmp-cont-time'), { duration: m(20) }).cap, null);
+  assert.ok(catalogCell(form('rcv-time'), { duration: m(50) }).cap);
+  assert.equal(catalogCell(form('rcv-time'), { duration: m(35) }).cap, null);
+  assert.ok(catalogCell(form('frt-60-60'), { duration: m(80), pace: 'a5K' }).cap);
+  assert.ok(catalogCell(form('lng-dist'), { distance: d(40000) }).cap);
+  assert.equal(catalogCell(form('lng-dist'), { distance: d(24000) }).cap, null);
+});
+
+test('an I-pace progression stage over 3 km is beyond Daniels', () => {
+  assert.equal(catalogCell(form('prg-distance'), { distance: d(14000), end: 'vI', stages: n(3) }).cap, null);
+  assert.ok(catalogCell(form('prg-distance'), { distance: d(30000), end: 'vI', stages: n(3) }).cap);
+});
+
+test('cruise reps: 8 km of T in 1K reps is 8 reps with 1′ rest', () => {
+  const block = catalogCell(form('tmp-cruise-dist'), { rep: d(1000), volume: d(8000) }).steps.find((step) => step.stepType === 'repeat' && step.repeatCount === 8);
+  assert.ok(block);
+  const rest = block.children?.[1];
+  assert.equal(Number(rest?.durationValue) * (rest?.durationUnit === 'minutes' ? 60 : 1), 60);
+});
+
+test('the "other" chip types any value inside its range, and refuses outside it', () => {
+  const rows = form('frt-free').rows;
+  assert.equal(otherToken(rows, 80, 'min'), m(80));
+  assert.equal(otherToken(rows, 9999, 'min'), null);
+  assert.equal(otherToken(form('int-d400').rows, 7, 'count'), n(7));
+});
+
+test('cell keys round-trip', () => {
+  const item = form('int-d400');
+  const key = cellKey(item, { reps: n(8), rest: s(90) });
+  const parsed = parseCellKey(key);
+  assert.equal(parsed?.formId, 'int-d400');
+  assert.equal(catalogCell(item, parsed?.params).key, key);
+});
