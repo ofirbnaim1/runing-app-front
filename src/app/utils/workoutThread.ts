@@ -19,6 +19,8 @@ export type ThreadMessage = WorkoutCommentDto & {
   clientId?: string;
   /** Why a failed message failed, in words the user can read. */
   error?: string;
+  /** Object URL of a screenshot that is still being sent (shown until the server's copy arrives). */
+  localImageUrl?: string;
 };
 
 /** Quick replies for the coach: one tap fills the composer. English keys, translated when shown. */
@@ -35,15 +37,34 @@ export function normalizeCommentText(text: string | null | undefined): string {
 
 export type CommentValidation = { ok: true; text: string } | { ok: false; error: string };
 
-export function validateComment(text: string | null | undefined): CommentValidation {
+/** With an attached screenshot the text is optional. */
+export function validateComment(text: string | null | undefined, hasImage = false): CommentValidation {
   const normalized = normalizeCommentText(text);
-  if (!normalized) return { ok: false, error: t('Write a message first.') };
+  if (!normalized && !hasImage) return { ok: false, error: t('Write a message first.') };
   if (normalized.length > COMMENT_MAX) return { ok: false, error: t('A message can be up to {max} characters.', { max: COMMENT_MAX }) };
   return { ok: true, text: normalized };
 }
 
-export function canSendComment(text: string | null | undefined): boolean {
-  return validateComment(text).ok;
+export function canSendComment(text: string | null | undefined, hasImage = false): boolean {
+  return validateComment(text, hasImage).ok;
+}
+
+export type CommentImageState =
+  | { kind: 'none' }
+  | { kind: 'shown'; url: string }
+  | { kind: 'expired' };
+
+/**
+ * What the bubble shows for a message's screenshot. The server says expired after 24 hours; a thread left
+ * open past that moment flips on the client too, without a reload.
+ */
+export function commentImageState(message: Pick<ThreadMessage, 'image' | 'localImageUrl'>, now: Date): CommentImageState {
+  if (message.localImageUrl) return { kind: 'shown', url: message.localImageUrl };
+  const image = message.image;
+  if (!image) return { kind: 'none' };
+  const expiresAt = toTime(image.expiresAt);
+  if (image.expired || !image.url || (expiresAt !== null && now.getTime() >= expiresAt)) return { kind: 'expired' };
+  return { kind: 'shown', url: image.url };
 }
 
 function toTime(value: string | null | undefined): number | null {
@@ -134,8 +155,9 @@ export function newClientId(): string {
 }
 
 /** The message shown at once while the request is in flight. */
-export function makeOptimisticMessage(text: string, viewer: ThreadViewer, now: Date, clientId = newClientId()): ThreadMessage {
+export function makeOptimisticMessage(text: string, viewer: ThreadViewer, now: Date, clientId = newClientId(), localImageUrl?: string): ThreadMessage {
   return {
+    ...(localImageUrl ? { localImageUrl } : {}),
     id: clientId,
     clientId,
     status: 'sending',

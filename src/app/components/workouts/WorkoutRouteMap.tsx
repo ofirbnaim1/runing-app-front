@@ -158,6 +158,8 @@ export default function WorkoutRouteMap({ samples, scrubIndex = null, range = nu
         maxPitch: 80,
         cooperativeGestures: true,
         attributionControl: { compact: true },
+        // Screenshots (the coach's capture and the athlete's "cards from the screen") read the map pixels back.
+        canvasContextAttributes: { preserveDrawingBuffer: true },
         locale: {
           'CooperativeGesturesHandler.WindowsHelpText': t('Use Ctrl + scroll to zoom the map'),
           'CooperativeGesturesHandler.MacHelpText': t('Use ⌘ + scroll to zoom the map'),

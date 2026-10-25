@@ -5,6 +5,7 @@ import { appName } from '../brand';
 import { t } from '../i18n/i18n.ts';
 import { createApiCache, requestKey } from './cache';
 import { isHealthDeclarationRequiredError } from '../utils/healthDeclaration.ts';
+import { ATHLETE_VIEW_HEADER, getAthleteViewEmail } from '../preview/athleteViewRealm.ts';
 
 // Source of truth for the frontend API base URL:
 // VITE_API_URL from the active Vite environment files.
@@ -47,6 +48,17 @@ apiClient.interceptors.request.use((config) => {
   if (accessToken) {
     config.headers = config.headers ?? {};
     config.headers.Authorization = `Bearer ${accessToken}`;
+  }
+
+  // Coach screenshot preview: reads as the athlete, and nothing is ever written from the preview.
+  const viewAs = getAthleteViewEmail();
+  if (viewAs) {
+    const method = (config.method ?? 'get').toLowerCase();
+    if (method !== 'get' && method !== 'head') {
+      return Promise.reject(new axios.CanceledError('Athlete preview is read-only.'));
+    }
+    config.headers = config.headers ?? {};
+    config.headers[ATHLETE_VIEW_HEADER] = viewAs;
   }
 
   return config;

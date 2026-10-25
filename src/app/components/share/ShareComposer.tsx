@@ -9,6 +9,8 @@ import { buildWorkoutStructureSegments, condenseStructureSegments } from '../pla
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '../ui/dialog';
 import { extractRouteSamples } from '../../utils/streamOverlay';
 import { t } from '../../i18n/i18n.ts';
+import { ChoiceChips } from '../glass';
+import { ShareScreenCards } from './ShareScreenCards';
 import {
   buildShareStats, DEFAULT_FRAMING, elevationGain, mainSetOf, resolveShareSize, SHARE_SIZES,
   type PhotoFraming, type ShareSizeId,
@@ -19,6 +21,8 @@ import {
 } from './shareCardRender';
 
 type BgKind = 'photo' | 'gradient' | 'structure' | 'transparent';
+/** card: the designed run card. screen: cards of the run page itself, as they look on screen. */
+type ShareMode = 'card' | 'screen';
 
 const BRANDING_REFETCH_MS = 8 * 60 * 1000; // the logo URL is presigned for about 10 minutes
 
@@ -52,6 +56,7 @@ function saveBlob(blob: Blob, name: string) {
 }
 
 function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenChange }: ShareComposerProps & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const [mode, setMode] = useState<ShareMode>('card');
   const [sizeId, setSizeId] = useState<ShareSizeId>('story');
   const [template, setTemplate] = useState(0);
   const [bgKind, setBgKind] = useState<BgKind>('gradient');
@@ -265,6 +270,22 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
         <DialogTitle>{t('Share run')}</DialogTitle>
         <DialogDescription className="sr-only">{t('Create an image of your run to share')}</DialogDescription>
 
+        <ChoiceChips
+          ariaLabel={t('What to share')}
+          value={mode}
+          onChange={(next) => { setMode(next); setMessage(null); }}
+          options={[{ value: 'card', label: t('Run card') }, { value: 'screen', label: t('Cards from the screen') }]}
+        />
+
+        {mode === 'screen' ? (
+          <ShareScreenCards
+            title={title}
+            dateText={dateText}
+            fileBase={fileName.replace(/\.png$/, '')}
+            onSaved={(text) => setMessage({ kind: 'ok', text })}
+            onError={(text) => setMessage({ kind: 'error', text })}
+          />
+        ) : (<>
         <div className="flex items-center justify-center gap-2">
           <button type="button" className="g-btn g-btn-sm" aria-label={t('Previous layout')} onClick={() => step(-1)}><ChevronRight aria-hidden="true" /></button>
           <div className="relative min-w-0 flex-1" style={{ maxWidth: `min(100%, calc(46dvh * ${aspect}))` }}>
@@ -323,6 +344,7 @@ function ShareComposer({ workout, athleteEmail, title, dateText, open, onOpenCha
           <button type="button" className="g-btn" disabled={!file} onClick={onSave} aria-label={t('Save image')} title={t('Save image')}><Download aria-hidden="true" /></button>
           {canCopy ? <button type="button" className="g-btn" disabled={!blob} onClick={onCopy} aria-label={t('Copy image')} title={t('Copy image')}><Copy aria-hidden="true" /></button> : null}
         </div>
+        </>)}
         <p role="status" aria-live="polite" className={`m-0 min-h-5 text-center text-sm ${message?.kind === 'error' ? 'text-red-500' : 'text-g-muted'}`}>{message?.text ?? ''}</p>
       </DialogContent>
     </Dialog>

@@ -1193,6 +1193,23 @@ export interface WorkoutCommentDto {
   isMine: boolean;
   /** Own comments can be edited or deleted until this time (15 minutes after sending). */
   canEditUntil?: string | null;
+  /** Coach screenshot attached to the message; the image is shown for 24 hours, the text stays. */
+  image?: WorkoutCommentImageDto | null;
+}
+
+export interface WorkoutCommentImageDto {
+  /** Short-lived read URL; null once expired. */
+  url?: string | null;
+  /** ISO 8601 UTC. */
+  expiresAt: string;
+  expired: boolean;
+}
+
+/** POST /api/workout-threads/{kind}/{id}/images/upload-url (coach side only). */
+export interface WorkoutCommentImageUploadUrlDto {
+  uploadUrl: string;
+  objectKey: string;
+  contentType: string;
 }
 
 /** GET /api/workout-threads/{kind}/{id}?athleteEmail= */
