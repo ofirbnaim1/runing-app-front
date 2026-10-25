@@ -29,14 +29,15 @@ test('attention handled and key session wrappers follow the B5 contract', () => 
   assert.equal(contracts.match(/attentionItems\?: CoachAttentionItem\[\] \| null;/g)?.length, 2);
   assert.equal(contracts.match(/handledReasons\?: CoachAttentionReason\[\] \| null;/g)?.length, 2);
 });
-
-test('the hub opens on the Today list; the day is the second tab on a phone and the side column on a desktop', () => {
+test('the hub opens on the morning: inbox, then today, the week and next; the full day list is the second tab', () => {
   const hub = read('src/app/screens/PlanningDashboard.tsx');
   assert.match(hub, /canMarkHandled=\{data\.isCurrentWeek !== false\}/);
   assert.match(hub, /<SegmentedControl<TodayTab>/);
-  assert.match(hub, /className="lg:hidden"/);
-  assert.match(hub, /lg:grid-cols-\[minmax\(0,3fr\)_minmax\(0,2fr\)\]/);
-  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('<DayReportPanel'));
+  assert.match(hub, /<CoachQuickActions unread=\{unread\} className="lg:hidden" \/>/);
+  assert.match(hub, /sm:grid-cols-2 sm:items-start xl:grid-cols-\[minmax\(0,5fr\)_minmax\(0,7fr\)\]/);
+  assert.match(hub, /tab === 'day' \? \(/);
+  assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('<TodayAttendanceGrid'));
+  assert.ok(hub.indexOf('<TodayAttendanceGrid') < hub.indexOf('<TeamWeekCard') && hub.indexOf('<TeamWeekCard') < hub.indexOf('<UpcomingStrip'));
   assert.doesNotMatch(hub, /hub-tools|hub-actions|hub-devices|QUICK_ACTIONS|baseCards/);
   assert.doesNotMatch(hub, /Nobody needs attention this week/);
 });
@@ -52,7 +53,8 @@ test('mark handled hides the row at once, offers Undo and keeps the row with an 
   // Undo and Reopen send handled: false.
   assert.match(inbox, /const undo = \(row: InboxRow\) => \{\s*closeToast\(\);\s*changeHandled\(row, false,/);
   assert.match(inbox, /const reopen = \(row: InboxRow\) => \{\s*changeHandled\(row, false,/);
-  assert.match(inbox, /onClick=\{\(\) => undo\(toast\.row\)\}>\{t\('Undo'\)\}<\/button>/);
+  // One Undo for every reason the card closed.
+  assert.match(inbox, /onClick=\{\(\) => toast\.rows\.forEach\(undo\)\}>\{t\('Undo'\)\}<\/button>/);
   assert.match(inbox, /describeHandledToast\(row\)/);
   // The toast floats above the page (not inside the blurred card) and is announced.
   assert.match(inbox, /createPortal\(/);

@@ -18,7 +18,6 @@ import { getLocale, t, tn } from '../../i18n/i18n.ts';
 import { withBackNavigation } from '../../navigation/backNavigation';
 import { getPlanningSession } from '../../planning-session';
 import { isEndpointUnavailable, toLocalIsoDay } from '../../utils/coachGlass';
-import { AppSelect } from '../glass';
 import {
   DAY_FILTER_LABELS,
   DAY_FILTERS,
@@ -30,7 +29,6 @@ import {
   formatDeviation,
   getCompletionPercent,
     getDeviationTone,
-  isDaySort,
   isRunUnseen,
   isWorkoutUnseen,
   markRowsSeen,
@@ -81,7 +79,11 @@ function CountRow({ label, value, tone }: { label: string; value: number; tone: 
 }
 
 /** The "Today's workouts" part of the coach Today screen: who runs on a day, what was planned, what was done. */
-export function DayReportPanel({ onCountChange }: { onCountChange?: (count: number | null) => void }) {
+export function DayReportPanel({ onCountChange, onTodaySummary }: {
+  onCountChange?: (count: number | null) => void;
+  /** Today's athletes who ran of those with a workout (the morning summary line). */
+  onTodaySummary?: (ran: { done: number; total: number } | null) => void;
+}) {
   const navigate = useNavigate();
   const { clubId } = getPlanningSession();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -139,6 +141,12 @@ export function DayReportPanel({ onCountChange }: { onCountChange?: (count: numb
   const here = buildDayPath(date, todayIso);
   const plannedWorkouts = isToday ? (summary?.workoutsPlanned ?? null) : null;
   useEffect(() => { onCountChange?.(plannedWorkouts); }, [plannedWorkouts, onCountChange]);
+  const ranDone = isToday && summary ? summary.completed + summary.partial : null;
+  const ranTotal = isToday && summary ? summary.athletesPlanned : null;
+  useEffect(() => {
+    if (ranDone == null || ranTotal == null) return;
+    onTodaySummary?.({ done: ranDone, total: ranTotal });
+  }, [ranDone, ranTotal, onTodaySummary]);
 
   // Opening a finished workout clears its dot at once; the server call is idempotent and best-effort.
   const markSeen = (action: DayCardAction) => {
@@ -333,28 +341,37 @@ export function DayReportPanel({ onCountChange }: { onCountChange?: (count: numb
                 ))}
               </div>
 
-              <div className={`grid min-w-0 gap-2 ${hasGroups ? 'grid-cols-2' : 'grid-cols-1'}`}>
-                {hasGroups ? (
-                  <AppSelect className="min-w-0"
-                    aria-label={t('Group')}
-                    value={groupId}
-                    onChange={(selectedValue) => setGroupId(selectedValue)}
-                  >
-                    <option value="">{t('All groups')}</option>
-                    {data.groups.map((group) => (
-                      <option key={group.groupId} value={group.groupId}>{group.name}</option>
-                    ))}
-                  </AppSelect>
-                ) : null}
-                <AppSelect className="min-w-0"
-                  aria-label={t('Sort')}
-                  value={sort}
-                  onChange={(selectedValue) => { if (isDaySort(selectedValue)) setSort(selectedValue); }}
-                >
-                  {DAY_SORTS.map((option) => (
-                    <option key={option.value} value={option.value}>{t(option.label)}</option>
+              {/* Group and sort are chip rows, like the status filter: no dropdowns on the hub. */}
+              {hasGroups ? (
+                <div className="g-glass g-chips max-w-full" role="group" aria-label={t('Group')}>
+                  <button type="button" className="g-chip g-chip-sm" aria-pressed={groupId === ''} onClick={() => setGroupId('')}>
+                    {t('All groups')}
+                  </button>
+                  {data.groups.map((group) => (
+                    <button
+                      key={group.groupId}
+                      type="button"
+                      className="g-chip g-chip-sm"
+                      aria-pressed={groupId === group.groupId}
+                      onClick={() => setGroupId(group.groupId)}
+                    >
+                      {group.name}
+                    </button>
                   ))}
-                </AppSelect>
+                </div>
+              ) : null}
+              <div className="g-chips max-w-full" role="group" aria-label={t('Sort')}>
+                {DAY_SORTS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className="g-chip g-chip-sm"
+                    aria-pressed={sort === option.value}
+                    onClick={() => setSort(option.value)}
+                  >
+                    {t(option.label)}
+                  </button>
+                ))}
               </div>
 
               {visible.length === 0 ? (

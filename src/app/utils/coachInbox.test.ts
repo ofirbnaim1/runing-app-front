@@ -184,7 +184,16 @@ test('the server\'s English inbox detail lines are shown in Hebrew; run names pa
   assert.equal(localizeAttentionDetail('Sun Easy, Tue Tempo +1 more'), 'יום א׳ · Easy, יום ג׳ · Tempo +1 נוספים');
   assert.equal(localizeAttentionDetail('הרגשתי כאב בברך'), 'הרגשתי כאב בברך');
   assert.equal(localizeAttentionDetail(null), null);
+  // race_soon: the race title, then its day and date.
+  assert.equal(localizeAttentionDetail('10K Tel Aviv, Sun 18 Oct'), '10K Tel Aviv · יום א׳ 18.10');
   setLang('en');
+});
+
+test('a new message row opens the latest unread thread', () => {
+  const rows = buildInboxRows([
+    { athleteId: 'a-yuval', displayName: 'Yuval', email: 'y@x.com', attentionItems: [{ reason: 'new_comment', occurredAt: '2026-10-24T07:10:00Z', detail: null, handled: false, threadKey: 'a:987', activityId: '987', count: 1 }] },
+  ] as never);
+  assert.equal(rows[0].link.to, '/planning/athlete-view?athleteId=a-yuval&focus=conversation&thread=a%3A987');
 });
 
 test('a workout to review links to the latest pending workout with the athlete email', () => {

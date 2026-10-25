@@ -46,6 +46,8 @@ export function localizeAttentionDetail(detail: string | null): string | null {
   if ((m = /^(\d+)\/(\d+) done$/.exec(text))) return tn(Number(m[1]), '{done} of {due} done', '{done} of {due} done', { done: m[1], due: m[2] }) + more;
   if ((m = /^(\d+)% avg execution$/.exec(text))) return t('{percent}% average execution', { percent: m[1] }) + more;
   if ((m = /^([\d.]+) km in 7 days vs ([\d.]+) km\/wk avg$/.exec(text))) return t('{km} km in 7 days vs a {avg} km weekly average', { km: m[1], avg: m[2] }) + more;
+  // race_soon: "10K Tel Aviv, Sun 18 Oct".
+  if ((m = /^(.+), ((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) \d{1,2} [A-Z][a-z]{2})$/.exec(text))) return `${m[1]} · ${localizeDayAndDate(m[2])}` + more;
   // "Sun Easy run, Tue Tempo": day prefixes on each listed workout.
   const listed = text.split(', ').map((part) => {
     const day = /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) (.+)$/.exec(part);
@@ -63,6 +65,8 @@ export type AttentionEntry = {
   /** workout_to_review: the latest waiting workout and its linked run. */
   workoutId?: string | null;
   activityId?: string | null;
+  /** new_comment: the latest unread thread, so "reply" opens it. */
+  threadKey?: string | null;
 };
 
 /** What the dashboard (`needsAttention[]`) and the roster (`athletes[]`, with `flags` as reasons) send. */
@@ -99,6 +103,7 @@ export function readAttentionEntries(source: AttentionSource | null | undefined)
     if (!item || typeof item !== 'object') return;
     const workoutId = textOrNull(item.workoutId);
     const activityId = textOrNull(item.activityId);
+    const threadKey = textOrNull(item.threadKey);
     add({
       reason: normalizeKey(item.reason),
       occurredAt: textOrNull(item.occurredAt),
@@ -107,6 +112,7 @@ export function readAttentionEntries(source: AttentionSource | null | undefined)
       // Only "workout to review" carries one: the latest workout waiting for the coach.
       ...(workoutId ? { workoutId } : {}),
       ...(activityId ? { activityId } : {}),
+      ...(threadKey ? { threadKey } : {}),
     });
   });
   (Array.isArray(source?.reasons) ? source.reasons : []).forEach((reason) => {
@@ -207,7 +213,7 @@ export function buildInboxRows(athletes: ReadonlyArray<InboxAthlete> | null | un
         detail: entry.detail ?? defaultDetail(entry.reason),
         occurredAt: entry.occurredAt,
         handled: typeof overrides[key] === 'boolean' ? overrides[key] : entry.handled,
-        link: getAttentionLink(entry.reason, athlete.athleteId, { workoutId: entry.workoutId, activityId: entry.activityId, athleteEmail: athlete.email }),
+        link: getAttentionLink(entry.reason, athlete.athleteId, { workoutId: entry.workoutId, activityId: entry.activityId, athleteEmail: athlete.email, threadKey: entry.threadKey }),
       });
     });
   });

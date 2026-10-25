@@ -732,6 +732,8 @@ export type CoachAttentionReason =
   | 'low_compliance'
   | 'garmin_reconnect'
   | 'no_recent_run'
+  | 'away_conflict'
+  | 'race_soon'
   | string;
 
 /** B5: one reason of one athlete, with when it happened and whether the coach handled it. */
@@ -746,6 +748,8 @@ export interface CoachAttentionItem {
   workoutId?: string | null;
   activityId?: string | null;
   count?: number | null;
+  /** new_comment: the thread of the latest unread comment ("w:{assignedWorkoutId}" or "a:{activityId}"). */
+  threadKey?: string | null;
 }
 
 /** B5: POST /api/coach/attention/handled. `handled: false` reopens it. */
@@ -807,9 +811,73 @@ export interface CoachUpcomingItem {
   plannedDistanceKm?: number | null;
 }
 
+export interface CoachUpcomingRace {
+  eventId: string;
+  athleteId?: string | null;
+  athleteName?: string | null;
+  title: string;
+  distanceKm?: number | null;
+}
+
 export interface CoachUpcomingDay {
   date: string;
   items: CoachUpcomingItem[];
+  /** Confirmed races of the club's athletes on this day. */
+  races?: CoachUpcomingRace[] | null;
+  /** Athletes marked unavailable on this day. */
+  awayAthleteIds?: string[] | null;
+  /** Athletes not away that day with no workout in that day's week. */
+  athletesWithoutPlan?: number | null;
+}
+
+/** One key session (a library workout) of the pulse week; reps are null without a step-by-step result. */
+export interface CoachPulseWorkout {
+  assignedWorkoutId: string;
+  activityId?: string | null;
+  name: string;
+  code: string;
+  scheduledDate: string;
+  executionStatus: ExecutionStatus | string;
+  repsHit?: number | null;
+  repsTotal?: number | null;
+  repsFast?: number | null;
+}
+
+export interface CoachPulseAthlete {
+  athleteId: string;
+  displayName: string;
+  email?: string | null;
+  repsHit: number;
+  repsTotal: number;
+  repsFast: number;
+  mainPartCompliance?: number | null;
+  keyDone: number;
+  keyDue: number;
+  keyMissed: number;
+  onTrack: boolean;
+  workouts: CoachPulseWorkout[];
+}
+
+/** Coach pulse: how well the team runs the main part of its key sessions this week. */
+export interface CoachPulse {
+  repsHit: number;
+  repsTotal: number;
+  repsFast: number;
+  /** repsHit / repsTotal (0-1), null while no key session has a step result. */
+  mainPartCompliance?: number | null;
+  /** The same share over the 4 weeks before. */
+  mainPartComplianceBaseline?: number | null;
+  fastRate?: number | null;
+  fastAthleteCount: number;
+  keyDone: number;
+  keyDue: number;
+  keyPlanned: number;
+  trackedCount: number;
+  onTrackCount: number;
+  /** The main-part target (0.8). */
+  target: number;
+  /** Weakest main part first. */
+  athletes: CoachPulseAthlete[];
 }
 
 /** D3: GET /api/coach/dashboard */
@@ -845,6 +913,20 @@ export interface CoachDashboardResponse {
   devices?: CoachDashboardDevices | null;
   needsAttention?: CoachNeedsAttentionItem[] | null;
   upcoming?: CoachUpcomingDay[] | null;
+  pulse?: CoachPulse | null;
+  /** Next week's workouts still waiting to be sent to Garmin-connected athletes. */
+  draftsNextWeek?: { workoutCount: number; athleteCount: number } | null;
+  /** The week before weekStart, same rules, for the trend sentence. */
+  previousWeek?: CoachPreviousWeek | null;
+}
+
+export interface CoachPreviousWeek {
+  weekStart: string;
+  doneCount: number;
+  dueCount: number;
+  distanceKm: number;
+  teamCompliance?: number | null;
+  teamAdherence?: number | null;
 }
 
 export interface CoachRosterAthlete {

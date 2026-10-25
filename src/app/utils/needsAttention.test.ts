@@ -6,6 +6,7 @@ import {
   formatAttentionReason,
   getAttentionLink,
   getAttentionShortAction,
+  parseThreadKey,
   getAttentionReasonInfo,
   getMostUrgentReason,
   getReasonUrgency,
@@ -23,6 +24,8 @@ test('every backend reason has a human label and a short action', () => {
     'workout_to_review',
     'race_to_approve',
     'missed_key_session',
+    'away_conflict',
+    'race_soon',
     'missed_workouts',
     'no_upcoming_plan',
     'load_spike',
@@ -117,6 +120,30 @@ test('a failed delivery links to the athlete scheduled workouts so the coach can
   assert.deepEqual(getAttentionLink('pain_reported', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=pain', label: 'See the pain report' });
   assert.deepEqual(getAttentionLink('new_comment', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=conversation', label: 'Open the conversation' });
   assert.deepEqual(getAttentionLink('load_spike', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Open' });
+});
+
+test('a new message opens its own thread; the short actions never borrow the payments "Check"', () => {
+  assert.deepEqual(getAttentionLink('new_comment', 'a1', { threadKey: 'w:aw 1' }), {
+    to: '/planning/athlete-view?athleteId=a1&focus=conversation&thread=w%3Aaw%201',
+    label: 'Open the conversation',
+  });
+  assert.deepEqual(getAttentionLink('new_comment', 'a1', { threadKey: 'bogus' }).to, '/planning/athlete-view?athleteId=a1&focus=conversation');
+  assert.deepEqual(parseThreadKey('a:123'), { kind: 'activity', id: '123' });
+  assert.deepEqual(parseThreadKey('w:aw-1'), { kind: 'assignment', id: 'aw-1' });
+  assert.equal(parseThreadKey(''), null);
+  for (const reason of ['load_spike', 'low_adherence', 'low_compliance']) assert.equal(getAttentionShortAction(reason), 'Look into');
+  assert.equal(getAttentionShortAction('no_recent_run'), 'Message');
+  assert.equal(getAttentionLink('no_recent_run', 'a1').to, '/planning/athlete-view?athleteId=a1&focus=conversation');
+});
+
+test('away days with workouts and a race within 7 days have their own words and open the board', () => {
+  assert.equal(getAttentionReasonInfo('away_conflict').label, 'Away on scheduled days');
+  assert.equal(getAttentionReasonInfo('race_soon').label, 'Race soon');
+  assert.equal(getAttentionShortAction('away_conflict'), 'Move');
+  assert.equal(getAttentionShortAction('race_soon'), 'Race-day plan');
+  assert.deepEqual(getAttentionLink('away_conflict', 'a1'), { to: '/planning/assignments?athleteId=a1', label: 'Move the workouts' });
+  assert.ok(getReasonUrgency('missed_key_session') < getReasonUrgency('away_conflict'));
+  assert.ok(getReasonUrgency('race_soon') < getReasonUrgency('missed_workouts'));
 });
 
 test('a workout to review opens its review page, with the athlete email the page needs', () => {

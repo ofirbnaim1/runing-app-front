@@ -34,7 +34,7 @@ const upcoming = [
 
 const back = { to: '/planning', label: 'Planning' };
 
-test('the Today inbox renders one row per reason with its action and Mark handled', async () => {
+test('the morning inbox renders one card per athlete in severity tiers, with its action and Mark handled', async () => {
   // Vite owns react-router here, so the test's MemoryRouter and the component's Link share one context.
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', ssr: { noExternal: ['react-router'] } });
   try {
@@ -42,24 +42,32 @@ test('the Today inbox renders one row per reason with its action and Mark handle
     const { MemoryRouter } = await server.ssrLoadModule('react-router');
     const render = (props: Record<string, unknown>) =>
       renderToStaticMarkup(createElement(MemoryRouter, null, createElement(ui.CoachTodayInbox as never, props as never)));
+    const thursday = new Date(2026, 9, 15, 8, 0);
+    const monday = new Date(2026, 9, 12, 8, 0);
 
-    const html = render({ needsAttention, canMarkHandled: true, back });
+    const html = render({ needsAttention, canMarkHandled: true, back, now: thursday });
     assert.match(html, />To handle</);
-    assert.match(html, /g-badge-bad[^"]*">3</);
-    // Pain first, then the missed workouts, then nothing planned; each with its action.
+    // Two athletes, two cards.
+    assert.match(html, /g-badge-bad[^"]*">2</);
+    assert.equal(html.match(/class="g-cm-card"/g)?.length, 2);
+    // Pain is urgent; nothing planned is important from Thursday.
+    const urgent = html.indexOf('id="hub-tier-urgent"');
+    const important = html.indexOf('id="hub-tier-important"');
     const pain = html.indexOf('Reported pain');
     const missed = html.indexOf('2 missed workouts');
     const noPlan = html.indexOf('Nothing planned next week');
-    assert.ok(pain > -1 && pain < missed && missed < noPlan, 'urgency order');
+    assert.ok(urgent > -1 && urgent < pain && pain < missed && missed < important && important < noPlan, 'tier and card order');
+    assert.match(html, /data-severity="urgent" data-kind="attention" data-reason="pain_reported"/);
     assert.match(html, /Left knee sore after the tempo/);
-    assert.match(html, /Tempo 6 km/);
+    // The second reason of Dana's card is a muted badge, without its own action.
+    assert.doesNotMatch(html, /Tempo 6 km/);
     assert.match(html, /Check in about the pain/);
-    assert.match(html, /Check in about the missed runs/);
-    // One short action per row; the long wording stays in the title.
+    assert.doesNotMatch(html, /Check in about the missed runs/);
+    // One short action per card; the long wording stays in the title.
     assert.match(html, /href="\/planning\/assignments\?athleteId=a-ben"[^>]*>Schedule<\/a>/);
     assert.match(html, /title="Schedule workouts"/);
     assert.match(html, /focus=pain"[^>]*>Pain report<\/a>/);
-    assert.equal(html.match(/data-today-handle/g)?.length, 3);
+    assert.equal(html.match(/data-today-handle/g)?.length, 2);
     assert.match(html, /<time class="g-small g-muted" datetime="2026-10-14T06:30:00Z">/i);
     // The reason badge: tone class, an icon and the words.
     assert.match(html, /g-badge-bad[^"]*"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>Reported pain<\/span>/);
@@ -68,30 +76,80 @@ test('the Today inbox renders one row per reason with its action and Mark handle
     assert.doesNotMatch(html, /No run in 7 days/);
     assert.doesNotMatch(html, /All clear/);
 
-    // Nothing open: all clear, with the next sessions.
-    const clear = render({ needsAttention: [needsAttention[0]].map((item) => ({ ...item, reasons: [], attentionItems: item.attentionItems.map((entry) => ({ ...entry, handled: true })) })), canMarkHandled: true, back });
-    assert.match(clear, /Everything is handled/);
-    assert.match(clear, /All clear\. Nobody needs you right now\./);
-    assert.match(clear, /Show handled \(3\)/);
+    // Early in the week nothing planned is for information: one folded line while pain waits.
+    const early = render({ needsAttention, canMarkHandled: true, back, now: monday });
+    assert.match(early, /data-tier="info" aria-expanded="false">[\s\S]*?1 for your information[\s\S]*?Show<\/span><\/button>/);
+    assert.doesNotMatch(early, /Nothing planned next week/);
 
-    // Metric and race proposals sit in the same list with one Approve action each.
+    // Next week's drafts wait as one important card that opens the board.
+    const drafts = render({ needsAttention, canMarkHandled: true, back, now: thursday, draftsNextWeek: { workoutCount: 5, athleteCount: 3 }, draftsLink: '/planning/assignments?week=2026-10-18' });
+    assert.match(drafts, /data-kind="drafts"[\s\S]*?5 drafts not sent[\s\S]*?href="\/planning\/assignments\?week=2026-10-18"[^>]*>Send drafts<\/a>/);
+    assert.match(drafts, /g-badge-bad[^"]*">3</);
+
+    // Nothing open: the green check, and how many already ran.
+    const cleared = [needsAttention[0]].map((item) => ({ ...item, reasons: [], attentionItems: item.attentionItems.map((entry) => ({ ...entry, handled: true })) }));
+    const clear = render({ needsAttention: cleared, canMarkHandled: true, back, now: thursday, ranToday: { done: 13, total: 18 } });
+    assert.match(clear, /g-cm-clear-mark/);
+    assert.match(clear, /Everything is handled/);
+    assert.match(clear, /13\/18 ran today/);
+    assert.match(clear, /Show handled \(3\)/);
+    assert.match(render({ needsAttention: cleared, canMarkHandled: true, back, now: thursday }), /All clear\. Nobody needs you right now\./);
+
+    // Metric and race proposals join the athlete's card with Approve and Reject.
     const proposal = (id: string, reason: string) => ({
       proposalId: id, athleteId: 'a-ben', athleteName: 'Ben Cohen', metric: 'maxHr', unit: 'bpm', proposedValue: 190, currentValue: 188,
       source: 'garmin', reason, status: 'pending', createdAt: '2026-10-18T08:00:00Z', decidedAt: null, appliedValue: null, rejectReason: null,
     });
-    const withProposals = render({ needsAttention, proposals: [proposal('p1', 'garmin_vo2max'), proposal('p2', 'race_result')], canMarkHandled: true, back });
+    const withProposals = render({ needsAttention, proposals: [proposal('p1', 'garmin_vo2max'), proposal('p2', 'race_result')], canMarkHandled: true, back, now: monday });
     assert.match(withProposals, /Metric to approve/);
     assert.match(withProposals, /Race to approve/);
-    assert.equal(withProposals.match(/data-kind="proposal"/g)?.length, 2);
-    assert.match(withProposals, /g-badge-bad[^"]*">5</);
+    assert.equal(withProposals.match(/<div class="[^"]*" data-kind="proposal"/g)?.length, 2);
+    assert.equal(withProposals.match(/class="g-cm-card"/g)?.length, 2);
+    assert.match(withProposals, /g-badge-bad[^"]*">2</);
     // A past week never offers approvals.
-    assert.doesNotMatch(render({ needsAttention, proposals: [proposal('p1', 'garmin_vo2max')], canMarkHandled: false, back }), /Metric to approve/);
+    assert.doesNotMatch(render({ needsAttention, proposals: [proposal('p1', 'garmin_vo2max')], canMarkHandled: false, back, now: thursday }), /Metric to approve/);
 
     // A past week is read-only.
-    const past = render({ needsAttention, canMarkHandled: false, back });
+    const past = render({ needsAttention, canMarkHandled: false, back, now: thursday });
     assert.match(past, /Needs attention that week/);
     assert.doesNotMatch(past, /data-today-handle/);
     assert.match(past, /Check in about the pain/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('the pulse row shows 3 tiles on a phone, the empty week in words, and the fast tile framed', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', ssr: { noExternal: ['react-router'] } });
+  try {
+    const { PulseRow, RepSquares } = await server.ssrLoadModule('/src/app/components/coach/morning/PulseRow.tsx');
+    const { MemoryRouter } = await server.ssrLoadModule('react-router');
+    const render = (pulse: unknown) =>
+      renderToStaticMarkup(createElement(MemoryRouter, null, createElement(PulseRow as never, { pulse, back } as never)));
+    const athlete = {
+      athleteId: 'a-dana', displayName: 'Dana Levi', email: 'dana@x.com', repsHit: 2, repsTotal: 6, repsFast: 3, mainPartCompliance: 2 / 6,
+      keyDone: 1, keyDue: 2, keyMissed: 1, onTrack: false,
+      workouts: [{ assignedWorkoutId: 'w1', name: 'Intervals', code: 'INT', scheduledDate: '2026-10-13', executionStatus: 'completed', repsHit: 2, repsTotal: 6, repsFast: 3 }],
+    };
+    const html = render({
+      repsHit: 30, repsTotal: 40, repsFast: 6, mainPartCompliance: 0.75, mainPartComplianceBaseline: 0.7, fastRate: 0.15, fastAthleteCount: 1,
+      keyDone: 7, keyDue: 9, keyPlanned: 12, trackedCount: 9, onTrackCount: 7, target: 0.8, athletes: [athlete],
+    });
+    assert.equal(html.match(/data-pulse=/g)?.length, 3);
+    assert.match(html, /Main-part pace[\s\S]*?75%/);
+    assert.match(html, /data-trend="up">▲ 5 vs 4 weeks/);
+    assert.match(html, /Key sessions[\s\S]*?7<small>\/9<\/small>/);
+    assert.match(html, /data-pulse="fast"><button[^>]*data-alert="true"/);
+    assert.doesNotMatch(html, /On track/);
+
+    const empty = render({ repsHit: 0, repsTotal: 0, repsFast: 0, mainPartCompliance: null, fastAthleteCount: 0, keyDone: 0, keyDue: 0, keyPlanned: 0, trackedCount: 0, onTrackCount: 0, target: 0.8, athletes: [] });
+    assert.equal(empty.match(/No quality sessions yet/g)?.length, 2);
+    assert.doesNotMatch(empty, /0%/);
+    assert.doesNotMatch(empty, /<button/);
+
+    const squares = renderToStaticMarkup(createElement(RepSquares as never, { squares: ['hit', 'fast', 'slow'] } as never));
+    assert.match(squares, /role="img" aria-label="Rep in range, Rep too fast, Rep too slow"/);
+    assert.equal(squares.match(/class="g-cm-rep"/g)?.length, 3);
   } finally {
     await server.close();
   }
@@ -133,6 +191,82 @@ test('the key session badge is a star and the word', async () => {
     assert.match(html, /g-badge-partial/);
     assert.match(html, /title="Key session"/);
     assert.match(html, /<svg[^>]*lucide-star[^>]*aria-hidden="true"[\s\S]*?<\/svg>Key<span class="sr-only"> session<\/span>/);
+  } finally {
+    await server.close();
+  }
+});
+
+test('today grid, the group week, the 7-day strip and the quick actions render their parts', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', ssr: { noExternal: ['react-router'] } });
+  try {
+    const { MemoryRouter } = await server.ssrLoadModule('react-router');
+    const inRouter = (element: unknown) => renderToStaticMarkup(createElement(MemoryRouter, null, element as never));
+    const { TodayGridBody } = await server.ssrLoadModule('/src/app/components/coach/morning/TodayAttendanceGrid.tsx');
+    const { TeamWeekCard } = await server.ssrLoadModule('/src/app/components/coach/morning/TeamWeekCard.tsx');
+    const { UpcomingStrip } = await server.ssrLoadModule('/src/app/components/coach/morning/UpcomingStrip.tsx');
+    const { CoachQuickActions } = await server.ssrLoadModule('/src/app/components/coach/morning/CoachQuickActions.tsx');
+
+    const athlete = (athleteId: string, displayName: string, status: string, extra: Record<string, unknown> = {}) => ({
+      athleteId, displayName, email: `${athleteId}@x.com`, groupId: null, groupName: null, groupIds: [], status, hasKeySession: false,
+      plannedKm: 10, plannedDurationSeconds: 3600, actualKm: 0, actualDurationSeconds: 0, distanceDeviationPercent: null, durationDeviationPercent: null,
+      complianceScore: null, painReported: false, maxRpe: null, flags: [], workouts: [], unplannedRuns: [], ...extra,
+    });
+    const report = {
+      clubId: 'c', date: '2026-10-25', today: '2026-10-25', isToday: true, isFuture: false, generatedAt: '2026-10-25T07:00:00Z', groups: [],
+      summary: { athleteCount: 3, athletesPlanned: 2, completed: 1, partial: 0, missed: 1, pending: 0, rest: 1, restWithRun: 1, workoutsPlanned: 2, workoutsDone: 1,
+        unplannedRunCount: 1, flaggedCount: 0, completionRate: 0.5, plannedKm: 20, actualKm: 16.4, unplannedKm: 6, distanceDeviationPercent: null, avgComplianceScore: 0.84 },
+      athletes: [
+        athlete('a-dana', 'Dana Levi', 'completed', { complianceScore: 0.84, actualKm: 10, workouts: [{ assignedWorkoutId: 'w1', activityId: 'act-1', name: 'Tempo' }] }),
+        athlete('a-ben', 'Ben Cohen', 'missed', { workouts: [{ assignedWorkoutId: 'w2', activityId: null, name: 'Easy' }] }),
+        athlete('a-fay', 'Fay Gal', 'rest', { plannedKm: 0, unplannedRuns: [{ activityId: 'act-9', name: 'Run', distanceKm: 6.4, durationSeconds: 2000 }] }),
+      ],
+    };
+    const grid = inRouter(createElement(TodayGridBody as never, { data: report, back, allLink: '/planning?tab=day' } as never));
+    assert.match(grid, /Today[\s\S]*?1\/2[\s\S]*?1 unplanned/);
+    assert.match(grid, /href="\/planning\?tab=day"[^>]*>All of today&#x27;s workouts</);
+    assert.match(grid, /84%[\s\S]*?16<small>\/20<\/small>/);
+    // Missed first; done opens the run, missed opens the planned workout, unplanned opens its run.
+    const order = ['a-ben', 'a-dana', 'a-fay'].map((id) => grid.indexOf(`href="/${id === 'a-ben' ? 'workouts/scheduled/w2' : id === 'a-dana' ? 'workout/act-1' : 'workout/act-9'}`));
+    assert.ok(order.every((index) => index > -1) && order[0] < order[1] && order[1] < order[2], 'avatar order and targets');
+    assert.match(grid, /data-attendance="missed"[\s\S]*?data-state="missed"/);
+    assert.match(grid, /data-state="unplanned"[\s\S]*?6\.4 km/);
+    assert.match(grid, /aria-label="Ben Cohen · Missed · 10 km"/);
+
+    const dashboard = {
+      weekStart: '2026-10-25', completedCount: 70, partialCount: 8, missedCount: 9, upcomingCount: 25, distanceKm: 742.4, teamAdherence: 0.9, teamCompliance: 0.82,
+      previousWeek: { weekStart: '2026-10-18', doneCount: 60, dueCount: 70, distanceKm: 800, teamAdherence: 0.84, teamCompliance: 0.81 },
+    };
+    const week = renderToStaticMarkup(createElement(TeamWeekCard as never, { data: dashboard } as never));
+    assert.match(week, /The group&#x27;s week[\s\S]*?742 km/);
+    assert.match(week, /Adherence[\s\S]*?90%[\s\S]*?Execution quality[\s\S]*?82%/);
+    assert.equal(week.match(/data-seg=/g)?.length, 8);
+    assert.match(week, /role="img" aria-label="70 completed, 8 partial, 9 missed, 25 expected"/);
+    assert.match(week, /Adherence rose from 84% to 90%/);
+    assert.doesNotMatch(week, /ProgressBar|workouts<\//);
+    const empty = renderToStaticMarkup(createElement(TeamWeekCard as never, { data: { weekStart: '2026-10-25', teamAdherence: null, teamCompliance: null } } as never));
+    assert.match(empty, /Nothing due yet[\s\S]*?No results yet/);
+    assert.doesNotMatch(empty, /0%|g-cm-stack/);
+
+    const strip = inRouter(createElement(UpcomingStrip as never, {
+      today: '2026-10-25',
+      upcoming: [
+        { date: '2026-10-25', items: [{ assignedWorkoutId: 'a' }, { assignedWorkoutId: 'b' }] },
+        { date: '2026-10-28', items: [], races: [{ eventId: 'e', title: '10K' }], awayAthleteIds: ['x'], athletesWithoutPlan: 3 },
+      ],
+    } as never));
+    assert.equal(strip.match(/class="g-cm-day"/g)?.length, 7);
+    assert.match(strip, /data-today="true"[^>]*href="\/planning\/assignments\?week=2026-10-25&amp;date=2026-10-25"/);
+    assert.match(strip, /data-away="true" data-gap="true" aria-label="Wed 28 · 0 workouts · 1 race · 1 unavailable · 3 without a plan"[^>]*date=2026-10-28"/);
+    assert.equal(strip.match(/g-cm-day-flag/g)?.length, 1);
+    assert.match(strip, /3 without/);
+    // Every day opens its own Sunday-first board week.
+    assert.match(strip, /week=2026-10-25&amp;date=2026-10-31/);
+
+    const actions = inRouter(createElement(CoachQuickActions as never, { unread: 3 } as never));
+    assert.match(actions, /New workout[\s\S]*?href="\/planning\/assignments"[^>]*>[\s\S]*?Assign[\s\S]*?aria-label="Conversations, 3 unread" href="\/planning\/conversations"/);
+    assert.match(actions, /g-cm-badge[^>]*>3</);
+    const topbar = inRouter(createElement(CoachQuickActions as never, { unread: 0, withNew: false } as never));
+    assert.doesNotMatch(topbar, /New workout|g-cm-badge/);
   } finally {
     await server.close();
   }

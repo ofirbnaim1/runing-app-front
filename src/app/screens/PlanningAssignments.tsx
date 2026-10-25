@@ -221,11 +221,13 @@ export function PlanningAssignments({ mode = 'board' }: { mode?: 'board' | 'assi
   const assignmentsRequest = useRef(0);
   const [focusKey, setFocusKey] = useState<string | null>(null);
   // Sunday-first weeks, like the coach hub and the copy-week endpoint.
+  // `?date=` (from the coach hub's 7-day strip, which also sends its `?week=`) selects that day.
+  const dateParam = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.get('date') ?? '') ? searchParams.get('date')! : null;
   const [weekStart, setWeekStart] = useState(() => {
     const week = searchParams.get('week') ?? '';
     return startOfWeek(/^\d{4}-\d{2}-\d{2}$/.test(week) ? week : todayIsoDate());
   });
-  const [selectedDate, setSelectedDate] = useState(() => todayIsoDate());
+  const [selectedDate, setSelectedDate] = useState(() => dateParam ?? todayIsoDate());
 
   // "Copy this week to…"
   const [copyOpen, setCopyOpen] = useState(false);
