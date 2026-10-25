@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Clock3, CornerDownLeft, Layers, Search, SlidersHorizontal, Star, X } from 'lucide-react';
+import { Clock3, Copy, CornerDownLeft, Eye, EyeOff, Layers, Pencil, Plus, Search, SlidersHorizontal, Star, X } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import type { AthletePaceContext } from '../coach-board/athlete-estimate';
@@ -7,6 +7,9 @@ import { cn } from '../ui/utils';
 import { FamilyCard } from './FamilyCard';
 import { FamilyMatrixPane, type CellChoice } from './FamilyMatrixPane';
 import { ProgressionStagesEditor } from './ProgressionStagesEditor';
+import { FartlekShapeEditor } from './FartlekShapeEditor';
+import { hideClubFartlekShape, saveClubFartlekShape, useClubFartlekShapes } from './club-fartlek-shapes';
+import { byUseFirst, segmentsFromSteps, type ShapeSegment } from './fartlek-shapes';
 import { defaultStages, stagesCell, stagesFromSteps, type ProgressionStage } from './progression-stages';
 import { cachedCells, recentTemplateIds, searchFamilies } from './family-browser-model';
 import {
@@ -71,6 +74,10 @@ const MEASURES: ReadonlyArray<[FamilyMeasure, string]> = [['all', 'All'], ['dist
 type Filters = { measure: FamilyMeasure; anchors: string[]; reps: RepsBucket[]; volume: VolumeBucket[]; idle60: boolean };
 const NO_FILTERS: Filters = { measure: 'all', anchors: [], reps: [], volume: [], idle60: false };
 
+type ShapeDraft = { shapeId: string | null; title: string; name: string; segments: ShapeSegment[] };
+
+const isClubShape = (family: LibraryFamily<WorkoutTemplate>) => Boolean(family.form?.id.startsWith('fks-'));
+
 const toggle = <T,>(list: ReadonlyArray<T>, value: T) => (list.includes(value) ? list.filter((one) => one !== value) : [...list, value]);
 const byNumber = (x: ParamToken, y: ParamToken) => Number(x.slice(1)) - Number(y.slice(1)) || x.localeCompare(y);
 const withToken = (values: ReadonlyArray<ParamToken>, token: ParamToken | undefined) =>
@@ -95,9 +102,16 @@ export function FamilyBrowser({
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [extra, setExtra] = useState<{ familyKey: string | null; rows: ParamToken[]; cols: ParamToken[] }>({ familyKey: null, rows: [], cols: [] });
+  const [shapeDraft, setShapeDraft] = useState<ShapeDraft | null>(null);
+  const [menu, setMenu] = useState<{ family: LibraryFamily<WorkoutTemplate>; x: number; y: number } | null>(null);
+  const [showHidden, setShowHidden] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const club = useClubFartlekShapes();
 
-  const families = useMemo(() => buildFamilies({ templates, folders, usage }), [templates, folders, usage]);
+  // The club's shapes are catalog forms too: the families follow every change to them.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const families = useMemo(() => buildFamilies({ templates, folders, usage }), [templates, folders, usage, club.version]);
+  const isHidden = (family: LibraryFamily<WorkoutTemplate>) => Boolean(family.form && club.hidden.has(family.form.id));
   const saved = useMemo(() => families.filter((family) => !family.catalogOnly), [families]);
   const counts = useMemo(() => treeCounts(saved), [saved]);
   const recent = useMemo(() => new Set(recentTemplateIds(usage)), [usage]);
@@ -111,7 +125,7 @@ export function FamilyBrowser({
   const withGhosts = searching || Boolean(scoped.type);
   const filterCount = (filters.measure !== 'all' ? 1 : 0) + filters.anchors.length + filters.reps.length + filters.volume.length + (filters.idle60 ? 1 : 0);
 
-  const shown = useMemo(() => {
+  const scopedList = useMemo(() => {
     let list = withGhosts ? families : saved;
     if (scope === 'mine') list = list.filter((family) => holds(family, favorites));
     if (scope === 'recent') list = list.filter((family) => holds(family, recent));
@@ -123,9 +137,22 @@ export function FamilyBrowser({
       volumeBuckets: filters.volume,
       idle60: filters.idle60,
     });
-    return sortFamilies(searchFamilies(list, query), sort);
+    // The club's own shapes first, the most scheduled first.
+    const sorted = sortFamilies(searchFamilies(list, query), sort).map((family) => ({ family, custom: isClubShape(family), uses: family.uses }));
+    return byUseFirst(sorted).map((one) => one.family);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [families, saved, scope, favorites, recent, filters, query, sort, withGhosts, scoped.type, scoped.group]);
+  // A hidden shape leaves the list (search still finds it); "מוסתרות" shows only those, to bring one back.
+  const hiddenCount = useMemo(() => scopedList.filter(isHidden).length, [scopedList, club.hidden]); // eslint-disable-line react-hooks/exhaustive-deps
+  const listHidden = showHidden && hiddenCount > 0;
+  const shown = searching ? scopedList : scopedList.filter((family) => isHidden(family) === listHidden);
+  const fartlekScope = scoped.type === 'fartlek';
+
+  const shapeOf = (family: LibraryFamily<WorkoutTemplate>): ShapeSegment[] => {
+    const own = club.shapes.find((shape) => shape.shapeId === family.form?.id);
+    if (own) return own.segments.map((one) => ({ ...one }));
+    return family.form ? segmentsFromSteps(family.form.main({ ...family.form.defaults, float: 'vshape' })) ?? [] : [];
+  };
 
   const fits = useMemo(
     () => (suggestedIds?.size && scope === 'all' && !searching ? saved.filter((family) => holds(family, suggestedIds)).slice(0, 6) : []),
@@ -152,6 +179,12 @@ export function FamilyBrowser({
   const open = families.find((family) => family.key === selection.familyKey) ?? null;
   const select = (next: Partial<BrowserSelection>) => onSelectionChange({ ...selection, ...next });
   const openFamily = (family: LibraryFamily<WorkoutTemplate>, key: string | null = null) => select({ familyKey: family.key, cellKey: key });
+
+  const saveShape = async (draft: ShapeDraft, name: string, list: ShapeSegment[]) => {
+    await saveClubFartlekShape(draft.shapeId, name, list);
+    setShapeDraft(null);
+    if (!draft.shapeId) onSelectionChange({ scope: 'type:fartlek', familyKey: null, cellKey: null });
+  };
 
   const goJump = (event?: FormEvent) => {
     event?.preventDefault();
@@ -273,10 +306,29 @@ export function FamilyBrowser({
           {tn(shown.length, '{count} family', '{count} families')}
           {!withGhosts ? <span className="g-lf-count-hint"> · {t('Pick a type to see every shape in the catalog')}</span> : null}
         </p>
-        {shown.length ? (
+        {fartlekScope && hiddenCount && !searching ? (
+          <button type="button" className={cn('g-lf-chip g-fs-hidden-chip', listHidden && 'is-on')} aria-pressed={listHidden} onClick={() => setShowHidden((value) => !value)} data-testid="shapes-hidden">
+            <EyeOff size={14} /> {t('Hidden')} · <span className="g-num">{hiddenCount}</span>
+          </button>
+        ) : null}
+        {shown.length || fartlekScope ? (
           <div className="g-lf-grid">
+            {fartlekScope && !listHidden ? (
+              <button type="button" className="g-fs-new" onClick={() => setShapeDraft({ shapeId: null, title: t('New shape'), name: '', segments: [] })} data-testid="shape-new">
+                <Plus size={18} aria-hidden />
+                <b>{t('New shape')}</b>
+                <span>{t('A pattern of the club: fast/float parts of your own')}</span>
+              </button>
+            ) : null}
             {shown.map((family) => (
-              <FamilyCard key={family.key} family={family} cells={cachedCells(family, usage)} selected={family.key === selection.familyKey} onOpen={() => openFamily(family)} />
+              <FamilyCard
+                key={family.key}
+                family={family}
+                cells={cachedCells(family, usage)}
+                selected={family.key === selection.familyKey}
+                onOpen={() => openFamily(family)}
+                onMenu={family.type === 'fartlek' && family.form ? (x, y) => setMenu({ family, x, y }) : undefined}
+              />
             ))}
           </div>
         ) : (
@@ -303,9 +355,51 @@ export function FamilyBrowser({
             onCreate={onCreate}
             onDetails={onDetails}
             onBuildStages={(steps) => setStages({ family: open, initial: stagesFromSteps(steps) ?? defaultStages() })}
+            onSaveShape={(steps) => setShapeDraft({ shapeId: null, title: t('Save as a shape'), name: '', segments: segmentsFromSteps(steps) ?? shapeOf(open) })}
             busy={busy}
           />
         </>
+      ) : null}
+      {menu ? (
+        <>
+          <button type="button" className="g-fs-menu-backdrop" aria-label={t('Close')} onClick={() => setMenu(null)} onContextMenu={(event) => { event.preventDefault(); setMenu(null); }} />
+          <div
+            className="g-fs-menu"
+            role="menu"
+            aria-label={menu.family.title}
+            style={{ left: Math.max(8, Math.min(menu.x, window.innerWidth - 228)), top: Math.max(8, Math.min(menu.y, window.innerHeight - 168)) }}
+            data-testid="shape-menu"
+          >
+            {isClubShape(menu.family) ? (
+              <button type="button" role="menuitem" onClick={() => {
+                const family = menu.family;
+                setMenu(null);
+                setShapeDraft({ shapeId: family.form!.id, title: t('Edit shape'), name: family.title, segments: shapeOf(family) });
+              }}><Pencil size={14} aria-hidden /> {t('Edit')}</button>
+            ) : null}
+            <button type="button" role="menuitem" onClick={() => {
+              const family = menu.family;
+              setMenu(null);
+              setShapeDraft({ shapeId: null, title: t('Duplicate and change'), name: t('{name} · copy', { name: family.title }).slice(0, 40), segments: shapeOf(family) });
+            }}><Copy size={14} aria-hidden /> {t('Duplicate and change')}</button>
+            <button type="button" role="menuitem" onClick={() => {
+              const family = menu.family;
+              setMenu(null);
+              void hideClubFartlekShape(family.form!.id, !isHidden(family)).catch(() => undefined);
+            }}>
+              {isHidden(menu.family) ? <><Eye size={14} aria-hidden /> {t('Back to the list')}</> : <><EyeOff size={14} aria-hidden /> {t('Hide from the list')}</>}
+            </button>
+          </div>
+        </>
+      ) : null}
+      {shapeDraft ? (
+        <FartlekShapeEditor
+          title={shapeDraft.title}
+          initialName={shapeDraft.name}
+          initial={shapeDraft.segments}
+          onSave={(name, list) => saveShape(shapeDraft, name, list)}
+          onClose={() => setShapeDraft(null)}
+        />
       ) : null}
       {stages?.family.form ? (
         <ProgressionStagesEditor
@@ -336,7 +430,7 @@ function stagesChoice(family: LibraryFamily<WorkoutTemplate>, list: ReadonlyArra
 
 /** The open family with the chips, "Other" rows and columns and the twin toggle resolved into one matrix. */
 function OpenFamily({
-  family, families, selection, onSelect, extra, onExtra, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onDetails, onBuildStages, busy,
+  family, families, selection, onSelect, extra, onExtra, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onDetails, onBuildStages, onSaveShape, busy,
 }: {
   family: LibraryFamily<WorkoutTemplate>;
   families: ReadonlyArray<LibraryFamily<WorkoutTemplate>>;
@@ -352,6 +446,7 @@ function OpenFamily({
   onCreate?: (choice: CellChoice) => void;
   onDetails?: (template: WorkoutTemplate) => void;
   onBuildStages?: (steps: ReadonlyArray<WorkoutStep> | null) => void;
+  onSaveShape?: (steps: ReadonlyArray<WorkoutStep> | null) => void;
   busy?: boolean;
 }) {
   const form = family.form;
@@ -433,6 +528,7 @@ function OpenFamily({
       onCreate={onCreate}
       onDetails={onDetails}
       onBuildStages={onBuildStages}
+      onSaveShape={onSaveShape}
       onClose={() => onSelect({ familyKey: null, cellKey: null })}
       busy={busy}
     />

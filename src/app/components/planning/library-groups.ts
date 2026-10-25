@@ -44,6 +44,7 @@ export const TYPE_GROUPS: Readonly<Record<OfferedWorkoutType, ReadonlyArray<Type
     mixed,
   ],
   fartlek: [
+    { id: 'custom', label: tk('Mine') },
     { id: 'fixed', label: tk('Fixed on/off') },
     { id: 'ladder', label: tk('Ladder and pyramid') },
     { id: 'named', label: tk('Named sessions') },
