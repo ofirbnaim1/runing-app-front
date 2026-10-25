@@ -168,6 +168,19 @@ function anchorOf(step: WorkoutStep): string {
   return vdot.offsetSeconds ? ltr(`${code} ${offsetText(vdot.offsetSeconds)}`) : ltr(code);
 }
 
+/** A run at the plain easy pace (no other anchor on it): the stage of a progression that reads "15′ easy". */
+export function isEasyRun(step: WorkoutStep | null): boolean {
+  if (!step || isRest(step)) return false;
+  const notes = (step.plannedNotes ?? '').trim();
+  const vdot = parseVdotTarget(notes);
+  return vdot ? vdot.target === 'vdot_easy' && vdot.percent === 100 && !vdot.offsetSeconds : /^(vdot_)?easy$/i.test(notes);
+}
+
+/** Two or more single runs in a row, no reps and no rest: a progression's stages, not sets. */
+export function isStageSequence(sets: ReadonlyArray<MainSet>): boolean {
+  return sets.length > 1 && sets.every((set) => set.reps === 1 && !set.rest);
+}
+
 function bookend(steps: ReadonlyArray<WorkoutStep>): string {
   return steps.map((step) => [compactExtent(step), anchorOf(step) ? anchorOf(step) : t('easy')].filter(Boolean).join(' ')).join(' + ');
 }

@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useRef } from 'react';
 import { t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
@@ -15,9 +15,17 @@ type Props = {
   cells: FamilyCellState[][];
   selected: boolean;
   onOpen: () => void;
+  /** Right click or a long press: the card's menu (fartlek shapes). */
+  onMenu?: (x: number, y: number) => void;
 };
 
-export const FamilyCard = memo(function FamilyCard({ family, cells, selected, onOpen }: Props) {
+const LONG_PRESS_MS = 550;
+
+export const FamilyCard = memo(function FamilyCard({ family, cells, selected, onOpen, onMenu }: Props) {
+  const press = useRef<{ timer: number; fired: boolean } | null>(null);
+  const endPress = () => {
+    if (press.current) window.clearTimeout(press.current.timer);
+  };
   const count = versions(family);
   const tone = anchorTone(family.anchor);
   const badge = anchorBadge(family.anchor);
@@ -32,7 +40,29 @@ export const FamilyCard = memo(function FamilyCard({ family, cells, selected, on
       className={cn('g-lf-card', count > 1 && 'is-stack', family.catalogOnly && 'is-ghost', selected && 'is-on')}
       data-anchor={tone}
       aria-pressed={selected}
-      onClick={onOpen}
+      onClick={() => {
+        if (press.current?.fired) {
+          press.current = null;
+          return;
+        }
+        onOpen();
+      }}
+      onContextMenu={onMenu ? (event) => {
+        event.preventDefault();
+        onMenu(event.clientX, event.clientY);
+      } : undefined}
+      onPointerDown={onMenu ? (event) => {
+        if (event.pointerType !== 'touch') return;
+        const { clientX, clientY } = event;
+        endPress();
+        press.current = { fired: false, timer: window.setTimeout(() => {
+          if (press.current) press.current.fired = true;
+          onMenu(clientX, clientY);
+        }, LONG_PRESS_MS) };
+      } : undefined}
+      onPointerUp={onMenu ? endPress : undefined}
+      onPointerLeave={onMenu ? endPress : undefined}
+      onPointerCancel={onMenu ? endPress : undefined}
       data-testid="family-card"
     >
       <span className="g-lf-card-head">

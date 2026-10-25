@@ -753,6 +753,31 @@ function fartlekShape(id: string, group: string, title: string, segments: Segmen
 
 const minutes = (...values: number[]): Segment[] => values.map((value) => [m(value), m(1)]);
 
+export type ClubFartlekShape = { shapeId: string; name: string; segments: ReadonlyArray<{ fastSeconds: number; floatSeconds: number }> };
+
+/** Whole rounds of a club shape for the duration rows: 1–5 rounds between 6′ and 45′ (at least one). */
+export function clubShapeRounds(roundSeconds: number): number[] {
+  const rounds = [1, 2, 3, 4, 5].filter((count) => count * roundSeconds >= 6 * 60 && count * roundSeconds <= 45 * 60);
+  return rounds.length ? rounds : [1];
+}
+
+/**
+ * A club's own shape ("שלי"): the coach's pattern on the same pace columns as the catalog's, its rows whole rounds
+ * of the pattern (a duration that does not divide is never offered).
+ */
+export function clubFartlekForm(shape: ClubFartlekShape): CatalogForm {
+  const segments: Segment[] = shape.segments.map((one) => [s(one.fastSeconds), one.floatSeconds > 0 ? s(one.floatSeconds) : 'x0']);
+  const round = shape.segments.reduce((sum, one) => sum + one.fastSeconds + one.floatSeconds, 0);
+  const rows = clubShapeRounds(round).map((count) => s(count * round));
+  const form = fartlekShape(shape.shapeId, 'custom', shape.name, segments, tk("The club's own shape"), { duration: 20, pace: '10K' });
+  const fit = rows.reduce((best, token) => (Math.abs(tokenSeconds(token) - 20 * 60) < Math.abs(tokenSeconds(best) - 20 * 60) ? token : best), rows[0]);
+  return {
+    ...form,
+    rows: axis('duration', tk('Main part'), 'time', rows, OTHER_RUN_SECONDS),
+    defaults: { ...form.defaults, duration: fit },
+  };
+}
+
 const FARTLEK: CatalogForm[] = [
   fartlekFixed(60, 60, { duration: 20, pace: '10K' }, tk('Equal on and off: the classic')),
   fartlekFixed(120, 60, { duration: 24, pace: 'T' }, tk('Longer on, short float')),

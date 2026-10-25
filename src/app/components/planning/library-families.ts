@@ -25,7 +25,7 @@ import {
   type CatalogParams,
   type ParamToken,
 } from './workout-catalog.ts';
-import { CATALOG_FORMS, formsOfType } from './workout-catalog-forms.ts';
+import { allForms, clubFormsVersion, formsOfType } from './workout-catalog-forms.ts';
 import type { OfferedWorkoutType } from './workout-code.ts';
 
 /** The folder the old library is moved into; nothing in it counts as an existing workout. */
@@ -108,9 +108,21 @@ export function archiveFolderIds(folders: ReadonlyArray<{ folderId: string; name
 // ── Forms and cells ─────────────────────────────────────────────────────────────────────────────────
 
 const FORM_CLASS = new Map<string, WorkoutClass>();
+/** Every cell of the type's forms (each anchor of the pace chip) by its structure signature. */
+const SIGNATURES = new Map<OfferedWorkoutType, Map<string, CatalogCell[]>>();
+let cachedVersion = 0;
+
+/** A club shape edited under the same id must not keep its old class or cells. */
+function freshCaches() {
+  if (cachedVersion === clubFormsVersion()) return;
+  cachedVersion = clubFormsVersion();
+  FORM_CLASS.clear();
+  SIGNATURES.clear();
+}
 
 /** How a form's default cell classifies (its rep and anchor). */
 export function formClass(form: CatalogForm): WorkoutClass {
+  freshCaches();
   const known = FORM_CLASS.get(form.id);
   if (known) return known;
   const cell = catalogCell(form);
@@ -209,10 +221,8 @@ export type BuildFamiliesInput<T extends LibraryTemplate> = {
   withCatalog?: boolean;
 };
 
-/** Every cell of the type's forms (each anchor of the pace chip) by its structure signature. */
-const SIGNATURES = new Map<OfferedWorkoutType, Map<string, CatalogCell[]>>();
-
 function signatureIndex(type: OfferedWorkoutType): Map<string, CatalogCell[]> {
+  freshCaches();
   const known = SIGNATURES.get(type);
   if (known) return known;
   const index = new Map<string, CatalogCell[]>();
@@ -341,7 +351,7 @@ export function buildFamilies<T extends LibraryTemplate>({ templates, folders = 
   });
 
   if (withCatalog) {
-    CATALOG_FORMS.forEach((form) => {
+    allForms().forEach((form) => {
       if (usedForms.has(form.id)) return;
       const own = formClass(form);
       families.push({

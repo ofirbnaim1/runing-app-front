@@ -27,6 +27,7 @@ import type {
   CreateWorkoutTemplateRequest,
   DuplicatePlannedWorkoutRequest,
   DuplicateWorkoutTemplateRequest,
+  FartlekShapesResponse,
   ListResponse,
   PlannedWorkout,
   PlannedWorkoutCreateRequest,
@@ -35,6 +36,7 @@ import type {
   RescheduleAssignmentRequest,
   RescheduleAssignmentBatchRequest,
   RescheduleAssignmentBatchResponse,
+  SaveFartlekShapeRequest,
   UpdatePlanningAthleteRequest,
   UpdatePlanningGroupRequest,
   UpdateAssignmentContentRequest,
@@ -592,5 +594,27 @@ export async function fetchAccountSwitch(athleteId: string) {
 
 export async function saveAccountSwitch(athleteId: string, enabled: boolean) {
   const response = await apiClient.put<AccountSwitchDto>(`/api/coach/athletes/${encodeURIComponent(athleteId)}/account-switch`, { enabled });
+  return response.data;
+}
+
+// ── Club fartlek shapes ("שלי" in the fartlek family) ──
+
+export async function getFartlekShapes(): Promise<FartlekShapesResponse> {
+  const response = await apiClient.get<FartlekShapesResponse>('/api/club/fartlek-shapes');
+  return response.data;
+}
+
+export async function createFartlekShape(payload: SaveFartlekShapeRequest): Promise<FartlekShapesResponse> {
+  const response = await apiClient.post<FartlekShapesResponse>('/api/club/fartlek-shapes', payload);
+  return response.data;
+}
+
+export async function updateFartlekShape(shapeId: string, payload: SaveFartlekShapeRequest): Promise<FartlekShapesResponse> {
+  const response = await apiClient.put<FartlekShapesResponse>(`/api/club/fartlek-shapes/${encodeURIComponent(shapeId)}`, payload);
+  return response.data;
+}
+
+export async function setFartlekShapeHidden(shapeId: string, hidden: boolean): Promise<FartlekShapesResponse> {
+  const response = await apiClient.put<FartlekShapesResponse>(`/api/club/fartlek-shapes/${encodeURIComponent(shapeId)}/hidden`, { hidden });
   return response.data;
 }

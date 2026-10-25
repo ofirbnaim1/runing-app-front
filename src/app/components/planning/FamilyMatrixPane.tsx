@@ -1,7 +1,7 @@
 import { useMemo, useState, type DragEvent } from 'react';
-import { ChevronLeft, Copy, Pencil, Plus, X } from 'lucide-react';
+import { BookmarkPlus, ChevronLeft, Copy, ListOrdered, Pencil, Plus, X } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
-import type { WorkoutTemplate } from '../../api/planning-contracts';
+import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
 import { formatPaceClock } from '../../utils/formatters';
 import { recipeCard, stridesLine } from '../coach-board/assign-flow';
@@ -45,6 +45,10 @@ type Props = {
   onCreate?: (choice: CellChoice) => void;
   onEditCell?: (choice: CellChoice) => void;
   onDetails?: (template: WorkoutTemplate) => void;
+  /** Progressions: "בנה שלבים" opens the stage editor from the chosen cell (or a default when none is chosen). */
+  onBuildStages?: (steps: ReadonlyArray<WorkoutStep> | null) => void;
+  /** Fartleks: "שמירה כצורה" opens the shape editor with one round of the chosen cell. */
+  onSaveShape?: (steps: ReadonlyArray<WorkoutStep> | null) => void;
   onClose: () => void;
   busy?: boolean;
 };
@@ -53,7 +57,7 @@ const CAP_PREFIX = /^[^:：]+[:：]\s*/;
 
 export function FamilyMatrixPane({
   family, cells, rows, cols, selectedKey, onSelectCell, onChip, onAddRow, onAddCol, twin, usage, athletes, referencePace,
-  assignLabel, onAssign, onCreate, onEditCell, onDetails, onClose, busy,
+  assignLabel, onAssign, onCreate, onEditCell, onDetails, onBuildStages, onSaveShape, onClose, busy,
 }: Props) {
   const form = family.form;
   const flat = useMemo(() => cells.flat(), [cells]);
@@ -142,6 +146,17 @@ ${saved.name}`);
             />
           ))}
         </div>
+      ) : null}
+
+      {onBuildStages && form.type === 'progression' ? (
+        <button type="button" className="g-lf-chip g-lf-other g-ps-open" onClick={() => onBuildStages(template?.steps ?? selected?.cell.steps ?? null)} data-testid="family-build-stages">
+          <ListOrdered size={14} /> {t('Build stages')}
+        </button>
+      ) : null}
+      {onSaveShape && form.type === 'fartlek' && !form.id.startsWith('fks-') ? (
+        <button type="button" className="g-lf-chip g-lf-other g-ps-open" onClick={() => onSaveShape(template?.steps ?? selected?.cell.steps ?? null)} data-testid="family-save-shape">
+          <BookmarkPlus size={14} /> {t('Save as a shape')}
+        </button>
       ) : null}
 
       {form.cols ? (

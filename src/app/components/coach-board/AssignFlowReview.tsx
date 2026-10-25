@@ -22,6 +22,8 @@ import {
   formatPaceField,
   isSameFields,
   mainSets,
+  isEasyRun,
+  isStageSequence,
   paceTone,
   parsePaceInput,
   QUALITY_WARN_COUNT,
@@ -120,10 +122,12 @@ function columnHeads(steps: ReadonlyArray<WorkoutStep>) {
         return ltr(`${Math.max(1, Math.round(Number(set.repeatCount) || 1))}× ${run ? compactExtent(run as never) : ''}`.trim());
       }).join(' + ')
       : null,
+    stages: isStageSequence(mainSets(steps)),
     sets: mainSets(steps).map((set) => {
       const extent = set.work ? compactExtent(set.work as never) : '';
+      const pace = set.anchor || (isEasyRun(set.work) ? t('easy') : '');
       return {
-        work: ltr(set.reps > 1 ? `${set.reps}× ${extent}` : extent) + (set.anchor ? ` · ${set.anchor}` : ''),
+        work: ltr(set.reps > 1 ? `${set.reps}× ${extent}` : extent) + (pace ? ` · ${pace}` : ''),
         rest: set.rest ? ltr(`${set.reps}× ${compactExtent(set.rest as never)}`) : null,
       };
     }),
@@ -195,6 +199,7 @@ export function AdjustEditor({
   sameLabel?: string;
 }) {
   const anchors = shape.sets.map((set) => athleteAnchor(set, athlete.pace));
+  const stages = useMemo(() => isStageSequence(mainSets(template.steps)), [template.steps]);
   const [fields, setFields] = useState<AdjustmentFields>(initial);
   const [texts, setTexts] = useState<Partial<Record<FieldKey, string>>>({});
   const [typingErrors, setTypingErrors] = useState<Partial<Record<FieldKey, string>>>({});
@@ -301,7 +306,7 @@ export function AdjustEditor({
             <Fragment key={index}>
               <div className="g-af-editor-line is-main" data-testid="assign-flow-editor-set">
                 <span className="g-af-editor-part">
-                  {t('Set {n}', { n: index + 1 })}
+                  {t(stages ? 'Stage {n}' : 'Set {n}', { n: index + 1 })}
                   {item.anchor ? <span className={cn('g-af-pace', `is-${paceTone(item.anchor)}`)}>{item.anchor}</span> : null}
                 </span>
                 <div className="g-af-editor-fields">{setInputs(index, t('Pace'))}</div>
@@ -460,7 +465,7 @@ export function AssignPartsTable({
             {heads.sets.length ? heads.sets.map((set, index) => (
               <Fragment key={index}>
                 <th className="is-main">
-                  {heads.sets.length > 1 ? t('Main part · set {n}', { n: index + 1 }) : t('Main part')}
+                  {heads.sets.length > 1 ? t(heads.stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}
                   <small>{set.work}</small>
                 </th>
                 {set.rest ? <th>{t('Rest')}<small>{set.rest}</small></th> : null}
@@ -505,6 +510,7 @@ export function AssignFlowReview({
   const tips = (template.coachTips ?? []).filter((tip) => tip.title.trim() || tip.body.trim());
   const shape = useMemo(() => editableShape(template.steps), [template.steps]);
   const recipe = useMemo(() => recipeCard(template.steps), [template.steps]);
+  const stages = useMemo(() => isStageSequence(mainSets(template.steps)), [template.steps]);
   const code = liveWorkoutCode({ code: template.code, workoutType: template.workoutType, steps: template.steps, name: template.name });
   const sections = useMemo(() => {
     const seen = new Set<string>();
@@ -611,7 +617,7 @@ export function AssignFlowReview({
           {recipe.strides.length ? <li className="g-af-seg"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></li> : null}
           {recipe.mains.map((block, index) => (
             <li key={index} className="g-af-seg is-main">
-              <span>{recipe.mains.length > 1 ? t('Main part · set {n}', { n: index + 1 }) : t('Main part')}</span>
+              <span>{recipe.mains.length > 1 ? t(stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}</span>
               <b>
                 {block.repeats ? `${block.repeats} × ` : ''}{block.extent}
                 {block.anchor ? <> {t('pace {anchor}', { anchor: block.anchor })}</> : null}

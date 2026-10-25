@@ -62,6 +62,16 @@ export function cellTemplate(form: Pick<CatalogForm, 'type'>, cell: Pick<Catalog
   } as WorkoutTemplate;
 }
 
+/** Ids of a one-off workout (the stage editor's "continue without saving"): created when assigned, then removed. */
+export const ONCE_TEMPLATE_PREFIX = 'once:';
+
+export const isOnceTemplate = (template: Pick<WorkoutTemplate, 'templateId'> | null | undefined) =>
+  Boolean(template?.templateId.startsWith(ONCE_TEMPLATE_PREFIX));
+
+export function onceTemplate(form: Pick<CatalogForm, 'type'>, cell: Pick<CatalogCell, 'key' | 'code' | 'steps'>, owner: { clubId: string; coachEmail: string }): WorkoutTemplate {
+  return { ...cellTemplate(form, cell, owner), templateId: `${ONCE_TEMPLATE_PREFIX}${cell.key}` };
+}
+
 /** The catalog form and cell behind a cell key (a matrix cell dragged onto the board); null when it is not one. */
 export function catalogEntry(key: string): { form: CatalogForm; cell: CatalogCell } | null {
   const parsed = parseCellKey(key);

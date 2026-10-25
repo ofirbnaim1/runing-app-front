@@ -488,6 +488,29 @@ export interface WorkoutTemplateUpsertRequest extends PlanningOwnershipInput {
 }
 
 /** A coach-created library folder; there are no built-in folders. */
+/** A club's own fartlek shape: the pattern only (duration and pace are chosen per assignment). */
+export interface FartlekShapeDto {
+  shapeId: string;
+  name: string;
+  /** In order; floatSeconds 0 = straight into the next fast part. */
+  segments: Array<{ fastSeconds: number; floatSeconds: number }>;
+  createdByCoachEmail: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** GET/POST/PUT /api/club/fartlek-shapes: always the club's whole set. */
+export interface FartlekShapesResponse {
+  shapes: FartlekShapeDto[];
+  /** Catalog form ids ("frt-60-60") or the club's shape ids hidden from the Library list. */
+  hiddenShapeIds: string[];
+}
+
+export interface SaveFartlekShapeRequest {
+  name: string;
+  segments: Array<{ fastSeconds: number; floatSeconds: number }>;
+}
+
 export interface WorkoutTemplateFolder {
   folderId: string;
   name: string;
