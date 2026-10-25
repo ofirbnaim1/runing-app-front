@@ -1,0 +1,180 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
+import { getCoachDayReport } from '../../../api/coach';
+import { toApiError } from '../../../api/client';
+import type { CoachDayAthlete, CoachDayReportResponse } from '../../../api/day-report-contracts';
+import { t, tn } from '../../../i18n/i18n.ts';
+import { withBackNavigation } from '../../../navigation/backNavigation';
+import { isEndpointUnavailable } from '../../../utils/coachGlass';
+import { describeAttendance, getAttendanceState, sortAttendance, type AttendanceState } from '../../../utils/coachMorning';
+import { GlassAvatar, GlassErrorState, GlassSkeleton } from '../../glass';
+
+type BackTarget = { to: string; label: string };
+
+type GridState =
+  | { status: 'loading' }
+  | { status: 'ready'; data: CoachDayReportResponse }
+  | { status: 'unavailable' }
+  | { status: 'error'; message: string };
+
+const STATE_LABEL: Record<AttendanceState, string> = {
+  completed: 'Completed',
+  partial: 'Partial',
+  missed: 'Missed',
+  planned: 'Planned',
+  unplanned: 'Unplanned',
+  rest: 'Rest',
+};
+
+const LEGEND: readonly AttendanceState[] = ['completed', 'partial', 'missed', 'planned', 'unplanned'];
+
+/** Where an avatar goes: the run, else the planned workout, else the athlete. */
+function athleteTarget(athlete: CoachDayAthlete): string {
+  const done = athlete.workouts.find((workout) => workout.activityId);
+  if (done?.activityId) return `/workout/${encodeURIComponent(done.activityId)}`;
+  const run = athlete.unplannedRuns[0];
+  if (run) return `/workout/${encodeURIComponent(run.activityId)}`;
+  const planned = athlete.workouts[0];
+  if (planned) return `/workouts/scheduled/${encodeURIComponent(planned.assignedWorkoutId)}?athleteEmail=${encodeURIComponent(athlete.email)}`;
+  return `/planning/athlete-view?athleteId=${encodeURIComponent(athlete.athleteId)}`;
+}
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
+
+function GridSkeleton() {
+  return (
+    <div className="flex min-w-0 flex-col gap-3" aria-busy="true" aria-label={t('Loading the training day...')}>
+      <GlassSkeleton height={18} width="40%" />
+      <ul className="g-cm-att m-0 list-none p-0">
+        {Array.from({ length: 12 }, (_, index) => (
+          <li key={index} className="g-cm-att-cell">
+            <GlassSkeleton height={40} width={40} pill />
+            <GlassSkeleton height={10} width="70%" />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * "Today" (A+ part C): one avatar per athlete with a ring in the status colour, the compliance or km
+ * under it, problems first. The full list of today's workouts stays on ?tab=day.
+ */
+export function TodayAttendanceGrid({ back, allLink, onReport }: {
+  back: BackTarget;
+  /** The full list (DayReportPanel), e.g. "?tab=day". */
+  allLink: string;
+  onReport?: (report: CoachDayReportResponse | null) => void;
+}) {
+  const [state, setState] = useState<GridState>({ status: 'loading' });
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setState({ status: 'loading' });
+    getCoachDayReport()
+      .then((data) => {
+        if (cancelled) return;
+        setState({ status: 'ready', data });
+        onReport?.(data);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        onReport?.(null);
+        setState(isEndpointUnavailable(error)
+          ? { status: 'unavailable' }
+          : { status: 'error', message: toApiError(error).message || t('Check your connection and try again.') });
+      });
+    return () => {
+      cancelled = true;
+    };
+    // onReport is a state setter of the hub; reloading follows the retry key only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reloadKey]);
+
+  if (state.status === 'unavailable') return null;
+
+  return (
+    <section aria-labelledby="cm-today" className="g-glass flex min-w-0 flex-col gap-3 p-4" data-section="today">
+      {state.status === 'loading' ? <GridSkeleton /> : state.status === 'error' ? (
+        <GlassErrorState
+          variant="none"
+          title={t('Could not load the training day')}
+          description={state.message}
+          onRetry={() => setReloadKey((value) => value + 1)}
+        />
+      ) : (
+        <TodayGridBody data={state.data} back={back} allLink={allLink} />
+      )}
+    </section>
+  );
+}
+
+export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportResponse; back: BackTarget; allLink: string }) {
+  const { summary } = data;
+  const athletes = sortAttendance(data.athletes);
+  const done = summary.completed + summary.partial;
+  const unplanned = data.athletes.filter((athlete) => getAttendanceState(athlete) === 'unplanned').length;
+
+  return (
+    <>
+      <div className="flex min-w-0 items-baseline justify-between gap-3">
+        <h2 id="cm-today" className="g-label m-0">
+          {t('Today')}{' '}
+          <span className="g-num text-g-text" dir="ltr">{done}/{summary.athletesPlanned}</span>
+          {unplanned ? <span className="g-muted"> · {tn(unplanned, '{count} unplanned', '{count} unplanned')}</span> : null}
+        </h2>
+        <Link className="g-small g-link shrink-0" to={allLink}>{t("All of today's workouts")}</Link>
+      </div>
+
+      <dl className="g-cm-today-stats m-0">
+        <div>
+          <dt className="g-small g-muted">{t('Avg compliance')}</dt>
+          <dd className="g-num m-0" dir="ltr">{summary.avgComplianceScore != null ? `${Math.round(summary.avgComplianceScore * 100)}%` : '—'}</dd>
+        </div>
+        <div>
+          <dt className="g-small g-muted">{t('Km today')}</dt>
+          <dd className="g-num m-0" dir="ltr">
+            {Math.round(summary.actualKm)}
+            <small>/{Math.round(summary.plannedKm)}</small>
+          </dd>
+        </div>
+      </dl>
+
+      {athletes.length ? (
+        <ul className="g-cm-att m-0 list-none p-0" aria-label={t('Athletes')}>
+          {athletes.map((athlete) => {
+            const attendance = getAttendanceState(athlete);
+            const line = describeAttendance(athlete);
+            return (
+              <li key={athlete.athleteId} className="min-w-0" data-attendance={attendance}>
+                <Link
+                  className="g-cm-att-cell"
+                  to={athleteTarget(athlete)}
+                  state={withBackNavigation({ athleteEmail: athlete.email, source: 'coach-day-report' }, back)}
+                  aria-label={`${athlete.displayName} · ${t(STATE_LABEL[attendance])}${line ? ` · ${line}` : ''}`}
+                  title={athlete.displayName}
+                >
+                  <span className="g-cm-att-ring" data-state={attendance}>
+                    <GlassAvatar name={athlete.displayName} email={athlete.email} size="sm" />
+                  </span>
+                  <span className="g-cm-att-name" dir="auto">{firstName(athlete.displayName)}</span>
+                  <span className="g-cm-att-sub g-num" dir="ltr">{line || ' '}</span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="g-small g-muted m-0">{t('No athletes in the club yet')}</p>
+      )}
+
+      <ul className="g-cm-legend m-0 list-none p-0" aria-hidden="true">
+        {LEGEND.map((key) => (
+          <li key={key}><span className="g-cm-att-dot" data-state={key} />{t(STATE_LABEL[key])}</li>
+        ))}
+      </ul>
+    </>
+  );
+}

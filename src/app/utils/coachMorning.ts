@@ -3,7 +3,8 @@
 // Severity rules: the taxonomy of the coach-morning spec (urgent / important / info).
 
 import { getLang, t, tn } from '../i18n/i18n.ts';
-import type { CoachNeedsAttentionItem, CoachPulse, CoachPulseAthlete, CoachPulseWorkout } from '../api/planning-contracts';
+import type { CoachDashboardResponse, CoachNeedsAttentionItem, CoachPulse, CoachPulseAthlete, CoachPulseWorkout, CoachUpcomingDay } from '../api/planning-contracts';
+import type { CoachDayAthlete } from '../api/day-report-contracts';
 import type { MetricProposalDto } from '../api/athlete-metrics';
 import { daysBetween, toLocalIsoDay } from './coachGlass.ts';
 import { getReasonUrgency } from './needsAttention.ts';
@@ -415,4 +416,134 @@ export function getWeakestWorkout(athlete: CoachPulseAthlete): CoachPulseWorkout
     .filter((workout) => (workout.repsTotal ?? 0) > 0)
     .sort((a, b) => (a.repsHit ?? 0) / (a.repsTotal ?? 1) - (b.repsHit ?? 0) / (b.repsTotal ?? 1));
   return withReps[0] ?? athlete.workouts.find((workout) => String(workout.executionStatus).toLowerCase() === 'missed') ?? athlete.workouts[0] ?? null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// "Today" attendance grid: one avatar per athlete, problems first.
+
+export type AttendanceState = 'missed' | 'partial' | 'completed' | 'planned' | 'unplanned' | 'rest';
+const ATTENDANCE_ORDER: readonly AttendanceState[] = ['missed', 'partial', 'completed', 'planned', 'unplanned', 'rest'];
+
+export function getAttendanceState(athlete: Pick<CoachDayAthlete, 'status' | 'unplannedRuns'>): AttendanceState {
+  switch (athlete.status) {
+    case 'missed':
+    case 'partial':
+    case 'completed':
+      return athlete.status;
+    case 'pending':
+      return 'planned';
+    default:
+      return athlete.unplannedRuns?.length ? 'unplanned' : 'rest';
+  }
+}
+
+/** Missed, partial, done, planned, unplanned, rest; by name inside each status. */
+export function sortAttendance<T extends Pick<CoachDayAthlete, 'status' | 'unplannedRuns' | 'displayName'>>(athletes: readonly T[]): T[] {
+  const rank = (athlete: T) => ATTENDANCE_ORDER.indexOf(getAttendanceState(athlete));
+  return [...athletes].sort((a, b) => rank(a) - rank(b) || a.displayName.localeCompare(b.displayName, getLang()));
+}
+
+const formatKm = (value: number) => (value >= 10 ? Math.round(value).toString() : value.toFixed(1).replace(/\.0$/, ''));
+
+/** The line under an avatar: compliance when done, else the km (planned, or run without a plan). */
+export function describeAttendance(athlete: Pick<CoachDayAthlete, 'status' | 'unplannedRuns' | 'complianceScore' | 'plannedKm' | 'actualKm'>): string {
+  const state = getAttendanceState(athlete);
+  if ((state === 'completed' || state === 'partial') && athlete.complianceScore != null) {
+    return `${Math.round(athlete.complianceScore * 100)}%`;
+  }
+  if (state === 'completed' || state === 'partial' || state === 'unplanned') {
+    const run = state === 'unplanned' ? athlete.unplannedRuns.reduce((sum, item) => sum + (item.distanceKm ?? 0), 0) : athlete.actualKm;
+    return run > 0 ? t('{km} km', { km: formatKm(run) }) : '';
+  }
+  if (state === 'rest') return t('Rest');
+  return athlete.plannedKm > 0 ? t('{km} km', { km: formatKm(athlete.plannedKm) }) : '';
+}
+
+// ---------------------------------------------------------------------------------------------
+// The team's week: two meters, one stacked bar and a trend sentence.
+
+export type WeekSegmentKey = 'completed' | 'partial' | 'missed' | 'upcoming';
+export type WeekSegment = { key: WeekSegmentKey; count: number; label: string };
+
+export function buildWeekSegments(data: Pick<CoachDashboardResponse, 'completedCount' | 'doneCount' | 'partialCount' | 'missedCount' | 'upcomingCount'>): WeekSegment[] {
+  const partial = data.partialCount ?? 0;
+  const completed = data.completedCount ?? Math.max(0, (data.doneCount ?? 0) - partial);
+  const missed = data.missedCount ?? 0;
+  const upcoming = data.upcomingCount ?? 0;
+  const segments: WeekSegment[] = [
+    { key: 'completed', count: completed, label: t('{count} completed', { count: completed }) },
+    { key: 'partial', count: partial, label: t('{count} partial', { count: partial }) },
+    { key: 'missed', count: missed, label: t('{count} missed', { count: missed }) },
+    { key: 'upcoming', count: upcoming, label: t('{count} expected', { count: upcoming }) },
+  ];
+  return segments.filter((segment) => segment.count > 0);
+}
+
+/** A change of under 3 points reads as "similar". */
+export const TREND_STEADY_POINTS = 3;
+
+function trendPart(label: string, current: number | null | undefined, previous: number | null | undefined): string | null {
+  if (current == null || previous == null) return null;
+  const now = Math.round(current * 100);
+  const before = Math.round(previous * 100);
+  if (Math.abs(now - before) < TREND_STEADY_POINTS) return t('{metric} similar to last week ({percent}%)', { metric: label, percent: now });
+  return now > before
+    ? t('{metric} rose from {from}% to {to}%', { metric: label, from: before, to: now })
+    : t('{metric} fell from {from}% to {to}%', { metric: label, from: before, to: now });
+}
+
+/**
+ * "Adherence rose from 84% to 90%; execution quality similar to last week (82%)". Ratios only: the km of
+ * a week in progress cannot be compared with a whole week.
+ */
+export function describeWeekTrend(data: Pick<CoachDashboardResponse, 'teamAdherence' | 'teamCompliance' | 'previousWeek'>): string | null {
+  const previous = data.previousWeek;
+  if (!previous) return null;
+  const parts = [
+    trendPart(t('Adherence'), data.teamAdherence, previous.teamAdherence),
+    trendPart(t('Execution quality'), data.teamCompliance, previous.teamCompliance),
+  ].filter((part): part is string => part != null);
+  return parts.length ? parts.join('; ') : null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// "What's next": 7 days from today, a count per day.
+
+export type StripDay = {
+  date: string;
+  weekday: string;
+  day: number;
+  count: number;
+  races: number;
+  away: number;
+  withoutPlan: number;
+  isToday: boolean;
+};
+
+function addIsoDays(iso: string, delta: number): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + delta);
+  return date.toISOString().slice(0, 10);
+}
+
+export function buildUpcomingStrip(upcoming: readonly CoachUpcomingDay[] | null | undefined, today: string, days = 7): StripDay[] {
+  const byDate = new Map((upcoming ?? []).map((day) => [day.date, day]));
+  const hebrew = getLang() === 'he';
+  const weekday = new Intl.DateTimeFormat(hebrew ? 'he' : 'en', { weekday: hebrew ? 'narrow' : 'short', timeZone: 'UTC' });
+  return Array.from({ length: days }, (_, index) => {
+    const date = addIsoDays(today, index);
+    const entry = byDate.get(date);
+    const at = new Date(`${date}T00:00:00Z`);
+    return {
+      date,
+      // Hebrew "narrow" already carries the geresh ("א׳"), like the athlete's week.
+      weekday: weekday.format(at),
+      day: at.getUTCDate(),
+      count: entry?.items.length ?? 0,
+      races: entry?.races?.length ?? 0,
+      away: entry?.awayAthleteIds?.length ?? 0,
+      withoutPlan: entry?.athletesWithoutPlan ?? 0,
+      isToday: index === 0,
+    };
+  });
 }

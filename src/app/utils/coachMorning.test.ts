@@ -3,8 +3,15 @@ import test from 'node:test';
 import { setLang } from '../i18n/i18n.ts';
 import type { CoachNeedsAttentionItem, CoachPulse, CoachPulseAthlete } from '../api/planning-contracts';
 import { buildInboxRows } from './coachInbox.ts';
+import type { CoachDayAthlete } from '../api/day-report-contracts';
 import {
   buildPulseTiles,
+  buildUpcomingStrip,
+  buildWeekSegments,
+  describeAttendance,
+  describeWeekTrend,
+  getAttendanceState,
+  sortAttendance,
   describePulseWorkout,
   formatGreeting,
   formatMorningDate,
@@ -193,4 +200,70 @@ test('pulse sheet: athletes below target weakest first, squares per rep and word
     { ...workout, assignedWorkoutId: 'bad' },
   ] }));
   assert.equal(weak?.assignedWorkoutId, 'bad');
+});
+
+const dayAthlete = (displayName: string, status: CoachDayAthlete['status'], extra: Partial<CoachDayAthlete> = {}) => ({
+  displayName,
+  status,
+  unplannedRuns: [] as CoachDayAthlete['unplannedRuns'],
+  complianceScore: null as number | null,
+  plannedKm: 0,
+  actualKm: 0,
+  ...extra,
+});
+
+test('today grid: problems first, then done, planned, unplanned and rest; the line under each avatar', () => {
+  const run = { activityId: 'r1', name: 'Run', distanceKm: 6.2, durationSeconds: 1900, avgPaceSecondsPerKm: null, avgHr: null, feedback: null };
+  const rows = [
+    dayAthlete('Rest Ron', 'rest'),
+    dayAthlete('Free Fay', 'rest', { unplannedRuns: [run] }),
+    dayAthlete('Planned Pat', 'pending', { plannedKm: 12 }),
+    dayAthlete('Done Dana', 'completed', { complianceScore: 0.84, actualKm: 10 }),
+    dayAthlete('Part Paz', 'partial', { actualKm: 4.5 }),
+    dayAthlete('Miss Moe', 'missed', { plannedKm: 8 }),
+  ];
+  assert.deepEqual(sortAttendance(rows).map((row) => row.displayName), ['Miss Moe', 'Part Paz', 'Done Dana', 'Planned Pat', 'Free Fay', 'Rest Ron']);
+  assert.equal(getAttendanceState(rows[1]), 'unplanned');
+  assert.equal(getAttendanceState(rows[2]), 'planned');
+  assert.equal(describeAttendance(rows[3]), '84%');
+  assert.equal(describeAttendance(rows[4]), '4.5 km');
+  assert.equal(describeAttendance(rows[1]), '6.2 km');
+  assert.equal(describeAttendance(rows[2]), '12 km');
+  assert.equal(describeAttendance(rows[0]), 'Rest');
+});
+
+test('group week: segments skip empty parts; the trend is a sentence on ratios only', () => {
+  const segments = buildWeekSegments({ completedCount: 70, partialCount: 8, missedCount: 0, upcomingCount: 25 });
+  assert.deepEqual(segments.map((segment) => [segment.key, segment.count]), [['completed', 70], ['partial', 8], ['upcoming', 25]]);
+  assert.equal(segments[2].label, '25 expected');
+  // Older backend without completedCount: done minus partial.
+  assert.equal(buildWeekSegments({ doneCount: 10, partialCount: 3 })[0].count, 7);
+
+  const previousWeek = { weekStart: '2026-10-11', doneCount: 40, dueCount: 48, distanceKm: 700, teamAdherence: 0.84, teamCompliance: 0.81 };
+  assert.equal(
+    describeWeekTrend({ teamAdherence: 0.9, teamCompliance: 0.82, previousWeek }),
+    'Adherence rose from 84% to 90%; Execution quality similar to last week (82%)',
+  );
+  assert.match(describeWeekTrend({ teamAdherence: 0.7, teamCompliance: null, previousWeek }) ?? '', /^Adherence fell from 84% to 70%$/);
+  assert.equal(describeWeekTrend({ teamAdherence: 0.9, teamCompliance: 0.8, previousWeek: null }), null);
+});
+
+test('next 7 days: from today, counts, races, unavailable and athletes without a plan', () => {
+  const strip = buildUpcomingStrip([
+    { date: '2026-10-25', items: [{ assignedWorkoutId: 'a', athleteId: 'x', name: 'E', scheduledDate: '2026-10-25' }] },
+    { date: '2026-10-28', items: [], races: [{ eventId: 'e', title: '10K' }], awayAthleteIds: ['x', 'y'], athletesWithoutPlan: 3 },
+  ], '2026-10-25');
+  assert.equal(strip.length, 7);
+  assert.deepEqual(strip.map((day) => day.date), ['2026-10-25', '2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31']);
+  assert.equal(strip[0].isToday, true);
+  assert.equal(strip[0].count, 1);
+  assert.equal(strip[0].weekday, 'Sun');
+  assert.deepEqual([strip[3].races, strip[3].away, strip[3].withoutPlan], [1, 2, 3]);
+  assert.equal(strip[1].count, 0);
+  setLang('he');
+  try {
+    assert.equal(buildUpcomingStrip([], '2026-10-25')[0].weekday, 'א׳');
+  } finally {
+    setLang('en');
+  }
 });

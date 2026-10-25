@@ -195,3 +195,79 @@ test('the key session badge is a star and the word', async () => {
     await server.close();
   }
 });
+
+test('today grid, the group week, the 7-day strip and the quick actions render their parts', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', ssr: { noExternal: ['react-router'] } });
+  try {
+    const { MemoryRouter } = await server.ssrLoadModule('react-router');
+    const inRouter = (element: unknown) => renderToStaticMarkup(createElement(MemoryRouter, null, element as never));
+    const { TodayGridBody } = await server.ssrLoadModule('/src/app/components/coach/morning/TodayAttendanceGrid.tsx');
+    const { TeamWeekCard } = await server.ssrLoadModule('/src/app/components/coach/morning/TeamWeekCard.tsx');
+    const { UpcomingStrip } = await server.ssrLoadModule('/src/app/components/coach/morning/UpcomingStrip.tsx');
+    const { CoachQuickActions } = await server.ssrLoadModule('/src/app/components/coach/morning/CoachQuickActions.tsx');
+
+    const athlete = (athleteId: string, displayName: string, status: string, extra: Record<string, unknown> = {}) => ({
+      athleteId, displayName, email: `${athleteId}@x.com`, groupId: null, groupName: null, groupIds: [], status, hasKeySession: false,
+      plannedKm: 10, plannedDurationSeconds: 3600, actualKm: 0, actualDurationSeconds: 0, distanceDeviationPercent: null, durationDeviationPercent: null,
+      complianceScore: null, painReported: false, maxRpe: null, flags: [], workouts: [], unplannedRuns: [], ...extra,
+    });
+    const report = {
+      clubId: 'c', date: '2026-10-25', today: '2026-10-25', isToday: true, isFuture: false, generatedAt: '2026-10-25T07:00:00Z', groups: [],
+      summary: { athleteCount: 3, athletesPlanned: 2, completed: 1, partial: 0, missed: 1, pending: 0, rest: 1, restWithRun: 1, workoutsPlanned: 2, workoutsDone: 1,
+        unplannedRunCount: 1, flaggedCount: 0, completionRate: 0.5, plannedKm: 20, actualKm: 16.4, unplannedKm: 6, distanceDeviationPercent: null, avgComplianceScore: 0.84 },
+      athletes: [
+        athlete('a-dana', 'Dana Levi', 'completed', { complianceScore: 0.84, actualKm: 10, workouts: [{ assignedWorkoutId: 'w1', activityId: 'act-1', name: 'Tempo' }] }),
+        athlete('a-ben', 'Ben Cohen', 'missed', { workouts: [{ assignedWorkoutId: 'w2', activityId: null, name: 'Easy' }] }),
+        athlete('a-fay', 'Fay Gal', 'rest', { plannedKm: 0, unplannedRuns: [{ activityId: 'act-9', name: 'Run', distanceKm: 6.4, durationSeconds: 2000 }] }),
+      ],
+    };
+    const grid = inRouter(createElement(TodayGridBody as never, { data: report, back, allLink: '/planning?tab=day' } as never));
+    assert.match(grid, /Today[\s\S]*?1\/2[\s\S]*?1 unplanned/);
+    assert.match(grid, /href="\/planning\?tab=day"[^>]*>All of today&#x27;s workouts</);
+    assert.match(grid, /84%[\s\S]*?16<small>\/20<\/small>/);
+    // Missed first; done opens the run, missed opens the planned workout, unplanned opens its run.
+    const order = ['a-ben', 'a-dana', 'a-fay'].map((id) => grid.indexOf(`href="/${id === 'a-ben' ? 'workouts/scheduled/w2' : id === 'a-dana' ? 'workout/act-1' : 'workout/act-9'}`));
+    assert.ok(order.every((index) => index > -1) && order[0] < order[1] && order[1] < order[2], 'avatar order and targets');
+    assert.match(grid, /data-attendance="missed"[\s\S]*?data-state="missed"/);
+    assert.match(grid, /data-state="unplanned"[\s\S]*?6\.4 km/);
+    assert.match(grid, /aria-label="Ben Cohen · Missed · 10 km"/);
+
+    const dashboard = {
+      weekStart: '2026-10-25', completedCount: 70, partialCount: 8, missedCount: 9, upcomingCount: 25, distanceKm: 742.4, teamAdherence: 0.9, teamCompliance: 0.82,
+      previousWeek: { weekStart: '2026-10-18', doneCount: 60, dueCount: 70, distanceKm: 800, teamAdherence: 0.84, teamCompliance: 0.81 },
+    };
+    const week = renderToStaticMarkup(createElement(TeamWeekCard as never, { data: dashboard } as never));
+    assert.match(week, /The group&#x27;s week[\s\S]*?742 km/);
+    assert.match(week, /Adherence[\s\S]*?90%[\s\S]*?Execution quality[\s\S]*?82%/);
+    assert.equal(week.match(/data-seg=/g)?.length, 8);
+    assert.match(week, /role="img" aria-label="70 completed, 8 partial, 9 missed, 25 expected"/);
+    assert.match(week, /Adherence rose from 84% to 90%/);
+    assert.doesNotMatch(week, /ProgressBar|workouts<\//);
+    const empty = renderToStaticMarkup(createElement(TeamWeekCard as never, { data: { weekStart: '2026-10-25', teamAdherence: null, teamCompliance: null } } as never));
+    assert.match(empty, /Nothing due yet[\s\S]*?No results yet/);
+    assert.doesNotMatch(empty, /0%|g-cm-stack/);
+
+    const strip = inRouter(createElement(UpcomingStrip as never, {
+      today: '2026-10-25',
+      upcoming: [
+        { date: '2026-10-25', items: [{ assignedWorkoutId: 'a' }, { assignedWorkoutId: 'b' }] },
+        { date: '2026-10-28', items: [], races: [{ eventId: 'e', title: '10K' }], awayAthleteIds: ['x'], athletesWithoutPlan: 3 },
+      ],
+    } as never));
+    assert.equal(strip.match(/class="g-cm-day"/g)?.length, 7);
+    assert.match(strip, /data-today="true"[^>]*href="\/planning\/assignments\?week=2026-10-25&amp;date=2026-10-25"/);
+    assert.match(strip, /data-away="true" data-gap="true" aria-label="Wed 28 · 0 workouts · 1 race · 1 unavailable · 3 without a plan"[^>]*date=2026-10-28"/);
+    assert.equal(strip.match(/g-cm-day-flag/g)?.length, 1);
+    assert.match(strip, /3 without/);
+    // Every day opens its own Sunday-first board week.
+    assert.match(strip, /week=2026-10-25&amp;date=2026-10-31/);
+
+    const actions = inRouter(createElement(CoachQuickActions as never, { unread: 3 } as never));
+    assert.match(actions, /New workout[\s\S]*?href="\/planning\/assignments"[^>]*>[\s\S]*?Assign[\s\S]*?aria-label="Conversations, 3 unread" href="\/planning\/conversations"/);
+    assert.match(actions, /g-cm-badge[^>]*>3</);
+    const topbar = inRouter(createElement(CoachQuickActions as never, { unread: 0, withNew: false } as never));
+    assert.doesNotMatch(topbar, /New workout|g-cm-badge/);
+  } finally {
+    await server.close();
+  }
+});
