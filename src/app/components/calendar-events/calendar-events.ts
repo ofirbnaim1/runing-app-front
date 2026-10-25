@@ -234,6 +234,20 @@ export function eventToForm(event: CalendarEvent): EventForm {
 const GOAL_TIME = /^\d{1,2}:\d{2}(:\d{2})?$/;
 
 /** '' when the form can be sent. `canTarget` is the coach form (athlete / group audience). */
+/** A race needs its distance; the goal time too, unless the coach adds it for the whole club or a group. */
+export function raceGoalTimeRequired(form: EventForm, canTarget: boolean): boolean {
+  return form.type === 'race' && (!canTarget || form.audience === 'athlete');
+}
+
+/** The required fields still empty, in the order of the sheet (shown in its footer). */
+export function missingEventFields(form: EventForm, canTarget: boolean): string[] {
+  const missing: string[] = [];
+  if (form.type !== 'unavailable' && !form.title.trim()) missing.push(t('Name'));
+  if (form.type === 'race' && !form.distanceKm.trim()) missing.push(t('Distance'));
+  if (raceGoalTimeRequired(form, canTarget) && !form.goalTime.trim()) missing.push(t('Goal time'));
+  return missing;
+}
+
 export function validateEventForm(form: EventForm, canTarget: boolean): string {
   if (!form.date) return t('Pick a date.');
   if (form.type !== 'unavailable' && !form.title.trim()) return t('Give it a name.');
@@ -245,7 +259,9 @@ export function validateEventForm(form: EventForm, canTarget: boolean): string {
   }
   if (form.type === 'race') {
     const distance = form.distanceKm.trim();
-    if (distance && !(Number(distance) > 0 && Number(distance) <= 1000)) return t('Enter the distance in km, for example 21.1.');
+    if (!distance) return t('Pick the race distance.');
+    if (raceGoalTimeRequired(form, canTarget) && !form.goalTime.trim()) return t('Pick a goal time.');
+    if (!(Number(distance) > 0 && Number(distance) <= 1000)) return t('Enter the distance in km, for example 21.1.');
     if (form.goalTime.trim() && !GOAL_TIME.test(form.goalTime.trim())) return t('Enter the goal time as h:mm:ss or mm:ss.');
   }
   if (canTarget) {

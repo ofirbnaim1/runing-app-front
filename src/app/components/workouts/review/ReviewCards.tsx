@@ -21,7 +21,6 @@ import { formatAppDate, formatDistanceValue, formatDuration } from '../../../uti
 import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName } from './ExecutionProfile';
-import { ACTIVITY_ANCHOR_EVENT } from '../activity-anchors';
 import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
 import { t } from '../../../i18n/i18n.ts';
 
@@ -185,8 +184,6 @@ type SegmentsProps = {
   spans?: PlanStepSpan[];
   stream?: WorkoutStreamDto | null;
   sectionId?: string;
-  /** Opens the card on first render (tests, deep links); folded otherwise. */
-  defaultOpen?: boolean;
   /** Running after the workout ended, shown under the cool-down. */
   extra?: ExtraRun | null;
 };
@@ -200,7 +197,7 @@ const PACE_TONE = { good: 'text-g-text', fast: 'g-tone-fast', slow: 'g-tone-slow
  * or tap of the band. A chevron on the right opens a row when there is something in it: its km laps (2 km or more) and
  * the rest that follows it. Warm-up and cool-down sit in a list below, with any running after the workout last.
  */
-export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = false, extra = null }: SegmentsProps) {
+export function SegmentsTable({ blocks, spans, stream, sectionId, extra = null }: SegmentsProps) {
   const points = stream?.points ?? [];
   const ladder = useMemo(() => ladderBlocks(blocks), [blocks]);
   const ends = useMemo(() => endBlocks(blocks), [blocks]);
@@ -213,17 +210,8 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
     const rest = restAfter(blocks, block);
     return [block.stepIndex, { block, kms, rest: rest && rest.status !== 'not_run' ? rest : null, hr: block.avgHr != null ? Math.round(block.avgHr) : stats.avgHr }] as const;
   })), [ladder, blocks, spans, points, stream?.zones]);
-  // Folded by default: the execution profile above already shows each segment on tap.
-  const [cardOpen, setCardOpen] = useState(defaultOpen);
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [tip, setTip] = useState<string | null>(null);
-  useEffect(() => {
-    const onAnchor = (event: Event) => {
-      if (sectionId && (event as CustomEvent<string>).detail === sectionId) setCardOpen(true);
-    };
-    window.addEventListener(ACTIVITY_ANCHOR_EVENT, onAnchor);
-    return () => window.removeEventListener(ACTIVITY_ANCHOR_EVENT, onAnchor);
-  }, [sectionId]);
   const toggle = (key: string) => setOpen((current) => {
     const next = new Set(current);
     if (next.has(key)) next.delete(key); else next.add(key);
@@ -380,19 +368,12 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
 
   return (
     <GlassCard as="section" id={sectionId} padding="md" className="flex min-w-0 scroll-mt-28 flex-col gap-3" aria-labelledby="review-segments-heading" data-testid="review-segments">
-      <h2 id="review-segments-heading" className="m-0">
-        <button type="button" className="flex w-full min-w-0 items-center gap-3 border-0 bg-transparent p-0 text-start text-g-text" aria-expanded={cardOpen} aria-controls="review-segments-body" onClick={() => setCardOpen((value) => !value)} data-testid="review-segments-toggle">
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="g-h3">{isMainPart ? t('Segments, main part') : t('Segments')}</span>
-            <span className="t-caption font-medium text-g-muted" data-testid="review-segments-summary">{summary}</span>
-          </span>
-          <span aria-hidden="true" className="ms-auto grid h-9 w-9 shrink-0 place-items-center rounded-g-sm border border-[var(--g-hair)] text-g-text-2">
-            <ChevronDown className={cn('h-4 w-4 transition-transform motion-reduce:transition-none', cardOpen && 'rotate-180')} />
-          </span>
-        </button>
-      </h2>
-      {cardOpen ? (
-        <div id="review-segments-body" className="flex min-w-0 flex-col gap-3">
+      {/* Always open (user 2026-10-25): the segments are the point of the page, no fold. */}
+      <div className="flex min-w-0 flex-col gap-0.5">
+        <h2 id="review-segments-heading" className="g-h3 m-0">{isMainPart ? t('Segments, main part') : t('Segments')}</h2>
+        <span className="t-caption font-medium text-g-muted" data-testid="review-segments-summary">{summary}</span>
+      </div>
+      <div id="review-segments-body" className="flex min-w-0 flex-col gap-3">
           <div className="g-ladder" data-testid="review-segments-table">
             <div className="g-ladder-row g-ladder-head" aria-hidden="true">
               <span className="g-ladder-chev" />
@@ -437,7 +418,6 @@ export function SegmentsTable({ blocks, spans, stream, sectionId, defaultOpen = 
             </ul>
           ) : null}
         </div>
-      ) : null}
     </GlassCard>
   );
 }
