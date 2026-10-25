@@ -205,8 +205,8 @@ export function DayAthleteCard({ athlete, athleteLink, onOpen }: DayAthleteCardP
             const label = describeFlag(flag);
             return label ? (
               <li key={flag}>
-                <ToneBadge tone={flag === 'large_deviation' ? 'partial' : 'bad'} plain>
-                  <StatusGlyph tone={flag === 'large_deviation' ? 'partial' : 'bad'} size={10} />
+                <ToneBadge tone={flag === 'large_deviation' || flag === 'easy_too_fast' ? 'partial' : 'bad'} plain>
+                  <StatusGlyph tone={flag === 'large_deviation' || flag === 'easy_too_fast' ? 'partial' : 'bad'} size={10} />
                   {label}
                 </ToneBadge>
               </li>

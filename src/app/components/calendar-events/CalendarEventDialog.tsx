@@ -169,7 +169,7 @@ export function CalendarEventDialog({
   const patch = (next: Partial<EventForm>) => setForm((current) => ({ ...current, ...next }));
   const toggle = (row: RowKey) => setOpenRow((current) => (current === row ? null : row));
   const isRace = form.type === 'race';
-  const title = editing ? (goalVariant ? t('Edit goal') : t('Edit event')) : goalSheet ? t('Add goal') : t('Add to calendar');
+  const title = suggested ? t('Race to approve') : editing ? (goalVariant ? t('Edit goal') : t('Edit event')) : goalSheet ? t('Add goal') : t('Add to calendar');
   const description = goalSheet
     ? t('A new race waits for your coach to confirm it.')
     : goalVariant && !isCoach
@@ -218,6 +218,9 @@ export function CalendarEventDialog({
   return (
     <BottomSheet open={open} onOpenChange={onOpenChange} title={title} description={description} footer={footer} size="md" data-testid="calendar-event-dialog">
       <div className="g-glist-stack">
+        {suggested ? (
+          <PlanningNotice tone="info">{t('The athlete suggested this race. Confirm it to keep it on their calendar.')}</PlanningNotice>
+        ) : null}
         {goalVariant ? null : (
           <SegmentedControl
             ariaLabel={t('Type')}
@@ -372,9 +375,6 @@ export function CalendarEventDialog({
           </GroupedSection>
         ) : null}
 
-        {suggested ? (
-          <PlanningNotice tone="info">{t('The athlete suggested this race. Confirm it to keep it on their calendar.')}</PlanningNotice>
-        ) : null}
         {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
       </div>
     </BottomSheet>

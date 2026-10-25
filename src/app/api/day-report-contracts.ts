@@ -3,7 +3,7 @@
 import type { AthleteFeedbackDto, WorkoutComplianceSummaryDto } from './contracts';
 
 export type CoachDayStatus = 'completed' | 'partial' | 'missed' | 'pending' | 'rest';
-export type CoachDayFlag = 'pain' | 'high_rpe' | 'missed_key_session' | 'large_deviation';
+export type CoachDayFlag = 'pain' | 'high_rpe' | 'missed_key_session' | 'large_deviation' | 'easy_too_fast';
 
 export interface CoachDayReportGroup {
   groupId: string;
@@ -52,6 +52,8 @@ export interface CoachDayWorkout {
   durationDeviationPercent: number | null;
   compliance: WorkoutComplianceSummaryDto | null;
   feedback: AthleteFeedbackDto | null;
+  /** Coach only: an autofill easy or long run without a target, run faster than the athlete's Easy range. */
+  easyTooFast?: boolean;
   /** Whether the coach opened this finished workout. Absent on an older backend (treated as seen). */
   coachSeen?: boolean;
   coachSeenAt?: string | null;

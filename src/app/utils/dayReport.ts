@@ -167,6 +167,7 @@ export const FLAG_LABELS: Readonly<Record<CoachDayFlag, string>> = {
   high_rpe: tk('Very hard effort'),
   missed_key_session: tk('Missed key session'),
   large_deviation: tk('Far from the plan'),
+  easy_too_fast: tk('Easy run too fast'),
 };
 
 export function describeFlag(flag: string): string {

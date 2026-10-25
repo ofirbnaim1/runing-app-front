@@ -172,6 +172,8 @@ export function removableAutofillIds(assignments: readonly AutofillAssignment[],
 
 export function resolveEasyTarget(context: WeekAutofillAthleteContext): { target: AutofillTarget; missingPace: boolean } {
   const easy = context.easyTarget;
+  // Autofill runs are volume, not a session: no target unless the coach chose pace or heart rate.
+  if ((easy.mode ?? 'none') === 'none') return { target: { mode: 'none' }, missingPace: false };
   const hr: AutofillTarget = { mode: 'hr', hrLow: easy.hrLow, hrHigh: easy.hrHigh };
   if (easy.mode === 'hr') return { target: hr, missingPace: false };
   if (easy.easySlowPaceSeconds && easy.easySlowPaceSeconds > 0) {

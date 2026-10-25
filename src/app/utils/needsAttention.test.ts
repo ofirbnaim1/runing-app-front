@@ -155,3 +155,8 @@ test('a workout to review opens its review page, with the athlete email the page
   // Without a workout id (an older server) it falls back to the athlete page.
   assert.deepEqual(getAttentionLink('workout_to_review', 'a1'), { to: '/planning/athlete-view?athleteId=a1', label: 'Review the workout' });
 });
+
+test('race to approve opens the suggested race on the athlete page', () => {
+  assert.deepEqual(getAttentionLink('race_to_approve', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=race', label: 'Approve the race' });
+  assert.equal(getAttentionShortAction('race_to_approve'), 'To approve');
+});

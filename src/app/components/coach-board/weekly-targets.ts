@@ -19,7 +19,7 @@ export function draftFromContext(ctx: WeekAutofillAthleteContext | undefined): T
     target: ctx?.targetKm != null ? String(ctx.targetKm) : '',
     restWeek: [...(ctx?.restDaysThisWeek ?? ctx?.restDays ?? [])].sort(),
     restStanding: [...(ctx?.restDays ?? [])].sort(),
-    easyMode: ctx?.easyTarget?.mode ?? 'pace',
+    easyMode: ctx?.easyTarget?.mode ?? 'none',
     hrLow: String(ctx?.easyTarget?.hrLow ?? 150),
     hrHigh: String(ctx?.easyTarget?.hrHigh ?? 155),
   };

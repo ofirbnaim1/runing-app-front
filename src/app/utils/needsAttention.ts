@@ -155,7 +155,8 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
   switch (normalize(reason)) {
     case 'delivery_failed': return t('Resend');
     case 'pain_reported': return t('Pain report');
-    case 'health_review': return t('To approve');
+    case 'health_review':
+    case 'race_to_approve': return t('To approve');
     case 'new_comment': return t('Reply');
     case 'workout_to_review': return t('Session details');
     case 'missed_key_session':
@@ -227,6 +228,9 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
     case 'away_conflict':
       // The board, on that athlete, where the workouts move off the away days.
       return { to: `/planning/assignments?athleteId=${id}`, label: t('Move the workouts') };
+    case 'race_to_approve':
+      // The athlete page opens the suggested race itself, with "Confirm race"; confirming returns to where the coach came from.
+      return { to: `/planning/athlete-view?athleteId=${id}&focus=race`, label: t('Approve the race') };
     case 'race_soon':
       // The race workout and its race-day plan live on the board.
       return { to: `/planning/assignments?athleteId=${id}`, label: t('Open the race plan') };

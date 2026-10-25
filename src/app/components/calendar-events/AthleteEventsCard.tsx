@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Flag, Plus } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { GlassCard } from '../glass';
@@ -20,10 +20,26 @@ type AthleteEventsCardProps = {
   today: string;
   onSaved: (event: CalendarEvent) => void;
   onDeleted: (eventId: string) => void;
+  /** Opens the soonest race the athlete suggested, once (the inbox's "race to approve"). */
+  openPendingRace?: boolean;
+  /** Called after that race is confirmed, so the screen can return to where the coach came from. */
+  onPendingRaceConfirmed?: () => void;
 };
 
-export function AthleteEventsCard({ athlete, groups, events, today, onSaved, onDeleted }: AthleteEventsCardProps) {
-  const [dialog, setDialog] = useState<{ event: CalendarEvent | null } | null>(null);
+export function AthleteEventsCard({ athlete, groups, events, today, onSaved, onDeleted, openPendingRace, onPendingRaceConfirmed }: AthleteEventsCardProps) {
+  const [dialog, setDialog] = useState<{ event: CalendarEvent | null; pending?: boolean } | null>(null);
+  const openedPending = useRef(false);
+  const pendingRace = openPendingRace
+    ? [...events]
+      .filter((event) => event.type === 'race' && event.status === 'suggested' && event.date >= today)
+      .sort((a, b) => a.date.localeCompare(b.date))[0] ?? null
+    : null;
+
+  useEffect(() => {
+    if (!pendingRace || openedPending.current) return;
+    openedPending.current = true;
+    setDialog({ event: pendingRace, pending: true });
+  }, [pendingRace]);
   const next = nextRace(events, today);
   const upcoming = upcomingEvents(events, today, 8);
   const athleteGroups = groups.filter((group) => group.memberAthleteIds.includes(athlete.athleteId));
@@ -72,7 +88,10 @@ export function AthleteEventsCard({ athlete, groups, events, today, onSaved, onD
         initialAthleteId={athlete.athleteId}
         athletes={[athlete]}
         groups={athleteGroups}
-        onSaved={(saved) => onSaved(saved)}
+        onSaved={(saved) => {
+          onSaved(saved);
+          if (dialog?.pending && saved.status === 'confirmed') onPendingRaceConfirmed?.();
+        }}
         onDeleted={onDeleted}
       />
     </GlassCard>

@@ -238,6 +238,15 @@ test('R8: pace, heart rate and missing-pace targets', () => {
   assert.equal(nothing.missingPace, true);
 });
 
+test('autofill runs default to no target, with no missing-pace warning', () => {
+  const none = resolveEasyTarget(athlete({ easyTarget: { mode: 'none', easySlowPaceSeconds: 335, vdot: 48, hrLow: 150, hrHigh: 155, maxHr: 190 } }));
+  assert.deepEqual(none, { target: { mode: 'none' }, missingPace: false });
+  const result = run({ athlete: { targetKm: 60, easyTarget: { mode: 'none', easySlowPaceSeconds: 335, vdot: 48, hrLow: 150, hrHigh: 155, maxHr: 190 } } });
+  assert.ok(result.suggestions.length > 0);
+  assert.ok(result.suggestions.every((item) => item.target.mode === 'none'));
+  assert.ok(!result.warnings.some((item) => item.code === 'missing_pace'));
+});
+
 test('R9: a missing pace warns but still suggests', () => {
   const result = run({ athlete: { targetKm: 60, easyTarget: { mode: 'pace', easySlowPaceSeconds: null, vdot: null, hrLow: 150, hrHigh: 155, maxHr: null } } });
   assert.ok(result.suggestions.length > 0);
