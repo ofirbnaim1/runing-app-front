@@ -54,7 +54,10 @@ test('the builder summary marks totals that leave steps out with ≈', async () 
     assert.doesNotMatch(exact, /≈/);
 
     const partial = renderToStaticMarkup(createElement(WorkoutSummaryPanel, { steps: [starter, block] }));
-    assert.match(partial, /data-approximate="true">≈ 7\.2<span class="g-unit ms-1">km<\/span>/);
+    // Like the workout code, the timed starter step counts at an estimated pace.
+    const distance = Number(partial.match(/data-approximate="true">≈ (\d+\.\d)<span class="g-unit ms-1">km<\/span>/)?.[1]);
+    assert.ok(distance > 7.2);
+    assert.match(partial, /Timed steps count in the distance at an estimated pace, as in the workout code\./);
     assert.match(partial, /≈ means some steps have no pace yet, so they are left out of that total\./);
 
     assert.match(formatWorkoutMeta([block]), /^7\.2\d?\s+km · 12 steps$/);

@@ -166,6 +166,7 @@ export const builderHe: Dictionary = {
   Summary: 'סיכום',
   'Est. time': 'זמן משוער',
   Hard: 'קשה',
+  'Timed steps count in the distance at an estimated pace, as in the workout code.': 'במרחק, שלבים לפי זמן נספרים בקצב משוער, בדיוק כמו בקוד האימון.',
   '≈ means some steps have no pace yet, so they are left out of that total.': '≈ פירושו שלחלק מהשלבים עדיין אין קצב, ולכן הם לא נכללים בסכום.',
   "Totals use fixed distances and paces only. VDOT targets resolve to each athlete's training pace when scheduled.": 'הסכומים מבוססים על מרחקים וקצבים קבועים בלבד. יעדי VDOT מתורגמים לקצב האימון של כל ספורטאי/ת בעת התזמון.',
 
