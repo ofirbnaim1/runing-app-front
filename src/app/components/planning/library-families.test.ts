@@ -6,6 +6,7 @@ import {
   familyCells,
   filterFamilies,
   jumpFromQuery,
+  legacyTemplateIds,
   sortFamilies,
   treeCounts,
   versions,
@@ -76,6 +77,16 @@ test('archived workouts and the archive folder do not count', () => {
   ];
   const folders = [{ folderId: 'old', name: ARCHIVE_FOLDER_NAME }, { folderId: 'inside', name: 'x', parentFolderId: 'old' }];
   assert.equal(real(buildFamilies({ templates, folders })).length, 0);
+});
+
+test('old structure: active workouts not made from a catalog cell, archived ones left out', () => {
+  const cell = saved('int-d400', { reps: n(8), rest: s(90) });
+  const handMade: LibraryTemplate = { ...saved('int-d400', { reps: n(8), rest: s(90) }), steps: [] };
+  const other: LibraryTemplate = { templateId: 'core', name: 'Core', code: '', workoutType: 'other', steps: [] };
+  const inArchive = { ...handMade, templateId: 'in-archive', folderId: 'old' };
+  const archived = { ...handMade, templateId: 'archived', status: 'archived' };
+  const ids = legacyTemplateIds([cell, handMade, other, inArchive, archived], [{ folderId: 'old', name: ARCHIVE_FOLDER_NAME }]);
+  assert.deepEqual(ids, [handMade.templateId, other.templateId]);
 });
 
 test('catalog shapes nobody saved come as empty families, one per unused form', () => {

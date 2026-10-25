@@ -238,6 +238,22 @@ export function exactCell(type: OfferedWorkoutType, steps: ReadonlyArray<Workout
 
 type Grouped<T extends LibraryTemplate> = { form: CatalogForm | null; params: CatalogParams; members: FamilyMember<T>[] };
 
+/**
+ * Active workouts not built from a catalog cell (old structure): the ones the archive run moves to ARCHIVE_FOLDER_NAME.
+ * Workouts already archived are left out; a type outside the families ('other') counts as old structure.
+ */
+export function legacyTemplateIds(templates: ReadonlyArray<LibraryTemplate>, folders: ReadonlyArray<{ folderId: string; name: string; parentFolderId?: string }> = []): string[] {
+  const archived = archiveFolderIds(folders);
+  return templates
+    .filter((template) => !isArchivedTemplate(template, archived))
+    .filter((template) => {
+      const type = libraryItemType(template);
+      if (type === 'other') return true;
+      return !exactCell(type, template.steps, classifyWorkout(type, template.steps, template.code ?? ''));
+    })
+    .map((template) => template.templateId);
+}
+
 export function buildFamilies<T extends LibraryTemplate>({ templates, folders = [], usage = new Map(), withCatalog = true }: BuildFamiliesInput<T>): LibraryFamily<T>[] {
   const archived = archiveFolderIds(folders);
   const byKey = new Map<string, Grouped<T>>();
