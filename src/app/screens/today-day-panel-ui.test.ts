@@ -65,7 +65,7 @@ test('the hub shows the panel as the second tab and keeps one entry to the day',
   const nav = read('src/app/navigation/primaryNavigation.ts');
   assert.doesNotMatch(nav, /planning\/day'\s*\}/);
   const hub = read('src/app/screens/PlanningDashboard.tsx');
-  assert.match(hub, /<DayReportPanel onCountChange=\{setDayCount\} \/>/);
+  assert.match(hub, /<DayReportPanel onCountChange=\{setDayCount\} onTodaySummary=\{setRanToday\} \/>/);
   assert.match(hub, /searchParams\.get\('tab'\) === 'day'/);
   assert.doesNotMatch(hub, /Training day|Open the training day|summarizeTodayFromUpcoming/);
 });

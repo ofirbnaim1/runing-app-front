@@ -51,7 +51,9 @@ test('the coach hub loads the dashboard and the pending proposals, and no longer
 test('glossary: the hub is "Today" and the athlete view is titled with the athlete', () => {
   const hub = read('src/app/screens/PlanningDashboard.tsx');
   const view = read('src/app/screens/PlanningAthleteView.tsx');
-  assert.match(hub, /title=\{t\('Today'\)\}/);
+  // The hub is "Today" in the menu and back links; on the page the morning greeting is its title.
+  assert.match(hub, /const hubBack = \(\) => \(\{ to: '\/planning', label: t\('Today'\) \}\);/);
+  assert.match(hub, /title=\{formatGreeting\(now, authContext\?\.user\?\.firstName\)\}/);
   assert.doesNotMatch(hub, /Coach Planning Hub/);
   assert.match(view, /title=\{athleteDisplay\(selectedAthlete\)\}/);
   assert.doesNotMatch(view, /Athlete Workouts Overview/);

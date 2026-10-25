@@ -81,7 +81,11 @@ function CountRow({ label, value, tone }: { label: string; value: number; tone: 
 }
 
 /** The "Today's workouts" part of the coach Today screen: who runs on a day, what was planned, what was done. */
-export function DayReportPanel({ onCountChange }: { onCountChange?: (count: number | null) => void }) {
+export function DayReportPanel({ onCountChange, onTodaySummary }: {
+  onCountChange?: (count: number | null) => void;
+  /** Today's athletes who ran of those with a workout (the morning summary line). */
+  onTodaySummary?: (ran: { done: number; total: number } | null) => void;
+}) {
   const navigate = useNavigate();
   const { clubId } = getPlanningSession();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -139,6 +143,12 @@ export function DayReportPanel({ onCountChange }: { onCountChange?: (count: numb
   const here = buildDayPath(date, todayIso);
   const plannedWorkouts = isToday ? (summary?.workoutsPlanned ?? null) : null;
   useEffect(() => { onCountChange?.(plannedWorkouts); }, [plannedWorkouts, onCountChange]);
+  const ranDone = isToday && summary ? summary.completed + summary.partial : null;
+  const ranTotal = isToday && summary ? summary.athletesPlanned : null;
+  useEffect(() => {
+    if (ranDone == null || ranTotal == null) return;
+    onTodaySummary?.({ done: ranDone, total: ranTotal });
+  }, [ranDone, ranTotal, onTodaySummary]);
 
   // Opening a finished workout clears its dot at once; the server call is idempotent and best-effort.
   const markSeen = (action: DayCardAction) => {

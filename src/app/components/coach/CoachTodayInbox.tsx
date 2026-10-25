@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowRight, Check, ChevronDown, RotateCcw, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, RotateCcw, Send, X } from 'lucide-react';
 import { Link } from 'react-router';
 import { markAttentionHandled } from '../../api/coach';
 import { approveMetricProposal, rejectMetricProposal, type MetricProposalDto } from '../../api/athlete-metrics';
@@ -17,12 +17,14 @@ import {
   splitInbox,
   type InboxRow,
 } from '../../utils/coachInbox';
+import { countCards, groupMorningInbox, type MorningCard, type MorningGroups, type MorningItem, type Severity } from '../../utils/coachMorning';
 import { describeDecision, describeProposalReason, formatMetricValue, metricLabel, type MetricProposalDecision } from '../../utils/athleteMetrics';
 import { getAttentionShortAction } from '../../utils/needsAttention';
-import { countTodayAthletes, mergeTodayEntries, type TodayEntry } from '../../utils/todayList';
+import { getProposalKind } from '../../utils/todayList';
 import { GlassAvatar, GlassCard, ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
 import { AttentionReasonBadge } from './AttentionReasonBadge';
+import { QuickReply } from './morning/QuickReply';
 
 type BackTarget = { to: string; label: string };
 
@@ -32,32 +34,124 @@ type CoachTodayInboxProps = {
   proposals?: ReadonlyArray<MetricProposalDto>;
   proposalsError?: boolean;
   onProposalDecided?: (decision: MetricProposalDecision) => void;
-  /** Tells the screen how many rows wait (for the tab badge). */
+  /** Tells the screen how many cards wait (for the tab badge). */
   onCountChange?: (count: number) => void;
+  /** Tells the screen the tiers (for the morning summary line). */
+  onGroupsChange?: (groups: MorningGroups) => void;
+  /** Next week's workouts not yet sent to Garmin athletes: one group card with its own action. */
+  draftsNextWeek?: { workoutCount: number; athleteCount: number } | null;
+  /** The board on next week, where the drafts are sent. */
+  draftsLink?: string;
+  /** "13/18 ran today" under the all-clear check. */
+  ranToday?: { done: number; total: number } | null;
   /** False on a past week: the list is read-only (handled state belongs to this week). */
   canMarkHandled: boolean;
   back: BackTarget;
+  /** The clock the tiers are read against (tests). */
+  now?: Date;
 };
 
-type Toast = { row: InboxRow; text: string };
+type Toast = { rows: InboxRow[]; text: string };
 
 const TOAST_MS = 8000;
+const SWIPE_PX = 88;
+
+const TIER_LABEL: Record<Severity, string> = {
+  urgent: 'Urgent',
+  important: 'Important',
+  info: 'For your information',
+};
 
 function athleteViewLink(athleteId: string) {
   return `/planning/athlete-view?athleteId=${encodeURIComponent(athleteId)}`;
 }
 
+/** Rows of the card that "Mark handled" (✓, swipe, E) closes. */
+function handleableRows(card: MorningCard): InboxRow[] {
+  return card.items.flatMap((item) => (item.kind === 'attention' && canMarkReasonHandled(item.row.reason) ? [item.row] : []));
+}
+
+/** A card that a horizontal swipe (touch) marks handled; vertical scrolling stays with the page. */
+function SwipeCard({ enabled, onSwipe, className, children, ...rest }: {
+  enabled: boolean;
+  onSwipe: () => void;
+  className: string;
+  children: ReactNode;
+} & Record<`data-${string}`, string | undefined>) {
+  const start = useRef<{ x: number; y: number; id: number } | null>(null);
+  const [dx, setDx] = useState(0);
+  // A swipe ends over a link or button: that click is not a tap.
+  const swiped = useRef(false);
+  const onPointerDown = (event: ReactPointerEvent<HTMLLIElement>) => {
+    swiped.current = false;
+    if (!enabled || event.pointerType === 'mouse') return;
+    start.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+  };
+  const onPointerMove = (event: ReactPointerEvent<HTMLLIElement>) => {
+    const origin = start.current;
+    if (!origin || origin.id !== event.pointerId) return;
+    const moveX = event.clientX - origin.x;
+    if (dx === 0 && Math.abs(event.clientY - origin.y) > Math.abs(moveX)) {
+      start.current = null;
+      return;
+    }
+    setDx(moveX);
+  };
+  const end = () => {
+    swiped.current = Math.abs(dx) >= SWIPE_PX;
+    start.current = null;
+    setDx(0);
+    if (swiped.current) onSwipe();
+  };
+  return (
+    <li
+      {...rest}
+      className={className}
+      data-swiping={dx !== 0 || undefined}
+      style={dx ? { transform: `translateX(${dx}px)`, opacity: Math.max(0.35, 1 - Math.abs(dx) / 240) } : undefined}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onClickCapture={(event) => {
+        if (!swiped.current) return;
+        swiped.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    >
+      {children}
+    </li>
+  );
+}
+
 /**
- * Coach home "Today" (B5): one row per athlete × reason, most urgent first. "Mark handled" hides
- * the row at once and offers Undo; a failed request brings the row back with an error.
+ * Coach morning inbox (A+): one card per athlete, in three tiers (urgent, important, for your
+ * information), the most severe reason first with one action. ✓ / swipe / E marks the card handled
+ * at once and offers Undo; a failed request brings it back with an error. "For your information"
+ * folds into one line while something more pressing waits.
  */
-export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError = false, onProposalDecided, onCountChange, canMarkHandled, back }: CoachTodayInboxProps) {
+export function CoachTodayInbox({
+  needsAttention,
+  proposals = [],
+  proposalsError = false,
+  onProposalDecided,
+  onCountChange,
+  onGroupsChange,
+  draftsNextWeek,
+  draftsLink = '/planning/assignments',
+  ranToday,
+  canMarkHandled,
+  back,
+  now: fixedNow,
+}: CoachTodayInboxProps) {
   const [overrides, setOverrides] = useState<Record<string, boolean>>({});
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState('');
   const [approvedNotice, setApprovedNotice] = useState('');
   const [toast, setToast] = useState<Toast | null>(null);
   const [showHandled, setShowHandled] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const toastRef = useRef<HTMLDivElement>(null);
   // Requests for one row run in order (mark, then undo), and only the latest action may roll back.
@@ -71,14 +165,23 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
     setNotice('');
   }, [needsAttention]);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const now = useMemo(() => fixedNow ?? new Date(), [fixedNow, needsAttention, overrides]);
   const rows = useMemo(() => buildInboxRows(needsAttention ?? [], overrides), [needsAttention, overrides]);
   const { open, handled } = useMemo(() => splitInbox(rows), [rows]);
-  const entries = useMemo(() => mergeTodayEntries(open, canMarkHandled ? proposals : []), [open, proposals, canMarkHandled]);
-  const athleteCount = countTodayAthletes(entries);
-  useEffect(() => { onCountChange?.(entries.length); }, [entries.length, onCountChange]);
+  const groups = useMemo(
+    () => groupMorningInbox(open, needsAttention, canMarkHandled ? proposals : [], now),
+    [open, needsAttention, proposals, canMarkHandled, now],
+  );
+  const emails = useMemo(() => new Map((needsAttention ?? []).map((item) => [item.athleteId, item.email?.trim() || ''])), [needsAttention]);
+  const drafts = canMarkHandled && (draftsNextWeek?.workoutCount ?? 0) > 0 ? draftsNextWeek! : null;
+  const cardCount = countCards(groups) + (drafts ? 1 : 0);
+  useEffect(() => { onCountChange?.(cardCount); }, [cardCount, onCountChange]);
+  useEffect(() => { onGroupsChange?.(groups); }, [groups, onGroupsChange]);
   const [busyProposal, setBusyProposal] = useState<string | null>(null);
-  const listRef = useRef<HTMLUListElement>(null);
-  const now = new Date();
+  const listRef = useRef<HTMLDivElement>(null);
+  const pressing = groups.urgent.length + groups.important.length + (drafts ? 1 : 0);
+  const infoOpen = showInfo || pressing === 0;
 
   const closeToast = useCallback(() => {
     // Keep keyboard focus in the inbox when the toast that held it goes away.
@@ -122,12 +225,15 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
     });
   };
 
-  const markHandled = (row: InboxRow) => {
-    setToast({ row, text: describeHandledToast(row) });
-    changeHandled(row, true, (message) => {
-      setToast((current) => (current?.row.key === row.key ? null : current));
-      setRowError(row.key, t("Couldn't mark this handled. {message}", { message }));
-    });
+  /** Closes every handleable reason of a card; one toast, one Undo for all of them. */
+  const markHandled = (cardRows: InboxRow[]) => {
+    if (!cardRows.length) return;
+    const [row] = cardRows;
+    setToast({ rows: cardRows, text: cardRows.length === 1 ? describeHandledToast(row) : t('Marked handled: {name}', { name: row.name }) });
+    cardRows.forEach((item) => changeHandled(item, true, (message) => {
+      setToast((current) => (current?.rows.some((entry) => entry.key === item.key) ? null : current));
+      setRowError(item.key, t("Couldn't mark this handled. {message}", { message }));
+    }));
   };
 
   const undo = (row: InboxRow) => {
@@ -178,13 +284,13 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
   };
 
   // Compact rows: the actions stay on the row's own line (trailing edge), never on a line of their own.
-  const rowShell = 'flex min-w-0 items-start gap-2.5 py-2';
+  const rowShell = 'flex min-w-0 items-start gap-2.5';
   const actionsShell = 'flex shrink-0 items-center gap-1 self-center';
 
   const renderHandledRow = (row: InboxRow) => {
     const time = formatRelativeTime(row.occurredAt, now);
     return (
-      <li key={row.key} className={cn(rowShell, 'opacity-70')} data-handled="true">
+      <li key={row.key} className={cn(rowShell, 'py-2 opacity-70')} data-handled="true">
         <GlassAvatar name={row.name} size="sm" />
         <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-0.5">
           <span className="t-body min-w-0 truncate text-g-text">{row.name}</span>
@@ -200,98 +306,174 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
     );
   };
 
-  const renderEntry = (entry: TodayEntry) => {
-    if (entry.kind === 'proposal') {
-      const { proposal } = entry;
-      const name = proposal.athleteName?.trim() || t('Athlete');
-      const busy = busyProposal === proposal.proposalId;
-      const error = rowErrors[entry.key];
-      const reasonText = describeProposalReason(proposal);
-      return (
-        <li key={entry.key} className="flex min-w-0 flex-col gap-1" data-today-row data-kind="proposal" aria-busy={busy || undefined}>
-          <div className={rowShell}>
-            <GlassAvatar name={name} size="sm" />
-            <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
-              <Link className="t-body min-w-0 truncate text-g-text no-underline hover:underline" to={athleteViewLink(proposal.athleteId)} state={withBackNavigation({}, back)}>{name}</Link>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                <ToneBadge tone="partial" plain>{entry.proposalKind === 'race' ? t('Race to approve') : t('Metric to approve')}</ToneBadge>
-                <span className="g-small g-sub flex min-w-0 items-center gap-1.5">
-                  <span>{metricLabel(proposal.metric)}</span>
-                  <span className="g-num" dir="ltr">{formatMetricValue(proposal.metric, proposal.currentValue)}</span>
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
-                  <span className="g-num text-g-text" dir="ltr">{formatMetricValue(proposal.metric, proposal.proposedValue)}</span>
-                </span>
-              </div>
-              {reasonText ? <span className="g-small g-muted min-w-0 break-words">{reasonText}</span> : null}
-            </div>
-            <div className={actionsShell}>
-              <button
-                type="button"
-                className="g-btn g-btn-sm g-btn-accent"
-                data-today-action
-                disabled={busy}
-                onClick={() => void approveProposal(proposal)}
-                aria-label={t('Approve {metric} {value}', { metric: metricLabel(proposal.metric), value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
-              >
-                {t('Approve')}
-              </button>
-              <button
-                type="button"
-                className="g-btn g-btn-sm"
-                data-today-reject
-                disabled={busy}
-                onClick={() => void rejectProposal(proposal)}
-                aria-label={t('Reject {metric} {value}', { metric: metricLabel(proposal.metric), value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
-              >
-                {t('Reject')}
-              </button>
-            </div>
-          </div>
-          {error ? <p className="g-small m-0 break-words text-missed" role="alert">{error}</p> : null}
-        </li>
-      );
-    }
-
-    const { row } = entry;
-    const time = formatRelativeTime(row.occurredAt, now);
-    const error = rowErrors[row.key];
+  const renderProposal = (item: Extract<MorningItem, { kind: 'proposal' }>, primary: boolean) => {
+    const { proposal } = item;
+    const busy = busyProposal === proposal.proposalId;
+    const reasonText = describeProposalReason(proposal);
     return (
-      <li key={row.key} className="flex min-w-0 flex-col gap-1" data-today-row data-kind="attention" data-reason={row.reason} data-row-key={row.key}>
-        <div className={rowShell}>
-          <GlassAvatar name={row.name} size="sm" />
-          <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <Link className="t-body min-w-0 truncate text-g-text no-underline hover:underline" to={athleteViewLink(row.athleteId)} state={withBackNavigation({}, back)}>{row.name}</Link>
-              {time && row.occurredAt ? <time className="g-small g-muted" dateTime={row.occurredAt}>{time}</time> : null}
-            </div>
-            <AttentionReasonBadge reason={row.reason} label={row.label} className="self-start" />
-            {row.detail ? <p className="g-small g-sub m-0 break-words">{row.detail}</p> : null}
+      <div key={item.key} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-kind="proposal" aria-busy={busy || undefined}>
+        <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <ToneBadge tone="partial" plain>{getProposalKind(proposal) === 'race' ? t('Race to approve') : t('Metric to approve')}</ToneBadge>
+            <span className="g-small g-sub flex min-w-0 items-center gap-1.5">
+              <span>{metricLabel(proposal.metric)}</span>
+              <span className="g-num" dir="ltr">{formatMetricValue(proposal.metric, proposal.currentValue)}</span>
+              <ArrowRight className="h-3.5 w-3.5 shrink-0 rtl:rotate-180" aria-hidden="true" />
+              <span className="g-num text-g-text" dir="ltr">{formatMetricValue(proposal.metric, proposal.proposedValue)}</span>
+            </span>
           </div>
-          <div className={actionsShell}>
-            <Link
-              className="g-btn g-btn-sm"
-              data-today-action
-              to={row.link.to}
-              state={withBackNavigation(row.link.state ?? {}, back)}
-              title={row.info.action}
-              aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
-            >
-              {getAttentionShortAction(row.reason)}
-            </Link>
-            {canMarkHandled && canMarkReasonHandled(row.reason) ? (
-              <button type="button" className="g-icon-btn" data-today-handle onClick={() => markHandled(row)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
-                <Check aria-hidden="true" />
-              </button>
-            ) : null}
-          </div>
+          {primary && reasonText ? <span className="g-small g-muted min-w-0 break-words">{reasonText}</span> : null}
         </div>
-        {error ? <p className="g-small m-0 break-words text-missed" role="alert">{error}</p> : null}
-      </li>
+        <div className={actionsShell}>
+          <button
+            type="button"
+            className="g-btn g-btn-sm g-btn-accent"
+            data-today-action={primary || undefined}
+            disabled={busy}
+            onClick={() => void approveProposal(proposal)}
+            aria-label={t('Approve {metric} {value}', { metric: metricLabel(proposal.metric), value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
+          >
+            {t('Approve')}
+          </button>
+          <button
+            type="button"
+            className="g-btn g-btn-sm"
+            data-today-reject
+            disabled={busy}
+            onClick={() => void rejectProposal(proposal)}
+            aria-label={t('Reject {metric} {value}', { metric: metricLabel(proposal.metric), value: formatMetricValue(proposal.metric, proposal.proposedValue) })}
+          >
+            {t('Reject')}
+          </button>
+        </div>
+      </div>
     );
   };
 
-  // J / K move between rows, E marks the focused row handled; Enter keeps its normal meaning on a button or link.
-  const onListKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+  const renderCard = (card: MorningCard) => {
+    const [first, ...others] = card.items;
+    const closable = canMarkHandled ? handleableRows(card) : [];
+    const errors = card.items.map((item) => rowErrors[item.key]).filter(Boolean);
+    const row = first.kind === 'attention' ? first.row : null;
+    const time = row ? formatRelativeTime(row.occurredAt, now) : '';
+    const email = emails.get(card.athleteId) ?? '';
+    const reply = first.kind === 'attention' && first.row.reason === 'new_comment' && first.threadKey && email && canMarkHandled
+      ? { threadKey: first.threadKey, row: first.row }
+      : null;
+    const restAttention = others.filter((item): item is Extract<MorningItem, { kind: 'attention' }> => item.kind === 'attention');
+    const restProposals = others.filter((item): item is Extract<MorningItem, { kind: 'proposal' }> => item.kind === 'proposal');
+    return (
+      <SwipeCard
+        key={card.key}
+        enabled={closable.length > 0}
+        onSwipe={() => markHandled(closable)}
+        className="g-cm-card"
+        data-today-row=""
+        data-severity={card.severity}
+        data-kind={first.kind}
+        data-reason={row?.reason}
+        data-row-key={first.key}
+      >
+        <div className={rowShell}>
+          <GlassAvatar name={card.name} size="sm" />
+          <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-1">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+              <Link className="t-body min-w-0 truncate text-g-text no-underline hover:underline" to={athleteViewLink(card.athleteId)} state={withBackNavigation({}, back)}>{card.name}</Link>
+              {time && row?.occurredAt ? <time className="g-small g-muted" dateTime={row.occurredAt}>{time}</time> : null}
+            </div>
+            {row ? (
+              <>
+                <AttentionReasonBadge reason={row.reason} label={row.label} className="self-start" />
+                {row.detail ? <p className="g-small g-sub m-0 break-words">{row.detail}</p> : null}
+              </>
+            ) : null}
+            {restAttention.length ? (
+              <div className="flex min-w-0 flex-wrap gap-1">
+                {restAttention.map((item) => <AttentionReasonBadge key={item.key} reason={item.row.reason} label={item.row.label} muted />)}
+              </div>
+            ) : null}
+          </div>
+          {row ? (
+            <div className={actionsShell}>
+              <Link
+                className="g-btn g-btn-sm"
+                data-today-action
+                to={row.link.to}
+                state={withBackNavigation(row.link.state ?? {}, back)}
+                title={row.info.action}
+                aria-label={t('{action} ({name})', { action: row.info.action, name: row.name })}
+              >
+                {getAttentionShortAction(row.reason)}
+              </Link>
+              {closable.length ? (
+                <button type="button" className="g-icon-btn" data-today-handle onClick={() => markHandled(closable)} title={t('Mark handled')} aria-label={t('Mark handled: {name}, {label}', { name: row.name, label: row.label })}>
+                  <Check aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+        {first.kind === 'proposal' ? renderProposal(first, true) : null}
+        {restProposals.map((item) => renderProposal(item, false))}
+        {reply ? <QuickReply threadKey={reply.threadKey} athleteEmail={email} name={card.name} onSent={() => markHandled([reply.row])} /> : null}
+        {errors.map((error) => <p key={error} className="g-small m-0 break-words text-missed" role="alert">{error}</p>)}
+      </SwipeCard>
+    );
+  };
+
+  const renderDrafts = () => drafts ? (
+    <li className="g-cm-card" data-severity="important" data-today-row="" data-kind="drafts" key="drafts">
+      <div className={rowShell}>
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/5 text-g-text" aria-hidden="true"><Send className="h-4 w-4 rtl:-scale-x-100" /></span>
+        <div className="flex min-w-0 flex-1 basis-[11rem] flex-col gap-0.5">
+          <span className="t-body min-w-0 text-g-text">{tn(drafts.workoutCount, '{count} drafts not sent', '{count} drafts not sent')}</span>
+          <span className="g-small g-muted">{t("Next week's drafts")} · {tn(drafts.athleteCount, '{count} athlete', '{count} athletes')}</span>
+        </div>
+        <div className={actionsShell}>
+          <Link className="g-btn g-btn-sm" data-today-action to={draftsLink} state={withBackNavigation({}, back)}>{t('Send drafts')}</Link>
+        </div>
+      </div>
+    </li>
+  ) : null;
+
+  const renderTier = (severity: Severity) => {
+    const cards = groups[severity];
+    const extra = severity === 'important' ? renderDrafts() : null;
+    if (!cards.length && !extra) return null;
+    const count = cards.length + (extra ? 1 : 0);
+    if (severity === 'info' && !infoOpen) {
+      return (
+        <button
+          key="info"
+          type="button"
+          className="g-cm-tier g-small g-sub min-h-11 self-start"
+          data-tier="info"
+          aria-expanded={false}
+          onClick={() => setShowInfo(true)}
+        >
+          <span className="g-cm-tier-dot" aria-hidden="true" />
+          {tn(count, '{count} for your information', '{count} for your information')}
+          <span className="g-link">{t('Show')}</span>
+        </button>
+      );
+    }
+    return (
+      <section key={severity} className="flex min-w-0 flex-col gap-2" aria-labelledby={`hub-tier-${severity}`}>
+        <h3 className="g-cm-tier g-label" id={`hub-tier-${severity}`} data-tier={severity}>
+          <span className="g-cm-tier-dot" aria-hidden="true" />
+          {t(TIER_LABEL[severity])}
+          <span className="g-num opacity-70" dir="ltr">{count}</span>
+        </h3>
+        <ul className="m-0 flex min-w-0 list-none flex-col gap-2 p-0">
+          {extra}
+          {cards.map(renderCard)}
+        </ul>
+      </section>
+    );
+  };
+
+  // J / K move between cards, E marks the focused card handled; Enter keeps its normal meaning on a button or link.
+  const onListKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const key = event.key.toLowerCase();
     if (key !== 'j' && key !== 'k' && key !== 'e') return;
@@ -313,26 +495,32 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
         <h2 className="g-h3 m-0 outline-none max-lg:sr-only" id="hub-attention" ref={headingRef} tabIndex={-1}>
           {canMarkHandled ? t('To handle') : t('Needs attention that week')}
         </h2>
-        {entries.length > 0 ? <ToneBadge tone="missed" className="max-lg:hidden">{entries.length}</ToneBadge> : null}
+        {cardCount > 0 ? <ToneBadge tone="missed" className="max-lg:hidden">{cardCount}</ToneBadge> : null}
         <Link className="g-link g-small ms-auto" to="/planning/athletes">{t('All athletes')}</Link>
       </div>
-      {entries.length > 0 ? <p className="g-small g-muted m-0">{tn(athleteCount, '{count} athlete', '{count} athletes')}</p> : null}
 
       {notice ? <p className="g-small m-0 text-missed" role="alert">{notice}</p> : null}
       {approvedNotice ? <p className="g-small m-0 text-g-accent" role="status">{approvedNotice}</p> : null}
       {proposalsError ? <p className="g-small g-warn m-0">{t('Metric updates could not be loaded.')}</p> : null}
 
-      {entries.length === 0 ? (
-        <div className="flex min-w-0 flex-col gap-1 py-3">
-          <p className="t-lead m-0 text-g-text">{t('Everything is handled')}</p>
-          <p className="g-small g-sub m-0">
-            {canMarkHandled ? t('All clear. Nobody needs you right now.') : t('Nobody needed attention that week.')}
-          </p>
+      {cardCount === 0 ? (
+        <div className="g-cm-clear">
+          <span className="g-cm-clear-mark" aria-hidden="true"><Check className="h-6 w-6" /></span>
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <p className="t-lead m-0 text-g-text">{t('Everything is handled')}</p>
+            <p className="g-small g-sub m-0">
+              {!canMarkHandled
+                ? t('Nobody needed attention that week.')
+                : ranToday && ranToday.total > 0
+                  ? t('{done}/{total} ran today', { done: ranToday.done, total: ranToday.total })
+                  : t('All clear. Nobody needs you right now.')}
+            </p>
+          </div>
         </div>
       ) : (
-        <ul ref={listRef} onKeyDown={onListKeyDown} aria-keyshortcuts="J K E" className="g-list m-0 list-none p-0" aria-label={t('Needs you')}>
-          {entries.map(renderEntry)}
-        </ul>
+        <div ref={listRef} onKeyDown={onListKeyDown} aria-keyshortcuts="J K E" className="flex min-w-0 flex-col gap-3" role="group" aria-label={t('Needs you')}>
+          {(['urgent', 'important', 'info'] as const).map(renderTier)}
+        </div>
       )}
 
       {handled.length > 0 ? (
@@ -364,7 +552,7 @@ export function CoachTodayInbox({ needsAttention, proposals = [], proposalsError
           aria-live="polite"
         >
           <span className="g-small min-w-0 flex-1 text-g-text">{toast.text}</span>
-          <button type="button" className="g-btn g-btn-sm h-11 shrink-0" onClick={() => undo(toast.row)}>{t('Undo')}</button>
+          <button type="button" className="g-btn g-btn-sm h-11 shrink-0" onClick={() => toast.rows.forEach(undo)}>{t('Undo')}</button>
           <button type="button" className="g-icon-btn shrink-0" onClick={closeToast} aria-label={t('Dismiss')}>
             <X aria-hidden="true" />
           </button>

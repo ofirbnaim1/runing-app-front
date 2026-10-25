@@ -166,7 +166,7 @@ test('inbox: a health declaration to approve links to the coach screen with the 
 });
 
 test('the inbox row hides the handled check for a health review, the coach screen and its routes are wired', () => {
-  assert.match(read('src/app/components/coach/CoachTodayInbox.tsx'), /canMarkHandled && canMarkReasonHandled\(row\.reason\)/);
+  assert.match(read('src/app/components/coach/CoachTodayInbox.tsx'), /item\.kind === 'attention' && canMarkReasonHandled\(item\.row\.reason\)/);
   const routes = read('src/app/routes.tsx');
   assert.match(routes, /path: COACH_HEALTH_DECLARATIONS_PATH,\s*element: <CoachRoute><PlanningHealthDeclarations \/><\/CoachRoute>/);
   const screen = read('src/app/screens/PlanningHealthDeclarations.tsx');

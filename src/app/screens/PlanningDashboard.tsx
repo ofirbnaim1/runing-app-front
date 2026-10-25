@@ -8,6 +8,7 @@ import { toApiError } from '../api/client';
 import type { CoachDashboardResponse } from '../api/planning-contracts';
 import { CoachTodayInbox } from '../components/coach/CoachTodayInbox';
 import { DayReportPanel } from '../components/coach/DayReportPanel';
+import { PulseRow } from '../components/coach/morning/PulseRow';
 import {
   GlassCard,
   GlassEmptyState,
@@ -19,6 +20,9 @@ import {
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { isEndpointUnavailable } from '../utils/coachGlass';
 import type { MetricProposalDecision } from '../utils/athleteMetrics';
+import { addDaysToKey } from '../utils/athleteWeek';
+import { formatGreeting, formatMorningDate, formatMorningSummary, type MorningGroups } from '../utils/coachMorning';
+import { useSession } from '../session-provider';
 
 type DashboardState =
   | { status: 'loading' }
@@ -31,7 +35,8 @@ type TodayTab = 'attention' | 'day';
 const hubBack = () => ({ to: '/planning', label: t('Today') });
 
 /**
- * Coach "Today": who needs me now (one ranked list, one action per row) and who runs today.
+ * Coach "Today" (morning A+): greeting with the date and what waits, the team pulse, the inbox by
+ * severity (one card per athlete) and who runs today.
  * Phone: two tabs. Desktop (1024px+): both columns together. /planning/day redirects here (?tab=day).
  */
 export function PlanningDashboard() {
@@ -43,6 +48,10 @@ export function PlanningDashboard() {
   const [proposalsError, setProposalsError] = useState(false);
   const [attentionCount, setAttentionCount] = useState<number | null>(null);
   const [dayCount, setDayCount] = useState<number | null>(null);
+  const [groups, setGroups] = useState<MorningGroups | null>(null);
+  const [ranToday, setRanToday] = useState<{ done: number; total: number } | null>(null);
+  const { authContext } = useSession();
+  const now = new Date();
 
   useEffect(() => {
     let cancelled = false;
@@ -97,6 +106,7 @@ export function PlanningDashboard() {
   const data = dashboard.status === 'ready' ? dashboard.data : null;
   const planned = data?.plannedCount ?? 0;
   const doneThisWeek = (data?.doneCount ?? 0) + (data?.partialCount ?? 0);
+  const draftsLink = data?.weekStart ? `/planning/assignments?week=${addDaysToKey(data.weekStart, 7)}` : undefined;
 
   const withCount = (label: string, count: number | null) => (
     <>
@@ -111,7 +121,13 @@ export function PlanningDashboard() {
         <Link className="g-btn g-btn-accent g-btn-sm" to="/planning/templates" state={NEW_LIBRARY_WORKOUT_STATE}>{t('New workout')}</Link>
       </ShellTopbarActions>
 
-      <PageHeader title={t('Today')} />
+      <PageHeader
+        eyebrow={formatMorningDate(now)}
+        title={formatGreeting(now, authContext?.user?.firstName)}
+        subtitle={groups ? <span role="status">{formatMorningSummary(groups, ranToday)}</span> : null}
+      />
+
+      {data?.pulse ? <PulseRow pulse={data.pulse} back={hubBack()} /> : null}
 
       <SegmentedControl<TodayTab>
         className="lg:hidden"
@@ -147,6 +163,10 @@ export function PlanningDashboard() {
                 proposalsError={proposalsError}
                 onProposalDecided={onProposalDecided}
                 onCountChange={setAttentionCount}
+                onGroupsChange={setGroups}
+                draftsNextWeek={data.draftsNextWeek}
+                draftsLink={draftsLink}
+                ranToday={ranToday}
                 canMarkHandled={data.isCurrentWeek !== false}
                 back={hubBack()}
               />
@@ -166,7 +186,7 @@ export function PlanningDashboard() {
 
         <div className={`min-w-0 ${tab === 'day' ? '' : 'hidden lg:block'}`}>
           <GlassCard as="section" aria-label={t("Today's workouts")} className="min-w-0">
-            <DayReportPanel onCountChange={setDayCount} />
+            <DayReportPanel onCountChange={setDayCount} onTodaySummary={setRanToday} />
           </GlassCard>
         </div>
       </div>

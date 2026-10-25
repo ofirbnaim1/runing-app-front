@@ -52,7 +52,8 @@ test('mark handled hides the row at once, offers Undo and keeps the row with an 
   // Undo and Reopen send handled: false.
   assert.match(inbox, /const undo = \(row: InboxRow\) => \{\s*closeToast\(\);\s*changeHandled\(row, false,/);
   assert.match(inbox, /const reopen = \(row: InboxRow\) => \{\s*changeHandled\(row, false,/);
-  assert.match(inbox, /onClick=\{\(\) => undo\(toast\.row\)\}>\{t\('Undo'\)\}<\/button>/);
+  // One Undo for every reason the card closed.
+  assert.match(inbox, /onClick=\{\(\) => toast\.rows\.forEach\(undo\)\}>\{t\('Undo'\)\}<\/button>/);
   assert.match(inbox, /describeHandledToast\(row\)/);
   // The toast floats above the page (not inside the blurred card) and is announced.
   assert.match(inbox, /createPortal\(/);

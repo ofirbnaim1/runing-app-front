@@ -581,7 +581,6 @@ export const coachHe: Dictionary = {
   "Reply sent": "התשובה נשלחה",
   "Couldn't send the reply. {message}": "לא ניתן היה לשלוח את התשובה. {message}",
   "Below {percent}, weakest first": "מתחת ל־{percent}, החלשים ראשונים",
-  "{hit} of {total} reps in range": "{hit} מתוך {total} חזרות בטווח",
   "Key sessions not done": "אימוני מפתח שלא בוצעו",
   "Reps faster than the range": "חזרות מהירות מהטווח",
   "Off track this week": "לא במסלול השבוע",
@@ -591,4 +590,8 @@ export const coachHe: Dictionary = {
   "{count} drafts not sent": { one: "טיוטה אחת לא נשלחה", other: "{count} טיוטות לא נשלחו" },
   "Send drafts": "שליחת טיוטות",
   "Next week's drafts": "טיוטות לשבוע הבא",
+  "Send a message": "שליחת הודעה",
+  "Marked handled: {name}": "סומן כמטופל: {name}",
+  "Last message": "הודעה אחרונה",
+  "Reply to {name}": "תשובה ל{name}",
 };
