@@ -56,7 +56,7 @@ type BlockBuilderProps = {
   duplicateName?: string | null;
 };
 
-function ChipRow({ axis, value, label, onPick, tone, render }: {
+export function ChipRow({ axis, value, label, onPick, tone, render }: {
   axis: CatalogAxis;
   value: ParamToken;
   label?: string;
@@ -86,7 +86,7 @@ function ChipRow({ axis, value, label, onPick, tone, render }: {
   );
 }
 
-function Segments<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: ReadonlyArray<{ value: T; label: string }>; onPick: (value: T) => void }) {
+export function Segments<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: ReadonlyArray<{ value: T; label: string }>; onPick: (value: T) => void }) {
   return (
     <div className="g-lf-chip-row" role="radiogroup" aria-label={label}>
       <span className="g-lf-chip-label">{label}</span>

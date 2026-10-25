@@ -600,4 +600,11 @@ export const libraryFamiliesHe: Dictionary = {
   "{name} placed on the board for {athlete}": "{name} שובץ בלוח ל{athlete}",
   "T {km} km · over 10% of the week ({limit} km)": "T {km} ק״מ · מעל 10% מהשבוע ({limit} ק״מ)",
   "Daniels: threshold pace up to 10% of the weekly volume": "דניאלס: קצב סף עד 10% מהנפח השבועי",
+  "Build stages": "בנה שלבים",
+  "Each stage a length and a pace; drag to change the order": "לכל שלב אורך וקצב · גוררים כדי לשנות את הסדר",
+  "With warm-up and cool-down": "עם חימום ושחרור",
+  "Remove stage": "הסרת שלב",
+  "Continue without saving": "המשך בלי לשמור",
+  "Save to the library and continue": "שמירה בספרייה והמשך",
+  "Save to the library": "שמירה בספרייה",
 };

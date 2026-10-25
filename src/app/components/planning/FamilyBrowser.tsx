@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Clock3, CornerDownLeft, Layers, Search, SlidersHorizontal, Star, X } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
-import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
+import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import type { AthletePaceContext } from '../coach-board/athlete-estimate';
 import { cn } from '../ui/utils';
 import { FamilyCard } from './FamilyCard';
 import { FamilyMatrixPane, type CellChoice } from './FamilyMatrixPane';
+import { ProgressionStagesEditor } from './ProgressionStagesEditor';
+import { defaultStages, stagesCell, stagesFromSteps, type ProgressionStage } from './progression-stages';
 import { cachedCells, recentTemplateIds, searchFamilies } from './family-browser-model';
 import {
   buildFamilies,
@@ -50,6 +52,8 @@ type Props = {
   assignLabel: string;
   onAssign: (choice: CellChoice) => void;
   onCreate?: (choice: CellChoice) => void;
+  /** A one-off workout (the stage editor's "continue without saving"): assigned without staying in the Library. */
+  onAssignOnce?: (choice: CellChoice) => void;
   onDetails?: (template: WorkoutTemplate) => void;
   /** Workouts that fit the open week (the "fits this week" row). */
   suggestedIds?: ReadonlySet<string>;
@@ -83,9 +87,10 @@ function scopeFilter(scope: BrowserScope): Pick<FamilyFilter, 'type' | 'group'> 
 
 export function FamilyBrowser({
   templates, folders, usage, favorites, athletes, referencePace, selection, onSelectionChange, assignLabel, onAssign, onCreate,
-  onDetails, suggestedIds, busy, actions, compact = false,
+  onAssignOnce, onDetails, suggestedIds, busy, actions, compact = false,
 }: Props) {
   const [query, setQuery] = useState('');
+  const [stages, setStages] = useState<{ family: LibraryFamily<WorkoutTemplate>; initial: ProgressionStage[] } | null>(null);
   const [sort, setSort] = useState<FamilySort>('usage');
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -297,17 +302,41 @@ export function FamilyBrowser({
             onAssign={onAssign}
             onCreate={onCreate}
             onDetails={onDetails}
+            onBuildStages={(steps) => setStages({ family: open, initial: stagesFromSteps(steps) ?? defaultStages() })}
             busy={busy}
           />
         </>
+      ) : null}
+      {stages?.family.form ? (
+        <ProgressionStagesEditor
+          initial={stages.initial}
+          saveLabel={t('Save to the library and continue')}
+          onSave={(list) => {
+            setStages(null);
+            onAssign(stagesChoice(stages.family, list, templates));
+          }}
+          onContinue={onAssignOnce ? (list) => {
+            setStages(null);
+            onAssignOnce(stagesChoice(stages.family, list, templates));
+          } : undefined}
+          onClose={() => setStages(null)}
+          busy={busy}
+        />
       ) : null}
     </div>
   );
 }
 
+/** The editor's stages as a matrix choice; the Library's own workout when one has the same code already. */
+function stagesChoice(family: LibraryFamily<WorkoutTemplate>, list: ReadonlyArray<ProgressionStage>, templates: ReadonlyArray<WorkoutTemplate>): CellChoice {
+  const cell = stagesCell(family.form!, list);
+  const same = templates.find((template) => template.status !== 'archived' && template.code === cell.code) ?? null;
+  return { family, cell, template: same };
+}
+
 /** The open family with the chips, "Other" rows and columns and the twin toggle resolved into one matrix. */
 function OpenFamily({
-  family, families, selection, onSelect, extra, onExtra, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onDetails, busy,
+  family, families, selection, onSelect, extra, onExtra, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onDetails, onBuildStages, busy,
 }: {
   family: LibraryFamily<WorkoutTemplate>;
   families: ReadonlyArray<LibraryFamily<WorkoutTemplate>>;
@@ -322,6 +351,7 @@ function OpenFamily({
   onAssign: (choice: CellChoice) => void;
   onCreate?: (choice: CellChoice) => void;
   onDetails?: (template: WorkoutTemplate) => void;
+  onBuildStages?: (steps: ReadonlyArray<WorkoutStep> | null) => void;
   busy?: boolean;
 }) {
   const form = family.form;
@@ -402,6 +432,7 @@ function OpenFamily({
       onAssign={onAssign}
       onCreate={onCreate}
       onDetails={onDetails}
+      onBuildStages={onBuildStages}
       onClose={() => onSelect({ familyKey: null, cellKey: null })}
       busy={busy}
     />

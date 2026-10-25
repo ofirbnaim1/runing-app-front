@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
-import { applyWeekAutofill, assignWorkoutTemplate, cancelAssignment, createWorkoutTemplate, getWorkoutTemplatesLastScheduled, sendGarminPending } from '../../api/coach';
+import { applyWeekAutofill, assignWorkoutTemplate, cancelAssignment, createWorkoutTemplate, deleteWorkoutTemplate, getWorkoutTemplatesLastScheduled, sendGarminPending } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import type { AssignedWorkout, AssignmentAthleteAdjustment, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import type { CalendarEvent } from '../../api/range-events-contracts';
@@ -37,7 +37,9 @@ import {
   cellTemplate,
   fitsThisWeek,
   isCellTemplate,
+  isOnceTemplate,
   medianRemainingKm,
+  onceTemplate,
   templateUsage,
   typeFolderId,
   type ScheduledHistoryItem,
@@ -225,6 +227,36 @@ export function AssignFlow({
     setStep(2);
   };
 
+  // The stage editor's "continue without saving": a stand-in until step 3, where it is created, assigned and removed.
+  const assignOnce = (choice: CellChoice) => {
+    if (choice.template || !choice.family.form) {
+      void assignCell(choice);
+      return;
+    }
+    const stand = onceTemplate(choice.family.form, choice.cell, owner);
+    setCellWorkout(stand);
+    pick(stand);
+    setStep(2);
+  };
+
+  const createOnce = async (stand: WorkoutTemplate): Promise<WorkoutTemplate | null> => {
+    try {
+      return await createWorkoutTemplate({
+        ...owner,
+        clientRequestId: crypto.randomUUID(),
+        name: stand.name,
+        code: stand.code,
+        notes: '',
+        workoutType: stand.workoutType,
+        folderId: '',
+        steps: toPlanSteps(stand.steps),
+      });
+    } catch (err) {
+      notify(t('Could not create the workout: {message}', { message: toApiError(err).message }), 'error');
+      return null;
+    }
+  };
+
   // Easy and recovery runs: one board run per athlete and day, through the week plan (they wait for Garmin like the rest).
   const saveBoardRuns = async (targets: ReadonlyArray<CoachBoardAthlete>, andNext: boolean) => {
     if (!template) return;
@@ -292,16 +324,24 @@ export function AssignFlow({
       }),
     }));
     setSaving(true);
-    onUsed(template.templateId);
+    const once = isOnceTemplate(template);
+    const source = once ? await createOnce(template) : template;
+    if (!source) {
+      setSaving(false);
+      return;
+    }
+    if (!once) onUsed(template.templateId);
     const pendingSets = requests.map((request) => request.ids
-      .map((athleteId) => createPendingAssignment({ templateId: template.templateId, name: template.name, athleteId, date: request.date })));
+      .map((athleteId) => createPendingAssignment({ templateId: source.templateId, name: template.name, athleteId, date: request.date })));
     onAssignmentsChange((current) => [...current, ...(pendingSets.flat() as unknown as AssignedWorkout[])]);
-    const results = await Promise.allSettled(requests.map((request) => assignWorkoutTemplate(template.templateId, {
+    const results = await Promise.allSettled(requests.map((request) => assignWorkoutTemplate(source.templateId, {
       ...owner,
       scheduledDate: request.date,
       ...(request.ids.length > 1 ? { athleteIds: request.ids } : { athleteId: request.ids[0] }),
       ...(request.adjustments.length ? { adjustments: request.adjustments } : {}),
     })));
+    // The scheduled workouts keep their own copy; the one-off leaves the Library.
+    if (once) void deleteWorkoutTemplate(owner.clubId, owner.coachEmail, source.templateId).catch(() => undefined);
     const createdSets = results.map((result) => (result.status === 'fulfilled' ? result.value.items ?? [] : []));
     onAssignmentsChange((current) => pendingSets.reduce(
       (list, pendings, index) => pendings.reduce((acc, item, i) => resolvePending(acc, item.assignedWorkoutId, i === 0 ? createdSets[index] : []), list),
@@ -428,6 +468,7 @@ export function AssignFlow({
             onSelectionChange={setBrowse}
             assignLabel={t('Continue')}
             onAssign={(choice) => void assignCell(choice)}
+            onAssignOnce={assignOnce}
             onCreate={(choice) => void createFromCell(choice).then((saved) => {
               if (saved) notify(t('{name} was added to the Library', { name: saved.name }), 'success');
             })}
