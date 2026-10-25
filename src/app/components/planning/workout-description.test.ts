@@ -22,6 +22,7 @@ test('tempo follows its anchor and reads the pace adjustment in words', () => {
   const blocks: WorkoutBlock[] = [warmup, { kind: 'work', reps: 5, length: meters(1500), target: anchorTarget('T', -5), rest: { kind: 'jog', length: { kind: 'time', seconds: 90 } }, sets: 1, setRest: NO_REST }, cooldown];
   const text = describeWorkout('tempo', blocks);
   assert.match(text, /^ריצת סף/);
+  assert.equal(describeWorkout('threshold', blocks), text);
   assert.match(text, /5 חזרות של 1\.5 ק"מ בקצב סף \(T\), מהיר ממנו ב-5 שניות לק"מ, עם דקה וחצי ג'וג בין החזרות\./);
   const marathon = describeWorkout('tempo', [{ kind: 'work', reps: 1, length: meters(12000), target: anchorTarget('M'), rest: NO_REST, sets: 1, setRest: NO_REST }]);
   assert.equal(marathon, 'ריצה בקצב מרתון. מתרגלים את הקצב של יום התחרות ובונים את הביטחון שאפשר להחזיק אותו. בחלק המרכזי: 12 ק"מ בקצב מרתון (M).');

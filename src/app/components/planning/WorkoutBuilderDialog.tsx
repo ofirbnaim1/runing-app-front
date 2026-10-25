@@ -318,7 +318,7 @@ export function WorkoutBuilderDialog({
                 value={value.description}
                 onChange={(event) => onChange({ ...value, description: event.target.value })}
                 className={AREA_CLASS}
-                rows={3}
+                rows={6}
                 maxLength={1000}
                 placeholder={t('What this workout is for, in a sentence or two. The athlete sees it.')}
               />

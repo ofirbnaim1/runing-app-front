@@ -3,6 +3,7 @@
 
 import { t, tn } from '../../i18n/i18n.ts';
 import { paceClock } from './workout-catalog.ts';
+import { normalizeWorkoutType } from './workout-code.ts';
 import type { BlockLength, BlockRest, BlockTarget, LadderBlock, WorkBlock, WorkoutBlock } from './workout-blocks.ts';
 
 const PURPOSE: Readonly<Record<string, string>> = {
@@ -139,7 +140,9 @@ function edgesWords(blocks: ReadonlyArray<WorkoutBlock>): string {
 }
 
 /** The purpose sentence of a workout type; tempo follows its anchor (threshold, marathon or half-marathon pace). */
-function purposeWords(type: string, blocks: ReadonlyArray<WorkoutBlock> | null): string {
+function purposeWords(stored: string, blocks: ReadonlyArray<WorkoutBlock> | null): string {
+  // Older workouts still store threshold / marathon_pace / half_marathon, read as tempo.
+  const type = normalizeWorkoutType(stored);
   if (type === 'tempo') {
     const work = blocks?.find((block): block is WorkBlock => block.kind === 'work');
     const anchor = work?.target.kind === 'anchor' ? work.target.anchor : 'T';
