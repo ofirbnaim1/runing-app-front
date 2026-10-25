@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { markCoachWorkoutSeen, setCoachWorkoutReviewed } from '../api/coach';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useParams } from 'react-router';
 import { getPlanningAthletes } from '../api/coach';
 import { getPlanningSession } from '../planning-session';
 import type { Athlete } from '../api/planning-contracts';
-import { CalendarDays, CheckCircle2, GitCompareArrows, Info } from 'lucide-react';
+import { CalendarDays, CheckCircle2, Info } from 'lucide-react';
 import type { WorkoutComplianceStepDto, WorkoutDetailsDto, WorkoutLapDto, WorkoutStepGroupDto } from '../api/contracts';
 import { fetchWorkoutDetails } from '../api/runcompare';
 import { toApiError } from '../api/client';
@@ -13,7 +13,6 @@ import { GlassAvatar, GlassCard, GlassEmptyState, GlassLoadingState, PageHeader,
 import { WorkoutReviewLayout } from '../components/workouts/review/WorkoutReviewLayout';
 import { COACH_TODAY_ORIGIN } from '../navigation/backNavigation';
 import { PageBackNavigation } from '../components/PageBackNavigation';
-import { compareHref } from '../navigation/compareSelection.ts';
 import { ShareRunButton } from '../components/share/ShareComposer';
 import { parseIntervalPattern } from '../utils/intervalPattern';
 import { inferWorkoutTypeFromName } from '../components/planning/workout-code';
@@ -91,7 +90,6 @@ function sportLabel(sport: string | null | undefined) {
 export function WorkoutDetails() {
   const { id } = useParams();
   const location = useLocation();
-  const navigate = useNavigate();
   const { athleteEmail: sessionAthleteEmail, authContext } = useSession();
   const routeState = location.state as { athleteEmail?: string | null; workoutTitle?: string | null; comparisonAvailable?: boolean; plannedWorkoutKey?: string | null; focusPlannedVsActual?: boolean; focusFeedback?: boolean } | null;
   const athleteEmail = routeState?.athleteEmail?.trim() || sessionAthleteEmail;
@@ -189,7 +187,6 @@ export function WorkoutDetails() {
   const matchSourceLabel = describeActivityMatchSource(workout.activityMatchSource);
   const startTime = formatStartTime(workout.startTimeUtc);
   const progressTone = executionStatus === 'partial' ? 'partial' : 'actual';
-  const canCompare = Boolean(workout.activityId);
   const dateText = formatAppDate(workout.localDate || workout.activityDate || workout.date);
   const unplanned = executionStatus === 'unplanned' || isActualOnly;
   const heading = buildActivityHeading({ unplanned, routeTitle: routeState?.workoutTitle, displayTitle: workout.displayTitle, workoutName: workout.workoutName });
@@ -286,12 +283,6 @@ export function WorkoutDetails() {
                 </a>
               ) : null}
               <ShareRunButton workout={workout} athleteEmail={athleteEmail} title={heading.title} dateText={dateText} />
-              {canCompare ? (
-                <button type="button" className="g-btn g-btn-sm" onClick={() => navigate(compareHref([workout.activityId]))}>
-                  <GitCompareArrows aria-hidden="true" />
-                  {t('Add to compare')}
-                </button>
-              ) : null}
             </>
           )}
         />
