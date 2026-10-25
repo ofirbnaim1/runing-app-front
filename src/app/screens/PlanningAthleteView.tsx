@@ -457,9 +457,16 @@ export function PlanningAthleteView() {
   // Pain the athlete reported lately, on any run (planned or not), always on top of the board.
   const painReports = useMemo(() => recentPainReports(overviewRows, todayIso), [overviewRows, todayIso]);
   useEffect(() => {
-    // From the Today list's "pain" row: bring the pain card into view once the runs are in.
+    // From the Today list's "pain" row: the pain card leads the board, so the page opens at the top (athlete, tabs,
+    // then the card) instead of scrolling the header away; it scrolls only when the card starts low, and glows once.
     if (!focusPain || !painReports.length) return;
-    document.getElementById('athlete-pain')?.scrollIntoView({ block: 'start' });
+    const card = document.getElementById('athlete-pain');
+    window.scrollTo({ top: 0 });
+    if (card) {
+      if (card.getBoundingClientRect().top > window.innerHeight * 0.6) card.scrollIntoView({ block: 'start' });
+      card.dataset.focused = 'true';
+      window.setTimeout(() => { delete card.dataset.focused; }, 2400);
+    }
     setFocusPain(false);
   }, [focusPain, painReports.length]);
 
