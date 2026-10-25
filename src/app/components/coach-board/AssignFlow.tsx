@@ -9,8 +9,8 @@ import type { AutofillSuggestion } from './week-autofill';
 import { cn } from '../ui/utils';
 import { formatWeekRange } from '../planning/assignment-board';
 import { shiftWeeks } from '../planning/schedule-weeks';
-import { emptyBuilderValue, resolveBuilderCode, resolveBuilderName, toPlanSteps, validateBuilderValue, type WorkoutBuilderValue } from '../planning/workout-builder-state';
-import { WorkoutBuilderDialog } from '../planning/WorkoutBuilderDialog';
+import { toPlanSteps } from '../planning/workout-builder-state';
+import { CellBuilderDialog } from '../planning/CellBuilderDialog';
 import { liveWorkoutCode } from '../planning/workout-code';
 import type { CoachBoardAthlete } from './board-grid';
 import { createPendingAssignment, removeAssignments, resolvePending } from './board-drop';
@@ -100,7 +100,7 @@ export function AssignFlow({
   const [created, setCreated] = useState<WorkoutTemplate[]>([]);
   const [creating, setCreating] = useState(false);
   // "Edit" on a cell nobody saved yet: the builder, where the coach adds another set (e.g. 4×800 then 4×300).
-  const [builder, setBuilder] = useState<{ value: WorkoutBuilderValue; requestId: string; error: string } | null>(null);
+  const [builderCell, setBuilderCell] = useState<CellChoice | null>(null);
   const [checked, setChecked] = useState<Set<string>>(allAthletes);
   const [adjustments, setAdjustments] = useState<Map<string, AdjustmentFields>>(new Map());
   const [dayForAll, setDayForAll] = useState(preset?.date ?? '');
@@ -230,44 +230,13 @@ export function AssignFlow({
     setStep(2);
   };
 
-  const openBuilderFromCell = (choice: CellChoice) => {
-    if (!choice.family.form) return;
-    const value = { ...emptyBuilderValue(), workoutType: choice.family.form.type, steps: toPlanSteps(choice.cell.steps) };
-    setBuilder({ value, requestId: crypto.randomUUID(), error: '' });
-  };
-
-  // Saved to the Library in its type's folder, then straight on to the paces like "Continue".
-  const saveBuilder = async () => {
-    if (!builder) return;
-    const invalid = validateBuilderValue(builder.value);
-    if (invalid) {
-      setBuilder({ ...builder, error: invalid });
-      return;
-    }
-    setCreating(true);
-    try {
-      const saved = await createWorkoutTemplate({
-        ...owner,
-        clientRequestId: builder.requestId,
-        name: resolveBuilderName(builder.value),
-        code: resolveBuilderCode(builder.value),
-        notes: builder.value.notes.trim(),
-        description: builder.value.description.trim(),
-        workoutType: builder.value.workoutType,
-        folderId: builder.value.folderId || typeFolderId(folders, builder.value.workoutType),
-        steps: toPlanSteps(builder.value.steps),
-      });
-      setCreated((current) => [...current, saved]);
-      setBuilder(null);
-      notify(t('{name} was added to the Library', { name: saved.name }), 'success');
-      pick(saved);
-      setCellWorkout(null);
-      setStep(2);
-    } catch (err) {
-      setBuilder((current) => (current ? { ...current, error: toApiError(err).message } : current));
-    } finally {
-      setCreating(false);
-    }
+  const builderSaved = (saved: WorkoutTemplate) => {
+    setCreated((current) => [...current, saved]);
+    setBuilderCell(null);
+    notify(t('{name} was added to the Library', { name: saved.name }), 'success');
+    pick(saved);
+    setCellWorkout(null);
+    setStep(2);
   };
 
   // The stage editor's "continue without saving": a stand-in until step 3, where it is created, assigned and removed.
@@ -515,7 +484,7 @@ export function AssignFlow({
             onCreate={(choice) => void createFromCell(choice).then((saved) => {
               if (saved) notify(t('{name} was added to the Library', { name: saved.name }), 'success');
             })}
-            onEditCell={openBuilderFromCell}
+            onEditCell={(choice) => setBuilderCell(choice.family.form ? choice : null)}
             suggestedIds={suggested}
             busy={creating}
             actions={(
@@ -572,21 +541,15 @@ export function AssignFlow({
           />
         ) : null}
       </main>
-      {builder ? (
-        <WorkoutBuilderDialog
-          open
-          onOpenChange={(open) => { if (!open) setBuilder(null); }}
-          title={t('Create library workout')}
-          subtitle={t('Library workouts are reusable. Editing them affects future uses only.')}
-          value={builder.value}
-          onChange={(value) => setBuilder((current) => (current ? { ...current, value, error: '' } : current))}
-          customFolders={folders}
-          showFolder
-          error={builder.error}
-          saving={creating}
+      {builderCell ? (
+        <CellBuilderDialog
+          choice={builderCell}
+          owner={owner}
+          folders={folders}
+          library={library}
           saveLabel={t('Save and continue')}
-          onSave={() => void saveBuilder()}
-          findDuplicate={(code) => library.find((template) => liveWorkoutCode(template) === code)?.name ?? null}
+          onSaved={builderSaved}
+          onClose={() => setBuilderCell(null)}
         />
       ) : null}
     </div>

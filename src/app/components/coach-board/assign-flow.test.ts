@@ -4,7 +4,7 @@ import type { AssignedWorkout, WorkoutStep, WorkoutTemplateFolder } from '../../
 import {
   adjustedName, applyAdjustment, assignParts, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolderOf, explorerFolders,
   fieldErrors, folderPath, formatPaceField, isFixedFolder, lastUseByTemplate, mainSets, mergeLastUse, paceTone, parsePaceInput, pendingSummary, recipeCard, rosterLines,
-  sortTemplates, thresholdOverLimit, weekQuality,
+  sortTemplates, thresholdOverLimit, weekQuality, withSets,
 } from './assign-flow.ts';
 
 let counter = 0;
@@ -340,4 +340,44 @@ test('step 2 warns when the T km of the workout is over 10% of the weekly target
   assert.equal(thresholdOverLimit(tempo, 60), null);
   assert.equal(thresholdOverLimit(tempo, null), null);
   assert.equal(thresholdOverLimit(intervals(), 20), null);
+});
+
+test('✎ "Add a set": 4×800 then 4×300 with a rest between, the Library workout unchanged', () => {
+  const steps = [
+    step({ stepType: 'warmup', durationValue: 2, durationUnit: 'km', plannedNotes: 'vdot_easy' }),
+    step({
+      stepType: 'repeat', repeatCount: 4, durationValue: null as never, durationUnit: null as never,
+      children: [
+        step({ stepType: 'run', durationValue: 800, durationUnit: 'meters', plannedNotes: 'vdot_interval' }),
+        step({ stepType: 'rest', durationKind: 'time', durationValue: 90, durationUnit: 'seconds' }),
+      ],
+    }),
+    step({ stepType: 'cooldown', durationValue: 2, durationUnit: 'km', plannedNotes: 'vdot_easy' }),
+  ];
+  const grown = withSets(steps, 2);
+  assert.equal(steps.length, 3);
+  assert.deepEqual(grown.map((item) => item.stepType), ['warmup', 'repeat', 'recover', 'repeat', 'cooldown']);
+  assert.notEqual(grown[3].stepKey, grown[1].stepKey);
+  assert.notEqual(grown[3].children[0].stepKey, grown[1].children[0].stepKey);
+  const shape = editableShape(steps);
+  const base = baseFields(shape);
+  const fields = {
+    ...base,
+    sets: [{ ...base.sets[0], after: 180 }, { ...base.sets[0], repeats: 4, rep: 300, rest: 60, after: null }],
+  };
+  const adjusted = applyAdjustment(steps, fields);
+  assert.equal(mainSets(adjusted).length, 2);
+  assert.equal(adjusted[2].durationValue, 180);
+  assert.equal(adjusted[3].repeatCount, 4);
+  assert.equal(adjusted[3].children[0].durationValue, 300);
+  assert.equal(adjusted[3].children[1].durationValue, 60);
+  assert.equal(adjusted[1].children[0].durationValue, 800);
+  assert.match(describeAdjustment(shape, fields), /set 2: .*4×300 m/);
+  assert.match(adjustedName('Intervals 4×800', shape, fields), /^Intervals 4×800 \+ 4×300 m$/);
+});
+
+test('✎ "Add a set" with no rest in the workout starts the new set after 3′', () => {
+  const steps = [step({ stepType: 'run', durationKind: 'time', durationValue: 20, durationUnit: 'minutes', plannedNotes: 'vdot_threshold' })];
+  const grown = withSets(steps, 2);
+  assert.deepEqual(grown.map((item) => [item.stepType, item.durationValue, item.durationUnit]), [['run', 20, 'minutes'], ['recover', 3, 'minutes'], ['run', 20, 'minutes']]);
 });
