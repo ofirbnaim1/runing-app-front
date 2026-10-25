@@ -60,7 +60,7 @@ type Props = {
   compact?: boolean;
 };
 
-const ANCHORS = ['3K', '5K', '10K', 'T', 'HM', 'M'] as const;
+const ANCHORS = ['R', 'I', '5K', '10K', 'T', 'HM', 'M'] as const;
 const SORTS: ReadonlyArray<[FamilySort, string]> = [['usage', 'Usage'], ['volume', 'Volume'], ['name', 'A–Z']];
 const MEASURES: ReadonlyArray<[FamilyMeasure, string]> = [['all', 'All'], ['distance', 'Distance'], ['time', 'Time']];
 

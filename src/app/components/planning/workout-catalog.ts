@@ -72,11 +72,12 @@ export const ANCHOR_NOTES: Readonly<Record<string, string>> = {
   T: 'vdot_threshold',
   '10K': 'vdot_10k',
   '5K': 'vdot_5k',
+  I: 'vdot_interval',
   '3K': 'vdot_repetition',
   feel: 'לפי תחושה',
 };
-/** The anchors offered as chips, slowest first. */
-export const CATALOG_ANCHORS = ['M', 'HM', 'T', '10K', '5K', '3K'] as const;
+/** The anchors offered as chips, slowest first. `3K` is repetition pace, shown as R (its token stays a3K). */
+export const CATALOG_ANCHORS = ['M', 'HM', 'T', '10K', '5K', 'I', '3K'] as const;
 export type CatalogAnchor = (typeof CATALOG_ANCHORS)[number] | 'E' | 'feel';
 /** A pace: an anchor, or a fixed pace typed by the coach (`p240` = 4:00 per km). */
 export type Pace = CatalogAnchor | `p${number}`;
@@ -115,6 +116,16 @@ export function paceClock(secondsPerKm: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/** How an anchor is written for the coach: repetition pace is R, like Daniels' table. */
+export function anchorLabel(anchor: string): string {
+  return anchor === '3K' ? 'R' : anchor;
+}
+
+/** The catalog anchor of a code's anchor (R is the catalog's 3K). */
+export function catalogAnchorOf(anchor: string): string {
+  return anchor === 'R' ? '3K' : anchor;
+}
+
 function paceNotes(pace: Pace): string {
   if (pace.startsWith('p')) return paceClock(Number(pace.slice(1)));
   return ANCHOR_NOTES[pace] ?? '';
@@ -138,7 +149,7 @@ export function tokenText(token: ParamToken, axis?: Pick<CatalogAxis, 'variantLa
       return String(value);
     case 'a': {
       const anchor = tokenAnchor(token);
-      return anchor === 'feel' ? t('by feel') : `@${anchor}`;
+      return anchor === 'feel' ? t('by feel') : `@${anchorLabel(anchor)}`;
     }
     case 'p':
       return ltr(paceClock(value));
@@ -286,25 +297,26 @@ export function tokenMeters(token: ParamToken, anchor: Pace = 'E'): number {
 }
 
 /** The most work at a pace in one session (km), after Daniels: R 8, I 10, 10K 12, T 15, HM 16, M 25. */
-export const DANIELS_VOLUME_KM: Readonly<Record<string, number>> = { '3K': 8, '5K': 10, '10K': 12, T: 15, HM: 16, M: 25, feel: 12 };
-/** The longest single rep (seconds): I up to 5′, R-ish @3K up to 3′. */
-export const DANIELS_REP_SECONDS: Readonly<Record<string, number>> = { '3K': 180, '5K': 330 };
+export const DANIELS_VOLUME_KM: Readonly<Record<string, number>> = { '3K': 8, I: 10, '5K': 10, '10K': 12, T: 15, HM: 16, M: 25, feel: 12 };
+/** The longest single rep (seconds): I up to 5′, R up to 3′. */
+export const DANIELS_REP_SECONDS: Readonly<Record<string, number>> = { '3K': 180, I: 300, '5K': 330 };
 /** Continuous running at T beyond 25′ is cruise reps instead. */
 export const CONTINUOUS_T_SECONDS = 25 * 60;
 
 export function volumeCap(anchor: Pace, meters: number): CapReason | null {
   const limit = DANIELS_VOLUME_KM[anchor];
   if (!limit || meters <= limit * 1000 + 1) return null;
-  return { key: 'Beyond Daniels: over {km} km at {anchor}', params: { km: limit, anchor: anchor === 'feel' ? t('by feel') : anchor } };
+  return { key: 'Beyond Daniels: over {km} km at {anchor}', params: { km: limit, anchor: anchor === 'feel' ? t('by feel') : anchorLabel(anchor) } };
 }
 
 /** I and R reps need a rest of at least a third of the rep (jog or stand); T reps a minute per 5′, at least half that. */
 export function restCap(anchor: Pace, repSeconds: number, rest: ParamToken | undefined): CapReason | null {
   const restSeconds = tokenSeconds(rest ?? 'x0', 'E');
-  if (anchor === '5K' || anchor === '3K') {
+  if (anchor === '5K' || anchor === 'I' || anchor === '3K') {
     const limit = DANIELS_REP_SECONDS[anchor];
-    if (repSeconds > limit + 1) return { key: 'Beyond Daniels: {anchor} reps last up to {limit}', params: { anchor, limit: tokenText(s(limit)) } };
-    if (restSeconds < repSeconds / 3 - 1) return { key: 'Beyond Daniels: too little rest for {anchor} reps', params: { anchor } };
+    const label = anchorLabel(anchor);
+    if (repSeconds > limit + 1) return { key: 'Beyond Daniels: {anchor} reps last up to {limit}', params: { anchor: label, limit: tokenText(s(limit)) } };
+    if (restSeconds < repSeconds / 3 - 1) return { key: 'Beyond Daniels: too little rest for {anchor} reps', params: { anchor: label } };
   }
   if (anchor === 'T' && repSeconds > 0 && restSeconds < (repSeconds / 300) * 30 - 1) {
     return { key: 'Beyond Daniels: too little rest for {anchor} reps', params: { anchor } };
@@ -464,7 +476,7 @@ function tokenAnchorOfNotes(notes: string): Pace {
 
 /** The Daniels volume cap of every anchor the steps run at. */
 export function volumeCaps(steps: ReadonlyArray<WorkoutStep>): CapReason | null {
-  return firstCap(...(['3K', '5K', '10K', 'T', 'HM', 'M'] as const).map((anchor) => volumeCap(anchor, metersAt(steps, ANCHOR_NOTES[anchor]))));
+  return firstCap(...(['3K', 'I', '5K', '10K', 'T', 'HM', 'M'] as const).map((anchor) => volumeCap(anchor, metersAt(steps, ANCHOR_NOTES[anchor]))));
 }
 
 export const notesOf = (pace: Pace): string => paceNotes(pace);

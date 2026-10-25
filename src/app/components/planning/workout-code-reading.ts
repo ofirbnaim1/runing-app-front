@@ -12,7 +12,9 @@ const ANCHOR_PHRASES: Readonly<Record<PaceAnchor, string>> = {
   T: tk('at threshold'),
   '10K': tk('at 10K pace'),
   '5K': tk('at 5K pace'),
+  I: tk('at interval pace'),
   '3K': tk('at 3K pace'),
+  R: tk('at repetition pace'),
   '1500': tk('at 1500 pace'),
 };
 
@@ -45,7 +47,8 @@ function splitCode(code: string | null | undefined): CodeParts | null {
   let anchor: PaceAnchor | null = null;
   const at = main.lastIndexOf('@');
   if (at > 0) {
-    const value = main.slice(at + 1);
+    // The adjustment after the anchor (T-5s, M95%) does not change what the code is aimed at.
+    const value = main.slice(at + 1).replace(/(?:[+-]\d+s|\d+%)$/, '');
     if (!ANCHOR_SET.has(value)) return null;
     anchor = value as PaceAnchor;
     main = main.slice(0, at);

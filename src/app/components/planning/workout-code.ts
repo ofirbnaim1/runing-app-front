@@ -254,9 +254,10 @@ function isWalk(step: WorkoutStep): boolean {
 }
 
 /** The race paces a code names after `@`, from the slowest to the fastest. */
-export const PACE_ANCHORS = ['E', 'M', 'HM', '15K', 'T', '10K', '5K', '3K', '1500'] as const;
+export const PACE_ANCHORS = ['E', 'M', 'HM', '15K', 'T', '10K', '5K', 'I', '3K', 'R', '1500'] as const;
 export type PaceAnchor = (typeof PACE_ANCHORS)[number];
 
+/** Daniels' table: interval and repetition pace are written I and R, like the book. */
 const VDOT_ANCHORS: Readonly<Record<string, PaceAnchor>> = {
   vdot_easy: 'E',
   vdot_marathon: 'M',
@@ -265,9 +266,14 @@ const VDOT_ANCHORS: Readonly<Record<string, PaceAnchor>> = {
   vdot_threshold: 'T',
   vdot_10k: '10K',
   vdot_5k: '5K',
-  vdot_interval: '5K',
-  vdot_repetition: '3K',
+  vdot_interval: 'I',
+  vdot_repetition: 'R',
 };
+
+/** The anchors at interval pace or faster (I and R and the race paces around them). */
+export const FAST_PACE_ANCHORS: ReadonlySet<PaceAnchor> = new Set<PaceAnchor>(['5K', 'I', '3K', 'R', '1500']);
+/** Repetition pace: R, or the race paces it stands for (1500 / 3K). */
+export const REPETITION_PACE_ANCHORS: ReadonlySet<PaceAnchor> = new Set<PaceAnchor>(['R', '3K', '1500']);
 
 // Pace words in a step's target text, most specific first ("half marathon" before "marathon").
 const ANCHOR_WORDS: ReadonlyArray<readonly [PaceAnchor, RegExp]> = [
@@ -292,10 +298,24 @@ export function paceAnchorOf(target: string | null | undefined): PaceAnchor | nu
   return null;
 }
 
-/** The one anchor all the anchored steps share; null when none has one or they disagree. */
-function sharedAnchor(steps: ReadonlyArray<WorkoutStep>): PaceAnchor | null {
-  const anchors = new Set(steps.map((step) => paceAnchorOf(step.plannedNotes)).filter((anchor): anchor is PaceAnchor => anchor !== null));
-  return anchors.size === 1 ? [...anchors][0] : null;
+/** A VDOT target's adjustment as a code writes it after the anchor: -5s, +10s, 95%; empty for the anchor itself. */
+export function paceOffsetOf(target: string | null | undefined): string {
+  const match = (target ?? '').trim().toLowerCase().match(/^vdot_[a-z0-9]+(?:\s*([+-])\s*(\d{1,3})\s*s|\s*@\s*(\d{2,3})\s*%)$/);
+  if (!match) return '';
+  if (match[3]) return Number(match[3]) === 100 ? '' : `${Number(match[3])}%`;
+  return Number(match[2]) ? `${match[1]}${Number(match[2])}s` : '';
+}
+
+/** The pace a code writes after `@`: the anchor and its adjustment (T-5s, M95%); null without an anchor. */
+export function paceLabelOf(target: string | null | undefined): string | null {
+  const anchor = paceAnchorOf(target);
+  return anchor ? `${anchor}${paceOffsetOf(target)}` : null;
+}
+
+/** The one pace all the anchored steps share (anchor and adjustment); null when none has one or they disagree. */
+function sharedAnchor(steps: ReadonlyArray<WorkoutStep>): string | null {
+  const labels = new Set(steps.map((step) => paceLabelOf(step.plannedNotes)).filter((label): label is string => label !== null));
+  return labels.size === 1 ? [...labels][0] : null;
 }
 
 function formatWork(step: WorkoutStep): string {
@@ -336,7 +356,7 @@ function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryS
   return measured.length === 1 ? text : `(${text})`;
 }
 
-type MainSet = { count: number; work: string; anchor: PaceAnchor | null };
+type MainSet = { count: number; work: string; anchor: string | null };
 
 // The main set is the repeat block with the most work in it; a repeat of a repeat multiplies the counts.
 // Its label lists every measured step of one repetition, recovery included: 5×(1.5K+90s).
@@ -400,9 +420,9 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTyp
   const whole = sizeOf(used);
   if (!whole) return null;
 
-  const segments: { anchor: PaceAnchor | null; steps: WorkoutStep[] }[] = [];
+  const segments: { anchor: string | null; steps: WorkoutStep[] }[] = [];
   for (const step of used) {
-    const anchor = paceAnchorOf(step.plannedNotes);
+    const anchor = paceLabelOf(step.plannedNotes);
     const last = segments[segments.length - 1];
     if (last && last.anchor === anchor) last.steps.push(step);
     else segments.push({ anchor, steps: [step] });
@@ -436,7 +456,9 @@ export const NOMINAL_PACE_SECONDS: Readonly<Record<PaceAnchor, number>> = {
   T: 260,
   '10K': 250,
   '5K': 240,
+  I: 240,
   '3K': 225,
+  R: 225,
   '1500': 215,
 };
 const NOMINAL_WALK_SECONDS = 600;
@@ -565,7 +587,7 @@ export function liveWorkoutCode(workout: {
   const head = (code: string) =>
     normalizeCodeText(code)
       .replace(/^(thrs|mpce|half)\b/, 'tmpo')
-      .replace(/@[a-z0-9]+/g, '')
+      .replace(/@[a-z0-9]+(?:[+-]\d+s|\d+%)?/g, '')
       .split(' ')
       .filter((part) => part && !/^~?\d+(\.\d)?km$/.test(part))
       .join(' ');

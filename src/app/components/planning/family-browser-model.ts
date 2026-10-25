@@ -17,9 +17,11 @@ export type AnchorTone = '3k' | '5k' | '10k' | 't' | 'hm' | 'm' | 'e' | 'x';
 export function anchorTone(anchor: string): AnchorTone {
   switch (anchor.toUpperCase()) {
     case '3K':
+    case 'R':
     case '1500':
       return '3k';
     case '5K':
+    case 'I':
       return '5k';
     case '10K':
       return '10k';

@@ -4,7 +4,7 @@
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { tk } from '../../i18n/i18n.ts';
 import { isNamedSession } from './library-organize.ts';
-import { nominalWorkoutMeters, paceAnchorOf, type OfferedWorkoutType, type PaceAnchor } from './workout-code.ts';
+import { FAST_PACE_ANCHORS, REPETITION_PACE_ANCHORS, nominalWorkoutMeters, paceAnchorOf, type OfferedWorkoutType, type PaceAnchor } from './workout-code.ts';
 
 export type TypeGroup = { id: string; label: string };
 
@@ -224,7 +224,7 @@ function runSteps(steps: ReadonlyArray<WorkoutStep>): WorkoutStep[] {
 
 const anchorOf = (step: WorkoutStep | undefined): PaceAnchor | '' => (step ? paceAnchorOf(step.plannedNotes) ?? '' : '');
 const isEasyRun = (step: WorkoutStep) => anchorOf(step) === 'E' || anchorOf(step) === '';
-const FAST_ANCHORS: ReadonlySet<string> = new Set(['10K', '5K', '3K', '1500']);
+const FAST_ANCHORS: ReadonlySet<string> = new Set(['10K', ...FAST_PACE_ANCHORS]);
 const TEMPO_ANCHORS: ReadonlySet<string> = new Set(['M', 'HM', '15K', 'T']);
 
 /** A Strides block: a repeat of one run of ≤150 m at Strides pace (3K or faster, or no pace). */
@@ -234,7 +234,7 @@ function isStridesBlock(step: WorkoutStep): boolean {
   if (runs.length !== 1) return false;
   const token = lengthToken(runs[0]);
   const anchor = anchorOf(runs[0]);
-  return token.startsWith('d') && tokenValue(token) <= 150 && (anchor === '' || anchor === '3K' || anchor === '1500');
+  return token.startsWith('d') && tokenValue(token) <= 150 && (anchor === '' || REPETITION_PACE_ANCHORS.has(anchor));
 }
 
 /** The main part: the warm-up (and the Strides that end it) and the cool-down set aside. */

@@ -64,7 +64,7 @@ function repCap(work: (q: CatalogParams) => WorkoutStep[], repKey = 'rep', restK
 
 // ── Intervals ───────────────────────────────────────────────────────────────────────────────────────
 
-const INTERVAL_PACES: CatalogAnchor[] = ['5K', '3K', '10K', 'T'];
+const INTERVAL_PACES: CatalogAnchor[] = ['5K', 'I', '3K', '10K', 'T'];
 
 function intervalByDistance(meters: number, counts: number[], rests: number[], defaults: { reps: number; rest: number }): CatalogForm {
   const main = (q: CatalogParams) => [reps(count(q), q.rep, pace(q), q.rest)];

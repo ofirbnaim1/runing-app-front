@@ -9,6 +9,7 @@ import { classifyWorkout, MIXED_GROUP, TYPE_GROUPS, type RepsBucket, type Volume
 import {
   a,
   CATALOG_ANCHORS,
+  catalogAnchorOf,
   catalogCell,
   cellKey,
   formMatrix,
@@ -121,8 +122,9 @@ const paceChip = (form: CatalogForm) => form.chips.find((chip) => chip.kind === 
 export function paramsForAnchor(form: CatalogForm, anchor: string): CatalogParams {
   const chip = paceChip(form);
   if (!chip || !anchor) return withDefaults(form);
-  const known = (CATALOG_ANCHORS as ReadonlyArray<string>).includes(anchor) || anchor === 'E';
-  return known ? withDefaults(form, { [chip.key]: a(anchor as never) }) : withDefaults(form);
+  const own = catalogAnchorOf(anchor);
+  const known = (CATALOG_ANCHORS as ReadonlyArray<string>).includes(own) || own === 'E';
+  return known ? withDefaults(form, { [chip.key]: a(own as never) }) : withDefaults(form);
 }
 
 /** Where a classified workout sits: same main-part reps, rest and volume. */
@@ -486,7 +488,8 @@ export function visibleGroups(type: OfferedWorkoutType, families: ReadonlyArray<
 export type CellJump = { family: LibraryFamily; cellKey: string | null };
 
 const ANCHOR_WORDS: ReadonlyArray<readonly [string, RegExp]> = [
-  ['3K', /^@?3k$/i],
+  ['3K', /^@?3k$|^@?r$/i],
+  ['I', /^@?i$/i],
   ['5K', /^@?5k$/i],
   ['10K', /^@?10k$/i],
   ['HM', /^@?hm$|^חצי$/i],
