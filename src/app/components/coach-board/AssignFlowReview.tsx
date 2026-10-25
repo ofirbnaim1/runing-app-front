@@ -22,6 +22,8 @@ import {
   formatPaceField,
   isSameFields,
   mainSets,
+  isEasyRun,
+  isStageSequence,
   paceTone,
   parsePaceInput,
   QUALITY_WARN_COUNT,
@@ -120,10 +122,12 @@ function columnHeads(steps: ReadonlyArray<WorkoutStep>) {
         return ltr(`${Math.max(1, Math.round(Number(set.repeatCount) || 1))}× ${run ? compactExtent(run as never) : ''}`.trim());
       }).join(' + ')
       : null,
+    stages: isStageSequence(mainSets(steps)),
     sets: mainSets(steps).map((set) => {
       const extent = set.work ? compactExtent(set.work as never) : '';
+      const pace = set.anchor || (isEasyRun(set.work) ? t('easy') : '');
       return {
-        work: ltr(set.reps > 1 ? `${set.reps}× ${extent}` : extent) + (set.anchor ? ` · ${set.anchor}` : ''),
+        work: ltr(set.reps > 1 ? `${set.reps}× ${extent}` : extent) + (pace ? ` · ${pace}` : ''),
         rest: set.rest ? ltr(`${set.reps}× ${compactExtent(set.rest as never)}`) : null,
       };
     }),
@@ -460,7 +464,7 @@ export function AssignPartsTable({
             {heads.sets.length ? heads.sets.map((set, index) => (
               <Fragment key={index}>
                 <th className="is-main">
-                  {heads.sets.length > 1 ? t('Main part · set {n}', { n: index + 1 }) : t('Main part')}
+                  {heads.sets.length > 1 ? t(heads.stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}
                   <small>{set.work}</small>
                 </th>
                 {set.rest ? <th>{t('Rest')}<small>{set.rest}</small></th> : null}

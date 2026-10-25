@@ -173,6 +173,8 @@ export function AssignFlow({
     setOverrides(new Map());
     setDayForAll(presetAthlete ? preset?.date ?? '' : '');
     setChecked(allAthletes());
+    // Back to every family, not the one just assigned: the next workout is usually another kind.
+    setBrowse(EMPTY_SELECTION);
     setStep(1);
   };
 

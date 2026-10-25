@@ -30,7 +30,7 @@ import { WORKOUT_TYPE_VALUES, type OfferedWorkoutType } from './workout-code';
 
 // The library as families (direction B): a tree rail of types and their sub-groups, a grid of family cards with
 // search, filter chips and sort, and the open family's matrix. The same browser serves the library screen and step 1
-// of the assign flow; the selection lives with the parent so "assign and continue" comes back to the same family.
+// of the assign flow; the selection lives with the parent, and "assign and continue" clears it back to every family.
 
 export type BrowserScope = 'all' | 'mine' | 'recent' | `type:${OfferedWorkoutType}` | `group:${OfferedWorkoutType}:${string}`;
 
