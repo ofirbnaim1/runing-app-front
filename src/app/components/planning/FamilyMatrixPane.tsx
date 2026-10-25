@@ -11,8 +11,8 @@ import { WorkoutCodeChip } from './WorkoutCodeChip';
 import { StepsStructureBar } from './WorkoutStructureBar';
 import { OtherChip } from './OtherChip';
 import { anchorBadge, anchorTone, clubPaceRange, usageLine } from './family-browser-model';
-import { versions, type FamilyCellState, type LibraryFamily, type TemplateUse } from './library-families';
-import { formTitle, tokenText, type CatalogAxis, type CatalogCell, type ParamToken } from './workout-catalog';
+import { memberOffset, versions, type FamilyCellState, type LibraryFamily, type TemplateUse } from './library-families';
+import { formChips, formTitle, tokenText, type CatalogAxis, type CatalogCell, type ParamToken } from './workout-catalog';
 
 // The open family: its matrix (reps × rest, or the shape's own axes) with the km of every cell, the times each was
 // used, Daniels' hatched cells and the dashed ones missing inside the range in use; under it the chosen cell as a
@@ -57,6 +57,8 @@ export function FamilyMatrixPane({
   const form = family.form;
   const flat = useMemo(() => cells.flat(), [cells]);
   const selected = flat.find((state) => state.cell.key === selectedKey) ?? null;
+  const chips = form ? formChips(form) : [];
+  const heldOffsets = new Set(family.members.map(memberOffset).map((token) => token ?? 'o0'));
   const [pickedId, setPickedId] = useState('');
   const template = (selected?.members.find((member) => member.template.templateId === pickedId) ?? selected?.members[0])?.template ?? null;
   const tone = anchorTone(family.anchor);
@@ -118,7 +120,7 @@ ${saved.name}`);
         <button type="button" className="g-lf-icon-btn g-lf-pane-close" aria-label={t('Close')} onClick={onClose}><X size={16} /></button>
       </header>
 
-      {twin || form.chips.length ? (
+      {twin || chips.length ? (
         <div className="g-lf-chips-rows">
           {twin ? (
             <div className="g-lf-seg" role="radiogroup" aria-label={twin.label}>
@@ -129,8 +131,14 @@ ${saved.name}`);
               ))}
             </div>
           ) : null}
-          {form.chips.map((axis) => (
-            <ChipAxis key={axis.key} axis={axis} value={selected?.cell.params[axis.key] ?? family.params[axis.key]} onPick={(token) => onChip(axis, token)} />
+          {chips.map((axis) => (
+            <ChipAxis
+              key={axis.key}
+              axis={axis}
+              value={selected?.cell.params[axis.key] ?? family.params[axis.key] ?? (axis.kind === 'offset' ? 'o0' : undefined)}
+              held={axis.kind === 'offset' ? heldOffsets : undefined}
+              onPick={(token) => onChip(axis, token)}
+            />
           ))}
         </div>
       ) : null}
@@ -209,8 +217,10 @@ ${saved.name}`);
   );
 }
 
-function ChipAxis({ axis, value, onPick }: { axis: CatalogAxis; value: ParamToken | undefined; onPick: (token: ParamToken) => void }) {
-  const values = value && !axis.values.includes(value) ? [...axis.values, value] : axis.values;
+/** A chip row; `held` marks the values that hold saved workouts (a pace adjustment the coach already used). */
+function ChipAxis({ axis, value, held, onPick }: { axis: CatalogAxis; value: ParamToken | undefined; held?: ReadonlySet<ParamToken>; onPick: (token: ParamToken) => void }) {
+  const extra = [value, ...(held ?? [])].filter((token): token is ParamToken => Boolean(token) && !axis.values.includes(token as ParamToken));
+  const values = [...axis.values, ...new Set(extra)];
   if (values.length <= 1 && !axis.other) return null;
   return (
     <div className="g-lf-chip-row" role="radiogroup" aria-label={t(axis.label)}>
@@ -226,6 +236,7 @@ function ChipAxis({ axis, value, onPick }: { axis: CatalogAxis; value: ParamToke
           onClick={() => onPick(token)}
         >
           {tokenText(token, axis)}
+          {held?.has(token) && token !== value ? <span className="g-lf-chip-dot" aria-label={t('Has saved workouts')} /> : null}
         </button>
       ))}
       <OtherChip axis={axis} onAdd={onPick} />

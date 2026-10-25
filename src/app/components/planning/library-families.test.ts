@@ -149,3 +149,45 @@ test('a workout made from a catalog shape lands on that shape: ladders, Michigan
     assert.equal(family.combined.length, 0, id);
   });
 });
+
+test('a pace adjustment is a chip of the anchored forms, not of easy runs', async () => {
+  const { formChips, OFFSET_AXIS } = await import('./workout-catalog.ts');
+  assert.ok(formChips(catalogForm('int-d400')!).includes(OFFSET_AXIS));
+  assert.ok(!formChips(catalogForm('esy-time')!).includes(OFFSET_AXIS));
+});
+
+test('the adjustment moves only the main part, and 0 is the anchor itself', async () => {
+  const { withDefaults, OFFSET_KEY } = await import('./workout-catalog.ts');
+  const form = catalogForm('int-d400')!;
+  const cell = catalogCell(form, { off: 'o-5' });
+  assert.match(cell.code, /@5K-5s/);
+  const notes = JSON.stringify(cell.steps);
+  assert.match(notes, /vdot_5k-5s|5s/);
+  // The warm-up Strides stay at R.
+  assert.match(notes, /"vdot_repetition"/);
+  assert.equal(withDefaults(form, { off: 'o0' })[OFFSET_KEY], undefined);
+  assert.equal(catalogCell(form, { off: 'o0' }).key, catalogCell(form).key);
+});
+
+test('a workout saved with an adjustment sits in its cell under that chip only', () => {
+  const plain = saved('int-d400', { reps: n(8) });
+  const faster = saved('int-d400', { reps: n(10), off: 'o-5' });
+  const families = real(buildFamilies({ templates: [plain, faster] }));
+  assert.equal(families.length, 1);
+  const [family] = families;
+  assert.equal(versions(family), 2);
+  const held = (params: CatalogParams) => familyCells(family, new Map(), params).flat().filter((state) => state.members.length).map((state) => state.members[0].template.templateId);
+  assert.deepEqual(held({}), [plain.templateId]);
+  assert.deepEqual(held({ off: 'o-5' }), [faster.templateId]);
+  assert.ok(!legacyTemplateIds([faster]).length);
+});
+
+test('a percent adjustment and a typed offset come from "Other"', async () => {
+  const { otherToken, OFFSET_AXIS, tokenText } = await import('./workout-catalog.ts');
+  assert.equal(otherToken(OFFSET_AXIS, -8, 's'), 'o-8');
+  assert.equal(otherToken(OFFSET_AXIS, 95, 'percent'), 'q95');
+  assert.equal(otherToken(OFFSET_AXIS, 61, 's'), null);
+  assert.equal(otherToken(OFFSET_AXIS, 130, 'percent'), null);
+  assert.match(catalogCell(catalogForm('int-d400')!, { off: 'q95' }).code, /@5K95%/);
+  assert.match(tokenText('o-5'), /−5/);
+});

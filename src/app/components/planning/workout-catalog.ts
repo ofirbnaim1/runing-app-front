@@ -4,21 +4,22 @@
 // beyond Daniels (a hatched cell). Every axis also takes a typed value ("אחר"). Pure, no React.
 
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
-import { ltr, t, type TParams } from '../../i18n/i18n.ts';
+import { ltr, t, tk, type TParams } from '../../i18n/i18n.ts';
 import { compactExtent } from './structure-motif.ts';
+import { MAX_VDOT_OFFSET_SECONDS, MAX_VDOT_PERCENT, MIN_VDOT_PERCENT, formatVdotTargetValue, parseVdotTarget } from './vdot-targets.ts';
 import { NOMINAL_PACE_SECONDS, generateWorkoutCode, nominalWorkoutKm, type OfferedWorkoutType, type PaceAnchor } from './workout-code.ts';
 import { generateStepKey } from './workout-step-utils.ts';
 
 /**
  * One parameter value. The first letter says what it is:
  * `d400` 400 m · `t90` 90 seconds · `n6` six (reps, sets) · `aT` an anchor · `p240` a fixed pace (4:00 per km)
- * · `v…` a named variant.
+ * · `v…` a named variant · `o-5` the anchor 5 s/km faster · `q95` 95% of the anchor speed.
  * A recovery is `t60` (jog), `d200` (jog 200 m), `w90` (walk), `s60` (standing) or `x0` (none).
  */
 export type ParamToken = string;
 export type CatalogParams = Readonly<Record<string, ParamToken>>;
 
-export type AxisKind = 'distance' | 'time' | 'count' | 'rest' | 'anchor' | 'variant';
+export type AxisKind = 'distance' | 'time' | 'count' | 'rest' | 'anchor' | 'variant' | 'offset';
 /** The bounds of a typed value: meters, seconds or a count. */
 export type OtherRange = { min: number; max: number };
 
@@ -89,9 +90,9 @@ export const n = (count: number): ParamToken => `n${count}`;
 export const a = (anchor: CatalogAnchor): ParamToken => `a${anchor}`;
 export const p = (secondsPerKm: number): ParamToken => `p${Math.round(secondsPerKm)}`;
 
-export function tokenKind(token: ParamToken): 'd' | 't' | 'n' | 'a' | 'p' | 'w' | 's' | 'x' | 'v' | '' {
+export function tokenKind(token: ParamToken): 'd' | 't' | 'n' | 'a' | 'p' | 'w' | 's' | 'x' | 'v' | 'o' | 'q' | '' {
   const head = (token ?? '').charAt(0);
-  return (['d', 't', 'n', 'a', 'p', 'w', 's', 'x', 'v'] as const).find((kind) => kind === head) ?? '';
+  return (['d', 't', 'n', 'a', 'p', 'w', 's', 'x', 'v', 'o', 'q'] as const).find((kind) => kind === head) ?? '';
 }
 
 export function tokenNumber(token: ParamToken): number {
@@ -155,13 +156,23 @@ export function tokenText(token: ParamToken, axis?: Pick<CatalogAxis, 'variantLa
       return ltr(paceClock(value));
     case 'v':
       return t(axis?.variantLabels?.[token] ?? token.slice(1));
+    case 'o':
+      return value === 0 ? '0' : ltr(`${value > 0 ? '+' : '−'}${Math.abs(value)}`);
+    case 'q':
+      return ltr(`${value}%`);
     default:
       return token;
   }
 }
 
 /** A typed "אחר" value as a token of the axis kind, or null when it is out of range. */
-export function otherToken(axis: CatalogAxis, value: number, unit: 'm' | 'km' | 's' | 'min' | 'count' | 'walk' | 'stand' | 'pace'): ParamToken | null {
+export function otherToken(axis: CatalogAxis, value: number, unit: 'm' | 'km' | 's' | 'min' | 'count' | 'walk' | 'stand' | 'pace' | 'percent'): ParamToken | null {
+  if (axis.kind === 'offset') {
+    if (!axis.other || !Number.isFinite(value)) return null;
+    const amount = Math.round(value);
+    if (unit === 'percent') return amount >= MIN_VDOT_PERCENT && amount <= MAX_VDOT_PERCENT ? `q${amount}` : null;
+    return unit === 's' && Math.abs(amount) <= axis.other.max ? `o${amount}` : null;
+  }
   if (!axis.other || !Number.isFinite(value) || value <= 0) return null;
   let token: ParamToken;
   let amount: number;
@@ -345,9 +356,82 @@ export type CatalogCell = {
   key: string;
 };
 
-/** The form's defaults with `params` on top. */
+/** The form's defaults with `params` on top (an adjustment of 0 is the anchor itself, so it is left out). */
 export function withDefaults(form: CatalogForm, params: CatalogParams = {}): CatalogParams {
-  return { ...form.defaults, ...params };
+  const full: Record<string, ParamToken> = { ...form.defaults, ...params };
+  if (full[OFFSET_KEY] === 'o0' || full[OFFSET_KEY] === 'q100') delete full[OFFSET_KEY];
+  return full;
+}
+
+// ── Pace adjustment ─────────────────────────────────────────────────────────────────────────────────
+
+/** The parameter of the pace adjustment chip, offered on every shape that runs at an anchor. */
+export const OFFSET_KEY = 'off';
+export const OFFSET_AXIS: CatalogAxis = {
+  key: OFFSET_KEY,
+  label: tk('Pace adjustment'),
+  kind: 'offset',
+  values: ['o-15', 'o-10', 'o-5', 'o0', 'o5', 'o10', 'o15'],
+  other: { min: -MAX_VDOT_OFFSET_SECONDS, max: MAX_VDOT_OFFSET_SECONDS },
+};
+
+/** The seconds and the share of an adjustment token (`o-5` → −5 s, `q95` → 95%). */
+export function offsetOfToken(token: ParamToken | undefined): { offsetSeconds: number; percent: number } {
+  const kind = tokenKind(token ?? '');
+  if (kind === 'q') return { offsetSeconds: 0, percent: tokenNumber(token as string) || 100 };
+  if (kind === 'o') return { offsetSeconds: tokenNumber(token as string), percent: 100 };
+  return { offsetSeconds: 0, percent: 100 };
+}
+
+/** The token of an adjustment, or null for the anchor itself. */
+export function offsetToken(offsetSeconds: number, percent: number): ParamToken | null {
+  if (percent !== 100) return `q${Math.round(percent)}`;
+  return offsetSeconds ? `o${Math.round(offsetSeconds)}` : null;
+}
+
+const isAnchoredRun = (step: WorkoutStep) => step.stepType === 'run' && step.plannedNotes !== ANCHOR_NOTES.E && parseVdotTarget(step.plannedNotes) !== null;
+
+/** The main part with every anchored run (easy left alone) moved by the adjustment. */
+export function withPaceOffset(steps: ReadonlyArray<WorkoutStep>, token: ParamToken | undefined): WorkoutStep[] {
+  const { offsetSeconds, percent } = offsetOfToken(token);
+  if (!offsetSeconds && percent === 100) return [...steps];
+  return steps.map((step) => {
+    if (step.stepType === 'repeat') return { ...step, children: withPaceOffset(step.children ?? [], token) };
+    const parsed = isAnchoredRun(step) ? parseVdotTarget(step.plannedNotes) : null;
+    return parsed ? { ...step, plannedNotes: formatVdotTargetValue(parsed.target, offsetSeconds, percent) } : step;
+  });
+}
+
+/**
+ * The one adjustment the anchored runs of a whole workout share, and the steps without it; null when two runs
+ * carry different ones. Runs at the bare anchor (the warm-up Strides) do not count against it.
+ */
+export function splitPaceOffset(steps: ReadonlyArray<WorkoutStep>): { steps: WorkoutStep[]; token: ParamToken | null } | null {
+  const tokens = new Set<string>();
+  const strip = (list: ReadonlyArray<WorkoutStep>): WorkoutStep[] => list.map((step) => {
+    if (step.stepType === 'repeat') return { ...step, children: strip(step.children ?? []) };
+    const parsed = step.stepType === 'run' ? parseVdotTarget(step.plannedNotes) : null;
+    if (!parsed || parsed.target === 'vdot_easy') return step;
+    const token = offsetToken(parsed.offsetSeconds, parsed.percent);
+    if (token) tokens.add(token);
+    return { ...step, plannedNotes: parsed.target };
+  });
+  const bare = strip(steps);
+  if (tokens.size > 1) return null;
+  return { steps: bare, token: [...tokens][0] ?? null };
+}
+
+const OFFSET_FORMS = new Map<string, boolean>();
+
+/** The form's chips, with the pace adjustment when its main part runs at an anchor. */
+export function formChips(form: CatalogForm): ReadonlyArray<CatalogAxis> {
+  let anchored = OFFSET_FORMS.get(form.id);
+  if (anchored === undefined) {
+    const anyAnchored = (steps: ReadonlyArray<WorkoutStep>): boolean => steps.some((step) => (step.stepType === 'repeat' ? anyAnchored(step.children ?? []) : isAnchoredRun(step)));
+    anchored = anyAnchored(form.main(withDefaults(form)));
+    OFFSET_FORMS.set(form.id, anchored);
+  }
+  return anchored ? [...form.chips, OFFSET_AXIS] : form.chips;
 }
 
 export function cellKey(form: CatalogForm, params: CatalogParams): string {
@@ -374,7 +458,7 @@ function withCodeWord(code: string, word: string): string {
 
 export function catalogCell(form: CatalogForm, params: CatalogParams = {}): CatalogCell {
   const full = withDefaults(form, params);
-  const main = form.main(full);
+  const main = withPaceOffset(form.main(full), full[OFFSET_KEY]);
   const steps = wrapWorkout(form, full, main);
   const reason = form.cap(full);
   return {

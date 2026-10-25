@@ -25,7 +25,7 @@ import {
 import { REPS_BUCKETS, REPS_BUCKET_LABELS, TYPE_GROUPS, VOLUME_BUCKETS, VOLUME_BUCKET_LABELS, type RepsBucket, type VolumeBucket } from './library-groups';
 import { WORKOUT_TYPE_LABELS } from './library-folders';
 import { catalogForm } from './workout-catalog-forms';
-import { cellKey, parseCellKey, tokenText, type CatalogAxis, type CatalogParams, type ParamToken } from './workout-catalog';
+import { cellKey, formChips, parseCellKey, tokenText, type CatalogAxis, type CatalogParams, type ParamToken } from './workout-catalog';
 import { WORKOUT_TYPE_VALUES, type OfferedWorkoutType } from './workout-code';
 
 // The library as families (direction B): a tree rail of types and their sub-groups, a grid of family cards with
@@ -329,7 +329,7 @@ function OpenFamily({
   const fromKey = parsed && parsed.formId === form?.id ? parsed.params : {};
   // Chip values (pace, rep length, float) come from the chosen cell, else the family's own.
   const chipParams: CatalogParams = {};
-  form?.chips.forEach((axis) => {
+  (form ? formChips(form) : []).forEach((axis) => {
     const value = fromKey[axis.key];
     if (value && value !== family.params[axis.key]) chipParams[axis.key] = value;
   });
@@ -441,7 +441,7 @@ function cellLabel(key: string): string {
   const parsed = parseCellKey(key);
   const form = parsed ? catalogForm(parsed.formId) : null;
   if (!parsed || !form) return '';
-  const parts = [form.rows, form.cols, ...form.chips]
+  const parts = [form.rows, form.cols, ...formChips(form)]
     .filter((axis): axis is CatalogAxis => Boolean(axis && parsed.params[axis.key]))
     .map((axis) => tokenText(parsed.params[axis.key], axis));
   return parts.join(' · ');

@@ -2,12 +2,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check, X } from 'lucide-react';
 import { t, tk } from '../../i18n/i18n.ts';
 import { cn } from '../ui/utils';
+import { MAX_VDOT_PERCENT, MIN_VDOT_PERCENT } from './vdot-targets.ts';
 import { otherToken, tokenNumber, type CatalogAxis, type ParamToken } from './workout-catalog.ts';
 
 // The "אחר" chip at the end of every axis: a typed value (80′ of fartlek, 9 reps, a 4:05 pace) that becomes one more
 // row, column or chip value. Out-of-range values are refused with the axis bounds.
 
-type Unit = 'm' | 'km' | 's' | 'min' | 'count' | 'walk' | 'stand' | 'pace';
+type Unit = 'm' | 'km' | 's' | 'min' | 'count' | 'walk' | 'stand' | 'pace' | 'percent';
 
 function unitsOf(axis: CatalogAxis): Unit[] {
   const values = axis.values.map(tokenNumber);
@@ -20,6 +21,8 @@ function unitsOf(axis: CatalogAxis): Unit[] {
       return axis.values.some((token) => token.startsWith('d')) ? ['s', 'm', 'walk'] : ['s', 'min', 'walk', 'stand'];
     case 'anchor':
       return ['pace'];
+    case 'offset':
+      return ['s', 'percent'];
     default:
       return ['count'];
   }
@@ -34,6 +37,7 @@ const UNIT_LABELS: Record<Unit, string> = {
   walk: tk('Walk'),
   stand: tk('Stand'),
   pace: tk('/km'),
+  percent: '%',
 };
 
 /** "4:05" or "245" seconds per km. */
@@ -54,6 +58,8 @@ function boundsText(axis: CatalogAxis): string {
       return t('{min}–{max} seconds', { min, max });
     case 'anchor':
       return `${clock(min)}–${clock(max)}`;
+    case 'offset':
+      return `${min}″–+${max}″ · ${MIN_VDOT_PERCENT}%–${MAX_VDOT_PERCENT}%`;
     default:
       return `${min}–${max}`;
   }
@@ -102,10 +108,10 @@ export function OtherChip({ axis, onAdd, className }: { axis: CatalogAxis; onAdd
       <input
         ref={input}
         className="g-lf-other-input g-num"
-        inputMode={unit === 'pace' ? 'text' : 'decimal'}
+        inputMode={unit === 'pace' || axis.kind === 'offset' ? 'text' : 'decimal'}
         dir="ltr"
         value={text}
-        placeholder={unit === 'pace' ? '4:05' : ''}
+        placeholder={unit === 'pace' ? '4:05' : unit === 'percent' ? '95' : axis.kind === 'offset' ? '-5' : ''}
         aria-label={t('Other value: {axis}', { axis: t(axis.label) })}
         aria-invalid={Boolean(error)}
         onChange={(event) => {

@@ -142,6 +142,7 @@
     background: color-mix(in srgb, var(--lf-tone) 18%, transparent);
     border-color: color-mix(in srgb, var(--lf-tone) 60%, transparent);
   }
+  .g-lf-chip-dot { width: 6px; height: 6px; border-radius: 999px; background: var(--g-grad); }
   .g-lf-chip-count {
     min-width: 18px;
     height: 18px;

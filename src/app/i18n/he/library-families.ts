@@ -4,6 +4,8 @@ import type { Dictionary } from '../i18n.ts';
 // Daniels caps. Keys are the English source strings.
 export const libraryFamiliesHe: Dictionary = {
   "Combined": "משולבים",
+  "Pace adjustment": "תוספת קצב",
+  "Has saved workouts": "יש אימונים שמורים",
   "200 m": "200 מ'",
   "400 m": "400 מ'",
   "600 m": "600 מ'",

@@ -15,6 +15,9 @@ import {
   formMatrix,
   formTitle,
   n,
+  OFFSET_KEY,
+  parseCellKey,
+  splitPaceOffset,
   stepsSignature,
   withDefaults,
   type CatalogCell,
@@ -228,8 +231,20 @@ function signatureIndex(type: OfferedWorkoutType): Map<string, CatalogCell[]> {
   return index;
 }
 
-/** The catalog cell a workout was made from: the same steps exactly, in the form of its own group and rep first. */
+/**
+ * The catalog cell a workout was made from: the same steps exactly, in the form of its own group and rep first.
+ * A workout whose anchored runs all carry one pace adjustment (@T-5s, @10K95%) is that cell with the adjustment chip.
+ */
 export function exactCell(type: OfferedWorkoutType, steps: ReadonlyArray<WorkoutStep>, cls: WorkoutClass): CatalogCell | null {
+  const plain = bestExactCell(type, steps, cls);
+  if (plain) return plain;
+  const split = splitPaceOffset(steps);
+  if (!split?.token) return null;
+  const bare = bestExactCell(type, split.steps, cls);
+  return bare ? catalogCell(bare.form, { ...bare.params, [OFFSET_KEY]: split.token }) : null;
+}
+
+function bestExactCell(type: OfferedWorkoutType, steps: ReadonlyArray<WorkoutStep>, cls: WorkoutClass): CatalogCell | null {
   const cells = signatureIndex(type).get(stepsSignature(steps)) ?? [];
   const rank = (cell: CatalogCell) => {
     const own = formClass(cell.form);
@@ -361,8 +376,10 @@ export function familyCells(family: LibraryFamily, usage: ReadonlyMap<string, Te
   const matrix = formMatrix(form, { ...family.params, ...params }, family.rows, form.cols ? family.cols : undefined);
   const byCell = new Map<string, FamilyMember[]>();
   // A chip change (another anchor) moves the cells: match the workouts again against this matrix.
-  const sameChips = Object.keys(params).every((key) => family.params[key] === params[key]);
-  family.members.forEach((member) => {
+  const sameChips = Object.keys(params).every((key) => key === OFFSET_KEY || family.params[key] === params[key]);
+  // Each pace adjustment is its own matrix: only the workouts saved with the chosen one fill it.
+  const offset = withDefaults(form, { ...family.params, ...params })[OFFSET_KEY] ?? null;
+  family.members.filter((member) => memberOffset(member) === offset).forEach((member) => {
     const key = sameChips ? member.cell : findCell(matrix, member.cls)?.key ?? null;
     if (key) byCell.set(key, [...(byCell.get(key) ?? []), member]);
   });
@@ -387,6 +404,11 @@ export function familyCells(family: LibraryFamily, usage: ReadonlyMap<string, Te
     });
   }
   return states;
+}
+
+/** The pace adjustment a member was saved with (its cell's chip), or null for the anchor itself. */
+export function memberOffset(member: Pick<FamilyMember, 'cell'>): ParamToken | null {
+  return (member.cell ? parseCellKey(member.cell)?.params[OFFSET_KEY] : undefined) ?? null;
 }
 
 export function versions(family: Pick<LibraryFamily, 'members' | 'combined'>): number {
