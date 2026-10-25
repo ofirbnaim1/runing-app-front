@@ -87,11 +87,15 @@ async function captureCards(keys: ScreenCardKey[], title: string, dateText: stri
 
 export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError }: Props) {
   // The cards this run's page really shows (an unplanned run has no planned-vs-actual, a treadmill run no map).
-  const available = useMemo(() => SCREEN_CARDS.map((card) => card.key).filter((key) => cardElement(key)), []);
-  const [selected, setSelected] = useState<ScreenCardKey[]>(() => {
-    const first = (['planned', 'chart', 'page'] as const).find((key) => available.includes(key));
-    return first ? [first] : [];
-  });
+  // Read after mount, so the page under the dialog is in the DOM.
+  const [available, setAvailable] = useState<ScreenCardKey[]>([]);
+  const [selected, setSelected] = useState<ScreenCardKey[]>([]);
+  useEffect(() => {
+    const found = SCREEN_CARDS.map((card) => card.key).filter((key) => cardElement(key));
+    setAvailable(found);
+    const first = (['planned', 'chart', 'page'] as const).find((key) => found.includes(key));
+    setSelected(first ? [first] : []);
+  }, []);
   const [busy, setBusy] = useState(false);
   const [blob, setBlob] = useState<Blob | null>(null);
   const previewUrl = useMemo(() => (blob ? URL.createObjectURL(blob) : ''), [blob]);
@@ -153,7 +157,7 @@ export function ShareScreenCards({ title, dateText, fileBase, onSaved, onError }
           <button
             key={card.key}
             type="button"
-            className={`g-chip g-chip-sm ${selected.includes(card.key) ? 'is-on' : ''}`}
+            className="g-chip g-filter-chip"
             aria-pressed={selected.includes(card.key)}
             onClick={() => toggle(card.key)}
             data-testid={`share-card-${card.key}`}

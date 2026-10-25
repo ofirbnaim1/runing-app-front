@@ -217,7 +217,7 @@ export function AthleteScreenCapture({ open, onOpenChange, athleteEmail, athlete
             <img
               src={shot.previewUrl}
               alt={t('Screenshot preview')}
-              className="block max-h-[62dvh] max-w-full rounded-[18px] object-contain shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
+              className="block max-h-[50dvh] max-w-full rounded-[18px] object-contain shadow-[0_12px_40px_rgba(0,0,0,0.45)]"
               data-testid="capture-preview"
             />
           ) : (
