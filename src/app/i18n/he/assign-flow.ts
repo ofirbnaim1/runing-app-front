@@ -152,4 +152,6 @@ export const assignFlowHe: Dictionary = {
 
   // Athlete Home
   '{km} km planned this week': '{km} ק"מ מתוכננים השבוע',
+  // Assign step 1: Edit on an unsaved cell opens the builder
+  'Save and continue': 'שמירה והמשך',
 };
