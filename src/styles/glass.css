@@ -2885,6 +2885,10 @@ input[type='date'] {
   .g-af-editor-line .g-af-editor-fields { align-items: flex-start; }
   .g-af-editor-part { flex: none; width: 92px; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--g-text); }
   .g-af-editor-fixed { font-size: 13px; color: var(--g-muted); }
+  .g-af-editor-add { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; border-radius: 999px; border: 1px dashed rgba(246, 200, 106, 0.4); background: rgba(246, 200, 106, 0.05); color: var(--g-accent, #f6c86a); font-size: 13px; font-weight: 700; }
+  .g-af-editor-add:hover { background: rgba(246, 200, 106, 0.1); }
+  .g-af-editor-remove { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; border: 1px solid var(--g-hair); background: transparent; color: var(--g-muted); }
+  .g-af-editor-remove:hover { color: var(--g-bad); border-color: var(--g-bad); }
   @media (max-width: 700px) { .g-af-editor-line { flex-direction: column; align-items: flex-start; gap: 8px; } }
   .g-af-editor-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 

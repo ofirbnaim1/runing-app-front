@@ -5,6 +5,8 @@ import { eventsOnDate } from '../calendar-events/calendar-events.ts';
 import { classifyStepIntensity, VDOT_ZONE_BY_TARGET } from '../planning/builder-structure.ts';
 import { effectiveFolderId, UNFILED_FOLDER_ID, WORKOUT_TYPE_LABELS } from '../planning/library-folders.ts';
 import { compactExtent, isStrideRepetition } from '../planning/structure-motif.ts';
+import { measured, s as seconds } from '../planning/workout-catalog.ts';
+import { cloneStepWithNewKeys } from '../planning/workout-step-utils.ts';
 import { formatVdotTargetValue, MAX_VDOT_OFFSET_SECONDS, parseVdotTarget } from '../planning/vdot-targets.ts';
 import { templateWorkoutType } from '../planning/workout-type-settings.ts';
 import { anchorWorkoutKm, generateWorkoutCode, normalizeCodeText, WORKOUT_TYPE_VALUES, type WorkoutTypeValue } from '../planning/workout-code.ts';
@@ -493,8 +495,30 @@ export function athleteAnchor(set: EditableSet, pace: AthletePaceContext | undef
 
 const withValue = (step: WorkoutStep, value: number | null): WorkoutStep => (value == null ? step : { ...step, durationValue: value });
 
+/** The rest a new set starts after: the rest between the sets the workout has, else the set's own rest, else 3′. */
+function newSetRest(steps: ReadonlyArray<WorkoutStep>): WorkoutStep {
+  const between = restsBetweenSets(steps).find(Boolean);
+  const sets = mainSets(steps);
+  const own = sets[sets.length - 1]?.rest;
+  const source = between ?? own;
+  return source ? { ...cloneStepWithNewKeys(source), stepType: between ? source.stepType : 'recover' } : measured('recover', seconds(180), '');
+}
+
+/** ✎ "Add a set": the workout with copies of its last main set until it has count sets, each after a rest. */
+export function withSets(steps: ReadonlyArray<WorkoutStep>, count: number): WorkoutStep[] {
+  let list = [...steps];
+  for (let sets = mainSets(list); sets.length > 0 && sets.length < count; sets = mainSets(list)) {
+    const last = sets[sets.length - 1].step;
+    const at = list.indexOf(last);
+    if (at < 0) break;
+    list = [...list.slice(0, at + 1), newSetRest(list), cloneStepWithNewKeys(last), ...list.slice(at + 1)];
+  }
+  return list;
+}
+
 /** The workout with the athlete's changes, each set on its own; the Library workout is left as it is. */
-export function applyAdjustment(steps: ReadonlyArray<WorkoutStep>, fields: AdjustmentFields): WorkoutStep[] {
+export function applyAdjustment(source: ReadonlyArray<WorkoutStep>, fields: AdjustmentFields): WorkoutStep[] {
+  const steps = fields.sets.length > mainSets(source).length ? withSets(source, fields.sets.length) : source;
   const shape = editableShape(steps);
   const sets = mainSets(steps);
   const parts = splitWorkoutParts(steps);
@@ -537,6 +561,8 @@ const extentOf = (value: EditableValue, durationValue: number | null) => compact
 export function describeAdjustment(shape: EditableShape, fields: AdjustmentFields): string {
   const base = baseFields(shape);
   const parts: string[] = [];
+  const last = shape.sets[shape.sets.length - 1];
+  const addedText = (now: SetFields) => ltr(`${now.repeats ?? ''}×${last?.rep ? extentOf(last.rep, now.rep) : ''}`.replace(/^×/, ''));
   shape.sets.forEach((set, index) => {
     const now = fields.sets[index];
     const was = base.sets[index];
@@ -552,6 +578,7 @@ export function describeAdjustment(shape: EditableShape, fields: AdjustmentField
     if (change) parts.push(shape.sets.length > 1 ? t('set {n}: {change}', { n: index + 1, change }) : change);
     if (now.after !== was.after && set.after) parts.push(t('rest after set {n}: {value}', { n: index + 1, value: extentOf(set.after, now.after) }));
   });
+  fields.sets.slice(shape.sets.length).forEach((now, offset) => parts.push(t('+ set {n}: {change}', { n: shape.sets.length + offset + 1, change: addedText(now) })));
   if (fields.warmup !== base.warmup && shape.warmup) parts.push(t('warm-up {value}', { value: extentOf(shape.warmup, fields.warmup) }));
   if (fields.cooldown !== base.cooldown && shape.cooldown) parts.push(t('cool-down {value}', { value: extentOf(shape.cooldown, fields.cooldown) }));
   return parts.join(' · ');
@@ -569,7 +596,10 @@ export function adjustedName(name: string, shape: EditableShape, fields: Adjustm
     }
     if (set.rep && rep != null && rep !== set.rep.value) next = renameExtent(next, set.rep.unit, set.rep.value, rep);
     return next;
-  }, name);
+  }, name) + fields.sets.slice(shape.sets.length).map((set) => {
+    const last = shape.sets[shape.sets.length - 1];
+    return ` + ${set.repeats != null ? `${set.repeats}×` : ''}${last?.rep ? extentOf(last.rep, set.rep) : ''}`;
+  }).join('');
 }
 
 const KM_WORDS = '(?:ק"מ|ק״מ|קמ|km|k)';
