@@ -1,5 +1,5 @@
 // Catalog forms of the endurance and support types: easy, recovery, run/walk, long, progression, Strides, tests and
-// races (at least 20 shapes each). Easy and recovery runs go on the board only, never into the library.
+// races (at least 20 shapes each). Easy and recovery runs are saved to the library like every other type.
 
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { tk } from '../../i18n/i18n.ts';
@@ -61,7 +61,7 @@ const EASY_MINUTES = [30, 35, 40, 45, 50, 60, 70, 75, 90];
 const EASY_KM = [5, 6, 7, 8, 10, 12, 14];
 
 function easyForm(def: Omit<CatalogForm, 'type' | 'cap' | 'boardOnly'> & { cap?: CatalogForm['cap'] }): CatalogForm {
-  return { ...def, type: 'easy', boardOnly: true, cap: def.cap ?? noCap };
+  return { ...def, type: 'easy', cap: def.cap ?? noCap };
 }
 
 const EASY: CatalogForm[] = [
@@ -193,7 +193,7 @@ function stepSeconds(step: WorkoutStep): number {
 }
 
 function recoveryForm(def: Omit<CatalogForm, 'type' | 'cap' | 'boardOnly'>): CatalogForm {
-  return { ...def, type: 'recovery', boardOnly: true, cap: (q) => recoveryCap(q, def.main(q)) };
+  return { ...def, type: 'recovery', cap: (q) => recoveryCap(q, def.main(q)) };
 }
 
 const slow = (token: ParamToken, plus = 30): WorkoutStep => ({ ...easy(token), plannedNotes: `${ANCHOR_NOTES.E}+${plus}s` });

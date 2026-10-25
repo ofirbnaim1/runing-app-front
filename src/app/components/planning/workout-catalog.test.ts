@@ -51,8 +51,8 @@ test('quality sessions get the warm-up with Strides and the cool-down; easy runs
   assert.equal(tempo.steps.at(-1)?.stepType, 'cooldown');
   const easyRun = catalogCell(form('esy-time'));
   assert.ok(easyRun.steps.every((step) => step.stepType !== 'warmup'));
-  assert.equal(form('esy-time').boardOnly, true);
-  assert.equal(form('rcv-time').boardOnly, true);
+  assert.ok(!form('esy-time').boardOnly);
+  assert.ok(!form('rcv-time').boardOnly);
 });
 
 test('a progression that starts at M gets a warm-up; one that starts easy does not', () => {

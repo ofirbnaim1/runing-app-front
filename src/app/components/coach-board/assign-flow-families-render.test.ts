@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 
-test('the assign flow: step 1 is the families browser; an easy-run cell from the Library opens step 2 as a board run', async () => {
+test('the assign flow: step 1 is the families browser; an easy-run cell is a Library workout, so a cell link without a template stays on step 1', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { AssignFlow } = await server.ssrLoadModule('/src/app/components/coach-board/AssignFlow.tsx');
@@ -35,12 +35,11 @@ test('the assign flow: step 1 is the families browser; an easy-run cell from the
     assert.match(first, /data-testid="assign-new-workout"/);
 
     const easy = forms.catalogForm('esy-dist');
-    assert.ok(easy?.boardOnly);
+    assert.ok(easy && !easy.boardOnly);
     const key = catalog.cellKey(easy, {});
     const preset = { templateId: '', cellKey: key, athleteId: 'a2', date: '2026-10-27' };
     const second = renderToStaticMarkup(createElement(AssignFlow, { ...base, preset }));
-    assert.doesNotMatch(second, /data-testid="family-browser"/);
-    assert.match(second, new RegExp(catalog.catalogCell(easy, {}).code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+    assert.match(second, /data-testid="family-browser"/);
   } finally {
     await server.close();
   }

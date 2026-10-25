@@ -48,7 +48,7 @@ test('fits this week: the median open km, quality workouts in range and not used
   assert.equal(fitsThisWeek(templates, null, usage, '2026-10-25').size, 0);
 });
 
-test('a dragged cell key reads back as its form and cell; only easy cells are board runs', () => {
+test('a dragged cell key reads back as its form and cell; easy cells are Library workouts too, not board runs', () => {
   const easy = catalogForm('esy-dist');
   const intervals = catalogForm('int-d400');
   assert.ok(easy && intervals);
@@ -58,6 +58,6 @@ test('a dragged cell key reads back as its form and cell; only easy cells are bo
   assert.equal(catalogEntry(cellKey(intervals, {}))?.form.id, 'int-d400');
   assert.equal(catalogEntry('nonsense'), null);
   const owner = { clubId: 'c', coachEmail: 'x@y' };
-  assert.ok(boardCellTemplate(cellKey(easy, {}), owner));
+  assert.equal(boardCellTemplate(cellKey(easy, {}), owner), null);
   assert.equal(boardCellTemplate(cellKey(intervals, {}), owner), null);
 });
