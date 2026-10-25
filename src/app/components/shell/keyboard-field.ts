@@ -23,3 +23,15 @@ export function isKeyboardOpen(fieldFocused: boolean, viewportHeight: number | n
   if (viewportHeight === null) return true;
   return tallestHeight - viewportHeight > KEYBOARD_MIN_PX;
 }
+
+/**
+ * How far the bottom dock must move (px, + is down) so its bottom meets the bottom of what the user sees.
+ * iOS can leave the layout viewport at the keyboard-open height after the keyboard closes, so `bottom: 0` lands
+ * mid-screen until the page is reloaded. `navBottom` is the dock's measured bottom with `currentShift` applied;
+ * 0 while pinch-zoomed (the dock then stays where the browser puts it) or when it is already in place.
+ */
+export function dockShift(navBottom: number, currentShift: number, viewportBottom: number, scale = 1): number {
+  if (scale > 1.01) return 0;
+  const shift = Math.round(viewportBottom - (navBottom - currentShift));
+  return Math.abs(shift) <= 1 ? 0 : shift;
+}

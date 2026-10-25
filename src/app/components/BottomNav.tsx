@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Link, useLocation } from 'react-router';
 import { usePrimaryNav } from './shell/usePrimaryNav';
-import { isKeyboardField, isKeyboardOpen } from './shell/keyboard-field';
+import { dockShift, isKeyboardField, isKeyboardOpen } from './shell/keyboard-field';
 import { t } from '../i18n/i18n.ts';
 
 /**
@@ -47,6 +47,53 @@ function useKeyboardOpen(): boolean {
 }
 
 /**
+ * Keeps the dock on the bottom of what the user sees. After the keyboard closes iOS can keep the layout viewport
+ * at its keyboard-open height, so a plain `bottom: 0` floats mid-screen; the dock is measured against the visual
+ * viewport and moved by the difference whenever the viewport, scroll, focus or page visibility changes.
+ */
+function useDockPinned(ref: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const viewport = window.visualViewport ?? null;
+    const nav = ref.current;
+    if (!viewport || !nav) return;
+    let shift = 0;
+    let frame = 0;
+    const pin = () => {
+      frame = 0;
+      if (nav.getClientRects().length === 0) return; // hidden on desktop
+      const next = dockShift(nav.getBoundingClientRect().bottom, shift, viewport.offsetTop + viewport.height, viewport.scale);
+      if (next === shift) return;
+      shift = next;
+      nav.style.transform = shift ? `translate3d(0, ${shift}px, 0)` : '';
+    };
+    const schedule = () => { if (!frame) frame = window.requestAnimationFrame(pin); };
+    // The keyboard animates away over ~300ms; measure again once it has settled.
+    const settle = () => { schedule(); window.setTimeout(schedule, 350); window.setTimeout(schedule, 800); };
+    const onVisible = () => { if (document.visibilityState === 'visible') settle(); };
+    schedule();
+    viewport.addEventListener('resize', schedule);
+    viewport.addEventListener('scroll', schedule);
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    window.addEventListener('orientationchange', settle);
+    window.addEventListener('pageshow', settle);
+    document.addEventListener('focusout', settle);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame);
+      viewport.removeEventListener('resize', schedule);
+      viewport.removeEventListener('scroll', schedule);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      window.removeEventListener('orientationchange', settle);
+      window.removeEventListener('pageshow', settle);
+      document.removeEventListener('focusout', settle);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [ref]);
+}
+
+/**
  * Mobile / tablet primary navigation: a milky glass tab bar pinned edge to edge to the bottom of the viewport.
  * Items and role rules come from navigation/primaryNavigation.ts (shared with the desktop SideRail).
  */
@@ -54,9 +101,12 @@ export function BottomNav() {
   // The assign flow is desktop-only for now: the phone dock keeps the board's own scheduling.
   const navItems = usePrimaryNav().filter((item) => item.key !== 'assign');
   const keyboardOpen = useKeyboardOpen();
+  const navRef = useRef<HTMLElement>(null);
+  useDockPinned(navRef);
 
   return (
     <nav
+      ref={navRef}
       aria-label={t('Primary')}
       className={`fixed inset-x-0 bottom-0 z-40 [transform:translateZ(0)] lg:hidden${keyboardOpen ? ' invisible opacity-0' : ''}`}
       data-glass="nav-dock"
