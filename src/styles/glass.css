@@ -2982,6 +2982,9 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-card[data-severity="important"] { border-inline-start: 3px solid color-mix(in srgb, var(--g-partial) 70%, transparent); }
 .g-cm-card[data-swiping="true"] { transition: none; }
 .g-cm-card:focus-within { border-color: color-mix(in srgb, var(--g-accent) 50%, transparent); }
+/* "For your information" rows: plain lines under the tier heading, a hairline between them, no card. */
+.g-cm-card.g-cm-plain { padding: 8px 2px; border: 0; border-radius: 0; background: none; }
+.g-cm-card.g-cm-plain + .g-cm-card.g-cm-plain { border-top: 1px solid var(--g-hair); }
 .g-cm-quote { margin: 0; padding: 6px 10px; border-radius: 12px; border-start-start-radius: 4px; background: rgba(255, 255, 255, 0.06); font-size: 0.85rem; color: var(--g-text); overflow-wrap: anywhere; }
 .g-cm-reply { display: flex; min-width: 0; gap: 6px; align-items: center; }
 .g-cm-reply input { flex: 1; min-width: 0; height: 40px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--g-hair); background: rgba(255, 255, 255, 0.05); color: var(--g-text); font: inherit; font-size: 0.9rem; }

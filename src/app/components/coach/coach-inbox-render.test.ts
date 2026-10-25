@@ -76,10 +76,11 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
     assert.doesNotMatch(html, /No run in 7 days/);
     assert.doesNotMatch(html, /All clear/);
 
-    // Early in the week nothing planned is for information: one folded line while pain waits.
+    // Early in the week nothing planned is for information: always open, plain rows without the card.
     const early = render({ needsAttention, canMarkHandled: true, back, now: monday });
-    assert.match(early, /data-tier="info" aria-expanded="false">[\s\S]*?1 for your information[\s\S]*?Show<\/span><\/button>/);
-    assert.doesNotMatch(early, /Nothing planned next week/);
+    assert.match(early, /<h3 class="g-cm-tier g-label" id="hub-tier-info" data-tier="info">/);
+    assert.match(early, /data-severity="info"[^>]*class="g-cm-card g-cm-plain"/);
+    assert.doesNotMatch(early, /for your information/);
 
     // Next week's drafts wait as one important card that opens the board.
     const drafts = render({ needsAttention, canMarkHandled: true, back, now: thursday, draftsNextWeek: { workoutCount: 5, athleteCount: 3 }, draftsLink: '/planning/assignments?week=2026-10-18' });
