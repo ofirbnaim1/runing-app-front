@@ -826,6 +826,8 @@ export interface CoachUpcomingDay {
   races?: CoachUpcomingRace[] | null;
   /** Athletes marked unavailable on this day. */
   awayAthleteIds?: string[] | null;
+  /** Athletes not away that day with no workout in that day's week. */
+  athletesWithoutPlan?: number | null;
 }
 
 /** One key session (a library workout) of the pulse week; reps are null without a step-by-step result. */
@@ -914,6 +916,17 @@ export interface CoachDashboardResponse {
   pulse?: CoachPulse | null;
   /** Next week's workouts still waiting to be sent to Garmin-connected athletes. */
   draftsNextWeek?: { workoutCount: number; athleteCount: number } | null;
+  /** The week before weekStart, same rules, for the trend sentence. */
+  previousWeek?: CoachPreviousWeek | null;
+}
+
+export interface CoachPreviousWeek {
+  weekStart: string;
+  doneCount: number;
+  dueCount: number;
+  distanceKm: number;
+  teamCompliance?: number | null;
+  teamAdherence?: number | null;
 }
 
 export interface CoachRosterAthlete {
