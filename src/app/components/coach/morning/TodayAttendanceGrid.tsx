@@ -96,10 +96,10 @@ export function TodayAttendanceGrid({ back, allLink, onReport }: {
   if (state.status === 'unavailable') return null;
 
   return (
-    <section aria-labelledby="cm-today" className="g-glass flex min-w-0 flex-col gap-3 p-4" data-section="today">
+    <section aria-labelledby="cm-today" className="g-glass g-card flex min-w-0 flex-col gap-3" data-section="today">
       {state.status === 'loading' ? <GridSkeleton /> : state.status === 'error' ? (
         <GlassErrorState
-          variant="none"
+          variant="inline"
           title={t('Could not load the training day')}
           description={state.message}
           onRetry={() => setReloadKey((value) => value + 1)}

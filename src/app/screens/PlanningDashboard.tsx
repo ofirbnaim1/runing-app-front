@@ -217,8 +217,8 @@ export function PlanningDashboard() {
                 </>
               ) : dashboard.status === 'loading' ? (
                 <>
-                  <GlassSkeleton height={212} />
-                  <GlassSkeleton height={118} />
+                  <GlassSkeleton height={212} style={{ borderRadius: 'var(--g-card-radius)' }} />
+                  <GlassSkeleton height={118} style={{ borderRadius: 'var(--g-card-radius)' }} />
                 </>
               ) : null}
             </div>

@@ -3049,11 +3049,14 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-day-name { font-size: 0.6875rem; color: var(--g-muted); white-space: nowrap; }
 .g-cm-day-name b { font-weight: 500; color: var(--g-text-2); }
 .g-cm-day-count { font-size: 1.125rem; font-weight: 600; line-height: 1.2; color: var(--g-text); }
-.g-cm-day-flag { position: absolute; inset-block-start: 4px; inset-inline-end: 4px; width: 11px; height: 11px; color: var(--g-partial); }
+.g-cm-day-flag { display: inline-block; width: 11px; height: 11px; margin-inline-end: 2px; vertical-align: -1px; color: var(--g-partial); }
 .g-cm-day-gap { font-size: 0.625rem; line-height: 1.1; color: var(--g-partial); white-space: nowrap; }
 
 /* Quick actions: one row, scrolls instead of wrapping on a narrow phone. */
-.g-cm-actions { display: flex; min-width: 0; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+/* In the components layer, so `lg:hidden` on the phone row wins. */
+@layer components {
+  .g-cm-actions { display: flex; min-width: 0; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+}
 .g-cm-actions::-webkit-scrollbar { display: none; }
 .g-cm-actions .g-btn { flex: none; gap: 6px; }
 .g-cm-actions .g-btn svg { width: 16px; height: 16px; }

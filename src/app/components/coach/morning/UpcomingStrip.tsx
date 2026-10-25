@@ -21,7 +21,7 @@ function describeDay(day: ReturnType<typeof buildUpcomingStrip>[number]): string
 export function UpcomingStrip({ upcoming, today }: { upcoming: readonly CoachUpcomingDay[] | null | undefined; today: string }) {
   const days = buildUpcomingStrip(upcoming, today);
   return (
-    <section aria-labelledby="cm-next" className="g-glass flex min-w-0 flex-col gap-3 p-4" data-section="next">
+    <section aria-labelledby="cm-next" className="g-glass g-card flex min-w-0 flex-col gap-3" data-section="next">
       <div className="flex min-w-0 items-baseline justify-between gap-3">
         <h2 className="g-label m-0" id="cm-next">{t("What's next")}</h2>
         <span className="g-small g-muted">{t('7 days')}</span>
@@ -38,9 +38,8 @@ export function UpcomingStrip({ upcoming, today }: { upcoming: readonly CoachUpc
               aria-label={`${day.weekday} ${day.day} · ${describeDay(day)}`}
               title={describeDay(day)}
             >
-              <span className="g-cm-day-name">{day.weekday} <b className="g-num">{day.day}</b></span>
+              <span className="g-cm-day-name">{day.races ? <Flag className="g-cm-day-flag" aria-hidden="true" /> : null}{day.weekday} <b className="g-num">{day.day}</b></span>
               <span className="g-cm-day-count g-num">{day.count}</span>
-              {day.races ? <Flag className="g-cm-day-flag" aria-hidden="true" /> : null}
               {day.withoutPlan ? <span className="g-cm-day-gap g-num">{t('{count} without', { count: day.withoutPlan })}</span> : null}
             </Link>
           </li>

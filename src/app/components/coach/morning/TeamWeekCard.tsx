@@ -33,7 +33,7 @@ export function TeamWeekCard({ data }: { data: CoachDashboardResponse }) {
   const km = Math.round(data.distanceKm ?? 0);
 
   return (
-    <section aria-labelledby="hub-group-week" className="g-glass flex min-w-0 flex-col gap-3 p-4" data-section="week">
+    <section aria-labelledby="hub-group-week" className="g-glass g-card flex min-w-0 flex-col gap-3" data-section="week">
       <div className="flex min-w-0 items-baseline justify-between gap-3">
         <h2 className="g-label m-0" id="hub-group-week">{t("The group's week")}</h2>
         <span className="g-small g-muted g-num" dir="auto">{t('{km} km', { km: km.toLocaleString() })}</span>
