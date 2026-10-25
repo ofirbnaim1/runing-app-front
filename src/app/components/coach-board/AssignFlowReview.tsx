@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Replace, RotateCcw } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Minus, Pencil, Plus, Replace, RotateCcw, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
@@ -36,6 +36,7 @@ import {
   type FieldKey,
   type SetFields,
   type QualityCount,
+  withSets,
 } from './assign-flow';
 
 // Assign flow, step 2: one row per athlete with the athlete's own paces for each part. Everyone starts
@@ -190,6 +191,9 @@ function Stepper({
   );
 }
 
+/** ✎ adds sets up to this many. */
+const MAX_SETS = 8;
+
 export function AdjustEditor({
   athlete, template, shape, strides, initial, onSave, onReset, onClose, sameLabel,
 }: {
@@ -198,9 +202,12 @@ export function AdjustEditor({
   /** The foot when nothing changed; the board edits a scheduled workout, not the Library one. */
   sameLabel?: string;
 }) {
-  const anchors = shape.sets.map((set) => athleteAnchor(set, athlete.pace));
   const stages = useMemo(() => isStageSequence(mainSets(template.steps)), [template.steps]);
   const [fields, setFields] = useState<AdjustmentFields>(initial);
+  // With sets the coach added (4×800 then 4×300), the rows follow the grown workout.
+  const count = fields.sets.length;
+  const view = useMemo(() => (count > shape.sets.length ? editableShape(withSets(template.steps, count)) : shape), [count, shape, template.steps]);
+  const anchors = view.sets.map((set) => athleteAnchor(set, athlete.pace));
   const [texts, setTexts] = useState<Partial<Record<FieldKey, string>>>({});
   const [typingErrors, setTypingErrors] = useState<Partial<Record<FieldKey, string>>>({});
   const split = (key: FieldKey) => {
@@ -208,9 +215,9 @@ export function AdjustEditor({
     return { index: Number(at), name };
   };
   const unitOf = (key: FieldKey): string => {
-    if (key === 'warmup' || key === 'cooldown') return shape[key]?.unit ?? '';
+    if (key === 'warmup' || key === 'cooldown') return view[key]?.unit ?? '';
     const { index, name } = split(key);
-    return name === 'rep' || name === 'rest' || name === 'after' ? shape.sets[index]?.[name]?.unit ?? '' : '';
+    return name === 'rep' || name === 'rest' || name === 'after' ? view.sets[index]?.[name]?.unit ?? '' : '';
   };
   const valueAt = (key: FieldKey): number | null => {
     if (key === 'warmup' || key === 'cooldown') return fields[key];
@@ -253,6 +260,26 @@ export function AdjustEditor({
     const size = stepSize(unitOf(key));
     set(key, Math.max(size, Math.round((current + direction * size) * 100) / 100));
   };
+  // "Add a set": a copy of the last set after a rest; only a set the coach added can be removed again.
+  const canAdd = !stages && shape.sets.length > 0 && count < MAX_SETS;
+  const addSet = () => {
+    const grown = baseFields(editableShape(withSets(template.steps, count + 1)));
+    setFields((current) => ({
+      ...current,
+      sets: [
+        ...current.sets.map((item, at) => (at === count - 1 ? { ...item, after: item.after ?? grown.sets[at]?.after ?? null } : item)),
+        { ...current.sets[count - 1], after: null },
+      ],
+    }));
+  };
+  const removeSet = () => {
+    setFields((current) => ({
+      ...current,
+      sets: current.sets.slice(0, -1).map((item, at) => (at === count - 2 && at === shape.sets.length - 1 ? { ...item, after: null } : item)),
+    }));
+    setTexts({});
+    setTypingErrors({});
+  };
   const errors = { ...fieldErrors(fields), ...Object.fromEntries(Object.entries(typingErrors).filter(([, value]) => value)) } as Partial<Record<FieldKey, string>>;
   const invalid = Object.values(errors).some(Boolean);
   const base = baseFields(shape);
@@ -275,7 +302,7 @@ export function AdjustEditor({
   );
   // A set's own fields: repeats, length, pace and rest; a single run (10′ @T) has only its length and pace.
   const setInputs = (index: number, paceLabel: string) => {
-    const item = shape.sets[index];
+    const item = view.sets[index];
     const lengthLabel = item.repeats != null ? t('Repeat length') : item.rep && ['seconds', 'minutes'].includes(item.rep.unit) ? t('Duration') : t('Distance');
     return [
       item.repeats != null ? field(`${index}.repeats`, t('Repeats')) : null,
@@ -284,7 +311,12 @@ export function AdjustEditor({
       item.rest ? field(`${index}.rest`, t('Rest')) : null,
     ];
   };
-  const several = shape.sets.length > 1;
+  const several = view.sets.length > 1;
+  const addButton = canAdd ? (
+    <button type="button" className="g-af-editor-add" onClick={addSet} data-testid="assign-flow-editor-add-set">
+      <Plus size={13} />{t('Add a set')}
+    </button>
+  ) : null;
   return (
     <div className="g-af-editor" data-testid="assign-flow-editor">
       <div className="g-af-editor-head">
@@ -302,12 +334,15 @@ export function AdjustEditor({
               <span className="g-af-editor-fixed">{strides} · {t('As in the Library')}</span>
             </div>
           ) : null}
-          {shape.sets.map((item, index) => (
+          {view.sets.map((item, index) => (
             <Fragment key={index}>
               <div className="g-af-editor-line is-main" data-testid="assign-flow-editor-set">
                 <span className="g-af-editor-part">
                   {t(stages ? 'Stage {n}' : 'Set {n}', { n: index + 1 })}
                   {item.anchor ? <span className={cn('g-af-pace', `is-${paceTone(item.anchor)}`)}>{item.anchor}</span> : null}
+                  {index === count - 1 && index >= shape.sets.length ? (
+                    <button type="button" className="g-af-editor-remove" onClick={removeSet} aria-label={t('Remove set')} data-testid="assign-flow-editor-remove-set"><X size={12} /></button>
+                  ) : null}
                 </span>
                 <div className="g-af-editor-fields">{setInputs(index, t('Pace'))}</div>
               </div>
@@ -319,6 +354,7 @@ export function AdjustEditor({
               ) : null}
             </Fragment>
           ))}
+          {addButton}
           {shape.cooldown ? (
             <div className="g-af-editor-line"><span className="g-af-editor-part">{t('Cool-down')}</span><div className="g-af-editor-fields">{field('cooldown', t('Cool-down'), false, true)}</div></div>
           ) : null}
@@ -328,6 +364,7 @@ export function AdjustEditor({
           {shape.sets.length ? setInputs(0, t('Main-part pace')) : null}
           {shape.warmup ? field('warmup', t('Warm-up')) : null}
           {shape.cooldown ? field('cooldown', t('Cool-down')) : null}
+          {addButton}
         </div>
       )}
       <div className="g-af-editor-foot">

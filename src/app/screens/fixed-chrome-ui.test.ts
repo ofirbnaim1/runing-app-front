@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import test from 'node:test';
-import { isKeyboardField, isKeyboardOpen } from '../components/shell/keyboard-field.ts';
+import { dockShift, isKeyboardField, isKeyboardOpen } from '../components/shell/keyboard-field.ts';
 
 const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
 
@@ -74,4 +74,24 @@ test('the main pace ring shows the clock only, never the localized unit glued to
   const screen = read('src/app/screens/ScheduledWorkoutDetails.tsx');
   assert.match(screen, /label=\{formatPaceClock\(mainPace\.paceSecondsPerKm\)\}/);
   assert.match(read('src/app/components/glass/Ring.tsx'), /ringLabelFontSize/);
+});
+
+test('the bottom nav is pinned to the visible bottom even when iOS leaves the layout viewport at the keyboard height', () => {
+  // Layout viewport stuck at 520px on an 844px screen: the dock moves down by the gap.
+  assert.equal(dockShift(520, 0, 844), 324);
+  // Already moved: measured with the shift applied, it stays.
+  assert.equal(dockShift(844, 324, 844), 324);
+  // Normal page, or a 1px rounding gap: no shift.
+  assert.equal(dockShift(844, 0, 844), 0);
+  assert.equal(dockShift(843.4, 0, 844), 0);
+  // The viewport recovered: the shift goes back to 0.
+  assert.equal(dockShift(1168, 324, 844), 0);
+  // Pinch-zoomed: left to the browser.
+  assert.equal(dockShift(520, 0, 844, 2), 0);
+
+  const nav = readFileSync(resolve(process.cwd(), 'src/app/components/BottomNav.tsx'), 'utf8');
+  assert.match(nav, /useDockPinned\(navRef\)/);
+  assert.match(nav, /viewport\.offsetTop \+ viewport\.height/);
+  assert.match(nav, /viewport\.addEventListener\('resize', schedule\)/);
+  assert.match(nav, /document\.addEventListener\('focusout', settle\)/);
 });

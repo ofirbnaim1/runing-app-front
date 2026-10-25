@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
-import { applyWeekAutofill, assignWorkoutTemplate, cancelAssignment, createWorkoutTemplate, deleteWorkoutTemplate, getWorkoutTemplatesLastScheduled, sendGarminPending, updateWorkoutTemplate } from '../../api/coach';
+import { applyWeekAutofill, assignWorkoutTemplate, cancelAssignment, createWorkoutTemplate, deleteWorkoutTemplate, getWorkoutTemplatesLastScheduled, sendGarminPending } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import type { AssignedWorkout, AssignmentAthleteAdjustment, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import type { CalendarEvent } from '../../api/range-events-contracts';
@@ -9,8 +9,8 @@ import type { AutofillSuggestion } from './week-autofill';
 import { cn } from '../ui/utils';
 import { formatWeekRange } from '../planning/assignment-board';
 import { shiftWeeks } from '../planning/schedule-weeks';
-import { builderValueFromTemplate, emptyBuilderValue, resolveBuilderCode, resolveBuilderName, toPlanSteps, validateBuilderValue, type WorkoutBuilderValue } from '../planning/workout-builder-state';
-import { WorkoutBuilderDialog } from '../planning/WorkoutBuilderDialog';
+import { toPlanSteps } from '../planning/workout-builder-state';
+import { CellBuilderDialog } from '../planning/CellBuilderDialog';
 import { liveWorkoutCode } from '../planning/workout-code';
 import type { CoachBoardAthlete } from './board-grid';
 import { createPendingAssignment, removeAssignments, resolvePending } from './board-drop';
@@ -99,9 +99,8 @@ export function AssignFlow({
   const [cellWorkout, setCellWorkout] = useState<WorkoutTemplate | null>(presetCell);
   const [created, setCreated] = useState<WorkoutTemplate[]>([]);
   const [creating, setCreating] = useState(false);
-  // A family card or "Edit" on a cell: the builder, where the coach sets the reps, paces and sets (e.g. 4×800 then 4×300).
-  // `origin` is the Library workout it opened with: kept as is when its structure stays the same.
-  const [builder, setBuilder] = useState<{ value: WorkoutBuilderValue; requestId: string; error: string; origin: WorkoutTemplate | null } | null>(null);
+  // "Edit" on a cell nobody saved yet: the builder, where the coach adds another set (e.g. 4×800 then 4×300).
+  const [builderCell, setBuilderCell] = useState<CellChoice | null>(null);
   const [checked, setChecked] = useState<Set<string>>(allAthletes);
   const [adjustments, setAdjustments] = useState<Map<string, AdjustmentFields>>(new Map());
   const [dayForAll, setDayForAll] = useState(preset?.date ?? '');
@@ -234,66 +233,13 @@ export function AssignFlow({
     setStep(2);
   };
 
-  const openBuilderFromCell = (choice: CellChoice) => {
-    if (choice.template) {
-      setBuilder({ value: builderValueFromTemplate(choice.template), requestId: crypto.randomUUID(), error: '', origin: choice.template });
-      return;
-    }
-    if (!choice.family.form) return;
-    const value = { ...emptyBuilderValue(), workoutType: choice.family.form.type, steps: toPlanSteps(choice.cell.steps) };
-    setBuilder({ value, requestId: crypto.randomUUID(), error: '', origin: null });
-  };
-
-  // The same structure as the Library workout it opened with goes on with that workout (its texts updated when changed);
-  // another structure is a new workout, saved in its type's folder. Then straight on to the paces like "Continue".
-  const saveBuilder = async () => {
-    if (!builder) return;
-    const invalid = validateBuilderValue(builder.value);
-    if (invalid) {
-      setBuilder({ ...builder, error: invalid });
-      return;
-    }
-    const payload = {
-      ...owner,
-      name: resolveBuilderName(builder.value),
-      code: resolveBuilderCode(builder.value),
-      notes: builder.value.notes.trim(),
-      description: builder.value.description.trim(),
-      workoutType: builder.value.workoutType,
-      steps: toPlanSteps(builder.value.steps),
-    };
-    const origin = builder.origin;
-    const initial = origin ? builderValueFromTemplate(origin) : null;
-    const same = initial && builder.value.workoutType === initial.workoutType && JSON.stringify(builder.value.steps) === JSON.stringify(initial.steps);
-    setCreating(true);
-    try {
-      if (origin && initial && same) {
-        const untouched = payload.name === resolveBuilderName(initial) && payload.code === resolveBuilderCode(initial)
-          && payload.notes === initial.notes.trim() && payload.description === initial.description.trim() && builder.value.folderId === initial.folderId;
-        const kept = untouched ? origin : await updateWorkoutTemplate(origin.templateId, { ...payload, folderId: builder.value.folderId || origin.folderId || '' });
-        if (!untouched) setCreated((current) => [...current.filter((item) => item.templateId !== kept.templateId), kept]);
-        setBuilder(null);
-        pick(kept);
-        setCellWorkout(null);
-        setStep(2);
-        return;
-      }
-      const saved = await createWorkoutTemplate({
-        ...payload,
-        clientRequestId: builder.requestId,
-        folderId: builder.value.folderId || typeFolderId(folders, builder.value.workoutType),
-      });
-      setCreated((current) => [...current, saved]);
-      setBuilder(null);
-      notify(t('{name} was added to the Library', { name: saved.name }), 'success');
-      pick(saved);
-      setCellWorkout(null);
-      setStep(2);
-    } catch (err) {
-      setBuilder((current) => (current ? { ...current, error: toApiError(err).message } : current));
-    } finally {
-      setCreating(false);
-    }
+  const builderSaved = (saved: WorkoutTemplate, isNew: boolean) => {
+    setCreated((current) => [...current.filter((item) => item.templateId !== saved.templateId), saved]);
+    setBuilderCell(null);
+    if (isNew) notify(t('{name} was added to the Library', { name: saved.name }), 'success');
+    pick(saved);
+    setCellWorkout(null);
+    setStep(2);
   };
 
   // The stage editor's "continue without saving": a stand-in until step 3, where it is created, assigned and removed.
@@ -541,8 +487,8 @@ export function AssignFlow({
             onCreate={(choice) => void createFromCell(choice).then((saved) => {
               if (saved) notify(t('{name} was added to the Library', { name: saved.name }), 'success');
             })}
-            onEditCell={openBuilderFromCell}
-            onOpenCard={openBuilderFromCell}
+            onEditCell={(choice) => setBuilderCell(choice.family.form ? choice : null)}
+            onOpenCard={setBuilderCell}
             suggestedIds={suggested}
             busy={creating}
             actions={(
@@ -599,21 +545,15 @@ export function AssignFlow({
           />
         ) : null}
       </main>
-      {builder ? (
-        <WorkoutBuilderDialog
-          open
-          onOpenChange={(open) => { if (!open) setBuilder(null); }}
-          title={builder.origin ? builder.origin.name : t('Create library workout')}
-          subtitle={t('Library workouts are reusable. Editing them affects future uses only.')}
-          value={builder.value}
-          onChange={(value) => setBuilder((current) => (current ? { ...current, value, error: '' } : current))}
-          customFolders={folders}
-          showFolder
-          error={builder.error}
-          saving={creating}
+      {builderCell ? (
+        <CellBuilderDialog
+          choice={builderCell}
+          owner={owner}
+          folders={folders}
+          library={library}
           saveLabel={t('Save and continue')}
-          onSave={() => void saveBuilder()}
-          findDuplicate={(code) => library.find((template) => liveWorkoutCode(template) === code)?.name ?? null}
+          onSaved={builderSaved}
+          onClose={() => setBuilderCell(null)}
         />
       ) : null}
     </div>
