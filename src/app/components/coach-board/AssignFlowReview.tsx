@@ -199,6 +199,7 @@ export function AdjustEditor({
   sameLabel?: string;
 }) {
   const anchors = shape.sets.map((set) => athleteAnchor(set, athlete.pace));
+  const stages = useMemo(() => isStageSequence(mainSets(template.steps)), [template.steps]);
   const [fields, setFields] = useState<AdjustmentFields>(initial);
   const [texts, setTexts] = useState<Partial<Record<FieldKey, string>>>({});
   const [typingErrors, setTypingErrors] = useState<Partial<Record<FieldKey, string>>>({});
@@ -305,7 +306,7 @@ export function AdjustEditor({
             <Fragment key={index}>
               <div className="g-af-editor-line is-main" data-testid="assign-flow-editor-set">
                 <span className="g-af-editor-part">
-                  {t('Set {n}', { n: index + 1 })}
+                  {t(stages ? 'Stage {n}' : 'Set {n}', { n: index + 1 })}
                   {item.anchor ? <span className={cn('g-af-pace', `is-${paceTone(item.anchor)}`)}>{item.anchor}</span> : null}
                 </span>
                 <div className="g-af-editor-fields">{setInputs(index, t('Pace'))}</div>
@@ -509,6 +510,7 @@ export function AssignFlowReview({
   const tips = (template.coachTips ?? []).filter((tip) => tip.title.trim() || tip.body.trim());
   const shape = useMemo(() => editableShape(template.steps), [template.steps]);
   const recipe = useMemo(() => recipeCard(template.steps), [template.steps]);
+  const stages = useMemo(() => isStageSequence(mainSets(template.steps)), [template.steps]);
   const code = liveWorkoutCode({ code: template.code, workoutType: template.workoutType, steps: template.steps, name: template.name });
   const sections = useMemo(() => {
     const seen = new Set<string>();
@@ -615,7 +617,7 @@ export function AssignFlowReview({
           {recipe.strides.length ? <li className="g-af-seg"><span>{t('Strides')}</span><b>{stridesLine(recipe.strides)}</b></li> : null}
           {recipe.mains.map((block, index) => (
             <li key={index} className="g-af-seg is-main">
-              <span>{recipe.mains.length > 1 ? t('Main part · set {n}', { n: index + 1 }) : t('Main part')}</span>
+              <span>{recipe.mains.length > 1 ? t(stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}</span>
               <b>
                 {block.repeats ? `${block.repeats} × ` : ''}{block.extent}
                 {block.anchor ? <> {t('pace {anchor}', { anchor: block.anchor })}</> : null}
