@@ -8,8 +8,8 @@ import { t } from '../../i18n/i18n.ts';
 // Shared frame for the public legal pages (/terms, /privacy). They open signed in or signed out,
 // outside the app shell, so the frame brings its own brand row and a way back.
 
-export const LEGAL_LAST_UPDATED = '15 Oct 2026';
-export const LEGAL_CONTACT_EMAIL = 'ofir@fitsmeworkout.com';
+export const LEGAL_LAST_UPDATED = '25 Oct 2026';
+export const LEGAL_CONTACT_EMAIL = 'ofir2880@gmail.com';
 
 export type LegalSection = {
   title: string;
@@ -54,11 +54,8 @@ export function LegalPage({ title, intro, sections, footer }: LegalPageProps) {
         </div>
 
         <main className="flex min-w-0 flex-col gap-5">
-          <p
-            role="note"
-            className="m-0 rounded-g-md border border-[rgba(245,199,107,0.35)] bg-[rgba(245,199,107,0.08)] p-3.5 text-sm font-semibold text-g-text"
-          >
-            {t('Draft, last updated {date}', { date: LEGAL_LAST_UPDATED })}
+          <p className="g-sub m-0 text-sm">
+            {t('Last updated {date}', { date: LEGAL_LAST_UPDATED })}
           </p>
 
           <article className="g-solid g-card g-pad-lg flex min-w-0 flex-col gap-6" aria-labelledby="legal-title">
