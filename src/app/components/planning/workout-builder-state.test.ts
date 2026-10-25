@@ -15,6 +15,7 @@ import {
   toPlanSteps,
   validateBuilderValue,
 } from './workout-builder-state.ts';
+import { defaultBlocks, stepsToBlocks } from './workout-blocks.ts';
 
 const rep: WorkoutStep = {
   stepKey: 'rep', stepType: 'repeat', advancementType: 'automatic', durationKind: '', durationValue: null, durationUnit: '',
@@ -35,7 +36,8 @@ test('a new workout files itself in the open folder, or nowhere', () => {
   assert.equal(custom.workoutType, '');
   assert.equal(custom.folderId, 'f-track');
   assert.equal(custom.codeManual, false);
-  assert.equal(custom.steps.length, 1);
+  // A new workout opens in the block builder: 20′ warm-up with Strides, 5 × 1000 m @I, 10′ cool-down.
+  assert.deepEqual(stepsToBlocks(custom.steps), defaultBlocks());
 
   const none = emptyBuilderValue();
   assert.equal(none.workoutType, '');
@@ -126,9 +128,9 @@ test('an empty name is suggested from the type and the main block, never from wa
     ] },
     { ...rep, stepType: 'cooldown', durationKind: 'distance', durationValue: 1, durationUnit: 'km', children: [] },
   ] as never;
-  assert.equal(suggestWorkoutName({ workoutType: 'intervals', steps }), 'INTV·5×(1.5K+90s)·~10.5KM');
+  assert.equal(suggestWorkoutName({ workoutType: 'intervals', steps }), 'INTV·5×(1.5K+90s)·~11.9KM');
   // The type the coach picks drives the prefix and the label; a name that says "long" makes it a long run.
-  assert.equal(resolveBuilderCode({ workoutType: 'intervals', steps, code: '', codeManual: false }), 'INTV·5×(1.5K+90s)·~10.5KM');
+  assert.equal(resolveBuilderCode({ workoutType: 'intervals', steps, code: '', codeManual: false }), 'INTV·5×(1.5K+90s)·~11.9KM');
   assert.equal(resolveBuilderName({ name: '  Track Tuesday ', workoutType: 'intervals', steps }), 'Track Tuesday');
-  assert.equal(resolveBuilderName({ name: '', workoutType: 'intervals', steps }), 'INTV·5×(1.5K+90s)·~10.5KM');
+  assert.equal(resolveBuilderName({ name: '', workoutType: 'intervals', steps }), 'INTV·5×(1.5K+90s)·~11.9KM');
 });

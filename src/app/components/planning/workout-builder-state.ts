@@ -4,6 +4,7 @@
 import type { AssignedWorkout, WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts.ts';
 import { t } from '../../i18n/i18n.ts';
 import { generateStepKey } from './workout-step-utils.ts';
+import { blocksToSteps, defaultBlocks } from './workout-blocks.ts';
 import { generateWorkoutCode, liveWorkoutCode, normalizeWorkoutType, resolveCodeType, workoutTypePrefix } from './workout-code.ts';
 
 export type WorkoutBuilderValue = {
@@ -45,7 +46,7 @@ export function emptyBuilderValue(folderId = ''): WorkoutBuilderValue {
     codeManual: false,
     description: '',
     notes: '',
-    steps: [createDefaultStep()],
+    steps: blocksToSteps(defaultBlocks()),
   };
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
 import { ltr, t, tn } from '../../i18n/i18n.ts';
-import { assignWorkoutTemplate, cancelAssignment, getWorkoutTemplatesLastScheduled, sendGarminPending } from '../../api/coach';
+import { applyWeekAutofill, assignWorkoutTemplate, cancelAssignment, createWorkoutTemplate, getWorkoutTemplatesLastScheduled, sendGarminPending } from '../../api/coach';
 import { toApiError } from '../../api/client';
 import type { AssignedWorkout, AssignmentAthleteAdjustment, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import type { CalendarEvent } from '../../api/range-events-contracts';
@@ -14,7 +14,9 @@ import { liveWorkoutCode } from '../planning/workout-code';
 import type { CoachBoardAthlete } from './board-grid';
 import { createPendingAssignment, removeAssignments, resolvePending } from './board-drop';
 import { applySendResults, mergeSendResponse, shouldContinueSending, type SendRunState } from './garmin-bulk';
-import { AssignFlowLibrary } from './AssignFlowLibrary';
+import { EMPTY_SELECTION, FamilyBrowser, type BrowserSelection } from '../planning/FamilyBrowser';
+import type { CellChoice } from '../planning/FamilyMatrixPane';
+import type { AssignFlowPreset } from '../planning/assign-athlete-link';
 import { AssignFlowReview, type ReviewAthlete } from './AssignFlowReview';
 import { AssignFlowDate } from './AssignFlowDate';
 import {
@@ -24,16 +26,27 @@ import {
   chipTag,
   editableShape,
   lastUseByTemplate,
-  mergeLastUse,
   referencePace,
   weekQuality,
   type AdjustmentFields,
   type PendingEntry,
 } from './assign-flow';
+import {
+  boardCellTemplate,
+  boardRunsByAthlete,
+  cellTemplate,
+  fitsThisWeek,
+  isCellTemplate,
+  medianRemainingKm,
+  templateUsage,
+  typeFolderId,
+  type ScheduledHistoryItem,
+} from './assign-families';
 
-// The assign flow (desktop): a full screen over the board in three steps — pick a Library workout, check the
-// athletes and their paces (✎ gives one athlete their own version), pick the day. Saved workouts wait as
-// pending; they go to Garmin together, for any number of weeks, from step 3 (or later from the board).
+// The assign flow (desktop): a full screen over the board in three steps — pick a workout in the Library's families
+// (a cell nobody saved yet is created on the way), check the athletes and their paces (✎ gives one athlete their own
+// version), pick the day. Saved workouts wait as pending; they go to Garmin together, for any number of weeks, from
+// step 3 (or later from the board). Easy and recovery cells are board runs: they go on the board, not in the Library.
 
 type AssignmentsUpdater = (updater: (current: AssignedWorkout[]) => AssignedWorkout[]) => void;
 type WeekPlan = { targetKm: number | null; plannedQualityKm: number; plannedAutofillKm: number; unplannedKm: number };
@@ -52,9 +65,7 @@ export type AssignFlowProps = {
   onAssignmentsChange: AssignmentsUpdater;
   templates: ReadonlyArray<WorkoutTemplate>;
   folders: WorkoutTemplateFolder[];
-  onFoldersChange: (updater: (current: WorkoutTemplateFolder[]) => WorkoutTemplateFolder[]) => void;
   favorites: ReadonlySet<string>;
-  onToggleFavorite: (templateId: string) => void;
   onUsed: (templateId: string) => void;
   weekPlan: (athleteId: string) => WeekPlan | null | undefined;
   onNewWorkout: () => void;
@@ -62,6 +73,8 @@ export type AssignFlowProps = {
   onClose: () => void;
   /** `page`: the coach's שיבוץ tab, inside the app frame (no close; scheduling starts the next workout). */
   layout?: 'overlay' | 'page';
+  /** Opened from the Library (a workout: straight to step 2) or from a board day (one athlete on that day). */
+  preset?: AssignFlowPreset | null;
 };
 
 type Step = 1 | 2 | 3;
@@ -70,28 +83,39 @@ const NO_EVENTS: ReadonlyArray<CalendarEvent> = [];
 const NO_GHOSTS: ReadonlyMap<string, ReadonlyArray<AutofillSuggestion>> = new Map();
 
 export function AssignFlow({
-  owner, weekStart, today, onWeekChange, athletes, groups, assignments, events = NO_EVENTS, ghosts = NO_GHOSTS, onAssignmentsChange, templates, folders, onFoldersChange,
-  favorites, onToggleFavorite, onUsed, weekPlan, onNewWorkout, notify, onClose, layout = 'overlay',
+  owner, weekStart, today, onWeekChange, athletes, groups, assignments, events = NO_EVENTS, ghosts = NO_GHOSTS, onAssignmentsChange, templates, folders,
+  favorites, onUsed, weekPlan, onNewWorkout, notify, onClose, layout = 'overlay', preset = null,
 }: AssignFlowProps) {
-  const [step, setStep] = useState<Step>(1);
-  const [movedFolders, setMovedFolders] = useState<ReadonlyMap<string, string>>(new Map());
-  const [selectedId, setSelectedId] = useState('');
-  const [checked, setChecked] = useState<Set<string>>(() => new Set(athletes.map((athlete) => athlete.athleteId)));
+  const presetAthlete = preset?.athleteId && athletes.some((athlete) => athlete.athleteId === preset.athleteId) ? preset.athleteId : '';
+  const allAthletes = () => new Set(presetAthlete ? [presetAthlete] : athletes.map((athlete) => athlete.athleteId));
+  const [presetCell] = useState(() => (preset?.cellKey && !preset.templateId ? boardCellTemplate(preset.cellKey, owner) : null));
+  const [step, setStep] = useState<Step>(preset?.templateId || presetCell ? 2 : 1);
+  const [selectedId, setSelectedId] = useState(preset?.templateId || presetCell?.templateId || '');
+  // The open family and cell outlive "assign and continue", so the next workout starts where the last one was.
+  const [browse, setBrowse] = useState<BrowserSelection>(EMPTY_SELECTION);
+  const [cellWorkout, setCellWorkout] = useState<WorkoutTemplate | null>(presetCell);
+  const [created, setCreated] = useState<WorkoutTemplate[]>([]);
+  const [creating, setCreating] = useState(false);
+  const [checked, setChecked] = useState<Set<string>>(allAthletes);
   const [adjustments, setAdjustments] = useState<Map<string, AdjustmentFields>>(new Map());
-  const [dayForAll, setDayForAll] = useState('');
+  const [dayForAll, setDayForAll] = useState(preset?.date ?? '');
+  // The roster may arrive after the flow opens: start with everyone (or the board day's athlete) once it does.
+  const roster = athletes.length;
+  useEffect(() => {
+    if (roster > 0) setChecked((current) => (current.size === 0 ? allAthletes() : current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roster, presetAthlete]);
   const [overrides, setOverrides] = useState<Map<string, string>>(new Map());
   const [saving, setSaving] = useState(false);
   const [pending, setPending] = useState<PendingEntry[]>([]);
   const [sending, setSending] = useState(false);
 
-  const library = useMemo(
-    () => templates
-      .filter((template) => template.status !== 'archived')
-      .map((template) => (movedFolders.has(template.templateId) ? { ...template, folderId: movedFolders.get(template.templateId) } : template)),
-    [movedFolders, templates],
-  );
-  const template = library.find((item) => item.templateId === selectedId) ?? null;
-  const [history, setHistory] = useState<Array<{ templateId: string; scheduledDate: string; athleteCount: number }>>([]);
+  const library = useMemo(() => {
+    const known = new Set(templates.map((template) => template.templateId));
+    return [...templates, ...created.filter((template) => !known.has(template.templateId))].filter((template) => template.status !== 'archived');
+  }, [created, templates]);
+  const template = (cellWorkout && cellWorkout.templateId === selectedId ? cellWorkout : library.find((item) => item.templateId === selectedId)) ?? null;
+  const [history, setHistory] = useState<ScheduledHistoryItem[]>([]);
   useEffect(() => {
     let cancelled = false;
     getWorkoutTemplatesLastScheduled(owner.clubId)
@@ -99,11 +123,28 @@ export function AssignFlow({
       .catch(() => { /* The board's own week still fills "last scheduled". */ });
     return () => { cancelled = true; };
   }, [owner.clubId]);
-  const lastUse = useMemo(() => mergeLastUse(history, lastUseByTemplate(assignments)), [assignments, history]);
+  const usage = useMemo(() => templateUsage(history, lastUseByTemplate(assignments)), [assignments, history]);
   const reference = useMemo(() => referencePace(athletes), [athletes]);
+  const suggested = useMemo(() => {
+    const remaining = medianRemainingKm(athletes.map((athlete) => {
+      const week = weekPlan(athlete.athleteId);
+      return week ? { targetKm: week.targetKm, plannedKm: week.plannedQualityKm + week.plannedAutofillKm + week.unplannedKm } : null;
+    }));
+    return fitsThisWeek(library, remaining, usage, today);
+  }, [athletes, library, today, usage, weekPlan]);
 
-  // Another week: the days of the old one no longer apply.
-  useEffect(() => { setDayForAll(''); setOverrides(new Map()); }, [weekStart]);
+  // A Library workout that is no longer there (archived, deleted): back to choosing one.
+  useEffect(() => {
+    if (step !== 1 && selectedId && !template && templates.length > 0) setStep(1);
+  }, [selectedId, step, template, templates.length]);
+
+  // Another week: the days of the old one no longer apply (the board day it was opened from belongs to its own week).
+  const [firstWeek] = useState(weekStart);
+  useEffect(() => {
+    if (weekStart === firstWeek) return;
+    setDayForAll('');
+    setOverrides(new Map());
+  }, [firstWeek, weekStart]);
 
   const reviewAthletes = useMemo<ReviewAthlete[]>(() => athletes.map((athlete) => {
     const week = weekPlan(athlete.athleteId);
@@ -127,17 +168,111 @@ export function AssignFlow({
 
   const resetForNext = () => {
     setSelectedId('');
+    setCellWorkout(null);
     setAdjustments(new Map());
     setOverrides(new Map());
-    setDayForAll('');
-    setChecked(new Set(athletes.map((athlete) => athlete.athleteId)));
+    setDayForAll(presetAthlete ? preset?.date ?? '' : '');
+    setChecked(allAthletes());
     setStep(1);
+  };
+
+  // A matrix cell nobody saved yet: filed in its type's folder and kept in the flow's own list until the board reloads.
+  const createFromCell = async (choice: CellChoice): Promise<WorkoutTemplate | null> => {
+    if (!choice.family.form) return null;
+    setCreating(true);
+    try {
+      const saved = await createWorkoutTemplate({
+        ...owner,
+        clientRequestId: crypto.randomUUID(),
+        name: choice.cell.code,
+        code: choice.cell.code,
+        notes: '',
+        workoutType: choice.family.form.type,
+        folderId: typeFolderId(folders, choice.family.form.type),
+        steps: toPlanSteps(choice.cell.steps),
+      });
+      setCreated((current) => [...current, saved]);
+      return saved;
+    } catch (err) {
+      notify(t('Could not create the workout: {message}', { message: toApiError(err).message }), 'error');
+      return null;
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const assignCell = async (choice: CellChoice) => {
+    if (choice.template) {
+      pick(choice.template);
+      setCellWorkout(null);
+      setStep(2);
+      return;
+    }
+    if (choice.family.form?.boardOnly) {
+      const stand = cellTemplate(choice.family.form, choice.cell, owner);
+      setCellWorkout(stand);
+      pick(stand);
+      setStep(2);
+      return;
+    }
+    const saved = await createFromCell(choice);
+    if (!saved) return;
+    notify(t('{name} was added to the Library', { name: saved.name }), 'success');
+    pick(saved);
+    setCellWorkout(null);
+    setStep(2);
+  };
+
+  // Easy and recovery runs: one board run per athlete and day, through the week plan (they wait for Garmin like the rest).
+  const saveBoardRuns = async (targets: ReadonlyArray<CoachBoardAthlete>, andNext: boolean) => {
+    if (!template) return;
+    const shape = editableShape(template.steps);
+    const runs = boardRunsByAthlete(template, targets.map((athlete) => {
+      const fields = adjustments.get(athlete.athleteId);
+      const steps = fields ? applyAdjustment(template.steps, fields) : undefined;
+      return {
+        athleteId: athlete.athleteId,
+        date: dateOf(athlete.athleteId),
+        steps,
+        name: fields ? adjustedName(template.name, shape, fields) : undefined,
+        code: steps ? adjustedCode(template, steps) : undefined,
+      };
+    }));
+    setSaving(true);
+    try {
+      const response = await applyWeekAutofill({ ...owner, weekStart, athletes: [...runs.entries()].map(([athleteId, list]) => ({ athleteId, runs: list })) });
+      const items = response.items ?? [];
+      onAssignmentsChange((current) => {
+        const known = new Set(current.map((item) => item.assignedWorkoutId));
+        return [...current, ...items.filter((item) => !known.has(item.assignedWorkoutId))];
+      });
+      setPending((current) => [...current, ...items.map((item) => ({
+        assignedWorkoutId: item.assignedWorkoutId,
+        athleteId: item.athleteId,
+        athleteEmail: item.athleteEmail,
+        date: item.scheduledDate.slice(0, 10),
+        name: item.name,
+        weekStart,
+      }))]);
+      notify(tn(items.length, '{name} placed on the board for {count} athlete · waiting to be sent to Garmin', '{name} placed on the board for {count} athletes · waiting to be sent to Garmin', { name: template.name }), 'success');
+    } catch (err) {
+      notify(t('Could not schedule: {message}', { message: toApiError(err).message }), 'error');
+      return;
+    } finally {
+      setSaving(false);
+    }
+    if (andNext || layout === 'page') resetForNext();
+    else onClose();
   };
 
   const save = async (andNext: boolean) => {
     if (!template) return;
     const targets = chosen.filter((athlete) => dateOf(athlete.athleteId) >= today);
     if (targets.length === 0) return;
+    if (isCellTemplate(template)) {
+      await saveBoardRuns(targets, andNext);
+      return;
+    }
     const byDate = new Map<string, string[]>();
     targets.forEach((athlete) => {
       const date = dateOf(athlete.athleteId);
@@ -280,21 +415,27 @@ export function AssignFlow({
 
       <main className="g-af-body">
         {step === 1 ? (
-          <AssignFlowLibrary
-            owner={owner}
-            folders={folders}
-            onFoldersChange={onFoldersChange}
+          <FamilyBrowser
             templates={library}
-            onTemplateMoved={(templateId, folderId) => setMovedFolders((current) => new Map(current).set(templateId, folderId))}
-            lastUse={lastUse}
-            referencePace={reference}
+            folders={folders}
+            usage={usage}
             favorites={favorites}
-            onToggleFavorite={onToggleFavorite}
-            selectedId={selectedId}
-            onSelect={pick}
-            onContinue={(next) => { pick(next); setStep(2); }}
-            onNewWorkout={onNewWorkout}
-            notify={notify}
+            athletes={athletes}
+            referencePace={reference}
+            selection={browse}
+            onSelectionChange={setBrowse}
+            assignLabel={t('Continue')}
+            onAssign={(choice) => void assignCell(choice)}
+            onCreate={(choice) => void createFromCell(choice).then((saved) => {
+              if (saved) notify(t('{name} was added to the Library', { name: saved.name }), 'success');
+            })}
+            suggestedIds={suggested}
+            busy={creating}
+            actions={(
+              <button type="button" className="g-lf-chip" onClick={onNewWorkout} data-testid="assign-new-workout">
+                <Plus size={14} /> {t('New workout')}
+              </button>
+            )}
           />
         ) : null}
         {step === 2 && template ? (

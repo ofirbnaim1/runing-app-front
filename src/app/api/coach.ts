@@ -201,9 +201,12 @@ export async function getWorkoutTemplates(clubId: string) {
   return response.data;
 }
 
-/** When each Library workout was last scheduled in the club (last year), and for how many athletes that day. Not cached: it moves with every assignment. */
+/**
+ * When each Library workout was last scheduled in the club (last year) and for how many athletes that day, plus its uses
+ * (athlete-days) and distinct athletes over the last 90 days. Not cached: it moves with every assignment.
+ */
 export async function getWorkoutTemplatesLastScheduled(clubId: string) {
-  const response = await apiClient.get<{ items: Array<{ templateId: string; scheduledDate: string; athleteCount: number }> }>(
+  const response = await apiClient.get<{ items: Array<{ templateId: string; scheduledDate: string; athleteCount: number; useCount?: number; distinctAthletes?: number }> }>(
     '/api/coach/workout-templates/last-scheduled',
     { params: { clubId } },
   );

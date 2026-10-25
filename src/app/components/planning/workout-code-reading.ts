@@ -2,7 +2,7 @@
 // the code is aimed at. The line is derived from the code only; the coach never types it. Pure, no React.
 
 import { t, tk } from '../../i18n/i18n.ts';
-import { DEFAULT_WORKOUT_TYPE_PREFIX, LEGACY_TYPE_PREFIXES, PACE_ANCHORS, normalizeWorkoutType, type PaceAnchor, type WorkoutTypeValue } from './workout-code.ts';
+import { DEFAULT_WORKOUT_TYPE_PREFIX, LEGACY_TYPE_PREFIXES, NOMINAL_PACE_SECONDS, PACE_ANCHORS, normalizeWorkoutType, type PaceAnchor, type WorkoutTypeValue } from './workout-code.ts';
 
 const ANCHOR_PHRASES: Readonly<Record<PaceAnchor, string>> = {
   E: tk('easy'),
@@ -12,7 +12,9 @@ const ANCHOR_PHRASES: Readonly<Record<PaceAnchor, string>> = {
   T: tk('at threshold'),
   '10K': tk('at 10K pace'),
   '5K': tk('at 5K pace'),
+  I: tk('at interval pace'),
   '3K': tk('at 3K pace'),
+  R: tk('at repetition pace'),
   '1500': tk('at 1500 pace'),
 };
 
@@ -45,7 +47,8 @@ function splitCode(code: string | null | undefined): CodeParts | null {
   let anchor: PaceAnchor | null = null;
   const at = main.lastIndexOf('@');
   if (at > 0) {
-    const value = main.slice(at + 1);
+    // The adjustment after the anchor (T-5s, M95%) does not change what the code is aimed at.
+    const value = main.slice(at + 1).replace(/(?:[+-]\d+s|\d+%)$/, '');
     if (!ANCHOR_SET.has(value)) return null;
     anchor = value as PaceAnchor;
     main = main.slice(0, at);
@@ -53,10 +56,35 @@ function splitCode(code: string | null | undefined): CodeParts | null {
   return { prefix: parts[0].toUpperCase(), main, anchor, strides };
 }
 
-/** The race a code is aimed at (its anchor is 10K, 15K, HM or M), or null. */
+const RACE_KM: Readonly<Record<RaceTag, number>> = { '10K': 10, '15K': 15, HM: 21.1, M: 42.2 };
+
+/** One rep of a repeat block in km ("800" meters, "2K", "3m" at the anchor's pace); null when it cannot be read. */
+function repKm(main: string, anchor: PaceAnchor): number | null {
+  const times = main.indexOf('×');
+  if (times < 0) return null;
+  const rep = main.slice(times + 1).replace(/^\(/, '').split(/[+/)]/)[0].trim();
+  const km = /^(\d+(?:\.\d+)?)K$/i.exec(rep);
+  if (km) return Number(km[1]);
+  const meters = /^(\d+)$/.exec(rep);
+  if (meters) return Number(meters[1]) / 1000;
+  const minutes = /^(\d+(?:\.\d+)?)m$/.exec(rep);
+  if (minutes) return (Number(minutes[1]) * 60) / NOMINAL_PACE_SECONDS[anchor];
+  return null;
+}
+
+/**
+ * The race a code is aimed at (its anchor is 10K, 15K, HM or M), or null. Only race-specific work counts: a continuous
+ * block at that pace (16K@M, 18K›6K@M) or long reps, each at least a fifth of the race (5 km at most): 5×2K@10K is
+ * 10K work, 10×800@M is not marathon work.
+ */
 export function raceTagOfCode(code: string | null | undefined): RaceTag | null {
-  const anchor = splitCode(code)?.anchor;
-  return anchor && RACE_SET.has(anchor) ? (anchor as RaceTag) : null;
+  const parts = splitCode(code);
+  const anchor = parts?.anchor;
+  if (!parts || !anchor || !RACE_SET.has(anchor)) return null;
+  const race = anchor as RaceTag;
+  if (!parts.main.includes('×')) return race;
+  const rep = repKm(parts.main, anchor);
+  return rep != null && rep >= Math.min(RACE_KM[race] / 5, 5) - 1e-9 ? race : null;
 }
 
 /** The code without its total, and the total, so a narrow place can drop the total first. */

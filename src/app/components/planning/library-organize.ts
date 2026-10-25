@@ -1,5 +1,5 @@
 import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts.ts';
-import { generateWorkoutCode, normalizeCodeText, paceAnchorOf, type WorkoutTypeValue } from './workout-code.ts';
+import { REPETITION_PACE_ANCHORS, generateWorkoutCode, normalizeCodeText, paceAnchorOf, type WorkoutTypeValue } from './workout-code.ts';
 import { templateWorkoutType } from './workout-type-settings.ts';
 
 // "Organize the Library": every workout gets the current code (TYPE·main block@pace·total) as its name and is
@@ -34,7 +34,7 @@ function isRepetitionSession(template: WorkoutTemplate): boolean {
   const work = workSteps(template.steps ?? []);
   return work.length > 0 && work.every((step) => {
     const anchor = paceAnchorOf(step.plannedNotes);
-    return anchor === '3K' || anchor === '1500';
+    return anchor !== null && REPETITION_PACE_ANCHORS.has(anchor);
   });
 }
 

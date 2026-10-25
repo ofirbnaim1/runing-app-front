@@ -4,6 +4,7 @@ import { cn } from '../ui/utils';
 import { t, tn } from '../../i18n/i18n.ts';
 import { describeSegment, segmentSummaryLine } from './segment-details';
 import { formatDuration } from './workout-step-utils';
+import { nominalWorkoutMeters } from './workout-code';
 import { MAIN_REST_MIN_PX, MAIN_STEP_MIN_PX, MAIN_WORK_MIN_PX, STRIP_PX, abbreviateChapter, buildStructureChapters, compactExtent, isRestSegment, layoutStructure, type StructureChapter } from './structure-motif';
 import { formatPaceClock, formatPlannedDistance } from '../../utils/formatters';
 import {
@@ -345,6 +346,9 @@ type WorkoutSummaryPanelProps = {
 /** Builder "Summary" card: structure bar, planned distance / time, executed steps and hard share. */
 export function WorkoutSummaryPanel({ steps, children, className }: WorkoutSummaryPanelProps) {
   const summary = summarizeWorkoutStructure(steps);
+  // Distance matches the workout code: timed steps count at an estimated pace.
+  const meters = nominalWorkoutMeters(steps);
+  const estimated = summary.distancePartial || Math.round(meters) !== Math.round(summary.totalMeters);
   return (
     <section className={cn('g-card g-glass flex min-w-0 flex-col gap-4 p-[18px] lg:p-[22px]', className)} aria-label={t('Workout summary')}>
       <span className="g-label">{t('Summary')}</span>
@@ -352,9 +356,9 @@ export function WorkoutSummaryPanel({ steps, children, className }: WorkoutSumma
       <div className="grid grid-cols-2 gap-3">
         <SummaryStat
           label={t('Distance')}
-          value={summary.totalMeters > 0 ? (summary.totalMeters / 1000).toFixed(1) : '—'}
-          unit={summary.totalMeters > 0 ? t('km') : undefined}
-          approximate={summary.distancePartial}
+          value={meters > 0 ? (meters / 1000).toFixed(1) : '—'}
+          unit={meters > 0 ? t('km') : undefined}
+          approximate={estimated}
         />
         <SummaryStat label={t('Est. time')} value={formatDuration(summary.totalSeconds)} approximate={summary.timePartial} />
         <SummaryStat label={t('Steps')} value={String(summary.stepCount)} />
@@ -362,9 +366,8 @@ export function WorkoutSummaryPanel({ steps, children, className }: WorkoutSumma
       </div>
       {children}
       <p className="g-small g-muted m-0">
-        {summary.distancePartial || summary.timePartial
-          ? `${t('≈ means some steps have no pace yet, so they are left out of that total.')} `
-          : ''}
+        {estimated ? `${t('Timed steps count in the distance at an estimated pace, as in the workout code.')} ` : ''}
+        {summary.timePartial ? `${t('≈ means some steps have no pace yet, so they are left out of that total.')} ` : ''}
         {t("Totals use fixed distances and paces only. VDOT targets resolve to each athlete's training pace when scheduled.")}
       </p>
     </section>

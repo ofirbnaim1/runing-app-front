@@ -66,3 +66,35 @@ export function readLibraryAction(state: unknown): LibraryAction | null {
   if ((kind !== 'edit' && kind !== 'duplicate') || typeof templateId !== 'string' || !templateId) return null;
   return { kind, templateId };
 }
+
+export const ASSIGN_TEMPLATE_PARAM = 'template';
+export const ASSIGN_CELL_PARAM = 'cell';
+
+/**
+ * What the assign flow opens with: a Library workout (step 2, entry ב), a catalog cell (an easy or recovery run, a
+ * board run that is never saved in the Library) and/or one athlete on one day (entry ג).
+ */
+export type AssignFlowPreset = { templateId: string; cellKey: string; athleteId: string; date: string };
+
+/** "/planning/assign?week=…&template=…|cell=…&athleteId=…&date=…" with only the parts given. */
+export function buildAssignFlowPath(preset: { week?: string; templateId?: string; cellKey?: string; athleteId?: string; date?: string }): string {
+  const params = new URLSearchParams();
+  if (preset.week) params.set('week', preset.week);
+  if (preset.templateId) params.set(ASSIGN_TEMPLATE_PARAM, preset.templateId);
+  else if (preset.cellKey) params.set(ASSIGN_CELL_PARAM, preset.cellKey);
+  if (preset.athleteId) params.set(ASSIGN_ATHLETE_PARAM, preset.athleteId);
+  if (preset.date && /^\d{4}-\d{2}-\d{2}$/.test(preset.date)) params.set(ASSIGN_DATE_PARAM, preset.date);
+  const query = params.toString();
+  return query ? `${ASSIGN_PATH}?${query}` : ASSIGN_PATH;
+}
+
+export function readAssignFlowPreset(search: string | URLSearchParams): AssignFlowPreset | null {
+  const params = typeof search === 'string' ? new URLSearchParams(search) : search;
+  const preset = {
+    templateId: params.get(ASSIGN_TEMPLATE_PARAM)?.trim() || '',
+    cellKey: params.get(ASSIGN_CELL_PARAM)?.trim() || '',
+    athleteId: readAssignAthleteId(params),
+    date: readAssignDate(params),
+  };
+  return preset.templateId || preset.cellKey || preset.athleteId || preset.date ? preset : null;
+}

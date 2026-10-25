@@ -37,6 +37,8 @@ export default defineConfig({
         importScripts: ['push-sw.js'],
         // Static pages under /docs (e.g. the coach's workout-review spec) are not app routes.
         navigateFallbackDenylist: [/^\/docs\//],
+        // The app chunk passed workbox's 2 MiB default; keep it precached so the app still opens offline.
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
       includeAssets: ['favicon.ico', 'robots.txt', 'icons/apple-touch-icon.png'],
       manifest: {

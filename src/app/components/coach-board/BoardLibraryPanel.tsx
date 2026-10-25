@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
-import { Library, Sparkles, X } from 'lucide-react';
+import { Grid3x3, Library, Sparkles, X } from 'lucide-react';
 import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { GlassCard } from '../glass';
@@ -11,8 +11,9 @@ import { LibraryBrowser } from './LibraryBrowser';
 // The board's Library column (desktop): collapsed to a rail or open, resized by dragging its edge. The targets
 // picked on the board are the athletes every workout is computed for (board studio: targets first).
 // A "Suggestions" tab sits beside the Library (and on the rail): easy runs to fill the shown week's targets.
+// A "Families" tab holds the Library's families and matrix: a cell drags onto an athlete's day.
 
-export type SidePanelTab = 'library' | 'suggestions';
+export type SidePanelTab = 'library' | 'families' | 'suggestions';
 
 export function useLibraryLayout(defaultOpen: boolean) {
   const [layout, setLayoutState] = useState<LibraryLayout>(() => readLibraryLayout(defaultOpen));
@@ -46,6 +47,8 @@ type BoardLibraryPanelProps = {
   onRenameFolder?: (folderId: string, name: string) => Promise<boolean>;
   /** The suggestions tab (easy runs to fill the week's targets), with the count of athletes to review. */
   suggestions?: { count: number; content: ReactNode } | null;
+  /** The families tab (the matrix whose cells drag onto the board). */
+  families?: ReactNode;
   tab?: SidePanelTab;
   onTabChange?: (tab: SidePanelTab) => void;
 };
@@ -53,9 +56,11 @@ type BoardLibraryPanelProps = {
 export function BoardLibraryPanel({
   layout, onLayoutChange, targets, templates, folders, favorites, recent, onToggleFavorite, isDragging, onBeginDrag,
   onBrush, brushId, onOpenTemplate, onHoverTemplate, assignCount, onAssign, onEdit, onDuplicate, onRenameFolder,
-  suggestions = null, tab = 'library', onTabChange,
+  suggestions = null, families = null, tab = 'library', onTabChange,
 }: BoardLibraryPanelProps) {
-  const activeTab: SidePanelTab = suggestions ? tab : 'library';
+  const tabs: SidePanelTab[] = ['library', ...(families ? ['families' as const] : []), ...(suggestions ? ['suggestions' as const] : [])];
+  const activeTab: SidePanelTab = tabs.includes(tab) ? tab : 'library';
+  const tabLabel = (key: SidePanelTab) => (key === 'library' ? t('Library') : key === 'families' ? t('Families') : t('Suggestions'));
   const openTab = (next: SidePanelTab) => {
     onTabChange?.(next);
     if (!layout.open) onLayoutChange({ ...layout, open: true });
@@ -100,6 +105,19 @@ export function BoardLibraryPanel({
           <Library className="h-5 w-5" aria-hidden="true" />
           <span className="g-small [writing-mode:vertical-rl]">{t('Library')}</span>
         </button>
+        {families ? (
+          <button
+            type="button"
+            className={cn(railButton, 'border-t border-g-hair-soft')}
+            onClick={() => openTab('families')}
+            aria-label={t('Open the families')}
+            title={t('Families')}
+            data-testid="coach-board-families-rail"
+          >
+            <Grid3x3 className="h-5 w-5" aria-hidden="true" />
+            <span className="g-small [writing-mode:vertical-rl]">{t('Families')}</span>
+          </button>
+        ) : null}
         {suggestions ? (
           <button
             type="button"
@@ -151,9 +169,9 @@ export function BoardLibraryPanel({
         data-testid="library-resize-edge"
       />
       <div className="flex min-w-0 items-center gap-1">
-        {suggestions ? (
+        {tabs.length > 1 ? (
           <div className="g-seg min-w-0 flex-1" role="tablist" aria-label={t('Side panel')} data-testid="side-panel-tabs">
-            {(['library', 'suggestions'] as const).map((key) => (
+            {tabs.map((key) => (
               <button
                 key={key}
                 type="button"
@@ -163,8 +181,8 @@ export function BoardLibraryPanel({
                 onClick={() => onTabChange?.(key)}
                 data-tab={key}
               >
-                {key === 'library' ? t('Library') : t('Suggestions')}
-                {key === 'suggestions' && suggestions.count > 0 ? <span className="g-num opacity-80"> {suggestions.count}</span> : null}
+                {tabLabel(key)}
+                {key === 'suggestions' && suggestions && suggestions.count > 0 ? <span className="g-num opacity-80"> {suggestions.count}</span> : null}
               </button>
             ))}
           </div>
@@ -182,7 +200,7 @@ export function BoardLibraryPanel({
         </button>
       </div>
 
-      {activeTab === 'suggestions' && suggestions ? suggestions.content : (
+      {activeTab === 'suggestions' && suggestions ? suggestions.content : activeTab === 'families' && families ? families : (
       <>
       <p className="g-small g-muted m-0">{t('Open a workout to see how it is built; drag it onto a day, or press Enter to assign it to the picked days.')}</p>
 

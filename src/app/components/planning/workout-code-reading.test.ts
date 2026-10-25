@@ -37,11 +37,16 @@ test('the type comes from the workout when the coach changed the prefix; unknown
   assert.equal(describeWorkoutCode(''), '');
 });
 
-test('the race tag follows the anchor', () => {
+test('the race tag follows the anchor, only for a continuous block or long reps', () => {
   assert.equal(raceTagOfCode('INTV·5×(2K+90s)@10K'), '10K');
   assert.equal(raceTagOfCode('LONG·18K›6K@M·24K'), 'M');
+  assert.equal(raceTagOfCode('LONG·16K@M'), 'M');
+  assert.equal(raceTagOfCode('LONG·3×(5K+1K)@M'), 'M');
   assert.equal(raceTagOfCode('PROG·8K M›6K@HM'), 'HM');
-  assert.equal(raceTagOfCode('FRTK·6×(3m/1m)@15K'), '15K');
+  assert.equal(raceTagOfCode('TMPO·3×(15m+3m)@15K'), '15K');
+  assert.equal(raceTagOfCode('INTV·10×(800+60s)@M'), null);
+  assert.equal(raceTagOfCode('FRTK·6×(3m/1m)@15K'), null);
+  assert.equal(raceTagOfCode('INTV·8×(1K+60s)@10K'), null);
   assert.equal(raceTagOfCode('TMPO·25m@T'), null);
   assert.equal(raceTagOfCode('INTV·5×(1K+2m)@5K'), null);
   assert.equal(raceTagOfCode('EASY·8K+6 strides'), null);
