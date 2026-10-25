@@ -30,7 +30,7 @@ A failed test or build stops the deploy, so production never receives a broken b
 ## SPA routing and caching
 
 - Cloudflare Pages serves `index.html` for unknown paths when the build has no top-level `404.html`, so deep links such as `/workouts` work on refresh. Do not add a `/* /index.html 200` `_redirects` rule; Pages flags it as an infinite loop and ignores it.
-- `public/_headers` keeps `index.html`, `sw.js` and the manifest uncached and `assets/*` immutable. Cloudflare reads the same format Netlify did.
+- `public/_headers` keeps `index.html`, `sw.js` and the manifest uncached and `assets/*` immutable.
 
 ## Backend values that must match the frontend origin
 

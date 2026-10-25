@@ -76,5 +76,5 @@ There is currently no package script for linting or a standalone TypeScript type
 ## Documentation discipline
 
 - `docs/HANDOFF.md` records current repository state and known gaps; refresh it at meaningful handoffs.
-- `docs/frontend-integration.md`, `AUTH_FLOW.md`, `README.md`, and `NETLIFY_DEPLOY.md` (superseded by `CLOUDFLARE_DEPLOY.md`) contain useful history but may lag implementation. Verify claims against code and the backend.
+- `docs/frontend-integration.md`, `AUTH_FLOW.md` and `README.md` contain useful history but may lag implementation. Verify claims against code and the backend.
 - Never put secret values, access tokens, passwords, private URLs, or temporary credentials in documentation.
