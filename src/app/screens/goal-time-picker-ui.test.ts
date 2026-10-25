@@ -30,3 +30,14 @@ test('on touch the field opens the picker instead of the keyboard; with a mouse 
   for (const label of ["t('Hours')", "t('Minutes')", "t('Seconds')"]) assert.ok(field.includes(label), label);
   assert.match(field, /min-h|h-11/);
 });
+
+test('inside a sheet the wheels stay tappable, settle on the middle value, and the time never sits under Clear', () => {
+  const field = read('src/app/components/DurationField.tsx');
+  const dialog = read('src/app/components/calendar-events/CalendarEventDialog.tsx');
+  assert.match(field, /role="listbox"[\s\S]*data-vaul-no-drag=""/);
+  assert.match(field, /onScroll=\{settle\}/);
+  assert.match(field, /panelRef\.current\?\.scrollIntoView\(\{ block: 'nearest'/);
+  // A dir="ltr" input flips its logical paddings away from the timer and Clear overlays.
+  assert.doesNotMatch(field, /id=\{inputId\}\s+dir="ltr"/);
+  assert.match(dialog, /patch\(\{ distanceKm: choice \}\);[\s\S]{0,160}setOpenRow\(null\);/);
+});

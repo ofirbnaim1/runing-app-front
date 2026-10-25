@@ -284,6 +284,8 @@ export function CalendarEventDialog({
                   }
                   setOtherDistance(false);
                   patch({ distanceKm: choice });
+                  // A preset is the whole answer: fold the row so the rows below stop moving under the finger.
+                  setOpenRow(null);
                 }}
                 options={[...DISTANCE_PRESETS.map((value) => ({ value, label: value })), { value: OTHER_DISTANCE, label: t('Other') }]}
               />
