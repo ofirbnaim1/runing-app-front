@@ -141,6 +141,7 @@ function ConversationPanel({
         id={conversationRef.id}
         athleteEmail={conversationRef.athleteEmail}
         embedded
+        athleteName={item?.athleteName}
         onUnreadChange={(count) => { if (count === 0) onRead(); }}
         onSent={onSent}
       />

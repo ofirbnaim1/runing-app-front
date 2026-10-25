@@ -3,7 +3,7 @@
 // Shown on workout details (kind "activity") and scheduled workout details (kind "assignment").
 import { t } from '../../i18n/i18n.ts';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Check, MessageCircle, Pencil, RotateCw, Send, Trash2, X } from 'lucide-react';
+import { AlertCircle, Camera, Check, ImageOff, MessageCircle, Pencil, RotateCw, Send, Trash2, X } from 'lucide-react';
 import type { WorkoutThreadDto, WorkoutThreadKind } from '../../api/contracts';
 import {
   deleteWorkoutComment,
@@ -11,11 +11,13 @@ import {
   fetchWorkoutThread,
   markWorkoutThreadRead,
   postWorkoutComment,
+  uploadWorkoutCommentImage,
 } from '../../api/workout-threads';
 import { toApiError } from '../../api/client';
 import { GlassCard } from '../glass/GlassCard';
 import { GlassAvatar } from '../glass/GlassAvatar';
 import { cn } from '../ui/utils';
+import { AthleteScreenCapture, type CapturedScreenshot } from './AthleteScreenCapture';
 import {
   COACH_QUICK_REPLIES,
   COMMENT_MAX,
@@ -23,6 +25,7 @@ import {
   buildThreadRows,
   canEditComment,
   canSendComment,
+  commentImageState,
   discardOptimistic,
   editMinutesLeft,
   failOptimistic,
@@ -53,7 +56,64 @@ export type WorkoutThreadProps = {
   embedded?: boolean;
   /** A message of the viewer was saved. */
   onSent?: () => void;
+  /** Shown on the coach's screen capture; falls back to the email. */
+  athleteName?: string;
 };
+
+/** Full-screen view of a message's screenshot; tap anywhere or Esc closes it. */
+function ImageLightbox({ url, onClose }: { url: string; onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('Screenshot')}
+      className="fixed inset-0 z-[80] flex items-center justify-center bg-[rgba(4,6,10,0.88)] p-4 backdrop-blur-sm"
+      onClick={onClose}
+      data-testid="comment-image-lightbox"
+    >
+      <img src={url} alt={t('Screenshot')} className="max-h-full max-w-full rounded-[18px] object-contain" />
+      <button type="button" className="g-btn absolute end-4 top-[max(1rem,env(safe-area-inset-top))] h-11 w-11 justify-center p-0" aria-label={t('Close')} onClick={onClose}>
+        <X aria-hidden="true" className="h-5 w-5" />
+      </button>
+    </div>
+  );
+}
+
+/** The screenshot inside a bubble: a tappable thumbnail, or "Image expired" after 24 hours. */
+function CommentImage({ message, now }: { message: ThreadMessage; now: Date }) {
+  const [zoomed, setZoomed] = useState(false);
+  const state = commentImageState(message, now);
+  if (state.kind === 'none') return null;
+  if (state.kind === 'expired') {
+    return (
+      <span className="g-small inline-flex items-center gap-1.5 self-start rounded-[12px] border border-dashed border-current px-2.5 py-1.5 opacity-75" data-testid="comment-image-expired">
+        <ImageOff aria-hidden="true" className="h-3.5 w-3.5" />
+        {t('Image expired')}
+      </span>
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="block overflow-hidden rounded-[12px] border-0 bg-transparent p-0"
+        onClick={() => setZoomed(true)}
+        aria-label={t('Open the screenshot')}
+        data-testid="comment-image"
+      >
+        <img src={state.url} alt={t('Screenshot')} className="block max-h-72 w-auto max-w-full object-contain" loading="lazy" />
+      </button>
+      {zoomed ? <ImageLightbox url={state.url} onClose={() => setZoomed(false)} /> : null}
+    </>
+  );
+}
 
 /** One bubble. Pure presentation, so it can be rendered on its own. */
 export function CommentBubble({
@@ -78,6 +138,7 @@ export function CommentBubble({
   const failed = message.status === 'failed';
   const sending = message.status === 'sending';
   const editable = canEditComment(message, now);
+  const hasImage = Boolean(message.image || message.localImageUrl);
   return (
     <li
       className={cn('flex min-w-0 max-w-[92%] flex-col gap-1 sm:max-w-[80%]', mine ? 'self-end rtl:self-start' : 'self-start rtl:self-end')}
@@ -105,10 +166,12 @@ export function CommentBubble({
               : 'rounded-bl-[6px] bg-[rgba(255,255,255,0.15)] text-g-text shadow-[inset_0_0_0_1px_rgba(255,255,255,0.20)]',
           sending && 'opacity-70',
           failed && 'ring-2 ring-missed',
+          hasImage && 'flex flex-col gap-2 p-1.5',
         )}
         data-testid="comment-text"
       >
-        {message.text}
+        {hasImage ? <CommentImage message={message} now={now} /> : null}
+        {message.text ? <span className={cn(hasImage && 'px-2 pb-1')}>{message.text}</span> : null}
       </div>
       <div className={cn('flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1', mine && 'justify-end rtl:justify-start')}>
         {failed ? (
@@ -173,7 +236,7 @@ export function QuickReplies({ onPick, disabled }: { onPick: (text: string) => v
   );
 }
 
-export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, embedded = false, onSent }: WorkoutThreadProps) {
+export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, embedded = false, onSent, athleteName }: WorkoutThreadProps) {
   const isAthlete = viewer.role === 'athlete';
   const headingId = useId();
   const composerId = useId();
@@ -189,6 +252,10 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
   const [editError, setEditError] = useState('');
   const [editBusy, setEditBusy] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [attachment, setAttachment] = useState<CapturedScreenshot | null>(null);
+  // Screenshots of messages still sending (or failed), so a retry can upload them again.
+  const pendingImagesRef = useRef(new Map<string, Blob>());
   const [now, setNow] = useState(() => new Date());
   const listRef = useRef<HTMLUListElement | null>(null);
   const stickToBottomRef = useRef(true);
@@ -232,6 +299,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
     setUnreadCount(0);
     setDraft('');
     setEditingId(null);
+    setAttachment(null);
     void load(false);
   }, [activeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -261,8 +329,14 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
   const send = useCallback(async (clientId: string, text: string) => {
     const requested = activeKeyRef.current;
     try {
-      const saved = await postWorkoutComment(kind, id, athleteEmail, text);
+      const image = pendingImagesRef.current.get(clientId);
+      const imageKey = image ? await uploadWorkoutCommentImage(kind, id, athleteEmail, image) : undefined;
+      const saved = await postWorkoutComment(kind, id, athleteEmail, text, imageKey);
       if (activeKeyRef.current !== requested) return;
+      pendingImagesRef.current.delete(clientId);
+      const local = messagesRef.current.find((message) => message.clientId === clientId)?.localImageUrl;
+      // The server's copy replaces the local preview; release it once that has had time to load.
+      if (local) window.setTimeout(() => URL.revokeObjectURL(local), 60000);
       setMessages((current) => resolveOptimistic(current, clientId, saved));
       onSent?.();
     } catch (error) {
@@ -272,18 +346,21 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
   }, [athleteEmail, id, kind, onSent]);
 
   const submit = () => {
-    const result = validateComment(draft);
+    const result = validateComment(draft, Boolean(attachment));
     if (!result.ok) {
       setComposeError(result.error);
       return;
     }
     if (atCap) return;
     setComposeError('');
-    const optimistic = makeOptimisticMessage(result.text, viewer, new Date(), newClientId());
+    const clientId = newClientId();
+    if (attachment) pendingImagesRef.current.set(clientId, attachment.blob);
+    const optimistic = makeOptimisticMessage(result.text, viewer, new Date(), clientId, attachment?.previewUrl);
     stickToBottomRef.current = true;
     setMessages((current) => [...current, optimistic]);
     setDraft('');
-    void send(optimistic.clientId as string, result.text);
+    setAttachment(null);
+    void send(clientId, result.text);
   };
 
   const retry = (message: ThreadMessage) => {
@@ -300,7 +377,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
   };
 
   const saveEdit = async (message: ThreadMessage) => {
-    const result = validateComment(editDraft);
+    const result = validateComment(editDraft, Boolean(message.image));
     if (!result.ok) {
       setEditError(result.error);
       return;
@@ -407,7 +484,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
                       <p className="g-small g-muted m-0">{t('You can edit for {minutes} more min.', { minutes: Math.max(1, editMinutesLeft(message, now)) })}</p>
                       {editError ? <p role="alert" className="g-small m-0 text-missed">{editError}</p> : null}
                       <div className="flex flex-wrap gap-2">
-                        <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => void saveEdit(message)} disabled={editBusy || !canSendComment(editDraft)}>
+                        <button type="button" className="g-btn g-btn-accent g-btn-sm" onClick={() => void saveEdit(message)} disabled={editBusy || !canSendComment(editDraft, Boolean(message.image))}>
                           <Check aria-hidden="true" className="h-4 w-4" />
                           {t('Save changes')}
                         </button>
@@ -429,7 +506,11 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
                       showAuthor={showAuthor}
                       now={now}
                       onRetry={() => retry(message)}
-                      onDiscard={() => setMessages((current) => discardOptimistic(current, message.clientId as string))}
+                      onDiscard={() => {
+                        pendingImagesRef.current.delete(message.clientId as string);
+                        if (message.localImageUrl) URL.revokeObjectURL(message.localImageUrl);
+                        setMessages((current) => discardOptimistic(current, message.clientId as string));
+                      }}
                       onEdit={() => startEdit(message)}
                       onDelete={() => setConfirmDeleteId(message.id)}
                     />
@@ -448,8 +529,42 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
             data-testid="thread-composer"
           >
             {!isAthlete ? <QuickReplies onPick={(text) => { setDraft(text); setComposeError(''); }} disabled={atCap} /> : null}
+            {attachment ? (
+              <div className="flex min-w-0 items-center gap-3 rounded-[14px] border border-[var(--g-hair)] bg-[rgba(255,255,255,0.05)] p-2" data-testid="composer-attachment">
+                <img src={attachment.previewUrl} alt={t('Screenshot')} className="h-16 w-auto max-w-[6rem] rounded-[10px] object-cover" />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <span className="g-small font-semibold text-g-text">{t('Screenshot attached')}</span>
+                  <span className="g-small g-muted">{t('The athlete sees the image for 24 hours; the text stays.')}</span>
+                </div>
+                <button
+                  type="button"
+                  className="g-btn h-9 w-9 shrink-0 justify-center p-0"
+                  aria-label={t('Remove the screenshot')}
+                  onClick={() => {
+                    URL.revokeObjectURL(attachment.previewUrl);
+                    setAttachment(null);
+                  }}
+                  data-testid="composer-attachment-remove"
+                >
+                  <X aria-hidden="true" className="h-4 w-4" />
+                </button>
+              </div>
+            ) : null}
             <label className="sr-only" htmlFor={composerId}>{t('Write a message')}</label>
             <div className="flex min-w-0 items-end gap-2">
+              {!isAthlete ? (
+                <button
+                  type="button"
+                  className="g-btn h-11 w-11 shrink-0 justify-center p-0"
+                  onClick={() => setCaptureOpen(true)}
+                  disabled={atCap}
+                  aria-label={t("Capture the athlete's screen")}
+                  title={t("Capture the athlete's screen")}
+                  data-testid="composer-capture"
+                >
+                  <Camera aria-hidden="true" className="h-4 w-4" />
+                </button>
+              ) : null}
               <textarea
                 id={composerId}
                 rows={2}
@@ -473,7 +588,7 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
               <button
                 type="submit"
                 className="g-btn g-btn-accent h-11 w-11 shrink-0 justify-center p-0"
-                disabled={atCap || !canSendComment(draft)}
+                disabled={atCap || !canSendComment(draft, Boolean(attachment))}
                 aria-label={t('Send')}
               >
                 <Send aria-hidden="true" className="h-4 w-4 rtl:-scale-x-100" />
@@ -484,6 +599,21 @@ export function WorkoutThread({ kind, id, athleteEmail, viewer, onUnreadChange, 
               {nearLimit ? <span className="g-small g-muted shrink-0">{draft.length}/{COMMENT_MAX}</span> : null}
             </div>
           </form>
+          {!isAthlete ? (
+            <AthleteScreenCapture
+              open={captureOpen}
+              onOpenChange={setCaptureOpen}
+              athleteEmail={athleteEmail}
+              athleteName={athleteName || athleteEmail.split('@')[0]}
+              kind={kind}
+              id={id}
+              onAttach={(shot) => {
+                if (attachment) URL.revokeObjectURL(attachment.previewUrl);
+                setAttachment(shot);
+                setComposeError('');
+              }}
+            />
+          ) : null}
         </>
       )}
     </Shell>

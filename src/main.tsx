@@ -1,3 +1,5 @@
+  // First: the coach's athlete preview frame swaps localStorage before any module reads it.
+  import { isAthleteViewRealm } from "./app/preview/athleteViewRealm.ts";
   import { createRoot } from "react-dom/client";
   import App from "./app/App.tsx";
   import { appName } from "./app/brand.ts";
@@ -10,7 +12,11 @@
   applyDocumentLang();
   document.documentElement.classList.add("dark");
   document.body.classList.add("dark");
-  registerAppServiceWorker();
+  if (isAthleteViewRealm()) {
+    void import("./app/preview/captureScreen.ts").then((module) => module.exposeCaptureScreen());
+  } else {
+    registerAppServiceWorker();
+  }
 
   createRoot(document.getElementById("root")!).render(<App />);
   

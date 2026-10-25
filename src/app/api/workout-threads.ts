@@ -3,6 +3,7 @@ import type {
   CoachConversationsUnreadCountDto,
   CoachConversationsResponseDto,
   WorkoutCommentDto,
+  WorkoutCommentImageUploadUrlDto,
   WorkoutThreadDto,
   WorkoutThreadKind,
   WorkoutThreadUnreadDto,
@@ -20,9 +21,28 @@ export async function fetchWorkoutThread(kind: WorkoutThreadKind, id: string, at
   return response.data;
 }
 
-export async function postWorkoutComment(kind: WorkoutThreadKind, id: string, athleteEmail: string, text: string) {
-  const response = await apiClient.post<WorkoutCommentDto>(`${threadPath(kind, id)}/comments`, { text }, { params: { athleteEmail } });
+export async function postWorkoutComment(kind: WorkoutThreadKind, id: string, athleteEmail: string, text: string, imageKey?: string) {
+  const body = imageKey ? { text, imageKey } : { text };
+  const response = await apiClient.post<WorkoutCommentDto>(`${threadPath(kind, id)}/comments`, body, { params: { athleteEmail } });
   return response.data;
+}
+
+// Coach screenshot: get a presigned PUT, upload the bytes straight to storage, then post the comment with
+// the returned objectKey as imageKey.
+export async function createWorkoutCommentImageUploadUrl(kind: WorkoutThreadKind, id: string, athleteEmail: string, contentType: string) {
+  const response = await apiClient.post<WorkoutCommentImageUploadUrlDto>(
+    `${threadPath(kind, id)}/images/upload-url`,
+    { contentType },
+    { params: { athleteEmail } },
+  );
+  return response.data;
+}
+
+export async function uploadWorkoutCommentImage(kind: WorkoutThreadKind, id: string, athleteEmail: string, image: Blob) {
+  const target = await createWorkoutCommentImageUploadUrl(kind, id, athleteEmail, image.type);
+  const response = await fetch(target.uploadUrl, { method: 'PUT', headers: { 'Content-Type': target.contentType }, body: image });
+  if (!response.ok) throw new Error(`Image upload failed (${response.status}).`);
+  return target.objectKey;
 }
 
 export async function editWorkoutComment(kind: WorkoutThreadKind, id: string, athleteEmail: string, commentId: string, text: string) {
