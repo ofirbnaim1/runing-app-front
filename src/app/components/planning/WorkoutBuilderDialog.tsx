@@ -1,5 +1,5 @@
 import { AppSelect } from '../glass';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -16,6 +16,7 @@ import { blocksCode, blocksToSteps, defaultBlocks, stepsToBlocks, type WorkoutBl
 import { BuilderPaceContext, type BuilderPaceAthlete } from './builder-pace-preview';
 import { convertFixedPaces, hasFixedPace } from './convert-relative';
 import { RunAveragePace } from './RunAveragePace';
+import { describeWorkout, isSuggestedDescription } from './workout-description';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
 import { WORKOUT_TYPE_LABELS, customFolderOptions, type FolderOption } from './library-folders';
 import { generateWorkoutCode, workoutTypePrefix, type WorkoutTypeValue } from './workout-code';
@@ -145,9 +146,17 @@ export function WorkoutBuilderDialog({
   const blocks = stepsToBlocks(value.steps);
   const lockedCode = blocks ? blocksCode(value.workoutType, blocks) : '';
   const [confirmRebuild, setConfirmRebuild] = useState(false);
+  // The description is suggested from the structure until the coach writes their own text.
+  const suggestion = blocks ? describeWorkout(value.workoutType, blocks) : '';
+  const lastSuggestion = useRef(suggestion);
   useEffect(() => {
-    if (blocks && (value.code !== lockedCode || !value.codeManual)) onChange({ ...value, code: lockedCode, codeManual: true });
-  }, [blocks !== null, lockedCode, value.code, value.codeManual]);
+    const codeStale = blocks && (value.code !== lockedCode || !value.codeManual);
+    const describe = blocks && suggestion !== value.description && isSuggestedDescription(value.description, lastSuggestion.current);
+    lastSuggestion.current = suggestion;
+    if (codeStale || describe) {
+      onChange({ ...value, ...(codeStale ? { code: lockedCode, codeManual: true } : {}), ...(describe ? { description: suggestion } : {}) });
+    }
+  }, [blocks !== null, lockedCode, value.code, value.codeManual, suggestion]);
   const setBlocks = (next: WorkoutBlock[]) => {
     onChange({ ...value, steps: blocksToSteps(next), code: blocksCode(value.workoutType, next), codeManual: true });
   };

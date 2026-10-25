@@ -28,6 +28,7 @@ import { homeHe } from './home.ts';
 import { activityDetailsHe } from './activityDetails.ts';
 import { meHe } from './me.ts';
 import { todayHe } from './today.ts';
+import { workoutDescriptionHe } from './workout-description.ts';
 import { athleteViewHe } from './athleteView.ts';
 import { athletesScreenHe } from './athletesScreen.ts';
 import { weekAutofillHe } from './week-autofill.ts';
@@ -79,6 +80,7 @@ export const dictionaryParts: Record<string, Dictionary> = {
   boardStudio: boardStudioHe,
   assignFlow: assignFlowHe,
   libraryFamilies: libraryFamiliesHe,
+  workoutDescription: workoutDescriptionHe,
 };
 
 export const heDictionary: Dictionary = Object.assign({}, ...Object.values(dictionaryParts));
