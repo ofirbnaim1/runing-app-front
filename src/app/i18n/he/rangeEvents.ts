@@ -64,6 +64,9 @@ export const rangeEventsHe: Dictionary = {
   "The note can have up to {count} characters.": "ההערה יכולה להכיל עד {count} תווים.",
   "A span can cover at most {count} days.": "טווח יכול לכלול עד {count} ימים.",
   "Enter the distance in km, for example 21.1.": "הזינו מרחק בק״מ, למשל 21.1.",
+  "Pick the race distance.": "בחרו את מרחק המרוץ.",
+  "Pick a goal time.": "בחרו זמן מטרה.",
+  "Required": "חובה",
   "Enter the goal time as h:mm:ss or mm:ss.": "הזינו זמן מטרה בפורמט 1:45:00 או 45:00.",
 
   // Select days, move / delete a range

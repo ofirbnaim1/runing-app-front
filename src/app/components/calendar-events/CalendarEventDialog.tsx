@@ -28,6 +28,8 @@ import {
   buildEventInput,
   createEventForm,
   eventToForm,
+  missingEventFields,
+  raceGoalTimeRequired,
   validateEventForm,
   type EventForm,
 } from './calendar-events';
@@ -166,7 +168,10 @@ export function CalendarEventDialog({
     }
   });
 
-  const patch = (next: Partial<EventForm>) => setForm((current) => ({ ...current, ...next }));
+  const patch = (next: Partial<EventForm>) => {
+    setForm((current) => ({ ...current, ...next }));
+    setError('');
+  };
   const toggle = (row: RowKey) => setOpenRow((current) => (current === row ? null : row));
   const isRace = form.type === 'race';
   const title = suggested ? t('Race to approve') : editing ? (goalVariant ? t('Edit goal') : t('Edit event')) : goalSheet ? t('Add goal') : t('Add to calendar');
@@ -179,7 +184,8 @@ export function CalendarEventDialog({
       : t('Your coach sees it on your calendar. A race you add waits for your coach to confirm it.');
   const today = toLocalIsoDay();
   const distanceChoice = otherDistance ? OTHER_DISTANCE : isPreset(form.distanceKm) ? form.distanceKm.trim() : '';
-  const missingName = form.type !== 'unavailable' && !form.title.trim();
+  const missing = missingEventFields(form, isCoach);
+  const goalTimeRequired = raceGoalTimeRequired(form, isCoach);
 
   const footer = confirmDelete ? (
     <div className="flex w-full min-w-0 flex-col gap-2 rounded-g-md border border-missed/40 bg-missed/10 p-3" role="group" aria-label={t('Confirm delete')}>
@@ -194,13 +200,16 @@ export function CalendarEventDialog({
     </div>
   ) : (
     <>
-      {editing ? (
+      {/* A failed save says why right by the button: the sheet body may be scrolled away from its end. */}
+      {error ? (
+        <SheetFooterStatus tone="warn">{error}</SheetFooterStatus>
+      ) : editing ? (
         <button type="button" className="g-btn me-auto" onClick={() => setConfirmDelete(true)} disabled={saving}>
           <Trash2 aria-hidden="true" />
           {t('Delete')}
         </button>
-      ) : missingName ? (
-        <SheetFooterStatus tone="warn">{t('Missing: {field}', { field: t('Name') })}</SheetFooterStatus>
+      ) : missing.length ? (
+        <SheetFooterStatus tone="warn">{t('Missing: {field}', { field: missing.join(', ') })}</SheetFooterStatus>
       ) : null}
       <button type="button" className="g-btn" onClick={() => onOpenChange(false)} disabled={saving}>{t('Cancel')}</button>
       {suggested ? (
@@ -268,7 +277,7 @@ export function CalendarEventDialog({
             <GroupedRow
               label={t('Distance (km)')}
               value={form.distanceKm.trim()}
-              placeholder={t('Optional')}
+              placeholder={t('Required')}
               open={openRow === 'distance'}
               onToggle={() => toggle('distance')}
               data-testid="calendar-event-distance"
@@ -284,6 +293,8 @@ export function CalendarEventDialog({
                   }
                   setOtherDistance(false);
                   patch({ distanceKm: choice });
+                  // A preset is the whole answer: fold the row so the rows below stop moving under the finger.
+                  setOpenRow(null);
                 }}
                 options={[...DISTANCE_PRESETS.map((value) => ({ value, label: value })), { value: OTHER_DISTANCE, label: t('Other') }]}
               />
@@ -304,13 +315,13 @@ export function CalendarEventDialog({
             <GroupedRow
               label={t('Goal time')}
               value={form.goalTime.trim() ? <bdi dir="ltr">{form.goalTime.trim()}</bdi> : ''}
-              placeholder={t('Optional')}
+              placeholder={goalTimeRequired ? t('Required') : t('Optional')}
               hint={goalPaceHint(form.distanceKm, form.goalTime)}
               open={openRow === 'goalTime'}
               onToggle={() => toggle('goalTime')}
             >
               <DurationField
-                label={t('Goal time (optional)')}
+                label={goalTimeRequired ? t('Goal time') : t('Goal time (optional)')}
                 value={form.goalTime}
                 onChange={(goalTime) => patch({ goalTime })}
               />
@@ -375,7 +386,6 @@ export function CalendarEventDialog({
           </GroupedSection>
         ) : null}
 
-        {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
       </div>
     </BottomSheet>
   );

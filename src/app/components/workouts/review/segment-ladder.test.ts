@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -115,7 +116,7 @@ test('laps are numbered by km, a short remainder by its length', () => {
   assert.match(lapLabel(3, 500), /^500 /);
 });
 
-test('the folded card shows the one neutral summary line and no target', async () => {
+test('the card shows the one neutral summary line, without the target', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { SegmentsTable } = await server.ssrLoadModule('/src/app/components/workouts/review/ReviewCards.tsx');
@@ -129,10 +130,11 @@ test('the folded card shows the one neutral summary line and no target', async (
     assert.doesNotMatch(html, /10 ×/);
     assert.match(html, /5:38/);
     // With a warm-up around the work the title names the main part; the summary line no longer repeats it.
-    assert.match(html, /<span class="g-h3">(מקטעים חלק מרכזי|Segments, main part)<\/span>/);
+    assert.match(html, /<h2 id="review-segments-heading" class="g-h3 m-0">(מקטעים חלק מרכזי|Segments, main part)<\/h2>/);
     assert.doesNotMatch(html, /review-segments-summary"[^>]*>(חלק מרכזי|Main part)/);
-    assert.doesNotMatch(html, /5:35–5:45/);
-    const body = renderToStaticMarkup(createElement(SegmentsTable, { blocks, defaultOpen: true }));
+    const summaryLine = html.match(/data-testid="review-segments-summary">([^<]*)</)?.[1] ?? '';
+    assert.doesNotMatch(summaryLine, /5:35–5:45/);
+    const body = renderToStaticMarkup(createElement(SegmentsTable, { blocks }));
     assert.equal((body.match(/class="g-ladder-row g-ladder-rep/g) ?? []).length, 10);
     assert.match(body, /data-testid="review-segments-legend"/);
     assert.match(body, /data-testid="review-segments-ends"/);
@@ -143,14 +145,14 @@ test('the folded card shows the one neutral summary line and no target', async (
     assert.doesNotMatch(body, /<button[^>]*class="g-ladder-chev"/);
     assert.match(body, /<span class="g-ladder-label">מקטע<\/span>|<span class="g-ladder-label">Segment<\/span>/);
     const withRest = [blocks[1], block({ key: 'rest', stepIndex: 2, kind: 'recovery', repNumber: null, actualTimeSeconds: 60 }), blocks[2]];
-    const restBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: withRest, defaultOpen: true }));
+    const restBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: withRest }));
     assert.equal((restBody.match(/<button[^>]*class="g-ladder-chev"/g) ?? []).length, 1);
     // A set row shows only its length; its steps stay behind the chevron.
     const step = (stepIndex: number, minutes: number) => block({
       stepIndex, key: `t${stepIndex}`, plannedDistanceKm: null, plannedTimeSeconds: minutes * 60, splitLabel: `${minutes} min`,
       actualDistanceKm: minutes * 0.22, actualTimeSeconds: minutes * 60, repeat: { parentStepIndex: 10, iteration: 1, count: 1 },
     });
-    const setBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: [step(11, 2), step(12, 1), step(13, 1), step(14, 1)], defaultOpen: true }));
+    const setBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: [step(11, 2), step(12, 1), step(13, 1), step(14, 1)] }));
     assert.match(setBody, /class="g-ladder-label g-ladder-set-label"><bdi>5 /);
     assert.doesNotMatch(setBody, /class="g-ladder-set-parts"/);
     assert.doesNotMatch(setBody, /<bdi>2\+1\+1\+1<\/bdi>/);
@@ -213,4 +215,10 @@ test('running after the last plan lap becomes one row; laps before the end and s
   assert.equal(extraAfterWorkout({ groups, unassignedActualLaps: [] }), null);
   assert.equal(extraAfterWorkout({ groups: [], unassignedActualLaps: [lap(6, 3, 900, 150)] }), null);
   assert.equal(extraAfterWorkout(null), null);
+});
+
+test('the "Segments, main part" card is always open: no fold toggle', () => {
+  const source = readFileSync(new URL('./ReviewCards.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /review-segments-toggle|setCardOpen|cardOpen/);
+  assert.match(source, /<div id="review-segments-body"/);
 });

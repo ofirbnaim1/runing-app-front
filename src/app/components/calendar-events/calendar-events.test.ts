@@ -25,6 +25,7 @@ import {
   awayEventsOn,
   daysInSpan,
   validateEventForm,
+  missingEventFields,
 } from './calendar-events.ts';
 
 function event(overrides: Partial<CalendarEvent>): CalendarEvent {
@@ -129,6 +130,12 @@ test('the form: required fields, spans, race details', () => {
   assert.equal(validateEventForm(race, false), '');
   assert.match(validateEventForm({ ...race, distanceKm: 'abc' }, false), /distance in km/);
   assert.match(validateEventForm({ ...race, goalTime: '1h45' }, false), /goal time/);
+  // Distance and goal time are required for a race; a coach's club or group race needs only the distance.
+  assert.match(validateEventForm({ ...race, distanceKm: ' ' }, false), /race distance/);
+  assert.match(validateEventForm({ ...race, goalTime: '' }, false), /Pick a goal time/);
+  assert.deepEqual(missingEventFields({ ...race, title: '', distanceKm: '', goalTime: '' }, false), ['Name', 'Distance', 'Goal time']);
+  assert.deepEqual(missingEventFields({ ...race, goalTime: '' }, true), []);
+  assert.deepEqual(missingEventFields({ ...race, goalTime: '', audience: 'athlete', athleteId: 'a1' }, true), ['Goal time']);
   // The coach picks who it is for; athletes do not.
   assert.match(validateEventForm({ ...base, audience: 'athlete' }, true), /Choose an athlete/);
   assert.match(validateEventForm({ ...base, audience: 'group' }, true), /Choose a group/);
