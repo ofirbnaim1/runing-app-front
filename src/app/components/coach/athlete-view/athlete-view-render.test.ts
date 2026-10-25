@@ -134,3 +134,9 @@ test('the screen is split into the four tabs and remembers the tab in the URL', 
   // Nothing in the athlete's own screens shows the subscription.
   assert.doesNotMatch(read('src/app/screens/Me.tsx'), /PaymentPlanCard/);
 });
+
+test('"race to approve" opens on the profile tab, where the events card opens the suggested race', () => {
+  const view = read('src/app/screens/PlanningAthleteView.tsx');
+  assert.match(view, /searchParams\.get\('focus'\) === 'race' \? 'profile'/);
+  assert.match(view, /const profilePanel[\s\S]*openPendingRace=\{focusRace\}/);
+});
