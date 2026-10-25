@@ -16,6 +16,7 @@ function useKeyboardOpen(): boolean {
     const viewport = window.visualViewport ?? null;
     let tallest = viewport?.height ?? 0;
     let width = viewport?.width ?? 0;
+    let wasOpen = false;
     const sync = () => {
       if (viewport) {
         // A rotation or resize starts a new baseline; otherwise remember the tallest (keyboard closed) height.
@@ -24,7 +25,12 @@ function useKeyboardOpen(): boolean {
       }
       const active = document.activeElement;
       const fieldFocused = isKeyboardField(active) && Boolean(active?.isConnected);
-      setOpen(isKeyboardOpen(fieldFocused, viewport ? viewport.height : null, tallest));
+      const next = isKeyboardOpen(fieldFocused, viewport ? viewport.height : null, tallest);
+      // iOS can leave the page shifted after the keyboard closes: fixed bars sit mid-screen and taps land on
+      // the wrong element. Re-setting the scroll position puts the layout back under the finger.
+      if (viewport && !next && (wasOpen || viewport.offsetTop > 0)) window.scrollTo(window.scrollX, window.scrollY);
+      wasOpen = next;
+      setOpen(next);
     };
     const onFocusOut = () => window.setTimeout(sync, 0);
     sync();
