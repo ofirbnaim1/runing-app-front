@@ -59,7 +59,8 @@ test('the comparison selection lives in ?ids= with the legacy state as a fallbac
   assert.match(source, /useState<string\[\]>\(\(\) => resolveCompareIds\(location\.search, location\.state\)\)/);
   assert.match(source, /compareSearchFor\(selectedWorkoutIds, location\.search, requestedReferenceId\)/);
   assert.match(source, /\{ replace: true, state: withoutLegacySelection\(location\.state\) \}/);
-  assert.match(details, /navigate\(compareHref\(\[workout\.activityId\]\)\)/);
+  // Comparing starts from Progress only; the run page has no "Add to compare".
+  assert.doesNotMatch(details, /Add to compare/);
   assert.doesNotMatch(details, /state: \{ selectedWorkoutIds/);
 });
 

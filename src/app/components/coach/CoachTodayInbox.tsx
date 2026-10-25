@@ -129,7 +129,7 @@ function SwipeCard({ enabled, onSwipe, className, children, ...rest }: {
  * Coach morning inbox (A+): one card per athlete, in three tiers (urgent, important, for your
  * information), the most severe reason first with one action. ✓ / swipe / E marks the card handled
  * at once and offers Undo; a failed request brings it back with an error. "For your information"
- * folds into one line while something more pressing waits.
+ * is always open and its rows are plain lines, without the card.
  */
 export function CoachTodayInbox({
   needsAttention,
@@ -151,7 +151,6 @@ export function CoachTodayInbox({
   const [approvedNotice, setApprovedNotice] = useState('');
   const [toast, setToast] = useState<Toast | null>(null);
   const [showHandled, setShowHandled] = useState(false);
-  const [showInfo, setShowInfo] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const toastRef = useRef<HTMLDivElement>(null);
   // Requests for one row run in order (mark, then undo), and only the latest action may roll back.
@@ -180,8 +179,6 @@ export function CoachTodayInbox({
   useEffect(() => { onGroupsChange?.(groups); }, [groups, onGroupsChange]);
   const [busyProposal, setBusyProposal] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const pressing = groups.urgent.length + groups.important.length + (drafts ? 1 : 0);
-  const infoOpen = showInfo || pressing === 0;
 
   const closeToast = useCallback(() => {
     // Keep keyboard focus in the inbox when the toast that held it goes away.
@@ -367,7 +364,7 @@ export function CoachTodayInbox({
         key={card.key}
         enabled={closable.length > 0}
         onSwipe={() => markHandled(closable)}
-        className="g-cm-card"
+        className={card.severity === 'info' ? 'g-cm-card g-cm-plain' : 'g-cm-card'}
         data-today-row=""
         data-severity={card.severity}
         data-kind={first.kind}
@@ -441,22 +438,6 @@ export function CoachTodayInbox({
     const extra = severity === 'important' ? renderDrafts() : null;
     if (!cards.length && !extra) return null;
     const count = cards.length + (extra ? 1 : 0);
-    if (severity === 'info' && !infoOpen) {
-      return (
-        <button
-          key="info"
-          type="button"
-          className="g-cm-tier g-small g-sub min-h-11 self-start"
-          data-tier="info"
-          aria-expanded={false}
-          onClick={() => setShowInfo(true)}
-        >
-          <span className="g-cm-tier-dot" aria-hidden="true" />
-          {tn(count, '{count} for your information', '{count} for your information')}
-          <span className="g-link">{t('Show')}</span>
-        </button>
-      );
-    }
     return (
       <section key={severity} className="flex min-w-0 flex-col gap-2" aria-labelledby={`hub-tier-${severity}`}>
         <h3 className="g-cm-tier g-label" id={`hub-tier-${severity}`} data-tier={severity}>
@@ -464,7 +445,7 @@ export function CoachTodayInbox({
           {t(TIER_LABEL[severity])}
           <span className="g-num opacity-70" dir="ltr">{count}</span>
         </h3>
-        <ul className="m-0 flex min-w-0 list-none flex-col gap-2 p-0">
+        <ul className={cn('m-0 flex min-w-0 list-none flex-col p-0', severity === 'info' ? 'gap-0' : 'gap-2')}>
           {extra}
           {cards.map(renderCard)}
         </ul>

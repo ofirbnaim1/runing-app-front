@@ -210,10 +210,10 @@ export function DayFirstView({
                   </span>
                   <div className="flex min-w-0 max-w-[58%] shrink-0 flex-col items-end gap-1.5">
                     {athleteEvents.map((event) => (
-                      <CalendarEventChip key={event.eventId} event={event} today={today} compact onClick={onEventClick} />
+                      <CalendarEventChip key={event.eventId} event={event} today={today} onClick={onEventClick} />
                     ))}
                     {chips.map((chip, chipIndex) => (
-                      <div key={chip.id} className="flex min-w-0 items-center gap-1.5">
+                      <div key={chip.id} className="flex min-w-0 max-w-full items-center gap-1.5">
                         {chipIndex === chips.length - 1 ? <AddButton name={row.name} date={selectedDate} compact onAdd={() => onAdd(row.athleteId, selectedDate)} /> : null}
                         <DayChip
                           chip={chip}
@@ -302,7 +302,7 @@ function DayChip({
           className={`flex min-h-11 w-full min-w-0 flex-col items-end justify-center gap-0.5 rounded-g-md border border-g-hair bg-white/[0.04] px-3 py-1.5 text-end hover:border-g-hair-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-g-accent ${chip.pending ? 'animate-pulse' : ''}`}
           aria-label={t('{name}, {status}. Open actions', { name: chip.name, status: chip.statusLabel })}
         >
-          <span className="line-clamp-2 min-w-0 break-words t-small font-semibold leading-tight text-g-text">{chip.name}</span>
+          <span className="line-clamp-2 min-w-0 max-w-full [overflow-wrap:anywhere] t-small font-semibold leading-tight text-g-text">{chip.name}</span>
           <span className={`inline-flex min-w-0 items-center gap-1 t-caption font-medium ${TONE_TEXT[chip.tone]}`}>
             <span className={`h-2 w-2 shrink-0 rounded-full ${TONE_DOT[chip.tone]}`} aria-hidden="true" />
             <span className="truncate">{chip.statusLabel}</span>

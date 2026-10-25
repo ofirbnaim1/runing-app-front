@@ -97,6 +97,17 @@ input[data-date-input='true']::-webkit-date-and-time-value,
   }
 }
 
+/* Under a visible phone top bar (coach, or an athlete with a role label) the bar already holds the status bar /
+   notch, so a page's own safe-area top would leave an empty band. Keep only the page's breathing room. */
+@media (max-width: 1023px) {
+  .g-shell:has(> header.g-topbar.flex) .g-shell-main > :is(.pt-safe, [class*="pt-[calc(env(safe-area-inset-top)+1.5rem)]"]) {
+    padding-top: 1.5rem;
+  }
+  .g-shell:has(> header.g-topbar.flex) .g-shell-main > [class*="pt-[calc(env(safe-area-inset-top)+1rem)]"] {
+    padding-top: 1rem;
+  }
+}
+
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }

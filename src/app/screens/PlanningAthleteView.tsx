@@ -370,7 +370,10 @@ export function PlanningAthleteView() {
   const returnAfterRace = () => navigate(resolveBackNavigation(location.state, COACH_TODAY_ORIGIN).to);
   const [overviewMode] = useState<OverviewMode>(initialView.view);
   const [tab, setTab] = useState<AthleteViewTab>(() => (
-    searchParams.get('focus') === 'conversation' && !searchParams.get('tab') ? 'conversations' : readAthleteViewTab(searchParams.toString())
+    // "Race to approve" opens the race in the events card, which lives on the profile tab.
+    !searchParams.get('tab') && searchParams.get('focus') === 'conversation' ? 'conversations'
+      : !searchParams.get('tab') && searchParams.get('focus') === 'race' ? 'profile'
+        : readAthleteViewTab(searchParams.toString())
   ));
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
