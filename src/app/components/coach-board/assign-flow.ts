@@ -7,7 +7,7 @@ import { effectiveFolderId, UNFILED_FOLDER_ID, WORKOUT_TYPE_LABELS } from '../pl
 import { compactExtent, isStrideRepetition } from '../planning/structure-motif.ts';
 import { formatVdotTargetValue, MAX_VDOT_OFFSET_SECONDS, parseVdotTarget } from '../planning/vdot-targets.ts';
 import { templateWorkoutType } from '../planning/workout-type-settings.ts';
-import { generateWorkoutCode, normalizeCodeText, WORKOUT_TYPE_VALUES, type WorkoutTypeValue } from '../planning/workout-code.ts';
+import { anchorWorkoutKm, generateWorkoutCode, normalizeCodeText, WORKOUT_TYPE_VALUES, type WorkoutTypeValue } from '../planning/workout-code.ts';
 import { anchorPace, splitWorkoutParts, type AthletePaceContext } from './athlete-estimate.ts';
 import { isHardType } from './load-warnings.ts';
 import { addDays, isAutofillOrigin, isLiveAssignment, isLongAssignment } from './week-autofill.ts';
@@ -318,6 +318,17 @@ export function weekQuality(assignments: ReadonlyArray<WeekAssignment>, athleteI
 
 /** From this many quality workouts in the week the row warns (it stays checked; the coach decides). */
 export const QUALITY_WARN_COUNT = 3;
+
+/** Daniels: one session at threshold (T) pace stays within 10% of the week's volume. */
+export const THRESHOLD_SHARE_LIMIT = 0.1;
+
+/** The T km of this workout when it is more than 10% of the athlete's weekly target; null when it fits or there is no target. */
+export function thresholdOverLimit(steps: ReadonlyArray<WorkoutStep>, targetKm: number | null | undefined): { km: number; limitKm: number } | null {
+  if (!targetKm || targetKm <= 0) return null;
+  const km = Math.round(anchorWorkoutKm(steps, 'T') * 10) / 10;
+  const limitKm = Math.round(targetKm * THRESHOLD_SHARE_LIMIT * 10) / 10;
+  return km > limitKm ? { km, limitKm } : null;
+}
 
 // ---- Step 2: an athlete's own version (✎) --------------------------------------------------------------------
 

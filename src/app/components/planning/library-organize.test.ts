@@ -62,7 +62,7 @@ test('the plan renames to the new code and files into the type folder; tidy work
   const tempo = template({ name: 'THRS·3×(10m+2m)', workoutType: 'threshold', code: 'THRS·3×(10m+2m)', steps: [repeat(3, [minutes(10, 'vdot_threshold'), minutes(2, '', 'recover')])] });
   const freeText = template({ name: 'Intervals 1500*5', workoutType: 'intervals', code: 'INT · 5×(1.5K+90″)', folderId: 'old', steps: [repeat(5, [meters(1500, 'vdot_10k'), step({ stepType: 'recover', durationKind: 'time', durationValue: 90, durationUnit: 'seconds' })])] });
   const michigan = template({ name: 'INTV·MICHIGAN·12.8KM', workoutType: 'intervals', code: 'INTV·MICHIGAN·12.8KM', steps: [minutes(10, 'vdot_threshold')] });
-  const tidyCode = 'INTV·5×(1K+2m)@5K·~5.0KM';
+  const tidyCode = 'INTV·5×(1K+2m)@5K·~6.8KM';
   const tidy = template({ name: tidyCode, workoutType: 'intervals', code: tidyCode, folderId: 'f-int', steps: [repeat(5, [meters(1000, 'vdot_5k'), minutes(2, '', 'recover')])] });
   const folders = [{ folderId: 'f-int', name: 'folder:intervals' }];
   const rows = planLibraryOrganize([tempo, freeText, michigan, tidy], folders, folderNameOf);
@@ -70,13 +70,13 @@ test('the plan renames to the new code and files into the type folder; tidy work
   assert.deepEqual(rows.map((row) => row.template.templateId), [tempo.templateId, freeText.templateId, michigan.templateId]);
   const [r1, r2, r3] = rows;
   assert.equal(r1.type, 'tempo');
-  assert.equal(r1.code, 'TMPO·3×(10m+2m)@T');
-  assert.equal(r1.name, 'TMPO·3×(10m+2m)@T');
+  assert.equal(r1.code, 'TMPO·3×(10m+2m)@T·~8.0KM');
+  assert.equal(r1.name, 'TMPO·3×(10m+2m)@T·~8.0KM');
   assert.equal(r1.folderName, 'folder:tempo');
   assert.equal(r1.folderId, '');
   assert.deepEqual(r1.changes, { type: true, code: true, name: true, folder: true });
 
-  assert.equal(r2.code, 'INTV·5×(1.5K+90s)@10K·~7.5KM');
+  assert.equal(r2.code, 'INTV·5×(1.5K+90s)@10K·~8.9KM');
   assert.equal(r2.name, r2.code);
   assert.equal(r2.folderId, 'f-int');
 
@@ -109,5 +109,5 @@ test('marathon and half-marathon pace work becomes tempo, or a long run when it 
   assert.equal(organizedType(halfReps), 'tempo');
 
   const rows = planLibraryOrganize([tempoMp, longMp, halfReps], [], (type) => type);
-  assert.deepEqual(rows.map((row) => row.code), ['TMPO·16K@M·21.0KM', 'LONG·18K›6K@M·24.0KM', 'TMPO·2×(6K+3m)@HM·~17.0KM']);
+  assert.deepEqual(rows.map((row) => row.code), ['TMPO·16K@M·21.0KM', 'LONG·18K›6K@M·24.0KM', 'TMPO·2×(6K+3m)@HM·~18.1KM']);
 });

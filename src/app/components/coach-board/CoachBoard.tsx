@@ -15,9 +15,12 @@ import { formatDayLabel, shiftWeeks, startOfWeek } from '../planning/schedule-we
 import { countScheduledAthletes, filterRowsByName } from './day-first';
 import { t, tk, tn } from '../../i18n/i18n.ts';
 import {
+  applyWeekAutofill,
   assignPlannedWorkout,
   assignWorkoutTemplate,
   cancelAssignment,
+  createWorkoutTemplate,
+  getWorkoutTemplatesLastScheduled,
   returnAssignmentToDraft,
   getWorkoutTemplateFolders,
   renameWorkoutTemplateFolder,
@@ -59,7 +62,13 @@ import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
 import { BoardLibraryPanel, useLibraryLayout, type SidePanelTab } from './BoardLibraryPanel';
 import { SuggestionsPanel, useSuggestionCards } from './SuggestionsPanel';
 import { panelCount } from './suggestions-panel.ts';
-import { ASSIGN_PATH, LIBRARY_PATH, libraryActionState } from '../planning/assign-athlete-link';
+import { ASSIGN_PATH, LIBRARY_PATH, buildAssignFlowPath, libraryActionState, readAssignFlowPreset } from '../planning/assign-athlete-link';
+import { EMPTY_SELECTION, FamilyBrowser, type BrowserSelection } from '../planning/FamilyBrowser';
+import { CELL_DRAG_TYPE, TEMPLATE_DRAG_TYPE, type CellChoice } from '../planning/FamilyMatrixPane';
+import type { CatalogCell, CatalogForm } from '../planning/workout-catalog';
+import { toPlanSteps } from '../planning/workout-builder-state';
+import { lastUseByTemplate, referencePace } from './assign-flow';
+import { boardRunsByAthlete, catalogEntry, cellTemplate, templateUsage, typeFolderId, type ScheduledHistoryItem } from './assign-families';
 import { BoardFitLens, PlanTable, useLensSize, type LensPlanTable, type LensTable } from './BoardFitLens';
 import { NameColumnResizer, useNameColumnWidth } from './name-column';
 import { BoardCommandPalette } from './BoardCommandPalette';
@@ -215,6 +224,8 @@ export function CoachBoard({
   const { layout: libraryLayout, setLayout: setLibraryLayout } = useLibraryLayout(isDesktop);
   const libraryOpen = libraryLayout.open;
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
+  // The שיבוץ tab opened from the Library (a workout) or from a board day (an athlete and a day).
+  const [assignPreset] = useState(() => (assignPage ? readAssignFlowPreset(window.location.search) : null));
   const prefs = useLibraryPrefs();
   // S7-07 / S7-06: the picker sheet serves "+" in a cell (place) and the menu's "Replace".
   // Several selected cells take their workout from the command palette (board studio 4).
@@ -277,6 +288,28 @@ export function CoachBoard({
   const dismissToast = useCallback(() => setToast(null), []);
   const notifyFlow = useCallback((message: string, tone: 'success' | 'error') => showToast({ message, tone }), [showToast]);
   const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
+  // The families tab beside the board: the Library's families and matrix; a cell drags onto an athlete's day.
+  const [familySelection, setFamilySelection] = useState<BrowserSelection>(EMPTY_SELECTION);
+  const [cellCreated, setCellCreated] = useState<WorkoutTemplate[]>([]);
+  const [cellBusy, setCellBusy] = useState(false);
+  const [cellDropKey, setCellDropKey] = useState<string | null>(null);
+  // Right click on a day: "assign from the Library" opens the שיבוץ tab with that athlete and day.
+  const [cellMenu, setCellMenu] = useState<{ athleteId: string; date: string; x: number; y: number } | null>(null);
+  const [history, setHistory] = useState<ScheduledHistoryItem[]>([]);
+  useEffect(() => {
+    if (assignPage) return undefined;
+    let cancelled = false;
+    getWorkoutTemplatesLastScheduled(clubId)
+      .then((response) => { if (!cancelled) setHistory(response.items ?? []); })
+      .catch(() => { /* The families still show; only the usage line stays empty. */ });
+    return () => { cancelled = true; };
+  }, [assignPage, clubId]);
+  const familyTemplates = useMemo(() => {
+    const known = new Set(activeTemplates.map((template) => template.templateId));
+    return [...activeTemplates, ...cellCreated.filter((template) => !known.has(template.templateId))];
+  }, [activeTemplates, cellCreated]);
+  const familyUsage = useMemo(() => templateUsage(history, lastUseByTemplate(assignments)), [assignments, history]);
+  const familyReference = useMemo(() => referencePace(athletes), [athletes]);
   const autofill = useWeekAutofill({
     clubId, coachEmail, weekStart, today, rows: visibleRows, assignments, onAssignmentsChange, showToast, onReload, events,
   });
@@ -485,6 +518,95 @@ export function CoachBoard({
     }
     await placeTemplate({ templateId: result.templateId, name: payload.name, athleteId: result.athleteId, date: result.date });
   }, [assignments, autofill.moveSuggestion, clearSelection, selectionSkipped, onAssignmentsChange, owner, placeTemplate, scheduleBatch, selectedCells, selectionBatch, showToast, undoChange]);
+
+  // A matrix cell nobody saved yet: created in its type's folder, then scheduled like any Library workout.
+  const createCellWorkout = useCallback(async (form: CatalogForm, cell: CatalogCell): Promise<WorkoutTemplate | null> => {
+    setCellBusy(true);
+    try {
+      const saved = await createWorkoutTemplate({
+        ...owner,
+        clientRequestId: crypto.randomUUID(),
+        name: cell.code,
+        code: cell.code,
+        notes: '',
+        workoutType: form.type,
+        folderId: typeFolderId(folders, form.type),
+        steps: toPlanSteps(cell.steps),
+      });
+      setCellCreated((current) => [...current, saved]);
+      return saved;
+    } catch (err) {
+      showToast({ message: t('Could not create the workout: {message}', { message: toApiError(err).message }), tone: 'error' });
+      return null;
+    } finally {
+      setCellBusy(false);
+    }
+  }, [folders, owner, showToast]);
+
+  // Easy and recovery cells are board runs (the week plan), not Library workouts.
+  const placeCellRun = useCallback(async (form: CatalogForm, cell: CatalogCell, athleteId: string, date: string) => {
+    const stand = cellTemplate(form, cell, owner);
+    const runs = boardRunsByAthlete(stand, [{ athleteId, date }]);
+    try {
+      const response = await applyWeekAutofill({ ...owner, weekStart, athletes: [...runs.entries()].map(([id, list]) => ({ athleteId: id, runs: list })) });
+      const created = response.items ?? [];
+      onAssignmentsChange((current) => {
+        const known = new Set(current.map((item) => item.assignedWorkoutId));
+        return [...current, ...created.filter((item) => !known.has(item.assignedWorkoutId))];
+      });
+      const undo: BoardUndo = { kind: 'schedule', assignmentIds: created.map((item) => item.assignedWorkoutId), name: stand.name };
+      showToast({
+        message: t('{name} placed on the board for {athlete}', { name: stand.name, athlete: athleteName(athleteId) }),
+        tone: 'success',
+        onUndo: created.length > 0 ? () => void undoChange(undo) : undefined,
+      });
+    } catch (err) {
+      showToast({ message: t('Could not schedule {name}: {message}', { name: stand.name, message: toApiError(err).message }), tone: 'error' });
+    }
+  }, [athleteName, onAssignmentsChange, owner, showToast, undoChange, weekStart]);
+
+  // A matrix cell dropped on a day: its saved workout, a board run, or a new workout created on the way.
+  const dropCatalogCell = useCallback(async (cellKey: string, saved: string, athleteId: string, date: string) => {
+    const [templateId, name] = saved.split('\n');
+    if (templateId) {
+      await placeTemplate({ templateId, name: name || templateId, athleteId, date });
+      return;
+    }
+    const entry = catalogEntry(cellKey);
+    if (!entry) return;
+    if (entry.form.boardOnly) {
+      await placeCellRun(entry.form, entry.cell, athleteId, date);
+      return;
+    }
+    const created = await createCellWorkout(entry.form, entry.cell);
+    if (created) await placeTemplate({ templateId: created.templateId, name: created.name, athleteId, date });
+  }, [createCellWorkout, placeCellRun, placeTemplate]);
+
+  // "Assign to athletes" from the families tab: the שיבוץ tab opens on step 2 with this workout (this week).
+  const assignFromFamily = useCallback(async (choice: CellChoice) => {
+    if (choice.template) {
+      navigate(buildAssignFlowPath({ week: weekStart, templateId: choice.template.templateId }));
+      return;
+    }
+    const form = choice.family.form;
+    if (!form) return;
+    if (form.boardOnly) {
+      navigate(buildAssignFlowPath({ week: weekStart, cellKey: choice.cell.key }));
+      return;
+    }
+    const created = await createCellWorkout(form, choice.cell);
+    if (created) navigate(buildAssignFlowPath({ week: weekStart, templateId: created.templateId }));
+  }, [createCellWorkout, navigate, weekStart]);
+
+  useEffect(() => {
+    const clear = () => setCellDropKey(null);
+    window.addEventListener('dragend', clear);
+    window.addEventListener('drop', clear);
+    return () => {
+      window.removeEventListener('dragend', clear);
+      window.removeEventListener('drop', clear);
+    };
+  }, []);
 
   // S7-06: the menu of a workout on the board.
   const openAssignment = useCallback((assignment: AssignedWorkout) => {
@@ -1075,6 +1197,7 @@ export function CoachBoard({
   const assignFlow = (
     <AssignFlow
       layout="page"
+      preset={assignPreset}
       owner={owner}
       weekStart={weekStart}
       today={today}
@@ -1088,9 +1211,7 @@ export function CoachBoard({
       onAssignmentsChange={onAssignmentsChange}
       templates={templates}
       folders={folders}
-      onFoldersChange={setFolders}
       favorites={favoriteSet}
-      onToggleFavorite={prefs.toggleFavorite}
       onUsed={prefs.markUsed}
       weekPlan={weekPlanOf}
       onNewWorkout={() => navigate(LIBRARY_PATH, { state: withBackNavigation({}, { to: `${window.location.pathname}${window.location.search}`, label: t('Schedule a workout') }) })}
@@ -1292,8 +1413,8 @@ export function CoachBoard({
                       const ghostDragged = drag?.payload.kind === 'ghost' && drag.payload.athleteId === cell.athleteId && drag.payload.fromDate === cell.date;
                       const selected = selectedSet.has(key);
                       const echoItem = cell.chips.length === 0 ? shownEchoes.get(key) : undefined;
-                      const cellTone = hovered && preview
-                        ? (preview.valid ? 'bg-actual/10 ring-2 ring-inset ring-g-accent' : 'bg-missed/10 ring-2 ring-inset ring-missed/60')
+                      const cellTone = (hovered && preview) || cellDropKey === key
+                        ? (cellDropKey === key || preview?.valid ? 'bg-actual/10 ring-2 ring-inset ring-g-accent' : 'bg-missed/10 ring-2 ring-inset ring-missed/60')
                         : selected ? 'bg-g-accent/15 ring-2 ring-inset ring-g-accent/70' : '';
                       return (
                         <td
@@ -1301,6 +1422,29 @@ export function CoachBoard({
                           data-board-cell={key}
                           data-selected={selected || undefined}
                           onClick={(event) => selectCell(event, key)}
+                          onContextMenu={(event) => {
+                            // A workout's own right click opens its menu; anywhere else in the day offers the Library.
+                            if (event.defaultPrevented) return;
+                            event.preventDefault();
+                            setCellMenu({ athleteId: cell.athleteId, date: cell.date, x: event.clientX, y: event.clientY });
+                          }}
+                          onDragOver={(event) => {
+                            if (!event.dataTransfer.types.includes(CELL_DRAG_TYPE) || cell.date < today) return;
+                            event.preventDefault();
+                            event.dataTransfer.dropEffect = 'copy';
+                            if (cellDropKey !== key) setCellDropKey(key);
+                          }}
+                          onDragLeave={(event) => {
+                            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                            setCellDropKey((current) => (current === key ? null : current));
+                          }}
+                          onDrop={(event) => {
+                            const cellKey = event.dataTransfer.getData(CELL_DRAG_TYPE);
+                            if (!cellKey || cell.date < today) return;
+                            event.preventDefault();
+                            setCellDropKey(null);
+                            void dropCatalogCell(cellKey, event.dataTransfer.getData(TEMPLATE_DRAG_TYPE), cell.athleteId, cell.date);
+                          }}
                           className={`min-w-[5.5rem] border-t ${brush && cell.date >= today ? 'cursor-copy' : ''} border-s border-g-hair-soft p-1 align-top transition-colors ${cell.date === today ? 'bg-white/[0.03]' : ''} ${away ? 'bg-white/[0.05]' : ''} ${isDayInSelection(rangeSelection, cell.date) ? 'bg-g-accent/10' : ''} ${cellTone}`}
                         >
                           <div className="flex min-h-24 min-w-0 flex-col gap-1">
@@ -1491,6 +1635,32 @@ export function CoachBoard({
           onEdit={(template) => openInLibrary('edit', template)}
           onDuplicate={(template) => openInLibrary('duplicate', template)}
           onRenameFolder={renameFolder}
+          families={(
+            <div className="flex min-w-0 flex-col gap-2" data-testid="board-families">
+              <p className="g-small g-muted m-0">{t('Drag a cell onto an athlete\'s day. Double-click opens the athletes.')}</p>
+              <FamilyBrowser
+                compact
+                templates={familyTemplates}
+                folders={folders}
+                usage={familyUsage}
+                favorites={favoriteSet}
+                athletes={athletes}
+                referencePace={familyReference}
+                selection={familySelection}
+                onSelectionChange={setFamilySelection}
+                assignLabel={t('Assign to athletes')}
+                onAssign={(choice) => void assignFromFamily(choice)}
+                onCreate={(choice) => {
+                  if (!choice.family.form) return;
+                  void createCellWorkout(choice.family.form, choice.cell).then((saved) => {
+                    if (saved) showToast({ message: t('{name} was added to the Library', { name: saved.name }), tone: 'success' });
+                  });
+                }}
+                onDetails={(template) => openInLibrary('edit', template)}
+                busy={cellBusy}
+              />
+            </div>
+          )}
           suggestions={{
             count: suggestionCount,
             content: (
@@ -1694,6 +1864,26 @@ export function CoachBoard({
         assignments={assignments}
         notify={notifyFlow}
       />
+      {cellMenu ? (
+        <DropdownMenu open onOpenChange={(open) => { if (!open) setCellMenu(null); }}>
+          <DropdownMenuTrigger asChild>
+            <span aria-hidden="true" className="pointer-events-none fixed h-0 w-0" style={{ left: cellMenu.x, top: cellMenu.y }} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="min-w-[12rem]" data-testid="board-cell-menu">
+            <DropdownMenuItem
+              onSelect={() => navigate(buildAssignFlowPath({ week: weekStart, athleteId: cellMenu.athleteId, date: cellMenu.date }))}
+              data-testid="board-cell-assign-from-library"
+            >
+              <Library className="h-4 w-4" aria-hidden="true" /> {t('Assign from the Library')}
+            </DropdownMenuItem>
+            {cellMenu.date >= today ? (
+              <DropdownMenuItem onSelect={() => setPicker({ kind: 'place', athleteId: cellMenu.athleteId, date: cellMenu.date })}>
+                <Plus className="h-4 w-4" aria-hidden="true" /> {t('Schedule workout')}
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
       <BoardToast key={toast?.id ?? 0} toast={toast} onDismiss={dismissToast} />
     </section>
   );

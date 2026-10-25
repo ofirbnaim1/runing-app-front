@@ -62,37 +62,37 @@ test('intervals: a distance repeat shows the whole repetition and an exact total
   assert.equal(generateWorkoutCode('intervals', [km(1, 'warmup'), repeat(6, [meters(800), meters(200, 'recover')])]), 'INTV·6×(800+200)·7.0KM');
 });
 
-test('timed steps without a pace add no distance, so a fully timed workout has no total', () => {
-  assert.equal(generateWorkoutCode('tempo', [minutes(15, 'warmup'), repeat(3, [minutes(10), minutes(2, 'recover')])]), 'TMPO·3×(10m+2m)');
-  assert.equal(generateWorkoutCode('hills', [minutes(10, 'warmup'), repeat(8, [seconds(60), seconds(90, 'recover')])]), 'HILL·8×(60s+↓)');
+test('timed steps count at their nominal pace, so a fully timed workout has an estimated total', () => {
+  assert.equal(generateWorkoutCode('tempo', [minutes(15, 'warmup'), repeat(3, [minutes(10), minutes(2, 'recover')])]), 'TMPO·3×(10m+2m)·~9.3KM');
+  assert.equal(generateWorkoutCode('hills', [minutes(10, 'warmup'), repeat(8, [seconds(60), seconds(90, 'recover')])]), 'HILL·8×(60s+↓)·~5.5KM');
 });
 
 test('reps over a kilometre are written in K and a timed recovery joins the repetition', () => {
-  assert.equal(generateWorkoutCode('intervals', [repeat(3, [km(2), minutes(2, 'recover')])]), 'INTV·3×(2K+2m)·~6.0KM');
-  assert.equal(generateWorkoutCode('intervals', [repeat(3, [meters(1600), minutes(2, 'recover')])]), 'INTV·3×(1.6K+2m)·~4.8KM');
+  assert.equal(generateWorkoutCode('intervals', [repeat(3, [km(2), minutes(2, 'recover')])]), 'INTV·3×(2K+2m)·~7.1KM');
+  assert.equal(generateWorkoutCode('intervals', [repeat(3, [meters(1600), minutes(2, 'recover')])]), 'INTV·3×(1.6K+2m)·~5.9KM');
   assert.equal(generateWorkoutCode('intervals', [repeat(4, [meters(400), meters(200)])]), 'INTV·4×(400+200)·2.4KM');
 });
 
 test('a walking recovery gets W and a standing rest S', () => {
   const walk = step({ stepType: 'recover', durationKind: 'time', durationValue: 2, durationUnit: 'minutes', plannedNotes: 'walk' });
   const stand = step({ stepType: 'rest', durationKind: 'time', durationValue: 30, durationUnit: 'seconds' });
-  assert.equal(generateWorkoutCode('runwalk', [repeat(8, [minutes(1), walk])]), 'RNWK·8×(1m+2mW)·~1.6KM');
+  assert.equal(generateWorkoutCode('runwalk', [repeat(8, [minutes(1), walk])]), 'RNWK·8×(1m+2mW)·~3.1KM');
   assert.equal(generateWorkoutCode('intervals', [repeat(4, [meters(400), stand])]), 'INTV·4×(400+30sS)·~1.6KM');
 });
 
 test('without a repeat block: the running between warm-up and cool-down, then the total', () => {
   assert.equal(generateWorkoutCode('progression', [km(3), km(5), km(4)]), 'PROG·12K');
   assert.equal(generateWorkoutCode('long', [km(18)]), 'LONG·18K');
-  assert.equal(generateWorkoutCode('easy', [minutes(45)]), 'EASY·45m');
+  assert.equal(generateWorkoutCode('easy', [minutes(45)]), 'EASY·45m·~8.2KM');
   assert.equal(generateWorkoutCode('easy', [km(8.5)]), 'EASY·8.5K');
-  assert.equal(generateWorkoutCode('tempo', [minutes(10, 'warmup'), minutes(20), minutes(10, 'cooldown')]), 'TMPO·20m');
+  assert.equal(generateWorkoutCode('tempo', [minutes(10, 'warmup'), minutes(20), minutes(10, 'cooldown')]), 'TMPO·20m·~7.3KM');
   assert.equal(generateWorkoutCode('tempo', [km(2, 'warmup'), km(6), km(1, 'cooldown')]), 'TMPO·6K·9.0KM');
 });
 
 test('nested repeats multiply the counts; the biggest block wins', () => {
-  assert.equal(generateWorkoutCode('intervals', [repeat(3, [repeat(4, [meters(400), meters(200, 'recover')]), minutes(3, 'recover')])]), 'INTV·12×(400+200)·~7.2KM');
+  assert.equal(generateWorkoutCode('intervals', [repeat(3, [repeat(4, [meters(400), meters(200, 'recover')]), minutes(3, 'recover')])]), 'INTV·12×(400+200)·~8.8KM');
   const two = [repeat(2, [minutes(5), minutes(1, 'recover')]), repeat(6, [minutes(1), minutes(1, 'recover')])];
-  assert.equal(generateWorkoutCode('tempo', two), 'TMPO·2×(5m+1m)');
+  assert.equal(generateWorkoutCode('tempo', two), 'TMPO·2×(5m+1m)·~4.4KM');
 });
 
 test('empty or unmeasurable workouts give the bare prefix', () => {
@@ -141,7 +141,7 @@ test('an untyped or "other" workout takes its code prefix from its name', () => 
   assert.equal(generateWorkoutCode('', [km(6)], 'Fartlek'), 'FRTK·6K');
   assert.equal(generateWorkoutCode('', [km(6)], 'Recovery jog'), 'RCVR·6K');
   assert.equal(generateWorkoutCode('', [km(6)], 'בוחן 3000'), 'TEST·6K');
-  assert.equal(generateWorkoutCode('other', [repeat(5, [meters(1500), minutes(1.5, 'recover')])], 'Track'), 'INTV·5×(1.5K+90s)·~7.5KM');
+  assert.equal(generateWorkoutCode('other', [repeat(5, [meters(1500), minutes(1.5, 'recover')])], 'Track'), 'INTV·5×(1.5K+90s)·~8.9KM');
 });
 
 test('a specific chosen type always wins over the name', () => {
@@ -173,7 +173,7 @@ test('the coach edits a type prefix and the suggestion follows; clearing it rest
   const { setWorkoutTypePrefixOverrides } = await import('./workout-code.ts');
   try {
     setWorkoutTypePrefixOverrides({ intervals: 'SPD' });
-    assert.equal(generateWorkoutCode('intervals', [repeat(5, [meters(1500), seconds(90, 'recover')])]), 'SPD·5×(1.5K+90s)·~7.5KM');
+    assert.equal(generateWorkoutCode('intervals', [repeat(5, [meters(1500), seconds(90, 'recover')])]), 'SPD·5×(1.5K+90s)·~8.9KM');
     assert.equal(workoutTypePrefix('tempo'), 'TMPO');
   } finally {
     setWorkoutTypePrefixOverrides({});
@@ -181,7 +181,7 @@ test('the coach edits a type prefix and the suggestion follows; clearing it rest
   assert.equal(workoutTypePrefix('intervals'), 'INTV');
 });
 
-test('the total matches the Summary card: distances plus timed steps with a fixed pace', () => {
+test('the total is the nominal km: distances, timed steps at their pace (fixed or anchor), easy otherwise', () => {
   const paced = (value: number, pace: string) => step({ durationKind: 'time', durationValue: value, durationUnit: 'minutes', plannedNotes: pace });
   const vdotEasy = (value: number, stepType: string) => step({ stepType, durationKind: 'time', durationValue: value, durationUnit: 'minutes', plannedNotes: 'vdot_easy' });
   // The library workout from the report: 20' E, 2×(100+100), 2×(1K+60s), 2' E, 4×(400+60s+1K+60s+400+4'), 10' @3:50, 15' E.
@@ -194,8 +194,8 @@ test('the total matches the Summary card: distances plus timed steps with a fixe
     paced(10, '3:50'),
     vdotEasy(15, 'cooldown'),
   ];
-  assert.equal(generateWorkoutCode('intervals', steps), 'INTV·4×(400+60s+1K+60s+400+4m)·~12.2KM');
-  assert.equal(generateWorkoutCode('tempo', [minutes(10, 'warmup'), paced(20, '4:00'), minutes(10, 'cooldown')]), 'TMPO·20m·~5.0KM');
+  assert.equal(generateWorkoutCode('intervals', steps), 'INTV·4×(400+60s+1K+60s+400+4m)·~23.7KM');
+  assert.equal(generateWorkoutCode('tempo', [minutes(10, 'warmup'), paced(20, '4:00'), minutes(10, 'cooldown')]), 'TMPO·20m·~8.6KM');
 });
 test('liveWorkoutCode refreshes a generated code and keeps a hand-written one', () => {
   const steps = [minutes(15, 'warmup'), repeat(5, [meters(1500, 'interval'), seconds(90, 'recovery')]), km(2, 'cooldown')];
@@ -218,27 +218,31 @@ test('threshold is read as tempo: same prefix, and old THRS codes keep their tem
   assert.equal(normalizeWorkoutType('nope'), '');
   assert.equal(workoutTypePrefix('threshold'), 'TMPO');
   assert.equal(LEGACY_TYPE_PREFIXES.THRS, 'tempo');
-  assert.equal(generateWorkoutCode('threshold', [paced(minutes(25), 'vdot_threshold')]), 'TMPO·25m@T');
+  assert.equal(generateWorkoutCode('threshold', [paced(minutes(25), 'vdot_threshold')]), 'TMPO·25m@T·~5.8KM');
 });
 
 test('the anchor is the race pace the work steps share', () => {
   const reps = [minutes(15, 'warmup'), repeat(5, [paced(km(1), 'vdot_5k'), minutes(2, 'recover')]), minutes(10, 'cooldown')];
-  assert.equal(generateWorkoutCode('intervals', reps), 'INTV·5×(1K+2m)@5K·~5.0KM');
-  assert.equal(generateWorkoutCode('intervals', [repeat(4, [paced(meters(1500), 'vdot_10k-5s'), seconds(90, 'recover')])]), 'INTV·4×(1.5K+90s)@10K·~6.0KM');
-  assert.equal(generateWorkoutCode('repetitions', [repeat(8, [paced(meters(200), 'vdot_repetition'), meters(200, 'recover')])]), 'REPS·8×(200+200)@3K·3.2KM');
-  assert.equal(generateWorkoutCode('tempo', [repeat(2, [paced(km(6), 'half marathon pace'), minutes(3, 'recover')])]), 'TMPO·2×(6K+3m)@HM·~12.0KM');
+  assert.equal(generateWorkoutCode('intervals', reps), 'INTV·5×(1K+2m)@5K·~11.4KM');
+  assert.equal(generateWorkoutCode('intervals', [repeat(4, [paced(meters(1500), 'vdot_10k-5s'), seconds(90, 'recover')])]), 'INTV·4×(1.5K+90s)@10K-5s·~7.1KM');
+  assert.equal(generateWorkoutCode('tempo', [repeat(3, [paced(km(2), 'vdot_threshold@95%'), seconds(60, 'recover')])]), 'TMPO·3×(2K+60s)@T95%·~6.5KM');
+  assert.equal(generateWorkoutCode('repetitions', [repeat(8, [paced(meters(200), 'vdot_repetition'), meters(200, 'recover')])]), 'REPS·8×(200+200)@R·3.2KM');
+  assert.equal(generateWorkoutCode('intervals', [repeat(5, [paced(km(1), 'vdot_interval'), minutes(3, 'recover')])]), 'INTV·5×(1K+3m)@I·~7.7KM');
+  // A stored code with the anchor alone is still the generated one, so it moves to the adjusted form.
+  assert.equal(liveWorkoutCode({ code: 'INTV·4×(1.5K+90s)@10K·~7.1KM', workoutType: 'intervals', steps: [repeat(4, [paced(meters(1500), 'vdot_10k-5s'), seconds(90, 'recover')])] }), 'INTV·4×(1.5K+90s)@10K-5s·~7.1KM');
+  assert.equal(generateWorkoutCode('tempo', [repeat(2, [paced(km(6), 'half marathon pace'), minutes(3, 'recover')])]), 'TMPO·2×(6K+3m)@HM·~13.1KM');
   // Different paces inside the repetition, or an easy one, name no anchor.
-  assert.equal(generateWorkoutCode('intervals', [repeat(4, [paced(meters(400), 'vdot_5k'), paced(km(1), 'vdot_10k'), minutes(1, 'recover')])]), 'INTV·4×(400+1K+1m)·~5.6KM');
+  assert.equal(generateWorkoutCode('intervals', [repeat(4, [paced(meters(400), 'vdot_5k'), paced(km(1), 'vdot_10k'), minutes(1, 'recover')])]), 'INTV·4×(400+1K+1m)·~6.3KM');
   assert.equal(generateWorkoutCode('easy', [paced(km(8), 'vdot_easy')]), 'EASY·8K');
   assert.equal(generateWorkoutCode('tempo', [paced(minutes(25), '4:10')]), 'TMPO·25m·~6.0KM');
 });
 
 test('fartlek floats with /, hills jog down with ↓; walks and rests stay as they are', () => {
-  assert.equal(generateWorkoutCode('fartlek', [repeat(10, [minutes(1), minutes(1, 'recover')])]), 'FRTK·10×(1m/1m)');
-  assert.equal(generateWorkoutCode('fartlek', [repeat(8, [paced(minutes(2), 'vdot_10k'), minutes(1, 'recover')])]), 'FRTK·8×(2m/1m)@10K');
-  assert.equal(generateWorkoutCode('hills', [repeat(10, [seconds(60), seconds(90, 'recover')])]), 'HILL·10×(60s+↓)');
+  assert.equal(generateWorkoutCode('fartlek', [repeat(10, [minutes(1), minutes(1, 'recover')])]), 'FRTK·10×(1m/1m)·~3.6KM');
+  assert.equal(generateWorkoutCode('fartlek', [repeat(8, [paced(minutes(2), 'vdot_10k'), minutes(1, 'recover')])]), 'FRTK·8×(2m/1m)@10K·~5.3KM');
+  assert.equal(generateWorkoutCode('hills', [repeat(10, [seconds(60), seconds(90, 'recover')])]), 'HILL·10×(60s+↓)·~4.5KM');
   const walk = step({ stepType: 'recover', durationKind: 'time', durationValue: 2, durationUnit: 'minutes', plannedNotes: 'walk' });
-  assert.equal(generateWorkoutCode('hills', [repeat(8, [seconds(10), walk])]), 'HILL·8×(10s+2mW)·~1.6KM');
+  assert.equal(generateWorkoutCode('hills', [repeat(8, [seconds(10), walk])]), 'HILL·8×(10s+2mW)·~1.8KM');
 });
 
 test('a run whose pace changes is chained with ›; a progression names every pace', () => {
@@ -255,8 +259,8 @@ test('a run whose pace changes is chained with ›; a progression names every pa
 
 test('easy, long and recovery runs finish with their strides', () => {
   const strides = repeat(6, [meters(100), seconds(60, 'recover')]);
-  assert.equal(generateWorkoutCode('easy', [km(8), strides]), 'EASY·8K+6 strides·~8.6KM');
-  assert.equal(generateWorkoutCode('easy', [minutes(20), repeat(4, [seconds(20), seconds(40, 'recover')])]), 'EASY·20m+4 strides');
+  assert.equal(generateWorkoutCode('easy', [km(8), strides]), 'EASY·8K+6 strides·~9.7KM');
+  assert.equal(generateWorkoutCode('easy', [minutes(20), repeat(4, [seconds(20), seconds(40, 'recover')])]), 'EASY·20m+4 strides·~4.4KM');
   // Longer reps are not strides, and other types keep their repeat as the main block.
   assert.equal(generateWorkoutCode('easy', [km(5), repeat(4, [meters(400), meters(200, 'recover')])]), 'EASY·4×(400+200)·7.4KM');
   assert.equal(generateWorkoutCode('strides', [repeat(6, [meters(100), meters(100, 'recover')])]), 'STRD·6×(100+100)·1.2KM');
@@ -264,6 +268,6 @@ test('easy, long and recovery runs finish with their strides', () => {
 
 test('liveWorkoutCode moves codes from before the anchor and the merge to the new form', () => {
   const steps = [repeat(3, [paced(minutes(10), 'vdot_threshold'), minutes(2, 'recover')])];
-  assert.equal(liveWorkoutCode({ code: 'THRS·3×(10m+2m)', workoutType: 'threshold', steps }), 'TMPO·3×(10m+2m)@T');
-  assert.equal(liveWorkoutCode({ code: 'INTV·3×(10m+2m)', workoutType: 'intervals', steps }), 'INTV·3×(10m+2m)@T');
+  assert.equal(liveWorkoutCode({ code: 'THRS·3×(10m+2m)', workoutType: 'threshold', steps }), 'TMPO·3×(10m+2m)@T·~8.0KM');
+  assert.equal(liveWorkoutCode({ code: 'INTV·3×(10m+2m)', workoutType: 'intervals', steps }), 'INTV·3×(10m+2m)@T·~8.0KM');
 });
