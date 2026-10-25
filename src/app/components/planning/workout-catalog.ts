@@ -193,7 +193,7 @@ export function otherToken(axis: CatalogAxis, value: number, unit: 'm' | 'km' | 
 
 // ── Steps ───────────────────────────────────────────────────────────────────────────────────────────
 
-function measured(stepType: string, token: ParamToken, notes: string): WorkoutStep {
+export function measured(stepType: string, token: ParamToken, notes: string): WorkoutStep {
   const value = tokenNumber(token);
   const distance = tokenKind(token) === 'd';
   const minutes = !distance && value >= 60 && value % 60 === 0;
@@ -366,7 +366,7 @@ export function withDefaults(form: CatalogForm, params: CatalogParams = {}): Cat
 // ── Pace adjustment ─────────────────────────────────────────────────────────────────────────────────
 
 /** The parameter of the pace adjustment chip, offered on every shape that runs at an anchor. */
-export const OFFSET_KEY = 'off';
+export const OFFSET_KEY = 'adj';
 export const OFFSET_AXIS: CatalogAxis = {
   key: OFFSET_KEY,
   label: tk('Pace adjustment'),

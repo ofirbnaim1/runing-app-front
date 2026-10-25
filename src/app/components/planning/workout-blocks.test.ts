@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { catalogCell, formMatrix, stepsSignature } from './workout-catalog.ts';
+import { CATALOG_FORMS } from './workout-catalog-forms.ts';
+import {
+  anchorTarget,
+  blocksCode,
+  blocksToSteps,
+  blockWarnings,
+  defaultBlocks,
+  garminStepCount,
+  meters,
+  minutes,
+  NO_REST,
+  parseTarget,
+  stepsToBlocks,
+  type WorkoutBlock,
+} from './workout-blocks.ts';
+
+test('every catalog cell reads as blocks and builds back to the same steps', () => {
+  const failed: string[] = [];
+  CATALOG_FORMS.forEach((form) => {
+    [catalogCell(form), catalogCell(form, { adj: 'o-5' }), ...formMatrix(form).flat()].forEach((cell) => {
+      const blocks = stepsToBlocks(cell.steps);
+      if (!blocks || stepsSignature(blocksToSteps(blocks)) !== stepsSignature(cell.steps)) failed.push(cell.key);
+    });
+  });
+  assert.deepEqual(failed, []);
+});
+
+test('the default workout is a warm-up with Strides, 5 × 1000 @I and a cool-down', () => {
+  const blocks = defaultBlocks();
+  assert.equal(blocksCode('intervals', blocks), 'INTV·5×(1K+3m)@I·~14.3KM');
+  assert.deepEqual(blockWarnings(blocks), []);
+});
+
+test('targets: anchors with an adjustment, feel, effort words, heart rate and a fixed pace', () => {
+  assert.deepEqual(parseTarget('vdot_threshold-5s'), anchorTarget('T', -5));
+  assert.deepEqual(parseTarget('vdot_10k@95%'), anchorTarget('10K', 0, 95));
+  assert.deepEqual(parseTarget('לפי תחושה'), { kind: 'feel' });
+  assert.deepEqual(parseTarget('medium'), { kind: 'effort', effort: 'medium' });
+  assert.deepEqual(parseTarget('hr 145-155 bpm'), { kind: 'hr', text: 'hr 145-155 bpm' });
+  assert.deepEqual(parseTarget('hr 85%'), { kind: 'hr', text: 'hr 85%' });
+  assert.deepEqual(parseTarget('4:05'), { kind: 'pace', seconds: 245 });
+  assert.equal(parseTarget('something the coach typed'), null);
+});
+
+test('an open rep runs until the lap button and keeps its target', () => {
+  const blocks: WorkoutBlock[] = [{ kind: 'work', reps: 3, length: { kind: 'open' }, target: { kind: 'hr', text: 'hr 150 bpm' }, rest: { kind: 'stand', length: minutes(2) }, sets: 1, setRest: NO_REST }];
+  const steps = blocksToSteps(blocks);
+  const run = steps[0].children?.[0];
+  assert.equal(run?.advancementType, 'lap_button_press');
+  assert.equal(run?.plannedNotes, 'hr 150 bpm');
+  assert.equal(steps[0].children?.[1].stepType, 'rest');
+  assert.deepEqual(stepsToBlocks(steps), blocks);
+});
+
+test('sets of reps round-trip and the watch counts a repeat of repeats unrolled', () => {
+  const blocks: WorkoutBlock[] = [{ kind: 'work', reps: 4, length: meters(400), target: anchorTarget('I'), rest: { kind: 'jog', length: minutes(1) }, sets: 3, setRest: { kind: 'walk', length: minutes(3) } }];
+  const steps = blocksToSteps(blocks);
+  assert.deepEqual(stepsToBlocks(steps), blocks);
+  assert.equal(garminStepCount(steps), 3 * (1 + 2 + 1));
+});
+
+test('two quality blocks write both in the code; Daniels warns on too little rest', () => {
+  const blocks: WorkoutBlock[] = [
+    { kind: 'work', reps: 1, length: meters(2000), target: anchorTarget('T'), rest: { kind: 'jog', length: minutes(2) }, sets: 1, setRest: NO_REST },
+    { kind: 'work', reps: 4, length: meters(400), target: anchorTarget('3K'), rest: { kind: 'jog', length: { kind: 'time', seconds: 20 } }, sets: 1, setRest: NO_REST },
+  ];
+  assert.match(blocksCode('tempo', blocks), /^TMPO·2K@T\+4×\(400\+20s\)@R·/);
+  assert.equal(blockWarnings(blocks).length, 1);
+});
+
+test('steps the builder cannot show are an old structure', () => {
+  assert.equal(stepsToBlocks([{ stepKey: 'a', stepType: 'other', advancementType: 'automatic', durationKind: 'time', durationValue: 60, durationUnit: 'seconds', plannedNotes: '', repeatCount: null, children: [] }]), null);
+});
