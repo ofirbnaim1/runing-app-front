@@ -59,7 +59,7 @@ import { AppSelect, BottomSheet, GlassAvatar, GlassCard } from '../glass';
 import { BoardLibraryPanel, useLibraryLayout, type SidePanelTab } from './BoardLibraryPanel';
 import { SuggestionsPanel, useSuggestionCards } from './SuggestionsPanel';
 import { panelCount } from './suggestions-panel.ts';
-import { ASSIGN_PATH, LIBRARY_PATH, libraryActionState } from '../planning/assign-athlete-link';
+import { ASSIGN_PATH, LIBRARY_PATH, libraryActionState, readAssignFlowPreset } from '../planning/assign-athlete-link';
 import { BoardFitLens, PlanTable, useLensSize, type LensPlanTable, type LensTable } from './BoardFitLens';
 import { NameColumnResizer, useNameColumnWidth } from './name-column';
 import { BoardCommandPalette } from './BoardCommandPalette';
@@ -215,6 +215,8 @@ export function CoachBoard({
   const { layout: libraryLayout, setLayout: setLibraryLayout } = useLibraryLayout(isDesktop);
   const libraryOpen = libraryLayout.open;
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
+  // The שיבוץ tab opened from the Library (a workout) or from a board day (an athlete and a day).
+  const [assignPreset] = useState(() => (assignPage ? readAssignFlowPreset(window.location.search) : null));
   const prefs = useLibraryPrefs();
   // S7-07 / S7-06: the picker sheet serves "+" in a cell (place) and the menu's "Replace".
   // Several selected cells take their workout from the command palette (board studio 4).
@@ -1075,6 +1077,7 @@ export function CoachBoard({
   const assignFlow = (
     <AssignFlow
       layout="page"
+      preset={assignPreset}
       owner={owner}
       weekStart={weekStart}
       today={today}
@@ -1088,9 +1091,7 @@ export function CoachBoard({
       onAssignmentsChange={onAssignmentsChange}
       templates={templates}
       folders={folders}
-      onFoldersChange={setFolders}
       favorites={favoriteSet}
-      onToggleFavorite={prefs.toggleFavorite}
       onUsed={prefs.markUsed}
       weekPlan={weekPlanOf}
       onNewWorkout={() => navigate(LIBRARY_PATH, { state: withBackNavigation({}, { to: `${window.location.pathname}${window.location.search}`, label: t('Schedule a workout') }) })}

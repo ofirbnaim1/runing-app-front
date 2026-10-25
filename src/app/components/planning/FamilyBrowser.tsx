@@ -54,6 +54,8 @@ type Props = {
   /** Workouts that fit the open week (the "fits this week" row). */
   suggestedIds?: ReadonlySet<string>;
   busy?: boolean;
+  /** Buttons at the end of the toolbar (a new workout). */
+  actions?: ReactNode;
 };
 
 const ANCHORS = ['3K', '5K', '10K', 'T', 'HM', 'M'] as const;
@@ -79,7 +81,7 @@ function scopeFilter(scope: BrowserScope): Pick<FamilyFilter, 'type' | 'group'> 
 
 export function FamilyBrowser({
   templates, folders, usage, favorites, athletes, referencePace, selection, onSelectionChange, assignLabel, onAssign, onCreate,
-  onDetails, suggestedIds, busy,
+  onDetails, suggestedIds, busy, actions,
 }: Props) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<FamilySort>('usage');
@@ -217,6 +219,7 @@ export function FamilyBrowser({
               </button>
             ))}
           </div>
+          {actions ? <div className="g-lf-toolbar-end">{actions}</div> : null}
         </div>
         {filtersOpen ? (
           <div className="g-lf-filters" data-testid="family-filters">

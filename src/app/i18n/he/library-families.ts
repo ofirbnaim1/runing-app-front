@@ -551,4 +551,13 @@ export const libraryFamiliesHe: Dictionary = {
   "Unit": "יחידה",
   "Rep count": "חזרות",
   "Last scheduled": "שובץ",
+  "Could not create the workout: {message}": "יצירת האימון נכשלה: {message}",
+  "{name} was added to the Library": "{name} נוסף לספרייה",
+  "{name} placed on the board for {count} athletes · waiting to be sent to Garmin": {
+    one: "{name} נוסף ללוח לספורטאי אחד · ממתין לשליחה ל־Garmin",
+    other: "{name} נוסף ללוח ל־{count} ספורטאים · ממתין לשליחה ל־Garmin",
+  },
+  "Families": "משפחות",
+  "Library view": "תצוגת הספרייה",
+  "Assign to athletes": "שבץ לספורטאים",
 };

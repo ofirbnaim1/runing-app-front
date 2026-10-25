@@ -62,7 +62,12 @@ import { paceAthletesFrom } from '../components/planning/builder-pace-preview';
 import { countLibraryCleanup, LibraryCleanupSheet } from '../components/planning/LibraryCleanupSheet';
 import { LibraryOrganizeSheet } from '../components/planning/LibraryOrganizeSheet';
 import { planLibraryOrganize, type OrganizeRow } from '../components/planning/library-organize';
-import { findPreselectedAthlete, readAssignAthleteId, readAssignDate, readLibraryAction, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
+import { buildAssignFlowPath, findPreselectedAthlete, readAssignAthleteId, readAssignDate, readLibraryAction, wantsNewLibraryWorkout } from '../components/planning/assign-athlete-link';
+import { EMPTY_SELECTION, FamilyBrowser, type BrowserSelection } from '../components/planning/FamilyBrowser';
+import type { CellChoice } from '../components/planning/FamilyMatrixPane';
+import { useLibraryPrefs } from '../components/coach-board/useLibraryPrefs';
+import { referencePace } from '../components/coach-board/assign-flow';
+import { templateUsage, type ScheduledHistoryItem } from '../components/coach-board/assign-families';
 import { createClientId } from '../utils/clientId';
 import {
   createWorkoutTemplate,
@@ -74,6 +79,7 @@ import {
   getPlanningGroups,
   getWorkoutTemplateFolders,
   getWorkoutTemplates,
+  getWorkoutTemplatesLastScheduled,
   renameWorkoutTemplateFolder,
   updateWorkoutTemplate,
 } from '../api/coach';
@@ -109,6 +115,14 @@ const libraryTabOptions = (): ReadonlyArray<SegmentOption<LibraryTab>> => [
 
 type FolderDialogState = { mode: 'create' } | { mode: 'rename'; folder: WorkoutTemplateFolder };
 
+// Families (direction B) are how the Library is browsed; Folders keep moving, renaming and deleting by hand.
+type LibraryView = 'families' | 'folders';
+
+const libraryViewOptions = (): ReadonlyArray<SegmentOption<LibraryView>> => [
+  { value: 'families', label: t('Families') },
+  { value: 'folders', label: t('Folders') },
+];
+
 export function PlanningTemplates() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -117,9 +131,17 @@ export function PlanningTemplates() {
   const [tab, setTab] = useState<LibraryTab>(() => (new URLSearchParams(location.search).get('tab') === 'plans' ? 'plans' : 'workouts'));
   const [templates, setTemplates] = useState<WorkoutTemplate[]>([]);
   const [folders, setFolders] = useState<WorkoutTemplateFolder[]>([]);
+  const [view, setView] = useState<LibraryView>(() => (new URLSearchParams(location.search).get('view') === 'folders' ? 'folders' : 'families'));
+  const [browse, setBrowse] = useState<BrowserSelection>(EMPTY_SELECTION);
+  const [history, setHistory] = useState<ScheduledHistoryItem[]>([]);
+  const [cellBusy, setCellBusy] = useState(false);
+  const prefs = useLibraryPrefs();
+  const favoriteSet = useMemo(() => new Set(prefs.favorites), [prefs.favorites]);
   const [selectedFolder, setSelectedFolder] = useState(ALL_FOLDERS_ID);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
   const paceAthletes = useMemo(() => paceAthletesFrom(athletes, scheduleAthleteName), [athletes]);
+  const familyAthletes = useMemo(() => paceAthletes.map((athlete) => ({ pace: athlete.context })), [paceAthletes]);
+  const familyReference = useMemo(() => referencePace(familyAthletes), [familyAthletes]);
   const [groups, setGroups] = useState<AthleteGroup[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -289,6 +311,59 @@ export function PlanningTemplates() {
   const openSchedule = (template: WorkoutTemplate) => {
     setSavedTemplate(null);
     setScheduleTemplate(template);
+  };
+
+  // How often each workout was scheduled (90 days): the families' usage line, sort and "Recent".
+  useEffect(() => {
+    let cancelled = false;
+    getWorkoutTemplatesLastScheduled(clubId)
+      .then((response) => { if (!cancelled) setHistory(response.items ?? []); })
+      .catch(() => { /* The families still show; only the usage line stays empty. */ });
+    return () => { cancelled = true; };
+  }, [clubId]);
+  const usage = useMemo(() => templateUsage(history, new Map()), [history]);
+  const familyTemplates = useMemo(() => templates.filter((template) => template.status !== 'archived'), [templates]);
+
+  // A cell nobody saved yet, created in its type's folder exactly as the matrix shows it.
+  const createFromCell = async (choice: CellChoice): Promise<WorkoutTemplate | null> => {
+    const form = choice.family.form;
+    if (!form) return null;
+    setCellBusy(true);
+    setError('');
+    try {
+      const saved = await createWorkoutTemplate({
+        clubId,
+        coachEmail,
+        clientRequestId: createClientId(),
+        name: choice.cell.code,
+        code: choice.cell.code,
+        notes: '',
+        workoutType: form.type,
+        folderId: await typeFolderIdFor(form.type),
+        steps: toPlanSteps(choice.cell.steps),
+      });
+      await loadTemplates();
+      return saved;
+    } catch (err) {
+      setError(t('Could not create the workout: {message}', { message: toApiError(err).message }));
+      return null;
+    } finally {
+      setCellBusy(false);
+    }
+  };
+
+  // "Assign to athletes" (entry ב): the שיבוץ tab opens on step 2 with this workout; an easy or recovery cell goes as a board run.
+  const assignFromFamily = async (choice: CellChoice) => {
+    if (choice.template) {
+      navigate(buildAssignFlowPath({ templateId: choice.template.templateId }));
+      return;
+    }
+    if (choice.family.form?.boardOnly) {
+      navigate(buildAssignFlowPath({ cellKey: choice.cell.key }));
+      return;
+    }
+    const saved = await createFromCell(choice);
+    if (saved) navigate(buildAssignFlowPath({ templateId: saved.templateId }));
   };
 
   // A new workout with no folder chosen is filed in the folder of its type, created on first use.
@@ -628,6 +703,16 @@ export function PlanningTemplates() {
         className="g-seg-touch self-start"
       />
 
+      {tab === 'workouts' ? (
+        <SegmentedControl
+          ariaLabel={t('Library view')}
+          value={view}
+          onChange={setView}
+          options={libraryViewOptions()}
+          className="self-start"
+        />
+      ) : null}
+
       {tab === 'plans' ? (
         <TrainingPlansSection
           templates={templates}
@@ -636,6 +721,33 @@ export function PlanningTemplates() {
           groups={groups}
           onOpenWorkouts={() => setTab('workouts')}
         />
+      ) : view === 'families' ? (
+        loading && templates.length === 0 ? (
+          <GlassLoadingState label={t('Loading library workouts...')} />
+        ) : (
+          <FamilyBrowser
+            templates={familyTemplates}
+            folders={folders}
+            usage={usage}
+            favorites={favoriteSet}
+            athletes={familyAthletes}
+            referencePace={familyReference}
+            selection={browse}
+            onSelectionChange={setBrowse}
+            assignLabel={t('Assign to athletes')}
+            onAssign={(choice) => void assignFromFamily(choice)}
+            onCreate={(choice) => void createFromCell(choice).then((saved) => {
+              if (saved) setSuccess(t('{name} was added to the Library', { name: saved.name }));
+            })}
+            onDetails={openEdit}
+            busy={cellBusy}
+            actions={(
+              <button type="button" className="g-lf-chip" onClick={openCreate} data-testid="library-new-workout">
+                <Plus size={14} /> {t('New workout')}
+              </button>
+            )}
+          />
+        )
       ) : (
         <>
       <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-[15rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-5 lg:gap-y-3">

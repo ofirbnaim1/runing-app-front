@@ -109,6 +109,7 @@
   .g-lf-jump-cell { color: var(--g-accent-soft); }
   .g-lf-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
   .g-lf-toolbar-sep { width: 1px; height: 20px; background: var(--g-hair); margin: 0 4px; }
+  .g-lf-toolbar-end { margin-inline-start: auto; display: flex; gap: 6px; }
   .g-lf-filters {
     display: flex;
     flex-direction: column;
