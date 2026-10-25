@@ -137,7 +137,7 @@ function findCell(matrix: CatalogCell[][], cls: WorkoutClass): CatalogCell | nul
   for (const row of matrix) {
     for (const cell of row) {
       const own = cellClass(cell);
-      if (cellSignature(own) === cellSignature(cls) && sameVolume(own.mainKm, cls.mainKm)) return cell;
+      if (cellSignature(own) === cellSignature(cls) && own.anchor === cls.anchor && sameVolume(own.mainKm, cls.mainKm)) return cell;
     }
   }
   return null;
@@ -399,7 +399,7 @@ export function daysSince(date: string, today: Date): number {
   return Math.max(0, Math.round((Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.parse(`${date.slice(0, 10)}T00:00:00Z`)) / DAY_MS));
 }
 
-function familyMeasure(family: LibraryFamily): FamilyMeasure {
+export function familyMeasure(family: LibraryFamily): FamilyMeasure {
   if (family.rep.startsWith('d')) return 'distance';
   if (family.rep.startsWith('t')) return 'time';
   const kind = family.form?.rows.kind;
