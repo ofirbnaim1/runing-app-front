@@ -4,7 +4,7 @@ import type { AssignedWorkout, WorkoutStep, WorkoutTemplateFolder } from '../../
 import {
   adjustedName, applyAdjustment, assignParts, baseFields, chipTag, dayCheck, describeAdjustment, editableShape, explorerFolderOf, explorerFolders,
   fieldErrors, folderPath, formatPaceField, isFixedFolder, lastUseByTemplate, mainSets, mergeLastUse, paceTone, parsePaceInput, pendingSummary, recipeCard, rosterLines,
-  sortTemplates, weekQuality,
+  sortTemplates, thresholdOverLimit, weekQuality,
 } from './assign-flow.ts';
 
 let counter = 0;
@@ -325,4 +325,19 @@ test('pending and roster: counts across weeks, athlete lines by status', () => {
   ] as AssignedWorkout[];
   const lines = rosterLines([{ athleteId: 'a', name: 'A' }, { athleteId: 'b', name: 'B' }, { athleteId: 'c', name: 'C' }], items, '2026-10-25');
   assert.deepEqual(lines.map((line) => [line.runs, line.km, line.status]), [[2, 18, 'ready'], [1, 8, 'no_quality'], [0, 0, 'empty']]);
+});
+
+test('step 2 warns when the T km of the workout is over 10% of the weekly target (Daniels)', () => {
+  const tempo = [
+    step({ stepType: 'warmup', durationValue: 3, plannedNotes: 'vdot_easy' }),
+    step({ stepType: 'repeat', repeatCount: 3, durationValue: null as never, durationUnit: null as never, children: [
+      step({ durationValue: 2, plannedNotes: 'vdot_threshold' }),
+      step({ stepType: 'rest', durationKind: 'time', durationValue: 60, durationUnit: 'seconds' }),
+    ] }),
+    step({ stepType: 'cooldown', durationValue: 2, plannedNotes: 'vdot_easy' }),
+  ];
+  assert.deepEqual(thresholdOverLimit(tempo, 40), { km: 6, limitKm: 4 });
+  assert.equal(thresholdOverLimit(tempo, 60), null);
+  assert.equal(thresholdOverLimit(tempo, null), null);
+  assert.equal(thresholdOverLimit(intervals(), 20), null);
 });

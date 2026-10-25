@@ -25,6 +25,7 @@ import {
   paceTone,
   parsePaceInput,
   QUALITY_WARN_COUNT,
+  thresholdOverLimit,
   recipeCard,
   stepSize,
   stridesLine,
@@ -535,10 +536,12 @@ export function AssignFlowReview({
     const quality = athlete.quality;
     const heavy = quality.planned >= QUALITY_WARN_COUNT;
     const badge = fields ? describeAdjustment(shape, fields) : '';
+    const steps = fields ? applyAdjustment(template.steps, fields) : template.steps;
+    const threshold = thresholdOverLimit(steps, athlete.targetKm);
     return {
       athleteId: athlete.athleteId,
       name: athlete.name,
-      steps: fields ? applyAdjustment(template.steps, fields) : template.steps,
+      steps,
       pace: athlete.pace,
       off: !isChecked,
       chips: (
@@ -546,6 +549,11 @@ export function AssignFlowReview({
           {badge ? <span className="g-af-adjusted">{t('Adjusted')} · {badge}</span> : null}
           {heavy ? (
             <span className="g-af-warn-chip"><AlertTriangle size={12} />{tn(quality.planned, 'Already {count} quality workout this week', 'Already {count} quality workouts this week')}</span>
+          ) : null}
+          {threshold ? (
+            <span className="g-af-warn-chip" data-testid="assign-threshold-warning" title={t('Daniels: threshold pace up to 10% of the weekly volume')}>
+              <AlertTriangle size={12} />{t('T {km} km · over 10% of the week ({limit} km)', { km: ltr(String(threshold.km)), limit: ltr(String(threshold.limitKm)) })}
+            </span>
           ) : null}
         </>
       ),

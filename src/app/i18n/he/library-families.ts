@@ -560,4 +560,10 @@ export const libraryFamiliesHe: Dictionary = {
   "Families": "משפחות",
   "Library view": "תצוגת הספרייה",
   "Assign to athletes": "שבץ לספורטאים",
+  "Open the families": "פתיחת המשפחות",
+  "Drag a cell onto an athlete's day. Double-click opens the athletes.": "גררו תא ליום של ספורטאי/ת. לחיצה כפולה פותחת את הספורטאים.",
+  "Assign from the Library": "שבץ מהספרייה",
+  "{name} placed on the board for {athlete}": "{name} שובץ בלוח ל{athlete}",
+  "T {km} km · over 10% of the week ({limit} km)": "T {km} ק״מ · מעל 10% מהשבוע ({limit} ק״מ)",
+  "Daniels: threshold pace up to 10% of the weekly volume": "דניאלס: קצב סף עד 10% מהנפח השבועי",
 };

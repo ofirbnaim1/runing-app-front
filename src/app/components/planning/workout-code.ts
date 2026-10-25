@@ -470,6 +470,21 @@ export function nominalWorkoutMeters(steps: ReadonlyArray<WorkoutStep> | null | 
   return meters;
 }
 
+/** The km run at one race pace (T, M...): the steps whose target names that anchor, repeats counted. */
+export function anchorWorkoutKm(steps: ReadonlyArray<WorkoutStep> | null | undefined, anchor: PaceAnchor, multiplier = 1): number {
+  let meters = 0;
+  for (const step of steps ?? []) {
+    if (isRepeat(step)) {
+      meters += anchorWorkoutKm(step.children ?? [], anchor, multiplier * repeatCountOf(step)) * 1000;
+      continue;
+    }
+    if (paceAnchorOf(step.plannedNotes) !== anchor) continue;
+    const distance = stepMeters(step);
+    meters += (distance > 0 ? distance : (stepSeconds(step) / NOMINAL_PACE_SECONDS[anchor]) * 1000) * multiplier;
+  }
+  return meters / 1000;
+}
+
 /** The session in km (one decimal), the figure its code ends with. */
 export function nominalWorkoutKm(steps: ReadonlyArray<WorkoutStep> | null | undefined): number {
   return Math.round(nominalWorkoutMeters(steps) / 100) / 10;

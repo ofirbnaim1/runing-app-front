@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
-import { d, run as catalogRun } from '../planning/workout-catalog.ts';
-import { boardRunsByAthlete, cellTemplate, fitsThisWeek, isCellTemplate, medianRemainingKm, templateUsage, typeFolderId } from './assign-families.ts';
+import { cellKey, d, run as catalogRun } from '../planning/workout-catalog.ts';
+import { catalogForm } from '../planning/workout-catalog-forms.ts';
+import { boardCellTemplate, boardRunsByAthlete, catalogEntry, cellTemplate, fitsThisWeek, isCellTemplate, medianRemainingKm, templateUsage, typeFolderId } from './assign-families.ts';
 
 const run = (meters: number): WorkoutStep[] => [catalogRun(d(meters))];
 
@@ -45,4 +46,18 @@ test('fits this week: the median open km, quality workouts in range and not used
   const usage = new Map([['used', { date: '2026-10-20' }]]);
   assert.deepEqual([...fitsThisWeek(templates, 15, usage, '2026-10-25')], ['fit']);
   assert.equal(fitsThisWeek(templates, null, usage, '2026-10-25').size, 0);
+});
+
+test('a dragged cell key reads back as its form and cell; only easy cells are board runs', () => {
+  const easy = catalogForm('esy-dist');
+  const intervals = catalogForm('int-d400');
+  assert.ok(easy && intervals);
+  const easyEntry = catalogEntry(cellKey(easy, {}));
+  assert.equal(easyEntry?.form.id, 'esy-dist');
+  assert.ok(easyEntry?.cell.code);
+  assert.equal(catalogEntry(cellKey(intervals, {}))?.form.id, 'int-d400');
+  assert.equal(catalogEntry('nonsense'), null);
+  const owner = { clubId: 'c', coachEmail: 'x@y' };
+  assert.ok(boardCellTemplate(cellKey(easy, {}), owner));
+  assert.equal(boardCellTemplate(cellKey(intervals, {}), owner), null);
 });

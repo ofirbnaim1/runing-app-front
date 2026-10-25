@@ -55,6 +55,10 @@ test('the family browser: rail, cards, the open matrix with "Other", the recipe 
     assert.match(open, /2 identical workouts in this cell/);
     assert.match(open, /is-dup/);
     assert.match(open, /data-testid="family-assign"/);
+
+    const compact = renderToStaticMarkup(createElement(browser.FamilyBrowser, { ...base, compact: true, selection: { scope: 'all', familyKey, cellKey } }));
+    assert.match(compact, /class="g-lf[^"]*is-compact/);
+    assert.match(compact, /data-testid="family-pane"/);
   } finally {
     await server.close();
   }

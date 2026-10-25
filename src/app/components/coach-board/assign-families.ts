@@ -62,12 +62,18 @@ export function cellTemplate(form: Pick<CatalogForm, 'type'>, cell: Pick<Catalog
   } as WorkoutTemplate;
 }
 
-/** An easy or recovery cell from its key (the Library sends one to the assign flow); null for anything else. */
-export function boardCellTemplate(key: string, owner: { clubId: string; coachEmail: string }): WorkoutTemplate | null {
+/** The catalog form and cell behind a cell key (a matrix cell dragged onto the board); null when it is not one. */
+export function catalogEntry(key: string): { form: CatalogForm; cell: CatalogCell } | null {
   const parsed = parseCellKey(key);
   const form = parsed ? catalogForm(parsed.formId) : null;
-  if (!parsed || !form?.boardOnly) return null;
-  return cellTemplate(form, catalogCell(form, parsed.params), owner);
+  return parsed && form ? { form, cell: catalogCell(form, parsed.params) } : null;
+}
+
+/** An easy or recovery cell from its key (the Library sends one to the assign flow); null for anything else. */
+export function boardCellTemplate(key: string, owner: { clubId: string; coachEmail: string }): WorkoutTemplate | null {
+  const entry = catalogEntry(key);
+  if (!entry?.form.boardOnly) return null;
+  return cellTemplate(entry.form, entry.cell, owner);
 }
 
 /** The top-level folder of the cell's type, where a workout created from the matrix is filed ('' = unfiled). */

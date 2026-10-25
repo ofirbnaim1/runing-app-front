@@ -19,6 +19,8 @@ import { formTitle, tokenText, type CatalogAxis, type CatalogCell, type ParamTok
 // recipe with the club's pace range, and the actions. On a phone the same pane is a bottom sheet.
 
 export const CELL_DRAG_TYPE = 'application/x-rc-cell';
+/** Set beside the cell key when the cell is a saved workout (the board schedules that one). */
+export const TEMPLATE_DRAG_TYPE = 'application/x-rc-template';
 
 export type CellChoice = { family: LibraryFamily<WorkoutTemplate>; cell: CatalogCell; template: WorkoutTemplate | null };
 
@@ -64,6 +66,9 @@ export function FamilyMatrixPane({
   const choice = (state: FamilyCellState): CellChoice => ({ family, cell: state.cell, template: state.members[0]?.template ?? null });
   const onDrag = (event: DragEvent, state: FamilyCellState) => {
     event.dataTransfer.setData(CELL_DRAG_TYPE, state.cell.key);
+    const saved = state.members[0]?.template;
+    if (saved) event.dataTransfer.setData(TEMPLATE_DRAG_TYPE, `${saved.templateId}
+${saved.name}`);
     event.dataTransfer.setData('text/plain', state.cell.code);
     event.dataTransfer.effectAllowed = 'copy';
   };

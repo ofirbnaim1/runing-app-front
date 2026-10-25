@@ -468,3 +468,29 @@
     .g-lf-recipe .g-af-recipe-row, .g-lf-recipe .g-af-main-band { font-size: 14px; }
   }
 }
+
+/* The board's side panel: one column at any screen width; an open family takes the place of the grid. */
+@layer components {
+  .g-lf.is-compact, .g-lf.is-compact.has-pane { grid-template-columns: minmax(0, 1fr); font-size: 14px; gap: 10px; }
+  .g-lf.is-compact .g-lf-rail { position: static; flex-direction: row; overflow-x: auto; padding: 0 0 2px; border: 0; border-radius: 0; background: none; }
+  .g-lf.is-compact .g-lf-rail-type, .g-lf.is-compact .g-lf-rail-groups { display: contents; }
+  .g-lf.is-compact .g-lf-rail-sep { flex: 0 0 1px; height: auto; margin: 4px 2px; }
+  .g-lf.is-compact .g-lf-rail-item { border-radius: 999px; border: var(--g-tile-border); background: var(--g-tile-bg); font-size: 13px; }
+  .g-lf.is-compact .g-lf-rail-item.is-on { background: rgba(227, 160, 255, 0.16); }
+  .g-lf.is-compact .g-lf-grid, .g-lf.is-compact.has-pane .g-lf-grid { grid-template-columns: minmax(0, 1fr); }
+  .g-lf.is-compact.has-pane .g-lf-main { display: none; }
+  .g-lf.is-compact .g-lf-backdrop, .g-lf.is-compact .g-lf-sheet-grab { display: none; }
+  .g-lf.is-compact .g-lf-pane {
+    position: static;
+    inset: auto;
+    max-height: calc(100dvh - 16rem);
+    overflow-y: auto;
+    border-radius: 18px;
+    padding: 12px;
+    animation: none;
+    box-shadow: none;
+  }
+  .g-lf.is-compact .g-lf-actions { position: static; margin: 0; padding: 0; background: none; }
+  .g-lf.is-compact .g-lf-cell { height: 38px; font-size: 13px; }
+  .g-lf.is-compact .g-lf-cell[draggable='true'] { cursor: grab; }
+}

@@ -56,6 +56,8 @@ type Props = {
   busy?: boolean;
   /** Buttons at the end of the toolbar (a new workout). */
   actions?: ReactNode;
+  /** The board's side panel: one column, the matrix in place of the grid, and "/" left to the board. */
+  compact?: boolean;
 };
 
 const ANCHORS = ['3K', '5K', '10K', 'T', 'HM', 'M'] as const;
@@ -81,7 +83,7 @@ function scopeFilter(scope: BrowserScope): Pick<FamilyFilter, 'type' | 'group'> 
 
 export function FamilyBrowser({
   templates, folders, usage, favorites, athletes, referencePace, selection, onSelectionChange, assignLabel, onAssign, onCreate,
-  onDetails, suggestedIds, busy, actions,
+  onDetails, suggestedIds, busy, actions, compact = false,
 }: Props) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<FamilySort>('usage');
@@ -130,6 +132,7 @@ export function FamilyBrowser({
 
   // "/" puts the cursor in the search, as in the board.
   useEffect(() => {
+    if (compact) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== '/' || event.metaKey || event.ctrlKey) return;
       const target = event.target as HTMLElement | null;
@@ -139,7 +142,7 @@ export function FamilyBrowser({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [compact]);
 
   const open = families.find((family) => family.key === selection.familyKey) ?? null;
   const select = (next: Partial<BrowserSelection>) => onSelectionChange({ ...selection, ...next });
@@ -154,7 +157,7 @@ export function FamilyBrowser({
   };
 
   return (
-    <div className={cn('g-lf', open && 'has-pane')} data-testid="family-browser">
+    <div className={cn('g-lf', open && 'has-pane', compact && 'is-compact')} data-testid="family-browser">
       <nav className="g-lf-rail" aria-label={t('Library tree')}>
         <RailItem on={scope === 'all'} icon={<Layers size={15} />} label={t('All workouts')} count={saved.reduce((sum, family) => sum + family.members.length + family.combined.length, 0)} onClick={() => select({ scope: 'all' })} />
         <RailItem on={scope === 'mine'} icon={<Star size={15} />} label={t('Mine')} count={favorites.size} onClick={() => select({ scope: 'mine' })} />
