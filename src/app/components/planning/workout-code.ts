@@ -23,7 +23,6 @@
 // The type prefixes are fixed identifiers (never translated), like the type values themselves.
 
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
-import { calculateSmartWorkoutTotals } from './workout-step-utils.ts';
 
 /** The types offered for new workouts, in the order of the pickers and chips. */
 export const WORKOUT_TYPE_VALUES = [
@@ -426,6 +425,57 @@ function mainBlockOfPlainRun(steps: ReadonlyArray<WorkoutStep>, type: WorkoutTyp
 }
 
 /**
+ * Nominal seconds per km of each race pace, for a club-wide km figure that does not depend on one athlete:
+ * the same table the Library names use. A timed step at an anchor counts its time at that pace.
+ */
+export const NOMINAL_PACE_SECONDS: Readonly<Record<PaceAnchor, number>> = {
+  E: 330,
+  M: 290,
+  HM: 275,
+  '15K': 265,
+  T: 260,
+  '10K': 250,
+  '5K': 240,
+  '3K': 225,
+  '1500': 215,
+};
+const NOMINAL_WALK_SECONDS = 600;
+
+function nominalPaceOf(step: WorkoutStep): number {
+  const notes = (step.plannedNotes || '').trim();
+  const fixed = notes.match(/^(\d{1,2}):([0-5]\d)(?:\s*\/km)?$/i);
+  if (fixed) return Number(fixed[1]) * 60 + Number(fixed[2]);
+  if (isWalk(step)) return NOMINAL_WALK_SECONDS;
+  const anchor = paceAnchorOf(notes);
+  if (anchor) return NOMINAL_PACE_SECONDS[anchor];
+  // A vdot target with no race anchor of its own (interval, repetition) is mapped above; anything else runs easy.
+  return NOMINAL_PACE_SECONDS.E;
+}
+
+/** The session's meters: distances as written, timed running at its nominal pace, a standing rest as nothing. */
+export function nominalWorkoutMeters(steps: ReadonlyArray<WorkoutStep> | null | undefined, multiplier = 1): number {
+  let meters = 0;
+  for (const step of steps ?? []) {
+    if (isRepeat(step)) {
+      meters += nominalWorkoutMeters(step.children ?? [], multiplier * repeatCountOf(step));
+      continue;
+    }
+    const distance = stepMeters(step);
+    if (distance > 0) meters += distance * multiplier;
+    else if ((step.stepType || '').toLowerCase() !== 'rest') {
+      const seconds = stepSeconds(step);
+      if (seconds > 0) meters += (seconds / nominalPaceOf(step)) * 1000 * multiplier;
+    }
+  }
+  return meters;
+}
+
+/** The session in km (one decimal), the figure its code ends with. */
+export function nominalWorkoutKm(steps: ReadonlyArray<WorkoutStep> | null | undefined): number {
+  return Math.round(nominalWorkoutMeters(steps) / 100) / 10;
+}
+
+/**
  * Suggested code for a workout: `TYPE·main block@anchor·total`. The main block is the main repeat set (5×(1.5K+90s)),
  * else the running between warm-up and cool-down (chained with › when its pace changes). The anchor is the race pace
  * the work shares. The total is the session in KM as the Summary card counts it, with a leading `~` when any step is
@@ -443,8 +493,8 @@ export function generateWorkoutCode(
   const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
   addTotals(list, 1, totals);
   const estimated = totals.seconds > 0;
-  // The same total as the builder's Summary card: distances, plus timed steps that carry a pace.
-  const totalMeters = calculateSmartWorkoutTotals([...list]).totalMeters;
+  // One km figure everywhere (name, code, library card): distances, plus timed steps at their nominal pace.
+  const totalMeters = nominalWorkoutMeters(list);
 
   // The strides that finish an easy run are not its main block.
   const strides = STRIDES_FINISH_TYPES.has(codeType) ? list.reduce((sum, step) => sum + stridesCount(step), 0) : 0;
