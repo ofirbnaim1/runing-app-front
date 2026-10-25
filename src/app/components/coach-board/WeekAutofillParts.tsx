@@ -238,7 +238,7 @@ export function SuggestionEditor({ athleteName, inSheet = false, targetKm, date,
   const [km, setKm] = useState(String(main?.km ?? 8));
   const [eveningKm, setEveningKm] = useState(String(evening?.km ?? 6));
   const initialTarget = first?.target ?? { mode: 'none' as const };
-  const [mode, setMode] = useState<'pace' | 'hr'>(initialTarget.mode === 'hr' ? 'hr' : 'pace');
+  const [mode, setMode] = useState<'none' | 'pace' | 'hr'>(initialTarget.mode);
   const [pace, setPace] = useState(initialTarget.mode === 'pace' ? formatPaceInput(initialTarget.paceSeconds) : '');
   const [hrLow, setHrLow] = useState(String(initialTarget.mode === 'hr' ? initialTarget.hrLow : 150));
   const [hrHigh, setHrHigh] = useState(String(initialTarget.mode === 'hr' ? initialTarget.hrHigh : 155));
@@ -252,7 +252,9 @@ export function SuggestionEditor({ athleteName, inSheet = false, targetKm, date,
     const eveningValue = split === 'double' ? parseKmInput(eveningKm, 60) : 0;
     if (eveningValue == null) { setError(t('Enter a distance in km')); return; }
     let target: AutofillTarget = { mode: 'none' };
-    if (mode === 'pace') {
+    if (mode === 'none') {
+      target = { mode: 'none' };
+    } else if (mode === 'pace') {
       if (pace.trim()) {
         const seconds = parsePaceInput(pace);
         if (seconds == null) { setError(t('Enter a pace such as 5:35')); return; }
@@ -307,11 +309,12 @@ export function SuggestionEditor({ athleteName, inSheet = false, targetKm, date,
           value={mode}
           onChange={setMode}
           options={[
+            { value: 'none', label: t('No target') },
             { value: 'pace', label: t('Pace') },
             { value: 'hr', label: t('Heart rate') },
           ]}
         />
-        {mode === 'pace' ? (
+        {mode === 'none' ? null : mode === 'pace' ? (
           <input className="g-input g-num text-[16px]" dir="ltr" inputMode="numeric" placeholder="5:35" value={pace} onChange={(event) => setPace(event.target.value)} aria-label={t('Pace per km')} data-testid="suggestion-pace" />
         ) : (
           <div className="flex min-w-0 items-center gap-2" dir="ltr">

@@ -243,6 +243,7 @@ export function WeeklyTargetsSheet({ open, onOpenChange, clubId, coachEmail, wee
                         value={draft.easyMode}
                         onChange={(mode) => patch(row.athleteId, { easyMode: mode })}
                         options={[
+                          { value: 'none', label: t('No target') },
                           { value: 'pace', label: t('Pace') },
                           { value: 'hr', label: t('Heart rate') },
                         ]}

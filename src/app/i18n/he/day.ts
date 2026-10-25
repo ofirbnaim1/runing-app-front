@@ -64,6 +64,7 @@ export const dayHe: Dictionary = {
   'Very hard effort': 'מאמץ קשה מאוד',
   'Missed key session': 'אימון מפתח שלא בוצע',
   'Far from the plan': 'רחוק מהתוכנית',
+  'Easy run too fast': 'ריצה קלה מהירה מדי',
   'Needs a look': 'כדאי לבדוק',
 
   // Cards

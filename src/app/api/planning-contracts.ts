@@ -1152,7 +1152,8 @@ export interface TrainingPlanApplyResponse {
 
 // ---- Week autofill (A: context, B: settings, C: apply) -------------------------------------------------
 
-export type AutofillEasyMode = 'pace' | 'hr';
+/** 'none' (default): autofill easy and long runs carry no target. */
+export type AutofillEasyMode = 'none' | 'pace' | 'hr';
 export type AutofillBlockReason = 'unavailable' | 'race';
 
 export interface WeekAutofillEasyTarget {
