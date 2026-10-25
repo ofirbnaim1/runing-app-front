@@ -59,6 +59,8 @@ export type CatalogForm = {
   warmup?: boolean | ((params: CatalogParams) => boolean);
   /** Placed on the board only, never saved to the library (easy and recovery runs). */
   boardOnly?: boolean;
+  /** A named session: the word its code carries in place of the main block (FRTK·MONA·8.4). */
+  codeWord?: string;
 };
 
 // ── Tokens ──────────────────────────────────────────────────────────────────────────────────────────
@@ -352,6 +354,12 @@ export function parseCellKey(key: string): { formId: string; params: Record<stri
   return { formId, params };
 }
 
+/** `TYPE·block·km` with the block replaced by a session's name. */
+function withCodeWord(code: string, word: string): string {
+  const parts = code.split('·');
+  return parts.length >= 3 ? [parts[0], word, ...parts.slice(2)].join('·') : `${parts[0]}·${word}`;
+}
+
 export function catalogCell(form: CatalogForm, params: CatalogParams = {}): CatalogCell {
   const full = withDefaults(form, params);
   const main = form.main(full);
@@ -361,7 +369,7 @@ export function catalogCell(form: CatalogForm, params: CatalogParams = {}): Cata
     form,
     params: full,
     steps,
-    code: generateWorkoutCode(form.type, steps),
+    code: form.codeWord ? withCodeWord(generateWorkoutCode(form.type, steps), form.codeWord) : generateWorkoutCode(form.type, steps),
     km: nominalWorkoutKm(steps),
     mainKm: nominalWorkoutKm(main),
     cap: reason ? t(reason.key, reason.params) : null,

@@ -248,7 +248,7 @@ const RECOVERY: CatalogForm[] = [
     defaults: { duration: m(25), pickups: n(4) }, main: (q) => [slow(q.duration), repeat(count(q, 'pickups'), [run(s(20), '10K'), float(s(60))])],
   }),
   recoveryForm({
-    id: 'rcv-split', group: 'plain', title: tk('Recovery in two parts'), blurb: tk('Two short jogs with a walk between'),
+    id: 'rcv-split', group: 'walk', title: tk('Recovery in two parts'), blurb: tk('Two short jogs with a walk between'),
     rows: minutesAxis([10, 15, 20], 'part', tk('Each part')), cols: restAxis(['w120', 'w180', 'w300'], 'pause', tk('Walk')), chips: [],
     defaults: { part: m(15), pause: 'w120' }, main: (q) => steps(slow(q.part), recovery(q.pause), slow(q.part)),
   }),
@@ -410,7 +410,7 @@ const LONG: CatalogForm[] = [
     defaults: { distance: d(18000), strides: n(6) }, main: (q) => [easy(q.distance), strides(count(q, 'strides'))],
   }),
   longForm({
-    id: 'lng-hilly', group: 'easy', title: tk('Long run with hill surges'), blurb: tk('Long and easy, push every climb for a minute'),
+    id: 'lng-hilly', group: 'reps', title: tk('Long run with hill surges'), blurb: tk('Long and easy, push every climb for a minute'),
     rows: kmAxis(LONG_KM), cols: repsAxis([4, 6, 8], 'hills', tk('Climbs')), chips: [],
     defaults: { distance: d(20000), hills: n(6) },
     main: (q) => [easy(share(q.distance, 0.4)), repeat(count(q, 'hills'), [run(s(60), '10K'), float(m(3))]), easy(before(share(q.distance, 0.6), count(q, 'hills') * 900))],

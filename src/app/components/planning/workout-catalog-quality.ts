@@ -168,7 +168,7 @@ const INTERVALS: CatalogForm[] = [
   {
     id: 'int-sets-400',
     type: 'intervals',
-    group: 'mixed',
+    group: 'd400',
     title: tk('Sets of 400s'),
     blurb: tk('Short rest inside a set, a long one between sets'),
     rows: repsAxis([2, 3, 4], 'sets', tk('Sets')),
@@ -747,6 +747,7 @@ function fartlekShape(id: string, group: string, title: string, segments: Segmen
     defaults: { duration: m(defaults.duration), pace: a(defaults.pace), float: 'vshape' },
     main,
     cap: fartlekCap(main),
+    ...(group === 'named' ? { codeWord: id.replace(/^frt-/, '').toUpperCase() } : {}),
   };
 }
 
@@ -839,7 +840,7 @@ const FARTLEK: CatalogForm[] = [
   {
     id: 'frt-time-pace',
     type: 'fartlek',
-    group: 'free',
+    group: 'ladder',
     title: tk('Fartlek of three paces'),
     blurb: tk('2′ at T, 1′ at 10K, 30″ at 5K, float between'),
     rows: minutesAxis(FARTLEK_DURATIONS),
@@ -945,6 +946,7 @@ const HILLS: CatalogForm[] = [
     defaults: { reps: n(8), rep: s(90), pace: a('10K') },
     main: (q) => [repeat(count(q), [run(q.rep, pace(q)), float(q.rep)])],
     cap: (q) => climbCap(q, count(q) * tokenNumber(q.rep)),
+    codeWord: 'KENYAN',
   },
   {
     id: 'hil-flat',
