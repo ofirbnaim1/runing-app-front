@@ -2991,6 +2991,10 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-reply input:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; }
 .g-cm-clear { display: flex; align-items: center; gap: 12px; padding: 12px 4px; }
 .g-cm-clear-mark { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0; color: var(--g-good); background: color-mix(in srgb, var(--g-good) 16%, transparent); animation: g-cm-pop 0.4s ease-out both; }
+/* The pain card opened from the coach home: one soft red glow so the eye lands on it. */
+[data-testid="athlete-pain-card"][data-focused="true"] { animation: g-pain-focus 2.4s ease-out both; }
+@keyframes g-pain-focus { 0%, 40% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--g-missed) 70%, transparent), 0 0 24px color-mix(in srgb, var(--g-missed) 35%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (prefers-reduced-motion: reduce) { [data-testid="athlete-pain-card"][data-focused="true"] { animation: none; } }
 @keyframes g-cm-pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
   .g-cm-clear-mark { animation: none; }
