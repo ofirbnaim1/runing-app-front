@@ -281,6 +281,16 @@ export function PlanningTemplates() {
     setFormOpen(true);
   };
 
+  // ✎ on a matrix cell nobody saved yet: the builder opens with the cell's workout, saved only when the coach saves it.
+  const openCreateFromCell = (choice: CellChoice) => {
+    if (!choice.family.form) return;
+    setEditing(null);
+    createRequestIdRef.current = createClientId();
+    setForm({ ...emptyBuilderValue(), workoutType: choice.family.form.type, steps: toPlanSteps(choice.cell.steps) });
+    setFormError('');
+    setFormOpen(true);
+  };
+
   const openEdit = (template: WorkoutTemplate) => {
     setEditing(template);
     setForm(builderValueFromTemplate(template));
@@ -739,6 +749,7 @@ export function PlanningTemplates() {
             onCreate={(choice) => void createFromCell(choice).then((saved) => {
               if (saved) setSuccess(t('{name} was added to the Library', { name: saved.name }));
             })}
+            onEditCell={openCreateFromCell}
             onDetails={openEdit}
             busy={cellBusy}
             actions={(
