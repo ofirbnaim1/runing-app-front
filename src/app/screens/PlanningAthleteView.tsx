@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { t, tn } from '../i18n/i18n.ts';
 import { ChevronDown, ChevronUp, Search } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import type { AthleteFeedbackDto, AthleteTrainingProfileDto, TrainingLoadResponseDto, WeeklyRunningTargetDto, WorkoutSummaryListItemDto, WorkoutThreadUnreadItemDto } from '../api/contracts';
 import {
   getAthleteWeeklyRunningTarget,
@@ -65,7 +65,7 @@ import {
   type WorkoutSourceFilter,
 } from '../utils/runningActivities';
 import { PageBackNavigation } from '../components/PageBackNavigation';
-import { withBackNavigation } from '../navigation/backNavigation';
+import { COACH_TODAY_ORIGIN, resolveBackNavigation, withBackNavigation } from '../navigation/backNavigation';
 import {
   athleteViewSearch,
   athleteViewTabSearch,
@@ -364,6 +364,10 @@ export function PlanningAthleteView() {
   // The inbox's "reply" names the thread itself (`thread=w:{id}` / `a:{id}`).
   const [focusThread] = useState(() => parseThreadKey(searchParams.get('thread')));
   const [focusPain, setFocusPain] = useState(() => searchParams.get('focus') === 'pain');
+  // The inbox's "race to approve" opens the suggested race; confirming it returns to where the coach came from.
+  const location = useLocation();
+  const [focusRace] = useState(() => searchParams.get('focus') === 'race');
+  const returnAfterRace = () => navigate(resolveBackNavigation(location.state, COACH_TODAY_ORIGIN).to);
   const [overviewMode] = useState<OverviewMode>(initialView.view);
   const [tab, setTab] = useState<AthleteViewTab>(() => (
     searchParams.get('focus') === 'conversation' && !searchParams.get('tab') ? 'conversations' : readAthleteViewTab(searchParams.toString())
@@ -1276,6 +1280,8 @@ export function PlanningAthleteView() {
         today={todayIso}
         onSaved={athleteEvents.applySaved}
         onDeleted={athleteEvents.applyDeleted}
+        openPendingRace={focusRace}
+        onPendingRaceConfirmed={returnAfterRace}
       />
 
       <div className="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:gap-4">
