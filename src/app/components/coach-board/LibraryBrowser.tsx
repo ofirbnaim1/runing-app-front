@@ -6,6 +6,7 @@ import { WORKOUT_TYPE_LABELS } from '../planning/library-folders';
 import { RaceTag, WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { formatWorkoutMeta, StepsStructureBar } from '../planning/WorkoutStructureBar';
 import { liveWorkoutCode, WORKOUT_TYPE_VALUES, type WorkoutTypeValue } from '../planning/workout-code';
+import { isBlockWorkout } from '../planning/workout-blocks';
 import { cn } from '../ui/utils';
 import { summarizeForFocus, type FocusAthlete } from './library-focus';
 import { formatDistanceRange } from './LibraryFocusParts';
@@ -143,7 +144,7 @@ export function LibraryBrowser({
           onBrush: onBrush ? () => onBrush(template) : undefined,
           brushing: brushId === template.templateId,
           onEdit: onEdit ? () => onEdit(template) : undefined,
-          onDuplicate: onDuplicate ? () => onDuplicate(template) : undefined,
+          onDuplicate: onDuplicate && isBlockWorkout(template.steps) ? () => onDuplicate(template) : undefined,
         } : null}
       />
     </li>

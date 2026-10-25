@@ -1487,3 +1487,29 @@ export function BasicWorkoutStepEditor({ steps, onChange }: BasicWorkoutStepEdit
     </div>
   );
 }
+
+/** An old-structure workout as it reads, step by step, with nothing to edit: new workouts are built in blocks only. */
+export function OldStepsReadOnly({ steps }: { steps: WorkoutStep[] }) {
+  return (
+    <ol className="m-0 flex min-w-0 list-none flex-col gap-3 p-0" data-testid="old-steps-read-only">
+      {steps.map((step, index) => (
+        <li
+          key={`${step.stepKey}-${index}`}
+          className={cn('g-tile flex min-w-0 max-w-full flex-col gap-3 overflow-hidden', step.stepType === 'repeat' && 'border-partial/45')}
+          aria-label={t('Step {number}', { number: index + 1 })}
+        >
+          <StepHeader number={String(index + 1)} step={step} summary={summarizeStep(step)} actions={null} />
+          {step.stepType === 'repeat' && step.children?.length ? (
+            <ol className="m-0 flex min-w-0 list-none flex-col gap-2 border-s border-g-hair ps-3">
+              {step.children.map((child, childIndex) => (
+                <li key={`${child.stepKey}-${childIndex}`} className="min-w-0">
+                  <StepHeader number={`${index + 1}.${childIndex + 1}`} step={child} summary={summarizeStep(child)} actions={null} />
+                </li>
+              ))}
+            </ol>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
+}

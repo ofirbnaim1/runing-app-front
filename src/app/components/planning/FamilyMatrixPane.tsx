@@ -1,5 +1,5 @@
 import { useMemo, useState, type DragEvent } from 'react';
-import { ChevronLeft, Copy, Plus, X } from 'lucide-react';
+import { ChevronLeft, Copy, Pencil, Plus, X } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
@@ -43,6 +43,7 @@ type Props = {
   assignLabel: string;
   onAssign: (choice: CellChoice) => void;
   onCreate?: (choice: CellChoice) => void;
+  onEditCell?: (choice: CellChoice) => void;
   onDetails?: (template: WorkoutTemplate) => void;
   onClose: () => void;
   busy?: boolean;
@@ -52,7 +53,7 @@ const CAP_PREFIX = /^[^:：]+[:：]\s*/;
 
 export function FamilyMatrixPane({
   family, cells, rows, cols, selectedKey, onSelectCell, onChip, onAddRow, onAddCol, twin, usage, athletes, referencePace,
-  assignLabel, onAssign, onCreate, onDetails, onClose, busy,
+  assignLabel, onAssign, onCreate, onEditCell, onDetails, onClose, busy,
 }: Props) {
   const form = family.form;
   const flat = useMemo(() => cells.flat(), [cells]);
@@ -190,6 +191,7 @@ ${saved.name}`);
           assignLabel={assignLabel}
           onAssign={() => onAssign({ family, cell: selected.cell, template })}
           onCreate={onCreate && !form.boardOnly && selected.members.length === 0 ? () => onCreate({ family, cell: selected.cell, template: null }) : undefined}
+          onEdit={onEditCell && !form.boardOnly && selected.members.length === 0 ? () => onEditCell({ family, cell: selected.cell, template: null }) : undefined}
           onDetails={onDetails && template ? () => onDetails(template) : undefined}
           busy={busy}
         />
@@ -245,7 +247,7 @@ function ChipAxis({ axis, value, held, onPick }: { axis: CatalogAxis; value: Par
 }
 
 function CellRecipe({
-  family, state, template, onPick, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onDetails, busy,
+  family, state, template, onPick, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onEdit, onDetails, busy,
 }: {
   family: LibraryFamily<WorkoutTemplate>;
   state: FamilyCellState;
@@ -257,6 +259,7 @@ function CellRecipe({
   assignLabel: string;
   onAssign: () => void;
   onCreate?: () => void;
+  onEdit?: () => void;
   onDetails?: () => void;
   busy?: boolean;
 }) {
@@ -325,6 +328,11 @@ function CellRecipe({
       ) : null}
       <div className="g-lf-actions">
         {onDetails ? <button type="button" className="g-btn" onClick={onDetails}>{t('Details')}</button> : null}
+        {onEdit ? (
+          <button type="button" className="g-btn" onClick={onEdit} disabled={busy} data-testid="family-edit-cell">
+            <Pencil size={15} /> {t('Edit')}
+          </button>
+        ) : null}
         {onCreate ? (
           <button type="button" className="g-btn" onClick={onCreate} disabled={busy} data-testid="family-create-cell">
             <Plus size={15} /> {t('Add to the library')}

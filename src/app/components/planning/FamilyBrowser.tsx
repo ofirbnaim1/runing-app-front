@@ -50,6 +50,8 @@ type Props = {
   assignLabel: string;
   onAssign: (choice: CellChoice) => void;
   onCreate?: (choice: CellChoice) => void;
+  /** A cell nobody saved yet, opened in the builder to change before it is saved. */
+  onEditCell?: (choice: CellChoice) => void;
   onDetails?: (template: WorkoutTemplate) => void;
   /** Workouts that fit the open week (the "fits this week" row). */
   suggestedIds?: ReadonlySet<string>;
@@ -83,7 +85,7 @@ function scopeFilter(scope: BrowserScope): Pick<FamilyFilter, 'type' | 'group'> 
 
 export function FamilyBrowser({
   templates, folders, usage, favorites, athletes, referencePace, selection, onSelectionChange, assignLabel, onAssign, onCreate,
-  onDetails, suggestedIds, busy, actions, compact = false,
+  onEditCell, onDetails, suggestedIds, busy, actions, compact = false,
 }: Props) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<FamilySort>('usage');
@@ -296,6 +298,7 @@ export function FamilyBrowser({
             assignLabel={assignLabel}
             onAssign={onAssign}
             onCreate={onCreate}
+            onEditCell={onEditCell}
             onDetails={onDetails}
             busy={busy}
           />
@@ -307,7 +310,7 @@ export function FamilyBrowser({
 
 /** The open family with the chips, "Other" rows and columns and the twin toggle resolved into one matrix. */
 function OpenFamily({
-  family, families, selection, onSelect, extra, onExtra, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onDetails, busy,
+  family, families, selection, onSelect, extra, onExtra, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onEditCell, onDetails, busy,
 }: {
   family: LibraryFamily<WorkoutTemplate>;
   families: ReadonlyArray<LibraryFamily<WorkoutTemplate>>;
@@ -321,6 +324,8 @@ function OpenFamily({
   assignLabel: string;
   onAssign: (choice: CellChoice) => void;
   onCreate?: (choice: CellChoice) => void;
+  /** A cell nobody saved yet, opened in the builder to change before it is saved. */
+  onEditCell?: (choice: CellChoice) => void;
   onDetails?: (template: WorkoutTemplate) => void;
   busy?: boolean;
 }) {
@@ -401,6 +406,7 @@ function OpenFamily({
       assignLabel={assignLabel}
       onAssign={onAssign}
       onCreate={onCreate}
+      onEditCell={onEditCell}
       onDetails={onDetails}
       onClose={() => onSelect({ familyKey: null, cellKey: null })}
       busy={busy}

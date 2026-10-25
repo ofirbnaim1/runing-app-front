@@ -10,10 +10,10 @@ import {
 } from '../ui/dialog';
 import { PlanningNotice, WorkoutSummaryPanel } from './WorkoutStructureBar';
 import { CoachTipsPanel } from './CoachTips';
-import { BasicWorkoutStepEditor } from './BasicWorkoutStepEditor';
+import { OldStepsReadOnly } from './BasicWorkoutStepEditor';
 import { BlockBuilder } from './BlockBuilder';
 import { blocksCode, blocksToSteps, defaultBlocks, stepsToBlocks, type WorkoutBlock } from './workout-blocks';
-import { BuilderPaceContext, type BuilderPaceAthlete } from './builder-pace-preview';
+import type { BuilderPaceAthlete } from './builder-pace-preview';
 import { convertFixedPaces, hasFixedPace } from './convert-relative';
 import { RunAveragePace } from './RunAveragePace';
 import { describeWorkout, isSuggestedDescription } from './workout-description';
@@ -289,7 +289,7 @@ export function WorkoutBuilderDialog({
               <>
                 <div className="g-bb-note g-bb-old" data-testid="builder-old-structure">
                   <span className="g-badge g-badge-partial">{t('Old structure')}</span>
-                  <span className="min-w-0 flex-1">{t('This workout was built in the old builder. It keeps working and can still be edited here.')}</span>
+                  <span className="min-w-0 flex-1">{t('Kept as it is. It keeps working; to change the steps, rebuild it in blocks.')}</span>
                   {confirmRebuild ? (
                     <>
                       <span className="w-full">{t('Rebuilding replaces the steps with a new block workout. Rebuild?')}</span>
@@ -297,15 +297,10 @@ export function WorkoutBuilderDialog({
                       <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => { setConfirmRebuild(false); setBlocks(defaultBlocks()); }}>{t('Yes, rebuild')}</button>
                     </>
                   ) : (
-                    <button type="button" className="g-btn g-btn-sm" onClick={() => setConfirmRebuild(true)}>{t('Rebuild in blocks')}</button>
+                    <button type="button" className="g-btn g-btn-sm" onClick={() => setConfirmRebuild(true)} data-testid="builder-rebuild">{t('Rebuild')}</button>
                   )}
                 </div>
-                <BuilderPaceContext.Provider value={paceAthlete}>
-                  <BasicWorkoutStepEditor
-                    steps={value.steps}
-                    onChange={(steps) => onChange({ ...value, steps })}
-                  />
-                </BuilderPaceContext.Provider>
+                <OldStepsReadOnly steps={value.steps} />
               </>
             )}
           </div>
@@ -337,7 +332,7 @@ export function WorkoutBuilderDialog({
           </WorkoutSummaryPanel>
         </div>
 
-        {libraryCopy ? (
+        {libraryCopy && blocks ? (
           <div className="g-tile flex min-w-0 flex-col gap-3 p-3.5" data-testid="library-copy">
             <label className="flex min-h-11 min-w-0 cursor-pointer items-center gap-3">
               <input
