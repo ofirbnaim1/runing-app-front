@@ -65,6 +65,7 @@ import { panelCount } from './suggestions-panel.ts';
 import { ASSIGN_PATH, LIBRARY_PATH, buildAssignFlowPath, libraryActionState, readAssignFlowPreset } from '../planning/assign-athlete-link';
 import { EMPTY_SELECTION, FamilyBrowser, type BrowserSelection } from '../planning/FamilyBrowser';
 import { CELL_DRAG_TYPE, TEMPLATE_DRAG_TYPE, type CellChoice } from '../planning/FamilyMatrixPane';
+import { CellBuilderDialog } from '../planning/CellBuilderDialog';
 import type { CatalogCell, CatalogForm } from '../planning/workout-catalog';
 import { toPlanSteps } from '../planning/workout-builder-state';
 import { lastUseByTemplate, referencePace } from './assign-flow';
@@ -292,6 +293,8 @@ export function CoachBoard({
   const [familySelection, setFamilySelection] = useState<BrowserSelection>(EMPTY_SELECTION);
   const [cellCreated, setCellCreated] = useState<WorkoutTemplate[]>([]);
   const [cellBusy, setCellBusy] = useState(false);
+  // "Edit" on an unsaved cell in the families tab: the block builder, to add another set.
+  const [builderCell, setBuilderCell] = useState<CellChoice | null>(null);
   const [cellDropKey, setCellDropKey] = useState<string | null>(null);
   // Right click on a day: "assign from the Library" opens the שיבוץ tab with that athlete and day.
   const [cellMenu, setCellMenu] = useState<{ athleteId: string; date: string; x: number; y: number } | null>(null);
@@ -1656,9 +1659,26 @@ export function CoachBoard({
                     if (saved) showToast({ message: t('{name} was added to the Library', { name: saved.name }), tone: 'success' });
                   });
                 }}
+                onEditCell={(choice) => setBuilderCell(choice.family.form ? choice : null)}
                 onDetails={(template) => openInLibrary('edit', template)}
                 busy={cellBusy}
               />
+              {builderCell ? (
+                <CellBuilderDialog
+                  choice={builderCell}
+                  owner={owner}
+                  folders={folders}
+                  library={familyTemplates}
+                  saveLabel={t('Save and continue')}
+                  onSaved={(saved) => {
+                    setCellCreated((current) => [...current, saved]);
+                    setBuilderCell(null);
+                    showToast({ message: t('{name} was added to the Library', { name: saved.name }), tone: 'success' });
+                    navigate(buildAssignFlowPath({ week: weekStart, templateId: saved.templateId }));
+                  }}
+                  onClose={() => setBuilderCell(null)}
+                />
+              ) : null}
             </div>
           )}
           suggestions={{
