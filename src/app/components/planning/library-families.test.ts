@@ -191,3 +191,10 @@ test('a percent adjustment and a typed offset come from "Other"', async () => {
   assert.match(catalogCell(catalogForm('int-d400')!, { adj: 'q95' }).code, /@5K95%/);
   assert.match(tokenText('o-5'), /−5/);
 });
+
+test('a distance chip drops trailing zeros: 1 km, 1.5 km, 400 m', async () => {
+  const { tokenText } = await import('./workout-catalog.ts');
+  assert.equal(tokenText('d1000'), '1 km');
+  assert.equal(tokenText('d1500'), '1.5 km');
+  assert.equal(tokenText('d400'), '400 m');
+});

@@ -137,7 +137,10 @@ export function tokenText(token: ParamToken, axis?: Pick<CatalogAxis, 'variantLa
   const value = tokenNumber(token);
   switch (tokenKind(token)) {
     case 'd':
-      return compactExtent({ durationValue: value, durationUnit: 'meters' } as never);
+      // A chip reads "1 ק"מ" / "1.5 ק"מ", not "1.00 ק"מ".
+      return value < 1000
+        ? compactExtent({ durationValue: value, durationUnit: 'meters' } as never)
+        : t('{value} km', { value: Number((value / 1000).toFixed(2)) });
     case 't':
       return compactExtent({ durationValue: value, durationUnit: 'seconds' } as never);
     case 'w':
