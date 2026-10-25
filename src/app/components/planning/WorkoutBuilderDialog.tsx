@@ -1,5 +1,5 @@
 import { AppSelect } from '../glass';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -11,6 +11,8 @@ import {
 import { PlanningNotice, WorkoutSummaryPanel } from './WorkoutStructureBar';
 import { CoachTipsPanel } from './CoachTips';
 import { BasicWorkoutStepEditor } from './BasicWorkoutStepEditor';
+import { BlockBuilder } from './BlockBuilder';
+import { blocksCode, blocksToSteps, defaultBlocks, stepsToBlocks, type WorkoutBlock } from './workout-blocks';
 import { BuilderPaceContext, type BuilderPaceAthlete } from './builder-pace-preview';
 import { convertFixedPaces, hasFixedPace } from './convert-relative';
 import { RunAveragePace } from './RunAveragePace';
@@ -62,6 +64,8 @@ type WorkoutBuilderDialogProps = {
   paceAthletes?: ReadonlyArray<BuilderPaceAthlete>;
   /** Library edit only: the workout's coach-only tips, read-only here (the save leaves them as stored). */
   coachTips?: ReadonlyArray<WorkoutTemplateCoachTip>;
+  /** The library workout with the same code, if any (the edited one excluded); shown as a duplicate notice. */
+  findDuplicate?: (code: string) => string | null;
 };
 
 export function folderSelectOptions(customFolders: ReadonlyArray<WorkoutTemplateFolder>): FolderOption[] {
@@ -114,6 +118,7 @@ export function WorkoutBuilderDialog({
   footerNote,
   paceAthletes = [],
   coachTips,
+  findDuplicate,
 }: WorkoutBuilderDialogProps) {
   const [paceAthleteId, setPaceAthleteId] = useState('');
   const paceAthlete = paceAthletes.find((athlete) => athlete.id === paceAthleteId) ?? paceAthletes[0] ?? null;
@@ -135,10 +140,21 @@ export function WorkoutBuilderDialog({
   const suggestedCode = generateWorkoutCode(value.workoutType, value.steps, value.name);
   const suggestedName = suggestWorkoutName(value);
   const shownCode = value.codeManual ? value.code : suggestedCode;
+  // Workouts in block form are built with the block builder and their code is locked to the structure; older
+  // structures keep the step editor under an "מבנה ישן" bar.
+  const blocks = stepsToBlocks(value.steps);
+  const lockedCode = blocks ? blocksCode(value.workoutType, blocks) : '';
+  const [confirmRebuild, setConfirmRebuild] = useState(false);
+  useEffect(() => {
+    if (blocks && (value.code !== lockedCode || !value.codeManual)) onChange({ ...value, code: lockedCode, codeManual: true });
+  }, [blocks !== null, lockedCode, value.code, value.codeManual]);
+  const setBlocks = (next: WorkoutBlock[]) => {
+    onChange({ ...value, steps: blocksToSteps(next), code: blocksCode(value.workoutType, next), codeManual: true });
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-2xl lg:max-w-5xl">
+      <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="text-g-muted">{subtitle}</DialogDescription>
@@ -207,7 +223,7 @@ export function WorkoutBuilderDialog({
               ) : null}
             </div>
 
-            <div className="g-field min-w-0">
+            {blocks ? null : <div className="g-field min-w-0">
               <label className="g-field-label" htmlFor="builder-code">{t('Workout code')}</label>
               <div className="flex min-w-0 items-center gap-2">
                 <input
@@ -236,7 +252,7 @@ export function WorkoutBuilderDialog({
                   ? t('Custom code. It no longer follows the steps.')
                   : t('Suggested from the type and steps. Type to override.')}
               </span>
-            </div>
+            </div>}
 
             {paceAthletes.length > 1 ? (
               <label className="g-field" data-testid="builder-pace-athlete">
@@ -258,12 +274,31 @@ export function WorkoutBuilderDialog({
               </div>
             ) : null}
             {convertNote ? <p className="g-small g-muted m-0" role="status">{convertNote}</p> : null}
-            <BuilderPaceContext.Provider value={paceAthlete}>
-              <BasicWorkoutStepEditor
-                steps={value.steps}
-                onChange={(steps) => onChange({ ...value, steps })}
-              />
-            </BuilderPaceContext.Provider>
+            {blocks ? (
+              <BlockBuilder blocks={blocks} onChange={setBlocks} code={lockedCode} duplicateName={findDuplicate?.(lockedCode) ?? null} />
+            ) : (
+              <>
+                <div className="g-bb-note g-bb-old" data-testid="builder-old-structure">
+                  <span className="g-badge g-badge-partial">{t('Old structure')}</span>
+                  <span className="min-w-0 flex-1">{t('This workout was built in the old builder. It keeps working and can still be edited here.')}</span>
+                  {confirmRebuild ? (
+                    <>
+                      <span className="w-full">{t('Rebuilding replaces the steps with a new block workout. Rebuild?')}</span>
+                      <button type="button" className="g-btn g-btn-sm" onClick={() => setConfirmRebuild(false)}>{t('Cancel')}</button>
+                      <button type="button" className="g-btn g-btn-sm g-btn-accent" onClick={() => { setConfirmRebuild(false); setBlocks(defaultBlocks()); }}>{t('Yes, rebuild')}</button>
+                    </>
+                  ) : (
+                    <button type="button" className="g-btn g-btn-sm" onClick={() => setConfirmRebuild(true)}>{t('Rebuild in blocks')}</button>
+                  )}
+                </div>
+                <BuilderPaceContext.Provider value={paceAthlete}>
+                  <BasicWorkoutStepEditor
+                    steps={value.steps}
+                    onChange={(steps) => onChange({ ...value, steps })}
+                  />
+                </BuilderPaceContext.Provider>
+              </>
+            )}
           </div>
 
           <WorkoutSummaryPanel steps={value.steps} className="lg:self-start">

@@ -885,6 +885,7 @@ export function PlanningTemplates() {
         onSave={() => void saveTemplate()}
         paceAthletes={paceAthletes}
         coachTips={editing?.coachTips}
+        findDuplicate={(code) => familyTemplates.find((template) => template.id !== editing?.id && liveWorkoutCode(template) === code)?.name ?? null}
       />
 
       <ScheduleWorkoutDialog

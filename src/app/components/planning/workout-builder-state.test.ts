@@ -15,6 +15,7 @@ import {
   toPlanSteps,
   validateBuilderValue,
 } from './workout-builder-state.ts';
+import { defaultBlocks, stepsToBlocks } from './workout-blocks.ts';
 
 const rep: WorkoutStep = {
   stepKey: 'rep', stepType: 'repeat', advancementType: 'automatic', durationKind: '', durationValue: null, durationUnit: '',
@@ -35,7 +36,8 @@ test('a new workout files itself in the open folder, or nowhere', () => {
   assert.equal(custom.workoutType, '');
   assert.equal(custom.folderId, 'f-track');
   assert.equal(custom.codeManual, false);
-  assert.equal(custom.steps.length, 1);
+  // A new workout opens in the block builder: 20′ warm-up with Strides, 5 × 1000 m @I, 10′ cool-down.
+  assert.deepEqual(stepsToBlocks(custom.steps), defaultBlocks());
 
   const none = emptyBuilderValue();
   assert.equal(none.workoutType, '');

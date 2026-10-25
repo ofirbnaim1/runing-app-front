@@ -1,0 +1,95 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { createServer } from 'vite';
+import { setLang } from '../../i18n/i18n.ts';
+import {
+  blockSummary,
+  hrText,
+  hrValue,
+  insertBlock,
+  moveBlock,
+  newBlock,
+  targetText,
+  tokenTarget,
+  withOffset,
+  withRestKind,
+} from './block-builder-model.ts';
+import { anchorTarget, blocksToSteps, defaultBlocks, meters, minutes, parseTarget, stepsToBlocks, targetNotes } from './workout-blocks.ts';
+
+test('targets: an anchor keeps its adjustment between anchors; heart rate and efforts round-trip through notes', () => {
+  const t5 = withOffset(anchorTarget('T'), 'o-5');
+  assert.deepEqual(tokenTarget('aI', t5), anchorTarget('I', -5));
+  assert.deepEqual(tokenTarget('a3K', anchorTarget('E')), anchorTarget('3K'));
+  assert.deepEqual(withOffset(anchorTarget('I'), 'q95'), anchorTarget('I', 0, 95));
+  for (const token of ['hr', 'eeasy', 'ewalk', 'afeel', 'p245']) {
+    const target = tokenTarget(token, { kind: 'none' });
+    assert.deepEqual(parseTarget(targetNotes(target)), target, token);
+  }
+  setLang('en');
+  assert.equal(targetText(anchorTarget('3K', 0, 95)), '@R 95%');
+});
+
+test('heart rate as typed: a range or one value in bpm, or a percent', () => {
+  assert.equal(hrText('145 - 155', 'bpm'), 'hr 145-155 bpm');
+  assert.equal(hrText('150', 'bpm'), 'hr 150 bpm');
+  assert.equal(hrText('85', '%'), 'hr 85%');
+  assert.equal(hrText('160-150', 'bpm'), null);
+  assert.equal(hrText('120', '%'), null);
+  assert.deepEqual(hrValue('hr 85%'), { value: '85', unit: '%' });
+  assert.deepEqual(hrValue('hr 145-155 bpm'), { value: '145-155', unit: 'bpm' });
+  for (const text of ['hr 145-155 bpm', 'hr 150 bpm', 'hr 85%']) assert.deepEqual(parseTarget(text), { kind: 'hr', text });
+});
+
+test('blocks go in order: warm-up first, cool-down last, work before the cool-down; the ends never move', () => {
+  const base = defaultBlocks();
+  const added = insertBlock(base, newBlock('rest'));
+  assert.equal(added.index, 2);
+  assert.deepEqual(added.blocks.map((block) => block.kind), ['warmup', 'work', 'rest', 'cooldown']);
+  assert.deepEqual(moveBlock(added.blocks, 2, -1).map((block) => block.kind), ['warmup', 'rest', 'work', 'cooldown']);
+  assert.deepEqual(moveBlock(added.blocks, 1, -1), added.blocks);
+  assert.deepEqual(moveBlock(added.blocks, 2, 1), added.blocks);
+  const warmupless = base.slice(1);
+  assert.equal(insertBlock(warmupless, newBlock('warmup')).index, 0);
+});
+
+test('every new block survives saving: steps read back to the same blocks', () => {
+  for (const kind of ['work', 'ladder', 'rest', 'warmup', 'cooldown'] as const) {
+    const blocks = insertBlock(defaultBlocks().filter((block) => block.kind !== kind), newBlock(kind)).blocks;
+    assert.deepEqual(stepsToBlocks(blocksToSteps(blocks)), blocks, kind);
+  }
+  const walk = { kind: 'work' as const, reps: 4, length: { kind: 'open' as const }, target: tokenTarget('hr', { kind: 'none' }), rest: withRestKind({ kind: 'none' }, 'walk'), sets: 2, setRest: { kind: 'stand' as const, length: minutes(3) } };
+  assert.deepEqual(stepsToBlocks(blocksToSteps([walk])), [walk]);
+});
+
+test('the summary line reads the block', () => {
+  setLang('en');
+  const work = { kind: 'work' as const, reps: 5, length: meters(1000), target: anchorTarget('I', -5), rest: { kind: 'jog' as const, length: minutes(3) }, sets: 2, setRest: { kind: 'jog' as const, length: minutes(4) } };
+  const summary = blockSummary(work);
+  assert.match(summary, /^2 sets · 5 × /);
+  assert.match(summary, /@I −5″|@I -5″/);
+});
+
+test('the builder renders the blocks, the locked code, the Garmin counter and the add chips', async () => {
+  const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
+  try {
+    const { BlockBuilder } = await server.ssrLoadModule('/src/app/components/planning/BlockBuilder.tsx');
+    const blocksModule = await server.ssrLoadModule('/src/app/components/planning/workout-blocks.ts');
+    const i18n = await server.ssrLoadModule('/src/app/i18n/i18n.ts');
+    i18n.setLang('he');
+    const blocks = blocksModule.defaultBlocks();
+    const html = renderToStaticMarkup(createElement(BlockBuilder, { blocks, onChange: () => {}, code: 'INTV·5×1K@I·~14.3KM', duplicateName: 'אינטרוולים 5×1000' }));
+    assert.match(html, /data-testid="bb-code"[^>]*>.*INTV·5×1K@I/);
+    assert.match(html, /צעדי Garmin \d+\/50/);
+    assert.match(html, /בלוק עבודה/);
+    assert.match(html, /אימון זהה כבר קיים בספרייה: אינטרוולים 5×1000/);
+    assert.match(html, /פתוח · הקפה/);
+    assert.match(html, /דופק/);
+    assert.match(html, /לפי תחושה/);
+    assert.match(html, /data-testid="bb-add-ladder"/);
+    assert.doesNotMatch(html, /data-testid="bb-add-warmup"/);
+  } finally {
+    await server.close();
+  }
+});

@@ -1,0 +1,413 @@
+import { useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Lock, Minus, Plus, Trash2 } from 'lucide-react';
+import { t } from '../../i18n/i18n.ts';
+import { cn } from '../ui/utils';
+import { OtherChip } from './OtherChip';
+import { anchorTone } from './family-browser-model';
+import { tokenText, type CatalogAxis, type ParamToken } from './workout-catalog.ts';
+import {
+  GARMIN_STEP_LIMIT,
+  blockWarnings,
+  blocksToSteps,
+  garminStepCount,
+  type BlockLength,
+  type BlockRest,
+  type BlockTarget,
+  type LadderRung,
+  type WorkoutBlock,
+} from './workout-blocks.ts';
+import {
+  BLOCK_LABELS,
+  OFFSET_AXIS,
+  OPEN_TOKEN,
+  PACE_AXIS,
+  REST_AXIS,
+  REST_DISTANCE_AXIS,
+  REST_KINDS,
+  TARGET_TOKENS,
+  blockSummary,
+  hrText,
+  hrValue,
+  insertBlock,
+  lengthAxis,
+  lengthToken,
+  moveBlock,
+  newBlock,
+  offsetChipToken,
+  targetChipText,
+  targetToken,
+  tokenLength,
+  tokenTarget,
+  withOffset,
+  withRestKind,
+  withRestLength,
+  type BlockKind,
+} from './block-builder-model.ts';
+
+// The block builder: a workout as a warm-up, work blocks, ladders, rests and a cool-down, every field a row of chips
+// with "אחר" at its end. Desktop shows the block list beside the open block; a phone opens the block in place.
+
+type BlockBuilderProps = {
+  blocks: ReadonlyArray<WorkoutBlock>;
+  onChange: (blocks: WorkoutBlock[]) => void;
+  /** The locked code derived from the blocks. */
+  code: string;
+  /** A library workout with the same code, when there is one. */
+  duplicateName?: string | null;
+};
+
+function ChipRow({ axis, value, label, onPick, tone, render }: {
+  axis: CatalogAxis;
+  value: ParamToken;
+  label?: string;
+  onPick: (token: ParamToken) => void;
+  tone?: (token: ParamToken) => string | undefined;
+  render?: (token: ParamToken) => ReactNode;
+}) {
+  const values = axis.values.includes(value) || !value ? axis.values : [...axis.values, value];
+  return (
+    <div className="g-lf-chip-row" role="radiogroup" aria-label={label || t(axis.label)}>
+      <span className="g-lf-chip-label">{label ?? t(axis.label)}</span>
+      {values.map((token) => (
+        <button
+          key={token}
+          type="button"
+          role="radio"
+          aria-checked={token === value}
+          className={cn('g-lf-chip', token === value && 'is-on')}
+          data-anchor={tone?.(token)}
+          onClick={() => onPick(token)}
+        >
+          {render ? render(token) : tokenText(token, axis)}
+        </button>
+      ))}
+      <OtherChip axis={axis} onAdd={onPick} />
+    </div>
+  );
+}
+
+function Segments<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: ReadonlyArray<{ value: T; label: string }>; onPick: (value: T) => void }) {
+  return (
+    <div className="g-lf-chip-row" role="radiogroup" aria-label={label}>
+      <span className="g-lf-chip-label">{label}</span>
+      <span className="g-bb-seg">
+        {options.map((option) => (
+          <button key={option.value} type="button" role="radio" aria-checked={option.value === value} className={cn(option.value === value && 'is-on')} onClick={() => onPick(option.value)}>
+            {option.label}
+          </button>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+function Stepper({ label, value, min, max, onChange, testId }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void; testId?: string }) {
+  return (
+    <div className="g-lf-chip-row">
+      <span className="g-lf-chip-label">{label}</span>
+      <span className="g-bb-stepper" data-testid={testId}>
+        <button type="button" aria-label={`${label} −`} disabled={value <= min} onClick={() => onChange(value - 1)}><Minus size={14} /></button>
+        <span className="g-num" aria-live="polite">{value}</span>
+        <button type="button" aria-label={`${label} +`} disabled={value >= max} onClick={() => onChange(value + 1)}><Plus size={14} /></button>
+      </span>
+    </div>
+  );
+}
+
+function LengthField({ kind, length, onChange, allowOpen }: { kind: BlockKind; length: BlockLength; onChange: (length: BlockLength) => void; allowOpen: boolean }) {
+  const unit = length.kind;
+  const pickUnit = (next: BlockLength['kind']) => {
+    if (next === unit) return;
+    if (next === 'open') onChange({ kind: 'open' });
+    else onChange(tokenLength(lengthAxis(kind, next).values[kind === 'warmup' || kind === 'cooldown' ? (next === 'time' ? 3 : 1) : 5] ?? lengthAxis(kind, next).values[0]));
+  };
+  const options = [
+    { value: 'distance' as const, label: t('Distance') },
+    { value: 'time' as const, label: t('Time') },
+    ...(allowOpen ? [{ value: 'open' as const, label: t('Open · lap') }] : []),
+  ];
+  return (
+    <>
+      <Segments label={t('Length')} value={unit} options={options} onPick={pickUnit} />
+      {unit === 'open' ? null : (
+        <ChipRow axis={lengthAxis(kind, unit)} label="" value={lengthToken(length)} onPick={(token) => onChange(tokenLength(token))} />
+      )}
+    </>
+  );
+}
+
+function HrField({ text, onChange }: { text: string; onChange: (text: string) => void }) {
+  const current = hrValue(text);
+  const [draft, setDraft] = useState(current.value);
+  const [unit, setUnit] = useState(current.unit);
+  const parsed = hrText(draft, unit);
+  return (
+    <div className="g-lf-chip-row">
+      <span className="g-lf-chip-label">{t('Heart rate value')}</span>
+      <span className="g-lf-other-form">
+        <input
+          className="g-lf-other-input g-num"
+          dir="ltr"
+          inputMode="text"
+          value={draft}
+          placeholder={unit === '%' ? '85' : '145-155'}
+          aria-label={t('Heart rate value')}
+          aria-invalid={!parsed}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            const next = hrText(event.target.value, unit);
+            if (next) onChange(next);
+          }}
+        />
+        <span className="g-lf-other-units" role="radiogroup" aria-label={t('Unit')}>
+          {(['bpm', '%'] as const).map((one) => (
+            <button
+              key={one}
+              type="button"
+              role="radio"
+              aria-checked={unit === one}
+              className={cn(unit === one && 'is-on')}
+              onClick={() => {
+                setUnit(one);
+                const next = hrText(draft, one);
+                if (next) onChange(next);
+              }}
+            >
+              {one}
+            </button>
+          ))}
+        </span>
+      </span>
+      {parsed ? null : <span className="g-small g-bb-bad">{t('40–230 bpm or 50–100%')}</span>}
+    </div>
+  );
+}
+
+function TargetField({ target, onChange }: { target: BlockTarget; onChange: (target: BlockTarget) => void }) {
+  const axis: CatalogAxis = { ...PACE_AXIS, values: TARGET_TOKENS };
+  return (
+    <>
+      <ChipRow
+        axis={axis}
+        label={t('Target')}
+        value={targetToken(target)}
+        onPick={(token) => onChange(tokenTarget(token, target))}
+        tone={(token) => (token.startsWith('a') && token !== 'afeel' ? anchorTone(token.slice(1)) : undefined)}
+        render={targetChipText}
+      />
+      {target.kind === 'anchor' ? (
+        <ChipRow axis={OFFSET_AXIS} value={offsetChipToken(target)} onPick={(token) => onChange(withOffset(target, token))} />
+      ) : null}
+      {target.kind === 'hr' ? <HrField key="hr" text={target.text} onChange={(text) => onChange({ kind: 'hr', text })} /> : null}
+    </>
+  );
+}
+
+function RestField({ label, rest, onChange, allowNone = true }: { label: string; rest: BlockRest; onChange: (rest: BlockRest) => void; allowNone?: boolean }) {
+  const kinds = REST_KINDS.filter((one) => allowNone || one.kind !== 'none').map((one) => ({ value: one.kind, label: t(one.label) }));
+  const axis = rest.kind !== 'none' && rest.length.kind === 'distance' ? REST_DISTANCE_AXIS : REST_AXIS;
+  return (
+    <>
+      <Segments label={label} value={rest.kind} options={kinds} onPick={(kind) => onChange(withRestKind(rest, kind))} />
+      {rest.kind === 'none' ? null : (
+        <ChipRow axis={axis} label="" value={lengthToken(rest.length)} onPick={(token) => token !== OPEN_TOKEN && onChange(withRestLength(rest, tokenLength(token)))} />
+      )}
+    </>
+  );
+}
+
+function SetsFields({ sets, setRest, onChange }: { sets: number; setRest: BlockRest; onChange: (sets: number, setRest: BlockRest) => void }) {
+  return (
+    <>
+      <Stepper label={t('Sets')} value={sets} min={1} max={10} onChange={(value) => onChange(value, value > 1 && setRest.kind === 'none' ? { kind: 'jog', length: { kind: 'time', seconds: 180 } } : setRest)} testId="bb-sets" />
+      {sets > 1 ? <RestField label={t('Rest between sets')} rest={setRest} onChange={(rest) => onChange(sets, rest)} /> : null}
+    </>
+  );
+}
+
+function RungFields({ index, rung, onChange, onRemove }: { index: number; rung: LadderRung; onChange: (rung: LadderRung) => void; onRemove?: () => void }) {
+  return (
+    <div className="g-bb-rung">
+      <div className="g-bb-rung-head">
+        <span>{t('Rung')} {index + 1}</span>
+        {onRemove ? (
+          <button type="button" className="g-lf-icon-btn" aria-label={t('Remove rung')} onClick={onRemove}><Trash2 size={14} /></button>
+        ) : null}
+      </div>
+      <LengthField kind="ladder" length={rung.length} allowOpen onChange={(length) => onChange({ ...rung, length })} />
+      <TargetField target={rung.target} onChange={(target) => onChange({ ...rung, target })} />
+      <RestField label={t('Recovery')} rest={rung.rest} onChange={(rest) => onChange({ ...rung, rest })} />
+    </div>
+  );
+}
+
+function BlockFields({ block, onChange }: { block: WorkoutBlock; onChange: (block: WorkoutBlock) => void }) {
+  switch (block.kind) {
+    case 'warmup':
+      return (
+        <>
+          <LengthField kind="warmup" length={block.length} allowOpen={false} onChange={(length) => onChange({ ...block, length })} />
+          <TargetField target={block.target} onChange={(target) => onChange({ ...block, target })} />
+          <label className="g-bb-toggle">
+            <input type="checkbox" checked={block.strides} onChange={(event) => onChange({ ...block, strides: event.target.checked })} />
+            <span>{t('Strides at the end')}</span>
+            <span className="g-muted g-num">{t('Strides 4×100 m')}</span>
+          </label>
+        </>
+      );
+    case 'cooldown':
+      return (
+        <>
+          <LengthField kind="cooldown" length={block.length} allowOpen={false} onChange={(length) => onChange({ ...block, length })} />
+          <TargetField target={block.target} onChange={(target) => onChange({ ...block, target })} />
+        </>
+      );
+    case 'rest':
+      return <RestField label={t('Recovery')} rest={block.rest} allowNone={false} onChange={(rest) => rest.kind !== 'none' && onChange({ ...block, rest })} />;
+    case 'work':
+      return (
+        <>
+          <Stepper label={t('Rep count')} value={block.reps} min={1} max={40} onChange={(reps) => onChange({ ...block, reps })} testId="bb-reps" />
+          <LengthField kind="work" length={block.length} allowOpen onChange={(length) => onChange({ ...block, length })} />
+          <TargetField target={block.target} onChange={(target) => onChange({ ...block, target })} />
+          <RestField label={t('Recovery')} rest={block.rest} onChange={(rest) => onChange({ ...block, rest })} />
+          <SetsFields sets={block.sets} setRest={block.setRest} onChange={(sets, setRest) => onChange({ ...block, sets, setRest })} />
+        </>
+      );
+    case 'ladder':
+      return (
+        <>
+          {block.rungs.map((rung, index) => (
+            <RungFields
+              key={index}
+              index={index}
+              rung={rung}
+              onChange={(next) => onChange({ ...block, rungs: block.rungs.map((one, at) => (at === index ? next : one)) })}
+              onRemove={block.rungs.length > 2 ? () => onChange({ ...block, rungs: block.rungs.filter((_, at) => at !== index) }) : undefined}
+            />
+          ))}
+          <button type="button" className="g-lf-chip g-lf-other self-start" onClick={() => onChange({ ...block, rungs: [...block.rungs, block.rungs[block.rungs.length - 1]] })}>
+            <Plus size={14} /> {t('Add rung')}
+          </button>
+          <SetsFields sets={block.sets} setRest={block.setRest} onChange={(sets, setRest) => onChange({ ...block, sets, setRest })} />
+        </>
+      );
+  }
+}
+
+function blockTone(block: WorkoutBlock): string | undefined {
+  const target = block.kind === 'work' ? block.target : block.kind === 'ladder' ? block.rungs[0]?.target : null;
+  if (block.kind === 'warmup' || block.kind === 'cooldown') return 'e';
+  return target?.kind === 'anchor' ? anchorTone(target.anchor) : 'x';
+}
+
+function BlockEditor({ block, index, count, canMove, onChange, onMove, onRemove }: {
+  block: WorkoutBlock;
+  index: number;
+  count: number;
+  canMove: (by: -1 | 1) => boolean;
+  onChange: (block: WorkoutBlock) => void;
+  onMove: (by: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="g-bb-editor" data-anchor={blockTone(block)} data-testid="bb-editor">
+      <div className="g-bb-editor-head">
+        <h4>{t(BLOCK_LABELS[block.kind])}</h4>
+        <span className="g-bb-editor-actions">
+          <button type="button" className="g-lf-icon-btn" aria-label={t('Move up')} disabled={!canMove(-1)} onClick={() => onMove(-1)}><ArrowUp size={14} /></button>
+          <button type="button" className="g-lf-icon-btn" aria-label={t('Move down')} disabled={!canMove(1)} onClick={() => onMove(1)}><ArrowDown size={14} /></button>
+          <button type="button" className="g-lf-icon-btn" aria-label={t('Remove block')} disabled={count <= 1} onClick={onRemove}><Trash2 size={14} /></button>
+        </span>
+      </div>
+      <div className="g-bb-fields" key={index}>
+        <BlockFields block={block} onChange={onChange} />
+      </div>
+    </div>
+  );
+}
+
+const ADDABLE: ReadonlyArray<BlockKind> = ['work', 'ladder', 'rest', 'warmup', 'cooldown'];
+
+export function BlockBuilder({ blocks, onChange, code, duplicateName }: BlockBuilderProps) {
+  const [selected, setSelected] = useState(() => Math.max(0, blocks.findIndex((block) => block.kind === 'work' || block.kind === 'ladder')));
+  const open = Math.min(selected, blocks.length - 1);
+  const steps = blocksToSteps(blocks);
+  const garmin = garminStepCount(steps);
+  const warnings = blockWarnings(blocks);
+  const has = (kind: BlockKind) => blocks.some((block) => block.kind === kind);
+
+  const update = (index: number, block: WorkoutBlock) => onChange(blocks.map((one, at) => (at === index ? block : one)));
+  const add = (kind: BlockKind) => {
+    const next = insertBlock(blocks, newBlock(kind));
+    onChange(next.blocks);
+    setSelected(next.index);
+  };
+  const move = (index: number, by: -1 | 1) => {
+    const next = moveBlock(blocks, index, by);
+    if (next[index] !== blocks[index]) setSelected(index + by);
+    onChange(next);
+  };
+  const remove = (index: number) => {
+    onChange(blocks.filter((_, at) => at !== index));
+    setSelected(Math.max(0, index - 1));
+  };
+  const editor = (index: number) => (
+    <BlockEditor
+      block={blocks[index]}
+      index={index}
+      count={blocks.length}
+      canMove={(by) => moveBlock(blocks, index, by)[index] !== blocks[index]}
+      onChange={(block) => update(index, block)}
+      onMove={(by) => move(index, by)}
+      onRemove={() => remove(index)}
+    />
+  );
+
+  return (
+    <section className="g-lf g-bb" aria-label={t('Blocks')} data-testid="block-builder">
+      <div className="g-bb-status">
+        <span className="g-bb-code" dir="ltr" data-testid="bb-code" title={t('Code from the structure')}>
+          <Lock size={13} aria-hidden="true" />
+          {code}
+        </span>
+        <span className={cn('g-bb-garmin g-num', garmin > GARMIN_STEP_LIMIT && 'is-over')} data-testid="bb-garmin">
+          {t('Garmin steps')} {garmin}/{GARMIN_STEP_LIMIT}
+        </span>
+      </div>
+      {garmin > GARMIN_STEP_LIMIT ? <p className="g-bb-note is-bad" role="alert">{t("Over Garmin's 50 steps: the watch will not take it. Fewer reps or sets.")}</p> : null}
+      {warnings.length ? (
+        <div className="g-bb-note is-warn" data-testid="bb-warnings">
+          <b>{t('Beyond Daniels')}</b>
+          <ul>{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
+        </div>
+      ) : null}
+      {duplicateName ? <p className="g-bb-note" data-testid="bb-duplicate">{t('The same workout is already in the library: {name}', { name: duplicateName })}</p> : null}
+
+      <div className="g-bb-grid">
+        <div className="g-bb-col">
+          <ol className="g-bb-list">
+            {blocks.map((block, index) => (
+              <li key={index} className={cn('g-bb-row', index === open && 'is-open')} data-anchor={blockTone(block)}>
+                <button type="button" className="g-bb-row-btn" aria-expanded={index === open} onClick={() => setSelected(index)}>
+                  <span className="g-bb-row-name">{t(BLOCK_LABELS[block.kind])}</span>
+                  <span className="g-bb-row-sum g-num">{blockSummary(block)}</span>
+                </button>
+                {index === open ? <div className="g-bb-inline">{editor(index)}</div> : null}
+              </li>
+            ))}
+          </ol>
+          <div className="g-lf-chip-row g-bb-add">
+            <span className="g-lf-chip-label">{t('Add a block')}</span>
+            {ADDABLE.filter((kind) => !((kind === 'warmup' || kind === 'cooldown') && has(kind))).map((kind) => (
+              <button key={kind} type="button" className="g-lf-chip g-lf-other" onClick={() => add(kind)} data-testid={`bb-add-${kind}`}>
+                <Plus size={14} /> {t(BLOCK_LABELS[kind])}
+              </button>
+            ))}
+          </div>
+        </div>
+        {blocks[open] ? <div className="g-bb-side">{editor(open)}</div> : null}
+      </div>
+    </section>
+  );
+}
