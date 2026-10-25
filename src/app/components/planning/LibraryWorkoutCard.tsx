@@ -12,6 +12,7 @@ import {
 import { StepsStructureBar, formatWorkoutMeta } from './WorkoutStructureBar';
 import { CodeReadingLine, RaceTag, WorkoutCodeChip } from './WorkoutCodeChip';
 import { liveWorkoutCode } from './workout-code';
+import { isBlockWorkout } from './workout-blocks';
 import type { WorkoutTemplate } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n.ts';
 
@@ -92,9 +93,11 @@ export function LibraryWorkoutCard({ template, typeLabel, actionsEnabled, onSche
                     <DropdownMenuItem disabled={!actionsEnabled} onSelect={() => { if (actionsEnabled) onMove(template); }}>
                       {t('Move to folder')}
                     </DropdownMenuItem>
-                    <DropdownMenuItem disabled={!actionsEnabled} onSelect={() => { if (actionsEnabled) onDuplicate(template); }}>
-                      {t('Duplicate')}
-                    </DropdownMenuItem>
+                    {isBlockWorkout(template.steps) ? (
+                      <DropdownMenuItem disabled={!actionsEnabled} onSelect={() => { if (actionsEnabled) onDuplicate(template); }}>
+                        {t('Duplicate')}
+                      </DropdownMenuItem>
+                    ) : null}
                     <DropdownMenuItem disabled={!actionsEnabled} variant="destructive" onSelect={() => { if (actionsEnabled) onDelete(template); }}>
                       {t('Delete')}
                     </DropdownMenuItem>

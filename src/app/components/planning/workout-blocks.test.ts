@@ -13,6 +13,7 @@ import {
   minutes,
   NO_REST,
   parseTarget,
+  isBlockWorkout,
   stepsToBlocks,
   type WorkoutBlock,
 } from './workout-blocks.ts';
@@ -73,4 +74,9 @@ test('two quality blocks write both in the code; Daniels warns on too little res
 
 test('steps the builder cannot show are an old structure', () => {
   assert.equal(stepsToBlocks([{ stepKey: 'a', stepType: 'other', advancementType: 'automatic', durationKind: 'time', durationValue: 60, durationUnit: 'seconds', plannedNotes: '', repeatCount: null, children: [] }]), null);
+});
+
+test('only block workouts can be copied into a new workout; an old structure stays as it is', () => {
+  assert.equal(isBlockWorkout(blocksToSteps(defaultBlocks())), true);
+  assert.equal(isBlockWorkout([{ stepKey: 'a', stepType: 'other', advancementType: 'automatic', durationKind: 'time', durationValue: 60, durationUnit: 'seconds', plannedNotes: '', repeatCount: null, children: [] }]), false);
 });
