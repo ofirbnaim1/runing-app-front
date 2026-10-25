@@ -22,6 +22,11 @@ test('the target editor offers % of the anchor speed and shows the resolved pace
   const editor = readFileSync(new URL('./BasicWorkoutStepEditor.tsx', import.meta.url), 'utf8');
   assert.match(editor, /VDOT_PERCENT_CHOICES\.map/);
   assert.match(editor, /data-testid="vdot-resolved-pace"/);
+});
+
+test('an old structure opens read-only: the builder never renders the step editor, only the steps to read', () => {
   const dialog = readFileSync(new URL('./WorkoutBuilderDialog.tsx', import.meta.url), 'utf8');
-  assert.match(dialog, /BuilderPaceContext\.Provider value=\{paceAthlete\}/);
+  assert.doesNotMatch(dialog, /<BasicWorkoutStepEditor/);
+  assert.match(dialog, /<OldStepsReadOnly steps=\{value\.steps\} \/>/);
+  assert.match(dialog, /data-testid="builder-rebuild"/);
 });

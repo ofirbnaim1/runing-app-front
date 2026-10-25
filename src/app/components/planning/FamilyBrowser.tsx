@@ -57,6 +57,8 @@ type Props = {
   onCreate?: (choice: CellChoice) => void;
   /** A one-off workout (the stage editor's "continue without saving"): assigned without staying in the Library. */
   onAssignOnce?: (choice: CellChoice) => void;
+  /** A cell nobody saved yet, opened in the builder to change before it is saved. */
+  onEditCell?: (choice: CellChoice) => void;
   onDetails?: (template: WorkoutTemplate) => void;
   /** Workouts that fit the open week (the "fits this week" row). */
   suggestedIds?: ReadonlySet<string>;
@@ -94,7 +96,7 @@ function scopeFilter(scope: BrowserScope): Pick<FamilyFilter, 'type' | 'group'> 
 
 export function FamilyBrowser({
   templates, folders, usage, favorites, athletes, referencePace, selection, onSelectionChange, assignLabel, onAssign, onCreate,
-  onAssignOnce, onDetails, suggestedIds, busy, actions, compact = false,
+  onAssignOnce, onEditCell, onDetails, suggestedIds, busy, actions, compact = false,
 }: Props) {
   const [query, setQuery] = useState('');
   const [stages, setStages] = useState<{ family: LibraryFamily<WorkoutTemplate>; initial: ProgressionStage[] } | null>(null);
@@ -353,6 +355,7 @@ export function FamilyBrowser({
             assignLabel={assignLabel}
             onAssign={onAssign}
             onCreate={onCreate}
+            onEditCell={onEditCell}
             onDetails={onDetails}
             onBuildStages={(steps) => setStages({ family: open, initial: stagesFromSteps(steps) ?? defaultStages() })}
             onSaveShape={(steps) => setShapeDraft({ shapeId: null, title: t('Save as a shape'), name: '', segments: segmentsFromSteps(steps) ?? shapeOf(open) })}
@@ -430,7 +433,7 @@ function stagesChoice(family: LibraryFamily<WorkoutTemplate>, list: ReadonlyArra
 
 /** The open family with the chips, "Other" rows and columns and the twin toggle resolved into one matrix. */
 function OpenFamily({
-  family, families, selection, onSelect, extra, onExtra, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onDetails, onBuildStages, onSaveShape, busy,
+  family, families, selection, onSelect, extra, onExtra, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onEditCell, onDetails, onBuildStages, onSaveShape, busy,
 }: {
   family: LibraryFamily<WorkoutTemplate>;
   families: ReadonlyArray<LibraryFamily<WorkoutTemplate>>;
@@ -444,6 +447,8 @@ function OpenFamily({
   assignLabel: string;
   onAssign: (choice: CellChoice) => void;
   onCreate?: (choice: CellChoice) => void;
+  /** A cell nobody saved yet, opened in the builder to change before it is saved. */
+  onEditCell?: (choice: CellChoice) => void;
   onDetails?: (template: WorkoutTemplate) => void;
   onBuildStages?: (steps: ReadonlyArray<WorkoutStep> | null) => void;
   onSaveShape?: (steps: ReadonlyArray<WorkoutStep> | null) => void;
@@ -526,6 +531,7 @@ function OpenFamily({
       assignLabel={assignLabel}
       onAssign={onAssign}
       onCreate={onCreate}
+      onEditCell={onEditCell}
       onDetails={onDetails}
       onBuildStages={onBuildStages}
       onSaveShape={onSaveShape}

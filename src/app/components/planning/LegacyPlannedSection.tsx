@@ -6,6 +6,7 @@ import { PlanningNotice, StepsStructureBar, formatWorkoutMeta } from './WorkoutS
 import { ScheduleWorkoutDialog } from './ScheduleWorkoutDialog';
 import { scheduleSourceFromPlanned } from './schedule-dialog-state';
 import { toPlanSteps } from './workout-builder-state';
+import { isBlockWorkout } from './workout-blocks';
 import { createWorkoutTemplate, deletePlannedWorkout, getPlannedWorkouts } from '../../api/coach';
 import type { Athlete, AthleteGroup, PlannedWorkout } from '../../api/planning-contracts';
 import { toApiError } from '../../api/client';
@@ -120,9 +121,11 @@ export function LegacyPlannedSection({ clubId, coachEmail, athletes, groups, onS
                   <CalendarPlus aria-hidden="true" />
                   {t('Schedule')}
                 </button>
-                <button type="button" className="g-btn g-btn-sm" disabled={busyId === planned.plannedWorkoutId} onClick={() => void saveToLibrary(planned)}>
-                  {t('Copy to Library')}
-                </button>
+                {isBlockWorkout(planned.steps) ? (
+                  <button type="button" className="g-btn g-btn-sm" disabled={busyId === planned.plannedWorkoutId} onClick={() => void saveToLibrary(planned)}>
+                    {t('Copy to Library')}
+                  </button>
+                ) : null}
                 <button type="button" className="g-btn g-btn-sm border-missed/45 text-missed" disabled={busyId === planned.plannedWorkoutId} onClick={() => setDeleteTarget(planned)}>
                   {t('Delete')}
                 </button>

@@ -254,6 +254,11 @@ function signatureOf(steps: ReadonlyArray<WorkoutStep>): unknown {
   return steps.map((step) => [step.stepType, step.durationValue, step.durationUnit, step.plannedNotes ?? '', step.repeatCount ?? null, step.advancementType, signatureOf(step.children ?? [])]);
 }
 
+/** Whether a workout is in block form. Only these can be copied into a new workout: an old structure stays as it is. */
+export function isBlockWorkout(steps: ReadonlyArray<WorkoutStep> | null | undefined): boolean {
+  return stepsToBlocks(steps) !== null;
+}
+
 /** The blocks of a workout, or null when its steps are not in block form (an old structure: "מבנה ישן"). */
 export function stepsToBlocks(steps: ReadonlyArray<WorkoutStep> | null | undefined): WorkoutBlock[] | null {
   const list = steps ?? [];
