@@ -212,22 +212,25 @@ export function restText(rest: BlockRest): string {
 
 // ── Blocks ──────────────────────────────────────────────────────────────────────────────────────────
 
+/** Latin targets inside a Hebrew line keep their own order ("@I −5″" never turns into "I −5″@"). */
+const isolate = (text: string) => (text ? `\u2068${text}\u2069` : '');
+
 /** The line under a block's name: "5 × 1 ק"מ @I · 3′ ריצה", "2 סטים · …". */
 export function blockSummary(block: WorkoutBlock): string {
   const parts: string[] = [];
   switch (block.kind) {
     case 'warmup':
-      parts.push(`${lengthText(block.length)} ${targetText(block.target)}`.trim());
-      if (block.strides) parts.push(t('Strides 4×100 m'));
+      parts.push(`${lengthText(block.length)} ${isolate(targetText(block.target))}`.trim());
+      if (block.strides) parts.push(isolate(t('Strides 4×100 m')));
       break;
     case 'cooldown':
-      parts.push(`${lengthText(block.length)} ${targetText(block.target)}`.trim());
+      parts.push(`${lengthText(block.length)} ${isolate(targetText(block.target))}`.trim());
       break;
     case 'rest':
       parts.push(restText(block.rest));
       break;
     case 'work':
-      parts.push(`${block.reps > 1 ? `${block.reps} × ` : ''}${lengthText(block.length)} ${targetText(block.target)}`.trim());
+      parts.push(`${block.reps > 1 ? `${block.reps} × ` : ''}${lengthText(block.length)} ${isolate(targetText(block.target))}`.trim());
       if (block.reps > 1 || block.rest.kind !== 'none') parts.push(restText(block.rest));
       break;
     case 'ladder':

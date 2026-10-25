@@ -66,7 +66,7 @@ test('every new block survives saving: steps read back to the same blocks', () =
 test('the summary line reads the block', () => {
   setLang('en');
   const work = { kind: 'work' as const, reps: 5, length: meters(1000), target: anchorTarget('I', -5), rest: { kind: 'jog' as const, length: minutes(3) }, sets: 2, setRest: { kind: 'jog' as const, length: minutes(4) } };
-  const summary = blockSummary(work);
+  const summary = blockSummary(work).replace(/[\u2068\u2069]/g, '');
   assert.match(summary, /^2 sets · 5 × /);
   assert.match(summary, /@I −5″|@I -5″/);
 });
