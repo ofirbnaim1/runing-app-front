@@ -72,6 +72,8 @@ import type {
   CoachPlanningSummaryResponse,
   CoachRosterQuery,
   CoachRosterResponse,
+  RosterSettingsResponse,
+  SetRosterSettingsRequest,
   UpdateAthleteHrZonesRequest,
 } from './planning-contracts';
 
@@ -491,6 +493,15 @@ export async function getCoachRoster(query: CoachRosterQuery = {}) {
   if (query.weekStart) params.weekStart = query.weekStart;
   if (query.groupId) params.groupId = query.groupId;
   const response = await cachedGet<CoachRosterResponse>('/api/coach/roster', { params });
+  return response.data;
+}
+
+/** Athletes screen: coach status (injured / limited / sick / vacation until a date) and the weekly target unit. */
+export async function setRosterSettings(athleteId: string, payload: SetRosterSettingsRequest) {
+  const response = await apiClient.put<RosterSettingsResponse>(
+    `/api/coach/athletes/${encodeURIComponent(athleteId)}/roster-settings`,
+    payload,
+  );
   return response.data;
 }
 

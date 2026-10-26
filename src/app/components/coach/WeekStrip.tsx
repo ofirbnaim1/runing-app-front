@@ -15,7 +15,7 @@ function DayMark({ status }: { status: WeekStripStatus }) {
       ) : null}
       {status === 'missed' ? <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="var(--g-missed)" strokeWidth="2" strokeLinecap="round" /> : null}
       {status === 'planned' ? <circle cx="7" cy="7" r="5" stroke="var(--g-planned)" strokeWidth="1.5" /> : null}
-      {status === 'unplanned_run' ? <circle cx="7" cy="7" r="2.25" fill="var(--g-text-2)" /> : null}
+      {status === 'unplanned_run' ? <circle cx="7" cy="7" r="2.25" fill="#6ea8ff" /> : null}
     </svg>
   );
 }

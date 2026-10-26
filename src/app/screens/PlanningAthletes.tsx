@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { t, tk, tn } from '../i18n/i18n.ts';
 import { FixedLayer } from '../components/shell/FixedLayer';
-import { ArrowDown, ArrowUp, CalendarPlus, Check, HeartPulse, Plus, RefreshCw, Search, SlidersHorizontal, UserRound, Users, X } from 'lucide-react';
+import { ArrowDown, ArrowDownUp, ArrowUp, CalendarPlus, Check, HeartPulse, LayoutGrid, List, MoreHorizontal, Plus, RefreshCw, Search, SlidersHorizontal, UserRound, Users, Wallet, X } from 'lucide-react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { Card } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -15,10 +15,12 @@ import { ProfileImageCropper } from '../components/me/ProfileImageCropper';
 import type { CroppedProfileImage } from '../components/me/ProfileImageCropper';
 import { validatePickedImage } from '../utils/profileImage';
 import { AthleteProfileEditorSections, type AthleteProfileEditorValues } from '../components/profile/AthleteProfileEditorSections';
-import { AthleteActionsMenu, AthleteRosterRow, PaymentDotMark, ReasonChipBadge, type AthleteMenuAction } from '../components/coach/AthleteRosterParts';
+import { AthleteActionsMenu, PaymentDotMark, ReasonChipBadge, type AthleteMenuAction } from '../components/coach/AthleteRosterParts';
 import { NewAthleteSheet, type CreatedAthleteSummary, type NewAthleteStep } from '../components/coach/NewAthleteSheet';
 import { GenderField } from '../components/me/GenderField';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuLabel, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
+import { AthletePeek, AthleteStatusSheet, AthleteTilesSkeleton, AthleteTilesView, type AthletesMobileView, type TileItem } from '../components/coach/AthletesMobile';
+import { TILE_SORT_OPTIONS, buildRing, groupTiles, sortTiles, type RingState, type TileSortKey } from '../utils/athleteTiles.ts';
 import { PlanningGroupsPanel } from './PlanningGroups';
 import { PlanningPaymentsPanel } from './PlanningPayments';
 import { GLOSSARY } from '../copy/glossary';
@@ -65,7 +67,7 @@ import {
   ToneBadge,
 } from '../components/glass';
 import type { Gender } from '../api/contracts';
-import { ShellTopbarActions } from '../components/shell/ShellSlots';
+import { ShellTopbarActions, useIsDesktopShell } from '../components/shell/ShellSlots';
 import { PLAN_SCORE_TEXT_CLASS, PlanScoresInline } from '../components/PlanScores';
 import { isAthleteGarminLinked } from '../utils/athleteDelete';
 import { buildPlanScores, type PlanScores } from '../utils/planScores';
@@ -377,6 +379,20 @@ function upsertAthlete(athletes: Athlete[], athlete: Athlete) {
   return next;
 }
 
+const MOBILE_VIEW_STORAGE_KEY = 'rc.athletes.mobileView';
+
+function readStoredMobileView(): AthletesMobileView {
+  try {
+    return window.localStorage.getItem(MOBILE_VIEW_STORAGE_KEY) === 'list' ? 'list' : 'tiles';
+  } catch {
+    return 'tiles';
+  }
+}
+
+function tileSortLabel(key: TileSortKey): string {
+  return TILE_SORT_OPTIONS.find((option) => option.value === key)?.label ?? key;
+}
+
 function readStoredColumns(): RosterColumnId[] {
   try {
     return parseRosterColumns(window.localStorage.getItem(ROSTER_COLUMNS_STORAGE_KEY));
@@ -453,6 +469,14 @@ export function PlanningAthletes() {
   const [groupTargetId, setGroupTargetId] = useState('');
   const [groupSaving, setGroupSaving] = useState(false);
   const [groupError, setGroupError] = useState('');
+  // Phone: tiles (default) or list, remembered on this device; the phone sort; the peek and status sheets.
+  const isDesktop = useIsDesktopShell();
+  const [mobileView, setMobileView] = useState<AthletesMobileView>(readStoredMobileView);
+  const [tileSort, setTileSort] = useState<TileSortKey>('attention');
+  const [peekIndex, setPeekIndex] = useState<number | null>(null);
+  const [statusAthleteId, setStatusAthleteId] = useState<string | null>(null);
+  // "Schedule" from the peek schedules that one athlete, not the selection.
+  const [scheduleIds, setScheduleIds] = useState<string[] | null>(null);
 
   const openActionErrorDialog =(title: string, message: string) => {
     setActionErrorDialog({
@@ -583,6 +607,36 @@ export function PlanningAthletes() {
     [activeGroupId, rosterRows, rosterSearch, rosterView, sortDirection, sortKey],
   );
   const attentionCount = rosterRows.filter((row) => row.flags.length > 0).length;
+  const asOfDate = rosterData?.asOfDate ?? (isCurrentWeek ? todayIso : null);
+  const rings = useMemo(
+    () => new Map<string, RingState>(visibleRows.map((row) => [row.athleteId, buildRing(row, { weekStart, asOfDate, todayIso })])),
+    [asOfDate, todayIso, visibleRows, weekStart],
+  );
+  // Attention sort: sections (need attention / on track / on a break / no data); any other sort is one run.
+  const tileGroups = useMemo(() => {
+    const toItem = (row: RosterRow): TileItem => ({
+      row,
+      ring: rings.get(row.athleteId)!,
+      imageUrl: athleteById.get(row.athleteId)?.profileImageUrl,
+      days: buildWeekStrip(row.weekDays, todayIso),
+    });
+    if (tileSort === 'attention') {
+      return groupTiles(visibleRows).map((group) => ({ section: group.section, items: group.rows.map(toItem) }));
+    }
+    return [{ section: null, items: sortTiles(visibleRows, tileSort, rings).map(toItem) }];
+  }, [athleteById, rings, tileSort, todayIso, visibleRows]);
+  const tileItems = useMemo(() => tileGroups.flatMap((group) => group.items), [tileGroups]);
+  const peekItem = peekIndex !== null ? tileItems[peekIndex] ?? null : null;
+  const statusRow = statusAthleteId ? rosterRows.find((row) => row.athleteId === statusAthleteId) ?? null : null;
+
+  const changeMobileView = (next: AthletesMobileView) => {
+    setMobileView(next);
+    try {
+      window.localStorage.setItem(MOBILE_VIEW_STORAGE_KEY, next);
+    } catch {
+      // Blocked storage: the choice lasts for this visit.
+    }
+  };
 
   // A deleted athlete leaves the selection.
   useEffect(() => {
@@ -620,6 +674,12 @@ export function PlanningAthletes() {
       }
     }
     setBulkScheduleOpen(true);
+  };
+
+  const openScheduleFor = (athleteId: string) => {
+    setPeekIndex(null);
+    setScheduleIds([athleteId]);
+    void openBulkSchedule();
   };
 
   const openAddToGroup = () => {
@@ -1139,7 +1199,8 @@ export function PlanningAthletes() {
   const tabOptions = [
     { value: 'roster' as const, label: rosterRows.length > 0 ? `${t('Roster')} · ${rosterRows.length}` : t('Roster') },
     { value: 'groups' as const, label: t(GLOSSARY.groups) },
-    { value: 'payments' as const, label: t('Payments') },
+    // On the phone Payments sits in the ⋯ menu (it stays a tab while it is the open one).
+    ...(isDesktop || tab === 'payments' ? [{ value: 'payments' as const, label: t('Payments') }] : []),
   ];
 
   const renderEditor = (mode: 'create' | 'edit') => (
@@ -1202,10 +1263,27 @@ export function PlanningAthletes() {
         ].filter(Boolean).join(' · ') : undefined}
         actions={(
           <>
-            <Link className="g-btn g-btn-sm" to={COACH_HEALTH_DECLARATIONS_PATH} state={withBackNavigation({}, { to: '/planning/athletes', label: t('Athletes') })} data-testid="athletes-health-declarations-link">
+            <Link className="g-btn g-btn-sm max-lg:hidden" to={COACH_HEALTH_DECLARATIONS_PATH} state={withBackNavigation({}, { to: '/planning/athletes', label: t('Athletes') })} data-testid="athletes-health-declarations-link">
               <HeartPulse className="h-3.5 w-3.5" aria-hidden="true" />
               {t('Health declarations')}
             </Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" className="g-icon-btn lg:hidden" aria-label={t('More')} data-testid="athletes-more">
+                  <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" sideOffset={6} className="z-[60] min-w-52">
+                <DropdownMenuItem onSelect={() => selectTab('payments')}>
+                  <Wallet className="h-4 w-4" aria-hidden="true" />
+                  {t('Payments')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => navigate(COACH_HEALTH_DECLARATIONS_PATH, { state: withBackNavigation({}, { to: '/planning/athletes', label: t('Athletes') }) })}>
+                  <HeartPulse className="h-4 w-4" aria-hidden="true" />
+                  {t('Health declarations')}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             {tab === 'roster' ? (
               <button type="button" className="g-btn g-btn-sm hidden lg:inline-flex" onClick={refreshAll}>
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -1230,7 +1308,8 @@ export function PlanningAthletes() {
             <GlassCard padding="sm" role="alert" className="g-small text-missed">{error}</GlassCard>
           ) : null}
 
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-3 max-lg:contents">
+            <div className="g-athletes-sticky lg:contents">
             <div className="flex w-full min-w-0 items-center gap-2 lg:w-80">
               <label className="g-search min-w-0 flex-1">
                 <Search className="h-4 w-4 shrink-0 text-g-muted" aria-hidden="true" />
@@ -1250,7 +1329,52 @@ export function PlanningAthletes() {
               </button>
             </div>
 
-            <div className="flex w-full min-w-0 flex-wrap items-center gap-2 lg:w-auto" role="group" aria-label={t('Athlete filter')}>
+            <div className="g-chip-scroller lg:hidden" role="group" aria-label={t('Athlete filter')}>
+              <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'all'} onClick={() => setRosterView('all')}>
+                {t('All')}
+              </button>
+              {roster.status === 'ready' ? (
+                <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'attention'} onClick={() => setRosterView('attention')}>
+                  {t('Marked')}
+                  <span className="g-num" dir="ltr">{attentionCount}</span>
+                </button>
+              ) : null}
+              {roster.status === 'ready' && garminCount > 0 ? (
+                <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'reconnect'} onClick={() => setRosterView('reconnect')}>
+                  {t('Garmin')}
+                  <span className="g-num" dir="ltr">{garminCount}</span>
+                </button>
+              ) : null}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className="g-chip g-chip-sm g-glass" aria-label={t('Sort: {sort}', { sort: t(tileSortLabel(tileSort)) })} data-testid="athletes-sort">
+                    <ArrowDownUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    {t(tileSortLabel(tileSort))}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" sideOffset={6} className="z-[60] min-w-48">
+                  <DropdownMenuLabel>{t('Sort')}</DropdownMenuLabel>
+                  <DropdownMenuRadioGroup value={tileSort} onValueChange={(value) => setTileSort(value as TileSortKey)}>
+                    {TILE_SORT_OPTIONS.map((option) => (
+                      <DropdownMenuRadioItem key={option.value} value={option.value}>{t(option.label)}</DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+              <button
+                type="button"
+                className="g-chip g-chip-sm g-glass g-view-toggle"
+                onClick={() => changeMobileView(mobileView === 'tiles' ? 'list' : 'tiles')}
+                aria-label={mobileView === 'tiles' ? t('Show as a list') : t('Show as tiles')}
+                title={mobileView === 'tiles' ? t('Show as a list') : t('Show as tiles')}
+                data-testid="athletes-view-toggle"
+              >
+                {mobileView === 'tiles' ? <List className="h-4 w-4" aria-hidden="true" /> : <LayoutGrid className="h-4 w-4" aria-hidden="true" />}
+              </button>
+            </div>
+            </div>
+
+            <div className="hidden w-full min-w-0 flex-wrap items-center gap-2 lg:flex lg:w-auto" role="group" aria-label={t('Athlete filter')}>
               <button type="button" className="g-chip g-chip-sm g-glass" aria-pressed={rosterView === 'all'} onClick={() => setRosterView('all')}>
                 {t('All')}
               </button>
@@ -1323,7 +1447,15 @@ export function PlanningAthletes() {
           ) : null}
 
           {loading ? (
-            <GlassLoadingState label={t('Loading athletes...')} />
+            <>
+              <div className="hidden lg:block"><GlassLoadingState label={t('Loading athletes...')} /></div>
+              <AthleteTilesSkeleton view={mobileView} />
+            </>
+          ) : error && athletes.length === 0 ? (
+            <GlassEmptyState
+              title={t('Could not load the athletes.')}
+              action={<button type="button" className="g-btn g-btn-accent" onClick={refreshAll}>{t('Try again')}</button>}
+            />
           ) : rosterRows.length === 0 ? (
             <GlassEmptyState
               icon={<UserRound />}
@@ -1424,38 +1556,19 @@ export function PlanningAthletes() {
                 </div>
               </GlassCard>
 
-              <GlassCard padding="none" as="section" aria-label={t('Athletes')} className="min-w-0 lg:hidden">
-                <ul className="m-0 flex min-w-0 list-none flex-col p-0">
-                  {visibleRows.map((row) => {
-                    const athlete = athleteById.get(row.athleteId);
-                    return (
-                      <AthleteRosterRow
-                        key={row.athleteId}
-                        athleteId={row.athleteId}
-                        name={row.name}
-                        email={row.email}
-                        imageUrl={athlete?.profileImageUrl}
-                        groupName={row.groupName}
-                        hasStats={row.hasStats}
-                        weekDistanceKm={row.weekDistanceKm}
-                        weekTargetKm={row.weekTargetKm}
-                        days={buildWeekStrip(row.weekDays, todayIso)}
-                        flags={row.flags}
-                        paymentStatus={paymentStatus.get(row.athleteId)}
-                        historyMissing={athlete?.garminHistoryMissing === true}
-                        href={athleteViewPath(row.athleteId)}
-                        linkState={withBackNavigation({}, rosterBack())}
-                        selectionMode={selectionMode}
-                        selected={selectedIds.has(row.athleteId)}
-                        onToggleSelect={() => setSelectedIds((current) => toggleSelected(current, row.athleteId, !current.has(row.athleteId)))}
-                        onStartSelect={() => setSelectedIds((current) => toggleSelected(current, row.athleteId, true))}
-                        menu={<AthleteActionsMenu name={row.name} actions={rowMenuActions(row)} />}
-                      />
-                    );
-                  })}
-                </ul>
-              </GlassCard>
-              <p className="g-small g-muted m-0">{t('7 dots = the week. Hollow = planned, filled = done. Press and hold a row to select athletes.')}</p>
+              {roster.status === 'loading' ? <AthleteTilesSkeleton view={mobileView} /> : (
+                <AthleteTilesView
+                  groups={tileGroups}
+                  view={mobileView}
+                  todayIso={todayIso}
+                  selectionMode={selectionMode}
+                  selectedIds={selectedIds}
+                  onOpen={(athleteId) => setPeekIndex(tileItems.findIndex((item) => item.row.athleteId === athleteId))}
+                  onToggleSelect={(athleteId) => setSelectedIds((current) => toggleSelected(current, athleteId, !current.has(athleteId)))}
+                  onStartSelect={(athleteId) => setSelectedIds((current) => toggleSelected(current, athleteId, true))}
+                />
+              )}
+              <p className="g-small g-muted m-0 lg:hidden">{t('Tap an athlete for a quick look. Press and hold to select several.')}</p>
             </>
           )}
         </>
@@ -1486,14 +1599,50 @@ export function PlanningAthletes() {
         </FixedLayer>
       ) : null}
 
+      <AthletePeek
+        items={tileItems}
+        index={peekItem ? peekIndex : null}
+        onIndexChange={setPeekIndex}
+        todayIso={todayIso}
+        weekStart={weekStart}
+        paymentStatus={peekItem ? paymentStatus.get(peekItem.row.athleteId) : undefined}
+        openPath={peekItem ? athleteViewPath(peekItem.row.athleteId) : ''}
+        linkState={withBackNavigation({}, rosterBack())}
+        onSchedule={() => { if (peekItem) openScheduleFor(peekItem.row.athleteId); }}
+        onStatus={() => { if (peekItem) { setStatusAthleteId(peekItem.row.athleteId); setPeekIndex(null); } }}
+        onEdit={() => {
+          const athlete = peekItem ? athleteById.get(peekItem.row.athleteId) : undefined;
+          setPeekIndex(null);
+          if (athlete) openEdit(athlete);
+        }}
+        onSelect={() => {
+          if (peekItem) setSelectedIds((current) => toggleSelected(current, peekItem.row.athleteId, true));
+          setPeekIndex(null);
+        }}
+        onDelete={() => {
+          const athlete = peekItem ? athleteById.get(peekItem.row.athleteId) : undefined;
+          setPeekIndex(null);
+          if (athlete) setDeleteTarget(athlete);
+        }}
+      />
+      <AthleteStatusSheet
+        row={statusRow}
+        todayIso={todayIso}
+        onClose={() => setStatusAthleteId(null)}
+        onSaved={() => {
+          setSuccess(t('Status saved.'));
+          void loadRoster();
+        }}
+      />
+
       <ScheduleWorkoutDialog
         open={bulkScheduleOpen}
-        onOpenChange={setBulkScheduleOpen}
+        onOpenChange={(open) => { setBulkScheduleOpen(open); if (!open) setScheduleIds(null); }}
         source={null}
         workoutOptions={libraryOptions}
         athletes={athletes}
         groups={groups}
-        initialAthleteIds={selectedList}
+        initialAthleteIds={scheduleIds ?? selectedList}
         onScheduled={(created) => {
           setSuccess(t('Scheduled for {athletes}.', { athletes: tn(created.length, '{count} athlete', '{count} athletes') }));
           void loadRoster();
