@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router';
 import { AuthBrand } from '../../components/auth/AuthBrand';
 import { PageBackNavigation } from '../../components/PageBackNavigation';
 import { useSession } from '../../session-provider';
-import { t } from '../../i18n/i18n.ts';
+import { getLang, t } from '../../i18n/i18n.ts';
 
 // Shared frame for the public legal pages (/terms, /privacy). They open signed in or signed out,
 // outside the app shell, so the frame brings its own brand row and a way back.
@@ -20,6 +20,19 @@ export type LegalSection = {
 /** The contact address as plain text the reader can select and copy. */
 export function LegalContactEmail() {
   return <span dir="ltr" className="select-all break-all font-semibold text-g-text">{LEGAL_CONTACT_EMAIL}</span>;
+}
+
+/**
+ * Switches only this page's language: a full load of the same page with ?lang=, which is not saved
+ * as the visitor's app language. Labelled in the language it switches to.
+ */
+function LegalLanguageSwitch({ pathname }: { pathname: string }) {
+  const other = getLang() === 'he' ? 'en' : 'he';
+  return (
+    <a href={`${pathname}?lang=${other}`} lang={other} className="g-btn shrink-0 no-underline" style={{ minHeight: 44 }}>
+      {other === 'he' ? 'עברית' : 'English'}
+    </a>
+  );
 }
 
 type LegalPageProps = {
@@ -42,7 +55,10 @@ export function LegalPage({ title, intro, sections, footer }: LegalPageProps) {
     <div className="app-screen flex flex-col text-g-text">
       {/* The app draws under the iPhone status bar (viewport-fit=cover), so the frame starts below it. */}
       <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-6 px-4 pb-10 pt-[calc(24px+env(safe-area-inset-top))] sm:px-6 lg:pt-10">
-        <AuthBrand />
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <AuthBrand />
+          <LegalLanguageSwitch pathname={location.pathname} />
+        </div>
 
         <main className="flex min-w-0 flex-col gap-5">
           {/* The same back control as every other screen, in the same place: above the title. */}

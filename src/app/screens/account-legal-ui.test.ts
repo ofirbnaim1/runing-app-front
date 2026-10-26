@@ -24,6 +24,13 @@ test('/terms and /privacy are public routes outside the protected shell', () => 
   assert.match(routes, /path: "\/privacy",\s*Component: Privacy,/);
 });
 
+test('the legal pages switch only their own language, by reloading the page with ?lang=', () => {
+  const frame = read('src/app/screens/legal/LegalPage.tsx');
+  assert.match(frame, /<LegalLanguageSwitch pathname=\{location\.pathname\} \/>/);
+  assert.match(frame, /href=\{`\$\{pathname\}\?lang=\$\{other\}`\}/);
+  assert.doesNotMatch(frame, /LanguageToggle|setLang/);
+});
+
 test('the legal pages are marked as a dated draft and show the contact address as selectable text', () => {
   const frame = read('src/app/screens/legal/LegalPage.tsx');
   const privacy = read('src/app/screens/legal/Privacy.tsx');
@@ -46,7 +53,8 @@ test('the legal pages clear the iPhone status bar and use the app-wide back cont
 
   assert.match(frame, /pt-\[calc\(24px\+env\(safe-area-inset-top\)\)\]/);
   assert.match(frame, /<PageBackNavigation[\s\S]*?onBack=/);
-  assert.doesNotMatch(frame, /className="g-btn/);
+  // No second, old-style back button (the language switch link is the only g-btn here).
+  assert.doesNotMatch(frame, /<button[^>]*className="g-btn/);
 });
 
 test('You and the shared auth footer link to Terms and Privacy; Login, Welcome and the Garmin frame use the footer', () => {
