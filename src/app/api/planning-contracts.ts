@@ -981,6 +981,57 @@ export interface CoachRosterAthlete {
   handledReasons?: CoachAttentionReason[] | null;
   /** B6: 7 days, Sunday first. Absent on older backends. */
   weekDays?: CoachRosterWeekDay[] | null;
+  /** Athletes screen (mobile tiles and peek). Planned = the workouts on the board this week. */
+  plannedWeekKm?: number | null;
+  plannedToDateKm?: number | null;
+  /** Last week, Sunday through the same weekday as asOfDate. */
+  prevWeekToDateKm?: number | null;
+  weekDurationMinutes?: number | null;
+  plannedWeekMinutes?: number | null;
+  plannedToDateMinutes?: number | null;
+  prevWeekToDateMinutes?: number | null;
+  /** The 4 weeks before the selected one, oldest first. */
+  recentWeeks?: CoachRosterHistoryWeek[] | null;
+  /** Set by the coach, or `away` from the athlete's unavailable days; null = active. */
+  coachStatus?: CoachAthleteStatus | null;
+  coachStatusUntil?: string | null;
+  coachStatusSource?: 'coach' | 'athlete' | null;
+  /** `minutes` for beginners and run-walk: the ring reads weekDurationMinutes / weeklyTargetMinutes. */
+  targetUnit?: WeeklyTargetUnit | null;
+  weeklyTargetMinutes?: number | null;
+  nextRace?: CoachRosterNextRace | null;
+}
+
+export type CoachAthleteStatus = 'injured' | 'limited' | 'sick' | 'vacation' | 'away';
+export type CoachSettableStatus = Exclude<CoachAthleteStatus, 'away'>;
+export type WeeklyTargetUnit = 'km' | 'minutes';
+
+export interface CoachRosterHistoryWeek {
+  weekStart: string;
+  distanceKm: number;
+  durationMinutes: number;
+}
+
+export interface CoachRosterNextRace {
+  title: string;
+  date: string;
+  distanceKm?: number | null;
+}
+
+/** PUT /api/coach/athletes/{athleteId}/roster-settings: the whole state (an empty status clears it). */
+export interface SetRosterSettingsRequest {
+  coachStatus?: CoachSettableStatus | '' | null;
+  coachStatusUntil?: string | null;
+  targetUnit?: WeeklyTargetUnit | null;
+  weeklyTargetMinutes?: number | null;
+}
+
+export interface RosterSettingsResponse {
+  athleteId: string;
+  coachStatus?: CoachSettableStatus | null;
+  coachStatusUntil?: string | null;
+  targetUnit: WeeklyTargetUnit;
+  weeklyTargetMinutes?: number | null;
 }
 
 export interface CoachRosterGroup {
@@ -1004,6 +1055,8 @@ export interface CoachRosterResponse {
   weekStart: string;
   weekEnd?: string;
   groupId?: string | null;
+  /** The last day the "to date" numbers count (today, or the week's last day once it is over). */
+  asOfDate?: string | null;
   athletes: CoachRosterAthlete[];
   groups?: CoachRosterGroup[] | null;
 }
