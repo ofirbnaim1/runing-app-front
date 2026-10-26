@@ -19,4 +19,7 @@
   }
 
   createRoot(document.getElementById("root")!).render(<App />);
+  // Tells the boot guard in index.html that the app script ran; a later failed boot may heal again.
+  (window as Window & { __rcBooted?: boolean }).__rcBooted = true;
+  try { sessionStorage.removeItem("rc-boot-heal"); } catch { /* storage blocked */ }
   
