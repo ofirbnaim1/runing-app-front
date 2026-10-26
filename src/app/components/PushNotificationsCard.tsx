@@ -5,11 +5,13 @@ import {
   deletePushSubscription,
   fetchNotificationPreferences,
   fetchPushConfig,
+  reportAppMoved,
   savePushSubscription,
   sendPushTest,
   updateNotificationPreferences,
 } from '../api/notifications';
 import { t } from '../i18n/i18n.ts';
+import { maybeReportAppMoved } from '../utils/appMoveReport';
 import { CollapsibleCard } from './glass';
 import {
   DEFAULT_PUSH_PREFERENCES,
@@ -268,6 +270,7 @@ export function PushNotificationsCard({ audience, collapsible = false, defaultOp
       });
       setSubscribed(true);
       setMessage(t('Notifications are on for this device.'));
+      void maybeReportAppMoved(reportAppMoved);
     });
   };
 

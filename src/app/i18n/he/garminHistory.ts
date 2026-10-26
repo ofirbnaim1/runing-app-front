@@ -23,4 +23,9 @@ export const garminHistoryHe: Dictionary = {
   "Could not copy the link": "לא ניתן להעתיק את הקישור",
   "Could not send the reminder": "לא ניתן לשלוח את התזכורת",
   "The athlete has no active notifications. You can copy the link instead.": "לספורטאי אין התראות פעילות. אפשר להעתיק קישור.",
+  "We moved to a new address: coachofir.com": "עברנו לכתובת חדשה: coachofir.com",
+  "To keep getting notifications, open coachofir.com in Safari, add it to your home screen and turn on notifications. Then you can delete the old app.": "כדי להמשיך לקבל התראות, פתחו את coachofir.com בספארי, הוסיפו למסך הבית והפעילו התראות. אחר כך אפשר למחוק את האפליקציה הישנה.",
+  "Open coachofir.com": "פתיחת coachofir.com",
+  "Moved to the new address": "עבר/ה לכתובת החדשה",
+  "Nothing to do": "אין מה לעשות",
 };

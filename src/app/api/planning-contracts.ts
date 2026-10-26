@@ -755,6 +755,7 @@ export type CoachAttentionReason =
   | 'low_compliance'
   | 'garmin_reconnect'
   | 'no_recent_run'
+  | 'app_moved'
   | 'away_conflict'
   | 'race_soon'
   | string;

@@ -72,6 +72,7 @@ test('severity: safety is urgent, a reply waits 12h before it turns urgent, plan
   assert.equal(getReasonSeverity('no_recent_run', { lastRunDate: '2026-10-17' }, SUNDAY_MORNING), 'info');
   assert.equal(getReasonSeverity('no_recent_run', { lastRunDate: '2026-10-14' }, SUNDAY_MORNING), 'important');
   assert.equal(getReasonSeverity('garmin_reconnect', {}, SUNDAY_MORNING), 'info');
+  assert.equal(getReasonSeverity('app_moved', {}, SUNDAY_MORNING), 'info');
   assert.equal(getReasonSeverity('race_soon', {}, SUNDAY_MORNING), 'important');
 });
 

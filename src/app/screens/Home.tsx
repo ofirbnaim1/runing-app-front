@@ -32,6 +32,7 @@ import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provide
 import { formatAppDate } from '../utils/formatters';
 import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
 import { GarminHistoryNoticeCards } from '../components/GarminHistoryNoticeCards';
+import { OldDomainNotice } from '../components/OldDomainNotice';
 import { PlanReadyHomeCard } from '../components/home/PlanReadyHomeCard';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildThisWeekRing } from '../utils/homeWeek';
@@ -378,6 +379,7 @@ export function Home() {
         <GarminWorkoutPermissionWarning message={GARMIN_HEALTH_PERMISSION_WARNING} onReconnect={() => navigateToGarminReconnect(navigate)} />
       ) : null}
 
+      <OldDomainNotice />
       <GarminHistoryNoticeCards garmin={garmin} />
 
       <PlanReadyHomeCard

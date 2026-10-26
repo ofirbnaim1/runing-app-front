@@ -33,6 +33,7 @@ test('every backend reason has a human label and a short action', () => {
     'low_compliance',
     'garmin_reconnect',
     'no_recent_run',
+    'app_moved',
   ]);
   assert.deepEqual(getAttentionReasonInfo('delivery_failed'), { reason: 'delivery_failed', label: "Workout didn't reach Garmin", action: 'Resend the workout', tone: 'missed' });
   assert.equal(getAttentionReasonInfo('low_adherence').label, 'Skipping sessions');

@@ -38,3 +38,9 @@ export async function updateNotificationPreferences(request: Partial<Notificatio
   const response = await apiClient.put<NotificationPreferencesDto>('/api/notifications/preferences', request);
   return response.data;
 }
+
+/** Tells the backend this device runs the app from coachofir.com with push on. The backend ignores non-athletes. */
+export async function reportAppMoved() {
+  const response = await apiClient.post<{ movedAt: string | null }>('/api/notifications/app-moved');
+  return response.data;
+}
