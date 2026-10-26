@@ -11,8 +11,8 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8'
 test('the phone builder summary: the code\'s km and a time that counts every step', () => {
   const steps = blocksToSteps(defaultBlocks());
   const seconds = nominalWorkoutSeconds(steps);
-  // 20′ warm-up + Strides, 5 × (1 km + 3′), 10′ cool-down: well over the 45 timed minutes alone.
-  assert.ok(seconds > 45 * 60 + 5 * 180, `seconds ${seconds}`);
+  // 20′ warm-up + Strides, 10 × (400 m + 1′), 10′ cool-down: well over the 40 timed minutes alone.
+  assert.ok(seconds > 40 * 60 + 10 * 60, `seconds ${seconds}`);
   assert.ok(nominalWorkoutKm(steps) > 5);
 });
 

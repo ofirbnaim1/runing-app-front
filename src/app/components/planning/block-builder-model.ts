@@ -193,12 +193,12 @@ export const REST_KINDS: ReadonlyArray<{ kind: RestKind; label: string }> = [
   { kind: 'stand', label: tk('Stand') },
   { kind: 'none', label: tk('None') },
 ];
-export const REST_AXIS: CatalogAxis = axis('rest', tk('Recovery'), 'time', [30, 45, 60, 90, 120, 180, 240, 300].map(s), 5, 1800);
+export const REST_AXIS: CatalogAxis = axis('rest', tk('Recovery'), 'time', [60, 90, 120, 180, 240, 300].map(s), 5, 1800);
 export const REST_DISTANCE_AXIS: CatalogAxis = axis('rest', tk('Recovery'), 'distance', [100, 200, 400, 800, 1000].map(d), 50, 5000);
 
 export function withRestKind(rest: BlockRest, kind: RestKind): BlockRest {
   if (kind === 'none') return NO_REST;
-  return { kind, length: rest.kind === 'none' ? minutes(2) : rest.length };
+  return { kind, length: rest.kind === 'none' ? { kind: 'time', seconds: 60 } : rest.length };
 }
 export function withRestLength(rest: BlockRest, length: BlockLength): BlockRest {
   return { kind: rest.kind === 'none' ? 'jog' : rest.kind, length };

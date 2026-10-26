@@ -29,9 +29,9 @@ test('every catalog cell reads as blocks and builds back to the same steps', () 
   assert.deepEqual(failed, []);
 });
 
-test('the default workout is a warm-up with Strides, 5 × 1000 @I and a cool-down', () => {
+test('the default workout is a warm-up with Strides, 10 × 400 @I with 60″ jog and a cool-down', () => {
   const blocks = defaultBlocks();
-  assert.equal(blocksCode('intervals', blocks), 'INTV·5×(1K+3m)@I·~14.3KM');
+  assert.equal(blocksCode('intervals', blocks), 'INTV·10×(400+1m)@I·~12.4KM');
   assert.deepEqual(blockWarnings(blocks), []);
 });
 
