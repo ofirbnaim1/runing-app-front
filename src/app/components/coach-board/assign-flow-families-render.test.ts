@@ -32,7 +32,8 @@ test('the assign flow: step 1 is the families browser; an easy-run cell is a Lib
 
     const first = renderToStaticMarkup(createElement(AssignFlow, base));
     assert.match(first, /data-testid="family-browser"/);
-    assert.match(first, /data-testid="assign-new-workout"/);
+    // Without a window the phone shell renders: type tiles end with "+ Other · Build from scratch".
+    assert.match(first, /data-testid="family-build-new"/);
 
     const easy = forms.catalogForm('esy-dist');
     assert.ok(easy && !easy.boardOnly);

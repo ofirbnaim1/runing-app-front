@@ -18,8 +18,8 @@ export const weekAutofillHe: Dictionary = {
   'Approve all suggestions': 'אישור כל ההצעות',
   'Approve week': 'אישור שבוע',
   '{km} km suggested for {count} athletes': {
-    one: '{km} ק"מ מוצעים למתאמן אחד',
-    other: '{km} ק"מ מוצעים ל-{count} מתאמנים',
+    one: '{km} ק"מ מוצעים לספורטאי אחד',
+    other: '{km} ק"מ מוצעים ל-{count} ספורטאים',
   },
   '{count} with a warning': { one: 'אחד עם אזהרה', other: '{count} עם אזהרה' },
 
@@ -80,13 +80,13 @@ export const weekAutofillHe: Dictionary = {
   'The other runs of {name} will adjust to {target}': 'שאר הריצות של {name} יתאזנו ל-{target}',
 
   // Approval results
-  'Approved {count} runs for {athletes} athletes.': 'אושרו {count} ריצות ל-{athletes} מתאמנים.',
+  'Approved {count} runs for {athletes} athletes.': 'אושרו {count} ריצות ל-{athletes} ספורטאים.',
   'The approved runs were removed.': 'הריצות שאושרו הוסרו.',
   'Could not approve: {message}': 'לא הצלחנו לאשר: {message}',
   'Could not save: {message}': 'לא הצלחנו לשמור: {message}',
 
   // Weekly targets sheet
-  'Target, rest days and easy-run target for every athlete.': 'יעד, ימי מנוחה ויעד לריצות קלות לכל מתאמן.',
+  'Target, rest days and easy-run target for every athlete.': 'יעד, ימי מנוחה ויעד לריצות קלות לכל ספורטאי.',
   'Rest days apply to': 'ימי המנוחה חלים על',
   'This week only': 'השבוע הזה בלבד',
   'Every week': 'כל שבוע',
@@ -95,7 +95,7 @@ export const weekAutofillHe: Dictionary = {
   'Target for the selected (km)': 'יעד למסומנים (ק"מ)',
   'Apply to the group': 'החלה על הקבוצה',
   'Apply to selected': 'החלה על המסומנים',
-  'Select all athletes': 'בחירת כל המתאמנים',
+  'Select all athletes': 'בחירת כל הספורטאים',
   'Last week target': 'יעד קודם',
   'Last week done': 'בוצע קודם',
   'Target (km)': 'יעד (ק"מ)',
@@ -144,8 +144,8 @@ export const weekAutofillHe: Dictionary = {
   'suggested {km}': 'מוצעים {km}',
   "Rejected {name}'s suggestions for this week.": 'ההצעות של {name} לשבוע הזה נדחו.',
   "Rejected {count} athletes' suggestions for this week.": {
-    one: 'ההצעות של מתאמן אחד לשבוע הזה נדחו.',
-    other: 'ההצעות של {count} מתאמנים לשבוע הזה נדחו.',
+    one: 'ההצעות של ספורטאי אחד לשבוע הזה נדחו.',
+    other: 'ההצעות של {count} ספורטאים לשבוע הזה נדחו.',
   },
   'Rejected the run of {day}.': 'הריצה של {day} נדחתה.',
   'The suggestions are back.': 'ההצעות חזרו.',

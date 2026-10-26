@@ -157,4 +157,30 @@ export const assignFlowHe: Dictionary = {
   '{km} km planned this week': '{km} ק"מ מתוכננים השבוע',
   // Assign step 1: Edit on an unsaved cell opens the builder
   'Save and continue': 'שמירה והמשך',
+  // Assign step 1 on the phone: recents, type tiles, "Other"
+  'Catalog': 'מהקטלוג',
+  'Build from scratch': 'בנייה מאפס',
+  'All types': 'כל הסוגים',
+  // Assign step 2 on the phone: one card per athlete
+  'Adjust': 'התאמה',
+  // Assign step 3 on the phone: the board's day column, move one athlete, the summary after saving
+  'A day for everyone above; a tap on a workout moves only that athlete': 'יום לכולם למעלה · טאפ על אימון מעביר רק את הספורטאי הזה',
+  '{day} for everyone': '{day} לכולם',
+  'Schedule and continue': 'שיבוץ והמשך',
+  'Only this athlete moves; the others stay on {day}': 'רק הספורטאי הזה עובר. השאר נשארים: {day}',
+  'Same day as everyone': 'אותו יום כמו כולם',
+  'Nothing waiting to be sent': 'אין אימונים שממתינים לשליחה',
+  "Sending puts the workouts on each athlete's watch and notifies them. You can also send later from the board.": 'השליחה מעבירה את האימונים לשעון של כל ספורטאי ושולחת התראה. אפשר גם לשלוח אחר כך מהלוח.',
+  'Send {count} workouts to Garmin': { one: 'שליחת אימון אחד ל־Garmin', other: 'שליחת {count} אימונים ל־Garmin' },
+  'Another workout for the same athletes': 'אימון נוסף לאותם ספורטאים',
+  'Back to the board': 'חזרה ללוח',
+  // The phone builder (screen 2)
+  Up: 'למעלה',
+  'Block {n}': 'בלוק {n}',
+  'Continuous block': 'בלוק רציף',
+  'One-off': 'חד-פעמי',
+  'Without Strides': 'ללא Strides',
+  'Suggested automatically ✓': 'מוצע אוטומטית ✓',
+  '4×100 m · 60″': "4×100 מ' · 60″",
+  'Save and continue · athletes': 'שמירה והמשך · ספורטאים',
 };

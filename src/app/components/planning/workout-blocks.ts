@@ -61,11 +61,11 @@ export const minutes = (value: number): BlockLength => ({ kind: 'time', seconds:
 export const meters = (value: number): BlockLength => ({ kind: 'distance', meters: value });
 export const anchorTarget = (anchor: Exclude<CatalogAnchor, 'feel'>, offsetSeconds = 0, percent = 100): BlockTarget => ({ kind: 'anchor', anchor, offsetSeconds, percent });
 
-/** The blocks of a new quality workout: 20′ warm-up with Strides, 5 × 1000 m @I with 3′ jog, 10′ cool-down. */
+/** The blocks of a new quality workout: 20′ warm-up with Strides, 10 × 400 m @I with 60″ jog, 10′ cool-down. */
 export function defaultBlocks(): WorkoutBlock[] {
   return [
     { kind: 'warmup', length: minutes(20), target: EASY, strides: true },
-    { kind: 'work', reps: 5, length: meters(1000), target: anchorTarget('I'), rest: { kind: 'jog', length: minutes(3) }, sets: 1, setRest: NO_REST },
+    { kind: 'work', reps: 10, length: meters(400), target: anchorTarget('I'), rest: { kind: 'jog', length: { kind: 'time', seconds: 60 } }, sets: 1, setRest: NO_REST },
     { kind: 'cooldown', length: minutes(10), target: EASY },
   ];
 }

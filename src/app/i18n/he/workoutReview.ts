@@ -97,10 +97,10 @@ export const workoutReviewHe: Dictionary = {
   'every work segment was run and the distance matches the plan.': 'כל מקטעי העבודה בוצעו והמרחק תואם לתכנון.',
 
   // coach recommendation
-  'Recommendation for the athlete': 'המלצה למתאמן',
+  'Recommendation for the athlete': 'המלצה לספורטאי',
   'Automatic suggestion': 'הצעה אוטומטית',
-  'Send to the athlete': 'שליחה למתאמן',
-  '✓ Sent to the athlete': '✓ נשלח למתאמן',
+  'Send to the athlete': 'שליחה לספורטאי',
+  '✓ Sent to the athlete': '✓ נשלח לספורטאי',
   'Open rep 1 at {pace} and save strength for the last one.': 'לפתוח את חזרה 1 ב-{pace} ולשמור כוח לאחרונה.',
   'Open the first rep calmer and save strength for the last one.': 'לפתוח את החזרה הראשונה רגוע יותר ולשמור כוח לאחרונה.',
   'If the last rep gets hard, shorten it rather than slow down.': 'אם החזרה האחרונה נהיית קשה, עדיף לקצר אותה מאשר להאט.',

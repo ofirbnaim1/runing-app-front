@@ -16,7 +16,7 @@ test('delete-athlete error codes map to Hebrew; plain-string and unknown bodies 
   const { setLang } = await server.ssrLoadModule('/src/app/i18n/i18n.ts');
   setLang('he');
   try {
-    assert.equal(toApiError(failure(503, { errorCode: 'ATHLETE_DELETE_GARMIN_CLEANUP_FAILED', message: 'x' })).message, 'לא ניתן היה למחוק את נתוני Garmin של המתאמן. נסו שוב.');
+    assert.equal(toApiError(failure(503, { errorCode: 'ATHLETE_DELETE_GARMIN_CLEANUP_FAILED', message: 'x' })).message, 'לא ניתן היה למחוק את נתוני Garmin של הספורטאי. נסו שוב.');
     assert.match(toApiError(failure(409, { errorCode: 'ATHLETE_DELETE_MULTIPLE_MEMBERSHIPS', message: 'x' })).message, /יותר ממועדון אחד/);
     assert.match(toApiError(failure(409, { errorCode: 'ATHLETE_DELETE_OTHER_CLUB' })).message, /מועדון אחר/);
     assert.equal(toApiError(failure(503, { errorCode: 'SOMETHING_ELSE', message: 'boom' })).message, 'משהו השתבש. אפשר לנסות שוב.');

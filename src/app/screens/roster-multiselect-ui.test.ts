@@ -10,16 +10,16 @@ test('the roster selects athletes and acts on all of them from a bulk bar', () =
   // A checkbox per row (table and cards) and one for everyone shown.
   assert.equal(roster.match(/aria-label=\{t\('Select \{name\}', \{ name: row\.name \}\)\}/g)?.length, 1);
   // On the phone a long press starts the selection and a tap then toggles the row.
-  assert.match(read('src/app/components/coach/AthleteRosterParts.tsx'), /useLongPress\(onStartSelect\)/);
-  assert.match(roster, /onStartSelect=\{\(\) => setSelectedIds/);
+  assert.match(read('src/app/components/coach/AthletesMobile.tsx'), /useLongPress\(onStartSelect\)/);
+  assert.match(roster, /onStartSelect=\{\(athleteId\) => setSelectedIds/);
   assert.match(roster, /aria-label=\{t\('Select all athletes shown'\)\}/);
   assert.match(roster, /input\.indeterminate = headerSelection === 'some'/);
   // "n selected · Schedule workout · Add to group · Clear"
   assert.match(roster, /\{describeSelectedCount\(selectedIds\.size\)\}/);
   for (const label of ["t('Schedule workout')", "t('Add to group')", "t('Clear')"]) assert.ok(roster.includes(label), label);
-  // Schedule: the one dialog, opened on the selected athletes (one request with athleteIds).
+  // Schedule: the one dialog, opened on the selected athletes, or on one athlete from the phone peek.
   assert.match(roster, /<ScheduleWorkoutDialog\s+open=\{bulkScheduleOpen\}/);
-  assert.match(roster, /initialAthleteIds=\{selectedList\}/);
+  assert.match(roster, /initialAthleteIds=\{scheduleIds \?\? selectedList\}/);
   // Add to group: the existing groups API, old groups first.
   assert.match(roster, /planAddToGroup\(groups, groupTargetId, selectedList\)/);
   assert.match(roster, /await updatePlanningGroup\(update\.groupId, \{/);

@@ -785,3 +785,151 @@
   .g-fs-scale .g-num { display: inline-block; white-space: nowrap; }
   .g-fs-error { margin: 0; font-size: 13px; color: var(--g-danger, #f08a8a); }
 }
+
+/* Assign step 1 on the phone (mobile spec, screen 1 option B): recents, type tiles in the board's colours, "Other". */
+@layer components {
+  .g-lf.is-phone, .g-lf.is-phone.has-pane { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .g-lf.is-phone .g-lf-grid { grid-template-columns: minmax(0, 1fr); }
+  .g-lf.is-phone .g-lf-pane { max-height: 94dvh; }
+  .g-lf.is-phone .g-lf-card-bar { height: 20px; }
+
+  .g-lfp { display: flex; flex-direction: column; gap: 20px; margin-top: 6px; }
+  .g-lfp-section { display: flex; flex-direction: column; gap: 10px; }
+  .g-lfp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .g-lfp-head h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--g-text-2); letter-spacing: 0.01em; }
+  .g-lfp-link { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 0 4px; color: var(--g-accent); font-size: 14px; font-weight: 600; }
+
+  .g-lfp-recent {
+    display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+    margin-inline: -16px; padding: 2px 16px 6px; scrollbar-width: none;
+  }
+  .g-lfp-recent::-webkit-scrollbar { display: none; }
+  .g-lfp-card {
+    flex: 0 0 15.5rem; scroll-snap-align: start; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+    padding: 12px 14px; border-radius: 18px; text-align: start; color: var(--g-text);
+    border: 1px solid color-mix(in srgb, var(--type) 30%, transparent);
+    background: linear-gradient(160deg, color-mix(in srgb, var(--type) 15%, transparent), rgba(255, 255, 255, 0.035) 70%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 24px -14px rgba(0, 0, 0, 0.6);
+    transition: transform 160ms ease, border-color 160ms ease;
+  }
+  .g-lfp-card { position: relative; }
+  .g-lfp-card:has(.g-lfp-hit:active) { transform: scale(0.98); }
+  .g-lfp-hit { position: absolute; inset: 0; border-radius: inherit; background: transparent; }
+  .g-lfp-hit:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
+  .g-lfp-code { font-size: 14px; font-weight: 700; color: color-mix(in srgb, var(--type) 72%, #fff); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: start; }
+  .g-lfp-name { font-size: 14px; color: var(--g-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .g-lfp-bar { height: 18px; margin-block: 2px; overflow: hidden; border-radius: 6px; pointer-events: none; }
+  .g-lfp-meta { font-size: 13px; color: var(--g-muted); }
+
+  .g-lfp-types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .g-lfp-type {
+    position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 3px;
+    min-height: 88px; padding: 12px 14px; border-radius: 18px; text-align: start; color: var(--g-text); overflow: hidden;
+    border: 1px solid color-mix(in srgb, var(--type) 26%, transparent);
+    background:
+      radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--type) 24%, transparent), transparent 62%),
+      rgba(255, 255, 255, 0.04);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    transition: transform 160ms ease;
+  }
+  .g-lfp-type:active { transform: scale(0.98); }
+  .g-lfp-type-dot {
+    position: absolute; top: 14px; inset-inline-start: 14px; width: 10px; height: 10px; border-radius: 999px;
+    background: var(--type); box-shadow: 0 0 0 4px color-mix(in srgb, var(--type) 18%, transparent), 0 0 14px color-mix(in srgb, var(--type) 60%, transparent);
+  }
+  .g-lfp-type b { font-size: 16px; font-weight: 700; }
+  .g-lfp-type-count { font-size: 13px; color: var(--g-muted); }
+  .g-lfp-type.is-new { border: 1px dashed var(--g-hair-strong); background: rgba(255, 255, 255, 0.02); color: var(--g-text-2); }
+  .g-lfp-type.is-new svg { position: absolute; top: 12px; inset-inline-start: 12px; color: var(--g-accent); }
+
+  .g-lfp-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-top: 4px; }
+  .g-lfp-scope-title { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; }
+  .g-lfp-scope-title::before { content: ''; width: 10px; height: 10px; border-radius: 999px; background: var(--type, var(--g-accent)); }
+  .g-lfp-groups { flex: 1 0 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
+  .g-lfp-groups .g-lf-chip { flex: none; }
+}
+
+/* The phone builder (assign screen 2): a sticky summary, then grouped milky rows that open to chips. */
+@layer components {
+  .g-pb { gap: 12px; padding-bottom: 8px; }
+  .g-pb-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    margin-inline: -4px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--g-surface-popover, #1b1724) 88%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  }
+  .g-pb-head-top { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
+  .g-pb-code {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    color: var(--g-text);
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    overflow-wrap: anywhere;
+  }
+  .g-pb-code svg { flex: none; color: var(--g-accent-soft); }
+  .g-pb-garmin { flex: none; color: var(--g-text-2); font-size: 12px; white-space: nowrap; }
+  .g-pb-garmin.is-over { color: var(--g-bad-soft); }
+  .g-pb-meta { color: var(--g-text-2); font-size: 13px; }
+
+  .g-pb-block .g-glist-label::before {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--lf-tone);
+  }
+  .g-pb-sum { color: var(--g-text-2); font-size: 13px; font-weight: 500; }
+  .g-pb-block .g-glist-value { max-width: 58%; }
+  .g-pb-fields { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
+  .g-pb-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+  .g-pb-act {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--g-hair);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--g-text-2);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .g-pb-act:disabled { opacity: 0.4; cursor: default; }
+  .g-pb-act.is-bad:not(:disabled) { color: var(--g-bad-soft); }
+  .g-pb-add .g-glist-label { color: var(--g-accent-soft); font-weight: 600; }
+
+  .g-pb-footer { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 8px; }
+  .g-pb-footer-row { display: flex; min-width: 0; gap: 8px; }
+  .g-pb-footer-row .g-btn { min-height: 46px; justify-content: center; }
+  .g-pb-save { flex: 1; }
+  .g-pb-sheet-actions { display: flex; flex-direction: column; gap: 8px; }
+  .g-pb-sheet-actions .g-btn { min-height: 46px; justify-content: flex-start; gap: 10px; }
+}
+@layer components {
+  .g-pb-code { flex: 1 1 auto; }
+  .g-pb-code > span { min-width: 0; overflow-wrap: anywhere; }
+  .g-pb-motif { display: flex; height: 14px; min-width: 0; gap: 2px; align-items: flex-end; }
+  .g-pb-motif > span { min-width: 3px; flex-basis: 0; height: 45%; border-radius: 3px; background: rgba(255, 255, 255, 0.16); }
+  .g-pb-motif > span[data-intensity='easy'] { height: 60%; background: rgba(201, 191, 240, 0.4); }
+  .g-pb-motif > span[data-intensity='hard'] { height: 100%; background: linear-gradient(180deg, rgba(255, 214, 150, 0.95), rgba(241, 190, 120, 0.75)); }
+  .g-pb-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--g-text-2); font-size: 13px; }
+}

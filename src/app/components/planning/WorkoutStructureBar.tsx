@@ -23,6 +23,8 @@ type WorkoutStructureBarProps = {
   linkedKey?: string | null;
   /** Called with the hovered / tapped block's link key, or null when its details close. */
   onLinkChange?: (linkKey: string | null) => void;
+  /** Blocks are plain marks (spans), for a bar inside a card that is itself a button. */
+  still?: boolean;
 };
 
 /** The entrance delay of block `index`: one after another, the whole bar within about 0.9 s. */
@@ -34,7 +36,7 @@ export function blockRiseDelay(index: number, count: number): number {
  * One block per step in the Home wave's language (`.g-step-fill`): amber and tall when hard, lilac at 40% when easy,
  * periwinkle at 18% for recovery; the blocks rise one after another when the bar appears.
  */
-export function WorkoutStructureBar({ segments, height = 28, className, ariaLabel, linkedKey, onLinkChange }: WorkoutStructureBarProps) {
+export function WorkoutStructureBar({ segments, height = 28, className, ariaLabel, linkedKey, onLinkChange, still = false }: WorkoutStructureBarProps) {
   if (segments.length === 0) {
     return (
       <div
@@ -48,7 +50,7 @@ export function WorkoutStructureBar({ segments, height = 28, className, ariaLabe
 
   const hardCount = segments.filter((segment) => segment.intensity === 'hard').length;
   const label = ariaLabel ?? t('Workout structure: {steps} steps, {hard} hard', { steps: segments.length, hard: hardCount });
-  return <InteractiveStructureBar segments={segments} height={height} className={className} label={label} linkedKey={linkedKey ?? null} onLinkChange={onLinkChange} />;
+  return <InteractiveStructureBar segments={segments} height={height} className={className} label={label} linkedKey={linkedKey ?? null} onLinkChange={onLinkChange} still={still} />;
 }
 
 const TOOLTIP_HALF_WIDTH = 104;
@@ -92,7 +94,7 @@ export function useElementWidth(ref: { current: HTMLElement | null }) {
  * cool-down and short easy steps are slivers, the main set takes at least 60% of the width. Three fixed floors: the
  * target pace above the chart, nothing inside a block, and a ruler under it with each chapter's name and length.
  */
-function InteractiveStructureBar({ segments, height, className, label, linkedKey, onLinkChange }: { segments: StructureSegment[]; height: number; className?: string; label: string; linkedKey: string | null; onLinkChange?: (linkKey: string | null) => void }) {
+function InteractiveStructureBar({ segments, height, className, label, linkedKey, onLinkChange, still }: { segments: StructureSegment[]; height: number; className?: string; label: string; linkedKey: string | null; onLinkChange?: (linkKey: string | null) => void; still: boolean }) {
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [active, setActive] = useState<{ key: string; center: number } | null>(null);
   const [pinned, setPinned] = useState(false);
@@ -217,6 +219,22 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
     const roomy = !compact && !strip && Math.max(widthPx, minPx, runMinPx(segment.key)) >= LABEL_MIN_WIDTH;
     const height = heightPercent ?? runOf(segment.key)?.heights?.[segment.key];
     const tone = toneOf(segment);
+    const fill = (
+      <>
+        <span aria-hidden="true" className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, blockCount)}ms`, ...(height ? { height: `${height}%` } : {}) } as CSSProperties} />
+        {roomy && pace ? (
+          <span aria-hidden="true" className="g-step-pace" data-intensity={segment.intensity} data-in-motif={inMotif ? 'true' : undefined} data-main={tone ? 'true' : undefined} style={tone ? { color: tone } : undefined}>{pace}</span>
+        ) : null}
+      </>
+    );
+    const style = inMotif ? { flexGrow: Math.max(segment.weight, 1), flexBasis: 0, ...(minPx ? { minWidth: minPx } : {}) } : flexOf(segment.key, segment.weight);
+    if (still) {
+      return (
+        <span key={segment.key} data-intensity={segment.intensity} data-strip={strip ? 'true' : undefined} className="g-structure-block relative flex min-w-[4px] items-end rounded-[7px]" style={style}>
+          {fill}
+        </span>
+      );
+    }
     return (
       <button
         key={segment.key}
@@ -226,7 +244,7 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
         data-linked={linkedKey && segment.linkKey === linkedKey ? 'true' : undefined}
         data-strip={strip ? 'true' : undefined}
         className={cn('g-structure-block relative flex min-w-[4px] cursor-pointer items-end rounded-[7px] border-0 bg-transparent p-0 outline-offset-2 transition-[filter] hover:brightness-125 focus-visible:outline focus-visible:outline-2 focus-visible:outline-g-accent', active?.key === segment.key && 'brightness-125')}
-        style={inMotif ? { flexGrow: Math.max(segment.weight, 1), flexBasis: 0, ...(minPx ? { minWidth: minPx } : {}) } : flexOf(segment.key, segment.weight)}
+        style={style}
         onPointerEnter={(event) => { if (event.pointerType === 'mouse' && !pinned) show(segment.key, event.currentTarget); }}
         onPointerLeave={(event) => { if (event.pointerType === 'mouse' && !pinned) setActive(null); }}
         onFocus={(event) => show(segment.key, event.currentTarget)}
@@ -242,10 +260,7 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
           show(segment.key, event.currentTarget);
         }}
       >
-        <span aria-hidden="true" className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, blockCount)}ms`, ...(height ? { height: `${height}%` } : {}) } as CSSProperties} />
-        {roomy && pace ? (
-          <span aria-hidden="true" className="g-step-pace" data-intensity={segment.intensity} data-in-motif={inMotif ? 'true' : undefined} data-main={tone ? 'true' : undefined} style={tone ? { color: tone } : undefined}>{pace}</span>
-        ) : null}
+        {fill}
       </button>
     );
   };
@@ -308,9 +323,9 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
 }
 
 /** Structure bar for a step list (used on library and planned-workout cards). */
-export function StepsStructureBar({ steps, height, className }: { steps: WorkoutStep[]; height?: number; className?: string }) {
+export function StepsStructureBar({ steps, height, className, still }: { steps: WorkoutStep[]; height?: number; className?: string; still?: boolean }) {
   const summary = summarizeWorkoutStructure(steps);
-  return <WorkoutStructureBar segments={summary.segments} height={height} className={className} />;
+  return <WorkoutStructureBar segments={summary.segments} height={height} className={className} still={still} />;
 }
 
 /** "11.0 km · 54:00 · 8 steps" meta line for a step list; empty parts are skipped, partial totals get "≈". */

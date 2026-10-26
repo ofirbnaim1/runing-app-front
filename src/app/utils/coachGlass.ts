@@ -2,8 +2,12 @@ import type { AthleteFeedbackDto, AthleteTrainingProfileDto, TrainingLoadWeekDto
 import type { ExecutionStatus } from '../api/execution-status';
 import type {
   AthleteWeeklySummaryResponse,
+  CoachAthleteStatus,
   CoachRosterAthlete,
+  CoachRosterHistoryWeek,
+  CoachRosterNextRace,
   CoachRosterWeekDay,
+  WeeklyTargetUnit,
   UpdateAthleteHrZonesRequest,
   WeeklySummaryActivityItem,
   WeeklySummaryPlannedItem,
@@ -251,7 +255,47 @@ export type RosterRow = {
   handledReasons: string[];
   /** B6: the week strip days, Sunday first; empty on an older backend. */
   weekDays: CoachRosterWeekDay[];
+  /** The phone tiles and peek (utils/athleteTiles.ts). */
+  tile: TileStats;
 };
+
+/** The roster numbers the phone screen reads; null / empty on an older backend. */
+export type TileStats = {
+  plannedWeekKm: number | null;
+  plannedToDateKm: number | null;
+  prevWeekToDateKm: number | null;
+  weekDurationMinutes: number | null;
+  plannedWeekMinutes: number | null;
+  plannedToDateMinutes: number | null;
+  prevWeekToDateMinutes: number | null;
+  recentWeeks: CoachRosterHistoryWeek[];
+  coachStatus: CoachAthleteStatus | null;
+  coachStatusUntil: string | null;
+  coachStatusSource: 'coach' | 'athlete' | null;
+  targetUnit: WeeklyTargetUnit;
+  weeklyTargetMinutes: number | null;
+  nextRace: CoachRosterNextRace | null;
+};
+
+function readTileStats(stats: CoachRosterAthlete | undefined): TileStats {
+  const minutes = stats?.targetUnit === 'minutes';
+  return {
+    plannedWeekKm: numberOrNull(stats?.plannedWeekKm),
+    plannedToDateKm: numberOrNull(stats?.plannedToDateKm),
+    prevWeekToDateKm: numberOrNull(stats?.prevWeekToDateKm),
+    weekDurationMinutes: numberOrNull(stats?.weekDurationMinutes),
+    plannedWeekMinutes: numberOrNull(stats?.plannedWeekMinutes),
+    plannedToDateMinutes: numberOrNull(stats?.plannedToDateMinutes),
+    prevWeekToDateMinutes: numberOrNull(stats?.prevWeekToDateMinutes),
+    recentWeeks: Array.isArray(stats?.recentWeeks) ? stats.recentWeeks.filter((week) => week && typeof week.weekStart === 'string') : [],
+    coachStatus: stats?.coachStatus || null,
+    coachStatusUntil: stats?.coachStatusUntil || null,
+    coachStatusSource: stats?.coachStatusSource || null,
+    targetUnit: minutes ? 'minutes' : 'km',
+    weeklyTargetMinutes: minutes ? numberOrNull(stats?.weeklyTargetMinutes) : null,
+    nextRace: stats?.nextRace?.date ? stats.nextRace : null,
+  };
+}
 
 export function athleteDisplayName(athlete: RosterSourceAthlete): string {
   return athlete.displayName?.trim()
@@ -318,6 +362,7 @@ export function buildRosterRows(
       flags,
       handledReasons: readHandledReasons(stats, flags),
       weekDays: Array.isArray(stats?.weekDays) ? stats.weekDays.filter((day) => day && typeof day.date === 'string') : [],
+      tile: readTileStats(stats),
     };
   });
 }

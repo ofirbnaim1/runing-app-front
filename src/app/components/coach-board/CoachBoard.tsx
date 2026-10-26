@@ -93,7 +93,7 @@ import { adjustedCode, adjustedName, applyAdjustment, baseFields, describeAdjust
 import { DuplicateWorkoutDialog, RemoveWorkoutDialog } from './BoardActionDialogs';
 import { BoardChipPreview } from './BoardChipPreview';
 import { ChipMenuItems, GarminChipMark, ReviewPendingMark, TONE_DOT, TONE_TEXT } from './BoardChipParts';
-import { DayFirstView } from './DayFirstView';
+import { MobileWeekBoard } from './MobileWeekBoard';
 import { useLibraryPrefs } from './useLibraryPrefs';
 import { useIsDesktopShell } from '../shell/ShellSlots';
 import {
@@ -1060,6 +1060,29 @@ export function CoachBoard({
       return { kind: 'plan', key, title: first.name, subtitle, columns, groups: groupLensRows(rows, groups, t('Other athletes')), footer: lensFooter(rows, columns.length), edit, steps, paces };
     });
   }, [actuals, athleteById, athleteName, groups, lensAssignments, lensEditId, lensPick, lensTemplate, planLensTable, planRows, saveLensEdit, selectedCells, today, visibleIds]);
+  // The phone board's ✎: the same in-place editor as the lens, for a future workout whose sets can be adjusted.
+  const mobileEditor = useCallback((assignment: AssignedWorkout, close: () => void): ReactNode | null => {
+    const steps = (assignment.resolvedSteps ?? []) as WorkoutStep[];
+    if (assignment.scheduledDate.slice(0, 10) < today || !canEditAssignmentContent(assignment)) return null;
+    const shape = editableShape(steps);
+    if (shape.sets.length === 0) return null;
+    const recipe = recipeCard(steps);
+    const name = athleteName(assignment.athleteId);
+    return (
+      <AdjustEditor
+        key={`${assignment.assignedWorkoutId}|${assignment.code ?? ''}`}
+        athlete={{ athleteId: assignment.athleteId, name, pace: athleteById.get(assignment.athleteId)?.pace, weekKm: null, targetKm: null, quality: { done: 0, planned: 0 } }}
+        template={{ name: assignment.name, workoutType: assignment.workoutType, steps } as WorkoutTemplate}
+        shape={shape}
+        strides={recipe.strides.length ? stridesLine(recipe.strides) : ''}
+        initial={baseFields(shape)}
+        sameLabel={t('No changes')}
+        onSave={(fields) => { close(); void saveLensEdit(assignment, fields, name); }}
+        onReset={() => undefined}
+        onClose={close}
+      />
+    );
+  }, [athleteById, athleteName, saveLensEdit, today]);
   // Board studio 6, the phone: pick a day, then the athletes (chips), then one workout for them all.
   const dayPicked = useMemo(
     () => new Set(cellsFromKeys(selectedCells).filter((cell) => cell.date === selectedDate).map((cell) => cell.athleteId)),
@@ -1210,7 +1233,6 @@ export function CoachBoard({
       assignments={assignments}
       events={events}
       ghosts={autofill.ghosts}
-      groups={groups}
       onAssignmentsChange={onAssignmentsChange}
       templates={templates}
       folders={folders}
@@ -1281,7 +1303,7 @@ export function CoachBoard({
           <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} />
         </div>
       ) : (
-        <DayFirstView
+        <MobileWeekBoard
           weekStart={weekStart}
           groups={groups}
           today={today}
@@ -1297,9 +1319,14 @@ export function CoachBoard({
           athleteChip={athleteChip}
           loading={loading}
           dayCount={dayCount}
-          openChipId={openChipId}
-          onOpenChipChange={setOpenChipId}
           onAdd={(athleteId, date) => setPicker({ kind: 'place', athleteId, date })}
+          paceOf={(athleteId) => athleteById.get(athleteId)?.pace}
+          onStepWeek={(step, date) => { clearSelection(); onWeekChange(shiftWeeks(weekStart, step)); onSelectedDateChange(date); }}
+          onMove={(assignment, date) => void handleDrop(
+            { kind: 'chip', assignmentId: assignment.assignedWorkoutId, athleteId: assignment.athleteId, fromDate: assignment.scheduledDate.slice(0, 10), name: assignment.name, plannedWorkoutId: assignment.plannedWorkoutId },
+            { athleteId: assignment.athleteId, date },
+          )}
+          editorFor={mobileEditor}
           onAction={runMenuAction}
           onShowInList={onShowInList}
           onToggleKey={onToggleKey}

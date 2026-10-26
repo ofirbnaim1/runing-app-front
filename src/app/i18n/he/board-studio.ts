@@ -7,12 +7,12 @@ export const boardStudioHe: Dictionary = {
   'Intensity (% of VDOT)': 'עצימות',
   'This workout has no steps yet.': 'לאימון הזה עוד אין מקטעים.',
   'Workout actions': 'פעולות על האימון',
-  'Select days or athletes on the board first': 'קודם בחרו ימים או מתאמנים בלוח',
+  'Select days or athletes on the board first': 'קודם בחרו ימים או ספורטאים בלוח',
   'Assign to {count}': 'שיבוץ ל־{count}',
   Assign: 'שיבוץ',
   'Rename folders': 'שינוי שמות תיקיות',
   'Done renaming folders': 'סיום שינוי שמות',
-  'Distance for the athletes it is for': 'המרחק עבור המתאמנים שהאימון מיועד להם',
+  'Distance for the athletes it is for': 'המרחק עבור הספורטאים שהאימון מיועד להם',
   '{name}: show how it is built': '{name}: הצגת מבנה האימון',
   // Board studio 3: targets first and the fit lens
   'Fit lens': 'עדשת התאמה',
@@ -27,12 +27,12 @@ export const boardStudioHe: Dictionary = {
   'No laps for this run': 'אין הקפות לריצה הזו',
   'More than 10% over the weekly target': 'מעל 10% מהיעד השבועי',
   'No day picked yet': 'עוד לא נבחר יום',
-  'Other athletes': 'מתאמנים נוספים',
+  'Other athletes': 'ספורטאים נוספים',
   'The whole group': 'כל הקבוצה',
   'Enter assigns': 'Enter משבץ',
-  'Every athlete shown. Pick days or athletes on the board to assign.': 'כל המתאמנים המוצגים. בחרו ימים או מתאמנים בלוח כדי לשבץ.',
+  'Every athlete shown. Pick days or athletes on the board to assign.': 'כל הספורטאים המוצגים. בחרו ימים או ספורטאים בלוח כדי לשבץ.',
   'Pick days or athletes, then open a workout in the Library: its paces for each of them show here. Or click a day or a workout on the board.':
-    'בחרו ימים או מתאמנים ופתחו אימון בספרייה: הקצבים שלו לכל אחד מהם יופיעו כאן. או לחצו על יום או על אימון בלוח.',
+    'בחרו ימים או ספורטאים ופתחו אימון בספרייה: הקצבים שלו לכל אחד מהם יופיעו כאן. או לחצו על יום או על אימון בלוח.',
   'Click a day or a cell to pick it, Ctrl/⌘-click to add more, Shift-click for a block; then open a workout and press Enter.':
     'לחיצה על יום או על תא בוחרת אותו, Ctrl/⌘ מוסיף עוד, Shift בוחר גוש; אחר כך פותחים אימון ולוחצים Enter.',
   'Open a workout to see how it is built; drag it onto a day, or press Enter to assign it to the picked days.':

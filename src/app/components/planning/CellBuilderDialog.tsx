@@ -6,11 +6,15 @@ import type { WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-
 import { builderValueFromTemplate, emptyBuilderValue, resolveBuilderCode, resolveBuilderName, toPlanSteps, validateBuilderValue, type WorkoutBuilderValue } from './workout-builder-state';
 import { WorkoutBuilderDialog } from './WorkoutBuilderDialog';
 import { liveWorkoutCode } from './workout-code';
-import { typeFolderId } from '../coach-board/assign-families';
+import { builderOnceTemplate, typeFolderId } from '../coach-board/assign-families';
+import { useIsDesktopShell } from '../shell/ShellSlots';
+import { stepsToBlocks } from './workout-blocks';
+import { PhoneWorkoutBuilder } from './PhoneWorkoutBuilder';
 import type { CellChoice } from './FamilyMatrixPane';
 
 type CellBuilderDialogProps = {
-  choice: CellChoice;
+  /** null: a new workout from scratch (the phone's "Other" tile). */
+  choice: CellChoice | null;
   owner: { clubId: string; coachEmail: string };
   folders: ReadonlyArray<WorkoutTemplateFolder>;
   /** The Library, for the "same code" notice. */
@@ -18,6 +22,8 @@ type CellBuilderDialogProps = {
   saveLabel: string;
   /** `isNew`: a new Library workout, not the family's own one kept (or its texts updated). */
   onSaved: (saved: WorkoutTemplate, isNew: boolean) => void;
+  /** The phone's "חד-פעמי": a stand-in assigned without staying in the Library. */
+  onOnce?: (stand: WorkoutTemplate) => void;
   onClose: () => void;
 };
 
@@ -27,13 +33,14 @@ type CellBuilderDialogProps = {
  * Saving files it in its type's folder. A family card with a saved workout opens that workout: the same structure
  * goes on with it (its texts updated when changed), another structure is a new workout.
  */
-export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, onSaved, onClose }: CellBuilderDialogProps) {
-  const origin = choice.template;
-  const [initial] = useState<WorkoutBuilderValue>(() => (origin ? builderValueFromTemplate(origin) : {
+export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, onSaved, onOnce, onClose }: CellBuilderDialogProps) {
+  const phone = !useIsDesktopShell();
+  const origin = choice?.template ?? null;
+  const [initial] = useState<WorkoutBuilderValue>(() => (origin ? builderValueFromTemplate(origin) : choice ? {
     ...emptyBuilderValue(),
     workoutType: choice.family.form?.type ?? '',
     steps: toPlanSteps(choice.cell.steps),
-  }));
+  } : emptyBuilderValue()));
   const [value, setValue] = useState<WorkoutBuilderValue>(initial);
   const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');
@@ -76,6 +83,43 @@ export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, 
     }
   };
 
+  const once = () => {
+    const invalid = validateBuilderValue(value);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
+    onOnce?.(builderOnceTemplate({
+      name: resolveBuilderName(value),
+      code: resolveBuilderCode(value),
+      notes: value.notes.trim(),
+      description: value.description.trim(),
+      workoutType: value.workoutType,
+      steps: toPlanSteps(value.steps),
+    }, owner));
+  };
+  const findDuplicate = (code: string) => library.find((template) => liveWorkoutCode(template) === code)?.name ?? null;
+
+  // A phone builds block workouts in the grouped-list builder; an old structure keeps the dialog's read-only view.
+  if (phone && stepsToBlocks(value.steps)) {
+    return (
+      <PhoneWorkoutBuilder
+        title={origin ? origin.name : t('Create library workout')}
+        value={value}
+        onChange={(next) => { setValue(next); setError(''); }}
+        folders={folders}
+        defaultFolderId={(type) => typeFolderId(folders, type)}
+        duplicateName={findDuplicate(value.code)}
+        error={error}
+        saving={saving}
+        saveLabel={saveLabel}
+        onSave={() => void save()}
+        onOnce={onOnce ? once : undefined}
+        onClose={onClose}
+      />
+    );
+  }
+
   return (
     <WorkoutBuilderDialog
       open
@@ -90,7 +134,7 @@ export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, 
       saving={saving}
       saveLabel={saveLabel}
       onSave={() => void save()}
-      findDuplicate={(code) => library.find((template) => liveWorkoutCode(template) === code)?.name ?? null}
+      findDuplicate={findDuplicate}
     />
   );
 }

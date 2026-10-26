@@ -49,9 +49,9 @@ test('approve-all excludes athletes with warnings until they are approved on the
   assert.deepEqual(summary.approvable.map((item) => item.athleteId), ['a']);
   assert.equal(summary.km, 110);
   assert.equal(summary.warned, 1);
-  assert.equal(approvalBarText(summary), '110 ק"מ מוצעים ל-2 מתאמנים · אחד עם אזהרה');
-  assert.equal(approvalBarText(summarizeApproval([result('a', 70)])), '70 ק"מ מוצעים למתאמן אחד');
-  assert.equal(approvalBarText(summarizeApproval([result('a', 70, [{ code: 'target_jump' }]), result('b', 20, [{ code: 'cannot_place' }])])), '90 ק"מ מוצעים ל-2 מתאמנים · 2 עם אזהרה');
+  assert.equal(approvalBarText(summary), '110 ק"מ מוצעים ל-2 ספורטאים · אחד עם אזהרה');
+  assert.equal(approvalBarText(summarizeApproval([result('a', 70)])), '70 ק"מ מוצעים לספורטאי אחד');
+  assert.equal(approvalBarText(summarizeApproval([result('a', 70, [{ code: 'target_jump' }]), result('b', 20, [{ code: 'cannot_place' }])])), '90 ק"מ מוצעים ל-2 ספורטאים · 2 עם אזהרה');
 });
 
 test('warning texts are Hebrew', () => {

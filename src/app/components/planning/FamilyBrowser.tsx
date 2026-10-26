@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Clock3, Copy, CornerDownLeft, Eye, EyeOff, Layers, Pencil, Plus, Search, SlidersHorizontal, Star, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { ChevronRight, Clock3, Copy, CornerDownLeft, Eye, EyeOff, Layers, Pencil, Plus, Search, SlidersHorizontal, Star, X } from 'lucide-react';
 import { t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import type { AthletePaceContext } from '../coach-board/athlete-estimate';
 import { cn } from '../ui/utils';
 import { FamilyCard } from './FamilyCard';
+import { FamilyPhoneHome } from './FamilyPhoneHome';
+import { typeColor } from '../coach-board/mobile-board';
 import { FamilyMatrixPane, type CellChoice } from './FamilyMatrixPane';
 import { ProgressionStagesEditor } from './ProgressionStagesEditor';
 import { FartlekShapeEditor } from './FartlekShapeEditor';
@@ -69,6 +71,12 @@ type Props = {
   actions?: ReactNode;
   /** The board's side panel: one column, the matrix in place of the grid, and "/" left to the board. */
   compact?: boolean;
+  /** The phone (assign step 1): recents and type tiles first, a type's cards in one column, the matrix as a sheet. */
+  phone?: boolean;
+  /** A recent workout tapped on the phone: straight to the athletes. */
+  onPickTemplate?: (template: WorkoutTemplate) => void;
+  /** The phone's "Other" tile: the builder from scratch. */
+  onBuildNew?: () => void;
 };
 
 const ANCHORS = ['R', 'I', '5K', '10K', 'T', 'HM', 'M'] as const;
@@ -98,7 +106,7 @@ function scopeFilter(scope: BrowserScope): Pick<FamilyFilter, 'type' | 'group'> 
 
 export function FamilyBrowser({
   templates, folders, usage, favorites, athletes, referencePace, selection, onSelectionChange, assignLabel, onAssign, onCreate,
-  onAssignOnce, onEditCell, onDetails, onOpenCard, suggestedIds, busy, actions, compact = false,
+  onAssignOnce, onEditCell, onDetails, onOpenCard, suggestedIds, busy, actions, compact = false, phone = false, onPickTemplate, onBuildNew,
 }: Props) {
   const [query, setQuery] = useState('');
   const [stages, setStages] = useState<{ family: LibraryFamily<WorkoutTemplate>; initial: ProgressionStage[] } | null>(null);
@@ -166,6 +174,22 @@ export function FamilyBrowser({
 
   const jump = useMemo(() => (searching ? jumpFromQuery(query, families) : null), [families, query, searching]);
 
+  // The phone's home (every family, no search): recents and type tiles instead of the rail and the grid.
+  const phoneHome = phone && scope === 'all' && !searching;
+  const types = useMemo(
+    () => WORKOUT_TYPE_VALUES
+      .filter((type) => TYPE_GROUPS[type]?.length && (counts.has(type) || families.some((family) => family.type === type)))
+      .map((type) => ({ type, families: saved.filter((family) => family.type === type).length }))
+      // The coach's own types first, then the catalog's, each in the tree's order.
+      .sort((x, y) => Number(y.families > 0) - Number(x.families > 0)),
+    [counts, families, saved],
+  );
+  const recentList = useMemo(() => {
+    if (!phone) return [];
+    const byId = new Map(templates.filter((template) => template.status !== 'archived').map((template) => [template.templateId, template]));
+    return recentTemplateIds(usage, 8).map((id) => byId.get(id)).filter((template): template is WorkoutTemplate => Boolean(template));
+  }, [phone, templates, usage]);
+
   // "/" puts the cursor in the search, as in the board.
   useEffect(() => {
     if (compact) return undefined;
@@ -184,7 +208,8 @@ export function FamilyBrowser({
   const select = (next: Partial<BrowserSelection>) => onSelectionChange({ ...selection, ...next });
   const openFamily = (family: LibraryFamily<WorkoutTemplate>, key: string | null = null) => select({ familyKey: family.key, cellKey: key });
   const openCard = (family: LibraryFamily<WorkoutTemplate>) => {
-    const choice = onOpenCard ? cardChoice(family) : null;
+    // The phone opens the matrix sheet; its "Edit" goes on to the builder.
+    const choice = onOpenCard && !phone ? cardChoice(family) : null;
     if (choice && onOpenCard) onOpenCard(choice);
     else openFamily(family);
   };
@@ -204,8 +229,8 @@ export function FamilyBrowser({
   };
 
   return (
-    <div className={cn('g-lf', open && 'has-pane', compact && 'is-compact')} data-testid="family-browser">
-      <nav className="g-lf-rail" aria-label={t('Library tree')}>
+    <div className={cn('g-lf', open && 'has-pane', compact && 'is-compact', phone && 'is-phone')} data-testid="family-browser">
+      {phone ? null : <nav className="g-lf-rail" aria-label={t('Library tree')}>
         <RailItem on={scope === 'all'} icon={<Layers size={15} />} label={t('All workouts')} count={saved.reduce((sum, family) => sum + family.members.length + family.combined.length, 0)} onClick={() => select({ scope: 'all' })} />
         <RailItem on={scope === 'mine'} icon={<Star size={15} />} label={t('Mine')} count={favorites.size} onClick={() => select({ scope: 'mine' })} />
         <RailItem on={scope === 'recent'} icon={<Clock3 size={15} />} label={t('Recent')} count={recent.size} onClick={() => select({ scope: 'recent' })} />
@@ -232,7 +257,7 @@ export function FamilyBrowser({
             </div>
           );
         })}
-      </nav>
+      </nav>}
 
       <section className="g-lf-main" aria-label={t('Workout families')}>
         <form className="g-lf-search" role="search" onSubmit={goJump}>
@@ -256,6 +281,48 @@ export function FamilyBrowser({
           </button>
         ) : null}
 
+        {phoneHome ? (
+          <FamilyPhoneHome
+            recent={recentList}
+            usage={usage}
+            types={types}
+            onPick={(template) => onPickTemplate?.(template)}
+            onAllRecent={() => select({ scope: 'recent' })}
+            onType={(type) => select({ scope: `type:${type}` })}
+            onBuildNew={onBuildNew}
+          />
+        ) : <>
+        {phone ? (
+          <div className="g-lfp-scope">
+            <button type="button" className="g-lf-chip" onClick={() => select({ scope: 'all' })} data-testid="family-all-types">
+              <ChevronRight size={14} aria-hidden /> {t('All types')}
+            </button>
+            {scoped.type ? (
+              <>
+                <span className="g-lfp-scope-title" style={{ '--type': typeColor(scoped.type) } as CSSProperties}>{t(WORKOUT_TYPE_LABELS[scoped.type])}</span>
+                {visibleGroups(scoped.type, families).length > 1 ? (
+                  <div className="g-lfp-groups" role="group" aria-label={t('Workout types')}>
+                    {visibleGroups(scoped.type, families).map((group) => {
+                      const on = scope === `group:${scoped.type}:${group}`;
+                      return (
+                        <button
+                          key={group}
+                          type="button"
+                          aria-pressed={on}
+                          className={cn('g-lf-chip', on && 'is-on')}
+                          onClick={() => select({ scope: on ? `type:${scoped.type!}` : `group:${scoped.type!}:${group}` })}
+                        >
+                          {t(TYPE_GROUPS[scoped.type!].find((one) => one.id === group)?.label ?? group)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </>
+            ) : <span className="g-lfp-scope-title">{scope === 'recent' ? t('Recent') : t('Mine')}</span>}
+          </div>
+        ) : null}
+
         <div className="g-lf-toolbar">
           <button type="button" className={cn('g-lf-chip', (filtersOpen || filterCount) && 'is-on')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((value) => !value)}>
             <SlidersHorizontal size={14} /> {t('Filter')}{filterCount ? <span className="g-lf-chip-count g-num">{filterCount}</span> : null}
@@ -269,7 +336,7 @@ export function FamilyBrowser({
               </button>
             ))}
           </div>
-          {actions ? <div className="g-lf-toolbar-end">{actions}</div> : null}
+          {actions && !phone ? <div className="g-lf-toolbar-end">{actions}</div> : null}
         </div>
         {filtersOpen ? (
           <div className="g-lf-filters" data-testid="family-filters">
@@ -343,6 +410,7 @@ export function FamilyBrowser({
         ) : (
           <p className="g-lf-empty">{t('No family matches. Try another word or clear the filters.')}</p>
         )}
+        </>}
       </section>
 
       {open ? (
@@ -363,6 +431,7 @@ export function FamilyBrowser({
             onAssign={onAssign}
             onCreate={onCreate}
             onEditCell={onEditCell}
+            editSaved={phone}
             onDetails={onDetails}
             onBuildStages={(steps) => setStages({ family: open, initial: stagesFromSteps(steps) ?? defaultStages() })}
             onSaveShape={(steps) => setShapeDraft({ shapeId: null, title: t('Save as a shape'), name: '', segments: segmentsFromSteps(steps) ?? shapeOf(open) })}
@@ -447,7 +516,7 @@ function stagesChoice(family: LibraryFamily<WorkoutTemplate>, list: ReadonlyArra
 
 /** The open family with the chips, "Other" rows and columns and the twin toggle resolved into one matrix. */
 function OpenFamily({
-  family, families, selection, onSelect, extra, onExtra, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onEditCell, onDetails, onBuildStages, onSaveShape, busy,
+  family, families, selection, onSelect, extra, onExtra, usage, athletes, referencePace, assignLabel, onAssign, onCreate, onEditCell, editSaved, onDetails, onBuildStages, onSaveShape, busy,
 }: {
   family: LibraryFamily<WorkoutTemplate>;
   families: ReadonlyArray<LibraryFamily<WorkoutTemplate>>;
@@ -463,6 +532,7 @@ function OpenFamily({
   onCreate?: (choice: CellChoice) => void;
   /** A cell nobody saved yet, opened in the builder to change before it is saved. */
   onEditCell?: (choice: CellChoice) => void;
+  editSaved?: boolean;
   onDetails?: (template: WorkoutTemplate) => void;
   onBuildStages?: (steps: ReadonlyArray<WorkoutStep> | null) => void;
   onSaveShape?: (steps: ReadonlyArray<WorkoutStep> | null) => void;
@@ -546,6 +616,7 @@ function OpenFamily({
       onAssign={onAssign}
       onCreate={onCreate}
       onEditCell={onEditCell}
+      editSaved={editSaved}
       onDetails={onDetails}
       onBuildStages={onBuildStages}
       onSaveShape={onSaveShape}

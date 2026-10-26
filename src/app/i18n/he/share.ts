@@ -52,7 +52,7 @@ export const shareHe: Dictionary = {
   'The app name was updated.': 'שם האפליקציה עודכן.',
   'Could not save the app name. Try again.': 'לא הצלחנו לשמור את השם. אפשר לנסות שוב.',
   'Loading {app}': 'טוען את {app}',
-  'The logo and name of your club appear on the images athletes share. PNG, JPEG or WebP, up to 1 MB.': 'הלוגו והשם של המועדון מופיעים בתמונות שהמתאמנים משתפים. PNG, JPEG או WebP, עד 1MB.',
+  'The logo and name of your club appear on the images athletes share. PNG, JPEG or WebP, up to 1 MB.': 'הלוגו והשם של המועדון מופיעים בתמונות שהספורטאים משתפים. PNG, JPEG או WebP, עד 1MB.',
   'Replace logo': 'החלפת לוגו',
   'Upload logo': 'העלאת לוגו',
   'Remove logo': 'הסרת לוגו',
