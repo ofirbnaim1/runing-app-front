@@ -54,6 +54,8 @@ export type RingState = {
   /** "34" / "120′" in the middle; `targetText` under it ("/ 40 ק״מ"). */
   valueText: string;
   targetText: string;
+  /** "/40" under the value inside the tile ring; '' without a target. */
+  targetShort: string;
   /** "+9%" when over, else ''. */
   overText: string;
 };
@@ -117,8 +119,9 @@ export function buildRing(row: TileRow, { weekStart, asOfDate, todayIso }: { wee
   const targetText = target === null
     ? t('No target')
     : minutes ? t('/ {target} min', { target: Math.round(target) }) : t('/ {target} km', { target: roundKm(target) });
+  const targetShort = target === null ? '' : `/${minutes ? Math.round(target) : roundKm(target)}`;
   const overPercent = Math.round(over * 100);
-  return { unit: minutes ? 'minutes' : 'km', done, target, progress, over, expected, tone, valueText, targetText, overText: overPercent > 0 ? `+${overPercent}%` : '' };
+  return { unit: minutes ? 'minutes' : 'km', done, target, progress, over, expected, tone, valueText, targetText, targetShort, overText: overPercent > 0 ? `+${overPercent}%` : '' };
 }
 
 // ---------------------------------------------------------------------------------------------

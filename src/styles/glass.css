@@ -3153,6 +3153,7 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-athlete-line .g-tile-name { -webkit-line-clamp: 1; }
 .g-tile-group { font-size: 0.75rem; color: var(--g-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-tile-target { font-size: 0.75rem; color: var(--g-text-2); white-space: nowrap; }
+.g-tile-ring-target { margin-top: 2px; font-size: 0.6875rem; color: var(--g-text-2); }
 .g-tile-over { margin-inline: 6px; font-size: 0.75rem; font-weight: 600; color: var(--g-accent); }
 .g-tile-last { font-size: 0.75rem; color: var(--g-text-2); }
 .g-tile-last.is-stale { color: var(--g-muted); }

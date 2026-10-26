@@ -221,12 +221,25 @@ function AthleteTile({ item, view, todayIso, selectionMode, selected, onOpen, on
 
   const name = <span className="g-tile-name">{row.name}</span>;
   const group = row.groupName ? <span className="g-tile-group">{row.groupName}</span> : null;
-  const ringNode = (
-    <TileRing ring={ring} size={view === 'tiles' ? 64 : 48} hideValue={hideValue} />
+  // Tiles: done and target together inside the ring ("22" over "/45"), the unit under it.
+  // List: a plain ring with the whole "22 / 45 ק״מ" beside it.
+  const ringNode = view === 'tiles' ? (
+    <TileRing ring={ring} size={72} hideValue={hideValue}>
+      <span className="g-num text-[18px] font-semibold text-g-text" dir="ltr">{hideValue ? '—' : ring.valueText}</span>
+      {!hideValue && ring.targetShort ? <span className="g-tile-ring-target g-num" dir="ltr">{ring.targetShort}</span> : null}
+    </TileRing>
+  ) : (
+    <TileRing ring={ring} size={40}><span /></TileRing>
   );
-  const targetLine = (
+  const unitText = ring.unit === 'minutes' ? t('min this week') : t('km this week');
+  const targetLine = view === 'tiles' ? (
     <span className="g-tile-target" dir="auto">
-      {hideValue ? '' : ring.targetText}
+      {hideValue ? '' : ring.target === null ? `${unitText} · ${ring.targetText}` : unitText}
+      {ring.overText ? <span className="g-tile-over" dir="ltr">{ring.overText}</span> : null}
+    </span>
+  ) : (
+    <span className="g-tile-target" dir="auto">
+      {hideValue ? '' : `${ring.unit === 'minutes' ? Math.round(ring.done) : ring.valueText} ${ring.target === null ? `${ring.unit === 'minutes' ? t('min') : t('km')} · ${ring.targetText}` : ring.targetText}`}
       {ring.overText ? <span className="g-tile-over" dir="ltr">{ring.overText}</span> : null}
     </span>
   );

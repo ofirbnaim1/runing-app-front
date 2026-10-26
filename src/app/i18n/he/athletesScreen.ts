@@ -76,6 +76,7 @@ export const athletesScreenHe: Dictionary = {
   "Away": "לא זמין/ה",
   "/ {target} min": "/ {target} דק׳",
   "/ {target} km": "/ {target} ק״מ",
+  "min this week": "דקות השבוע",
   "Done {done}/{due}": "בוצעו {done}/{due}",
   "Done —": "בוצעו —",
   "Pace in range {percent}": "קצב בטווח {percent}",
