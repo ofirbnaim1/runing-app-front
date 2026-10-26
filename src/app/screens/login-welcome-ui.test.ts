@@ -28,7 +28,9 @@ test('on phones the form comes right after a small brand row; the hero is deskto
   const form = login.indexOf('aria-labelledby="login-title"');
   assert.ok(brandRow > 0 && brandRow < hero && hero < form);
   assert.doesNotMatch(login, /g-chips/);
-  assert.doesNotMatch(login, /mt-auto/);
+  // Only the legal footer is pinned to the bottom; the form stays right under the brand row.
+  assert.equal(login.match(/mt-auto/g)?.length, 1);
+  assert.match(login, /<AuthFooterLinks className="mt-auto lg:col-span-2" \/>/);
   assert.match(login, /<AuthHeadline className="text-\[64px\]" \/>/);
 });
 
