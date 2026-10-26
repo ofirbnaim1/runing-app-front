@@ -255,9 +255,12 @@ export function MobileWeekBoard({
       ) : null}
 
       {/* Sticky above the bottom navigation: the one accent button of the screen. */}
-      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center" data-testid="day-first-footer">
-        {picked.size > 0 ? pickBar : footer}
-      </div>
+      {/* Suggestions and Garmin send are plain buttons under the board; only the pick bar floats, while athletes are picked. */}
+      {picked.size > 0 ? (
+        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center" data-testid="day-first-pickbar">{pickBar}</div>
+      ) : (
+        <div className="flex justify-center" data-testid="day-first-footer">{footer}</div>
+      )}
 
       <WorkoutSheet
         chip={sheetChip}
