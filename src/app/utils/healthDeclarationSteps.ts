@@ -1,6 +1,6 @@
-// Step structure of the health declaration: part A (questionnaire), the medical certificate (only after a
-// "yes"), part B (declaration) and details with the signature. The backend takes one signed submission,
-// so the steps are client-side state: this only decides which step owns which problem.
+// Sections of the one-page health declaration: part A (questionnaire), the medical certificate (only after a
+// "yes"), part B (declaration) and details with the signature. This decides which section owns which problem,
+// so a send with problems scrolls to the first one.
 import type { DeclarationProblem } from './healthDeclaration.ts';
 
 export type DeclarationStepId = 'questions' | 'certificate' | 'declaration' | 'sign';
@@ -14,18 +14,6 @@ export function declarationSteps(text: { questions: readonly unknown[] }, needsC
   }
   steps.push('declaration', 'sign');
   return steps;
-}
-
-/** The steps shown in the progress indicator: the certificate is part of step 1, not a step of its own. */
-export function progressSteps(text: { questions: readonly unknown[] }): DeclarationStepId[] {
-  return declarationSteps(text, false);
-}
-
-/** 1-based position of a step in the progress indicator. */
-export function progressPosition(step: DeclarationStepId, text: { questions: readonly unknown[] }): number {
-  const shown = progressSteps(text);
-  const key: DeclarationStepId = step === 'certificate' ? 'questions' : step;
-  return Math.max(1, shown.indexOf(key) + 1);
 }
 
 export function problemStep(problem: DeclarationProblem): DeclarationStepId {

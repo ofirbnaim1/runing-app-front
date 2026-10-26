@@ -116,7 +116,7 @@ export function Progress() {
   } else if (runs === null) {
     content = <Skeleton />;
   } else if (runningRuns.length === 0 && plans.length === 0) {
-    content = <GlassEmptyState title={t('No weeks to show yet')} description={t('Your weekly progress appears here after your first run.')} />;
+    content = <GlassEmptyState title={t('The chart fills in after your first run')} />;
   } else {
     content = (
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-5">

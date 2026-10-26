@@ -3,11 +3,10 @@ import { BottomSheet } from '../glass';
 import { fetchPushConfig } from '../../api/notifications';
 import { toApiError } from '../../api/client';
 import { canUsePush, currentPushSubscription, readPushEnvironment, subscribeThisDevice } from '../../utils/pushDevice';
-import { whenGenderPromptSettled } from './GenderPrompt';
 import { useSession } from '../../session-provider';
 import { t } from '../../i18n/i18n.ts';
 
-// One check per person per page load, like the gender question.
+// One check per person per page load: the shell mounts on every route.
 let checkedFor = '';
 
 const snoozeKey = (userKey: string) => `rc.pushPrompt.${userKey}`;
@@ -50,27 +49,23 @@ export function NotificationsPrompt() {
     if (!canUsePush(env) || env.permission === 'denied') return undefined;
     if (env.permission === 'default' && snoozedToday(userKey)) return undefined;
     let alive = true;
-    const stop = whenGenderPromptSettled(userKey, () => {
-      if (checkedFor === userKey) return;
-      checkedFor = userKey;
-      void (async () => {
-        try {
-          const [config, subscription] = await Promise.all([fetchPushConfig(), currentPushSubscription()]);
-          if (!alive || !config.enabled || subscription) return;
-          if (env.permission === 'granted') {
-            await subscribeThisDevice(config.publicKey);
-            return;
-          }
-          setPublicKey(config.publicKey);
-          setOpen(true);
-        } catch {
-          // Optional: the card in You still offers it.
+    checkedFor = userKey;
+    void (async () => {
+      try {
+        const [config, subscription] = await Promise.all([fetchPushConfig(), currentPushSubscription()]);
+        if (!alive || !config.enabled || subscription) return;
+        if (env.permission === 'granted') {
+          await subscribeThisDevice(config.publicKey);
+          return;
         }
-      })();
-    });
+        setPublicKey(config.publicKey);
+        setOpen(true);
+      } catch {
+        // Optional: the card in You still offers it.
+      }
+    })();
     return () => {
       alive = false;
-      stop();
     };
   }, [isAthlete, userKey]);
 

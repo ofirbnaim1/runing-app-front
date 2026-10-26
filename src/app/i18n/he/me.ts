@@ -39,8 +39,6 @@ export const meHe: Dictionary = {
   'Woman': 'אישה',
   'Prefer not to say': 'ללא ציון',
   'Only used to word the app for you. You can skip it.': 'משמש רק לניסוח האפליקציה אליך. אפשר לדלג.',
-  'One quick question': 'שאלה קטנה אחת',
-  'How should the app address you? It only changes the wording, and you can change it later in You.': 'איך לפנות אליך? זה משנה רק את הניסוח באפליקציה, ואפשר לשנות בכל עת במסך אני.',
   'Skip': 'דילוג',
   'Back to You': 'חזרה אל אני',
   "What's new and guide": 'מה חדש ומדריך',
