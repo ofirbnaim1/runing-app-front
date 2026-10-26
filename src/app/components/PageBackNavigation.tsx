@@ -11,9 +11,11 @@ type PageBackNavigationProps = {
   fallback: BackNavigationTarget;
   allowedOrigins?: BackNavigationTarget[];
   className?: string;
+  /** Overrides the default step back, e.g. a page outside the app shell that goes back through plain history. */
+  onBack?: () => void;
 };
 
-export function PageBackNavigation({ fallback, allowedOrigins = [], className = '' }: PageBackNavigationProps) {
+export function PageBackNavigation({ fallback, allowedOrigins = [], className = '', onBack }: PageBackNavigationProps) {
   const location = useLocation();
   const navigate = useNavigate();
   const target = resolveBackNavigation(location.state, fallback, allowedOrigins);
@@ -22,6 +24,10 @@ export function PageBackNavigation({ fallback, allowedOrigins = [], className = 
   // Step back through history when the previous entry is the labelled screen (its query string
   // and scroll position come back); otherwise open the target route.
   const goBack = () => {
+    if (onBack) {
+      onBack();
+      return;
+    }
     const action = resolveBackAction(target, previousEntryFor(readTrail(), location.key));
     if (action.kind === 'history') {
       navigate(-1);

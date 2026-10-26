@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { AuthBrand } from '../../components/auth/AuthBrand';
+import { PageBackNavigation } from '../../components/PageBackNavigation';
 import { useSession } from '../../session-provider';
 import { t } from '../../i18n/i18n.ts';
 
@@ -36,24 +36,21 @@ export function LegalPage({ title, intro, sections, footer }: LegalPageProps) {
   const { authenticated } = useSession();
   // 'default' is the first entry of this tab (opened from a link or typed in): nothing to go back to.
   const canGoBack = location.key !== 'default';
-  const fallback = authenticated ? '/me' : '/login';
+  const fallback = authenticated ? { to: '/me', label: t('You') } : { to: '/login', label: t('Sign in') };
 
   return (
     <div className="app-screen flex flex-col text-g-text">
-      <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-6 px-4 pb-10 pt-6 sm:px-6 lg:pt-10">
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <AuthBrand />
-          <button
-            type="button"
-            className="g-btn shrink-0"
-            onClick={() => (canGoBack ? navigate(-1) : navigate(fallback))}
-          >
-            <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
-            {t('Back')}
-          </button>
-        </div>
+      {/* The app draws under the iPhone status bar (viewport-fit=cover), so the frame starts below it. */}
+      <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-6 px-4 pb-10 pt-[calc(24px+env(safe-area-inset-top))] sm:px-6 lg:pt-10">
+        <AuthBrand />
 
         <main className="flex min-w-0 flex-col gap-5">
+          {/* The same back control as every other screen, in the same place: above the title. */}
+          <PageBackNavigation
+            fallback={fallback}
+            className="self-start"
+            onBack={() => (canGoBack ? navigate(-1) : navigate(fallback.to))}
+          />
           <p className="g-sub m-0 text-sm">
             {t('Last updated {date}', { date: LEGAL_LAST_UPDATED })}
           </p>
