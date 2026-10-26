@@ -147,8 +147,8 @@ test('Home leads with the Today card and drops the old next-workout and last-act
   assert.match(home, /resolveDeliveryStatusUi\(todayWorkoutDetail, \{ audience: 'athlete' \}\)/);
   assert.ok(home.indexOf('<TodayCard') < home.indexOf('<HomeWeekStrip'), 'Today comes before the week strip');
   assert.ok(home.indexOf('<HomeWeekStrip') < home.indexOf('<RecentRunsCard'), 'DOM: side column first; mobile order comes from order-* classes');
-  assert.ok(home.indexOf('<CoachInboxButton') < home.indexOf('<TodayCard'), 'the coach messages sit in the header icon, not in a card');
-  assert.doesNotMatch(home, /CoachMessageRow/);
+  // The coach's messages live in the Messages tab of the bottom bar: no header icon and no card on Home.
+  assert.doesNotMatch(home, /CoachMessageRow|CoachInboxButton/);
   assert.doesNotMatch(home, /GoalRow|fetchMyGoal|ThisWeekCard|GoalRecordsRow|TrainingLoadCard|fetchMyTrainingLoad|getPersonalBestRows/);
   assert.match(home, /RECENT_RUNS_ON_HOME = 3/);
   assert.doesNotMatch(home, /pickNextWorkout|Next planned workout|aria-label="Quick views"/);

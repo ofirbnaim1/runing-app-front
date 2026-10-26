@@ -79,4 +79,14 @@ export const commentsHe: Dictionary = {
   'Image expired': 'התמונה פגה',
   // Backend permission message: never shown in English.
   'Only the coach or the athlete can use workout comments.': 'אין הרשאה לכתוב בשיחה הזו. כדאי להתחבר מחדש ולנסות שוב.',
+  // The athlete's Messages tab (bottom bar)
+  'Conversations with the coach': 'שיחות עם המאמן/ת',
+  'Search a workout': 'חיפוש אימון',
+  'A photo': 'תמונה',
+  'Loading the messages…': 'טוען את ההודעות…',
+  'Could not load the messages.': 'לא הצלחנו לטעון את ההודעות.',
+  'No messages yet': 'אין עדיין הודעות',
+  'When your coach writes about a workout, the conversation appears here.': 'כשהמאמן/ת כותבים על אימון, השיחה מופיעה כאן.',
+  'No workout matches the search.': 'אין אימון שמתאים לחיפוש.',
+  '{label}, {count} unread': '{label}, {count} שלא נקראו',
 };

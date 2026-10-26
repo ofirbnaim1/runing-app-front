@@ -1266,7 +1266,8 @@ export interface CoachConversationDto {
   unreadCount: number;
 }
 
-/** GET /api/coach/conversations?limit=30 (newest activity first). */
+/** GET /api/coach/conversations?limit=30 (newest activity first); the same shape for the athlete's own list,
+ *  GET /api/workout-threads/conversations?athleteEmail=&limit= (athleteName is the athlete's own name there). */
 export interface CoachConversationsResponseDto {
   items: CoachConversationDto[];
   unreadConversations: number;

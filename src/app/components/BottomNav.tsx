@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Link, useLocation } from 'react-router';
 import { usePrimaryNav } from './shell/usePrimaryNav';
+import { NavItemIcon } from './shell/NavItemIcon';
 import { dockShift, isKeyboardField, isKeyboardOpen } from './shell/keyboard-field';
 import { t } from '../i18n/i18n.ts';
 
@@ -94,10 +95,10 @@ function useDockPinned(ref: RefObject<HTMLElement | null>) {
 }
 
 /**
- * Mobile / tablet primary navigation: a milky glass tab bar pinned edge to edge to the bottom of the viewport.
+ * Mobile / tablet primary navigation: a floating, rounded capsule of translucent glass above the bottom edge.
  * Items and role rules come from navigation/primaryNavigation.ts (shared with the desktop SideRail).
  */
-export function BottomNav() {
+export function BottomNav({ messagesBadge = 0 }: { messagesBadge?: number }) {
   // The assign flow is desktop-only for now: the phone dock keeps the board's own scheduling.
   const navItems = usePrimaryNav().filter((item) => item.key !== 'assign');
   const keyboardOpen = useKeyboardOpen();
@@ -113,16 +114,17 @@ export function BottomNav() {
       data-keyboard-open={keyboardOpen ? 'true' : undefined}
     >
       {/* Items share the width, so five or six labelled items fit a 360px phone. */}
-      <div className="g-glass g-tabbar">
-        {navItems.map(({ icon: Icon, label, title, path, active }) => (
+      <div className="g-tabbar">
+        {navItems.map(({ key, icon, label, title, path, active }) => (
           <Link
             key={path}
             to={path}
             title={title}
+            aria-label={key === 'messages' && messagesBadge > 0 ? t('{label}, {count} unread', { label, count: messagesBadge }) : undefined}
             aria-current={active ? 'page' : undefined}
             className={`g-nav-link${active ? ' is-on' : ''}`}
           >
-            <Icon aria-hidden="true" />
+            <NavItemIcon icon={icon} badge={key === 'messages' ? messagesBadge : 0} />
             <span className="g-nav-label">{label}</span>
           </Link>
         ))}

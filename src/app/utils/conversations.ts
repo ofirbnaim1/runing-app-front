@@ -90,3 +90,50 @@ export function markRowRead(items: ReadonlyArray<CoachConversationDto>, ref: Con
 export function announceConversationsChanged(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(CONVERSATIONS_CHANGED_EVENT));
 }
+
+// ---- the athlete's Messages tab ----------------------------------------------------------------
+
+/** What the server writes as the preview of a message that is only an image (old and new wording). */
+const IMAGE_PREVIEWS = new Set(['תמונה', 'צילום מסך']);
+
+/** The athlete's row text: "📷 תמונה" for an image, "את/ה: " before the athlete's own last message. */
+export function athleteLastMessageText(item: Pick<CoachConversationDto, 'lastMessage'>): string {
+  const raw = item.lastMessage?.preview?.trim() || '';
+  const preview = IMAGE_PREVIEWS.has(raw) ? `📷 ${t('A photo')}` : raw;
+  return item.lastMessage?.authorRole === 'athlete' ? t('You wrote: {text}', { text: preview }) : preview;
+}
+
+const pad2 = (value: number) => String(value).padStart(2, '0');
+
+/** WhatsApp-style time on a row: 14:05 today, "Yesterday", then 24.10 (24.10.25 in another year). */
+export function formatChatTime(value: string | null | undefined, now: Date = new Date()): string {
+  const time = Date.parse((value ?? '').trim());
+  if (Number.isNaN(time)) return '';
+  const at = new Date(time);
+  const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+  const days = Math.round((startOfDay(now) - startOfDay(at)) / 86_400_000);
+  if (days <= 0) return `${pad2(at.getHours())}:${pad2(at.getMinutes())}`;
+  if (days === 1) return t('Yesterday');
+  const dayMonth = `${at.getDate()}.${at.getMonth() + 1}`;
+  return at.getFullYear() === now.getFullYear() ? dayMonth : `${dayMonth}.${String(at.getFullYear()).slice(-2)}`;
+}
+
+/** Rows whose workout name has the search words (case-insensitive); an empty search keeps all. */
+export function filterConversationsByWorkout<T extends Pick<CoachConversationDto, 'workoutTitle'>>(items: ReadonlyArray<T>, query: string): T[] {
+  const needle = query.trim().toLowerCase();
+  if (!needle) return [...items];
+  return items.filter((item) => conversationTitle(item).toLowerCase().includes(needle));
+}
+
+/** The athlete's own route to the run or planned workout a conversation is about. */
+export function athleteWorkoutRoute(item: Pick<CoachConversationDto, 'kind' | 'workoutId' | 'workoutTitle'>, back: { to: string; label: string }) {
+  const state = withBackNavigation({ workoutTitle: item.workoutTitle?.trim() || null, source: 'messages' }, back);
+  return item.kind === 'activity'
+    ? { to: `/workout/${encodeURIComponent(item.workoutId)}`, state }
+    : { to: `/workouts/scheduled/${encodeURIComponent(item.workoutId)}`, state };
+}
+
+/** Unread messages across the athlete's threads (the Messages tab number); a thread with no count still counts as one. */
+export function countUnreadMessages(items: ReadonlyArray<{ unreadCount?: number | null }>): number {
+  return items.reduce((sum, item) => sum + Math.max(1, normalizeUnread(item.unreadCount)), 0);
+}

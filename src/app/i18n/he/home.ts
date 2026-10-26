@@ -7,7 +7,6 @@ export const homeHe: Dictionary = {
   'How was it?': 'איך היה?',
   'Message from the coach': 'הודעה מהמאמן/ת',
   'Messages from the coach': 'הודעות מהמאמן/ת',
-  'Messages from the coach, {count} unread': 'הודעות מהמאמן/ת, {count} שלא נקראו',
   '{count} messages': '{count} הודעות',
   'One message': 'הודעה אחת',
   'Good morning': 'בוקר טוב',

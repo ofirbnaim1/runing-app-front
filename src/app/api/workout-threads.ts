@@ -71,6 +71,12 @@ export async function fetchUnreadWorkoutThreads(athleteEmail: string) {
 // Coach inbox (coach / owner / admin): every thread of the coach's athletes, and the cheap badge count.
 // Opening a row, replying and marking it read use the thread functions above with the row's kind, workoutId
 // and athleteEmail.
+/** The signed-in athlete's own conversations (the Messages tab): every thread, read or not, newest first. */
+export async function fetchAthleteConversations(athleteEmail: string, limit?: number) {
+  const response = await apiClient.get<CoachConversationsResponseDto>('/api/workout-threads/conversations', { params: limit ? { athleteEmail, limit } : { athleteEmail } });
+  return response.data;
+}
+
 export async function fetchCoachConversations(limit?: number) {
   const response = await apiClient.get<CoachConversationsResponseDto>('/api/coach/conversations', { params: limit ? { limit } : undefined });
   return response.data;
