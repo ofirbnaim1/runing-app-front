@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Copy, Download, Images, Share2 } from 'lucide-react';
 import { t } from '../../i18n/i18n.ts';
 import { ACTIVITY_ANCHOR_EVENT, ACTIVITY_SECTION_IDS } from '../workouts/activity-anchors';
+import { paintRouteMaps, skipMapNode } from './mapCapture';
 import { SCREEN_CARDS, orderedScreenCards, stackLayout, toggleScreenCard, type ScreenCardKey } from './screenCards';
 
 type Props = {
@@ -51,11 +52,17 @@ async function captureCards(keys: ScreenCardKey[], title: string, dateText: stri
   try {
     for (const [index, element] of elements.entries()) {
       const skip = SCREEN_CARDS.find((card) => card.key === keys[index])?.skipSelector;
-      canvases.push(await toCanvas(element, {
+      const canvas = await toCanvas(element, {
         pixelRatio: layout.ratio,
         backgroundColor: background,
-        filter: (node) => !(node instanceof HTMLElement && (node.dataset.captureSkip === 'true' || (skip ? node.matches(skip) : false))),
-      }));
+        filter: (node) => !(node instanceof HTMLElement && (node.dataset.captureSkip === 'true' || (skip ? node.matches(skip) : false) || skipMapNode(node))),
+      });
+      // The map's pixels go in straight from its canvas (see mapCapture.ts), unless this card leaves the map out.
+      const cardContext = canvas.getContext('2d');
+      if (cardContext && !(skip && element.querySelector(skip)?.querySelector('.g-route-map'))) {
+        await paintRouteMaps(cardContext, element, layout.ratio, toCanvas);
+      }
+      canvases.push(canvas);
     }
   } finally {
     delete document.documentElement.dataset.capturing;
