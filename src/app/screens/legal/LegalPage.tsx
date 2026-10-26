@@ -1,14 +1,22 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
-import { AuthBrand } from '../../components/auth/AuthBrand';
 import { PageBackNavigation } from '../../components/PageBackNavigation';
+import { PageHeader } from '../../components/glass/PageHeader';
+import { useAppName } from '../../useAppName';
 import { useSession } from '../../session-provider';
 import { getLang, t } from '../../i18n/i18n.ts';
 
 // Shared frame for the public legal pages (/terms, /privacy). They open signed in or signed out,
-// outside the app shell, so the frame brings its own brand row and a way back.
+// outside the app shell, so the frame brings its own way back and names the club above the title.
 
-export const LEGAL_LAST_UPDATED = '26 Oct 2026';
+export const LEGAL_LAST_UPDATED = '2026-10-26';
+
+/** The update date in the reader's language: "26 באוקטובר 2026" / "26 October 2026". */
+export function legalUpdatedLabel(lang = getLang()) {
+  const [year, month, day] = LEGAL_LAST_UPDATED.split('-').map(Number);
+  const date = new Date(year, month - 1, day).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  return t('Last updated {date}', { date });
+}
 export const LEGAL_CONTACT_EMAIL = 'privacy@coachofir.com';
 
 export type LegalSection = {
@@ -50,32 +58,34 @@ export function LegalPage({ title, intro, sections, footer }: LegalPageProps) {
   // 'default' is the first entry of this tab (opened from a link or typed in): nothing to go back to.
   const canGoBack = location.key !== 'default';
   const fallback = authenticated ? { to: '/me', label: t('You') } : { to: '/login', label: t('Sign in') };
+  const clubName = useAppName();
 
   return (
     <div className="app-screen flex flex-col text-g-text">
-      {/* The app draws under the iPhone status bar (viewport-fit=cover), so the frame starts below it. */}
-      <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-6 px-4 pb-10 pt-[calc(24px+env(safe-area-inset-top))] sm:px-6 lg:pt-10">
-        <div className="flex min-w-0 items-center justify-between gap-3">
-          <AuthBrand />
-          <LegalLanguageSwitch pathname={location.pathname} />
-        </div>
-
+      {/* The app draws under the iPhone status bar (viewport-fit=cover), so the frame starts below it, by the same
+          16px as every other screen (.pt-safe). */}
+      <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col px-4 pb-10 pt-[calc(16px+env(safe-area-inset-top))] sm:px-6 lg:pt-10">
         <main className="flex min-w-0 flex-col gap-5">
-          {/* The same back control as every other screen, in the same place: above the title. */}
-          <PageBackNavigation
-            fallback={fallback}
-            className="self-start"
-            onBack={() => (canGoBack ? navigate(-1) : navigate(fallback.to))}
+          {/* One nav row like every other screen: back at the start, this page's language at the end; then the
+              title block (club name, title, date), and the text in the card. */}
+          <PageHeader
+            leading={(
+              <div className="flex min-w-0 items-center justify-between gap-3">
+                <PageBackNavigation
+                  fallback={fallback}
+                  onBack={() => (canGoBack ? navigate(-1) : navigate(fallback.to))}
+                />
+                <LegalLanguageSwitch pathname={location.pathname} />
+              </div>
+            )}
+            eyebrow={<bdi>{clubName}</bdi>}
+            title={title}
+            titleId="legal-title"
+            subtitle={legalUpdatedLabel()}
           />
-          <p className="g-sub m-0 text-sm">
-            {t('Last updated {date}', { date: LEGAL_LAST_UPDATED })}
-          </p>
 
           <article className="g-solid g-card g-pad-lg flex min-w-0 flex-col gap-6" aria-labelledby="legal-title">
-            <header className="flex min-w-0 flex-col gap-2">
-              <h1 id="legal-title" className="g-h1 m-0 break-words">{title}</h1>
-              <p className="g-sub m-0 leading-relaxed">{intro}</p>
-            </header>
+            <p className="g-sub m-0 leading-relaxed">{intro}</p>
 
             {sections.map((section) => (
               <section key={section.title} className="flex min-w-0 flex-col gap-2">

@@ -179,9 +179,9 @@ export function WorkoutDetails() {
 
   const backNavigation = <PageBackNavigation fallback={backFallback} allowedOrigins={[COACH_TODAY_ORIGIN, { to: '/', label: t('Home') }, { to: '/workouts', label: t('Workouts') }, { to: '/calendar', label: t('Calendar') }, { to: '/week', label: t('My week') }, { to: '/planning/athlete-view', label: t('Athlete') }, { to: '/planning/assignments', label: t('Calendar') }]} className="self-start" />;
 
-  if (!athleteEmail) return <div className="app-screen flex flex-col gap-4 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] lg:px-0 lg:pt-0">{backNavigation}<GlassEmptyState title={t('Missing athlete context.')} className="mx-auto w-full max-w-md" /></div>;
+  if (!athleteEmail) return <div className="app-screen flex flex-col gap-4 px-4 pt-safe lg:px-0 lg:pt-0">{backNavigation}<GlassEmptyState title={t('Missing athlete context.')} className="mx-auto w-full max-w-md" /></div>;
   if (loading) return <GlassLoadingState label={t('Loading workout...')} />;
-  if (error || !workout) return <div className="app-screen flex flex-col gap-4 px-4 pt-[calc(env(safe-area-inset-top)+1rem)] lg:px-0 lg:pt-0">{backNavigation}<GlassEmptyState title={error || t('Workout not found')} className="mx-auto w-full max-w-md" /></div>;
+  if (error || !workout) return <div className="app-screen flex flex-col gap-4 px-4 pt-safe lg:px-0 lg:pt-0">{backNavigation}<GlassEmptyState title={error || t('Workout not found')} className="mx-auto w-full max-w-md" /></div>;
 
   const executionStatus = readExecutionStatus(workout);
   const matchSourceLabel = describeActivityMatchSource(workout.activityMatchSource);
@@ -257,7 +257,7 @@ export function WorkoutDetails() {
   ];
 
   return (
-    <main className="app-screen min-w-0 overflow-x-clip px-4 pb-10 pt-[calc(env(safe-area-inset-top)+1rem)] lg:px-0 lg:pb-2 lg:pt-0" data-testid="workout-details-v2">
+    <main className="app-screen min-w-0 overflow-x-clip px-4 pb-10 pt-safe lg:px-0 lg:pb-2 lg:pt-0" data-testid="workout-details-v2">
       {/* Not .app-content: it clips overflow, which would stop the anchor bar from sticking. */}
       <div className="mx-auto flex w-full min-w-0 max-w-[1520px] flex-col gap-4 lg:gap-5">
         {backNavigation}

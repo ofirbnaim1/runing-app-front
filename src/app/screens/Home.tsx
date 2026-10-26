@@ -199,7 +199,7 @@ export function Home() {
 
   if (!isAthlete) {
     return (
-      <div className="app-screen px-4 pb-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:px-0 lg:pt-0">
+      <div className="app-screen px-4 pb-6 pt-safe lg:px-0 lg:pt-0">
         <GlassCard className="flex flex-col gap-4">
           <div className="flex flex-col gap-2">
             <h1 className="g-h2 m-0">{t('Coach workspace ready')}</h1>
@@ -339,7 +339,7 @@ export function Home() {
   };
 
   return (
-    <div className="app-screen g-page-stack flex min-w-0 flex-col px-4 pb-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:px-0 lg:pb-2 lg:pt-0">
+    <div className="app-screen g-page-stack flex min-w-0 flex-col px-4 pb-6 pt-safe lg:px-0 lg:pb-2 lg:pt-0">
       <PageHeader
         eyebrow={formatHomeDate(new Date())}
         title={buildGreeting(new Date(), firstName)}

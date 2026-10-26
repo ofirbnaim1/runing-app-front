@@ -50,7 +50,8 @@ export function PageHeader({ title, subtitle, eyebrow, actions, leading, classNa
   }, []);
 
   return (
-    <header className={cn('flex min-w-0 flex-col gap-3', className)} data-glass="page-header">
+    // A back control above the title belongs to it (one nav row, then the title close below), so it gets a small gap.
+    <header className={cn('flex min-w-0 flex-col', leading ? 'gap-1' : 'gap-3', className)} data-glass="page-header">
       {leading}
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">

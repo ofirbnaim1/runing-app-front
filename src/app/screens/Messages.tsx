@@ -119,7 +119,7 @@ export function Messages() {
   const route = selectedItem ? athleteWorkoutRoute(selectedItem, { to: MESSAGES_PATH, label: t('Messages') }) : null;
 
   return (
-    <div className="app-screen g-page-stack flex min-w-0 flex-col px-4 pb-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:px-0 lg:pb-2 lg:pt-0" data-testid="messages-screen">
+    <div className="app-screen g-page-stack flex min-w-0 flex-col px-4 pb-6 pt-safe lg:px-0 lg:pb-2 lg:pt-0" data-testid="messages-screen">
       <PageHeader eyebrow={t('Conversations with the coach')} title={t('Messages')} />
 
       {status === 'loading' ? <GlassLoadingState label={t('Loading the messages…')} /> : null}

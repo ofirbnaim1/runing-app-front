@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
 // The coach finds the athlete's conversation, and page titles are never shaved at the screen edge.
@@ -27,8 +27,25 @@ test('the thread and the composer are not hidden from owner or admin: everyone b
 
 test('page top room lives in the shared pt-safe class, not in a class it overrides', () => {
   const css = read('src/styles/index.css');
-  assert.match(css, /\.pt-safe \{\s*padding-top: calc\(env\(safe-area-inset-top\) \+ 1\.5rem\);/);
+  assert.match(css, /\.pt-safe \{\s*padding-top: calc\(env\(safe-area-inset-top\) \+ 1rem\);/);
   assert.match(css, /@media \(min-width: 1024px\) \{\s*\.pt-safe \{\s*padding-top: 0;/);
+  assert.match(css, /header\.g-topbar\.flex\) \.g-shell-main > \.pt-safe \{\s*padding-top: 1rem;/);
+});
+
+test('every phone page starts the same distance below the status bar: pt-safe only, no own top padding', () => {
+  const screens = readdirSync('src/app/screens').filter((file) => file.endsWith('.tsx'));
+  for (const file of screens) {
+    const source = read(`src/app/screens/${file}`);
+    assert.doesNotMatch(source, /pt-\[calc\(env\(safe-area-inset-top\)/, `${file} uses pt-safe`);
+    assert.doesNotMatch(source, /pt-safe pt-\d|pt-\d pt-safe/, `${file} adds no own top padding`);
+  }
+});
+
+test('a back control sits on the content edge, close above its title', () => {
+  const back = read('src/app/components/PageBackNavigation.tsx');
+  assert.match(back, /-my-1 -ms-3 inline-flex min-h-11/);
+  const header = read('src/app/components/glass/PageHeader.tsx');
+  assert.match(header, /leading \? 'gap-1' : 'gap-3'/);
 });
 
 test('Hebrew titles use natural letter spacing', () => {

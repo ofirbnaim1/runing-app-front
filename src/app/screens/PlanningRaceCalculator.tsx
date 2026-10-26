@@ -131,7 +131,7 @@ export function PlanningRaceCalculator() {
   };
 
   return (
-    <div className="g-page-stack flex min-w-0 flex-col px-4 pb-24 pt-6 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
+    <div className="g-page-stack flex min-w-0 flex-col px-4 pb-24 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader
         leading={<PageBackNavigation fallback={{ to: '/planning', label: t('Today') }} />}
         title={t('Race calculator')}

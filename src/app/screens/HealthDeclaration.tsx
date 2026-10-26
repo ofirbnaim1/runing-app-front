@@ -320,7 +320,7 @@ export function HealthDeclaration() {
   const inputClass = 'min-h-12 !text-[16px]';
 
   return (
-    <div ref={topRef} className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0" data-testid="health-declaration-screen">
+    <div ref={topRef} className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe lg:px-0 lg:pb-0 lg:pt-0" data-testid="health-declaration-screen">
       <PageHeader
         leading={!required ? <PageBackNavigation fallback={{ to: '/me', label: t('You') }} /> : null}
         eyebrow={clubName || undefined}

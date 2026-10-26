@@ -698,7 +698,7 @@ export function WorkoutComparison() {
   );
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-6 pb-8 lg:gap-5 lg:p-0" data-screen="workout-comparison">
+    <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pb-8 lg:gap-5 lg:p-0" data-screen="workout-comparison">
       <PageHeader
         leading={<PageBackNavigation fallback={{ to: '/progress', label: 'Progress' }} />}
         title={t('Workout Comparison')}

@@ -36,8 +36,10 @@ test('the legal pages are marked as a dated draft and show the contact address a
   const privacy = read('src/app/screens/legal/Privacy.tsx');
   const terms = read('src/app/screens/legal/Terms.tsx');
 
-  assert.match(frame, /export const LEGAL_LAST_UPDATED = '26 Oct 2026';/);
-  assert.match(frame, /t\('Last updated \{date\}', \{ date: LEGAL_LAST_UPDATED \}\)/);
+  assert.match(frame, /export const LEGAL_LAST_UPDATED = '2026-10-26';/);
+  // The date reads in the page's language ("26 באוקטובר 2026"), not a fixed English string.
+  assert.match(frame, /toLocaleDateString\(lang === 'he' \? 'he-IL' : 'en-GB'/);
+  assert.match(frame, /t\('Last updated \{date\}', \{ date \}\)/);
   assert.doesNotMatch(frame, /Draft/);
   assert.match(frame, /export const LEGAL_CONTACT_EMAIL = 'privacy@coachofir\.com';/);
   assert.match(frame, /className="select-all/);
@@ -48,11 +50,14 @@ test('the legal pages are marked as a dated draft and show the contact address a
   }
 });
 
-test('the legal pages clear the iPhone status bar and use the app-wide back control above the title', () => {
+test('the legal pages clear the iPhone status bar and use the app-wide page header: one nav row, then the title', () => {
   const frame = read('src/app/screens/legal/LegalPage.tsx');
 
-  assert.match(frame, /pt-\[calc\(24px\+env\(safe-area-inset-top\)\)\]/);
-  assert.match(frame, /<PageBackNavigation[\s\S]*?onBack=/);
+  assert.match(frame, /pt-\[calc\(16px\+env\(safe-area-inset-top\)\)\]/);
+  // Back and the language switch share one row (PageHeader leading); no separate brand row above it.
+  assert.match(frame, /<PageHeader\s+leading=\{\([\s\S]*?<PageBackNavigation[\s\S]*?onBack=[\s\S]*?<LegalLanguageSwitch/);
+  assert.doesNotMatch(frame, /<AuthBrand/);
+  assert.match(frame, /eyebrow=\{<bdi>\{clubName\}<\/bdi>\}/);
   // No second, old-style back button (the language switch link is the only g-btn here).
   assert.doesNotMatch(frame, /<button[^>]*className="g-btn/);
 });

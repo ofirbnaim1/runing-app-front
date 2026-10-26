@@ -207,7 +207,7 @@ export function OwnerDashboard() {
   const showCoachWorkspace = hasCoachWorkspace(authContext);
 
   return (
-    <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-24 pt-6 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
+    <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-24 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader
         eyebrow={t('Global owner')}
         title={t('System management')}

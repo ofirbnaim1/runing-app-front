@@ -1317,7 +1317,7 @@ export function PlanningAthleteView() {
   };
 
   return (
-    <div className="g-page-stack flex w-full min-w-0 flex-col overflow-x-hidden px-4 pb-24 pt-safe pt-6 lg:px-0 lg:pb-4 lg:pt-0">
+    <div className="g-page-stack flex w-full min-w-0 flex-col overflow-x-hidden px-4 pb-24 pt-safe lg:px-0 lg:pb-4 lg:pt-0">
       <ShellTopbarActions>
         <Link className="g-btn g-btn-accent g-btn-sm" to={assignWorkoutPath}>{t('Schedule workout')}</Link>
       </ShellTopbarActions>

@@ -83,12 +83,12 @@ input[data-date-input='true']::-webkit-date-and-time-value,
 }
 
 /* Safe area for mobile devices */
-/* Top of a page that has no top bar (athlete screens on a phone): the status bar / notch plus the page's
-   own breathing room. This class is unlayered, so it beats Tailwind's layered `pt-*` on the same element;
-   it used to be only the inset (0 in a browser), which left the page title touching the device edge.
-   The room therefore lives here, once, and the desktop panel supplies its own padding. */
+/* Top of every phone page: the status bar / notch plus one fixed 16px of breathing room, the same on every
+   screen (tab roots and inner pages with a back control alike). This class is unlayered, so it beats Tailwind's
+   layered `pt-*` on the same element; pages use only this class, never their own `pt-4`/`pt-6`/calc value.
+   The desktop panel supplies its own padding. */
 .pt-safe {
-  padding-top: calc(env(safe-area-inset-top) + 1.5rem);
+  padding-top: calc(env(safe-area-inset-top) + 1rem);
 }
 
 @media (min-width: 1024px) {
@@ -100,10 +100,7 @@ input[data-date-input='true']::-webkit-date-and-time-value,
 /* Under a visible phone top bar (coach, or an athlete with a role label) the bar already holds the status bar /
    notch, so a page's own safe-area top would leave an empty band. Keep only the page's breathing room. */
 @media (max-width: 1023px) {
-  .g-shell:has(> header.g-topbar.flex) .g-shell-main > :is(.pt-safe, [class*="pt-[calc(env(safe-area-inset-top)+1.5rem)]"]) {
-    padding-top: 1.5rem;
-  }
-  .g-shell:has(> header.g-topbar.flex) .g-shell-main > [class*="pt-[calc(env(safe-area-inset-top)+1rem)]"] {
+  .g-shell:has(> header.g-topbar.flex) .g-shell-main > .pt-safe {
     padding-top: 1rem;
   }
 }
