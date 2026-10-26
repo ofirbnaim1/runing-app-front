@@ -304,7 +304,8 @@ export function AthleteTilesView({ groups, view, todayIso, selectionMode, select
           {group.section ? (
             <h2 className={cn('g-tile-section', group.section === 'attention' && 'is-attention')}>
               {sectionLabel(group.section)}
-              <span className="g-num" dir="ltr">· {group.items.length}</span>
+              <span aria-hidden="true">·</span>
+              <span className="g-num">{group.items.length}</span>
             </h2>
           ) : null}
           <ul className={cn('m-0 min-w-0 p-0', view === 'tiles' ? 'g-tile-grid' : 'g-line-list')}>
@@ -469,7 +470,7 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
           </div>
         ) : null}
 
-        {row.flags.length > 0 ? (
+        {row.flags.length > 0 && !paused ? (
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <ReasonChipBadge flags={row.flags} />
             <Link to="/planning" className="g-small text-g-accent-soft no-underline">{t('Handle on the home screen ›')}</Link>
