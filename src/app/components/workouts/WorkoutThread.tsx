@@ -3,7 +3,7 @@
 // Shown on workout details (kind "activity") and scheduled workout details (kind "assignment").
 import { t } from '../../i18n/i18n.ts';
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Camera, Check, ImageOff, MessageCircle, Pencil, RotateCw, Send, Trash2, X } from 'lucide-react';
+import { AlertCircle, Camera, Check, ImageOff, MessageCircle, Paperclip, Pencil, RotateCw, Send, Trash2, X } from 'lucide-react';
 import type { WorkoutThreadDto, WorkoutThreadKind } from '../../api/contracts';
 import {
   deleteWorkoutComment,
@@ -86,8 +86,11 @@ function ImageLightbox({ url, onClose }: { url: string; onClose: () => void }) {
   );
 }
 
-/** The screenshot inside a bubble (and the athlete's "Note from the coach"): a tappable thumbnail, or "Image expired" after 24 hours. */
-export function CommentImage({ message, now }: { message: Pick<ThreadMessage, 'image' | 'localImageUrl'>; now: Date }) {
+/**
+ * The screenshot inside a bubble: a tappable thumbnail, or "Image expired" after 24 hours. As an `attachment`
+ * (the athlete's "Note from the coach") it is a small chip at the side that opens the image only when tapped.
+ */
+export function CommentImage({ message, now, attachment = false }: { message: Pick<ThreadMessage, 'image' | 'localImageUrl'>; now: Date; attachment?: boolean }) {
   const [zoomed, setZoomed] = useState(false);
   const state = commentImageState(message, now);
   if (state.kind === 'none') return null;
@@ -101,15 +104,28 @@ export function CommentImage({ message, now }: { message: Pick<ThreadMessage, 'i
   }
   return (
     <>
-      <button
-        type="button"
-        className="block overflow-hidden rounded-[12px] border-0 bg-transparent p-0"
-        onClick={() => setZoomed(true)}
-        aria-label={t('Open the screenshot')}
-        data-testid="comment-image"
-      >
-        <img src={state.url} alt={t('Screenshot')} className="block max-h-72 w-auto max-w-full object-contain" loading="lazy" />
-      </button>
+      {attachment ? (
+        <button
+          type="button"
+          className="g-small inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full border border-[var(--g-hair)] bg-white/[0.05] px-3 text-g-text-2 transition-colors hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
+          onClick={() => setZoomed(true)}
+          aria-label={t('Open the screenshot')}
+          data-testid="comment-image"
+        >
+          <Paperclip aria-hidden="true" className="h-3.5 w-3.5" />
+          {t('Screenshot')}
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="block overflow-hidden rounded-[12px] border-0 bg-transparent p-0"
+          onClick={() => setZoomed(true)}
+          aria-label={t('Open the screenshot')}
+          data-testid="comment-image"
+        >
+          <img src={state.url} alt={t('Screenshot')} className="block max-h-72 w-auto max-w-full object-contain" loading="lazy" />
+        </button>
+      )}
       {zoomed ? <ImageLightbox url={state.url} onClose={() => setZoomed(false)} /> : null}
     </>
   );

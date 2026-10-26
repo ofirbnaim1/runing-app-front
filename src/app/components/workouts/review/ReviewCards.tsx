@@ -149,8 +149,10 @@ export function CoachNoteCard({ activityId, athleteEmail }: { activityId: string
         <h2 id="coach-note-heading" className="g-h3 m-0">{t('Note from the coach')}</h2>
         <span className="t-caption text-g-muted">{comment.authorName}{comment.createdAt ? ` · ${formatAppDate(comment.createdAt)}` : ''}</span>
       </div>
-      {comment.text ? <p className="m-0 whitespace-pre-line text-base leading-relaxed text-g-text">{comment.text}</p> : null}
-      {imageComment ? <CommentImage message={imageComment} now={new Date()} /> : null}
+      <div className="flex min-w-0 items-start gap-3">
+        {comment.text ? <p className="m-0 min-w-0 flex-1 whitespace-pre-line text-base leading-relaxed text-g-text">{comment.text}</p> : null}
+        {imageComment ? <CommentImage message={imageComment} now={new Date()} attachment /> : null}
+      </div>
     </GlassCard>
   );
 }
