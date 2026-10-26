@@ -10,7 +10,7 @@ const dialog = read('src/app/components/planning/CellBuilderDialog.tsx');
 
 test('"Edit" on an unsaved cell opens the block builder (to add a set) in assign step 1 and in the board families tab', () => {
   for (const source of [flow, board]) {
-    assert.match(source, /onEditCell=\{\(choice\) => setBuilderCell\(choice\.family\.form \? choice : null\)\}/);
+    assert.match(source, /onEditCell=\{\(choice\) => setBuilderCell\(choice\.family\.form \? (\{ choice \}|choice) : null\)\}/);
     assert.match(source, /<CellBuilderDialog/);
     assert.match(source, /saveLabel=\{t\('Save and continue'\)\}/);
   }

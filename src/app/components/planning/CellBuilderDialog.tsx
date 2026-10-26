@@ -10,7 +10,8 @@ import { typeFolderId } from '../coach-board/assign-families';
 import type { CellChoice } from './FamilyMatrixPane';
 
 type CellBuilderDialogProps = {
-  choice: CellChoice;
+  /** null: a new workout from scratch (the phone's "Other" tile). */
+  choice: CellChoice | null;
   owner: { clubId: string; coachEmail: string };
   folders: ReadonlyArray<WorkoutTemplateFolder>;
   /** The Library, for the "same code" notice. */
@@ -28,12 +29,12 @@ type CellBuilderDialogProps = {
  * goes on with it (its texts updated when changed), another structure is a new workout.
  */
 export function CellBuilderDialog({ choice, owner, folders, library, saveLabel, onSaved, onClose }: CellBuilderDialogProps) {
-  const origin = choice.template;
-  const [initial] = useState<WorkoutBuilderValue>(() => (origin ? builderValueFromTemplate(origin) : {
+  const origin = choice?.template ?? null;
+  const [initial] = useState<WorkoutBuilderValue>(() => (origin ? builderValueFromTemplate(origin) : choice ? {
     ...emptyBuilderValue(),
     workoutType: choice.family.form?.type ?? '',
     steps: toPlanSteps(choice.cell.steps),
-  }));
+  } : emptyBuilderValue()));
   const [value, setValue] = useState<WorkoutBuilderValue>(initial);
   const [requestId] = useState(() => crypto.randomUUID());
   const [error, setError] = useState('');

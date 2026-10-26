@@ -1233,7 +1233,6 @@ export function CoachBoard({
       assignments={assignments}
       events={events}
       ghosts={autofill.ghosts}
-      groups={groups}
       onAssignmentsChange={onAssignmentsChange}
       templates={templates}
       folders={folders}

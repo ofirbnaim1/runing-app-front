@@ -2774,6 +2774,33 @@ input[type='date'] {
   .g-af-footer > span { flex: 1; min-width: 0; text-align: center; }
   .g-af-quick-label { font-size: 12px; font-weight: 700; color: var(--g-muted); letter-spacing: 0.02em; }
 
+  /* Phone (mobile spec): the flow scrolls with the page under the app's own header, with a 16px gutter. The title
+     and a short three-step stepper stack; the week moves to the date step; the footer sticks above the tab bar. */
+  .g-af-shell.is-phone, .g-af-shell.is-phone.is-page {
+    position: relative; inset: auto; z-index: auto; height: auto; min-height: 0; margin: 0;
+    border-radius: 0; overflow: visible; background: transparent;
+  }
+  .g-af-shell.is-phone .g-af-header {
+    flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 16px 10px;
+    background: none; border-bottom: 0; backdrop-filter: none;
+  }
+  .g-af-shell.is-phone .g-af-title h1 { font-size: 22px; }
+  .g-af-shell.is-phone .g-af-stepper-bar {
+    justify-content: space-between; gap: 2px; padding: 4px; border-radius: 999px;
+    border: 1px solid var(--g-hair-soft, var(--g-hair)); background: var(--g-tile-bg);
+  }
+  .g-af-shell.is-phone .g-af-step { flex: 1; justify-content: center; }
+  .g-af-shell.is-phone .g-af-step-sep { display: none; }
+  .g-af-shell.is-phone .g-af-step button { flex: 1; justify-content: center; gap: 6px; padding: 6px 8px; }
+  .g-af-shell.is-phone .g-af-step-dot { width: 22px; height: 22px; font-size: 12px; }
+  .g-af-shell.is-phone .g-af-step.is-current .g-af-step-dot { box-shadow: 0 0 0 3px rgba(227, 160, 255, 0.18); }
+  .g-af-shell.is-phone .g-af-body { padding: 4px 16px 0; overflow: visible; }
+  .g-af-shell.is-phone .g-af-footer {
+    position: sticky; z-index: 20; bottom: calc(var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad));
+    gap: 10px; margin: 12px -16px 0; padding: 10px 16px; flex-wrap: wrap;
+  }
+  .g-af-shell.is-phone .g-af-footer .g-btn { min-height: 44px; }
+
   /* step 1: the Library as an Explorer */
   .g-af-library { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; }
   .g-af-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }

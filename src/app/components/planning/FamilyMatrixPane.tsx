@@ -44,6 +44,8 @@ type Props = {
   onAssign: (choice: CellChoice) => void;
   onCreate?: (choice: CellChoice) => void;
   onEditCell?: (choice: CellChoice) => void;
+  /** "Edit" on a saved cell too (the phone): the builder opens with the Library's workout. */
+  editSaved?: boolean;
   onDetails?: (template: WorkoutTemplate) => void;
   /** Progressions: "בנה שלבים" opens the stage editor from the chosen cell (or a default when none is chosen). */
   onBuildStages?: (steps: ReadonlyArray<WorkoutStep> | null) => void;
@@ -57,7 +59,7 @@ const CAP_PREFIX = /^[^:：]+[:：]\s*/;
 
 export function FamilyMatrixPane({
   family, cells, rows, cols, selectedKey, onSelectCell, onChip, onAddRow, onAddCol, twin, usage, athletes, referencePace,
-  assignLabel, onAssign, onCreate, onEditCell, onDetails, onBuildStages, onSaveShape, onClose, busy,
+  assignLabel, onAssign, onCreate, onEditCell, editSaved, onDetails, onBuildStages, onSaveShape, onClose, busy,
 }: Props) {
   const form = family.form;
   const flat = useMemo(() => cells.flat(), [cells]);
@@ -206,7 +208,9 @@ ${saved.name}`);
           assignLabel={assignLabel}
           onAssign={() => onAssign({ family, cell: selected.cell, template })}
           onCreate={onCreate && !form.boardOnly && selected.members.length === 0 ? () => onCreate({ family, cell: selected.cell, template: null }) : undefined}
-          onEdit={onEditCell && !form.boardOnly && selected.members.length === 0 ? () => onEditCell({ family, cell: selected.cell, template: null }) : undefined}
+          onEdit={onEditCell && !form.boardOnly && (selected.members.length === 0 || (editSaved && template))
+            ? () => onEditCell({ family, cell: selected.cell, template: selected.members.length === 0 ? null : template })
+            : undefined}
           onDetails={onDetails && template ? () => onDetails(template) : undefined}
           busy={busy}
         />

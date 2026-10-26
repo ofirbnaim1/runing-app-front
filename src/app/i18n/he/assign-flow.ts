@@ -157,4 +157,8 @@ export const assignFlowHe: Dictionary = {
   '{km} km planned this week': '{km} ק"מ מתוכננים השבוע',
   // Assign step 1: Edit on an unsaved cell opens the builder
   'Save and continue': 'שמירה והמשך',
+  // Assign step 1 on the phone: recents, type tiles, "Other"
+  'Catalog': 'מהקטלוג',
+  'Build from scratch': 'בנייה מאפס',
+  'All types': 'כל הסוגים',
 };

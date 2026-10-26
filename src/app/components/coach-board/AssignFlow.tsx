@@ -7,6 +7,7 @@ import type { AssignedWorkout, AssignmentAthleteAdjustment, WorkoutTemplate, Wor
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import type { AutofillSuggestion } from './week-autofill';
 import { cn } from '../ui/utils';
+import { useIsDesktopShell } from '../shell/ShellSlots';
 import { formatWeekRange } from '../planning/assignment-board';
 import { shiftWeeks } from '../planning/schedule-weeks';
 import { toPlanSteps } from '../planning/workout-builder-state';
@@ -100,7 +101,9 @@ export function AssignFlow({
   const [created, setCreated] = useState<WorkoutTemplate[]>([]);
   const [creating, setCreating] = useState(false);
   // "Edit" on a cell nobody saved yet: the builder, where the coach adds another set (e.g. 4×800 then 4×300).
-  const [builderCell, setBuilderCell] = useState<CellChoice | null>(null);
+  // `choice: null` is a new workout from scratch (the phone's "Other" tile).
+  const [builderCell, setBuilderCell] = useState<{ choice: CellChoice | null } | null>(null);
+  const phone = !useIsDesktopShell();
   const [checked, setChecked] = useState<Set<string>>(allAthletes);
   const [adjustments, setAdjustments] = useState<Map<string, AdjustmentFields>>(new Map());
   const [dayForAll, setDayForAll] = useState(preset?.date ?? '');
@@ -229,6 +232,12 @@ export function AssignFlow({
     if (!saved) return;
     notify(t('{name} was added to the Library', { name: saved.name }), 'success');
     pick(saved);
+    setCellWorkout(null);
+    setStep(2);
+  };
+
+  const pickTemplate = (next: WorkoutTemplate) => {
+    pick(next);
     setCellWorkout(null);
     setStep(2);
   };
@@ -428,15 +437,15 @@ export function AssignFlow({
   };
 
   const steps: Array<{ key: Step; label: string; done: string }> = [
-    { key: 1, label: t('Choose a workout'), done: template?.name ?? '' },
-    { key: 2, label: t('Paces and athletes'), done: tn(checked.size, '{count} athlete', '{count} athletes') },
-    { key: 3, label: t('Day and schedule'), done: '' },
+    { key: 1, label: phone ? t('Workout') : t('Choose a workout'), done: template?.name ?? '' },
+    { key: 2, label: phone ? t('Athletes') : t('Paces and athletes'), done: tn(checked.size, '{count} athlete', '{count} athletes') },
+    { key: 3, label: phone ? t('Date') : t('Day and schedule'), done: '' },
   ];
   const canOpen = (key: Step) => key === 1 || (key === 2 && Boolean(template)) || (key === 3 && Boolean(template) && checked.size > 0);
 
   return (
     <div
-      className={cn('g-af-shell', layout === 'page' && 'is-page')}
+      className={cn('g-af-shell', layout === 'page' && 'is-page', phone && 'is-phone')}
       {...(layout === 'page' ? { role: 'region' } : { role: 'dialog', 'aria-modal': true })}
       aria-label={t('Schedule a workout')}
       data-testid="assign-flow"
@@ -444,11 +453,14 @@ export function AssignFlow({
       <header className="g-af-header">
         <div className="g-af-title">
           <h1>{t('Schedule a workout')}</h1>
-          <div className="g-af-week" role="group" aria-label={t('Week')}>
-            <button type="button" onClick={() => onWeekChange(shiftWeeks(weekStart, -1))} aria-label={t('Previous week')}><ChevronRight size={15} /></button>
-            <span>{t('Week {range}', { range: ltr(formatWeekRange(weekStart)) })}</span>
-            <button type="button" onClick={() => onWeekChange(shiftWeeks(weekStart, 1))} aria-label={t('Next week')}><ChevronLeft size={15} /></button>
-          </div>
+          {/* The phone moves the week to the date step, next to the days it changes. */}
+          {phone ? null : (
+            <div className="g-af-week" role="group" aria-label={t('Week')}>
+              <button type="button" onClick={() => onWeekChange(shiftWeeks(weekStart, -1))} aria-label={t('Previous week')}><ChevronRight size={15} /></button>
+              <span>{t('Week {range}', { range: ltr(formatWeekRange(weekStart)) })}</span>
+              <button type="button" onClick={() => onWeekChange(shiftWeeks(weekStart, 1))} aria-label={t('Next week')}><ChevronLeft size={15} /></button>
+            </div>
+          )}
         </div>
         <ol className="g-af-stepper-bar">
           {steps.map((item, index) => {
@@ -460,7 +472,7 @@ export function AssignFlow({
                   <span className="g-af-step-dot">{state === 'done' ? <Check size={13} /> : item.key}</span>
                   <span className="g-af-step-text">
                     <b>{item.label}</b>
-                    {state === 'done' && item.done ? <small>{item.done}</small> : null}
+                    {state === 'done' && item.done && !phone ? <small>{item.done}</small> : null}
                   </span>
                 </button>
               </li>
@@ -487,8 +499,11 @@ export function AssignFlow({
             onCreate={(choice) => void createFromCell(choice).then((saved) => {
               if (saved) notify(t('{name} was added to the Library', { name: saved.name }), 'success');
             })}
-            onEditCell={(choice) => setBuilderCell(choice.family.form ? choice : null)}
-            onOpenCard={setBuilderCell}
+            onEditCell={(choice) => setBuilderCell(choice.family.form ? { choice } : null)}
+            onOpenCard={(choice) => setBuilderCell({ choice })}
+            phone={phone}
+            onPickTemplate={pickTemplate}
+            onBuildNew={() => setBuilderCell({ choice: null })}
             suggestedIds={suggested}
             busy={creating}
             actions={(
@@ -547,7 +562,7 @@ export function AssignFlow({
       </main>
       {builderCell ? (
         <CellBuilderDialog
-          choice={builderCell}
+          choice={builderCell.choice}
           owner={owner}
           folders={folders}
           library={library}
