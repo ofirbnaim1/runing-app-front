@@ -22,6 +22,7 @@ import { GlassCard, ToneBadge } from '../../glass';
 import { cn } from '../../ui/utils';
 import { blockName } from './ExecutionProfile';
 import { dotPosition, endBlocks, ladderBlocks, ladderItems, ladderSummary, lapLabel, plannedLengthLabel, restAfter, segmentMark, setLengthLabel, setPartsLabel, setStats, setsName, targetTip, valueTone, type ExtraRun, type LadderItem } from './segment-ladder';
+import { CommentImage } from '../WorkoutThread';
 import { t } from '../../../i18n/i18n.ts';
 
 // ---- insights ------------------------------------------------------------------------------------------
@@ -125,14 +126,18 @@ export function CoachRecommendationCard({ activityId, athleteEmail, suggestion, 
 
 export function CoachNoteCard({ activityId, athleteEmail }: { activityId: string; athleteEmail: string }) {
   const [comment, setComment] = useState<WorkoutCommentDto | null>(null);
+  // The coach's newest screenshot, when it came in a message of its own before the latest note.
+  const [imageComment, setImageComment] = useState<WorkoutCommentDto | null>(null);
   useEffect(() => {
     let cancelled = false;
     setComment(null);
+    setImageComment(null);
     fetchWorkoutThread('activity', activityId, athleteEmail)
       .then((thread) => {
         if (cancelled) return;
         const coach = thread.comments.filter((item) => item.authorRole === 'coach');
         setComment(coach.length > 0 ? coach[coach.length - 1] : null);
+        setImageComment([...coach].reverse().find((item) => item.image) ?? null);
       })
       .catch(() => undefined);
     return () => { cancelled = true; };
@@ -144,7 +149,8 @@ export function CoachNoteCard({ activityId, athleteEmail }: { activityId: string
         <h2 id="coach-note-heading" className="g-h3 m-0">{t('Note from the coach')}</h2>
         <span className="t-caption text-g-muted">{comment.authorName}{comment.createdAt ? ` · ${formatAppDate(comment.createdAt)}` : ''}</span>
       </div>
-      <p className="m-0 whitespace-pre-line text-base leading-relaxed text-g-text">{comment.text}</p>
+      {comment.text ? <p className="m-0 whitespace-pre-line text-base leading-relaxed text-g-text">{comment.text}</p> : null}
+      {imageComment ? <CommentImage message={imageComment} now={new Date()} /> : null}
     </GlassCard>
   );
 }

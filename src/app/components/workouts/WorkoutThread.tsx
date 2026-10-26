@@ -86,8 +86,8 @@ function ImageLightbox({ url, onClose }: { url: string; onClose: () => void }) {
   );
 }
 
-/** The screenshot inside a bubble: a tappable thumbnail, or "Image expired" after 24 hours. */
-function CommentImage({ message, now }: { message: ThreadMessage; now: Date }) {
+/** The screenshot inside a bubble (and the athlete's "Note from the coach"): a tappable thumbnail, or "Image expired" after 24 hours. */
+export function CommentImage({ message, now }: { message: Pick<ThreadMessage, 'image' | 'localImageUrl'>; now: Date }) {
   const [zoomed, setZoomed] = useState(false);
   const state = commentImageState(message, now);
   if (state.kind === 'none') return null;
