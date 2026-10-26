@@ -3,7 +3,8 @@
 // "main segment", and a progression run shows "progression" instead of "consistency".
 // v4 (2026-10-19): the reps count lives only in the sentence; its fact gives way to average HR and pace, and the
 // progression pillar is gone (the sentence already says it).
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { Info } from 'lucide-react';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary';
 import { buildReviewSentence, mainSegmentBadge, paceClock, pillarTone, reviewGrade, type ReviewPillars, type ReviewTone } from '../../../utils/workoutReview';
 import { formatDistanceValue, formatDuration } from '../../../utils/formatters';
@@ -82,28 +83,52 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
         ))}
       </dl>
       <div className="flex flex-col gap-2.5" data-testid="review-pillars">
-        <Pillar label={t('Pace accuracy')} value={pillars.pace} />
-        <Pillar label={t('Completion')} value={pillars.completion} />
+        <Pillar label={t('Pace accuracy')} value={pillars.pace} info={t('How close you ran to the target pace in each segment. Inside the range is full marks; the further off, the lower.')} />
+        <Pillar label={t('Completion')} value={pillars.completion} info={t('How much of the planned segments you ran, by their time or distance.')} />
         {progression ? null : (
-          <Pillar label={t('Consistency')} value={pillars.consistency} display={pillars.consistencySeconds != null ? `±${pillars.consistencySeconds}″` : undefined} />
+          <Pillar
+            label={t('Consistency')}
+            value={pillars.consistency}
+            display={pillars.consistencySeconds != null ? `±${pillars.consistencySeconds}″` : undefined}
+            info={t('How even your reps were. ±5″ means the fastest and slowest reps were 10 seconds per km apart. Smaller is better.')}
+          />
         )}
       </div>
     </GlassCard>
   );
 }
 
-function Pillar({ label, value, display }: { label: string; value: number | null; display?: string }) {
+// A small "i" next to the label opens one short line under the bar: what the measure means, in plain words.
+function Pillar({ label, value, display, info }: { label: string; value: number | null; display?: string; info: string }) {
+  const [open, setOpen] = useState(false);
+  const infoId = useId();
   if (value == null) return null;
   const tone = pillarTone(value);
   return (
+    <div className="flex flex-col gap-1">
     <div className="grid grid-cols-[minmax(0,7.5rem)_1fr_auto] items-center gap-3">
-      <span className="t-small text-g-text-2">{label}</span>
+      <span className="t-small inline-flex min-w-0 items-center gap-1 text-g-text-2">
+        <span className="truncate">{label}</span>
+        <button
+          type="button"
+          className="-m-2.5 inline-flex shrink-0 items-center justify-center rounded-full p-2.5 text-g-muted transition-colors hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
+          aria-label={t('What is {name}?', { name: label })}
+          aria-expanded={open}
+          aria-controls={infoId}
+          onClick={() => setOpen((current) => !current)}
+          data-testid="pillar-info"
+        >
+          <Info aria-hidden="true" className="h-3.5 w-3.5" />
+        </button>
+      </span>
       <span className="h-2 overflow-hidden rounded-full bg-[var(--g-hair)]" aria-hidden="true">
         <span className="block h-full rounded-full" style={{ width: `${Math.max(2, Math.min(100, value))}%`, background: PILLAR_FILL[tone] }} />
       </span>
       <span className={cn('g-num min-w-[3.2rem] text-end t-small font-semibold', tone === 'good' ? 'g-tone-good' : tone === 'partial' ? 'g-tone-partial' : 'g-tone-bad')}>
         <bdi dir="ltr">{display ?? Math.round(value)}</bdi>
       </span>
+    </div>
+    {open ? <p id={infoId} className="t-caption m-0 leading-relaxed text-g-muted" data-testid="pillar-info-text">{info}</p> : null}
     </div>
   );
 }
