@@ -33,6 +33,8 @@ type Props = {
 };
 
 export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm, planned, actualSeconds, avgHr, maxHr, avgPaceSeconds }: Props) {
+  const [scoreInfoOpen, setScoreInfoOpen] = useState(false);
+  const scoreInfoId = useId();
   const grade = reviewGrade(score);
   const progression = pillars.progression ?? null;
   const badge = mainSegmentBadge(blocks, progression != null);
@@ -57,7 +59,7 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
             strokeWidth={7}
             tone={grade?.tone === 'good' ? 'good' : grade?.tone === 'partial' ? 'partial' : 'missed'}
             label={String(rounded)}
-            sub={t('of 100')}
+            sub={t('Workout score')}
             ariaLabel={t('Score {score} of 100', { score: rounded })}
           />
         ) : null}
@@ -65,7 +67,15 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
           <div className="flex flex-wrap items-center gap-1.5">
             {grade ? <ToneBadge tone={grade.tone}>{grade.word}</ToneBadge> : null}
             {badge ? <ToneBadge tone="neutral"><bdi>{badge}</bdi></ToneBadge> : null}
+            {rounded != null ? (
+              <InfoButton name={t('Workout score')} open={scoreInfoOpen} controls={scoreInfoId} onToggle={() => setScoreInfoOpen((current) => !current)} testId="score-info" />
+            ) : null}
           </div>
+          {scoreInfoOpen ? (
+            <p id={scoreInfoId} className="t-caption m-0 leading-relaxed text-g-muted" data-testid="score-info-text">
+              {t('A score from 0 to 100 for how well the run matched the plan: pace accuracy 50%, completion 30%, consistency 20%.')}
+            </p>
+          ) : null}
           {sentence ? <p className="m-0 text-base leading-relaxed text-g-text-2" data-testid="review-sentence">{sentence}</p> : null}
         </div>
       </div>
@@ -109,17 +119,7 @@ function Pillar({ label, value, display, info }: { label: string; value: number 
     <div className="grid grid-cols-[minmax(0,7.5rem)_1fr_auto] items-center gap-3">
       <span className="t-small inline-flex min-w-0 items-center gap-1 text-g-text-2">
         <span className="truncate">{label}</span>
-        <button
-          type="button"
-          className="-m-2.5 inline-flex shrink-0 items-center justify-center rounded-full p-2.5 text-g-muted transition-colors hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
-          aria-label={t('What is {name}?', { name: label })}
-          aria-expanded={open}
-          aria-controls={infoId}
-          onClick={() => setOpen((current) => !current)}
-          data-testid="pillar-info"
-        >
-          <Info aria-hidden="true" className="h-3.5 w-3.5" />
-        </button>
+        <InfoButton name={label} open={open} controls={infoId} onToggle={() => setOpen((current) => !current)} testId="pillar-info" />
       </span>
       <span className="h-2 overflow-hidden rounded-full bg-[var(--g-hair)]" aria-hidden="true">
         <span className="block h-full rounded-full" style={{ width: `${Math.max(2, Math.min(100, value))}%`, background: PILLAR_FILL[tone] }} />
@@ -130,5 +130,22 @@ function Pillar({ label, value, display, info }: { label: string; value: number 
     </div>
     {open ? <p id={infoId} className="t-caption m-0 leading-relaxed text-g-muted" data-testid="pillar-info-text">{info}</p> : null}
     </div>
+  );
+}
+
+// The small "i": opens (and closes) one plain line explaining the number next to it.
+function InfoButton({ name, open, controls, onToggle, testId }: { name: string; open: boolean; controls: string; onToggle: () => void; testId: string }) {
+  return (
+    <button
+      type="button"
+      className="-m-2.5 inline-flex shrink-0 items-center justify-center rounded-full p-2.5 text-g-muted transition-colors hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
+      aria-label={t('What is {name}?', { name })}
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      data-testid={testId}
+    >
+      <Info aria-hidden="true" className="h-3.5 w-3.5" />
+    </button>
   );
 }

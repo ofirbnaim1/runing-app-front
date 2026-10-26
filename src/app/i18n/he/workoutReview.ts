@@ -9,6 +9,7 @@ export const workoutReviewHe: Dictionary = {
   'Needs work': 'דורש שיפור',
   'Workout score': 'ציון האימון',
   'of 100': 'מתוך 100',
+  'A score from 0 to 100 for how well the run matched the plan: pace accuracy 50%, completion 30%, consistency 20%.': 'ציון מ-0 עד 100 לכמה הריצה תאמה את התכנון: דיוק קצב 50%, השלמה 30%, עקביות 20%.',
   of: 'מתוך',
   'Score {score} of 100': 'ציון {score} מתוך 100',
   'Reps in range': 'חזרות בטווח',
