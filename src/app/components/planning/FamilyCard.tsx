@@ -72,7 +72,7 @@ export const FamilyCard = memo(function FamilyCard({ family, cells, selected, on
       <span className="g-lf-card-count">
         {family.catalogOnly ? t('From the catalog') : tn(count, '{count} version', '{count} versions')}
       </span>
-      <StepsStructureBar steps={familySteps(family)} height={20} className="g-lf-card-bar" />
+      <StepsStructureBar steps={familySteps(family)} height={20} className="g-lf-card-bar" still />
       <span className="g-lf-card-body">
         <span className="g-lf-card-facts g-num">
           {facts.map((fact, index) => <span key={index}>{fact}</span>)}

@@ -35,3 +35,9 @@ test('a phone opens block workouts in the grouped-list builder; chips, never a s
   assert.match(phone, /<ChoiceChips/);
   assert.match(phone, /t\('One-off'\)/);
 });
+
+test('a family card is one button: its structure bar is still (spans), never a button inside a button', () => {
+  assert.match(read('src/app/components/planning/FamilyCard.tsx'), /className="g-lf-card-bar" still \/>/);
+  const bar = read('src/app/components/planning/WorkoutStructureBar.tsx');
+  assert.match(bar, /if \(still\) \{\s*return \(\s*<span key=\{segment\.key\}/);
+});
