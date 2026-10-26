@@ -10,19 +10,20 @@ export function AuthBrand({ to, className }: { to?: string; className?: string }
   const content = (
     <>
       <span className="w-12 shrink-0" aria-hidden="true"><ClubMark /></span>
-      <span className="text-xl font-semibold tracking-tight text-g-text">{name}</span>
+      {/* The club name always stays on one line: it shrinks a little on narrow phones and only then truncates. */}
+      <span className="min-w-0 truncate whitespace-nowrap text-[clamp(16px,4.6vw,20px)] font-semibold tracking-tight text-g-text">{name}</span>
     </>
   );
 
   if (to) {
     return (
-      <Link to={to} className={cn('inline-flex items-center gap-3 rounded-full no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--g-accent)]', className)} aria-label={t('{app} welcome page', { app: name })}>
+      <Link to={to} className={cn('inline-flex min-w-0 items-center gap-3 rounded-full no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--g-accent)]', className)} aria-label={t('{app} welcome page', { app: name })}>
         {content}
       </Link>
     );
   }
 
-  return <div className={cn('inline-flex items-center gap-3', className)}>{content}</div>;
+  return <div className={cn('inline-flex min-w-0 items-center gap-3', className)}>{content}</div>;
 }
 
 /** Large hero headline from the login boards. Renders as a paragraph so each screen keeps one h1. */

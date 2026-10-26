@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { resolvePostLoginTarget } from '../navigation/postLoginRedirect';
 import { AuthBrand, AuthHeadline } from '../components/auth/AuthBrand';
 import { AuthFooterLinks } from '../components/auth/AuthFooterLinks';
+import { buildCoachJoinMailto, CONTACT_EMAIL } from '../copy/contact';
 import { GlassPasswordInput } from '../components/auth/GlassPasswordInput';
 import { hasCoachWorkspace, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 import { toApiError } from '../api/client';
@@ -25,6 +26,8 @@ export function Login() {
   const passwordRef = useRef<HTMLInputElement | null>(null);
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [showJoin, setShowJoin] = useState(false);
+  const coachMailto = buildCoachJoinMailto(CONTACT_EMAIL);
   const [error, setError] = useState('');
   const [showResetHelp, setShowResetHelp] = useState(false);
   const navigate = useNavigate();
@@ -194,8 +197,37 @@ export function Login() {
             </button>
           </form>
 
+          <p className="g-small g-sub m-0 text-center">{t('No account? Your coach will invite you.')}</p>
         </GlassCard>
-        <AuthFooterLinks className="mt-auto lg:col-span-2" />
+        {showJoin ? (
+          <GlassCard as="section" id="login-coach-join" className="flex w-full min-w-0 flex-col gap-2 lg:col-start-2" aria-labelledby="login-coach-join-title">
+            <h2 id="login-coach-join-title" className="g-h3 m-0">{t('Coaches join by invite')}</h2>
+            {coachMailto ? (
+              <>
+                <p className="g-sub m-0 text-sm">{t("Email us your name and your club. We'll set up your club and send you your sign-in details.")}</p>
+                <a href={coachMailto} className="g-link min-h-11 select-all self-start break-all py-2 text-[15px]">{CONTACT_EMAIL}</a>
+              </>
+            ) : (
+              <p className="g-sub m-0 text-sm">{t("Ask the owner of your club to add you as a coach. You'll then get your sign-in details.")}</p>
+            )}
+          </GlassCard>
+        ) : null}
+        {/* The coach-join link lives only here: "/" lands on this screen, so every visitor sees it once. */}
+        <AuthFooterLinks
+          className="mt-auto lg:col-span-2"
+          extra={[
+            <button
+              key="coach"
+              type="button"
+              className="g-link inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0"
+              onClick={() => setShowJoin((shown) => !shown)}
+              aria-expanded={showJoin}
+              aria-controls="login-coach-join"
+            >
+              {t('Coaches? How to join')}
+            </button>,
+          ]}
+        />
       </div>
     </div>
   );

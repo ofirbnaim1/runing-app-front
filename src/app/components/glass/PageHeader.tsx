@@ -53,7 +53,7 @@ export function PageHeader({ title, subtitle, eyebrow, actions, leading, classNa
       {leading}
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
-          {eyebrow ? <span className="g-label">{eyebrow}</span> : null}
+          {eyebrow ? <span className="g-label truncate whitespace-nowrap">{eyebrow}</span> : null}
           <h1 ref={titleRef} className="g-h1 g-page-title break-words" id={titleId}>{title}</h1>
           {subtitle ? <p className="g-sub g-body m-0">{subtitle}</p> : null}
         </div>

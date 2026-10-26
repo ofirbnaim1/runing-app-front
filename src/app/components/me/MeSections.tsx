@@ -45,14 +45,19 @@ export function MeIdentityCard({
   age?: number | null;
   onEdit?: () => void;
 }) {
-  const meta = [roleLabel, clubName, age != null ? t('Age {age}', { age }) : ''].filter(Boolean).join(' · ');
+  const meta = [roleLabel, clubName, age != null ? t('Age {age}', { age }) : ''].filter(Boolean);
   return (
     <GlassCard as="section" padding="md" aria-label={t('My details')} className="flex min-w-0 flex-col gap-3" data-testid="me-identity">
       <div className="flex min-w-0 items-center gap-4">
         <GlassAvatar name={name} email={email} imageUrl={imageUrl} size="lg" className="h-14 w-14 shrink-0 text-[20px]" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="g-h3 m-0 break-words">{name}</p>
-          {meta ? <p className="g-small g-sub m-0 break-words">{meta}</p> : null}
+          {/* Each part (the club name too) stays whole; the line wraps only between parts. */}
+          {meta.length > 0 ? (
+            <p className="g-small g-sub m-0 flex flex-wrap gap-x-1">
+              {meta.map((part, index) => <span key={part} className="whitespace-nowrap">{index > 0 ? '· ' : ''}<bdi>{part}</bdi></span>)}
+            </p>
+          ) : null}
           <p className="g-small g-muted m-0 truncate text-start" title={email}><bdi dir="ltr">{email}</bdi></p>
         </div>
       </div>
