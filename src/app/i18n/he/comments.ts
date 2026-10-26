@@ -75,7 +75,8 @@ export const commentsHe: Dictionary = {
   'Screenshot attached': 'צילום מסך מצורף',
   'The athlete sees the image for 24 hours; the text stays.': 'התמונה מוצגת לספורטאי/ת 24 שעות; הטקסט נשאר.',
   'Remove the screenshot': 'הסרת צילום המסך',
-  'Open the screenshot': 'פתיחת צילום המסך',
+  'Photo': 'תמונה',
+  'Open the photo': 'פתיחת התמונה',
   'Image expired': 'התמונה פגה',
   // Backend permission message: never shown in English.
   'Only the coach or the athlete can use workout comments.': 'אין הרשאה לכתוב בשיחה הזו. כדאי להתחבר מחדש ולנסות שוב.',

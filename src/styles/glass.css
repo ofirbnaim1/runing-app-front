@@ -2393,6 +2393,9 @@ input[type='date'] {
   @media (min-width: 1024px) {
     .g-ladder-head { --g-ladder-head-top: 0px; border-radius: 0 0 12px 12px; }
   }
+  /* A card image (ShareScreenCards) draws the header in its place, not stuck over the rows. */
+  [data-capturing='true'] .g-ladder-head,
+  [data-capturing='true'] .sticky { position: static; }
   .g-ladder-rep { background: rgba(255,255,255,0.025); }
   .g-ladder-rep.is-expandable { cursor: pointer; }
   .g-ladder-rep.is-expandable:hover { background: rgba(255,255,255,0.045); }
@@ -2469,7 +2472,6 @@ input[type='date'] {
   .g-today-nums { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; }
   .g-today-nums dd { display: inline-flex; align-items: baseline; margin: 0; font-size: 16px; }
   .g-today-watch { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
-  .g-today-chev { display: inline-grid; width: 22px; height: 22px; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.07); color: var(--g-text-2); }
 
   /* The workout as a voice-note wave: one bar a minute, taller when harder; lilac once it is "played". */
   .g-wave { display: flex; height: 30px; align-items: flex-end; gap: 2px; }

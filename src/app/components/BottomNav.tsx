@@ -111,6 +111,8 @@ export function BottomNav({ messagesBadge = 0 }: { messagesBadge?: number }) {
       aria-label={t('Primary')}
       className={`fixed inset-x-0 bottom-0 z-40 [transform:translateZ(0)] lg:hidden${keyboardOpen ? ' invisible opacity-0' : ''}`}
       data-glass="nav-dock"
+      // The coach's screenshot of the athlete view shows the workout, not the app's tab bar.
+      data-capture-skip="true"
       data-keyboard-open={keyboardOpen ? 'true' : undefined}
     >
       {/* Items share the width, so five or six labelled items fit a 360px phone. */}

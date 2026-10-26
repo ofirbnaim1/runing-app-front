@@ -168,16 +168,11 @@ function NextUpLink({ next, onOpen }: { next: NextUp<AthleteWorkoutListItemDto>;
   );
 }
 
-/** "Today" at the top-right; at the top-left the status (or the watch) and the chevron of a tappable card. */
-function Header({ chip, tappable }: { chip?: ReactNode; tappable: boolean }) {
+/** "Today" at the top-right; at the top-left the status (or the watch). The whole card is the tap target, so no chevron. */
+function Header({ chip }: { chip?: ReactNode }) {
   return (
     <CardHeader id="today-heading" title={t('Today')}>
       {chip}
-      {tappable ? (
-        <span aria-hidden="true" className="g-today-chev">
-          <ChevronRight className="h-3.5 w-3.5 rtl:rotate-180" />
-        </span>
-      ) : null}
     </CardHeader>
   );
 }
@@ -416,7 +411,7 @@ export function TodayCard({
         <button type="button" className="g-stretch" onClick={onOpenCard} disabled={cardDisabled} aria-label={t('Workout details')} data-testid="today-open" />
       ) : null}
       <div className="g-stretch-body flex min-w-0 flex-col gap-2.5">
-        <Header chip={chip} tappable={Boolean(onOpenCard) && !cardDisabled} />
+        <Header chip={chip} />
 
         {kind === 'planned' ? (
           <div className="flex min-w-0 flex-col gap-2.5" data-testid="today-plans">
