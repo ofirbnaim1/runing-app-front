@@ -163,7 +163,8 @@ export function WorkoutBuilderDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl">
+      {/* z-70: opens from the family pane, which is a z-61 bottom sheet on phones and tablets. */}
+      <DialogContent overlayClassName="z-[70]" className="z-[70] max-h-[calc(100dvh-1rem)] overflow-x-hidden overflow-y-auto sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="text-g-muted">{subtitle}</DialogDescription>
