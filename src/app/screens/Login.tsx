@@ -195,7 +195,7 @@ export function Login() {
           </form>
 
         </GlassCard>
-        <AuthFooterLinks className="lg:col-span-2" />
+        <AuthFooterLinks className="mt-auto lg:col-span-2" />
       </div>
     </div>
   );
