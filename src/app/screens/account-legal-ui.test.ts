@@ -41,6 +41,14 @@ test('the legal pages are marked as a dated draft and show the contact address a
   }
 });
 
+test('the legal pages clear the iPhone status bar and use the app-wide back control above the title', () => {
+  const frame = read('src/app/screens/legal/LegalPage.tsx');
+
+  assert.match(frame, /pt-\[calc\(24px\+env\(safe-area-inset-top\)\)\]/);
+  assert.match(frame, /<PageBackNavigation[\s\S]*?onBack=/);
+  assert.doesNotMatch(frame, /className="g-btn/);
+});
+
 test('Login, You and Connect Garmin link to Terms and Privacy', () => {
   for (const file of ['src/app/screens/Login.tsx', 'src/app/components/me/MeSections.tsx', 'src/app/screens/ConnectGarmin.tsx']) {
     const source = read(file);
