@@ -18,6 +18,31 @@
       html { background: #0f0e13; }
       #root { height: 100%; }
     </style>
+    <script>
+      // Boot guard: if the app script fails to load (e.g. a cached HTML page served in place of a
+      // hashed asset after a deploy), clear the service worker and caches and reload once.
+      (function () {
+        var KEY = "rc-boot-heal";
+        function heal() {
+          if (window.__rcBooted) return;
+          try { if (sessionStorage.getItem(KEY)) return; sessionStorage.setItem(KEY, "1"); } catch (e) { return; }
+          var jobs = [];
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+          }
+          if (window.caches && caches.keys) {
+            jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+          }
+          Promise.all(jobs).catch(function () {}).then(function () { location.reload(); });
+        }
+        window.addEventListener("error", function (event) {
+          var el = event.target;
+          if (el && el.tagName === "SCRIPT" && (el.src || "").indexOf("/assets/") !== -1) heal();
+        }, true);
+        // Module scripts run before "load"; still not booted a moment after it means the app never started.
+        window.addEventListener("load", function () { setTimeout(heal, 1500); });
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

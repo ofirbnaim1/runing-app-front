@@ -16,3 +16,6 @@
 /assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+  # Edge copy lives one minute: a page served in place of a missing asset during a deploy switch
+  # must not stick on the custom-domain cache for a year (2026-10-26 outage).
+  Cloudflare-CDN-Cache-Control: max-age=60
