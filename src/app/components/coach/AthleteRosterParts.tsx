@@ -158,8 +158,6 @@ export type AthleteRosterRowProps = {
   flags: ReadonlyArray<string>;
   /** undefined = payments unavailable (no dot). */
   paymentStatus?: string;
-  /** Garmin connected without the 90-day history. */
-  historyMissing?: boolean;
   href: string;
   linkState?: unknown;
   selectionMode: boolean;
@@ -176,7 +174,7 @@ export type AthleteRosterRowProps = {
  */
 export function AthleteRosterRow(props: AthleteRosterRowProps) {
   const {
-    name, email, imageUrl, groupName, hasStats, weekDistanceKm, weekTargetKm, days, flags, paymentStatus, historyMissing,
+    name, email, imageUrl, groupName, hasStats, weekDistanceKm, weekTargetKm, days, flags, paymentStatus,
     href, linkState, selectionMode, selected, onToggleSelect, onStartSelect, menu,
   } = props;
   const { consumeClick, ...pressHandlers } = useLongPress(onStartSelect);
@@ -202,7 +200,6 @@ export function AthleteRosterRow(props: AthleteRosterRowProps) {
         <span className="flex min-w-0 items-center gap-2">
           <span className="g-h3 min-w-0 break-words">{name}</span>
           <PaymentDotMark status={paymentStatus} />
-          {historyMissing ? <ToneBadge tone="partial">{t('No history')}</ToneBadge> : null}
         </span>
         {meta.length > 0 ? (
           <span className="g-small g-muted flex min-w-0 flex-wrap gap-x-1.5">

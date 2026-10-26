@@ -6,13 +6,13 @@ import { AuthFooterLinks } from './AuthFooterLinks';
 import { BrandNameReveal } from '../brand/BrandNameReveal';
 import { t, tk } from '../../i18n/i18n.ts';
 
-const GARMIN_STEPS = [tk('Connect'), tk('Permissions'), tk('Finish')] as const;
+const GARMIN_STEPS = [tk('Connect'), tk('Finish')] as const;
 
 /**
- * Page frame for the standalone Garmin screens (connect / loading / success / error). These routes
+ * Page frame for the standalone Garmin screens (connect / loading / error). These routes
  * render outside the app shell, so the frame supplies the brand row, a centred content column and the shared links row.
  */
-export function GarminScreenFrame({ children, topAction, className, step, footerLead }: { children: ReactNode; topAction?: ReactNode; className?: string; step?: 1 | 2 | 3; footerLead?: ReactNode }) {
+export function GarminScreenFrame({ children, topAction, className, step, footerLead }: { children: ReactNode; topAction?: ReactNode; className?: string; step?: 1 | 2; footerLead?: ReactNode }) {
   return (
     <div className="app-screen flex flex-col text-g-text">
       {/* dvh (via .app-screen) and the safe-area insets keep the primary action on screen on phones. */}

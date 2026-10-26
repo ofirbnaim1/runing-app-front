@@ -1,5 +1,5 @@
-﻿import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { CoachMessageRow } from '../components/home/CoachMessageRow';
 import { HomeWeekStrip } from '../components/home/HomeWeekStrip';
 import { NearestGoalCard } from '../components/home/NearestGoalCard';
@@ -31,7 +31,7 @@ import {
 import { hasCoachWorkspace, isGlobalOwner, useSession } from '../session-provider';
 import { formatAppDate } from '../utils/formatters';
 import { GARMIN_HEALTH_PERMISSION_WARNING, isGarminHealthExportBlocked, isGarminWorkoutImportBlocked, navigateToGarminConnection, navigateToGarminReconnect, resolveGarminConnectionUi } from '../utils/garminConnectionUi';
-import { GarminHistoryNoticeCards } from '../components/GarminHistoryNoticeCards';
+import { BoardToast, type BoardToastState } from '../components/coach-board/BoardToast';
 import { PlanReadyHomeCard } from '../components/home/PlanReadyHomeCard';
 import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermissionWarning';
 import { buildThisWeekRing } from '../utils/homeWeek';
@@ -90,6 +90,17 @@ function formatRelativeWorkoutDate(value: string) {
  */
 export function Home() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Arriving from the Garmin connect flow: a short toast instead of a separate success screen.
+  const [garminToast, setGarminToast] = useState<BoardToastState | null>(() =>
+    (location.state as { garminConnected?: boolean } | null)?.garminConnected ? { id: 1, message: t('Garmin connected'), tone: 'success' } : null,
+  );
+  const dismissGarminToast = useCallback(() => setGarminToast(null), []);
+  useEffect(() => {
+    // Clear the flag so a refresh does not show the toast again.
+    if (garminToast) navigate(location.pathname, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const { athleteEmail, authContext, garmin } = useSession();
   const [dashboard, setDashboard] = useState<HomeDashboardDto | null>(null);
   const [weeklyTarget, setWeeklyTarget] = useState<WeeklyRunningTargetDto | null>(null);
@@ -378,7 +389,7 @@ export function Home() {
         <GarminWorkoutPermissionWarning message={GARMIN_HEALTH_PERMISSION_WARNING} onReconnect={() => navigateToGarminReconnect(navigate)} />
       ) : null}
 
-      <GarminHistoryNoticeCards garmin={garmin} />
+      <BoardToast toast={garminToast} onDismiss={dismissGarminToast} />
 
       <PlanReadyHomeCard
         weekStart={weeklyTotals.startDate}

@@ -12,10 +12,9 @@ import { GarminWorkoutPermissionWarning } from '../components/GarminWorkoutPermi
 import { loginRedirectState } from '../navigation/postLoginRedirect.ts';
 import { t, tk } from '../i18n/i18n.ts';
 
-// The Garmin permission toggles, named exactly as Garmin shows them. Historical data is the one people turn off.
+// The Garmin permission toggles, named exactly as Garmin shows them.
 const GARMIN_TOGGLES: { name: string; hint: string; key?: boolean }[] = [
   { name: 'Activities', hint: tk('Your runs') },
-  { name: 'Historical data', hint: tk('90 days back'), key: true },
   { name: 'Workout import', hint: tk('Workouts for your watch'), key: true },
   { name: 'Daily health stats', hint: tk('Resting heart rate') },
 ];

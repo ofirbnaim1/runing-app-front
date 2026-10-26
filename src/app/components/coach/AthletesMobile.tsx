@@ -405,7 +405,7 @@ export function AthletePeek({ items, index, onIndexChange, todayIso, weekStart, 
       const result = await sendGarminHistoryReminder(row.athleteId);
       setReminder(result.delivered
         ? { state: 'sent', message: t('Reminder sent') }
-        : { state: 'failed', message: t('The athlete has no active notifications. You can copy the link instead.') });
+        : { state: 'failed', message: t('The athlete has no active notifications.') });
     } catch (err) {
       setReminder({ state: 'failed', message: toApiError(err).message || t('Could not send the reminder') });
     }
