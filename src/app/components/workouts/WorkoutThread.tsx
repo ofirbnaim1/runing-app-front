@@ -109,18 +109,18 @@ export function CommentImage({ message, now, attachment = false }: { message: Pi
           type="button"
           className="g-small inline-flex min-h-11 shrink-0 items-center gap-1.5 self-start rounded-full border border-[var(--g-hair)] bg-white/[0.05] px-3 text-g-text-2 transition-colors hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
           onClick={() => setZoomed(true)}
-          aria-label={t('Open the screenshot')}
+          aria-label={t('Open the photo')}
           data-testid="comment-image"
         >
           <Paperclip aria-hidden="true" className="h-3.5 w-3.5" />
-          {t('Screenshot')}
+          {t('Photo')}
         </button>
       ) : (
         <button
           type="button"
           className="block overflow-hidden rounded-[12px] border-0 bg-transparent p-0"
           onClick={() => setZoomed(true)}
-          aria-label={t('Open the screenshot')}
+          aria-label={t('Open the photo')}
           data-testid="comment-image"
         >
           <img src={state.url} alt={t('Screenshot')} className="block max-h-72 w-auto max-w-full object-contain" loading="lazy" />
