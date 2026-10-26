@@ -12,10 +12,12 @@ import { RECIPE_PART_LABELS } from './workout-recipe';
 // workout's parts at this athlete's paces. The athlete, the status, the week and the quick edit are on the
 // board and in the lens below, so the card leaves them out.
 
-export function BoardChipPreview({ assignment, athleteRow }: {
+export function BoardChipPreview({ assignment, athleteRow, titled = false }: {
   assignment: AssignedWorkout;
   /** This athlete's numbers for the workout (a fit lens row), when known. */
   athleteRow?: LensRow | null;
+  /** The surface already shows the name as its title (the phone sheet): the card leaves it out, and the code too when it reads the same. */
+  titled?: boolean;
 }) {
   const steps = assignment.resolvedSteps ?? [];
   const meters = assignment.estimatedDistanceMeters;
@@ -29,13 +31,17 @@ export function BoardChipPreview({ assignment, athleteRow }: {
   const notes = (assignment.description || assignment.notes || '').trim();
   const columns = athleteRow ? lensColumns(steps) : [];
   const paced = athleteRow?.status === 'ok';
+  const code = liveWorkoutCode({ ...assignment, steps });
+  const showCode = Boolean(code) && !(titled && sameText(code, assignment.name));
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid="board-chip-preview">
       {/* The name keeps one line whatever its length: the code sits under it, never beside it. */}
-      <div className="flex min-w-0 flex-col items-start gap-1">
-        <span className="block w-full min-w-0 truncate font-semibold text-g-text" title={assignment.name}>{assignment.name}</span>
-        <WorkoutCodeChip code={liveWorkoutCode({ ...assignment, steps })} />
-      </div>
+      {!titled || showCode ? (
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          {titled ? null : <span className="block w-full min-w-0 truncate font-semibold text-g-text" title={assignment.name}>{assignment.name}</span>}
+          {showCode ? <WorkoutCodeChip code={code} /> : null}
+        </div>
+      ) : null}
       {steps.length > 0 ? <StepsStructureBar steps={steps} height={40} /> : <p className="g-small g-muted m-0">{t('No steps yet')}</p>}
       <span className="g-num text-sm text-g-text-2">{totals || formatWorkoutMeta(steps)}</span>
       {athleteRow && columns.length > 0 ? (
@@ -67,4 +73,10 @@ export function BoardChipPreview({ assignment, athleteRow }: {
       {notes ? <p className="g-small g-muted m-0 line-clamp-3 break-words">{notes}</p> : null}
     </div>
   );
+}
+
+/** "THRS · 2×(4K+3m)" and "thrs·2×(4k+3m)" are the same words: case, spaces and the middle dot do not count. */
+function sameText(a: string, b?: string | null): boolean {
+  const flat = (text: string) => text.toLowerCase().replace(/[\s·]/g, '');
+  return flat(a) === flat(b ?? '');
 }

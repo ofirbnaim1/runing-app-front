@@ -255,9 +255,12 @@ export function MobileWeekBoard({
       ) : null}
 
       {/* Sticky above the bottom navigation: the one accent button of the screen. */}
-      <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center" data-testid="day-first-footer">
-        {picked.size > 0 ? pickBar : footer}
-      </div>
+      {/* Suggestions and Garmin send are plain buttons under the board; only the pick bar floats, while athletes are picked. */}
+      {picked.size > 0 ? (
+        <div className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-30 flex justify-center" data-testid="day-first-pickbar">{pickBar}</div>
+      ) : (
+        <div className="flex justify-center" data-testid="day-first-footer">{footer}</div>
+      )}
 
       <WorkoutSheet
         chip={sheetChip}
@@ -474,7 +477,7 @@ function WorkoutSheet({
             {summary.meters != null ? <span className="g-num t-small text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
             {summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
           </div>
-          {editor ?? <BoardChipPreview assignment={assignment} />}
+          {editor ?? <BoardChipPreview assignment={assignment} titled />}
 
           {moving ? (
             <div className="flex min-w-0 flex-col gap-2" data-testid="mboard-move">

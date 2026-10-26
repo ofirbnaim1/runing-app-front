@@ -1347,13 +1347,13 @@ export function CoachBoard({
             </GlassCard>
           )}
           footer={(
-            <GlassCard padding="sm" className="flex w-full min-w-0 items-center gap-2" data-testid="day-first-actions">
+            <div className="flex w-full min-w-0 items-center gap-2" data-testid="day-first-actions">
               <button type="button" className={cn('g-btn min-w-0 flex-1', suggestionCount > 0 ? 'g-btn-accent' : '')} onClick={() => setSuggestionsSheetOpen(true)} data-testid="open-suggestions-sheet">
                 <Sparkles aria-hidden="true" />
                 {suggestionCount > 0 ? t('Suggestions ({count})', { count: suggestionCount }) : t('Suggestions')}
               </button>
               <GarminBulkSend assignments={assignments} today={today} onAssignmentsChange={onAssignmentsChange} onReload={onReload} className="min-w-0 flex-1" />
-            </GlassCard>
+            </div>
           )}
         />
       )}

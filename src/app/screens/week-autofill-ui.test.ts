@@ -108,7 +108,7 @@ test('a gap under 5 km: the row offers to lengthen one run, a content edit that 
 test('the phone approves per athlete and opens the suggestions next to the Garmin send', () => {
   assert.match(dayFirst, /<AthleteWeekSummary/);
   assert.match(parts, /\{extension \? t\('Extend'\) : t\('Approve'\)\}/);
-  assert.match(board, /footer=\{\(\s*<GlassCard padding="sm" className="flex w-full min-w-0 items-center gap-2" data-testid="day-first-actions">[\s\S]*data-testid="open-suggestions-sheet"[\s\S]*<GarminBulkSend/);
+  assert.match(board, /footer=\{\(\s*<div className="flex w-full min-w-0 items-center gap-2" data-testid="day-first-actions">[\s\S]*data-testid="open-suggestions-sheet"[\s\S]*<GarminBulkSend/);
   assert.match(dayFirst, /data-testid="day-ghosts"/);
 });
 
