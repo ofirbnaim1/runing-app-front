@@ -73,7 +73,6 @@ import {
   readAthleteViewTab,
   type AthleteViewTab,
 } from '../navigation/athleteViewUrl.ts';
-import { GarminHistoryReminderRow } from '../components/coach/athlete-view/GarminHistoryReminderRow';
 import { AthleteActionsMenu } from '../components/coach/athlete-view/AthleteActionsMenu';
 import { AthleteBasicsCard } from '../components/coach/athlete-view/AthleteBasicsCard';
 import { AthleteConversationsTab, conversationKey, type ConversationRow } from '../components/coach/athlete-view/AthleteConversationsTab';
@@ -1354,9 +1353,6 @@ export function PlanningAthleteView() {
               )}
             />
           </div>
-          {selectedAthlete.garminHistoryMissing ? (
-            <GarminHistoryReminderRow key={selectedAthlete.athleteId} athleteId={selectedAthlete.athleteId} sentAt={selectedAthlete.garminHistoryReminderSentAt} />
-          ) : null}
         </>
       ) : (
         <PageHeader

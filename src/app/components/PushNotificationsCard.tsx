@@ -5,13 +5,10 @@ import {
   deletePushSubscription,
   fetchNotificationPreferences,
   fetchPushConfig,
-  reportAppMoved,
-  savePushSubscription,
   sendPushTest,
   updateNotificationPreferences,
 } from '../api/notifications';
 import { t } from '../i18n/i18n.ts';
-import { maybeReportAppMoved } from '../utils/appMoveReport';
 import { CollapsibleCard } from './glass';
 import {
   DEFAULT_PUSH_PREFERENCES,
@@ -22,13 +19,8 @@ import {
   type PushPreferenceKey,
 } from '../utils/pushPreferences';
 import type { NotificationPreferencesDto } from '../api/contracts';
-import {
-  describeDevice,
-  isIosDevice,
-  resolvePushSupportState,
-  urlBase64ToUint8Array,
-  type PushSupportState,
-} from '../utils/pushSupport';
+import { resolvePushSupportState, type PushSupportState } from '../utils/pushSupport';
+import { canUsePush, currentPushSubscription, readPushEnvironment, subscribeThisDevice } from '../utils/pushDevice';
 
 // Settings card (coach and athlete): turn Web Push on for this phone/browser and choose what to be told about.
 
@@ -163,49 +155,24 @@ export function PushNotificationsCardView({
   );
 }
 
-function readEnvironment() {
-  const nav = typeof navigator === 'undefined' ? null : navigator;
-  const standalone = typeof window !== 'undefined'
-    && (((nav as unknown as { standalone?: boolean } | null)?.standalone === true)
-      || (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches));
-  return {
-    isIos: nav ? isIosDevice(nav.userAgent, nav.platform, nav.maxTouchPoints) : false,
-    isStandalone: standalone,
-    hasServiceWorker: !!nav && 'serviceWorker' in nav,
-    hasPushManager: typeof window !== 'undefined' && 'PushManager' in window,
-    hasNotification: typeof window !== 'undefined' && 'Notification' in window,
-    permission: (typeof Notification === 'undefined' ? 'default' : Notification.permission) as 'default' | 'granted' | 'denied',
-  };
-}
-
-async function currentSubscription(): Promise<PushSubscription | null> {
-  try {
-    const registration = await navigator.serviceWorker.ready;
-    return await registration.pushManager.getSubscription();
-  } catch {
-    return null;
-  }
-}
-
 export function PushNotificationsCard({ audience, collapsible = false, defaultOpen = false }: { audience: PushAudience; collapsible?: boolean; defaultOpen?: boolean }) {
   const [serverEnabled, setServerEnabled] = useState<boolean | null>(null);
   const [publicKey, setPublicKey] = useState('');
   const [subscribed, setSubscribed] = useState(false);
-  const [permission, setPermission] = useState(() => readEnvironment().permission);
+  const [permission, setPermission] = useState(() => readPushEnvironment().permission);
   const [preferences, setPreferences] = useState<NotificationPreferencesDto>(DEFAULT_PUSH_PREFERENCES);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
-  const env = readEnvironment();
+  const env = readPushEnvironment();
 
   useEffect(() => {
     let cancelled = false;
-    const supported = env.hasServiceWorker && env.hasPushManager && env.hasNotification && !(env.isIos && !env.isStandalone);
-    if (!supported) return undefined;
+    if (!canUsePush(env)) return undefined;
 
     void (async () => {
       try {
-        const [config, subscription] = await Promise.all([fetchPushConfig(), currentSubscription()]);
+        const [config, subscription] = await Promise.all([fetchPushConfig(), currentPushSubscription()]);
         if (cancelled) return;
         setServerEnabled(config.enabled);
         setPublicKey(config.publicKey);
@@ -252,31 +219,15 @@ export function PushNotificationsCard({ audience, collapsible = false, defaultOp
       setPermission(result === 'granted' || result === 'denied' ? result : 'default');
       if (result !== 'granted') return;
 
-      const registration = await navigator.serviceWorker.ready;
-      const subscription = (await registration.pushManager.getSubscription())
-        ?? (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
-        }));
-      const json = subscription.toJSON();
-      if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
-        throw new Error(t('Something went wrong. Please try again.'));
-      }
-
-      await savePushSubscription({
-        endpoint: json.endpoint,
-        keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
-        deviceLabel: describeDevice(navigator.userAgent, navigator.platform, navigator.maxTouchPoints),
-      });
+      await subscribeThisDevice(publicKey);
       setSubscribed(true);
       setMessage(t('Notifications are on for this device.'));
-      void maybeReportAppMoved(reportAppMoved);
     });
   };
 
   const handleDisable = () => {
     void run(async () => {
-      const subscription = await currentSubscription();
+      const subscription = await currentPushSubscription();
       if (subscription) {
         const endpoint = subscription.endpoint;
         await subscription.unsubscribe();

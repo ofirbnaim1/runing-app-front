@@ -49,11 +49,14 @@ test('the legal pages clear the iPhone status bar and use the app-wide back cont
   assert.doesNotMatch(frame, /className="g-btn/);
 });
 
-test('Login, You and Connect Garmin link to Terms and Privacy', () => {
-  for (const file of ['src/app/screens/Login.tsx', 'src/app/components/me/MeSections.tsx', 'src/app/screens/ConnectGarmin.tsx']) {
+test('You and the shared auth footer link to Terms and Privacy; Login, Welcome and the Garmin frame use the footer', () => {
+  for (const file of ['src/app/components/auth/AuthFooterLinks.tsx', 'src/app/components/me/MeSections.tsx']) {
     const source = read(file);
     assert.ok(source.includes('to="/terms"'), `${file} links Terms`);
     assert.ok(source.includes('to="/privacy"'), `${file} links Privacy`);
+  }
+  for (const file of ['src/app/screens/Login.tsx', 'src/app/screens/Welcome.tsx', 'src/app/components/auth/GarminScreenFrame.tsx']) {
+    assert.match(read(file), /<AuthFooterLinks\s/, `${file} renders the shared footer`);
   }
 });
 

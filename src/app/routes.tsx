@@ -22,7 +22,7 @@ import { GarminLoading } from "./screens/GarminLoading";
 import { GarminSuccess } from "./screens/GarminSuccess";
 import { GarminError } from "./screens/GarminError";
 import { Me } from "./screens/Me";
-import { GenderPrompt } from "./components/me/GenderPrompt";
+import { NotificationsPrompt } from "./components/me/NotificationsPrompt";
 import { ChangePassword } from "./screens/ChangePassword";
 import { HealthDeclaration } from "./screens/HealthDeclaration";
 import { Terms } from "./screens/legal/Terms";
@@ -101,7 +101,7 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
         </div>
       </ShellTopbarSlotProvider>
       {showBottomNav ? <BottomNav messagesBadge={unreadMessages} /> : null}
-      {showBottomNav && isAthleteNav ? <GenderPrompt /> : null}
+      {showBottomNav && isAthleteNav ? <NotificationsPrompt /> : null}
     </div>
   );
 }

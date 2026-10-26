@@ -20,8 +20,8 @@ test('never-connected and disconnected athletes get a Connect Garmin action', ()
     const result = resolveGarminConnectionUi(status(value));
 
     assert.equal(result.kind, 'connect');
-    assert.equal(result.actionLabel, 'Connect Garmin');
-    assert.equal(result.description.includes('sync completed workouts'), true);
+    assert.equal(result.actionLabel, 'Connect now');
+    assert.equal(result.description.includes('reach your watch'), true);
   }
 });
 

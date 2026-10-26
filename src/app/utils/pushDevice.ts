@@ -1,0 +1,56 @@
+import { reportAppMoved, savePushSubscription } from '../api/notifications';
+import { maybeReportAppMoved } from './appMoveReport';
+import { t } from '../i18n/i18n.ts';
+import { describeDevice, isIosDevice, urlBase64ToUint8Array } from './pushSupport';
+
+// Browser-side Web Push steps shared by the "phone notifications" card and the first-run notifications prompt.
+
+export function readPushEnvironment() {
+  const nav = typeof navigator === 'undefined' ? null : navigator;
+  const standalone = typeof window !== 'undefined'
+    && (((nav as unknown as { standalone?: boolean } | null)?.standalone === true)
+      || (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches));
+  return {
+    isIos: nav ? isIosDevice(nav.userAgent, nav.platform, nav.maxTouchPoints) : false,
+    isStandalone: standalone,
+    hasServiceWorker: !!nav && 'serviceWorker' in nav,
+    hasPushManager: typeof window !== 'undefined' && 'PushManager' in window,
+    hasNotification: typeof window !== 'undefined' && 'Notification' in window,
+    permission: (typeof Notification === 'undefined' ? 'default' : Notification.permission) as 'default' | 'granted' | 'denied',
+  };
+}
+
+/** Push can work in this browser at all (an iPhone needs the home-screen app). */
+export function canUsePush(env: ReturnType<typeof readPushEnvironment>): boolean {
+  return env.hasServiceWorker && env.hasPushManager && env.hasNotification && !(env.isIos && !env.isStandalone);
+}
+
+export async function currentPushSubscription(): Promise<PushSubscription | null> {
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    return await registration.pushManager.getSubscription();
+  } catch {
+    return null;
+  }
+}
+
+/** Subscribes this browser (permission must already be granted) and stores the subscription on the server. */
+export async function subscribeThisDevice(publicKey: string): Promise<void> {
+  const registration = await navigator.serviceWorker.ready;
+  const subscription = (await registration.pushManager.getSubscription())
+    ?? (await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
+    }));
+  const json = subscription.toJSON();
+  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
+    throw new Error(t('Something went wrong. Please try again.'));
+  }
+  await savePushSubscription({
+    endpoint: json.endpoint,
+    keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },
+    deviceLabel: describeDevice(navigator.userAgent, navigator.platform, navigator.maxTouchPoints),
+  });
+  // On coachofir.com, an installed app with push on tells the coach the athlete moved over (once per device).
+  void maybeReportAppMoved(reportAppMoved);
+}

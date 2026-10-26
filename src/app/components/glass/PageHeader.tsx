@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { cn } from '../ui/utils';
 import { FixedLayer } from '../shell/FixedLayer';
 import { clearPageTitle, setPageTitle } from '../shell/pageTitle';
+import { FitOneLine } from '../brand/FitOneLine';
 
 export type PageHeaderProps = {
   /** Same words as the menu item of the screen. */
@@ -53,7 +54,7 @@ export function PageHeader({ title, subtitle, eyebrow, actions, leading, classNa
       {leading}
       <div className="flex min-w-0 flex-wrap items-end justify-between gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-col gap-1">
-          {eyebrow ? <span className="g-label">{eyebrow}</span> : null}
+          {eyebrow ? <FitOneLine className="g-label">{eyebrow}</FitOneLine> : null}
           <h1 ref={titleRef} className="g-h1 g-page-title break-words" id={titleId}>{title}</h1>
           {subtitle ? <p className="g-sub g-body m-0">{subtitle}</p> : null}
         </div>
@@ -62,7 +63,7 @@ export function PageHeader({ title, subtitle, eyebrow, actions, leading, classNa
       {text ? (
         <FixedLayer>
           <div className="g-collapsed-bar" data-visible={collapsed ? 'true' : 'false'} data-glass="collapsed-bar" aria-hidden="true">
-            <span className="g-h3 min-w-0 truncate">{text}</span>
+            <FitOneLine className="g-h3">{text}</FitOneLine>
           </div>
         </FixedLayer>
       ) : null}

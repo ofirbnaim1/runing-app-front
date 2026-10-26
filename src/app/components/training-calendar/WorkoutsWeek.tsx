@@ -109,7 +109,7 @@ export function WeekRings({ week }: { week: AthleteWeek }) {
   if (rings.plannedSessions === 0) {
     return (
       <p className="g-ring-foot m-0" data-testid="week-rings-empty">
-        {t('Nothing planned yet')}
+        {t('No workouts set for this week yet. When your coach sends them, they show up here.')}
         {rings.unplannedKm > 0 ? <span>· {t('+{km} km unplanned', { km: kmText(rings.unplannedKm) })}</span> : null}
       </p>
     );
@@ -178,7 +178,11 @@ function groupHeading(group: WeekDayGroup, hasToday: boolean): ReactNode {
  */
 export function WeekTimeline({ week, details, onOpenPlan, onOpenRun, away = [], onOpenAway }: WeekTimelineProps) {
   const open = (entry: WeekEntry) => (entry.actual ? onOpenRun(entry) : onOpenPlan(entry));
-  const groups = foldAwayDays(groupWeekDays(week), away);
+  // Nothing planned: no rest marks for days nobody planned, only the runs and away days that exist.
+  const groups = foldAwayDays(groupWeekDays(week), away)
+    .map((group) => (week.hasPlan ? group : { ...group, restDays: [], days: group.days.filter((day) => day.entries.length > 0) }))
+    .filter((group) => week.hasPlan || group.days.length > 0 || group.away.length > 0);
+  if (groups.length === 0) return null;
   const firstDay = week.days[0]?.dayKey ?? '';
   const lastDay = week.days[week.days.length - 1]?.dayKey ?? '';
   const hasToday = groups.some((group) => group.key === 'today');

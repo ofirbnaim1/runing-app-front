@@ -30,7 +30,7 @@ test('Change Password signs out only during a forced password change', () => {
 
 test('Change Password keeps the success message on screen until the person moves on', () => {
   const screen = read('src/app/screens/ChangePassword.tsx');
-  const submit = screen.slice(screen.indexOf('const submit = async'), screen.indexOf('const describedBy'));
+  const submit = screen.slice(screen.indexOf('const submit = async'), screen.indexOf('  return ('));
 
   assert.doesNotMatch(submit, /navigate\(|refresh\(/);
   assert.match(submit, /setSuccess\(t\('Your password is updated\.'\)\)/);
@@ -101,14 +101,15 @@ test('Garmin loading treats any status other than connected or syncing as an err
   assert.doesNotMatch(screen, /next\.status === 'never_connected'/);
 });
 
-test('Garmin error screen shows per-code content with a copyable reference code', () => {
+test('Garmin error screen is short: one title, the reason, try once more or later, and a copyable reference code', () => {
   const screen = read('src/app/screens/GarminError.tsx');
 
   assert.match(screen, /const content = resolveGarminErrorContent\(\{\s*errorCode: callbackErrorCode,/);
-  assert.match(screen, /\{content\.title\}/);
+  assert.match(screen, /\{expired \? content\.title : t\("We couldn't connect"\)\}/);
   assert.match(screen, /\{content\.reason\}/);
-  assert.match(screen, /\{content\.fix\}/);
-  assert.match(screen, /onClick=\{\(\) => navigate\(content\.actionPath\)\}[\s\S]*?\{content\.actionLabel\}/);
+  assert.doesNotMatch(screen, /content\.fix|How to fix it/);
+  assert.match(screen, /onClick=\{\(\) => navigate\(content\.actionPath\)\}[\s\S]*?\{expired \? content\.actionLabel : t\('Try once more'\)\}/);
+  assert.match(screen, /onClick=\{\(\) => navigate\('\/'\)\}[\s\S]*?\{t\('Maybe later'\)\}/);
   assert.match(screen, /resolveGarminReferenceCode\(callbackErrorCode, status\?\.errorCode\)/);
   assert.match(screen, /aria-label=\{t\('Copy reference code'\)\}/);
   assert.match(screen, /select-all/);
@@ -156,10 +157,9 @@ test('Connect Garmin keeps a connected athlete on the screen to reconnect when W
 test('Connect Garmin lists sending the coach\'s workouts to the watch as a permission to keep on', () => {
   const connect = read('src/app/screens/ConnectGarmin.tsx');
 
-  assert.match(connect, /\{ label: tk\("Your coach's workouts, sent to your watch"\), hint: tk\("Keep 'Workout import' turned on so they arrive\."\) \}/);
-  assert.match(connect, /\{hint \? <span className="t-caption g-muted">\{t\(hint\)\}<\/span> : null\}/);
-  // The Workout import reminder is also visible without opening the permissions list.
-  assert.match(connect, /hint: tk\("Keep 'Workout import' turned on so they arrive\."\), tone: 'plan'/);
+  // The toggles to keep on are listed on the screen itself, Workout import highlighted.
+  assert.match(connect, /\{ name: 'Workout import', hint: tk\('Workouts for your watch'\), key: true \}/);
+  assert.match(connect, /t\('On the Garmin page, keep all of these checked'\)/);
 });
 
 test('/welcome is the signed-out landing page, linked from the Login logo; "/" still goes to sign-in', () => {

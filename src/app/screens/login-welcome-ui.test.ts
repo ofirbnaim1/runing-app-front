@@ -28,7 +28,9 @@ test('on phones the form comes right after a small brand row; the hero is deskto
   const form = login.indexOf('aria-labelledby="login-title"');
   assert.ok(brandRow > 0 && brandRow < hero && hero < form);
   assert.doesNotMatch(login, /g-chips/);
-  assert.doesNotMatch(login, /mt-auto/);
+  // Only the legal footer is pinned to the bottom; the form stays right under the brand row.
+  assert.equal(login.match(/mt-auto/g)?.length, 1);
+  assert.match(login, /<AuthFooterLinks\s+className="mt-auto lg:col-span-2"/);
   assert.match(login, /<AuthHeadline className="text-\[64px\]" \/>/);
 });
 
@@ -40,24 +42,25 @@ test('the forgot-password help is unchanged', () => {
   assert.match(login, /\{t\(PASSWORD_RESET_HELP_MESSAGE\)\}/);
 });
 
-test('Welcome: one headline, a planned-vs-actual illustration, three steps and two actions', () => {
+test('Welcome: the club mark, one headline, the club name on one line, one Sign in button; no coach join here', () => {
   const welcome = read('src/app/screens/Welcome.tsx');
 
   assert.equal(welcome.match(/<h1 /g)?.length, 1);
-  assert.match(welcome, /role="img"/);
-  assert.match(welcome, /<svg/);
-  assert.match(welcome, /Planned[\s\S]*Actual/);
-  assert.match(welcome, /title: tk\('Your coach plans'\)[\s\S]*title: tk\('Garmin syncs'\)[\s\S]*title: tk\('You compare'\)/);
-  assert.match(welcome, /Works with Garmin/);
+  assert.match(welcome, /<ClubMark \/>/);
+  assert.match(welcome, /t\('Welcome to the club'\)/);
+  assert.doesNotMatch(welcome, /your training, in one place/);
+  assert.match(welcome, /<FitOneLine[^>]*><bdi>\{name\}<\/bdi><\/FitOneLine>/);
+  assert.equal(welcome.match(/className="g-btn /g)?.length, 1);
   assert.match(welcome, /<Link to="\/login" className="g-btn g-btn-accent[^"]*">\{t\('Sign in'\)\}<\/Link>/);
-  assert.match(welcome, /I'm a coach, how do I join\?/);
-  assert.match(welcome, /aria-expanded=\{showJoin\}/);
-  assert.match(welcome, /aria-controls="welcome-coach-join"/);
+  assert.doesNotMatch(welcome, /Coaches\? How to join/);
 });
 
-test('Welcome: the coach contact is a mailto shown as selectable text', () => {
-  const welcome = read('src/app/screens/Welcome.tsx');
+test('Login: "no account" line, and the one coach-join link sits in the footer with a selectable mailto', () => {
+  const login = read('src/app/screens/Login.tsx');
 
-  assert.match(welcome, /<a href=\{mailto\} className="[^"]*select-all[^"]*">\s*\{CONTACT_EMAIL\}\s*<\/a>/);
+  assert.match(login, /t\('No account\? Your coach will invite you\.'\)/);
+  assert.match(login, /<AuthFooterLinks[\s\S]*t\('Coaches\? How to join'\)/);
+  assert.match(login, /aria-controls="login-coach-join"/);
+  assert.match(login, /<a href=\{coachMailto\} className="[^"]*select-all[^"]*">\{CONTACT_EMAIL\}<\/a>/);
   assert.match(read('src/app/copy/contact.ts'), /VITE_CONTACT_EMAIL/);
 });

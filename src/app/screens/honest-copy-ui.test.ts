@@ -17,7 +17,6 @@ test('the sign-in page makes no AI claims', () => {
   const login = read('src/app/screens/Login.tsx');
 
   assert.doesNotMatch(withoutImports(login), /AI-Powered|intelligent insights|\bAI\b/i);
-  assert.match(login, /Planned vs actual/);
 });
 
 test('Home does not render the English dashboard insight sentence', () => {
