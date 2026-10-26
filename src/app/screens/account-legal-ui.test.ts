@@ -29,10 +29,10 @@ test('the legal pages are marked as a dated draft and show the contact address a
   const privacy = read('src/app/screens/legal/Privacy.tsx');
   const terms = read('src/app/screens/legal/Terms.tsx');
 
-  assert.match(frame, /export const LEGAL_LAST_UPDATED = '25 Oct 2026';/);
+  assert.match(frame, /export const LEGAL_LAST_UPDATED = '26 Oct 2026';/);
   assert.match(frame, /t\('Last updated \{date\}', \{ date: LEGAL_LAST_UPDATED \}\)/);
   assert.doesNotMatch(frame, /Draft/);
-  assert.match(frame, /export const LEGAL_CONTACT_EMAIL = 'ofir2880@gmail\.com';/);
+  assert.match(frame, /export const LEGAL_CONTACT_EMAIL = 'privacy@coachofir\.com';/);
   assert.match(frame, /className="select-all/);
   for (const page of [privacy, terms]) assert.match(page, /<LegalContactEmail \/>/);
 

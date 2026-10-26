@@ -8,8 +8,8 @@ import { t } from '../../i18n/i18n.ts';
 // Shared frame for the public legal pages (/terms, /privacy). They open signed in or signed out,
 // outside the app shell, so the frame brings its own brand row and a way back.
 
-export const LEGAL_LAST_UPDATED = '25 Oct 2026';
-export const LEGAL_CONTACT_EMAIL = 'ofir2880@gmail.com';
+export const LEGAL_LAST_UPDATED = '26 Oct 2026';
+export const LEGAL_CONTACT_EMAIL = 'privacy@coachofir.com';
 
 export type LegalSection = {
   title: string;
