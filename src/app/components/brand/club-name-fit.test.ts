@@ -15,7 +15,6 @@ test('FitOneLine shrinks the font to fit and never wraps or truncates', () => {
 
 test('the club name is never cut with an ellipsis anywhere it is shown', () => {
   const places = [
-    'src/app/components/auth/AuthBrand.tsx',
     'src/app/screens/Welcome.tsx',
     'src/app/components/glass/PageHeader.tsx',
     'src/app/components/shell/CoachTopBar.tsx',
@@ -27,7 +26,11 @@ test('the club name is never cut with an ellipsis anywhere it is shown', () => {
     const source = read(place);
     assert.match(source, /<FitOneLine/, place);
   }
-  assert.doesNotMatch(read('src/app/components/auth/AuthBrand.tsx'), /truncate/);
+  const brand = read('src/app/components/auth/AuthBrand.tsx');
+  assert.doesNotMatch(brand, /truncate/);
+  // The brand row shrinks as one: the stopwatch is sized in em so it never towers over a shrunken name.
+  assert.match(brand, /useFitOneLine\(rowRef, name\)/);
+  assert.match(brand, /w-\[2\.4em\]/);
   assert.doesNotMatch(read('src/app/screens/Welcome.tsx'), /truncate/);
   assert.doesNotMatch(read('src/app/components/glass/PageHeader.tsx'), /truncate/);
   assert.doesNotMatch(read('src/app/components/shell/CoachTopBar.tsx'), /truncate/);

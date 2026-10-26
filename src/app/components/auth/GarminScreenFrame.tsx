@@ -18,7 +18,7 @@ export function GarminScreenFrame({ children, topAction, className, step, footer
       {/* dvh (via .app-screen) and the safe-area insets keep the primary action on screen on phones. */}
       <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-3 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-[max(env(safe-area-inset-top),12px)] sm:gap-6 sm:px-6 sm:pb-8 lg:pt-10 [@media(max-height:700px)]:gap-2">
         <div className="flex min-w-0 items-center justify-between gap-3">
-          <AuthBrand className="[&_span:first-child]:size-10 [&_span:last-child]:text-lg" />
+          <AuthBrand compact />
           {topAction}
         </div>
         {step ? <AuthStepper steps={GARMIN_STEPS.map((label) => t(label))} current={step} title={t('Garmin connection')} /> : null}

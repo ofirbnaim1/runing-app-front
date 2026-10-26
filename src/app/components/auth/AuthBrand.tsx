@@ -1,19 +1,23 @@
+import { useRef } from 'react';
 import { Link } from 'react-router';
 import { cn } from '../ui/utils';
 import { useAppName } from '../../useAppName';
 import { t } from '../../i18n/i18n.ts';
 import { ClubMark } from '../brand/ClubMark';
-import { FitOneLine } from '../brand/FitOneLine';
+import { useFitOneLine } from '../brand/FitOneLine';
 
 /** The app logo mark + wordmark used on the signed-out and Garmin screens. */
-export function AuthBrand({ to, className }: { to?: string; className?: string }) {
+export function AuthBrand({ to, className, compact = false }: { to?: string; className?: string; compact?: boolean }) {
   const name = useAppName();
+  const rowRef = useRef<HTMLSpanElement | null>(null);
+  // The club name is always whole and on one line. When it does not fit, the whole row shrinks: the stopwatch is
+  // sized in em, so it keeps its proportion to the name instead of towering over a shrunken name.
+  useFitOneLine(rowRef, name);
   const content = (
-    <>
-      <span className="w-12 shrink-0" aria-hidden="true"><ClubMark /></span>
-      {/* The club name is always whole and on one line: on a narrow phone the font shrinks until it fits. */}
-      <FitOneLine className="text-[clamp(16px,4.6vw,20px)] font-semibold tracking-tight text-g-text"><bdi>{name}</bdi></FitOneLine>
-    </>
+    <span ref={rowRef} className={cn('flex min-w-0 max-w-full items-center gap-[0.6em] whitespace-nowrap', compact ? 'text-lg' : 'text-[clamp(16px,4.6vw,20px)]')}>
+      <span className={cn('shrink-0', compact ? 'w-[2.2em]' : 'w-[2.4em]')} aria-hidden="true"><ClubMark /></span>
+      <span className="shrink-0 font-semibold tracking-tight text-g-text"><bdi>{name}</bdi></span>
+    </span>
   );
 
   if (to) {
