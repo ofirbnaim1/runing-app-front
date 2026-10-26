@@ -49,7 +49,7 @@ test('Welcome: the club mark, one headline, the club name on one line, one Sign 
   assert.match(welcome, /<ClubMark \/>/);
   assert.match(welcome, /t\('Welcome to the club'\)/);
   assert.doesNotMatch(welcome, /your training, in one place/);
-  assert.match(welcome, /whitespace-nowrap[^"]*"><bdi>\{name\}<\/bdi>/);
+  assert.match(welcome, /<FitOneLine[^>]*><bdi>\{name\}<\/bdi><\/FitOneLine>/);
   assert.equal(welcome.match(/className="g-btn /g)?.length, 1);
   assert.match(welcome, /<Link to="\/login" className="g-btn g-btn-accent[^"]*">\{t\('Sign in'\)\}<\/Link>/);
   assert.doesNotMatch(welcome, /Coaches\? How to join/);

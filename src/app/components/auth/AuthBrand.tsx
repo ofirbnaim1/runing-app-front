@@ -3,6 +3,7 @@ import { cn } from '../ui/utils';
 import { useAppName } from '../../useAppName';
 import { t } from '../../i18n/i18n.ts';
 import { ClubMark } from '../brand/ClubMark';
+import { FitOneLine } from '../brand/FitOneLine';
 
 /** The app logo mark + wordmark used on the signed-out and Garmin screens. */
 export function AuthBrand({ to, className }: { to?: string; className?: string }) {
@@ -10,8 +11,8 @@ export function AuthBrand({ to, className }: { to?: string; className?: string }
   const content = (
     <>
       <span className="w-12 shrink-0" aria-hidden="true"><ClubMark /></span>
-      {/* The club name always stays on one line: it shrinks a little on narrow phones and only then truncates. */}
-      <span className="min-w-0 truncate whitespace-nowrap text-[clamp(16px,4.6vw,20px)] font-semibold tracking-tight text-g-text">{name}</span>
+      {/* The club name is always whole and on one line: on a narrow phone the font shrinks until it fits. */}
+      <FitOneLine className="text-[clamp(16px,4.6vw,20px)] font-semibold tracking-tight text-g-text"><bdi>{name}</bdi></FitOneLine>
     </>
   );
 

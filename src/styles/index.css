@@ -151,7 +151,7 @@ input[data-date-input='true']::-webkit-date-and-time-value,
 .rc-reveal-mark { width: clamp(3.25rem, 30%, 6rem); will-change: transform, opacity; }
 .rc-reveal-name {
   max-width: 100%; font: 600 1.2rem/1.2 var(--g-font); letter-spacing: -0.01em; color: var(--g-text);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .rc-mark { display: block; width: 100%; height: auto; overflow: visible; }
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { cn } from '../ui/utils';
 import { ClubMark, clubMarkHand, clubMarkSlice } from './ClubMark';
+import { useFitOneLine } from './FitOneLine';
 
 const isRtlText = (text: string) => /[֐-׿]/.test(text);
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : 0.5 - Math.cos(Math.PI * x) / 2);
@@ -29,6 +30,7 @@ export function BrandNameReveal({ name, loop = false, finishing = false, onFinis
   const rootRef = useRef<HTMLDivElement | null>(null);
   const markRef = useRef<HTMLDivElement | null>(null);
   const nameRef = useRef<HTMLSpanElement | null>(null);
+  useFitOneLine(nameRef, name);
   const sliceRef = useRef<SVGPathElement | null>(null);
   const handRef = useRef<SVGLineElement | null>(null);
   const finishingRef = useRef(finishing);

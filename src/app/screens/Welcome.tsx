@@ -4,6 +4,7 @@ import { AuthFooterLinks } from '../components/auth/AuthFooterLinks';
 import { useAppName } from '../useAppName';
 import { t } from '../i18n/i18n.ts';
 import { LanguageToggle } from '../i18n/LanguageToggle';
+import { FitOneLine } from '../components/brand/FitOneLine';
 
 /** Landing page for signed-out visitors: the club mark, a welcome, the club name and one way in. Linked from the Login logo. */
 export function Welcome() {
@@ -22,7 +23,7 @@ export function Welcome() {
             <h1 id="welcome-title" className="m-0 text-[34px] font-normal leading-[1.1] tracking-[-0.02em] [text-wrap:balance] sm:text-[42px]">
               {t('Welcome to the club')}
             </h1>
-            <p className="g-sub m-0 truncate whitespace-nowrap text-[17px] font-semibold"><bdi>{name}</bdi></p>
+            <FitOneLine className="g-sub text-[17px] font-semibold"><bdi>{name}</bdi></FitOneLine>
           </div>
           <Link to="/login" className="g-btn g-btn-accent g-btn-block h-[52px] max-w-[360px] text-[15px]">{t('Sign in')}</Link>
         </main>

@@ -11,6 +11,7 @@ import { TemporaryPasswordDialog, type TemporaryPasswordResult } from '../compon
 import { hasCoachWorkspace, useSession } from '../session-provider';
 import { formatAppDateTime, formatUserRole } from '../utils/formatters';
 import { getMemberRoleTone, pluralize, summarizeOwnerClubs } from '../utils/groupsMembers';
+import { FitOneLine } from '../components/brand/FitOneLine';
 
 function formatCreatedAt(value: string) {
   return formatAppDateTime(value);
@@ -257,7 +258,7 @@ export function OwnerDashboard() {
                     className="g-tile flex min-h-14 w-full min-w-0 items-center gap-3 p-3.5 text-start transition hover:bg-white/5"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="g-h3 block break-words">{club.clubName}</span>
+                      <FitOneLine className="g-h3"><bdi>{club.clubName}</bdi></FitOneLine>
                       <span className="g-small g-muted block">
                         {pluralize(club.coachCount, 'coach', 'coaches')} · {pluralize(club.athleteCount, 'athlete')}
                       </span>
@@ -281,7 +282,7 @@ export function OwnerDashboard() {
         open={Boolean(selectedClubId)}
         onOpenChange={(open) => { if (!open) closeClub(); }}
         size="lg"
-        title={selectedClub?.clubName || selectedClubSummary?.clubName || t('Club management')}
+        title={<FitOneLine><bdi>{selectedClub?.clubName || selectedClubSummary?.clubName || t('Club management')}</bdi></FitOneLine>}
         description={selectedClub ? `${pluralize(selectedClub.coachCount, 'coach', 'coaches')} · ${pluralize(selectedClub.athleteCount, 'athlete')}` : undefined}
         data-testid="owner-club-sheet"
       >

@@ -5,6 +5,7 @@ import { GlassAvatar } from '../glass/GlassAvatar';
 import { usePageTitle } from './pageTitle';
 import { t } from '../../i18n/i18n.ts';
 import { CONVERSATIONS_PATH } from '../../utils/conversations.ts';
+import { FitOneLine } from '../brand/FitOneLine';
 
 export type CoachTopBarProps = {
   name: string;
@@ -41,7 +42,7 @@ export function CoachTopBar({ name, email = '', profileImageUrl = '', fallbackTi
   return (
     <header className="g-topbar flex" data-glass="topbar" data-variant="coach">
       <div className="min-w-0 flex-1">
-        <p className="g-topbar-title truncate" data-testid="coach-topbar-title">{title || fallbackTitle}</p>
+        <FitOneLine className="g-topbar-title" data-testid="coach-topbar-title">{title || fallbackTitle}</FitOneLine>
       </div>
 
       <div ref={actionsRef} className="g-topbar-actions hidden lg:flex" />
