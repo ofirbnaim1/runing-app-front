@@ -22,5 +22,5 @@ export const garminHistoryHe: Dictionary = {
   "Link copied": "הקישור הועתק",
   "Could not copy the link": "לא ניתן להעתיק את הקישור",
   "Could not send the reminder": "לא ניתן לשלוח את התזכורת",
-  "The athlete has no active notifications. You can copy the link instead.": "למתאמן אין התראות פעילות. אפשר להעתיק קישור.",
+  "The athlete has no active notifications. You can copy the link instead.": "לספורטאי אין התראות פעילות. אפשר להעתיק קישור.",
 };

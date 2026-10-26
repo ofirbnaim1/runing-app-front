@@ -84,7 +84,7 @@ export function summarizeApproval(results: readonly AutofillResult[]): ApprovalS
   };
 }
 
-/** "70 ק"מ מוצעים ל-3 מתאמנים · 1 עם אזהרה". */
+/** "70 ק"מ מוצעים ל-3 ספורטאים · 1 עם אזהרה". */
 export function approvalBarText(summary: ApprovalSummary): string {
   const count = summary.withSuggestions.length;
   const main = tn(count, '{km} km suggested for one athlete', '{km} km suggested for {count} athletes', { km: summary.km });

@@ -4,7 +4,7 @@ import type { Dictionary } from '../i18n.ts';
 export const schedulingHe: Dictionary = {
   // Bulk send to Garmin (board)
   'Send pending workouts to Garmin': 'שליחת האימונים הממתינים ל-Garmin',
-  'Each workout goes to the athlete it is assigned to.': 'כל אימון נשלח למתאמן שהוא משויך אליו.',
+  'Each workout goes to the athlete it is assigned to.': 'כל אימון נשלח לספורטאי שהוא משויך אליו.',
   'Send result': 'תוצאת השליחה',
   'No workouts are waiting to be sent': 'אין אימונים שממתינים לשליחה',
   '{count} workouts waiting': { one: 'אימון אחד ממתין', two: 'שני אימונים ממתינים', other: '{count} אימונים ממתינים' },
@@ -26,7 +26,7 @@ export const schedulingHe: Dictionary = {
   'Garmin connection must be renewed': 'החיבור ל-Garmin דורש חידוש',
   'Workout import is off in Garmin': 'ייבוא אימונים כבוי ב-Garmin',
   'The date has passed': 'התאריך כבר עבר',
-  'The athlete is archived': 'המתאמן בארכיון',
+  'The athlete is archived': 'הספורטאי בארכיון',
   'Cannot be sent': 'לא ניתן לשליחה',
   'Waiting to be sent to Garmin': 'ממתין לשליחה ל-Garmin',
   'Draft · the athlete sees it once it is sent to Garmin': 'טיוטה · הספורטאי יראה את האימון רק אחרי השליחה ל־Garmin',

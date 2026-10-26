@@ -28,7 +28,7 @@ test('the notifications card renders each support state with the right controls'
     const on = render('enabled');
     assert.match(on, /שליחת התראת בדיקה/);
     assert.match(on, /כיבוי במכשיר הזה/);
-    assert.match(on, /כשמתאמן מסיים אימון מתוזמן/);
+    assert.match(on, /כשספורטאי מסיים אימון מתוזמן/);
     assert.match(on, /דו״ח ערב יומי/);
     assert.match(on, /name="workoutCompleted"/);
     assert.match(on, /name="eveningReport"/);
@@ -57,7 +57,7 @@ test('the notifications card renders each support state with the right controls'
     assert.match(athlete, /name="workoutChanges"/);
     assert.match(athlete, /name="tomorrowReminder"/);
     assert.doesNotMatch(athlete, /name="workoutCompleted"/);
-    assert.doesNotMatch(athlete, /כשמתאמן מסיים/);
+    assert.doesNotMatch(athlete, /כשספורטאי מסיים/);
     assert.match(render('can-enable', { audience: 'athlete' }), /המאמן משנה את התוכנית/);
     assert.match(athlete, /min-h-12/);
     assert.doesNotMatch(on, /הפעלת התראות/);
