@@ -189,7 +189,7 @@ export function AwayDaysSheet({ open, onOpenChange, event, initialDate, plannedD
       <div className="g-glist-stack">
         <GroupedSection>
           <GroupedRow label={t('Date from')} value={formatAwayDay(date)} open={openRow === 'date'} onToggle={() => setOpenRow((row) => (row === 'date' ? null : 'date'))}>
-            <DateInputField label="First day" value={date} onChange={changeStart} clearable={false} />
+            <DateInputField bare label="First day" value={date} onChange={(next) => { changeStart(next); setOpenRow(null); }} clearable={false} />
           </GroupedRow>
           <GroupedRow
             label={t('Date to')}
@@ -205,7 +205,7 @@ export function AwayDaysSheet({ open, onOpenChange, event, initialDate, plannedD
               options={[...AWAY_END_PRESETS, OTHER as AwayEnd].map((value) => ({ value, label: END_LABELS[value]() }))}
             />
             {endChoice === 'other' ? (
-              <DateInputField label="Last day" value={endDate} onChange={(next) => setEndDate(next < date ? date : next)} clearable={false} />
+              <DateInputField bare label="Last day" min={date} value={endDate} onChange={(next) => setEndDate(next < date ? date : next)} clearable={false} />
             ) : null}
           </GroupedRow>
         </GroupedSection>

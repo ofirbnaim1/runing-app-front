@@ -22,7 +22,7 @@ import { scheduleAthleteName } from '../planning/schedule-dialog-state';
 import { createAsyncActionGate } from '../../utils/asyncActionGate';
 import { toLocalIsoDay } from '../../utils/coachGlass';
 import { goalDateHint, goalPaceHint } from '../../utils/editSheets.ts';
-import { formatAppDate } from '../../utils/formatters';
+import { formatLongDate } from '../../utils/monthCalendar.ts';
 import {
   RACE_PRIORITIES,
   buildEventInput,
@@ -252,22 +252,25 @@ export function CalendarEventDialog({
           />
           <GroupedRow
             label={isRace ? t('Race day') : t('First day')}
-            value={formatAppDate(form.date)}
-            hint={isRace ? goalDateHint(form.date, today) : undefined}
+            value={formatLongDate(form.date)}
+            note={isRace ? goalDateHint(form.date, today) || undefined : undefined}
             open={openRow === 'date'}
             onToggle={() => toggle('date')}
           >
-            <DateInputField label={isRace ? 'Race day' : 'First day'} value={form.date} onChange={(date) => patch({ date, endDate: form.endDate && form.endDate < date ? '' : form.endDate })} clearable={false} />
+            <DateInputField bare label={isRace ? 'Race day' : 'First day'} value={form.date} onChange={(date) => { patch({ date, endDate: form.endDate && form.endDate < date ? '' : form.endDate }); setOpenRow(null); }} clearable={false} />
           </GroupedRow>
           {!isRace ? (
             <GroupedRow
               label={t('Last day')}
-              value={form.endDate ? formatAppDate(form.endDate) : ''}
+              value={form.endDate ? formatLongDate(form.endDate) : ''}
               placeholder={t('Optional')}
               open={openRow === 'endDate'}
               onToggle={() => toggle('endDate')}
             >
-              <DateInputField label="Last day (optional)" value={form.endDate} onChange={(endDate) => patch({ endDate })} />
+              <DateInputField bare label="Last day (optional)" value={form.endDate} min={form.date} onChange={(endDate) => { patch({ endDate }); setOpenRow(null); }} />
+              {form.endDate ? (
+                <button type="button" className="g-link g-small self-start" onClick={() => { patch({ endDate: '' }); setOpenRow(null); }}>{t('Clear')}</button>
+              ) : null}
             </GroupedRow>
           ) : null}
         </GroupedSection>

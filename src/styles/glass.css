@@ -2573,6 +2573,33 @@ input[type='date'] {
   .g-choice-hint { color: var(--g-muted); font-size: 12px; line-height: 1.3; }
   .g-choice[aria-checked='true'] .g-choice-hint { color: var(--g-text-2); }
 
+  /* Month calendar (DateInputField): Sunday-first grid; today = ring, the chosen day = the accent pill. */
+  .g-cal { display: flex; min-width: 0; flex-direction: column; gap: 8px; }
+  .g-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .g-cal-title { display: inline-flex; min-height: 36px; align-items: center; gap: 4px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--g-text); font: inherit; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .g-cal-title:hover { background: rgba(255, 255, 255, 0.06); }
+  .g-cal-title-chev { width: 16px; height: 16px; color: var(--g-muted); transition: transform 0.15s ease; }
+  .g-cal-title[aria-expanded='true'] .g-cal-title-chev { transform: rotate(180deg); }
+  .g-cal-nav { display: inline-flex; gap: 6px; }
+  .g-cal-step { display: grid; width: 36px; height: 36px; place-items: center; border: 1px solid var(--g-hair); border-radius: 999px; background: rgba(255, 255, 255, 0.05); color: var(--g-text-2); cursor: pointer; }
+  .g-cal-step:hover { background: rgba(255, 255, 255, 0.09); }
+  .g-cal-grid { display: flex; flex-direction: column; gap: 2px; }
+  .g-cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+  .g-cal-dow { padding-bottom: 2px; color: var(--g-muted); font-size: 12px; text-align: center; }
+  .g-cal-day { display: grid; height: 40px; place-items: center; border: 1px solid transparent; border-radius: 999px; background: none; color: var(--g-text-2); font: inherit; font-size: 15px; cursor: pointer; transition: background 0.15s ease; }
+  .g-cal-day:hover:not(:disabled) { background: rgba(255, 255, 255, 0.07); }
+  .g-cal-day:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; }
+  .g-cal-day[data-today='true'] { border-color: rgba(208, 186, 255, 0.55); color: var(--g-text); }
+  .g-cal-day[aria-selected='true'] { border-color: rgba(208, 186, 255, 0.7); background: linear-gradient(180deg, rgba(226, 200, 255, 0.95), rgba(193, 147, 247, 0.92)); color: #1b1026; font-weight: 800; box-shadow: 0 4px 14px rgba(182, 124, 240, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+  .g-cal-day:disabled { color: var(--g-muted); opacity: 0.35; cursor: default; }
+  .g-cal-pick { display: flex; flex-direction: column; gap: 10px; }
+  .g-cal-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .g-cal-chips .g-choice { padding: 0 6px; }
+  .g-date-field { position: relative; display: flex; align-items: center; text-align: start; cursor: pointer; }
+  .g-date-field-icon { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; }
+  .g-date-panel { padding: 12px; border: 1px solid var(--g-hair); border-radius: 16px; background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.035)); }
+  @media (prefers-reduced-motion: reduce) { .g-cal-day, .g-cal-title-chev { transition: none; } }
+
   /* Sheet footer status ("One change", "Missing: name") at the start of the action row. */
   .g-sheet-status { margin-inline-end: auto; align-self: center; color: var(--g-muted); font-size: 13px; }
   .g-sheet-status[data-tone='warn'] { color: var(--g-warning); }

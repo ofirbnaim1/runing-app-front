@@ -1,8 +1,10 @@
 import { Calendar, X } from 'lucide-react';
-import { useId, type ChangeEvent, type FormEvent } from 'react';
+import { useId, useState } from 'react';
 
 import { getIconSemanticClass } from '../design/iconSemantics';
 import { t } from '../i18n/i18n.ts';
+import { formatLongDate } from '../utils/monthCalendar.ts';
+import { MonthCalendar } from './MonthCalendar';
 
 interface DateRangeFieldsProps {
   startDate: string;
@@ -19,44 +21,53 @@ interface DateInputFieldProps {
   value: string;
   onChange: (date: string) => void;
   clearable?: boolean;
+  /** Only the calendar, without the label and the field (inside a grouped row that shows both). */
+  bare?: boolean;
+  min?: string;
+  max?: string;
   className?: string;
   inputClassName?: string;
   wrapperClassName?: string;
 }
 
+/**
+ * A date field: a milky row with the long date ("יום א׳, 21 בפבר׳ 2027") that opens the app's
+ * month calendar in place. `bare` renders only the calendar.
+ */
 export function DateInputField({
   label,
   value,
   onChange,
   clearable = true,
+  bare = false,
+  min,
+  max,
   className = '',
   inputClassName = '',
   wrapperClassName = '',
 }: DateInputFieldProps) {
-  const inputId = useId();
-  const handleValueChange = (event: ChangeEvent<HTMLInputElement> | FormEvent<HTMLInputElement>) => {
-    onChange(event.currentTarget.value);
-  };
+  const panelId = useId();
+  const [open, setOpen] = useState(false);
+
+  if (bare) return <MonthCalendar value={value} onChange={onChange} min={min} max={max} />;
 
   return (
     <div className={`w-full min-w-0 max-w-full space-y-1.5 ${className}`.trim()}>
-      <label htmlFor={inputId} className="g-label block">
-        {t(label)}
-      </label>
+      <span className="g-label block">{t(label)}</span>
 
-      <div className={`relative w-full min-w-0 max-w-full overflow-hidden ${wrapperClassName}`.trim()}>
-        <div className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3">
-          <Calendar aria-hidden="true" className={`h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
-        </div>
-        <input
-          id={inputId}
-          type="date"
+      <div className={`relative w-full min-w-0 max-w-full ${wrapperClassName}`.trim()}>
+        <button
+          type="button"
           data-date-input="true"
-          value={value}
-          onChange={handleValueChange}
-          onInput={handleValueChange}
-          className={`g-input date-input-field h-11 w-full min-w-0 max-w-full box-border ps-10 ${clearable ? 'pe-16' : 'pe-4'} text-base [color-scheme:dark] md:text-sm ${inputClassName}`.trim()}
-        />
+          aria-expanded={open}
+          aria-controls={panelId}
+          aria-label={value ? `${t(label)}: ${formatLongDate(value)}` : t(label)}
+          onClick={() => setOpen((current) => !current)}
+          className={`g-input g-date-field h-11 w-full min-w-0 max-w-full box-border ps-10 ${clearable ? 'pe-16' : 'pe-4'} text-base md:text-sm ${inputClassName}`.trim()}
+        >
+          <Calendar aria-hidden="true" className={`g-date-field-icon h-4 w-4 shrink-0 ${getIconSemanticClass('date')}`} />
+          <span className={value ? 'g-num truncate' : 'truncate text-g-muted'}>{value ? formatLongDate(value) : t('Choose a date')}</span>
+        </button>
         {clearable && value ? (
           <button
             type="button"
@@ -69,6 +80,19 @@ export function DateInputField({
           </button>
         ) : null}
       </div>
+      {open ? (
+        <div id={panelId} className="g-date-panel">
+          <MonthCalendar
+            value={value}
+            min={min}
+            max={max}
+            onChange={(date) => {
+              onChange(date);
+              setOpen(false);
+            }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
