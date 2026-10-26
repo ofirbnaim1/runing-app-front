@@ -474,7 +474,7 @@ function WorkoutSheet({
             {summary.meters != null ? <span className="g-num t-small text-g-text-2">{formatPlannedDistance(summary.meters / 1000)}</span> : null}
             {summary.mainPace != null ? <span className="g-num t-small text-g-muted">{formatPace(summary.mainPace)}</span> : null}
           </div>
-          {editor ?? <BoardChipPreview assignment={assignment} />}
+          {editor ?? <BoardChipPreview assignment={assignment} titled />}
 
           {moving ? (
             <div className="flex min-w-0 flex-col gap-2" data-testid="mboard-move">
