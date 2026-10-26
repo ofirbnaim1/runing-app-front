@@ -4,6 +4,7 @@ import { AuthBrand } from '../../components/auth/AuthBrand';
 import { PageBackNavigation } from '../../components/PageBackNavigation';
 import { useSession } from '../../session-provider';
 import { t } from '../../i18n/i18n.ts';
+import { LanguageToggle } from '../../i18n/LanguageToggle';
 
 // Shared frame for the public legal pages (/terms, /privacy). They open signed in or signed out,
 // outside the app shell, so the frame brings its own brand row and a way back.
@@ -42,7 +43,11 @@ export function LegalPage({ title, intro, sections, footer }: LegalPageProps) {
     <div className="app-screen flex flex-col text-g-text">
       {/* The app draws under the iPhone status bar (viewport-fit=cover), so the frame starts below it. */}
       <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-6 px-4 pb-10 pt-[calc(24px+env(safe-area-inset-top))] sm:px-6 lg:pt-10">
-        <AuthBrand />
+        {/* Same brand row as sign-in: the language toggle lets an outside reader (e.g. a Garmin reviewer) read it in English. */}
+        <div className="flex min-w-0 items-center justify-between gap-3">
+          <AuthBrand />
+          <LanguageToggle className="shrink-0" />
+        </div>
 
         <main className="flex min-w-0 flex-col gap-5">
           {/* The same back control as every other screen, in the same place: above the title. */}

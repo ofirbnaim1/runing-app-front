@@ -58,6 +58,24 @@ test('setLang persists, notifies, and survives a storage that throws', () => {
   delete g.localStorage;
 });
 
+test('a ?lang= link picks the language for that page load, ahead of the saved choice, without saving it', async () => {
+  const store = new Map<string, string>([[LANG_STORAGE_KEY, 'he']]);
+  const h = globalThis as unknown as { location?: unknown };
+  g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+  h.location = { search: '?lang=en' };
+  try {
+    const fresh = await import('./i18n.ts?url-lang');
+    assert.equal(fresh.getLang(), 'en');
+    assert.equal(store.get(LANG_STORAGE_KEY), 'he');
+    h.location = { search: '?lang=xx' };
+    const ignored = await import('./i18n.ts?url-lang-invalid');
+    assert.equal(ignored.getLang(), 'he');
+  } finally {
+    delete h.location;
+    delete g.localStorage;
+  }
+});
+
 test('ltr isolates tokens in Hebrew only', () => {
   setLang('en');
   assert.equal(ltr('4:10–4:20'), '4:10–4:20');

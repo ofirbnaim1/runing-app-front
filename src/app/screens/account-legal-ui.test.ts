@@ -24,6 +24,12 @@ test('/terms and /privacy are public routes outside the protected shell', () => 
   assert.match(routes, /path: "\/privacy",\s*Component: Privacy,/);
 });
 
+test('the legal pages carry the language toggle so an outside reader can switch to English', () => {
+  const frame = read('src/app/screens/legal/LegalPage.tsx');
+  assert.match(frame, /import \{ LanguageToggle \} from '\.\.\/\.\.\/i18n\/LanguageToggle';/);
+  assert.match(frame, /<LanguageToggle className="shrink-0" \/>/);
+});
+
 test('the legal pages are marked as a dated draft and show the contact address as selectable text', () => {
   const frame = read('src/app/screens/legal/LegalPage.tsx');
   const privacy = read('src/app/screens/legal/Privacy.tsx');

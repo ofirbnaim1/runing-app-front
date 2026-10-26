@@ -33,9 +33,21 @@ function readStoredLang(): Lang | null {
   }
 }
 
+// A shared link can pick the language with ?lang=en / ?lang=he (e.g. the privacy policy for a
+// Garmin reviewer). It applies to this page load only and is not saved as the visitor's choice.
+function readUrlLang(): Lang | null {
+  try {
+    const search = (globalThis as { location?: { search?: string } }).location?.search ?? '';
+    const value = new URLSearchParams(search).get('lang');
+    return isLang(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 function initialLang(): Lang {
   const override = (globalThis as { __RC_DEFAULT_LANG__?: unknown }).__RC_DEFAULT_LANG__;
-  return readStoredLang() ?? (isLang(override) ? override : DEFAULT_LANG);
+  return readUrlLang() ?? readStoredLang() ?? (isLang(override) ? override : DEFAULT_LANG);
 }
 
 let currentLang: Lang = initialLang();
