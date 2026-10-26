@@ -297,7 +297,8 @@ export function AssignFlow({
         clientRequestId: crypto.randomUUID(),
         name: stand.name,
         code: stand.code,
-        notes: '',
+        notes: stand.notes ?? '',
+        description: stand.description ?? '',
         workoutType: stand.workoutType,
         folderId: '',
         steps: toPlanSteps(stand.steps),
@@ -647,8 +648,14 @@ export function AssignFlow({
           owner={owner}
           folders={folders}
           library={library}
-          saveLabel={t('Save and continue')}
+          saveLabel={phone ? t('Save and continue · athletes') : t('Save and continue')}
           onSaved={builderSaved}
+          onOnce={(stand) => {
+            setBuilderCell(null);
+            setCellWorkout(stand);
+            pick(stand);
+            setStep(2);
+          }}
           onClose={() => setBuilderCell(null)}
         />
       ) : null}

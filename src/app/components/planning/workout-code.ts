@@ -492,6 +492,20 @@ export function nominalWorkoutMeters(steps: ReadonlyArray<WorkoutStep> | null | 
   return meters;
 }
 
+/** The session's seconds: timed steps as written, distances at their nominal pace (the time beside the code's km). */
+export function nominalWorkoutSeconds(steps: ReadonlyArray<WorkoutStep> | null | undefined, multiplier = 1): number {
+  let seconds = 0;
+  for (const step of steps ?? []) {
+    if (isRepeat(step)) {
+      seconds += nominalWorkoutSeconds(step.children ?? [], multiplier * repeatCountOf(step));
+      continue;
+    }
+    const timed = stepSeconds(step);
+    seconds += (timed > 0 ? timed : (stepMeters(step) / 1000) * nominalPaceOf(step)) * multiplier;
+  }
+  return seconds;
+}
+
 /** The km run at one race pace (T, M...): the steps whose target names that anchor, repeats counted. */
 export function anchorWorkoutKm(steps: ReadonlyArray<WorkoutStep> | null | undefined, anchor: PaceAnchor, multiplier = 1): number {
   let meters = 0;

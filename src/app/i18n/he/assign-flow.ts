@@ -174,4 +174,13 @@ export const assignFlowHe: Dictionary = {
   'Send {count} workouts to Garmin': { one: 'שליחת אימון אחד ל־Garmin', other: 'שליחת {count} אימונים ל־Garmin' },
   'Another workout for the same athletes': 'אימון נוסף לאותם ספורטאים',
   'Back to the board': 'חזרה ללוח',
+  // The phone builder (screen 2)
+  Up: 'למעלה',
+  'Block {n}': 'בלוק {n}',
+  'Continuous block': 'בלוק רציף',
+  'One-off': 'חד-פעמי',
+  'Without Strides': 'ללא Strides',
+  'Suggested automatically ✓': 'מוצע אוטומטית ✓',
+  '4×100 m · 60″': "4×100 מ' · 60″",
+  'Save and continue · athletes': 'שמירה והמשך · ספורטאים',
 };

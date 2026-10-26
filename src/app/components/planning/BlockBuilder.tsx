@@ -241,18 +241,19 @@ function RungFields({ index, rung, onChange, onRemove }: { index: number; rung: 
   );
 }
 
-function BlockFields({ block, onChange }: { block: WorkoutBlock; onChange: (block: WorkoutBlock) => void }) {
+/** The fields of one block. The phone builder keeps the warm-up's Strides on a row of their own (`stridesRow`). */
+export function BlockFields({ block, onChange, stridesRow = false }: { block: WorkoutBlock; onChange: (block: WorkoutBlock) => void; stridesRow?: boolean }) {
   switch (block.kind) {
     case 'warmup':
       return (
         <>
           <LengthField kind="warmup" length={block.length} allowOpen={false} onChange={(length) => onChange({ ...block, length })} />
           <TargetField target={block.target} onChange={(target) => onChange({ ...block, target })} />
-          <label className="g-bb-toggle">
+          {stridesRow ? null : <label className="g-bb-toggle">
             <input type="checkbox" checked={block.strides} onChange={(event) => onChange({ ...block, strides: event.target.checked })} />
             <span>{t('Strides at the end')}</span>
             <span className="g-muted g-num">{t('Strides 4×100 m')}</span>
-          </label>
+          </label>}
         </>
       );
     case 'cooldown':
@@ -295,7 +296,7 @@ function BlockFields({ block, onChange }: { block: WorkoutBlock; onChange: (bloc
   }
 }
 
-function blockTone(block: WorkoutBlock): string | undefined {
+export function blockTone(block: WorkoutBlock): string | undefined {
   const target = block.kind === 'work' ? block.target : block.kind === 'ladder' ? block.rungs[0]?.target : null;
   if (block.kind === 'warmup' || block.kind === 'cooldown') return 'e';
   return target?.kind === 'anchor' ? anchorTone(target.anchor) : 'x';

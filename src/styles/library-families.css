@@ -848,3 +848,88 @@
   .g-lfp-groups { flex: 1 0 100%; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
   .g-lfp-groups .g-lf-chip { flex: none; }
 }
+
+/* The phone builder (assign screen 2): a sticky summary, then grouped milky rows that open to chips. */
+@layer components {
+  .g-pb { gap: 12px; padding-bottom: 8px; }
+  .g-pb-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+    margin-inline: -4px;
+    padding: 10px 12px;
+    border-radius: 16px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: color-mix(in srgb, var(--g-surface-popover, #1b1724) 88%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  }
+  .g-pb-head-top { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
+  .g-pb-code {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 6px;
+    color: var(--g-text);
+    font-size: 14px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    overflow-wrap: anywhere;
+  }
+  .g-pb-code svg { flex: none; color: var(--g-accent-soft); }
+  .g-pb-garmin { flex: none; color: var(--g-text-2); font-size: 12px; white-space: nowrap; }
+  .g-pb-garmin.is-over { color: var(--g-bad-soft); }
+  .g-pb-meta { color: var(--g-text-2); font-size: 13px; }
+
+  .g-pb-block .g-glist-label::before {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--lf-tone);
+  }
+  .g-pb-sum { color: var(--g-text-2); font-size: 13px; font-weight: 500; }
+  .g-pb-block .g-glist-value { max-width: 58%; }
+  .g-pb-fields { display: flex; min-width: 0; flex-direction: column; gap: 10px; }
+  .g-pb-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+  .g-pb-act {
+    display: inline-flex;
+    min-height: 36px;
+    align-items: center;
+    gap: 6px;
+    padding: 0 12px;
+    border: 1px solid var(--g-hair);
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--g-text-2);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .g-pb-act:disabled { opacity: 0.4; cursor: default; }
+  .g-pb-act.is-bad:not(:disabled) { color: var(--g-bad-soft); }
+  .g-pb-add .g-glist-label { color: var(--g-accent-soft); font-weight: 600; }
+
+  .g-pb-footer { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 8px; }
+  .g-pb-footer-row { display: flex; min-width: 0; gap: 8px; }
+  .g-pb-footer-row .g-btn { min-height: 46px; justify-content: center; }
+  .g-pb-save { flex: 1; }
+  .g-pb-sheet-actions { display: flex; flex-direction: column; gap: 8px; }
+  .g-pb-sheet-actions .g-btn { min-height: 46px; justify-content: flex-start; gap: 10px; }
+}
+@layer components {
+  .g-pb-code { flex: 1 1 auto; }
+  .g-pb-code > span { min-width: 0; overflow-wrap: anywhere; }
+  .g-pb-motif { display: flex; height: 14px; min-width: 0; gap: 2px; align-items: flex-end; }
+  .g-pb-motif > span { min-width: 3px; flex-basis: 0; height: 45%; border-radius: 3px; background: rgba(255, 255, 255, 0.16); }
+  .g-pb-motif > span[data-intensity='easy'] { height: 60%; background: rgba(201, 191, 240, 0.4); }
+  .g-pb-motif > span[data-intensity='hard'] { height: 100%; background: linear-gradient(180deg, rgba(255, 214, 150, 0.95), rgba(241, 190, 120, 0.75)); }
+  .g-pb-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; color: var(--g-text-2); font-size: 13px; }
+}

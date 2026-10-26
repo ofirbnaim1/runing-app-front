@@ -1,5 +1,5 @@
 import { AppSelect } from '../glass';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -12,11 +12,11 @@ import { PlanningNotice, WorkoutSummaryPanel } from './WorkoutStructureBar';
 import { CoachTipsPanel } from './CoachTips';
 import { OldStepsReadOnly } from './BasicWorkoutStepEditor';
 import { BlockBuilder } from './BlockBuilder';
-import { blocksCode, blocksToSteps, defaultBlocks, stepsToBlocks, type WorkoutBlock } from './workout-blocks';
+import { blocksCode, blocksToSteps, defaultBlocks, type WorkoutBlock } from './workout-blocks';
+import { useBuilderSync } from './use-builder-sync';
 import type { BuilderPaceAthlete } from './builder-pace-preview';
 import { convertFixedPaces, hasFixedPace } from './convert-relative';
 import { RunAveragePace } from './RunAveragePace';
-import { describeWorkout, isSuggestedDescription } from './workout-description';
 import { WorkoutCodeChip } from './WorkoutCodeChip';
 import { WORKOUT_TYPE_LABELS, customFolderOptions, type FolderOption } from './library-folders';
 import { generateWorkoutCode, workoutTypePrefix, type WorkoutTypeValue } from './workout-code';
@@ -143,20 +143,9 @@ export function WorkoutBuilderDialog({
   const shownCode = value.codeManual ? value.code : suggestedCode;
   // Workouts in block form are built with the block builder and their code is locked to the structure; older
   // structures keep the step editor under an "מבנה ישן" bar.
-  const blocks = stepsToBlocks(value.steps);
-  const lockedCode = blocks ? blocksCode(value.workoutType, blocks) : '';
   const [confirmRebuild, setConfirmRebuild] = useState(false);
   // The description is suggested from the structure until the coach writes their own text.
-  const suggestion = blocks ? describeWorkout(value.workoutType, blocks) : '';
-  const lastSuggestion = useRef(suggestion);
-  useEffect(() => {
-    const codeStale = blocks && (value.code !== lockedCode || !value.codeManual);
-    const describe = blocks && suggestion !== value.description && isSuggestedDescription(value.description, lastSuggestion.current);
-    lastSuggestion.current = suggestion;
-    if (codeStale || describe) {
-      onChange({ ...value, ...(codeStale ? { code: lockedCode, codeManual: true } : {}), ...(describe ? { description: suggestion } : {}) });
-    }
-  }, [blocks !== null, lockedCode, value.code, value.codeManual, suggestion]);
+  const { blocks, lockedCode } = useBuilderSync(value, onChange);
   const setBlocks = (next: WorkoutBlock[]) => {
     onChange({ ...value, steps: blocksToSteps(next), code: blocksCode(value.workoutType, next), codeManual: true });
   };

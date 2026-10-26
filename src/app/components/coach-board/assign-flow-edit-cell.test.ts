@@ -12,7 +12,7 @@ test('"Edit" on an unsaved cell opens the block builder (to add a set) in assign
   for (const source of [flow, board]) {
     assert.match(source, /onEditCell=\{\(choice\) => setBuilderCell\(choice\.family\.form \? (\{ choice \}|choice) : null\)\}/);
     assert.match(source, /<CellBuilderDialog/);
-    assert.match(source, /saveLabel=\{t\('Save and continue'\)\}/);
+    assert.match(source, /saveLabel=\{(phone \? t\('Save and continue · athletes'\) : )?t\('Save and continue'\)\}/);
   }
   // Both go on to the paces with the saved workout.
   const saved = flow.slice(flow.indexOf('const builderSaved'), flow.indexOf("// The stage editor's"));

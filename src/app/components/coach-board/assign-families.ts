@@ -72,6 +72,20 @@ export function onceTemplate(form: Pick<CatalogForm, 'type'>, cell: Pick<Catalog
   return { ...cellTemplate(form, cell, owner), templateId: `${ONCE_TEMPLATE_PREFIX}${cell.key}` };
 }
 
+/** A workout built in the phone builder and assigned as a one-off ("חד-פעמי"): created when assigned, then removed. */
+export function builderOnceTemplate(
+  fields: Pick<WorkoutTemplate, 'name' | 'code' | 'notes' | 'workoutType' | 'steps'> & { description?: string },
+  owner: { clubId: string; coachEmail: string },
+): WorkoutTemplate {
+  return {
+    ...cellTemplate({ type: fields.workoutType }, { key: crypto.randomUUID(), code: fields.code, steps: fields.steps }, owner),
+    templateId: `${ONCE_TEMPLATE_PREFIX}${crypto.randomUUID()}`,
+    name: fields.name,
+    notes: fields.notes,
+    description: fields.description,
+  } as WorkoutTemplate;
+}
+
 /** The catalog form and cell behind a cell key (a matrix cell dragged onto the board); null when it is not one. */
 export function catalogEntry(key: string): { form: CatalogForm; cell: CatalogCell } | null {
   const parsed = parseCellKey(key);
