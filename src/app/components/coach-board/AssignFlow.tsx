@@ -21,6 +21,10 @@ import type { CellChoice } from '../planning/FamilyMatrixPane';
 import type { AssignFlowPreset } from '../planning/assign-athlete-link';
 import { AssignFlowReview, type ReviewAthlete } from './AssignFlowReview';
 import { AssignFlowDate } from './AssignFlowDate';
+import { AssignFlowDatePhone, AssignPendingSheet, type AssignTile } from './AssignFlowDatePhone';
+import { estimateLeaf, estimateWorkoutForAthlete } from './athlete-estimate';
+import { weekKmText } from './mobile-board';
+import { formatPace, formatPlannedDistance } from '../../utils/formatters';
 import {
   adjustedCode,
   adjustedName,
@@ -28,6 +32,7 @@ import {
   chipTag,
   editableShape,
   lastUseByTemplate,
+  mainSets,
   referencePace,
   weekQuality,
   type AdjustmentFields,
@@ -170,6 +175,27 @@ export function AssignFlow({
   }), [assignments, athletes, weekPlan, weekStart]);
 
   const chosen = athletes.filter((athlete) => checked.has(athlete.athleteId));
+
+  // The phone's date step: each chosen athlete's own version of the workout (code, km, main pace) and week km.
+  const phoneTiles = useMemo(() => {
+    const tiles = new Map<string, AssignTile>();
+    if (!phone || !template) return tiles;
+    chosen.forEach((athlete) => {
+      const fields = adjustments.get(athlete.athleteId);
+      const steps = fields ? applyAdjustment(template.steps, fields) : template.steps;
+      const context = athlete.pace ?? { anchors: null };
+      const estimate = estimateWorkoutForAthlete(steps, context);
+      const work = mainSets(steps)[0]?.work;
+      const pace = (work ? estimateLeaf(work, context).pace : null) ?? estimate.avgPace;
+      tiles.set(athlete.athleteId, {
+        code: chipTag({ code: fields ? adjustedCode(template, steps) : liveWorkoutCode(template), name: template.name }),
+        km: estimate.meters ? formatPlannedDistance(estimate.meters / 1000) : '',
+        pace: pace ? formatPace(pace) : '',
+      });
+    });
+    return tiles;
+  }, [adjustments, chosen, phone, template]);
+  const phoneWeekKm = useMemo(() => new Map(athletes.map((athlete) => [athlete.athleteId, weekKmText(weekPlan(athlete.athleteId))])), [athletes, weekPlan]);
   const dateOf = (athleteId: string) => overrides.get(athleteId) ?? dayForAll;
 
   const pick = (next: WorkoutTemplate) => {
@@ -177,13 +203,14 @@ export function AssignFlow({
     setSelectedId(next.templateId);
   };
 
-  const resetForNext = () => {
+  // On the phone the next workout keeps the same athletes (the coach usually schedules a few for one group).
+  const resetForNext = (keepAthletes = false) => {
     setSelectedId('');
     setCellWorkout(null);
     setAdjustments(new Map());
     setOverrides(new Map());
     setDayForAll(presetAthlete ? preset?.date ?? '' : '');
-    setChecked(allAthletes());
+    if (!keepAthletes) setChecked(allAthletes());
     // Back to every family, not the one just assigned: the next workout is usually another kind.
     setBrowse(EMPTY_SELECTION);
     setStep(1);
@@ -319,8 +346,7 @@ export function AssignFlow({
     } finally {
       setSaving(false);
     }
-    if (andNext || layout === 'page') resetForNext();
-    else onClose();
+    afterSave(andNext);
   };
 
   const save = async (andNext: boolean) => {
@@ -390,6 +416,17 @@ export function AssignFlow({
       notify(t('{count} scheduled, {failed} failed: {message}', { count: created.length, failed: targets.length - created.length, message: toApiError(failure.reason).message }), 'error');
     } else {
       notify(tn(created.length, '{name} scheduled for {count} athlete · waiting to be sent to Garmin', '{name} scheduled for {count} athletes · waiting to be sent to Garmin', { name: template.name }), 'success');
+    }
+    afterSave(andNext);
+  };
+
+  // The phone shows what waits for Garmin after "Assign" (send now, another workout, or back to the board).
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const afterSave = (andNext: boolean) => {
+    if (phone) {
+      resetForNext(true);
+      if (!andNext) setSummaryOpen(true);
+      return;
     }
     if (andNext || layout === 'page') resetForNext();
     else onClose();
@@ -531,7 +568,38 @@ export function AssignFlow({
             onContinue={() => setStep(3)}
           />
         ) : null}
-        {step === 3 && template ? (
+        {step === 3 && template && phone ? (
+          <AssignFlowDatePhone
+            weekStart={weekStart}
+            today={today}
+            athletes={chosen}
+            assignments={assignments}
+            events={events}
+            ghosts={ghosts}
+            groups={groups}
+            workoutType={template.workoutType}
+            chipLabel={chipTag({ code: liveWorkoutCode(template), name: template.name })}
+            dayForAll={dayForAll}
+            onDayForAll={setDayForAll}
+            overrides={overrides}
+            onOverride={(athleteId, date) => setOverrides((current) => {
+              const next = new Map(current);
+              if (date) next.set(athleteId, date); else next.delete(athleteId);
+              return next;
+            })}
+            saving={saving}
+            onSave={(andNext) => void save(andNext)}
+            onBack={() => setStep(2)}
+            pending={pending}
+            onCancelPending={(entry) => void cancelPending(entry)}
+            sending={sending}
+            onSendGarmin={() => void sendToGarmin()}
+            onWeekChange={onWeekChange}
+            tiles={phoneTiles}
+            weekKm={phoneWeekKm}
+            onOpenPending={() => setSummaryOpen(true)}
+          />
+        ) : step === 3 && template ? (
           <AssignFlowDate
             weekStart={weekStart}
             today={today}
@@ -560,6 +628,19 @@ export function AssignFlow({
           />
         ) : null}
       </main>
+      {phone ? (
+        <AssignPendingSheet
+          open={summaryOpen}
+          onOpenChange={setSummaryOpen}
+          pending={pending}
+          names={new Map(athletes.map((athlete) => [athlete.athleteId, athlete.name]))}
+          onCancelPending={(entry) => void cancelPending(entry)}
+          sending={sending}
+          onSendGarmin={() => void sendToGarmin()}
+          onAnother={() => setSummaryOpen(false)}
+          onBackToBoard={() => { setSummaryOpen(false); onClose(); }}
+        />
+      ) : null}
       {builderCell ? (
         <CellBuilderDialog
           choice={builderCell.choice}

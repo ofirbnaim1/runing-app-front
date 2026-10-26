@@ -163,4 +163,15 @@ export const assignFlowHe: Dictionary = {
   'All types': 'כל הסוגים',
   // Assign step 2 on the phone: one card per athlete
   'Adjust': 'התאמה',
+  // Assign step 3 on the phone: the board's day column, move one athlete, the summary after saving
+  'A day for everyone above; a tap on a workout moves only that athlete': 'יום לכולם למעלה · טאפ על אימון מעביר רק את הספורטאי הזה',
+  '{day} for everyone': '{day} לכולם',
+  'Schedule and continue': 'שיבוץ והמשך',
+  'Only this athlete moves; the others stay on {day}': 'רק הספורטאי הזה עובר. השאר נשארים: {day}',
+  'Same day as everyone': 'אותו יום כמו כולם',
+  'Nothing waiting to be sent': 'אין אימונים שממתינים לשליחה',
+  "Sending puts the workouts on each athlete's watch and notifies them. You can also send later from the board.": 'השליחה מעבירה את האימונים לשעון של כל ספורטאי ושולחת התראה. אפשר גם לשלוח אחר כך מהלוח.',
+  'Send {count} workouts to Garmin': { one: 'שליחת אימון אחד ל־Garmin', other: 'שליחת {count} אימונים ל־Garmin' },
+  'Another workout for the same athletes': 'אימון נוסף לאותם ספורטאים',
+  'Back to the board': 'חזרה ללוח',
 };
