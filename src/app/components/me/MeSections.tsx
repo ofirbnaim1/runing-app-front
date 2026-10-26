@@ -18,6 +18,7 @@ import {
 import { GarminSettingsCard, meRowClass } from './GarminSettingsCard';
 import { SavedAccountsList } from './SavedAccountsList';
 import { listSavedAccounts } from '../../saved-accounts';
+import { FitOneLine } from '../brand/FitOneLine';
 
 /** Section header: the card title. The card action (Edit, Add goal) sits in CardFooter at the bottom-left corner. */
 function SectionHead({ id, title }: { id: string; title: ReactNode }) {
@@ -45,14 +46,20 @@ export function MeIdentityCard({
   age?: number | null;
   onEdit?: () => void;
 }) {
-  const meta = [roleLabel, clubName, age != null ? t('Age {age}', { age }) : ''].filter(Boolean).join(' · ');
+  const meta = [roleLabel, age != null ? t('Age {age}', { age }) : ''].filter(Boolean);
   return (
     <GlassCard as="section" padding="md" aria-label={t('My details')} className="flex min-w-0 flex-col gap-3" data-testid="me-identity">
       <div className="flex min-w-0 items-center gap-4">
         <GlassAvatar name={name} email={email} imageUrl={imageUrl} size="lg" className="h-14 w-14 shrink-0 text-[20px]" />
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <p className="g-h3 m-0 break-words">{name}</p>
-          {meta ? <p className="g-small g-sub m-0 break-words">{meta}</p> : null}
+          {meta.length > 0 ? (
+            <p className="g-small g-sub m-0 flex flex-wrap gap-x-1">
+              {meta.map((part, index) => <span key={part} className="whitespace-nowrap">{index > 0 ? '· ' : ''}<bdi>{part}</bdi></span>)}
+            </p>
+          ) : null}
+          {/* The club name has its own line: always whole, shrinking to fit instead of wrapping. */}
+          {clubName ? <FitOneLine className="g-small g-sub"><bdi>{clubName}</bdi></FitOneLine> : null}
           <p className="g-small g-muted m-0 truncate text-start" title={email}><bdi dir="ltr">{email}</bdi></p>
         </div>
       </div>
@@ -87,13 +94,15 @@ export function MeRunnerCard({
       <SectionHead id="me-runner-title" title={title} />
 
       <div className="flex min-w-0 flex-col gap-2" data-testid="me-paces">
-        <div className="g-tile me-pace-hero flex min-w-0 flex-col gap-1 px-4 py-3.5">
-          <span className="g-small g-sub">{t('Threshold pace')}</span>
-          <span className="g-num text-start">
-            <bdi dir="ltr" className="text-[40px] font-bold leading-[1.05] tracking-[-0.01em] text-g-text">{paces.threshold || '—'}</bdi>
-            {paces.threshold ? <span className="g-small g-muted"> {t('/km')}</span> : null}
-          </span>
-        </div>
+        {paces.threshold ? (
+          <div className="g-tile me-pace-hero flex min-w-0 flex-col gap-1 px-4 py-3.5">
+            <span className="g-small g-sub">{t('Threshold pace')}</span>
+            <span className="g-num text-start">
+              <bdi dir="ltr" className="text-[40px] font-bold leading-[1.05] tracking-[-0.01em] text-g-text">{paces.threshold}</bdi>
+              <span className="g-small g-muted"> {t('/km')}</span>
+            </span>
+          </div>
+        ) : null}
         {hasDerivedPaces(paces) ? (
           <dl className="m-0 grid grid-cols-3 gap-2" data-testid="me-derived-paces">
             {([['Easy', paces.easy, 'g-z1'], ['Medium', paces.medium, 'g-z3'], ['Fast', paces.fast, 'g-z4']] as const).map(([label, value, zone]) => (
@@ -104,11 +113,11 @@ export function MeRunnerCard({
               </div>
             ))}
           </dl>
-        ) : (
-          <p className="g-small g-muted m-0">
-            {trainingLoading ? t('Loading training zones...') : t('Your training paces appear once you add a personal best or a threshold pace.')}
-          </p>
-        )}
+        ) : trainingLoading ? (
+          <p className="g-small g-muted m-0">{t('Loading training zones...')}</p>
+        ) : anyBest ? (
+          <p className="g-small g-muted m-0">{t('Your training paces appear once you add a personal best or a threshold pace.')}</p>
+        ) : null}
         {allPaces.length > 0 ? (
           <details className="min-w-0 border-t border-[var(--g-hair-soft)]">
             <summary className="g-small inline-flex min-h-11 cursor-pointer items-center text-g-text-2">{t('All training paces')}</summary>

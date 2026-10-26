@@ -1,11 +1,11 @@
 // S10-02 (v2): the athlete's health declaration. Part A is a medical questionnaire; any "yes" asks for a medical
 // certificate (the coach approves it, the athlete keeps using the app meanwhile); part B is the declaration;
-// the last step takes the details and the drawn signature. Reached through the ProtectedRoute gate when
+// then the details and the drawn signature, all on one page that scrolls. Reached through the ProtectedRoute gate when
 // auth/me says it is required, and from "You" / the renewal reminder when it is not (then it also shows the
 // current declaration). Phone first: 16px text, one column.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { Camera, CheckCircle2, ChevronRight, Download, FileSignature, FileText, Loader2, LogOut, Paperclip, RefreshCw, Trash2 } from 'lucide-react';
+import { Camera, CheckCircle2, Download, FileSignature, FileText, Loader2, LogOut, Paperclip, RefreshCw, Trash2 } from 'lucide-react';
 import {
   fetchHealthDeclarationText,
   fetchMyHealthDeclaration,
@@ -20,16 +20,8 @@ import { GlassCard, GlassErrorState, GlassLoadingState, PageHeader, ToneBadge } 
 import { cn } from '../components/ui/utils';
 import { PageBackNavigation } from '../components/PageBackNavigation';
 import { SignaturePad } from '../components/health/SignaturePad';
-import { AuthStepper } from '../components/auth/AuthStepper';
-import {
-  declarationSteps,
-  firstStepWithProblem,
-  problemsForStep,
-  progressPosition,
-  progressSteps,
-  type DeclarationStepId,
-} from '../utils/healthDeclarationSteps.ts';
-import { t, tk, tn } from '../i18n/i18n.ts';
+import { declarationSteps, firstStepWithProblem, type DeclarationStepId } from '../utils/healthDeclarationSteps.ts';
+import { t, tn } from '../i18n/i18n.ts';
 import { useSession } from '../session-provider';
 import { saveBlob } from '../utils/download';
 import { formatAppDate } from '../utils/formatters';
@@ -57,12 +49,17 @@ import {
   type DeclarationProblem,
 } from '../utils/healthDeclaration.ts';
 
-const STEP_LABEL: Record<DeclarationStepId, string> = {
-  questions: tk('Step A'),
-  certificate: tk('Medical certificate'),
-  declaration: tk('Step B'),
-  sign: tk('Step C'),
+// The section of the page that owns each part of the form, for scrolling to the first problem.
+const SECTION_ID: Record<DeclarationStepId, string> = {
+  questions: 'hd-questions',
+  certificate: 'hd-certificate',
+  declaration: 'hd-declaration',
+  sign: 'hd-sign',
 };
+
+function scrollToSection(step: DeclarationStepId) {
+  document.getElementById(SECTION_ID[step])?.scrollIntoView?.({ block: 'start' });
+}
 
 const CERTIFICATE_DATE_TEXT: Record<CertificateDateError, () => string> = {
   required: () => t('Enter the date of the certificate.'),
@@ -199,9 +196,7 @@ export function HealthDeclaration() {
   const [readingFile, setReadingFile] = useState(false);
   const [done, setDone] = useState<{ receipt: SignHealthDeclarationResponseDto; pending: boolean } | null>(null);
   const requestIdRef = useRef(newClientRequestId());
-  // The server takes one signed submission, so the steps are client-side state only.
-  const [stepId, setStepId] = useState<DeclarationStepId>('questions');
-  const stepperRef = useRef<HTMLDivElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
   const nameDefaulted = useRef(false);
 
   useEffect(() => {
@@ -250,30 +245,6 @@ export function HealthDeclaration() {
   const yesList = useMemo(() => (text ? yesQuestions(text.questions, form.answers) : []), [text, form.answers]);
   const needsCertificate = yesList.length > 0;
   const steps = useMemo(() => (text ? declarationSteps(text, needsCertificate) : (['declaration', 'sign'] as DeclarationStepId[])), [text, needsCertificate]);
-  const stepIndex = Math.max(0, steps.indexOf(stepId));
-  const isLastStep = stepIndex === steps.length - 1;
-
-  const goToStep = (next: DeclarationStepId) => {
-    setStepId(next);
-    setShowProblems(false);
-    // Each step starts at its top, under the page title.
-    stepperRef.current?.scrollIntoView?.({ block: 'start' });
-  };
-  // A step may be left only when its own questions are settled; the message shows on that step.
-  const stepBlocked = (step: DeclarationStepId) => {
-    if (problemsForStep(step, problems).length === 0) return false;
-    setShowProblems(true);
-    return true;
-  };
-  const goNext = () => {
-    if (stepBlocked(stepId)) return;
-    setSubmitError('');
-    goToStep(steps[Math.min(stepIndex + 1, steps.length - 1)]);
-  };
-  const goBack = () => {
-    setSubmitError('');
-    goToStep(steps[Math.max(stepIndex - 1, 0)]);
-  };
 
   const patch = (next: Partial<DeclarationForm>) => setForm((current) => ({ ...current, ...next }));
   const patchGuardian = (next: Partial<DeclarationForm['guardian']>) => setForm((current) => ({ ...current, guardian: { ...current.guardian, ...next } }));
@@ -301,10 +272,7 @@ export function HealthDeclaration() {
     if (!text) return;
     if (problems.length > 0) {
       const target = firstStepWithProblem(steps, problems);
-      if (target && target !== stepId) {
-        setStepId(target);
-        stepperRef.current?.scrollIntoView?.({ block: 'start' });
-      }
+      if (target) scrollToSection(target);
       setShowProblems(true);
       return;
     }
@@ -314,7 +282,7 @@ export function HealthDeclaration() {
       const receipt = await signHealthDeclaration(buildDeclarationRequest(text, form, { deviceId: getDeviceId(), clientRequestId: requestIdRef.current }));
       requestIdRef.current = newClientRequestId();
       setDone({ receipt, pending: receipt.status === 'pending_review' || needsCertificate });
-      stepperRef.current?.scrollIntoView?.({ block: 'start' });
+      topRef.current?.scrollIntoView?.({ block: 'start' });
       // Refreshing the session closes the gate; the done screen stays until the athlete continues.
       try {
         await refresh();
@@ -326,8 +294,8 @@ export function HealthDeclaration() {
       // A rejected request will never succeed as-is, so the next attempt is a new one. A dropped connection retries the same one.
       if (status && status >= 400 && status < 500) requestIdRef.current = newClientRequestId();
       const code = readHealthDeclarationErrorCode(err);
-      if (code.includes('national_id') || code === 'full_name_required' || code === 'invalid_signature' || code === 'guardian_required') setStepId('sign');
-      else if (code.includes('medical_certificate')) setStepId('certificate');
+      if (code.includes('national_id') || code === 'full_name_required' || code === 'invalid_signature' || code === 'guardian_required') scrollToSection('sign');
+      else if (code.includes('medical_certificate')) scrollToSection('certificate');
       setSubmitError(healthDeclarationErrorMessage(err) ?? toApiError(err).message);
     } finally {
       setSubmitting(false);
@@ -339,9 +307,9 @@ export function HealthDeclaration() {
     navigate('/login', { replace: true });
   };
 
-  const visibleProblems = showProblems ? problemsForStep(stepId, problems) : [];
+  const visibleProblems = showProblems ? problems : [];
   const certificateDateProblem = form.certificate.issuedOn || showProblems ? certificateDateError(form.certificate.issuedOn, today) : null;
-  const idProblem = (form.nationalId || (showProblems && stepId === 'sign')) && nationalIdError(form.nationalId) ? nationalIdText(form.nationalId) : '';
+  const idProblem = (form.nationalId || showProblems) && nationalIdError(form.nationalId) ? nationalIdText(form.nationalId) : '';
   const oldest = oldestCertificateDate(today) ?? undefined;
   const showView = !required && !signAgain && !done && mine;
   const waitingForMine = !required && !signAgain && !done && mine === undefined;
@@ -352,7 +320,7 @@ export function HealthDeclaration() {
   const inputClass = 'min-h-12 !text-[16px]';
 
   return (
-    <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0" data-testid="health-declaration-screen">
+    <div ref={topRef} className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-10 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0" data-testid="health-declaration-screen">
       <PageHeader
         leading={!required ? <PageBackNavigation fallback={{ to: '/me', label: t('You') }} /> : null}
         eyebrow={clubName || undefined}
@@ -389,8 +357,7 @@ export function HealthDeclaration() {
           className="flex w-full max-w-[720px] min-w-0 flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            if (isLastStep) void submit();
-            else goNext();
+            void submit();
           }}
           noValidate
         >
@@ -400,16 +367,8 @@ export function HealthDeclaration() {
             </p>
           ) : null}
 
-          <div ref={stepperRef} className="scroll-mt-4">
-            <AuthStepper
-              steps={progressSteps(text).map((id) => t(STEP_LABEL[id]))}
-              current={progressPosition(stepId, text)}
-              numbered={false}
-            />
-          </div>
-
-          {stepId === 'questions' ? (
-            <GlassCard as="section" aria-labelledby="hd-questions-heading" className="flex min-w-0 flex-col gap-3.5">
+          {text.questions.length > 0 ? (
+            <GlassCard as="section" id={SECTION_ID.questions} aria-labelledby="hd-questions-heading" className="scroll-mt-4 flex min-w-0 flex-col gap-3.5">
               <h2 id="hd-questions-heading" className="g-h2 m-0">{text.questionsTitleHe || t('Part A – Medical questionnaire')}</h2>
               {introParagraphs.length > 0 ? (
                 <ol className="m-0 flex list-decimal flex-col gap-2 rounded-[14px] border border-[rgba(143,200,255,0.28)] bg-[rgba(143,200,255,0.09)] py-3 pe-3 ps-8 text-[16px] leading-relaxed text-g-text" data-testid="questions-intro">
@@ -433,8 +392,8 @@ export function HealthDeclaration() {
             </GlassCard>
           ) : null}
 
-          {stepId === 'certificate' ? (
-            <GlassCard as="section" aria-labelledby="hd-cert-heading" className="flex min-w-0 flex-col gap-3.5" data-testid="certificate-step">
+          {needsCertificate ? (
+            <GlassCard as="section" id={SECTION_ID.certificate} aria-labelledby="hd-cert-heading" className="scroll-mt-4 flex min-w-0 flex-col gap-3.5" data-testid="certificate-step">
               <h2 id="hd-cert-heading" className="g-h2 m-0">{t('A medical certificate is required')}</h2>
               <div className="flex flex-col gap-1.5 rounded-[14px] border border-[rgba(245,199,107,0.35)] bg-[rgba(245,199,107,0.1)] p-3 text-[16px] leading-relaxed text-g-text">
                 <p className="m-0">{tn(yesList.length, 'You answered "yes" to one question:', 'You answered "yes" to {count} questions:')}</p>
@@ -517,8 +476,7 @@ export function HealthDeclaration() {
             </GlassCard>
           ) : null}
 
-          {stepId === 'declaration' ? (
-            <GlassCard as="section" aria-labelledby="hd-text-heading" className="flex min-w-0 flex-col gap-3.5" data-testid="declaration-step">
+          <GlassCard as="section" id={SECTION_ID.declaration} aria-labelledby="hd-text-heading" className="scroll-mt-4 flex min-w-0 flex-col gap-3.5" data-testid="declaration-step">
               <h2 id="hd-text-heading" className="g-h2 m-0">{text.declarationTitleHe || t('Part B – Health declaration')}</h2>
               {clauses.length > 0 ? (
                 <>
@@ -544,14 +502,11 @@ export function HealthDeclaration() {
                   disabled={submitting}
                   onChange={(event) => patch({ consent: event.target.checked })}
                 />
-                <span>{t('I read the declaration and I confirm all of its clauses')}</span>
+                <span>{t('I read it and my declaration is true')}</span>
               </label>
             </GlassCard>
-          ) : null}
 
-          {stepId === 'sign' ? (
-            <>
-              <GlassCard as="section" aria-labelledby="hd-sign-heading" className="flex min-w-0 flex-col gap-4">
+              <GlassCard as="section" id={SECTION_ID.sign} aria-labelledby="hd-sign-heading" className="scroll-mt-4 flex min-w-0 flex-col gap-4">
                 <h2 id="hd-sign-heading" className="g-h2 m-0">{t('Details and signature')}</h2>
                 <div className="g-field">
                   <label htmlFor="hd-full-name" className="!text-[15px]">{t('Full name')}</label>
@@ -616,8 +571,6 @@ export function HealthDeclaration() {
                   <SignaturePad label={t('Parent or guardian signature box')} disabled={submitting} onChange={(signaturePng) => patchGuardian({ signaturePng })} />
                 </GlassCard>
               ) : null}
-            </>
-          ) : null}
 
           {visibleProblems.length > 0 ? (
             <ul role="alert" className="m-0 flex list-none flex-col gap-1 p-0 text-[15px] text-missed" data-testid="declaration-problems">
@@ -628,27 +581,16 @@ export function HealthDeclaration() {
 
           {/* Secondary action first, primary last: the primary button sits at the end edge (left in Hebrew). */}
           <div className="flex flex-wrap items-center gap-2.5">
-            {stepIndex > 0 ? (
-              <button type="button" className="g-btn min-h-12" onClick={goBack} disabled={submitting}>
-                {stepId === 'certificate' ? t('Back to the questionnaire') : t('Back')}
-              </button>
-            ) : required ? (
+            {required ? (
               <button type="button" className="g-btn min-h-12" onClick={() => void leave()} disabled={submitting}>
                 <LogOut aria-hidden="true" />
                 {t('Sign out')}
               </button>
             ) : null}
-            {isLastStep ? (
-              <button type="submit" className="g-btn g-btn-accent ms-auto min-h-12" disabled={submitting}>
-                {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : <FileSignature aria-hidden="true" />}
-                {submitting ? t('Signing…') : t('Sign and continue')}
-              </button>
-            ) : (
-              <button type="submit" className="g-btn g-btn-accent ms-auto min-h-12">
-                {stepId === 'certificate' ? t('Continue') : t('Next')}
-                <ChevronRight aria-hidden="true" className="rtl:rotate-180" />
-              </button>
-            )}
+            <button type="submit" className="g-btn g-btn-accent ms-auto min-h-12" disabled={submitting}>
+              {submitting ? <Loader2 aria-hidden="true" className="animate-spin" /> : <FileSignature aria-hidden="true" />}
+              {submitting ? t('Signing…') : t('Confirm and continue')}
+            </button>
           </div>
         </form>
       )}

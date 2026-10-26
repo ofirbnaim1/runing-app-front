@@ -46,13 +46,19 @@ async function captureCards(keys: ScreenCardKey[], title: string, dateText: stri
   const layout = stackLayout(sizes);
   const background = pageBackground();
   const canvases: HTMLCanvasElement[] = [];
-  for (const [index, element] of elements.entries()) {
-    const skip = SCREEN_CARDS.find((card) => card.key === keys[index])?.skipSelector;
-    canvases.push(await toCanvas(element, {
-      pixelRatio: layout.ratio,
-      backgroundColor: background,
-      filter: (node) => !(node instanceof HTMLElement && (node.dataset.captureSkip === 'true' || (skip ? node.matches(skip) : false))),
-    }));
+  // Sticky headers (the segments columns) go back in place: the copy would keep them stuck mid-card over the rows.
+  document.documentElement.dataset.capturing = 'true';
+  try {
+    for (const [index, element] of elements.entries()) {
+      const skip = SCREEN_CARDS.find((card) => card.key === keys[index])?.skipSelector;
+      canvases.push(await toCanvas(element, {
+        pixelRatio: layout.ratio,
+        backgroundColor: background,
+        filter: (node) => !(node instanceof HTMLElement && (node.dataset.captureSkip === 'true' || (skip ? node.matches(skip) : false))),
+      }));
+    }
+  } finally {
+    delete document.documentElement.dataset.capturing;
   }
 
   const out = document.createElement('canvas');

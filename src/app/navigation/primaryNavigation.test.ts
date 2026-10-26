@@ -5,10 +5,10 @@ import { buildPrimaryNavItems, isPrimaryNavItemActive, normalizeNavRole, PRIMARY
 const paths = (items: { path: string }[]) => items.map((item) => item.path);
 const labels = (items: { label: string }[]) => items.map((item) => item.label);
 
-test('athletes get Home, Workouts, Progress and You in that order (Workouts holds the calendar)', () => {
+test('athletes get Home, Workouts, Progress, Messages and You in that order (Messages next to You)', () => {
   const items = buildPrimaryNavItems({ isAthlete: true, showCoach: false, showOwner: false });
-  assert.deepEqual(paths(items), ['/', '/workouts', '/progress', '/me']);
-  assert.deepEqual(labels(items), ['Home', 'Workouts', 'Progress', 'You']);
+  assert.deepEqual(paths(items), ['/', '/workouts', '/progress', '/messages', '/me']);
+  assert.deepEqual(labels(items), ['Home', 'Workouts', 'Progress', 'Messages', 'You']);
 });
 
 test('coaches get Today, Athletes, Calendar, Assign, Library and You (no Payments item)', () => {
@@ -29,7 +29,7 @@ test('the global owner has no Owner nav item: system management is a row inside 
 test('an athlete with a coach workspace keeps one Coach entry', () => {
   assert.deepEqual(
     labels(buildPrimaryNavItems({ isAthlete: true, showCoach: true, showOwner: false })),
-    ['Home', 'Workouts', 'Progress', 'Coach', 'You'],
+    ['Home', 'Workouts', 'Progress', 'Coach', 'Messages', 'You'],
   );
 });
 

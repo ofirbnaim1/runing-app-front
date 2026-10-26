@@ -6,6 +6,7 @@ import type { ClubBrandingDto } from '../../api/contracts';
 import { CollapsibleCard } from '../glass';
 import { validateClubLogoFile } from '../../utils/clubLogo';
 import { t } from '../../i18n/i18n.ts';
+import { FitOneLine } from '../brand/FitOneLine';
 
 /** Coach-side club settings: upload or remove the club logo that appears on athletes' share images. */
 export function ClubLogoCard() {
@@ -63,7 +64,7 @@ export function ClubLogoCard() {
         <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-g-md border border-g-hair">
           {logoUrl ? <img src={logoUrl} alt={branding?.clubName || t('Club logo')} className="h-full w-full object-contain" /> : <ImagePlus aria-hidden="true" className="h-6 w-6 text-g-muted" />}
         </div>
-        <p className="g-h3 m-0 min-w-0 flex-1 break-words">{branding?.clubName || ''}</p>
+        <FitOneLine className="g-h3 flex-1"><bdi>{branding?.clubName || ''}</bdi></FitOneLine>
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="g-btn g-btn-sm" disabled={busy} onClick={() => fileRef.current?.click()}>

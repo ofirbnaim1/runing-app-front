@@ -2,29 +2,44 @@ import type { ReactNode } from 'react';
 import { cn } from '../ui/utils';
 import { AuthBrand } from './AuthBrand';
 import { AuthStepper } from './AuthStepper';
+import { AuthFooterLinks } from './AuthFooterLinks';
+import { BrandNameReveal } from '../brand/BrandNameReveal';
 import { t, tk } from '../../i18n/i18n.ts';
 
-const GARMIN_STEPS = [tk('Connect'), tk('Permissions'), tk('Finish')] as const;
+const GARMIN_STEPS = [tk('Connect'), tk('Finish')] as const;
 
 /**
- * Page frame for the standalone Garmin screens (connect / loading / success / error). These routes
- * render outside the app shell, so the frame supplies the brand row and a centred content column.
+ * Page frame for the standalone Garmin screens (connect / loading / error). These routes
+ * render outside the app shell, so the frame supplies the brand row, a centred content column and the shared links row.
  */
-export function GarminScreenFrame({ children, topAction, className, step }: { children: ReactNode; topAction?: ReactNode; className?: string; step?: 1 | 2 | 3 }) {
+export function GarminScreenFrame({ children, topAction, className, step, footerLead }: { children: ReactNode; topAction?: ReactNode; className?: string; step?: 1 | 2; footerLead?: ReactNode }) {
   return (
     <div className="app-screen flex flex-col text-g-text">
       {/* dvh (via .app-screen) and the safe-area insets keep the primary action on screen on phones. */}
       <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col gap-3 px-4 pb-[max(env(safe-area-inset-bottom),12px)] pt-[max(env(safe-area-inset-top),12px)] sm:gap-6 sm:px-6 sm:pb-8 lg:pt-10 [@media(max-height:700px)]:gap-2">
         <div className="flex min-w-0 items-center justify-between gap-3">
-          <AuthBrand className="[&_span:first-child]:size-10 [&_span:last-child]:text-lg" />
+          <AuthBrand compact />
           {topAction}
         </div>
         {step ? <AuthStepper steps={GARMIN_STEPS.map((label) => t(label))} current={step} title={t('Garmin connection')} /> : null}
         <main className={cn('flex min-w-0 flex-1 flex-col justify-center gap-3 sm:gap-5', className)}>
           {children}
         </main>
+        <AuthFooterLinks lead={footerLead} />
       </div>
     </div>
+  );
+}
+
+/** Shown while the Garmin screens check the connection: the stopwatch fills while the line is revealed. */
+export function GarminVerifying() {
+  const label = t('Verifying your Garmin connection…');
+  return (
+    <GarminScreenFrame className="items-center">
+      <div role="status" aria-live="polite" aria-label={label} className="flex justify-center">
+        <BrandNameReveal name={label} loop className="text-[18px]" />
+      </div>
+    </GarminScreenFrame>
   );
 }
 

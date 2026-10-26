@@ -7,6 +7,7 @@ import { I18nProvider } from './i18n/I18nProvider';
 import { BrandSplash } from './components/brand/BrandSplash';
 import { TopLoadingBar } from './components/brand/TopLoadingBar';
 import { AppNameSync } from './components/brand/AppNameSync';
+import { AppMovedReporter } from './components/AppMovedReporter';
 
 export default function App() {
   return (
@@ -17,6 +18,7 @@ export default function App() {
           <InstallAppPrompt />
           <TopLoadingBar />
           <AppNameSync />
+          <AppMovedReporter />
           <BrandSplash />
         </PlanningAuthProvider>
       </SessionProvider>

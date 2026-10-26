@@ -14,6 +14,7 @@ import { PlanningAthleteView } from "./screens/PlanningAthleteView";
 import { PlanningRaceCalculator } from "./screens/PlanningRaceCalculator";
 import { PlanningHealthDeclarations } from "./screens/PlanningHealthDeclarations";
 import { Progress } from "./screens/Progress";
+import { Messages } from "./screens/Messages";
 import { Login } from "./screens/Login";
 import { Welcome } from "./screens/Welcome";
 import { ConnectGarmin } from "./screens/ConnectGarmin";
@@ -21,7 +22,7 @@ import { GarminLoading } from "./screens/GarminLoading";
 import { GarminSuccess } from "./screens/GarminSuccess";
 import { GarminError } from "./screens/GarminError";
 import { Me } from "./screens/Me";
-import { GenderPrompt } from "./components/me/GenderPrompt";
+import { NotificationsPrompt } from "./components/me/NotificationsPrompt";
 import { ChangePassword } from "./screens/ChangePassword";
 import { HealthDeclaration } from "./screens/HealthDeclaration";
 import { Terms } from "./screens/legal/Terms";
@@ -35,6 +36,7 @@ import { describeCoachAccessProblem } from "./navigation/coachAccessCopy.ts";
 import { BottomNav } from "./components/BottomNav";
 import { UserRoleHeader } from "./components/UserRoleHeader";
 import { useCoachUnreadConversations } from "./components/shell/useCoachUnreadConversations";
+import { useAthleteUnreadMessages } from "./components/shell/useAthleteUnreadMessages";
 import { PlanningConversations } from "./screens/PlanningConversations";
 import { SideRail } from "./components/shell/SideRail";
 import { ShellTopbarSlotProvider } from "./components/shell/ShellSlots";
@@ -58,7 +60,7 @@ const DevTools = import.meta.env.DEV
 // route guards below decide who gets here and whether navigation is shown.
 function AppShell({ children, showBottomNav = true }: { children: React.ReactNode; showBottomNav?: boolean }) {
   const location = useLocation();
-  const { authContext } = useSession();
+  const { authContext, athleteEmail } = useSession();
   const [topbarActions, setTopbarActions] = useState<HTMLDivElement | null>(null);
   const roleLabel = resolveCoachOwnerRoleLabel(authContext, location.pathname);
   // Coach / owner keep their header on every width. Athletes get no top bar at any width: every
@@ -71,6 +73,8 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
   const headerEmail = authContext?.user?.email?.trim() || '';
   const headerImageUrl = authContext?.user?.profileImageUrl?.trim() || '';
   const unreadConversations = useCoachUnreadConversations(Boolean(identityRole) && identityRole !== 'Athlete');
+  const isAthleteNav = normalizeNavRole(authContext?.role) === 'athlete';
+  const unreadMessages = useAthleteUnreadMessages(showBottomNav && isAthleteNav ? athleteEmail : null);
   const shellClassName = [
     'app-shell g-shell',
     showBottomNav ? 'app-shell-with-bottom-nav' : 'g-shell-no-rail',
@@ -90,14 +94,14 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
           unreadCount={unreadConversations}
         />
       ) : null}
-      {showBottomNav ? <SideRail /> : null}
+      {showBottomNav ? <SideRail messagesBadge={unreadMessages} /> : null}
       <ShellTopbarSlotProvider value={topbarActions}>
         <div className="g-shell-main" id="main-content">
           {children}
         </div>
       </ShellTopbarSlotProvider>
-      {showBottomNav ? <BottomNav /> : null}
-      {showBottomNav && normalizeNavRole(authContext?.role) === 'athlete' ? <GenderPrompt /> : null}
+      {showBottomNav ? <BottomNav messagesBadge={unreadMessages} /> : null}
+      {showBottomNav && isAthleteNav ? <NotificationsPrompt /> : null}
     </div>
   );
 }
@@ -318,6 +322,10 @@ export const router = createBrowserRouter([
       {
         path: "/progress",
         element: <ProtectedRoute><Progress /></ProtectedRoute>,
+      },
+      {
+        path: "/messages",
+        element: <ProtectedRoute><Messages /></ProtectedRoute>,
       },
       {
         path: "/workout/:id",

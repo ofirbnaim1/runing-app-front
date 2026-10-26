@@ -24,6 +24,8 @@ export const ATTENTION_REASON_ORDER = [
   'low_compliance',
   'garmin_reconnect',
   'no_recent_run',
+  // Info only: the athlete installed the app from coachofir.com with notifications on.
+  'app_moved',
 ] as const;
 
 export type AttentionTone = 'missed' | 'partial' | 'planned' | 'neutral';
@@ -56,6 +58,7 @@ const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   low_compliance: { label: tk('Runs off target'), action: tk('Review the target paces'), tone: 'partial' },
   garmin_reconnect: { label: tk('Garmin disconnected'), action: tk('Ask them to reconnect Garmin'), tone: 'partial' },
   no_recent_run: { label: tk('No run in 7 days'), action: tk('Check in'), tone: 'neutral' },
+  app_moved: { label: tk('Moved to the new address'), action: tk('Nothing to do'), tone: 'neutral' },
 };
 
 function normalize(reason: string | null | undefined): string {
@@ -166,6 +169,7 @@ export function getAttentionShortAction(reason: string | null | undefined): stri
     case 'away_conflict': return t('Move');
     case 'race_soon': return t('Race-day plan');
     case 'no_recent_run': return t('Message');
+    case 'app_moved': return t('Open');
     // Its own key: "Check" is the payment method (צ'ק) in Hebrew.
     case 'load_spike':
     case 'low_adherence':

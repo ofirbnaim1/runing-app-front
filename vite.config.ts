@@ -68,6 +68,12 @@ export default defineConfig({
             sizes: '180x180',
             type: 'image/png',
           },
+          {
+            src: '/icons/icon-maskable-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'maskable',
+          },
         ],
       },
     }),

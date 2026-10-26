@@ -1,4 +1,4 @@
-import { XCircle, RefreshCw, HelpCircle, ArrowLeft, Copy } from 'lucide-react';
+import { XCircle, RefreshCw, Copy } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScreenFrame';
 import { useEffect, useState } from 'react';
@@ -94,25 +94,33 @@ export function GarminError() {
     setCopyStatus(await copyReferenceCode(referenceCode, (value) => navigator.clipboard.writeText(value)));
   };
 
+  // Short on purpose: one title, one line, try again or later. A sign-in that expired keeps its own title and action.
+  const expired = content.tone === 'partial';
+
   return (
     <GarminScreenFrame>
-      <GlassCard as="section" padding="lg" className="flex min-w-0 flex-col gap-6" aria-labelledby="garmin-error-title">
+      <GlassCard as="section" padding="lg" className="flex min-w-0 flex-col gap-5" aria-labelledby="garmin-error-title">
         <div className="flex min-w-0 flex-col items-center gap-4 text-center" role="alert">
           <GarminStateIcon tone={content.tone} size={80}>
             {content.tone === 'partial' ? <RefreshCw /> : <XCircle />}
           </GarminStateIcon>
           <div className="flex flex-col gap-2">
-            <h1 id="garmin-error-title" className="g-h1">{content.title}</h1>
+            <h1 id="garmin-error-title" className="g-h1">{expired ? content.title : t("We couldn't connect")}</h1>
             <p className="g-sub m-0 leading-relaxed">{content.reason}</p>
           </div>
         </div>
 
-        <div className="g-tile flex min-w-0 items-start gap-3 p-4">
-          <HelpCircle className="mt-0.5 h-4 w-4 shrink-0 text-planned" aria-hidden="true" />
-          <div className="min-w-0">
-            <h2 className="g-h3 m-0 mb-1">{t('How to fix it')}</h2>
-            <p className="g-small g-sub m-0 leading-relaxed">{content.fix}</p>
-          </div>
+
+        <div className="flex flex-col gap-2.5 sm:flex-row">
+          <button type="button" onClick={() => navigate(content.actionPath)} className="g-btn g-btn-accent h-[52px] flex-1 text-[15px]">
+            <RefreshCw aria-hidden="true" />
+            {expired ? content.actionLabel : t('Try once more')}
+          </button>
+
+          {/* Home's route guard sends a signed-out visitor to sign in first. */}
+          <button type="button" onClick={() => navigate('/')} className="g-btn h-[52px] flex-1">
+            {t('Maybe later')}
+          </button>
         </div>
 
         {referenceCode ? (
@@ -120,26 +128,13 @@ export function GarminError() {
             <p className="g-small g-muted m-0">
               {t('Reference code:')} <span dir="ltr" className="g-num select-all break-all text-g-text-2">{referenceCode}</span>
             </p>
-            <button type="button" onClick={() => void handleCopy()} className="g-btn shrink-0" aria-label={t('Copy reference code')}>
+            <button type="button" onClick={() => void handleCopy()} className="g-btn g-btn-sm shrink-0" aria-label={t('Copy reference code')}>
               <Copy aria-hidden="true" />
               {t('Copy')}
             </button>
             <p className="g-small g-muted m-0 w-full" aria-live="polite">{copyStatus}</p>
           </div>
         ) : null}
-
-        <div className="flex flex-col gap-2.5 sm:flex-row">
-          <button type="button" onClick={() => navigate(content.actionPath)} className="g-btn g-btn-accent h-[52px] flex-1 text-[15px]">
-            <RefreshCw aria-hidden="true" />
-            {content.actionLabel}
-          </button>
-
-          {/* Home's route guard sends a signed-out visitor to sign in first. */}
-          <button type="button" onClick={() => navigate('/')} className="g-btn h-[52px] flex-1">
-            <ArrowLeft className="rtl:rotate-180" aria-hidden="true" />
-            {t('Back to Home')}
-          </button>
-        </div>
 
         {/* A "Contact support" action is intentionally not shown until a real support channel exists. */}
       </GlassCard>

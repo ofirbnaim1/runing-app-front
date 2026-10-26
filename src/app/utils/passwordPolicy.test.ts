@@ -31,10 +31,17 @@ test('keeps the existing required and confirmation checks', () => {
   assert.equal(validatePasswordChange({ ...valid, confirmPassword: 'Exactly9' }), 'New password and confirmation do not match.');
 });
 
+test('a single new-password field skips the confirmation check', () => {
+  assert.equal(validatePasswordChange({ currentPassword: 'old-password', newPassword: 'Exactly8' }), '');
+});
+
 test('Change Password screen uses the shared policy instead of a local minimum', () => {
   const source = readFileSync(resolve(import.meta.dirname, '../screens/ChangePassword.tsx'), 'utf8');
 
   assert.equal(/passwordMinLength\s*=\s*\d/.test(source), false);
   assert.ok(source.includes('validatePasswordChange('));
-  assert.ok(source.includes('min: PASSWORD_MIN_LENGTH'));
+  // One new-password field with a show toggle: no confirmation, no rule line, no temporary-password banner.
+  assert.equal(source.includes('confirm-password'), false);
+  assert.equal(source.includes('change-password-rule'), false);
+  assert.equal(source.includes('You are using a temporary password'), false);
 });

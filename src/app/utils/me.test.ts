@@ -9,17 +9,9 @@ import {
   formatMonthYear,
   formatRaceTime,
   joinLabels,
-  markGenderAsked,
   normalizeGender,
   runnerSectionTitle,
-  shouldAskGender,
-  wasGenderAsked,
 } from './me.ts';
-
-function memoryStorage() {
-  const data = new Map<string, string>();
-  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
-}
 
 test('the runner section title follows the gender, with a neutral fallback', () => {
   i18n.setLang('he');
@@ -98,23 +90,6 @@ test('joinLabels writes a list the Hebrew way', () => {
   } finally {
     i18n.setLang('en');
   }
-});
-
-test('the gender question: athletes only, only when the server supports it and has no answer, once', () => {
-  const storage = memoryStorage();
-  assert.equal(shouldAskGender({ role: 'athlete', gender: '' }, storage, 'a@x.com'), true);
-  assert.equal(shouldAskGender({ role: 'Athlete', gender: null }, storage, 'a@x.com'), true);
-  // An older backend does not return the field: asking would lose the answer.
-  assert.equal(shouldAskGender({ role: 'athlete' }, storage, 'a@x.com'), false);
-  assert.equal(shouldAskGender({ role: 'athlete', gender: 'female' }, storage, 'a@x.com'), false);
-  assert.equal(shouldAskGender({ role: 'coach', gender: '' }, storage, 'a@x.com'), false);
-  assert.equal(shouldAskGender(null, storage, 'a@x.com'), false);
-  assert.equal(wasGenderAsked('a@x.com', storage), false);
-  markGenderAsked('a@x.com', storage);
-  assert.equal(wasGenderAsked('a@x.com', storage), true);
-  assert.equal(shouldAskGender({ role: 'athlete', gender: '' }, storage, 'a@x.com'), false);
-  // Another person on the same device is still asked.
-  assert.equal(shouldAskGender({ role: 'athlete', gender: '' }, storage, 'b@x.com'), true);
 });
 
 test('compactPace drops the unit and the leading zero and keeps a range readable', () => {

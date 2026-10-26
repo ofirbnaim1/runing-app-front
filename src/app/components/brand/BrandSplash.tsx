@@ -4,15 +4,15 @@ import { useAppName } from '../../useAppName';
 import { t } from '../../i18n/i18n.ts';
 import { BrandNameReveal } from './BrandNameReveal';
 
-const SHOW_AFTER_MS = 250;
+const SHOW_AFTER_MS = 180;
 const MIN_VISIBLE_MS = 400;
 const FADE_MS = 250;
 
 type Phase = 'wait' | 'show' | 'finish' | 'leave' | 'done';
 
 /**
- * P3, the boot splash: only while the first session check runs. Never shown when the app is ready within 250ms;
- * once shown it stays at least 400ms, completes the name (200ms at most), then fades out.
+ * P3, the boot splash: only while the first session check runs. Never shown when the app is ready within 180ms;
+ * once shown it stays at least 400ms, completes the stopwatch and name (200ms at most), then fades out.
  */
 export function BrandSplash() {
   const { loading } = useSession();

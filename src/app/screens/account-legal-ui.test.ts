@@ -29,10 +29,10 @@ test('the legal pages are marked as a dated draft and show the contact address a
   const privacy = read('src/app/screens/legal/Privacy.tsx');
   const terms = read('src/app/screens/legal/Terms.tsx');
 
-  assert.match(frame, /export const LEGAL_LAST_UPDATED = '25 Oct 2026';/);
+  assert.match(frame, /export const LEGAL_LAST_UPDATED = '26 Oct 2026';/);
   assert.match(frame, /t\('Last updated \{date\}', \{ date: LEGAL_LAST_UPDATED \}\)/);
   assert.doesNotMatch(frame, /Draft/);
-  assert.match(frame, /export const LEGAL_CONTACT_EMAIL = 'ofir2880@gmail\.com';/);
+  assert.match(frame, /export const LEGAL_CONTACT_EMAIL = 'privacy@coachofir\.com';/);
   assert.match(frame, /className="select-all/);
   for (const page of [privacy, terms]) assert.match(page, /<LegalContactEmail \/>/);
 
@@ -41,11 +41,22 @@ test('the legal pages are marked as a dated draft and show the contact address a
   }
 });
 
-test('Login, You and Connect Garmin link to Terms and Privacy', () => {
-  for (const file of ['src/app/screens/Login.tsx', 'src/app/components/me/MeSections.tsx', 'src/app/screens/ConnectGarmin.tsx']) {
+test('the legal pages clear the iPhone status bar and use the app-wide back control above the title', () => {
+  const frame = read('src/app/screens/legal/LegalPage.tsx');
+
+  assert.match(frame, /pt-\[calc\(24px\+env\(safe-area-inset-top\)\)\]/);
+  assert.match(frame, /<PageBackNavigation[\s\S]*?onBack=/);
+  assert.doesNotMatch(frame, /className="g-btn/);
+});
+
+test('You and the shared auth footer link to Terms and Privacy; Login, Welcome and the Garmin frame use the footer', () => {
+  for (const file of ['src/app/components/auth/AuthFooterLinks.tsx', 'src/app/components/me/MeSections.tsx']) {
     const source = read(file);
     assert.ok(source.includes('to="/terms"'), `${file} links Terms`);
     assert.ok(source.includes('to="/privacy"'), `${file} links Privacy`);
+  }
+  for (const file of ['src/app/screens/Login.tsx', 'src/app/screens/Welcome.tsx', 'src/app/components/auth/GarminScreenFrame.tsx']) {
+    assert.match(read(file), /<AuthFooterLinks\s/, `${file} renders the shared footer`);
   }
 });
 

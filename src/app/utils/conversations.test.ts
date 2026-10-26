@@ -88,3 +88,53 @@ test('C2 wiring: API wrappers, route, top bar link and unread hook follow the ba
   assert.match(screen, /WorkoutThreadSection/);
   assert.doesNotMatch(screen, /<select|rounded-xl border bg-white\/5/);
 });
+
+test('the athlete Messages list shows a photo as a word and marks the athlete own last message', async () => {
+  const { athleteLastMessageText } = await import('./conversations.ts');
+  const message = (preview: string, authorRole: string) => ({ lastMessage: { preview, authorRole } } as unknown as CoachConversationDto);
+  assert.equal(athleteLastMessageText(message('תמונה', 'coach')), '📷 A photo');
+  assert.equal(athleteLastMessageText(message('צילום מסך', 'coach')), '📷 A photo');
+  assert.equal(athleteLastMessageText(message('Nice run', 'coach')), 'Nice run');
+  assert.match(athleteLastMessageText(message('Thanks', 'athlete')), /Thanks/);
+  assert.notEqual(athleteLastMessageText(message('Thanks', 'athlete')), 'Thanks');
+});
+
+test('a chat row shows the time today, Yesterday, then day.month (with the year only in another year)', async () => {
+  const { formatChatTime } = await import('./conversations.ts');
+  const now = new Date(2026, 9, 26, 18, 0);
+  assert.equal(formatChatTime(new Date(2026, 9, 26, 7, 5).toISOString(), now), '07:05');
+  assert.equal(formatChatTime(new Date(2026, 9, 25, 23, 0).toISOString(), now), 'Yesterday');
+  assert.equal(formatChatTime(new Date(2026, 9, 20, 9, 0).toISOString(), now), '20.10');
+  assert.equal(formatChatTime(new Date(2025, 2, 3, 9, 0).toISOString(), now), '3.3.25');
+  assert.equal(formatChatTime('', now), '');
+});
+
+test('the Messages search keeps the workouts whose name has the words', async () => {
+  const { filterConversationsByWorkout } = await import('./conversations.ts');
+  const items = [row({ workoutTitle: 'INTV · 4×(800+1′)' }), row({ workoutTitle: 'EASY · 8K@E' })];
+  assert.equal(filterConversationsByWorkout(items, '').length, 2);
+  assert.deepEqual(filterConversationsByWorkout(items, ' easy ').map((item) => item.workoutTitle), ['EASY · 8K@E']);
+});
+
+test('a conversation opens the athlete run or planned workout, with a way back to Messages', async () => {
+  const { athleteWorkoutRoute } = await import('./conversations.ts');
+  const back = { to: '/messages', label: 'Messages' };
+  assert.equal(athleteWorkoutRoute(row({ kind: 'activity', workoutId: 'a 1' }), back).to, '/workout/a%201');
+  assert.equal(athleteWorkoutRoute(row({ kind: 'assignment', workoutId: 'aw-1' }), back).to, '/workouts/scheduled/aw-1');
+});
+
+test('the athlete Messages screen lists conversations with search, unread counters and a sheet to reply', () => {
+  const screen = readFileSync(new URL('../screens/Messages.tsx', import.meta.url), 'utf8');
+  assert.match(screen, /fetchAthleteConversations\(athleteEmail, LIST_LIMIT\)/);
+  assert.match(screen, /filterConversationsByWorkout\(sorted, query\)/);
+  assert.match(screen, /<WorkoutThreadSection[\s\S]*embedded/);
+  assert.match(screen, /announceConversationsChanged\(\)/);
+  const routes = readFileSync(new URL('../routes.tsx', import.meta.url), 'utf8');
+  assert.match(routes, /\/messages/);
+});
+
+test('the Messages tab counts messages, and a thread without a count still counts as one', async () => {
+  const { countUnreadMessages } = await import('./conversations.ts');
+  assert.equal(countUnreadMessages([]), 0);
+  assert.equal(countUnreadMessages([{ unreadCount: 3 }, { unreadCount: 0 }, { unreadCount: 2 }]), 6);
+});

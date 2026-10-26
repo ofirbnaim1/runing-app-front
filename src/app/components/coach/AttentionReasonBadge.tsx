@@ -1,5 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import {
+  ArrowRightLeft,
   CalendarMinus,
   CalendarPlus,
   CalendarX,
@@ -35,6 +36,7 @@ const REASON_ICONS: Record<string, LucideIcon> = {
   low_compliance: Target,
   garmin_reconnect: Unplug,
   no_recent_run: Clock,
+  app_moved: ArrowRightLeft,
 };
 
 export function AttentionReasonIcon({ reason, className }: { reason: string; className?: string }) {

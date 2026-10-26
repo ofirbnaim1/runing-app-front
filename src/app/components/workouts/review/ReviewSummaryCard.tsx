@@ -3,7 +3,8 @@
 // "main segment", and a progression run shows "progression" instead of "consistency".
 // v4 (2026-10-19): the reps count lives only in the sentence; its fact gives way to average HR and pace, and the
 // progression pillar is gone (the sentence already says it).
-import type { ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
+import { Info } from 'lucide-react';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary';
 import { buildReviewSentence, mainSegmentBadge, paceClock, pillarTone, reviewGrade, type ReviewPillars, type ReviewTone } from '../../../utils/workoutReview';
 import { formatDistanceValue, formatDuration } from '../../../utils/formatters';
@@ -32,6 +33,8 @@ type Props = {
 };
 
 export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm, planned, actualSeconds, avgHr, maxHr, avgPaceSeconds }: Props) {
+  const [scoreInfoOpen, setScoreInfoOpen] = useState(false);
+  const scoreInfoId = useId();
   const grade = reviewGrade(score);
   const progression = pillars.progression ?? null;
   const badge = mainSegmentBadge(blocks, progression != null);
@@ -56,7 +59,7 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
             strokeWidth={7}
             tone={grade?.tone === 'good' ? 'good' : grade?.tone === 'partial' ? 'partial' : 'missed'}
             label={String(rounded)}
-            sub={t('of 100')}
+            sub={t('Workout score')}
             ariaLabel={t('Score {score} of 100', { score: rounded })}
           />
         ) : null}
@@ -64,7 +67,15 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
           <div className="flex flex-wrap items-center gap-1.5">
             {grade ? <ToneBadge tone={grade.tone}>{grade.word}</ToneBadge> : null}
             {badge ? <ToneBadge tone="neutral"><bdi>{badge}</bdi></ToneBadge> : null}
+            {rounded != null ? (
+              <InfoButton name={t('Workout score')} open={scoreInfoOpen} controls={scoreInfoId} onToggle={() => setScoreInfoOpen((current) => !current)} testId="score-info" />
+            ) : null}
           </div>
+          {scoreInfoOpen ? (
+            <p id={scoreInfoId} className="t-caption m-0 leading-relaxed text-g-muted" data-testid="score-info-text">
+              {t('A score from 0 to 100 for how well the run matched the plan: pace accuracy 50%, completion 30%, consistency 20%.')}
+            </p>
+          ) : null}
           {sentence ? <p className="m-0 text-base leading-relaxed text-g-text-2" data-testid="review-sentence">{sentence}</p> : null}
         </div>
       </div>
@@ -82,22 +93,34 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
         ))}
       </dl>
       <div className="flex flex-col gap-2.5" data-testid="review-pillars">
-        <Pillar label={t('Pace accuracy')} value={pillars.pace} />
-        <Pillar label={t('Completion')} value={pillars.completion} />
+        <Pillar label={t('Pace accuracy')} value={pillars.pace} info={t('How close you ran to the target pace in each segment. Inside the range is full marks; the further off, the lower.')} />
+        <Pillar label={t('Completion')} value={pillars.completion} info={t('How much of the planned segments you ran, by their time or distance.')} />
         {progression ? null : (
-          <Pillar label={t('Consistency')} value={pillars.consistency} display={pillars.consistencySeconds != null ? `±${pillars.consistencySeconds}″` : undefined} />
+          <Pillar
+            label={t('Consistency')}
+            value={pillars.consistency}
+            display={pillars.consistencySeconds != null ? `±${pillars.consistencySeconds}″` : undefined}
+            info={t('How even your reps were. ±5″ means the fastest and slowest reps were 10 seconds per km apart. Smaller is better.')}
+          />
         )}
       </div>
     </GlassCard>
   );
 }
 
-function Pillar({ label, value, display }: { label: string; value: number | null; display?: string }) {
+// A small "i" next to the label opens one short line under the bar: what the measure means, in plain words.
+function Pillar({ label, value, display, info }: { label: string; value: number | null; display?: string; info: string }) {
+  const [open, setOpen] = useState(false);
+  const infoId = useId();
   if (value == null) return null;
   const tone = pillarTone(value);
   return (
+    <div className="flex flex-col gap-1">
     <div className="grid grid-cols-[minmax(0,7.5rem)_1fr_auto] items-center gap-3">
-      <span className="t-small text-g-text-2">{label}</span>
+      <span className="t-small inline-flex min-w-0 items-center gap-1 text-g-text-2">
+        <span className="truncate">{label}</span>
+        <InfoButton name={label} open={open} controls={infoId} onToggle={() => setOpen((current) => !current)} testId="pillar-info" />
+      </span>
       <span className="h-2 overflow-hidden rounded-full bg-[var(--g-hair)]" aria-hidden="true">
         <span className="block h-full rounded-full" style={{ width: `${Math.max(2, Math.min(100, value))}%`, background: PILLAR_FILL[tone] }} />
       </span>
@@ -105,5 +128,24 @@ function Pillar({ label, value, display }: { label: string; value: number | null
         <bdi dir="ltr">{display ?? Math.round(value)}</bdi>
       </span>
     </div>
+    {open ? <p id={infoId} className="t-caption m-0 leading-relaxed text-g-muted" data-testid="pillar-info-text">{info}</p> : null}
+    </div>
+  );
+}
+
+// The small "i": opens (and closes) one plain line explaining the number next to it.
+function InfoButton({ name, open, controls, onToggle, testId }: { name: string; open: boolean; controls: string; onToggle: () => void; testId: string }) {
+  return (
+    <button
+      type="button"
+      className="-m-2.5 inline-flex shrink-0 items-center justify-center rounded-full p-2.5 text-g-muted transition-colors hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
+      aria-label={t('What is {name}?', { name })}
+      aria-expanded={open}
+      aria-controls={controls}
+      onClick={onToggle}
+      data-testid={testId}
+    >
+      <Info aria-hidden="true" className="h-3.5 w-3.5" />
+    </button>
   );
 }

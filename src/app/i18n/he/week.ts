@@ -18,6 +18,7 @@ export const weekHe: Dictionary = {
 
   // Hero
   'Nothing planned yet': 'עדיין לא תוכנן כלום',
+  'No workouts set for this week yet. When your coach sends them, they show up here.': 'עוד לא נקבעו אימונים לשבוע הזה. כשהמאמן ישלח, הם יופיעו כאן.',
   'A look at the week ahead': 'הצצה לשבוע שמגיע',
   'You finished the whole week. Well done!': 'סיימת את כל השבוע. כל הכבוד!',
   '{done} of {total} workouts done': '{done} מתוך {total} אימונים כבר מאחוריך',
@@ -53,8 +54,7 @@ export const weekHe: Dictionary = {
   'Fitness, training load and heart-rate zones are shown on the athlete account.': 'כושר, עומס ואזורי דופק מוצגים בחשבון של הספורטאי עצמו.',
   'Training load (TRIMP) combines how long you ran with how high your heart rate was: the higher the number, the harder the week.': 'עומס (TRIMP) משלב כמה זמן רצת ועד כמה גבוה היה הדופק: ככל שהמספר גבוה יותר, השבוע היה מאומץ יותר.',
   'Could not load your weeks': 'לא הצלחנו לטעון את השבועות שלך',
-  'No weeks to show yet': 'עוד אין שבועות להצגה',
-  'Your weekly progress appears here after your first run.': 'ההתקדמות השבועית שלך תופיע כאן אחרי הריצה הראשונה.',
+  'The chart fills in after your first run': 'הגרף יתמלא אחרי הריצה הראשונה',
   'The week': 'השבוע',
   'Planned vs done': 'מתוכנן מול בוצע',
   'Weeks shown': 'מספר שבועות בגרף',
