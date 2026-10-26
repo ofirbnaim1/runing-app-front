@@ -41,3 +41,8 @@ test('a family card is one button: its structure bar is still (spans), never a b
   const bar = read('src/app/components/planning/WorkoutStructureBar.tsx');
   assert.match(bar, /if \(still\) \{\s*return \(\s*<span key=\{segment\.key\}/);
 });
+
+test('the desktop builder\'s save bar sits on the dialog edge: nothing scrolls by underneath it', () => {
+  const dialog = read('src/app/components/planning/WorkoutBuilderDialog.tsx');
+  assert.match(dialog, /className="sticky -bottom-4 z-10 -mx-4 -mb-4 sm:-bottom-6 /);
+});
