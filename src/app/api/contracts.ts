@@ -1229,6 +1229,8 @@ export interface WorkoutThreadUnreadItemDto {
   /** assignedWorkoutId for `assignment`, activityId for `activity`. */
   id: string;
   lastCommentAt: string;
+  /** Unread messages in the thread (at least 1); filled for the athlete only. */
+  unreadCount?: number;
 }
 
 /** GET /api/workout-threads/unread?athleteEmail= */

@@ -1,6 +1,6 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { CoachMessageRow } from '../components/home/CoachMessageRow';
+import { CoachInboxButton } from '../components/home/CoachInboxButton';
 import { HomeWeekStrip } from '../components/home/HomeWeekStrip';
 import { NearestGoalCard } from '../components/home/NearestGoalCard';
 import { RecentRunsCard } from '../components/home/RecentRunsCard';
@@ -85,7 +85,7 @@ function formatRelativeWorkoutDate(value: string) {
 /**
  * Athlete Home answers two questions, top to bottom: what do I do today, and how is my week.
  * Garmin bar (only when disconnected), the Today card (before run / after run / rest / unplanned / no
- * plan), the 7-day strip with one progress line, a coach message row (only when unread), the last 3
+ * plan), the 7-day strip with one progress line, the coach's messages behind the message icon at the top (with an unread count), the last 3
  * runs. The nearest goal gets a small countdown card; all goals live on the Me screen. Desktop: two columns 2:1, the whole screen in one view.
  */
 export function Home() {
@@ -272,7 +272,15 @@ export function Home() {
       title: (item.kind === 'assignment'
         ? athleteWorkouts.find((workout) => workout.assignedWorkoutId === item.id)?.title
         : dashboard.recentWorkouts.find((workout) => workout.activityId === item.id)?.workoutName) || t('A workout'),
+      count: item.unreadCount ?? 1,
     }));
+  const openCoachMessage = (key: string) => {
+    const item = unreadThreads.find((entry) => entry.threadKey === key);
+    if (!item) return;
+    navigate(item.kind === 'assignment' ? `/workouts/scheduled/${item.id}` : `/workout/${item.id}`, {
+      state: withBackNavigation({ source: 'dashboard' }, { to: '/', label: t('Home') }),
+    });
+  };
 
   const openActivity = (workout: WorkoutSummaryListItemDto, focusPlannedVsActual = false) => {
     navigate(`/workout/${workout.activityId}`, {
@@ -342,9 +350,12 @@ export function Home() {
         eyebrow={formatHomeDate(new Date())}
         title={buildGreeting(new Date(), firstName)}
         actions={(
-          <Link to="/me" className="rounded-full lg:hidden" aria-label={t('Open profile')}>
-            <GlassAvatar name={userDisplayName} email={authContext?.user?.email} imageUrl={userProfileImageUrl} />
-          </Link>
+          <div className="flex items-center gap-1">
+            {isAthlete ? <CoachInboxButton items={coachMessages} onOpen={openCoachMessage} /> : null}
+            <Link to="/me" className="rounded-full lg:hidden" aria-label={t('Open profile')}>
+              <GlassAvatar name={userDisplayName} email={authContext?.user?.email} imageUrl={userProfileImageUrl} />
+            </Link>
+          </div>
         )}
       />
 
@@ -419,17 +430,6 @@ export function Home() {
         <div className="contents lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
           <NearestGoalCard className="order-2" />
           <HomeWeekStrip className="order-3" days={weekStrip} progress={weekProgress} />
-          <CoachMessageRow
-            className="order-4"
-            items={coachMessages}
-            onOpen={(key) => {
-              const item = unreadThreads.find((entry) => entry.threadKey === key);
-              if (!item) return;
-              navigate(item.kind === 'assignment' ? `/workouts/scheduled/${item.id}` : `/workout/${item.id}`, {
-                state: withBackNavigation({ source: 'dashboard' }, { to: '/', label: t('Home') }),
-              });
-            }}
-          />
         </div>
 
         <RecentRunsCard
