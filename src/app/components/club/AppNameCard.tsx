@@ -8,7 +8,7 @@ import { CollapsibleCard } from '../glass';
 import { BrandNameReveal } from '../brand/BrandNameReveal';
 import { t } from '../../i18n/i18n.ts';
 
-/** Club owner setting: the app's name, written by the runner on the opening screen and shown in the title. */
+/** Club owner setting: the app's name, revealed under the stopwatch on the opening screen and shown in the title. */
 export function AppNameCard() {
   const current = useAppName();
   const [saved, setSaved] = useState(current);
@@ -50,7 +50,7 @@ export function AppNameCard() {
 
   return (
     <CollapsibleCard cardId="settings-app-name" storageId="settings.appName" title={t('App name')} forceOpen={message?.kind === 'error'}>
-      <p className="g-small g-sub m-0 leading-relaxed">{t('Everyone in the club sees this name: the runner writes it on the opening screen, and it is the title of the app.')}</p>
+      <p className="g-small g-sub m-0 leading-relaxed">{t('Everyone in the club sees this name: it appears under the stopwatch on the opening screen, and it is the title of the app.')}</p>
       <div className="flex min-h-24 items-center justify-center rounded-g-md border border-g-hair px-3 py-4" data-testid="app-name-preview">
         <BrandNameReveal name={preview} loop className="w-full max-w-[16rem]" />
       </div>

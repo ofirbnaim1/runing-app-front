@@ -1,21 +1,15 @@
-import { TrendingUp } from 'lucide-react';
 import { Link } from 'react-router';
 import { cn } from '../ui/utils';
 import { useAppName } from '../../useAppName';
 import { t } from '../../i18n/i18n.ts';
+import { ClubMark } from '../brand/ClubMark';
 
 /** The app logo mark + wordmark used on the signed-out and Garmin screens. */
 export function AuthBrand({ to, className }: { to?: string; className?: string }) {
   const name = useAppName();
   const content = (
     <>
-      <span
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-[var(--g-on-accent)]"
-        style={{ background: 'var(--g-grad)', boxShadow: 'var(--g-glow)' }}
-        aria-hidden="true"
-      >
-        <TrendingUp className="h-5 w-5" strokeWidth={2.4} />
-      </span>
+      <span className="w-12 shrink-0" aria-hidden="true"><ClubMark /></span>
       <span className="text-xl font-semibold tracking-tight text-g-text">{name}</span>
     </>
   );

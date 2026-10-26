@@ -124,23 +124,6 @@ input[data-date-input='true']::-webkit-date-and-time-value,
   overflow-x: hidden;
 }
 
-/* The boot splash runner (RunnerFigure in BrandRunner.tsx), drawn by BrandNameReveal as it writes the app name.
-   Faces right; mirrored in RTL so he runs toward the reading direction. */
-.rc-fig { overflow: visible; filter: drop-shadow(0 0 5px rgba(227, 160, 255, 0.55)); }
-.rc-fig * { transform-box: view-box; }
-.rc-fig line { stroke: var(--g-accent-soft); stroke-width: 4.2; stroke-linecap: round; fill: none; }
-.rc-fig .rc-head { fill: var(--g-accent-soft); }
-.rc-fig .rc-back line { stroke: var(--g-accent-strong); opacity: 0.75; }
-.rc-fig .rc-body { animation: rc-bob 0.32s ease-in-out infinite alternate; }
-.rc-fig .rc-thigh { transform-origin: 18px 32px; animation: rc-thigh 0.64s linear infinite; }
-.rc-fig .rc-shin { transform-origin: 18px 43px; animation: rc-shin 0.64s linear infinite; }
-.rc-fig .rc-arm { transform-origin: 22px 16px; animation: rc-arm 0.64s linear infinite; }
-.rc-fig .rc-back .rc-thigh, .rc-fig .rc-back .rc-shin, .rc-fig .rc-back .rc-arm { animation-delay: -0.32s; }
-@keyframes rc-bob { from { transform: translateY(0); } to { transform: translateY(-2.5px); } }
-@keyframes rc-thigh { 0% { transform: rotate(-42deg); } 50% { transform: rotate(30deg); } 100% { transform: rotate(-42deg); } }
-@keyframes rc-shin { 0% { transform: rotate(15deg); } 20% { transform: rotate(25deg); } 50% { transform: rotate(95deg); } 70% { transform: rotate(110deg); } 85% { transform: rotate(40deg); } 100% { transform: rotate(15deg); } }
-@keyframes rc-arm { 0% { transform: rotate(38deg); } 50% { transform: rotate(-38deg); } 100% { transform: rotate(38deg); } }
-
 /* Loading skeletons appear only after 250ms, so a fast load never flashes one. */
 .rc-delayed { opacity: 0; animation: rc-appear 0.2s ease-out 0.25s forwards; }
 @keyframes rc-appear { to { opacity: 1; } }
@@ -158,22 +141,21 @@ input[data-date-input='true']::-webkit-date-and-time-value,
 }
 @keyframes rc-topbar { from { inset-inline-start: -40%; } to { inset-inline-start: 100%; } }
 
-/* N1 boot splash: the runner writes the app name (BrandSplash.tsx). */
+/* Boot splash: the glass stopwatch fills while the app name is revealed under it (BrandSplash.tsx). */
 .rc-splash {
   position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
   padding: 0 1rem; background: var(--g-bg); transition: opacity 0.25s ease-out;
 }
 .rc-splash[data-leaving='true'] { opacity: 0; pointer-events: none; }
-.rc-reveal { display: block; width: min(20rem, 82vw); height: auto; overflow: visible; }
+.rc-reveal { display: grid; justify-items: center; gap: 0.9rem; width: min(20rem, 82vw); }
+.rc-reveal-mark { width: clamp(3.25rem, 30%, 6rem); will-change: transform, opacity; }
+.rc-reveal-name {
+  max-width: 100%; font: 600 1.2rem/1.2 var(--g-font); letter-spacing: -0.01em; color: var(--g-text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rc-mark { display: block; width: 100%; height: auto; overflow: visible; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rc-fig * { animation: none !important; }
-  .rc-fig .rc-front .rc-thigh { transform: rotate(-40deg); }
-  .rc-fig .rc-back .rc-thigh { transform: rotate(30deg); }
-  .rc-fig .rc-front .rc-shin { transform: rotate(15deg); }
-  .rc-fig .rc-back .rc-shin { transform: rotate(95deg); }
-  .rc-fig .rc-front .rc-arm { transform: rotate(38deg); }
-  .rc-fig .rc-back .rc-arm { transform: rotate(-38deg); }
   .rc-topbar::before { animation: none; inset-inline-start: 0; width: 100%; opacity: 0.6; }
 }
 
