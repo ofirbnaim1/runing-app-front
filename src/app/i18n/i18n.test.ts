@@ -58,7 +58,7 @@ test('setLang persists, notifies, and survives a storage that throws', () => {
   delete g.localStorage;
 });
 
-test('a ?lang= link picks the language for that page load, ahead of the saved choice, without saving it', async () => {
+test('a ?lang= link or a direct legal page load picks the language for that load, ahead of the saved choice, without saving it', async () => {
   const store = new Map<string, string>([[LANG_STORAGE_KEY, 'he']]);
   const h = globalThis as unknown as { location?: unknown };
   g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
@@ -70,6 +70,16 @@ test('a ?lang= link picks the language for that page load, ahead of the saved ch
     h.location = { search: '?lang=xx' };
     const ignored = await import('./i18n.ts?url-lang-invalid');
     assert.equal(ignored.getLang(), 'he');
+    h.location = { search: '', pathname: '/privacy' };
+    const legal = await import('./i18n.ts?legal-direct');
+    assert.equal(legal.getLang(), 'en');
+    h.location = { search: '?lang=he', pathname: '/terms/' };
+    const legalHebrew = await import('./i18n.ts?legal-hebrew');
+    assert.equal(legalHebrew.getLang(), 'he');
+    h.location = { search: '', pathname: '/home' };
+    const app = await import('./i18n.ts?app-page');
+    assert.equal(app.getLang(), 'he');
+    assert.equal(store.get(LANG_STORAGE_KEY), 'he');
   } finally {
     delete h.location;
     delete g.localStorage;

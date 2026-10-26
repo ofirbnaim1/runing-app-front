@@ -33,13 +33,18 @@ function readStoredLang(): Lang | null {
   }
 }
 
-// A shared link can pick the language with ?lang=en / ?lang=he (e.g. the privacy policy for a
-// Garmin reviewer). It applies to this page load only and is not saved as the visitor's choice.
-function readUrlLang(): Lang | null {
+const LEGAL_PATHS = new Set(['/privacy', '/terms']);
+
+// The page load's own language, never saved as the visitor's choice. A ?lang=en / ?lang=he link picks
+// it. The public legal pages, opened directly (e.g. by a Garmin reviewer), open in English; reached
+// from inside the app they keep the app language, since in-app navigation does not reload.
+function readPageLoadLang(): Lang | null {
   try {
-    const search = (globalThis as { location?: { search?: string } }).location?.search ?? '';
-    const value = new URLSearchParams(search).get('lang');
-    return isLang(value) ? value : null;
+    const location = (globalThis as { location?: { search?: string; pathname?: string } }).location;
+    const value = new URLSearchParams(location?.search ?? '').get('lang');
+    if (isLang(value)) return value;
+    const path = (location?.pathname ?? '').replace(/\/+$/, '');
+    return LEGAL_PATHS.has(path) ? 'en' : null;
   } catch {
     return null;
   }
@@ -47,7 +52,7 @@ function readUrlLang(): Lang | null {
 
 function initialLang(): Lang {
   const override = (globalThis as { __RC_DEFAULT_LANG__?: unknown }).__RC_DEFAULT_LANG__;
-  return readUrlLang() ?? readStoredLang() ?? (isLang(override) ? override : DEFAULT_LANG);
+  return readPageLoadLang() ?? readStoredLang() ?? (isLang(override) ? override : DEFAULT_LANG);
 }
 
 let currentLang: Lang = initialLang();
