@@ -225,7 +225,7 @@ export function ScheduledWorkoutDetails() {
 
   if (!athleteEmail) {
     return (
-      <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-4 pb-6 lg:p-0">
+      <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pb-6 lg:p-0">
         <PageBackNavigation
           fallback={backFallback}
           allowedOrigins={BACK_ORIGINS}
@@ -243,7 +243,7 @@ export function ScheduledWorkoutDetails() {
 
   if (error || !workout) {
     return (
-      <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-4 pb-6 lg:p-0">
+      <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pb-6 lg:p-0">
         <PageBackNavigation
           fallback={backFallback}
           allowedOrigins={BACK_ORIGINS}
@@ -289,7 +289,7 @@ export function ScheduledWorkoutDetails() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col g-page-stack px-4 pt-safe pt-4 pb-8 lg:p-0" data-screen="scheduled-workout">
+    <div className="flex min-w-0 flex-col g-page-stack px-4 pt-safe pb-8 lg:p-0" data-screen="scheduled-workout">
       <PageHeader
         leading={(
           <PageBackNavigation

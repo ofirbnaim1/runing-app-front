@@ -264,7 +264,7 @@ export function TrainingCalendar() {
 
   if (!athleteEmail || !isAthlete) {
     return (
-      <div className="flex min-w-0 flex-col px-4 pt-safe pt-8 pb-8 lg:p-0">
+      <div className="flex min-w-0 flex-col px-4 pt-safe pb-8 lg:p-0">
         <GlassEmptyState
           title={t('Calendar is available for athlete accounts')}
           description={t('Open this tab from an athlete session to view the training calendar.')}
@@ -281,7 +281,7 @@ export function TrainingCalendar() {
   const showSummaries = !loading && !error;
 
   return (
-    <div className="g-page-stack flex min-w-0 flex-col px-4 pt-safe pt-6 pb-8 lg:p-0" data-screen="training-calendar">
+    <div className="g-page-stack flex min-w-0 flex-col px-4 pt-safe pb-8 lg:p-0" data-screen="training-calendar">
       <PageHeader title={t('Workouts')} />
 
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3" data-testid="calendar-controls">

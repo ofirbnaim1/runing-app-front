@@ -193,7 +193,7 @@ export function Me() {
   );
 
   return (
-    <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-24 pt-safe pt-6 lg:px-0 lg:pb-0 lg:pt-0">
+    <div className="g-page-stack flex w-full min-w-0 flex-col px-4 pb-24 pt-safe lg:px-0 lg:pb-0 lg:pt-0">
       <PageHeader title={t('You')} subtitle={t('My details, goals and settings')} />
 
       {notice ? (

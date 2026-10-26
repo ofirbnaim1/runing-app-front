@@ -464,7 +464,7 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
 
   if (!athleteEmail) {
     return (
-      <div className="app-screen px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:px-0 lg:pt-0">
+      <div className="app-screen px-4 pt-safe lg:px-0 lg:pt-0">
         <GlassEmptyState title={t('Missing athlete context')} description={t('Sign in again before loading your workout library.')} className="mx-auto max-w-md" />
       </div>
     );
@@ -658,7 +658,7 @@ export function Workouts({ embedded = false }: WorkoutsProps = {}) {
     <div
       className={embedded
         ? 'flex min-w-0 flex-col gap-[var(--g-space-section)]'
-        : 'app-screen g-page-stack flex min-w-0 flex-col px-4 pb-6 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:px-0 lg:pb-2 lg:pt-0'}
+        : 'app-screen g-page-stack flex min-w-0 flex-col px-4 pb-6 pt-safe lg:px-0 lg:pb-2 lg:pt-0'}
       data-testid={embedded ? 'workouts-history' : undefined}
     >
       {embedded ? null : <PageHeader title={t('Workouts')} />}

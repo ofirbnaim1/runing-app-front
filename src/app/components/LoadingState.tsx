@@ -34,7 +34,7 @@ export function LoadingState({
   return (
     <div
       className={cn(
-        "rc-delayed fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] top-0 z-20 lg:bottom-0 overflow-hidden px-4 pt-[calc(env(safe-area-inset-top)+1.5rem)] lg:pt-8",
+        "rc-delayed fixed inset-x-0 bottom-[calc(5rem+env(safe-area-inset-bottom))] top-0 z-20 lg:bottom-0 overflow-hidden px-4 pt-[calc(env(safe-area-inset-top)+1rem)] lg:pt-8",
         className,
       )}
       aria-live="polite"

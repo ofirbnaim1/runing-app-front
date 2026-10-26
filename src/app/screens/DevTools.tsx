@@ -25,7 +25,7 @@ export function DevTools() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pt-8 pb-8 lg:p-0">
+    <div className="flex min-w-0 flex-col gap-4 px-4 pt-safe pb-8 lg:p-0">
       <div className="mx-auto flex w-full max-w-md flex-col gap-4">
         <PageHeader title="Dev Tools" subtitle="Testing utilities for authentication flow" />
 

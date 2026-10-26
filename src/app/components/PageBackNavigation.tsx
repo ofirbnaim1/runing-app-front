@@ -36,13 +36,15 @@ export function PageBackNavigation({ fallback, allowedOrigins = [], className = 
     navigate(action.to);
   };
 
+  // -ms-3 puts the arrow on the content edge (under the title's first letter) while the 44px tap area and the
+  // hover pill keep their padding; -my-1 lets the title sit close below without shrinking that tap area.
   return (
     <button
       type="button"
       aria-label={accessibleLabel}
       title={accessibleLabel}
       onClick={goBack}
-      className={`inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-g-text-2 transition-colors hover:bg-white/[0.06] hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)] ${className}`}
+      className={`-my-1 -ms-3 inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-g-text-2 transition-colors hover:bg-white/[0.06] hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)] ${className}`}
     >
       <ArrowLeft aria-hidden="true" className="h-4 w-4 shrink-0 rtl:rotate-180" />
       <span className="sm:hidden">{t('Back')}</span>

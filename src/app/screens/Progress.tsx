@@ -136,7 +136,7 @@ export function Progress() {
   }
 
   return (
-    <div className="g-page-stack flex min-w-0 flex-col px-4 pt-safe pt-6 pb-8 lg:p-0" data-screen="progress">
+    <div className="g-page-stack flex min-w-0 flex-col px-4 pt-safe pb-8 lg:p-0" data-screen="progress">
       <PageHeader title={t('Progress')} />
       <SegmentedControl
         options={PERIOD_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
