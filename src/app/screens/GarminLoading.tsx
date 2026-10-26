@@ -1,11 +1,11 @@
 import { Loader2, Shield, AlertCircle } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScreenFrame';
+import { GarminScreenFrame, GarminStateIcon, GarminVerifying } from '../components/auth/GarminScreenFrame';
 import { toApiError } from '../api/client';
 import { fetchGarminConnectionStatus } from '../api/runcompare';
 import type { GarminConnectionStatusDto } from '../api/contracts';
-import { LoadingState } from '../components/LoadingState';
+
 import { GlassCard } from '../components/glass';
 import { useSession } from '../session-provider';
 import { appName } from '../brand';
@@ -95,7 +95,7 @@ export function GarminLoading() {
   }, [athleteEmail, attempt, navigate, sessionLoading, updateGarminStatus]);
 
   if (sessionLoading) {
-    return <LoadingState />;
+    return <GarminVerifying />;
   }
 
   if (!athleteEmail) {

@@ -1,14 +1,13 @@
-import { CheckCircle2, Activity, TrendingUp, Sparkles, ChevronRight } from 'lucide-react';
-import { Link, useNavigate } from 'react-router';
-import { GarminScreenFrame, GarminStateIcon } from '../components/auth/GarminScreenFrame';
+import { CheckCircle2, ChevronRight } from 'lucide-react';
+import { useNavigate } from 'react-router';
+import { GarminScreenFrame, GarminStateIcon, GarminVerifying } from '../components/auth/GarminScreenFrame';
 import { useEffect, useRef, useState } from 'react';
 import { GarminSyncProgress } from '../components/auth/GarminSyncProgress';
 import { fetchGarminConnectionStatus } from '../api/runcompare';
 import type { GarminConnectionStatusDto } from '../api/contracts';
 import { toApiError } from '../api/client';
-import { LoadingState } from '../components/LoadingState';
+
 import { GlassCard } from '../components/glass';
-import { PushNotificationsCard } from '../components/PushNotificationsCard';
 import { useSession } from '../session-provider';
 import { t } from '../i18n/i18n.ts';
 import { GARMIN_SYNC_POLL_INTERVAL_MS, isGarminInitialSyncRunning, resolveGarminSyncPhase } from '../utils/garminSyncState';
@@ -105,14 +104,8 @@ export function GarminSuccess() {
   };
 
   if (sessionLoading || loading || !status) {
-    return <LoadingState />;
+    return <GarminVerifying />;
   }
-
-  const features = [
-    { title: t('Workout analysis'), body: t('New completed workouts will be available for details and comparisons.'), icon: Activity, color: 'var(--g-actual)' },
-    { title: t('Progress tracking'), body: t('Your synced runs appear on Home and in Workouts.'), icon: TrendingUp, color: 'var(--g-planned)' },
-    { title: t('Automatic sync'), body: t('New runs from your Garmin watch sync automatically.'), icon: Sparkles, color: 'var(--g-partial)' },
-  ];
 
   return (
     <GarminScreenFrame step={3}>
@@ -127,37 +120,19 @@ export function GarminSuccess() {
           <div className="flex flex-col gap-2">
             <h1 id="garmin-success-title" className="g-h1">{t('Garmin connected')}</h1>
             <p className="g-sub m-0 leading-relaxed">
-              {t('Your Garmin account is linked. New workouts sent to your Garmin and completed activities from now on will appear in the app.')}
+              {t('From today, every new run shows up here on its own.')}
             </p>
           </div>
         </div>
 
         <GarminSyncProgress phase={syncPhase} />
 
-        <ul className="m-0 flex list-none flex-col gap-2.5 p-0 [@media(max-height:760px)]:hidden">
-          {features.map(({ title, body, icon: Icon, color }) => (
-            <li key={title} className="g-tile flex min-w-0 items-start gap-3 p-4">
-              <Icon className="mt-0.5 h-4 w-4 shrink-0" style={{ color }} aria-hidden="true" />
-              <div className="min-w-0">
-                <h2 className="g-h3 m-0">{title}</h2>
-                <p className="g-small g-muted m-0 mt-1">{body}</p>
-              </div>
-            </li>
-          ))}
-        </ul>
 
         <button type="button" onClick={handleStart} className="g-btn g-btn-accent g-btn-block h-[52px] text-[15px]">
-          {t('Continue to dashboard')}
+          {t('Continue to Home')}
           <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
         </button>
 
-        <PushNotificationsCard audience="athlete" collapsible />
-
-        <p className="t-small g-muted m-0 text-center" role="status">
-          {t('Connection confirmed.')}{' '}
-          {t('You can disconnect any time from')}{' '}
-          <Link to="/profile" className="g-link">{t('You · Connections')}</Link>.
-        </p>
       </GlassCard>
     </GarminScreenFrame>
   );

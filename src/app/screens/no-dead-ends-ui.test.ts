@@ -156,10 +156,9 @@ test('Connect Garmin keeps a connected athlete on the screen to reconnect when W
 test('Connect Garmin lists sending the coach\'s workouts to the watch as a permission to keep on', () => {
   const connect = read('src/app/screens/ConnectGarmin.tsx');
 
-  assert.match(connect, /\{ label: tk\("Your coach's workouts, sent to your watch"\), hint: tk\("Keep 'Workout import' turned on so they arrive\."\) \}/);
-  assert.match(connect, /\{hint \? <span className="t-caption g-muted">\{t\(hint\)\}<\/span> : null\}/);
-  // The Workout import reminder is also visible without opening the permissions list.
-  assert.match(connect, /hint: tk\("Keep 'Workout import' turned on so they arrive\."\), tone: 'plan'/);
+  // The toggles to keep on are listed on the screen itself, Workout import highlighted.
+  assert.match(connect, /\{ name: 'Workout import', hint: tk\('Workouts for your watch'\), key: true \}/);
+  assert.match(connect, /t\('On the Garmin page, keep all of these checked'\)/);
 });
 
 test('/welcome is the signed-out landing page, linked from the Login logo; "/" still goes to sign-in', () => {

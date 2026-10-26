@@ -25,6 +25,8 @@ export const meHe: Dictionary = {
   'A personal best with its date is the input. Your threshold pace and training paces are worked out from it.': 'שיא אישי עם תאריך הוא הקלט. קצב הסף וקצבי האימון נגזרים ממנו.',
   'Personal bests with a date are the input. The threshold pace and training paces are worked out from them.': 'שיאים עם תאריך הם הקלט. קצב הסף וקצבי האימון נגזרים מהם.',
   'No date': 'ללא תאריך',
+  'Notifications from your coach': 'התראות מהמאמן',
+  "We'll let you know when your coach adds a workout. You can turn this off any time in You.": 'נעדכן אתכם כשהמאמן מוסיף אימון. אפשר לכבות בכל רגע במסך ׳אני׳.',
   'Add a personal best with its date to get your training paces.': 'כדי לקבל קצבי אימון, מוסיפים שיא אישי עם תאריך.',
   'Your training paces appear once you add a personal best or a threshold pace.': 'קצבי האימון יופיעו אחרי הוספת שיא אישי או קצב סף.',
   'All training paces': 'כל קצבי האימון',

@@ -40,17 +40,16 @@ test('the forgot-password help is unchanged', () => {
   assert.match(login, /\{t\(PASSWORD_RESET_HELP_MESSAGE\)\}/);
 });
 
-test('Welcome: one headline, a planned-vs-actual illustration, three steps and two actions', () => {
+test('Welcome: the club mark, one headline, one line, one Sign in button; coach join sits in the footer', () => {
   const welcome = read('src/app/screens/Welcome.tsx');
 
   assert.equal(welcome.match(/<h1 /g)?.length, 1);
-  assert.match(welcome, /role="img"/);
-  assert.match(welcome, /<svg/);
-  assert.match(welcome, /Planned[\s\S]*Actual/);
-  assert.match(welcome, /title: tk\('Your coach plans'\)[\s\S]*title: tk\('Garmin syncs'\)[\s\S]*title: tk\('You compare'\)/);
-  assert.match(welcome, /Works with Garmin/);
+  assert.match(welcome, /<ClubMark \/>/);
+  assert.match(welcome, /t\('Welcome to the club'\)/);
+  assert.match(welcome, /t\('your training, in one place'\)/);
+  assert.equal(welcome.match(/className="g-btn /g)?.length, 1);
   assert.match(welcome, /<Link to="\/login" className="g-btn g-btn-accent[^"]*">\{t\('Sign in'\)\}<\/Link>/);
-  assert.match(welcome, /I'm a coach, how do I join\?/);
+  assert.match(welcome, /<AuthFooterLinks[\s\S]*t\('Coaches\? How to join'\)/);
   assert.match(welcome, /aria-expanded=\{showJoin\}/);
   assert.match(welcome, /aria-controls="welcome-coach-join"/);
 });

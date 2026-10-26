@@ -63,10 +63,10 @@ export function resolveGarminConnectionUi(
 
   return {
     kind: 'connect',
-    actionLabel: t('Connect Garmin'),
+    actionLabel: t('Connect now'),
     homeTitle: t('Connect Garmin'),
     settingsStatus: t('Garmin is not connected'),
-    description: t('Connect Garmin to sync completed workouts with {app}.', { app: appName() }),
+    description: t("This is how your runs get here on their own, and your coach's workouts reach your watch."),
   };
 }
 

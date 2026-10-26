@@ -11,6 +11,25 @@ import { t } from '../../i18n/i18n.ts';
 // One check per person per page load: the shell mounts on every route, the profile is read once.
 let checkedFor = '';
 
+// The notifications prompt waits for this one, so two sheets never open together.
+let settledFor = '';
+const settleListeners = new Set<() => void>();
+function settle(userKey: string) {
+  settledFor = userKey;
+  settleListeners.forEach((listener) => listener());
+}
+
+/** Calls `listener` once the gender question is answered, skipped or not needed for this person. */
+export function whenGenderPromptSettled(userKey: string, listener: () => void): () => void {
+  if (settledFor === userKey) {
+    listener();
+    return () => undefined;
+  }
+  const wrapped = () => { if (settledFor === userKey) listener(); };
+  settleListeners.add(wrapped);
+  return () => { settleListeners.delete(wrapped); };
+}
+
 /**
  * The one optional question a new athlete is asked: gender, so the app can word things for them ("אני כרץ" / "אני כרצה").
  * It appears once, after the forced screens, only when the server supports the field and has no answer. Skipping is normal.
@@ -27,18 +46,25 @@ export function GenderPrompt() {
   useEffect(() => {
     if (!isAthlete || !userKey || checkedFor === userKey) return undefined;
     // Cheap exit before any request: already asked on this device.
-    if (wasGenderAsked(userKey)) return undefined;
+    if (wasGenderAsked(userKey)) {
+      settle(userKey);
+      return undefined;
+    }
     checkedFor = userKey;
     let alive = true;
     fetchMyProfile()
-      .then((profile) => { if (alive && shouldAskGender(profile, undefined, userKey)) setOpen(true); })
-      .catch(() => { /* the question is optional: stay quiet */ });
+      .then((profile) => {
+        if (alive && shouldAskGender(profile, undefined, userKey)) setOpen(true);
+        else settle(userKey);
+      })
+      .catch(() => { settle(userKey); /* the question is optional: stay quiet */ });
     return () => { alive = false; };
   }, [isAthlete, userKey]);
 
   const finish = () => {
     markGenderAsked(userKey);
     setOpen(false);
+    settle(userKey);
   };
 
   const save = async () => {

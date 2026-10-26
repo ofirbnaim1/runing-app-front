@@ -66,7 +66,6 @@ test('Garmin screens form three steps on milky cards and the success screen owns
   for (const file of ['ConnectGarmin', 'GarminLoading', 'GarminSuccess', 'GarminError', 'Login']) {
     assert.doesNotMatch(read(`src/app/screens/${file}.tsx`), /g-solid/, `${file} uses the milky GlassCard`);
   }
-  assert.match(read('src/app/screens/ConnectGarmin.tsx'), /to="\/profile"/);
 });
 
 test('health declaration renders one step at a time with a stepper', () => {

@@ -101,11 +101,11 @@ export function ChangePassword() {
             className="flex flex-col gap-4"
           >
             <div className="g-field">
-              <label htmlFor="current-password">{t('Current password')}</label>
+              <label htmlFor="current-password">{mustChangePassword ? t('Your temporary password') : t('Current password')}</label>
               <GlassPasswordInput
                 id="current-password"
                 name="currentPassword"
-                placeholder={t('Current password')}
+                placeholder={mustChangePassword ? t('Your temporary password') : t('Current password')}
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 autoComplete="current-password"
@@ -154,7 +154,7 @@ export function ChangePassword() {
               </button>
               {mustChangePassword ? (
                 <button type="button" onClick={() => void handleBackToLogin()} className="g-btn g-btn-block h-12">
-                  {t('Back to login')}
+                  {t('Sign out')}
                 </button>
               ) : null}
             </div>

@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
-import { BarChart3, ClipboardCheck, Loader2, TrendingUp } from 'lucide-react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Loader2 } from 'lucide-react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { resolvePostLoginTarget } from '../navigation/postLoginRedirect';
 import { AuthBrand, AuthHeadline } from '../components/auth/AuthBrand';
+import { AuthFooterLinks } from '../components/auth/AuthFooterLinks';
 import { GlassPasswordInput } from '../components/auth/GlassPasswordInput';
 import { hasCoachWorkspace, shouldUseOwnerDashboardAsDefault, useSession } from '../session-provider';
 import { toApiError } from '../api/client';
 import { isRejectedLogin, LOGIN_FAILED_MESSAGE, loginThrottledMessage } from '../utils/loginFailure';
-import { appName } from '../brand';
 import { findLoginProblem, readLoginCredentials } from '../utils/loginForm';
 import { t, tk } from '../i18n/i18n.ts';
 import { GlassCard } from '../components/glass';
@@ -17,12 +17,6 @@ import { listSavedAccounts } from '../saved-accounts';
 
 // Self-service reset is disabled on the server until an emailed reset link exists.
 export const PASSWORD_RESET_HELP_MESSAGE = tk('Ask your coach to reset your password. Coaches can ask their club owner.');
-
-const FEATURES = [
-  { title: tk('Compare workouts'), body: tk('Side by side, by distance, duration or lap.'), icon: BarChart3, color: 'var(--g-actual)' },
-  { title: tk('Planned vs actual'), body: tk('Every step checked against its target.'), icon: ClipboardCheck, color: 'var(--g-planned)' },
-  { title: tk('Track progress'), body: tk('Weekly volume, zones and compliance.'), icon: TrendingUp, color: 'var(--g-partial)' },
-] as const;
 
 export function Login() {
   const [searchParams] = useSearchParams();
@@ -88,22 +82,10 @@ export function Login() {
         </div>
 
         {/* Hero: desktop only */}
-        <section className="hidden min-w-0 flex-col gap-9 lg:flex" aria-label={t('About {app}', { app: appName() })}>
+        <div className="hidden min-w-0 flex-col gap-9 lg:flex">
           <AuthBrand to="/welcome" className="self-start" />
           <AuthHeadline className="text-[64px]" />
-          <p className="g-sub m-0 max-w-[520px] text-[17px] leading-relaxed">
-            {t('Coaches build and assign structured workouts. Athletes run them, Garmin syncs the result, and {app} shows planned against actual, step by step.', { app: appName() })}
-          </p>
-          <ul className="m-0 grid list-none grid-cols-3 gap-4 p-0">
-            {FEATURES.map(({ title, body, icon: Icon, color }) => (
-              <li key={title} className="g-glass g-card g-pad-md flex min-w-0 flex-col gap-2.5">
-                <Icon className="h-4 w-4" style={{ color }} aria-hidden="true" />
-                <span className="g-h3">{t(title)}</span>
-                <span className="g-small g-muted">{t(body)}</span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        </div>
 
         {/* Sign-in card */}
         <GlassCard
@@ -167,7 +149,7 @@ export function Login() {
               />
             </div>
 
-            <div className="flex justify-end">
+            <div className="flex justify-start">
               <button
                 type="button"
                 onClick={() => setShowResetHelp((shown) => !shown)}
@@ -212,9 +194,8 @@ export function Login() {
             </button>
           </form>
 
-          <p className="g-small g-muted m-0">{t("Accounts are created by your club's coach or owner. Ask them for an invite.")}</p>
-          <p className="g-small m-0 flex flex-wrap gap-x-4"><Link to="/terms" className="g-link inline-flex min-h-11 items-center">{t('Terms of Service')}</Link><Link to="/privacy" className="g-link inline-flex min-h-11 items-center">{t('Privacy Policy')}</Link></p>
         </GlassCard>
+        <AuthFooterLinks className="lg:col-span-2" />
       </div>
     </div>
   );

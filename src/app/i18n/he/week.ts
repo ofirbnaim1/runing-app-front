@@ -18,6 +18,7 @@ export const weekHe: Dictionary = {
 
   // Hero
   'Nothing planned yet': 'עדיין לא תוכנן כלום',
+  'No workouts set for this week yet. When your coach sends them, they show up here.': 'עוד לא נקבעו אימונים לשבוע הזה. כשהמאמן ישלח, הם יופיעו כאן.',
   'A look at the week ahead': 'הצצה לשבוע שמגיע',
   'You finished the whole week. Well done!': 'סיימת את כל השבוע. כל הכבוד!',
   '{done} of {total} workouts done': '{done} מתוך {total} אימונים כבר מאחוריך',

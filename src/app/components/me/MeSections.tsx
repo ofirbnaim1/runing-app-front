@@ -87,13 +87,15 @@ export function MeRunnerCard({
       <SectionHead id="me-runner-title" title={title} />
 
       <div className="flex min-w-0 flex-col gap-2" data-testid="me-paces">
-        <div className="g-tile me-pace-hero flex min-w-0 flex-col gap-1 px-4 py-3.5">
-          <span className="g-small g-sub">{t('Threshold pace')}</span>
-          <span className="g-num text-start">
-            <bdi dir="ltr" className="text-[40px] font-bold leading-[1.05] tracking-[-0.01em] text-g-text">{paces.threshold || '—'}</bdi>
-            {paces.threshold ? <span className="g-small g-muted"> {t('/km')}</span> : null}
-          </span>
-        </div>
+        {paces.threshold ? (
+          <div className="g-tile me-pace-hero flex min-w-0 flex-col gap-1 px-4 py-3.5">
+            <span className="g-small g-sub">{t('Threshold pace')}</span>
+            <span className="g-num text-start">
+              <bdi dir="ltr" className="text-[40px] font-bold leading-[1.05] tracking-[-0.01em] text-g-text">{paces.threshold}</bdi>
+              <span className="g-small g-muted"> {t('/km')}</span>
+            </span>
+          </div>
+        ) : null}
         {hasDerivedPaces(paces) ? (
           <dl className="m-0 grid grid-cols-3 gap-2" data-testid="me-derived-paces">
             {([['Easy', paces.easy, 'g-z1'], ['Medium', paces.medium, 'g-z3'], ['Fast', paces.fast, 'g-z4']] as const).map(([label, value, zone]) => (
@@ -104,11 +106,11 @@ export function MeRunnerCard({
               </div>
             ))}
           </dl>
-        ) : (
-          <p className="g-small g-muted m-0">
-            {trainingLoading ? t('Loading training zones...') : t('Your training paces appear once you add a personal best or a threshold pace.')}
-          </p>
-        )}
+        ) : trainingLoading ? (
+          <p className="g-small g-muted m-0">{t('Loading training zones...')}</p>
+        ) : anyBest ? (
+          <p className="g-small g-muted m-0">{t('Your training paces appear once you add a personal best or a threshold pace.')}</p>
+        ) : null}
         {allPaces.length > 0 ? (
           <details className="min-w-0 border-t border-[var(--g-hair-soft)]">
             <summary className="g-small inline-flex min-h-11 cursor-pointer items-center text-g-text-2">{t('All training paces')}</summary>
