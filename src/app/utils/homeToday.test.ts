@@ -146,8 +146,9 @@ test('Home leads with the Today card and drops the old next-workout and last-act
   assert.match(home, /buildTodayOverview\(\{ workouts: athleteWorkouts, runs: recentRuns \?\? \[\], todayKey, today: dashboard\?\.today \}\)/);
   assert.match(home, /resolveDeliveryStatusUi\(todayWorkoutDetail, \{ audience: 'athlete' \}\)/);
   assert.ok(home.indexOf('<TodayCard') < home.indexOf('<HomeWeekStrip'), 'Today comes before the week strip');
-  assert.ok(home.indexOf('<HomeWeekStrip') < home.indexOf('<CoachMessageRow'), 'the coach message follows the week');
-  assert.ok(home.indexOf('<CoachMessageRow') < home.indexOf('<RecentRunsCard'), 'DOM: side column first; mobile order comes from order-* classes');
+  assert.ok(home.indexOf('<HomeWeekStrip') < home.indexOf('<RecentRunsCard'), 'DOM: side column first; mobile order comes from order-* classes');
+  // The coach's messages live in the Messages tab of the bottom bar: no header icon and no card on Home.
+  assert.doesNotMatch(home, /CoachMessageRow|CoachInboxButton/);
   assert.doesNotMatch(home, /GoalRow|fetchMyGoal|ThisWeekCard|GoalRecordsRow|TrainingLoadCard|fetchMyTrainingLoad|getPersonalBestRows/);
   assert.match(home, /RECENT_RUNS_ON_HOME = 3/);
   assert.doesNotMatch(home, /pickNextWorkout|Next planned workout|aria-label="Quick views"/);

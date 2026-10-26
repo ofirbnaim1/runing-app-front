@@ -138,16 +138,20 @@ test('the dock and the rail show a visible label under each icon', () => {
   for (const file of ['src/app/components/BottomNav.tsx', 'src/app/components/shell/SideRail.tsx']) {
     const nav = read(file);
     assert.match(nav, /<span className="g-nav-label">\{label\}<\/span>/, file);
+    assert.match(nav, /<NavItemIcon icon=\{icon\} badge=\{key === 'messages' \? messagesBadge : 0\} \/>/, file);
     assert.doesNotMatch(nav, /sr-only/, file);
   }
   assert.match(css, /\.g-nav-label \{[\s\S]*?font: 600 12px/);
-  // A milky glass tab bar edge to edge (option B, approved 2026-10-20): items share the width, no floating dock.
+  // A floating, rounded capsule of translucent glass, WhatsApp style (approved 2026-10-26): items share the width,
+  // the current tab sits in a darker pill, the bar clears the home indicator by at least 14px.
   const nav = read('src/app/components/BottomNav.tsx');
-  assert.match(nav, /className="g-glass g-tabbar"/);
+  assert.match(nav, /className="g-tabbar"/);
   assert.doesNotMatch(nav, /px-3|g-nav-dock/);
+  assert.match(css, /\.g-tabbar \{[^}]*border-radius: 999px;[^}]*backdrop-filter: blur\(22px\) saturate\(160%\);/);
   assert.match(css, /\.g-tabbar \.g-nav-link \{\s*flex: 1 1 0;/);
-  assert.match(css, /--g-dock-bottom: env\(safe-area-inset-bottom\);/);
-  assert.match(css, /\.g-tabbar \.g-nav-link\[aria-current='page'\]::before/);
+  assert.match(css, /--g-dock-bottom: max\(14px, env\(safe-area-inset-bottom\)\);/);
+  assert.match(css, /\.g-tabbar \.g-nav-link\[aria-current='page'\] \{\s*background: rgba\(10, 9, 14, 0\.55\);/);
+  assert.doesNotMatch(css, /\.g-tabbar \.g-nav-link\[aria-current='page'\]::before/);
   // The floating filter dock and the content padding follow the dock height.
   assert.match(css, /bottom: calc\(var\(--g-dock-bottom\) \+ var\(--g-dock-item\) \+ 2 \* var\(--g-dock-pad\) \+ 12px\)/);
   assert.match(css, /\.g-shell\.app-shell-with-bottom-nav \{\s*padding-bottom: calc\(var\(--g-dock-bottom\) \+ var\(--g-dock-item\)/);

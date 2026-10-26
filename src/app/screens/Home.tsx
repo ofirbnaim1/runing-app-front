@@ -1,6 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { CoachMessageRow } from '../components/home/CoachMessageRow';
 import { HomeWeekStrip } from '../components/home/HomeWeekStrip';
 import { NearestGoalCard } from '../components/home/NearestGoalCard';
 import { RecentRunsCard } from '../components/home/RecentRunsCard';
@@ -86,7 +85,7 @@ function formatRelativeWorkoutDate(value: string) {
 /**
  * Athlete Home answers two questions, top to bottom: what do I do today, and how is my week.
  * Garmin bar (only when disconnected), the Today card (before run / after run / rest / unplanned / no
- * plan), the 7-day strip with one progress line, a coach message row (only when unread), the last 3
+ * plan), the 7-day strip with one progress line, the last 3
  * runs. The nearest goal gets a small countdown card; all goals live on the Me screen. Desktop: two columns 2:1, the whole screen in one view.
  */
 export function Home() {
@@ -266,15 +265,6 @@ export function Home() {
   const feedbackPromptRun = pickFeedbackPromptRun(dashboard.recentWorkouts);
   // A run of today is asked about inside the Today card ("How was it?"); an older one gets the small prompt.
   const feedbackInTodayCard = Boolean(feedbackPromptRun && todayOverview.runs.some((run) => run.activityId === feedbackPromptRun.activityId));
-  const coachMessages = [...unreadThreads]
-    .sort((left, right) => (right.lastCommentAt || '').localeCompare(left.lastCommentAt || ''))
-    .map((item) => ({
-      key: item.threadKey,
-      title: (item.kind === 'assignment'
-        ? athleteWorkouts.find((workout) => workout.assignedWorkoutId === item.id)?.title
-        : dashboard.recentWorkouts.find((workout) => workout.activityId === item.id)?.workoutName) || t('A workout'),
-    }));
-
   const openActivity = (workout: WorkoutSummaryListItemDto, focusPlannedVsActual = false) => {
     navigate(`/workout/${workout.activityId}`, {
       state: withBackNavigation({
@@ -421,17 +411,6 @@ export function Home() {
         <div className="contents lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
           <NearestGoalCard className="order-2" />
           <HomeWeekStrip className="order-3" days={weekStrip} progress={weekProgress} />
-          <CoachMessageRow
-            className="order-4"
-            items={coachMessages}
-            onOpen={(key) => {
-              const item = unreadThreads.find((entry) => entry.threadKey === key);
-              if (!item) return;
-              navigate(item.kind === 'assignment' ? `/workouts/scheduled/${item.id}` : `/workout/${item.id}`, {
-                state: withBackNavigation({ source: 'dashboard' }, { to: '/', label: t('Home') }),
-              });
-            }}
-          />
         </div>
 
         <RecentRunsCard
