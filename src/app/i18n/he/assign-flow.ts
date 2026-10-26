@@ -161,4 +161,6 @@ export const assignFlowHe: Dictionary = {
   'Catalog': 'מהקטלוג',
   'Build from scratch': 'בנייה מאפס',
   'All types': 'כל הסוגים',
+  // Assign step 2 on the phone: one card per athlete
+  'Adjust': 'התאמה',
 };

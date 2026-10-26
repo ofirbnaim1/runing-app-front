@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronDown, ChevronLeft, ChevronRight, Minus, Pencil, P
 import { ltr, t, tn } from '../../i18n/i18n.ts';
 import type { WorkoutStep, WorkoutTemplate } from '../../api/planning-contracts';
 import { cn } from '../ui/utils';
+import { useIsDesktopShell } from '../shell/ShellSlots';
 import { CoachTipsPreview } from '../planning/CoachTips';
 import { WorkoutCodeChip } from '../planning/WorkoutCodeChip';
 import { liveWorkoutCode } from '../planning/workout-code';
@@ -411,7 +412,7 @@ export type PartsTableSection = { key: string; name: string; members: PartsTable
 
 /** Athlete · Warm-up · Strides · Main part (and its rest) per set · Cool-down · Total · ✎; the columns come from `steps`. */
 export function AssignPartsTable({
-  steps, sections, selection, compact, testIds,
+  steps, sections, selection, compact, cards, testIds,
 }: {
   steps: ReadonlyArray<WorkoutStep>;
   sections: ReadonlyArray<PartsTableSection>;
@@ -419,6 +420,8 @@ export function AssignPartsTable({
   selection?: { checked: ReadonlySet<string>; toggle: (ids: string[], on: boolean) => void };
   /** Inside the fit lens: no minimum height, the lens scrolls. */
   compact?: boolean;
+  /** The phone: one card per athlete (full name, km, warnings, parts × pace/time, ✎ Adjust) instead of the wide table. */
+  cards?: boolean;
   testIds?: { table?: string; row?: string; edit?: string };
 }) {
   const heads = useMemo(() => columnHeads(steps), [steps]);
@@ -488,6 +491,102 @@ export function AssignPartsTable({
     );
   };
 
+  const memberCard = (member: PartsTableMember) => {
+    const row = reviewRow(member.steps, member.pace);
+    const edit = member.edit;
+    const line = (key: string, label: ReactNode, value: Cell | null, main = false) => (value ? (
+      <tr key={key} className={cn(main && 'is-main')}>
+        <th scope="row">{label}</th>
+        <td>{value.top}</td>
+        <td>{value.bottom}</td>
+      </tr>
+    ) : null);
+    return (
+      <article
+        key={member.key ?? member.athleteId}
+        className={cn('g-af-card', member.off && 'is-off', edit?.open && 'is-editing')}
+        data-athlete-id={member.athleteId}
+        data-testid={testIds?.row}
+      >
+        <header className="g-af-card-head">
+          {selection ? (
+            <input type="checkbox" className="g-af-card-check" checked={selection.checked.has(member.athleteId)} onChange={(event) => selection.toggle([member.athleteId], event.target.checked)} aria-label={member.name} />
+          ) : null}
+          <div className="g-af-card-who">
+            <b className="g-af-card-name">{member.name}</b>
+            <div className="g-af-athlete-meta">
+              {member.meta}
+              {!member.pace?.anchors ? <span className="g-af-nopace">{t('No paces yet')}</span> : null}
+            </div>
+          </div>
+        </header>
+        {member.chips ? <div className="g-af-card-chips">{member.chips}</div> : null}
+        <table className="g-af-card-parts">
+          <thead><tr><th aria-label={t('Workout parts')} /><th>{t('Pace')}</th><th>{t('Time')}</th></tr></thead>
+          <tbody>
+            {line('w', t('Warm-up'), row.warmup)}
+            {line('s', t('Strides'), row.strides)}
+            {heads.sets.map((set, index) => (
+              <Fragment key={index}>
+                {line(`m${index}`, (
+                  <>
+                    {heads.sets.length > 1 ? t(heads.stages ? 'Main part · stage {n}' : 'Main part · set {n}', { n: index + 1 }) : t('Main part')}
+                    <small>{set.work}</small>
+                  </>
+                ), row.sets[index]?.work ?? null, true)}
+                {row.sets[index]?.rest ? (
+                  <tr className="is-rest">
+                    <th scope="row">{t('Rest')}</th>
+                    <td colSpan={2}>{row.sets[index]?.rest?.top} · {row.sets[index]?.rest?.bottom}</td>
+                  </tr>
+                ) : null}
+              </Fragment>
+            ))}
+            {line('c', t('Cool-down'), row.cooldown)}
+          </tbody>
+        </table>
+        <footer className="g-af-card-foot">
+          <span className="g-af-card-total"><b>{row.total.top}</b> · {row.total.bottom}</span>
+          {edit ? (
+            <button
+              type="button"
+              className={cn('g-af-card-edit', (edit.on || edit.open) && 'is-on')}
+              onClick={edit.onToggle}
+              aria-label={t('Edit for {name}', { name: member.name })}
+              aria-expanded={edit.open}
+              data-testid={testIds?.edit}
+            >
+              <Pencil size={14} /> {t('Adjust')}
+            </button>
+          ) : null}
+        </footer>
+        {edit?.open ? <div className="g-af-card-editor">{edit.content}</div> : null}
+      </article>
+    );
+  };
+
+  if (cards) {
+    return (
+      <div className="g-af-cards" data-testid={testIds?.table}>
+        {sections.map((section) => {
+          const ids = section.members.map((member) => member.athleteId);
+          const on = Boolean(selection) && ids.every((id) => selection?.checked.has(id));
+          return (
+            <section key={section.key} className="g-af-card-group">
+              {section.name ? (
+                <label className="g-af-card-group-head">
+                  {selection ? <input type="checkbox" checked={on} onChange={(event) => selection.toggle(ids, event.target.checked)} /> : null}
+                  <span>{section.name}</span> <span className="g-muted">· {ids.length}</span>
+                </label>
+              ) : null}
+              {section.members.map(memberCard)}
+            </section>
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div className={cn('g-af-table-wrap', compact && 'is-compact')}>
       <table className="g-af-table" data-testid={testIds?.table}>
@@ -542,6 +641,7 @@ export function AssignPartsTable({
 export function AssignFlowReview({
   template, athletes, groups, checked, onCheckedChange, adjustments, onAdjust, onReplaceWorkout, onBack, onContinue,
 }: AssignFlowReviewProps) {
+  const phone = !useIsDesktopShell();
   const [editing, setEditing] = useState('');
   const [tipsOpen, setTipsOpen] = useState(false);
   const tips = (template.coachTips ?? []).filter((tip) => tip.title.trim() || tip.body.trim());
@@ -696,11 +796,12 @@ export function AssignFlowReview({
         steps={template.steps}
         sections={sections.map((section) => ({ key: section.key, name: section.name, members: members(section.members) }))}
         selection={{ checked, toggle }}
+        cards={phone}
         testIds={{ row: 'assign-flow-review-row', edit: 'assign-flow-edit' }}
       />
 
       <div className="g-af-footer">
-        <button type="button" className="g-btn" onClick={onBack}><ChevronRight size={16} />{t('Back to the Library')}</button>
+        {phone ? null : <button type="button" className="g-btn" onClick={onBack}><ChevronRight size={16} />{t('Back to the Library')}</button>}
         <span className="g-small g-muted" data-testid="assign-flow-review-status">
           {tn(checked.size, '{count} checked', '{count} checked')}
           {adjustedCount ? ` · ${tn(adjustedCount, '{count} adjusted', '{count} adjusted')}` : ''}
@@ -709,7 +810,7 @@ export function AssignFlowReview({
             : unchecked.length > 2 ? ` · ${tn(unchecked.length, '{count} not checked', '{count} not checked')}` : ''}
         </span>
         <button type="button" className="g-btn g-btn-accent" disabled={checked.size === 0} onClick={onContinue} data-testid="assign-flow-continue-date">
-          {t('Continue to the day')} <ChevronLeft size={16} />
+          {t('Continue to the day')}{phone ? ` · ${checked.size}` : null} <ChevronLeft size={16} />
         </button>
       </div>
     </div>

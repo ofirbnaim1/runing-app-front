@@ -2950,6 +2950,47 @@ input[type='date'] {
   .g-af-edit-btn:hover { color: var(--g-text); border-color: var(--g-hair); }
   .g-af-edit-btn.is-on { color: var(--g-accent); background: rgba(227, 160, 255, 0.12); border-color: rgba(227, 160, 255, 0.35); }
   .g-af-table .g-af-editor-row > td { padding: 0 12px 12px; background: rgba(227, 160, 255, 0.05); }
+  /* step 2 on the phone: one milky card per athlete */
+  .g-af-cards { display: flex; flex-direction: column; gap: 14px; }
+  .g-af-card-group { display: flex; flex-direction: column; gap: 10px; }
+  .g-af-card-group-head { display: flex; align-items: center; gap: 8px; padding: 0 4px; font-size: 13px; font-weight: 700; color: var(--g-text); }
+  .g-af-card-group-head input, .g-af-card-check { width: 20px; height: 20px; accent-color: var(--g-accent-strong); flex: none; }
+  .g-af-card {
+    display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px;
+    border: 1px solid var(--g-hair); background: var(--g-card-bg);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); transition: opacity 0.15s;
+  }
+  .g-af-card.is-off { opacity: 0.55; }
+  .g-af-card.is-editing { border-color: rgba(227, 160, 255, 0.35); }
+  .g-af-card-head { display: flex; align-items: flex-start; gap: 10px; }
+  .g-af-card-head .g-af-card-check { margin-top: 2px; }
+  .g-af-card-who { min-width: 0; flex: 1; }
+  .g-af-card-name { display: block; font-size: 16px; font-weight: 700; color: var(--g-text); line-height: 1.3; overflow-wrap: anywhere; }
+  .g-af-card-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .g-af-card-chips .g-af-warn-chip, .g-af-card-chips .g-af-adjusted { height: auto; min-height: 22px; padding: 2px 8px; white-space: normal; }
+  .g-af-card-parts { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .g-af-card-parts thead th { font-size: 12px; font-weight: 700; color: var(--g-muted); text-align: start; padding: 0 8px 4px; }
+  .g-af-card-parts th[scope="row"] { text-align: start; font-weight: 600; color: var(--g-text-2); padding: 7px 8px; width: 46%; }
+  .g-af-card-parts th[scope="row"] small { display: block; font-size: 12px; font-weight: 500; color: var(--g-muted); margin-top: 1px; }
+  .g-af-card-parts td { padding: 7px 8px; color: var(--g-text); font-weight: 600; white-space: nowrap; }
+  .g-af-card-parts tbody tr + tr > * { border-top: 1px solid var(--g-hair); }
+  .g-af-card-parts tr.is-main > * { background: rgba(246, 200, 106, 0.06); }
+  .g-af-card-parts tr.is-main td { color: #f7d184; }
+  .g-af-card-parts tr.is-rest td { color: var(--g-muted); font-weight: 500; }
+  .g-af-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .g-af-card-total { font-size: 13px; color: var(--g-text-2); font-variant-numeric: tabular-nums; }
+  .g-af-card-total b { color: var(--g-text); }
+  .g-af-card-edit {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: 999px;
+    border: 1px solid var(--g-hair); background: var(--g-tile-bg); color: var(--g-text-2); font-size: 13px; font-weight: 600;
+  }
+  .g-af-card-edit.is-on { color: var(--g-accent); background: rgba(227, 160, 255, 0.12); border-color: rgba(227, 160, 255, 0.35); }
+  .g-af-card-editor .g-af-editor { padding: 12px; }
+  .g-af-shell.is-phone .g-af-review-head { padding: 12px; }
+  .g-af-shell.is-phone .g-af-quick { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }
+  .g-af-shell.is-phone .g-af-quick .g-af-pill { flex: none; }
+  .g-af-shell.is-phone .g-af-review .g-af-footer > span { display: none; }
+  .g-af-shell.is-phone .g-af-review .g-af-footer .g-btn-accent { flex: 1; justify-content: center; }
   .g-af-editor { border-radius: 12px; border: 1px solid rgba(227, 160, 255, 0.3); background: var(--g-surface-solid); padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
   .g-af-editor-head { font-size: 13px; color: var(--g-text); }
   .g-af-editor-fields { display: flex; flex-wrap: wrap; gap: 14px 18px; }
