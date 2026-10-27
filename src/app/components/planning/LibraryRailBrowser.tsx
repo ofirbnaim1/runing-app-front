@@ -282,14 +282,6 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
 
   const pane = source ? (
     <div className="g-rl-pane" data-testid="lr-pane">
-      <div className="g-rl-pane-head">
-        <h2 className="g-rl-code" dir="ltr" data-testid="lr-code">{source.blank && !blocks ? source.title : code}</h2>
-        <p className="g-rl-place">
-          {cls ? filedPlace(cls) : ''}
-          {' · '}
-          {source.blank ? t('From scratch') : source.template && !changed ? t('Saved in the library') : t('Template')}
-        </p>
-      </div>
       <StepsStructureBar steps={steps} height={30} />
       {blocks ? (
         <BlockBuilder blocks={blocks} onChange={setBlocks} code={code} />
@@ -300,15 +292,26 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
         </div>
       )}
       {source.notes ? <p className="g-rl-notes">{source.notes}</p> : null}
-      <div className="g-rl-actions">
-        <button type="button" className="g-btn g-btn-accent" onClick={() => void assign()} disabled={busy} data-testid="lr-assign">{t('Assign')}</button>
-        <button type="button" className="g-btn" onClick={() => void edit()} disabled={busy} data-testid="lr-edit">{t('Edit')}</button>
+      {/* Pinned to the bottom: the live code, where it is filed, and the actions. */}
+      <div className="g-rl-foot" data-testid="lr-foot">
+        <div className="g-rl-pane-head">
+          <h2 className="g-rl-code" dir="ltr" data-testid="lr-code">{source.blank && !blocks ? source.title : code}</h2>
+          <p className="g-rl-place">
+            {cls ? filedPlace(cls) : ''}
+            {' · '}
+            {source.blank ? t('From scratch') : source.template && !changed ? t('Saved in the library') : t('Template')}
+          </p>
+        </div>
+        {savedNote ? (
+          <p className="g-rl-saved" role="status" data-testid="lr-saved">{t('✓ Saved in the library by itself · {place} · the original is unchanged', { place: savedNote })}</p>
+        ) : changed && !source.blank ? (
+          <p className="g-rl-saved is-wait">{t('Changes are saved in the library by themselves; the original stays as it is.')}</p>
+        ) : null}
+        <div className="g-rl-actions">
+          <button type="button" className="g-btn g-btn-accent" onClick={() => void assign()} disabled={busy} data-testid="lr-assign">{t('Assign')}</button>
+          <button type="button" className="g-btn" onClick={() => void edit()} disabled={busy} data-testid="lr-edit">{t('Edit')}</button>
+        </div>
       </div>
-      {savedNote ? (
-        <p className="g-rl-saved" role="status" data-testid="lr-saved">{t('✓ Saved in the library by itself · {place} · the original is unchanged', { place: savedNote })}</p>
-      ) : changed && !source.blank ? (
-        <p className="g-rl-saved is-wait">{t('Changes are saved in the library by themselves; the original stays as it is.')}</p>
-      ) : null}
     </div>
   ) : (
     <p className="g-small g-muted m-0 p-6">{t('Pick a workout from the list.')}</p>

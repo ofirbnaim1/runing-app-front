@@ -71,7 +71,7 @@ test('the summary line reads the block', () => {
   assert.match(summary, /@I −5″|@I -5″/);
 });
 
-test('the builder renders the blocks, the locked code, the Garmin counter and the add chips', async () => {
+test('the builder renders the blocks, the locked code (no Garmin counter tag) and the add chips', async () => {
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
   try {
     const { BlockBuilder } = await server.ssrLoadModule('/src/app/components/planning/BlockBuilder.tsx');
@@ -81,7 +81,7 @@ test('the builder renders the blocks, the locked code, the Garmin counter and th
     const blocks = blocksModule.defaultBlocks();
     const html = renderToStaticMarkup(createElement(BlockBuilder, { blocks, onChange: () => {}, code: 'INTV·5×1K@I·~14.3KM', duplicateName: 'אינטרוולים 5×1000' }));
     assert.match(html, /data-testid="bb-code"[^>]*>.*INTV·5×1K@I/);
-    assert.match(html, /צעדי Garmin \d+\/50/);
+    assert.doesNotMatch(html, /bb-garmin|צעדי Garmin/);
     assert.match(html, /בלוק עבודה/);
     assert.match(html, /אימון זהה כבר קיים בספרייה: אינטרוולים 5×1000/);
     assert.match(html, /פתוח · הקפה/);

@@ -554,6 +554,7 @@
   }
   .g-bb-row.is-open { background: color-mix(in srgb, var(--lf-tone) 7%, var(--g-tile-bg)); }
   .g-bb-row-btn {
+    position: relative;
     display: flex;
     width: 100%;
     min-height: 48px;
@@ -561,9 +562,17 @@
     align-items: flex-start;
     justify-content: center;
     gap: 2px;
-    padding: 8px 12px;
+    padding-block: 8px;
+    padding-inline: 12px 36px;
     text-align: start;
   }
+  .g-bb-row-chev { position: absolute; inset-inline-end: 12px; top: 50%; translate: 0 -50%; color: var(--g-muted); transition: rotate 0.18s ease; }
+  .g-bb-row-btn[aria-expanded='true'] .g-bb-row-chev { rotate: 180deg; }
+  .g-bb-fold svg { rotate: 180deg; }
+  .g-bb-inline .g-bb-fold { display: none; }
+  /* Add-block chips on one row under their label. */
+  .g-bb-add .g-lf-chip-label { flex-basis: 100%; }
+  .g-bb-add .g-lf-chip { padding: 0 10px; gap: 4px; }
   .g-bb-row-name { color: var(--g-text); font-size: 14px; font-weight: 600; }
   .g-bb-row-sum { color: var(--g-text-2); font-size: 13px; }
   .g-bb-inline { padding: 0 12px 12px; }
@@ -588,7 +597,8 @@
   .g-bb-old { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
   @media (min-width: 1024px) {
-    .g-bb-grid { grid-template-columns: minmax(220px, 280px) minmax(0, 1fr); align-items: start; }
+    .g-bb-grid { grid-template-columns: minmax(240px, 340px) minmax(0, 1fr); align-items: start; }
+    .g-bb-grid.is-folded { grid-template-columns: minmax(0, 1fr); }
     .g-bb-inline { display: none; }
     .g-bb-side {
       display: block;
