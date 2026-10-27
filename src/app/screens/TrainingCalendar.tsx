@@ -91,6 +91,8 @@ export function TrainingCalendar() {
   const pinRef = useRef<HTMLDivElement>(null);
   // A day to scroll to once its row is on the page; the first one is the day the screen opens on.
   const pendingJumpRef = useRef<{ key: string; smooth: boolean } | null>({ key: urlState.date, smooth: false });
+  // Bumped by every jump, so the scroll runs even when no row changed (a day in the loaded months).
+  const [jumpTick, setJumpTick] = useState(0);
   // While a jump scrolls, the passing days do not take over the selection.
   const lockUntilRef = useRef(0);
   // The day at the top of the list and where it was, kept still when rows above it change.
@@ -185,6 +187,7 @@ export function TrainingCalendar() {
     // Within the loaded months the list glides there; further away it starts over at that day.
     pendingJumpRef.current = { key: dayKey, smooth: month >= range.from && month <= range.to };
     setSelected(dayKey);
+    setJumpTick((value) => value + 1);
   };
 
   // Scroll to a pending day once its row exists; otherwise keep the top day still while rows above it change
@@ -206,8 +209,11 @@ export function TrainingCalendar() {
     const row = anchor ? document.getElementById(agendaRowId(anchor.key)) : null;
     if (!anchor || !row) return;
     const delta = row.getBoundingClientRect().top - anchor.top;
-    if (Math.abs(delta) > 1) window.scrollBy(0, delta);
-  }, [rows, isList]);
+    if (Math.abs(delta) <= 1) return;
+    // Mid-glide a nudge would stop the glide short; aim it at the day again instead.
+    if (Date.now() < lockUntilRef.current) window.scrollTo({ top: window.scrollY + delta, behavior: 'smooth' });
+    else window.scrollBy(0, delta);
+  }, [rows, isList, jumpTick]);
 
   // The screen scrolls to its own day; a reload must not restore an old scroll on top of it.
   useEffect(() => {
