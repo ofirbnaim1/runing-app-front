@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { ChevronRight, Plus, Search, X } from 'lucide-react';
 import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n';
@@ -29,6 +29,10 @@ type Props = {
   onEdit: (template: WorkoutTemplate) => void;
   /** Buttons beside the title (refresh, guide). */
   actions?: ReactNode;
+  /** Phone: the search text from the screen's toolbar (the search and + buttons sit beside the tabs there). */
+  query?: string;
+  /** Phone: filled with "start a new workout", for the toolbar's + button. */
+  newRef?: MutableRefObject<(() => void) | null>;
 };
 
 type Source = { key: string; type: OfferedWorkoutType; title: string; steps: WorkoutStep[]; notes: string; template: WorkoutTemplate | null; base: BaseRow | null; blank: boolean };
@@ -78,12 +82,12 @@ const blankSource = (railType: RailType<WorkoutTemplate> | undefined): Source =>
   return { key: `new:${type}`, type, title: t('New workout'), steps, notes: '', template: null, base: null, blank: true };
 };
 
-export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign, onAssignCell, onEdit, actions }: Props) {
+export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign, onAssignCell, onEdit, actions, query: outerQuery, newRef }: Props) {
   const rail = useMemo(() => buildRail(templates as WorkoutTemplate[], folders), [templates, folders]);
   const [type, setType] = useState<OfferedWorkoutType>('intervals');
   const railType = rail.find((one) => one.type === type) ?? rail[0];
-  const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
+  const [ownQuery, setQuery] = useState('');
+  const query = outerQuery ?? ownQuery;
   const [pick, setPick] = useState<{ rep?: string; group?: string }>({});
   const [railFolded, setRailFolded] = useState(false);
   const [listFolded, setListFolded] = useState(false);
@@ -182,6 +186,7 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
     open(next);
     if (!phone) { setRailFolded(true); setListFolded(true); }
   };
+  if (newRef) newRef.current = startNew;
 
   const pickType = (next: OfferedWorkoutType) => {
     setType(next);
@@ -258,16 +263,11 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
 
   const searchBox = (
     <div className="g-rl-search-row">
-      {phone && !searchOpen ? (
-        <button type="button" className="g-icon-btn" aria-label={t('Search library workouts')} onClick={() => setSearchOpen(true)}><Search aria-hidden="true" /></button>
-      ) : (
-        <label className="g-search min-w-0 flex-1">
-          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
-          <span className="sr-only">{t('Search library workouts')}</span>
-          <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search name, code or description')} className="text-base" autoFocus={phone} />
-          {phone ? <button type="button" className="g-rl-x" aria-label={t('Clear search')} onClick={() => { setQuery(''); setSearchOpen(false); }}><X aria-hidden="true" /></button> : null}
-        </label>
-      )}
+      <label className="g-search min-w-0 flex-1">
+        <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="sr-only">{t('Search library workouts')}</span>
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('Search name, code or description')} className="text-base" />
+      </label>
       <button type="button" className="g-btn g-btn-sm g-btn-accent g-rl-new" onClick={startNew} data-testid="library-new-workout">
         <Plus aria-hidden="true" />
         {t('New workout')}
@@ -323,7 +323,6 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
         </div>
         <div className="g-rl-phone-main">
           {actions}
-          {searchBox}
           {chips.length > 1 ? (
             <div className="g-rl-chips" role="group" aria-label={railType?.type === 'intervals' ? t('Distance or time') : t('Group')}>
               {chips.map((chip) => <button key={chip.id} type="button" className="g-lf-chip" aria-pressed={chip.on} onClick={chip.set}>{chip.label}</button>)}

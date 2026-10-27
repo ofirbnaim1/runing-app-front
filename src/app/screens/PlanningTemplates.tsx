@@ -136,6 +136,10 @@ export function PlanningTemplates() {
     return asked === 'folders' || asked === 'families' ? asked : 'rail';
   });
   const phone = !useIsDesktopShell();
+  // Phone toolbar: tabs, search, refresh, guide and + in one row; the rail list reads the search and starts the new workout.
+  const [railQuery, setRailQuery] = useState('');
+  const [railSearchOpen, setRailSearchOpen] = useState(false);
+  const railNewRef = useRef<(() => void) | null>(null);
   const [browse, setBrowse] = useState<BrowserSelection>(EMPTY_SELECTION);
   const [history, setHistory] = useState<ScheduledHistoryItem[]>([]);
   const [cellBusy, setCellBusy] = useState(false);
@@ -650,18 +654,20 @@ export function PlanningTemplates() {
     }
   });
 
-  const headerActions = (
+  const guideButton = (
+    <button
+      type="button"
+      className="g-icon-btn"
+      title={t('Open the Library guide')}
+      aria-label={t('Open the Library guide')}
+      data-testid="library-guide-button"
+      onClick={() => setGuideOpen(true)}
+    >
+      <Info aria-hidden="true" />
+    </button>
+  );
+  const tidyButtons = (
     <>
-      <button
-        type="button"
-        className="g-icon-btn"
-        title={t('Open the Library guide')}
-        aria-label={t('Open the Library guide')}
-        data-testid="library-guide-button"
-        onClick={() => setGuideOpen(true)}
-      >
-        <Info aria-hidden="true" />
-      </button>
       {organizeCount > 0 ? (
         <button
           type="button"
@@ -686,19 +692,53 @@ export function PlanningTemplates() {
           {t('Clean up ({count})', { count: cleanupCount })}
         </button>
       ) : null}
-      <button
-        type="button"
-        className="g-icon-btn"
-        title={t('Refresh')}
-        aria-label={t('Refresh')}
-        onClick={() => { void loadTemplates(); void loadFolders(); }}
-      >
-        <RefreshCw aria-hidden="true" />
-      </button>
-      <button type="button" className="g-btn g-btn-accent" onClick={openCreate}>
-        <Plus aria-hidden="true" />
-        {t('Create workout')}
-      </button>
+    </>
+  );
+  const refreshButton = (
+    <button
+      type="button"
+      className="g-icon-btn"
+      title={t('Refresh')}
+      aria-label={t('Refresh')}
+      onClick={() => { void loadTemplates(); void loadFolders(); }}
+    >
+      <RefreshCw aria-hidden="true" />
+    </button>
+  );
+  const headerActions = <>{guideButton}{tidyButtons}{refreshButton}</>;
+  const railTools = tab === 'workouts' && view === 'rail';
+  const phoneToolbar = (
+    <>
+      <div className="g-lib-tools" data-testid="library-phone-toolbar">
+        <SegmentedControl ariaLabel={t('Library sections')} value={tab} onChange={setTab} options={libraryTabOptions()} />
+        {railTools ? (
+          <button
+            type="button"
+            className="g-icon-btn"
+            aria-label={t('Search library workouts')}
+            aria-pressed={railSearchOpen}
+            onClick={() => { if (railSearchOpen) setRailQuery(''); setRailSearchOpen(!railSearchOpen); }}
+          >
+            <Search aria-hidden="true" />
+          </button>
+        ) : null}
+        {refreshButton}
+        {guideButton}
+        {railTools ? (
+          <button type="button" className="g-icon-btn g-icon-btn-accent" aria-label={t('New workout')} title={t('New workout')} onClick={() => railNewRef.current?.()} data-testid="library-new-workout">
+            <Plus aria-hidden="true" />
+          </button>
+        ) : null}
+        {tidyButtons}
+      </div>
+      {railTools && railSearchOpen ? (
+        <label className="g-search min-w-0">
+          <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="sr-only">{t('Search library workouts')}</span>
+          <input type="text" enterKeyHint="search" value={railQuery} onChange={(event) => setRailQuery(event.target.value)} placeholder={t('Search name, code or description')} className="text-base" autoFocus />
+          <button type="button" className="g-rl-x" aria-label={t('Clear search')} onClick={() => { setRailQuery(''); setRailSearchOpen(false); }}><X aria-hidden="true" /></button>
+        </label>
+      ) : null}
     </>
   );
 
@@ -708,7 +748,7 @@ export function PlanningTemplates() {
       <PageHeader
         title={t(GLOSSARY.library)}
         subtitle={`${tn(sortedTemplates.length, '{count} library workout', '{count} library workouts')} · ${t('reusable; editing affects future uses only')}`}
-        actions={<div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
+        actions={phone ? undefined : <div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 
       {preselectedAthlete ? (
@@ -735,13 +775,15 @@ export function PlanningTemplates() {
       {success ? <PlanningNotice tone="success">{success}</PlanningNotice> : null}
       {error ? <PlanningNotice tone="error">{error}</PlanningNotice> : null}
 
-      <SegmentedControl
-        ariaLabel={t('Library sections')}
-        value={tab}
-        onChange={setTab}
-        options={libraryTabOptions()}
-        className="g-seg-touch self-start"
-      />
+      {phone ? phoneToolbar : (
+        <SegmentedControl
+          ariaLabel={t('Library sections')}
+          value={tab}
+          onChange={setTab}
+          options={libraryTabOptions()}
+          className="g-seg-touch self-start"
+        />
+      )}
 
 
       {tab === 'plans' ? (
@@ -760,6 +802,8 @@ export function PlanningTemplates() {
             templates={templates}
             folders={folders}
             phone={phone}
+            query={phone ? railQuery : undefined}
+            newRef={railNewRef}
             onSave={saveRailDraft}
             onAssign={(template) => navigate(buildAssignFlowPath({ templateId: template.templateId }))}
             onAssignCell={(cellKey) => navigate(buildAssignFlowPath({ cellKey }))}
