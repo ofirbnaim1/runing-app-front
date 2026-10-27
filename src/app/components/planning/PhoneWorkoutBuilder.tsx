@@ -256,7 +256,7 @@ export function PhoneWorkoutBuilder({ title, value, onChange, folders, defaultFo
                 <GroupedRow
                   key="strides"
                   label="Strides"
-                  value={block.strides ? t('4×100 m · 60″') : ''}
+                  value={block.strides ? t('4×100 m · 60s') : ''}
                   placeholder={t('None')}
                   open={open === 'strides'}
                   onToggle={() => toggle('strides')}

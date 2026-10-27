@@ -35,7 +35,7 @@ test('recipe rows: one per step, repeat count on its steps, the hard run is the 
   ]);
   assert.equal(strip(rows[1].intensityPercent), '94%');
   assert.match(strip(rows[1].target), /^10K · /);
-  assert.equal(rows[2].segment, '1:30');
+  assert.equal(rows[2].segment, '90s');
   assert.equal(rows[3].target, '');
 });
 
@@ -49,7 +49,7 @@ test('nested repeats multiply their counts', () => {
 
 test('recipe line reads the whole workout in one line', () => {
   const line = strip(recipeLine(intervals));
-  assert.equal(line, 'Warm-up 2.00 km · 5×(1.50 km @10K −5s · Rest 1:30) · Cool-down 2.00 km');
+  assert.equal(line, 'Warm-up 2.00 km · 5×(1.50 km @10K −5s · Rest 90s) · Cool-down 2.00 km');
   assert.equal(recipeLine([]), '');
 });
 

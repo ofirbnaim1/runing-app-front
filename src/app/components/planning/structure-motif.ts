@@ -1,6 +1,6 @@
 import { t } from '../../i18n/i18n.ts';
 import { formatDistance, formatDuration } from './workout-step-utils.ts';
-import { formatPaceClock } from '../../utils/formatters.ts';
+import { formatDurationUnits, formatPaceClock } from '../../utils/formatters.ts';
 import { formatStepTypeTitle } from './step-labels.ts';
 import type { StructureSegment } from './builder-structure.ts';
 
@@ -131,7 +131,7 @@ export function layoutStructure(segments: StructureSegment[]): StructureItem[] {
   return items;
 }
 
-/** "2′", "45″", "1:30", "400 m", "1.50 km"; '' for a lap-button or open step. */
+/** "2m", "45s", "90s", "2m30s", "400 m", "1.50 km"; '' for a lap-button or open step. */
 export function compactExtent(segment: StructureSegment): string {
   if (segment.advancementType === 'lap_button_press') return '';
   const value = Number(segment.durationValue);
@@ -140,9 +140,7 @@ export function compactExtent(segment: StructureSegment): string {
     case 'minutes':
     case 'seconds': {
       const seconds = Math.round(segment.durationUnit === 'minutes' ? value * 60 : value);
-      if (seconds % 60 === 0) return `${seconds / 60}′`;
-      if (seconds < 60) return `${seconds}″`;
-      return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      return formatDurationUnits(seconds);
     }
     case 'meters':
       return value < 1000 ? t('{value} m', { value }) : formatDistance(value);

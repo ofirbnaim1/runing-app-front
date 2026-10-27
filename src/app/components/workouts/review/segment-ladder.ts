@@ -5,6 +5,7 @@ import type { WorkoutPlannedVsActualDto } from '../../../api/contracts.ts';
 import type { StepBlock } from '../../../utils/plannedVsActualSummary.ts';
 import { paceClock } from '../../../utils/workoutReview.ts';
 import { t } from '../../../i18n/i18n.ts';
+import { formatDurationUnits } from '../../../utils/formatters.ts';
 
 /** The target band sits in the middle of the track: from BAND_START to BAND_END percent, measured from the fast (left) side. */
 export const BAND_START = 37.5;
@@ -229,14 +230,14 @@ export function ladderItems(ladder: ReadonlyArray<StepBlock>): LadderItem[] {
   return items;
 }
 
-/** A group's planned length: "5 min" when its steps are timed, "1.2 km" by distance, '' when they mix. */
+/** A group's planned length: "5m" when its steps are timed, "1.2 km" by distance, '' when they mix. */
 export function setLengthLabel(blocks: ReadonlyArray<StepBlock>): string {
   if (blocks.every((block) => finite(block.plannedDistanceKm) && block.plannedDistanceKm > 0)) {
     return plannedLengthLabel({ plannedDistanceKm: blocks.reduce((sum, block) => sum + (block.plannedDistanceKm ?? 0), 0), splitLabel: '' });
   }
   if (blocks.every((block) => finite(block.plannedTimeSeconds) && block.plannedTimeSeconds > 0)) {
     const seconds = Math.round(blocks.reduce((sum, block) => sum + (block.plannedTimeSeconds ?? 0), 0));
-    return seconds % 60 === 0 ? `${seconds / 60} ${t('min')}` : t('{seconds} sec', { seconds });
+    return formatDurationUnits(seconds);
   }
   return '';
 }

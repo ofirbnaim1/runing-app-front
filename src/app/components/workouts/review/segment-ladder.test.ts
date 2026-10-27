@@ -153,7 +153,7 @@ test('the card shows the one neutral summary line, without the target', async ()
       actualDistanceKm: minutes * 0.22, actualTimeSeconds: minutes * 60, repeat: { parentStepIndex: 10, iteration: 1, count: 1 },
     });
     const setBody = renderToStaticMarkup(createElement(SegmentsTable, { blocks: [step(11, 2), step(12, 1), step(13, 1), step(14, 1)] }));
-    assert.match(setBody, /class="g-ladder-label g-ladder-set-label"><bdi>5 /);
+    assert.match(setBody, /class="g-ladder-label g-ladder-set-label"><bdi>5m/);
     assert.doesNotMatch(setBody, /class="g-ladder-set-parts"/);
     assert.doesNotMatch(setBody, /<bdi>2\+1\+1\+1<\/bdi>/);
   } finally {
@@ -174,9 +174,9 @@ test('a pass of a multi-step repeat is one set row; a plain repeat and strides g
   assert.deepEqual(items.map((item) => item.kind), ['strides', 'set', 'set']);
   const set = items[1] as Extract<typeof items[number], { kind: 'set' }>;
   assert.equal(set.blocks.length, 4);
-  assert.match(setLengthLabel(set.blocks), /^5 /);
+  assert.match(setLengthLabel(set.blocks), /^5m/);
   assert.equal(setPartsLabel(set.blocks), '2+1+1+1');
-  assert.match(setsName(items), /^2 × 5 /);
+  assert.match(setsName(items), /^2 × 5m/);
 
   // 10 × 400 m with rests: one work step per pass, so a row per rep.
   const reps = [1, 2, 3].map((iteration) => block({ stepIndex: iteration * 2, key: `r${iteration}`, plannedDistanceKm: 0.4, repeat: { parentStepIndex: 1, iteration, count: 3 } }));

@@ -98,8 +98,8 @@ export function ProgressionStagesEditor({ initial, saveLabel, onSave, onContinue
           ))}
         </div>
         <p className="g-ps-sum g-num" data-testid="stages-summary">
-          <span>{t('Main part')}: <b>{summary.mainMinutes}′</b></span>
-          {summary.wrapped ? <span>{t('With warm-up and cool-down')}: <b>{summary.totalMinutes}′</b></span> : null}
+          <span>{t('Main part')}: <b>{summary.mainMinutes}m</b></span>
+          {summary.wrapped ? <span>{t('With warm-up and cool-down')}: <b>{summary.totalMinutes}m</b></span> : null}
           <span>~<b>{t('{n} km', { n: summary.km.toFixed(1) })}</b></span>
         </p>
 

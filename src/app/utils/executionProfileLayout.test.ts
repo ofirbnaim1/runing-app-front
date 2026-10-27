@@ -66,7 +66,7 @@ for (const [reps, withRecovery] of [[1, false], [5, true], [12, true], [20, fals
     const density = profileDensity(Math.min(...repIndexes.map((index) => boxes[index].w)));
     const candidates: LabelCandidate[] = repIndexes.map((index, k) => {
       const deviation = k % 3 === 0 ? 0 : (k % 7) + 2;
-      return { index, text: deviation === 0 ? '✓' : `▲${deviation}″`, good: deviation === 0, magnitude: deviation };
+      return { index, text: deviation === 0 ? '✓' : `▲${deviation}s`, good: deviation === 0, magnitude: deviation };
     });
     const selected = repIndexes[Math.floor(repIndexes.length / 2)];
     const labels = placeLabels(candidates, boxes, selected, density);
@@ -94,7 +94,7 @@ test('forty reps on a phone are the dense case (labels only where deviated)', ()
 test('mid density places the biggest deviation first', () => {
   const boxes = layoutColumns([1, 1, 1], 60, 3);
   const labels = placeLabels(
-    [{ index: 0, text: '▲4″', good: false, magnitude: 4 }, { index: 1, text: '▲12″', good: false, magnitude: 12 }, { index: 2, text: '▼3″', good: false, magnitude: 3 }],
+    [{ index: 0, text: '▲4s', good: false, magnitude: 4 }, { index: 1, text: '▲12s', good: false, magnitude: 12 }, { index: 2, text: '▼3s', good: false, magnitude: 3 }],
     boxes, null, 'mid',
   );
   assert.equal(labels[0].index, 1);

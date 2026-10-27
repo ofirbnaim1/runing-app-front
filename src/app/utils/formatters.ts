@@ -70,6 +70,21 @@ export function formatDuration(totalSeconds: number | null | undefined) {
   return hours > 0 ? `${hours}:${padTwo(minutes)}:${padTwo(seconds)}` : `${minutes}:${padTwo(seconds)}`;
 }
 
+/**
+ * A step/segment length written with unit letters attached to the number: whole minutes "30m", under two minutes
+ * "20s" / "90s", two minutes or more with seconds "2m30s". Clock values (paces, totals) keep formatDuration.
+ */
+export function formatDurationUnits(totalSeconds: number | null | undefined) {
+  if (totalSeconds == null || !Number.isFinite(totalSeconds) || totalSeconds < 0) return EMPTY_METRIC;
+  const total = Math.round(totalSeconds);
+  if (total === 0) return '0s';
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  if (seconds === 0) return `${minutes}m`;
+  if (total < 120) return `${total}s`;
+  return `${minutes}m${seconds}s`;
+}
+
 // Duration text from the API ("00:03:02", "45:00") in the canonical format; other text unchanged.
 export function formatDurationText(value: string | null | undefined) {
   const text = (value || '').trim();

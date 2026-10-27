@@ -33,7 +33,8 @@ function toPart(value: number, unit: Unit): IntervalPart | null {
     case 'min': return { kind: 'time', seconds: Math.round(value * 60) };
     case 'sec': return { kind: 'time', seconds: Math.round(value) };
     case 'km': return { kind: 'distance', meters: Math.round(value * 1000) };
-    case 'm': return { kind: 'distance', meters: Math.round(value) };
+    // A bare "m" with a small number is minutes ("10×3m/1m"); from 30 up it is metres ("8×400m/200m").
+    case 'm': return value < 30 ? { kind: 'time', seconds: Math.round(value * 60) } : { kind: 'distance', meters: Math.round(value) };
     default: return null;
   }
 }

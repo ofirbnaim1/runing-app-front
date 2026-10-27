@@ -99,8 +99,8 @@ export function ReviewSummaryCard({ score, blocks, pillars, plannedKm, actualKm,
           <Pillar
             label={t('Consistency')}
             value={pillars.consistency}
-            display={pillars.consistencySeconds != null ? `±${pillars.consistencySeconds}″` : undefined}
-            info={t('How even your reps were. ±5″ means the fastest and slowest reps were 10 seconds per km apart. Smaller is better.')}
+            display={pillars.consistencySeconds != null ? `±${pillars.consistencySeconds}s` : undefined}
+            info={t('How even your reps were. ±5s means the fastest and slowest reps were 10 seconds per km apart. Smaller is better.')}
           />
         )}
       </div>

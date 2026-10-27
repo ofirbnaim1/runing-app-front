@@ -71,6 +71,6 @@ export function renameForQuickEdit(text: string, edit: QuickEdit, next: number):
   const old = escapeNumber(edit.value);
   const pattern = edit.kind === 'repeat'
     ? new RegExp(`(^|[^\\d.])${old}(\\s*[×xX*])`)
-    : new RegExp(`(^|[^\\d.])${old}(\\s*(?:km|K|ק"מ|m|מ'|min|דק'))`);
+    : new RegExp(`(^|[^\\d.])${old}(\\s*(?:km|K|ק"מ|m|מ'|min|דק'|s))`);
   return text.replace(pattern, `$1${next}$2`);
 }

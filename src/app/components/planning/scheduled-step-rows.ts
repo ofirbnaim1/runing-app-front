@@ -1,7 +1,7 @@
 // Pure helpers for the scheduled-workout screen (A5): steps as grouped rows ("5×(1.5 km + 90 sec rest)"
 // is one row, not ten) and the watch state chip. Presentation only; nothing here is saved.
 import { t } from '../../i18n/i18n.ts';
-import { formatPaceClock } from '../../utils/formatters.ts';
+import { formatDurationUnits, formatPaceClock } from '../../utils/formatters.ts';
 import type { AssignedWorkout, ResolvedWorkoutStep } from '../../api/planning-contracts.ts';
 import { normalizeDeliveryStatus } from '../../utils/garminDelivery.ts';
 import { normalizeExecutionStatus } from '../../api/execution-status.ts';
@@ -22,21 +22,17 @@ export type ScheduledStepRow = {
   pace: string;
   /** Repeats only: how many times. */
   repeatCount: number | null;
-  /** Repeats only: what one round is, "1.5 km + 90 sec rest". */
+  /** Repeats only: what one round is, "1.5 km + 90s rest". */
   repeatParts: string;
 };
 
 const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
 
 function formatSeconds(totalSeconds: number): string {
-  const seconds = Math.round(totalSeconds);
-  if (seconds < 120 && seconds % 60 !== 0) return t('{seconds} sec', { seconds });
-  if (seconds % 60 === 0) return t('{value} min', { value: seconds / 60 });
-  const minutes = Math.floor(seconds / 60);
-  return t('{value} min', { value: `${minutes}:${String(seconds % 60).padStart(2, '0')}` });
+  return formatDurationUnits(totalSeconds);
 }
 
-/** "1.5 km", "800 m", "90 sec", "5 min", "2:30 min"; '' when the step has no length (or ends on a lap press). */
+/** "1.5 km", "800 m", "90s", "5m", "2m30s"; '' when the step has no length (or ends on a lap press). */
 export function formatStepExtent(step: Pick<ResolvedWorkoutStep, 'durationValue' | 'durationUnit' | 'advancementType'>): string {
   if (step.advancementType === 'lap_button_press') return t('Until the lap button is pressed');
   const value = Number(step.durationValue);
@@ -193,9 +189,9 @@ function chapterItem(step: ResolvedWorkoutStep, linkKey: string): StepChapterIte
 
 const isRestStep = (step: ResolvedWorkoutStep) => getStructureSegmentKind(step.stepType) === 'recovery';
 
-/** "5″", "1:05": a pace difference in seconds. */
+/** "5s", "65s", "2m5s": a pace difference in seconds. */
 function formatPaceDelta(seconds: number): string {
-  return seconds < 60 ? `${seconds}″` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return formatDurationUnits(seconds);
 }
 
 /** Each running step of a main part against the paced running step before it: "−5″" faster, "+20″" slower. */

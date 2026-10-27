@@ -133,7 +133,7 @@ export function TileRing({ ring, size = 64, hideValue = false, children }: { rin
 }
 
 function ringAria(ring: RingState): string {
-  if (ring.target === null) return t('{value} this week, no target', { value: ring.unit === 'minutes' ? t('{value} min', { value: Math.round(ring.done) }) : t('{value} km', { value: ring.valueText }) });
+  if (ring.target === null) return t('{value} this week, no target', { value: ring.unit === 'minutes' ? t('{value}m', { value: Math.round(ring.done) }) : t('{value} km', { value: ring.valueText }) });
   const done = ring.unit === 'minutes' ? Math.round(ring.done) : ring.valueText;
   const target = ring.unit === 'minutes' ? Math.round(ring.target) : Math.round(ring.target * 10) / 10;
   return ring.unit === 'minutes'

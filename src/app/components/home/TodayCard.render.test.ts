@@ -123,7 +123,7 @@ test('the Today hero card renders totals, plan chips, every run and the empty/lo
       stepSegments: segments,
       delivery: { state: 'sent', tone: 'planned', title: 'On your watch', hint: '' },
     });
-    assert.match(waved, /class="g-today-blocks"[^>]*role="img"[^>]*aria-label="Workout structure: 1 hard parts in 35 min"/);
+    assert.match(waved, /class="g-today-blocks"[^>]*role="img"[^>]*aria-label="Workout structure: 1 hard parts in 35m"/);
     assert.equal((waved.match(/class="g-step-fill" data-intensity="hard"/g) ?? []).length, 1);
     assert.equal((waved.match(/class="g-step-fill" data-intensity="easy"/g) ?? []).length, 2);
     assert.match(waved, /style="flex-grow:900"/, 'a block is as wide as its step is long');

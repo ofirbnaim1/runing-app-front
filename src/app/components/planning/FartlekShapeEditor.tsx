@@ -133,7 +133,7 @@ export function FartlekShapeEditor({ title, initialName, initial, onSave, onClos
             data-testid="shape-pattern"
           />
           <span className={cn('g-fs-hint', !textOk && 'is-bad')}>
-            {textOk ? t('fast/float, parts separated by ·  e.g. 3′/1′ · 2′/1′ · 30″') : t('The pattern does not read yet: fast/float, parts separated by ·')}
+            {textOk ? t('fast/float, parts separated by ·  e.g. 3m/1m · 2m/1m · 30s') : t('The pattern does not read yet: fast/float, parts separated by ·')}
           </span>
         </label>
 

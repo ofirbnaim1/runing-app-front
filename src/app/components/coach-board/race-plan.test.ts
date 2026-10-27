@@ -147,8 +147,8 @@ test('a split per km fits on a marathon, up to the limit', () => {
 });
 
 test('the gap to the goal is written in words, never with a plus or minus sign', () => {
-  assert.equal(describeGoalGap(10), 'איטי מהיעד ב־10 שניות');
-  assert.equal(describeGoalGap(-10), 'מהיר מהיעד ב־10 שניות');
-  assert.equal(describeGoalGap(65), "איטי מהיעד ב־1:05 דק'");
+  assert.equal(describeGoalGap(10), 'איטי מהיעד ב־10s');
+  assert.equal(describeGoalGap(-10), 'מהיר מהיעד ב־10s');
+  assert.equal(describeGoalGap(65), 'איטי מהיעד ב־65s');
   assert.doesNotMatch(describeGoalGap(-65), /[+−-]\d/);
 });

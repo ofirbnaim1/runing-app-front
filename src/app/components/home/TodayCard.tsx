@@ -56,8 +56,8 @@ function waveLabel(segments: StepBarSegment[]) {
   const minutes = Math.round(segments.reduce((sum, segment) => sum + segment.seconds, 0) / 60);
   const hard = segments.filter((segment) => segment.intensity === 'hard').length;
   return hard > 0
-    ? t('Workout structure: {hard} hard parts in {minutes} min', { hard, minutes })
-    : t('Workout structure: an easy run of {minutes} min', { minutes });
+    ? t('Workout structure: {hard} hard parts in {minutes}m', { hard, minutes })
+    : t('Workout structure: an easy run of {minutes}m', { minutes });
 }
 
 /**

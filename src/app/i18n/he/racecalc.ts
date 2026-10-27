@@ -56,7 +56,7 @@ export const racecalcHe: Dictionary = {
   'Second half faster by (s/km)': 'המחצית השנייה מהירה ב-(שנ\' לק"מ)',
   'First half time': 'זמן המחצית הראשונה',
   'The second half takes the rest of the goal time.': 'המחצית השנייה לוקחת את שאר זמן היעד.',
-  'Fuelling notes (a gel about every {minutes} min)': 'הערות תזונה (ג\'ל בערך כל {minutes} דקות)',
+  'Fuelling notes (a gel about every {minutes}m)': 'הערות תזונה (ג\'ל בערך כל {minutes} דקות)',
   'That negative split is too large for this goal time.': 'הספליט השלילי גדול מדי ליעד הזה.',
   'Enter a first-half time that is shorter than the goal time.': 'צריך להזין זמן למחצית ראשונה שקצר מזמן היעד.',
   'First half': 'מחצית ראשונה',

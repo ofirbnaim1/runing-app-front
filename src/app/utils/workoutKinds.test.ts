@@ -12,7 +12,7 @@ import {
 
 test('workout kind is read from the name', () => {
   assert.equal(classifyWorkoutKind('אינטרוולים 5×1.5 ק"מ'), 'intervals');
-  assert.equal(classifyWorkoutKind('סף 3×10 דק׳'), 'threshold');
+  assert.equal(classifyWorkoutKind('סף 3×10m'), 'threshold');
   assert.equal(classifyWorkoutKind('Tempo 10K'), 'threshold');
   assert.equal(classifyWorkoutKind('ריצה ארוכה 17 ק"מ'), 'long');
   assert.equal(classifyWorkoutKind('ריצה קלה 8 ק"מ'), 'easy');
