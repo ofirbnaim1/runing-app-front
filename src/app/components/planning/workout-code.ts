@@ -549,7 +549,9 @@ export function generateWorkoutCode(
 
   // The strides that finish an easy run are not its main block.
   const strides = STRIDES_FINISH_TYPES.has(codeType) ? list.reduce((sum, step) => sum + stridesCount(step), 0) : 0;
-  const body = strides > 0 ? list.filter((step) => stridesCount(step) === 0) : list;
+  // Strides right after the warm-up belong to the warm-up, never the main block (a 20′ tempo stays "20m@T").
+  const warmupStrides = (step: WorkoutStep, index: number) => stridesCount(step) > 0 && list[index - 1]?.stepType === 'warmup';
+  const body = list.filter((step, index) => !(strides > 0 && stridesCount(step) > 0) && !warmupStrides(step, index));
 
   const main = findMainSet(body, recoveryStyleOf(codeType));
   let block: string | null = null;

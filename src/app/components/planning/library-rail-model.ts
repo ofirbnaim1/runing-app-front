@@ -1,0 +1,125 @@
+// The library as a type rail: each type lists its sub-groups, and each group shows the saved workouts filed there
+// (by their main block, see classifyWorkout) and then the catalog shapes to build from. Old-structure workouts
+// (the archive folder) are listed apart, to rebuild. Pure, no React.
+
+import type { WorkoutStep } from '../../api/planning-contracts.ts';
+import { t } from '../../i18n/i18n.ts';
+import { libraryItemType, type SearchableTemplate } from '../coach-board/library-search.ts';
+import { archiveFolderIds, isArchivedTemplate, type LibraryTemplate } from './library-families.ts';
+import { WORKOUT_TYPE_LABELS } from './library-folders.ts';
+import { classifyWorkout, MIXED_GROUP, TYPE_GROUPS, type WorkoutClass } from './library-groups.ts';
+import { catalogCell, formTitle, tokenText, type CatalogCell, type CatalogForm } from './workout-catalog.ts';
+import { formsOfType } from './workout-catalog-forms.ts';
+import { liveWorkoutCode, type OfferedWorkoutType } from './workout-code.ts';
+
+/** The rail's order: quality first, then the easy days. */
+export const RAIL_TYPES: ReadonlyArray<OfferedWorkoutType> = [
+  'intervals', 'tempo', 'progression', 'repetitions', 'fartlek', 'hills', 'long', 'easy', 'recovery', 'strides', 'runwalk', 'test', 'race',
+];
+
+export type RailTemplate = LibraryTemplate & SearchableTemplate;
+
+export type SavedRow<T extends RailTemplate = RailTemplate> = { kind: 'saved'; key: string; template: T; cls: WorkoutClass; code: string };
+export type BaseRow = { kind: 'base'; key: string; form: CatalogForm; cell: CatalogCell; cls: WorkoutClass; title: string };
+export type RailRow<T extends RailTemplate = RailTemplate> = SavedRow<T> | BaseRow;
+
+export type RailGroup<T extends RailTemplate = RailTemplate> = { id: string; label: string; saved: SavedRow<T>[]; bases: BaseRow[] };
+export type RailType<T extends RailTemplate = RailTemplate> = {
+  type: OfferedWorkoutType;
+  label: string;
+  groups: RailGroup<T>[];
+  /** Saved workouts in this type (the rail's count). */
+  savedCount: number;
+  /** Old-structure workouts of this type, not filed automatically: rebuilt by hand. */
+  old: T[];
+};
+
+const typeOf = (template: SearchableTemplate) => libraryItemType(template);
+
+/** "אינטרוולים › 1000 מ'": where a workout of this class is filed. */
+export function filedPlace(cls: Pick<WorkoutClass, 'type' | 'group'>): string {
+  const group = TYPE_GROUPS[cls.type]?.find((one) => one.id === cls.group);
+  const type = t(WORKOUT_TYPE_LABELS[cls.type]);
+  return group ? `${type} › ${t(group.label)}` : type;
+}
+
+/** Every type with its groups; a type with nothing saved and no catalog shape is left out. */
+export function buildRail<T extends RailTemplate>(
+  templates: ReadonlyArray<T>,
+  folders: ReadonlyArray<{ folderId: string; name: string; parentFolderId?: string }> = [],
+): RailType<T>[] {
+  const archived = archiveFolderIds(folders);
+  const saved = new Map<OfferedWorkoutType, SavedRow<T>[]>();
+  const old = new Map<OfferedWorkoutType, T[]>();
+  templates.forEach((template) => {
+    const type = typeOf(template);
+    if (type === 'other') return;
+    if (isArchivedTemplate(template, archived)) {
+      old.set(type, [...(old.get(type) ?? []), template]);
+      return;
+    }
+    const cls = classifyWorkout(type, template.steps as WorkoutStep[], template.code ?? '');
+    const row: SavedRow<T> = { kind: 'saved', key: `t:${template.templateId}`, template, cls, code: liveWorkoutCode(template) };
+    saved.set(type, [...(saved.get(type) ?? []), row]);
+  });
+  const newest = (a: SavedRow<T>, b: SavedRow<T>) => (b.template.updatedAt ?? '').localeCompare(a.template.updatedAt ?? '');
+
+  return RAIL_TYPES.flatMap((type) => {
+    const rows = (saved.get(type) ?? []).sort(newest);
+    const codes = new Set(rows.map((row) => row.code));
+    const bases: BaseRow[] = formsOfType(type).map((form) => {
+      const cell = catalogCell(form);
+      return { kind: 'base', key: `f:${form.id}`, form, cell, cls: classifyWorkout(type, cell.steps, cell.code), title: formTitle(form) };
+    });
+    const groups = (TYPE_GROUPS[type] ?? []).map((group) => ({
+      id: group.id,
+      label: t(group.label),
+      saved: rows.filter((row) => row.cls.group === group.id),
+      bases: bases.filter((base) => base.form.group === group.id && !codes.has(base.cell.code)),
+    }));
+    // A group the tree does not know goes under "Combined".
+    const known = new Set(groups.map((group) => group.id));
+    const stray = rows.filter((row) => !known.has(row.cls.group));
+    if (stray.length) {
+      const mixed = groups.find((group) => group.id === MIXED_GROUP);
+      if (mixed) mixed.saved.push(...stray);
+    }
+    const kept = groups.filter((group) => group.saved.length || group.bases.length);
+    const oldOfType = old.get(type) ?? [];
+    if (!kept.length && !oldOfType.length) return [];
+    return [{ type, label: t(WORKOUT_TYPE_LABELS[type]), groups: kept, savedCount: rows.length, old: oldOfType }];
+  });
+}
+
+const matches = (query: string, ...texts: ReadonlyArray<string | null | undefined>) =>
+  texts.some((text) => (text ?? '').toLowerCase().includes(query));
+
+/** The type's groups with only the rows that match the search (code, name or shape title). */
+export function searchRail<T extends RailTemplate>(railType: RailType<T>, query: string): RailGroup<T>[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return railType.groups;
+  return railType.groups
+    .map((group) => ({
+      ...group,
+      saved: group.saved.filter((row) => matches(q, row.code, row.template.name, row.template.description)),
+      bases: group.bases.filter((row) => matches(q, row.cell.code, row.title)),
+    }))
+    .filter((group) => group.saved.length || group.bases.length);
+}
+
+/** The exact rep lengths in the type (400 מ', 90″), distances first: the phone's interval filter. */
+export function repChoices(railType: RailType): Array<{ rep: string; label: string }> {
+  const reps = new Set<string>();
+  railType.groups.forEach((group) => [...group.saved, ...group.bases].forEach((row) => { if (row.cls.rep) reps.add(row.cls.rep); }));
+  const order = (rep: string) => (rep.startsWith('d') ? 0 : 1) * 1e7 + Number(rep.slice(1));
+  return [...reps].sort((a, b) => order(a) - order(b)).map((rep) => ({ rep, label: tokenText(rep as never) }));
+}
+
+/** The groups narrowed to one rep (interval filter) or one group (other types); '' keeps everything. */
+export function narrowRail<T extends RailTemplate>(groups: RailGroup<T>[], pick: { rep?: string; group?: string }): RailGroup<T>[] {
+  if (pick.group) return groups.filter((group) => group.id === pick.group);
+  if (!pick.rep) return groups;
+  return groups
+    .map((group) => ({ ...group, saved: group.saved.filter((row) => row.cls.rep === pick.rep), bases: group.bases.filter((row) => row.cls.rep === pick.rep) }))
+    .filter((group) => group.saved.length || group.bases.length);
+}
