@@ -747,7 +747,6 @@ export function PlanningTemplates() {
       <ShellTopbarActions>{headerActions}</ShellTopbarActions>
       <PageHeader
         title={t(GLOSSARY.library)}
-        subtitle={`${tn(sortedTemplates.length, '{count} library workout', '{count} library workouts')} · ${t('reusable; editing affects future uses only')}`}
         actions={phone ? undefined : <div className="flex flex-wrap gap-2.5 lg:hidden">{headerActions}</div>}
       />
 

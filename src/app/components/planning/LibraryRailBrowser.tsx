@@ -220,11 +220,8 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
       <li key={row.key}>
         <button type="button" className="g-rl-row" aria-current={active || undefined} onClick={() => open(sourceOfRow(row))} data-testid="lr-row">
           <span className="g-rl-row-code" dir="ltr">{row.kind === 'saved' ? row.code : row.cell.code}</span>
-          <span className="g-rl-row-sub">
-            {row.kind === 'saved'
-              ? (fresh ? <span className="g-rl-badge is-fresh">{t('Saved just now')}</span> : <span className="g-rl-badge">{t('Saved in the library')}</span>)
-              : t('Build from {title}', { title: row.title })}
-          </span>
+          {row.kind === 'base' ? <span className="g-rl-row-sub">{t('Build from {title}', { title: row.title })}</span>
+            : fresh ? <span className="g-rl-row-sub"><span className="g-rl-badge is-fresh">{t('Saved just now')}</span></span> : null}
         </button>
       </li>
     );
