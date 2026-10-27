@@ -1,6 +1,6 @@
 // Pure helpers for the workout conversation (coach <-> athlete). No React, so they run under `node --test`.
 import { getLocale, t, tk } from '../i18n/i18n.ts';
-import type { WorkoutCommentDto, WorkoutThreadUnreadItemDto } from '../api/contracts';
+import type { WorkoutCommentDto, WorkoutCommentReactionDto, WorkoutCommentReplyDto, WorkoutThreadUnreadItemDto } from '../api/contracts';
 
 /** Same limits as the backend. */
 export const COMMENT_MAX = 1000;
@@ -196,9 +196,10 @@ export function newClientId(): string {
 }
 
 /** The message shown at once while the request is in flight. */
-export function makeOptimisticMessage(text: string, viewer: ThreadViewer, now: Date, clientId = newClientId(), localImageUrl?: string): ThreadMessage {
+export function makeOptimisticMessage(text: string, viewer: ThreadViewer, now: Date, clientId = newClientId(), localImageUrl?: string, replyTo?: WorkoutCommentReplyDto | null): ThreadMessage {
   return {
     ...(localImageUrl ? { localImageUrl } : {}),
+    ...(replyTo ? { replyTo } : {}),
     id: clientId,
     clientId,
     status: 'sending',
@@ -256,5 +257,50 @@ export function buildUnreadIndex(items: readonly WorkoutThreadUnreadItemDto[] | 
     count: keys.size,
     has: ({ assignedWorkoutId, activityId }) =>
       Boolean((assignedWorkoutId && keys.has(`assignment:${assignedWorkoutId}`)) || (activityId && keys.has(`activity:${activityId}`))),
+  };
+}
+
+/** Reactions anyone may add, in display order (the backend's list wins when the thread sends one). */
+export const COMMENT_REACTIONS: readonly string[] = ['👍', '🔥', '💪', '👏', '❤️', '😮'];
+
+/** ✓✓ read: the other side opened the thread after this own message was saved. */
+export function isReadByOtherSide(message: Pick<ThreadMessage, 'isMine' | 'status' | 'createdAt'>, otherSideLastReadAt: string | null | undefined): boolean {
+  if (!message.isMine || message.status) return false;
+  const read = toTime(otherSideLastReadAt ?? '');
+  const sent = toTime(message.createdAt);
+  return read !== null && sent !== null && read >= sent;
+}
+
+const sameEmoji = (left: string, right: string) => left.replace(/️/g, '') === right.replace(/️/g, '');
+
+/**
+ * The reactions after the viewer taps `emoji`: the same one again removes it, another one replaces theirs
+ * (one reaction per person, like WhatsApp). Used for the optimistic update before the server answers.
+ */
+export function toggleReaction(reactions: readonly WorkoutCommentReactionDto[] | null | undefined, emoji: string, order: readonly string[] = COMMENT_REACTIONS): WorkoutCommentReactionDto[] {
+  const current = reactions ?? [];
+  const removing = current.some((reaction) => reaction.mine && sameEmoji(reaction.emoji, emoji));
+  const withoutMine = current.map((reaction) => (reaction.mine ? { ...reaction, count: reaction.count - 1, mine: false } : reaction));
+  const next = removing
+    ? withoutMine
+    : withoutMine.some((reaction) => sameEmoji(reaction.emoji, emoji))
+      ? withoutMine.map((reaction) => (sameEmoji(reaction.emoji, emoji) ? { ...reaction, count: reaction.count + 1, mine: true } : reaction))
+      : [...withoutMine, { emoji, count: 1, mine: true }];
+  const rank = (value: string) => {
+    const index = order.findIndex((item) => sameEmoji(item, value));
+    return index < 0 ? order.length : index;
+  };
+  return next.filter((reaction) => reaction.count > 0).sort((a, b) => rank(a.emoji) - rank(b.emoji));
+}
+
+/** What the reply banner and the optimistic message quote. */
+export function replySnapshot(message: ThreadMessage): WorkoutCommentReplyDto {
+  return {
+    id: message.id,
+    authorRole: message.authorRole,
+    authorName: message.authorName,
+    text: message.text.length > 160 ? `${message.text.slice(0, 160)}…` : message.text,
+    hasImage: Boolean(message.image || message.localImageUrl),
+    isMine: message.isMine,
   };
 }

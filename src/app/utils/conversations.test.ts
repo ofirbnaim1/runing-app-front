@@ -132,7 +132,8 @@ test('the athlete Messages screen lists conversations with search, unread counte
   assert.match(screen, /<WorkoutThreadSection[\s\S]*fullScreen/);
   // The open conversation lives in the URL (?thread=kind:id), so the phone's back gesture closes it.
   assert.match(screen, /THREAD_PARAM = 'thread'/);
-  assert.match(screen, /data-testid="message-open-workout"/);
+  assert.match(screen, /<ConversationHeader/);
+  assert.match(screen, /data-testid="messages-split"/);
   assert.doesNotMatch(screen, /BottomSheet/);
   assert.match(screen, /announceConversationsChanged\(\)/);
   const routes = readFileSync(new URL('../routes.tsx', import.meta.url), 'utf8');

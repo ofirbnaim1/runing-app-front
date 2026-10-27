@@ -3,8 +3,8 @@
 // (?thread=kind:id, so the phone's back gesture closes it): one header row with the workout and a "To the
 // workout" chip, then the bubbles at once.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
-import { ArrowLeft, ChevronLeft, MessageCircle, Search } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { MessageCircle, Search } from 'lucide-react';
 import type { CoachConversationDto } from '../api/contracts';
 import { toApiError } from '../api/client';
 import { fetchAthleteConversations } from '../api/workout-threads';
@@ -16,6 +16,8 @@ import {
   PageHeader,
 } from '../components/glass';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
+import { ConversationHeader } from '../components/workouts/ConversationHeader';
+import { useWideScreen } from '../components/workouts/useWideScreen';
 import { cn } from '../components/ui/utils';
 import { t } from '../i18n/i18n.ts';
 import { MESSAGES_PATH } from '../navigation/primaryNavigation.ts';
@@ -44,8 +46,9 @@ function parseThreadParam(value: string | null, athleteEmail: string): Conversat
 }
 
 /**
- * The open conversation, full screen on the phone (above the bottom bar) and a centred panel on a desktop.
- * One header row: back, the workout, and a 36px "To the workout" chip; the bubbles start right under it.
+ * The open conversation. On a phone it is full screen above the bottom bar: the WhatsApp head (the coach's
+ * name, then the workout · date, and "To the workout ›"), the bubbles, and the composer on the safe area + 6px.
+ * On a desktop it is docked in the pane next to the list, like WhatsApp Web.
  */
 function ConversationScreen({
   selected,
@@ -53,33 +56,41 @@ function ConversationScreen({
   onClose,
   onRead,
   onSent,
+  docked = false,
 }: {
   selected: ConversationRef;
   item: CoachConversationDto | null;
   onClose: () => void;
   onRead: () => void;
   onSent: () => void;
+  docked?: boolean;
 }) {
   const title = item ? conversationTitle(item) : t('Messages');
+  const [coachName, setCoachName] = useState('');
   // "Back" from the workout returns to this conversation, not only to the list.
   const route = item ? athleteWorkoutRoute(item, { to: `${MESSAGES_PATH}?${THREAD_PARAM}=${encodeURIComponent(`${selected.kind}:${selected.id}`)}`, label: t('Messages') }) : null;
+  const name = coachName || (item?.lastMessage?.authorRole === 'coach' ? item.lastMessage.authorName : '') || t('Coach');
 
   // The page under the conversation must not scroll with it.
   useEffect(() => {
+    if (docked) return undefined;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previous; };
-  }, []);
-  // iOS keeps 100dvh when the keyboard opens: follow the visual viewport so the composer stays above it.
+  }, [docked]);
+  // iOS keeps 100dvh when the keyboard opens: while it is open, follow the visual viewport so the composer
+  // stays right above it. Closed, the screen is the full 100dvh and the composer sits on the safe area.
   const sectionRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const viewport = window.visualViewport;
-    if (!viewport || window.matchMedia('(min-width: 1024px)').matches) return undefined;
+    if (docked || !viewport) return undefined;
     const fit = () => {
       const el = sectionRef.current;
       if (!el) return;
-      el.style.height = `${viewport.height}px`;
-      el.style.transform = viewport.offsetTop ? `translateY(${viewport.offsetTop}px)` : '';
+      const keyboard = window.innerHeight - viewport.height > 120;
+      el.dataset.keyboard = keyboard ? 'open' : 'closed';
+      el.style.height = keyboard ? `${viewport.height}px` : '';
+      el.style.transform = keyboard && viewport.offsetTop ? `translateY(${viewport.offsetTop}px)` : '';
     };
     fit();
     viewport.addEventListener('resize', fit);
@@ -88,73 +99,70 @@ function ConversationScreen({
       viewport.removeEventListener('resize', fit);
       viewport.removeEventListener('scroll', fit);
     };
-  }, []);
+  }, [docked]);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    if (docked) return undefined;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !document.querySelector('[data-testid="message-menu"]')) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [docked, onClose]);
 
+  const body = (
+    <>
+      <ConversationHeader
+        name={name}
+        title={title}
+        date={item?.workoutDate}
+        route={route}
+        onBack={docked ? undefined : onClose}
+        backLabel={t('Back to {label}', { label: t('Messages') })}
+        className={docked ? 'pt-2' : 'pt-safe'}
+      />
+      <WorkoutThreadSection
+        key={`${selected.kind}:${selected.id}`}
+        kind={selected.kind}
+        id={selected.id}
+        athleteEmail={selected.athleteEmail}
+        fullScreen
+        onOtherSideName={setCoachName}
+        onUnreadChange={(count) => { if (count === 0) onRead(); }}
+        onSent={onSent}
+      />
+    </>
+  );
+
+  if (docked) {
+    return (
+      <GlassCard as="section" padding="none" aria-label={title} className="flex min-h-0 min-w-0 flex-col overflow-hidden" data-testid="message-conversation">
+        {body}
+      </GlassCard>
+    );
+  }
   return (
-    <div className="fixed inset-0 z-50 lg:grid lg:place-items-center lg:bg-[rgba(4,6,10,0.6)] lg:backdrop-blur-sm" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <div className="fixed inset-0 z-50">
       <section
         ref={sectionRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="g-conversation flex h-[100dvh] min-w-0 flex-col bg-[var(--g-bg)] lg:h-[min(82dvh,760px)] lg:w-[min(640px,92vw)] lg:overflow-hidden lg:rounded-[24px] lg:border lg:border-[var(--g-hair)]"
+        className="g-conversation flex h-[100dvh] min-w-0 flex-col bg-[var(--g-bg)]"
         data-testid="message-conversation"
       >
-        <header className="flex min-w-0 shrink-0 items-center gap-2 border-b border-[var(--g-hair-soft)] pt-safe px-2 pb-2 lg:mt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('Back to {label}', { label: t('Messages') })}
-            className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-transparent text-g-text-2 hover:bg-white/[0.06] hover:text-g-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
-            data-testid="message-back"
-          >
-            <ArrowLeft aria-hidden="true" className="h-5 w-5 rtl:rotate-180" />
-          </button>
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[rgba(227,160,255,0.16)] text-g-accent" aria-hidden="true">
-            <MessageCircle className="h-5 w-5" />
-          </span>
-          <h2 className="t-body m-0 min-w-0 flex-1 truncate font-bold text-g-text" data-testid="message-title">{title}</h2>
-          {route ? (
-            <Link
-              to={route.to}
-              state={route.state}
-              className="me-1 inline-flex h-9 shrink-0 items-center gap-0.5 rounded-full border border-[rgba(227,160,255,0.35)] bg-[rgba(227,160,255,0.14)] ps-3 pe-2 t-small font-semibold text-g-accent no-underline hover:bg-[rgba(227,160,255,0.22)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g-accent)]"
-              data-testid="message-open-workout"
-            >
-              {t('To the workout')}
-              <ChevronLeft aria-hidden="true" className="h-4 w-4 ltr:rotate-180" />
-            </Link>
-          ) : null}
-        </header>
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col px-3 pb-[calc(env(safe-area-inset-bottom)+10px)] pt-2 lg:pb-3">
-          <WorkoutThreadSection
-            key={`${selected.kind}:${selected.id}`}
-            kind={selected.kind}
-            id={selected.id}
-            athleteEmail={selected.athleteEmail}
-            fullScreen
-            onUnreadChange={(count) => { if (count === 0) onRead(); }}
-            onSent={onSent}
-          />
-        </div>
+        {body}
       </section>
     </div>
   );
 }
 
-function MessageRow({ item, onOpen }: { item: CoachConversationDto; onOpen: () => void }) {
+function MessageRow({ item, selected = false, onOpen }: { item: CoachConversationDto; selected?: boolean; onOpen: () => void }) {
   const unread = item.unreadCount > 0;
   return (
     <li>
       <button
         type="button"
         onClick={onOpen}
-        className="flex min-h-[72px] w-full min-w-0 items-center gap-3 rounded-[14px] bg-transparent px-3 py-2.5 text-start text-inherit hover:bg-[rgba(255,255,255,0.05)]"
+        aria-current={selected ? 'true' : undefined}
+        className={cn('flex min-h-[72px] w-full min-w-0 items-center gap-3 rounded-[14px] px-3 py-2.5 text-start text-inherit', selected ? 'bg-[rgba(255,255,255,0.10)]' : 'bg-transparent hover:bg-[rgba(255,255,255,0.05)]')}
         data-testid="message-row"
         data-unread={unread ? 'true' : 'false'}
       >
@@ -191,6 +199,7 @@ export function Messages() {
   const [query, setQuery] = useState('');
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const wide = useWideScreen();
   const selected = useMemo(() => parseThreadParam(searchParams.get(THREAD_PARAM), athleteEmail || ''), [searchParams, athleteEmail]);
   // Opened from the list here: back steps through history; opened by a link: back drops the parameter.
   const openedHereRef = useRef(false);
@@ -200,8 +209,8 @@ export function Messages() {
       const next = new URLSearchParams(current);
       next.set(THREAD_PARAM, `${item.kind}:${item.workoutId}`);
       return next;
-    });
-  }, [setSearchParams]);
+    }, { replace: wide && Boolean(selected) });
+  }, [setSearchParams, wide, selected]);
   const close = useCallback(() => {
     if (openedHereRef.current) {
       openedHereRef.current = false;
@@ -266,9 +275,9 @@ export function Messages() {
         />
       ) : null}
 
-      {status === 'ready' && items.length > 0 ? (
-        <>
-          <label className="g-search min-w-0">
+      {status === 'ready' && items.length > 0 ? (() => {
+        const search = (
+          <label className="g-search min-w-0 shrink-0">
             <Search className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="sr-only">{t('Search a workout')}</span>
             <input
@@ -280,21 +289,38 @@ export function Messages() {
               data-testid="messages-search"
             />
           </label>
-          <GlassCard padding="sm" className="min-w-0" data-testid="messages-list">
+        );
+        const list = (
+          <GlassCard padding="sm" className={cn('min-w-0', wide && 'min-h-0 flex-1 overflow-y-auto')} data-testid="messages-list">
             {visible.length === 0 ? (
               <p className="t-small m-0 px-2 py-6 text-center text-g-muted">{t('No workout matches the search.')}</p>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-0.5 p-0" aria-label={t('Messages')}>
                 {visible.map((item) => (
-                  <MessageRow key={item.threadKey} item={item} onOpen={() => open(item)} />
+                  <MessageRow key={item.threadKey} item={item} selected={wide && Boolean(selected) && sameConversation(refOf(item), selected as ConversationRef)} onOpen={() => open(item)} />
                 ))}
               </ul>
             )}
           </GlassCard>
-        </>
-      ) : null}
+        );
+        if (!wide) return <>{search}{list}</>;
+        // A desktop, like WhatsApp Web: the list on the start side (right in Hebrew), the chat beside it.
+        return (
+          <div className="grid h-[calc(100dvh-11rem)] min-h-[520px] min-w-0 grid-cols-[minmax(320px,380px)_1fr] gap-4" data-testid="messages-split">
+            <div className="flex min-h-0 min-w-0 flex-col gap-3">
+              {search}
+              {list}
+            </div>
+            {selected ? (
+              <ConversationScreen key={`${selected.kind}:${selected.id}`} docked selected={selected} item={selectedItem} onClose={close} onRead={handleRead} onSent={handleSent} />
+            ) : (
+              <GlassEmptyState icon={<MessageCircle />} title={t('Choose a conversation')} description={t('The conversation opens here, next to the list.')} />
+            )}
+          </div>
+        );
+      })() : null}
 
-      {selected ? <ConversationScreen selected={selected} item={selectedItem} onClose={close} onRead={handleRead} onSent={handleSent} /> : null}
+      {selected && !(wide && status === 'ready' && items.length > 0) ? <ConversationScreen selected={selected} item={selectedItem} onClose={close} onRead={handleRead} onSent={handleSent} /> : null}
     </div>
   );
 }

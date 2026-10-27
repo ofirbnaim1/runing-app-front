@@ -1427,11 +1427,83 @@ body::after {
   }
   .g-bubble-theirs .g-bubble-meta { color: rgba(246, 243, 250, 0.7); }
   .g-bubble-name { color: var(--g-accent); }
+  /* The first bubble of a group gets a tail at its top outer corner (mine on the start side, theirs on the end). */
+  .g-bubble-tail::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    width: 8px;
+    height: 13px;
+    background: inherit;
+  }
+  .g-bubble-mine.g-bubble-tail { border-start-start-radius: 0; }
+  .g-bubble-theirs.g-bubble-tail { border-start-end-radius: 0; }
+  .g-bubble-mine.g-bubble-tail::before { inset-inline-start: -8px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .g-bubble-theirs.g-bubble-tail::before { inset-inline-end: -8px; top: -1px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+  [dir='ltr'] .g-bubble-mine.g-bubble-tail::before { clip-path: polygon(0 0, 100% 0, 100% 100%); }
+  [dir='ltr'] .g-bubble-theirs.g-bubble-tail::before { clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .g-bubble-theirs.g-bubble-tail::before { background: rgba(255, 255, 255, 0.13); }
+  .g-tick-read { color: #5b2d86; }
+  .g-bubble-theirs .g-tick-read { color: var(--g-accent); }
+  .g-bubble-more { background: rgba(0, 0, 0, 0.18); color: inherit; }
+  .g-bubble-mine .g-bubble-quote { background: rgba(22, 16, 28, 0.1); border-inline-start: 3px solid #5b2d86; color: inherit; }
+  .g-bubble-theirs .g-bubble-quote { background: rgba(255, 255, 255, 0.07); border-inline-start: 3px solid var(--g-accent); color: inherit; }
+  .g-bubble-mine .g-bubble-quote-name { color: #5b2d86; }
+  .g-bubble-theirs .g-bubble-quote-name { color: var(--g-accent); }
+  .g-bubble-meta-on-image { background: rgba(0, 0, 0, 0.45); color: #fff !important; }
+  .g-bubble-flash { animation: g-bubble-flash 1.2s ease; }
+  @keyframes g-bubble-flash { 0%, 60% { filter: brightness(1.25); } 100% { filter: none; } }
+  .g-reaction-chip {
+    background: rgba(40, 36, 50, 0.96);
+    border: 1px solid var(--g-hair);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+  .g-reaction-mine { filter: drop-shadow(0 0 3px rgba(227, 160, 255, 0.7)); }
+  .g-menu-backdrop { background: rgba(4, 6, 10, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .g-menu-surface {
+    background: rgba(40, 36, 50, 0.97);
+    border: 1px solid var(--g-hair);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  .g-bubble-lifted { filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.45)); }
   .g-day-pill {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(40, 36, 50, 0.92);
     border: 1px solid var(--g-hair-soft);
     color: var(--g-text-2);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   }
+  .g-unread-pill {
+    background: rgba(227, 160, 255, 0.16);
+    border: 1px solid rgba(227, 160, 255, 0.35);
+    color: var(--g-accent);
+  }
+  .g-quick-reply {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--g-hair);
+    color: var(--g-text);
+  }
+  .g-quick-reply:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+  .g-scroll-fab {
+    background: rgba(40, 36, 50, 0.95);
+    border: 1px solid var(--g-hair);
+    color: var(--g-text);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+  .g-toast-pill { background: rgba(40, 36, 50, 0.96); border: 1px solid var(--g-hair); color: var(--g-text); }
+  .g-reply-banner {
+    background: rgba(255, 255, 255, 0.06);
+    border-inline-start: 3px solid var(--g-accent);
+  }
+  .g-composer-pill {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--g-hair);
+  }
+  .g-composer-pill:focus-within { border-color: rgba(227, 160, 255, 0.55); }
+  .g-composer-input:focus { outline: none; }
+  /* Full-screen conversation: the composer bar sits on the home indicator's safe area plus 6px, like WhatsApp;
+     with the keyboard open there is no home indicator to clear. */
+  .g-composer-bar { padding-bottom: calc(env(safe-area-inset-bottom) + 6px); }
+  [data-keyboard='open'] .g-composer-bar { padding-bottom: 6px; }
   textarea.g-input.g-composer-input {
     min-height: 48px;
     max-height: 140px;

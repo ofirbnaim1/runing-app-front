@@ -1195,6 +1195,26 @@ export interface WorkoutCommentDto {
   canEditUntil?: string | null;
   /** Coach screenshot attached to the message; the image is shown for 24 hours, the text stays. */
   image?: WorkoutCommentImageDto | null;
+  /** The message this one answers (a snapshot taken when it was sent). */
+  replyTo?: WorkoutCommentReplyDto | null;
+  /** Emoji reactions with counts, in the fixed reaction order; only the ones in use. */
+  reactions?: WorkoutCommentReactionDto[] | null;
+}
+
+export interface WorkoutCommentReplyDto {
+  id: string;
+  authorRole: 'coach' | 'athlete' | string;
+  authorName: string;
+  text: string;
+  hasImage: boolean;
+  isMine: boolean;
+}
+
+export interface WorkoutCommentReactionDto {
+  emoji: string;
+  count: number;
+  /** The signed-in user reacted with this emoji. */
+  mine: boolean;
 }
 
 export interface WorkoutCommentImageDto {
@@ -1219,6 +1239,10 @@ export interface WorkoutThreadDto {
   /** Comments by the other side newer than the signed-in user's last read. */
   unreadCount: number;
   lastReadAt?: string | null;
+  /** When the other side last read the thread: own messages up to it show ✓✓ read. */
+  otherSideLastReadAt?: string | null;
+  /** The emoji a reaction may use, in display order. */
+  reactions?: string[] | null;
   maxComments: number;
   maxTextLength: number;
 }

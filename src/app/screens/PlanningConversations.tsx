@@ -21,6 +21,8 @@ import {
   SegmentedControl,
 } from '../components/glass';
 import { WorkoutThreadSection } from '../components/workouts/WorkoutThreadSection';
+import { ConversationHeader } from '../components/workouts/ConversationHeader';
+import { useWideScreen } from '../components/workouts/useWideScreen';
 import { t } from '../i18n/i18n.ts';
 import { cn } from '../components/ui/utils';
 import { formatRelativeTime } from '../utils/coachInbox.ts';
@@ -44,22 +46,6 @@ import {
 type Filter = 'all' | 'unread';
 const LIST_LIMIT = 60;
 const REFRESH_MS = 60_000;
-const WIDE_QUERY = '(min-width: 1024px)';
-
-function useWide(): boolean {
-  const get = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(WIDE_QUERY).matches;
-  const [wide, setWide] = useState(get);
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return undefined;
-    const media = window.matchMedia(WIDE_QUERY);
-    const onChange = () => setWide(media.matches);
-    onChange();
-    media.addEventListener('change', onChange);
-    return () => media.removeEventListener('change', onChange);
-  }, []);
-  return wide;
-}
-
 function ConversationRow({ item, selected, onOpen }: { item: CoachConversationDto; selected: boolean; onOpen: () => void }) {
   const unread = item.unreadCount > 0;
   const when = formatRelativeTime(item.lastActivityAt) || '';
@@ -124,13 +110,35 @@ function ConversationPanel({
   };
   const route = workoutRouteFor(source, back);
 
+  if (!compact) {
+    // The desktop pane, like WhatsApp Web: the head, then the bubbles filling the height and the composer at the bottom.
+    return (
+      <div className="flex h-full min-h-0 min-w-0 flex-col" data-testid="conversation-panel">
+        <ConversationHeader
+          name={item?.athleteName || conversationRef.athleteEmail}
+          email={conversationRef.athleteEmail}
+          title={item ? conversationTitle(item) : t('Conversation with the athlete')}
+          date={item?.workoutDate}
+          route={route}
+          className="pt-2"
+        />
+        <WorkoutThreadSection
+          kind={conversationRef.kind}
+          id={conversationRef.id}
+          athleteEmail={conversationRef.athleteEmail}
+          fullScreen
+          athleteName={item?.athleteName}
+          onUnreadChange={(count) => { if (count === 0) onRead(); }}
+          onSent={onSent}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="conversation-panel">
       <div className="flex min-w-0 items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-col">
-          {compact ? null : <span className="t-body min-w-0 truncate font-semibold text-g-text">{item?.athleteName || conversationRef.athleteEmail}</span>}
-          {item ? <span className={cn('min-w-0 truncate', compact ? 't-body font-semibold text-g-text' : 't-small text-g-muted')}>{conversationTitle(item)}</span> : null}
-        </div>
+        {item ? <span className="t-body min-w-0 truncate font-semibold text-g-text">{conversationTitle(item)}</span> : <span />}
         <Link to={route.to} state={route.state} className="g-btn g-btn-sm shrink-0" data-testid="conversation-open-workout">
           {t('To the workout')}
           <ArrowUpLeft aria-hidden="true" className="h-4 w-4" />
@@ -152,7 +160,7 @@ function ConversationPanel({
 export function PlanningConversations() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const wide = useWide();
+  const wide = useWideScreen();
   const [items, setItems] = useState<CoachConversationDto[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState('');
@@ -247,10 +255,10 @@ export function PlanningConversations() {
 
       {status === 'ready' && (items.length > 0 || selected) ? (
         wide ? (
-          <div className="grid min-w-0 grid-cols-[minmax(320px,2fr)_3fr] items-start gap-4">
-            {list}
+          <div className="grid h-[calc(100dvh-11rem)] min-h-[520px] min-w-0 grid-cols-[minmax(320px,380px)_1fr] gap-4">
+            <div className="min-h-0 min-w-0 overflow-y-auto">{list}</div>
             {panel ? (
-              <GlassCard className="min-w-0" data-testid="conversation-pane">{panel}</GlassCard>
+              <GlassCard padding="none" className="flex min-h-0 min-w-0 flex-col overflow-hidden" data-testid="conversation-pane">{panel}</GlassCard>
             ) : (
               <GlassEmptyState icon={<MessageCircle />} title={t('Choose a conversation')} description={t('The conversation opens here, next to the list.')} />
             )}
