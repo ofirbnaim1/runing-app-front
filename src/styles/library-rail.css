@@ -154,13 +154,22 @@
   .g-rl-phone[data-folded] { grid-template-columns: 40px minmax(0, 1fr); }
   .g-rl-phone-rail {
     position: sticky;
-    top: 8px;
+    /* Below the 48px collapsed title bar that sticks once the page scrolls. */
+    top: calc(56px + env(safe-area-inset-top));
     align-self: start;
     padding-block: 6px;
     padding-inline-end: 8px;
     border-inline-end: 1px solid var(--g-hair-strong);
+    /* One screen tall (above the floating dock): the types scroll inside it and the
+       arrow at 50% stays mid-screen without scrolling the page. */
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    height: calc(100dvh - 64px - env(safe-area-inset-top) - (var(--g-dock-bottom) + var(--g-dock-item) + 2 * var(--g-dock-pad)));
   }
-  .g-rl-phone-rail .g-rl-fold { top: 50%; inset-inline-end: -12px; }
+  .g-rl-phone-rail .g-rl-fold { top: 50%; inset-inline-end: -12px; transform: translateY(-50%); }
+  .g-rl-phone .g-rl-rail { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .g-rl-phone .g-rl-rail::-webkit-scrollbar { display: none; }
   .g-rl-phone .g-rl-type { flex-direction: column; gap: 3px; padding: 8px 2px; font-size: 11px; text-align: center; justify-content: center; }
   .g-rl-phone .g-rl-type-name { white-space: normal; overflow: visible; line-height: 1.15; }
   .g-rl-phone .g-rl-type-count { font-size: 10.5px; }
