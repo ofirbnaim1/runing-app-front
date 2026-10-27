@@ -1,57 +1,64 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { CalendarOff, Search } from 'lucide-react';
-import { getAthletePlannedWorkoutDetail } from '../api/coach';
 import { toApiError } from '../api/client';
-import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
-import type { AssignedWorkout } from '../api/planning-contracts';
 import type { CalendarEvent } from '../api/range-events-contracts';
 import { fetchAthleteWorkouts, fetchWorkouts } from '../api/runcompare';
-import { GlassEmptyState, GlassErrorState, GlassLoadingState, PageHeader } from '../components/glass';
+import { GlassEmptyState, GlassErrorState, PageHeader } from '../components/glass';
+import { endOfMonth, getMonthLabel, toDayKey } from '../components/training-calendar/calendar-utils';
 import {
-  addDays,
-  buildCalendarRangeGrid,
-  getMonthLabel,
-  toDayKey,
-} from '../components/training-calendar/calendar-utils';
-import {
-  getCalendarAnchor,
-  getCalendarFetchKey,
+  dayKeyToDate,
   getCalendarFetchWindow,
   readCalendarUrlState,
-  stepCalendarDate,
   writeCalendarUrlState,
   type CalendarUrlState,
 } from '../components/training-calendar/calendar-url-state';
-import { buildRangeWeeks, findDay, findWeekOfDay } from '../components/training-calendar/calendar-week-model';
-import { WeekRings, WeekTimeline } from '../components/training-calendar/WorkoutsWeek';
-import { MonthCalendar, MonthHead, MonthLegend } from '../components/training-calendar/WorkoutsMonth';
-import { PeriodBar, useSwipeStep } from '../components/training-calendar/PeriodBar';
-import { formatWeekLabel } from '../components/training-calendar/period-picker';
+import { buildRangeWeeks } from '../components/training-calendar/calendar-week-model';
+import { MonthCalendar } from '../components/training-calendar/WorkoutsMonth';
+import { WorkoutsAgenda, agendaRowId } from '../components/training-calendar/WorkoutsAgenda';
+import {
+  addMonths,
+  buildAgendaRows,
+  ensureAgendaRange,
+  listMonths,
+  mergeLoadedMonths,
+  monthOf,
+  type AgendaRange,
+  type LoadedMonth,
+  type MonthKey,
+} from '../components/training-calendar/agenda-model';
+import { PeriodBar } from '../components/training-calendar/PeriodBar';
 import { Workouts } from './Workouts';
-import type { CalendarViewMode } from '../components/training-calendar/types';
 import { useSession } from '../session-provider';
 import { withBackNavigation } from '../navigation/backNavigation';
 import { t } from '../i18n/i18n.ts';
 import { withCurrentSearch } from '../utils/urlState';
 import { useCalendarEvents } from '../components/calendar-events/useCalendarEvents';
-import { eventLastDay, groupEventsByDay } from '../components/calendar-events/calendar-events';
+import { awayEventsOn, groupEventsByDay } from '../components/calendar-events/calendar-events';
 import { AwayDaysSheet } from '../components/calendar-events/AwayDaysSheet';
-import { GlassCard } from '../components/glass';
 import type { WeekEntry } from '../utils/athleteWeek';
-
-type LoadedRange = { planned: AthleteWorkoutListItemDto[]; runs: WorkoutSummaryListItemDto[] };
 
 function getLocalTodayKey() {
   return toDayKey(new Date());
 }
 
+/** A month's own days (plus the spare day each side the fetch window adds). */
+function monthFetchWindow(month: MonthKey) {
+  const first = dayKeyToDate(`${month}-01`);
+  return getCalendarFetchWindow(first, endOfMonth(first));
+}
+
+/** Where the days start under the pinned month: below the pin on a phone, near the top on a computer. */
+function agendaLine(pin: HTMLElement | null) {
+  if (window.matchMedia('(min-width: 1024px)').matches) return 24;
+  return pin ? pin.getBoundingClientRect().height : 0;
+}
+
 /**
- * "אימונים": the athlete's week, month and history in one screen (/workouts).
- * Week = three soft rings (planned km, workouts, key workouts) and a journal on a time axis; only today is
- * a card. Month = the month's km by type, then one milky calendar (day number + a dot per workout) with the
- * selected day's workouts under it; today is selected by default. List = the history of completed runs by month and week, with filters
- * for period, type and distance. The nearest race lives on the Home screen, not here.
+ * "אימונים" (/workouts): the month stays pinned and whole (beside the days on a computer) while the days
+ * scroll under it, month after month, like a training diary. The day at the top of the list lights up in
+ * the calendar; tapping a calendar day scrolls to it. Weekly and monthly totals live on Progress.
+ * The search icon swaps the days for the history of completed runs.
  */
 export function TrainingCalendar() {
   const navigate = useNavigate();
@@ -61,117 +68,110 @@ export function TrainingCalendar() {
   const clubId = authContext?.club?.clubId?.trim() || '';
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
   const todayKey = getLocalTodayKey();
-  // View and selected day live in the URL (/workouts?date=2026-10-20&view=month), so Back and deep
-  // links land on the same week or month. The selected day decides the visible range.
-  const { view: viewMode, date: selectedDate } = readCalendarUrlState(searchParams, todayKey);
-  const gridMode = viewMode === 'week' ? 'week' : 'month';
-  const anchorDate = useMemo(() => getCalendarAnchor(gridMode, selectedDate), [gridMode, selectedDate]);
+  // The day in the URL (/workouts?date=2026-10-20) is where the diary opens, so Back lands on the same day.
+  const urlState = readCalendarUrlState(searchParams, todayKey);
+  const isList = urlState.view === 'list';
+  const [selected, setSelected] = useState(urlState.date);
+  const selectedMonth = monthOf(selected);
+  const [range, setRange] = useState<AgendaRange>(() => ensureAgendaRange(null, selectedMonth));
+  // The range grows as the days reach its first or last month, and starts over around a far jump; set while
+  // rendering so the pinned month never shows a half-loaded grid for a frame.
+  const nextRange = ensureAgendaRange(range, selectedMonth);
+  if (nextRange !== range) setRange(nextRange);
 
-  // Loaded ranges by fetch key, so stepping back and forth does not refetch.
-  const cacheRef = useRef(new Map<string, LoadedRange>());
-  const [loaded, setLoaded] = useState<LoadedRange>({ planned: [], runs: [] });
-  const [loadedKey, setLoadedKey] = useState('');
+  // Loaded months; a month is fetched once.
+  const cacheRef = useRef(new Map<MonthKey, LoadedMonth>());
+  const inflightRef = useRef(new Set<MonthKey>());
+  const [cacheVersion, setCacheVersion] = useState(0);
   const [error, setError] = useState('');
   const [reloadToken, setReloadToken] = useState(0);
-  const [details, setDetails] = useState<Record<string, AssignedWorkout>>({});
   // The "I won't be available" sheet: null closed, 'new' adds, an event edits it.
   const [awaySheet, setAwaySheet] = useState<CalendarEvent | 'new' | null>(null);
 
-  const updateUrl = (patch: Partial<CalendarUrlState>) => {
+  const pinRef = useRef<HTMLDivElement>(null);
+  // A day to scroll to once its row is on the page; the first one is the day the screen opens on.
+  const pendingJumpRef = useRef<{ key: string; smooth: boolean } | null>({ key: urlState.date, smooth: false });
+  // While a jump scrolls, the passing days do not take over the selection.
+  const lockUntilRef = useRef(0);
+  // The day at the top of the list and where it was, kept still when rows above it change.
+  const anchorRef = useRef<{ key: string; top: number } | null>(null);
+  const selectedRef = useRef(selected);
+  selectedRef.current = selected;
+
+  const updateUrl = useCallback((patch: Partial<CalendarUrlState>) => {
     setSearchParams(
       (current) => writeCalendarUrlState(current, { ...readCalendarUrlState(current, todayKey), ...patch }, todayKey),
       { replace: true },
     );
-  };
+  }, [setSearchParams, todayKey]);
 
-  const emptyGrid = useMemo(
-    () => buildCalendarRangeGrid(anchorDate, gridMode, {}, todayKey, selectedDate),
-    [anchorDate, gridMode, selectedDate, todayKey],
-  );
-  const fetchWindow = getCalendarFetchWindow(emptyGrid.rangeStart, emptyGrid.rangeEnd);
-  const fetchKey = getCalendarFetchKey(fetchWindow);
-  const isList = viewMode === 'list';
-  const loading = Boolean(athleteEmail && isAthlete && !isList && !error && loadedKey !== fetchKey);
+
+  // The URL follows the day once scrolling settles (Safari limits how often the address may change).
+  useEffect(() => {
+    if (selected === urlState.date) return undefined;
+    const id = window.setTimeout(() => updateUrl({ date: selected }), 400);
+    return () => window.clearTimeout(id);
+  }, [selected, updateUrl, urlState.date]);
 
   useEffect(() => {
     cacheRef.current.clear();
-    setLoaded({ planned: [], runs: [] });
-    setLoadedKey('');
+    inflightRef.current.clear();
+    setCacheVersion((value) => value + 1);
   }, [athleteEmail]);
 
   useEffect(() => {
-    if (!athleteEmail || !isAthlete) {
-      setLoaded({ planned: [], runs: [] });
-      return;
-    }
-    // The list loads its own history.
-    if (isList) return;
+    if (!athleteEmail || !isAthlete || isList) return;
+    const email = athleteEmail;
+    listMonths(range)
+      .filter((month) => !cacheRef.current.has(month) && !inflightRef.current.has(month))
+      .forEach((month) => {
+        inflightRef.current.add(month);
+        const fetchWindow = monthFetchWindow(month);
+        Promise.all([fetchAthleteWorkouts(fetchWindow), fetchWorkouts({ athleteEmail: email, ...fetchWindow })])
+          .then(([planned, runs]) => {
+            if (!inflightRef.current.delete(month)) return; // the athlete changed meanwhile
+            cacheRef.current.set(month, { planned: planned.items, runs: runs.items });
+            setCacheVersion((value) => value + 1);
+          })
+          .catch((err) => {
+            if (!inflightRef.current.delete(month)) return;
+            setError(toApiError(err).message);
+          });
+      });
+  }, [athleteEmail, isAthlete, isList, range, reloadToken]);
 
-    const cached = cacheRef.current.get(fetchKey);
-    if (cached) {
-      setLoaded(cached);
-      setLoadedKey(fetchKey);
-      setError('');
-      return;
-    }
-
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        setError('');
-        // Only the visible grid (plus a spare day each side), not the whole history.
-        const [athleteWorkoutsResponse, completedWorkoutsResponse] = await Promise.all([
-          fetchAthleteWorkouts(fetchWindow),
-          fetchWorkouts({ athleteEmail, ...fetchWindow }),
-        ]);
-
-        if (!cancelled) {
-          const range: LoadedRange = { planned: athleteWorkoutsResponse.items, runs: completedWorkoutsResponse.items };
-          cacheRef.current.set(fetchKey, range);
-          setLoaded(range);
-          setLoadedKey(fetchKey);
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setLoaded({ planned: [], runs: [] });
-          setError(toApiError(err).message);
-        }
-      }
-    };
-
-    void load();
-
-    return () => {
-      cancelled = true;
-    };
+  const rangeStart = `${range.from}-01`;
+  const rangeEnd = toDayKey(endOfMonth(dayKeyToDate(`${range.to}-01`)));
+  const loadedMonths = useMemo(
+    () => new Set(listMonths(range).filter((month) => cacheRef.current.has(month))),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [athleteEmail, isAthlete, isList, todayKey, fetchKey, reloadToken]);
+    [range, cacheVersion],
+  );
+  const weeks = useMemo(() => {
+    const data = mergeLoadedMonths([...loadedMonths].map((month) => cacheRef.current.get(month) as LoadedMonth));
+    return buildRangeWeeks({ rangeStart, rangeEnd, todayKey, planned: data.planned, runs: data.runs });
+  }, [loadedMonths, rangeStart, rangeEnd, todayKey]);
 
-  // Race days of the visible range get a flag on their month day; unavailable days get stripes.
+  // Race days get a flag on their calendar day; unavailable days get stripes and a row in the day's card.
   const eventSource = athleteEmail && isAthlete ? { role: 'athlete' as const } : null;
-  const rangeEvents = useCalendarEvents(eventSource, fetchWindow.dateFrom, fetchWindow.dateTo);
+  const rangeEvents = useCalendarEvents(eventSource, rangeStart, rangeEnd);
   const eventsByDay = useMemo(
-    () => groupEventsByDay(rangeEvents.events, fetchWindow.dateFrom, fetchWindow.dateTo),
-    [fetchWindow.dateFrom, fetchWindow.dateTo, rangeEvents.events],
+    () => groupEventsByDay(rangeEvents.events, rangeStart, rangeEnd),
+    [rangeStart, rangeEnd, rangeEvents.events],
   );
-
-  // Items of a previous range stay out of the grid while the new one loads.
-  const rangeData = loadedKey === fetchKey ? loaded : { planned: [], runs: [] };
-  const rangeStartKey = toDayKey(emptyGrid.rangeStart);
-  const rangeEndKey = toDayKey(emptyGrid.rangeEnd);
-  const weeks = useMemo(
-    () => buildRangeWeeks({ rangeStart: rangeStartKey, rangeEnd: rangeEndKey, todayKey, planned: rangeData.planned, runs: rangeData.runs }),
-    [rangeStartKey, rangeEndKey, todayKey, rangeData.planned, rangeData.runs],
+  const busyDays = useMemo(
+    () => new Set(Object.keys(eventsByDay).filter((dayKey) => awayEventsOn(eventsByDay[dayKey]).length > 0)),
+    [eventsByDay],
   );
-  const selectedWeek = findWeekOfDay(weeks, selectedDate) ?? weeks[0];
-  const weekAway = useMemo(() => {
-    const first = selectedWeek?.days[0]?.dayKey ?? '';
-    const last = selectedWeek?.days[selectedWeek.days.length - 1]?.dayKey ?? '';
-    return rangeEvents.events
-      .filter((event) => event.type === 'unavailable' && event.date <= last && eventLastDay(event) >= first)
-      .sort((a, b) => a.date.localeCompare(b.date));
-  }, [rangeEvents.events, selectedWeek]);
+  const rows = useMemo(
+    () => buildAgendaRows({ weeks, range, loadedMonths, busyDays }),
+    [weeks, range, loadedMonths, busyDays],
+  );
+  // The pinned month: always six weeks from the week of its 1st, so the days under it never jump.
+  const monthWeeks = useMemo(() => {
+    const firstIndex = weeks.findIndex((week) => week.days.some((day) => day.dayKey === `${selectedMonth}-01`));
+    return firstIndex < 0 ? [] : weeks.slice(firstIndex, firstIndex + 6);
+  }, [weeks, selectedMonth]);
   // Days with a workout still to run, for the warning in the away sheet.
   const plannedDays = useMemo(
     () => weeks.flatMap((week) => week.days)
@@ -179,39 +179,77 @@ export function TrainingCalendar() {
       .map((day) => day.dayKey),
     [weeks],
   );
-  const todayDay = findDay(weeks, todayKey);
 
-  // The coach's note on today's card needs the planned-workout detail: fetched for today, shown as it arrives.
-  const detailIds = useMemo(
-    () => (todayDay?.entries ?? [])
-      .filter((entry) => entry.assignedWorkoutId && entry.state !== 'cancelled')
-      .map((entry) => entry.assignedWorkoutId as string),
-    [todayDay],
-  );
+  const jumpTo = (dayKey: string) => {
+    const month = monthOf(dayKey);
+    // Within the loaded months the list glides there; further away it starts over at that day.
+    pendingJumpRef.current = { key: dayKey, smooth: month >= range.from && month <= range.to };
+    setSelected(dayKey);
+  };
+
+  // Scroll to a pending day once its row exists; otherwise keep the top day still while rows above it change
+  // (a month added on top, a month's workouts arriving).
+  useLayoutEffect(() => {
+    if (isList) return;
+    const pending = pendingJumpRef.current;
+    if (pending) {
+      const row = document.getElementById(agendaRowId(pending.key));
+      if (!row) return;
+      pendingJumpRef.current = null;
+      const line = agendaLine(pinRef.current) + 8;
+      lockUntilRef.current = Date.now() + (pending.smooth ? 900 : 150);
+      window.scrollTo({ top: Math.max(0, row.getBoundingClientRect().top + window.scrollY - line), behavior: pending.smooth ? 'smooth' : 'auto' });
+      anchorRef.current = { key: pending.key, top: line };
+      return;
+    }
+    const anchor = anchorRef.current;
+    const row = anchor ? document.getElementById(agendaRowId(anchor.key)) : null;
+    if (!anchor || !row) return;
+    const delta = row.getBoundingClientRect().top - anchor.top;
+    if (Math.abs(delta) > 1) window.scrollBy(0, delta);
+  }, [rows, isList]);
+
+  // The screen scrolls to its own day; a reload must not restore an old scroll on top of it.
   useEffect(() => {
-    if (!clubId || !athleteEmail) return undefined;
-    const missing = detailIds.filter((id) => !details[id]);
-    if (missing.length === 0) return undefined;
-    let cancelled = false;
-    missing.forEach((id) => {
-      getAthletePlannedWorkoutDetail(id, { clubId, athleteEmail })
-        .then((detail) => { if (!cancelled) setDetails((current) => ({ ...current, [id]: detail })); })
-        .catch(() => undefined);
-    });
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [athleteEmail, clubId, detailIds]);
+    const previous = window.history.scrollRestoration;
+    window.history.scrollRestoration = 'manual';
+    return () => { window.history.scrollRestoration = previous; };
+  }, []);
 
-  const handleSelectDay = (dayKey: string) => updateUrl({ date: dayKey });
-  const handleViewModeChange = (nextViewMode: CalendarViewMode) => updateUrl({ view: nextViewMode });
-  const handlePreviousRange = () => updateUrl({ date: stepCalendarDate(gridMode, selectedDate, -1, todayKey) });
-  const handleNextRange = () => updateUrl({ date: stepCalendarDate(gridMode, selectedDate, 1, todayKey) });
-  const handleToday = () => updateUrl({ date: todayKey });
-  const handleSwipe = (step: -1 | 1) => (step < 0 ? handlePreviousRange() : handleNextRange());
-  const weekSwipe = useSwipeStep(handleSwipe);
+  // The day at the top of the list is the selected day.
+  useEffect(() => {
+    if (isList) return undefined;
+    let frame = 0;
+    const sync = () => {
+      frame = 0;
+      if (pendingJumpRef.current || Date.now() < lockUntilRef.current) return;
+      const line = agendaLine(pinRef.current) + 10;
+      const days = document.querySelectorAll<HTMLElement>('[data-agenda-day]');
+      const hit = Array.from(days).find((row) => row.getBoundingClientRect().bottom > line);
+      const key = hit?.dataset.agendaDay;
+      if (!hit || !key) return;
+      anchorRef.current = { key, top: hit.getBoundingClientRect().top };
+      if (key !== selectedRef.current) setSelected(key);
+    };
+    const onScroll = () => { if (!frame) frame = window.requestAnimationFrame(sync); };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [isList]);
+
+  const handleSwipe = (step: -1 | 1) => {
+    const month = addMonths(selectedMonth, step);
+    jumpTo(month === monthOf(todayKey) ? todayKey : `${month}-01`);
+  };
   const handleRetry = () => {
     setError('');
     setReloadToken((value) => value + 1);
+  };
+  const toggleList = () => {
+    if (isList) pendingJumpRef.current = { key: selected, smooth: false };
+    updateUrl({ view: isList ? 'week' : 'list', date: selected });
   };
 
   const backTarget = withCurrentSearch({ to: '/workouts', label: t('Workouts') }, location.search);
@@ -270,128 +308,109 @@ export function TrainingCalendar() {
     );
   }
 
-  const monthLabel = getMonthLabel(gridMode === 'month' ? anchorDate : addDays(emptyGrid.rangeStart, 3));
-  const rangeLabel = gridMode === 'week' ? formatWeekLabel(rangeStartKey, rangeEndKey, todayKey) : monthLabel;
-  const showSummaries = !loading && !error;
-  const periodBar = (
-    <PeriodBar
-      mode={gridMode}
-      label={rangeLabel}
-      selectedDate={selectedDate}
-      todayKey={todayKey}
-      onPick={handleSelectDay}
-      onModeChange={handleViewModeChange}
+  // One row: the title, then quiet icons (far left in Hebrew): today's date, history search, "I won't be available".
+  const header = (
+    <PageHeader
+      title={t('Workouts')}
+      actions={(
+        <div className="flex min-w-0 items-center" data-testid="calendar-controls">
+          {!isList ? (
+            <button
+              type="button"
+              className="g-ghost-btn"
+              onClick={() => jumpTo(todayKey)}
+              aria-label={t('Back to today')}
+              title={t('Back to today')}
+              data-testid="today-button"
+            >
+              <span className="g-today-ico g-num" aria-hidden="true">{Number(todayKey.slice(8, 10))}</span>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="g-ghost-btn"
+            onClick={toggleList}
+            aria-label={t('Search history')}
+            aria-pressed={isList}
+            title={t('Search history')}
+            data-testid="history-search-button"
+          >
+            <Search aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="g-ghost-btn"
+            onClick={() => setAwaySheet('new')}
+            aria-label={t("I won't be available")}
+            title={t("I won't be available")}
+            data-testid="away-days-button"
+          >
+            <CalendarOff aria-hidden="true" />
+          </button>
+        </div>
+      )}
     />
   );
 
   return (
-    <div className="g-page-stack flex min-w-0 flex-col px-4 pt-safe pb-8 lg:p-0" data-screen="training-calendar">
-      {/* One row: the title, then quiet icons (far left in Hebrew): today's date, history search, "I won't be available". */}
-      <PageHeader
-        title={t('Workouts')}
-        actions={(
-          <div className="flex min-w-0 items-center" data-testid="calendar-controls">
-            {!isList ? (
-              <button
-                type="button"
-                className="g-ghost-btn"
-                onClick={handleToday}
-                aria-label={t('Back to today')}
-                title={t('Back to today')}
-                data-testid="today-button"
-              >
-                <span className="g-today-ico g-num" aria-hidden="true">{Number(todayKey.slice(8, 10))}</span>
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="g-ghost-btn"
-              onClick={() => handleViewModeChange(isList ? 'month' : 'list')}
-              aria-label={t('Search history')}
-              aria-pressed={isList}
-              title={t('Search history')}
-              data-testid="history-search-button"
-            >
-              <Search aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="g-ghost-btn"
-              onClick={() => setAwaySheet('new')}
-              aria-label={t("I won't be available")}
-              title={t("I won't be available")}
-              data-testid="away-days-button"
-            >
-              <CalendarOff aria-hidden="true" />
-            </button>
-          </div>
-        )}
-      />
-
-      {/* The week carries the period row on top; the month carries it in the calendar card's head. */}
-      {viewMode === 'week' ? periodBar : null}
-
+    <div
+      className={`g-page-stack flex min-w-0 flex-col px-4 pb-8 lg:p-0${isList ? ' pt-safe' : ''}`}
+      data-screen="training-calendar"
+    >
       <AwayDaysSheet
         open={awaySheet !== null}
         onOpenChange={(next) => { if (!next) setAwaySheet(null); }}
         event={awaySheet && awaySheet !== 'new' ? awaySheet : null}
-        initialDate={selectedDate < todayKey ? todayKey : selectedDate}
+        initialDate={selected < todayKey ? todayKey : selected}
         plannedDays={plannedDays}
         onSaved={rangeEvents.applySaved}
         onDeleted={rangeEvents.applyDeleted}
       />
 
       {isList ? (
-        <Workouts embedded />
-      ) : (
         <>
-          {error ? <GlassErrorState variant="inline" description={error} onRetry={handleRetry} /> : null}
-
-          {loading ? <GlassLoadingState variant="inline" label={t('Loading your calendar...')} /> : null}
-
-          {viewMode === 'week' ? (
-            <div className="flex min-w-0 flex-col gap-[var(--g-space-section)]" data-testid="calendar-week-view" {...weekSwipe}>
-              {selectedWeek && showSummaries ? (
-                <GlassCard className="min-w-0 p-4 lg:p-[18px]">
-                  <WeekRings week={selectedWeek} />
-                </GlassCard>
-              ) : null}
-              {selectedWeek && !loading ? (
-                <WeekTimeline week={selectedWeek}
-                  details={details}
-                  onOpenPlan={openPlan}
-                  onOpenRun={openRun}
-                  away={weekAway}
-                  onOpenAway={setAwaySheet}
-                />
-              ) : null}
-            </div>
-          ) : (
-            <div className="flex min-w-0 flex-col gap-3" data-testid="calendar-month-view">
+          {header}
+          <Workouts embedded />
+        </>
+      ) : (
+        <div className="g-ag-layout" data-testid="calendar-agenda-view">
+          {/* Phone: the title and the whole month stay pinned on top. Computer: the month is pinned beside the days. */}
+          <div className="g-ag-pin" ref={pinRef}>
+            <div className="g-ag-title">{header}</div>
+            <aside className="g-ag-side">
               <MonthCalendar
-                weeks={weeks}
-                monthKey={toDayKey(anchorDate)}
-                selectedDate={selectedDate}
+                weeks={monthWeeks}
+                monthKey={`${selectedMonth}-01`}
+                selectedDate={selected}
                 eventsByDay={eventsByDay}
-                loading={loading}
-                onSelectDay={handleSelectDay}
-                onOpenPlan={openPlan}
-                onOpenRun={openRun}
-                onOpenAway={setAwaySheet}
+                onSelectDay={jumpTo}
                 onSwipe={handleSwipe}
                 head={(
-                  <MonthHead
-                    weeks={showSummaries ? weeks : []}
-                    monthKey={toDayKey(anchorDate)}
-                    todayKey={todayKey}
-                    nav={periodBar}
-                  />
+                  <div className="g-mhead">
+                    <PeriodBar
+                      mode="month"
+                      label={getMonthLabel(dayKeyToDate(`${selectedMonth}-01`))}
+                      selectedDate={selected}
+                      todayKey={todayKey}
+                      onPick={jumpTo}
+                    />
+                  </div>
                 )}
-                foot={showSummaries ? <MonthLegend weeks={weeks} monthKey={toDayKey(anchorDate)} todayKey={todayKey} /> : null}
               />
-            </div>
-          )}
-        </>
+            </aside>
+          </div>
+          <div className="g-ag-main">
+            {error ? <GlassErrorState variant="inline" description={error} onRetry={handleRetry} /> : null}
+            <WorkoutsAgenda
+              rows={rows}
+              selectedDate={selected}
+              eventsByDay={eventsByDay}
+              onOpenPlan={openPlan}
+              onOpenRun={openRun}
+              onOpenAway={setAwaySheet}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

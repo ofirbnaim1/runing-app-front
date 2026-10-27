@@ -2341,8 +2341,6 @@ input[type='date'] {
 
   /* Month (W2): one milky calendar, a cell = the day number + a dot per workout, never text.
      Solid dot = run, ring = planned, grey ring = missed. The selected day is lit, today has an accent ring. */
-  .g-mcal-wrap { display: grid; min-width: 0; gap: 12px; align-items: start; }
-  @media (min-width: 1024px) { .g-mcal-wrap { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; } }
   .g-mcal {
     display: flex;
     min-width: 0;
@@ -2384,18 +2382,9 @@ input[type='date'] {
   .g-pick-chip:focus-visible, .g-pick-week:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
   .g-pick-weeks { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--g-hair); }
   .g-pick-week { padding: 0 14px; text-align: start; }
-  .g-mhead-sum { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; margin: 0; color: var(--g-text-2); font-size: 13px; }
-  .g-mhead-sum b { color: var(--g-text); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .g-mhead-sum b:first-child { font-size: 17px; }
-  .g-mhead .g-mov-bar { height: 5px; }
-  .g-mcal-legend { padding: 12px 6px 2px; font-size: 13px; }
   @media (min-width: 1024px) {
     .g-mhead { padding: 4px 10px 14px; }
     .g-period-btn b { font-size: 22px; }
-    .g-mhead-sum { font-size: 15px; }
-    .g-mhead-sum b:first-child { font-size: 20px; }
-    .g-mhead .g-mov-bar { height: 7px; }
-    .g-mcal-legend { padding: 14px 10px 4px; font-size: 14px; }
   }
   .g-mcal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
   .g-mcal-letters { padding-bottom: 4px; color: var(--g-muted); font-size: 13px; text-align: center; }
@@ -2436,24 +2425,6 @@ input[type='date'] {
     box-shadow: inset 0 0 0 1px rgba(143, 179, 255, 0.28);
   }
 
-  .g-mday {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 2px;
-    padding: 12px 14px 6px;
-    border: 1px solid rgba(247, 203, 255, 0.16);
-    border-radius: 22px;
-    background: linear-gradient(180deg, rgba(247, 233, 255, 0.09), rgba(247, 233, 255, 0.035));
-  }
-  .g-mday-top { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
-  .g-mday-head { display: flex; min-width: 0; flex-wrap: nowrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--g-text); font-size: 17px; font-weight: 700; text-align: start; }
-  .g-mday-head > span:first-child { min-width: 0; }
-  .g-mday-head .g-wcard-tag { flex: none; }
-  .g-mday-count { color: var(--g-text-2); font-weight: 500; }
-  .g-mday-km { flex-shrink: 0; color: var(--g-text-2); font-size: 15px; white-space: nowrap; }
-  .g-mday-km[data-planned='true'] { color: var(--g-muted); }
-  .g-mday-sub { margin: 4px 0 0; color: var(--g-muted); font-size: 14px; }
   .g-dr {
     display: grid;
     width: 100%;
@@ -2475,8 +2446,69 @@ input[type='date'] {
   .g-dr-name b { overflow: hidden; color: var(--g-text); font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .g-dr[data-unplanned='true'] .g-dr-name b { color: var(--g-text-2); font-size: 16px; font-weight: 500; }
   .g-dr-open { color: var(--g-accent); font-size: 20px; }
-  .g-mday-rest { margin: 0; padding: 4px 0 8px; color: var(--g-muted); font-size: 15px; }
 
+
+  /* The diary (/workouts): the month pinned whole, the days scrolling under it (beside it on a computer). */
+  .g-ag-pin {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 -16px;
+    padding: calc(env(safe-area-inset-top) + 1rem) 16px 10px;
+    border-bottom: 1px solid rgba(247, 203, 255, 0.07);
+    background: rgba(15, 14, 19, 0.86);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  .g-ag-pin .g-mcal { padding: 6px 6px 8px; }
+  .g-ag-pin .g-mhead { padding: 0 6px 4px; }
+  .g-ag-pin .g-mc { min-height: 46px; gap: 5px; }
+  .g-ag-main { display: flex; min-width: 0; flex-direction: column; gap: 10px; padding-top: 6px; }
+  @media (min-width: 1024px) {
+    .g-ag-layout { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); gap: 0 28px; align-items: start; }
+    .g-ag-pin { display: contents; }
+    .g-ag-title { grid-column: 1 / -1; padding-bottom: 12px; }
+    .g-ag-side { position: sticky; top: 24px; grid-column: 1; }
+    .g-ag-main { grid-column: 2; padding-top: 0; }
+    .g-ag-pin .g-mc { min-height: 50px; gap: 6px; }
+  }
+  .g-ag { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding-bottom: 50vh; overflow-anchor: none; }
+  .g-ag-month { margin: 18px 4px 0; color: var(--g-text); font-size: 20px; font-weight: 700; }
+  .g-ag-month:first-child { margin-top: 4px; }
+  .g-ag-week { margin: 10px 4px 0; color: var(--g-muted); font-size: 13px; font-weight: 600; }
+  .g-ag-day {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding: 12px 14px 8px;
+    border: 1px solid rgba(247, 203, 255, 0.07);
+    border-radius: 20px;
+    background: rgba(247, 233, 255, 0.028);
+    transition: border-color 0.2s, background-color 0.2s;
+  }
+  .g-ag-day[data-active='true'] { border-color: rgba(247, 203, 255, 0.2); background: rgba(247, 233, 255, 0.045); }
+  .g-ag-head { display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0 0 2px; color: var(--g-text); font-size: 16px; font-weight: 600; }
+  .g-ag-head .g-wcard-tag { flex: none; background: rgba(247, 203, 255, 0.1); color: var(--g-text-2); box-shadow: none; border-color: transparent; }
+  .g-ag-free { margin: 0; padding: 4px 0 2px; color: var(--g-muted); font-size: 14px; }
+  .g-ag-day .g-dr { min-height: 44px; }
+  .g-ag-row { display: grid; width: 100%; grid-template-columns: 3px minmax(0, 1fr); gap: 12px; padding: 8px 0 4px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  .g-ag-row + .g-ag-row { margin-top: 4px; padding-top: 10px; border-top: 1px solid rgba(247, 203, 255, 0.06); }
+  .g-ag-row:focus-visible { border-radius: 10px; outline: 2px solid var(--g-accent); outline-offset: 2px; }
+  .g-ag-type { align-self: stretch; border-radius: 3px; background: var(--c); opacity: 0.4; }
+  .g-ag-name { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+  .g-ag-name b { overflow: hidden; color: var(--g-text); font-size: 16px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .g-ag-row[data-state='cancelled'] .g-ag-name b { color: var(--g-muted); text-decoration: line-through; }
+  .g-ag-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; color: var(--g-muted); font-size: 14px; }
+  .g-ag-row[data-done='true'] .g-ag-facts { color: var(--g-text-2); }
+  .g-ag-facts > i { font-style: normal; opacity: 0.6; }
+  .g-ag-hr { display: inline-flex; align-items: center; gap: 3px; }
+  .g-ag-hr svg { width: 13px; height: 13px; color: #f4a7c4; opacity: 0.8; }
+  .g-ag-rest { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1px dashed rgba(247, 203, 255, 0.08); border-radius: 16px; color: var(--g-muted); font-size: 14px; }
+  .g-ag-rest[data-active='true'] { border-style: solid; border-color: rgba(247, 203, 255, 0.22); color: var(--g-text-2); }
+  .g-ag-rest[data-loading='true'] { opacity: 0.6; }
   .g-lr-month {
     position: sticky;
     top: 0;
