@@ -23,18 +23,32 @@ test('Calendar loads only the visible range, with dateFrom / dateTo, and caches 
   assert.doesNotMatch(calendar, /fetchAthleteWorkouts\(\)/);
 });
 
-test('one screen: a "week | month" switch, history search and away in the title row, no week/km description', () => {
+test('one screen (M2): quiet header icons, the period name opens a picker, no arrows', () => {
   const calendar = read('src/app/screens/TrainingCalendar.tsx');
-  assert.match(calendar, /<SegmentedControl/);
-  assert.match(calendar, /value: 'week'/);
-  assert.match(calendar, /value: 'month'/);
+  const bar = read('src/app/components/training-calendar/PeriodBar.tsx');
+  const month = read('src/app/components/training-calendar/WorkoutsMonth.tsx');
+  // The title row holds only ghost icons: today's date, history search and away.
+  assert.match(calendar, /<PageHeader\s+title=\{t\('Workouts'\)\}\s+actions=/);
+  assert.match(calendar, /className="g-today-ico g-num"/);
+  assert.equal(calendar.split('className="g-ghost-btn"').length - 1, 3);
+  assert.doesNotMatch(calendar, /g-icon-btn|g-away-btn|<SegmentedControl|<DateNavigator/);
   assert.doesNotMatch(calendar, /value: 'list'/);
   // History is a search action, not a third view tab.
   assert.match(calendar, /handleViewModeChange\(isList \? 'month' : 'list'\)/);
   assert.match(calendar, /t\('Search history'\)/);
   assert.match(calendar, /<Workouts embedded \/>/);
-  assert.match(calendar, /<PageHeader\s+title=\{t\('Workouts'\)\}\s+actions=/);
-  // The month carries its navigation, "Today" and summary in the calendar card; the legend sits in its foot.
+  // One period row for both views: on top of the week, in the month card's head.
+  assert.match(calendar, /viewMode === 'week' \? periodBar : null/);
+  assert.match(calendar, /nav=\{periodBar\}/);
+  assert.match(calendar, /data-testid="calendar-week-view" \{\.\.\.weekSwipe\}/);
+  assert.match(bar, /className="g-period-btn"/);
+  assert.match(bar, /<ChevronDown/);
+  assert.match(bar, /className="g-seg-mini"/);
+  assert.match(bar, /value: 'week'/);
+  assert.match(bar, /value: 'month'/);
+  assert.match(bar, /weeksOfMonth\(year, weekMonth\)/);
+  assert.doesNotMatch(month, /ChevronLeft|onPrev|g-mhead-nav/);
+  // The month carries its period row and summary in the calendar card; the legend sits in its foot.
   assert.match(calendar, /head=\{\(\s*<MonthHead/);
   assert.match(calendar, /foot=\{showSummaries \? <MonthLegend/);
   assert.doesNotMatch(calendar, /MonthOverview/);

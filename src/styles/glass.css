@@ -2302,10 +2302,33 @@ input[type='date'] {
   /* The month card's head (month nav + "Today" + one summary line + a thin bar) and foot (the colour legend). */
   .g-mcal-grid { display: flex; min-width: 0; flex-direction: column; gap: 2px; touch-action: pan-y; }
   .g-mhead { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding: 2px 6px 12px; }
-  .g-mhead-nav { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
-  .g-mhead-month { display: flex; min-width: 0; align-items: center; gap: 4px; }
-  .g-mhead-month b { color: var(--g-text); font-size: 18px; font-weight: 700; white-space: nowrap; }
-  .g-mhead-nav .g-btn[data-hidden='true'] { visibility: hidden; }
+  /* Quiet header icons (M2): no circle, neutral; a 44px hit area around a 22px glyph. */
+  .g-ghost-btn { display: grid; width: 44px; height: 44px; flex: none; place-items: center; border: 0; border-radius: 12px; background: transparent; color: var(--g-text-2); cursor: pointer; transition: background-color 0.15s, color 0.15s; }
+  .g-ghost-btn svg { width: 21px; height: 21px; }
+  .g-ghost-btn:hover { background: rgba(255, 255, 255, 0.06); color: var(--g-text); }
+  .g-ghost-btn[aria-pressed='true'] { color: var(--g-accent); }
+  .g-ghost-btn:focus-visible { outline: 2px solid var(--g-accent); outline-offset: -2px; }
+  .g-today-ico { display: grid; width: 23px; height: 23px; place-items: center; border: 1.7px solid currentColor; border-radius: 6px; font-size: 12px; font-weight: 700; line-height: 1; }
+  /* The period row: the period name opens the picker, week | month opposite. */
+  .g-period { display: flex; min-width: 0; min-height: 44px; align-items: center; justify-content: space-between; gap: 8px; }
+  .g-period-btn { display: inline-flex; min-width: 0; min-height: 44px; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--g-text); cursor: pointer; }
+  .g-period-btn b { overflow: hidden; font-size: 19px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+  .g-period-btn svg { width: 20px; height: 20px; flex: none; color: var(--g-text-2); transition: transform 0.2s; }
+  .g-period-btn[aria-expanded='true'] svg { transform: rotate(180deg); }
+  .g-period-btn:focus-visible { border-radius: 8px; outline: 2px solid var(--g-accent); outline-offset: 2px; }
+  [data-testid='calendar-week-view'] { touch-action: pan-y; }
+  /* The month / week picker. */
+  .g-pick { display: flex; flex-direction: column; gap: 14px; padding-bottom: 6px; }
+  .g-pick-year { display: flex; align-items: center; justify-content: center; gap: 18px; }
+  .g-pick-year b { min-width: 64px; color: var(--g-text); font-size: 18px; font-weight: 700; text-align: center; }
+  .g-pick-months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .g-pick-chip, .g-pick-week { min-height: 44px; border: 1px solid var(--g-hair); border-radius: 14px; background: rgba(255, 255, 255, 0.04); color: var(--g-text); font-size: 15px; font-weight: 500; cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
+  .g-pick-chip:hover, .g-pick-week:hover { background: rgba(255, 255, 255, 0.08); }
+  .g-pick-chip[aria-current='date'], .g-pick-week[aria-current='date'] { border-color: var(--g-hair-strong); font-weight: 700; }
+  .g-pick-chip[aria-pressed='true'], .g-pick-week[aria-pressed='true'] { border-color: color-mix(in srgb, var(--g-accent) 60%, transparent); background: color-mix(in srgb, var(--g-accent) 16%, transparent); color: var(--g-text); font-weight: 700; }
+  .g-pick-chip:focus-visible, .g-pick-week:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
+  .g-pick-weeks { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--g-hair); }
+  .g-pick-week { padding: 0 14px; text-align: start; }
   .g-mhead-sum { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; margin: 0; color: var(--g-text-2); font-size: 13px; }
   .g-mhead-sum b { color: var(--g-text); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .g-mhead-sum b:first-child { font-size: 17px; }
@@ -2313,7 +2336,7 @@ input[type='date'] {
   .g-mcal-legend { padding: 12px 6px 2px; font-size: 13px; }
   @media (min-width: 1024px) {
     .g-mhead { padding: 4px 10px 14px; }
-    .g-mhead-month b { min-width: 150px; font-size: 21px; text-align: center; }
+    .g-period-btn b { font-size: 22px; }
     .g-mhead-sum { font-size: 15px; }
     .g-mhead-sum b:first-child { font-size: 20px; }
     .g-mhead .g-mov-bar { height: 7px; }
