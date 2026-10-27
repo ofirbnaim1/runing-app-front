@@ -138,7 +138,9 @@
   .g-rl-place { margin: 0; font-size: 13px; color: var(--g-muted); }
   /* The code is the pane's title; the builder does not repeat it. */
   .g-rl-pane .g-bb-code { display: none; }
-  .g-rl-notes { margin: 0; padding: 10px 12px; border-radius: var(--g-r-md); background: var(--g-hair-soft); font-size: 13.5px; white-space: pre-line; }
+  .g-rl-about { margin: 0; padding: 10px 12px; border-radius: var(--g-r-md); background: var(--g-hair-soft); display: flex; flex-direction: column; gap: 8px; font-size: 13.5px; line-height: 1.5; }
+  .g-rl-about dt { font-size: 12px; font-weight: 700; color: var(--g-muted); }
+  .g-rl-about dd { margin: 2px 0 0; color: var(--g-text); white-space: pre-line; overflow-wrap: anywhere; }
   .g-rl-actions { display: flex; gap: 10px; }
   .g-rl-actions .g-btn { flex: 1; justify-content: center; }
   .g-rl-saved { margin: 0; font-size: 12.5px; color: var(--g-good); text-align: center; }

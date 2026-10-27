@@ -3,11 +3,13 @@ import { ChevronRight, Plus, Search, X } from 'lucide-react';
 import type { WorkoutStep, WorkoutTemplate, WorkoutTemplateFolder } from '../../api/planning-contracts';
 import { t } from '../../i18n/i18n';
 import { BlockBuilder } from './BlockBuilder';
+import { CoachTipsPanel } from './CoachTips';
 import { classifyWorkout } from './library-groups';
 import { buildRail, filedPlace, narrowRail, repChoices, searchRail, type BaseRow, type RailGroup, type RailRow, type RailType, type SavedRow } from './library-rail-model';
 import { StepsStructureBar } from './WorkoutStructureBar';
 import { blocksCode, blocksToSteps, defaultBlocks, stepsToBlocks, type WorkoutBlock } from './workout-blocks';
 import type { OfferedWorkoutType } from './workout-code';
+import { describeWorkout } from './workout-description';
 
 // The library as a type rail (approved sketch, 2026-10-27). Desktop: rail · grouped list · builder, the rail and the
 // list fold away. Phone: a side rail beside the list, a row opens the builder full screen. A library workout that is
@@ -276,6 +278,7 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
     ? repChoices(railType).map((one) => ({ id: one.rep, label: one.label, on: pick.rep === one.rep, set: () => setPick(pick.rep === one.rep ? {} : { rep: one.rep }) }))
     : railType.groups.map((group) => ({ id: group.id, label: group.label, on: pick.group === group.id, set: () => setPick(pick.group === group.id ? {} : { group: group.id }) }))) : [];
 
+  const about = source ? ((source.template?.description ?? '').trim() || (blocks ? describeWorkout(source.type, blocks) : '')) : '';
   const pane = source ? (
     <div className="g-rl-pane" data-testid="lr-pane">
       <StepsStructureBar steps={steps} height={30} />
@@ -287,7 +290,14 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
           <span className="min-w-0 flex-1">{t('Kept as it is. It keeps working; to change the steps, rebuild it in blocks.')}</span>
         </div>
       )}
-      {source.notes ? <p className="g-rl-notes">{source.notes}</p> : null}
+      {/* What the athlete reads (or the builder's suggestion when it is empty), the coach's notes and the professional tips. */}
+      {about || source.notes ? (
+        <dl className="g-rl-about" data-testid="lr-about">
+          {about ? <div><dt>{t('About this workout')}</dt><dd>{about}</dd></div> : null}
+          {source.notes ? <div><dt>{t('Coach notes')}</dt><dd>{source.notes}</dd></div> : null}
+        </dl>
+      ) : null}
+      <CoachTipsPanel tips={source.template?.coachTips} />
       {/* Pinned to the bottom: the live code (no Hebrew line under it) and the actions. */}
       <div className="g-rl-foot" data-testid="lr-foot">
         <div className="g-rl-pane-head">
