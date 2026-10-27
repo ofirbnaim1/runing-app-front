@@ -106,7 +106,7 @@ export function describeAttentionWorkouts(reason: string, item: Pick<CoachAttent
     return latest.date ? `${relativeDay(latest.date, now)} · ${latest.name}` : latest.name;
   }
   const when = (date: string) => {
-    if (reason !== 'delivery_failed') return relativeDay(date, now);
+    if (reason !== 'delivery_failed' && reason !== 'unsent_workouts') return relativeDay(date, now);
     const past = (daysBetween(toLocalIsoDay(now), date) ?? 0) < 0;
     return t(past ? 'Was planned for {day}' : 'Planned for {day}', { day: relativeDay(date, now) });
   };

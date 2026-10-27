@@ -15,6 +15,7 @@ import {
   Target,
   TrendingUp,
   Unplug,
+  Watch,
 } from 'lucide-react';
 import { ToneBadge } from '../glass';
 import { cn } from '../ui/utils';
@@ -24,6 +25,7 @@ import { getAttentionReasonInfo } from '../../utils/needsAttention';
 // never the only signal.
 const REASON_ICONS: Record<string, LucideIcon> = {
   delivery_failed: CloudOff,
+  unsent_workouts: Watch,
   pain_reported: HeartPulse,
   health_review: FileHeart,
   new_comment: MessageCircle,

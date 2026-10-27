@@ -742,6 +742,7 @@ export type CoachGarminStatus = 'connected' | 'needs_reconnect' | 'not_connected
 /** Needs-attention reasons, most urgent first (the backend sends them in this order). */
 export type CoachAttentionReason =
   | 'delivery_failed'
+  | 'unsent_workouts'
   | 'pain_reported'
   | 'health_review'
   | 'new_comment'
