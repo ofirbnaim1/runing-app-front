@@ -9,10 +9,8 @@ import type { CoachDashboardResponse } from '../api/planning-contracts';
 import { CoachTodayInbox } from '../components/coach/CoachTodayInbox';
 import { DayReportPanel } from '../components/coach/DayReportPanel';
 import { CoachQuickActions } from '../components/coach/morning/CoachQuickActions';
-import { PulseRow } from '../components/coach/morning/PulseRow';
 import { TeamWeekCard } from '../components/coach/morning/TeamWeekCard';
 import { TodayAttendanceGrid } from '../components/coach/morning/TodayAttendanceGrid';
-import { UpcomingStrip } from '../components/coach/morning/UpcomingStrip';
 import type { CoachDayReportResponse } from '../api/day-report-contracts';
 import { fetchCoachConversationUnreadCount } from '../api/workout-threads';
 import {
@@ -24,7 +22,7 @@ import {
   SegmentedControl,
 } from '../components/glass';
 import { ShellTopbarActions } from '../components/shell/ShellSlots';
-import { isEndpointUnavailable, toLocalIsoDay } from '../utils/coachGlass';
+import { isEndpointUnavailable } from '../utils/coachGlass';
 import type { MetricProposalDecision } from '../utils/athleteMetrics';
 import { addDaysToKey } from '../utils/athleteWeek';
 import { formatGreeting } from '../utils/coachMorning';
@@ -154,8 +152,6 @@ export function PlanningDashboard() {
       {/* On a desktop the top bar holds the actions. */}
       <CoachQuickActions unread={unread} className="lg:hidden" />
 
-      {data?.pulse ? <PulseRow pulse={data.pulse} back={hubBack()} /> : null}
-
       <SegmentedControl<TodayTab>
         ariaLabel={t('Choose a view')}
         value={tab}
@@ -204,18 +200,12 @@ export function PlanningDashboard() {
 
           {/* Tablet: one column of today, week and next. Desktop: today | week and next. */}
           <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,4fr)_minmax(0,3fr)] xl:items-start">
-            <TodayAttendanceGrid back={hubBack()} allLink="/planning?tab=day" onReport={onTodayReport} />
+            <TodayAttendanceGrid back={hubBack()} allLink="/planning?tab=day" onReport={onTodayReport} pulse={data?.pulse} />
             <div className="flex min-w-0 flex-col gap-4">
               {data ? (
-                <>
-                  <TeamWeekCard data={data} />
-                  <UpcomingStrip upcoming={data.upcoming} today={toLocalIsoDay(now)} />
-                </>
+                <TeamWeekCard data={data} />
               ) : dashboard.status === 'loading' ? (
-                <>
-                  <GlassSkeleton height={212} style={{ borderRadius: 'var(--g-card-radius)' }} />
-                  <GlassSkeleton height={118} style={{ borderRadius: 'var(--g-card-radius)' }} />
-                </>
+                <GlassSkeleton height={212} style={{ borderRadius: 'var(--g-card-radius)' }} />
               ) : null}
             </div>
           </div>
