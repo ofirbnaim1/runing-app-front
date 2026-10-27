@@ -14,49 +14,47 @@ test('Workouts keeps the view and the selected day in the URL and Back links car
   assert.match(calendar, /\/workout\/\$\{targetId\}/);
 });
 
-test('Calendar loads only the visible range, with dateFrom / dateTo, and caches it', () => {
+test('the diary loads month by month, with dateFrom / dateTo, and caches each month', () => {
   const calendar = read('src/app/screens/TrainingCalendar.tsx');
-  assert.match(calendar, /getCalendarFetchWindow\(emptyGrid\.rangeStart, emptyGrid\.rangeEnd\)/);
+  assert.match(calendar, /getCalendarFetchWindow\(first, endOfMonth\(first\)\)/);
   assert.match(calendar, /fetchAthleteWorkouts\(fetchWindow\)/);
-  assert.match(calendar, /fetchWorkouts\(\{ athleteEmail, \.\.\.fetchWindow \}\)/);
-  assert.match(calendar, /cacheRef\.current\.set\(fetchKey, range\)/);
+  assert.match(calendar, /cacheRef\.current\.set\(month, \{ planned: planned\.items, runs: runs\.items \}\)/);
+  assert.match(calendar, /mergeLoadedMonths\(/);
   assert.doesNotMatch(calendar, /fetchAthleteWorkouts\(\)/);
 });
 
-test('one screen (M2): quiet header icons, the period name opens a picker, no arrows', () => {
+test('one screen: quiet header icons, the month pinned whole, the days scrolling under it', () => {
   const calendar = read('src/app/screens/TrainingCalendar.tsx');
   const bar = read('src/app/components/training-calendar/PeriodBar.tsx');
   const month = read('src/app/components/training-calendar/WorkoutsMonth.tsx');
+  const css = read('src/styles/glass.css');
   // The title row holds only ghost icons: today's date, history search and away.
   assert.match(calendar, /<PageHeader\s+title=\{t\('Workouts'\)\}\s+actions=/);
   assert.match(calendar, /className="g-today-ico g-num"/);
   assert.equal(calendar.split('className="g-ghost-btn"').length - 1, 3);
-  assert.doesNotMatch(calendar, /g-icon-btn|g-away-btn|<SegmentedControl|<DateNavigator/);
-  assert.doesNotMatch(calendar, /value: 'list'/);
-  // History is a search action, not a third view tab.
-  assert.match(calendar, /handleViewModeChange\(isList \? 'month' : 'list'\)/);
+  assert.doesNotMatch(calendar, /g-icon-btn|g-away-btn|<SegmentedControl|<DateNavigator|onModeChange/);
+  // History is a search action, not a view tab.
+  assert.match(calendar, /updateUrl\(\{ view: isList \? 'week' : 'list', date: selected \}\)/);
   assert.match(calendar, /t\('Search history'\)/);
   assert.match(calendar, /<Workouts embedded \/>/);
-  // One period row for both views: on top of the week, in the month card's head.
-  assert.match(calendar, /viewMode === 'week' \? periodBar : null/);
-  assert.match(calendar, /nav=\{periodBar\}/);
-  assert.match(calendar, /data-testid="calendar-week-view" \{\.\.\.weekSwipe\}/);
+  // No week | month switch: the month name opens the picker; a sideways swipe steps a month.
+  assert.match(calendar, /<PeriodBar\s+mode="month"/);
+  assert.match(bar, /\{onModeChange \? \(/);
   assert.match(bar, /className="g-period-btn"/);
-  assert.match(bar, /<ChevronDown/);
-  assert.match(bar, /className="g-seg-mini"/);
-  assert.match(bar, /value: 'week'/);
-  assert.match(bar, /value: 'month'/);
-  assert.match(bar, /weeksOfMonth\(year, weekMonth\)/);
-  assert.doesNotMatch(month, /ChevronLeft|onPrev|g-mhead-nav/);
-  // The month carries its period row and summary in the calendar card; the legend sits in its foot.
-  assert.match(calendar, /head=\{\(\s*<MonthHead/);
-  assert.match(calendar, /foot=\{showSummaries \? <MonthLegend/);
-  assert.doesNotMatch(calendar, /MonthOverview/);
-  assert.doesNotMatch(calendar, /CalendarAgendaList|Status legend|LEGEND_STATUSES|calendar-week-link|See this week day by day/);
-  assert.doesNotMatch(calendar, /<WeekSummary|<TrainingCalendarGrid|<CalendarWeekList/);
+  assert.match(calendar, /onSwipe=\{handleSwipe\}/);
+  assert.doesNotMatch(month, /ChevronLeft|onPrev|g-mhead-nav|MonthDayList|MonthLegend|MonthHead/);
+  // Phone: title + month pinned on top; computer: the month sticky beside the days.
+  assert.match(calendar, /className="g-ag-pin" ref=\{pinRef\}/);
+  assert.match(css, /\.g-ag-pin \{\s+position: sticky;\s+top: 0;/);
+  assert.match(css, /\.g-ag-side \{ position: sticky; top: 24px; grid-column: 1; \}/);
+  // The day at the top of the list lights up in the calendar; a tapped day scrolls into place.
+  assert.match(calendar, /querySelectorAll<HTMLElement>\('\[data-agenda-day\]'\)/);
+  assert.match(calendar, /pendingJumpRef\.current = \{ key: dayKey, smooth:/);
+  // The address changes once scrolling settles, not on every passing day.
+  assert.match(calendar, /window\.setTimeout\(\(\) => updateUrl\(\{ date: selected \}\), 400\)/);
 });
 
-test('the month (W2) is one calendar: day number + a dot per workout, the selected day listed under it', () => {
+test('the pinned month is one calendar: day number + a dot per workout, always six weeks', () => {
   const month = read('src/app/components/training-calendar/WorkoutsMonth.tsx');
   assert.match(month, /getMonthDayDots\(day\)/);
   assert.match(month, /className="g-mcal"/);
@@ -64,11 +62,7 @@ test('the month (W2) is one calendar: day number + a dot per workout, the select
   // Never text in a cell (cut at 100% zoom): no type chip, no km, no "Rest" label, no per-week header.
   assert.doesNotMatch(month, /g-wd-chip|g-wd-rest|g-wcard-row|g-wcard-bar|KIND_SHORT/);
   assert.match(month, /event\.type === 'race'/);
-  // The day heading carries the Hebrew count ("2 אימונים") and the day's km.
-  assert.match(month, /formatDayCount\(day\?\.entries\.length \?\? 0\)/);
-  assert.match(month, /className="g-mday-km"/);
-  assert.match(month, /t\('Same day you also ran'\)/);
-  assert.doesNotMatch(month, /StatusChip|ToneBadge|g-chip|\{count\} workouts'/);
+  assert.match(read('src/app/screens/TrainingCalendar.tsx'), /weeks\.slice\(firstIndex, firstIndex \+ 6\)/);
   assert.doesNotMatch(read('src/app/screens/TrainingCalendar.tsx'), /CalendarEventsPanel|MonthWeekCards/);
 });
 

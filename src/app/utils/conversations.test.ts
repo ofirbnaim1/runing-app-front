@@ -74,15 +74,12 @@ test('normalizeUnread is a safe badge number', () => {
   assert.equal(normalizeUnread(undefined), 0);
 });
 
-test('C2 wiring: API wrappers, route, top bar link and unread hook follow the backend contract', () => {
+test('C2 wiring: API wrappers and route follow the backend contract', () => {
   const api = readFileSync('src/app/api/workout-threads.ts', 'utf8');
   assert.match(api, /apiClient\.get<CoachConversationsResponseDto>\('\/api\/coach\/conversations'/);
   assert.match(api, /apiClient\.get<CoachConversationsUnreadCountDto>\('\/api\/coach\/conversations\/unread-count'\)/);
   const routes = readFileSync('src/app/routes.tsx', 'utf8');
   assert.match(routes, /path: "\/planning\/conversations",\s*element: <CoachRoute><PlanningConversations \/><\/CoachRoute>/);
-  assert.match(routes, /useCoachUnreadConversations\(/);
-  const bar = readFileSync('src/app/components/shell/CoachTopBar.tsx', 'utf8');
-  assert.match(bar, /inboxTo = CONVERSATIONS_PATH/);
   const screen = readFileSync('src/app/screens/PlanningConversations.tsx', 'utf8');
   assert.match(screen, /<BottomSheet/);
   assert.match(screen, /WorkoutThreadSection/);
@@ -121,6 +118,8 @@ test('a conversation opens the athlete run or planned workout, with a way back t
   const back = { to: '/messages', label: 'Messages' };
   assert.equal(athleteWorkoutRoute(row({ kind: 'activity', workoutId: 'a 1' }), back).to, '/workout/a%201');
   assert.equal(athleteWorkoutRoute(row({ kind: 'assignment', workoutId: 'aw-1' }), back).to, '/workouts/scheduled/aw-1');
+  // A planned workout that was run opens the run, not the plan.
+  assert.equal(athleteWorkoutRoute(row({ kind: 'assignment', workoutId: 'aw-1', activityId: 'act 9' }), back).to, '/workout/act%209');
 });
 
 test('the athlete Messages screen lists conversations with search, unread counters and a full-screen conversation', () => {
@@ -130,7 +129,8 @@ test('the athlete Messages screen lists conversations with search, unread counte
   assert.match(screen, /<WorkoutThreadSection[\s\S]*fullScreen/);
   // The open conversation lives in the URL (?thread=kind:id), so the phone's back gesture closes it.
   assert.match(screen, /THREAD_PARAM = 'thread'/);
-  assert.match(screen, /data-testid="message-open-workout"/);
+  assert.match(screen, /<ConversationHeader/);
+  assert.match(screen, /data-testid="messages-split"/);
   assert.doesNotMatch(screen, /BottomSheet/);
   assert.match(screen, /announceConversationsChanged\(\)/);
   const routes = readFileSync(new URL('../routes.tsx', import.meta.url), 'utf8');

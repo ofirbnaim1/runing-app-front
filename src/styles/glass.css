@@ -1427,11 +1427,83 @@ body::after {
   }
   .g-bubble-theirs .g-bubble-meta { color: rgba(246, 243, 250, 0.7); }
   .g-bubble-name { color: var(--g-accent); }
+  /* The first bubble of a group gets a tail at its top outer corner (mine on the start side, theirs on the end). */
+  .g-bubble-tail::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    width: 8px;
+    height: 13px;
+    background: inherit;
+  }
+  .g-bubble-mine.g-bubble-tail { border-start-start-radius: 0; }
+  .g-bubble-theirs.g-bubble-tail { border-start-end-radius: 0; }
+  .g-bubble-mine.g-bubble-tail::before { inset-inline-start: -8px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .g-bubble-theirs.g-bubble-tail::before { inset-inline-end: -8px; top: -1px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+  [dir='ltr'] .g-bubble-mine.g-bubble-tail::before { clip-path: polygon(0 0, 100% 0, 100% 100%); }
+  [dir='ltr'] .g-bubble-theirs.g-bubble-tail::before { clip-path: polygon(0 0, 100% 0, 0 100%); }
+  .g-bubble-theirs.g-bubble-tail::before { background: rgba(255, 255, 255, 0.13); }
+  .g-tick-read { color: #5b2d86; }
+  .g-bubble-theirs .g-tick-read { color: var(--g-accent); }
+  .g-bubble-more { background: rgba(0, 0, 0, 0.18); color: inherit; }
+  .g-bubble-mine .g-bubble-quote { background: rgba(22, 16, 28, 0.1); border-inline-start: 3px solid #5b2d86; color: inherit; }
+  .g-bubble-theirs .g-bubble-quote { background: rgba(255, 255, 255, 0.07); border-inline-start: 3px solid var(--g-accent); color: inherit; }
+  .g-bubble-mine .g-bubble-quote-name { color: #5b2d86; }
+  .g-bubble-theirs .g-bubble-quote-name { color: var(--g-accent); }
+  .g-bubble-meta-on-image { background: rgba(0, 0, 0, 0.45); color: #fff !important; }
+  .g-bubble-flash { animation: g-bubble-flash 1.2s ease; }
+  @keyframes g-bubble-flash { 0%, 60% { filter: brightness(1.25); } 100% { filter: none; } }
+  .g-reaction-chip {
+    background: rgba(40, 36, 50, 0.96);
+    border: 1px solid var(--g-hair);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  }
+  .g-reaction-mine { filter: drop-shadow(0 0 3px rgba(227, 160, 255, 0.7)); }
+  .g-menu-backdrop { background: rgba(4, 6, 10, 0.55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+  .g-menu-surface {
+    background: rgba(40, 36, 50, 0.97);
+    border: 1px solid var(--g-hair);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  }
+  .g-bubble-lifted { filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.45)); }
   .g-day-pill {
-    background: rgba(255, 255, 255, 0.08);
+    background: rgba(40, 36, 50, 0.92);
     border: 1px solid var(--g-hair-soft);
     color: var(--g-text-2);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
   }
+  .g-unread-pill {
+    background: rgba(227, 160, 255, 0.16);
+    border: 1px solid rgba(227, 160, 255, 0.35);
+    color: var(--g-accent);
+  }
+  .g-quick-reply {
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--g-hair);
+    color: var(--g-text);
+  }
+  .g-quick-reply:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+  .g-scroll-fab {
+    background: rgba(40, 36, 50, 0.95);
+    border: 1px solid var(--g-hair);
+    color: var(--g-text);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  }
+  .g-toast-pill { background: rgba(40, 36, 50, 0.96); border: 1px solid var(--g-hair); color: var(--g-text); }
+  .g-reply-banner {
+    background: rgba(255, 255, 255, 0.06);
+    border-inline-start: 3px solid var(--g-accent);
+  }
+  .g-composer-pill {
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--g-hair);
+  }
+  .g-composer-pill:focus-within { border-color: rgba(227, 160, 255, 0.55); }
+  .g-composer-input:focus { outline: none; }
+  /* Full-screen conversation: the composer bar sits on the home indicator's safe area plus 6px, like WhatsApp;
+     with the keyboard open there is no home indicator to clear. */
+  .g-composer-bar { padding-bottom: calc(env(safe-area-inset-bottom) + 6px); }
+  [data-keyboard='open'] .g-composer-bar { padding-bottom: 6px; }
   textarea.g-input.g-composer-input {
     min-height: 48px;
     max-height: 140px;
@@ -1810,23 +1882,6 @@ input[type='date'] {
     white-space: nowrap;
     border: 0;
   }
-
-  .g-topbar-icon-link {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    min-width: 44px;
-    min-height: 44px;
-    border-radius: 999px;
-    color: var(--g-text-2);
-    text-decoration: none;
-    transition: background-color 0.15s ease, color 0.15s ease;
-  }
-
-  .g-topbar-icon-link:hover { background: rgba(255, 255, 255, 0.08); color: var(--g-text); }
-  .g-topbar-icon-link svg { width: 22px; height: 22px; }
 
   .g-count-badge {
     position: absolute;
@@ -2286,8 +2341,6 @@ input[type='date'] {
 
   /* Month (W2): one milky calendar, a cell = the day number + a dot per workout, never text.
      Solid dot = run, ring = planned, grey ring = missed. The selected day is lit, today has an accent ring. */
-  .g-mcal-wrap { display: grid; min-width: 0; gap: 12px; align-items: start; }
-  @media (min-width: 1024px) { .g-mcal-wrap { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; } }
   .g-mcal {
     display: flex;
     min-width: 0;
@@ -2329,18 +2382,9 @@ input[type='date'] {
   .g-pick-chip:focus-visible, .g-pick-week:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; }
   .g-pick-weeks { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--g-hair); }
   .g-pick-week { padding: 0 14px; text-align: start; }
-  .g-mhead-sum { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; margin: 0; color: var(--g-text-2); font-size: 13px; }
-  .g-mhead-sum b { color: var(--g-text); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .g-mhead-sum b:first-child { font-size: 17px; }
-  .g-mhead .g-mov-bar { height: 5px; }
-  .g-mcal-legend { padding: 12px 6px 2px; font-size: 13px; }
   @media (min-width: 1024px) {
     .g-mhead { padding: 4px 10px 14px; }
     .g-period-btn b { font-size: 22px; }
-    .g-mhead-sum { font-size: 15px; }
-    .g-mhead-sum b:first-child { font-size: 20px; }
-    .g-mhead .g-mov-bar { height: 7px; }
-    .g-mcal-legend { padding: 14px 10px 4px; font-size: 14px; }
   }
   .g-mcal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
   .g-mcal-letters { padding-bottom: 4px; color: var(--g-muted); font-size: 13px; text-align: center; }
@@ -2381,24 +2425,6 @@ input[type='date'] {
     box-shadow: inset 0 0 0 1px rgba(143, 179, 255, 0.28);
   }
 
-  .g-mday {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 2px;
-    padding: 12px 14px 6px;
-    border: 1px solid rgba(247, 203, 255, 0.16);
-    border-radius: 22px;
-    background: linear-gradient(180deg, rgba(247, 233, 255, 0.09), rgba(247, 233, 255, 0.035));
-  }
-  .g-mday-top { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
-  .g-mday-head { display: flex; min-width: 0; flex-wrap: nowrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--g-text); font-size: 17px; font-weight: 700; text-align: start; }
-  .g-mday-head > span:first-child { min-width: 0; }
-  .g-mday-head .g-wcard-tag { flex: none; }
-  .g-mday-count { color: var(--g-text-2); font-weight: 500; }
-  .g-mday-km { flex-shrink: 0; color: var(--g-text-2); font-size: 15px; white-space: nowrap; }
-  .g-mday-km[data-planned='true'] { color: var(--g-muted); }
-  .g-mday-sub { margin: 4px 0 0; color: var(--g-muted); font-size: 14px; }
   .g-dr {
     display: grid;
     width: 100%;
@@ -2420,8 +2446,69 @@ input[type='date'] {
   .g-dr-name b { overflow: hidden; color: var(--g-text); font-size: 17px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
   .g-dr[data-unplanned='true'] .g-dr-name b { color: var(--g-text-2); font-size: 16px; font-weight: 500; }
   .g-dr-open { color: var(--g-accent); font-size: 20px; }
-  .g-mday-rest { margin: 0; padding: 4px 0 8px; color: var(--g-muted); font-size: 15px; }
 
+
+  /* The diary (/workouts): the month pinned whole, the days scrolling under it (beside it on a computer). */
+  .g-ag-pin {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0 -16px;
+    padding: calc(env(safe-area-inset-top) + 1rem) 16px 10px;
+    border-bottom: 1px solid rgba(247, 203, 255, 0.07);
+    background: rgba(15, 14, 19, 0.86);
+    -webkit-backdrop-filter: blur(18px);
+    backdrop-filter: blur(18px);
+  }
+  .g-ag-pin .g-mcal { padding: 6px 6px 8px; }
+  .g-ag-pin .g-mhead { padding: 0 6px 4px; }
+  .g-ag-pin .g-mc { min-height: 46px; gap: 5px; }
+  .g-ag-main { display: flex; min-width: 0; flex-direction: column; gap: 10px; padding-top: 6px; }
+  @media (min-width: 1024px) {
+    .g-ag-layout { display: grid; grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); gap: 0 28px; align-items: start; }
+    .g-ag-pin { display: contents; }
+    .g-ag-title { grid-column: 1 / -1; padding-bottom: 12px; }
+    .g-ag-side { position: sticky; top: 24px; grid-column: 1; }
+    .g-ag-main { grid-column: 2; padding-top: 0; }
+    .g-ag-pin .g-mc { min-height: 50px; gap: 6px; }
+  }
+  .g-ag { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding-bottom: 50vh; overflow-anchor: none; }
+  .g-ag-month { margin: 18px 4px 0; color: var(--g-text); font-size: 20px; font-weight: 700; }
+  .g-ag-month:first-child { margin-top: 4px; }
+  .g-ag-week { margin: 10px 4px 0; color: var(--g-muted); font-size: 13px; font-weight: 600; }
+  .g-ag-day {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    padding: 12px 14px 8px;
+    border: 1px solid rgba(247, 203, 255, 0.07);
+    border-radius: 20px;
+    background: rgba(247, 233, 255, 0.028);
+    transition: border-color 0.2s, background-color 0.2s;
+  }
+  .g-ag-day[data-active='true'] { border-color: rgba(247, 203, 255, 0.2); background: rgba(247, 233, 255, 0.045); }
+  .g-ag-head { display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0 0 2px; color: var(--g-text); font-size: 16px; font-weight: 600; }
+  .g-ag-head .g-wcard-tag { flex: none; background: rgba(247, 203, 255, 0.1); color: var(--g-text-2); box-shadow: none; border-color: transparent; }
+  .g-ag-free { margin: 0; padding: 4px 0 2px; color: var(--g-muted); font-size: 14px; }
+  .g-ag-day .g-dr { min-height: 44px; }
+  .g-ag-row { display: grid; width: 100%; grid-template-columns: 3px minmax(0, 1fr); gap: 12px; padding: 8px 0 4px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  .g-ag-row + .g-ag-row { margin-top: 4px; padding-top: 10px; border-top: 1px solid rgba(247, 203, 255, 0.06); }
+  .g-ag-row:focus-visible { border-radius: 10px; outline: 2px solid var(--g-accent); outline-offset: 2px; }
+  .g-ag-type { align-self: stretch; border-radius: 3px; background: var(--c); opacity: 0.4; }
+  .g-ag-name { display: flex; min-width: 0; flex-direction: column; gap: 3px; }
+  .g-ag-name b { overflow: hidden; color: var(--g-text); font-size: 16px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+  .g-ag-row[data-state='cancelled'] .g-ag-name b { color: var(--g-muted); text-decoration: line-through; }
+  .g-ag-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; color: var(--g-muted); font-size: 14px; }
+  .g-ag-row[data-done='true'] .g-ag-facts { color: var(--g-text-2); }
+  .g-ag-facts > i { font-style: normal; opacity: 0.6; }
+  .g-ag-hr { display: inline-flex; align-items: center; gap: 3px; }
+  .g-ag-hr svg { width: 13px; height: 13px; color: #f4a7c4; opacity: 0.8; }
+  .g-ag-rest { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; border: 1px dashed rgba(247, 203, 255, 0.08); border-radius: 16px; color: var(--g-muted); font-size: 14px; }
+  .g-ag-rest[data-active='true'] { border-style: solid; border-color: rgba(247, 203, 255, 0.22); color: var(--g-text-2); }
+  .g-ag-rest[data-loading='true'] { opacity: 0.6; }
   .g-lr-month {
     position: sticky;
     top: 0;

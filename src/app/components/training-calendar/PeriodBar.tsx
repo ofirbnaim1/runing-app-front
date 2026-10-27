@@ -41,7 +41,8 @@ type PeriodBarProps = {
   selectedDate: string;
   todayKey: string;
   onPick: (dateKey: string) => void;
-  onModeChange: (mode: GridMode) => void;
+  /** The week | month switch; left out, the row is the period name alone. */
+  onModeChange?: (mode: GridMode) => void;
 };
 
 /**
@@ -66,13 +67,14 @@ export function PeriodBar({ mode, label, selectedDate, todayKey, onPick, onModeC
         <b aria-live="polite">{label}</b>
         <ChevronDown aria-hidden="true" />
       </button>
-      <SegmentedControl
-        className="g-seg-mini"
-        ariaLabel={t('Calendar view')}
-        options={VIEW_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
-        value={mode}
-        onChange={onModeChange}
-      />
+      {onModeChange ? (
+        <SegmentedControl
+          ariaLabel={t('Calendar view')}
+          options={VIEW_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
+          value={mode}
+          onChange={onModeChange}
+        />
+      ) : null}
       <PeriodPickerSheet
         key={opened}
         open={open}

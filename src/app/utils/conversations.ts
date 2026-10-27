@@ -73,11 +73,17 @@ export function lastMessageText(item: Pick<CoachConversationDto, 'lastMessage'>)
   return item.lastMessage?.authorRole === 'coach' ? t('You wrote: {text}', { text: preview }) : preview;
 }
 
-/** The route (path + state) of the run or planned workout a conversation is about. */
+/** The run behind a conversation: the thread's own run, or the run that executed the planned workout; null before it is run. */
+function executedRunId(item: Pick<CoachConversationDto, 'kind' | 'workoutId' | 'activityId'>): string | null {
+  return item.kind === 'activity' ? item.workoutId : item.activityId?.trim() || null;
+}
+
+/** The route (path + state) of the run, or of the planned workout before it is run, a conversation is about. */
 export function workoutRouteFor(item: CoachConversationDto, back: { to: string; label: string }) {
   const base = { athleteEmail: item.athleteEmail, workoutTitle: item.workoutTitle?.trim() || null };
-  if (item.kind === 'activity') {
-    return { to: `/workout/${encodeURIComponent(item.workoutId)}`, state: withBackNavigation({ ...base, source: 'coach-conversations' }, back) };
+  const run = executedRunId(item);
+  if (run) {
+    return { to: `/workout/${encodeURIComponent(run)}`, state: withBackNavigation({ ...base, source: 'coach-conversations' }, back) };
   }
   return { to: `/workouts/scheduled/${encodeURIComponent(item.workoutId)}`, state: withBackNavigation({ ...base, source: 'coach-conversations' }, back) };
 }
@@ -126,10 +132,11 @@ export function filterConversationsByWorkout<T extends Pick<CoachConversationDto
 }
 
 /** The athlete's own route to the run or planned workout a conversation is about. */
-export function athleteWorkoutRoute(item: Pick<CoachConversationDto, 'kind' | 'workoutId' | 'workoutTitle'>, back: { to: string; label: string }) {
+export function athleteWorkoutRoute(item: Pick<CoachConversationDto, 'kind' | 'workoutId' | 'workoutTitle' | 'activityId'>, back: { to: string; label: string }) {
   const state = withBackNavigation({ workoutTitle: item.workoutTitle?.trim() || null, source: 'messages' }, back);
-  return item.kind === 'activity'
-    ? { to: `/workout/${encodeURIComponent(item.workoutId)}`, state }
+  const run = executedRunId(item);
+  return run
+    ? { to: `/workout/${encodeURIComponent(run)}`, state }
     : { to: `/workouts/scheduled/${encodeURIComponent(item.workoutId)}`, state };
 }
 
