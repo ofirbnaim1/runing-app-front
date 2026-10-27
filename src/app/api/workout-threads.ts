@@ -21,8 +21,8 @@ export async function fetchWorkoutThread(kind: WorkoutThreadKind, id: string, at
   return response.data;
 }
 
-export async function postWorkoutComment(kind: WorkoutThreadKind, id: string, athleteEmail: string, text: string, imageKey?: string) {
-  const body = imageKey ? { text, imageKey } : { text };
+export async function postWorkoutComment(kind: WorkoutThreadKind, id: string, athleteEmail: string, text: string, imageKey?: string, replyToId?: string) {
+  const body = { text, ...(imageKey ? { imageKey } : {}), ...(replyToId ? { replyToId } : {}) };
   const response = await apiClient.post<WorkoutCommentDto>(`${threadPath(kind, id)}/comments`, body, { params: { athleteEmail } });
   return response.data;
 }
@@ -49,6 +49,16 @@ export async function editWorkoutComment(kind: WorkoutThreadKind, id: string, at
   const response = await apiClient.put<WorkoutCommentDto>(
     `${threadPath(kind, id)}/comments/${encodeURIComponent(commentId)}`,
     { text },
+    { params: { athleteEmail } },
+  );
+  return response.data;
+}
+
+/** Toggles the signed-in user's reaction: the same emoji again (or null) removes it. Returns the updated comment. */
+export async function reactToWorkoutComment(kind: WorkoutThreadKind, id: string, athleteEmail: string, commentId: string, emoji: string | null) {
+  const response = await apiClient.put<WorkoutCommentDto>(
+    `${threadPath(kind, id)}/comments/${encodeURIComponent(commentId)}/reaction`,
+    { emoji },
     { params: { athleteEmail } },
   );
   return response.data;
