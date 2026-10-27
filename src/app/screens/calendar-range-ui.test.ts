@@ -23,14 +23,21 @@ test('Calendar loads only the visible range, with dateFrom / dateTo, and caches 
   assert.doesNotMatch(calendar, /fetchAthleteWorkouts\(\)/);
 });
 
-test('one screen, three views: a "week | month | list" switch, no legend, no week/km description', () => {
+test('one screen: a "week | month" switch, history search and away in the title row, no week/km description', () => {
   const calendar = read('src/app/screens/TrainingCalendar.tsx');
   assert.match(calendar, /<SegmentedControl/);
   assert.match(calendar, /value: 'week'/);
   assert.match(calendar, /value: 'month'/);
-  assert.match(calendar, /value: 'list'/);
+  assert.doesNotMatch(calendar, /value: 'list'/);
+  // History is a search action, not a third view tab.
+  assert.match(calendar, /handleViewModeChange\(isList \? 'month' : 'list'\)/);
+  assert.match(calendar, /t\('Search history'\)/);
   assert.match(calendar, /<Workouts embedded \/>/);
-  assert.match(calendar, /<PageHeader title=\{t\('Workouts'\)\} \/>/);
+  assert.match(calendar, /<PageHeader\s+title=\{t\('Workouts'\)\}\s+actions=/);
+  // The month carries its navigation, "Today" and summary in the calendar card; the legend sits in its foot.
+  assert.match(calendar, /head=\{\(\s*<MonthHead/);
+  assert.match(calendar, /foot=\{showSummaries \? <MonthLegend/);
+  assert.doesNotMatch(calendar, /MonthOverview/);
   assert.doesNotMatch(calendar, /CalendarAgendaList|Status legend|LEGEND_STATUSES|calendar-week-link|See this week day by day/);
   assert.doesNotMatch(calendar, /<WeekSummary|<TrainingCalendarGrid|<CalendarWeekList/);
 });

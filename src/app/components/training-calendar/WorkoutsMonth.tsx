@@ -1,4 +1,5 @@
-import type { CSSProperties } from 'react';
+import { useRef, type CSSProperties, type ReactNode } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import type { CalendarEvent } from '../../api/range-events-contracts';
 import { t } from '../../i18n/i18n.ts';
 import { formatWeekRange, type AthleteWeek, type WeekDay, type WeekEntry } from '../../utils/athleteWeek.ts';
@@ -43,48 +44,91 @@ const KIND_NAME: Record<DayKind, string> = {
 
 const kindStyle = (kind: DayKind) => ({ '--c': KIND_COLOR[kind] }) as CSSProperties;
 
-type MonthOverviewProps = {
+type MonthHeadProps = {
   weeks: readonly AthleteWeek[];
   monthKey: string;
   todayKey: string;
+  /** "אוקטובר 2026". */
+  label: string;
+  onPrev: () => void;
+  onNext: () => void;
+  onToday: () => void;
+  /** Today is selected: the "Today" chip keeps its slot but hides, so the arrows never jump. */
+  isCurrent: boolean;
 };
 
-/** On top of the month: km run against the whole plan, workouts done so far, and the km by workout type. */
-export function MonthOverview({ weeks, monthKey, todayKey }: MonthOverviewProps) {
+/**
+ * The calendar card's head: previous / month / next and "Today" in one row, then one summary line
+ * ("126.3 מתוך 173.5 ק"מ · 11/12 אימונים עד היום") over a thin bar of the km by workout type.
+ */
+export function MonthHead({ weeks, monthKey, todayKey, label, onPrev, onNext, onToday, isCurrent }: MonthHeadProps) {
   const overview = summarizeMonthPlan(weeks, monthKey, todayKey);
-  if (overview.plannedKm <= 0 && overview.byKind.length === 0) return null;
   const totalKm = overview.byKind.reduce((sum, item) => sum + item.km, 0);
+  const hasSessions = monthKey.slice(0, 7) <= todayKey.slice(0, 7) && overview.sessions > 0;
+  const barLabel = [
+    t('Distance by workout type'),
+    ...overview.byKind.map((item) => `${t(KIND_NAME[item.kind])} ${kmText(item.km)}`),
+  ].join(', ');
   return (
-    <div className="g-mov" data-testid="month-summary">
-      <div className="g-mov-top">
-        <p className="g-mov-km">
-          <b className="g-num">{kmText(overview.doneKm)}</b>
-          {overview.plannedKm > 0 ? <span>{t('of {planned} km', { planned: kmText(overview.plannedKm) })}</span> : <span>{t('km')}</span>}
-        </p>
-        {monthKey.slice(0, 7) <= todayKey.slice(0, 7) && overview.sessions > 0 ? (
-          <p className="g-mov-side">
-            {t('{done} of {total} workouts', { done: overview.doneSessions, total: overview.sessions })}
-            <span>{t('up to today')}</span>
-          </p>
-        ) : null}
+    <div className="g-mhead" data-testid="month-summary">
+      <div className="g-mhead-nav">
+        <div className="g-mhead-month" role="group" aria-label={label}>
+          <button type="button" className="g-icon-btn" onClick={onPrev} aria-label={t('Previous month')}>
+            <ChevronLeft aria-hidden="true" className="rtl:rotate-180" />
+          </button>
+          <b aria-live="polite">{label}</b>
+          <button type="button" className="g-icon-btn" onClick={onNext} aria-label={t('Next month')}>
+            <ChevronLeft aria-hidden="true" className="ltr:rotate-180" />
+          </button>
+        </div>
+        <button
+          type="button"
+          className="g-btn g-btn-sm"
+          onClick={onToday}
+          aria-label={t('Back to today')}
+          data-hidden={isCurrent ? 'true' : undefined}
+          tabIndex={isCurrent ? -1 : undefined}
+          aria-hidden={isCurrent ? true : undefined}
+        >
+          {t('Today')}
+        </button>
       </div>
+      {overview.plannedKm > 0 || totalKm > 0 ? (
+        <p className="g-mhead-sum">
+          <b className="g-num">{kmText(overview.doneKm || totalKm)}</b>
+          <span>{overview.plannedKm > 0 ? t('of {planned} km', { planned: kmText(overview.plannedKm) }) : t('km')}</span>
+          {hasSessions ? (
+            <>
+              <span aria-hidden="true">·</span>
+              <b className="g-num">{overview.doneSessions}/{overview.sessions}</b>
+              <span>{t('workouts up to today')}</span>
+            </>
+          ) : null}
+        </p>
+      ) : null}
       {totalKm > 0 ? (
-        <>
-          <div className="g-mov-bar" role="img" aria-label={t('Distance by workout type')}>
-            {overview.byKind.map((item) => (
-              <i key={item.kind} style={{ ...kindStyle(item.kind), width: `${(item.km / totalKm) * 100}%` }} />
-            ))}
-          </div>
-          <ul className="g-mov-legend" aria-label={t('Distance by workout type')}>
-            {overview.byKind.map((item) => (
-              <li key={item.kind} style={kindStyle(item.kind)}>
-                {t(KIND_NAME[item.kind])} <b className="g-num">{kmText(item.km)}</b>
-              </li>
-            ))}
-          </ul>
-        </>
+        <div className="g-mov-bar" role="img" aria-label={barLabel}>
+          {overview.byKind.map((item) => (
+            <i key={item.kind} style={{ ...kindStyle(item.kind), width: `${(item.km / totalKm) * 100}%` }} />
+          ))}
+        </div>
       ) : null}
     </div>
+  );
+}
+
+/** The calendar card's foot: what each colour is, with its km. Shown on the phone and the computer alike. */
+export function MonthLegend({ weeks, monthKey, todayKey }: { weeks: readonly AthleteWeek[]; monthKey: string; todayKey: string }) {
+  const { byKind } = summarizeMonthPlan(weeks, monthKey, todayKey);
+  if (byKind.length === 0) return null;
+  return (
+    <ul className="g-mov-legend g-mcal-legend" aria-label={t('Distance by workout type')}>
+      {byKind.map((item) => (
+        <li key={item.kind} style={kindStyle(item.kind)}>
+          {t(KIND_NAME[item.kind])} <b className="g-num">{kmText(item.km)}</b>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -99,6 +143,12 @@ type MonthCalendarProps = {
   onOpenRun: (entry: WeekEntry, activityId?: string) => void;
   /** Opens the athlete's own unavailable span. */
   onOpenAway?: (event: CalendarEvent) => void;
+  /** Above the weekday letters: the month, "Today" and the summary. */
+  head?: ReactNode;
+  /** Under the last week: the colour legend. */
+  foot?: ReactNode;
+  /** A sideways swipe on the days: -1 = previous month, 1 = next month. */
+  onSwipe?: (step: -1 | 1) => void;
 };
 
 /**
@@ -106,31 +156,52 @@ type MonthCalendarProps = {
  * (solid = run, ring = planned, grey ring = missed), so nothing in a cell is ever cut at 100% zoom.
  * Under it (beside it on a computer) the selected day's workouts; today is selected by default.
  */
-export function MonthCalendar({ weeks, monthKey, selectedDate, eventsByDay, loading, onSelectDay, onOpenPlan, onOpenRun, onOpenAway }: MonthCalendarProps) {
+export function MonthCalendar({ weeks, monthKey, selectedDate, eventsByDay, loading, onSelectDay, onOpenPlan, onOpenRun, onOpenAway, head, foot, onSwipe }: MonthCalendarProps) {
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const month = monthKey.slice(0, 7);
   const letters = getWeekdayLabels();
   const selectedDay = weeks.flatMap((week) => week.days).find((day) => day.dayKey === selectedDate);
   return (
     <div className="g-mcal-wrap" data-testid="month-calendar">
-      <div className="g-mcal" role="grid" aria-label={t('Month')}>
-        <div className="g-mcal-row g-mcal-letters" role="row" aria-hidden="true">
-          {letters.map((letter) => <span key={letter}>{letter}</span>)}
-        </div>
-        {weeks.map((week) => (
-          <div key={week.weekStart} className="g-mcal-row" role="row" aria-label={formatWeekRange(week.weekStart)} data-testid="month-week">
-            {week.days.map((day) => (
-              <MonthDayCell
-                key={day.dayKey}
-                day={day}
-                outside={day.dayKey.slice(0, 7) !== month}
-                selected={day.dayKey === selectedDate}
-                race={Boolean(eventsByDay?.[day.dayKey]?.some((event) => event.type === 'race'))}
-                away={awayEventsOn(eventsByDay?.[day.dayKey]).length > 0}
-                onSelect={onSelectDay}
-              />
-            ))}
+      <div className="g-mcal">
+        {head}
+        <div
+          role="grid"
+          aria-label={t('Month')}
+          className="g-mcal-grid"
+          onTouchStart={(event) => { swipe.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }}
+          onTouchEnd={(event) => {
+            const start = swipe.current;
+            swipe.current = null;
+            if (!start || !onSwipe) return;
+            const dx = event.changedTouches[0].clientX - start.x;
+            const dy = event.changedTouches[0].clientY - start.y;
+            if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+            // Time runs right to left in Hebrew: pulling the days to the right brings the next month in from the left.
+            const rtl = document.documentElement.dir === 'rtl';
+            onSwipe((dx > 0) === rtl ? 1 : -1);
+          }}
+        >
+          <div className="g-mcal-row g-mcal-letters" role="row" aria-hidden="true">
+            {letters.map((letter) => <span key={letter}>{letter}</span>)}
           </div>
-        ))}
+          {weeks.map((week) => (
+            <div key={week.weekStart} className="g-mcal-row" role="row" aria-label={formatWeekRange(week.weekStart)} data-testid="month-week">
+              {week.days.map((day) => (
+                <MonthDayCell
+                  key={day.dayKey}
+                  day={day}
+                  outside={day.dayKey.slice(0, 7) !== month}
+                  selected={day.dayKey === selectedDate}
+                  race={Boolean(eventsByDay?.[day.dayKey]?.some((event) => event.type === 'race'))}
+                  away={awayEventsOn(eventsByDay?.[day.dayKey]).length > 0}
+                  onSelect={onSelectDay}
+                />
+              ))}
+            </div>
+          ))}
+        </div>
+        {foot}
       </div>
       {selectedDay && !loading ? (
         <MonthDayList

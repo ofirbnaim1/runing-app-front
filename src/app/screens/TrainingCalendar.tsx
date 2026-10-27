@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
-import { CalendarOff } from 'lucide-react';
+import { CalendarOff, Search } from 'lucide-react';
 import { getAthletePlannedWorkoutDetail } from '../api/coach';
 import { toApiError } from '../api/client';
 import type { AthleteWorkoutListItemDto, WorkoutSummaryListItemDto } from '../api/contracts';
@@ -26,7 +26,7 @@ import {
 } from '../components/training-calendar/calendar-url-state';
 import { buildRangeWeeks, findDay, findWeekOfDay } from '../components/training-calendar/calendar-week-model';
 import { WeekRings, WeekTimeline } from '../components/training-calendar/WorkoutsWeek';
-import { MonthCalendar, MonthOverview } from '../components/training-calendar/WorkoutsMonth';
+import { MonthCalendar, MonthHead, MonthLegend } from '../components/training-calendar/WorkoutsMonth';
 import { Workouts } from './Workouts';
 import type { CalendarViewMode } from '../components/training-calendar/types';
 import { useSession } from '../session-provider';
@@ -42,7 +42,6 @@ import type { WeekEntry } from '../utils/athleteWeek';
 const VIEW_OPTIONS = [
   { value: 'week', label: tk('Week') },
   { value: 'month', label: tk('Month') },
-  { value: 'list', label: tk('List') },
 ] as const;
 
 type LoadedRange = { planned: AthleteWorkoutListItemDto[]; runs: WorkoutSummaryListItemDto[] };
@@ -282,40 +281,54 @@ export function TrainingCalendar() {
 
   return (
     <div className="g-page-stack flex min-w-0 flex-col px-4 pt-safe pb-8 lg:p-0" data-screen="training-calendar">
-      <PageHeader title={t('Workouts')} />
-
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3" data-testid="calendar-controls">
-        <SegmentedControl
-          ariaLabel={t('Calendar view')}
-          options={VIEW_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
-          value={viewMode}
-          onChange={handleViewModeChange}
-        />
-        <div className="flex min-w-0 items-center gap-2">
-          {isList ? null : (
-            <DateNavigator
-              label={rangeLabel}
-              onPrev={handlePreviousRange}
-              onNext={handleNextRange}
-              onToday={handleToday}
-              isCurrent={isCurrentPeriod && selectedDate === todayKey}
-              prevLabel={gridMode === 'month' ? t('Previous month') : t('Previous week')}
-              nextLabel={gridMode === 'month' ? t('Next month') : t('Next week')}
+      {/* One row: the title, then week | month, history search and "I won't be available" (the far left in Hebrew). */}
+      <PageHeader
+        title={t('Workouts')}
+        actions={(
+          <div className="flex min-w-0 items-center gap-2" data-testid="calendar-controls">
+            <SegmentedControl
+              ariaLabel={t('Calendar view')}
+              options={VIEW_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
+              value={viewMode}
+              onChange={handleViewModeChange}
             />
-          )}
-          {/* Last in the row: the far left in Hebrew, in every view. */}
-          <button
-            type="button"
-            className="g-icon-btn g-away-btn"
-            onClick={() => setAwaySheet('new')}
-            aria-label={t("I won't be available")}
-            title={t("I won't be available")}
-            data-testid="away-days-button"
-          >
-            <CalendarOff aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              className="g-icon-btn"
+              onClick={() => handleViewModeChange(isList ? 'month' : 'list')}
+              aria-label={t('Search history')}
+              aria-pressed={isList}
+              title={t('Search history')}
+              data-testid="history-search-button"
+            >
+              <Search aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="g-icon-btn g-away-btn"
+              onClick={() => setAwaySheet('new')}
+              aria-label={t("I won't be available")}
+              title={t("I won't be available")}
+              data-testid="away-days-button"
+            >
+              <CalendarOff aria-hidden="true" />
+            </button>
+          </div>
+        )}
+      />
+
+      {/* The week keeps its own navigator; the month carries it in the calendar card's head. */}
+      {viewMode === 'week' ? (
+        <DateNavigator
+          label={rangeLabel}
+          onPrev={handlePreviousRange}
+          onNext={handleNextRange}
+          onToday={handleToday}
+          isCurrent={isCurrentPeriod && selectedDate === todayKey}
+          prevLabel={t('Previous week')}
+          nextLabel={t('Next week')}
+        />
+      ) : null}
 
       <AwayDaysSheet
         open={awaySheet !== null}
@@ -354,11 +367,6 @@ export function TrainingCalendar() {
             </div>
           ) : (
             <div className="flex min-w-0 flex-col gap-3" data-testid="calendar-month-view">
-              {showSummaries ? (
-                <GlassCard className="min-w-0 p-4 lg:p-[18px] empty:hidden">
-                  <MonthOverview weeks={weeks} monthKey={toDayKey(anchorDate)} todayKey={todayKey} />
-                </GlassCard>
-              ) : null}
               <MonthCalendar
                 weeks={weeks}
                 monthKey={toDayKey(anchorDate)}
@@ -369,6 +377,20 @@ export function TrainingCalendar() {
                 onOpenPlan={openPlan}
                 onOpenRun={openRun}
                 onOpenAway={setAwaySheet}
+                onSwipe={(step) => (step < 0 ? handlePreviousRange() : handleNextRange())}
+                head={(
+                  <MonthHead
+                    weeks={showSummaries ? weeks : []}
+                    monthKey={toDayKey(anchorDate)}
+                    todayKey={todayKey}
+                    label={monthLabel}
+                    onPrev={handlePreviousRange}
+                    onNext={handleNextRange}
+                    onToday={handleToday}
+                    isCurrent={isCurrentPeriod && selectedDate === todayKey}
+                  />
+                )}
+                foot={showSummaries ? <MonthLegend weeks={weeks} monthKey={toDayKey(anchorDate)} todayKey={todayKey} /> : null}
               />
             </div>
           )}
