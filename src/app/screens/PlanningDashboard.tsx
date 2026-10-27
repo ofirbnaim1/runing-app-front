@@ -27,7 +27,7 @@ import { ShellTopbarActions } from '../components/shell/ShellSlots';
 import { isEndpointUnavailable, toLocalIsoDay } from '../utils/coachGlass';
 import type { MetricProposalDecision } from '../utils/athleteMetrics';
 import { addDaysToKey } from '../utils/athleteWeek';
-import { formatGreeting, formatMorningDate, formatMorningSummary, type MorningGroups } from '../utils/coachMorning';
+import { formatGreeting } from '../utils/coachMorning';
 import { useSession } from '../session-provider';
 
 type DashboardState =
@@ -55,7 +55,6 @@ export function PlanningDashboard() {
   const [proposalsError, setProposalsError] = useState(false);
   const [attentionCount, setAttentionCount] = useState<number | null>(null);
   const [dayCount, setDayCount] = useState<number | null>(null);
-  const [groups, setGroups] = useState<MorningGroups | null>(null);
   const [ranToday, setRanToday] = useState<{ done: number; total: number } | null>(null);
   const [unread, setUnread] = useState<number | null>(null);
   const { authContext } = useSession();
@@ -149,9 +148,7 @@ export function PlanningDashboard() {
       </ShellTopbarActions>
 
       <PageHeader
-        eyebrow={formatMorningDate(now)}
         title={formatGreeting(now, authContext?.user?.firstName)}
-        subtitle={groups ? <span role="status">{formatMorningSummary(groups, ranToday)}</span> : null}
       />
 
       {/* On a desktop the top bar holds the actions. */}
@@ -196,7 +193,6 @@ export function PlanningDashboard() {
                 proposalsError={proposalsError}
                 onProposalDecided={onProposalDecided}
                 onCountChange={setAttentionCount}
-                onGroupsChange={setGroups}
                 draftsNextWeek={data.draftsNextWeek}
                 draftsLink={draftsLink}
                 ranToday={ranToday}
