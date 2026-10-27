@@ -20,6 +20,9 @@ import { SavedAccountsList } from './SavedAccountsList';
 import { listSavedAccounts } from '../../saved-accounts';
 import { FitOneLine } from '../brand/FitOneLine';
 
+/** The Edit link keeps its 44px touch target but sits flush with the card padding, with no empty band under it. */
+export const ME_FOOTER = '-mb-3 -mt-2';
+
 /** Section header: the card title. The card action (Edit, Add goal) sits in CardFooter at the bottom-left corner. */
 function SectionHead({ id, title }: { id: string; title: ReactNode }) {
   return <CardHeader id={id} title={title} titleClassName="g-h3" />;
@@ -64,7 +67,7 @@ export function MeIdentityCard({
         </div>
       </div>
       {onEdit ? (
-        <CardFooter><CardHeaderAction onClick={onEdit} data-testid="me-edit-identity">{t('Edit')}</CardHeaderAction></CardFooter>
+        <CardFooter className={ME_FOOTER}><CardHeaderAction onClick={onEdit} data-testid="me-edit-identity">{t('Edit')}</CardHeaderAction></CardFooter>
       ) : null}
     </GlassCard>
   );
@@ -157,7 +160,7 @@ export function MeRunnerCard({
         {!anyBest ? <p className="g-small g-muted m-0 mt-1">{t('Add a personal best with its date to get your training paces.')}</p> : null}
       </div>
 
-      <CardFooter><CardHeaderAction onClick={onEdit} data-testid="me-edit-runner">{t('Edit')}</CardHeaderAction></CardFooter>
+      <CardFooter className={ME_FOOTER}><CardHeaderAction onClick={onEdit} data-testid="me-edit-runner">{t('Edit')}</CardHeaderAction></CardFooter>
     </GlassCard>
   );
 }
@@ -191,7 +194,7 @@ export function MeZonesCard({ training, loading, onEdit }: { training: AthleteTr
       ) : (
         <p className="g-small g-muted m-0">{loading ? t('Loading training zones...') : t('Add your max HR, resting HR or LTHR to see your five training zones.')}</p>
       )}
-      <CardFooter><CardHeaderAction onClick={onEdit} data-testid="me-edit-zones">{t('Edit heart-rate details')}</CardHeaderAction></CardFooter>
+      <CardFooter className={ME_FOOTER}><CardHeaderAction onClick={onEdit} data-testid="me-edit-zones">{t('Edit heart-rate details')}</CardHeaderAction></CardFooter>
     </GlassCard>
   );
 }

@@ -20,7 +20,7 @@ type State =
  * The athlete's goals as a timeline (A, B, C races with date, distance and target time). Goal A drives
  * the paces: its pace table is shown as information and never replaces the athlete's real paces.
  */
-export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassName = 'g-label' }: { source: GoalsSource; reloadKey?: number | string; action?: ReactNode; titleClassName?: string }) {
+export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassName = 'g-label', footerClassName }: { source: GoalsSource; reloadKey?: number | string; action?: ReactNode; titleClassName?: string; footerClassName?: string }) {
   const [state, setState] = useState<State>({ status: 'loading' });
   const role = source.role;
   const athleteId = source.role === 'coach' ? source.athleteId : '';
@@ -70,7 +70,7 @@ export function GoalsTimelineCard({ source, reloadKey = 0, action, titleClassNam
           </ul>
         </details>
       ) : null}
-      {action ? <CardFooter>{action}</CardFooter> : null}
+      {action ? <CardFooter className={footerClassName}>{action}</CardFooter> : null}
     </GlassCard>
   );
 }

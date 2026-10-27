@@ -54,7 +54,7 @@ test('You is one screen: identity, goals timeline, the runner section, then fold
   assert.match(manage, /data-testid="goals-manage-add"/);
   assert.match(manage, /item\.canEdit && item\.source === 'calendar_race'/);
   assert.match(me, /event=\{goalEvent\}/);
-  for (const testId of ['me-edit-identity', 'me-edit-runner', 'me-edit-zones']) assert.match(sections, new RegExp(`<CardFooter><CardHeaderAction[^>]*data-testid="${testId}"`));
+  for (const testId of ['me-edit-identity', 'me-edit-runner', 'me-edit-zones']) assert.match(sections, new RegExp(`<CardFooter className={ME_FOOTER}><CardHeaderAction[^>]*data-testid="${testId}"`));
   assert.doesNotMatch(sections, /editButtonClass/);
   // Two columns on a computer: identity, goals and the runner section in the main one.
   assert.match(me, /lg:grid-cols-\[minmax\(0,3fr\)_minmax\(0,2fr\)\]/);
