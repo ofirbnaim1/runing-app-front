@@ -475,12 +475,11 @@ export function CoachTodayInbox({
 
   return (
     <GlassCard as="section" aria-labelledby="hub-attention" className="flex min-w-0 flex-col gap-2">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 max-lg:contents">
         <h2 className="g-h3 m-0 outline-none max-lg:sr-only" id="hub-attention" ref={headingRef} tabIndex={-1}>
           {canMarkHandled ? t('To handle') : t('Needs attention that week')}
         </h2>
         {cardCount > 0 ? <ToneBadge tone="missed" className="max-lg:hidden">{cardCount}</ToneBadge> : null}
-        <Link className="g-link g-small ms-auto" to="/planning/athletes">{t('All athletes')}</Link>
       </div>
 
       {notice ? <p className="g-small m-0 text-missed" role="alert">{notice}</p> : null}
