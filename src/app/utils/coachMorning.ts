@@ -127,6 +127,7 @@ export function getReasonSeverity(reason: string, facts: SeverityFacts = {}, now
       return !Number.isNaN(at) && now.getTime() - at >= REPLY_URGENT_AFTER_HOURS * HOUR ? 'urgent' : 'important';
     }
     case 'away_conflict':
+    case 'unsent_workouts':
       return workoutDayOffsets(facts, now).has(0) ? 'urgent' : 'important';
     case 'workout_to_review':
     case 'race_to_approve':

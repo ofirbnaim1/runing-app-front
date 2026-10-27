@@ -23,6 +23,8 @@ export const coachHe: Dictionary = {
   "Calculated": "מחושב",
   "Workout didn't reach Garmin": "האימון לא הגיע ל-Garmin",
   "Resend the workout": "שליחה חוזרת של האימון",
+  "Workouts not sent to the watch": "אימונים שלא נשלחו לשעון",
+  "Send to the watch": "שליחה לשעון",
   "Reported pain": "דווח על כאב",
   "Check in about the pain": "לבדוק מה שלומו/ה לגבי הכאב",
   "Missed a key session": "החמיץ/ה אימון מפתח",

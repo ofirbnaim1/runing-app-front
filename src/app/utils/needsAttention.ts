@@ -7,6 +7,8 @@ import { t, tk, tn } from '../i18n/i18n.ts';
 /** Most urgent first. The backend sends each athlete's reasons in this order too. */
 export const ATTENTION_REASON_ORDER = [
   'delivery_failed',
+  // A Garmin athlete only sees sent workouts: drafts from today to 2 days ahead are hidden from them.
+  'unsent_workouts',
   'pain_reported',
   // A "yes" in the health questionnaire waits for the coach: the same tier as pain.
   'health_review',
@@ -41,6 +43,7 @@ export type AttentionReasonInfo = {
 
 const REASON_INFO: Record<string, Omit<AttentionReasonInfo, 'reason'>> = {
   delivery_failed: { label: tk("Workout didn't reach Garmin"), action: tk('Resend the workout'), tone: 'missed' },
+  unsent_workouts: { label: tk('Workouts not sent to the watch'), action: tk('Send to the watch'), tone: 'partial' },
   // Pain is the danger tone: the coral 'missed' colour, always with the words next to it.
   pain_reported: { label: tk('Reported pain'), action: tk('Check in about the pain'), tone: 'missed' },
   health_review: { label: tk('Health declaration to approve'), action: tk('To approve'), tone: 'partial' },
@@ -157,6 +160,7 @@ export function summarizeAttention(reasons: ReadonlyArray<string> | null | undef
 export function getAttentionShortAction(reason: string | null | undefined): string {
   switch (normalize(reason)) {
     case 'delivery_failed': return t('Resend');
+    case 'unsent_workouts': return t('Send');
     case 'pain_reported': return t('Pain report');
     case 'health_review':
     case 'race_to_approve': return t('To approve');
@@ -224,6 +228,9 @@ export function getAttentionLink(reason: string | null | undefined, athleteId: s
       return { to: `/planning/health-declarations?athleteId=${id}`, label: t('To approve') };
     case 'delivery_failed':
       return { to: `/planning/assignments?athleteId=${id}&view=list`, label: t('Resend') };
+    case 'unsent_workouts':
+      // The board, on that athlete, where the drafts are sent to Garmin.
+      return { to: `/planning/assignments?athleteId=${id}`, label: t('Send to the watch') };
     case 'no_upcoming_plan':
       return { to: `/planning/assignments?athleteId=${id}`, label: t('Schedule') };
     case 'pain_reported':

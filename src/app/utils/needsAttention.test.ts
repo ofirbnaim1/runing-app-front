@@ -18,6 +18,7 @@ import {
 test('every backend reason has a human label and a short action', () => {
   assert.deepEqual([...ATTENTION_REASON_ORDER], [
     'delivery_failed',
+    'unsent_workouts',
     'pain_reported',
     'health_review',
     'new_comment',
@@ -160,4 +161,10 @@ test('a workout to review opens its review page, with the athlete email the page
 test('race to approve opens the suggested race on the athlete page', () => {
   assert.deepEqual(getAttentionLink('race_to_approve', 'a1'), { to: '/planning/athlete-view?athleteId=a1&focus=race', label: 'Approve the race' });
   assert.equal(getAttentionShortAction('race_to_approve'), 'To approve');
+});
+
+test('unsent_workouts: Garmin drafts the athlete cannot see, right after a failed delivery, opening the board', () => {
+  assert.deepEqual(getAttentionReasonInfo('unsent_workouts'), { reason: 'unsent_workouts', label: 'Workouts not sent to the watch', action: 'Send to the watch', tone: 'partial' });
+  assert.equal(getReasonUrgency('unsent_workouts'), 1);
+  assert.deepEqual(getAttentionLink('unsent_workouts', 'a 1'), { to: '/planning/assignments?athleteId=a%201', label: 'Send to the watch' });
 });
