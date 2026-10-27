@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode, type TouchEvent } from 'react';
-import { Check, ChevronLeft, Flag, Pencil, Plus, Star } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Flag, Pencil, Plus, Star } from 'lucide-react';
 import type { AssignedWorkout, WorkoutStep } from '../../api/planning-contracts';
 import { t, tk } from '../../i18n/i18n.ts';
 import { formatPace, formatPlannedDistance } from '../../utils/formatters';
@@ -39,6 +39,8 @@ export type MobileWeekBoardProps = Omit<DayFirstViewProps, 'openChipId' | 'onOpe
   onMove: (assignment: AssignedWorkout, date: string) => void;
   /** The in-place editor (✎) of a scheduled workout, or null when it cannot be edited. */
   editorFor: (assignment: AssignedWorkout, close: () => void) => ReactNode | null;
+  /** The phone band's week cell: range text, ±1 week, and a way back when off this week. */
+  weekBand: { label: string; onStep: (step: -1 | 1) => void; onThisWeek?: () => void };
 };
 
 type SheetState = { kind: 'workout'; id: string } | { kind: 'athlete'; athleteId: string } | null;
@@ -57,6 +59,20 @@ function chipType(assignment: AssignedWorkout) {
   return libraryItemType({ name: assignment.name, workoutType: assignment.workoutType, steps: (assignment.resolvedSteps ?? []) as WorkoutStep[] });
 }
 
+function ScheduledRing({ scheduled, total, loading }: { scheduled: number; total: number; loading: boolean }) {
+  const c = 2 * Math.PI * 7;
+  const share = !loading && total > 0 ? Math.min(1, scheduled / total) : 0;
+  return (
+    <span className="g-ring" aria-hidden="true">
+      <svg viewBox="0 0 18 18">
+        <circle className="g-ring-bg" cx="9" cy="9" r="7" />
+        {share > 0 ? <circle className="g-ring-fg" cx="9" cy="9" r="7" strokeDasharray={`${share * c} ${c}`} transform="rotate(-90 9 9)" /> : null}
+      </svg>
+      {loading ? '…' : <bdi dir="ltr"><b>{scheduled}</b>/{total}</bdi>}
+    </span>
+  );
+}
+
 export function MobileWeekBoard({
   weekStart,
   groups = [],
@@ -66,7 +82,7 @@ export function MobileWeekBoard({
   onSelectedDateChange,
   events,
   onEventClick,
-  weekNav,
+  weekBand,
   moreMenu,
   groupSelect,
   athleteChip,
@@ -117,20 +133,38 @@ export function MobileWeekBoard({
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="mobile-week-board">
-      <GlassCard padding="sm" className="flex min-w-0 items-center justify-between gap-2">
-        {weekNav}
-        {moreMenu}
-      </GlassCard>
-
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {groupSelect}
-          {athleteChip}
+      {/* One segmented capsule: week · group · scheduled ring · more. */}
+      <div className="g-seg" data-testid="mobile-board-band">
+        <div className="g-seg-cell">
+          <button type="button" className="g-ghost-ic" aria-label={t('Previous week')} onClick={() => weekBand.onStep(-1)}>
+            <ChevronLeft className="rtl:rotate-180" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={cn('g-seg-date g-num', weekBand.onThisWeek && 'is-away')}
+            aria-live="polite"
+            disabled={!weekBand.onThisWeek}
+            title={weekBand.onThisWeek ? t('This week') : undefined}
+            onClick={weekBand.onThisWeek}
+          >
+            {weekBand.label}
+          </button>
+          <button type="button" className="g-ghost-ic" aria-label={t('Next week')} onClick={() => weekBand.onStep(1)}>
+            <ChevronRight className="rtl:rotate-180" aria-hidden="true" />
+          </button>
         </div>
-        <span className="g-small g-muted g-num" data-testid="day-count" aria-live="polite">
-          {loading ? t('Loading…') : t('{count} of {total} scheduled', { count: dayCount.scheduled, total: dayCount.total })}
-        </span>
+        {groupSelect ? <div className="g-seg-cell g-seg-grow">{groupSelect}</div> : <div className="g-seg-grow" />}
+        <div
+          className="g-seg-cell"
+          data-testid="day-count"
+          aria-live="polite"
+          aria-label={loading ? t('Loading…') : t('{count} of {total} scheduled', { count: dayCount.scheduled, total: dayCount.total })}
+        >
+          <ScheduledRing scheduled={dayCount.scheduled} total={dayCount.total} loading={loading} />
+        </div>
+        {moreMenu ? <div className="g-seg-cell g-seg-more">{moreMenu}</div> : null}
       </div>
+      {athleteChip ? <div className="flex min-w-0">{athleteChip}</div> : null}
 
       {rows.length === 0 ? (
         <p className="g-small g-muted m-0">{t('No athletes match these filters.')}</p>
