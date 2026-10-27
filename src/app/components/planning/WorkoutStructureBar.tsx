@@ -162,7 +162,7 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
   const stripCount = items.filter((item) => isStrip(item.key)).length;
   const totalGrow = items.reduce((total, item) => total + (isStrip(item.key) ? 0 : growOf(item.key, item.weight)), 0) || 1;
   const growWidth = Math.max(width - stripCount * stripPx - gapPx * (items.length - 1), 0);
-  // Paces sit in one row above the chart; the blocks themselves stay clean.
+  // Paces sit in one row above the chart; the blocks themselves stay clean. A rest has no pace label (it would overlap its rep).
   const withPaces = !compact && drawn.some((segment) => Boolean(segment.paceSecondsPerKm));
   // The main part's paces are coloured from milky (its slowest step) to peach (its fastest).
   const mainChapter = chapters.find((chapter) => chapter.main);
@@ -222,7 +222,7 @@ function InteractiveStructureBar({ segments, height, className, label, linkedKey
     const fill = (
       <>
         <span aria-hidden="true" className="g-step-fill" data-intensity={segment.intensity} style={{ '--d': `${blockRiseDelay(index, blockCount)}ms`, ...(height ? { height: `${height}%` } : {}) } as CSSProperties} />
-        {roomy && pace ? (
+        {roomy && pace && !isRestSegment(segment) ? (
           <span aria-hidden="true" className="g-step-pace" data-intensity={segment.intensity} data-in-motif={inMotif ? 'true' : undefined} data-main={tone ? 'true' : undefined} style={tone ? { color: tone } : undefined}>{pace}</span>
         ) : null}
       </>
