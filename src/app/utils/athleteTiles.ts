@@ -115,10 +115,10 @@ export function buildRing(row: TileRow, { weekStart, asOfDate, todayIso }: { wee
   else if (behind && days <= 2) tone = 'early';
   else tone = behind ? 'behind' : 'track';
 
-  const valueText = minutes ? `${Math.round(done)}′` : String(roundKm(done));
+  const valueText = minutes ? `${Math.round(done)}m` : String(roundKm(done));
   const targetText = target === null
     ? t('No target')
-    : minutes ? t('/ {target} min', { target: Math.round(target) }) : t('/ {target} km', { target: roundKm(target) });
+    : minutes ? t('/ {target}m', { target: Math.round(target) }) : t('/ {target} km', { target: roundKm(target) });
   const targetShort = target === null ? '' : `/${minutes ? Math.round(target) : roundKm(target)}`;
   const overPercent = Math.round(over * 100);
   return { unit: minutes ? 'minutes' : 'km', done, target, progress, over, expected, tone, valueText, targetText, targetShort, overText: overPercent > 0 ? `+${overPercent}%` : '' };
@@ -188,7 +188,7 @@ export function buildTrend(row: TileRow, weekStart: string): Trend {
   if (delta === null) text = t('No comparison with last week');
   else if (delta === 0) text = t('Same as last week at this point');
   else {
-    const amount = minutes ? t('{value} min', { value: Math.abs(delta) }) : t('{value} km', { value: Math.abs(delta) });
+    const amount = minutes ? t('{value}m', { value: Math.abs(delta) }) : t('{value} km', { value: Math.abs(delta) });
     text = delta > 0
       ? t('{amount} more than last week at this point', { amount })
       : t('{amount} less than last week at this point', { amount });

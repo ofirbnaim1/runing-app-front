@@ -76,7 +76,7 @@ export const assignFlowHe: Dictionary = {
   'Type a number': 'יש להקליד מספר',
   '1 to 50 repeats': 'בין 1 ל־50 חזרות',
   'A positive value': 'ערך חיובי',
-  'Up to {seconds}″ from the pace': 'עד {seconds}″ מהקצב',
+  'Up to {seconds}s from the pace': 'עד {seconds}s מהקצב',
   'Editing for {name} only': 'עריכה ל{name} בלבד',
   'The Library workout does not change': 'האימון בספרייה לא משתנה',
   'Repeat length': 'אורך חזרה',
@@ -181,6 +181,6 @@ export const assignFlowHe: Dictionary = {
   'One-off': 'חד-פעמי',
   'Without Strides': 'ללא Strides',
   'Suggested automatically ✓': 'מוצע אוטומטית ✓',
-  '4×100 m · 60″': "4×100 מ' · 60″",
+  '4×100 m · 60s': "4×100 מ' · 60s",
   'Save and continue · athletes': 'שמירה והמשך · ספורטאים',
 };

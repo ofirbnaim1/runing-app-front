@@ -8,21 +8,21 @@ setLang('he');
 test('a code reads back as a short Hebrew line', () => {
   assert.equal(describeWorkoutCode('INTV·5×(2K+90s)@10K'), '5 × 2 ק״מ בקצב 10K');
   assert.equal(describeWorkoutCode('INTV·5×(1K+2m)@5K·~5.0KM'), '5 × 1 ק״מ בקצב 5K');
-  assert.equal(describeWorkoutCode('TMPO·3×(10m+2m)@T'), '3 × 10 דק׳ בסף');
-  assert.equal(describeWorkoutCode('TMPO·25m@T'), '25 דק׳ בסף');
+  assert.equal(describeWorkoutCode('TMPO·3×(10m+2m)@T'), '3 × 10m בסף');
+  assert.equal(describeWorkoutCode('TMPO·25m@T'), '25m בסף');
   assert.equal(describeWorkoutCode('REPS·8×(200+200)@3K·3.2KM'), '8 × 200 מ׳ בקצב 3K');
-  assert.equal(describeWorkoutCode('HILL·10×(60s+↓)'), '10 × 60 שנ׳ בעלייה');
-  assert.equal(describeWorkoutCode('HILL·8×(10s+2mW)'), '8 × 10 שנ׳ בעלייה');
-  assert.equal(describeWorkoutCode('HILL·6×(90s+↓)@10K'), '6 × 90 שנ׳ בעלייה בקצב 10K');
-  assert.equal(describeWorkoutCode('FRTK·10×(1m/1m)'), '10 × 1 דק׳ / 1 דק׳ ציפה');
-  assert.equal(describeWorkoutCode('FRTK·8×(2m/1m)@10K'), '8 × 2 דק׳ בקצב 10K / 1 דק׳ ציפה');
-  assert.equal(describeWorkoutCode('FRTK·(1-2-3-2-1m)/1m'), 'פירמידה 1-2-3-2-1 דק׳ / 1 דק׳ ציפה');
-  assert.equal(describeWorkoutCode('INTV·4×(400+1K+1m)·~5.6KM'), '4 × (400 מ׳ + 1 ק״מ + 1 דק׳)');
+  assert.equal(describeWorkoutCode('HILL·10×(60s+↓)'), '10 × 60s בעלייה');
+  assert.equal(describeWorkoutCode('HILL·8×(10s+2mW)'), '8 × 10s בעלייה');
+  assert.equal(describeWorkoutCode('HILL·6×(90s+↓)@10K'), '6 × 90s בעלייה בקצב 10K');
+  assert.equal(describeWorkoutCode('FRTK·10×(1m/1m)'), '10 × 1m / 1m ציפה');
+  assert.equal(describeWorkoutCode('FRTK·8×(2m/1m)@10K'), '8 × 2m בקצב 10K / 1m ציפה');
+  assert.equal(describeWorkoutCode('FRTK·(1-2-3-2-1m)/1m'), 'פירמידה 1-2-3-2-1m / 1m ציפה');
+  assert.equal(describeWorkoutCode('INTV·4×(400+1K+1m)·~5.6KM'), '4 × (400 מ׳ + 1 ק״מ + 1m)');
 });
 
 test('easy runs, chains and strides', () => {
   assert.equal(describeWorkoutCode('EASY·8K+6 strides·~8.6KM'), '8 ק״מ קל + 6 Strides');
-  assert.equal(describeWorkoutCode('EASY·45m'), '45 דק׳ קל');
+  assert.equal(describeWorkoutCode('EASY·45m'), '45m קל');
   assert.equal(describeWorkoutCode('LONG·18K'), '18 ק״מ');
   assert.equal(describeWorkoutCode('LONG·18K›6K@M·24.0KM'), '18 ק״מ קל › 6 ק״מ בקצב מרתון');
   assert.equal(describeWorkoutCode('PROG·6K E›3K T›2K@10K·11.0KM'), '6 ק״מ קל › 3 ק״מ בסף › 2 ק״מ בקצב 10K');

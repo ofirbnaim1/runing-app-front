@@ -66,7 +66,7 @@ test('settings survive a round trip and bad storage falls back to the defaults',
 });
 
 test('a library workout belongs to the type of its code prefix, whatever folder it is in', () => {
-  assert.equal(templateWorkoutType({ name: 'x', code: 'INT · 5×(1.5K+90″)', workoutType: 'other' }), 'intervals');
+  assert.equal(templateWorkoutType({ name: 'x', code: 'INT · 5×(1.5K+90s)', workoutType: 'other' }), 'intervals');
   assert.equal(templateWorkoutType({ name: 'x', code: 'LNG · 18K', workoutType: '' }), 'long');
   assert.equal(templateWorkoutType({ name: 'Tempo run', code: '', workoutType: '' }), 'tempo');
   assert.equal(templateWorkoutType({ name: 'Mystery', code: '', workoutType: 'hills' }), 'hills');
@@ -102,8 +102,8 @@ test('the new types are listed, hideable and recognised by their prefix; old 3-l
   assert.equal(visibleWorkoutTypes(EMPTY_TYPE_SETTINGS).includes('other' as never), false);
   assert.equal(templateWorkoutType({ name: 'x', code: 'MPCE·3×5K·15.0KM' }), 'tempo');
   assert.equal(templateWorkoutType({ name: 'x', code: 'RNWK·8×(1m+2mW)' }), 'runwalk');
-  assert.equal(templateWorkoutType({ name: 'x', code: 'THR · 3×10′' }), 'tempo');
-  assert.equal(templateWorkoutType({ name: 'x', code: 'TMP · 40′' }), 'tempo');
+  assert.equal(templateWorkoutType({ name: 'x', code: 'THR · 3×10m' }), 'tempo');
+  assert.equal(templateWorkoutType({ name: 'x', code: 'TMP · 40m' }), 'tempo');
 });
 
 test('a stored 3-letter override still loads, and a 4-letter one is accepted', () => {

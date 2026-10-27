@@ -19,7 +19,7 @@ export const progressHe: Dictionary = {
   'than the 3 months before': 'מאשר ב-3 החודשים שלפני',
   'than the half year before': 'מאשר בחצי השנה שלפני',
   'than the same date of {year}': 'מאשר באותו תאריך ב-{year}',
-  '{time} min': "{time} דק'",
+  '{time}m': "{time}m",
 
   // where am I
   '{km} km more {same}': '{km} ק"מ יותר {same}',

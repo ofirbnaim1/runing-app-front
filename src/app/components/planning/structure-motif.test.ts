@@ -72,10 +72,10 @@ test('compact lengths and the main-set formula', () => {
   const [b] = buildStructureSegments([step({ durationValue: 45 })]);
   const [c] = buildStructureSegments([step({ durationValue: 90 })]);
   const [d] = buildStructureSegments([step({ durationKind: 'distance', durationValue: 400, durationUnit: 'meters' })]);
-  assert.deepEqual([compactExtent(a), compactExtent(b), compactExtent(c)], ['2′', '45″', '1:30']);
+  assert.deepEqual([compactExtent(a), compactExtent(b), compactExtent(c)], ['2m', '45s', '90s']);
   assert.match(compactExtent(d), /^400 /);
-  assert.equal(describeSet([a], 6), '6 × 2′');
-  assert.equal(describeSet([a, c], 5), '5 × (2′ + 1:30)');
+  assert.equal(describeSet([a], 6), '6 × 2m');
+  assert.equal(describeSet([a, c], 5), '5 × (2m + 90s)');
 });
 
 test('every chapter gets a name and a length; the longest set is the main set and warm-up / cool-down are slivers', () => {
@@ -83,12 +83,12 @@ test('every chapter gets a name and a length; the longest set is the main set an
   assert.equal(chapters.length, 4);
   assert.deepEqual(chapters.map((chapter) => chapter.main), [false, false, true, false]);
   assert.deepEqual(chapters.map((chapter) => chapter.strip), [true, false, false, true]);
-  assert.deepEqual([chapters[2].label, chapters[2].detail], ['10 × (2′ + 1′ + 1′ + 1′)', '']);
+  assert.deepEqual([chapters[2].label, chapters[2].detail], ['10 × (2m + 1m + 1m + 1m)', '']);
   assert.equal(chapters[2].weight, 3000);
-  assert.deepEqual([chapters[0].label, chapters[0].detail], ['Warmup', '20′']);
+  assert.deepEqual([chapters[0].label, chapters[0].detail], ['Warmup', '20m']);
   // A set with rests: the running steps as the formula, the rests on the second line.
-  assert.deepEqual([chapters[1].label, chapters[1].detail], ['2 × 27″ strides', 'Rests 35″']);
-  assert.deepEqual([chapters[3].label, chapters[3].detail], ['Cooldown', '20′']);
+  assert.deepEqual([chapters[1].label, chapters[1].detail], ['2 × 27s strides', 'Rests 35s']);
+  assert.deepEqual([chapters[3].label, chapters[3].detail], ['Cooldown', '20m']);
   // The ruler lines up with the chart: chapter weights add up to the items' weights.
   const segments = buildStructureSegments(fartlek);
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
@@ -109,7 +109,7 @@ test('a narrow chapter shortens its name; formulas stay whole', () => {
   assert.equal(abbreviateChapter('Warmup'), 'War.');
   assert.equal(abbreviateChapter('חימום'), 'חימ׳');
   assert.equal(abbreviateChapter('Run'), 'Run');
-  assert.equal(abbreviateChapter('2 × 27″'), '2 × 27″');
+  assert.equal(abbreviateChapter('2 × 27s'), '2 × 27s');
 });
 
 test('a folded step describes every repetition', () => {
@@ -131,11 +131,11 @@ test('the bar draws the motif and the ruler, without a ×N badge or repeat signs
     assert.equal((markup.match(/<button[^>]*data-strip="true"/g) ?? []).length, 2, 'warm-up and cool-down are slivers');
     assert.match(markup, /flex:0 0 10px/);
     assert.match(markup, /data-testid="structure-ruler"/);
-    assert.match(markup, /data-main="true"[^>]*>.*?<span class="g-ruler-name">10 × \(2′ \+ 1′ \+ 1′ \+ 1′\)</);
+    assert.match(markup, /data-main="true"[^>]*>.*?<span class="g-ruler-name">10 × \(2m \+ 1m \+ 1m \+ 1m\)</);
     assert.match(markup, /data-testid="structure-lengths"[^>]*>(<span[^>]*>[^<]*<\/span>){4}<\/span>/, 'one length under each block of the main round');
     assert.match(markup, /data-main="true" style="color:rgb\(255, 173, 114\)">4:20</, 'the fastest pace of the main part is the warmest');
     assert.equal((markup.match(/class="g-ruler-detail"/g) ?? []).length, 4, 'every chapter has a second line');
-    assert.match(markup, /data-strip="true" title="Warmup · 20′"[^>]*><span class="g-ruler-name"><\/span>/, 'a sliver names itself in its title only');
+    assert.match(markup, /data-strip="true" title="Warmup · 20m"[^>]*><span class="g-ruler-name"><\/span>/, 'a sliver names itself in its title only');
     assert.doesNotMatch(markup, /g-step-label/, 'nothing is written inside a block');
     assert.match(markup, /height:100%/);
     assert.doesNotMatch(markup, /‖|𝄆|𝄇/);
@@ -176,8 +176,8 @@ test('main-set focus: work steps in the label, rests on their own line, at least
   assert.equal(main.key, 'main');
   assert.match(main.label, /^4 × \(400 .+ · 1.* · 400 .+\)$/);
   assert.doesNotMatch(main.label, /\+/);
-  assert.match(main.detail, / 1′ · 1′ · 4′$/);
-  assert.deepEqual(chapters.map((chapter) => chapter.strip), [true, false, false, true, false, false, true], 'warm-up, the 2′ easy jog and cool-down');
+  assert.match(main.detail, / 1m · 1m · 4m$/);
+  assert.deepEqual(chapters.map((chapter) => chapter.strip), [true, false, false, true, false, false, true], 'warm-up, the 2m easy jog and cool-down');
   const grows = chapters.filter((chapter) => !chapter.strip).map((chapter) => chapter.grow);
   assert.ok(main.grow / grows.reduce((total, grow) => total + grow, 0) >= 0.6 - 1e-9);
 });
@@ -198,7 +198,7 @@ test('a set of 100 m or less is named strides, on the ruler and in the step list
   assert.equal(chapters[2].main, false);
   assert.match(chapters[2].label, /^3 × 100 m strides$/);
   assert.match(chapters[1].label, /^6 × 1\.00\s*km$/);
-  assert.equal(chapters[1].detail, 'Rests 1:30');
+  assert.equal(chapters[1].detail, 'Rests 90s');
   assert.equal(isStrideRepetition([{ durationUnit: 'meters', durationValue: 101 }]), false);
   assert.equal(isStrideRepetition([{ durationUnit: 'km', durationValue: 0.1 }]), true);
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom' });
@@ -262,7 +262,7 @@ test('the step list: the main part has pace deltas and a one-line distance and p
     ];
     const main = buildStepChapters(workout).find((chapter: { main: boolean }) => chapter.main);
     assert.match(main.title, /^Main part · /);
-    assert.deepEqual(main.items.map((item: { delta: string; faster: boolean }) => [item.delta, item.faster]), [['', false], ['+20″', false], ['−20″', true], ['+20″', false]]);
+    assert.deepEqual(main.items.map((item: { delta: string; faster: boolean }) => [item.delta, item.faster]), [['', false], ['+20s', false], ['−20s', true], ['+20s', false]]);
     assert.equal(main.estimate, '4.3 km, 4:38/km');
     assert.equal(estimateMainPart([resolved({ durationValue: 60 }, null)], 1), '', 'no estimate without a pace');
   } finally {

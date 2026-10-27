@@ -108,7 +108,7 @@ test('a chat row shows the time today, Yesterday, then day.month (with the year 
 
 test('the Messages search keeps the workouts whose name has the words', async () => {
   const { filterConversationsByWorkout } = await import('./conversations.ts');
-  const items = [row({ workoutTitle: 'INTV · 4×(800+1′)' }), row({ workoutTitle: 'EASY · 8K@E' })];
+  const items = [row({ workoutTitle: 'INTV · 4×(800+1m)' }), row({ workoutTitle: 'EASY · 8K@E' })];
   assert.equal(filterConversationsByWorkout(items, '').length, 2);
   assert.deepEqual(filterConversationsByWorkout(items, ' easy ').map((item) => item.workoutTitle), ['EASY · 8K@E']);
 });

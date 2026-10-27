@@ -150,10 +150,10 @@ export type RecipeCard = {
   mains: MainBlock[];
 };
 
-/** "+5″", "−10″", "±0″" for a pace offset, left to right inside Hebrew text. */
+/** "+5s", "−10s", "±0s" for a pace offset, left to right inside Hebrew text. */
 export function offsetText(offset: number): string {
-  if (!offset) return ltr('±0″');
-  return ltr(`${offset > 0 ? '+' : '−'}${Math.abs(Math.round(offset))}″`);
+  if (!offset) return ltr('±0s');
+  return ltr(`${offset > 0 ? '+' : '−'}${Math.abs(Math.round(offset))}s`);
 }
 
 const kindOf = (step: WorkoutStep) => (step.stepType || '').trim().toLowerCase();
@@ -461,7 +461,7 @@ export function fieldErrors(fields: AdjustmentFields): Partial<Record<FieldKey, 
     positive(`${index}.rep`, set.rep);
     positive(`${index}.rest`, set.rest);
     positive(`${index}.after`, set.after);
-    if (Math.abs(set.paceOffset) > MAX_VDOT_OFFSET_SECONDS) errors[`${index}.paceOffset`] = t('Up to {seconds}″ from the pace', { seconds: MAX_VDOT_OFFSET_SECONDS });
+    if (Math.abs(set.paceOffset) > MAX_VDOT_OFFSET_SECONDS) errors[`${index}.paceOffset`] = t('Up to {seconds}s from the pace', { seconds: MAX_VDOT_OFFSET_SECONDS });
   });
   positive('warmup', fields.warmup);
   positive('cooldown', fields.cooldown);
@@ -469,22 +469,22 @@ export function fieldErrors(fields: AdjustmentFields): Partial<Record<FieldKey, 
 }
 
 /**
- * The typed pace: "+5" / "-10" / "+5″" is an offset in seconds; "3:33" is a pace, turned into the offset from the
+ * The typed pace: "+5" / "-10" / "+5s" is an offset in seconds; "3:33" is a pace, turned into the offset from the
  * athlete's anchor. null when it cannot be read (or a pace without the athlete's anchor).
  */
 export function parsePaceInput(text: string, anchorSeconds: number | null): number | null {
-  const value = text.trim().replace(/[″"s]/gi, '').replace(/\s+/g, '');
+  const value = text.trim().replace(/[″"״s]/gi, '').replace(/\s+/g, '');
   if (/^[+-]?\d{1,2}$/.test(value)) return Number(value);
   const clock = value.match(/^(\d{1,2}):([0-5]\d)$/);
   if (clock && anchorSeconds != null && anchorSeconds > 0) return Number(clock[1]) * 60 + Number(clock[2]) - Math.round(anchorSeconds);
   return null;
 }
 
-/** "+5″ (3:33)": the offset and the athlete's pace with it. */
+/** "+5s (3:33)": the offset and the athlete's pace with it. */
 export function formatPaceField(offset: number, anchorSeconds: number | null): string {
   if (anchorSeconds == null || anchorSeconds <= 0) return offsetText(offset);
   const pace = Math.round(anchorSeconds + offset);
-  return ltr(`${offset ? `${offset > 0 ? '+' : '−'}${Math.abs(offset)}″` : '±0″'} (${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')})`);
+  return ltr(`${offset ? `${offset > 0 ? '+' : '−'}${Math.abs(offset)}s` : '±0s'} (${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')})`);
 }
 
 /** The athlete's own pace (s/km) of a set's anchor, before any offset. */
@@ -604,7 +604,7 @@ export function adjustedName(name: string, shape: EditableShape, fields: Adjustm
 
 const KM_WORDS = '(?:ק"מ|ק״מ|קמ|km|k)';
 const METER_WORDS = `(?:מ'|מ׳|מטר|m(?![a-z])|${KM_WORDS})`;
-const MINUTE_WORDS = "(?:′|'|’|דק|min)";
+const MINUTE_WORDS = "(?:′|'|’|דק|min|m(?![a-z]))";
 const numberPattern = (value: number) => String(value).replace('.', '\\.');
 
 /** Replaces the rep's old extent in the name ("ריצה קלה 10 ק"מ" → 13, "5×1.5K" → 1.6K); the name stays as is when the extent isn't in it. */

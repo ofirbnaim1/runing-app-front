@@ -141,7 +141,7 @@ export function targetChipText(token: ParamToken): string {
 export function targetText(target: BlockTarget): string {
   switch (target.kind) {
     case 'anchor': {
-      const adjust = target.percent !== 100 ? ` ${target.percent}%` : target.offsetSeconds ? ` ${tokenText(`o${target.offsetSeconds}`)}″` : '';
+      const adjust = target.percent !== 100 ? ` ${target.percent}%` : target.offsetSeconds ? ` ${tokenText(`o${target.offsetSeconds}`)}s` : '';
       return `@${anchorName(target.anchor)}${adjust}`;
     }
     case 'feel':

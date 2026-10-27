@@ -60,7 +60,7 @@ test('a progression that starts at M gets a warm-up; one that starts easy does n
   assert.notEqual(catalogCell(form('prg-e-t')).steps[0].stepType, 'warmup');
 });
 
-test('Daniels caps: 30′ straight at T, a 50′ recovery run, 80′ of 5K fartlek, a 40 km long run', () => {
+test('Daniels caps: 30m straight at T, a 50m recovery run, 80m of 5K fartlek, a 40 km long run', () => {
   assert.ok(catalogCell(form('tmp-cont-time'), { duration: m(30) }).cap);
   assert.equal(catalogCell(form('tmp-cont-time'), { duration: m(20) }).cap, null);
   assert.ok(catalogCell(form('rcv-time'), { duration: m(50) }).cap);
@@ -75,7 +75,7 @@ test('an I-pace progression stage over 3 km is beyond Daniels', () => {
   assert.ok(catalogCell(form('prg-distance'), { distance: d(30000), end: 'vI', stages: n(3) }).cap);
 });
 
-test('cruise reps: 8 km of T in 1K reps is 8 reps with 1′ rest', () => {
+test('cruise reps: 8 km of T in 1K reps is 8 reps with 1m rest', () => {
   const block = catalogCell(form('tmp-cruise-dist'), { rep: d(1000), volume: d(8000) }).steps.find((step) => step.stepType === 'repeat' && step.repeatCount === 8);
   assert.ok(block);
   const rest = block.children?.[1];

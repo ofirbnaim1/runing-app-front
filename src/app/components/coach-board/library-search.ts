@@ -110,7 +110,7 @@ export function parseLibraryQuery(query: string): Term[] {
     if (structure) {
       const value = Number(structure[2]);
       const unit = structure[3];
-      if (unit === "'" || unit === 'min' || unit === 'דק') return { kind: 'structure', raw, structure: { count: Number(structure[1]), meters: null, seconds: value * 60 } };
+      if (unit === "'" || unit === 'min' || unit === 'דק' || (unit === 'm' && value <= 30)) return { kind: 'structure', raw, structure: { count: Number(structure[1]), meters: null, seconds: value * 60 } };
       if (unit === 's' || unit === '"' || unit === 'sec') return { kind: 'structure', raw, structure: { count: Number(structure[1]), meters: null, seconds: value } };
       return { kind: 'structure', raw, structure: { count: Number(structure[1]), meters: lengthToMeters(value, unit), seconds: null } };
     }

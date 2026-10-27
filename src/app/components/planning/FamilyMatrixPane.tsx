@@ -328,7 +328,7 @@ function CellRecipe({
       </div>
       <dl className="g-lf-kv">
         <div><dt>{t('Main part')}</dt><dd className="g-num">{t('{km} km', { km: state.cell.mainKm.toFixed(1) })}</dd></div>
-        <div><dt>{t('Estimated')}</dt><dd className="g-num">{t('{km} km', { km: state.cell.km.toFixed(1) })}{minutes ? ` · ~${minutes}′` : ''}</dd></div>
+        <div><dt>{t('Estimated')}</dt><dd className="g-num">{t('{km} km', { km: state.cell.km.toFixed(1) })}{minutes ? ` · ~${minutes}m` : ''}</dd></div>
         <div><dt>{t('Last scheduled')}</dt><dd className={cn('g-lf-use', use.used && 'is-used')}><i aria-hidden />{use.text}</dd></div>
       </dl>
       {club ? (

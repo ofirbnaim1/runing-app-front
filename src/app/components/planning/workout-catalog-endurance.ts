@@ -93,7 +93,7 @@ const EASY: CatalogForm[] = [
     defaults: { duration: m(45), strides: n(4) }, main: (q) => [easy(share(q.duration, 0.5)), strides(count(q, 'strides')), easy(share(q.duration, 0.5))],
   }),
   easyForm({
-    id: 'esy-hill-sprints', group: 'extras', title: tk('Easy + hill sprints'), blurb: tk('A few 10″ sprints uphill, walk back'),
+    id: 'esy-hill-sprints', group: 'extras', title: tk('Easy + hill sprints'), blurb: tk('A few 10s sprints uphill, walk back'),
     rows: minutesAxis([30, 40, 45, 50, 60], 'duration', tk('Duration')), cols: repsAxis([4, 6, 8], 'sprints', tk('Sprints')), chips: [repTime([8, 10, 12], 'rep', tk('Sprint'))],
     defaults: { duration: m(40), sprints: n(6), rep: s(10) }, main: (q) => [easy(q.duration), reps(count(q, 'sprints'), q.rep, '3K', 'w90')],
   }),
@@ -103,12 +103,12 @@ const EASY: CatalogForm[] = [
     defaults: { duration: m(40), strides: n(6) }, main: (q) => [easy(q.duration), reps(count(q, 'strides'), d(100), '5K', d(100))],
   }),
   easyForm({
-    id: 'esy-pickups', group: 'extras', title: tk('Easy with 20″ pickups'), blurb: tk('Light pickups, back to easy right away'),
+    id: 'esy-pickups', group: 'extras', title: tk('Easy with 20s pickups'), blurb: tk('Light pickups, back to easy right away'),
     rows: minutesAxis([30, 40, 45, 50, 60], 'duration', tk('Duration')), cols: repsAxis([4, 6, 8], 'pickups', tk('Pickups')), chips: [repTime([15, 20, 30], 'rep', tk('Pickup'))],
     defaults: { duration: m(40), pickups: n(6), rep: s(20) }, main: (q) => [easy(share(q.duration, 0.6)), repeat(count(q, 'pickups'), [run(q.rep, '5K'), float(s(60))]), easy(share(q.duration, 0.2))],
   }),
   easyForm({
-    id: 'esy-pickups-5', group: 'extras', title: tk('1′ pickup every 5′'), blurb: tk('Easy, with a steady minute every five'),
+    id: 'esy-pickups-5', group: 'extras', title: tk('1m pickup every 5m'), blurb: tk('Easy, with a steady minute every five'),
     rows: minutesAxis([30, 40, 45, 50, 60], 'duration', tk('Duration')), cols: paceAxis(['M', 'HM', 'T']), chips: [],
     defaults: { duration: m(40), pace: a('M') }, main: (q) => [repeat(Math.max(1, Math.round(tokenSeconds(q.duration) / 300)), [run(m(4), 'E'), run(m(1), pace(q))])],
   }),
@@ -138,7 +138,7 @@ const EASY: CatalogForm[] = [
     defaults: { duration: m(45) }, main: (q) => [run(q.duration, 'feel')],
   }),
   easyForm({
-    id: 'esy-turnovers', group: 'extras', title: tk('Easy + 30″ turnovers'), blurb: tk('Quick feet for 30″, a minute easy'),
+    id: 'esy-turnovers', group: 'extras', title: tk('Easy + 30s turnovers'), blurb: tk('Quick feet for 30s, a minute easy'),
     rows: minutesAxis([30, 40, 45, 50], 'duration', tk('Duration')), cols: repsAxis([4, 6, 8], 'pickups', tk('Pickups')), chips: [],
     defaults: { duration: m(40), pickups: n(4) }, main: (q) => [easy(q.duration), repeat(count(q, 'pickups'), [run(s(30), '5K'), float(s(60))])],
   }),
@@ -148,7 +148,7 @@ const EASY: CatalogForm[] = [
     defaults: { duration: m(40), fast: n(4) }, main: (q) => [easy(q.duration), reps(count(q, 'fast'), d(200), '5K', d(200))],
   }),
   easyForm({
-    id: 'esy-walk-breaks', group: 'plain', title: tk('Easy with walk breaks'), blurb: tk('A short walk every 10′, for coming back'),
+    id: 'esy-walk-breaks', group: 'plain', title: tk('Easy with walk breaks'), blurb: tk('A short walk every 10m, for coming back'),
     rows: minutesAxis([30, 40, 50, 60], 'duration', tk('Duration')), cols: restAxis(['w30', 'w60', 'w90'], 'walk', tk('Walk')), chips: [],
     defaults: { duration: m(40), walk: 'w60' }, main: (q) => [repeat(Math.max(1, Math.round(tokenSeconds(q.duration) / 600)), [easy(m(10)), recovery(q.walk)])],
   }),
@@ -181,7 +181,7 @@ const RECOVERY_LIMIT = 40 * 60;
 
 function recoveryCap(q: CatalogParams, main: WorkoutStep[]): CapReason | null {
   const seconds = main.reduce((sum, step) => sum + stepSeconds(step), 0);
-  return seconds > RECOVERY_LIMIT + 1 ? { key: 'Beyond Daniels: a recovery run is up to 40′' } : null;
+  return seconds > RECOVERY_LIMIT + 1 ? { key: 'Beyond Daniels: a recovery run is up to 40m' } : null;
 }
 
 function stepSeconds(step: WorkoutStep): number {
@@ -243,7 +243,7 @@ const RECOVERY: CatalogForm[] = [
     defaults: { duration: m(25), strides: n(4) }, main: (q) => [slow(q.duration), strides(count(q, 'strides'), 80)],
   }),
   recoveryForm({
-    id: 'rcv-pickups', group: 'extras', title: tk('Recovery + 20″ relaxed pickups'), blurb: tk('Loosen up at the end, nothing hard'),
+    id: 'rcv-pickups', group: 'extras', title: tk('Recovery + 20s relaxed pickups'), blurb: tk('Loosen up at the end, nothing hard'),
     rows: minutesAxis([20, 25, 30], 'duration', tk('Duration')), cols: repsAxis([4, 6], 'pickups', tk('Pickups')), chips: [],
     defaults: { duration: m(25), pickups: n(4) }, main: (q) => [slow(q.duration), repeat(count(q, 'pickups'), [run(s(20), '10K'), float(s(60))])],
   }),
@@ -355,9 +355,9 @@ const RUNWALK: CatalogForm[] = [
   runwalkRatio(360, 60),
   runwalkRatio(480, 60),
   runwalkRatio(600, 60),
-  runwalkSequence('rnw-pyramid', tk('Run pyramid 1-2-3-2-1′'), [1, 2, 3, 2, 1], tk('Longer runs, then shorter')),
-  runwalkSequence('rnw-ascending', tk('Run 1-2-3-4-5′'), [1, 2, 3, 4, 5], tk('A longer run every time')),
-  runwalkSequence('rnw-descending', tk('Run 5-4-3-2-1′'), [5, 4, 3, 2, 1], tk('The long run first, while fresh')),
+  runwalkSequence('rnw-pyramid', tk('Run pyramid 1-2-3-2-1m'), [1, 2, 3, 2, 1], tk('Longer runs, then shorter')),
+  runwalkSequence('rnw-ascending', tk('Run 1-2-3-4-5m'), [1, 2, 3, 4, 5], tk('A longer run every time')),
+  runwalkSequence('rnw-descending', tk('Run 5-4-3-2-1m'), [5, 4, 3, 2, 1], tk('The long run first, while fresh')),
   runwalkDistance(400, 60),
   runwalkDistance(400, 120),
   runwalkDistance(1000, 60),
@@ -374,7 +374,7 @@ function longCap(main: WorkoutStep[]): CapReason | null {
   const seconds = main.reduce((sum, step) => sum + stepSeconds(step) / 1.1, 0);
   const meters = main.reduce((sum, step) => sum + stepMeters(step), 0);
   if (meters > LONG_LIMIT_METERS + 1) return { key: 'Beyond Daniels: a long run is up to {km} km', params: { km: LONG_LIMIT_METERS / 1000 } };
-  if (seconds > LONG_LIMIT_SECONDS + 1) return { key: 'Beyond Daniels: a long run is up to {minutes}′', params: { minutes: LONG_LIMIT_SECONDS / 60 } };
+  if (seconds > LONG_LIMIT_SECONDS + 1) return { key: 'Beyond Daniels: a long run is up to {minutes}m', params: { minutes: LONG_LIMIT_SECONDS / 60 } };
   return volumeCaps(main);
 }
 
@@ -423,7 +423,7 @@ const LONG: CatalogForm[] = [
     main: (q: CatalogParams) => [easy(before(q.distance, tokenNumber(q.finish))), run(q.finish, anchor)],
   })),
   longForm({
-    id: 'lng-last-minutes', group: 'finish', title: tk('Long run, last minutes at M'), blurb: tk('Easy, the last 15–30′ at M'),
+    id: 'lng-last-minutes', group: 'finish', title: tk('Long run, last minutes at M'), blurb: tk('Easy, the last 15–30m at M'),
     rows: minutesAxis([90, 105, 120, 135, 150], 'duration', tk('Duration')), cols: minutesAxis([15, 20, 30], 'finish', tk('Finish')), chips: [paceAxis(['M', 'HM'])],
     defaults: { duration: m(105), finish: m(20), pace: a('M') }, main: (q) => [easy(less(q.duration, q.finish)), run(q.finish, pace(q))],
   }),
@@ -474,7 +474,7 @@ const LONG: CatalogForm[] = [
     main: (q) => [easy(before(q.distance, tokenNumber(q.block))), repeat(Math.max(1, Math.round(tokenNumber(q.block) / 2000)), [run(d(1000), pace(q)), easy(d(1000))])],
   }),
   longForm({
-    id: 'lng-surges', group: 'reps', title: tk('Long run with a surge every km'), blurb: tk('A 30″ surge every km, then back to easy'),
+    id: 'lng-surges', group: 'reps', title: tk('Long run with a surge every km'), blurb: tk('A 30s surge every km, then back to easy'),
     rows: kmAxis(LONG_KM), cols: kmAxis([5, 8, 10], 'block', tk('Surge part')), chips: [],
     defaults: { distance: d(20000), block: d(8000) },
     main: (q) => [easy(before(q.distance, tokenNumber(q.block))), repeat(Math.max(1, Math.round(tokenNumber(q.block) / 1000)), [run(s(30), '10K'), easy(d(880))])],
@@ -729,10 +729,10 @@ const TESTS: CatalogForm[] = [
   testForm('tst-10k', 'distance', tk('10K time trial'), tk('A long fitness check'), kmAxis([10]), (q) => [trial(q.distance)], { distance: d(10000) }),
   testForm('tst-800', 'distance', tk('800 m time trial'), tk('Speed and anaerobic reference'), repDistance([800]), (q) => [trial(q.rep)], { rep: d(800) }),
   testForm('tst-400', 'distance', tk('400 m all out'), tk('Pure speed reference'), repDistance([400]), (q) => [trial(q.rep)], { rep: d(400) }),
-  testForm('tst-cooper', 'time', tk('Cooper test 12′'), tk('As far as possible in 12 minutes'), minutesAxis([12], 'duration', tk('Duration')), (q) => [trial(q.duration)], { duration: m(12) }),
+  testForm('tst-cooper', 'time', tk('Cooper test 12m'), tk('As far as possible in 12 minutes'), minutesAxis([12], 'duration', tk('Duration')), (q) => [trial(q.duration)], { duration: m(12) }),
   testForm('tst-6min', 'time', tk('6-minute test'), tk('Maximal aerobic speed estimate'), minutesAxis([6], 'duration', tk('Duration')), (q) => [trial(q.duration)], { duration: m(6) }),
   testForm('tst-20min', 'time', tk('20-minute time trial'), tk('A threshold estimate'), minutesAxis([20], 'duration', tk('Duration')), (q) => [trial(q.duration)], { duration: m(20) }),
-  testForm('tst-30min', 'time', tk('30-minute time trial'), tk('Lactate threshold: pace and HR of the last 20′'), minutesAxis([30], 'duration', tk('Duration')), (q) => [trial(q.duration)], { duration: m(30) }),
+  testForm('tst-30min', 'time', tk('30-minute time trial'), tk('Lactate threshold: pace and HR of the last 20m'), minutesAxis([30], 'duration', tk('Duration')), (q) => [trial(q.duration)], { duration: m(30) }),
   testForm('tst-cv', 'field', tk('Critical speed: 1200 + 3600'), tk('Two efforts with a long rest, gives critical speed'), restAxis([m(20), m(30)], 'rest', tk('Rest between')), (q) => steps(trial(d(1200)), recovery(q.rest), trial(d(3600))), { rest: m(30) }),
   testForm('tst-step', 'field', tk('Step test 5 × 1K'), tk('Each km a gear faster: M › HM › T › 10K › 5K'), restAxis([s(60), s(90)]), (q) => (['M', 'HM', 'T', '10K', '5K'] as const).flatMap((at) => steps(run(d(1000), at), recovery(q.rest))), { rest: s(60) }),
   testForm('tst-maf', 'field', tk('Aerobic test at easy pace'), tk('Fixed easy effort: watch the pace improve'), kmAxis([5, 8]), (q) => [easy(q.distance)], { distance: d(8000) }, { warmup: true }),

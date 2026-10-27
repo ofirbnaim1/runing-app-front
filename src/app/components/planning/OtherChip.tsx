@@ -31,8 +31,8 @@ function unitsOf(axis: CatalogAxis): Unit[] {
 const UNIT_LABELS: Record<Unit, string> = {
   m: tk('m'),
   km: tk('km'),
-  s: '″',
-  min: '′',
+  s: 's',
+  min: 'm',
   count: '×',
   walk: tk('Walk'),
   stand: tk('Stand'),
@@ -59,7 +59,7 @@ function boundsText(axis: CatalogAxis): string {
     case 'anchor':
       return `${clock(min)}–${clock(max)}`;
     case 'offset':
-      return `${min}″–+${max}″ · ${MIN_VDOT_PERCENT}%–${MAX_VDOT_PERCENT}%`;
+      return `${min}s–+${max}s · ${MIN_VDOT_PERCENT}%–${MAX_VDOT_PERCENT}%`;
     default:
       return `${min}–${max}`;
   }

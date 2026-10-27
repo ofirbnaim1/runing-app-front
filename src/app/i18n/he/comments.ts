@@ -27,7 +27,7 @@ export const commentsHe: Dictionary = {
   'Delete message': 'מחיקת הודעה',
   'Delete this message?': 'למחוק את ההודעה?',
   'Keep': 'להשאיר',
-  'You can edit for {minutes} more min.': 'אפשר לערוך עוד {minutes} דק׳.',
+  'You can edit for {minutes} more min.': 'אפשר לערוך עוד {minutes}m.',
   'Quick replies': 'תגובות מהירות',
   'Great job!': 'כל הכבוד!',
   "Let's talk": 'בוא נדבר',
