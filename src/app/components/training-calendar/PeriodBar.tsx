@@ -67,7 +67,6 @@ export function PeriodBar({ mode, label, selectedDate, todayKey, onPick, onModeC
         <ChevronDown aria-hidden="true" />
       </button>
       <SegmentedControl
-        className="g-seg-mini"
         ariaLabel={t('Calendar view')}
         options={VIEW_OPTIONS.map((option) => ({ value: option.value, label: t(option.label) }))}
         value={mode}
