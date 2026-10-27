@@ -3225,6 +3225,12 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 .g-cm-card[data-severity="important"] { border-inline-start: 3px solid color-mix(in srgb, var(--g-partial) 70%, transparent); }
 .g-cm-card[data-swiping="true"] { transition: none; }
 .g-cm-card:focus-within { border-color: color-mix(in srgb, var(--g-accent) 50%, transparent); }
+/* The card's actions sit small on the athlete's name row; the touch area stays 44px. */
+.g-cm-mini { position: relative; height: 26px; min-height: 26px; padding: 0 9px; font-size: 12px; }
+.g-cm-mini.g-icon-btn { width: 26px; min-width: 26px; padding: 0; }
+.g-cm-mini.g-icon-btn svg { width: 14px; height: 14px; }
+.g-cm-mini::after { content: ""; position: absolute; inset: -9px -4px; }
+.g-cm-detail { white-space: pre-line; }
 /* "For your information" rows: plain lines under the tier heading, a hairline between them, no card. */
 .g-cm-card.g-cm-plain { padding: 8px 2px; border: 0; border-radius: 0; background: none; }
 .g-cm-card.g-cm-plain + .g-cm-card.g-cm-plain { border-top: 1px solid var(--g-hair); }
@@ -3249,10 +3255,6 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
 }
 
 /* Coach morning, stage 3: today grid, the group's week, the 7-day strip, quick actions. */
-.g-cm-today-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.g-cm-today-stats > div { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--g-tile-radius); background: var(--g-tile-bg); border: var(--g-tile-border); }
-.g-cm-today-stats dd { font-size: 1.125rem; font-weight: 600; color: var(--g-text); }
-.g-cm-today-stats dd small { font-size: 0.8rem; font-weight: 500; color: var(--g-text-2); }
 /* Six avatars a row on every width: 18 athletes fit three rows, 30 fit five. */
 .g-cm-att { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 4px; }
 .g-cm-att-cell { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 3px; padding: 2px 0; border-radius: 10px; color: inherit; text-decoration: none; }

@@ -3,11 +3,13 @@ import { Link } from 'react-router';
 import { getCoachDayReport } from '../../../api/coach';
 import { toApiError } from '../../../api/client';
 import type { CoachDayAthlete, CoachDayReportResponse } from '../../../api/day-report-contracts';
+import type { CoachPulse } from '../../../api/planning-contracts';
 import { t, tn } from '../../../i18n/i18n.ts';
 import { withBackNavigation } from '../../../navigation/backNavigation';
 import { isEndpointUnavailable } from '../../../utils/coachGlass';
 import { describeAttendance, getAttendanceState, sortAttendance, type AttendanceState } from '../../../utils/coachMorning';
 import { GlassAvatar, GlassErrorState, GlassSkeleton } from '../../glass';
+import { PulseRow } from './PulseRow';
 
 type BackTarget = { to: string; label: string };
 
@@ -59,13 +61,15 @@ function GridSkeleton() {
 
 /**
  * "Today" (A+ part C): one avatar per athlete with a ring in the status colour, the compliance or km
- * under it, problems first. The full list of today's workouts stays on ?tab=day.
+ * under it, problems first, then this week's pulse tiles. The full list of today's workouts stays on ?tab=day.
  */
-export function TodayAttendanceGrid({ back, allLink, onReport }: {
+export function TodayAttendanceGrid({ back, allLink, onReport, pulse }: {
   back: BackTarget;
   /** The full list (DayReportPanel), e.g. "?tab=day". */
   allLink: string;
   onReport?: (report: CoachDayReportResponse | null) => void;
+  /** This week's key sessions (fast reps, key sessions, main-part pace), under the avatars. */
+  pulse?: CoachPulse | null;
 }) {
   const [state, setState] = useState<GridState>({ status: 'loading' });
   const [reloadKey, setReloadKey] = useState(0);
@@ -107,6 +111,7 @@ export function TodayAttendanceGrid({ back, allLink, onReport }: {
       ) : (
         <TodayGridBody data={state.data} back={back} allLink={allLink} />
       )}
+      {pulse ? <PulseRow pulse={pulse} back={back} embedded /> : null}
     </section>
   );
 }
@@ -127,20 +132,6 @@ export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportRes
         </h2>
         <Link className="g-small g-link shrink-0" to={allLink}>{t("All of today's workouts")}</Link>
       </div>
-
-      <dl className="g-cm-today-stats m-0">
-        <div>
-          <dt className="g-small g-muted">{t('Avg compliance')}</dt>
-          <dd className="g-num m-0" dir="ltr">{summary.avgComplianceScore != null ? `${Math.round(summary.avgComplianceScore * 100)}%` : '—'}</dd>
-        </div>
-        <div>
-          <dt className="g-small g-muted">{t('Km today')}</dt>
-          <dd className="g-num m-0" dir="ltr">
-            {Math.round(summary.actualKm)}
-            <small>/{Math.round(summary.plannedKm)}</small>
-          </dd>
-        </div>
-      </dl>
 
       {athletes.length ? (
         <ul className="g-cm-att m-0 list-none p-0" aria-label={t('Athletes')}>

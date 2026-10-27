@@ -109,9 +109,12 @@ function PulseAthleteRow({ athlete, back }: { athlete: CoachPulseAthlete; back: 
 /**
  * Team pulse (A+): how the main part of this week's key sessions went. Phone: 3 tiles; desktop adds
  * "on track" and names the athletes. A tile with athletes below target opens the sheet of those athletes.
+ * Embedded in the Today card it shows a visible "This week" label, since the card around it is about today,
+ * and keeps the 3 phone tiles on every screen.
  */
-export function PulseRow({ pulse, back }: { pulse: CoachPulse | null | undefined; back: BackTarget }) {
-  const wide = useIsDesktopShell();
+export function PulseRow({ pulse, back, embedded = false }: { pulse: CoachPulse | null | undefined; back: BackTarget; embedded?: boolean }) {
+  const desktop = useIsDesktopShell();
+  const wide = desktop && !embedded;
   const [openKey, setOpenKey] = useState<PulseTileKey | null>(null);
   if (!pulse) return null;
   const tiles = buildPulseTiles(pulse, { wide });
@@ -119,8 +122,8 @@ export function PulseRow({ pulse, back }: { pulse: CoachPulse | null | undefined
   const athletes = openKey ? getPulseAthletes(pulse, openKey) : [];
 
   return (
-    <section aria-labelledby="cm-pulse" className="min-w-0">
-      <h2 id="cm-pulse" className="sr-only">{t('Team pulse')}</h2>
+    <section aria-labelledby="cm-pulse" className={embedded ? 'g-cm-pulse-embedded flex min-w-0 flex-col gap-2' : 'min-w-0'}>
+      <h2 id="cm-pulse" className={embedded ? 'g-label m-0' : 'sr-only'}>{embedded ? t('This week') : t('Team pulse')}</h2>
       <ul className="g-cm-pulse" data-wide={wide}>
         {tiles.map((tile) => (
           <li key={tile.key} className="min-w-0" data-pulse={tile.key}>

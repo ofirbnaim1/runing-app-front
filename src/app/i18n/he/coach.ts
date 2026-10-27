@@ -471,6 +471,12 @@ export const coachHe: Dictionary = {
   "No workout steps available.": "אין שלבי אימון זמינים.",
   // Coach Today: the server's English detail lines.
   "Day {day}": "יום {day}",
+  // Coach Today: the line under the reason tag, from the server's structured workouts.
+  "on {day}": "ב{day}",
+  "After the run of {day}": "אחרי הריצה של {day}",
+  "Planned for {day}": "מתוכנן ל{day}",
+  "Was planned for {day}": "היה מתוכנן ל{day}",
+  "{count} runs · the latest {day}": "{count} ריצות · האחרונה {day}",
   "Last planned {date}": "אימון אחרון תוכנן ל{date}",
   "Last run {date}": "ריצה אחרונה: {date}",
   "No run in {count} days": "אין ריצה ב־{count} הימים האחרונים",

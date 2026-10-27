@@ -29,7 +29,7 @@ test('attention handled and key session wrappers follow the B5 contract', () => 
   assert.equal(contracts.match(/attentionItems\?: CoachAttentionItem\[\] \| null;/g)?.length, 2);
   assert.equal(contracts.match(/handledReasons\?: CoachAttentionReason\[\] \| null;/g)?.length, 2);
 });
-test('the hub opens on the morning: inbox, then today, the week and next; the full day list is the second tab', () => {
+test('the hub opens on the morning: inbox, then today with the pulse inside, then the week; the full day list is the second tab', () => {
   const hub = read('src/app/screens/PlanningDashboard.tsx');
   assert.match(hub, /canMarkHandled=\{data\.isCurrentWeek !== false\}/);
   assert.match(hub, /<SegmentedControl<TodayTab>/);
@@ -37,7 +37,9 @@ test('the hub opens on the morning: inbox, then today, the week and next; the fu
   assert.match(hub, /sm:grid-cols-2 sm:items-start xl:grid-cols-\[minmax\(0,5fr\)_minmax\(0,7fr\)\]/);
   assert.match(hub, /tab === 'day' \? \(/);
   assert.ok(hub.indexOf('<CoachTodayInbox') < hub.indexOf('<TodayAttendanceGrid'));
-  assert.ok(hub.indexOf('<TodayAttendanceGrid') < hub.indexOf('<TeamWeekCard') && hub.indexOf('<TeamWeekCard') < hub.indexOf('<UpcomingStrip'));
+  assert.ok(hub.indexOf('<TodayAttendanceGrid') < hub.indexOf('<TeamWeekCard'));
+  assert.match(hub, /<TodayAttendanceGrid [^>]*pulse=\{data\?\.pulse\}/);
+  assert.doesNotMatch(hub, /<PulseRow|<UpcomingStrip|eyebrow=|subtitle=/);
   assert.doesNotMatch(hub, /hub-tools|hub-actions|hub-devices|QUICK_ACTIONS|baseCards/);
   assert.doesNotMatch(hub, /Nobody needs attention this week/);
 });
@@ -71,7 +73,7 @@ test('handled items sit behind a toggle, muted, with Reopen; the empty state say
   // Each row: name, reason (tone + icon + words), detail, relative time, one short action, Mark handled.
   assert.match(inbox, /<AttentionReasonBadge reason=\{row\.reason\} label=\{row\.label\}/);
   assert.match(inbox, /\{row\.detail \? <p/);
-  assert.match(inbox, /<time className="g-small g-muted" dateTime=\{row\.occurredAt\}>\{time\}<\/time>/);
+  assert.match(inbox, /<time className="g-small g-muted whitespace-nowrap" dateTime=\{row\.occurredAt\}>\{time\}<\/time>/);
   assert.match(inbox, /getAttentionShortAction\(row\.reason\)/);
   assert.match(inbox, /data-today-handle/);
 });

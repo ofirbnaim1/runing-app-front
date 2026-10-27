@@ -774,6 +774,15 @@ export interface CoachAttentionItem {
   count?: number | null;
   /** new_comment: the thread of the latest unread comment ("w:{assignedWorkoutId}" or "a:{activityId}"). */
   threadKey?: string | null;
+  /** The workouts behind the reason, by date (yyyy-MM-dd), so the app writes its own line; null when not about workouts. */
+  workouts?: ReadonlyArray<CoachAttentionWorkout> | null;
+  /** pain_reported: the athlete's own pain note. */
+  note?: string | null;
+}
+
+export interface CoachAttentionWorkout {
+  date?: string | null;
+  name: string;
 }
 
 /** B5: POST /api/coach/attention/handled. `handled: false` reopens it. */

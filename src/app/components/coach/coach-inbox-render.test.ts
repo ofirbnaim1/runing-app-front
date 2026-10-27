@@ -68,7 +68,7 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
     assert.match(html, /title="Schedule workouts"/);
     assert.match(html, /focus=pain"[^>]*>Pain report<\/a>/);
     assert.equal(html.match(/data-today-handle/g)?.length, 2);
-    assert.match(html, /<time class="g-small g-muted" datetime="2026-10-14T06:30:00Z">/i);
+    assert.match(html, /<time class="g-small g-muted whitespace-nowrap" datetime="2026-10-14T06:30:00Z">/i);
     // The reason badge: tone class, an icon and the words.
     assert.match(html, /g-badge-bad[^"]*"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>Reported pain<\/span>/);
     // Handled items wait behind the toggle.
@@ -225,7 +225,7 @@ test('today grid, the group week, the 7-day strip and the quick actions render t
     const grid = inRouter(createElement(TodayGridBody as never, { data: report, back, allLink: '/planning?tab=day' } as never));
     assert.match(grid, /Today[\s\S]*?1\/2[\s\S]*?1 unplanned/);
     assert.match(grid, /href="\/planning\?tab=day"[^>]*>All of today&#x27;s workouts</);
-    assert.match(grid, /84%[\s\S]*?16<small>\/20<\/small>/);
+    assert.doesNotMatch(grid, /Km today|Avg compliance|g-cm-today-stats/);
     // Missed first; done opens the run, missed opens the planned workout, unplanned opens its run.
     const order = ['a-ben', 'a-dana', 'a-fay'].map((id) => grid.indexOf(`href="/${id === 'a-ben' ? 'workouts/scheduled/w2' : id === 'a-dana' ? 'workout/act-1' : 'workout/act-9'}`));
     assert.ok(order.every((index) => index > -1) && order[0] < order[1] && order[1] < order[2], 'avatar order and targets');
