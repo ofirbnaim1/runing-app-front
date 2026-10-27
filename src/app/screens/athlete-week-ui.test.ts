@@ -15,28 +15,19 @@ test('/week is a legacy redirect to the Workouts week view and no longer a scree
   assert.match(read('src/app/navigation/primaryNavigation.ts'), /pathname === '\/calendar' \|\| pathname === '\/week'/);
 });
 
-test('the week view keeps what "My week" showed: plan, runs, progress, the note for today, states', () => {
+test('the diary keeps what "My week" showed: plan, runs, the note-free lean rows, an error to retry', () => {
   const screen = read('src/app/screens/TrainingCalendar.tsx');
   assert.match(screen, /fetchAthleteWorkouts\(fetchWindow\)/);
-  assert.match(screen, /fetchWorkouts\(\{ athleteEmail, \.\.\.fetchWindow \}\)/);
-  assert.match(screen, /<WeekRings week=\{selectedWeek\} \/>/);
-  assert.match(screen, /<WeekTimeline /);
+  assert.match(screen, /fetchWorkouts\(\{ athleteEmail: email, \.\.\.fetchWindow \}\)/);
+  assert.match(screen, /<WorkoutsAgenda/);
+  assert.doesNotMatch(screen, /WeekRings|WeekTimeline|getAthletePlannedWorkoutDetail/, 'no week view: totals live on Progress');
   assert.doesNotMatch(screen, /fetchMyGoal/, 'the goal/race countdown lives on Me only');
-  assert.match(screen, /getAthletePlannedWorkoutDetail/);
   assert.match(screen, /GlassErrorState/);
-  assert.match(screen, /GlassLoadingState/);
-  assert.doesNotMatch(screen, /scrollIntoView/, 'the screen always opens at the top: header, view switch and rings in sight');
-  const week = read('src/app/components/training-calendar/WorkoutsWeek.tsx');
-  assert.match(week, /aria-current=\{today \? 'date'/);
-  assert.match(week, /t\('Rest'\)/);
-  assert.match(week, /t\('Workout details'\)/);
-  assert.match(week, /id=\{`week-day-\$\{day\.dayKey\}`\}/);
-  // Three parts under quiet dividers (run so far · today · still planned); today is a divider, not a card.
-  assert.match(week, /groupWeekDays\(week\)/);
-  assert.match(week, /className="g-lr-week g-wg-head" data-part=\{group\.key\}/);
-  assert.doesNotMatch(week, /g-today-card/);
-  // Status circles are empty glyph nodes, never tags.
-  assert.doesNotMatch(week, /StatusChip|ToneBadge|g-chip/);
+  const agenda = read('src/app/components/training-calendar/WorkoutsAgenda.tsx');
+  assert.match(agenda, /t\('Rest'\)/);
+  assert.match(agenda, /t\('Today'\)/);
+  // No status circles or tags on a row: the name over one line of facts.
+  assert.doesNotMatch(agenda, /StatusNode|StatusChip|ToneBadge|g-chip/);
 });
 
 test('the week never shows VDOT', () => {
