@@ -68,7 +68,7 @@ test('the morning inbox renders one card per athlete in severity tiers, with its
     assert.match(html, /title="Schedule workouts"/);
     assert.match(html, /focus=pain"[^>]*>Pain report<\/a>/);
     assert.equal(html.match(/data-today-handle/g)?.length, 2);
-    assert.match(html, /<time class="g-small g-muted" datetime="2026-10-14T06:30:00Z">/i);
+    assert.match(html, /<time class="g-small g-muted whitespace-nowrap" datetime="2026-10-14T06:30:00Z">/i);
     // The reason badge: tone class, an icon and the words.
     assert.match(html, /g-badge-bad[^"]*"><svg[^>]*aria-hidden="true"[\s\S]*?<\/svg>Reported pain<\/span>/);
     // Handled items wait behind the toggle.

@@ -268,3 +268,10 @@ test('next 7 days: from today, counts, races, unavailable and athletes without a
     setLang('en');
   }
 });
+
+test('severity reads the workout dates when the server sends them, not the English weekday', () => {
+  assert.equal(getReasonSeverity('delivery_failed', { workoutDates: ['2026-10-26'] }, SUNDAY_MORNING), 'urgent');
+  assert.equal(getReasonSeverity('delivery_failed', { workoutDates: ['2026-10-28'], rawDetail: 'Sun Tempo' }, SUNDAY_MORNING), 'important');
+  assert.equal(getReasonSeverity('away_conflict', { workoutDates: ['2026-10-27', '2026-10-25'] }, SUNDAY_MORNING), 'urgent');
+  assert.equal(getReasonSeverity('away_conflict', { workoutDates: ['2026-10-27'] }, SUNDAY_MORNING), 'important');
+});
