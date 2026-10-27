@@ -31,7 +31,7 @@ test('every catalog cell reads as blocks and builds back to the same steps', () 
 
 test('the default workout is a warm-up with Strides, 10 × 400 @I with 60s jog and a cool-down', () => {
   const blocks = defaultBlocks();
-  assert.equal(blocksCode('intervals', blocks), 'INTV·10×(400+1m)@I·~12.4KM');
+  assert.equal(blocksCode('intervals', blocks), 'INTV·10×(400@I+1m)·~12.4KM');
   assert.deepEqual(blockWarnings(blocks), []);
 });
 
@@ -68,7 +68,7 @@ test('two quality blocks write both in the code; Daniels warns on too little res
     { kind: 'work', reps: 1, length: meters(2000), target: anchorTarget('T'), rest: { kind: 'jog', length: minutes(2) }, sets: 1, setRest: NO_REST },
     { kind: 'work', reps: 4, length: meters(400), target: anchorTarget('3K'), rest: { kind: 'jog', length: { kind: 'time', seconds: 20 } }, sets: 1, setRest: NO_REST },
   ];
-  assert.match(blocksCode('tempo', blocks), /^TMPO·2K@T\+4×\(400\+20s\)@R·/);
+  assert.match(blocksCode('tempo', blocks), /^TMPO·2K@T\+4×\(400@R\+20s\)·/);
   assert.equal(blockWarnings(blocks).length, 1);
 });
 
