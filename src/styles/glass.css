@@ -2299,6 +2299,26 @@ input[type='date'] {
     background: linear-gradient(180deg, rgba(247, 233, 255, 0.11), rgba(247, 233, 255, 0.045));
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
+  /* The month card's head (month nav + "Today" + one summary line + a thin bar) and foot (the colour legend). */
+  .g-mcal-grid { display: flex; min-width: 0; flex-direction: column; gap: 2px; touch-action: pan-y; }
+  .g-mhead { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding: 2px 6px 12px; }
+  .g-mhead-nav { display: flex; min-width: 0; align-items: center; justify-content: space-between; gap: 8px; }
+  .g-mhead-month { display: flex; min-width: 0; align-items: center; gap: 4px; }
+  .g-mhead-month b { color: var(--g-text); font-size: 18px; font-weight: 700; white-space: nowrap; }
+  .g-mhead-nav .g-btn[data-hidden='true'] { visibility: hidden; }
+  .g-mhead-sum { display: flex; min-width: 0; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; margin: 0; color: var(--g-text-2); font-size: 13px; }
+  .g-mhead-sum b { color: var(--g-text); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .g-mhead-sum b:first-child { font-size: 17px; }
+  .g-mhead .g-mov-bar { height: 5px; }
+  .g-mcal-legend { padding: 12px 6px 2px; font-size: 13px; }
+  @media (min-width: 1024px) {
+    .g-mhead { padding: 4px 10px 14px; }
+    .g-mhead-month b { min-width: 150px; font-size: 21px; text-align: center; }
+    .g-mhead-sum { font-size: 15px; }
+    .g-mhead-sum b:first-child { font-size: 20px; }
+    .g-mhead .g-mov-bar { height: 7px; }
+    .g-mcal-legend { padding: 14px 10px 4px; font-size: 14px; }
+  }
   .g-mcal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
   .g-mcal-letters { padding-bottom: 4px; color: var(--g-muted); font-size: 13px; text-align: center; }
   .g-mc {
@@ -2349,7 +2369,9 @@ input[type='date'] {
     background: linear-gradient(180deg, rgba(247, 233, 255, 0.09), rgba(247, 233, 255, 0.035));
   }
   .g-mday-top { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
-  .g-mday-head { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--g-text); font-size: 17px; font-weight: 700; text-align: start; }
+  .g-mday-head { display: flex; min-width: 0; flex-wrap: nowrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--g-text); font-size: 17px; font-weight: 700; text-align: start; }
+  .g-mday-head > span:first-child { min-width: 0; }
+  .g-mday-head .g-wcard-tag { flex: none; }
   .g-mday-count { color: var(--g-text-2); font-weight: 500; }
   .g-mday-km { flex-shrink: 0; color: var(--g-text-2); font-size: 15px; white-space: nowrap; }
   .g-mday-km[data-planned='true'] { color: var(--g-muted); }
