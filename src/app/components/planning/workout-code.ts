@@ -343,7 +343,10 @@ function recoveryStyleOf(type: WorkoutTypeValue): RecoveryStyle {
   return 'plus';
 }
 
-function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryStyle): string {
+/** A running recovery at its own pace (a float, 1K@M): the repetition then names every step's pace. */
+const pacedRecovery = (step: WorkoutStep) => isRecovery(step) && paceLabelOf(step.plannedNotes) !== null;
+
+function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryStyle, paced = false): string {
   let text = '';
   measured.forEach((step, index) => {
     // A walk or a standing rest is a real rest, written as usual in every style.
@@ -351,7 +354,7 @@ function formatRepetition(measured: ReadonlyArray<WorkoutStep>, style: RecoveryS
     const joiner = index === 0 ? '' : '+';
     if (running && style === 'downhill') text += `${joiner}↓`;
     else if (running && style === 'float' && index > 0) text += `/${formatWork(step)}`;
-    else text += `${joiner}${formatWork(step)}`;
+    else text += `${joiner}${formatWork(step)}${paced && paceLabelOf(step.plannedNotes) ? `@${paceLabelOf(step.plannedNotes)}` : ''}`;
   });
   return measured.length === 1 ? text : `(${text})`;
 }
@@ -373,8 +376,9 @@ function findMainSet(steps: ReadonlyArray<WorkoutStep>, style: RecoveryStyle, ou
     if (!candidate && workLeaves.length > 0) {
       const totals: Totals = { seconds: 0, meters: 0, timeLeaves: 0, distanceLeaves: 0 };
       addTotals(workLeaves, count, totals);
-      const work = formatRepetition(measured, style);
-      candidate = { set: { count, work, anchor: sharedAnchor(workLeaves) }, weight: totals.seconds + totals.meters / 3 };
+      const paced = measured.some(pacedRecovery);
+      const work = formatRepetition(measured, style, paced);
+      candidate = { set: { count, work, anchor: paced ? null : sharedAnchor(workLeaves) }, weight: totals.seconds + totals.meters / 3 };
     }
     if (candidate && (!best || candidate.weight > best.weight)) best = candidate;
   }

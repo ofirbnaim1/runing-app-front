@@ -212,6 +212,7 @@ function RestField({ label, rest, onChange, allowNone = true }: { label: string;
       {rest.kind === 'none' ? null : (
         <ChipRow axis={axis} label="" value={lengthToken(rest.length)} onPick={(token) => token !== OPEN_TOKEN && onChange(withRestLength(rest, tokenLength(token)))} />
       )}
+      {rest.kind === 'pace' ? <TargetField target={rest.target} onChange={(target) => onChange({ ...rest, target })} /> : null}
     </>
   );
 }

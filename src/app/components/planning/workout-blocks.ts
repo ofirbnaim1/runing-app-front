@@ -41,7 +41,11 @@ export type BlockTarget =
   | { kind: 'none' };
 
 /** The rest after a rep: jogging, walking or standing for a length, or none. */
-export type BlockRest = { kind: 'jog' | 'walk' | 'stand'; length: BlockLength } | { kind: 'none' };
+/** `pace`: a running recovery at its own pace (the float of marathon workouts, 1 km @M). */
+export type BlockRest =
+  | { kind: 'jog' | 'walk' | 'stand'; length: BlockLength }
+  | { kind: 'pace'; length: BlockLength; target: BlockTarget }
+  | { kind: 'none' };
 
 export type WarmupBlock = { kind: 'warmup'; length: BlockLength; target: BlockTarget; strides: boolean };
 export type CooldownBlock = { kind: 'cooldown'; length: BlockLength; target: BlockTarget };
@@ -113,6 +117,7 @@ function leaf(stepType: string, length: BlockLength, notes: string): WorkoutStep
 function restStep(rest: BlockRest): WorkoutStep | null {
   if (rest.kind === 'none') return null;
   if (rest.kind === 'stand') return leaf('rest', rest.length, '');
+  if (rest.kind === 'pace') return leaf('recover', rest.length, targetNotes(rest.target));
   return leaf('recover', rest.length, rest.kind === 'walk' ? 'walk' : '');
 }
 
@@ -194,7 +199,11 @@ function parseRest(step: WorkoutStep | undefined): BlockRest | null {
   const notes = (step.plannedNotes ?? '').trim();
   if (notes === 'walk') return { kind: 'walk', length };
   // An easy recovery is a jog (older workouts stored it as 'easy').
-  return !notes || notes === 'easy' ? { kind: 'jog', length } : null;
+  if (!notes || notes === 'easy') return { kind: 'jog', length };
+  // A float at a pace; older workouts wrote it relative to the threshold pace ("pace +40s").
+  const relative = /^pace\s*([+-])\s*(\d{1,2})s$/i.exec(notes);
+  const target = relative ? anchorTarget('T', Number(relative[2]) * (relative[1] === '-' ? -1 : 1)) : parseTarget(notes);
+  return target?.kind === 'anchor' || target?.kind === 'pace' ? { kind: 'pace', length, target } : null;
 }
 
 /** Run + optional rest pairs, in order; null when anything else is in the list. */

@@ -18,6 +18,7 @@ import {
   type ParamToken,
 } from './workout-catalog.ts';
 import {
+  anchorTarget,
   EASY,
   NO_REST,
   meters,
@@ -191,6 +192,7 @@ export const REST_KINDS: ReadonlyArray<{ kind: RestKind; label: string }> = [
   { kind: 'jog', label: tk('Jog') },
   { kind: 'walk', label: tk('Walk') },
   { kind: 'stand', label: tk('Stand') },
+  { kind: 'pace', label: tk('Pace') },
   { kind: 'none', label: tk('None') },
 ];
 export const REST_AXIS: CatalogAxis = axis('rest', tk('Recovery'), 'time', [60, 90, 120, 180, 240, 300].map(s), 5, 1800);
@@ -198,16 +200,19 @@ export const REST_DISTANCE_AXIS: CatalogAxis = axis('rest', tk('Recovery'), 'dis
 
 export function withRestKind(rest: BlockRest, kind: RestKind): BlockRest {
   if (kind === 'none') return NO_REST;
-  return { kind, length: rest.kind === 'none' ? { kind: 'time', seconds: 60 } : rest.length };
+  const length: BlockLength = rest.kind === 'none' ? { kind: 'time', seconds: 60 } : rest.length;
+  // A float starts at marathon pace.
+  if (kind === 'pace') return { kind, length, target: rest.kind === 'pace' ? rest.target : anchorTarget('M') };
+  return { kind, length };
 }
 export function withRestLength(rest: BlockRest, length: BlockLength): BlockRest {
-  return { kind: rest.kind === 'none' ? 'jog' : rest.kind, length };
+  return rest.kind === 'none' ? { kind: 'jog', length } : { ...rest, length };
 }
 /** "3′ ריצה", "90″ הליכה", "בלי מנוחה". */
 export function restText(rest: BlockRest): string {
   if (rest.kind === 'none') return t('no rest');
   const label = REST_KINDS.find((one) => one.kind === rest.kind)?.label ?? '';
-  return `${lengthText(rest.length)} ${t(label)}`;
+  return rest.kind === 'pace' ? `${lengthText(rest.length)} ${targetText(rest.target)}` : `${lengthText(rest.length)} ${t(label)}`;
 }
 
 // ── Blocks ──────────────────────────────────────────────────────────────────────────────────────────

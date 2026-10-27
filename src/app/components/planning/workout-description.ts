@@ -80,6 +80,7 @@ function targetWords(target: BlockTarget): string {
 function restWords(rest: BlockRest): string {
   if (rest.kind === 'none') return '';
   const length = lengthWords(rest.length);
+  if (rest.kind === 'pace') return joinWords(length, targetWords(rest.target));
   return t(rest.kind === 'jog' ? '{length} of jogging' : rest.kind === 'walk' ? '{length} of walking' : '{length} standing', { length });
 }
 
