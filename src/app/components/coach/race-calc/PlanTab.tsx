@@ -209,7 +209,7 @@ export function PlanTab({ who, runners, manual, target, onTargetChange, athleteG
           {(distanceKm ?? 0) >= 21 ? (
             <label className="flex min-h-11 items-center gap-2 t-small">
               <input type="checkbox" checked={fuelling} onChange={(event) => setFuelling(event.target.checked)} />
-              {t('Fuelling notes (a gel about every {minutes} min)', { minutes: GEL_INTERVAL_MINUTES })}
+              {t('Fuelling notes (a gel about every {minutes}m)', { minutes: GEL_INTERVAL_MINUTES })}
             </label>
           ) : null}
         </GlassCard>

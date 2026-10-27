@@ -1,7 +1,7 @@
 // Pure helpers for the scheduled-workout screen (A5): steps as grouped rows ("5×(1.5 km + 90 sec rest)"
 // is one row, not ten) and the watch state chip. Presentation only; nothing here is saved.
 import { t } from '../../i18n/i18n.ts';
-import { formatPaceClock } from '../../utils/formatters.ts';
+import { formatDurationUnits, formatPaceClock } from '../../utils/formatters.ts';
 import type { AssignedWorkout, ResolvedWorkoutStep } from '../../api/planning-contracts.ts';
 import { normalizeDeliveryStatus } from '../../utils/garminDelivery.ts';
 import { normalizeExecutionStatus } from '../../api/execution-status.ts';
@@ -22,21 +22,17 @@ export type ScheduledStepRow = {
   pace: string;
   /** Repeats only: how many times. */
   repeatCount: number | null;
-  /** Repeats only: what one round is, "1.5 km + 90 sec rest". */
+  /** Repeats only: what one round is, "1.5 km + 90s rest". */
   repeatParts: string;
 };
 
 const positive = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value > 0;
 
 function formatSeconds(totalSeconds: number): string {
-  const seconds = Math.round(totalSeconds);
-  if (seconds < 120 && seconds % 60 !== 0) return t('{seconds} sec', { seconds });
-  if (seconds % 60 === 0) return t('{value} min', { value: seconds / 60 });
-  const minutes = Math.floor(seconds / 60);
-  return t('{value} min', { value: `${minutes}:${String(seconds % 60).padStart(2, '0')}` });
+  return formatDurationUnits(totalSeconds);
 }
 
-/** "1.5 km", "800 m", "90 sec", "5 min", "2:30 min"; '' when the step has no length (or ends on a lap press). */
+/** "1.5 km", "800 m", "90s", "5m", "2m30s"; '' when the step has no length (or ends on a lap press). */
 export function formatStepExtent(step: Pick<ResolvedWorkoutStep, 'durationValue' | 'durationUnit' | 'advancementType'>): string {
   if (step.advancementType === 'lap_button_press') return t('Until the lap button is pressed');
   const value = Number(step.durationValue);
@@ -193,9 +189,9 @@ function chapterItem(step: ResolvedWorkoutStep, linkKey: string): StepChapterIte
 
 const isRestStep = (step: ResolvedWorkoutStep) => getStructureSegmentKind(step.stepType) === 'recovery';
 
-/** "5″", "1:05": a pace difference in seconds. */
+/** "5s", "65s", "2m5s": a pace difference in seconds. */
 function formatPaceDelta(seconds: number): string {
-  return seconds < 60 ? `${seconds}″` : `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return formatDurationUnits(seconds);
 }
 
 /** Each running step of a main part against the paced running step before it: "−5″" faster, "+20″" slower. */
@@ -223,21 +219,70 @@ function stepMeters(step: ResolvedWorkoutStep): number | null {
   return seconds != null && positive(step.resolvedPaceSecondsPerKm) ? (seconds / step.resolvedPaceSecondsPerKm) * 1000 : null;
 }
 
-/** "4.3 km, 4:37/km" for the running steps of a main part (rests left out); '' when one has no pace. */
-export function estimateMainPart(steps: ReadonlyArray<ResolvedWorkoutStep>, rounds: number): string {
+/** Metres and seconds of the running steps of a main part (rests left out); null when one has no pace. */
+export function measureMainPart(steps: ReadonlyArray<ResolvedWorkoutStep>, rounds: number): { meters: number; seconds: number } | null {
   const running = steps.filter((step) => !isRepeat(step) && !isRestStep(step));
-  if (running.length === 0) return '';
+  if (running.length === 0) return null;
   let meters = 0;
   let seconds = 0;
   for (const step of running) {
     const stepDistance = stepMeters(step);
     const stepTime = stepSeconds(step);
-    if (stepDistance == null || stepTime == null) return '';
+    if (stepDistance == null || stepTime == null) return null;
     meters += stepDistance * rounds;
     seconds += stepTime * rounds;
   }
-  if (meters <= 0) return '';
-  return t('{distance} km, {pace}/km', { distance: (meters / 1000).toFixed(1), pace: formatPaceClock(seconds / (meters / 1000)) });
+  return meters > 0 ? { meters, seconds } : null;
+}
+
+/** "4.3 km, 4:37/km" for the running steps of a main part (rests left out); '' when one has no pace. */
+export function estimateMainPart(steps: ReadonlyArray<ResolvedWorkoutStep>, rounds: number): string {
+  const measure = measureMainPart(steps, rounds);
+  if (!measure) return '';
+  return t('{distance} km, {pace}/km', { distance: (measure.meters / 1000).toFixed(1), pace: formatPaceClock(measure.seconds / (measure.meters / 1000)) });
+}
+
+export type MainPartPace = {
+  /** Average pace of the main part's running steps, rests left out (a whole tempo, a whole progression). */
+  paceSecondsPerKm: number;
+  /** Running time of the main part, for its share of the session. */
+  seconds: number;
+  /** The pace letter all its running steps share ("I", "T"); '' when they differ. */
+  label: string;
+};
+
+/**
+ * The ring of a quality workout: the average pace of its main part. null for an easy, long or strides-only run
+ * (a main part with no hard running step) and when a running step of the main part has no pace.
+ */
+export function findMainPartPace(steps: ReadonlyArray<ResolvedWorkoutStep>): MainPartPace | null {
+  const list = [...steps];
+  const segments = buildStructureSegments(list);
+  const main = buildStructureChapters(segments).find((chapter) => chapter.main);
+  if (!main) return null;
+  const members = new Set(main.members);
+  const hard = segments.some((segment) => (members.has(segment.key) || (segment.groupKey && members.has(segment.groupKey))) && segment.intensity === 'hard');
+  if (!hard) return null;
+  const mainSteps = mainPartSteps(list, main.key, new Set(main.linkKeys));
+  if (!mainSteps) return null;
+  const measure = measureMainPart(mainSteps.steps, mainSteps.rounds);
+  if (!measure) return null;
+  const labels = new Set(mainSteps.steps.filter((step) => !isRepeat(step) && !isRestStep(step)).map((step) => (step.effortLabel || '').trim()));
+  return {
+    paceSecondsPerKm: measure.seconds / (measure.meters / 1000),
+    seconds: measure.seconds,
+    label: labels.size === 1 ? [...labels][0] : '',
+  };
+}
+
+/** The steps the main chapter is made of: a set's round (with its count), a progression's stretch, or one step. */
+function mainPartSteps(list: ResolvedWorkoutStep[], mainKey: string, linkKeys: Set<string>): { steps: ResolvedWorkoutStep[]; rounds: number } | null {
+  const keyOf = (step: ResolvedWorkoutStep) => step.stepKey || `step-${list.indexOf(step)}`;
+  const own = list.find((step) => keyOf(step) === mainKey);
+  if (own && isRepeat(own)) return { steps: own.children ?? [], rounds: Math.max(1, Math.round(Number(own.repeatCount) || 1)) };
+  if (own) return { steps: [own], rounds: 1 };
+  const run = list.filter((step) => linkKeys.has(keyOf(step)));
+  return run.length > 0 ? { steps: run, rounds: 1 } : null;
 }
 
 /**

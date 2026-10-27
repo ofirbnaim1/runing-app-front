@@ -65,8 +65,8 @@ function group(overrides: Partial<WorkoutStepGroupDto> = {}): WorkoutStepGroupDt
 test('formats coach-defined distance and time split semantics', () => {
   assert.equal(formatWorkoutSplit(group({ plannedDistanceKm: 0.8 })), '800 m');
   assert.equal(formatWorkoutSplit(group({ plannedDistanceKm: 1, durationType: 'distance' })), '1 km');
-  assert.equal(formatWorkoutSplit(group({ durationType: 'time', plannedTimeSeconds: 180 })), '3 min');
-  assert.equal(formatWorkoutSplit(group({ durationType: 'time', plannedTimeSeconds: 90 })), '90 sec');
+  assert.equal(formatWorkoutSplit(group({ durationType: 'time', plannedTimeSeconds: 180 })), '3m');
+  assert.equal(formatWorkoutSplit(group({ durationType: 'time', plannedTimeSeconds: 90 })), '90s');
 });
 
 test('formats planned, actual, and display-only delta with graceful gaps', () => {

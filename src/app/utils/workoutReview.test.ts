@@ -44,7 +44,7 @@ test('grade words and ring tones follow the approved bands', () => {
   assert.equal(reviewGrade(null), null);
 });
 
-test('consistency: ±2″ is 100, ±10″ is 0, ±6″ is 50', () => {
+test('consistency: ±2s is 100, ±10s is 0, ±6s is 50', () => {
   assert.equal(consistencyScoreFromSeconds(2), 100);
   assert.equal(consistencyScoreFromSeconds(6), 50);
   assert.equal(consistencyScoreFromSeconds(12), 0);
@@ -69,7 +69,7 @@ test('the sentence counts reps in range and close ones', () => {
 
 test('a single main segment reports its pace against the range', () => {
   const blocks = [block({ stepIndex: 1, repNumber: 1, deviation: 4, status: 'slight', actualPaceSeconds: 244 })];
-  assert.equal(buildReviewSentence(blocks, { pace: 80, completion: 90, consistency: null, consistencySeconds: null }), 'The main segment at 4:04, 4″ slower than the target range.');
+  assert.equal(buildReviewSentence(blocks, { pace: 80, completion: 90, consistency: null, consistencySeconds: null }), 'The main segment at 4:04, 4s slower than the target range.');
 });
 
 test('main-segment badge: the average of the reps, or the path of a progression', () => {

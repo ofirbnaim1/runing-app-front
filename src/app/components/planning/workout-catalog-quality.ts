@@ -74,7 +74,7 @@ function intervalByDistance(meters: number, counts: number[], rests: number[], d
     group: intervalGroupOfMeters(meters),
     title: tk('{rep} reps'),
     titleParams: { rep: d(meters) },
-    blurb: meters <= 600 ? tk('Speed and economy at I pace') : meters <= 1200 ? tk('Classic VO2max reps') : tk('Long VO2max reps, near the 5′ limit'),
+    blurb: meters <= 600 ? tk('Speed and economy at I pace') : meters <= 1200 ? tk('Classic VO2max reps') : tk('Long VO2max reps, near the 5m limit'),
     rows: repsAxis(counts),
     cols: restAxis(rests.map(s)),
     chips: [paceAxis(INTERVAL_PACES), repDistance([meters])],
@@ -150,8 +150,8 @@ const INTERVALS: CatalogForm[] = [
   intervalSequence('int-ladder', tk('Ladder 400-800-1200-800-400'), [400, 800, 1200, 800, 400], tk('Up and down: the long rep in the middle')),
   intervalSequence('int-pyramid', tk('Pyramid 200 to 800 and back'), [200, 400, 600, 800, 600, 400, 200], tk('Builds to 800 and comes back down')),
   intervalSequence('int-cutdown', tk('Cut-down 1600-1200-800-400'), [1600, 1200, 800, 400], tk('Shorter every rep: speed with fatigue')),
-  intervalSequence('int-time-pyramid', tk('Time pyramid 1-2-3-2-1′'), [60, 120, 180, 120, 60], tk('The pyramid on time, any route'), 't'),
-  intervalSequence('int-time-ladder', tk('Time ladder 1-2-3-4′'), [60, 120, 180, 240], tk('Longer every rep'), 't'),
+  intervalSequence('int-time-pyramid', tk('Time pyramid 1-2-3-2-1m'), [60, 120, 180, 120, 60], tk('The pyramid on time, any route'), 't'),
+  intervalSequence('int-time-ladder', tk('Time ladder 1-2-3-4m'), [60, 120, 180, 240], tk('Longer every rep'), 't'),
   {
     id: 'int-1k-400',
     type: 'intervals',
@@ -212,7 +212,7 @@ function restOf(q: CatalogParams, repSeconds: number, repMeters = 0): ParamToken
 }
 
 const continuousCap = (q: CatalogParams, seconds: number): CapReason | null => {
-  if (pace(q) === 'T' && seconds > 25 * 60 + 1) return { key: 'Beyond Daniels: over 25′ straight at T, broken into cruise reps' };
+  if (pace(q) === 'T' && seconds > 25 * 60 + 1) return { key: 'Beyond Daniels: over 25m straight at T, broken into cruise reps' };
   return null;
 };
 
@@ -222,7 +222,7 @@ const TEMPO: CatalogForm[] = [
     type: 'tempo',
     group: 'continuous',
     title: tk('Continuous tempo by time'),
-    blurb: tk('One steady block: T up to 25′, HM and M longer'),
+    blurb: tk('One steady block: T up to 25m, HM and M longer'),
     rows: minutesAxis([15, 20, 25, 30, 45, 60, 90]),
     cols: paceAxis(['T', 'HM', 'M']),
     chips: [],
@@ -268,7 +268,7 @@ const TEMPO: CatalogForm[] = [
     type: 'tempo',
     group: 'cruise',
     title: tk('Cruise reps by time'),
-    blurb: tk('T minutes in reps, a minute of rest per 5′'),
+    blurb: tk('T minutes in reps, a minute of rest per 5m'),
     rows: repTime([300, 360, 480, 600, 720, 900]),
     cols: minutesAxis([20, 25, 30, 40, 50, 60], 'volume', tk('T volume')),
     chips: [paceAxis(['T', 'HM']), axis('rest', tk('Recovery'), 'rest', ['vauto', s(60), s(90), s(120)], OTHER_REST_SECONDS, autoRest)],
@@ -470,7 +470,7 @@ const TEMPO: CatalogForm[] = [
     type: 'tempo',
     group: 'continuous',
     title: tk('Tempo with surges'),
-    blurb: tk('A short surge every 5′ of T'),
+    blurb: tk('A short surge every 5m of T'),
     rows: minutesAxis([15, 20, 25, 30]),
     cols: repTime([15, 20, 30], 'surge', tk('Surge')),
     chips: [paceAxis(['5K', '3K'], 'fast', tk('Surge pace'))],
@@ -516,7 +516,7 @@ function repsCap(q: CatalogParams, repToken: ParamToken, work: WorkoutStep[]): C
   const at = pace(q);
   const repSeconds = tokenSeconds(repToken, at);
   const restSeconds = tokenSeconds(q.rest ?? 'x0', 'E');
-  if (repSeconds > 150) return { key: 'Beyond Daniels: R reps last up to 2′' };
+  if (repSeconds > 150) return { key: 'Beyond Daniels: R reps last up to 2m' };
   if (restSeconds < repSeconds * 0.9) return { key: 'Beyond Daniels: R reps need a rest as long as the rep' };
   return volumeCaps(work);
 }
@@ -696,7 +696,7 @@ function fartlekCap(main: (q: CatalogParams) => WorkoutStep[]) {
     const at = pace(q);
     const limit = FARTLEK_FAST_LIMIT[at];
     const fast = main(q).reduce((sum, step) => sum + fastSeconds(step, 1), 0);
-    if (limit && fast > limit + 1) return { key: 'Beyond Daniels: over {minutes}′ fast in a fartlek at {anchor}', params: { minutes: limit / 60, anchor: at === 'feel' ? t('by feel') : at } };
+    if (limit && fast > limit + 1) return { key: 'Beyond Daniels: over {minutes}m fast in a fartlek at {anchor}', params: { minutes: limit / 60, anchor: at === 'feel' ? t('by feel') : at } };
     return null;
   };
 }
@@ -790,22 +790,22 @@ const FARTLEK: CatalogForm[] = [
   fartlekFixed(45, 15, { duration: 12, pace: '10K' }, tk('Almost no float: hard')),
   fartlekFixed(60, 120, { duration: 24, pace: '5K' }, tk('Fast on, double float')),
   fartlekFixed(30, 120, { duration: 20, pace: '5K' }, tk('Short fast, long float')),
-  fartlekFixed(90, 90, { duration: 24, pace: '10K' }, tk('Equal 90″ on and off')),
+  fartlekFixed(90, 90, { duration: 24, pace: '10K' }, tk('Equal 90s on and off')),
   fartlekFixed(60, 30, { duration: 16, pace: '10K' }, tk('One on, half off')),
-  fartlekShape('frt-pyramid-3', 'ladder', tk('Pyramid 1-2-3-2-1′'), minutes(1, 2, 3, 2, 1), tk('Up to 3′ and back down'), { duration: 16, pace: '10K' }),
-  fartlekShape('frt-pyramid-4', 'ladder', tk('Pyramid 1-2-3-4-3-2-1′'), minutes(1, 2, 3, 4, 3, 2, 1), tk('Up to 4′ and back down'), { duration: 24, pace: '10K' }),
-  fartlekShape('frt-desc-4', 'ladder', tk('Descending 4-3-2-1′'), minutes(4, 3, 2, 1), tk('Shorter and faster every rep'), { duration: 16, pace: '10K' }),
-  fartlekShape('frt-desc-5', 'ladder', tk('Descending 5-4-3-2-1′'), minutes(5, 4, 3, 2, 1), tk('From five down to one'), { duration: 20, pace: 'T' }),
-  fartlekShape('frt-asc-4', 'ladder', tk('Ascending 1-2-3-4′'), minutes(1, 2, 3, 4), tk('Longer every rep'), { duration: 16, pace: '10K' }),
-  fartlekShape('frt-ladder-sec', 'ladder', tk('Ladder 30-60-90-120″'), [[s(30), s(30)], [s(60), s(60)], [s(90), s(60)], [s(120), s(60)]], tk('Short steps up, same float'), { duration: 12, pace: '5K' }),
-  fartlekShape('frt-short-long', 'ladder', tk('Short-long 30″ / 2′'), [[s(30), s(30)], [m(2), m(1)]], tk('A sharp 30″, then a long 2′'), { duration: 16, pace: '10K' }),
+  fartlekShape('frt-pyramid-3', 'ladder', tk('Pyramid 1-2-3-2-1m'), minutes(1, 2, 3, 2, 1), tk('Up to 3m and back down'), { duration: 16, pace: '10K' }),
+  fartlekShape('frt-pyramid-4', 'ladder', tk('Pyramid 1-2-3-4-3-2-1m'), minutes(1, 2, 3, 4, 3, 2, 1), tk('Up to 4m and back down'), { duration: 24, pace: '10K' }),
+  fartlekShape('frt-desc-4', 'ladder', tk('Descending 4-3-2-1m'), minutes(4, 3, 2, 1), tk('Shorter and faster every rep'), { duration: 16, pace: '10K' }),
+  fartlekShape('frt-desc-5', 'ladder', tk('Descending 5-4-3-2-1m'), minutes(5, 4, 3, 2, 1), tk('From five down to one'), { duration: 20, pace: 'T' }),
+  fartlekShape('frt-asc-4', 'ladder', tk('Ascending 1-2-3-4m'), minutes(1, 2, 3, 4), tk('Longer every rep'), { duration: 16, pace: '10K' }),
+  fartlekShape('frt-ladder-sec', 'ladder', tk('Ladder 30-60-90-120s'), [[s(30), s(30)], [s(60), s(60)], [s(90), s(60)], [s(120), s(60)]], tk('Short steps up, same float'), { duration: 12, pace: '5K' }),
+  fartlekShape('frt-short-long', 'ladder', tk('Short-long 30s / 2m'), [[s(30), s(30)], [m(2), m(1)]], tk('A sharp 30s, then a long 2m'), { duration: 16, pace: '10K' }),
   fartlekShape('frt-mona', 'named', tk('Mona'), [
     [s(90), s(90)], [s(90), s(90)],
     [s(60), s(60)], [s(60), s(60)], [s(60), s(60)], [s(60), s(60)],
     [s(30), s(30)], [s(30), s(30)], [s(30), s(30)], [s(30), s(30)],
     [s(15), s(15)], [s(15), s(15)], [s(15), s(15)], [s(15), s(15)],
-  ], tk('Steve Moneghetti\'s 20′: 2×90, 4×60, 4×30, 4×15'), { duration: 20, pace: '10K' }),
-  fartlekShape('frt-watson', 'named', tk('Kenyan 1′ on / 1′ off in sets'), [[m(1), m(1)], [m(1), m(1)], [m(1), m(1)], [m(1), m(1)], [m(1), m(3)]], tk('Four pairs and a longer float, as a set'), { duration: 24, pace: '10K' }),
+  ], tk('Steve Moneghetti\'s 20m: 2×90, 4×60, 4×30, 4×15'), { duration: 20, pace: '10K' }),
+  fartlekShape('frt-watson', 'named', tk('Kenyan 1m on / 1m off in sets'), [[m(1), m(1)], [m(1), m(1)], [m(1), m(1)], [m(1), m(1)], [m(1), m(3)]], tk('Four pairs and a longer float, as a set'), { duration: 24, pace: '10K' }),
   {
     id: 'frt-km-on-off',
     type: 'fartlek',
@@ -867,7 +867,7 @@ const FARTLEK: CatalogForm[] = [
     type: 'fartlek',
     group: 'ladder',
     title: tk('Fartlek of three paces'),
-    blurb: tk('2′ at T, 1′ at 10K, 30″ at 5K, float between'),
+    blurb: tk('2m at T, 1m at 10K, 30s at 5K, float between'),
     rows: minutesAxis(FARTLEK_DURATIONS),
     cols: restAxis([s(60), s(90)], 'float', tk('Float')),
     chips: [],
@@ -887,7 +887,7 @@ const FARTLEK: CatalogForm[] = [
 const HILL_CLIMB_LIMIT = 20 * 60;
 
 function climbCap(q: CatalogParams, climb: number): CapReason | null {
-  if (climb > HILL_CLIMB_LIMIT + 1) return { key: 'Beyond Daniels: over {minutes}′ of climbing', params: { minutes: HILL_CLIMB_LIMIT / 60 } };
+  if (climb > HILL_CLIMB_LIMIT + 1) return { key: 'Beyond Daniels: over {minutes}m of climbing', params: { minutes: HILL_CLIMB_LIMIT / 60 } };
   return null;
 }
 
@@ -990,7 +990,7 @@ const HILLS: CatalogForm[] = [
     id: 'hil-pyramid',
     type: 'hills',
     group: 'mid',
-    title: tk('Hill pyramid 30-60-90-60-30″'),
+    title: tk('Hill pyramid 30-60-90-60-30s'),
     blurb: tk('Up the hill longer, then shorter'),
     rows: repsAxis([1, 2, 3], 'sets', tk('Sets')),
     cols: paceAxis(['5K', '10K', 'feel']),

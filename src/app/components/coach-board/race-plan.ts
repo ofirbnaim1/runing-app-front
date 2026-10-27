@@ -1,5 +1,6 @@
 import type { WeekAutofillApplyRun, WeekAutofillBlockedDate } from '../../api/planning-contracts.ts';
-import { t, tn } from '../../i18n/i18n.ts';
+import { t } from '../../i18n/i18n.ts';
+import { formatDurationUnits } from '../../utils/formatters.ts';
 import type { AutofillTarget } from './week-autofill.ts';
 
 // Race-day plan ("תכנון יום תחרות"): for every confirmed race of a standard distance the board suggests a
@@ -237,10 +238,10 @@ export function segmentRanges(segments: readonly RaceSegment[]): string[] {
   });
 }
 
-/** "Slower than the goal by 10 seconds" / "Faster than the goal by 1:05 min": words, never a + or − sign. */
+/** "Slower than the goal by 10s" / "Faster than the goal by 2m5s": words, never a + or − sign. */
 export function describeGoalGap(diffSeconds: number): string {
   const seconds = Math.round(Math.abs(diffSeconds));
-  const amount = seconds < 60 ? tn(seconds, 'One second', '{count} seconds') : t('{time} min', { time: formatDuration(seconds) });
+  const amount = formatDurationUnits(seconds);
   return diffSeconds > 0 ? t('Slower than the goal by {amount}', { amount }) : t('Faster than the goal by {amount}', { amount });
 }
 

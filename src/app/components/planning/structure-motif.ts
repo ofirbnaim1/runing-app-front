@@ -1,6 +1,6 @@
 import { t } from '../../i18n/i18n.ts';
 import { formatDistance, formatDuration } from './workout-step-utils.ts';
-import { formatPaceClock } from '../../utils/formatters.ts';
+import { formatDurationUnits, formatPaceClock } from '../../utils/formatters.ts';
 import { formatStepTypeTitle } from './step-labels.ts';
 import type { StructureSegment } from './builder-structure.ts';
 
@@ -131,7 +131,7 @@ export function layoutStructure(segments: StructureSegment[]): StructureItem[] {
   return items;
 }
 
-/** "2′", "45″", "1:30", "400 m", "1.50 km"; '' for a lap-button or open step. */
+/** "2m", "45s", "90s", "2m30s", "400 m", "1.50 km"; '' for a lap-button or open step. */
 export function compactExtent(segment: StructureSegment): string {
   if (segment.advancementType === 'lap_button_press') return '';
   const value = Number(segment.durationValue);
@@ -140,9 +140,7 @@ export function compactExtent(segment: StructureSegment): string {
     case 'minutes':
     case 'seconds': {
       const seconds = Math.round(segment.durationUnit === 'minutes' ? value * 60 : value);
-      if (seconds % 60 === 0) return `${seconds / 60}′`;
-      if (seconds < 60) return `${seconds}″`;
-      return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+      return formatDurationUnits(seconds);
     }
     case 'meters':
       return value < 1000 ? t('{value} m', { value }) : formatDistance(value);
@@ -166,12 +164,17 @@ function stepMeters(step: StrideStep): number | null {
   return null;
 }
 
-/** One repetition of a set whose every running step (not rest or recovery) is a distance of up to 100 m. */
+/** A set run hard for 30 seconds or less is strides too ("4 × 20s"). */
+export const STRIDE_MAX_SECONDS = 30;
+
+/** One repetition of a set whose every running step (not rest or recovery) is up to 100 m or up to 30 seconds. */
 export function isStrideRepetition(repetition: ReadonlyArray<StrideStep>): boolean {
   const running = repetition.filter((step) => !/^(recover|rest)/.test((step.stepType || '').trim().toLowerCase()));
   return running.length > 0 && running.every((step) => {
     const meters = stepMeters(step);
-    return meters != null && meters <= STRIDE_MAX_METERS;
+    if (meters != null) return meters <= STRIDE_MAX_METERS;
+    const value = Number(step.durationValue);
+    return step.durationUnit === 'seconds' && Number.isFinite(value) && value > 0 && value <= STRIDE_MAX_SECONDS;
   });
 }
 
@@ -181,7 +184,7 @@ export function isStrideRepetition(repetition: ReadonlyArray<StrideStep>): boole
  */
 export function describeSet(repetition: StructureSegment[], repeats: number): string {
   if (isStrideRepetition(repetition)) {
-    const run = repetition.find((segment) => stepMeters(segment) != null) as StructureSegment;
+    const run = (repetition.find((segment) => stepMeters(segment) != null) ?? repetition.find((segment) => !isRestSegment(segment)) ?? repetition[0]) as StructureSegment;
     return t('{count} × {distance} strides', { count: repeats, distance: compactExtent(run) });
   }
   const work = repetition.filter((segment) => !isRestSegment(segment));

@@ -60,7 +60,7 @@ test('a session known by a word keeps its name and code', () => {
 
 test('the plan renames to the new code and files into the type folder; tidy workouts are left out', () => {
   const tempo = template({ name: 'THRS·3×(10m+2m)', workoutType: 'threshold', code: 'THRS·3×(10m+2m)', steps: [repeat(3, [minutes(10, 'vdot_threshold'), minutes(2, '', 'recover')])] });
-  const freeText = template({ name: 'Intervals 1500*5', workoutType: 'intervals', code: 'INT · 5×(1.5K+90″)', folderId: 'old', steps: [repeat(5, [meters(1500, 'vdot_10k'), step({ stepType: 'recover', durationKind: 'time', durationValue: 90, durationUnit: 'seconds' })])] });
+  const freeText = template({ name: 'Intervals 1500*5', workoutType: 'intervals', code: 'INT · 5×(1.5K+90s)', folderId: 'old', steps: [repeat(5, [meters(1500, 'vdot_10k'), step({ stepType: 'recover', durationKind: 'time', durationValue: 90, durationUnit: 'seconds' })])] });
   const michigan = template({ name: 'INTV·MICHIGAN·12.8KM', workoutType: 'intervals', code: 'INTV·MICHIGAN·12.8KM', steps: [minutes(10, 'vdot_threshold')] });
   const tidyCode = 'INTV·5×(1K+2m)@5K·~6.8KM';
   const tidy = template({ name: tidyCode, workoutType: 'intervals', code: tidyCode, folderId: 'f-int', steps: [repeat(5, [meters(1000, 'vdot_5k'), minutes(2, '', 'recover')])] });

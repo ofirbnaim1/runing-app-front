@@ -1,6 +1,7 @@
 // Wording of the Progress screen: period names, "compared with the same point" text, number formats and the
 // athlete's gendered phrasing. Pure (no React), so it runs under `node --test`.
 import { getLang, getLocale, ltr, t, tk } from '../i18n/i18n.ts';
+import { formatDurationUnits } from './formatters.ts';
 import { normalizeGender } from './me.ts';
 import type { PaceKind, PeriodWindow, ProgressPeriod } from './progressPeriods.ts';
 
@@ -151,11 +152,10 @@ export function formatHoursMinutes(seconds: number): string {
   return ltr(`${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}`);
 }
 
-/** A pace difference: "12 sec" under a minute, else "1:05 min". */
+/** A pace difference: "12s" under two minutes, else "2m5s". */
 export function formatPaceGap(seconds: number): string {
   const gap = Math.abs(Math.round(seconds));
-  if (gap < 60) return t('{seconds} sec', { seconds: gap });
-  return t('{time} min', { time: ltr(`${Math.floor(gap / 60)}:${String(gap % 60).padStart(2, '0')}`) });
+  return ltr(formatDurationUnits(gap));
 }
 
 /** A "nice" axis top and three ticks (0, half, top) for a km chart. */

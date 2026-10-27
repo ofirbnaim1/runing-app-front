@@ -151,7 +151,7 @@ test('buildVolume uses months for half a year and a year', () => {
 test('paceKindOf: by the workout name, else easy when most of the time was in zones 1-2', () => {
   assert.equal(paceKindOf({ workoutName: 'ריצה קלה', hrZoneSeconds: null }), 'easy');
   assert.equal(paceKindOf({ workoutName: 'ריצה ארוכה', hrZoneSeconds: null }), 'long');
-  assert.equal(paceKindOf({ workoutName: 'טמפו 20 דק׳', hrZoneSeconds: null }), 'threshold');
+  assert.equal(paceKindOf({ workoutName: 'טמפו 20m', hrZoneSeconds: null }), 'threshold');
   assert.equal(paceKindOf({ workoutName: 'אינטרוולים 5×1K', hrZoneSeconds: [600, 600, 0, 0, 0] }), null);
   assert.equal(paceKindOf({ workoutName: '', hrZoneSeconds: [600, 1200, 300, 0, 0] }), 'easy');
   assert.equal(paceKindOf({ workoutName: '', hrZoneSeconds: [0, 600, 600, 600, 0] }), null);

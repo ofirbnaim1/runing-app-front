@@ -177,8 +177,8 @@ export function buildReviewSentence(blocks: ReadonlyArray<StepBlock>, pillars: R
     const where = dev === 0
       ? t('The main segment at {pace}, inside the target range.', { pace })
       : dev < 0
-        ? t('The main segment at {pace}, {seconds}″ faster than the target range.', { pace, seconds: Math.abs(dev) })
-        : t('The main segment at {pace}, {seconds}″ slower than the target range.', { pace, seconds: dev });
+        ? t('The main segment at {pace}, {seconds}s faster than the target range.', { pace, seconds: Math.abs(dev) })
+        : t('The main segment at {pace}, {seconds}s slower than the target range.', { pace, seconds: dev });
     return `${where}${tail}`;
   }
   const easy = blocks.filter((block) => block.oneSided && block.status !== 'not_run');
@@ -295,7 +295,7 @@ export function buildInsights(context: InsightContext): ReviewInsights {
   // Improve: fast start.
   const first = judged[0];
   if (judged.length >= 2 && first.repNumber === 1 && (first.deviation as number) <= -3) {
-    improve.push({ id: 'fast_start', side: 'improve', title: t('Fast start:'), text: t('rep 1 was {seconds}″ faster than the range.', { seconds: Math.abs(Math.round(first.deviation as number)) }) });
+    improve.push({ id: 'fast_start', side: 'improve', title: t('Fast start:'), text: t('rep 1 was {seconds}s faster than the range.', { seconds: Math.abs(Math.round(first.deviation as number)) }) });
   }
   // Improve: fade in one of the last two reps.
   if (judged.length >= 3) {
@@ -305,7 +305,7 @@ export function buildInsights(context: InsightContext): ReviewInsights {
       const span = spanOf(spans, worst.stepIndex);
       const max = span && points.length ? maxInWindow(points, span) : null;
       const zone = zoneOfHr(max, zones);
-      const base = t('rep {number} was {seconds}″ slow', { number: worst.repNumber ?? '', seconds: Math.round(worst.deviation as number) });
+      const base = t('rep {number} was {seconds}s slow', { number: worst.repNumber ?? '', seconds: Math.round(worst.deviation as number) });
       const hrPart = max != null && zone != null && zone >= 5 ? t(', and the heart rate reached zone 5 ({bpm}).', { bpm: Math.round(max) }) : '.';
       improve.push({ id: 'fade', side: 'improve', title: t('Fading at the end:'), text: `${base}${hrPart}` });
     }
@@ -314,7 +314,7 @@ export function buildInsights(context: InsightContext): ReviewInsights {
   const easyFast = blocks.filter((block) => block.oneSided && finite(block.deviation) && (block.deviation as number) < -DEVIATION_CLOSE_SECONDS)
     .sort((a, b) => (a.deviation as number) - (b.deviation as number))[0];
   if (easyFast) {
-    improve.push({ id: 'easy_too_fast', side: 'improve', title: t('Easy run too fast:'), text: t('{seconds}″ faster than the easy range.', { seconds: Math.abs(Math.round(easyFast.deviation as number)) }) });
+    improve.push({ id: 'easy_too_fast', side: 'improve', title: t('Easy run too fast:'), text: t('{seconds}s faster than the easy range.', { seconds: Math.abs(Math.round(easyFast.deviation as number)) }) });
   }
   // Recovery HR (stream needed): the HR each recovery ended on. Only recoveries followed by a rep count: a last
   // recovery cut short when the run ended says nothing about readiness for the next rep.
@@ -386,7 +386,7 @@ export function buildInsights(context: InsightContext): ReviewInsights {
   }
   // Good: high consistency.
   if (finite(spread) && spread <= 2 && work.length >= 2) {
-    good.push({ id: 'high_consistency', side: 'good', title: t('High consistency:'), text: t('a spread of only ±{seconds}″ between the reps.', { seconds: spread }) });
+    good.push({ id: 'high_consistency', side: 'good', title: t('High consistency:'), text: t('a spread of only ±{seconds}s between the reps.', { seconds: spread }) });
   }
   // Good: full completion (every work step run and the distance within 3%).
   const { plannedKm, actualKm } = context;

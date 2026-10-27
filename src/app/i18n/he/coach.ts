@@ -54,7 +54,7 @@ export const coachHe: Dictionary = {
   "Open": "פתיחה",
   "Marked handled: {name} · {label}": "סומן כטופל: {name} · {label}",
   "Just now": "הרגע",
-  "{count} min ago": "לפני {count} דק'",
+  "{count} min ago": "לפני {count}m",
   "{count} h ago": "לפני {count} שעות",
   "partly done": "בוצע חלקית",
   "missed": "לא בוצע",

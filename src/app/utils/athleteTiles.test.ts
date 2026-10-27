@@ -64,8 +64,8 @@ test('ring: no target is dashed, a paused athlete and a taper week never alarm',
 test('ring: minutes target for beginners and run-walk', () => {
   const minutes = ring({ weekDistanceKm: 8, weekDurationMinutes: 60, targetUnit: 'minutes', weeklyTargetMinutes: 150, plannedWeekMinutes: 150, plannedToDateMinutes: 60 });
   assert.equal(minutes.unit, 'minutes');
-  assert.equal(minutes.valueText, '60′');
-  assert.equal(minutes.targetText, '/ 150 min');
+  assert.equal(minutes.valueText, '60m');
+  assert.equal(minutes.targetText, '/ 150m');
   assert.equal(minutes.progress, 0.4);
   assert.equal(minutes.tone, 'track');
 });

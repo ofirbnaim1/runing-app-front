@@ -48,7 +48,7 @@ test('explorer: type folders first in type order, my folders A–Z; nested folde
 test('explorer: workouts filed nowhere open by type, in the coach type folder or an automatic one', () => {
   const folders = [folder('f2', 'Tempo'), folder('f1', 'Track')];
   const templates = [
-    { folderId: '', name: 'Tempo 20', code: 'TMPO · 20′@T' },
+    { folderId: '', name: 'Tempo 20', code: 'TMPO · 20m@T' },
     { folderId: 'deleted', name: 'Hills 8×200', code: 'HILL · 8×200m' },
     { folderId: '', name: 'Hills 10×200', code: 'HILL · 10×200m' },
     { folderId: 'f1', name: 'Track 400s' },
@@ -66,9 +66,9 @@ test('recipe card: warm-up and cool-down lines, one main block per set with anch
   const card = recipeCard(intervals());
   assert.equal(plain(card.warmup), '2.00 km easy');
   assert.equal(plain(card.cooldown), '2.00 km easy');
-  assert.deepEqual(card.mains, [{ repeats: 8, extent: '800 m', anchor: 'I', rest: '1:30' }]);
+  assert.deepEqual(card.mains, [{ repeats: 8, extent: '800 m', anchor: 'I', rest: '90s' }]);
   const tempo = recipeCard([step({ stepType: 'run', durationValue: 6, durationUnit: 'km', plannedNotes: 'vdot_threshold+5s' })]);
-  assert.deepEqual(tempo.mains, [{ repeats: null, extent: tempo.mains[0].extent, anchor: 'T +5″', rest: '' }]);
+  assert.deepEqual(tempo.mains, [{ repeats: null, extent: tempo.mains[0].extent, anchor: 'T +5s', rest: '' }]);
 });
 
 // Warm-up, then 4 × 100 m strides, then the real main set 11 × 200 m.
@@ -138,7 +138,7 @@ test('main part with several sets: one set each, a rest between sets is not a se
   assert.deepEqual(sets.map((set) => [set.reps, set.anchor, Boolean(set.rest)]), [[2, 'M', true], [4, 'I', true], [1, 'T', false]]);
   assert.equal(recipeCard(steps).mains.length, 3);
   assert.equal(recipeCard(steps).strides.length, 1);
-  assert.deepEqual(['I', 'T +5″', 'M', 'HM', '10K', 'R', 'E', '3:50', '⁦R⁩'].map(paceTone), ['i', 't', 'm', 'm', 'k', 'r', 'e', 'x', 'r']);
+  assert.deepEqual(['I', 'T +5s', 'M', 'HM', '10K', 'R', 'E', '3:50', '⁦R⁩'].map(paceTone), ['i', 't', 'm', 'm', 'k', 'r', 'e', 'x', 'r']);
 });
 
 test('✎ with several sets: each set has its own fields, pace and badge; strides stay as they are', () => {
@@ -179,8 +179,8 @@ test('✎ with several sets: each set has its own fields, pace and badge; stride
   assert.equal(adjusted[4].durationValue, 4);
   assert.equal(adjusted[5].durationValue, 8);
   assert.equal(adjusted[5].plannedNotes, 'vdot_threshold');
-  assert.equal(plain(describeAdjustment(shape, fields)), 'set 2: 3×400 m · +5″ · rest after set 2: 4′ · set 3: 8′');
-  assert.equal(adjustedName('Mix 2×1K + 4×400 + 10′', shape, fields), 'Mix 2×1K + 3×400 + 8′');
+  assert.equal(plain(describeAdjustment(shape, fields)), 'set 2: 3×400 m · +5s · rest after set 2: 4m · set 3: 8m');
+  assert.equal(adjustedName('Mix 2×1K + 4×400 + 10m', shape, fields), 'Mix 2×1K + 3×400 + 8m');
 });
 
 test('last use: the latest day per Library workout and its athletes; cancelled left out; sorts', () => {
@@ -232,11 +232,11 @@ test('✎: shape of the workout, typed pace, validation, and the athlete copy (L
   assert.deepEqual(shape.warmup, { value: 2, unit: 'km' });
 
   assert.equal(parsePaceInput('+5', 208), 5);
-  assert.equal(parsePaceInput('-10″', 208), -10);
+  assert.equal(parsePaceInput('-10s', 208), -10);
   assert.equal(parsePaceInput('3:33', 208), 5);
   assert.equal(parsePaceInput('3:33', null), null);
   assert.equal(parsePaceInput('fast', 208), null);
-  assert.equal(formatPaceField(5, 208), '+5″ (3:33)');
+  assert.equal(formatPaceField(5, 208), '+5s (3:33)');
 
   const base = baseFields(shape);
   const withSet = (change: object) => ({ ...base, sets: [{ ...base.sets[0], repeats: 6, paceOffset: 5, ...change }] });
@@ -255,7 +255,7 @@ test('✎: shape of the workout, typed pace, validation, and the athlete copy (L
   assert.equal(steps[1].repeatCount, 8);
   assert.equal(steps[1].children[0].plannedNotes, 'vdot_interval');
 
-  assert.equal(describeAdjustment(shape, fields), '6×800 m · +5″');
+  assert.equal(describeAdjustment(shape, fields), '6×800 m · +5s');
   assert.equal(adjustedName('Intervals 8×800', shape, fields), 'Intervals 6×800');
   assert.equal(adjustedName('Track session', shape, fields), 'Track session');
 });
@@ -275,7 +275,7 @@ test('adjusted name: a changed distance or time is renamed too', () => {
   const farther = baseFields(reps);
   farther.sets[0].rep = 1600;
   assert.equal(adjustedName('Intervals 5×1500', reps, farther), 'Intervals 5×1600');
-  assert.equal(adjustedName('INT 5×(1.5K+90″)', reps, farther), 'INT 5×(1.6K+90″)');
+  assert.equal(adjustedName('INT 5×(1.5K+90s)', reps, farther), 'INT 5×(1.6K+90s)');
 });
 
 test('day check: a hard day next to another hard day or the long run warns; easy days pass', () => {
@@ -376,7 +376,7 @@ test('✎ "Add a set": 4×800 then 4×300 with a rest between, the Library worko
   assert.match(adjustedName('Intervals 4×800', shape, fields), /^Intervals 4×800 \+ 4×300 m$/);
 });
 
-test('✎ "Add a set" with no rest in the workout starts the new set after 3′', () => {
+test('✎ "Add a set" with no rest in the workout starts the new set after 3m', () => {
   const steps = [step({ stepType: 'run', durationKind: 'time', durationValue: 20, durationUnit: 'minutes', plannedNotes: 'vdot_threshold' })];
   const grown = withSets(steps, 2);
   assert.deepEqual(grown.map((item) => [item.stepType, item.durationValue, item.durationUnit]), [['run', 20, 'minutes'], ['recover', 3, 'minutes'], ['run', 20, 'minutes']]);

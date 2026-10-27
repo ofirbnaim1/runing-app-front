@@ -396,8 +396,8 @@ export function buildReferenceSentences(
       const base = pace.value === 0
         ? (withDate ? t('At the same pace as the run of {date}', { date }) : t('At the same pace as the reference run'))
         : pace.value < 0
-          ? (withDate ? t('Faster by {seconds} sec per km than the run of {date}', { seconds: secs, date }) : t('Faster by {seconds} sec per km than the reference run', { seconds: secs }))
-          : (withDate ? t('Slower by {seconds} sec per km than the run of {date}', { seconds: secs, date }) : t('Slower by {seconds} sec per km than the reference run', { seconds: secs }));
+          ? (withDate ? t('Faster by {seconds}s per km than the run of {date}', { seconds: secs, date }) : t('Faster by {seconds}s per km than the reference run', { seconds: secs }))
+          : (withDate ? t('Slower by {seconds}s per km than the run of {date}', { seconds: secs, date }) : t('Slower by {seconds}s per km than the reference run', { seconds: secs }));
       text = base;
       if (hr) {
         text += hr.value === 0

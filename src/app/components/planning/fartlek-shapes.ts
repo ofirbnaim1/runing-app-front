@@ -2,6 +2,7 @@
 // builds with chips, its round summary and the whole rounds the matrix offers, and the pattern of a fartlek already
 // built ("שמור כצורה"). Pure, no React.
 
+import { formatDurationUnits } from '../../utils/formatters.ts';
 import type { WorkoutStep } from '../../api/planning-contracts.ts';
 import { clubShapeRounds } from './workout-catalog-quality.ts';
 
@@ -14,21 +15,17 @@ export const SHAPE_MAX_PART = 30 * 60;
 /** The lengths a part picks from, before "אחר". */
 export const SHAPE_PART_SECONDS = [15, 30, 45, 60, 90, 120, 180, 240, 300];
 
-/** 30″, 3′, 1′30″. */
+/** 30s, 3m, 90s, 2m30s. */
 export function partText(seconds: number): string {
-  const whole = Math.max(0, Math.round(seconds));
-  const minutes = Math.floor(whole / 60);
-  const rest = whole % 60;
-  if (minutes === 0) return `${rest}″`;
-  return rest ? `${minutes}′${rest}″` : `${minutes}′`;
+  return formatDurationUnits(Math.max(0, Math.round(seconds)));
 }
 
-/** The pattern as the coach types it: "3′/1′ · 2′/1′ · 30″". A part with no float has no "/". */
+/** The pattern as the coach types it: "3m/1m · 2m/1m · 30s". A part with no float has no "/". */
 export function patternText(segments: ReadonlyArray<ShapeSegment>): string {
   return segments.map((one) => (one.floatSeconds > 0 ? `${partText(one.fastSeconds)}/${partText(one.floatSeconds)}` : partText(one.fastSeconds))).join(' · ');
 }
 
-/** One length: 3′, 3', 3, 1.5′, 1′30″, 90″, 90s, 1:30. A bare number up to 30 is minutes, above it seconds. */
+/** One length: 3m, 3', 3, 1.5m, 2m30s, 90s, 1:30 (and the old ′ ″ forms). A bare number up to 30 is minutes, above it seconds. */
 export function parsePart(text: string): number | null {
   const value = text.trim().toLowerCase().replace(/\s+/g, '');
   if (!value) return null;

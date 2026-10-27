@@ -137,7 +137,7 @@ export function blockMark(block: StepBlock): BlockMark {
   const rounded = Math.round(block.deviation);
   if (rounded === 0) return quiet ? null : { glyph: '✓', tone: 'good' };
   const up = block.targetUnit === 'pace' ? rounded < 0 : rounded > 0;
-  const unit = block.targetUnit === 'pace' ? '″' : '';
+  const unit = block.targetUnit === 'pace' ? 's' : '';
   return { glyph: `${up ? '▲' : '▼'}${Math.abs(rounded)}${unit}`, tone: direction ?? 'partial' };
 }
 
@@ -200,8 +200,8 @@ export function describeBlockResult(block: StepBlock, compact = false): string {
     if (compact) return rounded > 0 ? t('HR above by {count}', { count: rounded }) : t('HR below by {count}', { count: Math.abs(rounded) });
     return rounded > 0 ? t('HR above the target by {count}', { count: rounded }) : t('HR below the target by {count}', { count: Math.abs(rounded) });
   }
-  if (compact) return rounded < 0 ? t('Faster by {seconds}″', { seconds: Math.abs(rounded) }) : t('Slower by {seconds}″', { seconds: rounded });
-  return rounded < 0 ? t('Faster than the target by {seconds}″', { seconds: Math.abs(rounded) }) : t('Slower than the target by {seconds}″', { seconds: rounded });
+  if (compact) return rounded < 0 ? t('Faster by {seconds}s', { seconds: Math.abs(rounded) }) : t('Slower by {seconds}s', { seconds: rounded });
+  return rounded < 0 ? t('Faster than the target by {seconds}s', { seconds: Math.abs(rounded) }) : t('Slower than the target by {seconds}s', { seconds: rounded });
 }
 
 type LabelTone = 'good' | 'fast' | 'slow' | 'partial' | 'bad' | 'neutral';

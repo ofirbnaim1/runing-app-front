@@ -184,7 +184,7 @@ test('the reference sentence says faster/slower and the heart-rate difference in
   ]), 'b');
   const [sentence] = buildReferenceSentences(rows, 'b', '08.10', { a: '15.10' });
   assert.equal(sentence.activityId, 'a');
-  assert.match(sentence.text, /Faster by 6 sec per km than the run of 08\.10/);
+  assert.match(sentence.text, /Faster by 6s per km than the run of 08\.10/);
   assert.match(sentence.text, /lower by 3/);
   assert.ok(sentence.text.endsWith('.'));
 });
@@ -194,7 +194,7 @@ test('the reference sentence handles slower, equal and missing data without inve
     item('a', '2026-10-15', 10, 3100, 150),
     item('b', '2026-10-08', 10, 3000, 150),
   ]), 'b');
-  assert.match(buildReferenceSentences(slow, 'b', '08.10')[0].text, /Slower by 10 sec per km.*same heart rate/);
+  assert.match(buildReferenceSentences(slow, 'b', '08.10')[0].text, /Slower by 10s per km.*same heart rate/);
   const noData = buildReferenceMetricRows(buildCompareMetricRows([
     item('a', '2026-10-15', 0, 0, 0),
     item('b', '2026-10-08', 10, 3000, 150),

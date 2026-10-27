@@ -108,9 +108,9 @@ function readSize(token: string): string | null {
   const size = match[2] === 'K'
     ? t('{n} km', { n })
     : match[2] === 'm'
-      ? t('{n} min', { n })
+      ? t('{n}m', { n })
       : match[2] === 's'
-        ? t('{n} sec', { n })
+        ? t('{n}s', { n })
         : t('{n} m', { n });
   if (match[3] === 'W') return `${size} ${t('walking')}`;
   if (match[3] === 'S') return `${size} ${t('standing')}`;

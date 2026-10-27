@@ -4,7 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 import type { ResolvedWorkoutStep } from '../../api/planning-contracts.ts';
-import { buildStepChapters } from './scheduled-step-rows.ts';
+import { buildStepChapters, findMainPartPace } from './scheduled-step-rows.ts';
 import { buildStructureSegments } from './builder-structure.ts';
 
 const step = (o: Partial<ResolvedWorkoutStep> & { stepKey: string; stepType: string }): ResolvedWorkoutStep => ({
@@ -75,10 +75,46 @@ test('the step list renders chapters, linked lines and the hint', async () => {
     assert.equal((html.match(/class="g-step-line"/g) ?? []).length, 6);
     assert.equal((html.match(/data-linked="true"/g) ?? []).length, 1);
     assert.match(html, /4:20/);
-    assert.match(html, /Tap a line/);
+    assert.match(html, /Tap a block in the chart or a line/);
     const still = renderToStaticMarkup(createElement(ScheduledStepList, { steps: fartlek }));
     assert.match(still, /disabled/);
   } finally {
     await server.close();
   }
+});
+
+test('the ring is the average pace of the whole main part, rests left out', () => {
+  const intervals = [
+    step({ stepKey: 'w', stepType: 'warmup', durationValue: 20, resolvedPaceSecondsPerKm: 340 }),
+    step({ stepKey: 'i', stepType: 'repeat', repeatCount: 5, children: [
+      step({ stepKey: 'i1', stepType: 'run', durationKind: 'distance', durationValue: 1500, durationUnit: 'meters', plannedNotes: '4:00', effortLabel: 'I', resolvedPaceSecondsPerKm: 240 }),
+      step({ stepKey: 'i2', stepType: 'recover', durationValue: 90, durationUnit: 'seconds', resolvedPaceSecondsPerKm: 600 }),
+    ] }),
+    step({ stepKey: 'c', stepType: 'cooldown', durationValue: 10, resolvedPaceSecondsPerKm: 345 }),
+  ];
+  const ring = findMainPartPace(intervals);
+  assert.equal(ring?.paceSecondsPerKm, 240);
+  assert.equal(ring?.seconds, 5 * 360);
+  assert.equal(ring?.label, 'I');
+
+  // A progression: the average of all its steps, weighted by time.
+  const progression = findMainPartPace([
+    step({ stepKey: 'p1', stepType: 'run', durationKind: 'distance', durationValue: 2, durationUnit: 'km', plannedNotes: '4:30', resolvedPaceSecondsPerKm: 270 }),
+    step({ stepKey: 'p2', stepType: 'run', durationKind: 'distance', durationValue: 2, durationUnit: 'km', plannedNotes: '4:10', resolvedPaceSecondsPerKm: 250 }),
+  ]);
+  assert.equal(progression?.paceSecondsPerKm, 260);
+});
+
+test('an easy run with timed strides has no ring, and 20s strides are never the main part', () => {
+  const easyWithStrides = [
+    step({ stepKey: 'r', stepType: 'run', durationValue: 30, resolvedPaceSecondsPerKm: 278 }),
+    step({ stepKey: 's', stepType: 'repeat', repeatCount: 4, children: [
+      step({ stepKey: 's1', stepType: 'run', durationValue: 20, durationUnit: 'seconds', plannedNotes: '4:38', resolvedPaceSecondsPerKm: 278 }),
+      step({ stepKey: 's2', stepType: 'recover', durationValue: 90, durationUnit: 'seconds', resolvedPaceSecondsPerKm: 600 }),
+    ] }),
+  ];
+  assert.equal(findMainPartPace(easyWithStrides), null);
+  const strides = buildStepChapters(easyWithStrides).find((chapter) => chapter.key === 's');
+  assert.equal(strides?.main, false);
+  assert.equal(strides?.title, 'Strides');
 });

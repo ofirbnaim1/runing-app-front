@@ -1,6 +1,6 @@
 import { ltr, t, tk } from '../i18n/i18n.ts';
 import type { WorkoutStepGroupDto } from '../api/contracts';
-import { formatPace, formatPaceRange } from './formatters.ts';
+import { formatDurationUnits, formatPace, formatPaceRange } from './formatters.ts';
 
 export function normalizeWorkoutStepType(intensity: string) {
   switch ((intensity || '').trim().toLowerCase()) {
@@ -29,11 +29,7 @@ export function formatWorkoutSplit(group: WorkoutStepGroupDto) {
       return '—';
     }
 
-    if (totalSeconds % 60 === 0) {
-      return `${totalSeconds / 60} ${t('min')}`;
-    }
-
-    return t('{seconds} sec', { seconds: totalSeconds });
+    return formatDurationUnits(totalSeconds);
   }
 
   if (durationType === 'distance') {

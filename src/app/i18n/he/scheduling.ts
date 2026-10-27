@@ -74,7 +74,7 @@ export const schedulingHe: Dictionary = {
   'More scheduling options…': 'אפשרויות תזמון נוספות…',
   'Set': 'סט',
   '{count} × {distance} strides': '{count} × {distance} strides',
-  'Pace per kilometre. Tap a line to find it in the chart.': 'הקצב לק"מ. הקישו על שורה כדי למצוא אותה בגרף.',
+  'Pace per kilometre. Tap a block in the chart or a line to see its details.': 'הקצב לק"מ. הקשה על מקטע בגרף או על שורה מציגה את הפירוט.',
   '{count} time': { one: 'פעם אחת', two: 'פעמיים', other: '{count} פעמים' },
   '{count} times': { one: 'פעם אחת', two: 'פעמיים', other: '{count} פעמים' },
 };
