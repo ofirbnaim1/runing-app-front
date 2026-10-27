@@ -20,6 +20,26 @@ export function readPushEnvironment() {
   };
 }
 
+// Turning notifications off in You is remembered on this device, so the app never re-subscribes it by itself.
+const optOutKey = "rc.pushOff";
+
+export function pushTurnedOffHere(): boolean {
+  try {
+    return localStorage.getItem(optOutKey) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function rememberPushTurnedOff(off: boolean) {
+  try {
+    if (off) localStorage.setItem(optOutKey, "1");
+    else localStorage.removeItem(optOutKey);
+  } catch {
+    // Private mode: nothing to remember.
+  }
+}
+
 /** Push can work in this browser at all (an iPhone needs the home-screen app). */
 export function canUsePush(env: ReturnType<typeof readPushEnvironment>): boolean {
   return env.hasServiceWorker && env.hasPushManager && env.hasNotification && !(env.isIos && !env.isStandalone);
@@ -46,6 +66,7 @@ export async function subscribeThisDevice(publicKey: string): Promise<void> {
   if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
     throw new Error(t('Something went wrong. Please try again.'));
   }
+  rememberPushTurnedOff(false);
   await savePushSubscription({
     endpoint: json.endpoint,
     keys: { p256dh: json.keys.p256dh, auth: json.keys.auth },

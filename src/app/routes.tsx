@@ -98,7 +98,7 @@ function AppShell({ children, showBottomNav = true }: { children: React.ReactNod
         </div>
       </ShellTopbarSlotProvider>
       {showBottomNav ? <BottomNav messagesBadge={unreadMessages} /> : null}
-      {showBottomNav && isAthleteNav ? <NotificationsPrompt /> : null}
+      {showBottomNav ? <NotificationsPrompt /> : null}
     </div>
   );
 }

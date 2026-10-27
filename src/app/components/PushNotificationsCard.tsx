@@ -20,7 +20,7 @@ import {
 } from '../utils/pushPreferences';
 import type { NotificationPreferencesDto } from '../api/contracts';
 import { resolvePushSupportState, type PushSupportState } from '../utils/pushSupport';
-import { canUsePush, currentPushSubscription, readPushEnvironment, subscribeThisDevice } from '../utils/pushDevice';
+import { canUsePush, currentPushSubscription, readPushEnvironment, rememberPushTurnedOff, subscribeThisDevice } from '../utils/pushDevice';
 
 // Settings card (coach and athlete): turn Web Push on for this phone/browser and choose what to be told about.
 
@@ -233,6 +233,7 @@ export function PushNotificationsCard({ audience, collapsible = false, defaultOp
         await subscription.unsubscribe();
         await deletePushSubscription(endpoint);
       }
+      rememberPushTurnedOff(true);
       setSubscribed(false);
       setMessage(t('Notifications are off for this device.'));
     });

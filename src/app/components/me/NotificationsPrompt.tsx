@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BottomSheet } from '../glass';
 import { fetchPushConfig } from '../../api/notifications';
 import { toApiError } from '../../api/client';
-import { canUsePush, currentPushSubscription, readPushEnvironment, subscribeThisDevice } from '../../utils/pushDevice';
+import { canUsePush, currentPushSubscription, pushTurnedOffHere, readPushEnvironment, subscribeThisDevice } from '../../utils/pushDevice';
 import { useSession } from '../../session-provider';
 import { t } from '../../i18n/i18n.ts';
 
@@ -29,22 +29,23 @@ function snooze(userKey: string) {
 }
 
 /**
- * Notifications are on by default for athletes. The browser only lets a tap turn them on, so a signed-in athlete
- * without a subscription on this device gets one short sheet (after the gender question). If the browser already
- * allowed notifications, the device is subscribed silently. "Not now" hides it until tomorrow; turning them off
- * is done in You.
+ * Notifications are on by default for athletes and coaches. The browser only lets a tap turn them on, so a signed-in
+ * person without a subscription on this device (a new phone, or the app opened from its new address) gets one short
+ * sheet. If the browser already allowed notifications, the device is subscribed silently. "Not now" hides it until
+ * tomorrow; turning them off is done in You and is remembered on the device.
  */
 export function NotificationsPrompt() {
   const { authContext } = useSession();
   const userKey = authContext?.user?.email?.trim().toLowerCase() || '';
   const isAthlete = (authContext?.role || '').trim().toLowerCase() === 'athlete';
+  const signedIn = Boolean(authContext?.role);
   const [open, setOpen] = useState(false);
   const [publicKey, setPublicKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!isAthlete || !userKey || checkedFor === userKey) return undefined;
+    if (!signedIn || !userKey || checkedFor === userKey || pushTurnedOffHere()) return undefined;
     const env = readPushEnvironment();
     if (!canUsePush(env) || env.permission === 'denied') return undefined;
     if (env.permission === 'default' && snoozedToday(userKey)) return undefined;
@@ -67,7 +68,7 @@ export function NotificationsPrompt() {
     return () => {
       alive = false;
     };
-  }, [isAthlete, userKey]);
+  }, [signedIn, userKey]);
 
   const later = () => {
     snooze(userKey);
@@ -89,14 +90,16 @@ export function NotificationsPrompt() {
     }
   };
 
-  if (!isAthlete) return null;
+  if (!signedIn) return null;
   return (
     <BottomSheet
       open={open}
       onOpenChange={(next) => { if (!next && !busy) later(); }}
       size="sm"
-      title={t('Notifications from your coach')}
-      description={t("We'll let you know when your coach adds a workout. You can turn this off any time in You.")}
+      title={isAthlete ? t('Notifications from your coach') : t('Notifications about your athletes')}
+      description={isAthlete
+        ? t("We'll let you know when your coach adds a workout. You can turn this off any time in You.")
+        : t("We'll let you know when an athlete finishes a workout or sends a message. You can turn this off any time in You.")}
       data-testid="notifications-prompt"
       footer={(
         <>
