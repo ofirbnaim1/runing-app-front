@@ -127,7 +127,6 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
   const liveCode = source ? (blocks ? blocksCode(source.type, blocks) : source.title) : '';
   const changed = Boolean(source && blocks && liveCode !== startCode);
   const code = source && !changed && !source.blank ? source.title : liveCode;
-  const cls = source ? classifyWorkout(source.type, steps, code) : null;
 
   const save = (): Promise<WorkoutTemplate | null> => {
     if (!source || !blocks) return Promise.resolve(source?.template ?? null);
@@ -289,15 +288,10 @@ export function LibraryRailBrowser({ templates, folders, phone, onSave, onAssign
         </div>
       )}
       {source.notes ? <p className="g-rl-notes">{source.notes}</p> : null}
-      {/* Pinned to the bottom: the live code, where it is filed, and the actions. */}
+      {/* Pinned to the bottom: the live code (no Hebrew line under it) and the actions. */}
       <div className="g-rl-foot" data-testid="lr-foot">
         <div className="g-rl-pane-head">
           <h2 className="g-rl-code" dir="ltr" data-testid="lr-code">{source.blank && !blocks ? source.title : code}</h2>
-          <p className="g-rl-place">
-            {cls ? filedPlace(cls) : ''}
-            {' · '}
-            {source.blank ? t('From scratch') : source.template && !changed ? t('Saved in the library') : t('Template')}
-          </p>
         </div>
         {savedNote ? (
           <p className="g-rl-saved" role="status" data-testid="lr-saved">{t('✓ Saved in the library by itself · {place} · the original is unchanged', { place: savedNote })}</p>
