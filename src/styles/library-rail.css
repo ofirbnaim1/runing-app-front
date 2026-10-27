@@ -202,7 +202,9 @@
   }
   .g-rl-col-pane > .g-rl-pane { min-height: 100%; }
   .g-rl-col-pane { padding-bottom: 12px; }
-  .g-rl-sheet-body { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  /* Phone: the footer runs edge to edge on the sheet floor, nothing shows under it. */
+  .g-rl-sheet-body { padding-bottom: 0; }
+  .g-rl-sheet .g-rl-foot { margin-inline: -16px; padding-inline: 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px)); border-width: 1px 0 0; border-radius: var(--g-r-lg) var(--g-r-lg) 0 0; background: var(--g-bg); }
   .g-rl-sheet-body > .g-rl-pane { min-height: 100%; }
 
   /* A picked filter chip is lit. */
