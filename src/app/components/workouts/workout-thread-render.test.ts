@@ -22,7 +22,7 @@ test('thread bubbles are WhatsApp-style: clock inside, other side named, own unn
     assert.match(theirs, /Dan Coach/);
     assert.match(theirs, /Coach<\/span>/);
     assert.match(theirs, /g-bubble-theirs/);
-    assert.match(theirs, /rounded-es-\[6px\]/);
+    assert.match(theirs, /rounded-ee-\[6px\]/);
     assert.match(theirs, />\d{2}:\d{2}<\/time>/);
     // An athlete's view hides the name (the header names the coach).
     assert.doesNotMatch(render(ui.CommentBubble, { message: base, showAuthor: true, showName: false, now: NOW }), /Dan Coach/);

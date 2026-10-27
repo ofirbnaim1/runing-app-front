@@ -171,7 +171,7 @@ export function CommentBubble({
   const named = !mine && (showName ?? showAuthor);
   return (
     <li
-      className={cn('flex min-w-0 max-w-[85%] flex-col gap-1 sm:max-w-[72%]', mine ? 'self-end' : 'self-start', showAuthor && 'mt-1.5')}
+      className={cn('flex min-w-0 max-w-[85%] flex-col gap-1 sm:max-w-[72%]', mine ? 'self-start' : 'self-end', showAuthor && 'mt-1.5')}
       data-testid="comment-bubble"
       data-author-role={message.authorRole}
       data-mine={mine ? 'true' : 'false'}
@@ -180,7 +180,7 @@ export function CommentBubble({
         className={cn(
           'g-bubble flex min-w-0 flex-col gap-0.5 rounded-[18px] px-3 pb-1.5 pt-2',
           mine ? 'g-bubble-mine' : 'g-bubble-theirs',
-          endsGroup && (mine ? 'rounded-ee-[6px]' : 'rounded-es-[6px]'),
+          endsGroup && (mine ? 'rounded-es-[6px]' : 'rounded-ee-[6px]'),
           sending && 'opacity-70',
           failed && 'ring-2 ring-missed',
           hasImage && 'p-1.5',
