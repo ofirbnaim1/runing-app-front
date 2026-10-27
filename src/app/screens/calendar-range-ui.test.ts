@@ -35,19 +35,20 @@ test('one screen, three views: a "week | month | list" switch, no legend, no wee
   assert.doesNotMatch(calendar, /<WeekSummary|<TrainingCalendarGrid|<CalendarWeekList/);
 });
 
-test('the month is a milky card per week: type chips only, km in the header, a flag on race days', () => {
+test('the month (W2) is one calendar: day number + a dot per workout, the selected day listed under it', () => {
   const month = read('src/app/components/training-calendar/WorkoutsMonth.tsx');
-  assert.match(month, /getMonthDayCell\(day\)/);
-  assert.match(month, /className=\{cn\('g-wcard', isCurrent && 'g-wcard-now'\)\}/);
-  assert.match(month, /className="g-wd-chip"/);
-  // The chip alone carries the day: no km and no status circles in the cell.
-  assert.doesNotMatch(month, /g-wd-km|g-wd-nodes/);
-  assert.match(month, /className="g-wcard-row"/);
+  assert.match(month, /getMonthDayDots\(day\)/);
+  assert.match(month, /className="g-mcal"/);
+  assert.match(month, /className="g-mc-dots"/);
+  // Never text in a cell (cut at 100% zoom): no type chip, no km, no "Rest" label, no per-week header.
+  assert.doesNotMatch(month, /g-wd-chip|g-wd-rest|g-wcard-row|g-wcard-bar|KIND_SHORT/);
   assert.match(month, /event\.type === 'race'/);
+  // The day heading carries the Hebrew count ("2 אימונים") and the day's km.
+  assert.match(month, /formatDayCount\(day\?\.entries\.length \?\? 0\)/);
+  assert.match(month, /className="g-mday-km"/);
   assert.match(month, /t\('Same day you also ran'\)/);
-  assert.doesNotMatch(month, /<StatusNode kind=\{cell\.node\} size="sm" \/>/);
-  assert.doesNotMatch(month, /StatusChip|ToneBadge|g-chip/);
-  assert.doesNotMatch(read('src/app/screens/TrainingCalendar.tsx'), /CalendarEventsPanel/);
+  assert.doesNotMatch(month, /StatusChip|ToneBadge|g-chip|\{count\} workouts'/);
+  assert.doesNotMatch(read('src/app/screens/TrainingCalendar.tsx'), /CalendarEventsPanel|MonthWeekCards/);
 });
 
 test('the list is a quiet history of completed runs by month, filtered by period, type and distance', () => {

@@ -2226,7 +2226,7 @@ input[type='date'] {
   .g-tl-why { margin: 4px 0 0; padding: 6px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.18); color: #f0dcff; font-size: 15px; overflow-wrap: anywhere; }
   .g-tl-link { display: inline-flex; min-height: 44px; flex-shrink: 0; align-items: center; padding: 0; border: 0; background: none; color: var(--g-accent); font: 600 15px var(--g-font); white-space: nowrap; cursor: pointer; }
 
-  /* Today in the month: the day cell in the accent colour. */
+  /* Today's card in the accent colour. */
   .g-today-card {
     border: 1px solid rgba(227, 160, 255, 0.38);
     border-radius: 18px;
@@ -2268,7 +2268,7 @@ input[type='date'] {
   .g-wr[data-future='true'] .g-wr-name { color: var(--g-text-2); }
   .g-wg-rest { margin: 2px 0 0; padding-inline-start: 50px; color: var(--g-muted); font-size: 14px; }
 
-  /* Month: the overview card, then one milky card per week; the selected day opens inside its week. */
+  /* Month: the overview card, then the calendar (.g-mcal) with the selected day under it. */
   .g-mov { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
   .g-mov-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
   .g-mov-km { display: flex; align-items: baseline; gap: 6px; margin: 0; color: var(--g-muted); font-size: 16px; }
@@ -2282,38 +2282,35 @@ input[type='date'] {
   .g-mov-legend li::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
   .g-mov-legend b { color: var(--g-text); font-weight: 600; }
 
-  .g-wcards { display: flex; min-width: 0; flex-direction: column; gap: 12px; }
-  .g-wcard {
+  .g-wcard-tag { padding: 1px 9px; border: 1px solid rgba(227, 160, 255, 0.35); border-radius: 999px; background: rgba(227, 160, 255, 0.12); color: var(--g-accent); font-size: 13px; font-weight: 600; }
+
+  /* Month (W2): one milky calendar, a cell = the day number + a dot per workout, never text.
+     Solid dot = run, ring = planned, grey ring = missed. The selected day is lit, today has an accent ring. */
+  .g-mcal-wrap { display: grid; min-width: 0; gap: 12px; align-items: start; }
+  @media (min-width: 1024px) { .g-mcal-wrap { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; } }
+  .g-mcal {
     display: flex;
     min-width: 0;
     flex-direction: column;
-    gap: 12px;
-    padding: 14px 10px 10px;
-    border: 1px solid var(--g-hair);
+    gap: 2px;
+    padding: 10px 8px;
+    border: 1px solid rgba(247, 203, 255, 0.18);
     border-radius: 22px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
+    background: linear-gradient(180deg, rgba(247, 233, 255, 0.11), rgba(247, 233, 255, 0.045));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
   }
-  .g-wcard-now {
-    border-color: rgba(227, 160, 255, 0.4);
-    background: radial-gradient(100% 80% at 100% 0%, rgba(227, 160, 255, 0.12), transparent 70%), linear-gradient(180deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.03));
-  }
-  /* Two lines: dates + tag and the km, then the bar across the card. Nothing here can push past the card. */
-  .g-wcard-head { display: flex; min-width: 0; flex-direction: column; gap: 8px; padding: 0 4px; }
-  .g-wcard-row { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
-  .g-wcard-head h3 { display: flex; min-width: 0; align-items: center; gap: 8px; margin: 0; color: var(--g-text); font-size: 16px; font-weight: 700; white-space: nowrap; }
-  .g-wcard-tag { padding: 1px 9px; border: 1px solid rgba(227, 160, 255, 0.35); border-radius: 999px; background: rgba(227, 160, 255, 0.12); color: var(--g-accent); font-size: 13px; font-weight: 600; }
-  .g-wcard-bar { position: relative; height: 6px; overflow: hidden; border-radius: 3px; background: rgba(255, 255, 255, 0.07); }
-  .g-wcard-bar i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 3px; background: linear-gradient(270deg, #f2d6ff, #c9a3ff); }
-  .g-wcard-km { color: var(--g-text-2); font-size: 14px; white-space: nowrap; }
-  .g-wdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
-  .g-wd {
+  .g-mcal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+  .g-mcal-letters { padding-bottom: 4px; color: var(--g-muted); font-size: 13px; text-align: center; }
+  .g-mc {
+    --dot-on: var(--c);
     display: flex;
     min-width: 0;
-    min-height: 76px;
+    min-height: 50px;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
-    padding: 6px 0 8px;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 0;
     border: 1px solid transparent;
     border-radius: 14px;
     background: none;
@@ -2321,54 +2318,41 @@ input[type='date'] {
     font: inherit;
     cursor: pointer;
   }
-  .g-wd:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; }
-  .g-wd small { color: var(--g-muted); font-size: 13px; line-height: 1; }
-  .g-wd b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
-  .g-wd[data-rest='true'] b { color: var(--g-muted); font-weight: 500; }
-  .g-wd[data-future='true'] b { color: var(--g-text-2); }
-  .g-wd[data-outside='true'] { opacity: 0.35; }
-  .g-wd[aria-pressed='true'] { border-color: var(--g-hair-strong); background: rgba(255, 255, 255, 0.07); }
-  .g-wd.g-today-card { border-color: rgba(227, 160, 255, 0.5); background: linear-gradient(180deg, rgba(227, 160, 255, 0.18), rgba(227, 160, 255, 0.07)); }
-  .g-wd.g-today-card b { color: #f3d4ff; }
-  /* Type label (T1, 2026-10-20): no box, the type's colour glows like the list's month title.
-     Run = full colour + glow, planned = faint colour, missed = muted and struck, partial = the run share lit. */
-  .g-wd-chip {
-    display: block;
-    width: calc(100% - 4px);
-    padding: 2px 1px;
-    overflow: hidden;
-    color: var(--c);
-    text-shadow: 0 0 10px color-mix(in srgb, var(--c) 70%, transparent);
-    font-size: 13px;
-    font-weight: 700;
-    line-height: 1.15;
-    text-align: center;
-    overflow-wrap: anywhere;
+  .g-mc:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 1px; }
+  .g-mc b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+  .g-mc[data-rest='true'] b { color: var(--g-muted); font-weight: 500; }
+  .g-mc[data-future='true'] b { color: var(--g-text-2); }
+  .g-mc[data-outside='true'] { opacity: 0.35; }
+  .g-mc[data-today='true'] { border-color: rgba(227, 160, 255, 0.55); }
+  .g-mc[data-today='true'] b { color: #f3d4ff; }
+  .g-mc[aria-pressed='true'] { border-color: transparent; background: linear-gradient(135deg, #f7cbff, #c177ff); box-shadow: 0 6px 18px -8px rgba(193, 119, 255, 0.7); }
+  .g-mc[aria-pressed='true'] b { color: #16101c; font-weight: 700; }
+  .g-mc-dots { display: flex; min-height: 6px; justify-content: center; gap: 3px; }
+  .g-mc-dots i { display: block; width: 6px; height: 6px; box-sizing: border-box; border-radius: 99px; background: var(--c); }
+  .g-mc-dots i[data-node='planned'], .g-mc-dots i[data-node='today'] { border: 1.5px solid var(--c); background: none; }
+  .g-mc-dots i[data-node='missed'], .g-mc-dots i[data-node='cancelled'] { border: 1.5px solid var(--g-muted); background: none; opacity: 0.8; }
+  .g-mc[aria-pressed='true'] .g-mc-dots i { border-color: #16101c; background: #16101c; }
+  .g-mc[aria-pressed='true'] .g-mc-dots i:is([data-node='planned'], [data-node='today'], [data-node='missed'], [data-node='cancelled']) { background: none; }
+  .g-mc[data-away='true'] {
+    background-image: repeating-linear-gradient(135deg, rgba(143, 179, 255, 0.16) 0 4px, transparent 4px 9px);
+    box-shadow: inset 0 0 0 1px rgba(143, 179, 255, 0.28);
   }
-  .g-wd-chip[data-node='planned'], .g-wd-chip[data-node='today'] {
-    color: color-mix(in srgb, var(--c) 62%, transparent);
-    text-shadow: none;
-    font-weight: 600;
-  }
-  .g-wd-chip[data-node='missed'], .g-wd-chip[data-node='cancelled'] {
-    color: var(--g-muted);
-    text-shadow: none;
-    font-weight: 500;
-    text-decoration: line-through;
-    text-decoration-color: color-mix(in srgb, var(--g-muted) 80%, transparent);
-  }
-  .g-wd-chip[data-node='partial'] {
-    background: linear-gradient(270deg, var(--c) 0 var(--p), color-mix(in srgb, var(--c) 38%, transparent) var(--p));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    text-shadow: none;
-    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--c) 45%, transparent));
-  }
-  .g-wd-rest { padding-top: 4px; color: var(--g-muted); font-size: 13px; opacity: 0.6; }
 
-  .g-mday { display: flex; min-width: 0; flex-direction: column; gap: 2px; padding: 10px 4px 0; border-top: 1px solid var(--g-hair); }
-  .g-mday-head { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; color: var(--g-text); font-size: 17px; font-weight: 700; }
+  .g-mday {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px 6px;
+    border: 1px solid rgba(247, 203, 255, 0.16);
+    border-radius: 22px;
+    background: linear-gradient(180deg, rgba(247, 233, 255, 0.09), rgba(247, 233, 255, 0.035));
+  }
+  .g-mday-top { display: flex; min-width: 0; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 2px; }
+  .g-mday-head { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0; color: var(--g-text); font-size: 17px; font-weight: 700; text-align: start; }
+  .g-mday-count { color: var(--g-text-2); font-weight: 500; }
+  .g-mday-km { flex-shrink: 0; color: var(--g-text-2); font-size: 15px; white-space: nowrap; }
+  .g-mday-km[data-planned='true'] { color: var(--g-muted); }
   .g-mday-sub { margin: 4px 0 0; color: var(--g-muted); font-size: 14px; }
   .g-dr {
     display: grid;
@@ -2741,11 +2725,7 @@ input[type='date'] {
 }
 
 
-/* Unavailable days ("לא אהיה זמין"): soft blue stripes on the day, a blue row in the day list. */
-.g-wd[data-away='true'] {
-  background-image: repeating-linear-gradient(135deg, rgba(143, 179, 255, 0.16) 0 4px, transparent 4px 9px);
-  box-shadow: inset 0 0 0 1px rgba(143, 179, 255, 0.28);
-}
+/* Unavailable days ("לא אהיה זמין"): soft blue stripes on the day (.g-mc), a blue row in the day list. */
 .g-dr[data-away='true'] { --c: var(--g-away); }
 .g-dr[data-away='true'] .g-away-icon {
   width: 20px;

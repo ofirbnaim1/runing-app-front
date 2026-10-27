@@ -26,7 +26,7 @@ import {
 } from '../components/training-calendar/calendar-url-state';
 import { buildRangeWeeks, findDay, findWeekOfDay } from '../components/training-calendar/calendar-week-model';
 import { WeekRings, WeekTimeline } from '../components/training-calendar/WorkoutsWeek';
-import { MonthOverview, MonthWeekCards } from '../components/training-calendar/WorkoutsMonth';
+import { MonthCalendar, MonthOverview } from '../components/training-calendar/WorkoutsMonth';
 import { Workouts } from './Workouts';
 import type { CalendarViewMode } from '../components/training-calendar/types';
 import { useSession } from '../session-provider';
@@ -54,8 +54,8 @@ function getLocalTodayKey() {
 /**
  * "אימונים": the athlete's week, month and history in one screen (/workouts).
  * Week = three soft rings (planned km, workouts, key workouts) and a journal on a time axis; only today is
- * a card. Month = the month's km by type, then a milky card per week (type chips, km, status circles); the
- * selected day opens inside its week. List = the history of completed runs by month and week, with filters
+ * a card. Month = the month's km by type, then one milky calendar (day number + a dot per workout) with the
+ * selected day's workouts under it; today is selected by default. List = the history of completed runs by month and week, with filters
  * for period, type and distance. The nearest race lives on the Home screen, not here.
  */
 export function TrainingCalendar() {
@@ -359,7 +359,7 @@ export function TrainingCalendar() {
                   <MonthOverview weeks={weeks} monthKey={toDayKey(anchorDate)} todayKey={todayKey} />
                 </GlassCard>
               ) : null}
-              <MonthWeekCards
+              <MonthCalendar
                 weeks={weeks}
                 monthKey={toDayKey(anchorDate)}
                 selectedDate={selectedDate}

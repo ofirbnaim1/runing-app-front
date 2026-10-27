@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WeekDay, WeekEntry } from '../../utils/athleteWeek.ts';
-import { buildWeekRings, getDayKind, getMonthCellNode, getMonthDayCell, getNodeKind, groupByMonth, groupWeekDays, foldAwayDays, summarizeMonthPlan, isKeyWorkoutTitle, nodeKindFromStatus, ringFraction, splitDayEntries, summarizeMonth } from './workouts-screen-model.ts';
+import { buildWeekRings, getDayKind, getMonthCellNode, getMonthDayCell, getMonthDayDots, getNodeKind, groupByMonth, groupWeekDays, foldAwayDays, summarizeMonthPlan, isKeyWorkoutTitle, nodeKindFromStatus, ringFraction, splitDayEntries, summarizeMonth } from './workouts-screen-model.ts';
 
 function entry(patch: Partial<WeekEntry>): WeekEntry {
   return {
@@ -223,4 +223,17 @@ test('unavailable days fold into one row in the first part they touch; days with
   assert.deepEqual(folded[2].days.map((item) => item.dayKey), ['2026-10-21']);
   assert.deepEqual(folded[2].restDays.map((item) => item.dayKey), ['2026-10-23']);
   assert.deepEqual(folded[0].restDays.map((item) => item.dayKey), ['2026-10-19']);
+});
+
+test('a month cell has a dot per workout: planned first, then unplanned runs, at most three', () => {
+  const plan = entry({ id: 'p', title: 'אינטרוולים', state: 'done', actual: run(10) });
+  const later = entry({ id: 'u', title: 'ריצה ארוכה', state: 'upcoming' });
+  const extra = entry({ id: 'x', title: 'ריצה', state: 'extra', assignedWorkoutId: null, actual: run(5) });
+  assert.deepEqual(getMonthDayDots({ entries: [extra, plan, later] }), [
+    { id: 'p', kind: 'intervals', node: 'done' },
+    { id: 'u', kind: 'long', node: 'planned' },
+    { id: 'x', kind: 'unplanned', node: 'unplanned' },
+  ]);
+  assert.equal(getMonthDayDots({ entries: [plan, later, extra, entry({ id: 'y', state: 'extra' })] }).length, 3);
+  assert.deepEqual(getMonthDayDots({ entries: [] }), []);
 });
