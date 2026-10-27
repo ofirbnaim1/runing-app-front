@@ -1314,6 +1314,11 @@ export function CoachBoard({
           events={events}
           onEventClick={onEventClick}
           weekNav={weekNav}
+          weekBand={{
+            label: rangeLabel,
+            onStep: (step) => onWeekChange(shiftWeeks(weekStart, step)),
+            onThisWeek: weekStart !== thisWeek ? () => onWeekChange(thisWeek) : undefined,
+          }}
           moreMenu={moreMenu}
           groupSelect={groupSelect}
           athleteChip={athleteChip}

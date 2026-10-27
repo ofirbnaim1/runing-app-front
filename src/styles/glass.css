@@ -3394,3 +3394,35 @@ button.g-cm-tile:focus-visible { outline: 2px solid var(--g-accent); outline-off
   .g-athlete-tile:active, .g-athlete-line:active, .g-peek-action:active { transform: none; }
   .g-skel { animation: none; }
 }
+
+/* The phone board's one-line band (option G): a milky segmented capsule of week · group ·
+   scheduled ring · more. Unlayered so it wins over the 44px touch rule above; the cells keep
+   44px of height to the finger. */
+.g-seg {
+  display: flex;
+  min-width: 0;
+  align-items: stretch;
+  height: 44px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+.g-seg-cell { display: flex; min-width: 0; align-items: center; justify-content: center; gap: 2px; padding: 0 4px; color: var(--g-text); font-size: 13px; }
+.g-seg-cell + .g-seg-cell, .g-seg-grow + .g-seg-cell { border-inline-start: 1px solid rgba(255, 255, 255, 0.09); }
+.g-seg-grow { flex: 1 1 auto; }
+.g-seg-more { width: 42px; flex: none; padding: 0; }
+.g-seg-date { background: none; border: 0; padding: 0 2px; color: var(--g-text); font: 600 13px var(--g-font); white-space: nowrap; }
+.g-seg-date.is-away { color: var(--g-accent); cursor: pointer; }
+.g-ghost-ic { position: relative; display: inline-grid; place-items: center; width: 26px; height: 30px; flex: none; border: 0; border-radius: 999px; background: none; color: var(--g-text-2); cursor: pointer; }
+.g-ghost-ic::after { content: ""; position: absolute; inset: -7px -2px; }
+.g-ghost-ic svg { width: 18px; height: 18px; }
+.g-seg .g-input { height: 42px; width: 100%; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0 6px; gap: 4px; font-size: 13px; }
+.g-seg .g-icon-btn { width: 100%; height: 100%; min-width: 0; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--g-text-2); }
+.g-ring { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--g-muted); white-space: nowrap; }
+.g-ring svg { width: 18px; height: 18px; }
+.g-ring-bg { fill: none; stroke: rgba(255, 255, 255, 0.12); stroke-width: 2.6; }
+.g-ring-fg { fill: none; stroke: var(--g-accent); stroke-width: 2.6; stroke-linecap: round; }
+.g-ring b { color: var(--g-text); font-weight: 700; }
