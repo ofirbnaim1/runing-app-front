@@ -109,10 +109,12 @@ function PulseAthleteRow({ athlete, back }: { athlete: CoachPulseAthlete; back: 
 /**
  * Team pulse (A+): how the main part of this week's key sessions went. Phone: 3 tiles; desktop adds
  * "on track" and names the athletes. A tile with athletes below target opens the sheet of those athletes.
- * Embedded in the Today card it shows a visible "This week" label, since the card around it is about today.
+ * Embedded in the Today card it shows a visible "This week" label, since the card around it is about today,
+ * and keeps the 3 phone tiles on every screen.
  */
 export function PulseRow({ pulse, back, embedded = false }: { pulse: CoachPulse | null | undefined; back: BackTarget; embedded?: boolean }) {
-  const wide = useIsDesktopShell();
+  const desktop = useIsDesktopShell();
+  const wide = desktop && !embedded;
   const [openKey, setOpenKey] = useState<PulseTileKey | null>(null);
   if (!pulse) return null;
   const tiles = buildPulseTiles(pulse, { wide });

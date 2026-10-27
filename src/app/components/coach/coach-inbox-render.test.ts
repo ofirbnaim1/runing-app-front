@@ -225,8 +225,7 @@ test('today grid, the group week, the 7-day strip and the quick actions render t
     const grid = inRouter(createElement(TodayGridBody as never, { data: report, back, allLink: '/planning?tab=day' } as never));
     assert.match(grid, /Today[\s\S]*?1\/2[\s\S]*?1 unplanned/);
     assert.match(grid, /href="\/planning\?tab=day"[^>]*>All of today&#x27;s workouts</);
-    assert.match(grid, /84%/);
-    assert.doesNotMatch(grid, /Km today|<small>\/20<\/small>/);
+    assert.doesNotMatch(grid, /Km today|Avg compliance|g-cm-today-stats/);
     // Missed first; done opens the run, missed opens the planned workout, unplanned opens its run.
     const order = ['a-ben', 'a-dana', 'a-fay'].map((id) => grid.indexOf(`href="/${id === 'a-ben' ? 'workouts/scheduled/w2' : id === 'a-dana' ? 'workout/act-1' : 'workout/act-9'}`));
     assert.ok(order.every((index) => index > -1) && order[0] < order[1] && order[1] < order[2], 'avatar order and targets');

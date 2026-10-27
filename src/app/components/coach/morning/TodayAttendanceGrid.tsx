@@ -133,13 +133,6 @@ export function TodayGridBody({ data, back, allLink }: { data: CoachDayReportRes
         <Link className="g-small g-link shrink-0" to={allLink}>{t("All of today's workouts")}</Link>
       </div>
 
-      <dl className="g-cm-today-stats m-0">
-        <div>
-          <dt className="g-small g-muted">{t('Avg compliance')}</dt>
-          <dd className="g-num m-0" dir="ltr">{summary.avgComplianceScore != null ? `${Math.round(summary.avgComplianceScore * 100)}%` : '—'}</dd>
-        </div>
-      </dl>
-
       {athletes.length ? (
         <ul className="g-cm-att m-0 list-none p-0" aria-label={t('Athletes')}>
           {athletes.map((athlete) => {
